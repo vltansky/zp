@@ -1,3 +1,4 @@
+import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
@@ -129,6 +130,10 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   const addTree=(x:number,z:number,h:number,species:number)=>{
     // A row of low firs borders each fountain. Avoid broadleaf crowns
     // generated on the approaches or on the median between the towers.
+    if(c.covers.some(r=>{
+      if(r.kind==='pitch'||r.kind==='playground')return inArea(x,z,{type:r.kind,p:r.p})
+      return distance([x,z],r.p[0])<(r.kind==='signal'?5.7:r.kind==='gate'?3.2:3.55)
+    }))return
     const u=along(x,z)
     if(u> -13&&u<890&&Math.abs(across(x,z)-midline(u))<22)return
     if(u>565&&u<635&&Math.abs(across(x,z))<65)return
@@ -358,5 +363,6 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     }
   }
   if(parked.length)batch.group.add(cars(parked))
+  drawDetails(batch,c,w,lod,blocks)
   return batch.finish(near)
 }

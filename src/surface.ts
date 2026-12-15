@@ -1,3 +1,4 @@
+import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,closeRoads,unlined} from './paths.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
@@ -55,6 +56,28 @@ function paint(w:World,cell:Cell,lod:number){
     if(!col)continue
     g.fillStyle=col;g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
+  }
+  // Paint before kerbs and roads. Edge tiles share the same coordinates so
+  // the apron meets the ground even when only one page owns the model.
+  for(const r of cell.covers){
+    if(r.kind==='signal'||r.kind==='gate')continue
+    if(r.kind==='pitch'||r.kind==='playground'){
+      g.beginPath();pointPath(g,r.p,true)
+      const hard=r.surface==='asphalt'||r.surface==='concrete'||(!r.surface&&r.sport==='basketball')
+      g.fillStyle=hard?'#00cc08':r.surface==='grass'||r.sport==='soccer'?'#d50000':'#530000'
+      g.fill()
+      continue
+    }
+    const [px,pz]=r.p[0],a=r.angle??0
+    const {width,depth}=r.kind==='shelter'?{width:4.8,depth:2.15}:r.kind==='kiosk'?kioskSize(r):{width:1.8,depth:1.45}
+    g.save();g.translate(px,pz);g.rotate(a)
+    g.fillStyle='#003cae';g.fillRect(-width/2-.4,-depth/2-.35,width+.8,depth+1.9)
+    const {d,edge}=w.street(px,pz,false,true)
+    const gap=d-(edge?.r.w??0)/2
+    if(gap>depth/2&&gap<8&&r.kind!=='waste_disposal'){
+      g.fillStyle='#0028c1';g.fillRect(-width*.48,0,width*.96,gap)
+    }
+    g.restore()
   }
   g.lineCap='round';g.lineJoin='round'
   const line=(width:number,stroke:string)=>{

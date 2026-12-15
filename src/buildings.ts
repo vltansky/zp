@@ -133,7 +133,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const profile=profiles.get(id)
     const home=id===HOME
     const small=!profile&&depots.has(type)
-    const brick=id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||hash(id+56)>.77)
+    const brick=id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
     const levels=profile?.[0]??building.levels??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
     const rise=profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
     const tint=profile?.[2]??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):pick(brick?masonry:plaster,id))
@@ -191,6 +191,20 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(!col)continue
       const bay=w/col, seed=Math.abs(id+edge*643)
       const ornate=levels<6&&rise>=3.4&&w>12&&!profile
+      // Only generic residential walls receive these regional construction
+      // details. Named landmarks and surveyed blocks own every opening.
+      const housing=faces&&!profile&&!section&&['apartments','residential','house','detached'].includes(type)
+      if(housing&&w>6){
+        const weather=seed%3
+        f.patina(w/2,y+.04,w-.16,.63,.028,weather)
+        if(!brick&&levels>=5){
+          for(let j=1;j<levels;j++)f.panel(w/2,y+j*rise+.25,w,.036,.013,0x888476)
+          for(let i=2;i<col;i+=2)f.panel(i*bay,y+h,.026,top-y-h,.014,0x908878)
+        }
+        const runoff=.22
+        f.box(runoff,y+.35,.094,top-y-.5,.144,.11,0x747573)
+        for(let j=0;j<levels;j++)f.box(runoff,y+.89+j*rise,.142,.064,.151,.139,0x515555)
+      }
       const school=id===47497166||id===475839945
       if(faces&&cornices.has(id))classical(f,y,rise,top,shops)
       if(faces&&(school||college)&&w>9){
@@ -242,6 +256,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             continue
           }
           opening(f,x,sill,width,wh,school?1+3*(idx%4):idx,faces&&!!profile)
+          if(housing&&j<3){
+            f.box(x,sill-.041,width+.14,.057,.172,.18,0xb3b1a7)
+            if(idx%3===0)f.patina(x,sill-.38,width+.09,.34,.018,idx%2)
+          }
           if(faces&&college&&w>=11&&i%2===0&&!(id===5674898&&edge===1)){
             f.box(x-bay*.48,floor+1.28,.35,j===2?rise-.77:rise,.28,.31,0xf6e5c6)
             if(j===0)f.pane(x,y-.03,width*.86,.82,.098,0,0x7c6765)

@@ -1,3 +1,4 @@
+import layerViews from '../qa/layerViews.json'
 import {damArrival} from './damba.ts'
 import quarterViews from '../qa/quarterViews.json'
 import {glassMaterial} from './masonry.ts'
@@ -56,13 +57,18 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
-  const view=quarterViews.find(v=>v.id===key)
+  const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
+  const view=quarterViews.find(v=>v.id===key)??layer
   const nearby=view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
-  const arrival=city.places.find(p=>p.id===key)??city.places.find(p=>p.id===nearby)??city.places[0]
+  // Survey links use the nearest existing map selection. They do not replace
+  // the home's default spawn or create unverified new landmark entries.
+  const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
+  const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===nearby)??city.places[0]
   if(view){
     const {x,z,yaw}=view
     sky.hour=view.hour
-    if(view.weather==='Overcast')sky.weather='Overcast'
+    if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
   }else jump(arrival)

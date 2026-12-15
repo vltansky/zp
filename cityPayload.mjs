@@ -1,0 +1,12 @@
+import {readFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+
+const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.meta.url),'utf8'))
+
+// Both Vite and the standalone file receive the same immutable city snapshot.
+// Manual placements stay in city.json when the independent survey is replaced.
+export function cityPayload(){
+  const city=read('city')
+  city.details=read('details')
+  return gzipSync(JSON.stringify(city),{level:9}).toString('base64')
+}

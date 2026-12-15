@@ -1,3 +1,4 @@
+import {detailBlocked,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
 import {grounds} from './footballPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
@@ -40,7 +41,7 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
@@ -56,6 +57,15 @@ export class World {
       const [l,t,r,b]=bounds(ps)
       for(let i=Math.floor((l-margin)/size);i<=(r+margin)/size;i++)
         for(let j=Math.floor((t-margin)/size);j<=(b+margin)/size;j++)fn(this.at(i,j))
+    }
+    for(const item of city.details??[])for(const d of spans(item)){
+      const [l,t,r,b]=bounds(d.p)
+      this.near((l+r)/2,(t+b)/2).details.push(d)
+      if(['kiosk','playground','pitch','shelter','signal','gate','waste_disposal'].includes(d.kind))
+        visit(d.p,c=>c.covers.push(d),9)
+      // Collision membership survives mesh eviction and crosses page seams.
+      if(['fence','wall','kiosk','shelter'].includes(d.kind))
+        visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     for(const a of city.areas)visit(a.p,c=>c.areas.push(a))
     for(const b of city.buildings){
@@ -83,7 +93,7 @@ export class World {
   at(i:number,j:number):Cell {
     const k=key(i,j)
     let c=this.cells.get(k)
-    if(!c){c={i,j,buildings:[],walls:[],roads:[],edges:[],areas:[],items:[]};this.cells.set(k,c)}
+    if(!c){c={i,j,details:[],covers:[],solids:[],buildings:[],walls:[],roads:[],edges:[],areas:[],items:[]};this.cells.set(k,c)}
     return c
   }
   near(x:number,z:number){return this.at(Math.floor(x/size),Math.floor(z/size))}
@@ -132,7 +142,9 @@ export class World {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
     for(const a of this.approaches)if(a.blocked(x,z,radius))return true
-    for(const w of this.near(x,z).walls){
+    const cell=this.near(x,z)
+    for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
+    for(const w of cell.walls){
       if(inside(x,z,w.p))return true
       for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){
         const a=w.p[i],b=w.p[j]

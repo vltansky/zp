@@ -19,7 +19,10 @@
     "routeHome": "node qa/routeHome.mjs",
     "gate": "node qa/gate.mjs",
     "dvir": "node qa/dvir.mjs",
-    "site": "node qa/site.mjs"
+    "site": "node qa/site.mjs",
+    "layers": "node qa/layers.mjs",
+    "layerAudit": "node qa/layerAudit.mjs",
+    "layerLinks": "node qa/layerLinks.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
