@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {createHash} from 'node:crypto'
+import {mkdir,writeFile,readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+const sha256=createHash('sha256').update(await readFile(new URL('../dist/Zaporizhzhia.html',import.meta.url))).digest('hex')
+const dir=fileURLToPath(new URL('../dist/'+(process.argv[2]||'checks')+'/',import.meta.url))
+await mkdir(dir,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const page=await browser.newPage({viewport:{width:1280,height:800}})
+const events=[],errors=[]
+const shot=async name=>page.screenshot({path:dir+name+'.png'})
+const frames=async n=>page.waitForFunction(f=>sim.stats.frames>=f,await page.evaluate(n=>sim.stats.frames+n,n))
+const settle=async()=>{await frames(4);await page.waitForFunction(()=>sim.district.queue.length===0);await frames(3)}
+const log=(name,data)=>{events.push({name,...data});console.log(name,data)}
+const status=()=>page.evaluate(()=>{
+  const p=sim.player
+  return {x:p.x,z:p.z,y:p.y,speed:p.speed,heading:p.yaw,drive:p.drive,free:p.free(p.x,p.z),tiles:sim.district.pages.size}
+})
+const hold=async(key,ms)=>{await page.keyboard.down(key);await page.waitForTimeout(ms);await page.keyboard.up(key)}
+const press=async key=>{await page.keyboard.press(key);await frames(3)}
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+page.on('pageerror',e=>errors.push(e.message))
+page.on('request',r=>{if(r.url().startsWith('http'))errors.push('External resource request')})
+try{
+  await page.goto(new URL('../dist/Zaporizhzhia.html?qa',import.meta.url).href)
+  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+  await settle()
+  const start=await status()
+  log('Home',start);assert.ok(start.free)
+  assert.ok(await page.evaluate(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)<.05),'the first frame opens at home before any teleport')
+  await shot('opening')
+  await press('m')
+  await shot('map')
+  await page.locator('#layer').click();await shot('satellite')
+  assert.ok(await page.evaluate(()=>sim.ui.atlas.satellite&&sim.ui.atlas.image.naturalWidth>1000))
+  await page.locator('#layer').click()
+  await page.locator('#pose').click();await settle()
+  const angle=await status()
+  const [pose]=JSON.parse(await readFile(new URL('cameras.json',import.meta.url),'utf8'))
+  assert.ok(Math.hypot(angle.x-pose.x,angle.z-pose.z)<.02 && Math.abs(angle.heading-pose.yaw)<.001 && angle.free)
+  log('Home photo position',angle)
+  await page.setViewportSize({width:860,height:1200});await press('h');await settle();await shot('oblique')
+  await page.setViewportSize({width:1280,height:800});await press('h');await press('m')
+  await page.locator('#list button').nth(5).click()
+  await page.locator('#mark').click();await settle()
+  assert.ok(await page.locator('#goal').isVisible())
+  await page.locator('#goal').click();await page.waitForFunction(()=>!sim.ui.atlas.goal)
+  await press('m')
+  await page.locator('#go').click()
+  await settle()
+  const tele=await status()
+  log('Boulevard map teleport',tele)
+  assert.ok(Math.hypot(tele.x-466,tele.z+101)<6)
+  for(const [key,x,z] of [['1',pose.x,pose.z],['2',0,-105.04],['3',-24,-123.5],['4',-6,-194]]){
+    await press(key);await settle()
+    const place=await status()
+    assert.ok(Math.hypot(place.x-x,place.z-z)<.02&&!place.drive&&place.free)
+    log('Home shortcut '+key,place)
+  }
+  await press('r');await settle()
+  await page.mouse.move(507,304);await page.mouse.down();await page.mouse.move(585,352,{steps:4});await page.mouse.up()
+  const turned=await status()
+  assert.ok(Math.abs(turned.heading-start.heading)>.1)
+  await press('r')
+  await hold('w',650)
+  const step=await status();log('Walk',step)
+  assert.ok(Math.hypot(step.x-start.x,step.z-start.z)>.18)
+  await press('r')
+  await page.keyboard.down('Shift');await page.keyboard.down('w')
+  await page.waitForFunction(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)>9,undefined,{timeout:10000})
+  await page.waitForFunction(()=>{const p=sim.player;return !p.free(p.x+Math.sin(p.yaw)*.22,p.z-Math.cos(p.yaw)*.22)},{},{timeout:8000})
+  await page.waitForTimeout(320);await page.keyboard.up('w');await page.keyboard.up('Shift')
+  const wall=await status()
+  log('Walk into home',wall)
+  assert.ok(wall.free&&wall.z< -150)
+  await shot('wall')
+  await press('r');await press('e');await settle()
+  const a=await status()
+  log('Drive mode',a);assert.ok(a.drive)
+  await shot('cockpit')
+  await page.keyboard.down('w')
+  const moving=await page.evaluate(async()=>{
+    const start=performance.now(),intervals=[]
+    let prev=start
+    // Use elapsed time here so different refresh rates cover the same acceleration.
+    while(prev-start<2500){
+      await new Promise(done=>requestAnimationFrame(done))
+      const now=performance.now()
+      intervals.push(now-prev);prev=now
+    }
+    const n=intervals.length
+    intervals.sort((a,b)=>a-b)
+    return {frames:n,ms:prev-start,fps:n*1000/(prev-start),p95:intervals[Math.ceil(.95*n)-1],peakMs:intervals[n-1]}
+  })
+  log('Home acceleration 1280x800 balanced',moving)
+  const b=await status()
+  await page.keyboard.up('w');await hold('Space',1200);await frames(2)
+  const c=await status()
+  log('Drive',b);log('Brake',c)
+  assert.ok(Math.hypot(b.x-a.x,b.z-a.z)>2&&b.free&&Math.abs(c.speed)<Math.abs(b.speed))
+  await press('e');assert.equal((await status()).drive,false)
+  await press('r');await press('c');await shot('settings')
+  await page.selectOption('#quality','High')
+  await page.selectOption('#weather','Rain')
+  await page.locator('#time').fill('21')
+  await press('Escape');await settle();await shot('rain')
+  assert.ok(await page.evaluate(()=>sim.sky.drops.visible&&sim.sky.hour===21&&sim.sky.quality===2))
+  await press('c');await page.selectOption('#quality','Balanced');await page.selectOption('#weather','Clear')
+  await page.locator('#time').fill('9.5');await press('Escape')
+  await press('r')
+  await settle()
+  const result=await page.evaluate(async()=>{
+    const samples=[],complete=[],gl=sim.renderer.getContext()
+    const debug=gl.getExtension('WEBGL_debug_renderer_info')
+    for(let n=0;n<126;n++){
+      await new Promise(r=>requestAnimationFrame(r))
+      if(n>5){
+        samples.push(sim.stats.dt*1000)
+        complete.push(performance.now())
+      }
+    }
+    const actual=(complete.length-1)*1000/(complete.at(-1)-complete[0])
+    samples.sort((a,b)=>a-b)
+    return {renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'unknown',frames:samples.length,fps:actual,median:samples[59],p95:samples[113],calls:sim.stats.draws,triangles:sim.stats.triangles}
+  })
+  log('Home 1280x800 balanced',result)
+  await page.setViewportSize({width:390,height:844});await settle();await shot('mobile')
+  await press('m');await shot('map-mobile');await press('Escape')
+  await page.setViewportSize({width:1280,height:800})
+  await press('h')
+  for(const [name,x,z,yaw,pitch,hour] of [['courtyard',-19,-162,1.64,.175,16],['river',-1911.61,517.18,.67,.012,10]]){
+    await page.evaluate(({x,z,yaw,pitch,hour})=>{
+      const p=sim.player
+      sim.sky.hour=hour;sim.sky.set()
+      Object.assign(p,{x,z,yaw,pitch,y:sim.world.ground(x,z)})
+    },{x,z,yaw,pitch,hour})
+    await settle();await shot(name)
+    const place=await status();log(name,place);assert.ok(place.free)
+  }
+  assert.deepEqual(errors,[])
+  log('Completed',{ok:true})
+} catch(e){
+  await shot('error')
+  console.error(e.message)
+  errors.push(e.message);process.exitCode=1
+} finally{
+  console.log('Errors',errors)
+  await writeFile(dir+'play.json',JSON.stringify({sha256,events,errors},null,2))
+  await browser.close()
+}

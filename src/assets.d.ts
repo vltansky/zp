@@ -1,0 +1,4 @@
+declare module '*.jpg' {const data:string;export default data}
+declare module '*.png' {const data:string;export default data}
+declare module '*.webp' {const data:string;export default data}
+declare module '*.json' {const data:unknown;export default data}

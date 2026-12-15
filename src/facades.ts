@@ -1,0 +1,180 @@
+import {collegeBays,collegeWing,station} from './campus.ts'
+import type {Frontage} from './storefronts.ts'
+import {stairs,riser,tread} from './entrances.ts'
+import type {Point} from './types.ts'
+import {Face, type Batches, type Vertex} from './masonry.ts'
+
+function steps(f:Face,id:number,floor:number,c:number) {
+  const {width:w,landing:d,count:n,center,rise}=stairs.get(id)!
+  const x=center*f.length,y=floor+rise
+  for(let j=0;j<n;j++){
+    const base=y-j*riser-.16,front=d+tread*j,width=w+.14*j
+    f.box(x,base,width,.16,front,front+.06,c)
+    f.panel(x,base+.105,width,.045,front+.005,0xb4a79e)
+  }
+  f.box(x,y-n*riser-1.64,w+.14*n,1.64,d+tread*n,d+tread*n+.12,0x74665a)
+}
+function capital(f:Face,x:number,y:number,w:number,d:number,c:number){
+  f.box(x,y,w+.22,.18,d+.12,w+.26,c,true)
+  f.box(x,y+.19,w+.43,.13,d+.22,w+.49,c,true)
+  f.box(x,y+.32,w+.57,.23,d+.29,w+.62,c,true)
+  for(let i=-3;i<=3;i++)f.box(x+i*w*.148,y-.33,.076,.46,d+.071,.12,c)
+}
+function pediment(f:Face,x:number,y:number,w:number,h:number,d:number,col:number){
+  for(const s of [-1,1]){
+    const l:Vertex=[x+s*w/2,y,d],r:Vertex=[x,y+h,d]
+    const bl:Vertex=[l[0],y+.25,d+.19],br:Vertex=[x,y+h+.25,d+.19]
+    const a:Vertex=[x,y,d]
+    if(s<0) {
+      f.poly(l,a,r,r,col)
+      f.poly(l,r,br,bl,0xe8dec4)
+      f.poly(bl,br,[x,y+h+.25,0],[l[0],y+.25,0],0x9a978e)
+    }else{
+      f.poly(a,l,r,r,col)
+      f.poly(r,l,bl,br,0xe8dec4)
+      f.poly(br,bl,[l[0],y+.25,0],[x,y+h+.25,0],0x9a978e)
+    }
+  }
+}
+function college(f:Face,y:number,top:number) {
+  const w=f.length,m=w/2,h=y+stairs.get(5674898)!.rise,c=0xd2bfa3
+  f.box(m,h-.194,w+.71,.25,3.19,3.3,0x9d402e)
+  steps(f,5674898,y,0x7f7568)
+
+  f.panel(m-1.39,h+1.6,.78,.57,.22,0x223b65)
+  f.box(m,top-.72,w+.58,.75,3.31,3.4,0xebd7ba)
+  f.box(m,top+.04,w+.92,.15,3.56,3.64,c)
+  f.box(m,top+.2,w+1.15,.29,3.68,3.75,0xe6d1b0)
+  pediment(f,m,top+.5,w+.86,4.67,3.38,0xe3d4bb)
+  for(const [i,x] of collegeBays(w).entries()){
+    f.box(x,h,1.72,top-h-1.18,3.14,1.78,c,true)
+    f.box(x,h,1.99,.28,3.282,2.01,0xc8b798,true)
+    capital(f,x,top-1.25,1.74,3.14,c)
+    for(const side of [-1,1]){
+      f.panel(x+side*.719,h+.33,.055,top-h-1.97,3.151,0xc1a88e)
+      f.box(x+side*.689,top-1.55,.242,.289,3.289,.218,0xccb99d)
+    }
+    f.panel(x,h+.309,1.705,top-h-1.91,3.145,0xdcceb9,f.batches.stucco,2.96,.86)
+    for(let j=0;j<17;j++) f.panel(x,h+.85+j*.6,1.72,.025,3.155,0xa49379)
+    if(i<5) {
+      const k=x+(w-2.84)/10,w2=i===0||i===4?3.26:3.78
+      const a=k-w2*.5,e=k+w2*.5
+      const h2=(j:number)=>top+.58+Math.max(.029,3.82-Math.abs(j-m)*.334)
+      f.poly([a,top+.48,3.414],[e,top+.48,3.414],[e,h2(e),3.414],[a,h2(a),3.414],0x312b29)
+      f.poly([a,top+.48,3.46],[a,top+.48,3.414],[a,h2(a),3.414],[a,h2(a),3.46],0x938163)
+      if(i===1||i===2)f.box(e+.38,top+.48,.78,3.14,3.503,.19,c)
+      if(i===2) f.panel(k,top-.48,3.07,.8,3.35,0xe5d4b7)
+    }
+  }
+  for(let j=0;j<67;j++)f.box(.1+j*w/66,top-.09,.167,.237,3.49,.36,0xefe4cb)
+  f.box(m-8.13,h,.059,6.97,3.84,.06,0x9a947e,true)
+  f.panel(m-7.15,h+6.29,2,.64,3.83,0x3272c6)
+  f.panel(m-7.15,h+5.65,2,.64,3.83,0xf7da43)
+}
+function zieit(f:Face,y:number,top:number) {
+  const m=f.length/2,w=19,h=y+stairs.get(475839945)!.rise
+  steps(f,475839945,y,0x8f4536)
+  f.box(m,top-1.27,w+.44,1.19,2.67,2.7,0xe7e7e1)
+  f.box(m,top-.16,w+.86,.31,2.86,2.89,0xf9f6ea)
+  for(const i of [-1,1]){
+    for(let j=0;j<3;j++) {
+      const x=m+i*(3.84+j*2.23)
+      f.box(x,h,1.42,top-h-1.24,2.45,1.56,0xfffdf4,true)
+      f.panel(x,h+.56,1.08,top-h-2.18,2.475,0xb8bfc3)
+      f.box(x,h,1.68,.3,2.59,1.72,0x8b9396,true)
+      f.box(x,h+.21,1.59,.29,2.56,1.65,0xa1a6a5,true)
+      capital(f,x,top-1.76,1.41,2.45,0xf6f6f4)
+    }
+    f.box(m+i*2.79,h,.099,4.2,1.04,.1,0x25292d,true)
+  }
+  f.box(m,h,3.73,3.66,.23,.25,0xe9eae9)
+  f.pane(m,h,2.96,3.08,.262,12)
+  f.sign(m,top-1.14,4.02,.88,2.701,1)
+}
+function alef(f:Face,y:number) {
+  const x=f.length*stairs.get(47497166)!.center,h=y+stairs.get(47497166)!.rise,g=0x225648
+  steps(f,47497166,y,0x968875)
+  f.box(x,h,3.76,2.88,.34,.4,0xfff4d9)
+  f.pane(x,h,2.58,2.66,.38,12)
+  f.box(x,h+2.78,4.55,.18,1.97,2.1,0x7d7061)
+  f.box(x,h+2.96,4.55,.62,1.92,.12,0xf4f2eb,true)
+  f.sign(x,h+2.97,3.66,.57,1.937,0)
+  for(const sign of [-1,1]){
+    const c=x+sign*10.91
+    for(let i=-4;i<=4;i++)f.box(c+i*2,y-1.75,.11,3.11,10,.11,g,true)
+    for(let i=-44;i<=44;i++)f.box(c+i*.182,y-.84,.031,2,10,.039,g,true)
+    for(let j=0;j<3;j++)f.box(c,y-.89+j*1,16.1,.06,10,.08,g,true)
+  }
+}
+export function landmark(id:number,b:Batches,p:Point[],y:number,top:number) {
+  if(id===47497166)alef(new Face(p[5],p[4],b),y)
+  if(id===5674898){
+    for(const i of [7,9,11])collegeWing(new Face(p[(i+1)%p.length],p[i],b),y,top,i)
+    college(new Face(p[10],p[9],b),y,top)
+  }
+  if(id===475839945)zieit(new Face(p[4],p[3],b),y,top)
+  if(id===156580012){
+    steps(new Face(p[22],p[21],b),id,y,0x706f6b)
+    for(const i of [17,18,19,20,21,22,23,24,25])station(new Face(p[i+1],p[i],b),y,top,i)
+  }
+}
+export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[]=[]) {
+  const width=f.length
+  if (width<9)return
+  const bays=Math.floor(width/3.44),space=width/bays
+  const c=0xf0dfba
+  f.box(width/2,y-.88,width,2.28,.19,.21,0x666264)
+  let start=0
+  for(const {center,width:w} of [...shops].sort((a,b)=>a.center-b.center)){
+    const end=center-w*.5-.12
+    if(end>start)f.box((start+end)/2,y+1.32,end-start,.14,.37,.395,0x8b8477)
+    start=center+w*.5+.12
+  }
+  if(start<width)f.box((start+width)/2,y+1.32,width-start,.14,.37,.395,0x8b8477)
+  f.box(width/2,y+3*rise+.28,width+.17,.61,.71,.8,0xbea581)
+  f.box(width/2,y+3*rise+.89,width+.39,.147,.9,.94,0xf6dfb8)
+  for(let i=0;i<=bays;i++){
+    const x=.315+i*(width-.63)/bays
+    if(i%3===0||i===bays){
+      const foot=shops.some(s=>Math.abs(s.center-x)<s.width/2+.45)?3.24:1.48
+      f.box(x,y+foot,.66,3*rise-foot-.09,.43,.45,c)
+      capital(f,x,y+3*rise-.29,.66,.436,0xdbbb88)
+    }
+    if(i%4===1&&i<bays){
+      const a=(i+.5)*space
+      f.box(a,top-rise+.58,2.33,.099,.94,1.03,0x806953)
+      f.box(a,top-rise+1.52,2.31,.053,.924,.084,0x40352f,true)
+      for(let j=-5;j<=5;j++)f.box(a+j*.22,top-rise+.61,.036,.9,.917,.041,0x43372c,true)
+    }
+  }
+  if(width<21)pediment(f,width/2,top-.08,width,1.96,.46,c)
+}
+
+const storefrontColors=[0x314134,0x794e38,0x304551,0x52323a,0x21323a,0x8b3529,0x64574c,0x324b36]
+export function storefront(f:Face,front:Frontage,y:number,seed:number) {
+  const {name,width:w,center:x}=front
+  const color=storefrontColors[seed%storefrontColors.length]
+  const height=Math.min(.58,(w-.27)/(name.length*.56))
+  f.box(x,y-.86,w,3.49,.227,.26,0x47433c)
+  f.box(x,y+2.32,w+.08,.62,.499,.57,color)
+  f.box(x,y+2.927,w+.16,.069,.644,.68,0x827866)
+  f.text(name,x,y+2.63-height*.53,height,.534)
+  const door=x-w*.5+.816
+  f.box(door,y-.4,1.66,.58,1.04,1.26,0x8a8072)
+  f.box(door,y-.55,1.89,.617,1.33,1.41,0xaaa193)
+  f.pane(door,y+.19,1.18,2.1,.255,7,0xe5e1d6)
+  f.box(door+.37,y+.86,.043,.52,.375,.047,0xf4f4ed,true)
+  f.box(door+.37,y+.86,.043,.04,.375,.146,0xf4f4ed)
+  f.box(door+.37,y+1.35,.043,.04,.375,.146,0xf4f4ed)
+  const bays=Math.ceil((w-1.7)/2.18),unit=(w-1.7)/bays
+  for(let i=0;i<bays;i++){
+    const u=x-w*.5+1.56+(i+.5)*unit
+    f.pane(u,y+.45,unit-.048,1.8,.26,(seed+i*3)%12)
+    f.box(u,y+.367,unit,.085,.38,.2,0xa7a199)
+  }
+  if(seed%3===0){
+    f.poly([x-w*.5,y+2.41,.44],[x-w*.5,y+2.19,1.41],[x+w*.5,y+2.19,1.41],[x+w*.5,y+2.41,.44],color)
+    f.box(x,y+2.055,w,.16,1.41,.06,color,true)
+    f.box(x,y+2.071,w,.027,1.418,.067,0xd8c2a1)
+  }
+}

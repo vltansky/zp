@@ -1,0 +1,261 @@
+import {civicFront} from "./campus.ts"
+import {circus,festival} from './civic.ts'
+import {circusId,festivalId} from './civicPlan.ts'
+import {avenueTower,theatreSection} from './aprilPlan.ts'
+import {spire,squareWing,twin,theatre} from './april.ts'
+import {innerBlock} from './innerBlock.ts'
+import {quarter,quarterColors} from './quarter.ts'
+import {entry,opening,balcony,condenser,pick} from './fittings.ts'
+import {homeFace} from './house.ts'
+export {setWindowLight} from './masonry.ts'
+import {shopfronts} from './storefronts.ts'
+import {landmark,classical,storefront} from './facades.ts'
+import * as T from 'three'
+import type {Building,Elevation,Point} from './types.ts'
+import {batches, Face, hash, type Batches} from './masonry.ts'
+
+const HOME=138150860
+const profiles = new Map<number, [number,number,number]>([
+  [HOME,[3,3.55,0xd79982]], [164372326,[2,3.52,0xefd0a1]],
+  [164372305,[5,2.95,0xe6ded2]], [5674898,[3,4.38,0xf4dbad]],
+  [5674899,[2,4.38,0xf4dbad]], [475839945,[3,4.21,0xe7ecf0]],
+  [47497166,[3,3.55,0xe3d5c1]], [156580012,[3,4.07,0xeebc92]],
+  [680080215,[5,3.75,0xe9c18e]], [163559970,[5,3.75,0xebc1a5]], [52501585,[5,3.81,0xffe2aa]], [87150230,[5,3.74,0xf5ecd8]],
+  [91461846,[5,3.74,0xf2e5d1]], [92417267,[5,3.74,0xffe2a4]]
+])
+for(const [id,tint] of quarterColors) profiles.set(id,[3,3.55,tint])
+profiles.set(118587605,[4,3.76,0xf4ecd4])
+profiles.set(164372316,[2,3.52,0xd6987c])
+profiles.set(118587485,[3,3.55,0xd9c9b4])
+profiles.set(118587612,[3,3.55,0xd6cab8])
+const delegated = new Set([426011451,532082992,532082993,1087072858])
+const cornices = new Set([163559970,52501585,87150230,91461846,92417267,176074424,118587478,118587477])
+const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
+const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
+const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
+const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
+const depots = new Set(['garage','garages','shed','industrial','warehouse','hut','roof','kiosk'])
+
+
+function cap(b:Batches,ring:Point[],y:number,tint:number){
+  const poly=ring.map(([x,z])=>new T.Vector2(x,z))
+  const buf=b.plain, start=buf.positions.length/3
+  for(const [x,z] of ring) buf.vertex(x,y,z,tint,0,0)
+  for(const [i,j,k] of T.ShapeUtils.triangulateShape(poly,[]))buf.indices.push(start+k,start+j,start+i)
+}
+
+function ridgedRoof(f:Face,y:number,breadth:number,top:number,hip:number,c:number,reverse=c) {
+  const l=-.31,r=f.length+.31,b=-breadth-.31,d=.31
+  const peak: [number,number,number]=[hip,top,-breadth*.5]
+  const far: [number,number,number]=[f.length-hip,top,-breadth*.5]
+  f.poly([l,y,d],[r,y,d],far,peak,c)
+  f.poly([r,y,b],[l,y,b],peak,far,reverse,.83)
+  f.poly([l,y,b],[l,y,d],peak,peak,c,.72)
+  f.poly([r,y,d],[r,y,b],far,far,c,.77)
+}
+function roofline(b:Batches,building:Building,ring:Point[],top:number,c:number) {
+  if(building.id===HOME){
+    const p=building.p
+    for(const [i,j] of [[4,3],[5,4]]){
+      const f=new Face(p[i],p[j],b)
+      ridgedRoof(f,top+.04,11.84,top+1.91,5.93,i===5?0xaaa99e:0x938a79,0x645e57)
+      for(let k=5;k<f.length-3;k+=i===5?16.96:11.67){
+        f.box(k,top+.52,.79,1.65,-3.27,.72,0x9d8572,true)
+        f.box(k,top+2.16,.89,.11,-3.2,.84,0x554e47,true)
+      }
+      const span=f.length+.62
+      f.box(f.length/2,top-.094,span,.135,.353,.376,0x423834,true)
+      f.box(f.length/2,top+.018,span,.047,.391,.107,0x796d5f,true)
+      for(let k=.3;k<f.length;k+=1.23)f.box(k,top-.113,.036,.15,.367,.113,0x534c43)
+    }
+    return
+  }
+  if(ring.length!==4||building.roof==='flat')return
+  const pts=ring.map(([x,z],i)=>Math.hypot(x-ring[(i+1)%4][0],z-ring[(i+1)%4][1]))
+  const i=pts.indexOf(Math.max(...pts)),w=pts[i],d=pts[(i+1)%4]
+  if(d>29||d<3||Math.abs(d-pts[(i+3)%4])>.57||Math.abs(w-pts[(i+2)%4])>.57)return
+  const hip=building.roof==='gabled'?0:building.roof==='pyramidal'?w*.5:d*.43
+  ridgedRoof(new Face(ring[i],ring[(i+1)%4],b),top+.02,d,top+Math.min(2.48,d*.167),hip,c)
+}
+function cabin(b:Batches,ring:Point[],y:number,bottom:number,id:number,detailed:boolean){
+  const top=y+2.86
+  const wall=pick([0x997e60,0x8d7356,0x88735d,0xa68e74,0x704f3b],id)
+  const roof=pick([0x88735f,0x705e4e,0x5d4938,0x624f42,0x645542],id)
+  const sides=ring.map((a,i)=>new Face(a,ring[(i+1)%ring.length],b))
+  const longest=sides.reduce((a,v)=>v.length>a.length?v:a)
+  const width=sides[(sides.indexOf(longest)+1)%sides.length].length
+  cap(b,ring,top,roof)
+  if(ring.length===4){
+    ridgedRoof(longest,top,width,top+width*.42,width*.39,roof)
+    longest.box(2.44,top+.18,.52,width*.41,-width*.31,.55,0xa28d74,true)
+    longest.box(2.44,top+width*.41+.18,.65,.12,-width*.31+.06,.68,0x786656,true)
+  }
+  for(const f of sides){
+    const w=f.length
+    f.panel(w/2,bottom,w,top-bottom,0,wall,b.stucco,2.42,.42)
+    f.box(w/2,top-.27,w+.74,.31,.42,.5,roof)
+    if(detailed)for(let i=0;i<16;i++){
+      const u=top-.21*i-.17
+      f.box(w/2,u-.122,w+.43,.184,.083,.18,pick([wall,0x967e62,0x80674c],id+i))
+    }
+    if(f===longest){
+      f.box(w*.5,y-.14,1.72,2.45,.142,.24,0x553f30)
+      f.pane(w*.5,y,1.31,2.21,.17,13,0xd5b091)
+      for(const side of [-1,1])f.box(w*.5+side*1.1,y-.58,.18,2.92,1.33,.18,0x765a42,true)
+      f.box(w*.5,y+2.27,2.85,.19,1.71,1.78,0x624635)
+      f.box(w*.5,y-.62,2.92,.64,1.49,1.55,0x928074)
+    }
+    if(w>4.1)for(const s of [-1,1]){
+      const x=w/2+s*w*.291
+      f.box(x,y+.85,1.05,1.11,.154,.22,0xd3b48a)
+      f.pane(x,y+.946,.84,.91,.169,0,0x846d5d)
+      for(const edge of [-1,1])f.box(x+edge*.742,y+.88,.39,1.14,.137,.12,0x543e2e)
+    }
+  }
+}
+export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2):T.Group {
+  const group=new T.Group()
+  const b=batches()
+  for(const building of buildings){
+    const {id,p,type,number}=building
+    if(p.length<3||delegated.has(id))continue
+    // Both silhouettes replace the generic apartment shell at every distance.
+    if(id===circusId){circus(b,p,elevation,lod);continue}
+    if(id===festivalId){festival(b,p,elevation,lod);continue}
+    const tower=avenueTower(building)
+    if(tower){
+      twin(tower,b,elevation,lod)
+      if(tower.number==='214')continue
+    }
+    if(id===163559970)spire(b,elevation(-252,-697),lod)
+    const profile=profiles.get(id)
+    const home=id===HOME
+    const small=!profile&&depots.has(type)
+    const brick=id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||hash(id+56)>.77)
+    const levels=profile?.[0]??building.levels??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+    const rise=profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
+    const tint=profile?.[2]??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):pick(brick?masonry:plaster,id))
+    const roof=pick(roofs,id+61)
+    const heights=p.map(([x,z])=>elevation(x,z))
+    const y=heights.reduce((a,b)=>a+b,0)/heights.length
+    const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
+    const mat=home?b.paint:brick?b.brick:b.stucco
+    const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
+    // The museum compound has timber kurins and workshops which only carry building=yes.
+    if((id>=426020119&&id<=426020139)||id===1087072857){
+      cabin(b,ring,y,bottom,id,lod===0)
+      continue
+    }
+    cap(b,ring,top,roof)
+    if(home||building.roof||!small&&levels<5)roofline(b,building,ring,top,roof)
+    if(profile)landmark(id,b,p,y,top)
+    for(let edge=0;edge<ring.length;edge++){
+      // 171A shares the first section of the long avenue block. Trim the
+      // generated wing at the tower so windows never overlap the upper tiers.
+      const start=ring[edge]
+      if(tower&&(start===p[1]||start===p[2]||start===p[3]))continue
+      const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
+      if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
+      const f=new Face(a,end,b),w=f.length
+      const faces=lod===0||home
+      const college=id===5674898||id===5674899
+      const h=home?.86:college?1.29:.65
+      // The courtyard foundation supplies both layers. Do not double the
+      // skin at a two-millimetre offset on grazing and distant views.
+      const section=id===680080215?theatreSection(building,p.indexOf(a),elevation):undefined
+      const insideHome=home&&w>15&&f.v>.6
+      if(!insideHome&&!section)f.panel(w/2,y+h,w,top-y-h,0,tint,mat,home?5.8:brick?2.56:3.64,.67)
+      if(!insideHome&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:pick(shades,id+69),home?b.basement:mat,3,.33)
+      if(faces&&!section){
+        f.box(w/2,top-.17,w+.12,.21,.32,.38,roof)
+        if(!insideHome)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
+        if(levels<=5) f.box(w/2,top-.37,w,.19,.19,.22,home?0x9b765d:0xd8cdbb)
+      }
+      // Custom jambs and panes already occupy these survey edges. Generated
+      // apartment windows and AC units would poke through the public facade.
+      if(profile&&civicFront(id,ring===p?edge:p.indexOf(end)))continue
+      if(home){homeFace(f,y,rise,elevation);continue}
+      if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
+      if(w<3.1)continue
+      const shops=faces?shopfronts.get(building)?.get(a):undefined
+      if(shops)for(const [i,shop] of shops.entries()){
+        storefront(f,shop,elevation(f.x+f.u*shop.center,f.z+f.v*shop.center),Math.abs(id+edge*643)+i)
+      }
+      if(section){theatre(f,section,shops??[],lod,elevation);continue}
+      if((id===87150230||id===91461846)&&squareWing(id,p.indexOf(a),f,y,rise,top,shops??[],lod))continue
+      if(quarter(id,f,y,rise,lod,shops,elevation))continue
+      if(small)continue
+      const col=Math.floor(w/(type==='school'?2.7:levels>5?3.17:3.44))
+      if(!col)continue
+      const bay=w/col, seed=Math.abs(id+edge*643)
+      const ornate=levels<6&&rise>=3.4&&w>12&&!profile
+      const school=id===47497166||id===475839945
+      if(faces&&cornices.has(id))classical(f,y,rise,top,shops)
+      if(faces&&(school||college)&&w>9){
+        f.box(w/2,top-.35,w,.18,.4,.45,0xe7e1d4)
+        f.box(w/2,y+rise+.19,w,.09,.145,.17,0xece4d8)
+        if(id===475839945)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
+      }
+      const entrances=(building.entrances??[]).flatMap(([x,z])=>{
+        const u=(x-f.x)*f.u+(z-f.z)*f.v
+        return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
+      })
+      if(faces&&number&&w>=9&&edge%2===0){
+        const width=Math.min(1.6,.245*number.length+.19)
+        const side=[.87,w-.87].find(side=>!shops?.some(s=>Math.abs(side-s.center)<(width+s.width)*.5+.21))
+        if(side!==undefined){
+          f.box(side,y+2.44,width+.04,.444,.164,.167,0xf7f7e9)
+          f.panel(side,y+2.454,width,.416,.168,0x214264)
+          f.text(number,side,y+2.459,.402,.176)
+        }
+      }
+      if(ornate&&faces) {
+        f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
+        f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
+      }
+      for(let i=0;i<col;i++){
+        const x=(i+.5)*bay
+        const door=building.entrances?.length?entrances.some(a=>Math.abs(x-a)<=bay*.5):col>=5&&i%7===2&&edge%2===0&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)
+        const hasBalcony=col>3&&type!=='school'&&!profile&&i%4===1&&!door
+        if(faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
+        for(let j=0;j<levels;j++){
+          const floor=y+j*rise
+          const idx=seed+i*713+j*89
+          if(j===0&&shops?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
+          if(door&&j===0&&faces){
+            const u=entrances.find(a=>Math.abs(x-a)<=bay*.5)??x
+            entry(f,u,elevation(f.x+f.u*u,f.z+f.v*u),1.6,idx)
+            continue
+          }
+          if(id===47497166&&edge===0&&Math.abs(x-w*.44)<1.81&&j===0)continue
+          const width=Math.min(bay*.7,school?2.44:ornate||profile?1.86:1.57)
+          const wh=rise*.51
+          const sill=floor+rise*(college?.423:.33)
+          if(id===156580012&&edge===5)continue
+          if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
+          // At the opposite end of the embankment, wall/window separation
+          // falls below depth precision. Give distant panes a dark reveal.
+          if(lod===2&&a[0]>2060&&a[0]<3640&&a[1]>1200&&a[1]<2350){
+            f.panel(x,sill,width,wh,.52,idx%3?0x434d54:0x777467)
+            continue
+          }
+          opening(f,x,sill,width,wh,school?1+3*(idx%4):idx,faces&&!!profile)
+          if(faces&&college&&w>=11&&i%2===0&&!(id===5674898&&edge===1)){
+            f.box(x-bay*.48,floor+1.28,.35,j===2?rise-.77:rise,.28,.31,0xf6e5c6)
+            if(j===0)f.pane(x,y-.03,width*.86,.82,.098,0,0x7c6765)
+          }
+          if(faces&&id===47497166&&j===0){
+            for(let k=-5;k<=5;k++)f.box(x+k*width*.087,sill,.021,wh,.154,.023,0xf4efea)
+          }
+          if(hasBalcony&&j&&lod<2){
+            const glass=hash(idx+79)>.58
+            if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
+            else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))
+          } else if(faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college)condenser(f,x-1.31,floor+1.4)
+        }
+      }
+    }
+  }
+  for(const batch of Object.values(b)) batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass)
+  return group
+}

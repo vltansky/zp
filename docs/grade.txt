@@ -1,0 +1,7 @@
+0 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1434189,47.8347414,35.1464937,47.8368101&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+160 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1451386,47.8338851,35.1482135,47.8359539&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+320 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1468584,47.8330289,35.1499333,47.8350976&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+480 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1485782,47.8321726,35.1516531,47.8342413&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+640 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.150298,47.8313163,35.1533729,47.8333851&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+800 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1520178,47.8304601,35.1550926,47.8325288&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image
+960 https://mbk.datamzp.gov.ua/server/rest/services/Topo/M2000wgs84/MapServer/export?bbox=35.1537376,47.8296038,35.1568124,47.8316725&bboxSR=4326&imageSR=3857&size=1600,1600&format=png&f=image

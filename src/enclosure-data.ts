@@ -1,0 +1,27 @@
+import type {Point} from './types.ts'
+
+// Street-facing traces from © OpenStreetMap contributors, ODbL 1.0.
+// Only the alignments and bin locations are mapped. Gaps, colours, heights,
+// bin shapes and metalwork are estimates. See data/SOURCES.md for the extract.
+interface Frontage {way:number; p:Point[]; paint:number; height:number}
+export const frontages:Frontage[]=[
+  {way:138219149,paint:0x355e56,height:1.62,p:[
+    [-36.64,-49.04],[8.79,-106.21]
+  ]},
+  {way:138219149,paint:0x355e56,height:1.62,p:[
+    [11.92,-110.11],[40.29,-145.15],[119.24,-78.62],[43.47,14.89],[7.17,-14.38]
+  ]},
+  {way:138219149,paint:0x355e56,height:1.62,p:[
+    [3.26,-17.5],[-36.64,-49.04]
+  ]},
+  {way:1451573416,paint:0x425964,height:1.46,p:[
+    [117.72,-247.73],[71.61,-190.24],[20.09,-231.53],[23.4,-237.1]
+  ]},
+  {way:1451573417,paint:0x425964,height:1.46,p:[
+    [28.42,-243.79],[53.32,-276.98]
+  ]}
+]
+export const bins:[node:number,point:Point,kind:'basket'|'container'][]=[
+  [1515188573,[17.94,-109.87],'container'],
+  [13313067047,[24.47,-233.4],'basket']
+]

@@ -1,0 +1,86 @@
+import {World,clamp,distance} from './geography.ts'
+import type {Place,Point} from './types.ts'
+export class Player {
+  x=0;z=0;y=0;yaw=0;pitch=0;speed=0;vertical=0;steer=0;side=0;drive=false;stride=0;view=0
+  world:World
+  obstacle:(x:number,z:number,r:number)=>boolean=()=>false
+  constructor(w:World){this.world=w}
+  free(x:number,z:number,driving=this.drive,yaw=this.yaw){
+    const r=driving?.93:.32
+    for(const off of (driving?[0,1.17,-1.17]:[0])){
+      const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
+      if(this.world.wall(px,pz,r)||this.obstacle(px,pz,r)||this.world.wet(px,pz))return false
+    }
+    return true
+  }
+  place(p:Place) {
+    this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
+    this.x=p.p[0];this.z=p.p[1]
+    this.yaw=Math.atan2(p.target[0]-this.x,this.z-p.target[1])
+    this.pitch=p.id==='college'?.184:p.id==='island'?.22:p.id==='bulvar'?.10:p.id==='station'?.15:p.id==='home'?.218:p.id==='damba'?-.016:p.id==='balka'?-.05:.07
+    if(!this.free(this.x,this.z)){
+      for(let i=1;i<=1800;i++){
+        const x=this.x+.65*Math.sqrt(i)*Math.sin(2.4*i),z=this.z+.65*Math.sqrt(i)*Math.cos(2.4*i)
+        if(this.free(x,z)){this.x=x;this.z=z;break}
+      }
+    }
+    this.y=this.world.ground(this.x,this.z)
+  }
+  toggle() {
+    this.view=0;this.speed=this.steer=this.side=this.vertical=0
+    if(this.drive){
+      this.drive=false
+      for(const n of [1.45,-1.45,0]){
+        const x=this.x+n*Math.cos(this.yaw),z=this.z+n*Math.sin(this.yaw)
+        if(this.free(x,z)){this.x=x;this.z=z;break}
+      }
+    }else{
+      const loc:Point=[this.x,this.z]
+      const {edge,d,q}=this.world.street(...loc,false,true)
+      let a=this.yaw
+      if(edge&&d<edge.r.w/2+4){
+        a=Math.atan2(edge.b[0]-edge.a[0],edge.a[1]-edge.b[1])
+        if(!edge.r.oneway&&Math.cos(this.yaw-a)<0)a+=Math.PI
+      }
+      const candidates:Point[]=edge&&distance(q,loc)<edge.r.w/2+4?[[q[0]+Math.cos(a)*edge.r.w*.19,q[1]+Math.sin(a)*edge.r.w*.19],q,loc]:[loc]
+      const p=candidates.find(([x,z])=>this.free(x,z,true,a))
+      if(!p)return false
+      this.x=p[0];this.z=p[1];this.yaw=a;this.drive=true
+    }
+    this.y=this.world.ground(this.x,this.z,this.y);this.pitch=-.035
+    return true
+  }
+  tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
+    const w=this.world
+    if(this.drive){
+      const {edge,d}=w.street(this.x,this.z,false,true)
+      const paved=edge&&d<=edge.r.w*.5+.4
+      const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y)-this.y
+      const engine=f*this.speed<0?8:f<0?3.2:4.9
+      const friction=brake?13:(paved?.48:2.4)+this.speed**2*(paved?.004:.032)
+      this.speed+=dt*(f*engine-clamp(grade,-.3,.3)*8)
+      this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*friction*(wet?.84:1))
+      this.speed=clamp(this.speed,-7,32)
+      this.steer+=(s*(.57/(1+.009*this.speed**2))-this.steer)*(1-Math.exp(-dt*6))
+      const a=this.yaw+this.speed*Math.tan(this.steer)*dt/2.56
+      if(this.free(this.x,this.z,true,a))this.yaw=a
+    }else{
+      const factor=(fast?4.6:1.86)/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
+      this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
+      this.stride+=dt*Math.hypot(this.speed,this.side)*4.35
+      if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
+    }
+    const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
+    const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
+    if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
+      this.x+=dx;this.z+=dz
+    }else if(this.drive)this.speed=0
+    else if(dx||dz){
+      if(this.free(this.x+dx,this.z))this.x+=dx
+      else if(this.free(this.x,this.z+dz))this.z+=dz
+    }
+    const floor=w.ground(this.x,this.z,this.y)
+    this.vertical-=dt*9.81;this.y+=this.vertical*dt
+    if(this.y<floor||this.drive){this.vertical=0;this.y=floor}
+  }
+}

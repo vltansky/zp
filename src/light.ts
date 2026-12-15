@@ -1,0 +1,97 @@
+import {vista} from './damba.ts'
+import {aprilHaze} from './aprilPlan.ts'
+import {setWindowLight} from "./buildings.ts"
+import * as T from 'three'
+import sky from '../assets/sky.webp'
+import {damp,time} from './surface.ts'
+import {clamp} from './geography.ts'
+const baseHaze=[.0051,.00337,.00255]
+export class Atmosphere {
+  sky=new T.TextureLoader().load(sky)
+  sun=new T.DirectionalLight()
+  ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)
+  scene:T.Scene
+  drops:T.LineSegments
+  hour=8.5
+  weather='Clear'
+  quality=1
+  dir=new T.Vector3()
+  light=1
+  headlights=new T.SpotLight(0xffefdb,0,57,.50,.68,1.65)
+  lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
+  constructor(scene:T.Scene){
+    this.scene=scene
+    this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
+    scene.background=this.sky;scene.environment=this.sky
+    scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
+    const shadow=this.sun.shadow
+    shadow.mapSize.set(2048,2048)
+    Object.assign(shadow.camera,{left:-49,right:49,bottom:-49,top:49,near:5,far:235})
+    shadow.camera.updateProjectionMatrix()
+    shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
+    const vertices=[]
+    for(let j=0;j<2200;j++){
+      const x=Math.random()*36-18,y=Math.random()*25,z=Math.random()*36-18
+      vertices.push(x,y,z,x-.075,y+.43,z)
+    }
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    this.drops=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xcbe7f5,transparent:true,opacity:.45,depthWrite:false}))
+    scene.add(this.drops)
+    this.set()
+  }
+  set(){
+    const {scene,sun,hour,weather,quality}=this
+    const wet=weather==='Rain',cloud=weather!=='Clear'
+    damp.value=wet?1:0
+    const a=(hour-5.35)*Math.PI/14.55,altitude=Math.sin(a)
+    this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
+    const day=this.light=clamp(altitude*3,0,1)
+    setWindowLight(day)
+    const warm=new T.Color(0xffaf64).lerp(new T.Color(0xfff0d5),clamp(altitude*1.48,0,1))
+    sun.color.copy(warm)
+    sun.intensity=(cloud?.63:2.68)*day
+    sun.castShadow=quality>0&&day>.01
+    this.ambient.intensity=(.42+day*(cloud?2.11:1.36))*(wet?.78:1)
+    this.ambient.color.set(cloud?0xc5d3e4:0xd6e4ff)
+    scene.environmentIntensity=.05+day*(wet?.34:.28)
+    scene.backgroundIntensity=.064+day*(cloud?.68:1.06)
+    scene.backgroundBlurriness=cloud?.32:0
+    scene.backgroundRotation.y=a-1.38
+    const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xe4ebef),day)
+    scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
+    this.drops.visible=wet
+  }
+  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[]){
+    if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
+      this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))
+    }
+    this.headlights.intensity=drive?(1-this.light)*118+6*damp.value:0
+    if(this.headlights.intensity){
+      this.headlights.position.set(p.x+Math.sin(yaw)*2,p.y-.48,p.z-Math.cos(yaw)*2)
+      this.headlights.target.position.set(p.x+Math.sin(yaw)*12,p.y-1.35+tilt*12,p.z-Math.cos(yaw)*12)
+    }
+    // Keep the light count stable. Recompiling all materials every time a new
+    // block streams in would otherwise cause a hitch on night drives.
+    if(this.light<1)lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
+    for(let i=0;i<this.lights.length;i++){
+      const lamp=this.lights[i]
+      lamp.intensity=lamps[i]?(1-this.light)*88:0
+      if(lamp.intensity)lamp.position.copy(lamps[i])
+    }
+    time.value=t
+    const target=this.sun.target.position
+    // Snap shadow coverage to a fixed grid instead of crawling across the façade.
+    target.set(Math.round(p.x/6)*6,Math.round(p.y/3)*3,Math.round(p.z/6)*6)
+    this.sun.position.copy(target).addScaledVector(this.dir,115)
+    if(this.drops.visible){
+      this.drops.position.set(p.x,p.y-8,p.z)
+      const attr=this.drops.geometry.attributes.position
+      for(let i=0;i<attr.count;i+=2){
+        const y=(i*35.473+25000-t*13)%25
+        attr.setY(i,y);attr.setY(i+1,y+.43)
+      }
+      attr.needsUpdate=true
+    }
+  }
+}

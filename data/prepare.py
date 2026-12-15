@@ -1,0 +1,423 @@
+"""Build the local world. Usage: python prepare.py region.osm.pbf dem.tif"""
+
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import osmium as osm
+import shapely as sh
+import tifffile
+from scipy import ndimage as nd
+
+EAST, SOUTH = 74800, 111180
+BOUNDS = [-4114, -3336, 7331, 7227]
+REGION = sh.box(*BOUNDS)
+FOCUS = [
+    (
+        "home",
+        "Правды, 6",
+        "вул. Леоніда Жаботинського, 6",
+        (36, -166.5),
+        (10, -156),
+        138150860,
+        "The three-storey footprint is mapped. Window arrangements and finishes are reconstructed.",
+    ),
+    (
+        "alef",
+        "Школа Алеф",
+        "б-р Марії Примаченко, 14",
+        (964, 1031),
+        (947, 1017),
+        47497166,
+        "Historic ORT-Alef campus on former Mayakovskoho Avenue. The address matches but the map classifies this block as residential.",
+    ),
+    (
+        "zieit",
+        "ЗИЭИТ",
+        "вул. Кияшка, 16-Б",
+        (-3150, -2452),
+        (-3180, -2441),
+        475839945,
+        "The street address and campus boundary agree. The facade and portico are based on institute photographs. Their dimensions are estimates.",
+    ),
+    (
+        "damba",
+        "Дамба",
+        "Вознесенівський узвіз",
+        (3227, 2024),
+        (2992, 1853),
+        23549668,
+        "The central avenue descends across the Kapustianka ravine. The road alignment is mapped and the gradient is approximate.",
+    ),
+    (
+        "april",
+        "Улица 12 Апреля",
+        "вул. Героїв Крут",
+        (80, -472),
+        (-249, -691),
+        36577543,
+        "This is the former 12 Kvitnia street near the avenue. Street furniture and finishes are approximate.",
+    ),
+    (
+        "bulvar",
+        "Бульвар Шевченко",
+        "бульвар Шевченка",
+        (466, -101),
+        (474.32, -111.44),
+        36771914,
+        "The clock at the head of the boulevard is mapped. Decorative elements are reconstructed.",
+    ),
+    (
+        "balka",
+        "Балка",
+        "Алюмінієва балка",
+        (371, 934),
+        (376, 923),
+        869157111,
+        "A tentative match south of the Alley of Glory. The paths and woodland boundary are mapped.",
+    ),
+    (
+        "college",
+        "Электротехнический колледж",
+        "просп. Соборний, 194",
+        (950, 213),
+        (969, 189),
+        5674898,
+        "The two wings are mapped separately as three and two storeys. The entrance is reconstructed.",
+    ),
+    (
+        "station",
+        "Запорожье I",
+        "Привокзальна площа",
+        (5746, 6098),
+        (5784, 6098),
+        156580012,
+        "Zaporizhzhia I is the main railway station. The station outline is mapped.",
+    ),
+    (
+        "island",
+        "Хортица",
+        "Запорозька Січ",
+        (-2620, -790),
+        (-2621, -816),
+        426011451,
+        "Inside the historical complex on Khortytsia. Mapped building outlines with estimated roof geometry.",
+    ),
+    ('circus', 'Запорізький цирк', 'вул. Рекордна, 41', (1842, 491), (1880.47, 444.95), 112599984, 'Check the dome, glazed foyer, entrance canopy and steps.'),
+    ('festival', 'Площа Фестивальна', 'Соборний проспект, 164', (2224, 1222), (2261.7, 1175.32), 2852676, 'Check the tower slab, low wings and plaza frontage.'),
+]
+WIDTH = dict(
+    motorway=8,
+    trunk=10,
+    primary=11,
+    secondary=8,
+    tertiary=7,
+    residential=5.8,
+    unclassified=5.8,
+    service=3.8,
+    living_street=4,
+    track=3,
+    road=5,
+    pedestrian=4,
+    footway=1.8,
+    path=1.35,
+    steps=2,
+    cycleway=2,
+    tram=2.65,
+    rail=2.9,
+)
+PLACES = [dict(zip(("id", "name", "current", "p", "target", "way", "note"), p)) for p in FOCUS]
+BUILDING_IDS = {
+    138150860: "apartments",
+    47497166: "school",
+    475839945: "university",
+    5674898: "college",
+    5674899: "college",
+    156580012: "train_station",
+    426011451: "temple",
+}
+
+
+def xy(n):
+    return round((n.lon - 35.11) * EAST, 2), round((47.85 - n.lat) * SOUTH, 2)
+
+
+def optional(**kwargs):
+    return {k: v for k, v in kwargs.items() if v}
+
+
+def numeric(value):
+    if value:
+        match = re.fullmatch(r"([0-9]+(?:[.,][0-9]+)?)\s*(?:m|м)?", value.strip())
+        if match:
+            return float(match[1].replace(",", "."))
+
+
+def terrain(path):
+    # PixelIsPoint at the tiepoint. A small opening suppresses roof returns in the
+    # surface model. Preserve the broad elevation changes rather than fitting each roof.
+    with tifffile.TiffFile(path) as tif:
+        meta = tif.geotiff_metadata
+        _, _, _, lon, lat, _ = meta["ModelTiepoint"]
+        sx, sy, _ = meta["ModelPixelScale"]
+        raw = tif.asarray()
+    x, z = -4200, -3420
+    step = 25
+    row, col = np.mgrid[z:7350:step, x:7450:step]
+    i = (lat - 47.85 + row / SOUTH) / sy
+    j = (35.11 + col / EAST - lon) / sx
+    assert min(i.min(), j.min()) >= 0 and i.max() < raw.shape[0] and j.max() < raw.shape[1]
+    h = nd.map_coordinates(raw, [i, j], order=1)
+    h = nd.grey_closing(nd.grey_opening(h, size=(3, 3)), size=(3, 3))
+    h = nd.gaussian_filter(h, 1.16)
+    # The raw surface model includes treetops and roofs at these small plazas.
+    # Feather a level foundation into the slopes so the basins sit on the ground.
+    for px, pz in [(376, 923), (474.32, -111.44), (-2621, -815.65)]:
+        y = nd.map_coordinates(h, [[(pz - z) / step], [(px - x) / step]], order=1)[0]
+        weight = np.clip((58 - np.hypot(col - px, row - pz)) / 31, 0, 1)
+        h += weight * (y - h)
+    return dict(
+        x=x, z=z, step=step, nx=h.shape[1], nz=h.shape[0], h=(np.rint(h.ravel().astype(float) * 10) / 10).tolist()
+    )
+
+
+def area_type(t):
+    n, lu, a, leisure = t.get("natural"), t.get("landuse"), t.get("amenity"), t.get("leisure")
+    if n == "water" or lu in ("reservoir", "basin") or t.get("waterway") == "riverbank":
+        return "water"
+    if n == "wood" or lu == "forest":
+        return "wood"
+    if leisure in ("park", "garden", "nature_reserve"):
+        return "park"
+    if n in ("grassland", "scrub", "heath") or lu in ("grass", "meadow", "village_green", "recreation_ground"):
+        return "grass"
+    if n in ("sand", "beach"):
+        return "sand"
+    if leisure in ("pitch", "playground"):
+        return "pitch"
+    if a == "parking" and t.get("parking") not in ("underground", "multi-storey"):
+        return "parking"
+    if t.get("highway") == "pedestrian" and t.get("area") == "yes" or t.get("place") == "square":
+        return "pedestrian"
+
+
+def points(ring):
+    return [[round(x, 2), round(z, 2)] for x, z in ring.coords[:-1]]
+
+
+def clipped(poly, tolerance):
+    if not REGION.intersects(poly):
+        return
+    if not poly.is_valid:
+        poly = sh.make_valid(poly)
+    if not REGION.contains(poly):
+        poly = poly.intersection(REGION)
+    for g in sh.get_parts(poly):
+        if g.geom_type == "Polygon" and g.area > 2:
+            yield sh.orient_polygons(g.simplify(tolerance))
+
+
+def item_type(t):
+    if t.get("natural") == "tree":
+        return "tree"
+    if t.get("highway") in ("bus_stop", "crossing", "street_lamp"):
+        return t.get("highway")
+    if t.get("amenity") in ("bench", "fountain", "clock"):
+        return t.get("amenity")
+    if t.get("historic") in ("monument", "memorial"):
+        return "monument"
+    if t.get("name") == "Годинник закоханих":
+        return "clock"
+    if t.get("name") and (
+        t.get("shop") or t.get("amenity") in ("cafe", "pharmacy", "restaurant", "fast_food", "bank")
+    ):
+        return "shop"
+
+
+def add_road(roads, o, t, kind, coords):
+    line = sh.LineString(coords)
+    if not REGION.intersects(line):
+        return
+    one = t.get("oneway") in ("yes", "-1", "1") or t.get("junction") == "roundabout"
+    lanes = numeric(t.get("lanes"))
+    width = numeric(t.get("width"))
+    if not width:
+        width = WIDTH.get(kind, 4.5)
+        if lanes:
+            width = max(3.3, lanes * 3.35)
+        elif one and t.get("name") in ("Соборний проспект", "Вознесенівський узвіз"):
+            width = 10.05
+        elif one and kind in ("primary", "secondary", "tertiary", "trunk"):
+            width = 7
+    if t.get("service") == "driveway":
+        width = min(3.2, width)
+    extra = optional(
+        name=t.get("name"), lanes=lanes, surface=t.get("surface"), oneway=one, bridge=t.get("bridge", "no") != "no"
+    )
+    if not REGION.covers(line):
+        line = line.intersection(REGION)
+    for part in sh.get_parts(line):
+        if part.geom_type != "LineString" or part.length < 0.3:
+            continue
+        p = [[round(x, 2), round(z, 2)] for x, z in part.simplify(0.18).coords]
+        if t.get("oneway") == "-1":
+            p.reverse()
+        roads.append(dict(id=o.id, p=p, type=kind, w=round(min(width, 40), 2), **extra))
+
+
+def process(path):
+    roads, items, buildings, areas = [], [], [], []
+    doors, outer, inners, banks, islands = set(), set(), set(), [], []
+    for r in osm.FileProcessor(path, osm.osm.RELATION):
+        if r.id == 21217234:
+            outer = {m.ref for m in r.members if m.role == "outer"}
+            inners = {m.ref for m in r.members if m.role == "inner"}
+    # The water relation uses untagged member ways. Process them before tag filtering.
+    for o in (
+        osm.FileProcessor(path)
+        .with_locations()
+        .with_filter(osm.filter.EntityFilter(osm.osm.WAY))
+        .with_filter(osm.filter.IdFilter(outer | inners | {109161124}))
+    ):
+        ps = [xy(n) for n in o.nodes if n.location.valid()]
+        if o.id == 109161124:
+            areas.append(dict(type="palisade", p=points(sh.orient_polygons(sh.Polygon(ps)).exterior)))
+        elif len(ps) > 1:
+            (banks if o.id in outer else islands).append(sh.LineString(ps))
+
+    def area(poly, kind):
+        for g in clipped(poly, 0.45 if kind == "water" else 0.25):
+            holes = [points(r) for r in g.interiors]
+            areas.append(dict(type=kind, p=points(g.exterior), **optional(holes=holes)))
+
+    # libosmium joins split ways and preserves interior rings before the scene is cropped.
+    source = (
+        osm.FileProcessor(path)
+        .with_areas()
+        .with_filter(
+            osm.filter.KeyFilter(
+                "highway",
+                "railway",
+                "natural",
+                "entrance",
+                "amenity",
+                "landuse",
+                "leisure",
+                "building",
+                "building:part",
+                "historic",
+                "shop",
+                "name",
+                "waterway",
+                "place",
+                "water",
+            )
+        )
+    )
+    for o in source:
+        if o.is_node():
+            x, z = xy(o)
+            if not (BOUNDS[0] < x < BOUNDS[2] and BOUNDS[1] < z < BOUNDS[3]):
+                continue
+            t = o.tags
+            if t.get("entrance") and t["entrance"] != "no":
+                doors.add(o.id)
+            k = item_type(t)
+            if k:
+                items.append(dict(type=k, p=(x, z), **optional(name=t.get("name"))))
+        elif o.is_way():
+            t = o.tags
+            k = t.get("railway") if t.get("railway") in ("tram", "rail") else t.get("highway", "")
+            if (k not in WIDTH and not k.endswith("_link")) or t.get("area") == "yes" or t.get("tunnel") == "yes":
+                continue
+            if len(o.nodes) < 2 or not o.nodes[0].location.valid():
+                continue
+            x, z = xy(o.nodes[0])
+            if not (-7600 < x < 10200 and -6500 < z < 10300):
+                continue
+            coords = [xy(n) for n in o.nodes if n.location.valid()]
+            if len(coords) >= 2:
+                add_road(roads, o, t, k, coords)
+        elif o.is_area():
+            t = o.tags
+            oid = o.orig_id()
+            b = BUILDING_IDS.get(oid, t.get("building"))
+            k = area_type(t)
+            if not b and not k and t.get("amenity") != "fountain":
+                continue
+            for ring in o.outer_rings():
+                if len(ring) < 4 or not ring[0].location.valid():
+                    continue
+                x, z = xy(ring[0])
+                if b and not (-4500 < x < 7800 and -3800 < z < 7700):
+                    continue
+                poly = sh.Polygon([xy(n) for n in ring], [[xy(n) for n in h] for h in o.inner_rings(ring)])
+                if b and b not in ("no", "roof", "construction", "ruins", "greenhouse"):
+                    for g in clipped(poly, 0.075):
+                        attrs = optional(
+                            number=t.get("addr:housenumber"),
+                            levels=numeric(t.get("building:levels")),
+                            height=numeric(t.get("height")),
+                            name=t.get("name"),
+                            roof=t.get("roof:shape"),
+                            material=t.get("building:material"),
+                            colour=t.get("building:colour"),
+                            shop=t.get("shop"),
+                            entrances=[xy(n) for n in ring if n.ref in doors],
+                        )
+                        buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
+                elif k:
+                    area(poly, k)
+                elif t.get("amenity") == "fountain" and REGION.contains(poly.centroid):
+                    items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]]))
+    # The oblast extract clips the reservoir in the far north. Close its outer
+    # ring only if the missing segment lies entirely beyond the render bounds.
+    for line in sh.get_parts(sh.line_merge(sh.MultiLineString(banks))):
+        if not line.intersects(REGION):
+            continue
+        if not line.is_ring:
+            assert max(line.coords[0][1], line.coords[-1][1]) < BOUNDS[1], line.bounds
+        poly = sh.Polygon(line.coords)
+        for loop in sh.get_parts(sh.line_merge(sh.MultiLineString(islands))):
+            if loop.is_ring and loop.intersects(REGION):
+                poly = poly.difference(sh.Polygon(loop.coords))
+        area(poly, "water")
+    lines = [
+        sh.LineString(r["p"])
+        for r in roads
+        if r["type"] not in ("path", "footway", "rail", "tram", "steps", "cycleway", "pedestrian")
+    ]
+    tree = sh.STRtree(lines)
+    for item in items:
+        if item["type"] == "crossing":
+            p = sh.Point(item["p"])
+            if lines:
+                line = lines[tree.nearest(p)]
+                d = line.project(p)
+                a, b = line.interpolate(max(0, d - 1)), line.interpolate(d + 1)
+                item["angle"] = round(float(np.arctan2(b.y - a.y, b.x - a.x)), 4)
+    print(Counter(i["type"] for i in items), Counter(a["type"] for a in areas))
+    return dict(roads=roads, items=items, buildings=buildings, areas=areas, places=PLACES, bounds=BOUNDS)
+
+
+if __name__ == "__main__":
+    city = process(sys.argv[1])
+    city["terrain"] = terrain(sys.argv[2])
+    solids = [sh.Polygon(b["p"]) for b in city["buildings"]]
+    lakes = [sh.Polygon(a["p"], a.get("holes")) for a in city["areas"] if a["type"] == "water"]
+    assert all(g.is_valid and g.exterior.is_ccw for g in solids + lakes)
+    assert any(w.contains(sh.Point(-1030, -2970)) for w in lakes), "upper river missing"
+    tree = sh.STRtree(solids + lakes)
+    for p in PLACES:
+        point = sh.Point(p["p"])
+        assert not len(tree.query(point, predicate="dwithin", distance=1.3)), p["name"]
+    print({k: len(v) for k, v in city.items()})
+    for p in PLACES:
+        for b in city["buildings"]:
+            if b["id"] == p["way"]:
+                print(p["name"], b["id"], b["type"], b.get("levels"))
+    out = Path(__file__).with_name("city.json")
+    out.write_text(json.dumps(city, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")

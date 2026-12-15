@@ -1,0 +1,148 @@
+import {arborDepth,arborPosts} from './courtPlan.ts'
+import type {Building, Elevation} from './types.ts'
+
+export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number}
+export const stairs=new Map<number,Staircase>([
+  [47497166,{edge:4,center:.44,width:4.2,landing:1.56,count:9,rise:.31}],
+  [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
+  [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
+  [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}]
+])
+export const tread=.34,riser=.15
+// The barber occupies the first of ten bays. Keep the threshold attached
+// to this sloping frontage even if the footprint is adjusted.
+export function barberLanding(length:number):Staircase{
+  return {edge:0,center:(.73+(length-1.46)/20)/length,width:2.54,landing:1.01,count:1,rise:.31}
+}
+// Both porches occupy the closing edge. The terrain drops nearly two metres
+// along this wall, so geometry and collision must share distinct landing heights.
+export function lyceumSteps(width:number):Staircase[]{
+  return [
+    {edge:7,center:4.3/width,width:3.68,landing:2.38,count:3,rise:1.52},
+    {edge:7,center:1-4.3/width,width:3.22,landing:.81,count:8,rise:.38}
+  ]
+}
+// TV5 at 03:37 places the dark door after two bays. At 00:36–41 four
+// barred windows separate the two long-wing portals. Their absolute
+// offsets are a fit to the footprint, shared with collision and path masks.
+export function porches(edge:number,length:number):Staircase[]{
+  const n=Math.round(length/3.36)
+  return (edge===1?[2]:[1,6]).map(i=>({
+    edge,center:(.475+(i+.5)*(length-.95)/n)/length,width:1.64,landing:.54,count:0,rise:.018
+  }))
+}
+type Rect=[lateral:number,outward:number,width:number,depth:number]
+
+class Approach {
+  buildingId:number
+  x:number;z:number;u:number;v:number
+  floor:number
+  solids:Rect[]=[]
+  steps?:Staircase
+  constructor(b:Building,edge:number,height:Elevation,door?:Staircase){
+    this.buildingId=b.id
+    const [x,z]=b.p[(edge+1)%b.p.length],[bx,bz]=b.p[edge]
+    const w=Math.hypot(bx-x,bz-z),s=door??stairs.get(b.id)
+    this.steps=s&&edge===s.edge?s:undefined
+    this.u=(bx-x)/w;this.v=(bz-z)/w
+    this.x=x+(bx-x)*(this.steps?.center??.5)
+    this.z=z+(bz-z)*(this.steps?.center??.5)
+    this.floor=b.p.reduce((h,p)=>h+height(...p),0)/b.p.length+(this.steps?.rise??0)
+    const add=(...r:Rect)=>this.solids.push(r)
+    if(b.id===164372316)add(0,.133,2.3,.266)
+    if(b.id===138150860&&door){
+      this.floor=height(this.x,this.z)+door.rise
+      // Locate each post relative to this door so it remains solid across tile boundaries.
+      if(edge===1)for(const u of arborPosts)add(u-door.center*w,arborDepth,.073,.073)
+      add(0,.056,1.46,.112)
+      for(const k of [-1,1])add(1.088*k,.084,.733,.168)
+    }
+    if(b.id===118587605&&door&&door.center<.5){
+      for(const k of [-1,1])add(k*1.76,1.19,.085,2.38)
+    }
+    if(b.id===47497166){
+      for(const dir of [-1,1])add(dir*10.91,9.95,16.11,.11)
+      add(0,.174,3.76,.348)
+    }
+    if(b.id===475839945){
+      for(const dir of [-1,1]){
+        for(let j=0;j<3;j++)add(dir*(3.84+j*2.23),1.75,1.58,1.7)
+        add(dir*2.79,1,.1,.1)
+      }
+      add(0,.13,3.75,.26)
+    }
+    if(b.id===5674898){
+      for(let i=0;i<6;i++)add(1.42+i*(w-2.84)/5-w/2,2.27,1.88,1.95)
+      add(-8.13,3.81,.06,.06)
+    }
+    if(b.id===156580012){
+      if(this.steps)add(0,.68,4.56,1.36)
+      else {
+        for(const dir of [-1,0,1])add(dir*(w/2-.5),2.18,1.54,1.76)
+        // The raised galleries terminate at the rail. Leave the central
+        // platform unblocked, as it is reached via the broad staircase.
+        add(0,1.482,w-.94,2.964)
+      }
+    }
+  }
+  ground(x:number,z:number,y:number){
+    const s=this.steps
+    if(!s||Math.abs(x-this.x)>22||Math.abs(z-this.z)>22)return y
+    const a=(x-this.x)*this.u+(z-this.z)*this.v
+    const d=(z-this.z)*this.u-(x-this.x)*this.v
+    if(d<0||d>s.landing+tread*s.count)return y
+    const step=Math.max(0,Math.ceil((d-s.landing)/tread))
+    if(Math.abs(a)>(s.width+.14*step)*.5)return y
+    return Math.max(y,this.floor-step*riser)
+  }
+  blocked(x:number,z:number,r:number) {
+    if(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r)return false
+    const a=(x-this.x)*this.u+(z-this.z)*this.v
+    const d=(z-this.z)*this.u-(x-this.x)*this.v
+    for(const [u,v,w,h] of this.solids){
+      const dx=Math.max(0,Math.abs(a-u)-w*.5),dz=Math.max(0,Math.abs(d-v)-h*.5)
+      if(dx*dx+dz*dz<r*r)return true
+    }
+    // Larger collision hulls belong to vehicles. Keep them below the first stair.
+    const s=this.steps
+    return !!s&&r>.65&&Math.abs(a)<(s.width+.14*s.count)*.5+r&&d>-r&&d<s.landing+tread*s.count+r
+  }
+}
+
+// Collision must survive visual tile eviction. Reconstruct it once from the same oriented edges as the renderer.
+export function entrances(buildings:Building[],height:Elevation){
+  const list:Approach[]=[]
+  for(const b of buildings){
+    const s=stairs.get(b.id)
+    if(b.id===164372316){
+      const [[x,z],[a,c]]=b.p
+      list.push(new Approach(b,0,height,barberLanding(Math.hypot(x-a,z-c))))
+      continue
+    }
+    if(b.id===164433990){
+      for(const edge of [0,1]){
+        const [x,z]=b.p[edge],w=Math.hypot(b.p[edge+1][0]-x,b.p[edge+1][1]-z)
+        const center=edge===0?10.884/w:1-8.027/w
+        list.push(new Approach(b,edge,height,{edge,center,width:2.52,landing:.77,count:1,rise:edge===0?.141:.523}))
+      }
+      continue
+    }
+    if(b.id===138150860&&b.p.length===6){
+      for(const edge of [0,1]){
+        const [x,z]=b.p[edge],a=b.p[edge+1]
+        for(const door of porches(edge,Math.hypot(x-a[0],z-a[1])))list.push(new Approach(b,edge,height,door))
+      }
+      continue
+    }
+    if(b.id===118587605&&b.p.length===8){
+      const w=Math.hypot(b.p[0][0]-b.p[7][0],b.p[0][1]-b.p[7][1])
+      for(const door of lyceumSteps(w))list.push(new Approach(b,door.edge,height,door))
+      continue
+    }
+    if(!s)continue
+    for(const edge of b.id===156580012?[19,21,23]:[s.edge]){
+      if(b.p[edge+1])list.push(new Approach(b,edge,height))
+    }
+  }
+  return list
+}

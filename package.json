@@ -1,0 +1,35 @@
+{
+  "name": "zp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node build.mjs",
+    "standalone": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test qa/*.spec.ts",
+    "lint": "knip",
+    "verify": "node qa/browser.mjs destinations",
+    "play": "node qa/play.mjs validation",
+    "compare": "node qa/compare.mjs",
+    "avenue": "node qa/avenue.mjs",
+    "links": "node qa/links.mjs",
+    "traversal": "node qa/traversal.mjs",
+    "offline": "node qa/offline.mjs",
+    "routeHome": "node qa/routeHome.mjs",
+    "gate": "node qa/gate.mjs",
+    "dvir": "node qa/dvir.mjs",
+    "site": "node qa/site.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "esbuild": "0.28.2",
+    "knip": "6.50.0",
+    "playwright": "1.65.2",
+    "typescript": "7.0.2",
+    "vite": "6.3.3"
+  }
+}

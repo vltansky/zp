@@ -1,0 +1,64 @@
+import {isDrive} from '../src/geography.ts'
+import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import type {City} from '../src/types.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const blocked=buildLandmarkObstacles(city)
+
+test('the sign, tower and freestanding fountain bowls obstruct the player',()=>{
+  assert.ok(blocked(474.32,-111.44,.32))
+  assert.ok(blocked(472.04,-108.65,.32))
+  assert.ok(!blocked(471.15,-107.56,.32))
+  assert.ok(blocked(376.65,922.11,.32))
+  for(const i of city.items)if(i.type==='fountain')assert.ok(blocked(...i.p,.32))
+})
+
+test('spawn clearance and Damba barriers leave room to drive down the avenue',()=>{
+  for(const p of city.places)assert.ok(!blocked(...p.p,.32),p.id)
+  const stretch=city.roads.filter(r=>r.name==='Вознесенівський узвіз'&&!r.bridge)
+  assert.ok(stretch.length>2)
+  for(const r of stretch){
+    for(let i=1;i<r.p.length;i++){
+      const [x,z]=r.p[i-1],[u,v]=r.p[i],len=Math.hypot(u-x,v-z)
+      if(len<1)continue
+      const a=(x+u)*.5,b=(z+v)*.5
+      assert.ok(!blocked(a,b,.93),String(r.id))
+      assert.ok(blocked(a-6.55*(v-z)/len,b+6.55*(u-x)/len,.32),String(r.id))
+    }
+  }
+})
+
+test('Damba bridge decks keep rail collisions across changes in elevation',()=>{
+  const bridges=city.roads.filter(r=>r.name==='Вознесенівський узвіз'&&r.bridge)
+  assert.ok(bridges.length>=2)
+  for(const r of bridges){
+    const [x,z]=r.p[0],[u,v]=r.p[1],len=Math.hypot(u-x,v-z)
+    const a=(x+u)/2,b=(z+v)/2,edge=r.w*.5+1.59
+    assert.ok(!blocked(a,b,.93))
+    assert.ok(blocked(a-edge*(v-z)/len,b+edge*(u-x)/len,.32))
+  }
+})
+
+test('all drivable centrelines stay clear of added landmark obstacles',()=>{
+  for(const road of city.roads){
+    if(!isDrive(road))continue
+    for(let i=1;i<road.p.length;i++){
+      const [x,z]=road.p[i-1],[u,v]=road.p[i]
+      const steps=Math.ceil(Math.hypot(u-x,v-z)/.75)
+      for(let j=0;j<=steps;j++){
+        const a=x+(u-x)*j/steps,b=z+(v-z)*j/steps
+        if(blocked(a,b,.93))assert.fail('Car blocked on '+road.id+' at '+[a,b])
+      }
+    }
+  }
+})
+
+test('the median blocks deck traffic without closing the road below',async()=>{
+  const {axis,midline,roadLevel}=await import('../src/damba.ts')
+  const p=axis(258,midline(258))
+  assert.ok(blocked(...p,.32,roadLevel(258)))
+  assert.ok(!blocked(...p,.32,roadLevel(258)-8))
+})

@@ -1,0 +1,112 @@
+import summer from '../assets/satellite.jpg'
+import type {Point,Place,City} from './types.ts'
+import {isRail,isDrive,distance,clamp} from './geography.ts'
+import type {Player} from './motion.ts'
+const TAU=Math.PI*2
+const draw=(g:CanvasRenderingContext2D,p:Point[],closed=false)=>{
+  g.moveTo(...p[0]);for(let j=1;j<p.length;j++)g.lineTo(...p[j]);if(closed)g.closePath()
+}
+export class Atlas{
+  city:City
+  map:HTMLCanvasElement
+  mini:HTMLCanvasElement
+  player:Player
+  selection:Place
+  goal?:Point
+  satellite=false
+  image=new Image()
+  zoom=1
+  cx=0;cz=0
+  constructor(city:City,player:Player){
+    this.image.src=summer
+    this.city=city;this.player=player
+    this.selection=city.places[0]
+    this.map=document.querySelector('#atlas')!
+    this.mini=document.querySelector('#mini')!
+    this.fit()
+  }
+  fit(){
+    const [l,t,r,b]=this.city.bounds
+    this.cx=(l+r)/2;this.cz=(t+b)/2
+    this.zoom=Math.min(this.map.clientWidth/(r-l),this.map.clientHeight/(b-t))*.96
+  }
+  render(mini=false){
+    const canvas=mini?this.mini:this.map
+    if(!canvas.clientWidth)return
+    const ratio=Math.min(2,devicePixelRatio||1),width=canvas.clientWidth,height=canvas.clientHeight
+    canvas.width=width*ratio;canvas.height=height*ratio
+    const g=canvas.getContext('2d')!
+    g.scale(ratio,ratio)
+    g.fillStyle='#222d2b';g.fillRect(0,0,width,height)
+    const {x,z,yaw,view,world}=this.player
+    const cx=mini?x:this.cx,cz=mini?z:this.cz,k=mini?width/228:this.zoom
+    const radius=Math.hypot(width,height)*.5/k
+    const visible=mini?[...new Set([-1,0,1].flatMap(i=>[-1,0,1].map(j=>world.near(x+128*i,z+128*j))))]:[]
+    const roads=mini?new Set(visible.flatMap(c=>c.roads)):this.city.roads
+    const areas=mini?new Set(visible.flatMap(c=>c.areas)):this.city.areas
+    const buildings=mini?new Set(visible.flatMap(c=>c.walls)):this.city.buildings
+    g.translate(width/2,height/2);g.scale(k,k);g.translate(-cx,-cz)
+    const photo=!mini&&this.satellite&&this.image.naturalWidth>0
+    if(photo){
+      const [l,t,r,b]=this.city.bounds
+      g.drawImage(this.image,l,t,r-l,b-t);g.globalAlpha=.23
+    }
+    g.lineCap='round';g.lineJoin='round'
+    for(const a of areas){
+      if(!['water','wood','park','grass','parking'].includes(a.type))continue
+      g.beginPath();draw(g,a.p,true);a.holes?.forEach(h=>draw(g,h,true))
+      g.fillStyle=a.type==='water'?'#284d5b':a.type==='parking'?'#36403f':'#2e4839';g.fill('evenodd')
+    }
+    if(k>.085){
+      g.beginPath()
+      for(const b of buildings){
+        if(Math.abs(b.p[0][0]-cx)>radius+160||Math.abs(b.p[0][1]-cz)>radius+160)continue
+        draw(g,b.p,true)
+      }
+      g.fillStyle=mini?'#626c67':'#47524f';g.fill()
+    }
+    for(const r of roads){
+      const car=isDrive(r)
+      if(!car&&k<.13||r.w<4.4&&k<.053)continue
+      g.beginPath();draw(g,r.p)
+      g.strokeStyle=isRail(r)?'#927c64':!car?'#4e6056':r.w<5?'#727c75':r.w<7?'#a1a59a':'#ded9c8'
+      g.lineWidth=Math.max((car?.72:.45)/k,r.w*.87);g.stroke()
+    }
+    g.globalAlpha=1
+    if(this.goal){
+      g.beginPath();g.moveTo(x,z);g.lineTo(...this.goal);g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])
+      g.fillStyle='#ffcd7e';g.beginPath();g.arc(...this.goal,5/k,0,TAU);g.fill()
+    }
+    if(!mini){
+      g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
+      for(const [name,px,pz] of [['ХОРТИЦЯ',-2380,2010],['ДНІПРО',-580,2450],['ЗАПОРІЖЖЯ',2740,-810]] as const)g.fillText(name,px,pz)
+      this.city.places.forEach((p,i)=>{
+        const selected=this.selection.id===p.id
+        g.beginPath();g.arc(...p.p,(selected?13:10)/k,0,TAU)
+        g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
+        g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
+      })
+    }
+    g.save();g.translate(x,z);g.scale(1/k,1/k);g.rotate(yaw+view)
+    if(mini){
+      const cone=g.createRadialGradient(0,0,0,0,0,60)
+      cone.addColorStop(0,'#ceffe788');cone.addColorStop(1,'#b3ffdc00');g.fillStyle=cone;g.beginPath();g.moveTo(0,0);g.arc(0,0,60,-2.24,-.9);g.fill()
+    }
+    g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
+    g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
+  }
+  point(e:MouseEvent):Point{
+    const {left,top,width,height}=this.map.getBoundingClientRect()
+    return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
+  }
+  hit(p:Point){
+    return this.city.places.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
+  }
+  zoomBy(n:number,anchor:Point=[this.cx,this.cz]){
+    const old=this.zoom
+    this.zoom=clamp(this.zoom*n,.018,5)
+    this.cx=anchor[0]+(this.cx-anchor[0])*old/this.zoom
+    this.cz=anchor[1]+(this.cz-anchor[1])*old/this.zoom
+    this.render()
+  }
+}

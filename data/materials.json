@@ -1,0 +1,161 @@
+[
+  {
+    "name": "Worn Asphalt",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "url": "https://polyhaven.com/a/worn_asphalt",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_asphalt/worn_asphalt_diff_1k.jpg",
+        "md5": "8777234b139e454eaabcda0eb8115e45",
+        "target": "assets/worn_asphalt.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "19dc0260d16f277ac4613c5c92201042c66b5c76d3f2d6c1089621b6ab5dd288"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_asphalt/worn_asphalt_nor_gl_1k.jpg",
+        "md5": "706a5c4e817c4d927029920578c01312",
+        "target": "assets/worn_asphalt_n.webp",
+        "size": 512,
+        "quality": 85,
+        "sha256": "82c5f4c5a99ca486b2243614282a1a49c22b7445b0ff3aaa6a0a729cf074fed0"
+      }
+    ]
+  },
+  {
+    "name": "Cracked Concrete",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "url": "https://polyhaven.com/a/cracked_concrete",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cracked_concrete/cracked_concrete_diff_1k.jpg",
+        "md5": "6b4a88cd8b09f9f465fe163d330249a9",
+        "target": "assets/cracked_concrete.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "d5e9b3a766444381fcc81f6d3701d27ca086526539697e53a312eeff82b1637f"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cracked_concrete/cracked_concrete_nor_gl_1k.jpg",
+        "md5": "e2af6cadaa9bcc1e65803cba808f8d05",
+        "target": "assets/cracked_concrete_n.webp",
+        "size": 512,
+        "quality": 85,
+        "sha256": "0e7e2efb56b54d9b565957c39fc6b36aa9071e4704f08f71abef9beaaf5f5893"
+      }
+    ]
+  },
+  {
+    "name": "Park Dirt",
+    "authors": {
+      "Christopher Melani": "All"
+    },
+    "url": "https://polyhaven.com/a/park_dirt",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/park_dirt/park_dirt_diff_1k.jpg",
+        "md5": "886c84c87cc21d5379675dfa404c9cc9",
+        "target": "assets/park_dirt.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "65fb1b8b663647a6b1d68a8a130f76af507ca86f2e9c65c457b46652e4c05656"
+      }
+    ]
+  },
+  {
+    "name": "Leafy Grass",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "url": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+        "md5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+        "target": "assets/leafy_grass.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "c3ba9164bd11f9a5662762d62fdbee496a139c72e5f012ea0500410ed71a3d22"
+      }
+    ]
+  },
+  {
+    "name": "Bark Willow",
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "url": "https://polyhaven.com/a/bark_willow",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_diff_1k.jpg",
+        "md5": "792d4f8467fe360092eee335ee60b698",
+        "target": "assets/bark_willow.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "7808c9da88bd3bfaf808cd7b0a18435c2ad5cd9e6db77bd33c3335ea61650639"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_nor_gl_1k.jpg",
+        "md5": "91ffa6e3a1ba8cccb714908ef50122d5",
+        "target": "assets/bark_willow_n.webp",
+        "size": 512,
+        "quality": 85,
+        "sha256": "8248ded873b7c900672c54791849a9c367d94b0d42e9a73b523b6901e41f5fbc"
+      }
+    ]
+  },
+  {
+    "name": "Red Plaster Weathered",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "url": "https://polyhaven.com/a/red_plaster_weathered",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_plaster_weathered/red_plaster_weathered_diff_1k.jpg",
+        "md5": "67a54f08b3cba2bc58616a377f65884f",
+        "target": "assets/red_plaster_weathered.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "4d7bd98924adc29113c4fd1c6604fc76a305f0f019db369a63ad5f3ced975987"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_plaster_weathered/red_plaster_weathered_nor_gl_1k.jpg",
+        "md5": "8bc4d81b4a8d5c10fa05c275795879b6",
+        "target": "assets/red_plaster_weathered_n.webp",
+        "size": 512,
+        "quality": 85,
+        "sha256": "e992348a58cf20d52bf9eb75647086a30c5729cdd2a66e12246c1fc9e1e8cbf1"
+      }
+    ]
+  },
+  {
+    "name": "Grey Plaster 02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "url": "https://polyhaven.com/a/grey_plaster_02",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_plaster_02/grey_plaster_02_diff_1k.jpg",
+        "md5": "fe17ee482114c15690c2bc853c572bbc",
+        "target": "assets/grey_plaster_02.webp",
+        "size": 1024,
+        "quality": 86,
+        "sha256": "b146ffa66ad55f141d73d9a17252bcf24edd0ce4b7d41e2257b05247ffa5ca2e"
+      }
+    ]
+  }
+]

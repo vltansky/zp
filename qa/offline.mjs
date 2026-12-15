@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+import {chromium} from 'playwright'
+
+const file=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+const output=new URL('../dist/validation/',import.meta.url)
+await mkdir(output,{recursive:true})
+const hash=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
+const viewport={width:390,height:844}
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,offline:true,deviceScaleFactor:1})
+const result={sha256:await hash(),browser:browser.version(),viewport,httpRequests:[],errors:[]}
+context.on('request',request=>{
+  const url=new URL(request.url())
+  if(/^https?:$/.test(url.protocol))result.httpRequests.push(url.origin)
+})
+const page=await context.newPage()
+page.on('pageerror',e=>result.errors.push(e.message))
+page.on('console',m=>{if(m.type()==='error')result.errors.push(m.text())})
+const tap=selector=>page.locator(selector).tap()
+const text=selector=>page.locator(selector).innerText()
+const here=async name=>{
+  await page.waitForFunction(name=>document.querySelector('#name').innerText===name,name)
+  return text('#name')
+}
+try{
+  // Use the local file exactly as opened by the player. All observations
+  // come from browser events, visible UI or the displayed map canvas.
+  await page.goto(file.href)
+  assert.equal(page.url(),file.href)
+  await page.locator('#loading').waitFor({state:'detached'})
+  Object.assign(result,await page.evaluate(()=>({
+    offline:!navigator.onLine,coarsePointer:matchMedia('(pointer:coarse)').matches,
+    controls:Array.from(document.querySelectorAll('#touch button')).filter(b=>{
+      const {x,y,width,height}=b.getBoundingClientRect()
+      return document.elementFromPoint(x+width/2,y+height/2)?.closest('button')===b
+    }).map(b=>b.getAttribute('aria-label'))
+  })))
+  assert.ok(result.offline&&result.coarsePointer)
+  assert.deepEqual(result.controls,['left','up','down','right'])
+  result.start=await here('Правды, 6')
+  await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
+  await tap('#mode')
+  assert.match(await text('#mode'),/Walk/)
+  const session=await context.newCDPSession(page)
+  const button=await page.locator('#KeyW').boundingBox()
+  const point={x:button.x+button.width/2,y:button.y+button.height/2}
+  // A touch tap is too short to test acceleration. Hold the contact until
+  // the visible speedometer changes and release even if the wait fails.
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+  try{
+    await page.waitForFunction(()=>parseInt(document.querySelector('#speed').innerText,10)>=6)
+    result.speed=await text('#speed')
+  }finally{
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  }
+  await tap('#mode')
+  assert.match(await text('#mode'),/Drive/)
+  await tap('#radar')
+  result.destinations=await page.locator('#list button').count()
+  assert.equal(result.destinations,12)
+  const atlas=page.locator('#atlas')
+  const pixels=()=>atlas.evaluate(c=>c.toDataURL('image/png'))
+  const streets=await pixels()
+  await tap('#layer')
+  assert.equal(await text('#layer'),'Streets')
+  result.satelliteChanged=(await pixels())!==streets
+  assert.ok(result.satelliteChanged)
+  await page.getByRole('button',{name:/Бульвар Шевченко/}).tap()
+  assert.match(await text('#list [aria-current=true]'),/Шевченко/)
+  await tap('#mark')
+  await page.locator('#places').waitFor({state:'hidden'})
+  await page.waitForFunction(()=>!document.querySelector('#goal').hidden)
+  await page.screenshot({path:fileURLToPath(new URL('marker.png',output))})
+  result.markerVisible=await page.locator('#goal').isVisible()
+  assert.ok(result.markerVisible,'Marked destination is hidden on a touch screen')
+  await tap('#goal')
+  await page.locator('#goal').waitFor({state:'hidden'})
+  await tap('#map')
+  await tap('#go')
+  result.arrival=await here('Бульвар Шевченко')
+  await tap('#map')
+  await page.getByRole('button',{name:/Правды/}).tap()
+  await tap('#go')
+  result.return=await here('Правды, 6')
+  assert.deepEqual(result.httpRequests,[])
+  assert.deepEqual(result.errors,[])
+}catch(e){result.errors.push(e.message)}
+finally{
+  await browser.close()
+  if(result.sha256!==await hash())result.errors.push('The local file changed during the test')
+  result.pass=!result.errors.length&&!result.httpRequests.length
+  await writeFile(new URL('offline.json',output),JSON.stringify(result,null,2)+'\n')
+  console.log(result)
+  if(!result.pass)process.exitCode=1
+}

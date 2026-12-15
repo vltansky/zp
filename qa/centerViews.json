@@ -1,0 +1,90 @@
+[
+  {
+    "id": "circus",
+    "x": 1842,
+    "z": 491,
+    "yaw": 0.695982,
+    "pitch": 0.128,
+    "fov": 38,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "circus-west",
+    "x": 1800,
+    "z": 392,
+    "yaw": 1.753907,
+    "pitch": 0.105,
+    "fov": 33,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "circus-near",
+    "x": 1867,
+    "z": 447,
+    "yaw": 0.837981,
+    "pitch": 0.192,
+    "fov": 52,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "festival",
+    "x": 2180,
+    "z": 1279,
+    "yaw": 0.667992,
+    "pitch": 0.092,
+    "fov": 38,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "festival-even",
+    "x": 2130,
+    "z": 1147,
+    "yaw": 1.738329,
+    "pitch": 0.086,
+    "fov": 35,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "festival-near",
+    "x": 2224,
+    "z": 1222,
+    "yaw": 0.679414,
+    "pitch": 0.136,
+    "fov": 49,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "circus-east",
+    "x": 1895,
+    "z": 501,
+    "yaw": 0.145042,
+    "pitch": 0.118,
+    "fov": 39,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  },
+  {
+    "id": "festival-front",
+    "x": 2198,
+    "z": 1252,
+    "yaw": 0.692334,
+    "pitch": 0.109,
+    "fov": 38,
+    "width": 1280,
+    "height": 800,
+    "hour": 9.5
+  }
+]

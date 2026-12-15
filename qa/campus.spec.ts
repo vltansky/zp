@@ -1,0 +1,39 @@
+import {test} from 'node:test'
+import {strict as assert} from 'node:assert'
+import {readFileSync} from 'node:fs'
+import {civicFront, collegeBays, stationPiers} from '../src/campus.ts'
+import {World} from '../src/geography.ts'
+import type {City} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const world=new World(city)
+test('dedicated frontages replace only the public elevation and not the tracks',()=>{
+ const building=(id:number)=>city.buildings.find(q=>q.id===id)!
+ for(const [id,edges] of [[156580012,[17,18,19,20,21,22,23,24,25]],[5674898,[7,9,11]]] as const){
+   const b=building(id)
+   assert.deepEqual(b.p.flatMap((_,i)=>civicFront(id,i)?[i]:[]),edges)
+ }
+ assert.equal(civicFront(5674899,9),false)
+})
+test('portico columns match collision hulls and college entry gaps remain usable',()=>{
+ for(const a of world.approaches){
+   if(![5674898,156580012].includes(a.buildingId)||a.buildingId===156580012&&a.steps)continue
+   const pier=a.buildingId===5674898?collegeBays(26.06):stationPiers(9.54)
+   const center=a.buildingId===5674898?13.03:4.77
+   const blocked=(u:number)=>a.blocked(a.x+(u-center)*a.u-a.v*2.22,a.z+(u-center)*a.v+a.u*2.22,.32)
+   assert.equal(pier.length,a.buildingId===5674898?6:3)
+   assert.ok(pier.every(blocked))
+   if(a.buildingId===5674898)assert.ok(pier.slice(1).every((x,i)=>!blocked((x+pier[i])/2)))
+ }
+})
+test('station side platforms stop a walker at the railing without spilling onto the forecourt',()=>{
+ const wings=world.approaches.filter(a=>a.buildingId===156580012&&!a.steps)
+ assert.equal(wings.length,2)
+ for(const a of wings){
+   for(const k of [-2.14,2.14]){
+     const blocked=(d:number)=>a.blocked(a.x+k*a.u-a.v*d,a.z+k*a.v+a.u*d,.32)
+     assert.ok(blocked(2.89))
+     assert.ok(!blocked(3.46))
+   }
+ }
+})
