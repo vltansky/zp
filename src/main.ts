@@ -22,7 +22,7 @@ async function start(){
   const survey:City=await new Response(input).json()
   // Both arrays are shared by all foreground terrain pages. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  const [lada]=await Promise.all([lada2107(),localColor.ready,localNormal.ready])
+  const [lada,pedestrian]=await Promise.all([lada2107(),walker(),localColor.ready,localNormal.ready])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -73,15 +73,15 @@ async function start(){
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
   }else jump(arrival)
   const frameCamera=followCamera(cam),draw=optics(renderer,cam,scene)
-  const showWalker=walker(scene)
-  scene.add(lada.car)
+  scene.add(lada.car,pedestrian.body)
   const refreshGlass=windowProbes(renderer,scene,world,glassMaterial)
   const ui=new Controls(player,sky,jump,resize,arrival)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
     const elapsed=(now-last)/1000;last=now
-    const p=player;ui.frame(clamp(elapsed,0,.10),now)
+    const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
+    ui.frame(dt,now)
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
@@ -90,8 +90,8 @@ async function start(){
     district.update(p.x,p.z,p.yaw,sky.quality);district.load(5)
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
     const obscured=frameCamera(p,referenceCapture||reference)
-    showWalker(p,!obscured)
-    lada.frame(p,!obscured,clamp(elapsed,0,.10),tilt)
+    pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
+    lada.frame(p,!obscured,dt,tilt)
     sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps)
     refreshGlass(cam.position,sky,district.queue.length===0)
     draw(sky.quality)
@@ -99,7 +99,7 @@ async function start(){
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})

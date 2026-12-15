@@ -1,7 +1,7 @@
 import {World,clamp,distance} from './geography.ts'
 import type {Place,Point} from './types.ts'
 export class Player {
-  x=0;z=0;y=0;yaw=0;pitch=0;speed=0;vertical=0;steer=0;side=0;drive=false;stride=0;view=0
+  x=0;z=0;y=0;yaw=0;pitch=0;speed=0;vertical=0;steer=0;side=0;drive=false;view=0
   world:World
   obstacle:(x:number,z:number,r:number)=>boolean=()=>false
   constructor(w:World){this.world=w}
@@ -67,7 +67,6 @@ export class Player {
     }else{
       const factor=(fast?4.6:1.86)/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
-      this.stride+=dt*Math.hypot(this.speed,this.side)*4.35
       if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
     }
     const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
