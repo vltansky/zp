@@ -19,10 +19,9 @@ try{
   report.spawn=await page.evaluate(()=>[sim.player.x,sim.player.z])
   const [hx,hz]=await page.evaluate(()=>sim.city.places[0].p)
   if(Math.hypot(report.spawn[0]-hx,report.spawn[1]-hz)>4)throw Error('Initial spawn was outside the home street')
-  await page.keyboard.press('e')
   const route=await page.evaluate(async(scan)=>{
     const {player:p,city,district,world,sky,stats}=window.sim
-    if(!p.drive)throw Error('Could not enter car at home')
+    if(!p.drive)throw Error('The game did not start in the car')
     const ids=[488555843,160348224,213514944,1388433375,176305112,379527274,379527270,1300740703,
       1300740705,163094766,163086995,808727819,362234210,23549668,23549669,57035332,57035336,
       362227739,162950940,163094769,23566460,379531898,477470208,1442596891,1442596890,723264320,

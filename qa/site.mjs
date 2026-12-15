@@ -30,9 +30,9 @@ try {
     await page.waitForFunction(()=>window.sim?.stats.frames>6&&!window.sim.district.queue.length)
     const state=await page.evaluate(()=>{
       const {ui,player,renderer}=window.sim
-      return [ui.atlas.selection.id,player.free(player.x,player.z),renderer.getContext().isContextLost()]
+      return [ui.atlas.selection.id,player.free(player.x,player.z),renderer.getContext().isContextLost(),player.drive]
     })
-    assert.deepEqual(state,[id,true,false])
+    assert.deepEqual(state,[id,true,false,label==='start'||label==='slash'])
     const asset=await page.locator('script[src]').first().getAttribute('src')
     assert.ok(asset.startsWith('/zp/assets/'))
     assert.match((await page.request.get(new URL(asset,base).href)).headers()['content-type'],/javascript/)

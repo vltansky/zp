@@ -42,7 +42,6 @@ try{
   assert.deepEqual(result.controls,['left','up','down','right'])
   result.start=await here('Правды, 6')
   await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
-  await tap('#mode')
   assert.match(await text('#mode'),/Walk/)
   const session=await context.newCDPSession(page)
   const button=await page.locator('#KeyW').boundingBox()

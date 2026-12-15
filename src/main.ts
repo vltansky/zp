@@ -48,6 +48,7 @@ async function start(){
     district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
     district.load();player.place(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
+    pedestrian.resetHeading(player.yaw)
     reference=!!view
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
   }
@@ -71,7 +72,12 @@ async function start(){
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
-  }else jump(arrival)
+  }else{
+    jump(arrival)
+    // An unlinked visit starts with the car on the home street. Linked
+    // destinations and reference captures retain their authored arrival.
+    if(!key&&!referenceCapture)player.toggle()
+  }
   const frameCamera=followCamera(cam),draw=optics(renderer,cam,scene)
   scene.add(lada.car,pedestrian.body)
   const refreshGlass=windowProbes(renderer,scene,world,glassMaterial)
