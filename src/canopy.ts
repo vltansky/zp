@@ -23,8 +23,8 @@ const cement=new T.CylinderGeometry(.336,.5,1,10)
 const up=new T.Vector3(0,1,0)
 const unit=new T.PlaneGeometry()
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-// Keep the full-height trees elsewhere in town on their original shader. Each
-// crown material is shared by every page, like its source material and maps.
+// Cropped crowns share the city lighting, with coverage adjusted only for
+// their partial UV range. Reuse the material across page eviction.
 const localLeaves=new WeakMap<T.Material,T.Material>()
 function crownMaterial(source:T.Material){
   const cached=localLeaves.get(source)

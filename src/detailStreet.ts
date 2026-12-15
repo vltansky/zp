@@ -2,6 +2,7 @@ import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {drawProp,propBlocks} from './detailProps.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
+import {barrier} from './barriers.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
 import type {Elevation} from './types.ts'
@@ -121,36 +122,6 @@ function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   for(let i=0;i<3;i++)block([0,.69+i*.136,-.62],3.4,.11,.057,0x876449)
   for(let i=0;i<3;i++)block([0,2.07+i*.16,-.61],3.9,.13,.076,0x668484)
   shadow(0,-.38,5.3,1.52)
-}
-
-function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
-  if(lod>1)return
-  const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
-  const length=Math.hypot(dx,dz),n=Math.ceil(length/2.65)
-  const wall=r.kind==='wall',steel=0x54605b
-  for(let i=0;i<n;i++){
-    const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
-    const y=height(ax,az),h=height(bx,bz)
-    if(wall){
-      const angle=-Math.atan2(dz,dx),low=Math.min(y,h),high=Math.max(y,h)
-      const span=length/n+.018,cx=(ax+bx)/2,cz=(az+bz)/2
-      batch.block(cx,low+.72,cz,span,1.8, .265,i%3===0?0x999784:0x9e9c8e,angle)
-      batch.block(cx,low+1.656,cz,span,.108,.33,0x787870,angle)
-      batch.block(ax,low+.72,az,.34,1.94+high-low,.34,0x868479,angle)
-      if(!lod)for(const dy of [.22,.67,1.12])
-        batch.block(cx,low+dy,cz,span,.026,.28,0x77776b,angle)
-    }else{
-      batch.block(ax,y+.77,az,.087,1.69,.087,steel)
-      for(const dh of [.28,1.4])batch.rod(ax,y+dh,az,bx,h+dh,bz,.046,steel)
-      if(lod===0){
-        const count=Math.ceil(length/n/.197)
-        for(let k=1;k<count;k++){
-          const f=k/count
-          batch.block(ax+dx*f/n,y+.84+(h-y)*f,az+dz*f/n,.021,1.31,.021,0x59655f)
-        }
-      }
-    }
-  }
 }
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){

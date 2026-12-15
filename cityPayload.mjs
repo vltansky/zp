@@ -8,5 +8,6 @@ const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.m
 export function cityPayload(){
   const city=read('city')
   city.details=read('details')
+  city.trees=read('trees')
   return gzipSync(JSON.stringify(city),{level:9}).toString('base64')
 }

@@ -1,0 +1,10 @@
+Canopy height estimates derived from Meta and World Resources Institute,
+High Resolution Canopy Height Map v2. CC BY 4.0.
+https://registry.opendata.aws/dataforgood-fb-forests/
+https://creativecommons.org/licenses/by/4.0/
+Satellite acquisition 2018-10-06 in this extent. Cropped, smoothed and converted
+to estimated crown centres, diameters and heights for this reconstruction.
+Mapped trees and barriers © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+Tree diffuse, foliage and volume normals from Streets GL, StrandedKitty (MIT).
+https://github.com/StrandedKitty/streets-gl/tree/2412c8ea85ea221356f0fe103e7a412743224120/src/resources/models/tree

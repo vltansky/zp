@@ -1,3 +1,4 @@
+import {decodeCrowns,treeForm} from './treeSurvey.ts'
 import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
@@ -8,24 +9,19 @@ import {cars,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
-import {texture,paved} from './surface.ts'
-import oak from '../assets/oak_diffuse.png'
-import linden from '../assets/linden1_diffuse.png'
-import maple from '../assets/linden0_diffuse.png'
-import beech from '../assets/beech_diffuse.png'
-import fir from '../assets/fir_diffuse.png'
+import {paved} from './surface.ts'
+import {leaves,upright} from './foliage.ts'
+const groves=[
+  [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
+  [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
+  [952,1036,11,1],[966,1006,7.8,0],[948,1031.6,12.1,1,4.91],[952.85,1027,12.9,1,4.06],
+  [960,1019,13.1,1,5.2],[962.64,1016.3,12,1,4.9],
+  [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
+  [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
+  [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
 const up=new T.Vector3(0,1,0)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
-const leaves=[oak,linden,maple,beech,fir].map(src=>{
-  const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.36})
-  m.onBeforeCompile=s=>{
-    // Point leaf normals upwards so crossed cards keep consistent hemispheric lighting.
-    s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\ntransformedNormal=mat3(viewMatrix)*vec3(0.,1.,0.);')
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=mat3(viewMatrix)*vec3(0.,1.,0.);')
-  }
-  return m
-})
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
   const g=c.getContext('2d')!,grad=g.createRadialGradient(64,64,1,64,64,64)
@@ -50,7 +46,7 @@ function verge(){
   }
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
   const m=new T.MeshLambertMaterial({map:t,alphaTest:.32,side:T.DoubleSide})
-  m.onBeforeCompile=leaves[0].onBeforeCompile
+  m.onBeforeCompile=upright
   return m
 }
 const tufts=verge()
@@ -106,12 +102,14 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
-  const tree=(x:number,z:number,h:number,species:number,clearance=0)=>{
+  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number)=>{
     if(roadway(x,z,.65))return
-    const y=w.height(x,z)-(h<3?h*.16:0),a=rnd()*3.14,brightness=.62+rnd()*.47
-    const tint=new T.Color(brightness,brightness*.95,brightness*(.72+rnd()*.23))
+    // A separate seed keeps silhouettes and tints stable across page reloads.
+    const style=random(Math.round(x*1319+z*3137))
+    const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
+    const tint=new T.Color(brightness,brightness*.95,brightness*(.72+style()*.23))
     const crown=h-clearance
-    const width=crown*(species===4?.69:species===1?.86:.98)
+    const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
     if(h>4&&near){
       const trunk=h*.35+clearance*.79
       batch.block(x,y+trunk*.44,z,.03*h,trunk,.03*h,0x534537,0,pole)
@@ -127,7 +125,8 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     }
     if(lod<2)batch.shadow(x,y,z,width*.96)
   }
-  const addTree=(x:number,z:number,h:number,species:number)=>{
+  const addTree=(x:number,z:number,h:number,species:number,diameter?:number)=>{
+    if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
     // A row of low firs borders each fountain. Avoid broadleaf crowns
     // generated on the approaches or on the median between the towers.
     if(c.covers.some(r=>{
@@ -143,13 +142,12 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||Math.hypot(x-376,z-923)<12||avoid(x,z,h*.47)||w.wall(x,z,h*.22)||w.wet(x,z))return
     if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return
     if(c.areas.some(a=>['pitch','parking','pedestrian','sand'].includes(a.type)&&inArea(x,z,a)))return
-    tree(x,z,h,species)
+    tree(x,z,h,species,0,diameter)
   }
-  for(let i=0;i<178;i++){
-    const x=x0+size*rnd(),z=z0+size*rnd()
-    const wild=c.areas.some(a=>(a.type==='park'||a.type==='wood')&&inArea(x,z,a))
-    if(!wild&&i>31)continue
-    addTree(x,z,6+9*rnd(),Math.floor(rnd()*4.11))
+  // No random or fixed-interval roadside planting. Absent survey data means
+  // no inferred trees; mapped stems and authored groves remain independent.
+  if(c.crowns)for(const [x,z,h,diameter] of decodeCrowns(c.i,c.j,c.crowns)){
+    addTree(x,z,h,treeForm('unknown',Math.round(x*917+z*311)),diameter)
   }
 
   function grass(x:number,z:number,d:number){
@@ -221,14 +219,6 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
       blocks.push([x,z,.288])
     }
     // Estimated trunks from the campus compositions. Keep the paths and steps walkable.
-    const groves=[
-      [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
-      [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
-      [952,1036,11,1],[966,1006,7.8,0],[948,1031.6,12.1,1,4.91],[952.85,1027,12.9,1,4.06],
-      [960,1019,13.1,1,5.2],[962.64,1016.3,12,1,4.9],
-      [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
-      [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
-      [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
     for(const [x,z,h,s,clearance] of groves){
       if(inside(x,z)&&!w.wall(x,z,1)&&!w.wet(x,z))tree(x,z,h,s,clearance)
     }
@@ -241,7 +231,11 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   }
   for(const o of c.items){
     const [x,z]=o.p
-    if(o.type==='tree')tree(x,z,10,1)
+    if(o.type==='tree'){
+      const [form,id,height]=w.treeNodes.get(x+','+z)??['unknown',0,null]
+      addTree(x,z,height??(form==='needleleaved'?7:9),treeForm(form,id))
+      continue
+    }
     if(lod===2)continue
     const {edge,d}=w.street(x,z,false,true)
     const a=edge?Math.atan2(edge.a[1]-edge.b[1],edge.b[0]-edge.a[0]):0
@@ -269,7 +263,6 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
           const [x,z]=at(n*13-start,side*(r.w/2+(n%3===0?2.3:3.65)))
           if(!inside(x,z)||blockRoad&&Math.hypot(x,z+156)<138)continue
           if(n%3===0&&side===1&&lod<2)lamp(x,z,dz,-dx)
-          else if((n+side+Math.abs(r.id))%6!==0)addTree(x,z,7.1+((n+32+side)%6),((n+22+side)%4))
         }
       }
       if(near&&start===0&&r.name&&e.total>55&&!blockRoad){

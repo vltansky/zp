@@ -28,7 +28,7 @@ async function start(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
-  const world=new World(survey),city=world.city,sky=new Atmosphere(scene),district=new District(world,scene),player=new Player(world)
+  const world=new World(survey),city=world.city,sky=new Atmosphere(scene,renderer.capabilities.maxTextureSize),district=new District(world,scene),player=new Player(world)
   function resize(){
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio,[.78,1.13,1.65][sky.quality],Math.sqrt(4300000/(innerWidth*innerHeight))))
@@ -92,7 +92,8 @@ async function start(){
     const obscured=frameCamera(p,referenceCapture||reference)
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
     lada.frame(p,!obscured,dt,tilt)
-    sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps)
+    sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps,district.shadowRevision,
+      pedestrian.body.visible||lada.car.visible)
     refreshGlass(cam.position,sky,district.queue.length===0)
     draw(sky.quality)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles

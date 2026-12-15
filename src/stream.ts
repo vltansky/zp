@@ -23,6 +23,7 @@ function release({group}:Page){
 }
 export class District{
   lamps:T.Vector3[]=[]
+  shadowRevision=0
   pages=new Map<number,Page>()
   queue:Request[]=[]
   last=''
@@ -47,7 +48,7 @@ export class District{
       keep.add(k)
       if(!prev||prev.lod!==lod)this.queue.push({i,j,lod,priority:d*(1-.36*facing)+(prev?125:0)})
     }
-    for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k)}
+    for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
     this.lamps=[...this.pages.values()].flatMap(p=>p.lamps)
     this.queue.sort((a,b)=>a.priority-b.priority)
   }
@@ -59,7 +60,7 @@ export class District{
       const group=new T.Group()
       group.add(terrain(this.world,cell,lod),buildBuildings(cell.buildings,this.world.height,lod),street(this.world,cell,lod,blocks,lamps),enclosures(this.world,cell,lod,blocks),courtyard(this.world,cell,lod,blocks))
       if(old)release(old)
-      this.pages.set(k,{group,lod,blocks,lamps});this.lamps=[...this.pages.values()].flatMap(p=>p.lamps);this.scene.add(group)
+      this.pages.set(k,{group,lod,blocks,lamps});this.lamps=[...this.pages.values()].flatMap(p=>p.lamps);this.scene.add(group);this.shadowRevision++
       if(performance.now()>stop&&this.queue[0]?.priority>147)break
     }
   }

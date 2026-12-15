@@ -7,19 +7,12 @@ import type { Point } from './types.ts'
 import ivy from '../assets/hedge_diffuse.png'
 import brick from '../assets/brick_wall_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
+import {masonryMaterial} from './facadeMaterials.ts'
 
 export function hash(seed: number) {
   let k = Math.imul(seed ^ seed >>> 16, 0x7feb352d)
   k = Math.imul(k ^ k >>> 15, 0x846ca68b)
   return ((k ^ k >>> 16) >>> 0) / 4294967296
-}
-
-function stone(src: string) {
-  const map = new T.TextureLoader().load(src)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 4
-  return new T.MeshStandardMaterial({map, vertexColors:true, bumpMap: map, bumpScale:.04, roughness: .91})
 }
 
 // Combine differently sized layers of periodic noise to avoid visible seams across bays.
@@ -266,7 +259,7 @@ class Batch {
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
 let palette: {steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
 export function batches() {
-  palette??={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:stone(grey),plaster:stone(plaster),brick:stone(brick),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
+  palette??={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
   return {steel:new Batch(palette.steel),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
     paint:new Batch(palette.paint),glass:new Batch(palette.glass),sign:new Batch(palette.sign),ivy:new Batch(palette.ivy)}
 }

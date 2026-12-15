@@ -1,0 +1,23 @@
+export interface Survey {
+  pages:[i:number,j:number,encoded:string][]
+  nodes:[x:number,z:number,form:string,id:number,height:number|null][]
+}
+
+export function treeForm(form:string,seed:number){
+  // Unknown genera get a stable broadleaf silhouette, not an inventory label.
+  if(form==='needleleaved'||form==='Picea')return 4
+  if(form==='Quercus')return 0
+  return (seed>>>0)%4
+}
+
+export function* decodeCrowns(i:number,j:number,encoded:string):Generator<[number,number,number,number]>{
+  const bytes=atob(encoded)
+  if(bytes.length%3)throw Error('Incomplete canopy page')
+  // Byte coordinates encode half-metre bins within a 128 m streaming cell.
+  // Decode at the bin centre so negative city coordinates stay in their cell.
+  for(let k=0;k<bytes.length;k+=3){
+    const dimensions=bytes.charCodeAt(k+2)
+    yield [i*128+bytes.charCodeAt(k)*.5+.25,j*128+bytes.charCodeAt(k+1)*.5+.25,
+      dimensions&31,3+(dimensions>>>5)]
+  }
+}

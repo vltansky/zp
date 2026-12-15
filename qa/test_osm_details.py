@@ -7,7 +7,7 @@ from pathlib import Path
 import shapely as sh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
-from osm_details import REGION, classify, polygons, lines, point_record
+from osm_details import REGION, barrier_attributes, classify, polygons, lines, point_record
 
 
 class ExtractionTests(unittest.TestCase):
@@ -41,6 +41,17 @@ class ExtractionTests(unittest.TestCase):
         self.assertAlmostEqual(record["angle"], -1.5708, places=5)
         self.assertNotIn("angle", point_record("osm/n1", "gate", sh.Point(0, 0), {"direction": "nan"}))
         self.assertIsNone(point_record("osm/n1", "gate", sh.Point(1e5, 0), {}))
+
+    def test_barrier_attributes_keep_only_supported_facts(self):
+        self.assertEqual(
+            barrier_attributes({"fence_type": "railing", "material": "steel", "height": "1.2 m",
+                                "name": "Omitted", "colour": "purple"}),
+            {"fenceType": "railing", "material": "steel", "height": 1.2},
+        )
+        self.assertEqual(barrier_attributes({"fence_type": "made_up", "material": "plastic",
+                                             "height": "5 ft"}), {})
+        self.assertEqual(barrier_attributes({"fence_type": "wood", "height": "12"}),
+                         {"fenceType": "wood"})
 
 
 if __name__ == "__main__":

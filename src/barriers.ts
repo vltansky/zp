@@ -1,0 +1,91 @@
+import * as T from 'three'
+import {barrierStyle} from './barrierStyle.ts'
+import type {MapDetail} from './mapDetail.ts'
+import type {Batch} from './street.ts'
+import type {Elevation} from './types.ts'
+import {texture} from './surface.ts'
+import brick from '../assets/brick_wall_diffuse.png'
+import hedge from '../assets/hedge_diffuse.png'
+import mineral from '../assets/grey_plaster_02.webp'
+
+const up=new T.Vector3(0,1,0),box=new T.BoxGeometry(),panel=new T.PlaneGeometry()
+const leaves=new T.SphereGeometry(.5,10,8)
+const masonry=new T.MeshStandardMaterial({map:texture(brick),roughness:.94})
+const concrete=new T.MeshStandardMaterial({map:texture(mineral),roughness:.93})
+// The plaster scan carries a brown colour cast. Retain mineral variation
+// at a lower contrast for the poured panels rather than tinting them as brick.
+concrete.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+    vec3 mineral=texture2D(map,vMapUv).rgb;
+    diffuseColor.rgb*=.39+.39*dot(mineral,vec3(.213,.715,.072));
+  `)
+}
+const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
+
+// A single alpha-tested diamond lattice replaces hundreds of individual wires.
+// Alpha coverage also drives the depth pass for the matching perforated shadow.
+function chainLink(){
+  const c=document.createElement('canvas')
+  c.width=c.height=64
+  const g=c.getContext('2d')!
+  g.strokeStyle='#64645f';g.lineWidth=3.4
+  g.moveTo(-2,-2);g.lineTo(66,66);g.moveTo(66,-2);g.lineTo(-2,66);g.stroke()
+  const map=new T.CanvasTexture(c)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.colorSpace=T.SRGBColorSpace
+  map.repeat.set(23,16)
+  return new T.MeshStandardMaterial({map,alphaTest:.29,side:T.DoubleSide,metalness:.32,roughness:.63})
+}
+const mesh=chainLink()
+
+export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
+  if(lod>1)return
+  const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
+  const length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
+  const q=new T.Quaternion().setFromAxisAngle(up,angle)
+  const style=barrierStyle(r),h=style.height
+  const n=Math.ceil(length/(style.hedge?.54:2.65)),span=length/n
+  const iron=style.wood?0x76583b:0x56615d
+  for(let i=0;i<n;i++){
+    const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
+    const y=height(ax,az),end=height(bx,bz),base=(y+end)*.5
+    const cx=(ax+bx)/2,cz=(az+bz)/2
+    if(style.hedge){
+      const rise=h*(.95+.053*Math.sin(cx*2.37+cz*1.93)+.031*Math.sin(cz*7.4))
+      batch.stamp(leaves,shrubs,cx,base+rise*.48,cz,span*2.16,rise*1.08,.87,q,i%2?0xb3b697:0x939a79)
+      if(!lod){
+        const crown=.26*Math.sin(ax*31+az*17)
+        batch.stamp(leaves,shrubs,cx+.1*Math.cos(ax),base+rise*.75,cz+.09*Math.sin(az),
+          span*1.66,rise*.49,.62+crown*.5,q,0xb9ba8c)
+        batch.shadow(cx,base,cz,span*2,1.35,angle)
+      }
+      continue
+    }
+    if(r.kind==='wall'||style.solid){
+      const low=Math.min(y,end),rise=h+Math.abs(end-y),isBrick=r.material==='brick'
+      batch.stamp(box,isBrick?masonry:concrete,cx,low+rise/2,cz,span+.016,rise,.265,q,
+        isBrick?0xab7154:i%3===0?0xc9c8bb:0xd4d2cb)
+      batch.block(cx,low+rise-.054,cz,span+.022,.108,.33,0x787870,angle)
+      batch.block(ax,low+rise/2,az,.34,rise+.11,.34,0x868479,angle)
+      if(!lod&&!isBrick)for(let dy=.33;dy<h-.15;dy+=.46)
+        batch.block(cx,low+dy,cz,span,.021,.28,0x77776b,angle)
+      continue
+    }
+    batch.block(ax,y+h/2,az,.087,h,.087,iron,angle)
+    if(i===n-1)batch.block(bx,end+h/2,bz,.087,h,.087,iron,angle)
+    for(const dh of [Math.min(style.railing?.52:.28,h*.29),h-.09])
+      batch.rod(ax,y+dh,az,bx,end+dh,bz,style.wood?.065:.046,iron)
+    if(lod)continue
+    if(style.mesh){
+      const slope=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(end-y,span))
+      batch.stamp(panel,mesh,cx,base+h*.5,cz,Math.hypot(span,end-y),h-.16,1,q.clone().multiply(slope),0xc6ccc3)
+      continue
+    }
+    const count=Math.ceil(span/(style.wood?.132:.197))
+    for(let k=1;k<count;k++){
+      const f=k/count,top=h-(style.wood?.04:.1)
+      batch.block(ax+dx*f/n,y+top/2+(end-y)*f,az+dz*f/n,style.wood?.107:.021,top,
+        style.wood?.04:.021,style.wood&&k%3===0?0x896749:iron,angle)
+    }
+  }
+}

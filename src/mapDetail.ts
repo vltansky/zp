@@ -1,3 +1,4 @@
+import {halfWidth} from './barrierStyle.ts'
 import type {Point} from './types.ts'
 
 export interface MapDetail {
@@ -9,6 +10,9 @@ export interface MapDetail {
   surface?:string
   angle?:number
   area?:number
+  fenceType?:string
+  material?:string
+  height?:number
 }
 
 export function kioskSize(r:MapDetail){
@@ -41,7 +45,7 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   if(r.kind!=='fence'&&r.kind!=='wall')return false
   const dx=r.p[1][0]-a,dz=r.p[1][1]-b
   const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
-  return (x-a-t*dx)**2+(z-b-t*dz)**2<(radius+(r.kind==='wall'?.15:.065))**2
+  return (x-a-t*dx)**2+(z-b-t*dz)**2<(radius+halfWidth(r))**2
 }
 
 // A long way belongs to multiple streaming pages. Short spans give each

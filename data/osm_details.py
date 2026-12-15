@@ -15,6 +15,7 @@ AREA_KINDS = {"pitch", "playground", "stadium"}
 LINE_KINDS = {"fence", "wall"}
 BARRIERS = {
     "fence": "fence", "wall": "wall", "retaining_wall": "wall",
+    "hedge": "fence",
     "gate": "gate", "lift_gate": "gate", "swing_gate": "gate",
     "sliding_gate": "gate", "bollard": "bollard",
 }
@@ -27,6 +28,37 @@ SURFACES = {
     "artificial_turf", "asphalt", "clay", "concrete", "dirt", "grass", "gravel",
     "ground", "paved", "paving_stones", "rubber", "sand", "tartan", "unpaved",
 }
+FENCE_TYPES = {
+    "cement_block", "chain", "chain_link", "concrete", "electric", "hedge",
+    "metal", "metal_bars", "pole", "railing", "split_rail", "stone", "wall",
+    "wire", "wire_mesh", "wood",
+}
+MATERIALS = {
+    "brick", "concrete", "iron", "metal", "reinforced_concrete", "steel",
+    "stone", "wire", "wood",
+}
+
+
+def barrier_attributes(tags):
+    """Keep only standardized barrier facts; free-form descriptions stay out."""
+    result = {}
+    fence_type = tags.get("fence_type")
+    material = tags.get("material")
+    if not fence_type and tags.get("barrier") == "hedge":
+        fence_type = "hedge"
+    if fence_type in FENCE_TYPES:
+        result["fenceType"] = fence_type
+    if material in MATERIALS:
+        result["material"] = material
+    raw_height = tags.get("height", "").strip().removesuffix("m").strip()
+    try:
+        height = float(raw_height)
+    except ValueError:
+        height = 0
+    # Ignore non-metric/implausible values rather than guessing a conversion.
+    if 0.25 <= height <= 8:
+        result["height"] = round(height, 2)
+    return result
 
 
 def classify(tags):
@@ -169,6 +201,8 @@ def extract(path):
         kind = classify(obj.tags)
         if kind:
             for record in records(obj, kind):
+                if kind in LINE_KINDS:
+                    record.update(barrier_attributes(obj.tags))
                 output[record["id"]] = record
     return sorted(output.values(), key=lambda record: record["id"])
 

@@ -41,10 +41,11 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={crowns?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
+  treeNodes=new Map<string,[string,number,number|null]>()
   city:City
   approaches:ReturnType<typeof entrances>
   constructor(city:City) {
@@ -73,6 +74,10 @@ export class World {
       this.near((l+r)/2,(t+h)/2).buildings.push(b)
       visit(b.p,c=>c.walls.push(b))
     }
+    // Preserve OSM identity separately. Decode estimated crowns only when
+    // their owning page streams, not during initial city deserialization.
+    for(const [i,j,encoded] of city.trees?.pages??[])this.at(i,j).crowns=encoded
+    for(const [x,z,form,id,h] of city.trees?.nodes??[])this.treeNodes.set(x+','+z,[form,id,h])
     for(const o of city.items)this.near(...o.p).items.push(o)
     for(const r of city.roads) {
       const last=r.p[r.p.length-1]

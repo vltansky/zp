@@ -17,17 +17,18 @@ export class Atmosphere {
   quality=1
   dir=new T.Vector3()
   light=1
+  private shadowRevision=-1
+  private readonly maxShadowMapSize:number
   headlights=new T.SpotLight(0xffefdb,0,57,.50,.68,1.65)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
-  constructor(scene:T.Scene){
+  constructor(scene:T.Scene,maxShadowMapSize=4096){
+    this.maxShadowMapSize=maxShadowMapSize
     this.scene=scene
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
     scene.background=this.sky;scene.environment=this.sky
     scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
     const shadow=this.sun.shadow
-    shadow.mapSize.set(2048,2048)
-    Object.assign(shadow.camera,{left:-49,right:49,bottom:-49,top:49,near:5,far:235})
-    shadow.camera.updateProjectionMatrix()
+    shadow.autoUpdate=false
     shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
     const vertices=[]
     for(let j=0;j<2200;j++){
@@ -42,6 +43,16 @@ export class Atmosphere {
   }
   set(){
     const {scene,sun,hour,weather,quality}=this
+    const shadowSize=quality===2&&this.maxShadowMapSize>=4096?4096:2048
+    const shadowExtent=shadowSize===4096?88:49
+    if(sun.shadow.mapSize.x!==shadowSize){
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+      sun.shadow.mapSize.set(shadowSize,shadowSize)
+      Object.assign(sun.shadow.camera,{left:-shadowExtent,right:shadowExtent,bottom:-shadowExtent,top:shadowExtent,near:5,far:235})
+      sun.shadow.camera.updateProjectionMatrix()
+      sun.shadow.needsUpdate=true
+    }
     const wet=weather==='Rain',cloud=weather!=='Clear'
     damp.value=wet?1:0
     const a=(hour-5.35)*Math.PI/14.55,altitude=Math.sin(a)
@@ -50,6 +61,7 @@ export class Atmosphere {
     setWindowLight(day)
     const warm=new T.Color(0xffaf64).lerp(new T.Color(0xfff0d5),clamp(altitude*1.48,0,1))
     sun.color.copy(warm)
+    sun.shadow.needsUpdate=true
     sun.intensity=(cloud?.63:2.68)*day
     sun.castShadow=quality>0&&day>.01
     this.ambient.intensity=(.42+day*(cloud?2.11:1.36))*(wet?.78:1)
@@ -62,7 +74,7 @@ export class Atmosphere {
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }
-  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[]){
+  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))
     }
@@ -82,7 +94,13 @@ export class Atmosphere {
     time.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
-    target.set(Math.round(p.x/6)*6,Math.round(p.y/3)*3,Math.round(p.z/6)*6)
+    const x=Math.round(p.x/6)*6,y=Math.round(p.y/3)*3,z=Math.round(p.z/6)*6
+    // Visible actors can animate while stationary. Keep one dirty frame
+    // after switching to first person to erase their last shadow.
+    if(actorVisible||streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z)
+      this.sun.shadow.needsUpdate=true
+    this.shadowRevision=actorVisible?-1:streamRevision
+    target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
     if(this.drops.visible){
       this.drops.position.set(p.x,p.y-8,p.z)

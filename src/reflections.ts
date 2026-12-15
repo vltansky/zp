@@ -56,10 +56,14 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       // Avoid feedback while writing a texture the glass normally samples.
       // Reuse the main view's shadow rather than rendering it six more times.
       const old=renderer.shadowMap.autoUpdate
+      const pendingShadow=sky.sun.shadow.needsUpdate
       renderer.shadowMap.autoUpdate=false
+      // CubeCamera renders six auxiliary views; leave any pending main-view
+      // shadow refresh for the next gameplay frame instead of consuming it here.
+      sky.sun.shadow.needsUpdate=false
       material.visible=false
       try{probe.camera.update(renderer,scene);probe.key=key}
-      finally{material.visible=true;renderer.shadowMap.autoUpdate=old}
+      finally{material.visible=true;renderer.shadowMap.autoUpdate=old;sky.sun.shadow.needsUpdate=pendingShadow}
     }
     ready.value=probes.every(q=>q.key===key)?1:0
   }
