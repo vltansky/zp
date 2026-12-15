@@ -4,7 +4,7 @@ import {distance, inside, nearest} from './geography.ts'
 export interface Frontage {center:number; width:number; name:string; source:Item|Building}
 type FaceShops=Map<Point, Frontage[]>
 export const shopfronts = new WeakMap<Building, FaceShops>()
-const exempt=new Set([138150860,156580012,5674898,5674899,47497166,475839945,163559970,426011451])
+const customShops=new Set([5674899,163559970])
 const excludedUses = new Set(['school','university','college','temple','church','hospital','train_station','garage','garages','shed','hut','roof','kiosk'])
 
 interface Candidate {building:Building; a:Point; length:number; offset:number; score:number; source:Building|Item;name:string}
@@ -18,7 +18,7 @@ function walls(b:Building){
   }).filter(w=>w.length>3.66)
 }
 
-function match(item:Item,nearby:Building[]){
+function match(item:Item,nearby:Building[],exempt:Set<number>){
   let best:Candidate|undefined
   for(const b of nearby){
     if(exempt.has(b.id)||excludedUses.has(b.type)||b.id>=426020119&&b.id<=426020139)continue
@@ -49,6 +49,10 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number) {
 // Resolve once across tile boundaries. Prefer POIs on the actual wall, then interior points.
 // Never repeat a building's own shop name around the block or infer a sign on an unrelated address.
 export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(p:Point)=>number) {
+  // Landmark models own their own signage. Build the exclusions per city
+  // so adding a point on the map also removes its generated storefronts.
+  const exempt=new Set(customShops)
+  for(const place of city.places)if(place.way!==undefined)exempt.add(place.way)
   const candidates:Candidate[]=[]
   for(const b of city.buildings)shopfronts.delete(b)
   const add=(c:Candidate)=>{
@@ -65,7 +69,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   }
   for(const item of city.items){
     if(item.type!=='shop'||!item.name)continue
-    const found=match(item,nearby(item.p))
+    const found=match(item,nearby(item.p),exempt)
     if(found)candidates.push(found)
   }
   candidates.sort((a,b)=>a.score-b.score)

@@ -7,6 +7,10 @@ export function foundation(f:Face,y:number,short:boolean){
   const w=f.length,top=y+(short?1.112:.461),b=f.batches
   f.panel(w/2,top,w,y+11.31-top,0,0xffb098,b.paint,6.74,1.071)
   f.panel(w/2,top-2.68,w,2.68,.008,short?0xc7b3a4:0xb19b8e,b.paint,1.84,.52)
+  if(!short){
+    weatheredPlinth(f,y)
+    return
+  }
   const count=Math.ceil(w*19),at=(i:number)=>w*i/count
   const edge=(i:number)=>top+.022*(hash(i+599)-.64)+.01*Math.cos(i*.12)
   const lime=(i:number)=>top+.144+.091*Math.sin(i*.069)+.049*Math.cos(i*.096)+.022*hash(i*51)
@@ -32,8 +36,86 @@ export function foundation(f:Face,y:number,short:boolean){
       if(u+.052*(i+1)<w)strip(f,u+.052*i,p(i),u+.052*(i+1),p(i+1),.026,.006+hash(113*i)*.007,tint)
     }
   }
-  if(!short)for(const u of [15.38,17.59,19.64,24.72]){
-    f.box(u,top-.124,.854,.111,.152,.166,0x918172)
-    f.panel(u,top-.122,.854,.11,.154,0xcfc6bb,b.paint,.82,.64)
+}
+
+// TV5 04:00–04:02 shows surviving ledges in a continuous damaged base.
+// Fixed noise and shared vertices keep the edge stable across streamed visits.
+function weatheredPlinth(f:Face,y:number){
+  const {paint}=f.batches
+  const count=Math.ceil(f.length/.055)
+  const ledges=[2.61,9.24,12.43,15.38,17.59,24.72,29.04,32.26]
+  const isDoor=(u:number)=>Math.abs(u-5.3)<1.69||Math.abs(u-21.38)<1.69
+  const sample=(u:number,scale:number,seed:number)=>{
+    const p=u*scale,a=Math.floor(p),t=p-a
+    return hash(a+seed)*(1-t)+hash(a+seed+1)*t
+  }
+  const section=(i:number)=>{
+    const u=f.length*i/count
+    const coarse=sample(u,4,651),fine=hash(i+74)
+    const projection=Math.max(...ledges.map(x=>Math.max(0,1.04-Math.abs(u-x)/.48)))**.7
+    const lip=.466+(coarse-.5)*.081+(fine-.5)*.032
+    const wash=lip+.145+sample(u,3.2,733)*.207+fine*.044
+    return {
+      u,
+      points:[
+        [u,y-.41,.029],
+        [u,y+lip-.31-coarse*.055,.04+fine*.008],
+        [u,y+lip-.094-projection*.056,.036+coarse*.026+projection*.095],
+        [u,y+lip,.047+coarse*.023+projection*.12],
+        [u,y+lip+.025+fine*.024,.022],
+        [u,y+wash,.017],
+        [u,y+wash+.014+coarse*.019,.014],
+      ] as Vertex[],
+      tone:.84+coarse*.24+fine*.11,
+      lime:sample(u,2.9,974),
+    }
+  }
+  let left=section(0)
+  const colors=[0x8e8174,0x9e9082,0xb0a092,0xbeb0a1,0xc3a191,0xe6af9c]
+  for(let i=0;i<count;i++){
+    const right=section(i+1)
+    for(let j=isDoor((left.u+right.u)*.5)?4:0;j<colors.length;j++){
+      const corners=[left.points[j],right.points[j],right.points[j+1],left.points[j+1]]
+      for(const [k,v] of corners.entries()){
+        const {tone,lime}=k===0||k===3?left:right
+        const light=j===5?(.86+lime*.27):j===4&&k>=2?(.82+lime*.20):tone
+        f.vertex(paint,v,colors[j],v[0]*1.13,v[1]*1.13,light)
+      }
+      paint.quad()
+    }
+    left=right
+  }
+  // The remaining lime coat breaks into broad islands over porous aggregate.
+  // Flat boundary triangles sink into the base so cracks avoid a decal rim.
+  for(let i=0;i<365;i++){
+    const x=.22+hash(i*13+911)*(f.length-.44)
+    if(isDoor(x)||ledges.some(u=>Math.abs(x-u)<.43))continue
+    const h=.15+.27*hash(i*7+434)**.6
+    const width=.021+.205*hash(i*37+89)**2,depth=.066+hash(i+609)*.012
+    const center:Vertex=[x,y+h,depth]
+    const boundary=(k:number):Vertex=>{
+      const a=k*Math.PI/4,r=.55+hash(i*8+k%8+1291)*.66
+      return [x+Math.cos(a)*width*r,y+h+Math.sin(a)*width*.54*r,depth-.014]
+    }
+    const tone=[0xc4b3a4,0xb4a293,0xa99787,0xd0bfb2][i%4]
+    for(let j=0;j<8;j++){
+      for(const v of [center,boundary(j),boundary(j+1),center]){
+        f.vertex(paint,v,tone,v[0]*1.13,v[1]*1.13,.8+hash(i+j*713)*.17)
+      }
+      paint.quad()
+    }
+  }
+
+  // Faded loops are visible beneath the broad light in the TV5 close-up.
+  for(const [x,h,w,angle] of [[16.64,1.26,.36,.48],[16.94,1.13,.31,1.34],
+    [16.7,.99,.24,2.38],[16.34,1.045,.24,2.81],[17.11,1.17,.21,.88]]){
+    const trace=(j:number)=>{
+      const a=j*.217,r=1+.07*Math.cos(j*1.78)
+      return [x+Math.cos(a+angle)*w*r,y+h+Math.sin(a)*w*.64*r] as const
+    }
+    for(let j=0;j<27;j++){
+      if(hash(j+Math.round(x*53))<.24)continue
+      strip(f,...trace(j),...trace(j+1),.024,.007,0xc7ab9b)
+    }
   }
 }

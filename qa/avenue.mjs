@@ -6,7 +6,13 @@ import {strict as assert} from 'node:assert'
 const run=process.argv.slice(2).find(arg=>!arg.startsWith("--"))??'repeat'
 assert.ok(/^[a-z0-9-]+$/.test(run)&&!['before','after'].includes(run),'Use a fresh run name')
 const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
-const views=JSON.parse(await readFile(new URL('./avenue.json',import.meta.url),'utf8'))
+const load=async file=>JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'))
+const local=new Set(['second','left','view2019','four-yard','patriot-close','patriot-yard','slab-east','slab-entry','corner-up','front',
+  'four-back','school','route-kiosk','route-approach','spire-fit','april','both'])
+const views=process.argv.includes('--district')
+  ? [...(await load('./quarterViews.json')).filter(v=>local.has(v.id)),
+      ...await load('./footballViews.json'),...await load('./cultureViews.json')]
+  : await load('./avenue.json')
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 const dir=new URL('../dist/'+run+'/',import.meta.url)
 await mkdir(dir,{recursive:true})

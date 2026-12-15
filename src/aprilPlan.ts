@@ -42,6 +42,20 @@ export function pavedAtPoliak(x:number,z:number){
   return x>0&&x<196&&z< -363&&z> -510&&(inside(x,z,westApron)||plaza.some(p=>inside(x,z,p)))
 }
 
+// Archive record 1848 fixes the old kiosk on the plaza approach. The shell
+// runs along the street, with the service window facing the footway.
+export const aprilKiosk={center:[14.23,-336.79] as Point,along:[-.611,.792] as Point,width:3.2,depth:2.5}
+export function aprilKioskPoint(along:number,out:number):Point{
+  const {center:[x,z],along:[u,v]}=aprilKiosk
+  return [x+u*along-v*out,z+v*along+u*out]
+}
+
+// A short paved spur links the inferred serving side with the street footway.
+export const aprilKioskApron:Point[]=[
+  aprilKioskPoint(-2.08,-1.5),aprilKioskPoint(2.08,-1.5),
+  aprilKioskPoint(2.08,3.42),aprilKioskPoint(.99,3.42),aprilKioskPoint(.99,7.8),
+  aprilKioskPoint(-.94,7.8),aprilKioskPoint(-.94,3.42),aprilKioskPoint(-2.08,3.42)
+]
 // Clear days retain contrast across the open square. The smooth transition
 // extends beyond the bridge so a page load or a corner never changes the haze.
 export function aprilHaze(x:number,z:number){

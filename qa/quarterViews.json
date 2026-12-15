@@ -49,5 +49,8 @@
   {"id":"gate-close","x":-12.5,"z":-116.3,"yaw":-1.218,"pitch":0.059,"hour":14,"fov":49,"width":1280,"height":720},
   {"id":"view2019","x":-4.24,"z":-134.98,"yaw":1.041,"pitch":0.07,"hour":12,"fov":50.5,"width":1280,"height":720,"weather":"Overcast","eyeHeight":0.28},
   {"id":"to-yard","x":-5.8,"z":-184.5,"yaw":-2.62,"pitch":0.07,"hour":14,"fov":63,"width":1280,"height":720},
-  {"id":"from-entrance","x":6.3,"z":-147.24,"yaw":-1.32,"pitch":0.105,"hour":14,"fov":70,"width":1280,"height":720}
+  {"id":"from-entrance","x":6.3,"z":-147.24,"yaw":-1.32,"pitch":0.105,"hour":14,"fov":70,"width":1280,"height":720},
+  {"id":"route-kiosk","x":6,"z":-344,"yaw":2.276,"pitch":0.013,"hour":14,"fov":52,"width":1280,"height":720},
+  {"id":"route-approach","x":-12,"z":-320,"yaw":1.002,"pitch":0.041,"hour":14,"fov":56,"width":1280,"height":720},
+  {"id":"slab-entry","x":-57.15,"z":-153.3,"yaw":2.252,"pitch":0.225,"hour":14,"fov":58,"width":1280,"height":720}
 ]

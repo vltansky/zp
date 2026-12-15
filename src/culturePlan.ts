@@ -1,0 +1,38 @@
+import type {Elevation,Point} from './types.ts'
+
+// Midpoints and tangents of way 52501583 edge 13 and 60908465 edge 1.
+// The approach tests recompute both from city.json to catch footprint changes.
+const hall={x:525.88,z:-160.695,angle:.675973336,span:16,rise:.73,steps:5}
+const cinema={x:1729.225,z:893.295,angle:-2.459338368,span:32,rise:.72,steps:4}
+function approach(x:number,z:number){
+  if(Math.abs(x-hall.x)<36&&Math.abs(z-hall.z)<36)return hall
+  if(Math.abs(x-cinema.x)<33&&Math.abs(z-cinema.z)<33)return cinema
+}
+export function forecourt(x:number,z:number){
+  const f=approach(x,z)
+  if(!f)return false
+  const a=Math.cos(f.angle),b=Math.sin(f.angle),dx=x-f.x,dz=z-f.z
+  const u=dx*a+dz*b,d=dz*a-dx*b
+  return d>=-1&&d<=(f===hall?25:11.5)&&Math.abs(u)<(f===hall?16:20)
+}
+
+export function stairGrade(x:number,z:number,base:number,height:Elevation){
+  const f=approach(x,z)
+  if(!f)return base
+  const a=Math.cos(f.angle),b=Math.sin(f.angle),dx=x-f.x,dz=z-f.z
+  const side=Math.abs(dx*a+dz*b),d=dz*a-dx*b
+  if(d<0||d>2.91||side>f.span/2+.24)return base
+  // Smooth the eye path over the treads and blend at the two exposed ends.
+  const rise=Math.min(1,(2.91-d)/(.41*f.steps))
+  const edge=Math.min(1,(f.span/2+.24-side)/.46)
+  return base+(height(f.x,f.z)+f.rise-base)*rise*edge
+}
+
+export function hallBeds(line:(p:Point,q:Point,r:number)=>void){
+  const a=Math.cos(hall.angle),b=Math.sin(hall.angle)
+  const point=(u:number,d:number):Point=>[hall.x+u*a-d*b,hall.z+u*b+d*a]
+  for(const side of [-1,1]){
+    const x=side*11.03
+    for(const d of [6.54,7.16,7.78])line(point(x-1.84,d),point(x+1.84,d),.41)
+  }
+}

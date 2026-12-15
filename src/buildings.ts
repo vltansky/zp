@@ -1,5 +1,6 @@
 import {civicFront} from "./campus.ts"
 import {circus,festival} from './civic.ts'
+import {culture} from './culture.ts'
 import {circusId,festivalId} from './civicPlan.ts'
 import {avenueTower,theatreSection} from './aprilPlan.ts'
 import {spire,squareWing,twin,theatre} from './april.ts'
@@ -119,6 +120,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   for(const building of buildings){
     const {id,p,type,number}=building
     if(p.length<3||delegated.has(id))continue
+    if(culture(b,building,elevation,lod,cap))continue
     // Both silhouettes replace the generic apartment shell at every distance.
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}

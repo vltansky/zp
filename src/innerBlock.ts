@@ -133,7 +133,7 @@ function doorwayBushes(f:Face,door:number,height:Elevation){
   const greens=[0x83a452,0x99ac5c,0xa9bf69,0x86a964,0xadbf72,0xc2cb80,0x9bbb66]
   const shade=[0x6f944e,0x657f47,0x749754,0x7d9f57,0x93af69,0x91b05b,0x7a9d61]
   for(const side of [-1,1]){
-    const x=door+side*3.725,d=side<0?3.81:3.46
+    const x=door+(side<0?-3.91:3.725),d=side<0?4.09:3.46
     const base=height(f.x+f.u*x-f.v*d,f.z+f.v*x+f.u*d)
     for(let shoot=0;shoot<23;shoot++){
       const key=9137+shoot*101+side*1831
@@ -193,8 +193,8 @@ export function innerBlock(f:Face,y:number,rise:number,lod:Detail,height:Elevati
   const w=f.length,top=y+5*rise+.66,long=w>30
   const garden=long&&f.u>0
   const b=f.batches
-  f.panel(w/2,y+.65,w,top-y-.65,.015,0xdeddd4,b.brick,2.6,.64)
-  f.panel(w/2,y-1.47,w,2.12,.026,0x985043,b.basement,2.7,.53)
+  f.panel(w/2,y+.65,w,top-y-.65,.015,0xddd6c9,b.brick,2.6,.64)
+  f.panel(w/2,y-1.47,w,2.12,.026,0x9f6655,b.basement,2.7,.64)
   if(lod!==2){
     f.panel(w/2,top-.52,w,.166,.025,0xb3ac9f,b.brick,2.6)
     f.box(w/2,top-.013,w+.159,.066,.218,.265,0x655e57,true)
@@ -204,6 +204,10 @@ export function innerBlock(f:Face,y:number,rise:number,lod:Detail,height:Elevati
         if(x+2.2<w)f.patina(x,top-1.17,4.32,.82,.029,i%3)
       }
       f.patina(w/2,y+.565,w,.51,.031,1)
+      for(let i=0;i<w/2.95;i++){
+        const x=1.4+i*2.95
+        f.patina(x,y+.67,1.24+hash(i*4+108)*.9,.8+hash(i+73)*.49,.023,i%3)
+      }
     }
   }
   if(!long){

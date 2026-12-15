@@ -1,4 +1,4 @@
-import {Face,hash,type Vertex} from './masonry.ts'
+import {Face,hash} from './masonry.ts'
 import {opening,strip} from './fittings.ts'
 import {repair,rim} from './windowDetails.ts'
 
@@ -107,39 +107,5 @@ export function entranceTwo(f:Face,x:number,y:number){
   for(let i=0;i<34;i++){
     const side=i%2?1:-1,dx=x+side*(1.734+hash(i+117)*.38)
     repair(f,dx,y+.58+1.83*hash(i+808),.025+.095*hash(711+i),.013+.079*hash(i+23),i+107,0xf1b095)
-  }
-}
-
-// Eroded lime coat at the asphalt edge. Sample fixed seeds so the contour
-// stays stable when the courtyard unloads and streams back into view.
-export function spalledBase(f:Face,y:number){
-  // The broken top edge casts a shallow continuous shadow. The return
-  // is trimmed at the two metal doors rather than crossing the threshold.
-  for(const [l,r] of [[.24,3.58],[7.02,19.64],[23.108,34.67]]){
-    const n=Math.ceil((r-l)/.074)
-    const point=(i:number,k:number):Vertex=>[
-      l+(r-l)*i/n,y+.375+hash(i*11)*.045+k*.073,.072+hash(i*7)*.027+.037*Math.sin(i*.28)-k*.011
-    ]
-    for(let i=0;i<n;i++){
-      const a=point(i,0),b=point(i+1,0),c=point(i+1,1),d=point(i,1)
-      f.poly(a,b,c,d,0xb5a89d,.73+hash(538+i)*.34)
-      f.poly(d,c,[c[0],c[1],0],[d[0],d[1],0],0xc9b7a8)
-      f.poly([a[0],a[1]-.063,.024],[b[0],b[1]-.063,.024],b,a,0x9e9187,.71)
-    }
-  }
-  const count=326
-  for(let i=0;i<count;i++){
-    const u=1+hash(i*36+81)*22.5
-    if(Math.abs(u-5.298)<1.74||Math.abs(u-21.38)<1.74)continue
-    const h=y+.357-.55*hash(i+481)**1.95,w=.033+.171*hash(i*2+963)
-    const ring=(k:number):Vertex=>{
-      const a=k*Math.PI/6,r=.61+hash(i*23+(k%12))*.62
-      return [u+Math.cos(a)*w*r,h+Math.sin(a)*w*.426*r,.038+.012*hash(i*32+k%12)]
-    }
-    for(let k=0;k<12;k++){
-      const m:Vertex=[u,h,.049+.006*hash(i)],tone=[0xb5a99d,0xb5aca0,0xbba999,0xc5b8ac][i%4]
-      for(const v of [m,ring(k),ring(k+1),m])f.vertex(f.batches.paint,v,tone,v[0]*1.59,v[1]*1.59,.91+.17*hash(i+k+65))
-      f.batches.paint.quad()
-    }
   }
 }

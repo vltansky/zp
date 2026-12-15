@@ -1,3 +1,5 @@
+import {football} from './football.ts'
+import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
 import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
@@ -202,7 +204,12 @@ function fountains(w:World,out:T.Group){
       b.at(x,w.height(x,z)+.14,z)
       const width=2*basinRadius
       b.put(0,-.263,0,width-.16,.81,width-.16,0x413d3a,basinDrum,wall)
-      b.put(0,.145,0,width,.115,width,0x9b8877,basinDrum)
+      b.put(0,.138,0,width,.105,width,0xa59280,basinDrum,stone)
+      b.put(0,.189,0,width-.052,.038,width-.052,0xa59788,basinDrum)
+      for(let i=0;i<52;i+=2){
+        const a=(i+.5)*tau/52
+        b.put(Math.sin(a)*(basinRadius-.15),.207,Math.cos(a)*(basinRadius-.15),.012,.014,.274,0x635b54,bit,mat,a)
+      }
       b.put(0,.204,0,width-.65,.037,width-.65,0x4b7c85,basinDrum,water)
       b.put(0,.5,0,.38,.68,.38,0x675443,rod)
       b.put(0,.87,0,.76,.17,.76,0x977a5c,rod)
@@ -211,17 +218,18 @@ function fountains(w:World,out:T.Group){
       // droplet positions keep matching angles comparable across runs.
       for(let i=0;i<32;i++){
         const a=i*tau/32,dx=Math.cos(a),dz=Math.sin(a)
+        const crest=.86+randomJet()*.19,reach=3.39+randomJet()*.23
         const spot=(t:number):[number,number,number]=>{
-          const r=.21+3.59*t
-          return [dx*r,.96+6.29*t-7.01*t*t,dz*r]
+          const r=.21+reach*t
+          return [dx*r,.95+crest*5.68*t-(.722+crest*5.68)*t*t,dz*r]
         }
         for(let j=0;j<12;j++){
-          b.bar(...spot(j/12),...spot((j+1)/12),i%3?.019:.033,i%2?0xcdd9e0:0xd6e3e9,beam)
+          b.bar(...spot(j/12),...spot((j+1)/12),i%3?.016:.028,i%2?0xc3d5dc:0xd6e3e9,beam)
           const [u,h,v]=spot((j+randomJet())/12)
           const spread=.055+.013*j
           b.put(u+(randomJet()-.5)*spread,h+(randomJet()-.5)*spread,v+(randomJet()-.5)*spread,.048,.076,.048,0xe8f8fb,droplet,foam)
         }
-        const h=1.92+randomJet()*1.05
+        const h=2.02+randomJet()*.72
         b.bar(dx*.095,.89,dz*.095,dx*.22,h,dz*.22,.064,0xdbe9f0,beam)
         // The aerated core is bright down to the waterline in the May 2012 photo.
         for(let j=0;j<16;j++){
@@ -254,7 +262,10 @@ export function landmarks(w:World):T.Group {
   clock(w,boulevard)
   boulevard.finish(group)
   fountains(w,group)
-  group.add(embankment())
+  const grounds=new Site()
+  football(grounds)
+  grounds.finish(group)
+  group.add(embankment(),buildAprilKiosk(w.height))
   for(const draw of [april,balka,sich]){
     const s=new Site()
     draw(w,s)

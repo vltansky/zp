@@ -6,7 +6,7 @@ import type {Tower,TheatreSection} from './aprilPlan.ts'
 
 type Lod=0|1|2
 const limestone=0xeacfa8,stone=0xc6a482,cream=0xffeac9,iron=0x3e3734
-const roof=0x9d4835,shadow=0x826759
+const roof=0x965745,shadow=0x826759
 
 function curve(f:Face,x:number,y:number,r:number,d:number,width:number,col:number,start=0,end=Math.PI) {
   for(let i=0;i<12;i++){
@@ -72,7 +72,7 @@ function lantern(b:Batches,center:Point,y:number,angle:number,lod:Lod,north:bool
   const point=(i:number):Point=>[center[0]+radius*Math.cos(angle-i*Math.PI/4),center[1]+radius*Math.sin(angle-i*Math.PI/4)]
   for(let i=0;i<8;i++){
     const f=new Face(point(i),point(i+1),b),m=f.length/2,w=f.length
-    const h=6.13
+    const h=north?6.47:6.76
     for(const [v,d,t,c] of [[-.26,.41,.31,iron],[0,.29,.44,stone],[.31,.16,.32,cream],[h-.61,.23,.23,stone],[h-.33,.36,.34,cream]]){
       f.box(m,y+v,w+d*.85,t,d,.78,c,true)
     }
@@ -115,7 +115,7 @@ function lantern(b:Batches,center:Point,y:number,angle:number,lod:Lod,north:bool
     f.box(m,y+h-.12,depth*2-.15,.26,-.075,depth*2-.15,stone,true)
     f.box(m,y+h,.97,north?1.1:1.85,-depth+.485,.97,cream,true)
     f.box(m,y+h+.87,.31,3.14,-depth+.155,.31,0x976941,true)
-    f.box(m,y+h+3.93,.113,4.3,-depth+.057,.113,0x55453a,true)
+    f.box(m,y+h+3.93,.153,4.3,-depth+.077,.145,0x55453a,true)
     const peak=y+h+8.23
     f.box(m,peak-.33,.66,.073,-depth+.079,.158,iron,true)
     f.box(m,peak-.07,.237,.33,-depth+.113,.226,0xaa8045,true)
@@ -188,6 +188,16 @@ function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod) {
   if(north&&side===0)f.text('214',1.14,y+2.74,.291,.125,iron)
   f.box(m,top+1.11,w-.12,.13,.093,.54,cream,true)
   crest(f,m,top+.44,lod)
+  for(const s of [-1,1]){
+    const post=m+s*(m-.54)
+    f.box(post,top+.57,.73,.25,.33,.73,stone,true)
+    f.box(post,top+.82,.49,.38,.23,.49,limestone,true)
+    f.box(post,top+1.18,.65,.12,.32,.65,cream,true)
+    if(lod!==2){
+      f.box(m+s*(m-2.24),top+.62,2.63,.068,.026,.069,iron,true)
+      for(let i=0;i<6;i++)f.box(post-s*(.45+i*.401),top+.57,.036,.52,.049,.044,iron,true)
+    }
+  }
   if(lod!==2)for(let j=0;j<32;j++)f.box((j+.5)*w/32,top-.31,.18,.18,.47,.229,cream)
   const dx=t.center[0]-f.x,dz=t.center[1]-f.z
   const u=dx*f.u+dz*f.v,d=dz*f.u-dx*f.v
@@ -241,6 +251,34 @@ function gallery(b:Batches,y:number,lod:Lod){
       if(j<2)arch(f,x,h,2.89,1.37,4+j,lod)
       else f.pane(x,h,2.96,2.19,.067,4+j)
       f.box(x,h-.11,3.52,.16,.31,.52,cream)
+    }
+  }
+}
+
+// The 173 corner has a faceted curved balcony with brackets under the slab.
+function cornerBay(f:Face,x:number,y:number,lod:Lod){
+  const pieces=lod===0?12:6,w=3.22
+  const point=(i:number,h:number,scale=1):Vertex=>{
+    const t=i/pieces
+    return [x+(t-.5)*w*scale,y+h,.18+1.04*scale*Math.sin(t*Math.PI)]
+  }
+  for(let i=0;i<pieces;i++){
+    const tint=i%2?0xc4baad:0xb5aa9d
+    f.poly(point(i,-.28),point(i+1,-.28),point(i+1,.49),point(i,.49),tint)
+    f.poly(point(i,.49),point(i+1,.49),point(i+1,.59),point(i,.59),cream)
+    f.poly(point(i,.59),point(i+1,.59),point(i+1,2.8),point(i,2.8),0x53626a)
+    f.poly(point(i,2.78),point(i+1,2.78),point(i+1,2.95),point(i,2.95),0x745a4c)
+    f.poly(point(i,2.95),point(i+1,2.95),[x,y+2.95,0],[x,y+2.95,0],roof)
+    if(lod!==2){
+      const [u,,d]=point(i,.62)
+      f.box(u,y+.55,.053,2.25,d+.011,.056,0xc9c6ba)
+      f.box(u,y-.25,.032,.74,d+.014,.048,cream)
+    }
+  }
+  for(let i=2;i<pieces;i+=lod===0?2:1){
+    const [u,,d]=point(i,0)
+    for(let tier=0;tier<3;tier++){
+      f.box(u,y-.45-tier*.165,.27-tier*.043,.17,d*(1-tier*.24),d*.83,limestone)
     }
   }
 }
@@ -320,7 +358,8 @@ export function squareWing(id:number,edge:number,f:Face,y:number,rise:number,top
   if(!long){
     const x=north?w-1.85:1.72
     const floor=y+3*rise+.56
-    balcony(f,x,floor,3.13,true,lod)
+    if(north)balcony(f,x,floor,3.13,true,lod)
+    else cornerBay(f,x,floor,lod)
     crest(f,x,top+.235,lod)
     for(let k=0;k<3;k++)f.box(x,floor-.31-k*.155,3.17-k*.56,.16,.99-.14*k,1.12-.14*k,stone)
   }

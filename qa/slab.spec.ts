@@ -17,16 +17,22 @@ function facade(from:number,to:number,lod:0|1){
   const [x,z]=p[from],dx=p[to][0]-x,dz=p[to][1]-z,length=Math.hypot(dx,dz)
   const u=dx/length,v=dz/length
   const glass:Vertex[]=[]
-  const uv:number[][]=[]
+  const frosted:Vertex[]=[]
+  const panes:Vertex[]=[]
+  const paint={quad(){}}
   const solids:number[][]=[]
   const wall={
-    x,z,u,v,length,batches:{glass:{quad(){}}},
-    vertex(_:unknown,point:Vertex,_color:number,u:number,v:number){glass.push(point);uv.push([u,v])},
+    x,z,u,v,length,batches:{glass:{quad(){}},paint},
+    vertex(batch:unknown,point:Vertex){
+      if(batch===paint)frosted.push(point)
+      else glass.push(point)
+      panes.push(point)
+    },
     box(...part:number[]){solids.push(part)},
     panel(){},patina(){},poly(){}
   } as unknown as Face
   const entries=slabEntries(wall,base,2.95,world.height,lod)
-  return {entries,glass,solids,x,z,u,v,uv}
+  return {entries,glass,frosted,panes,solids,x,z,u,v}
 }
 
 test('4A has three entrances facing the northwest approaches at both detail levels',()=>{
@@ -46,24 +52,24 @@ test('4A has three entrances facing the northwest approaches at both detail leve
   }
 })
 
-test('frosted stairwell panes stay out of the curtain and foliage region of the atlas',()=>{
-  const {glass,uv}=facade(1,0,0)
-  for(const [i,[,y]] of glass.entries())if(y>base+2.83){
-    const [u,v]=uv[i]
-    const texture=Math.floor(u*4)+4*Math.floor((1-v)*4)
-    assert.ok([2,8].includes(texture))
-    assert.ok((v*4)%1>.56)
+test('frosted stairwell panes use diffuse glazing above the clear entrance transoms',()=>{
+  for(const lod of [0,1] as const){
+    const {glass,frosted}=facade(1,0,lod)
+    assert.equal(glass.length,3*3*4)
+    assert.equal(frosted.length,3*4*6*4)
+    assert.ok(glass.every(([,y])=>y<base+2.83))
+    assert.ok(frosted.every(([,y])=>y>base+2.83))
   }
 })
 
 test('the stair glass is split in two columns and three rows above every transom',()=>{
-  const {entries,glass}=facade(1,0,0)
-  assert.equal(glass.length,3*(4*6+3)*4)
+  const {entries,panes}=facade(1,0,0)
+  assert.equal(panes.length,3*(4*6+3)*4)
   for(const at of entries){
-    const panes=glass.filter(([x],i)=>i%4===0&&Math.abs(x-at)<1.09)
-    assert.equal(panes.filter(([,y])=>y<base+2.83).length,3)
+    const atEntry=panes.filter(([x],i)=>i%4===0&&Math.abs(x-at)<1.09)
+    assert.equal(atEntry.filter(([,y])=>y<base+2.83).length,3)
     for(let floor=0;floor<4;floor++){
-      const group=panes.filter(([,y])=>Math.floor((y-base-2.83)/2.95)===floor)
+      const group=atEntry.filter(([,y])=>Math.floor((y-base-2.83)/2.95)===floor)
       assert.equal(group.length,6)
       assert.equal(new Set(group.map(p=>p[0])).size,2)
       assert.equal(new Set(group.map(p=>p[1])).size,3)

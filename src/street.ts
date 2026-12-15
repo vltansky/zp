@@ -1,3 +1,4 @@
+import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {plantings} from './aprilPlan.ts'
@@ -131,6 +132,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     const u=along(x,z)
     if(u> -13&&u<890&&Math.abs(across(x,z)-midline(u))<22)return
     if(u>565&&u<635&&Math.abs(across(x,z))<65)return
+    if(forecourt(x,z))return
     if(x>12&&x<87&&z> -476&&z< -423)return
     if(x>50&&x<265&&z> -513&&z< -332&&Math.abs(.776*(z+462)-.632*(x-98))<21)return
     if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||Math.hypot(x-376,z-923)<12||avoid(x,z,h*.47)||w.wall(x,z,h*.22)||w.wet(x,z))return
@@ -150,7 +152,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     // The home block uses separately surveyed planting. Generic tufts
     // can sprout from paved entrances and the school lane.
     if(Math.hypot(x+9,z+148)<43)return
-    if(frontCourt(x,z)||paved(x,z)||Math.hypot(x-376,z-923)<12||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
+    if(forecourt(x,z)||frontCourt(x,z)||paved(x,z)||Math.hypot(x-376,z-923)<12||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
     batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,rnd()*3.14),0xffffff)
   }
   if(near){

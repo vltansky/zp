@@ -156,5 +156,47 @@
     "source": "https://commons.wikimedia.org/wiki/File:Zaporizhzhia_oblast_administration_front_view.jpg",
     "credit": "Wikimedia Commons",
     "check": "Check the tower slab, low wings and plaza frontage."
+  },
+  {
+    "id": "metalurh",
+    "x": -155,
+    "z": -232,
+    "yaw": 0.41822432957922906,
+    "pitch": 0.047,
+    "hour": 13,
+    "fov": 57,
+    "width": 1160,
+    "height": 720,
+    "source": "https://akzent.zp.ua/ru/kak-v-zaporozhe-vyglyadit-obnovlennoe-futbolnoe-pole-detskoj-sportshkoly-foto-video/",
+    "credit": "Акцент, 2025",
+    "check": "Три поля спортивної школи. Розміщення трибун, воріт та прожекторів приблизне."
+  },
+  {
+    "id": "city-hall",
+    "x": 505,
+    "z": -124,
+    "yaw": 0.519,
+    "pitch": 0.18,
+    "hour": 14,
+    "fov": 55,
+    "width": 1280,
+    "height": 800,
+    "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_пр-т_Соборний,_206_(1).jpg",
+    "credit": "Shev.vl.vas, Wikimedia Commons",
+    "check": "Колонада й фронтон біля бульвару Шевченка. Пропорції відновлено за фотографіями."
+  },
+  {
+    "id": "dovzhenko",
+    "x": 1751,
+    "z": 866,
+    "yaw": -2.468,
+    "pitch": 0.15,
+    "hour": 10,
+    "fov": 47,
+    "width": 1280,
+    "height": 800,
+    "source": "https://zprz.city/news/view/kinoteatr",
+    "credit": "ZPRZ.CITY",
+    "check": "Фасад кінотеатру з боку проспекту. Оформлення входу змінювалось."
   }
 ]

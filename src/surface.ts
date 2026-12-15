@@ -1,10 +1,10 @@
-import {plaza,beds,pavedAtPoliak,westApron} from './aprilPlan.ts'
+import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,closeRoads,unlined} from './paths.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {shopfronts} from './storefronts.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
-import {World,size,isDrive,isRail,random,key} from './geography.ts'
+import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
 import type {Point} from './types.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_diffuse.png'
@@ -28,7 +28,7 @@ const squares=[[956,205,74,24,.675],[5763,6104,122,54,1.3],[-3163,-2453,10.5,36,
   [-3161.4,-2436.2,26,1.82,.947],[-3156.42,-2444,1.9,13,.947],
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -95,6 +95,9 @@ function paint(w:World,cell:Cell,lod:number){
     for(const p of [...plaza,westApron]){g.beginPath();pointPath(g,p,true);g.fill()}
     g.fillStyle='#b50000'
     for(const p of beds){g.beginPath();pointPath(g,p,true);g.fill();line(.15,'#0000b1')}
+  }
+  if(cell.i===0&&cell.j===-3){
+    g.fillStyle='#0000c9';g.beginPath();pointPath(g,aprilKioskApron,true);g.fill()
   }
   for(const r of cell.roads) {
     if(r.bridge)continue
@@ -249,6 +252,15 @@ uniform float clockSec;
  road=mix(road,road*vec3(1.84,1.98,2.25),lane*.88);
  float contact=min(abs(wing.y+11.92),abs(wing.x-36.27));
 
+ // Silty abrasion follows the inside long wing at No. 6. The narrow
+ // mask leaves the school-side asphalt and internal drive independent.
+ float fromPlinth=-11.91-wing.y;
+ float yardWalk=smoothstep(.0,.14,fromPlinth)*(1.-smoothstep(1.56,3.08,fromPlinth));
+ yardWalk*=smoothstep(1.15,3.81,wing.x)*(1.-smoothstep(35.76,36.28,wing.x));
+ float abrasion=smoothstep(.12,.38,noiseVal.g*.74+noiseVal.r*.45);
+ vec3 weatheredWalk=mix(foot*vec3(1.14,1.045,.957),gritColor*vec3(1.09,.94,.79),abrasion*.58);
+ weatheredWalk*=1.+.17*(1.-smoothstep(.04,.35,fromPlinth));
+ foot=mix(foot,weatheredWalk,yardWalk*.82);
 
  float erosion=(noiseVal.g-.14)*.29+(soilColor.g-.14)*.24;
  m.rgb=clamp(m+vec3(erosion,-erosion,-erosion)*block,0.,1.);

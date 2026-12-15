@@ -1,10 +1,41 @@
 import {serviceOrigin,serviceWidth,serviceDepth,gateSide,binCenters,kiosk} from './blockLayout.ts'
 import {Group} from 'three'
-import {batches,Face,hash} from './masonry.ts'
+import {batches,Face,hash,type Vertex} from './masonry.ts'
 import {cars,type Parked} from './vehicle.ts'
 import {size,type Cell,type World} from './geography.ts'
 import type {Point} from './types.ts'
 import {Batch,type Blocker} from './street.ts'
+
+// TV5 04:00 shows broken repair skins and pale debris in the narrow path.
+// These are shallow surface meshes. The existing pavement owns its elevation.
+function pathWear(f:Face,w:World){
+  const point=(u:number,d:number,lift:number):Vertex=>{
+    const x=f.x+f.u*u-f.v*d,z=f.z+f.v*u+f.u*d
+    return [u,w.height(x,z)+lift,d]
+  }
+  const rings=12
+  for(let i=0;i<57;i++){
+    const u=-13.67+hash(i*17+823)*22.01
+    const d=.19+hash(i*9+512)**1.6*2.43
+    const span=.028+hash(i+633)**2.7*.31
+    const depth=span*(.24+.61*hash(i+900))
+    const height=.007+span*.012
+    const tone=[0x80756a,0x999187,0x90887f,0xa69b8f][i%4]
+    const perimeter=(j:number,lift:number,scale:number)=>{
+      const a=-j*Math.PI*2/rings,r=.77+hash(i*24+j%rings+261)*.36
+      return point(u+Math.cos(a)*r*span*scale,d+Math.sin(a)*r*depth*scale,lift)
+    }
+    const center=point(u,d,height)
+    for(let j=0;j<rings;j++){
+      const from=perimeter(j,height,.86),to=perimeter(j+1,height,.86)
+      for(const [k,v] of [center,from,to,center].entries()){
+        f.vertex(f.batches.paint,v,tone,v[0]*1.9,v[2]*1.9,k===0?.96:.8+hash(i+j*812)*.26)
+      }
+      f.batches.paint.quad()
+      f.poly(perimeter(j,.003,1),perimeter(j+1,.003,1),to,from,0x574f46,.79+hash(i+j)*.18)
+    }
+  }
+}
 
 export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
   const out=new Group()
@@ -25,6 +56,9 @@ export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
   }
   for(const p of w.approaches){
     if(p.buildingId!==138150860)continue
+    if(p.steps?.edge===0&&p.steps.center>.4&&owns(p.x,p.z)){
+      pathWear(new Face([p.x,p.z],[p.x+p.u,p.z+p.v],b),w)
+    }
     for(const k of [-.9,0,.9]){
       contact(p.x-p.v*1.48+k*p.u,p.z+p.u*1.48+k*p.v,2.15,1.27,Math.atan2(-p.v,p.u))
     }

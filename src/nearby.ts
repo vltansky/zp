@@ -1,10 +1,11 @@
-import {distance,nearest,type World} from './geography.ts'
+import {distance,nearest,random,type World} from './geography.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation,Point} from './types.ts'
 
 type Detail=0|1|2
 type Wall={id:number;edge:number;bays:number;stairs:number[]}
 const five=138150858,four=164372326
+const weatherSample=(seed:number)=>random(Math.imul(seed,0x9e3779b1))()
 // Keep the mirrored L's stair rhythm separate from the addresses. The survey
 // shows continuous hardstanding, not individual thresholds or door numbers.
 const north:Wall={id:five,edge:2,bays:10,stairs:[1,6]}
@@ -132,7 +133,30 @@ export function backCourt(id:number,f:Face,y:number,rise:number,lod:Detail,heigh
   const two=wall===yellow,levels=two?2:3,w=f.length,top=y+rise*levels+.66
   skin(f,y,top,two?0xf0cd95:0xd3ad90,two?0xb7b196:0xcdc7be,lod)
   if(two){
-    for(const dy of [3.76,3.94])f.box(w*.5,y+dy,w+.093,.089,.18,.213,0xcaa779)
+    f.box(w*.5,y+3.77,w+.093,.1,.183,.213,0xbda782)
+    f.box(w*.5,y+3.894,w+.093,.055,.155,.197,0xd1b789)
+    if(lod===0){
+      // Carry the repaired ochre wall and rain staining under the stringcourse.
+      // The rear entrance colors and exact repairs remain a reconstruction.
+      for(let i=0;i<10;i++){
+        const x=(i+.48)*w/10
+        f.patina(x,y+2.93,1.22+weatherSample(i+483)*1.05,.821,.029,i%3)
+        for(let j=0;j<8;j++){
+          const u=x+(weatherSample(i*8+j+53)-.5)*1.68,h=.033+weatherSample(j*(i+1)+339)**2*.218
+          const v=y+.565+weatherSample(i*11+j+987)*.294,wear=f.batches.paint
+          const edge=(k:number):Vertex=>{
+            const a=k*Math.PI/4,r=.31+.32*weatherSample(i*40+j*637+k%8)
+            return [u+Math.cos(a)*h*r,v+Math.sin(a)*h*r,.037]
+          }
+          for(let k=0;k<8;k++){
+            for(const p of [[u,v,.039] as Vertex,edge(k),edge(k+1),[u,v,.039] as Vertex]){
+              f.vertex(wear,p,0xc4b397,p[0]*2,p[1]*2,.79+weatherSample(i+k+j*17)*.27)
+            }
+            wear.quad()
+          }
+        }
+      }
+    }
   }else f.box(w/2,y+3.412,w,.063,.149,.119,0x80614d)
   for(let j=0;j<wall.bays;j++){
     const x=w*(j+.5)/wall.bays
@@ -180,7 +204,8 @@ function glazedArch(f:Face,x:number,y:number,lod:Detail,slatted:boolean){
     return [x+s*Math.cos(angle),top+s*Math.sin(angle),d]
   }
   f.panel(x,y+.91,2*r,3.88,.054,0x43352d)
-  f.pane(x,y+1.01,2*r-.12,2.21,.074,4,0xb7a692)
+  f.pane(x,y+1.01,2*r-.12,2.21,.074,4,0xd3d0b8)
+  f.box(x,y+2.765,2*r-.046,.055,.109,.065,0x4d4536)
   f.box(x,y+.888,2*r+.16,.149,.23,.235,0x753d33)
   f.panel(x,y+3.226,2*r,1.381,.143,slatted?0xba9a8e:0x7b3024,f.batches.steel,2.79,.72)
   for(const u of [y+3.214,y+4.575])f.box(x,u,2*r+.04,.051,.191,.193,0x593529)
@@ -198,10 +223,31 @@ function glazedArch(f:Face,x:number,y:number,lod:Detail,slatted:boolean){
   f.panel(x,y+7.32,3.13,3.26,.043,0x54493e)
   for(const k of [-1,1]){
     f.pane(x+k*.738,y+7.455,1.45,2.445,.061,8,0xede2d7)
-    f.panel(x+k*.738,y+9.933,1.447,.464,.074,0x454743)
+    f.pane(x+k*.738,y+9.933,1.447,.464,.074,6,0x8b9ca1)
+    f.box(x+k*.748,y+8.716,1.5,.048,.105,.069,0x5d5149)
     for(const j of [0,1,2])f.box(x+k*1.772,top-.119+j*.136,.484,.097,.194+.03*j,.266,0xae9582)
   }
   if(lod!==0)return
+  if(!slatted){
+    // The corroded sheet and blue-gray lime repair are independent layers in
+    // the listing. Keep the repair edges irregular beneath the arched grille.
+    const paint=f.batches.paint
+    const edge=(i:number):Vertex=>[x-1.671+i*.119,y+.377+.16*weatherSample(i+183)+.033*Math.sin(i*.57),.038]
+    for(let i=0;i<28;i++){
+      const a=edge(i),b=edge(i+1)
+      for(const v of [a,b,[b[0],y+.892,.038],[a[0],y+.892,.038]] as Vertex[]){
+        f.vertex(paint,v,0x8ba8ac,v[0]*.8,v[1]*.8,.74+weatherSample(i*29)*.24)
+      }
+      paint.quad()
+    }
+    for(let i=0;i<107;i++){
+      const u=x-1.676+weatherSample(i*31+14)*3.352,v=y+.92+weatherSample(i*13+266)**.9*3.57
+      if(Math.abs(x-u)<1.327&&v>y+1.011)continue
+      const size=.019+weatherSample(i+291)**3*.14
+      f.panel(u,v,size,size*(.27+weatherSample(i+201)*.81),.02,0xd0bdae,paint,.49)
+    }
+    f.box(x,y+3.113,2*r+.032,.064,.174,.14,0x614334)
+  }
   chain(f,x,y+1.02,2*r-.08,2.18)
   for(let j=-3;j<=3;j++){
     const dx=j*.393
@@ -215,7 +261,7 @@ function glazedArch(f:Face,x:number,y:number,lod:Detail,slatted:boolean){
     const p=Math.sin(j*17.647+2.07)
     const h=.034+.879*Math.cos(j*3.67+1.78)**6+.265*Math.sin(j*8.811)**6
     f.panel(x+1.469*p,y+(j%3===0?4.58-h:3.23),.009+.060*(j%4)/3,h,.149+j*.000043,
-      Math.abs(p)<.67||j%4===0?0x632c24:j%3?0x569181:0x859884,f.batches.steel,1.09)
+      Math.abs(p)<.67||j%4===0?0x703729:j%3?0x6c9986:0x8ba69b,f.batches.steel,1.09)
   }
   f.patina(x,y+3.24,r*2,1.344,.156,1)
 }
@@ -274,7 +320,7 @@ function cables(f:Face,y:number){
 
 export function schoolCorner(f:Face,y:number,rise:number,long:boolean,lod:Detail){
   const w=f.length,top=y+rise*3+.66
-  skin(f,y,top,long?0xc6a786:0xaf9781,0xcac8c4,lod,long?true:'left')
+  skin(f,y,top,long?0xb8a893:0xa69380,0xbcbab2,lod,long?true:'left')
   f.box(w/2,top-.237,w+.19,.147,.573,.602,0x675954)
   if(long){
     glazedArch(f,2.46,y,lod,false)
@@ -289,7 +335,7 @@ export function schoolCorner(f:Face,y:number,rise:number,long:boolean,lod:Detail
     return
   }
   const axis=w-8.92
-  f.panel(w-9.305,y+.486,9.532,3.357,.027,0xd1b763,f.batches.paint,3.89,.76)
+  f.panel(w-9.305,y+.486,9.532,3.357,.027,0xb9a363,f.batches.paint,3.89,.76)
   f.box(w-9.3,y+3.788,9.54,.067,.132,.129,0xbb9f69)
   for(const [j,dx] of [2.14,5.56,8.92,12.41].entries()){
     const x=w-dx

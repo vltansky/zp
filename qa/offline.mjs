@@ -60,7 +60,7 @@ try{
   assert.match(await text('#mode'),/Drive/)
   await tap('#radar')
   result.destinations=await page.locator('#list button').count()
-  assert.equal(result.destinations,12)
+  assert.equal(result.destinations,15)
   const atlas=page.locator('#atlas')
   const pixels=()=>atlas.evaluate(c=>c.toDataURL('image/png'))
   const streets=await pixels()

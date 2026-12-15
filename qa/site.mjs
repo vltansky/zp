@@ -21,7 +21,7 @@ try {
   page.on('pageerror',error=>errors.push(error.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   page.on('requestfailed',r=>errors.push(r.url()))
-  for(const [path,label,id] of [['/zp','start','home'],['/zp/','slash','home'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival']]){
+  for(const [path,label,id] of [['/zp','start','home'],['/zp/','slash','home'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival'],['/zp/#metalurh','metalurh','metalurh'],['/zp/#city-hall','city-hall','city-hall'],['/zp/#dovzhenko','dovzhenko','dovzhenko'],['/zp/#route-kiosk','route-kiosk','april']]){
     const url=new URL(path,base)
     // A fragment-only navigation keeps the previous world alive. Test a fresh launch.
     url.search='qa&view='+label
@@ -41,7 +41,7 @@ try {
     if(id==='home'){
       await page.keyboard.press('m')
       await page.locator('#places').waitFor()
-      assert.equal(await page.locator('#list button').count(),12)
+      assert.equal(await page.locator('#list button').count(),15)
       await page.keyboard.press('Escape')
     }
   }

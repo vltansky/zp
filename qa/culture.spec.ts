@@ -1,0 +1,23 @@
+import {strict as assert} from 'node:assert'
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {World} from '../src/geography.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import type {City,Point} from '../src/types.ts'
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const w=new World(city),blocked=buildLandmarkObstacles(city)
+for(const [way,edge,landing] of [[52501583,13,.73],[60908465,1,.72]]){
+  const p=city.buildings.find(b=>b.id===way)!.p
+  const [x,z]=p[edge+1],[a,b]=p[edge],angle=Math.atan2(b-z,a-x)
+  const pt=(u:number,d:number):Point=>[(x+a)/2+u*Math.cos(angle)-d*Math.sin(angle),(z+b)/2+u*Math.sin(angle)+d*Math.cos(angle)]
+  test('the central approach climbs the visible steps at '+way,()=>{
+    const at=(d:number)=>w.ground(...pt(0,d))
+    assert.ok(Math.abs(at(.54)-w.height(...pt(0,0))-landing)<.015)
+    assert.equal(at(3.2),w.height(...pt(0,3.2)))
+    for(let d=.5;d<3;d+=.04){
+      assert.ok(Math.abs(at(d)-at(d+.04))<.055)
+      assert.ok(!blocked(...pt(0,d),.32))
+    }
+    if(way===52501583)for(const side of [-1,1])assert.ok(blocked(...pt(11.03*side,7.16),.32))
+  })
+}

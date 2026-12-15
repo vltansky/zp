@@ -21,8 +21,8 @@ test('home is the mapped three-storey building on the former Pravdy street',()=>
   assert.ok(world.wall(...home.target,0))
 })
 
-test('the twelve views have dry spawn points, a forward view and a finite ground elevation',()=>{
-  const ids=['home','alef','zieit','damba','april','bulvar','balka','college','station','island','circus','festival']
+test('the fifteen views have dry spawn points, a forward view and a finite ground elevation',()=>{
+  const ids=['home','alef','zieit','damba','april','bulvar','balka','college','station','island','circus','festival','metalurh','city-hall','dovzhenko']
   assert.deepEqual(new Set(places.keys()),new Set(ids))
   assert.equal(city.places.length,ids.length)
   for(const {id,p,target} of places.values()){

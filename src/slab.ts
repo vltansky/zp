@@ -8,12 +8,23 @@ type Detail=0|1|2
 // left light of a casement so six panes do not each acquire another transom.
 function light(f:Face,x:number,y:number,w:number,h:number,d:number,index:number,tint:number,frosted=false){
   const glass=f.batches.glass
-  const u=(index%4+.087)/4,v=1-((index>>2)+(frosted?.409:.916))/4
-  const top=v+(frosted?.063:.183),shade=frosted?1.95:.79
+  const u=(index%4+.087)/4,v=1-((index>>2)+.916)/4
+  const top=v+.183,shade=.79
+  // The listing's stairwell glass is translucent. Soft uneven light replaces
+  // the stronger sky reflection of the adjacent clear casements.
+  if(frosted){
+    const pane=f.batches.paint
+    for(const [i,[s,t]] of [[-.5,0],[.5,0],[.5,1],[-.5,1]].entries()){
+      const u=x+s*w,v=y+t*h
+      f.vertex(pane,[u,v,d],tint,u*.57,v*.57,i<2?.68:1.04)
+    }
+    pane.quad()
+    return
+  }
   f.vertex(glass,[x-w/2,y,d],tint,u,v,shade)
   f.vertex(glass,[x+w/2,y,d],tint,u+.091,v,shade)
-  f.vertex(glass,[x+w/2,y+h,d],tint,u+.091,top,frosted?2.28:1)
-  f.vertex(glass,[x-w/2,y+h,d],tint,u,top,frosted?2.28:1)
+  f.vertex(glass,[x+w/2,y+h,d],tint,u+.091,top,1)
+  f.vertex(glass,[x-w/2,y+h,d],tint,u,top,1)
   glass.quad()
 }
 
@@ -22,7 +33,7 @@ function landing(f:Face,x:number,y:number,lod:Detail,phase:number){
   f.panel(x,y-.047,w+.18,h+.165,.033,0x463d34)
   f.panel(x,y,w,h,.048,frame)
   for(let col=0;col<2;col++)for(let row=0;row<3;row++){
-    const tint=[0xffeee9,0xf7e8db,0xeae3df,0xfff3ed][(phase+col+3*row)%4]
+    const tint=[0x859da8,0x8da3ac,0x839ba7,0x8a9ca3][(phase+col+3*row)%4]
     light(f,x+(col-.5)*.928,y+.057+row*.737,.879,.675,.059,2,tint,true)
   }
   if(lod!==0)return
@@ -49,6 +60,14 @@ function entrance(f:Face,x:number,grade:number,lod:Detail,i:number){
   f.box(x+.259,grade+.936,.095,.188,.182,.045,0x302e2b)
   f.box(x,grade-.117,2.167,.166,.247,.241,0x887669)
   f.box(x,grade+2.709,3.021,.056,1.139,1.151,0x614233,true)
+  // Small rusty flakes and rain streaks collect below the projecting canopy.
+  // Break their spacing while keeping all marks on its front fascia.
+  for(let j=0;j<17;j++){
+    const u=x+(j-8)*.172
+    const width=.044+.081*Math.sin(j*1.937+i)**2
+    f.panel(u,grade+2.605+.046*Math.sin(j*2.43)**2,width,.061,1.094,
+      j%3===0?0x746450:0x8c654e,steel,.33)
+  }
   f.panel(x,grade+2.609,2.929,.117,1.091,0x976346,steel,.62)
   for(const side of [-1,1]){
     f.box(x+side*1.031,grade-.059,.083,2.63,.155,.161,0x847361)

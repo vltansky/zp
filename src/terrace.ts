@@ -45,12 +45,17 @@ function leaflets(f:Face,x:number,y:number,key:number){
 
 export function porch(f:Face,x:number,s:Staircase,height:Elevation,seed:number){
   const y=height(f.x+f.u*x,f.z+f.v*x)+s.rise
-  const wine=s.edge===0&&s.center>.4,paint=wine?0x995d63:s.edge===1?0x5b545a:0x5b4541
+  const wine=s.edge===0&&s.center>.4,paint=wine?0x995d63:s.edge===1?0x5b545a:0x785059
   const b=f.batches
   // Door and plinth meet the pavement. Chunky alternating rustication is
   // continued above the lintel around the recessed panel, not a projecting roof.
   f.box(x,y-.058,1.463,2.279,.086,.112,0x271f21)
   f.panel(x,y,1.33,2.127,.093,paint,b.steel,1.615,.91)
+  if(!wine&&s.edge===0){
+    // The reporter obscures the second door. Use the oxidized paint family
+    // from the neighbouring visible door and keep the inferred hardware.
+    f.patina(x,y+.04,1.295,.68,.096,1)
+  }
   for(const sign of [-1,1]){
     f.box(x+.702*sign,y-.031,.067,2.243,.147,.092,paint)
     f.panel(x+.702*sign,y-.023,.061,2.223,.151,paint,b.steel,1.92,.77)
@@ -58,10 +63,10 @@ export function porch(f:Face,x:number,s:Staircase,height:Elevation,seed:number){
       const u=i%2?.914:.738,h=i===0?.92:.467
       const start=i===0?-.46:.46+(i-1)*.478
       const dx=x+sign*(.734+u*.5)
-      const col=i===0?0xc6b5a5:i===1?0xc89980:i%2?0xd89179:0xe49c82
+      const col=i===0?0xa79c90:i===1?0xc89980:i%2?0xd89179:0xe49c82
       f.box(dx,y+start,u,h,.169,.182,i===0?0x85786f:0x9b6e5d)
       f.panel(dx,y+start+.007,u-.003,h-.009,.174,col,b.paint,1.96,.83)
-      f.patina(dx,y+start,u,Math.min(.28,h),.179,i%2)
+      f.patina(dx,y+start,u,i===0?.57:Math.min(.28,h),.179,i%2)
     }
     for(const v of [.16,1.78])f.box(x+.653*sign,y+v,.037,.144,.122,.046,0x332728)
   }

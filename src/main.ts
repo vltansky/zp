@@ -51,7 +51,8 @@ async function start(){
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
   const view=quarterViews.find(v=>v.id===key)
-  const arrival=city.places.find(p=>p.id===key)??city.places.find(p=>view&&view.z< -350&&p.id==='april')??city.places[0]
+  const nearby=view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
+  const arrival=city.places.find(p=>p.id===key)??city.places.find(p=>p.id===nearby)??city.places[0]
   if(view){
     const {x,z,yaw}=view
     sky.hour=view.hour

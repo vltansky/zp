@@ -93,3 +93,18 @@ test('fountain rim spans the photo width and leaves a walkable ring on the paved
     assert.ok(pavedAtPoliak(x+5.05*dx,z+5.05*dz))
   }
 })
+
+test('the archival route kiosk occupies its shell and leaves the serving apron free',async()=>{
+  const {aprilKiosk,aprilKioskApron,aprilKioskPoint}=await import('../src/aprilPlan.ts')
+  const {buildLandmarkObstacles}=await import('../src/landmark-collision.ts')
+  const hit=buildLandmarkObstacles(city)
+  for(const u of [-1.53,0,1.53]){
+    assert.ok(hit(...aprilKioskPoint(u,1.19),.03))
+    assert.ok(!hit(...aprilKioskPoint(u,1.7),.31))
+  }
+  assert.ok(inside(...aprilKioskPoint(0,7.55),aprilKioskApron))
+  const road=w.street(...aprilKiosk.center,false,true)
+  assert.equal(road.edge?.r.id,36577543)
+  assert.ok(road.d>8&&road.d<16)
+  assert.ok(!hit(...nearest(...aprilKiosk.center,road.edge!.a,road.edge!.b),1.3))
+})

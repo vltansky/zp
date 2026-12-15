@@ -78,7 +78,7 @@ test('the two courtyard aprons have walkable spurs from the rendered doors to th
 function cornerGeometry(long:boolean){
   const boxes:number[][]=[],panels:number[][]=[],verts:Vertex[]=[]
   const face={
-    length:long?48.302:35.683,batches:{glass:{quad(){}},steel:{quad(){}}},
+    length:long?48.302:35.683,batches:{glass:{quad(){}},steel:{quad(){}},paint:{quad(){}}},
     vertex(_:unknown,a:Vertex){verts.push(a)},
     box(...args:number[]){boxes.push(args)},panel(...args:number[]){panels.push(args)},
     patina(){},pane(){},poly(...points:Vertex[]){verts.push(...points.slice(0,4))}

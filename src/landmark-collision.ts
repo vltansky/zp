@@ -1,4 +1,6 @@
-import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
+import {hallBeds} from './culturePlan.ts'
+import {sportsBarriers} from './footballPlan.ts'
+import {pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
 import {distance,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
 
@@ -33,6 +35,8 @@ export function buildLandmarkObstacles(city:City){
     }
     if(type==='fountain')line(p,p,pavedAtPoliak(...p)?basinRadius:2.53)
   }
+  hallBeds(line)
+  sportsBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){
     const dish=basin(u,v)
@@ -55,6 +59,12 @@ export function buildLandmarkObstacles(city:City){
   }
   const underpasses=city.roads.filter(r=>r.id===351112601||r.id===529062062)
   return (x:number,z:number,r:number,height?:number)=>{
+    // Use the rendered shell axes so the roof lip and apron leave the footway open.
+    const {center:[kx,kz],along:[u,v],width,depth}=aprilKiosk
+    const dx=x-kx,dz=z-kz
+    const a=Math.max(0,Math.abs(dx*u+dz*v)-width/2)
+    const b=Math.max(0,Math.abs(dz*u-dx*v)-depth/2)
+    if(a*a+b*b<r*r)return true
     const c=cells.get(key(Math.floor(x/size),Math.floor(z/size)))
     return c?.some(([a,b,radius,bridge])=>{
       if(distance([x,z],nearest(x,z,a,b))>=r+radius)return false

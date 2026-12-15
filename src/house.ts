@@ -1,4 +1,4 @@
-import {gallery,linedBay,landingWindow,spalledBase} from './insideCorner.ts'
+import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
 import {timber,plaster,runoff} from './yardWall.ts'
@@ -232,7 +232,6 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
   const short=f.length<30
   plaster(f,y,short)
   vineBeds(f,height,short)
-  if(!short)spalledBase(f,y)
   const doors=porches(short?1:0,f.length)
   const w=f.length,n=Math.round(w/3.36),step=(w-.95)/n
   for(let i=0;i<n;i++){

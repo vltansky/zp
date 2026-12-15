@@ -1,3 +1,5 @@
+import {stairGrade} from './culturePlan.ts'
+import {grounds} from './footballPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
 import {schoolAlignment,courtDrive,alignNeighbour} from './courtPlan.ts'
@@ -89,14 +91,14 @@ export class World {
     const {x:x0,z:z0,step,nx,nz,h}=this.city.terrain
     const u=clamp((x-x0)/step,0,nx-1.00001),v=clamp((z-z0)/step,0,nz-1.00001)
     const i=u|0,j=v|0,k=i+j*nx,fx=u-i,fz=v-j
-    return damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz)
+    return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
   }
   deck(e:Edge,t:number){
     const [a,b]=this.bridges.get(e.r)!
     return a+(b-a)*(e.start+e.len*t)/e.total
   }
   ground=(x:number,z:number,previous?:number)=>{
-    let y=this.height(x,z)
+    let y=stairGrade(x,z,this.height(x,z),this.height)
     for(const a of this.approaches)y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.

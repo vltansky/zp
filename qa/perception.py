@@ -18,6 +18,9 @@ CAPTURES = OUTPUT / "comparison"
 # Some source articles contain several photos of one site. Pin the exact reviewed
 # frames so a different crop or image cannot silently replace the baseline.
 FRAMES = {
+    "dovzhenko": ("dovzhenko.jpg", "36aa6b6555d16939b14ee429b3dc74a78c10770fc460f7abfff1afaebfbb1114"),
+    "city-hall": ("city-hall.jpg", "51091ce7a57dc6b1bbb37790c07fe1b5615ab661af25054fa889bbcb2a6c2e10"),
+    "metalurh": ("metalurh.jpg", "3c037270ee2e6a8658c135665d01dcef14d0a78be08146f3b5664f335c66b11d"),
     "festival": ("festival.jpg", "49fc16dd3ff8b2f18a4a9f949248a6e354a9400f9e82ec2671bab1b4f9aaa8f9"),
     "circus": ("circus.jpg", "949acc7a4ebb8a40354ec7d919f071e09c5c770146ae9944d408dc6d6ff5f80e"),
     "home": ("home.jpg", "a3698bfc66f3c219873a1cae6d804b32fa0045fc31731a83b7ca7e579a7dd52f"),
