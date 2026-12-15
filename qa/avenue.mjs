@@ -24,7 +24,7 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1})
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))})
- await page.goto(game.href+'?qa')
+ await page.goto(game.href+'?qa&reference')
  await page.waitForFunction(()=>window.sim?.stats.frames>2)
  // Only freeze the wave shader for repeatable stills. In particular
  // small amounts of the water mask reach the edge of the fountain apron.

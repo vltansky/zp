@@ -1,5 +1,4 @@
 import * as T from 'three'
-import type {Player} from './motion.ts'
 const up=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion()
 const cube=new T.BoxGeometry()
 const scale=new T.Vector3()
@@ -110,54 +109,4 @@ export function cars(data:Parked[],detail=false){
     out.add(m)
   }
   return out
-}
-
-export function cockpit(scene:T.Scene){
-  const body=new T.Group(),wheel=new T.Group()
-  scene.add(body)
-  const rubber=new T.MeshStandardMaterial({color:0x18191b,roughness:.82})
-  const trim=new T.MeshStandardMaterial({color:0x5d666c,metalness:.38})
-  const bodywork=new T.MeshStandardMaterial({color:0x304255,metalness:.65,roughness:.25})
-  const block=(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,rx=0,group=body)=>{
-    const b=new T.Mesh(cube,m)
-    b.scale.set(w,h,d);b.position.set(x,y,z);b.rotation.x=rx;group.add(b)
-    return b
-  }
-  block(.32,-.34,-1.35,1.73,.1,1.04,bodywork,-.078)
-  block(.32,-.392,-.62,1.76,.248,.47,rubber,.05)
-  block(.32,-.315,-.445,1.73,.018,.03,trim)
-  for(const side of [-1,1]){
-    block(.31+.84*side,-.005,-.538,.051,1.5,.064,rubber,-.67)
-    block(.31+.84*side,-.35,.19,.09,.26,1.68,rubber)
-  }
-  block(.32,.565,-.988,1.92,.125,.225,rubber)
-  const rim=new T.Mesh(new T.TorusGeometry(.181,.019,12,56),rubber)
-  wheel.add(rim);wheel.position.set(0,-.309,-.436);body.add(wheel)
-  block(0,0,0,.326,.04,.031,rubber,0,wheel)
-  block(0,-.085,0,.046,.16,.033,trim,0,wheel)
-  block(0,0,.02,.155,.115,.033,rubber,0,wheel)
-  const c=document.createElement('canvas');c.width=512;c.height=196
-  const g=c.getContext('2d')!,t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
-  const panel=new T.Mesh(new T.PlaneGeometry(.35,.134),new T.MeshBasicMaterial({map:t,toneMapped:false}))
-  panel.position.set(0,-.267,-.535);panel.rotation.x=-.12;body.add(panel)
-  let last=-1
-  return (p:Player,eye:T.Vector3,tilt:number)=>{
-    body.visible=p.drive
-    if(!p.drive)return
-    body.position.copy(eye);body.rotation.set(tilt,-p.yaw,-p.steer*p.speed*.004,'YXZ')
-    wheel.rotation.z=-p.steer*2.35
-    const speed=Math.round(Math.abs(p.speed)*3.6)
-    if(last===speed)return
-    last=speed;g.fillStyle='#16191c';g.fillRect(0,0,512,196)
-    for(const cx of [105,407]){
-      for(let j=0;j<=36;j++){
-        const a=(.75+j/24)*Math.PI
-        const mark=(r:number)=>[cx+Math.cos(a)*r,101+Math.sin(a)*r] as const
-        g.beginPath();g.moveTo(...mark(j%3?76:70));g.lineTo(...mark(82));g.strokeStyle=j>29?'#ee6241':'#e7e9e5';g.lineWidth=3;g.stroke()
-      }
-      const a=(.75+(cx<200?speed/100:speed/57))*Math.PI
-      g.beginPath();g.moveTo(cx,101);g.lineTo(cx+Math.cos(a)*65,101+Math.sin(a)*65);g.strokeStyle='#fe5738';g.lineWidth=5;g.stroke()
-    }
-    g.fillStyle='white';g.font='bold 45px Arial';g.textAlign='center';g.fillText(String(speed),256,92);g.font='20px Arial';g.fillText('km/h',256,125);t.needsUpdate=true
-  }
 }

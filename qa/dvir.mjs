@@ -14,7 +14,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,720))})
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected network request')})
-  await page.goto(game.href+'?qa')
+  await page.goto(game.href+'?qa&reference')
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.district.queue.length)
   for(const [code,x,z] of [['Digit5',-.13,-153.11],['Digit6',-6.225,-136.76],['Digit7',-58.92,-154.76]]){
     await page.keyboard.press(code)

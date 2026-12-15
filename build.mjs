@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 const read=path=>readFile(path,'utf8')
-const result=await build({entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},legalComments:'inline'})
+const result=await build({entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl'},legalComments:'inline'})
 const data=gzipSync(await read('data/city.json'),{level:9}).toString('base64')
 const styles=await read('src/game.css')
 const license=await Promise.all(['assets/streets-gl-LICENSE.txt','node_modules/three/LICENSE'].map(read))

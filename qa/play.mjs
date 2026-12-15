@@ -17,6 +17,10 @@ const status=()=>page.evaluate(()=>{
   const p=sim.player
   return {x:p.x,z:p.z,y:p.y,speed:p.speed,heading:p.yaw,drive:p.drive,free:p.free(p.x,p.z),tiles:sim.district.pages.size}
 })
+const cameraOffset=()=>page.evaluate(()=>{
+  const {player:p,cam}=sim
+  return Math.hypot(cam.position.x-p.x,cam.position.z-p.z)
+})
 const hold=async(key,ms)=>{await page.keyboard.down(key);await page.waitForTimeout(ms);await page.keyboard.up(key)}
 const press=async key=>{await page.keyboard.press(key);await frames(3)}
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -29,6 +33,7 @@ try{
   const start=await status()
   log('Home',start);assert.ok(start.free)
   assert.ok(await page.evaluate(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)<.05),'the first frame opens at home before any teleport')
+  assert.ok(await cameraOffset()>.84,'walking camera follows behind the player')
   await shot('opening')
   await press('m')
   await shot('map')
@@ -78,7 +83,9 @@ try{
   await press('r');await press('e');await settle()
   const a=await status()
   log('Drive mode',a);assert.ok(a.drive)
-  await shot('cockpit')
+  assert.ok(await cameraOffset()>2.15,'driving camera frames the car from outside')
+  assert.ok(await page.evaluate(()=>sim.car.visible&&!!sim.car.getObjectByName('WheelFrontLeft')))
+  await shot('chase')
   await page.keyboard.down('w')
   const moving=await page.evaluate(async()=>{
     const start=performance.now(),intervals=[]
@@ -95,6 +102,7 @@ try{
   })
   log('Home acceleration 1280x800 balanced',moving)
   const b=await status()
+  assert.ok(await page.evaluate(()=>Math.abs(sim.car.getObjectByName('WheelFrontLeft').rotation.x)>.001))
   await page.keyboard.up('w');await hold('Space',1200);await frames(2)
   const c=await status()
   log('Drive',b);log('Brake',c)

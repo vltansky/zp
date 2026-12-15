@@ -29,7 +29,7 @@ try {
   const page = await browser.newPage({ deviceScaleFactor: 1 })
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 600)) })
-  await page.goto(game.href + '?qa', { waitUntil: 'load' })
+  await page.goto(game.href + '?qa&reference', { waitUntil: 'load' })
   await page.waitForFunction(() => window.sim?.stats.frames > 2)
   const destinations = await page.evaluate(() => sim.city.places.map(p => p.id))
   assert.deepEqual(cameras.map(c => c.id).sort(), destinations.sort(), 'Every destination needs a camera')

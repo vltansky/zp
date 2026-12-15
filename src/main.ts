@@ -4,7 +4,9 @@ import {glassMaterial} from './masonry.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
-import {cockpit} from './vehicle.ts'
+import {followCamera} from './followCamera.ts'
+import {walker} from './walker.ts'
+import {lada2107} from './lada2107.ts'
 import {Controls} from "./control.ts"
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import * as T from 'three'
@@ -19,7 +21,7 @@ async function start(){
   const survey:City=await new Response(input).json()
   // Both arrays are shared by all foreground terrain pages. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  await Promise.all([localColor.ready,localNormal.ready])
+  const [lada]=await Promise.all([lada2107(),localColor.ready,localNormal.ready])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -32,6 +34,9 @@ async function start(){
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
+  const params=new URLSearchParams(location.search)
+  const referenceCapture=params.has('qa')&&params.has('reference')
+  let reference=false
   function jump(p:Place,view?:{yaw:number;pitch:number;fov:number}){
     if(p.id==='damba'&&(!view||view===damArrival)){
       const {x,z,yaw}=damArrival
@@ -42,6 +47,7 @@ async function start(){
     district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
     district.load();player.place(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
+    reference=!!view
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
   }
   scene.add(landmarks(world))
@@ -60,7 +66,9 @@ async function start(){
     sky.set()
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
   }else jump(arrival)
-  const interior=cockpit(scene),draw=optics(renderer,cam,scene)
+  const frameCamera=followCamera(cam),draw=optics(renderer,cam,scene)
+  const showWalker=walker(scene)
+  scene.add(lada.car)
   const refreshGlass=windowProbes(renderer,scene,world,glassMaterial)
   const ui=new Controls(player,sky,jump,resize,arrival)
   let last=performance.now(),frames=0
@@ -68,15 +76,16 @@ async function start(){
   function render(now:number){
     const elapsed=(now-last)/1000;last=now
     const p=player;ui.frame(clamp(elapsed,0,.10),now)
-    if(cam.fov!==62&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1)){
+    // Curated photo angles stay fixed until gameplay resumes.
+    if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
+      reference=false
       cam.fov=62;cam.updateProjectionMatrix()
     }
     district.update(p.x,p.z,p.yaw,sky.quality);district.load(5)
-    const bob=p.drive?0:Math.min(1,Math.hypot(p.side,p.speed))*.029*Math.sin(p.stride)
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
-    cam.position.set(p.x,p.y+(p.drive?1.27:1.64)+bob,p.z)
-    interior(p,cam.position,tilt)
-    cam.rotation.set(p.pitch+tilt,-p.yaw-p.view,p.drive?-p.steer*p.speed*.002:0,'YXZ')
+    const obscured=frameCamera(p,referenceCapture||reference)
+    showWalker(p,!obscured)
+    lada.frame(p,!obscured,clamp(elapsed,0,.10),tilt)
     sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps)
     refreshGlass(cam.position,sky,district.queue.length===0)
     draw(sky.quality)
@@ -84,7 +93,7 @@ async function start(){
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{city,district,world,player,ui,jump,cam,renderer,stats,sky,resize}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})

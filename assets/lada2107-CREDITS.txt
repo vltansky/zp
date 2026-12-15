@@ -1,0 +1,7 @@
+Old Car - VAZ 2107
+Arkady Gribachev (prephonat)
+https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Source copy: https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-134/91270dab9d1a47c7ba7ffaaf8c8b0beb.glb
+Adapted for this game: beige body paint, resized web textures, orientation and separate animated wheel pivots.

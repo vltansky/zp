@@ -5,6 +5,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 export default {
   base: '/zp/',
+  assetsInclude: ['**/*.glb'],
   plugins: [{
     name: 'city-survey',
     // Keep the same compressed data contract as the offline build. The
@@ -14,7 +15,7 @@ export default {
       return html.replace('CITYDATA', data.toString('base64'))
     },
     generateBundle() {
-      const source = ['assets/streets-gl-LICENSE.txt', 'node_modules/three/LICENSE'].map(read).join('\n')
+      const source = ['assets/streets-gl-LICENSE.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
     }
   }]
