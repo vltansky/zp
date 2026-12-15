@@ -1,0 +1,7 @@
+Locomotion collection - Sam 3D Person, Animated by Innerscene.
+Adapted from MakeHuman/MPFB assets and dedicated to the public domain under CC0 1.0.
+https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
+https://creativecommons.org/publicdomain/zero/1.0/
+Game adaptation: optimized textures, idle/brisk walk/run clips, and removal of the phone accessory.
+Clothing diffuse: MakeHuman system assets, male_casualsuit02 (CC0), with sweater recolored.
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html

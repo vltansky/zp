@@ -15,7 +15,7 @@ export default {
       return html.replace('CITYDATA', data)
     },
     generateBundle() {
-      const source = ['assets/streets-gl-LICENSE.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/man-in-hoodie-CREDITS.txt'].map(read).join('\n')
+      const source = ['assets/streets-gl-LICENSE.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
     }
   }]

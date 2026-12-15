@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import source from '../assets/man-in-hoodie.glb'
+import source from '../assets/sam-pedestrian.glb'
 import type {Player} from './motion.ts'
 
 const motions=['Idle','Walk','Run'] as const
 type Motion=typeof motions[number]
-const authoredSpeed={Idle:0,Walk:1.3,Run:3.2}
+const authoredSpeed={Idle:0,Walk:1.7,Run:4.5}
 
 export async function walker(){
   const {scene:body,animations}=await new GLTFLoader().loadAsync(source)
