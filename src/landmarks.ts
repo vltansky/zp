@@ -1,3 +1,5 @@
+import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
+import {parkFountain} from './parkPlan.ts'
 import {fountainSpray} from './fountainSpray.ts'
 import {alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
@@ -221,6 +223,13 @@ function fountains(w:World,out:T.Group){
   for(const f of w.city.items)if(f.type==='fountain'){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
+    const park=parkFountain(x,z)
+    if(park==='cascade')continue
+    if(park==='pond'){
+      pondSpray(b)
+      b.finish(out)
+      continue
+    }
     if(pavedAtPoliak(x,z)){
       // The near-side pavement rises 19 cm across the basin. Lift the
       // rim over the uphill edge while keeping the foot embedded below.
@@ -289,7 +298,7 @@ export function landmarks(w:World):T.Group {
   football(grounds)
   grounds.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height))
-  for(const draw of [april,balka,sich]){
+  for(const draw of [april,balka,sich,rainbow,lakeside]){
     const s=new Site()
     draw(w,s)
     s.finish(group)
@@ -389,7 +398,7 @@ function balka(w:World,s:Site){
   const rnd=random(441),x=376,z=923,y=w.height(x,z)
   s.at(x,y,z,fountainAngle)
   const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52)
-  s.put(0,-.42,0,16,1.01,14,0xe1ce86,base,stone)
+  s.put(0,-.42,0,16,1.01,14,0x989485,base,stone)
   // The retaining wall rises toward the surviving stone outlets on the
   // right. Warp its rings together so vertical stains still meet the base.
   const top=(a:number)=>2.42-1.19*Math.sin(a)
@@ -426,6 +435,23 @@ function balka(w:World,s:Site){
     for(let j=0;j<59;j++){
       const a=rnd()*tau,r=.93*rnd()
       s.put(u+Math.cos(a)*r,h+.395,v+Math.sin(a)*r,.087,.042,.129,j%3?0x897247:0x776346,rock,wall,a)
+    }
+  }
+  // The apron is open at the low point. Keep the mapped approach
+  // clear and carry the retaining lip down to grade on both sides.
+  for(const side of [-1,1])for(let i=0;i<20;i++){
+    const a=(i+.5)*Math.PI/47,h=.09+.47*(1-i/20)
+    const u=side*Math.cos(a)*7.82,v=Math.sin(a)*6.86
+    s.put(u,h/2-.13,v,.39,h+.28,.56,0x958876,bit,wall,-side*a)
+    s.put(u,h,v,.43,.066,.55,0xaca392,bit,wall,-side*a)
+  }
+  for(let i=0;i<9;i++)s.put(.055*i-.22,.102,3.38,.042,.025,.47,0x413e38)
+  for(const [u,h,v] of [[-2.6,.3,1],[2.58,.27,1],[.05,.91,-1.1]]){
+    for(let i=0;i<72;i++){
+      const a=i*tau/72
+      s.put(u+Math.sin(a)*1.394,h+.553,v+Math.cos(a)*1.394,.148,.026+rnd()*.044,.14,
+        [0x838069,0x736b53,0x96937d,0x93876e][i%4],rock,wall,a)
+      if(i%4===0)s.put(u+Math.sin(a)*1.24,h+.418,v+Math.cos(a)*1.24,.22,.069,.15,0x72612e,rock,wall,a)
     }
   }
   // Fallen leaves and moss darken the outside of the basin.

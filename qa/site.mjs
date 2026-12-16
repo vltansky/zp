@@ -1,3 +1,4 @@
+import avenueViews from './sobornyiViews.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -44,6 +45,18 @@ try {
       assert.equal(await page.locator('#list button').count(),15)
       await page.keyboard.press('Escape')
     }
+  }
+  for(const v of avenueViews){
+    const url=new URL('/zp/?qa='+v.id+'#sobornyi-'+v.id,base)
+    await page.goto(url.href,{waitUntil:'domcontentloaded'})
+    await page.waitForFunction(()=>window.sim?.stats.frames>6&&!window.sim.district.queue.length)
+    const state=await page.evaluate(()=>{
+      const {player:p,sky,renderer}=window.sim
+      return {x:p.x,z:p.z,hour:sky.hour,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
+    })
+    assert.ok(Math.hypot(state.x-v.x,state.z-v.z)<.01&&state.free&&!state.lost,v.id)
+    assert.ok(Math.abs(state.hour-(v.hour??14))<.1,v.id)
+    console.log(url.hash,state)
   }
   assert.deepEqual(errors,[])
 } finally {

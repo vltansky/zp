@@ -2,13 +2,26 @@ import {neighbourWalks} from './nearby.ts'
 import {apron,kiosk,gateSide,leftApproach} from './blockLayout.ts'
 import {courtDrive,slabWalks,slabPercents,slabPoint} from './courtPlan.ts'
 import {distance,nearest,type World} from './geography.ts'
-import type {Point} from './types.ts'
+import type {Point,Road} from './types.ts'
 
 // These spurs fill the gaps between mapped roads and visible entrances. Their
 // widths and curves are inferred, particularly beyond the brick opening.
 export const gateWalk:Point[]=[[4.5,-101.5],[-.5,-105.1],[-5.5,-109],[-8.5,-111.6],[-12.7,-118.6],[-17.1,-127],[-17,-132.2]]
 export const insideWalk:Point[]=[[-14.11,-123.8],[7.08,-150.28],[-8.89,-163]]
+export const courtPaths:Point[][]=[
+  [[-4,-149],[-17,-144],[-26,-140],[-34.7,-134.69]],
+  [[.1,-178],[25.8,-157.5],[32.5,-151.8],[38.5,-148.4]],
+]
 export const unlined=new Set([courtDrive.id,31960621,36577543])
+// Both the terrain paint and walking routes must follow this offset
+// through corners. Offsetting individual edges leaves gaps at the joins.
+export function blockSidewalk(r:Road,dir:number){
+  return r.p.map(([ax,az],j):Point=>{
+    const [bx,bz]=r.p[Math.min(j+1,r.p.length-1)],[cx,cz]=r.p[Math.max(0,j-1)]
+    const k=dir*(r.w/2+1.12)/(Math.hypot(bx-cx,bz-cz)||1)
+    return [ax+(bz-cz)*k,az-(bx-cx)*k]
+  })
+}
 export const closeRoads=new Set([...unlined,1451573413,528866314,528866315])
 
 // Keep the first section perpendicular to the portal before joining the lane.
@@ -91,8 +104,8 @@ export function paths(g:CanvasRenderingContext2D,world:World){
   for(const points of doorWalks(world))walk(points,1.69)
   // The worn cut-through near the gable joins the parking bay.
   walk([[-11.22,-127.44],[-15.62,-131.37]],1.31)
-  walk([[-4,-149],[-17,-144],[-26,-140],[-34.7,-134.69]],1.23)
-  walk([[.1,-178],[25.8,-157.5],[32.5,-151.8],[38.5,-148.4]],1.24)
+  walk(courtPaths[0],1.23)
+  walk(courtPaths[1],1.24)
   walk([[6,-14],[4.2,-19.5],[-1,-34.7],[-1,-43.7],[1.49,-46.79]],2.5)
   walk([[-1,-43.7],[36.6,-13.2],[40.58,-15.26]],3.55)
   walk([[15,-31.4],[8.9,-24.5],[5.1,-16.92]],2.8)

@@ -32,7 +32,7 @@ function hip(f:Face,y:number,seed:number,lod:Level){
 }
 function windowBay(f:Face,x:number,y:number,w:number,h:number,seed:number,lod:Level){
   if(lod!==2)f.panel(x,y-.08,w+.159,h+.191,.026,0x574539)
-  f.pane(x,y,w,h,.041,seed%12,hash(seed)>.75?0xe9d4c3:0xfeffff)
+  f.roomWindow(x,y,w,h,.041,seed%12,hash(seed)>.75?0xe9d4c3:0xfeffff)
   if(lod===0)f.box(x,y-.085,w+.19,.081,.15,.18,0xb5a292)
 }
 function rail(f:Face,x:number,y:number,w:number,d:number,lod:Level,paint:number){
@@ -325,7 +325,7 @@ function sportsSchool(f:Face,y:number,rise:number,lod:Level){
         f.panel(x,base-.062,1.92,2.31,.061,0xeae1cd)
       }
       const pane=[0,6,3,0,9,6][(i+j*3)%6]
-      f.pane(x,base,1.689,2.181,.091,pane,hash(771*i+52*j)>.79?0xe3e1db:0xfffefa)
+      f.roomWindow(x,base,1.689,2.181,.091,pane,hash(771*i+52*j)>.79?0xe3e1db:0xfffefa)
       if(lod===0){
         f.box(x,base-.06,1.86,.087,.179,.192,0xdedbd1)
         if(!j&&(front||wing))for(let k=-3;k<=3;k++)f.panel(x+k*.221,base,.025,2.178,.164,0xc0c1bf)

@@ -11,6 +11,37 @@ export const windowLight=`
     outgoingLight=insideShop*(.60-.35*min(1.,emissive.r))+totalEmissiveRadiance;
     pane=1.;
   }
+  float rangeToGlass=length(viewDelta);
+  if(roomCode.x==0. && roomCode.y>0. && pane>.01){
+    // One warm source behind all sashes, falling off towards the
+    // returns. Retain the atlas mask so the frame itself stays dark.
+    vec2 uv=fract(vMapUv*4.);
+    float across=mix(roomCode.y,roomCode.z,clamp((uv.x-.096)/.348,0.,1.))/255.;
+    float room=1.-smoothstep(.08,.49,abs(across-.39));
+    float top=1.-smoothstep(.7,.96,uv.y);
+    float spill=.085+.61*room*top;
+    outgoingLight-=totalEmissiveRadiance*(1.-spill);
+    totalEmissiveRadiance*=spill;
+  }
+  if(roomCode.x>0. && pane>.01 && rangeToGlass<47.){
+    vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+    vec3 insideRoom=roomInterior(fract(vMapUv*4.),viewDelta,facing,rangeToGlass);
+    float frontal=clamp(dot(normalize(viewDelta),facing),0.,1.);
+    float weight=pane*(1.-smoothstep(27.,47.,rangeToGlass))*smoothstep(.06,.42,frontal);
+    vec3 unlit=outgoingLight-totalEmissiveRadiance;
+    float brightness=clamp(dot(unlit,vec3(.2126,.7152,.0722)),.005,.33);
+    float day=1.-smoothstep(.01,1.1,emissive.r);
+    float seed=floor(roomCode.z+.5);
+    float choice=fract(seed*.381966);
+    // The existing lamp map owns occupancy. Vary its warm cast and
+    // throughput per dwelling without spilling light onto the frames.
+    vec3 tint=choice<.17?vec3(.64,1.19,5.1):choice<.49?vec3(.87,1.09,2.41):vec3(1.,.94,.98);
+    vec3 lamp=tint*(.56+.49*fract(seed*.731))*(.13+insideRoom*2.1);
+    vec3 ambient=insideRoom*(.01+.153*day+brightness*.56);
+    float clear=.63+.32*fract(seed*.241)-.27*smoothstep(.15,.6,-normalize(viewDelta).y);
+    totalEmissiveRadiance*=mix(vec3(1.),lamp,weight);
+    outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;
+  }
   float rangeFade=1.-smoothstep(38.,64.,length(viewDelta));
   float laneDist=distance(sitePos.xz,vec2(0.,-145.));
   float fixedWeight=ready*(1.-smoothstep(29.,53.,laneDist));

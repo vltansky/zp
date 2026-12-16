@@ -77,15 +77,25 @@ test('the two courtyard aprons have walkable spurs from the rendered doors to th
 
 function cornerGeometry(long:boolean){
   const boxes:number[][]=[],panels:number[][]=[],verts:Vertex[]=[]
+  const rooms:number[][]=[]
   const face={
     length:long?48.302:35.683,batches:{glass:{quad(){}},steel:{quad(){}},paint:{quad(){}}},
     vertex(_:unknown,a:Vertex){verts.push(a)},
     box(...args:number[]){boxes.push(args)},panel(...args:number[]){panels.push(args)},
+    roomWindow(...args:number[]){rooms.push(args)},
     patina(){},pane(){},poly(...points:Vertex[]){verts.push(...points.slice(0,4))}
   } as unknown as Face
   schoolCorner(face,0,3.55,long,0)
-  return {boxes,panels,verts}
+  return {boxes,panels,verts,rooms}
 }
+test('on both faces only the recessed sashes receive rooms, not the projecting galleries',()=>{
+  for(const long of [true,false]){
+    const {rooms}=cornerGeometry(long)
+    assert.ok(rooms.length>0)
+    assert.ok(rooms.every(([,,,,depth])=>depth<.1))
+  }
+})
+
 test('the corner facing the school has the apron below the arch, then a covered open balcony',()=>{
   const {boxes,panels,verts}=cornerGeometry(true)
   assert.ok(panels.some(([x,y,w,h])=>Math.abs(x-2.29)<.25&&y>3&&y<4&&w>2.92&&h>=1.15))

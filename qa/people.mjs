@@ -1,0 +1,122 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+const [dir='dist/people',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const url=pathToFileURL(file).href
+const poses=JSON.parse(readFileSync('qa/trafficViews.json'))
+mkdirSync(dir,{recursive:true})
+const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const p=await b.newPage({viewport:{width:1120,height:680}})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(-600))})
+  const wait=async(n=0)=>p.waitForFunction(n=>window.sim?.stats.frames>n+7&&!sim.district.queue.length&&!sim.glazing.busy,n)
+  await p.goto(url+'?qa')
+  await wait()
+  // Materials sharing the same Three program key must also emit the
+  // same shader source. Otherwise the first visible item decides all dyes.
+  const conflicts=await p.evaluate(()=>{
+    const shaders=new Map(),mismatches=[]
+    for(const {material:m} of sim.passers.group.children){
+      if(!m.name.startsWith('Sam |'))continue
+      const s={uniforms:{},vertexShader:'',fragmentShader:'#include <map_fragment>'}
+      m.onBeforeCompile(s,sim.renderer)
+      const key=m.customProgramCacheKey()
+      if(shaders.has(key)&&shaders.get(key)!==s.fragmentShader)mismatches.push(m.name)
+      shaders.set(key,s.fragmentShader)
+    }
+    return mismatches
+  })
+  assert.deepEqual(conflicts,[])
+  const snapshot=()=>p.evaluate(()=>[sim.stats.frames,sim.foot.people.map(w=>[w.seed,w.metres])])
+  const [first,start]=await snapshot()
+  await wait(first+10)
+  const [,next]=await snapshot()
+  assert.ok(next.some(([s,m])=>start.some(([k,d])=>s===k&&m>d)))
+  await p.keyboard.press('c')
+  await p.locator('#settings').waitFor()
+  const [frame,paused]=await snapshot()
+  await wait(frame)
+  assert.deepEqual((await snapshot())[1],paused)
+  await p.locator('#traffic').uncheck()
+  await p.waitForFunction(()=>!sim.foot.people.length&&!sim.passers.group.children.some(m=>m.visible))
+  await p.locator('#traffic').check()
+  await p.waitForFunction(()=>sim.foot.people.length)
+  await p.goto(url+'?qa&reference')
+  await wait()
+  const rows=[]
+  for(const id of ['pravda','from-entrance','peremohy','sobornyi','hall-106','theatre','station','night-hall-106','pair','damba']){
+    const c=poses.find(v=>v.id===id)
+    await wait(await p.evaluate(c=>{
+      document.body.classList.add('clean')
+      const {sky,city,jump,stats}=sim
+      sky.hour=c.hour;sky.set()
+      jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
+      return stats.frames
+    },c))
+    const info=await p.evaluate(()=>{
+      const {foot,stats}=sim
+      const w=foot.people[0]
+      if(!w)return
+      return {seed:w.seed,f:stats.frames}
+    })
+    if(info){
+      // A synthetic portrait isolates seams in clothes and foot contact.
+      // Keep the observer in place so seeding cannot change with the lens.
+      for(const [label,a] of [['front',.22],['back',3.48]]){
+        const f=await p.evaluate(({seed,a})=>{
+          const {player,foot,stats,cam}=sim
+          const w=foot.people.find(w=>w.seed===seed)
+          const dx=Math.sin(w.heading+a)*2.96,dz=Math.cos(w.heading+a)*2.96
+          player.x=w.x+dx;player.z=w.z+dz;player.y=w.y-.22
+          player.yaw=Math.atan2(-dx,dz);player.pitch=-.171
+          cam.fov=45;cam.updateProjectionMatrix()
+          return stats.frames
+        },{seed:info.seed,a})
+        await wait(f)
+        await p.screenshot({path:dir+'/'+id+'-'+label+'.png'})
+      }
+    }
+    await wait(await p.evaluate(c=>{
+      const {jump,city,stats}=sim
+      jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
+      return stats.frames
+    },c))
+    const row=await p.evaluate(()=>{
+      const {foot,traffic,world,player,district,passers,stats,renderer}=sim
+      const shown=passers.group.children.filter(m=>m.visible)
+      const n=foot.people.length
+      const source=foot.people.map(w=>w.edge.source??'osm')
+      let blocked=0,road=0,overlap=0,ms=0,buried=0
+      for(let i=0;i<500;i++){
+        traffic.frame(player,.04)
+        const now=performance.now()
+        foot.frame(player,.04)
+        ms+=performance.now()-now
+        for(const w of foot.people){
+          if(traffic.obstacle(w.x,w.z,.31))overlap++
+          if(world.wall(w.x,w.z,.3)||world.wet(w.x,w.z)||district.obstacle(w.x,w.z,.3))blocked++
+          if(Math.abs(world.ground(w.x,w.z)-w.y)>.02)buried++
+          if(world.street(w.x,w.z,false,true).d<1.3)road++
+        }
+      }
+      return {n,source,moving:foot.people.filter(w=>w.metres>8).length,blocked,road,overlap,buried,
+        shown:shown.length,triangles:shown.reduce((s,m)=>s+m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0),
+        ms:ms/500,free:player.free(player.x,player.z),gl:renderer.getContext().isContextLost(),f:stats.frames}
+    })
+    rows.push({id,...row})
+    console.log(id,JSON.stringify(row))
+    await wait(row.f)
+    await p.screenshot({path:dir+'/'+id+'-later.png'})
+  }
+  writeFileSync(dir+'/audit.json',JSON.stringify({rows,errors},null,2))
+  assert.deepEqual(errors,[])
+  assert.ok(rows.filter(r=>r.moving>0).length>=6)
+  assert.ok(rows.find(r=>r.id==='pravda').source.includes('block'))
+  assert.ok(rows.find(r=>r.id==='from-entrance').source.includes('courtyard'))
+  assert.ok(rows.every(r=>!r.overlap&&!r.blocked&&!r.buried&&r.free&&!r.gl))
+}finally{
+  await b.close()
+}

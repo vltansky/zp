@@ -1,0 +1,74 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type {Riders} from './seated.ts'
+import type {Pool,Stage} from './busFleet.ts'
+
+const driverCoat=new T.Color(0x647480)
+const local=new T.Matrix4()
+const coachRows=[1.85,1,.15,-.7,-1.55,-2.40]
+const shuttleRows=[-.40,-1.12,-2.00]
+
+export function glazingBatch(pool:Pool,glass:T.MeshStandardMaterial,parts:T.BufferGeometry[]){
+  const windows=mergeGeometries(parts)
+  for(const g of parts)g.dispose()
+  return pool(windows,glass,1,false)
+}
+
+export function cabin(pool:Pool,stage:Stage,riders:Riders){
+  const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
+  // Instance colours only dye the fabric, keeping the baked complexion
+  // and hair independent from the clothes without separate draw calls.
+  finish.onBeforeCompile=s=>{
+    s.vertexShader='attribute float fabric;\n'+s.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\nvColor.rgb=mix(color.rgb,vColor.rgb,fabric);')
+  }
+  const occupants={
+    driver:pool(riders.driver,finish,1,false),
+    forward:pool(riders.forward,finish,12,false),
+    left:pool(riders.left,finish,12,false),
+    right:pool(riders.right,finish,12,false)
+  }
+  const back=new RoundedBoxGeometry(.105,.64,.465,1,.043).rotateZ(.1).translate(-.147,.21,0)
+  const lower=new RoundedBoxGeometry(.488,.112,.472,1,.033).translate(.117,-.127,0)
+  const mount=new T.BoxGeometry(.26,.379,.285).translate(.03,-.358,0).toNonIndexed()
+  const head=new RoundedBoxGeometry(.131,.181,.316,1,.043).translate(-.158,.535,0)
+  const seat=pool(mergeGeometries([back,lower,mount,head]),new T.MeshStandardMaterial({roughness:.87}),13,false)
+  for(const g of [back,lower,mount,head])g.dispose()
+  const pattern=[0x364448,0x424c51,0x494844,0x48443d].map(h=>new T.Color(h))
+  const trim=[0x3d536a,0x964f39,0x8a8a70,0x37393a,0xc9c0ac,0x4a6956,0x6c3848,0x645649].map(h=>new T.Color(h))
+  // Bounds include the backrest, knees, feet and the tallest seated pose.
+  // Only the shell casts shadows, so clipped rows need no GPU instances.
+  const bounds=new T.Sphere(new T.Vector3(),1.02)
+  return (pose:T.Matrix4,coach:boolean,seed:number,range:number,view:T.Frustum)=>{
+    // The glass becomes opaque before the detailed shell switches out.
+    if(range>=39)return
+    const row=coach?coachRows:shuttleRows
+    const cover=pattern[seed%pattern.length]
+    const h=coach?1.24:1.095
+    const place=(x:number,z:number,i:number)=>{
+      bounds.center.set(x+.14,h+.11,z).applyMatrix4(pose)
+      if(!view.intersectsSphere(bounds))return
+      local.makeTranslation(x,h,z).premultiply(pose)
+      stage(seat,local,cover)
+      if(!i){
+        stage(occupants.driver,local,driverCoat)
+        return
+      }
+      // Passenger choice remains fixed as the bus passes different stops.
+      const hash=Math.imul(seed^Math.imul(i,0x9e3779b9),0x85ebca6b)
+      const k=(hash^hash>>>16)>>>0
+      if(k%7<3)return
+      const a=.92+(k%19)*.009
+      local.makeScale(a,a,a).setPosition(x,h,z).premultiply(pose)
+      const neighbour=(k>>>23)%3
+      const model=neighbour===0?occupants.forward:neighbour===1?occupants.left:occupants.right
+      stage(model,local,trim[((k>>>12)+i*3)%trim.length])
+    }
+    place(coach?2.635:1.595,coach?-.59:-.49,0)
+    for(let i=0;i<row.length;i++){
+      place(row[i],coach?-.735:-.584,i*2+1)
+      if(!coach||i!==row.length-1)place(row[i],coach?.735:.584,i*2+2)
+    }
+  }
+}

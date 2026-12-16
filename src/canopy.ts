@@ -1,3 +1,4 @@
+import {leafSpray} from './leafSpray.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {neighbourWalks} from './nearby.ts'
 import {slabPoint,slabWalks} from './courtPlan.ts'
@@ -8,27 +9,14 @@ import {texture} from './surface.ts'
 import {distance,nearest,key,random,size,type World,type Cell,isDrive} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Point} from './types.ts'
-import {gateWalk,insideWalk,doorWalks} from './paths.ts'
+import {gateWalk,insideWalk,doorWalks,courtPaths} from './paths.ts'
 import willow from '../assets/bark_willow.webp'
 import normal from '../assets/bark_willow_n.webp'
-import dirt from '../assets/park_dirt.webp'
+import {rootSoil} from './rootSoil.ts'
 
 const bark=texture(willow),grain=texture(normal,false)
 bark.repeat.set(1.2,2.6);grain.repeat.copy(bark.repeat)
 export const wood=new T.MeshStandardMaterial({map:bark,normalMap:grain,normalScale:new T.Vector2(.72,.72),roughness:.94})
-const earth=new T.MeshLambertMaterial({map:texture(dirt),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
-earth.onBeforeCompile=s=>{
-  // Keep the ground visible at the edge of the soil patch. Foliage and
-  // contact shade render over its translucent fringe.
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-    #include <map_fragment>
-    vec2 root=vMapUv-.5;
-    float angle=atan(root.y,root.x);
-    float noise=.031*sin(7.*angle)+.023*cos(11.*angle)+.09*diffuseColor.g;
-    diffuseColor.a*=.83*(1.-smoothstep(.17,.423,length(root)+noise));
-  `)
-}
-const patch=new T.CircleGeometry(.5,10).rotateX(-Math.PI/2)
 const bough=new T.CylinderGeometry(.235,.5,1,5,1,true)
 const trunk=new T.CylinderGeometry(.391,.5,1,10,1,true)
 const cement=new T.CylinderGeometry(.336,.5,1,10)
@@ -38,17 +26,23 @@ const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 // Cropped crowns share the city lighting, with coverage adjusted only for
 // their partial UV range. Reuse the material across page eviction.
 const localLeaves=new WeakMap<T.Material,T.Material>()
-function crownMaterial(source:T.Material){
-  const cached=localLeaves.get(source)
+const localSprays=new WeakMap<T.Material,T.Material>()
+function crownMaterial(source:T.Material,shoots:boolean){
+  const materials=shoots?localSprays:localLeaves
+  const cached=materials.get(source)
   if(cached)return cached
   const m=source.clone()
+  if(shoots&&m instanceof T.MeshLambertMaterial)m.map=leafSpray()
+  // The lower sprays keep the centerline attached at the root. Do not let
+  // shader caching reuse the rounded edge of the upper canopy here.
+  m.customProgramCacheKey=()=>shoots?'leaf-spray':'leaf-crown'
   m.onBeforeCompile=(s,renderer)=>{
     source.onBeforeCompile(s,renderer)
     // A cutout seen edge-on can form a narrow blade above the silhouette.
     // Use the real face for coverage, separate from the upward lighting normal.
     s.vertexShader='varying vec2 leafCoord;\n'+s.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nleafCoord=vec2(position.x,step(0.,position.y));')
+      '#include <begin_vertex>\nleafCoord=vec2(position.x,step(.31,position.y));')
     s.fragmentShader='varying vec2 leafCoord;\n'+s.fragmentShader.replace(
       '#include <alphatest_fragment>',`
       vec3 surface=cross(dFdx(vViewPosition),dFdy(vViewPosition));
@@ -56,27 +50,35 @@ function crownMaterial(source:T.Material){
       float rim=min(leafCoord.y,1.-leafCoord.y);
       float fringe=0.018*sin(66.*leafCoord.x)+0.023*cos(39.*leafCoord.x);
       float cutout=smoothstep(0.,0.15,rim-fringe);
-      float exposure=smoothstep(.045,.32,facing);
+      ${shoots?'cutout=max(cutout,1.-smoothstep(.01,.08,abs(leafCoord.x)));':''}
+      float exposure=smoothstep(.125,.48,facing);
       diffuseColor.a*=cutout * exposure;
       #include <alphatest_fragment>`)
   }
-  localLeaves.set(source,m)
+  materials.set(source,m)
   return m
 }
 
 // The source sprites include a short, flat-bottomed trunk. Use just the crown,
 // with a scalloped and cupped lower silhouette above the actual branch geometry.
 function treetop(bottom:number,top:number){
-  const g=new T.PlaneGeometry(1,1,5,1),uv=g.getAttribute('uv'),pos=g.getAttribute('position')
+  const g=new T.PlaneGeometry(1,1,bottom===0?6:5,1),uv=g.getAttribute('uv'),pos=g.getAttribute('position')
   for(let i=0;i<uv.count;i++){
     const u=uv.getX(i),t=uv.getY(i),x=2*u-1
     uv.setY(i,bottom+t*(top-bottom))
+    if(bottom===0){
+      // The center of the lower UV edge must coincide with the modeled tip,
+      // even when a spray leans over a sidewalk.
+      pos.setY(i,t*.68-.124*x*x)
+      pos.setZ(i,.29*t*(1-x*x))
+      continue
+    }
     pos.setY(i,t-.5+(1-t)*(.19*x*x+.042*Math.sin(u*18)))
     pos.setZ(i,.17*(1-x*x)-.1*t)
   }
   return g
 }
-const crowns=[treetop(.147,.71),treetop(.279,1),treetop(.21,.89)]
+const crowns=[treetop(0,1),treetop(.279,1),treetop(.21,.89)]
 
 // Street and school-lane axes are measured from the two outer corners of 6.
 // Planting, trunk sizes and wire runs are estimates from the summer streetscape.
@@ -165,9 +167,8 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
     stem(neck,tip,girth*.73,false,trunkPaint)
     blocks.push([x,z,girth*.57])
     if(near){
-      const q=new T.Quaternion().setFromUnitVectors(up,v(w.height(x-.5,z)-w.height(x+.5,z),1,w.height(x,z-.5)-w.height(x,z+.5)).normalize())
-      b.stamp(patch,earth,x,y+.022,z,1.54+girth,.8,1.43+r()*.52,q,0xbcb4a3)
-
+      // Keep the authored crown seed in sequence when varying the root angle.
+      rootSoil(b,w.height,x,z,girth,angle+r()*Math.PI)
     }
     b.shadow(x,y,z,2.13)
     b.shadow(tip.x,w.height(tip.x,tip.z),tip.z,h*.62)
@@ -183,13 +184,16 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
       const count=top?3:2
       for(let j=0;j<count;j++){
         const q=new T.Quaternion().setFromEuler(new T.Euler((r()-.5)*.41,alpha+j*Math.PI/count,(r()-.5)*.36,'YXZ'))
-        const color=new T.Color(tint).multiplyScalar(.93+r()*.27)
+        const variation=r()
+        const color=new T.Color(tint).multiplyScalar(top?.93+variation*.27:.52+variation*.59)
         const shape=top?species:0
-        const offset=j===0?0:radius*.098
-        b.stamp(crowns[shape],crownMaterial(leaves[shape]),p.x+offset*Math.sin(alpha+j),p.y+height*(frontage?.369:.242),p.z+offset*Math.cos(alpha+j),radius*1.92,height,Math.min(1.7,radius*.66),q,color)
+        const offset=top&&j?radius*.098:0
+        b.stamp(crowns[shape],crownMaterial(leaves[shape],!top),
+          p.x+offset*Math.sin(alpha+j),p.y+(top?height*(frontage?.369:.242):0),p.z+offset*Math.cos(alpha+j),
+          radius*1.92,height,Math.min(1.7,radius*.66),q,color)
         if(near&&j===1){
-          const slant=new T.Quaternion().setFromEuler(new T.Euler(.47,alpha+1.75,-.42,'YXZ'))
-          b.stamp(crowns[0],crownMaterial(leaves[0]),p.x,p.y+height*(frontage?.371:.294),p.z,radius*1.45,height*.63,1.4,slant,color)
+          const slant=new T.Quaternion().setFromEuler(new T.Euler(.81,alpha+1.75,-.59,'YXZ'))
+          b.stamp(crowns[0],crownMaterial(leaves[0],true),p.x,p.y+(top?height*(frontage?.371:.294):0),p.z,radius*1.45,height*.63,1.4,slant,color)
         }
       }
     }
@@ -202,7 +206,7 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
       if(w.wall(limb.x,limb.z,1.71)||w.wall(elbow.x,elbow.z,.8))continue
       stem(forked,elbow,girth*.54,false,trunkPaint)
       stem(elbow,limb,girth*.29,false,trunkPaint)
-      crown(limb,h*(.405+.19*r()),h*(.315+.128*r()),a,0xc6d0bc,false)
+      crown(limb,h*(.405+.19*r()),h*(.315+.128*r()),a,0xd4dfbf,false)
       for(const sign of [-1,1]){
         const branch=elbow.clone().lerp(forked,.12+r()*.28)
         const t=a+sign*(.67+r()*.52)
@@ -211,7 +215,7 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
         if(w.wall(end.x,end.z,.67))continue
         stem(branch,bent,girth*.186,false,trunkPaint)
         stem(bent,end,girth*.092,false,trunkPaint)
-        if(sign<0&&j%2===0)crown(end,3.2,2.4,t,0xc5cdb7,false)
+        if(sign<0&&j%2===0)crown(end,3.2,2.4,t,0xc8d4b5,false)
       }
     }
   }
@@ -232,6 +236,10 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
     const rand=random(key(c.i,c.j)+57484)
     const scatter=(x:number,z:number,h:number)=>{
       if(!own(x,z)||!clear(x,z,.37)||!verge(x,z,.72+h*.47))return
+      // Keep the existing seeded plants outside these paths unchanged.
+      // Consume each draw before discarding an obstructing shrub.
+      const onPath=courtPaths.some(path=>path.some((p,i)=>
+        i&&distance([x,z],nearest(x,z,p,path[i-1]))<.72+h*.47))
       const a=rand()*Math.PI
       const tint=[0xb7c39e,0xe1daa3,0xa3bf89,0xb2be8e,0xd4d3ae][Math.floor(rand()*5)]
       const y=w.height(x,z)
@@ -242,11 +250,12 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
         const axis=a+k*2.4
         const q=new T.Quaternion().setFromEuler(new T.Euler((bush?.32:.74)*rand(),axis,(rand()-.5)*.32,'YXZ'))
         const ht=h*(.92+rand()*.28)
+        if(onPath)continue
         const col=bush?tint:0xb4ba91
         const offset=(bush?.31:.48)*h
         b.stamp(unit,bush?leaves[species]:tufts,x+Math.sin(axis)*offset,y+ht*(bush?.283:.26),z+Math.cos(axis)*offset,ht*(bush?1.57:2.36),ht,1,q,col)
       }
-      if(bush)b.shadow(x,y,z,h*1.38)
+      if(bush&&!onPath)b.shadow(x,y,z,h*1.38)
     }
     for(let j=0;j<119;j++){
       const along=1+hash(j+55)*32.6

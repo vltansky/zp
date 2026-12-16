@@ -1,9 +1,11 @@
+import {residentialEntryDetails} from './entryHardware.ts'
 import {Face,hash} from './masonry.ts'
 export function pick(colors:number[],seed:number){return colors[Math.floor(hash(seed)*colors.length)]}
 
-export function opening(f:Face,x:number,y:number,w:number,h:number,id:number,fine:boolean){
+export function opening(f:Face,x:number,y:number,w:number,h:number,id:number,fine:boolean,kind:'window'|'landing'='window'){
   const stone=hash(id)>.42?0xd9d3c4:0x8d8072
-  f.pane(x,y,w,h,.041,id%12)
+  if(kind==='landing')f.pane(x,y,w,h,.041,id%12)
+  else f.roomWindow(x,y,w,h,.041,id%12)
   if(!fine)return
   f.box(x,y-.046,w+.18,.082,.215,.23,stone)
   f.box(x-w/2-.03,y,.069,h,.115,.13,stone)
@@ -63,13 +65,14 @@ export function balcony(f:Face,x:number,y:number,width:number,seed:number,detail
   }
   f.box(x,y+.96,width,.06,1.04,.13,0x4b4542,true)
 }
-export function entry(f:Face,x:number,y:number,w:number,seed:number,home=false){
+export function entry(f:Face,x:number,y:number,w:number,seed:number,home=false,stair=false){
   const tint=home?0xc89578:0xbdb1a0
   f.box(x,y-.54,w+.59,.67,.93,.98,0x8f8983)
   f.box(x,y-.62,w+.8,.61,1.15,1.19,0x9c9389)
   f.box(x,y+.12,w+.4,2.34,.17,.18,tint)
-  f.pane(x,y+.14,w,2.23,.19,seed%2+12)
+  if(!stair)f.pane(x,y+.14,w,2.23,.19,seed%2+12)
   f.box(x,y+2.48,w+.79,.13,1.25,1.29,0x706b61)
-  f.box(x+w*.56,y+1.31,.134,.252,.21,.11,0x373932)
+  if(!stair)f.box(x+w*.56,y+1.31,.134,.252,.21,.11,0x373932)
   if(home) f.pane(x-w*.93,y+1.94,.43,.41,.058,15)
+  if(stair)residentialEntryDetails(f,x,y,w,seed)
 }

@@ -1,7 +1,14 @@
+import {lawns} from './lawns.ts'
+import {prepareAerial} from './aerial.ts'
+import {updatePorches} from './porchShader.ts'
+import {roomTexture} from './roomLight.ts'
+import {FootTraffic} from './footTraffic.ts'
 import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
 import {movingCars} from './movingCars.ts'
+import platformViews from '../qa/platformViews.json'
+import avenueViews from '../qa/sobornyiViews.json'
 import layerViews from '../qa/layerViews.json'
 import {damArrival} from './damba.ts'
 import quarterViews from '../qa/quarterViews.json'
@@ -23,10 +30,10 @@ import type {City,Place} from './types.ts'
 async function start(){
   const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const survey:City=await new Response(input).json()
+  const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
   // Both arrays are shared by all foreground terrain pages. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  const [lada,pedestrian]=await Promise.all([lada2107(),walker(),localColor.ready,localNormal.ready])
+  const [lada,pedestrian,rooms]=await Promise.all([lada2107(),walker(),roomTexture,localColor.ready,localNormal.ready,prepareAerial(green2016)])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -41,9 +48,14 @@ async function start(){
   resize();window.addEventListener('resize',resize)
   const params=new URLSearchParams(location.search)
   const referenceCapture=params.has('qa')&&params.has('reference')
-  const traffic=new Traffic(world,(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z)))
-  const fleet=movingCars(world,traffic,lada.car)
-  scene.add(fleet.group)
+  const scenery=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
+  // Both simulations are constructed before either seeds traffic. Their
+  // shared clearance includes the extra 5 cm of a moving car's collision hull.
+  const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
+  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r))
+  const fleet=movingCars(world,traffic,lada.car,pedestrian.riders)
+  const grass=lawns(district)
+  scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
   let seeded=false
   let reference=false
   function jump(p:Place,view?:{yaw:number;pitch:number;fov:number}){
@@ -55,7 +67,7 @@ async function start(){
     // Populate the destination before resolving its street furniture collisions.
     // Clear the old region before finding a free arrival. Seed again
     // only after the player has settled, including the initial car toggle.
-    traffic.cars=[];seeded=false
+    traffic.cars=[];foot.people=[];seeded=false
     district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
     district.load();player.place(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
@@ -64,12 +76,14 @@ async function start(){
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
   }
   scene.add(landmarks(world))
-  player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)
+  player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
   // Load the home cell only after the static and streamed collision queries are live.
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
   const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
+    ??avenueViews.find(v=>'sobornyi-'+v.id===key)
+    ??platformViews.find(v=>'stop-'+v.id===key)
   const view=quarterViews.find(v=>v.id===key)??layer
   const nearby=view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // Survey links use the nearest existing map selection. They do not replace
@@ -79,7 +93,7 @@ async function start(){
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===nearby)??city.places[0]
   if(view){
     const {x,z,yaw}=view
-    sky.hour=view.hour
+    sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
@@ -91,7 +105,7 @@ async function start(){
   }
   const frameCamera=followCamera(cam),draw=optics(renderer,cam,scene)
   scene.add(lada.car,pedestrian.body)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,[pedestrian.body,lada.car,sky.drops,fleet.group])
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,lada.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   const ui=new Controls(player,sky,jump,resize,arrival)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
@@ -106,12 +120,13 @@ async function start(){
     }
     district.update(p.x,p.z,p.yaw,sky.quality);district.load(5)
     if(ui.traffic){
-      if(!seeded){traffic.reset(p);seeded=true}
+      if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
         for(let i=0;i<n;i++)traffic.frame(p,dt/n,sky.weather==='Rain')
+        foot.frame(p,dt)
       }
-    }else if(seeded){traffic.cars=[];seeded=false}
+    }else if(seeded){traffic.cars=[];foot.people=[];seeded=false}
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     if(world.signals){
@@ -120,18 +135,21 @@ async function start(){
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
     const obscured=frameCamera(p,referenceCapture||reference)
+    grass.frame(cam.position)
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
     lada.frame(p,!obscured,dt,tilt)
     sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||lada.car.visible||traffic.cars.length>0&&!referenceCapture&&!ui.paused)
+      pedestrian.body.visible||lada.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused)
     fleet.update(cam)
+    pedestrian.passers.update(foot,cam)
+    updatePorches(district.porches,cam.position,sky.light)
     glazing.refresh(cam.position,sky,district.queue.length===0)
     draw(sky.quality)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car,walker:pedestrian}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})

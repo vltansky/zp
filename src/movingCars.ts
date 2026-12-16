@@ -1,3 +1,6 @@
+import type {Riders} from './seated.ts'
+import {busFleet} from './busFleet.ts'
+import {contact} from './contact.ts'
 import * as T from 'three'
 import {cars} from './vehicle.ts'
 import {capacity,type Traffic} from './traffic.ts'
@@ -10,15 +13,6 @@ const vans=[0xe7e6de,0x1f4a9b,0xc5c6c0,0xe2ae29,0xf0eee6].map(n=>new T.Color(n))
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4(),angles=new T.Euler()
 const white=new T.Color(0xffffff),tint=new T.Color()
-function contact(){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=64
-  const g=canvas.getContext('2d')!,shade=g.createRadialGradient(32,32,0,32,32,32)
-  shade.addColorStop(0,'#0c0804ee');shade.addColorStop(.56,'#110e0ac0');shade.addColorStop(1,'#100c0400')
-  g.fillStyle=shade;g.fillRect(0,0,64,64)
-  return new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
-}
-
 // Geometry and textures belong to the loaded player's GLB. The two close
 // traffic slots must own only their paint and wheel pivots, so parked
 // instances and the driven car cannot change colour or spin in sympathy.
@@ -39,7 +33,7 @@ function classic(source:T.Group){
   return {car,drive}
 }
 
-export function movingCars(w:World,traffic:Traffic,source:T.Group){
+export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders){
   const group=new T.Group()
   const classics=[classic(source),classic(source)]
   for(const c of classics)group.add(c.car)
@@ -75,7 +69,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group){
     return parts
   }
   const variants=[false,true].map(near=>[model(false,near),model(true,near),model(false,near,true)])
-  const shade=pool(new T.PlaneGeometry(6.45,3.46).rotateX(-Math.PI/2),contact(),1,false)
+  const shade=pool(new T.PlaneGeometry(6.45,3.46).rotateX(-Math.PI/2),contact(),5,false)
   const lamps=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   // Two overlapping soft footprints approximate low beams. Depth testing
   // keeps the light behind bodies and raised kerbs, without point lights.
@@ -85,11 +79,14 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group){
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
     batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)
   }
+  const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
+  const drawBus=busFleet(pool,stage,riders,glass)
   const height=(x:number,z:number)=>w.ground(x,z)
   const turn=new T.Matrix4(),shift=new T.Matrix4()
-  const direction=new T.Vector3()
+  const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
     camera.getWorldDirection(direction)
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const cosine=Math.cos(Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.hypot(camera.aspect,1))+.12)
     for(const batch of pools.values())batch.count=0
     const night=nightPower.value
@@ -109,6 +106,18 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group){
       const pitch=Math.atan2(height(x+u*1.4,z+v*1.4)-height(x-u*1.4,z-v*1.4),2.8)
       const roll=Math.atan2(height(x+v*.85,z-u*.85)-height(x-v*.85,z+u*.85),1.7)
       pose.makeRotationFromEuler(angles.set(roll,-Math.atan2(v,u),pitch,'YZX')).setPosition(x,y+.012,z)
+      if(car.service){
+        drawBus(car,pose,range,night,view)
+        const {coach}=car.service
+        stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),white)
+        // The chassis contact alone fades before the outside tires. Share
+        // the shadow batch instead of adding four draws per nearby bus.
+        if(range<58)for(const side of [-1,1])for(const axle of coach?[2.17,-1.35]:[1.78,-1.78]){
+          stage(shade,transform.makeScale(.19,1,.22).setPosition(axle,.043,side*(coach?.98:.88)).premultiply(pose),white)
+        }
+        if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+        continue
+      }
       stage(shade,transform.makeTranslation(0,.039,0).premultiply(pose),white)
       const variant=car.shape<.144?2:car.shape<.42?1:0
       const palette=variant===2?vans:colors
@@ -141,5 +150,5 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group){
     }
     group.visible=traffic.cars.length>0
   }
-  return {group,update}
+  return {group,update,glass}
 }

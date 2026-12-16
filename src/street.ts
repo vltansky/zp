@@ -1,3 +1,13 @@
+import {busRoads} from './busNetwork.ts'
+import {avenueStreet} from './avenueStreet.ts'
+import {restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
+import {apron,platform} from './platforms.ts'
+import {instituteSeats,instituteEdge} from './instituteCourt.ts'
+import {benchAngle} from './benchPlan.ts'
+import {drawBench} from './benches.ts'
+import type {Seat} from './types.ts'
+import {vergeStones} from './vergeStones.ts'
+import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {lens,glow} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -6,8 +16,9 @@ import {tramStreet} from './tramStreet.ts'
 import {lampSite} from './trolleySupports.ts'
 import {flowerbeds} from './flowerbeds.ts'
 import {inBed} from './plantingPlan.ts'
-import {crossingCut,onPaving,pavement} from './pavement.ts'
+import {crossingCut,onPaving,pavement,walkWidth} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
+import {canopyCards,forkedStem} from './crownGeometry.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {slope} from './groundShade.ts'
 import {courtLights,island,square,vergeTrees,yard} from './islandCourt.ts'
@@ -39,8 +50,6 @@ const groves=[
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
 const up=new T.Vector3(0,1,0)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
-const crownPlane=new T.PlaneGeometry()
-crownPlane.name='survey-crown'
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
@@ -103,7 +112,9 @@ export class Batch {
     for(const [m,types] of this.bins)for(const [geo,stamps] of types){
       const mesh=new T.InstancedMesh(geo,m,stamps.length)
       stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
-      mesh.castShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial;mesh.receiveShadow=mesh.castShadow
+      // A graded soil fringe must never cast an opaque disk onto the lawn.
+      mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
+      mesh.castShadow=mesh.receiveShadow&&m!==earth
       this.group.add(mesh)
     }
     return this.group
@@ -136,29 +147,35 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
     const tint=new T.Color(brightness,brightness*.95,brightness*(.72+style()*.23))
     if(diameter&&clearance)tint.multiplyScalar(.73)
+    if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
+    const spread=.79+style()*.21
     const crown=h-clearance
     const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
-    if(near&&(h>4||diameter&&h===4)){
-      const trunk=h*.35+clearance*.79
-      batch.stamp(flaredTrunk,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
+    const solid=near&&(h>4||diameter&&h===4)
+    const trunk=h*.35+clearance*.79
+    if(solid){
+      batch.stamp(species===4?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+        new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
       blocks.push([x,z,h*.014])
-      if(clearance>0)for(let j=0;j<4;j++){
-        const k=a+j*2.399
-        batch.rod(x,y+trunk*(.58+.06*j),z,x+width*.21*Math.cos(k),y+trunk+.76,z+width*.21*Math.sin(k),h*.008,0x4c3c32)
-      }
+      rootSoil(batch,w.height,x,z,h*.03,a)
+      batch.shadow(x,y,z,h*.19)
+    }else{
+      // Subpixel stems in distant pages share the existing street furniture batch.
+      batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,0x48382a,a)
     }
     for(let i=0;i<(near?3:2);i++){
       const q=new T.Quaternion().setFromAxisAngle(up,a+i*Math.PI/(near?3:2))
-      batch.stamp(crownPlane,leaves[species],x,y+clearance+crown*.48,z,width,crown,1,q,tint)
+      batch.stamp(canopyCards[species],leaves[species],x,y+clearance+crown*.48,z,i?width*spread:width,crown,1,q,tint)
     }
     if(lod<2)batch.shadow(x,y,z,width*.96)
   }
+  for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
   const onWalk=(x:number,z:number)=>c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
     ||courtyard&&inPolygon(x,z,square)
   const plan=pavement(w,c)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false)=>{
-    if(diameter&&onPaving(plan.walks,x,z))return
+    if(restaurantCourt(x,z)||diameter&&onPaving(plan.walks,x,z))return
     if(onWalk(x,z)||courtyard&&vergeTrees.some(([u,v])=>Math.hypot(x-u,z-v)<3.6))return
     if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
     // A row of low firs borders each fountain. Avoid broadleaf crowns
@@ -192,33 +209,43 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
   }
 
-  const onPlatform=(x:number,z:number)=>c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[x,z])<3.25)
+  const onPlatform=(x:number,z:number)=>c.covers.some(d=>{
+    if(!d.portal&&!platform(d.id))return d.kind==='bus_stop'&&distance(d.p[0],[x,z])<3.25
+    const {width,depth}=apron(d),a=d.angle??0,u=x-d.p[0][0],v=z-d.p[0][1]
+    return Math.abs(u*Math.cos(a)+v*Math.sin(a))<width/2&&Math.abs(v*Math.cos(a)-u*Math.sin(a))<depth/2
+  })
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   // The low edge belongs to the planted side of the avenue. Leave breaks
   // for platform access, side streets, crosswalks and authored forecourts.
   if(lod<2)for(const {a,b,road} of plan.verges){
-    const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
-    if(!inside(x,z)||onWalk(x,z)||onPlatform(x,z)||paved(x,z)||frontCourt(x,z)||forecourt(x,z))continue
-    if(c.crossings.some(cross=>inCrossing(cross,x,z,1.6)))continue
-    if(c.edges.some(e=>e.r!==road&&!e.r.bridge&&distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w/2+1.42))continue
-    if(c.areas.some(o=>['parking','pedestrian','water'].includes(o.type)&&inArea(x,z,o)))continue
-    const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),len=distance(a,b)
-    if(len<.2)continue
-    const h=w.height(...a),k=w.height(...b)
-    const rot=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,Math.atan2(k-h,len),'YXZ'))
-    const color=Math.floor(x*11+z*3)%4===0?0x8e887b:0xa6a092
-    batch.stamp(box,metal,x,(h+k)*.5,z,len-.017,.116,.135,rot,color)
+    // Retain one tile owner for the entire strip, even after subdivision.
+    if(!inside((a[0]+b[0])/2,(a[1]+b[1])/2))continue
+    const stones=vergeStones(a,b,(x,z)=>{
+      if(onWalk(x,z)||onPlatform(x,z)||paved(x,z)||frontCourt(x,z)||forecourt(x,z))return true
+      if(c.crossings.some(cross=>inCrossing(cross,x,z,1.6)))return true
+      if(c.edges.some(e=>e.r!==road&&!e.r.bridge&&distance(nearest(x,z,e.a,e.b),[x,z])<
+        (isDrive(e.r)?e.r.w/2+.74:walkWidth(e.r,false)/2+.24)))return true
+      return c.areas.some(o=>['parking','pedestrian','water'].includes(o.type)&&inArea(x,z,o))
+    })
+    const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0])
+    for(const [p,q] of stones){
+      const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
+      const h=w.height(...p),k=w.height(...q)
+      const rot=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,Math.atan2(k-h,len),'YXZ'))
+      const color=[0x837e76,0x7a766c,0x726d66,0x817d70][Math.floor(x*11+z*3)&3]
+      batch.stamp(box,metal,x,(h+k)*.5,z,len-.022,.098,.118,rot,color)
+    }
   }
   function grass(x:number,z:number,d:number,lowered=false){
 
     // The home block uses separately surveyed planting. Generic tufts
     // can sprout from paved entrances and the school lane.
     if(Math.hypot(x+9,z+148)<43)return
-    if(forecourt(x,z)||frontCourt(x,z)||paved(x,z)||Math.hypot(x-376,z-923)<12||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
+    if(restaurantCourt(x,z)||forecourt(x,z)||frontCourt(x,z)||paved(x,z)||Math.hypot(x-376,z-923)<12||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
     // Consume the same seeded samples even where a ramp suppresses a tuft.
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
     const angle=rnd()*3.14
-    if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xffffff)
+    if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
   }
   if(near){
     for(let i=0;i<320;i++){
@@ -230,6 +257,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     }
   }
   canopy(w,c,lod,batch,blocks,leaves,tufts)
+  avenueStreet(w,c,batch,blocks,lod,tree)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false)=>{
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
@@ -269,19 +297,8 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
       }
     }
   }
-  function bench(x:number,z:number,a:number){
-    if(roadway(x,z,.52))return
-    const y=w.ground(x,z)
-    const beam=(dx:number,dy:number,dz:number,sx:number,sy:number,sz:number,col:number)=>{
-      batch.block(x+dx*Math.cos(a)+dz*Math.sin(a),y+dy,z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,col,a)
-    }
-    for(const side of [-.78,.78]){
-      beam(side,.39,-.24,.07,.98,.065,0x292b29);beam(side,.18,.21,.07,.55,.065,0x292b29)
-      beam(side,.415,0,.07,.065,.56,0x333438)
-    }
-    for(let j=0;j<5;j++)beam(0,.475,j*.105-.2,1.98,.054,.095,0x885337)
-    for(let j=0;j<3;j++)beam(0,.64+j*.12,-.2,1.98,.10,.045,0x985f39)
-    batch.shadow(x,y,z,2.9,1.25,a);blocks.push([x,z,.57])
+  function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
+    drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
   if(lod<2){
@@ -293,11 +310,11 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
         if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,clockAngle-side*Math.PI/2)
       }
     }
-    // From the institute steps the benches face the lawn, with another at the path turn.
-    const seats=[
-      [-3165,-2458,.37],[-3157.26,-2442.71,-.16],[-3162.82,-2440.02,.947],
-      [-3161.64,-2432.28,.947],[-3156.76,-2426.34,.947],
-      [945,194,-.68],[970,213,-.68],[969,1012,-.92],[5753,6085,-1.36],[5761,6119,-1.36]]
+    if(c.buildings.some(b=>b.id===475839945))instituteEdge(batch,w,near)
+    for(const [x,z,a,seat] of instituteSeats){
+      if(inside(x,z)&&!w.wall(x,z,1.1))bench(x,z,a,seat)
+    }
+    const seats=[[945,194,-.68],[970,213,-.68],[969,1012,-.92],[5753,6085,-1.36],[5761,6119,-1.36]]
     for(const [x,z,a] of seats){
       if(inside(x,z)&&!w.wall(x,z,1.1))bench(x,z,a)
     }
@@ -336,7 +353,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     if(lod===2||(o.type!=='bench'&&o.type!=='street_lamp'))continue
     const {edge}=w.street(x,z,false,true)
     const a=edge?Math.atan2(edge.a[1]-edge.b[1],edge.b[0]-edge.a[0]):0
-    if(o.type==='bench')bench(x,z,a)
+    if(o.type==='bench')bench(x,z,benchAngle(o.p,c.edges,a),o.seat,o.node)
     if(o.type==='street_lamp')lamp(x,z,Math.sin(a),Math.cos(a))
   }
   if(lod<2&&c.crossings.length)for(const {x,z,yaw} of signSites(c,w)){
@@ -395,7 +412,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
           if(r.w<6.9||r.type==='tertiary'||r.type==='secondary'||d<3.7||d>len-3.7||n%4!==0||((Math.abs(r.id)+n/4+side*2)%7)>(major?1:3))continue
           const [cx,cz]=at(d,(curb-1.07)*side)
           if(avoid(cx,cz,3.8)||w.wall(cx,cz,2)||w.wet(cx,cz)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(cx,cz,o.a,o.b),[cx,cz])<o.r.w*.5+3))continue
-          if(major&&r.type==='primary'||avoid(cx,cz,5.3))continue
+          if(major&&r.type==='primary'||avoid(cx,cz,5.3)||busRoads.has(r.id))continue
           const finish=rnd()
           if(c.crossings.some(cross=>inCrossing(cross,cx,cz,4.2)))continue
           if(c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[cx,cz])<8.5))continue

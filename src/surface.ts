@@ -1,3 +1,9 @@
+import {mallCourt} from './civicPlan.ts'
+import {walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
+import {apron} from './platforms.ts'
+import {avenuePaving} from './sobornyiPlan.ts'
+import {institutePaving} from './institutePlan.ts'
+import {porchShader} from './porchShader.ts'
 import {poolGrid} from './lampField.ts'
 import {nightPower} from './lampGlow.ts'
 import {festivalXY,gardenType} from './plantingPlan.ts'
@@ -15,7 +21,7 @@ import {promenade} from './boulevard.ts'
 import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
-import {paths,closeRoads,unlined} from './paths.ts'
+import {paths,closeRoads,unlined,blockSidewalk} from './paths.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {shopfronts} from './storefronts.ts'
 import * as T from 'three'
@@ -28,7 +34,9 @@ import normal from '../assets/asphalt_normal.png'
 import stone from '../assets/pavement_diffuse.png'
 import dirt from '../assets/dirt_road_diffuse.png'
 import pavers from '../assets/herringbone_diffuse.png'
-import satellite from '../assets/satellite.jpg'
+import {terrainStep} from './lawnField.ts'
+import {aerial} from './aerial.ts'
+import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
@@ -37,11 +45,10 @@ export function texture(path:string,srgb=true){
   if(srgb)map.colorSpace=T.SRGBColorSpace
   return map
 }
-const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),texture(waves,false),texture(pavers),texture(satellite)]
+const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),texture(waves,false),texture(pavers),aerial]
 export const damp={value:0},time={value:0}
-const scale=4
-const squares=[[956,205,74,24,.675],[5763,6104,122,54,1.3],[-3163,-2453,10.5,36,.947],
-  [-3161.4,-2436.2,26,1.82,.947],[-3156.42,-2444,1.9,13,.947],
+const scale=terrainStep
+const squares=[...avenuePaving,[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   return inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
@@ -73,6 +80,10 @@ function paint(w:World,cell:Cell,lod:number){
     g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':col
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
+  }
+  if(x<=1660&&x+size>=1533&&z<=843&&z+size>=732){
+    g.beginPath();pointPath(g,mallCourt,true)
+    g.fillStyle='#0015de';g.fill()
   }
   // The pedestrian polygon stops short of both stairways. Bridge that
   // measured gap and preserve the planted crescent between the two ramps.
@@ -113,12 +124,12 @@ function paint(w:World,cell:Cell,lod:number){
       continue
     }
     const [px,pz]=r.p[0],a=r.angle??0
-    const {width,depth}=r.kind==='bus_stop'?{width:r.stop?.shelter||r.stop?.bench?5.85:2.7,depth:2.25}:r.kind==='shelter'?{width:4.8,depth:2.15}:r.kind==='kiosk'?kioskSize(r):{width:1.8,depth:1.45}
+    const {width,depth}=r.kind==='bus_stop'||r.portal?apron(r):r.kind==='shelter'?{width:4.8,depth:2.15}:r.kind==='kiosk'?kioskSize(r):{width:1.8,depth:1.45}
     g.save();g.translate(px,pz);g.rotate(a)
     g.fillStyle='#003cae';g.fillRect(-width/2-.4,-depth/2-.35,width+.8,depth+1.9)
     const {d,edge}=w.street(px,pz,false,true)
     const gap=d-(edge?.r.w??0)/2
-    if(gap>depth/2&&gap<8&&r.kind!=='waste_disposal'){
+    if(!r.portal&&gap>depth/2&&gap<8&&r.kind!=='waste_disposal'){
       g.fillStyle='#0028c1';g.fillRect(-width*.48,0,width*.96,gap)
     }
     g.restore()
@@ -126,6 +137,15 @@ function paint(w:World,cell:Cell,lod:number){
   g.lineCap='round';g.lineJoin='round'
   const line=(width:number,stroke:string)=>{
     g.strokeStyle=stroke;g.lineWidth=width;g.stroke()
+  }
+  // Paved approach between the restaurant doors and the avenue crossing.
+  if(cell.walls.some(b=>b.id===428980449)){
+    g.beginPath();pointPath(g,walkIn,true)
+    g.fillStyle='#003cae';g.fill()
+    for(const bed of restaurantBeds){
+      g.beginPath();pointPath(g,bed,true)
+      g.fillStyle='#210000';g.fill();line(.14,'#0000bb')
+    }
   }
   for(const b of cell.walls){
     g.beginPath();pointPath(g,b.p,true)
@@ -214,12 +234,7 @@ function paint(w:World,cell:Cell,lod:number){
       line(width+2.3,'#460002');line(width+.84,'#0f0019')
       if(unlined.has(r.id))for(const dir of [-1,1]){
         g.beginPath()
-        for(let j=0;j<r.p.length;j++){
-          const [ax,az]=r.p[j],[bx,bz]=r.p[Math.min(j+1,r.p.length-1)],[cx,cz]=r.p[Math.max(0,j-1)]
-          const k=dir*(width/2+1.12)/(Math.hypot(bx-cx,bz-cz)||1)
-          const x=ax+(bz-cz)*k,z=az-(bx-cx)*k
-          if(j)g.lineTo(x,z);else g.moveTo(x,z)
-        }
+        pointPath(g,blockSidewalk(r,dir))
         line(2.19,'#460011');line(1.56,'#0a00a7')
       }
     }else if(width>4&&r.type!=='service'&&!looseRoad(r)){
@@ -315,12 +330,15 @@ uniform float nightPower;
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
  vec3 tile=texture2D(stonePath,camber/4.).rgb;
  vec2 address=(st-vec2(-4114.,-3336.))/vec2(11445.,10563.);
- vec3 base=texture2D(aerial,vec2(address.x,1.-address.y)).rgb;
+ vec4 sceneColor=texture2D(aerial,vec2(address.x,1.-address.y));
+ vec3 base=sceneColor.rgb;
  ground=mix(ground,base*.9,.36);
  float plaza=1.-smoothstep(26.,32.,length(st-vec2(474.,-111.)));
  plaza=max(plaza,1.-smoothstep(25.,28.,length(st-vec2(956.,205.))));
- plaza=max(plaza,1.-smoothstep(15.,17.,length(st-vec2(-3163.,-2453.))));
+ float institute=1.-smoothstep(22.,24.,length(st-vec2(-3163.,-2445.)));
  foot=mix(foot,tile*vec3(1.14,.87,.76),plaza);
+ // Pale interlocking pavers run all the way across the lawn to the entrance.
+ foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
  // Weathered light pavers on the clock apron and bare earth on the Sich square.
  vec2 grout=abs(fract(camber/.448)-.5);
  float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
@@ -396,6 +414,8 @@ uniform float nightPower;
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3161.,-2438.)));
  ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
  ${wear?roadShader:''}
+ ${lawnTone}
+ ${wear?lawnDetail:''}
  ${festival?festivalPaving:''}
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
@@ -418,9 +438,10 @@ uniform float nightPower;
  vec2 nPath=texture(normals,vec3(camber/3.94,1.)).rg-.5;
  grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
  `:''}
- ${wear?roadNormals:''}
+ ${wear?roadNormals+lawnRelief:''}
  vec2 bump=mix(grain,ripple*.48,water);
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));`)
+    porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
   return mesh

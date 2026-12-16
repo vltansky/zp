@@ -8,7 +8,7 @@ type Lod=0|1|2
 const limestone=0xeacfa8,stone=0xc6a482,cream=0xffeac9,iron=0x3e3734
 const roof=0x965745,shadow=0x826759
 
-function curve(f:Face,x:number,y:number,r:number,d:number,width:number,col:number,start=0,end=Math.PI) {
+export function curve(f:Face,x:number,y:number,r:number,d:number,width:number,col:number,start=0,end=Math.PI) {
   for(let i=0;i<12;i++){
     const a=start+i*(end-start)/12,b=start+(i+1)*(end-start)/12
     strip(f,x+r*Math.cos(a),y+r*Math.sin(a),x+r*Math.cos(b),y+r*Math.sin(b),d,width,col)
@@ -166,7 +166,7 @@ function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod) {
       const width=wide&&k===1?.93:ledge?1.74:1.53
       const height=ledge?2.44:1.84
       if(lod===0)f.panel(x,sill-.089,width+.2,height+.19,.058,0x836d59)
-      f.pane(x,sill,width,height,lod===0?.108:.147,seed)
+      f.roomWindow(x,sill,width,height,lod===0?.108:.147,seed)
       if(lod!==2)f.box(x,sill-.086,width+.28,.091,.255,.28,cream)
       if(j===7)f.box(x,sill+height+.046,width+.32,.138,.27,.309,cream)
       if(ledge)balcony(f,x,floor,2.42,enclosed,lod)
@@ -217,7 +217,7 @@ export function twin(t:Tower,b:Batches,elevation:Elevation,lod:Lod){
 }
 
 
-function arch(f:Face,x:number,y:number,w:number,h:number,idx:number,lod:Lod) {
+export function arch(f:Face,x:number,y:number,w:number,h:number,idx:number,lod:Lod) {
   const r=w/2
   f.pane(x,y,w,h,.072,idx%12)
   for(let i=0;i<12;i++){
@@ -249,7 +249,7 @@ function gallery(b:Batches,y:number,lod:Lod){
     for(const j of [0,1,2,3]){
       const h=y+5.5+j*3.33
       if(j<2)arch(f,x,h,2.89,1.37,4+j,lod)
-      else f.pane(x,h,2.96,2.19,.067,4+j)
+      else f.roomWindow(x,h,2.96,2.19,.067,4+j)
       f.box(x,h-.11,3.52,.16,.31,.52,cream)
     }
   }
@@ -315,8 +315,8 @@ export function squareWing(id:number,edge:number,f:Face,y:number,rise:number,top
     g.box(mid,y+4.08,g.length+.36,.41,.21,4.44,stone,true)
     arch(g,mid,y+4.65,1.98,1.94,2,lod)
     balcony(g,mid,y+8.21,2.41,false,lod)
-    g.pane(mid,y+8.35,1.64,2.43,.117,3)
-    g.pane(mid,y+12.39,2.23,2.16,.116,2)
+    g.roomWindow(mid,y+8.35,1.64,2.43,.117,3)
+    g.roomWindow(mid,y+12.39,2.23,2.16,.116,2)
     curve(g,mid,y+15,1.57,.112,.32,cream)
     for(let i=0;i<=10;i++){
       const a=i*Math.PI/10
@@ -348,7 +348,7 @@ export function squareWing(id:number,edge:number,f:Face,y:number,rise:number,top
       const projecting=(index%4===2||index%6===1)&&(j===2||j===4||j===3&&index%4===2)
       const sill=floor+(projecting?.07:.73),wh=projecting?2.71:1.96
       const narrow=index%4===0&&j>=3
-      f.pane(x,sill,narrow?1.21:1.84,wh,.065,seed%12)
+      f.roomWindow(x,sill,narrow?1.21:1.84,wh,.065,seed%12)
       if(lod!==2)f.box(x,sill-.11,narrow?1.42:2.11,.14,.217,.23,cream)
       if(projecting)balcony(f,x,floor,2.36,seed%5<2,lod)
       if(lod===0&&j===3&&index%4===0)curve(f,x,floor+3.17,.298,.122,.169,cream,0,Math.PI*2)
@@ -447,7 +447,7 @@ export function theatre(f:Face,section:TheatreSection,shops:Frontage[],lod:Lod,e
       // A few centimetres between adjacent planes collapse to the same
       // depth at 200 m. Reserve the narrow moulding for the near page.
       if(lod===0)f.panel(x,s-.072,1.77,h+.124,.044,0x93643e)
-      f.pane(x,s,1.61,h,lod===0?.108:.155,(i+j*3)%12)
+      f.roomWindow(x,s,1.61,h,lod===0?.108:.155,(i+j*3)%12)
       if(lod!==2)f.box(x,s-.104,1.91,.133,.253,.27,j>1?stone:shadow)
       if(hasDeck)balcony(f,x,bay,2.56,i%3===0,lod)
       if(lod===0&&j===2&&i%6===0)condenser(f,x+1.27,s)

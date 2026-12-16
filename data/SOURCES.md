@@ -37,6 +37,7 @@ The packaged game already contains the data. To regenerate it, download the two 
 ```sh
 python3 -m pip install osmium==4.4.0 numpy==2.2.6 scipy==1.15.3 shapely==2.1.2 tifffile==2025.5.10 imagecodecs==2025.3.30
 python3 data/prepare.py /path/to/region.osm.pbf /path/to/dem.tif
+python3 data/bus_lines.py /path/to/region.osm.pbf
 python3 data/parking.py /path/to/region.osm.pbf data/city.json data/city.json
 pnpm run build
 ```
@@ -84,3 +85,7 @@ The [closer review](../docs/courtyard.md) combines dated material with a 250 m q
 - [Shared lane](https://www.openstreetmap.org/way/1451573413) and [courtyard road](https://www.openstreetmap.org/way/528866314) are distinct from the walk through the brick opening. The latter is visible only in part. The mapped school gate lies across the lane.
 - [Heroiv Krut](https://www.openstreetmap.org/way/36577543) has lane_markings=no. [Pravdy](https://www.openstreetmap.org/way/31960621) is unmarked in the reviewed views. Sidewalk width, kerb profiles and materials are estimated.
 - [Seven CC0 material sets](materials.json) list the original file MD5 and packaged WebP SHA-256. ImageMagick resized the diffuse maps to 1024 px at quality 86 and normals to 512 px at quality 85. These scans are material analogues from [Poly Haven](https://polyhaven.com/license), separate from the geographic evidence.
+
+## Bus relations
+
+`bus_lines.py` derives `busLines.json` from the same OpenStreetMap France extract as the road network. © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Rebuild after changing the road or stop IDs. The extract contains nine relevant numbered bus relations with 332 distinct in-game way IDs. Relations 17, 18, 29 and 48 include matching stop nodes. The other five supply road membership only. Preserve member order and repeated way IDs for loops. See the [matching rules and limitations](../docs/traffic.md).

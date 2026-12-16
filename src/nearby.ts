@@ -1,3 +1,4 @@
+import {fixture} from './porchLights.ts'
 import {distance,nearest,random,type World} from './geography.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation,Point} from './types.ts'
@@ -51,7 +52,7 @@ function iron(f:Face,x:number,y:number,w:number,h:number,pale=false){
 
 function sash(f:Face,x:number,y:number,w:number,h:number,seed:number,lod:Detail,barred=false){
   f.panel(x,y-.042,w+.141,h+.131,.047,0x4b3d33)
-  f.pane(x,y,w,h,.054,[4,1,10,0,8,3,6,2][seed%8],seed%5===3?0xbfa490:0xf6f3e8)
+  f.roomWindow(x,y,w,h,.054,[4,1,10,0,8,3,6,2][seed%8],seed%5===3?0xbfa490:0xf6f3e8)
   if(lod!==0)return
   for(const s of [-1,1])f.box(x+s*(w/2+.026),y,.049,h+.034,.113,.092,seed%6===1?0x846c5b:0xb6a89a)
   f.box(x,y-.084,w+.185,.073,.189,.19,seed%3===2?0xc5baae:0x79685e)
@@ -104,6 +105,7 @@ function stairDoor(f:Face,x:number,y:number,lod:Detail,two:boolean,index:number)
     for(let k=0;k<4;k++)f.panel(u,y+1.486+k*.019,.079,.006,.192,0x807468)
   }
   f.box(x,y+2.944,.189,.157,.202,.178,0xefe5cc)
+  f.batches.plain.porches.push(fixture(f,x,y+3.022,.13,'box'))
 }
 
 function bayWindow(f:Face,x:number,y:number,w:number,tone:number,seed:number,lod:Detail){

@@ -1,3 +1,6 @@
+import {porchShader} from './porchShader.ts'
+import {glow} from './lampGlow.ts'
+import {roomProjection} from './roomLight.ts'
 import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
 import * as T from 'three'
@@ -10,7 +13,7 @@ const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{generateMipmaps:true
 
 // The three fixed cameras preserve the individual wings of No. 6. The rest
 // of the city shares one roaming capture with two renderer-owned buffers.
-export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,actors:T.Object3D[]){
+export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,rooms:T.Texture,actors:T.Object3D[],vehicleGlass:T.MeshStandardMaterial){
   const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>{
     const rt=cube(256)
     const camera=new T.CubeCamera(.32,105,rt)
@@ -30,10 +33,10 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
-      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms
+      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,roomStrip:{value:rooms}
     })
-    s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nsitePos=(modelMatrix * vec4(position,1.)).xyz;')
+    s.vertexShader='attribute vec3 aperture;varying vec3 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nroomCode=aperture;sitePos=(modelMatrix * vec4(position,1.)).xyz;')
     s.fragmentShader=`
       varying vec3 sitePos;
       uniform samplerCube laneSky, yardSky, frontSky, streetSky, lastSky;
@@ -41,7 +44,35 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       uniform float ready, streetReady, streetMix;
       ${projection}
       ${shopProjection}
+      ${roomProjection}
     `+s.fragmentShader.replace('#include <opaque_fragment>',windowLight)
+    porchShader(s)
+  }
+  // Vehicles borrow the street probe after the capture, while the fleet
+  // is excluded from all six faces. No additional cube renders are needed.
+  vehicleGlass.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{streetSky,lastSky,streetMix,streetReady})
+    s.fragmentShader=`
+      uniform samplerCube streetSky, lastSky;
+      uniform float streetMix, streetReady;
+    `+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+      float grazing=pow(1.-max(0.,dot(eye,normal)),3.);
+      float distant=smoothstep(22.,35.,length(vViewPosition));
+      if(gl_FrontFacing&&streetReady>.5){
+        vec3 reflected=textureLod(streetSky,ray,1.3).rgb;
+        if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,1.3).rgb,reflected,streetMix);
+        outgoingLight=mix(outgoingLight,reflected,(.24+.39*grazing)*(1.-distant));
+      }
+      float side=1.-smoothstep(.09,.32,abs(transformDirectionByInverseViewMatrix(normal,viewMatrix).y));
+      diffuseColor.a=mix(.54+.12*side+.31*grazing,1.,distant);
+      if(!gl_FrontFacing){
+        outgoingLight*=.32;
+        diffuseColor.a=.67;
+      }
+      #include <opaque_fragment>
+    `)
   }
   function capture(sky:Atmosphere,render:()=>void){
     // Auxiliary views borrow the last shadow map and must not consume a
@@ -51,11 +82,16 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     const target=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
     renderer.shadowMap.autoUpdate=false
     sky.sun.shadow.needsUpdate=false
+    // The lens halo belongs to the viewer, not to a cube face. Baking
+    // it in the probe also compiles a second additive shader at dusk.
+    const halo=glow.visible
+    glow.visible=false
     material.visible=false
     actors.forEach(o=>o.visible=false)
     try{render()}
     finally{
       renderer.setRenderTarget(target,side,level)
+      glow.visible=halo
       material.visible=true
       actors.forEach((o,i)=>o.visible=visible[i])
       renderer.shadowMap.autoUpdate=old

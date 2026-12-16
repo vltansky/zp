@@ -1,3 +1,4 @@
+import {fixture} from './porchLights.ts'
 import {slabPercents} from './courtPlan.ts'
 import type {Face} from './masonry.ts'
 import type {Elevation} from './types.ts'
@@ -82,6 +83,7 @@ function entrance(f:Face,x:number,grade:number,lod:Detail,i:number){
   }
   // The small shade is circular in the listing. It sits beside the left jamb.
   const cx=x-1.286,cy=grade+2.189
+  f.batches.plain.porches.push(fixture(f,cx,cy,.152,'round'))
   f.box(cx,cy-.022,.179,.131,.157,.167,0x514c3d)
   for(let k=0;k<12;k++){
     const a=k*Math.PI/6,b=(k+1)*Math.PI/6

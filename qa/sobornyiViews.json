@@ -1,0 +1,23 @@
+[
+  {"id":"shops","x":2528,"z":1537,"yaw":-0.68,"pitch":0.12,"fov":66},
+  {"id":"walk","x":2547,"z":1552,"yaw":-1.9,"pitch":0.07,"fov":68},
+  {"id":"forum","x":2448,"z":1407,"yaw":-0.15,"pitch":0.17,"fov":65},
+  {"id":"eco","x":2346,"z":1348,"yaw":0.6,"pitch":0.44,"fov":65},
+  {"id":"damba","x":2665,"z":1607,"yaw":-0.94,"pitch":0.05,"fov":58},
+  {"id":"night","x":2531,"z":1531,"yaw":0.4,"pitch":0.06,"fov":67,"hour":21},
+  {"id":"mac","x":-408,"z":-909,"yaw":0.34,"pitch":0.13,"fov":46},
+  {"id":"mac-side","x":-369,"z":-923,"yaw":-0.99,"pitch":0.13,"fov":50},
+  {"id":"glinka","x":-685,"z":-1105,"yaw":-2.46,"pitch":0.32,"fov":56},
+  {"id":"glinka-side","x":-661,"z":-1070,"yaw":-1.74,"pitch":0.29,"fov":58},
+  {"id":"pizza","x":2462,"z":1405,"yaw":0.69,"pitch":0.1,"fov":63,"hour":19},
+  {"id":"tower","x":2359,"z":1362,"yaw":0.13,"pitch":0.55,"fov":70},
+  {"id":"coffee","x":2535,"z":1546,"yaw":-1.84,"pitch":0.08,"fov":65,"hour":21},
+  {"id":"stop","x":2562,"z":1533,"yaw":0.69,"pitch":0.05,"fov":59},
+  {"id":"festival-stop","x":2158,"z":1224,"yaw":-2.44,"pitch":0.05,"fov":59},
+  {"id":"terrace","x":2455,"z":1404,"yaw":1.04,"pitch":0.05,"fov":59},
+  {"id":"trees","x":2410,"z":1382,"yaw":0.1,"pitch":0.05,"fov":59},
+  {"id":"don","x":2554,"z":1542,"yaw":-2.44,"pitch":0.05,"fov":59},
+  {"id":"banner","x":2375,"z":1391,"yaw":-2.49,"pitch":0.28,"fov":56},
+  {"id":"travel","x":2339,"z":1379,"yaw":-2.45,"pitch":0.12,"fov":60},
+  {"id":"optics","x":2451,"z":1470,"yaw":-2.47,"pitch":0.07,"fov":54}
+]

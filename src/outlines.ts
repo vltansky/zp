@@ -1,0 +1,44 @@
+import type {Building,Point} from './types.ts'
+
+const same=(a:Point,b:Point)=>a[0]===b[0]&&a[1]===b[1]
+const matches=(a:Building,b:Building,count:number)=>a.p.slice(0,count).every((p,i)=>same(p,b.p[i]))
+const plain=(b:Building)=>!b.entrances?.length&&!b.height&&!b.shop&&!b.name&&!b.roof&&!b.material&&!b.colour
+
+// Only reviewed pairs from data/outline_audit.py. Containment alone is
+// ambiguous for markets, canopies and elevated floors. Never edit raw GIS.
+export function resolvedOutlines(buildings:Building[]){
+  const byId=new Map(buildings.map(b=>[b.id,b]))
+  const omit=new Set<Building>()
+  const a=byId.get(60905919),b=byId.get(506983650)
+  if(a&&b&&a.type==='yes'&&b.type==='apartments'&&a.number==='110-А'&&a.number===b.number&&
+    a.levels===5&&b.levels===5&&plain(a)&&a.p.length===4&&b.p.length===4&&matches(a,b,4))omit.add(a)
+
+  // The two Peremohy relations share OSM way 60905947. The inner
+  // building:part reaches the same storey as the enclosing shell.
+  const part=byId.get(5674897),shell=byId.get(5674894)
+  if(part&&shell&&part.type===shell.type&&part.number==='115-Б'&&shell.number===part.number&&
+    plain(part)&&part.levels===9&&shell.levels===9&&part.p.length===8&&shell.p.length===10&&
+    matches(part,shell,2)&&same(part.p[4],[2412.29,2178.37]))omit.add(part)
+
+  const bare=byId.get(354665480),shop=byId.get(877446072)
+  if(bare&&shop&&bare.type==='yes'&&!bare.number&&!bare.levels&&plain(bare)&&shop.type==='commercial'&&
+    shop.levels===1&&shop.number==='83-А'&&bare.p.length===6&&shop.p.length===6&&matches(bare,shop,5)&&
+    Math.hypot(bare.p[5][0]-shop.p[5][0],bare.p[5][1]-shop.p[5][1])<1.4)omit.add(bare)
+
+  // Keep both address identities. The detached outline follows the short
+  // return of 156 within 1 cm. Retain its lane-facing entrance plan.
+  const block=byId.get(112577443),wing=byId.get(1285137003)
+  const revised=new Map<Building,Building>()
+  if(block&&wing&&block.number==='156'&&wing.number==='4'&&block.type==='apartments'&&
+    wing.type==='apartments'&&!block.entrances?.length&&block.p.length===6&&wing.p.length===4&&
+    wing.p.slice(0,3).every((p,i)=>same(p,block.p[i+2]))){
+    const [a,b,c,,,end]=block.p,d=wing.p[3]
+    const [x,z]=block.p[4]
+    const len=(p:Point)=>Math.hypot(p[0]-x,p[1]-z)
+    if(len(d)<len(end)&&Math.abs((end[0]-x)*(d[1]-z)-(end[1]-z)*(d[0]-x))<.01*len(end)){
+      revised.set(block,{...block,p:[a,b,c,d,end],party:[c,d]})
+      revised.set(wing,{...wing,party:[c,d]})
+    }
+  }
+  return buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
+}

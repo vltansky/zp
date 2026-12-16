@@ -49,13 +49,22 @@ export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
         // A leaf card represents several layers. Scatter some illumination
         // through shaded leaves, with a stronger lobe when looking into the sun.
         vec3 sunDir=directionalLights[0].direction;
-        float through=max(0.,dot(-normalize(vViewPosition),sunDir));
+        vec3 viewRay=-normalize(vViewPosition);
+        float through=max(0.,dot(viewRay,sunDir));
         float warm=through*through*through*through;
         float crownEdge=clamp(1.-shape.z,.05,1.);
         float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
         float thin=smoothstep(.025,.19,diffuseColor.g);
         vec3 transmission=vec3(.94,1.,.56)*(.145+.32*warm+.075*crownEdge);
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*transmission*sunHeight*thin;
+        // The underside of a nearby canopy receives transmitted daylight
+        // even where its own upper cards occlude the directional shadow map.
+        float under=smoothstep(.09,.52,dot(viewRay,up));
+        float nearCrown=1.-smoothstep(7.,18.,length(vViewPosition));
+        float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
+        float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
+        vec3 light=diffuseColor.rgb*transmission*thin+
+          diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
+        reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
       #endif
     `)
   }

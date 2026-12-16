@@ -1,8 +1,20 @@
+import type {Point} from './types.ts'
+
+// The shop windows, the gallery and the crossing share one paved
+// forecourt in the 2015 views. Keep the same bounds for grass and paving.
+const tx=1540.47,tz=765.5,axis=Math.atan2(76.25,94.95),cos=Math.cos(axis),sin=Math.sin(axis)
+export const mallCourt:Point[]=[[-7,-.7],[120,-.7],[120,34],[-7,34]].map(([u,v])=>[tx+cos*u+sin*v,tz+sin*u-cos*v])
+function mall(x:number,z:number){
+  const u=(x-tx)*cos+(z-tz)*sin,v=(x-tx)*sin-(z-tz)*cos
+  return u>=-7&&u<=120&&v>=-.7&&v<=34
+}
+
 export const circusId=112599984,festivalId=2852676
 
 // Local coordinates along each front and out into the open forecourt.
 // Keep the trees along the sides and the sidewalk across the avenue.
 export function frontCourt(x:number,z:number){
+  if(mall(x,z))return true
   const a=x-1891,b=z-432.75,d=.771*b-.636*a
   if(d> -3&&d<77&&Math.abs(.771*a+.636*b)<33)return true
   const u=x-2265.835,v=z-1170.165,t=.777*v-.629*u

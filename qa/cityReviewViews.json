@@ -1,0 +1,21 @@
+[
+  {"id":"mahar","x":5333,"z":4096,"yaw":-2.2287,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"cathedral","x":5490,"z":4331,"yaw":-2.2186,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"library","x":4214,"z":2678,"yaw":0.8498,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"yunist","x":965,"z":1617,"yaw":2.6062,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"polytechnic","x":5490,"z":3597,"yaw":0.8761,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"medicine","x":325,"z":1575,"yaw":0.588,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"school94","x":2820,"z":1481,"yaw":2.25,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"museum","x":-2926,"z":-1140,"yaw":1.4959,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"znu74","x":4983,"z":3600,"yaw":2.3562,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"znu66a","x":5408,"z":3399,"yaw":-0.63,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"znu62","x":5274,"z":3552,"yaw":0.9,"pitch":0.16,"fov":58,"hour":14},
+  {"id":"alef","x":965,"z":1031,"yaw":-0.899,"pitch":0.107,"fov":56,"hour":14},
+  {"id":"zieit","x":-3152.2,"z":-2446,"yaw":-2.258,"pitch":0.166,"fov":43,"hour":14},
+  {"id":"damba","x":3227,"z":2024,"yaw":-0.942,"pitch":-0.016,"fov":39,"hour":14},
+  {"id":"april","x":63,"z":-489,"yaw":-0.894,"pitch":0.06,"fov":42,"hour":14},
+  {"id":"bulvar","x":465.37879,"z":-104.86395,"yaw":1.04666,"pitch":0.07888,"fov":58.045,"hour":14},
+  {"id":"college","x":941.4,"z":222.8,"yaw":0.683,"pitch":0.095,"fov":63,"hour":14},
+  {"id":"station","x":5754.8,"z":6091.5,"yaw":1.648,"pitch":0.345,"fov":60,"hour":14},
+  {"id":"city-hall","x":505,"z":-124,"yaw":0.519,"pitch":0.18,"fov":55,"hour":14}
+]

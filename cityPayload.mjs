@@ -10,5 +10,6 @@ export function cityPayload(){
   city.details=read('details')
   city.trees=read('trees')
   city.signals=read('signals')
+  city.green2016=readFileSync(new URL('./data/green-2016.bin',import.meta.url)).toString('base64')
   return gzipSync(JSON.stringify(city),{level:9}).toString('base64')
 }

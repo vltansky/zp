@@ -1,3 +1,5 @@
+import {arcade} from './arcades.ts'
+import {platform} from './platforms.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -108,7 +110,9 @@ function face(label:string,trolley=false){
 
 export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const registry=r.kind==='shelter'
-  if(registry||r.stop?.shelter)shelter(batch,r,height,lod)
+  const special=r.stop?.shelter&&platform(r.id)
+  if(special)arcade(batch,r,height,lod)
+  else if(registry||r.stop?.shelter)shelter(batch,r,height,lod)
   if(lod>1)return
   if(registry||r.stop?.bench)seat(batch,r,height,lod)
   if(registry)return
@@ -136,7 +140,7 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     block([u,dy+.22,v],.135,.48,.135,0x434b4c,0,round)
     for(const offset of [2.81,3.35])block([u+.03,dy+offset,v+.023],.091,.059,.112,0x595d5e,.77)
     panel(u+.06,dy+3.08,v+.061,.63,.84,.77,face('',r.stop?.trolleybus))
-    if(r.name){
+    if(r.name&&!special){
       if(!r.stop?.shelter)block([u,dy+2.19,v+.021],.16,.071,.067,0x424645)
       if(r.stop?.shelter)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
       else panel(u,dy+2.19,v+.064,1.58,.25,0,face(r.name))

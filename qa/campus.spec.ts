@@ -37,3 +37,26 @@ test('station side platforms stop a walker at the railing without spilling onto 
    }
  }
 })
+
+test('institute railing follows the photographed left wing and stops before the stair',()=>{
+ const a=world.approaches.find(r=>r.buildingId===475839945)!
+ const hit=(u:number,d:number)=>a.blocked(a.x+a.u*u-a.v*d,a.z+a.v*u+a.u*d,.29)
+ for(const u of [-27,-20,-11]){
+   assert.ok(hit(u,1.45))
+   assert.ok(!hit(u,2.2))
+ }
+ assert.ok(!hit(-9.7,1.45))
+ assert.ok(!hit(0,3.5))
+})
+
+test('institute side walk connects continuously to the cross walk, giving the front bench a verge',async()=>{
+  const {institutePaving}=await import('../src/institutePlan.ts')
+  const a=world.approaches.find(r=>r.buildingId===475839945)!
+  for(let d=10.5;d<25.4;d+=.05){
+    const x=a.x-11*a.u-d*a.v,z=a.z-11*a.v+d*a.u
+    assert.ok(institutePaving.some(([u,v,w,h,angle])=>{
+      const c=Math.cos(angle),s=Math.sin(angle)
+      return Math.abs((x-u)*c+(z-v)*s)<=w/2&&Math.abs((z-v)*c-(x-u)*s)<=h/2
+    }),String(d))
+  }
+})

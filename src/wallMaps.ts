@@ -1,3 +1,4 @@
+import {bondShader} from './bondShader.ts'
 import * as T from 'three'
 import type {Facades} from './wallShade.ts'
 
@@ -20,13 +21,14 @@ export function wallMaps(atlas:Facades){
 }
 export type WallMaps=ReturnType<typeof wallMaps>
 
-export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture){
+export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joints=false){
   const material=source.clone()
   // Three does not copy shader callbacks when cloning a material. The
   // custom limewash and weathered paint shader must survive paging.
-  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-rain'
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-rain'+(joints?'-bond':'')
   material.onBeforeCompile=(s,renderer)=>{
     source.onBeforeCompile(s,renderer)
+    if(joints)bondShader(s)
     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float stain=1.-texture2D(aoMap,vAoMapUv).g;

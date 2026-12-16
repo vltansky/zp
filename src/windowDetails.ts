@@ -1,3 +1,4 @@
+import {sheet,sidePlane} from './cladding.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
 import {strip} from './fittings.ts'
 
@@ -49,33 +50,35 @@ export function slimRail(f:Face,x:number,y:number){
 
 // The oblique 2015 view shows the broad, solid end more clearly than the front.
 // Use shallow ribs with a shared perimeter flashing and a shaded soffit.
-export function enclosure(f:Face,x:number,y:number){
+export function enclosure(f:Face,x:number,y:number,lane=false){
   const w=2.93,finish=0xffffff
-  f.box(x,y-.14,w+.024,.144,1.08,1.086,0x7b5c4b,true)
+  f.box(x,y-.105,w+.024,.11,1.08,1.086,0x927b68,true)
   f.box(x,y-.033,w,.925,1.063,1.073,finish)
   for(const s of [-1,1]){
     const u=x+s*(w/2-.033)
     f.box(u,y,.076,2.53,1.072,1.08,finish,true)
-    const edge=u+s*.039
-    const top=y+2.518
-    const tile:Vertex[]=[[edge,y,0],[edge,y,1.072],[edge,top,1.072],[edge,top,0]]
-    if(s===1)tile.reverse()
-    f.poly(tile[0],tile[1],tile[2],tile[3],0xf7faff,2.05)
-    for(let i=0;i<22;i++)f.box(u+s*.04,y+.012,.011,2.49,(i+1)*.047,.009,0xf6f8fc,true)
+    const side=new Face(...sidePlane(f,u+s*.038,1.072,s),f.batches)
+    sheet(side,.536,y,1.072,2.518,.007,0xf7faff,.047,2.11)
     for(const t of [.925,2.457])f.box(u+s*.034,y+t,.039,.044,1.088,1.102,0x635c59,true)
-    f.box(u,y-.166,.094,.062,1.091,1.096,0x513f38,true)
+    f.box(u,y-.126,.094,.049,1.091,1.096,0x5e4840,true)
   }
   f.box(x,y+.96,w-.11,1.52,.918,.925,0x393c3a)
   for(let i=0;i<4;i++){
     const u=x+(i-1.5)*.7
-    f.pane(u,y+.93,.705,1.56,1.033,i===0?3:i+4)
+    // The July 2015 lane photo shows a pale return continuing around
+    // the near corner. The extent of the distant glass is uncertain.
+    if(lane&&i<3)sheet(f,u,y+.934,.709,1.551,1.034,finish,.059,1.38)
+    else f.pane(u,y+.93,.705,1.56,1.033,i===0?3:i+4)
     f.box(u-.335,y+.927,.045,1.56,1.075,.078,finish)
   }
-  for(let i=0;i<48;i++)f.box(x+(i-23.5)*.059,y,.012,.901,1.07,.01,0xe7e7dd)
+  sheet(f,x,y,w-.04,.901,1.073,finish,.059,1.34)
   f.box(x,y+.898,w,.049,1.103,.119,0x534947)
   f.box(x,y+2.483,w+.12,.073,1.148,1.17,0x6e493e,true)
   f.box(x,y+2.535,w+.14,.027,1.154,1.18,0x9b6b57,true)
-  for(let i=0;i<11;i++)f.box(x,y-.155,w-.13,.025,(i+1)*.094,.088,i%3?0x887766:0x675645,true)
+  for(let i=1;i<5;i++){
+    const d=i*.211,l=x-w/2+.06,r=x+w/2-.06,b=y-.11
+    f.poly([l,b,d],[r,b,d],[r,b,d+.012],[l,b,d+.012],0x67584d)
+  }
 }
 export function ladderDetail(f:Face,x:number,y:number){
   for(let i=0;i<2;i++){

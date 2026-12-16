@@ -5,3 +5,4 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Game adaptation: optimized textures, idle/brisk walk/run clips, and removal of the phone accessory.
 Clothing diffuse: MakeHuman system assets, male_casualsuit02 (CC0), with sweater recolored.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Passers-by reuse the same rig and textures with reduced mesh detail, varied clothing colours, adjusted arm swing and optional caps and backpacks.

@@ -1,3 +1,4 @@
+import type {PorchLamp} from '../src/porchLights.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -20,9 +21,10 @@ function facade(from:number,to:number,lod:0|1){
   const frosted:Vertex[]=[]
   const panes:Vertex[]=[]
   const paint={quad(){}}
+  const porches:PorchLamp[]=[]
   const solids:number[][]=[]
   const wall={
-    x,z,u,v,length,batches:{glass:{quad(){}},paint},
+    x,z,u,v,length,batches:{plain:{porches},glass:{quad(){}},paint},
     vertex(batch:unknown,point:Vertex){
       if(batch===paint)frosted.push(point)
       else glass.push(point)
@@ -32,7 +34,7 @@ function facade(from:number,to:number,lod:0|1){
     panel(){},patina(){},poly(){}
   } as unknown as Face
   const entries=slabEntries(wall,base,2.95,world.height,lod)
-  return {entries,glass,frosted,panes,solids,x,z,u,v}
+  return {entries,porches,glass,frosted,panes,solids,x,z,u,v}
 }
 
 test('4A has three entrances facing the northwest approaches at both detail levels',()=>{
@@ -90,4 +92,15 @@ test('walking each 4A approach stops at the wall and permits stepping back onto 
     for(let i=0;i<140;i++)player.tick(1/60,-1,0,false,false,false)
     assert.ok(Math.hypot(player.x-a,player.z-b)>4)
   }
+})
+
+test('4A mounts one shade to the left of each near entrance and none in the coarse shell',()=>{
+  const {entries,porches,x,z,u,v}=facade(1,0,0)
+  assert.equal(porches.length,3)
+  for(const [i,p] of porches.entries()){
+    assert.equal(p.kind,'round')
+    assert.ok(Math.abs((p.x-x)*u+(p.z-z)*v-entries[i]+1.286)<.001)
+    assert.ok(Math.abs((p.z-z)*u-(p.x-x)*v-.152)<.001)
+  }
+  assert.deepEqual(facade(1,0,1).porches,[])
 })

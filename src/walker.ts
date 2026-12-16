@@ -1,3 +1,7 @@
+import {seatedModels} from './seated.ts'
+import {naturalStride,walkSpeed} from './stride.ts'
+import {contact} from './contact.ts'
+import {crowd} from './crowd.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import source from '../assets/sam-pedestrian.glb'
@@ -5,13 +9,38 @@ import type {Player} from './motion.ts'
 
 const motions=['Idle','Walk','Run'] as const
 type Motion=typeof motions[number]
-const authoredSpeed={Idle:0,Walk:1.7,Run:4.5}
+const authoredSpeed={Idle:0,Walk:walkSpeed,Run:4.5}
 
 export async function walker(){
-  const {scene:body,animations}=await new GLTFLoader().loadAsync(source)
+  const {scene:body,animations:raw}=await new GLTFLoader().loadAsync(source)
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })
+  const animations=naturalStride(body,raw)
+  const riders=seatedModels(body,animations)
+  const passers=crowd(body,animations)
+  // After the crowd clones the undyed materials, grade only the player's
+  // clothes, preserving the GLB's weave, seams and worn denim.
+  body.traverse(o=>{
+    if(!(o instanceof T.SkinnedMesh))return
+    const m=o.material as T.MeshStandardMaterial
+    const tint=m.name.endsWith('top')?0x435665:m.name.endsWith('bottom')?0x364659:m.name.endsWith('shoes01')?0x4e4039:0
+    if(!tint)return
+    m.color.setHex(tint)
+    m.roughness=.88
+    m.onBeforeCompile=s=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+        vec3 cloth=diffuseColor.rgb;
+        #include <map_fragment>
+        float value=dot(diffuseColor.rgb/cloth,vec3(.2126,.7152,.0722));
+        diffuseColor.rgb=cloth*clamp(.16+value*9.,.16,1.8);
+      `)
+    }
+  })
+  const shadow=new T.Mesh(new T.PlaneGeometry(.96,1.26).rotateX(-Math.PI/2),contact())
+  shadow.material.opacity=.6
+  shadow.position.y=.026
+  body.add(shadow)
   const mixer=new T.AnimationMixer(body)
   const actions=motions.map(name=>{
     const clip=T.AnimationClip.findByName(animations,name)
@@ -21,7 +50,7 @@ export async function walker(){
   let motion:Motion='Idle',heading=0
   body.visible=false
   return {
-    body,
+    body,passers,riders,
     get motion(){return motion},
     resetHeading(yaw:number){
       heading=yaw
@@ -34,6 +63,7 @@ export async function walker(){
         body.rotation.y=Math.PI-heading
         return
       }
+      shadow.visible=Math.abs(p.vertical)<.1
       body.position.set(p.x,p.y,p.z)
       // Use displacement after collision resolution so pressing into a wall
       // does not keep the feet moving while the character stands still.

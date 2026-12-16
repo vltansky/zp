@@ -1,3 +1,4 @@
+import {fixture} from './porchLights.ts'
 import {entranceTwo} from './insideCorner.ts'
 import type {Elevation} from './types.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
@@ -77,6 +78,7 @@ export function porch(f:Face,x:number,s:Staircase,height:Elevation,seed:number){
   f.panel(x,y+2.966,1.47,.344,.172,0xe19b81,b.paint,1.73,.87)
   f.patina(x,y+2.23,1.468,.62,.098,0)
   globe(f,x,y+2.742)
+  f.batches.plain.porches.push(fixture(f,x,y+2.742,.222,'globe'))
   f.panel(x-.108,y+2.329,.233,.18,.103,0xdad5c1,b.steel,.22)
   f.panel(x-.108,y+2.413,.157,.048,.105,0x915854)
   f.panel(x-.438,y+1.645,.205,.023,.104,0x352426)

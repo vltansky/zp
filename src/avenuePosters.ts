@@ -1,0 +1,87 @@
+import * as T from 'three'
+import type {Batch} from './street.ts'
+import type {Artwork} from './avenueLayout.ts'
+
+const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
+// Each print is bound to a documented wall in avenueLayout. Its texture
+// outlives individual tiles and contains no third-party photograph.
+const stock=new Map<Artwork,T.MeshStandardMaterial>()
+function print(kind:Artwork){
+  const existing=stock.get(kind)
+  if(existing)return existing
+  const c=document.createElement('canvas')
+  c.width=kind==='optics'?1024:512;c.height=kind==='optics'?256:768
+  const g=c.getContext('2d')!
+  const rect=(x:number,y:number,w:number,h:number,color:string)=>{
+    g.fillStyle=color;g.fillRect(x,y,w,h)
+  }
+  const oval=(x:number,y:number,w:number,h:number,color:string,angle=0)=>{
+    g.beginPath();g.ellipse(x,y,w,h,angle,0,Math.PI*2);g.fillStyle=color;g.fill()
+  }
+  const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
+    g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
+  }
+  if(kind==='ukrtelecom'){
+    // June 2017. Retain the observed colour fields and legible headline.
+    // The tree hides part of the price and conditions, so omit that offer.
+    rect(0,0,512,768,'#343872')
+    rect(0,84,512,458,'#a3c875')
+    label('Укртелеком',352,59,40)
+    for(const [i,color] of ['#4caad4','#70ba57','#b54476'].entries())
+      oval(105+26*i,41+i*4,18,17,color)
+    oval(220,521,330,46,'#343872',-.13)
+    oval(143,404,106,111,'#55617b')
+    oval(198,239,71,122,'#513940',.24)
+    oval(209,357,89,158,'#c5e2ed',.18)
+    oval(224,220,48,66,'#e3ae8c',.16)
+    oval(199,165,23,61,'#65423b',.84)
+    oval(222,212,5,3,'#553637')
+    oval(252,210,4,3,'#553637')
+    oval(239,247,12,3,'#a35951')
+    oval(169,362,32,117,'#94b7da',.29)
+    oval(212,416,65,19,'#e9b596',-.29)
+    oval(256,316,40,17,'#e9b596',.62)
+    g.save();g.translate(289,411);g.transform(1,-.1,-.26,1,0,0)
+    rect(-62,-8,194,15,'#303b50');rect(0,-135,153,134,'#555e78')
+    g.restore()
+    rect(38,569,436,64,'#b44265');rect(38,638,436,61,'#196760')
+    label('Легке переключення',256,612,34)
+  }else if(kind==='travel'){
+    rect(0,0,512,768,'#ffbe45')
+    label('Barcelona',305,109,66,'#9d4322')
+    label('Tel Aviv',201,217,95,'#628331')
+    label('Istanbul',332,301,60,'#703426')
+    label('Antalya',337,428,67,'#af4922')
+    rect(0,497,512,13,'#482d21')
+    label('Milan',147,628,83,'#552e25')
+    label('Munich',214,705,49,'#63823b')
+    for(const [x,y] of [[69,419],[117,446],[387,674]]){
+      oval(x,y-106,16,19,'#a63818')
+      oval(x,y-57,22,42,'#a63818',-.15)
+      rect(x-10,y-37,9,58,'#a63818');rect(x+6,y-37,9,58,'#a63818')
+      rect(x+31,y-9,42,32,'#a63818')
+    }
+  }else{
+    // Central Optics, August 2021. The eye and slogan span several
+    // transom panes above the entrance, behind the metal dividers.
+    rect(0,0,1024,256,'#071837')
+    oval(653,142,352,109,'#5fbdec',-.02)
+    oval(650,140,270,95,'#aee3fb')
+    oval(634,133,98,98,'#065894')
+    for(let i=0;i<160;i++){
+      const a=i*Math.PI/80
+      oval(634+Math.cos(a)*69,133+Math.sin(a)*69,22,1.7,i%3?'#449ee6':'#98f1ff',a)
+    }
+    oval(634,133,43,43,'#052247');oval(662,109,19,19,'#eafaff')
+    for(const [i,line] of ['НАМ','ДОВЕРЯЮТ','КАК СВОИМ','ГЛАЗАМ'].entries())label(line,143,53+i*50,33,'#fff',260)
+  }
+  const map=new T.CanvasTexture(c)
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const material=new T.MeshStandardMaterial({map,roughness:.8})
+  stock.set(kind,material)
+  return material
+}
+
+export function poster(batch:Batch,kind:Artwork,x:number,y:number,z:number,angle:number,width:number,height:number){
+  batch.stamp(plate,print(kind),x,y,z,width,height,1,new T.Quaternion().setFromAxisAngle(up,-angle),0xffffff)
+}

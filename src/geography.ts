@@ -1,3 +1,6 @@
+import {parkGround} from './parkPlan.ts'
+import {arcadeGround} from './arcadePlan.ts'
+import {resolvedOutlines} from './outlines.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs} from './lampField.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
@@ -10,6 +13,8 @@ import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
+import {railings} from './restaurantCourt.ts'
+import {passages,platform} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
 import {detailBlocked,spans,type MapDetail} from './mapDetail.ts'
@@ -60,6 +65,7 @@ export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
   treeNodes=new Map<string,[string,number,number|null]>()
+  readonly owners=new WeakMap<Building,number>()
   city:City
   signals?:SignalNetwork
   doors:DoorPlan
@@ -68,7 +74,9 @@ export class World {
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}
     }
-    city={...city,roads:courtRoads(city)}
+    // Mesh, collision, ambient shading and entrance planning must all
+    // see the same exterior before any of the spatial indexes are built.
+    city={...city,buildings:resolvedOutlines(city.buildings),roads:courtRoads(city)}
     this.city=city
     this.approaches=entrances(city.buildings,this.height)
     const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>{
@@ -79,6 +87,11 @@ export class World {
     const indexDetail=(d:MapDetail)=>{
       const [l,t,r,b]=bounds(d.p)
       this.near((l+r)/2,(t+b)/2).details.push(d)
+      // Include the full gallery and its paved apron on neighbouring pages.
+      if(d.portal||platform(d.id)){
+        visit(d.p,c=>{c.covers.push(d);c.solids.push(d)},22)
+        return
+      }
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
         visit(d.p,c=>c.covers.push(d),9)
       // Collision membership survives mesh eviction and crosses page seams.
@@ -95,7 +108,9 @@ export class World {
     }
     for(const b of city.buildings){
       const [l,t,r,h]=bounds(b.p)
-      this.near((l+r)/2,(t+h)/2).buildings.push(b)
+      const owner=this.near((l+r)/2,(t+h)/2)
+      owner.buildings.push(b)
+      this.owners.set(b,key(owner.i,owner.j))
       visit(b.p,c=>c.walls.push(b))
       visit(b.p,c=>c.casters.push(b),casterMargin)
     }
@@ -136,6 +151,8 @@ export class World {
     }
     // Reserve stop footprints after the road and crossing indices are complete.
     // Existing surveyed structures retain priority over inferred placements.
+    if(city.buildings.some(b=>b.id===428980449))for(const rail of railings)indexDetail(rail)
+    for(const r of passages)indexDetail(r)
     const stops=city.items.filter(n=>n.type==='bus_stop')
     for(const node of stops){
       const stop=planStop(this,node,stops)
@@ -176,7 +193,9 @@ export class World {
   }
   ground=(x:number,z:number,previous?:number)=>{
     let y=stairGrade(x,z,this.height(x,z),this.height)
+    y=parkGround(x,z,y,this.height)
     y=councilGround(x,z,y,this.height)
+    y=arcadeGround(x,z,y,this.height)
     for(const a of this.approaches)y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.

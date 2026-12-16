@@ -1,9 +1,10 @@
+import {BusNetwork,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {key,random,size,type World} from './geography.ts'
 import {lanesFor,type Lane} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 
-type Body={x:number;z:number;u:number;v:number}
+type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
 export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
@@ -14,22 +15,28 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 export const capacity=48
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
-const anchors=[-1.24,0,1.24]
+const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,0,1.24,2.48]
+const anchors=(b:Body)=>b.service?.coach?coach:b.service?shuttle:compact
+const radius=(b:Body)=>b.service?.coach?1.17:b.service?1.01:.97
+const overhang=(b:Body)=>b.service?.coach?1.43:b.service?.75:0
 
 // Match the three discs used for the player's car, including its nose
 // and tail. Foot traffic gets the smaller player radius.
 function hits(c:Body,x:number,z:number,r:number){
   const dx=x-c.x,dz=z-c.z
-  if(Math.abs(dx)>r+2.25||Math.abs(dz)>r+2.25)return false
-  return anchors.some(d=>(dx-d*c.u)**2+(dz-d*c.v)**2<(r+.97)**2)
+  const reach=r+2.25+overhang(c)
+  if(Math.abs(dx)>reach||Math.abs(dz)>reach)return false
+  return anchors(c).some(d=>(dx-d*c.u)**2+(dz-d*c.v)**2<(r+radius(c))**2)
 }
-function exit(lane:Lane,seed:number){
+function exit(lane:Lane,seed:number,service?:Service){
+  if(service)return through(lane,service)
   const preferred=lane.next[0],other=lane.next[1]
   // Branch occasionally at a genuine junction. A fixed choice per car
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
-function lateral(l:Lane,seed:number){
+function lateral(l:Lane,seed:number,service?:Service){
+  if(service)return busOffset(l)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
   // a separate through lane get parallel flows, never the home courtyards.
@@ -40,8 +47,8 @@ function lateral(l:Lane,seed:number){
   }else if(!l.road.oneway&&count===4&&l.road.w>=12.4&&seed%3===0)side=l.road.w*.375
   return side
 }
-function position(l:Lane,at:number,seed:number){
-  const side=lateral(l,seed)
+function position(l:Lane,at:number,seed:number,service?:Service){
+  const side=lateral(l,seed,service)
   return {x:l.a[0]+l.u*at-l.v*side,z:l.a[1]+l.v*at+l.u*side}
 }
 // The meeting point of the two shifted lane axes can be several metres
@@ -50,17 +57,17 @@ function position(l:Lane,at:number,seed:number){
 function corner(c:Motorist){
   const l=c.lane,k=c.exit,cos=l.u*k.u+l.v*k.v
   if(cos>.75)return {end:l.len,start:0}
-  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed)
-  const back=(cos*side-lateral(k,c.seed))/cross
+  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed,c.service)
+  const back=(cos*side-lateral(k,c.seed,c.service))/cross
   return {end:l.len+Math.max(-l.len*.72,back),start:Math.min(k.len*.72,back*cos+side*cross)}
 }
 function steering(c:Motorist,end:number,start:number){
   let l=c.lane,d=c.at+4.7
   if(d>end){
     d+=start-end;l=c.exit
-    while(d>l.len){d-=l.len;l=exit(l,c.seed)}
+    while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service)}
   }
-  const target=position(l,d,c.seed)
+  const target=position(l,d,c.seed,c.service)
   const a=Math.atan2(target.z-c.z,target.x-c.x)
   const angle=Math.atan2(c.v,c.u)
   return Math.atan2(Math.sin(a-angle),Math.cos(a-angle))
@@ -76,7 +83,7 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
   let lane=c.lane,d=-c.at
   while(d<48){
     for(const stop of net.stops.get(lane)??[]){
-      const gap=d+stop.at-2.3
+      const gap=d+stop.at-2.3-overhang(c)
       if(gap<-.001)continue
       const color=phase(net.time,stop.offset)
       if(color==='green')continue
@@ -87,13 +94,14 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
       return gap
     }
     d+=lane.len
-    lane=lane===c.lane?c.exit:exit(lane,c.seed)
+    lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service)
   }
   return Infinity
 }
 
 export class Traffic {
   cars:Motorist[]=[]
+  readonly buses:BusNetwork
   private bins=new Map<number,Start[]>()
   private clock=0
   private wave=0
@@ -102,7 +110,9 @@ export class Traffic {
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     const rnd=random(7831)
-    for(const lane of world.signals?.lanes??lanesFor(world.city.roads)){
+    const lanes=world.signals?.lanes??lanesFor(world.city.roads)
+    this.buses=new BusNetwork(world,lanes)
+    for(const lane of lanes){
       const spacing=lane.limit>=12?41:lane.limit>=11?58:lane.limit>9?93:164
       for(let at=rnd()*spacing;at<lane.len;at+=spacing){
         const {x,z}=position(lane,at,0)
@@ -122,9 +132,9 @@ export class Traffic {
     if(p.drive)for(const d of [-1.17,1.17]){
       if(hits(c,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return false
     }
-    for(const d of anchors){
+    for(const d of anchors(c)){
       const x=c.x+c.u*d,z=c.z+c.v*d
-      if(this.blocked(x,z,.92)||this.world.wall(x,z,.92)||this.world.wet(x,z))return false
+      if(this.blocked(x,z,radius(c)-.05)||this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
     }
     return true
   }
@@ -140,6 +150,32 @@ export class Traffic {
         const rnd=random(seed),cruise=.76+.24*rnd()
         candidates.push({...s,seed,...pt,u:l.u,v:l.v,cruise,speed:l.limit*cruise,exit:exit(l,seed),
           paint:rnd(),shape:rnd(),metres:0,braking:false})
+      }
+    }
+    // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
+    // upstream at the hidden boundary, never in front of a waiting player.
+    for(const stop of this.buses.starts){
+      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000
+      if(!initial&&(this.wave+id)%28!==0)continue
+      const service=this.buses.dispatch(stop,seed,initial)
+      const start=initial?stop:this.buses.upstream(stop,service,222)
+      if(!start)continue
+      const {lane,at}=start
+      const pt=position(lane,at,seed,service)
+      const dx=p.x-pt.x,dz=p.z-pt.z,d=Math.hypot(dx,dz)
+      if(d>(initial?242:325)||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
+      const c={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial?0:8.5,cruise:.81,
+        exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial}
+      if(!this.clear(c,p)||this.cars.some(o=>distance(o,c)<14)||this.cars.length>=capacity)continue
+      this.cars.push(c)
+      // Milenko's 2015 Metalurhiv view has two white vans flanking the
+      // yellow bus. Keep all three independently blocked and staggered.
+      if(initial&&id===4126457164)for(const shift of [9.3,-9.3]){
+        if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
+        const van={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
+          ...position(lane,at+shift,seed,service),
+          service:{...service,coach:false,remaining:shift>0?2.7:8.4}}
+        if(this.clear(van,p)&&!this.cars.some(o=>distance(o,van)<8))this.cars.push(van)
       }
     }
     candidates.sort((a,b)=>distance(p,a)-distance(p,b))
@@ -167,6 +203,8 @@ export class Traffic {
       this.seed(p,false)
     }
     for(const c of this.cars){
+      const berth=this.buses.advance(c,dt)
+      if(berth===0){c.speed=0;c.braking=true;continue}
       const {end,start}=corner(c)
       const turn=steering(c,end,start)
       const remaining=end-c.at
@@ -176,11 +214,14 @@ export class Traffic {
       if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
       const brake=wet?3.8:5.2
       const line=lights?signalGap(lights,c,brake):Infinity
+      // Berth position is for the centre of the vehicle. Unlike the stop
+      // line it needs no additional following gap ahead of the bonnet.
+      if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
       let gap=line,lead=0
       const yieldTo=(x:number,z:number,r:number,speed:number)=>{
         const dx=x-c.x,dz=z-c.z,along=dx*c.u+dz*c.v
         if(along<0||Math.abs(dx*c.v-dz*c.u)>=r)return
-        const available=along-(r+1.38)
+        const available=along-(r+1.38+overhang(c))
         if(available<gap){gap=available;lead=speed}
       }
       yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
@@ -190,7 +231,8 @@ export class Traffic {
         if(o===c||Math.abs(dx)>42||Math.abs(dz)>42)continue
         const cosine=dot(c,o)
         if(cosine>.72){
-          yieldTo(o.x-o.u*1.24,o.z-o.v*1.24,2.05,o.speed*cosine)
+          const rear=-anchors(o)[0]
+          yieldTo(o.x-o.u*rear,o.z-o.v*rear,radius(c)+radius(o)+.11,o.speed*cosine)
           continue
         }
         // Compare arrival at the crossing of two heading rays. Ties are
@@ -211,13 +253,13 @@ export class Traffic {
       }
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
-      const d=Math.min(c.speed*dt,line)
+      const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
       const angle=Math.atan2(c.v,c.u)+Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
-      const body={x,z,u,v}
-      if(!this.clear(body,p)||this.cars.some(o=>o!==c&&Math.abs(o.x-x)<5&&Math.abs(o.z-z)<5&&
-        anchors.some(a=>hits(o,x+u*a,z+v*a,.97)))){
+      const body={x,z,u,v,service:c.service}
+      if(!this.clear(body,p)||this.cars.some(o=>o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&
+        anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))){
         c.speed=0;c.braking=true;continue
       }
       c.x=x;c.z=z;c.u=u;c.v=v;c.metres+=d
@@ -226,7 +268,9 @@ export class Traffic {
       // Switch on the heading bisector as well to avoid circling the node.
       const onExit=u*c.exit.u+v*c.exit.v>u*c.lane.u+v*c.lane.v
       if(c.at>=end-.05||onExit&&c.at>end-3.6){
-        c.lane=c.exit;c.exit=exit(c.lane,c.seed)
+        c.lane=c.exit
+        if(c.service&&!c.service.line.roads.has(c.lane.road.id))c.service.outOfService=true
+        c.exit=exit(c.lane,c.seed,c.service)
         c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
       }
     }

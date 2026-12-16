@@ -8,6 +8,9 @@ export const stairs=new Map<number,Staircase>([
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}]
 ])
+// The photographed railing ends on the left of the portico. Collision
+// and visible posts share the same offsets from the centre of the door.
+export const instituteRail={start:-28.55,end:-10.54,depth:1.45}
 export const tread=.34,riser=.15
 // The barber occupies the first of ten bays. Keep the threshold attached
 // to this sloping frontage even if the footprint is adjusted.
@@ -65,6 +68,8 @@ class Approach {
       add(0,.174,3.76,.348)
     }
     if(b.id===475839945){
+      const {start,end,depth}=instituteRail
+      add((start+end)/2,depth,end-start,.055)
       for(const dir of [-1,1]){
         for(let j=0;j<3;j++)add(dir*(3.84+j*2.23),1.75,1.58,1.7)
         add(dir*2.79,1,.1,.1)

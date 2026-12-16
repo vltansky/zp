@@ -1,0 +1,75 @@
+import {avenueLayout} from './avenueLayout.ts'
+import {poster} from './avenuePosters.ts'
+import {detailFrame,round,dome} from './detailPlay.ts'
+import {key,type World,type Cell} from './geography.ts'
+import type {Batch,Blocker} from './street.ts'
+import type {Elevation,Point} from './types.ts'
+
+const steel=0x27373d,oak=0xb17443,cream=0xffebc2
+
+function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,seed:number){
+  const {block,shadow,ground}=detailFrame(batch,p,angle,height)
+  const wood=seed%2?oak:0x995735
+  block([0,.39,0],.078,.76,.078,steel,0,round)
+  block([0,.754,0],.83,.064,.83,wood,0,round)
+  for(const s of [-1,1]){
+    const u=s*.68,h=ground(u,0)
+    block([u,h+.46,0],.44,.07,.45,wood)
+    block([s*.894,h+.716,0],.048,.28,.46,wood)
+    if(lod===2)continue
+    for(const v of [-.17,.17]){
+      block([s*.865,h+.386,v],.037,.88,.037,steel)
+      block([s*.505,h+.214,v],.037,.47,.037,steel)
+    }
+    if(!lod){
+      block([s*.22,.795,.08*s],.16,.016,.16,cream,0,round)
+      block([s*.22,.849,.08*s],.098,.097,.098,cream,0,round)
+      block([s*.22,.899,.08*s],.082,.005,.082,0x382312,0,round)
+    }
+  }
+  if(lod<2){
+    shadow(0,0,2.76,1.54)
+    block([0,.045,0],.41,.093,.41,steel,0,round)
+    block([0,.873,0],.132,.18,.132,0xbb5539,0,round)
+    for(let i=-1;i<2;i++)block([i*.059,.988,.037*i],.115,.155,.105,0x557733,0,dome)
+  }
+}
+
+export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],lod:number,
+  tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void){
+  for(const {p,angle,kind,seed} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+    const [x,z]=p
+    if(kind==='tree'){
+      const h=6.1+seed%6*.48
+      tree(x,z,h,seed%3===0?1:0,2.42,h*.62)
+      if(lod===0){
+        const {block,ground}=detailFrame(batch,p,angle,world.height)
+        for(const s of [-1,1]){
+          block([s*.57,ground(s*.57,0)+.033,0],.094,.12,1.23,0x88857c)
+          block([0,ground(0,s*.57)+.033,s*.57],1.06,.12,.094,0x88857c)
+        }
+        for(let i=-2;i<=2;i++)for(const s of [-1,1]){
+          const u=i*.19,v=s*(.34+Math.sin(i+seed)*.084)
+          block([u,ground(u,v)+.106,v],.33,.28+(i%2)*.077,.28,i%2?0x576e32:0x445526,0,dome)
+        }
+      }
+    }else if(kind==='ukrtelecom'){
+      // The office roof is level above a rising pavement. Fit this print
+      // under the parapet at the uphill end, clear of the first-floor fascia.
+      const y=world.height(x,z)+8.58
+      batch.block(x,y,z,7.17,9.34,.092,steel,-angle)
+      poster(batch,kind,x-.066*Math.sin(angle),y,z+.066*Math.cos(angle),angle,7,9.2)
+      if(!lod)for(const side of [-1,1])batch.block(x,y+4.68*side,z,7.42,.085,.17,cream,-angle)
+    }else if(kind==='table'){
+      terrace(batch,p,angle,world.height,lod,seed)
+      for(const u of [-.68,0,.68])blocks.push([x+u*Math.cos(angle),z+u*Math.sin(angle),u?.32:.41])
+    }else if(lod<2){
+      const optics=kind==='optics'
+      const y=world.height(x,z)+(optics?1.93:1.34)
+      poster(batch,kind,x,y,z,angle,optics?4.86:1.2,optics?.98:1.77)
+      if(optics)for(const u of [-1.21,0,1.21]){
+        batch.block(x+Math.cos(angle)*u-Math.sin(angle)*.02,y,z+Math.sin(angle)*u+Math.cos(angle)*.02,.039,1.04,.03,cream,-angle)
+      }
+    }
+  }
+}

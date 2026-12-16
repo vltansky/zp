@@ -1,3 +1,4 @@
+import {sheet,sidePlane} from './cladding.ts'
 import {Face,hash} from './masonry.ts'
 import {opening,strip} from './fittings.ts'
 import {repair,rim} from './windowDetails.ts'
@@ -31,17 +32,13 @@ export function gallery(f:Face,x:number,y:number){
 }
 
 // At grazing angles the ribbed end and soffit cover more of the photograph
-// than the windows. Project real ribs around the end of the neighbouring bay.
+// than the windows. Carry the ribs around the return behind the corner flashing.
 export function linedBay(f:Face,x:number,y:number){
   const d=1.189,w=2.91,ivory=0xeee0ca
   f.box(x,y-.157,w+.075,.167,d+.047,d+.1,0x796254,true)
   f.box(x,y-.17,w,.025,d+.04,d+.05,0xbcab92,true)
   f.box(x,y-.04,w,1.05,d,d+.052,ivory,true)
-  f.panel(x,y-.032,w,1.038,d+.011,0xffefe4,f.batches.steel,1.51)
-  for(let i=0;i<47;i++){
-    const u=x+(i-23)*.061
-    f.box(u,y-.023,.014,1.019,d+.029,.025,0xe2d3c9)
-  }
+  sheet(f,x,y-.032,w,1.038,d+.012,0xffefe4,.061)
   for(let i=0;i<5;i++){
     const u=x+(i-2)*.562
     f.pane(u,y+1,.558,1.587,d-.029,[6,1,4,8,5][i],0xe2e6db)
@@ -51,7 +48,8 @@ export function linedBay(f:Face,x:number,y:number){
   for(const s of [-1,1]){
     const edge=x+s*w*.5
     f.box(edge,y-.109,.042,2.728,d+.019,d+.033,ivory,true)
-    for(let i=0;i<19;i++)f.box(edge+s*.026,y-.032,.024,2.584,.043+i*.061,.015,0xe1d9cc,true)
+    const side=new Face(...sidePlane(f,edge+s*.021,d,s),f.batches)
+    sheet(side,d/2,y-.032,d,2.584,.009,0xffefe4,.061)
     for(const v of [.085,.974,2.446])for(const z of [.18,.895])f.box(edge+s*.037,y+v,.017,.023,z,.024,0x837569,true)
     f.box(edge,y-.116,.094,.072,d+.063,d+.09,0x765749,true)
   }
@@ -62,7 +60,7 @@ export function linedBay(f:Face,x:number,y:number){
 
 export function landingWindow(f:Face,x:number,y:number,upper:boolean){
   const w=1.332,h=1.654,col=upper?0x917256:0x755438
-  opening(f,x,y,w,h,4,true)
+  opening(f,x,y,w,h,4,true,'landing')
   rim(f,x,y,w,h,col,4)
   for(const k of [-1,1])f.panel(x+k*.224,y+.071,.029,1.499,.118,col)
   f.box(x,y-.069,w+.174,.084,.224,.181,0x9f8676)

@@ -1,3 +1,10 @@
+import {chainRows,chainAtlas} from './chains.ts'
+import {Sheets} from './cladding.ts'
+import type {Bond} from './bond.ts'
+import {bandRows,districtHeaders,digits} from './plateAtlas.ts'
+import {lightWall} from './porchShader.ts'
+import type {PorchLamp} from './porchLights.ts'
+import {RoomCodes} from './roomCodes.ts'
 import type {Wall} from './wallShade.ts'
 import {shaded,type WallMaps} from './wallMaps.ts'
 import {paintedSteel} from './porchPaint.ts'
@@ -203,7 +210,7 @@ function vineMaterial(){
   return new T.MeshStandardMaterial({map,alphaMap:new T.CanvasTexture(mask),vertexColors:true,alphaTest:.48,side:T.DoubleSide,roughness:.94})
 }
 const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯЁЭЫЪ.-/!&+,ʼ’"«»№—–|”‥\''
-const rows=4+Math.ceil(glyphs.length/16)
+const rows=4+chainRows+bandRows+Math.ceil(glyphs.length/16)
 function signAtlas(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=rows*128
@@ -220,6 +227,11 @@ function signAtlas(){
   for(const [i,c] of [...glyphs].entries()){
     ctx.fillText(c,32+(i%16)*64,128*(4+(i>>4))+67,59)
   }
+  // Reserve a white patch in the unused end of the last glyph row.
+  // Light strips use the lit sign pass without allocating another material.
+  ctx.fillRect(976,(rows-bandRows-chainRows)*128-96,32,64)
+  chainAtlas(ctx,(rows-bandRows)*128)
+  districtHeaders(ctx,(rows-bandRows)*128)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
@@ -248,7 +260,13 @@ class Batch {
   colors: number[]=[]
   uvs: number[]=[]
   indices: number[]=[]
-  constructor(readonly material:T.Material) {}
+  porches:PorchLamp[]=[]
+  residential=false
+  rooms?:RoomCodes
+  bond?:Bond
+  constructor(readonly material:T.Material,readonly sheets?:Sheets) {
+    if(material===glassMaterial)this.rooms=new RoomCodes()
+  }
   vertex(x:number,y:number,z:number,c:number,u:number,v:number,shade=1){
     const rgb=linear(c)
     this.positions.push(x,y,z)
@@ -265,13 +283,16 @@ class Batch {
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
+    if(this.sheets)g.setAttribute('sheetProfile',new T.BufferAttribute(this.sheets.pack(this.positions.length/3),3))
+    if(this.rooms)g.setAttribute('aperture',new T.BufferAttribute(this.rooms.pack(this.positions.length/3),3))
     g.setIndex(this.indices)
     g.computeVertexNormals()
     const uv=maps?.coordinates.get(this)
     let material=this.material
     if(uv&&maps&&material instanceof T.MeshStandardMaterial){
       g.setAttribute('uv1',new T.BufferAttribute(uv,2))
-      material=shaded(material,maps.texture)
+      if(this.bond)g.setAttribute('bond',new T.BufferAttribute(this.bond.pack(this.positions.length/3),4))
+      material=shaded(material,maps.texture,!!this.bond)
     }
     const m=new T.Mesh(g,material)
     m.castShadow=cast
@@ -283,8 +304,14 @@ class Batch {
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
 let palette: {steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
 export function batches() {
-  palette??={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
-  return {steel:new Batch(palette.steel),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
+  if(!palette){
+    palette={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
+    lightWall(plain,true)
+    for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
+      if(material instanceof T.MeshStandardMaterial)lightWall(material)
+    }
+  }
+  return {steel:new Batch(palette.steel,new Sheets()),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
     paint:new Batch(palette.paint),glass:new Batch(palette.glass),sign:new Batch(palette.sign),ivy:new Batch(palette.ivy)}
 }
 export type Batches=ReturnType<typeof batches>
@@ -329,6 +356,13 @@ export class Face {
     this.vertex(buf,[x-w/2,y+h,d],col,a,b+s)
     buf.quad()
   }
+  // Doors, galleries and glazing around manually modelled balconies also
+  // use the window atlas. Only an explicit room opening may add depth.
+  roomWindow(x:number,y:number,w:number,h:number,d:number,idx:number,col=0xffffff){
+    this.pane(x,y,w,h,d,idx,col)
+    const buf=this.batches.glass
+    if(buf.residential)buf.rooms?.pane(buf.positions.length/3,idx,w,h,this.x+x*this.u,y,this.z+x*this.v)
+  }
   patina(x:number,y:number,w:number,h:number,d:number,index:number){
     const buf=this.batches.rain,b=1-(index+1)/4
     this.vertex(buf,[x-w/2,y,d],0xffffff,0,b+.001)
@@ -357,6 +391,38 @@ export class Face {
       this.vertex(buf,[a+w,y+h,d],tint,u+.0605,v+1/rows)
       this.vertex(buf,[a,y+h,d],tint,u,v+1/rows)
       buf.quad()
+    }
+  }
+  lightStrip(x:number,y:number,w:number,h:number,d:number,tint:number){
+    const buf=this.batches.sign,u=1+992/1024,v=(bandRows+chainRows+.5)/rows
+    this.vertex(buf,[x-w/2,y,d],tint,u,v)
+    this.vertex(buf,[x+w/2,y,d],tint,u,v)
+    this.vertex(buf,[x+w/2,y+h,d],tint,u,v)
+    this.vertex(buf,[x-w/2,y+h,d],tint,u,v)
+    buf.quad()
+  }
+  imprint(x:number,y:number,w:number,h:number,d:number,l:number,t:number,du:number,dv:number){
+    const buf=this.batches.sign,u=l/1024,v=(bandRows-t/128)/rows
+    this.vertex(buf,[x-w/2,y,d],0xffffff,u,v-dv/(128*rows))
+    this.vertex(buf,[x+w/2,y,d],0xffffff,u+du/1024,v-dv/(128*rows))
+    this.vertex(buf,[x+w/2,y+h,d],0xffffff,u+du/1024,v)
+    this.vertex(buf,[x-w/2,y+h,d],0xffffff,u,v)
+    buf.quad()
+  }
+  enamel(n:string,x:number,y:number,w:number,h:number,style:number,panelWidth:number,band:number){
+    const width=w/n.length
+    // Keep the number and margins in one plane. A separate raised glyph
+    // would cast a rectangular shadow around every printed digit.
+    const gap=(panelWidth-w)/2,margin=(band-h)/2
+    const blank=(u:number,v:number,l:number,t:number)=>this.imprint(u,v,l,t,.067,390,448+style*192+102,48,79)
+    blank(x,y-margin,panelWidth,margin)
+    blank(x,y+h,panelWidth,margin)
+    for(const s of [-1,1])blank(x+s*(w+gap)/2,y,gap,h)
+    for(let j=0;j<n.length;j++){
+      const i=digits.indexOf(n[j])
+      if(i<0)continue
+      this.imprint(x+width*(j+.5-n.length/2),y,width,h,.067,(i%12)*64+3,
+        448+style*192+(i>=12?96:0)+5,58,86)
     }
   }
   sign(x:number,y:number,w:number,h:number,d:number,idx:number){

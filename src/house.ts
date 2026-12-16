@@ -1,3 +1,4 @@
+import {sheet} from './cladding.ts'
 import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
@@ -51,17 +52,18 @@ function loggia(f:Face,x:number,y:number,seed:number){
       }
     }
   }
-  for(let i=0;i<15;i++) {
-    const u=x-1.4+.2*i
-    // The white apron has deep, faceted flutes below the grille.
-    const l=u-.078,r=u+.078
-    f.poly([l,y+.12,.192],[u,y+.12,.248],[u,y+.58,.26],[l,y+.58,.192],0xf0f7ff)
-    f.poly([u,y+.12,.248],[r,y+.12,.192],[r,y+.58,.192],[u,y+.58,.26],0xe1eefa)
-    f.poly([l,y+.12,.192],[r,y+.12,.192],[u,y+.12,.248],[l,y+.12,.192],0xc4cfdb)
-    f.box(u,y+.11,.136,.074,.23,.184,0xe0edf8)
-    f.box(u,y+.554,.136,.112,.23,.184,0xe0edf8)
-    f.box(u,y+.68,.022,1.93,.242,.03,0xfaf9f1)
+  // The photographed white apron has broad, diamond-shaped folds.
+  // Short triangular caps catch the light beneath each grille post.
+  for(let i=-5;i<=5;i++){
+    const u=x+i*.263,l=u-.13,r=u+.13
+    const bottom=y+.092,top=y+.614
+    f.poly([l,bottom,.19],[u,bottom+.084,.295],[u,top-.086,.295],[l,top,.19],0xe8f1fb)
+    f.poly([u,bottom+.084,.295],[r,bottom,.19],[r,top,.19],[u,top-.086,.295],0xd6e6f0)
+    f.poly([l,bottom,.19],[r,bottom,.19],[u,bottom+.084,.295],[l,bottom,.19],0xf7faff)
+    f.poly([l,top,.19],[u,top-.086,.295],[r,top,.19],[l,top,.19],0xc1d2de)
+    f.box(u,top-.074,.104,.109,.259,.079,0xebf2fa)
   }
+  for(let i=-7;i<=7;i++)f.box(x+.2*i,y+.68,.022,1.93,.242,.03,0xfaf9f1)
   for(const h of [.68,.84,1.96,2.08]) f.box(x,y+h,3.03,.051,.257,.05,0xeef2fa)
   f.box(x,y+2.93,3.06,.16,.27,.27,0x7d7969)
   for(let j=0;j<2;j++)strip(f,x+1.05,y+2.44+j*.048,x+2.07,y+2.43+j*.052,.39,.023,0x4a3525)
@@ -216,8 +218,7 @@ function courtBalcony(f:Face,x:number,y:number,seed:number,closed:boolean){
   balcony(f,x,y,2.8,seed,true,closed)
   const color=closed?0xddd8c8:0xabb2ad
   if(closed||hash(seed)>.47){
-    f.panel(x,y+.035,2.71,.857,1.008,color,f.batches.steel,1.32,.67)
-    for(let j=-20;j<=20;j++)f.box(x+.065*j,y+.04,.012,.861,1.023,.028,color)
+    sheet(f,x,y+.035,2.71,.857,1.013,color,.065,.85)
     for(const s of [-1,1]){
       f.box(x+s*1.341,y+.016,.051,.94,1.044,.065,0x888276)
       f.box(x+s*1.334,y+.91,.055,.043,1.053,1.05,0x66615b,true)
@@ -249,7 +250,7 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
       }
       if(stair){
         if(!short&&i===1)landingWindow(f,x,sy-.88,j===2)
-        else opening(f,x,sy-.88,1.33,1.64,4,true)
+        else opening(f,x,sy-.88,1.33,1.64,4,true,'landing')
         continue
       }
       if(!short&&i===0&&j===1){gallery(f,x+.25,floor+.429);continue}
@@ -329,7 +330,7 @@ function laneFace(f:Face,y:number,rise:number){
       const upper=door&&j===2
       opening(f,x,sy+(upper?1.08:door?.55:1.38),1.43,upper?2.11:door?2.64:1.81,i===5?6:i*5+j,true)
       if(i===6&&j===1){
-        enclosure(f,x+.31,sy+.57)
+        enclosure(f,x+.31,sy+.57,true)
       }else if(door){
         if(j===2)slimRail(f,x-.055,sy+1.08)
         else if(i===2)curvedIron(f,x,sy+.58)
@@ -384,7 +385,6 @@ function streetFace(f:Face,y:number,rise:number){
       if(i===-3&&j===2||i===1&&j===1)condenser(f,x-1.17,sy+1.16,true)
     }
   }
-  f.pane(.98,y+2.73,.52,.48,.25,15)
 }
 export function homeFace(f:Face,y:number,rise:number,height:Elevation){
   const w=f.length

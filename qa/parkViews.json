@@ -1,0 +1,11 @@
+[
+ {"id":"balka","x":371,"z":934,"yaw":0.43,"pitch":-0.03,"fov":58,"hour":14},
+ {"id":"balkaSide","x":367,"z":922,"yaw":1.68,"pitch":-0.05,"fov":60,"hour":15},
+ {"id":"rainbow","x":458,"z":1687,"yaw":0.61,"pitch":0.08,"fov":51,"hour":14},
+ {"id":"rainbowTop","x":537,"z":1599,"yaw":-2.32,"pitch":-0.12,"fov":62,"hour":14},
+ {"id":"pond","x":515,"z":1807,"yaw":0.92,"pitch":0,"fov":62,"hour":15},
+ {"id":"pondFar","x":592,"z":1821,"yaw":-1.95,"pitch":0,"fov":60,"hour":16},
+ {"id":"stairs","x":479,"z":1670,"yaw":0.47,"pitch":0.08,"fov":56,"hour":14},
+ {"id":"bridge","x":524,"z":1819,"yaw":1.83,"pitch":0,"fov":62,"hour":14},
+ {"id":"balkaFar","x":362,"z":947,"yaw":0.53,"pitch":0.02,"fov":52,"hour":14}
+]

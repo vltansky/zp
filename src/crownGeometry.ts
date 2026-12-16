@@ -1,0 +1,45 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {flaredTrunk} from './rootFlare.ts'
+
+type Band=[v:number,left:number,right:number]
+
+// Inscribe the alpha-tested silhouettes in three strips. Widths are distances
+// from the trunk fitted to 512 px alpha > 71, padded for linear filtering.
+// Identical UV and position outlines keep the depth pass in sync with color.
+function card(base:number,bands:Band[]){
+  const g=new T.PlaneGeometry(1,1,1,bands.length-1)
+  const uv=g.getAttribute('uv'),p=g.getAttribute('position')
+  const bottom=bands[0][0],top=bands.at(-1)![0]
+  for(const [row,[v,left,right]] of bands.entries()){
+    const i=(bands.length-1-row)*2
+    const y=base+(1-base)*(v-bottom)/(top-bottom)-.48
+    p.setXY(i,-left,y);p.setXY(i+1,right,y)
+    uv.setXY(i,.5-left,v);uv.setXY(i+1,.5+right,v)
+  }
+  g.name='survey-crown'
+  return g
+}
+
+// Match the order of foliage.leaves. The mesh starts inside a separate stem,
+// even in distant tiles. Every tip uses the same survey height convention.
+export const canopyCards=[
+  card(.135,[[.048,.13,.39],[.19,.49,.5],[.43,.5,.48],[.71,.28,.16]]),
+  card(.259,[[.255,.11,.29],[.44,.45,.39],[.76,.39,.41],[1,.06,.06]]),
+  card(.171,[[.109,.27,.48],[.24,.45,.49],[.48,.5,.5],[.865,.13,.085]]),
+  card(.14,[[.056,.38,.3],[.166,.5,.5],[.27,.49,.5],[.799,.13,.18]]),
+  card(.125,[[.116,.14,.14],[.33,.31,.3],[.72,.25,.23],[.95,.07,.1]])
+]
+
+// Bake each fork into the shared stem. A separate instance batch for the
+// boughs costs another draw per streamed tile in both shadow and color passes.
+const up=new T.Vector3(0,1,0)
+const limbs=[0,1,2].map(j=>{
+  const angle=j*2.399,reach=3.2+j*.52
+  const start=.15+j*.075,aspect=.35/.03
+  const d=new T.Vector3(reach*Math.cos(angle),(.71-start)*aspect,reach*Math.sin(angle))
+  const bough=new T.CylinderGeometry(.066,.238,d.length(),5,1,true)
+  bough.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.clone().normalize()))
+  return bough.scale(1,1/aspect,1).translate(d.x*.5,start+d.y*.5/aspect,d.z*.5)
+})
+export const forkedStem=mergeGeometries([flaredTrunk,...limbs])

@@ -1,0 +1,122 @@
+import routes from '../data/busLines.json' with {type:'json'}
+import type {World} from './geography.ts'
+import type {Lane} from './trafficLanes.ts'
+
+const lines=routes.map(r=>({...r,roads:new Set(r.ways),nodes:new Set(r.stops)}))
+// Do not narrow bus routes with inferred roadside parking.
+// Separately mapped parking lots and hand-placed cars remain independent.
+export const busRoads=new Set(routes.flatMap(r=>r.ways))
+type Line=typeof lines[number]
+type Berth={id:number;lane:Lane;at:number;lines:Line[]}
+export type Service={
+  coach:boolean;line:Line;atStop?:number;last?:number
+  door:number;remaining:number;outOfService:boolean
+}
+const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
+const yellow=new Set([4126457164,1054380481,442086694,4281115356])
+const curb=(lane:Lane)=>lane.road.w/2-1.59
+export function busOffset(lane:Lane){
+  return Math.max(lane.road.oneway?0:1.29,curb(lane))
+}
+
+export function through(lane:Lane,s:Service){
+  if(s.outOfService)return lane.next[0]
+  const {ways,roads}=s.line
+  const same=lane.next.find(l=>l.road===lane.road)
+  if(same)return same
+  // An OSM relation can return on the same street. Prefer an adjacent
+  // member in travel order, and only ever take an actual directed exit.
+  for(let i=0;i<ways.length;i++)if(ways[i]===lane.road.id){
+    const next=lane.next.find(l=>l.road.id===ways[i+1])
+    if(next)return next
+  }
+  return lane.next.find(l=>roads.has(l.road.id))??lane.next[0]
+}
+
+export class BusNetwork {
+  private incoming=new Map<Lane,Lane[]>()
+  readonly stops=new Map<Lane,Berth[]>()
+  readonly starts:Berth[]=[]
+  constructor(w:World,lanes:Lane[]){
+    const byRoad=new Map<number,Lane[]>()
+    for(const l of lanes){
+      if(!busRoads.has(l.road.id))continue
+      if(!byRoad.has(l.road.id))byRoad.set(l.road.id,[])
+      byRoad.get(l.road.id)!.push(l)
+      for(const next of l.next){
+        if(!this.incoming.has(next))this.incoming.set(next,[])
+        this.incoming.get(next)!.push(l)
+      }
+    }
+    for(const c of w.cells.values())for(const s of c.details){
+      if(s.kind!=='bus_stop')continue
+      const [x,z]=s.p[0],id=Number(s.id.slice(5)),angle=s.angle??0
+      const {edge}=w.street(x,z,false,true)
+      if(!edge)continue
+      let best:Berth|undefined,score=Infinity
+      for(const l of byRoad.get(edge.r.id)??[]){
+        const dx=x-l.a[0],dz=z-l.a[1],offset=dz*l.u-dx*l.v
+        // A platform faces traffic, so its local longitudinal axis points
+        // against the direction of a vehicle whose doors are on the right.
+        if(offset<l.road.w/2||offset>l.road.w/2+13||l.u*Math.cos(angle)+l.v*Math.sin(angle)>-.86)continue
+        const at=Math.max(0,Math.min(l.len,dx*l.u+dz*l.v))
+        const d=Math.hypot(dx-l.u*at,dz-l.v*at)
+        if(d>=score||d-offset>.8)continue
+        const served=lines.filter(line=>line.roads.has(l.road.id)&&line.nodes.has(id))
+        // Road membership alone allows an unnumbered local reconstruction.
+        const eligible=served.length?served:lines.filter(line=>line.roads.has(l.road.id)&&!line.stops.length)
+        if(!eligible.length)continue
+        best={id,lane:l,at,lines:eligible};score=d
+      }
+      if(!best)continue
+      if(!this.stops.has(best.lane))this.stops.set(best.lane,[])
+      this.stops.get(best.lane)!.push(best)
+      if(hubs.has(id)||id%3!==1)this.starts.push(best)
+    }
+    for(const stops of this.stops.values())stops.sort((a,b)=>a.at-b.at)
+  }
+
+  // Reverse the same directed route the driver will follow. A disconnected
+  // relation must not materialize a bus beside someone waiting at the stop.
+  upstream(stop:Berth,s:Service,metres:number){
+    let lane=stop.lane,at=stop.at-metres
+    while(at<0){
+      const previous=this.incoming.get(lane)?.find(l=>s.line.roads.has(l.road.id)&&through(l,s)===lane)
+      if(!previous)return
+      lane=previous;at+=lane.len
+    }
+    return {lane,at}
+  }
+
+  dispatch(stop:Berth,seed:number,waiting:boolean):Service{
+    const line=stop.lines[seed%stop.lines.length]
+    const coach=yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
+    return {coach,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
+      remaining:waiting?4+seed%4:0,outOfService:false}
+  }
+
+  advance(c:{lane:Lane;at:number;speed:number;service?:Service},dt:number){
+    const s=c.service
+    if(!s||s.outOfService)return Infinity
+    if(s.atStop!==undefined){
+      s.remaining=Math.max(0,s.remaining-dt)
+      s.door=Math.max(0,Math.min(1,s.door+(s.remaining>.9?dt:-dt)*1.65))
+      if(s.remaining>0||s.door>0)return 0
+      s.last=s.atStop;s.atStop=undefined
+    }
+    let lane=c.lane,d=-c.at
+    while(d<58&&s.line.roads.has(lane.road.id)){
+      for(const b of this.stops.get(lane)??[]){
+        const gap=d+b.at
+        if(b.id===s.last||gap<-.12||!b.lines.includes(s.line))continue
+        if(gap<.13&&c.speed<.6){
+          s.atStop=b.id;s.remaining=6+b.id%4
+          return 0
+        }
+        return Math.max(0,gap)
+      }
+      d+=lane.len;lane=through(lane,s)
+    }
+    return Infinity
+  }
+}

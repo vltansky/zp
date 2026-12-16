@@ -158,6 +158,17 @@ def crossing_tags(node):
                     markings=tags.get("crossing:markings"), signals=tags.get("crossing:signals"))
 
 
+def bench_tags(node):
+    tags = node.tags
+    seat = {k: tags[k] == "yes" for k in ("backrest", "armrest", "bin")
+            if tags.get(k) in ("yes", "no")}
+    if tags.get("seats") in {str(i) for i in range(1, 9)}:
+        seat["seats"] = int(tags["seats"])
+    if tags.get("material") == "wood":
+        seat["material"] = "wood"
+    return dict(node=node.id, **optional(seat=seat))
+
+
 def stop_tags(node):
     # A missing tag is unknown. Keep explicit False values through serialization.
     features = {k: node.tags[k] == "yes" for k in ("shelter", "bench", "bin", "trolleybus")
@@ -385,6 +396,8 @@ def process(path):
                 extra = {}
                 if k == "crossing":
                     extra = crossing_tags(o)
+                elif k == "bench":
+                    extra = bench_tags(o)
                 elif k == "bus_stop":
                     extra = stop_tags(o)
                 elif k == "shop":

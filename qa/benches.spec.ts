@@ -1,0 +1,43 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import type {City,Point} from '../src/types.ts'
+import {key} from '../src/geography.ts'
+import {benchAngle,seatShape,seatBlocks} from '../src/benchPlan.ts'
+
+test('mapped furniture survives the PBF conversion without losing negative tags',()=>{
+  const {items}:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const rows=items.filter(r=>r.type==='bench')
+  assert.equal(new Set(rows.map(r=>r.node)).size,164)
+  assert.equal(rows.filter(r=>r.seat?.backrest===false).length,19)
+  assert.equal(rows.filter(r=>r.seat?.bin).length,15)
+  assert.equal(rows.filter(r=>r.seat?.seats).length,14)
+})
+
+test('a bench faces a nearby walk, independently of the way direction',()=>{
+  const a:Point=[-3,-2],b:Point=[3,-2]
+  for(const [from,to] of [[a,b],[b,a]]){
+    const angle=benchAngle([0,0],[{a:from,b:to,r:{type:'footway'}}],Math.PI/2)
+    assert.ok(Math.cos(angle)<-.99)
+  }
+  assert.equal(benchAngle([0,0],[{a,b,r:{type:'tram'}}],.8),.8)
+})
+
+test('backless seating can have arms and takes only the mapped width',()=>{
+  const shape=seatShape({backrest:false,armrest:true,seats:3})
+  assert.equal(shape.back,false)
+  assert.ok(shape.arms)
+  assert.equal(shape.length,1.5)
+  const blocks=seatBlocks([12,8],Math.PI/2,shape.length)
+  const close=(x:number,z:number)=>blocks.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.16)
+  assert.ok(close(12,7.28)&&close(12,8)&&close(12,8.72))
+  assert.ok(!close(12.65,8)&&!close(12,9.14))
+})
+
+test('a long seat crossing into an adjacent tile stays solid across the seam',async()=>{
+  const {overlapsBlock}=await import('../src/blockContact.ts')
+  const blocks=seatBlocks([127.52,-.27],0,2)
+  const pages=new Map([[key(0,-1),{blocks}]])
+  assert.ok(overlapsBlock(pages,128.37,.05,.24))
+  assert.ok(!overlapsBlock(pages,128.37,1.2,.24))
+})

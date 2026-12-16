@@ -1,0 +1,98 @@
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {pedestrianLimit} from './footTraffic.ts'
+
+type Piece=[T.BufferGeometry,number]
+function batch(parts:Piece[]){
+  const geometries=parts.map(([raw,paint])=>{
+    const g=raw.index?raw.toNonIndexed():raw
+    const tint=new T.Color(paint),n=g.attributes.position.count
+    const rgb=new T.BufferAttribute(new Float32Array(n*3),3)
+    for(let i=0;i<n;i++)rgb.setXYZ(i,tint.r,tint.g,tint.b)
+    g.setAttribute('color',rgb)
+    return g
+  })
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
+  const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,pedestrianLimit)
+  mesh.castShadow=mesh.receiveShadow=true
+  mesh.frustumCulled=false
+  return mesh
+}
+
+function cap(){
+  const shell=new T.SphereGeometry(1,16,7,0,Math.PI*2,0,Math.PI*.52)
+    .scale(.104,.106,.126).translate(0,1.706,.04)
+  const visor=new T.SphereGeometry(1,18,6).scale(.099,.009,.081)
+    .rotateX(.145).translate(0,1.698,.157)
+  const band=new T.CylinderGeometry(1,1,1,18,1,true)
+    .scale(.105,.021,.127).translate(0,1.706,.04)
+  const button=new T.SphereGeometry(.013,8,5).translate(0,1.81,.04)
+  return batch([[shell,0xffffff],[visor,0xe6e5df],[band,0xb9b8b3],[button,0x9c9b98]])
+}
+function rucksack(){
+  const pieces:Piece[]=[
+    [new RoundedBoxGeometry(.339,.452,.183,2,.078).translate(0,1.278,-.17),0xe3e1de],
+    [new RoundedBoxGeometry(.279,.196,.072,2,.033).translate(0,1.19,-.262),0xa6a7ab],
+    [new RoundedBoxGeometry(.239,.012,.012,1,.004).translate(0,1.251,-.299),0x393c40],
+    [new RoundedBoxGeometry(.076,.049,.009,1,.004).translate(0,1.368,-.263),0xbfb4a6]
+  ]
+  for(const sign of [-1,1]){
+    // Trace the bind-pose sweater. The straps widen over the shoulders,
+    // then turn under the arms before reaching the pack's lower corners.
+    const path=[
+      [.13,1.421,-.156],[.128,1.478,-.079],[.124,1.503,.004],[.125,1.468,.068],
+      [.128,1.402,.108],[.134,1.305,.135],[.14,1.21,.131],[.155,1.14,.101],
+      [.185,1.097,.005],[.162,1.102,-.098],[.139,1.132,-.158]
+    ]
+    const curve=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(sign*x,y,z)))
+    const ribbon=new T.TubeGeometry(curve,28,.022,8,false)
+    const a=ribbon.attributes.position
+    for(let i=0;i<=28;i++){
+      const p=curve.getPointAt(i/28)
+      for(let j=i*9;j<i*9+9;j++){
+        a.setXYZ(j,a.getX(j),p.y+(a.getY(j)-p.y)*.49,p.z+(a.getZ(j)-p.z)*.48)
+      }
+    }
+    ribbon.computeVertexNormals()
+    pieces.push([ribbon,0x727579])
+    const buckle=new RoundedBoxGeometry(.05,.024,.017,1,.005)
+    pieces.push([buckle.translate(sign*.139,1.239,.143),0x383b3c])
+  }
+  return batch(pieces)
+}
+
+// Accessories use the same interpolated pose as the clothes. Attaching
+// them to the instance root instead would leave them behind during a step.
+export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,frames:number){
+  const poses=rig.bones.length*16
+  const capMesh=cap(),packMesh=rucksack()
+  const head=rig.bones.indexOf(rig.getBoneByName('head')!)*16
+  const back=rig.bones.indexOf(rig.getBoneByName('spine_03')!)*16
+  const cloth=[0x414956,0x674336,0x333235,0x586354,0x355877,0x844039,0xb1a48f].map(c=>new T.Color(c))
+  const pose=new T.Matrix4()
+  group.add(capMesh,packMesh)
+  function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number){
+    const row=Math.floor(t),next=(row+1)%frames,r=Math.floor(restRow)
+    function attach(mesh:T.InstancedMesh,bone:number,key:number){
+      for(let i=0;i<16;i++){
+        const k=i+bone
+        const a=data[row*poses+k],b=data[next*poses+k]
+        const start=data[r*poses+k],rest=start+(data[(r+1)*poses+k]-start)*(restRow-r)
+        pose.elements[i]=rest+blend*(a+(b-a)*(t-row)-rest)
+      }
+      mesh.setMatrixAt(mesh.count,pose.premultiply(root))
+      mesh.setColorAt(mesh.count++,cloth[key%cloth.length])
+    }
+    if((seed>>>10)%4===0)attach(capMesh,head,seed>>>8)
+    if((seed>>>6)%3===0)attach(packMesh,back,seed>>>12)
+  }
+  function finish(){
+    for(const mesh of [capMesh,packMesh]){
+      mesh.visible=mesh.count>0
+      mesh.instanceMatrix.needsUpdate=true
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    }
+  }
+  return {start(){capMesh.count=packMesh.count=0},fit,finish}
+}

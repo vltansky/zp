@@ -42,9 +42,9 @@ try{
           cell.group.traverse(m=>{
             // Earlier bundles have no geometry name. Recognize their foliage
             // by the lighting and coverage pass, independent of alpha tuning.
-            if(!m.isInstancedMesh||m.geometry.attributes.position.count!==4)return
+            if(!m.isInstancedMesh)return
             const crown=m.geometry.name==='survey-crown'
-            if(!crown&&!(m.material.isMeshLambertMaterial&&m.material.alphaToCoverage&&m.material.map))return
+            if(!crown&&!(m.geometry.attributes.position.count===4&&m.material.isMeshLambertMaterial&&m.material.alphaToCoverage&&m.material.map))return
             const a=m.instanceMatrix.array
             for(let k=0;k<m.count;k++){
               // The same foliage is also used by low bushes in authored yards.

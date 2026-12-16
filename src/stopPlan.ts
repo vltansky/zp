@@ -1,6 +1,7 @@
 import {distance,isDrive,isRail,nearest,type World} from './geography.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import {inCrossing} from './crossings.ts'
+import {platform} from './platforms.ts'
 import {stopFixtures} from './stopFixtures.ts'
 import type {Item,Point} from './types.ts'
 
@@ -32,10 +33,10 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   const dx=(edge.b[0]-edge.a[0])/edge.len,dz=(edge.b[1]-edge.a[1])/edge.len
   const side=(z-q[1])*dx-(x-q[0])*dz>0?1:-1
   const angle=Math.atan2(-side*dz,-side*dx)
-  // Missing equipment is inferred only from a named companion platform.
-  // An explicit no always wins. The source point remains available for audits.
+  // Use a named companion or a reviewed local reconstruction only if
+  // equipment is unknown. An explicit no always wins.
   const paired=!!node.name&&stops.some(n=>n!==node&&n.name===node.name&&n.stop?.shelter&&distance(n.p,node.p)<165)
-  const shelter=node.stop?.shelter??paired
+  const shelter=node.stop?.shelter??(paired||!!platform('stop/'+node.node))
   const stop={...node.stop,shelter,bench:node.stop?.bench??shelter}
   const setback=stop.shelter?2.28:stop.bench?1.68:1.12
   const offset=Math.max(0,edge.r.w/2+setback-d)

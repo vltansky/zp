@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,distance} from '../src/geography.ts'
+import {frontCourt} from '../src/civicPlan.ts'
+import {supports} from '../src/platforms.ts'
+import {post} from '../src/restaurantCourt.ts'
 import {detailBlocked,frame} from '../src/mapDetail.ts'
 import type {City} from '../src/types.ts'
 
@@ -63,4 +66,30 @@ test('unresolved stop inventory changes only after reviewing new placements',()=
     assert.ok(distance(n.p,s.p[0])<=6)
     for(const k of ['shelter','bin','bench'] as const)if(n.stop?.[k]!==undefined)assert.equal(s.stop?.[k],n.stop[k])
   }
+})
+
+test('Sobornyi keeps covered approaches and open boarding lanes at the paired platforms',()=>{
+  for(const id of [442086694,622289924,1054380481,1054380500,4126457164,4281115356,13432089245]){
+    const s=stops.find(r=>r.id==='stop/'+id)!
+    assert.ok(s.stop?.shelter,s.id)
+    for(const u of supports(s))assert.ok(world.wall(...frame(s)(u,-.87),.065),s.id)
+    assert.ok(!world.wall(...frame(s)(0,.65),.3),s.id)
+  }
+  const entrances=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='underpass')
+  assert.equal(entrances.length,4)
+  for(const r of entrances){
+    assert.ok(world.wall(...r.p[0],.28))
+    assert.ok(!world.wall(...frame(r)(0,r.portal!.depth/2+.72),.28),r.id)
+  }
+})
+
+test('the restaurant pylon lies on the railing and leaves the entrance open',()=>{
+  assert.ok(world.wall(...post,.14))
+  for(let v=1;v<26;v++)assert.ok(!world.wall(-405.45-.649*v,-929.975+.761*v,.36))
+})
+
+test('the paved Ukraina forecourt reaches the gallery without filling the circus side',()=>{
+  assert.ok(frontCourt(1568.73,757.38))
+  assert.ok(frontCourt(1591,787))
+  assert.ok(!frontCourt(1590,729))
 })

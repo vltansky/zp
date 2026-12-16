@@ -1,4 +1,5 @@
 import {drawSignal} from './signalHeads.ts'
+import {arcade} from './arcades.ts'
 import {drawStop} from './transit.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
@@ -92,7 +93,8 @@ function booth(batch:Batch,r:MapDetail,height:Elevation,lod:number){
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
   for(const r of c.details){
-    if(r.kind==='kiosk')booth(batch,r,w.height,lod)
+    if(r.portal)arcade(batch,r,w.height,lod)
+    else if(r.kind==='kiosk')booth(batch,r,w.height,lod)
     else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
     else if(lod<2){

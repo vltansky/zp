@@ -8,6 +8,7 @@ export interface MapDetail {
   p:Point[]
   name?:string
   stop?:StopFeatures
+  portal?:{length:number,depth:number}
   sport?:string
   surface?:string
   angle?:number
@@ -29,8 +30,9 @@ export function frame(r:MapDetail){
 
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   const [a,b]=r.p[0]
-  if(r.kind==='kiosk'){
-    const {width,depth}=kioskSize(r),angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
+  if(r.kind==='kiosk'||r.portal){
+    const {width,depth}=r.portal?{width:r.portal.length,depth:r.portal.depth}:kioskSize(r)
+    const angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
     const u=Math.max(0,Math.abs((x-a)*c+(z-b)*s)-width/2)
     const v=Math.max(0,Math.abs((z-b)*c-(x-a)*s)-depth/2)
     return u*u+v*v<radius*radius

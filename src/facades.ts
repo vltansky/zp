@@ -1,3 +1,4 @@
+import {chainFront} from './chainFront.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
@@ -22,7 +23,7 @@ function capital(f:Face,x:number,y:number,w:number,d:number,c:number){
   f.box(x,y+.32,w+.57,.23,d+.29,w+.62,c,true)
   for(let i=-3;i<=3;i++)f.box(x+i*w*.148,y-.33,.076,.46,d+.071,.12,c)
 }
-function pediment(f:Face,x:number,y:number,w:number,h:number,d:number,col:number){
+export function pediment(f:Face,x:number,y:number,w:number,h:number,d:number,col:number){
   for(const s of [-1,1]){
     const l:Vertex=[x+s*w/2,y,d],r:Vertex=[x,y+h,d]
     const bl:Vertex=[l[0],y+.25,d+.19],br:Vertex=[x,y+h+.25,d+.19]
@@ -154,7 +155,7 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
 
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
-  const {kind,index,tone,metal,base}=retailStyle(front.source,seed)
+  const {chain,kind,index,tone,metal,base}=retailStyle(front.source,seed)
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
@@ -166,6 +167,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,tone)
+    if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
     const size=Math.min(h*.92,(w-.31)/(name.length*.56))
     f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
     return
@@ -216,6 +218,12 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(x,y+lintel-.026,w+.09,.046,d+.023,d+.038,0x48433e)
   f.box(x,y+lintel,w+.062,h,d,.164,tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
+  if(chain){
+    if(chain.id==='leaf'){
+      for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]])f.panel(door,y+level,width,.031,depth+.004,0xffd62d)
+    }
+    return chainFront(f,chain,x,y+lintel,w,h,d,true)
+  }
   const cross=kind==='pharmacy'
   const font=Math.min(h*.92,(w-(cross?.85:.31))/(name.length*.56))
   const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5

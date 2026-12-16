@@ -1,4 +1,5 @@
 import {distance,inArea,nearest,type World} from './geography.ts'
+import {precast} from './bond.ts'
 import {steps} from './islandCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
 import {estimatedFloors,pairedStairs} from './residential.ts'
@@ -6,7 +7,7 @@ import {shopfronts,walls} from './storefronts.ts'
 import type {Building,Point} from './types.ts'
 
 type Wall=ReturnType<typeof walls>[number]
-export interface Door {p:Point;to?:Point;source:'mapped'|'plan'|'path'|'lane'}
+export interface Door {p:Point;to?:Point;source:'mapped'|'plan'|'path'|'lane'|'frontage'}
 export type DoorPlan=Map<Building,Door[]>
 
 function clear(world:World,p:Point,q:Point){
@@ -67,11 +68,17 @@ function terminals(world:World,b:Building,faces:Wall[]){
 // Do not guess a frontage from the OSM ring's starting vertex. A regular
 // slab must have exactly one long side served by a continuous parallel lane.
 function laneDoors(world:World,b:Building,faces:Wall[]){
-  if(faces.length!==4||b.p.length!==4||!b.number)return []
+  // Splitting the return of an L leaves a short, shared end wall on
+  // the longer wing. Only accept a full row verified against the lane.
+  const split=!!b.party&&b.p.length===5&&faces.length===5
+  if(!b.number||!split&&(faces.length!==4||b.p.length!==4))return []
   const candidates:Door[][]=[]
   for(const [i,f] of faces.entries()){
-    const depth=faces[(i+1)%4].length
-    if(depth<9||depth>19||f.length<30||Math.abs(f.length-faces[(i+2)%4].length)>1)continue
+    if(f.length<30||b.party?.includes(f.a)&&b.party.includes(f.end))continue
+    if(!split){
+      const depth=faces[(i+1)%4].length
+      if(depth<9||depth>19||Math.abs(f.length-faces[(i+2)%4].length)>1)continue
+    }
     const count=Math.max(2,Math.round(f.length/20))
     const row:Door[]=[]
     for(let j=0;j<count;j++){
@@ -83,6 +90,43 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
       row.push({p,to,source:'lane'})
     }
     if(row.length===count)candidates.push(row)
+  }
+  return candidates.length===1?candidates[0]:[]
+}
+
+// A partial service road can establish the stair side without establishing
+// a direct pavement to each door. Never lay paths based on this vote.
+function stairFrontage(world:World,b:Building,faces:Wall[]):Door[]{
+  const candidates:Door[][]=[]
+  for(const f of faces){
+    if(f.length<38||f.length<Math.max(...faces.map(w=>w.length))*.73)continue
+    const at=(t:number):Point=>[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
+    let hits=0
+    for(let j=0;j<16;j++){
+      const p=at((j+.5)/16)
+      const serves=world.near(...p).edges.some(({a,b:end,r,len})=>{
+        if(r.type!=='service'||r.bridge||r.id<0||len<3)return false
+        if(Math.abs(along(f,[end[0]-a[0],end[1]-a[1]]))<len*.91)return false
+        const q=nearest(...p,a,end),d=distance(p,q)
+        if(d>19||d<r.w/2+.9||gap(f,p,q)<d*.97)return false
+        for(let s=1;s<d;s+=.8){
+          const x=p[0]+(q[0]-p[0])*s/d,z=p[1]+(q[1]-p[1])*s/d
+          if(world.wall(x,z,.38)||world.wet(x,z))return false
+        }
+        return true
+      })
+      if(serves)hits++
+    }
+    if(hits<9)continue
+    // Preserve the previous seven-bay module on the supported side,
+    // including window and lamp alignment across changes of detail.
+    const bays=Math.floor(f.length/3.17)
+    const row:Door[]=[]
+    for(let k=2;k<bays;k+=7){
+      const p=at((k+.5)/bays)
+      if(!blocked(b,f,p))row.push({p,source:'frontage'})
+    }
+    candidates.push(row)
   }
   return candidates.length===1?candidates[0]:[]
 }
@@ -108,6 +152,7 @@ export function planDoors(world:World):DoorPlan{
     }else{
       const path=terminals(world,b,faces)
       doors.push(...(path.length?path:laneDoors(world,b,faces)))
+      if(!doors.length&&precast(b))doors.push(...stairFrontage(world,b,faces))
     }
     if(doors.length)plans.set(b,doors)
   }

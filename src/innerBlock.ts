@@ -1,3 +1,4 @@
+import {sheet,sidePlane} from './cladding.ts'
 import {condenser,strip} from './fittings.ts'
 import {leaf} from './climbers.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
@@ -14,7 +15,7 @@ const wine:Finish=[0x864449,0x775948,4]
 const bone:Finish=[0xe4dfd3,0xe6e4d9,5]
 const putty:Finish=[0xb8b2a0,0x776457,10]
 const smoke:Finish=[0x9d9d99,0xd3d2c6,1]
-const fluted:Finish=[0x767779,0xe1ddd0,11]
+const fluted:Finish=[0x95939a,0xe6e5dc,11]
 const rose:Finish=[0xd4aa9a,0xe4e4db,5]
 const ivory:Finish=[0xd5cbb8,0xd6d6cd,8]
 // In the 4A listing the stack to the right has a ribbed grey face below a
@@ -35,7 +36,7 @@ function windowBay(f:Face,x:number,y:number,w:number,h:number,key:number,lod:Det
   const tone=hash(key+7)
   const surround=tone<.26?0x756452:tone<.56?0xb2a69a:0xdad7cb
   f.panel(x,y-.066,w+.166,h+.168,.027,0x564d43)
-  f.pane(x,y,w,h,.041,key%12,tone<.26?0xdac4a3:0xf6f6ed)
+  f.roomWindow(x,y,w,h,.041,key%12,tone<.26?0xdac4a3:0xf6f6ed)
   if(lod!==0)return
   // The shell remains solid. A darker inset inside each lip gives the glass
   // a shallow reveal without cutting hundreds of holes in the brickwork.
@@ -66,7 +67,7 @@ function openRail(f:Face,x:number,y:number,w:number,key:number,lod:Detail){
   for(let i=-9;i<=9;i++)f.panel(x+i*w/20,y+.72,.022,.31,1.04,0x534a43)
 }
 
-function enclosure(f:Face,x:number,y:number,rise:number,key:number,finish:Finish|null,lod:Detail){
+function enclosure(f:Face,x:number,y:number,rise:number,key:number,finish:Finish|null,lod:Detail,entranceSide=false){
   const w=2.84
   if(lod===2){
     f.panel(x,y,w,.95,.16,finish?.[0]??0x7e7164)
@@ -80,33 +81,32 @@ function enclosure(f:Face,x:number,y:number,rise:number,key:number,finish:Finish
   const depth=finish===wine?1.151:finish===bone?1.089:1.124
   f.box(x,y+.037,w,.967,depth,depth,apron,true)
   f.box(x,y+1,w,h-1,depth-.033,depth-.033,frame,true)
-  const tint=finish===wine?0xc3a798:0xfcfcff
+  const tint=finish===wine?0xc3a798:finish===fluted?0xfff8e5:0xfcfcff
   const panes=finish===sage||finish===bone||finish===fluted||finish===rose||finish===ivory?2:1
   const span=(w-.095)/panes
   for(let i=0;i<panes;i++){
     f.pane(x+(i-(panes-1)/2)*span,y+1.038,span,h-1.083,depth-.022,index,tint)
   }
   f.box(x,y+h,w+.103,.068,depth+.084,depth+.097,0x6f665f,true)
-  f.box(x,y+.967,w+.035,.058,depth+.059,depth+.06,frame,true)
+  f.box(x,y+.967,w+.035,.058,depth+.059,depth+.06,finish===fluted?0x604742:frame,true)
   if(lod!==0)return
   for(const s of [-1,1]){
     f.box(x+s*(w/2-.025),y+1.025,.067,h-1.025,depth+.009,.08,frame,true)
     // A returning Face preserves the atlas orientation around both corners.
-    const px=f.x+(x+s*w/2)*f.u,pz=f.z+(x+s*w/2)*f.v
-    const point=(d:number):[number,number]=>[px-d*f.v,pz+d*f.u]
-    const edge=point(depth-.033),wall=point(0)
-    const side=new Face(s>0?edge:wall,s>0?wall:edge,f.batches)
-    side.pane(side.length/2,y+1.04,side.length-.076,h-1.08,.009,index,tint)
+    const side=new Face(...sidePlane(f,x+s*w/2,depth-.033,s),f.batches)
+    // In the entrance photo the upper grey bay has a honey-coloured
+    // left return. Keep the other side glazed where the image is silent.
+    if(entranceSide&&finish===fluted&&s<0)sheet(side,side.length/2,y+1.04,side.length-.076,h-1.08,.01,0xe4c696,.71)
+    else side.pane(side.length/2,y+1.04,side.length-.076,h-1.08,.009,index,tint)
     f.box(x+s*(w/2-.03),y+.077,.072,.864,depth+.019,.054,frame,true)
   }
   f.box(x,y+.045,w+.049,.047,depth+.025,depth+.03,0x625449,true)
   if(finish===sage||finish===bone){
-    for(let i=1;i<7;i++){
-      const z=y+.087+i*.125
-      f.box(x,z,w+.016,.013,depth+.013,depth+.017,finish===sage?0x718764:0xb8b5a9,true)
-    }
+    sheet(f,x,y+.078,w-.08,.882,depth+.011,apron,-.125)
   }else if(finish===fluted){
-    for(let k=-16;k<=16;k++)f.panel(x+k*.083,y+.082,.024,.876,depth+.009,0x55585d)
+    sheet(f,x,y+.082,w-.08,.876,depth+.011,apron,.083,1.06)
+    f.panel(x,y+.075,w+.028,.051,depth+.037,0x543d36)
+    if(entranceSide)for(let k=-1;k<=1;k++)f.panel(x+k*.682,y+1.045,.048,h-1.102,depth+.012,0xe6e4da)
   }else if(finish===rose||finish===ivory){
     for(const k of [-1,0,1])f.panel(x+k*.706,y+.081,.021,.879,depth+.009,finish===rose?0x9f776b:0x938978)
     f.patina(x,y+.071,w,.857,depth+.015,key%3)
@@ -133,7 +133,7 @@ function doorwayBushes(f:Face,door:number,height:Elevation){
   const greens=[0x91ab57,0xb1c564,0xc7d470,0xa5c568,0xbad675,0xd1e18a,0x94bd61]
   const shade=[0x6f944e,0x657f47,0x749754,0x7d9f57,0x93af69,0x91b05b,0x7a9d61]
   for(const side of [-1,1]){
-    const x=door+(side<0?-3.91:3.725),d=side<0?4.09:3.46
+    const x=door+(side<0?-3.91:4.11),d=side<0?4.09:3.46
     const base=height(f.x+f.u*x-f.v*d,f.z+f.v*x+f.u*d)
     // The left shrub fans out below the first floor. Stagger the
     // outer shoots instead of clipping them to a symmetric hedge.
@@ -141,7 +141,10 @@ function doorwayBushes(f:Face,door:number,height:Elevation){
       const key=9137+shoot*101+side*1831
       const a=shoot*2.399+side*.44,r=.364+1.31*Math.sqrt(hash(key+4))
       const dx=Math.cos(a)*r*(side<0?1.22:1.09)-side*.25,dz=Math.sin(a)*r*.69
-      const h=(side<0?3.01:3.45)*(.63+.52*hash(key+6))-.34*r
+      // Match the visible height at the left first-floor window and the
+      // taller shoots across the right balcony without moving either root.
+      const reachUp=side<0?(dx<.38?4.64:4.12):dx>.04?5.5:4.73
+      const h=reachUp*(.64+.5*hash(key+6))-.31*r
       const stem=(t:number):Vertex=>[
         x+(.19+.81*t)*dx+.103*Math.sin(a+6*t),
         base-.088+h*t,d+(.36+.64*t)*dz+.123*Math.cos(a+.76*t)]
@@ -150,14 +153,14 @@ function doorwayBushes(f:Face,door:number,height:Elevation){
         strip(f,u,y,v,top,z,.037-.0036*j,j<4?0x695336:0x78723f)
         if(j<2)continue
         const angle=a+j*2.33
-        const reach=.44+.421*hash(key+j*17)
+        const reach=.51+.49*hash(key+j*17)
         const tx=reach*Math.cos(angle),tz=reach*Math.sin(angle),ty=.296+.26*hash(key+j*31)
         strip(f,u,y,u+tx,y+ty,z,.013,0x6a713c)
         for(let k=0;k<17;k++){
           const id=key*113+19*j+k,t=k/17
           const phase=k*2.399+angle,bend=.196*Math.sin(phase)
-          const sz=.081+.099*hash(id+34)
-          const hue=j>3&&t>.19?greens:shade
+          const sz=.061+.101*hash(id+34)
+          const hue=j>3&&t>.19&&hash(id+12)>.17?greens:shade
           const point:Vertex=[u+t*tx+bend,y+ty*t+.224*hash(id+221),z+t*tz+.225*Math.cos(phase)]
           leaf(f,point,sz*.91,sz,1.2*Math.sin(phase)+bend,phase,hue[id%7],hash(id+54)*1.34-.46)
         }
@@ -184,7 +187,7 @@ function northwest(f:Face,y:number,rise:number,lod:Detail,height:Elevation){
           bars(f,bay,floor+1.165,1.865,1.498,key)
           bars(f,balcony,floor+1.165,1.865,1.498,key+93)
         }
-      }else enclosure(f,balcony,floor+.325,rise,key,stack[level-1],lod)
+      }else enclosure(f,balcony,floor+.325,rise,key,stack[level-1],lod,column===3)
     }
   }
 }

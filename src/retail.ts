@@ -1,3 +1,4 @@
+import {chainFor} from './chains.ts'
 import type {Building,Item} from './types.ts'
 
 export const kinds=['general','pharmacy','bank','clothes','market','bake','cafe','studio'] as const
@@ -29,10 +30,11 @@ const signs:Record<Display,number[]>={
 }
 
 export function retailStyle(source:Building|Item,seed:number){
-  const kind=displayKind(source),swatches=signs[kind]
+  const chain=chainFor(source)
+  const kind=chain?.id==='eva'?'studio':displayKind(source),swatches=signs[kind]
   const bright=kind==='pharmacy'||kind==='studio'||kind==='bank'
-  return {kind,index:kinds.indexOf(kind),tone:swatches[seed%swatches.length],
-    metal:bright?0xd8d9ce:seed%3?0x414241:0xd5cebd,
+  return {chain,kind,index:kinds.indexOf(kind),tone:chain?.tone??swatches[seed%swatches.length],
+    metal:chain?.metal??(bright?0xd8d9ce:seed%3?0x414241:0xd5cebd),
     base:bright?0x867e70:0x55504b}
 }
 

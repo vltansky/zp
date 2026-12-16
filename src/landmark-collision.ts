@@ -1,3 +1,5 @@
+import {parkBarriers,parkFountain} from './parkPlan.ts'
+import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
@@ -33,14 +35,25 @@ export function buildLandmarkObstacles(city:City){
       line(toWorld(-2.66,3.6),toWorld(2.66,3.6),.39)
       for(const side of [-1,1])line(toWorld(side*3.75,1.15),toWorld(side*5.65,1.15),1.12)
     }
-    if(type==='fountain')line(p,p,pavedAtPoliak(...p)?basinRadius:2.53)
+    if(type==='fountain'){
+      const park=parkFountain(...p)
+      if(park!=='cascade')line(p,p,park==='pond'?.45:pavedAtPoliak(...p)?basinRadius:2.53)
+    }
   }
+  const arcade=city.buildings.find(b=>b.id===arcadeId)
+  if(arcade?.p.length===10)for(const p of arcadeColumns(arcade.p))line(p,p,.56)
   hallBeds(line)
   sportsBarriers(line)
+  parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){
     const dish=basin(u,v)
     line(dish,dish,1.47)
+  }
+  for(const side of [-1,1])for(let i=0;i<19;i++){
+    const a=(i+.5)*Math.PI/47
+    const p=basin(side*Math.cos(a)*7.82,Math.sin(a)*6.86)
+    line(p,p,.27)
   }
   for(let i=-13;i<14;i++){
     const a=i*.115

@@ -2,7 +2,7 @@ import type {Lot} from './parking.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {MapDetail} from './mapDetail.ts'
 export type Point = [number,number] // x east, z south, metres
-export interface Building {id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;entrances?:Point[]}
+export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;entrances?:Point[]}
 export interface Road {
   footway?:'sidewalk'|'crossing'
   sidewalk?:'left'|'right'|'both'|'no'
@@ -11,7 +11,8 @@ export interface Road {
   id:number;p:Point[];type:string;name?:string;w:number;bridge?:boolean;lanes?:number;surface?:string;oneway?:boolean;trolley?:'forward'|'backward'|'both'}
 export interface Area {id?:number;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean}
-export interface Item {type:string;retail?:string;stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
+export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean}
+export interface Item {type:string;seat?:Seat;retail?:string;stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
 export interface Place {id:string;name:string;current:string;p:Point;target:Point;way?:number;note:string}
 interface Terrain {x:number;z:number;step:number;nx:number;nz:number;h:number[]}
 export interface City {signals?:import('./signalPlan.ts').SignalNode[];trees?:Survey;details?:MapDetail[];buildings:Building[];roads:Road[];areas:Area[];items:Item[];places:Place[];terrain:Terrain;bounds:[number,number,number,number]}

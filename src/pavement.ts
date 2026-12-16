@@ -73,7 +73,7 @@ function facade(w:World,p:Point,nx:number,nz:number,limit:number){
 export function stripAt(w:World,e:Edge,p:Point){
   const cell=w.near(...p)
   let gap=Infinity,side=0,avenue=false
-  if(e.r.footway==='sidewalk')for(const o of cell.edges){
+  if(e.r.footway==='sidewalk'||e.r.type==='footway'&&!e.r.footway)for(const o of cell.edges){
     if(!isDrive(o.r)||o.r.bridge||o.r.type==='service'||o.r.w<4.4)continue
     const signed=parallel(e,o,p)
     if(!signed)continue
@@ -97,6 +97,12 @@ type Verge={a:Point;b:Point;road:Road}
 type Plan={walks:Band[];margins:Band[];verges:Verge[]}
 const cache=new WeakMap<Cell,Plan>()
 const segments=new WeakMap<Edge,Plan>()
+const footMargins=new WeakMap<Edge,Band[]>()
+export function sidewalkBands(w:World,e:Edge){
+  if(!isDrive(e.r)||e.r.w<=4||e.r.type==='service'||e.r.bridge||closeRoads.has(e.r.id)||looseRoad(e.r))return []
+  segmentPlan(w,e,true)
+  return footMargins.get(e)??[]
+}
 
 export function crossingCut(links:Edge[],x:number,z:number){
   return links.some(e=>e.r.footway==='crossing'&&!e.r.bridge&&
@@ -134,7 +140,10 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
       lastLeft=left?extend(d,-1,lastLeft):undefined
       lastRight=right?extend(d,1,lastRight):undefined
     }else{
-      const {left,right,avenue,gap,side}=stripAt(w,e,p)
+      const {left,right,avenue,gap,side,frontage}=stripAt(w,e,p)
+      // Unspecialised footways already have a narrow stroke. Only bridge
+      // the gap to a mapped retail frontage beside a parallel street.
+      if(!r.footway&&!frontage)continue
       const offset=(right-left)*.5
       result.walks.push({a:at(d,offset),b:at(d+step,offset),width:left+right,
         ink:pavementInk(r),finish:avenue&&(!r.surface||r.surface==='paved')?'#ff0000':
@@ -145,6 +154,9 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
       }
     }
   }
+  // Foot traffic follows the two narrow strips even when a single wide
+  // stroke paints both. A merged path would put people in moving traffic.
+  if(drive)footMargins.set(e,result.margins)
   // Preserve the continuous original shoulder around bends without any
   // mapped side constraints. Avoid two offset strokes with gaps at corners.
   if(drive&&lastLeft&&lastRight&&result.margins.length===2&&
@@ -166,7 +178,7 @@ export function pavement(w:World,c:Cell):Plan{
     const {r}=e
     if(r.bridge||closeRoads.has(r.id))continue
     const drive=isDrive(r)&&r.w>4&&r.type!=='service'&&!looseRoad(r)
-    if(!drive&&!r.footway)continue
+    if(!drive&&!r.footway&&r.type!=='footway')continue
     const plan=segmentPlan(w,e,drive)
     for(const b of plan.margins)if(nearby(b))result.margins.push(b)
     for(const b of plan.walks)if(nearby(b))result.walks.push(b)

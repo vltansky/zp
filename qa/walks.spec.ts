@@ -81,3 +81,26 @@ test('uphill windows keep their lintel above a raised sill, skipping fully burie
   assert.equal(clearSill(2,1.6,2.5),2.86)
   assert.equal(clearSill(2,1.6,3.1),undefined)
 })
+
+test('the service lane on Ukrainska 8 picks one side even when it ends before the slab',()=>{
+  const building=city.buildings.find(b=>b.id===117530583)!
+  const doors=world.doors.get(building)??[]
+  assert.ok(doors.length>=3)
+  for(const d of doors){
+    assert.equal(d.to,undefined)
+    assert.equal(d.source,'frontage')
+    assert.ok(distance(d.p,nearest(...d.p,building.p[3],building.p[2]))<.01)
+  }
+})
+test('partial service lanes can orient a panel block but cannot manufacture a path',()=>{
+  const b:Building={...slab,number:undefined,material:'concrete',levels:9}
+  const part:Road={...lane,p:[[0,21],[36,21]]}
+  const facing=small(b,[part])
+  assert.ok(facing?.length)
+  assert.ok(facing.every(d=>d.source==='frontage'&&d.p[1]===12&&!d.to))
+  assert.deepEqual(small({...b,p:[...b.p.slice(1),b.p[0]]},[part]),facing)
+  assert.equal(small(b,[part,{...lane,id:13,p:[[0,-8],[48,-8]]}]),undefined)
+  assert.equal(small(b,[{...part,bridge:true}]),undefined)
+  assert.equal(small(b,[{...part,p:[[0,21],[9,21]]}]),undefined)
+  assert.equal(small(b,[part],[{id:55,type:'shed',p:[[0,14],[0,16],[48,16],[48,14]]}]),undefined)
+})
