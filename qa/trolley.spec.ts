@@ -116,3 +116,13 @@ test('a seam through a cross-span preserves its two halves at mixed near and mid
     assert.equal(ends.length,1)
   }
 })
+
+test('the Baburka platform mast supports the wires without blocking the waiting lane',()=>{
+  const street=first(162975639)
+  const masts=street.wires![0].poles.filter(p=>Math.hypot(p.x+511.8,p.z+840.27)<5)
+  assert.equal(masts.length,1)
+  const [{x,z}]=masts
+  const gap=world.street(x,z,false,true).d-street.r.w/2
+  assert.ok(gap>.55&&gap<.85)
+  assert.ok(!world.wall(x,z,.5))
+})

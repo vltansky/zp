@@ -45,7 +45,18 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   for(const shift of [0,1.8,-1.8,3.6,-3.6]){
     const p:Point=[x-side*dz*offset+shift*dx,z+side*dx*offset+shift*dz]
     if(distance(p,node.p)>6)continue
-    const detail:MapDetail={kind:'bus_stop',id:'stop/'+node.node,p:[p],angle,name:node.name,stop}
+    const detail:MapDetail={kind:'bus_stop',id:'stop/'+node.node,p:[p],angle,name:node.name,surface:stop.surface,stop}
     if(usable(w,detail))return detail
   }
+}
+
+// A pole alone is not evidence of concrete. Keep a dirt shoulder only
+// when neither a structure nor a nearby public path implies an apron.
+export function earthShoulder(world:World,s:MapDetail){
+  if(s.kind!=='bus_stop'||s.stop?.shelter||s.stop?.bench||s.surface)return false
+  const p=s.p[0],road=world.street(...p,false,true).edge?.r
+  if(road?.surface!=='ground'&&road?.surface!=='dirt')return false
+  return !world.near(...p).edges.some(e=>!e.r.bridge&&
+    (e.r.type==='footway'||e.r.type==='pedestrian'||e.r.type==='path')&&
+    distance(p,nearest(...p,e.a,e.b))<10)
 }

@@ -8,6 +8,7 @@ export const quarterColors = new Map<number,number>([
 
 export const HOME=138150860
 export const profiles = new Map<number, [number,number,number]>([
+  [163559972,[5,3.56,0xcd9178]], [163559967,[5,3.56,0xd49e81]],
   [112577435,[5,3.68,0xba987b]], [HOME,[3,3.55,0xd79982]], [164372326,[2,3.52,0xefd0a1]],
   [164372305,[5,2.95,0xe6ded2]], [5674898,[3,4.38,0xf4dbad]],
   [5674899,[2,4.38,0xf4dbad]], [475839945,[3,4.21,0xe7ecf0]],

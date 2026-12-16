@@ -5,7 +5,7 @@ import {shopfronts,walls} from './storefronts.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
-type Feature={p:Point;angle:number;kind:'tree'|'table'|Artwork;seed:number}
+type Feature={p:Point;angle:number;kind:'tree'|'table'|Artwork;seed:number;canopy?:readonly [height:number,width:number]}
 const plans=new WeakMap<World,Map<number,Feature[]>>()
 export function cafeBay(unit:{name?:string},seed:number){
   return !unit.name&&seed%7===0
@@ -63,6 +63,13 @@ function plan(world:World){
         add({p,angle,kind:'tree',seed:b.id+i});taken.push(p)
       }
     }
+  }
+  // Two crowns flank the driveway in Petishkin's May 2012 view. Their
+  // centres are inferred from the perspective and the mapped pavement.
+  const a=world.steel
+  if(a)for(const [along,out,h,width] of [[-7.15,7.68,14.67,12.08],[13.15,7.94,15.31,11.24]]){
+    const p:Point=[a.x+a.u*along-a.v*out,a.z+a.v*along+a.u*out]
+    if(clear(p,1.05))add({p,angle:Math.atan2(a.v,a.u),kind:'tree',seed:along<0?191:193,canopy:[h,width]})
   }
   return pages
 }

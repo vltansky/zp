@@ -2,9 +2,21 @@ import {build} from 'esbuild'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {cityPayload} from './cityPayload.mjs'
 const read=path=>readFile(path,'utf8')
-const result=await build({entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl'},legalComments:'inline'})
+// Match Vite's inline worker for file://, where a separate script cannot load.
+const inlineWorker={name:'inline-worker',setup(builder){
+  builder.onResolve({filter:/\?worker&inline$/},()=>({path:'src/groundWorker.ts',namespace:'worker'}))
+  builder.onLoad({filter:/.*/,namespace:'worker'},async({path})=>{
+    const worker=await build({entryPoints:[path],loader:{'.webp':'empty','.png':'empty','.jpg':'empty'},bundle:true,minify:true,write:false,target:'es2022'})
+    return {contents:`export default function InlineWorker(){
+        const url=URL.createObjectURL(new Blob([${JSON.stringify(worker.outputFiles[0].text)}],{type:'text/javascript'}))
+        try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
+    }`}
+  })
+}}
+const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl'},legalComments:'inline'})
 const data=cityPayload()
-const styles=await read('src/game.css')
+const poster=await readFile('assets/april-menu.webp','base64')
+const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)
 const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','node_modules/three/LICENSE','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt'].map(read))
 const html=(await read('index.html')).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/main.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})

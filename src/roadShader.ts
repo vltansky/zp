@@ -60,6 +60,15 @@ export const roadShader=`
  vec3 smallTile=texture2D(stonePath,camber/2.65).rgb;
  vec3 paving=vec3(dot(smallTile,vec3(.34,.55,.11)))*vec3(1.29,1.23,1.16);
  vec3 agedPaving=mix(paving,exposed*1.22,.28+.14*roughPatch);
+ // Subtle patches of repaired paving break up long tiled promenades.
+ // Keep the joints in the existing texture and fade repairs with the blocks.
+ vec2 alley=camber-vec2(dot(vec2(1204.35,389.57),vec2(.78,.626)),dot(vec2(1204.35,389.57),vec2(-.626,.78)));
+ float strip=(1.-smoothstep(14.,17.,abs(alley.x)))*step(-225.,alley.y)*step(alley.y,1.);
+ if(strip>0.){
+   vec2 patchId=floor((alley+.27*noiseVal.rg)/vec2(.67,.56));
+   float repair=smoothstep(.54,.92,tileShift(patchId).x);
+   agedPaving*=mix(vec3(1.),vec3(1.02,.98,.97)*(.99+.17*(roughPatch-.5)-.095*repair),strip);
+ }
  foot=mix(foot,mix(agedPaving,mix(paving,exposed,.09),retailWalk),blocks*fade*.95);
  float loose=max(0.,1.-m.r-m.g-m.b);
  vec3 soilPatch=mix(dry*1.55,earth,.56);

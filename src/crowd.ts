@@ -1,12 +1,27 @@
-import {walkSpeed} from './stride.ts'
-import {personalEffects} from './personalEffects.ts'
+import {knit,drape} from './knit.ts'
+import {complexions} from './complexions.ts'
+import type {hairCards} from './hairCards.ts'
+import {tailor,summerTop,forearms} from './outfit.ts'
+import {firstStepSample} from './pivot.ts'
+import {pivotRows,pivotStrips} from './pivotStrips.ts'
+import {stairRows,stairStrips} from './stairStrips.ts'
+import type {Elevation} from './types.ts'
+import {portraitIndex,portraitShader,portraitPart,features,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
+import {entryFrames,riseDuration,strides} from './stride.ts'
+import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
 import {pedestrianLimit,type FootTraffic} from './footTraffic.ts'
 import parts from '../data/pedestrians.json'
 
 type Skin=T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
 const frames=32,restFrames=48
+const restStart=(frames+1)*strides.length
+const leftStart=restStart+restFrames+1,rightStart=leftStart+restFrames+1
+const benchStart=rightStart+restFrames+1,riseStart=benchStart+restFrames+1,riseFrames=32
+const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
+const stairsStart=vanStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
+const startFrames=frames/2+1,atlasRows=startRow+strides.length*startFrames
 const tops=[0x364054,0xbec6c1,0x7e3432,0x376780,0x9d734e,0x242e2c,0x4b575e,0x6a7558,0xd4b886]
 const pants=[0x454752,0x252d37,0x807769,0x272626,0x3d5069]
 const shoes=[0x363334,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
@@ -15,35 +30,67 @@ const palette=(values:number[])=>values.map(v=>new T.Color(v))
 
 // Sample the actual walk once before the playable character starts its
 // mixer. All parts of Sam share one skeleton with an identity bind matrix.
-function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[]){
+function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
+  const turns=pivotStrips(body,pivotStart)
+  const stairs=stairStrips(body,height,stairsStart)
   const mixer=new T.AnimationMixer(body)
-  const walk=T.AnimationClip.findByName(clips,'Walk')
-  const idle=T.AnimationClip.findByName(clips,'Idle')
-  if(!walk||!idle)throw Error('Missing pedestrian animation')
   const stride=skin.skeleton.bones.length*16
-  const data=new Float32Array(stride*(frames+restFrames+1))
-  function sample(row:number,t:number){
+  const data=new Float32Array(stride*atlasRows)
+  function sample(row:number,t:number,apply?:()=>void){
     mixer.setTime(t)
+    apply?.()
+    write(row)
+  }
+  function write(row:number){
     body.updateMatrixWorld(true)
     skin.skeleton.update()
     data.set(skin.skeleton.boneMatrices!,row*stride)
   }
-  mixer.clipAction(walk).play()
-  for(let i=0;i<frames;i++)sample(i,i/frames*walk.duration)
+  // End each strip with its own first frame. Both shader interpolation
+  // and attached objects can then read row+1 without crossing into another gait.
+  for(const [index,{name}] of strides.entries()){
+    const walk=T.AnimationClip.findByName(clips,name)
+    if(!walk)throw Error('Missing pedestrian stride '+name)
+    mixer.clipAction(walk).play()
+    for(let i=0;i<=frames;i++)sample(index*(frames+1)+i,i%frames/frames*walk.duration)
+    // The first step joins the unmodified walk at phase .75. The
+    // extra endpoint keeps the last interpolated pair within this strip.
+    for(let i=0;i<startFrames;i++){
+      const phase=.25+i/frames
+      mixer.setTime(phase*walk.duration)
+      turns.start(phase,()=>write(startRow+index*startFrames+i))
+    }
+    mixer.stopAllAction()
+  }
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart]] as const){
+    const clip=T.AnimationClip.findByName(clips,name)!
+    const action=mixer.clipAction(clip).play()
+    const count=start>=coachStart?entryFrames:name==='Rise'?riseFrames:restFrames
+    // Idle loops. The final sample of the rise must be upright, or the
+    // actor snaps back onto the bench just before taking the first step.
+    if(start>=riseStart){
+      action.setLoop(T.LoopOnce,1)
+      action.clampWhenFinished=true
+    }
+    for(let i=0;i<=count;i++)sample(start+i,i/count*clip.duration)
+    mixer.stopAllAction()
+  }
+  mixer.clipAction(T.AnimationClip.findByName(clips,'Idle')!).play()
+  turns.bake((row,fit)=>sample(row,0,fit))
   mixer.stopAllAction()
-  mixer.clipAction(idle).play()
-  // Duplicate the first rest pose at the end for seamless interpolation.
-  for(let i=0;i<=restFrames;i++)sample(frames+i,(i%restFrames)/restFrames*idle.duration)
+  const easy=T.AnimationClip.findByName(clips,'WalkEasy')!
+  mixer.clipAction(easy).play()
+  stairs.bake((row,t,fit)=>sample(row,t*easy.duration,fit))
   mixer.stopAllAction()
   mixer.uncacheRoot(body)
   body.updateMatrixWorld(true)
-  const texture=new T.DataTexture(data,stride/4,frames+restFrames+1,T.RGBAFormat,T.FloatType)
+  const texture=new T.DataTexture(data,stride/4,atlasRows,T.RGBAFormat,T.FloatType)
   texture.needsUpdate=true
-  return {texture,data,cycle:walk.duration*walkSpeed}
+  return {texture,data,stairs,turns}
 }
 
-function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTexture,dyed:boolean){
-  m.customProgramCacheKey=()=>dyed?'pedestrian-clothes':'pedestrian'
+function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTexture,dyed:boolean,part='',garment='',atlas?:ReturnType<typeof complexions>){
+  m.customProgramCacheKey=()=>'pedestrian-'+part+'-'+garment+'-'+dyed
   m.onBeforeCompile=s=>{
     s.uniforms.poses={value:texture}
     s.vertexShader=`
@@ -58,7 +105,7 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
         float t=stepPhase.x;
         int y=int(t);
         vec4 v=vec4(0.);
-        if(stepPhase.y>0.)v=mix(texelFetch(poses,ivec2(x,y),0),texelFetch(poses,ivec2(x,(y+1)%${frames}),0),fract(t));
+        if(stepPhase.y>0.)v=mix(texelFetch(poses,ivec2(x,y),0),texelFetch(poses,ivec2(x,y+1),0),fract(t));
         if(stepPhase.y<1.){
           int r=int(stepPhase.z);
           vec4 rest=mix(texelFetch(poses,ivec2(x,r),0),texelFetch(poses,ivec2(x,r+1),0),fract(stepPhase.z));
@@ -73,6 +120,9 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
     `+s.vertexShader.replace('#include <skinning_pars_vertex>','')
     // All dyed instances share one compiled program. Keep material-specific
     // exposure in a uniform so draw order cannot recolour other garments.
+    if(garment)tailor(s,garment)
+    if(garment==='top'&&dyed)drape(s,'fabric')
+    portraitShader(s,part,atlas)
     if(dyed){
       const exposure=m.name.endsWith('bottom')?12:m.name.endsWith('short01')?21:m.name.endsWith('shoes01')?3.6:6
       s.uniforms.clothExposure={value:exposure}
@@ -80,81 +130,169 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
         #include <map_fragment>
         float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
         diffuseColor.rgb=vec3(clamp(value*clothExposure,.075,1.4));
+        ${garment==='top'?'diffuseColor.rgb=mix(vec3(.64),diffuseColor.rgb,mix(.62,.39,smoothstep(.14,.195,abs(fabric.x))*step(2.5,fabric.w)));':''}
       `)
     }
   }
 }
 
-export function crowd(body:T.Group,clips:T.AnimationClip[]){
+export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts:ReturnType<typeof hairCards>){
   const group=new T.Group()
+  const atlas=complexions()
+  const tint=palette(hair),head=new T.Matrix4()
+  group.add(...cuts.all)
   const skins:Skin[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&parts.some(p=>p.name===o.material.name))skins.push(o as Skin)})
-  const {texture,data,cycle}=bake(body,skins[0],clips)
-  const effects=personalEffects(group,skins[0].skeleton,data,frames)
-  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
-  animated(depth,texture,false)
-  const levels=[0,1].map(lod=>{
+  const {texture,data,stairs,turns}=bake(body,skins[0],clips,height)
+  const effects=personalEffects(group,skins[0].skeleton,data,contact())
+  const shadows=new Map<string,T.MeshDepthMaterial>()
+  // Batch the torso separately so a short sleeve adds no hidden sweater
+  // underneath. Skin and trousers still share draws across both wardrobes.
+  const levels=['street','distant','skin','portrait','long','short','longFar','shortFar','hair','hairFar'].map(mode=>{
+    const summer=mode.startsWith('short'),outfit=summer||mode.startsWith('long')
+    const far=mode==='distant'||mode.endsWith('Far')
+    const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
+    const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
+    const styles=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
     const batches=skins.flatMap((o,i)=>{
       const part=parts[i]
       if(o.material.name!==part.name||o.geometry.index?.count!==part.count)throw Error('Regenerate pedestrian LODs')
-      const indices=part.lod[lod]
-      if(indices?.length===0)return []
-      // Only the reduced index and per-instance attributes belong to the
-      // crowd. Vertex buffers, skin weights and textures stay with the GLB.
-      const g=new T.BufferGeometry()
-      for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a)
-      g.setIndex(indices??o.geometry.index)
+      const profile=portraitPart(part.name),arm=summer&&profile==='skin'
+      const garment=part.name.endsWith('top')?'top':part.name.endsWith('bottom')?'pants':''
+      // Split the original hair into its own batch. The new head meshes
+      // replace Sam's hair completely, including in the shadow pass.
+      if(mode.startsWith('hair')!==(profile==='hair'))return []
+      if(!arm){
+        if(outfit!==(garment==='top'))return []
+        if(!far&&(mode==='skin'||mode==='portrait')!==(profile==='skin'))return []
+      }
+      const indices=arm?null:summer?summerTop(o.geometry,far):
+        mode==='portrait'?portraitIndex(o.geometry):part.lod[far?1:0]
+      if(Array.isArray(indices)&&indices.length===0)return []
+      const g=arm?forearms(far):new T.BufferGeometry()
+      // Split the original hair into its own batch. The new head meshes
+      // replace Sam's hair completely, including in the shadow pass.
+      if(mode.startsWith('hair')!==(profile==='hair'))return []
+      if(!arm){
+        for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a)
+        g.setIndex(indices??o.geometry.index)
+      }
       g.setAttribute('stepPhase',phases)
       const m=o.material.clone(),name=m.name
+      if(arm)m.name='Sam | forearms'
+      if(garment==='top')knit(m)
+      if(garment)g.setAttribute('style',styles)
+      if(summer&&!arm)m.side=T.DoubleSide
       const dye=name.endsWith('top')?tops:name.endsWith('bottom')?pants:name.endsWith('short01')?hair:name.endsWith('shoes01')?shoes:undefined
-      animated(m,texture,!!dye)
+      if(profile){
+        g.setAttribute('features',faces)
+        g.setAttribute('expression',expressions)
+      }
+      if(profile==='eyes')m.roughness=.29
+      if(profile==='brows')m.alphaTest=.16
+      animated(m,texture,!!dye,profile,garment,atlas)
+      const key=profile+garment
+      // The shadow pass must apply the same pre-skinning deformation.
+      if(!shadows.has(key)){
+        const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+        animated(depth,texture,false,profile,garment)
+        shadows.set(key,depth)
+      }
       const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
-      mesh.customDepthMaterial=depth
+      mesh.customDepthMaterial=shadows.get(key)
       mesh.frustumCulled=false
       mesh.castShadow=mesh.receiveShadow=true
       group.add(mesh)
-      return [{mesh,colors:dye&&palette(dye)}]
+      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops}]
     })
-    return {batches,phases,n:0}
+    return {batches,phases,styles,faces,expressions,n:0}
   })
-  const shade=contact()
-  shade.opacity=.55
-  const shadows=new T.InstancedMesh(new T.PlaneGeometry(1.14,1.45).rotateX(-Math.PI/2),shade,pedestrianLimit)
-  shadows.frustumCulled=false
-  group.add(shadows)
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
     cam.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     for(const level of levels)level.n=0
-    shadows.count=0
     effects.start()
+    cuts.start()
     for(const w of flow.people){
       sphere.center.set(w.x,w.y+.9,w.z)
       const distance=sphere.center.distanceTo(cam.position)
+      const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
+      if(inside&&distance>39)continue
       if(distance>15&&!frustum.intersectsSphere(sphere))continue
-      const level=levels[Number(distance>18)],id=level.n++
-      const breadth=w.scale*(.93+(w.seed%19)*.009)
-      mat.makeRotationY(w.heading).scale(axes.set(breadth,w.scale,w.scale)).setPosition(w.x,w.y+.046,w.z)
-      shadows.setMatrixAt(shadows.count++,mat)
-      // Only the decal needs clearance above the paving.
-      mat.setPosition(w.x,w.y,w.z)
-      const t=w.phase%cycle/cycle*frames
-      const rest=Math.fround(frames+w.rest*restFrames)
-      const r=rest>=frames+restFrames?frames:rest
-      level.phases.setXYZ(id,t,w.blend,r)
-      if(distance<38)effects.fit(mat,w.seed,t,w.blend,r)
-      for(const {mesh,colors} of level.batches){
-        mesh.setMatrixAt(id,mat)
-        if(colors)mesh.setColorAt(id,colors[(w.seed>>>3)%colors.length])
+      const distant=distance>18
+      const f=features(w.seed)
+      const breadth=w.scale*(.985+.077*f.frame+.042*((w.seed%19)/9-1))
+      if(climbing||inside)mat.copy(w.ride!.mount)
+      else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
+      mat.scale(axes.set(breadth,w.scale,w.scale))
+      const cycle=w.stride.length,offset=strides.indexOf(w.stride)*(frames+1)
+      let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
+      let r=restStart+w.rest*restFrames
+      if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
+      else if(w.starting)t=startRow+strides.indexOf(w.stride)*startFrames+(firstStepSample(w)-.25)*frames
+      else if(climbing)r=(w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
+      else if(w.seated){
+        const remaining=w.waiting!-riseDuration
+        if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames
+        else r=riseStart+Math.min(.99999,-remaining/riseDuration)*riseFrames
+      }else if(w.waiting||w.ride?.phase==='approach'){
+        // During an approach the walk slot is already in use. Keep the
+        // original waiting arm until locomotion takes over, then prepare
+        // the neutral entry posture before the first step onto the bus.
+        const choice=((w.jersey??0)+(w.ride?.stop??w.stop??0))%3
+        const pose=(choice===1?leftStart:choice===2?rightStart:restStart)+w.rest*restFrames
+        if(w.ride){
+          if(w.ride.t<.5)r=pose
+        }else{
+          t=pose
+          blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
+        }
+      }
+      const run=w.edge.crossing?.run(w.x,w.z)
+      if(run){
+        const {row,weight}=stairs.view(w,run)
+        // The same pair of atlas slots blends pavement into stairs.
+        // A stopped walker holds the last stair pose instead of dropping
+        // both shoes onto the same horizontal plane.
+        r=t;t=row;blend=weight
+      }
+      r=Math.fround(r)
+      const lead=w.lead??0
+      const yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
+      const lid=blink(w.seed,flow.seconds),sin=Math.sin(yaw),cos=Math.cos(yaw)
+      const original=!cuts.loaded.has(f.cut)
+      effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head)
+      if(!original)cuts.place(f.cut,distant,head,tint[(w.seed>>>3)%tint.length])
+      // Keep outfit, build and colour stable across waiting, boarding and LOD.
+      const style=(Math.imul(w.seed^(w.seed>>>13),1597334677)>>>0)%8,fit=((w.seed>>>11)%101)/50-1
+      const outfit=(distant?6:4)+(style>=3?1:0)
+      for(let pass=original?-1:0;pass<(distant?2:3);pass++){
+        const body=distant?1:pass===1?0:distance<3.1?3:2
+        const index=pass<0?(distant?9:8):pass===0?outfit:body
+        const level=levels[index],id=level.n++
+        // Original hair owns a separate batch. Reuse its length slot on
+        // the other meshes so the atlas doesn't cost another attribute.
+        level.faces.setXYZW(id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile)
+        level.expressions.setXYZW(id,lid,sin,cos,f.age)
+        level.styles.setXYZ(id,style,fit,f.frame)
+        level.phases.setXYZ(id,t,blend,r)
+        for(const {mesh,colors,jersey} of level.batches){
+          mesh.setMatrixAt(id,mat)
+          if(colors){
+            const index=jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%colors.length
+            mesh.setColorAt(id,colors[index])
+          }
+        }
       }
     }
     effects.finish()
-    shadows.visible=shadows.count>0
-    shadows.instanceMatrix.needsUpdate=true
-    for(const {batches,phases,n} of levels){
+    cuts.finish()
+    for(const {batches,phases,styles,faces,expressions,n} of levels){
+      faces.needsUpdate=expressions.needsUpdate=true
+      styles.needsUpdate=true
       phases.needsUpdate=true
       for(const {mesh} of batches){
         mesh.count=n

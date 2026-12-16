@@ -1,4 +1,5 @@
 {
-  "entry": ["qa/*.spec.ts","qa/*.mjs"],
+  "ignoreBinaries": ["ffmpeg"],
+  "entry": ["qa/*.spec.ts","qa/*.mjs","qa/stopGround.ts"],
   "project": ["src/**/*.ts","qa/**/*.ts","qa/**/*.mjs"]
 }

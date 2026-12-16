@@ -10,6 +10,7 @@ type Line=typeof lines[number]
 type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
+  entering?:number;onboard?:number
   door:number;remaining:number;outOfService:boolean
 }
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
@@ -99,7 +100,7 @@ export class BusNetwork {
     const s=c.service
     if(!s||s.outOfService)return Infinity
     if(s.atStop!==undefined){
-      s.remaining=Math.max(0,s.remaining-dt)
+      s.remaining=Math.max(s.entering===undefined?0:1.05,s.remaining-dt)
       s.door=Math.max(0,Math.min(1,s.door+(s.remaining>.9?dt:-dt)*1.65))
       if(s.remaining>0||s.door>0)return 0
       s.last=s.atStop;s.atStop=undefined

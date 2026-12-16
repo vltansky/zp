@@ -96,10 +96,24 @@ try{
         foot.frame(player,.04)
         ms+=performance.now()-now
         for(const w of foot.people){
-          if(traffic.obstacle(w.x,w.z,.31))overlap++
+          const ride=w.ride,host=ride&&ride.phase!=='approach'?ride.car:undefined
+          if(host&&host.service[ride.phase==='aboard'?'onboard':'entering']!==w.seed)overlap++
+          const layer=w.edge.crossing?.sample(w.x,w.z)
+          if(layer){
+            if(Math.abs(w.y-layer.y)>.01)buried++
+            if(foot.people.some(o=>o!==w&&Math.abs(w.y-o.y)<1.85&&Math.hypot(o.x-w.x,o.z-w.z)<.60))overlap++
+            if(layer.top&&(district.obstacle(w.x,w.z,.3)||traffic.obstacle(w.x,w.z,.31)))blocked++
+            continue
+          }
+          if(traffic.obstacle(w.x,w.z,.31,host))overlap++
           if(world.wall(w.x,w.z,.3)||world.wet(w.x,w.z)||district.obstacle(w.x,w.z,.3))blocked++
-          if(Math.abs(world.ground(w.x,w.z)-w.y)>.02)buried++
-          if(world.street(w.x,w.z,false,true).d<1.3)road++
+          if(host){
+            const e=ride.mount.elements
+            const h=(w.x-host.x)*e[4]+(w.y-world.ground(host.x,host.z)-.012)*e[5]+(w.z-host.z)*e[6]
+            const deck=host.service.coach?.692:.61
+            if(h<-.001||h>deck+.001||(ride.phase==='aboard'&&Math.abs(h-deck)>.001))buried++
+          }else if(Math.abs(world.ground(w.x,w.z)-w.y)>.02)buried++
+          if(!ride&&world.street(w.x,w.z,false,true).d<1.3)road++
         }
       }
       return {n,source,moving:foot.people.filter(w=>w.metres>8).length,blocked,road,overlap,buried,

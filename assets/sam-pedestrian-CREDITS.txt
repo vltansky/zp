@@ -6,3 +6,22 @@ Game adaptation: optimized textures, idle/brisk walk/run clips, and removal of t
 Clothing diffuse: MakeHuman system assets, male_casualsuit02 (CC0), with sweater recolored.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 Passers-by reuse the same rig and textures with reduced mesh detail, varied clothing colours, adjusted arm swing and optional caps and backpacks.
+
+Summer forearms adapted from MakeHuman hm08 base.obj, explicitly released under CC0 in September 2020.
+Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj
+Source SHA-256 8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c
+Game adaptation: wrist stitching to Sam, skin weight transfer and distance meshes in data/forearms.py.
+
+Hair cards bob02, ponytail01, short03, short04 from MakeHuman system assets, CC0.
+Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+Archive SHA-256 b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107
+Processed by data/haircuts.mjs using the hm08 proxy weights, Sam head fit, fringe and
+nape adjustments, MeshoptSimplifier reductions and 512 px WebP diffuse maps.
+
+Additional pedestrian face tiles from the same MakeHuman system assets archive, CC0.
+Young, young2, middleage and old Caucasian female and male skin diffuse maps.
+data/complexions.mjs packs only the hm08 face UV island into a WebP atlas.
+Characters are fictional and do not depict the people in the street references.

@@ -80,3 +80,42 @@ a{color:var(--accent)}
 #detail p{margin-bottom:7px}
 #detail a:hover{color:var(--ink)}
 @media(max-height:640px){#places[open]{grid-template-columns:1fr min(47%,315px);grid-template-rows:100%}#detail{padding:6px 12px}#list{min-height:80px}#creditRow{margin-bottom:5px}}
+
+#cityMenu{
+  --poster:url('../assets/april-menu.webp');
+  width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;
+  background:linear-gradient(90deg,#03101fee,#06142399 22%,transparent 45%),
+    var(--poster) center right/cover no-repeat,#071625;
+  color:#fff7df;
+}
+#cityMenu[open]{display:flex;align-items:center}
+.menuContent{width:min(23vw,38vh,360px);margin-left:6vw}
+.menuContent svg{display:block;width:100%;height:auto;stroke:none}
+.cityTitle{
+  margin:0 0 8vh;text-align:center;font:bold min(1.5vw,2.5vh,23px) Arial,sans-serif;
+  letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;text-shadow:0 2px 4px #000;
+}
+.choices{display:grid;gap:clamp(4px,1vh,12px)}
+.choices button{
+  isolation:isolate;position:relative;justify-content:flex-start;padding:0 12%;height:clamp(44px,7.6vh,76px);
+  text-transform:uppercase;font:900 clamp(21px,min(2.3vw,4vh),36px)/1 'Arial Black',Arial,sans-serif;
+  letter-spacing:-.025em;text-shadow:0 3px 3px #06101c;
+}
+.choices button::before{
+  content:"";position:absolute;inset:0;z-index:-1;background:#06101c95;
+  clip-path:polygon(3% 3%,100% 0,96% 95%,0 100%);
+}
+.choices button:is(:hover,:focus){background:transparent;outline:none}
+.choices button:focus,.choices button:first-child:disabled{
+  color:#081420;text-shadow:none;
+  &::before{background:#ffb13f}
+  &::after{content:"";position:absolute;right:10%;border:8px solid transparent;border-left:12px solid}
+}
+.choices button:disabled{cursor:progress}
+@media(max-aspect-ratio: 6/5){
+  #cityMenu{background:linear-gradient(0deg,#041020 23%,#041020ba 38%,transparent 60%),var(--poster) right top/auto max(78%,75vw) no-repeat,#041020}
+  #cityMenu[open]{align-items:flex-end}
+  .menuContent{width:min(58vw,31vh);margin:0 0 6vh 7vw}
+  .cityTitle{font-size:min(3.8vw,2vh);margin-bottom:4vh}
+  .choices button{height:clamp(44px,6.5vh,60px)}
+}

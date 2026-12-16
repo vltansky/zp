@@ -1,3 +1,5 @@
+import {paintSurfaces} from './hardscape.ts'
+import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
 import {isDrive,isRail,size,type World,type Cell} from './geography.ts'
@@ -61,7 +63,7 @@ blankWear.needsUpdate=true
 
 // The page's RGB mask is already used by surface blending and its alpha by
 // ambient light. This smaller map carries wheel wear, grit and finish tint.
-export function roadWear(w:World,cell:Cell,lod:number){
+export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof pavement>['walks']){
   if(lod===2)return
   if(!cell.roads.some(r=>!r.bridge&&!isRail(r)))return blankWear
   const canvas=document.createElement('canvas')
@@ -74,8 +76,10 @@ export function roadWear(w:World,cell:Cell,lod:number){
   // Carriageways own intersections with footpaths just as in the base mask.
   // A red sample over the blue ground channel identifies small grey
   // pavers. Vehicle ribbons overwrite it at crossings before rendering.
-  paintBands(g,pavement(w,cell).walks,true)
+  paintBands(g,stopWalks(w,cell),true)
+  paintBands(g,walks??pavement(w,cell).walks,true)
   for(const drive of [false,true]){
+    if(drive)paintSurfaces(g,cell,true)
     const roads=cell.roads.filter(r=>!r.bridge&&!isRail(r)&&isDrive(r)===drive&&!r.footway)
     for(const r of roads)draw(g,r,lod,true)
     for(const r of roads)draw(g,r,lod,false)

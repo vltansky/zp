@@ -91,11 +91,11 @@ function booth(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   for(let i=0;i<6;i++)block([.302*w,.49+i*.053,v+.089],.174*w,.019,.025,0x818984)
 }
 
-export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
+export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[],lamps:T.Vector3[]){
   for(const r of c.details){
     if(r.portal)arcade(batch,r,w.height,lod)
     else if(r.kind==='kiosk')booth(batch,r,w.height,lod)
-    else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod)
+    else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod,lamps)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
     else if(lod<2){
       const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)

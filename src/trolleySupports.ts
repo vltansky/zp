@@ -1,4 +1,5 @@
 import {distance,isDrive,nearest,type Edge,type World} from './geography.ts'
+import {underCanopy} from './platforms.ts'
 import type {WireSpan} from './trolley.ts'
 
 type Grip={i:number;t:number;along:number}
@@ -11,7 +12,8 @@ export function lampSite(w:World,x:number,z:number){
   // Test the cell under the mast, even when drawing a neighbouring wire.
   // Otherwise a path across a seam can leave one half of a span hanging.
   const source=w.near(x,z)
-  if(source.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[x,z])<3.25))return false
+  if(source.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[x,z])<(d.id==='stop/4126457164'?2.86:3.25)))return false
+  if(source.covers.some(d=>underCanopy(d,x,z)))return false
   if(source.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.32))return false
   if(w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<1))return false
   if(w.wall(x,z,.5)||Math.hypot(x-18,z+161)<8)return false
@@ -54,8 +56,14 @@ export function planSupports(w:World,edges:Edge[]){
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
     for(const span of edge.wires){
       const nx=dz*span.side,nz=-dx*span.side
-      for(let d=19+39*Math.ceil((start-19)/39)-start;d<len;d+=39){
-        for(const extra of [1.15,1.95,2.75,3.55]){
+      const stations:number[]=[]
+      for(let d=19+39*Math.ceil((start-19)/39)-start;d<len;d+=39)stations.push(d)
+      // Frame 190 puts a mast near the middle of the yellow shelter.
+      // Fit its chainage on the mapped road and reuse the actual wire grips.
+      const platform=r.id===162975639&&span.side===1?80.65-start:-1
+      if(platform>=0&&platform<len)stations.push(platform)
+      for(const d of stations){
+        for(const extra of d===platform?[.61]:[1.15,1.95,2.75,3.55]){
           const offset=r.w/2+extra
           const x=a[0]+dx*d-nx*offset,z=a[1]+dz*d-nz*offset
           if(!lampSite(w,x,z))continue

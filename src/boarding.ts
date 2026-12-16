@@ -1,0 +1,125 @@
+import {vehiclePose} from './vehiclePose.ts'
+import {MathUtils,Matrix4} from 'three'
+import type {Motorist} from './traffic.ts'
+import type {Person} from './footTraffic.ts'
+import type {World} from './geography.ts'
+import {doorOpenings,shuttleDoor} from './busDoors.ts'
+
+export type Ride={
+  mount:Matrix4;car:Motorist;phase:'approach'|'climb'|'aboard';t:number
+  startX:number;startZ:number;endX:number;endZ:number;seconds:number
+  blocked:number;retreating:boolean;stop:number;look?:number;waiting:number
+}
+const smooth=MathUtils.smoothstep
+export const entryTime=1.94
+const opening=(coach:boolean)=>coach?doorOpenings[0][0]:shuttleDoor+.04
+export const stance=(coach:boolean)=>coach?1.50:1.34
+export const floor=(coach:boolean)=>coach?.692:.61
+
+// Coordinates relative to the last planted stance outside the door.
+// The pelvis and both foot targets use the same travel as the world root.
+export function entryRoot(t:number,coach:boolean){
+  return {
+    forward:(stance(coach)-.08)*smooth(t,.115,.96),
+    up:.445*smooth(t,.259,.535)+(floor(coach)-.445)*smooth(t,.56,.86)
+  }
+}
+
+type Free=(x:number,z:number,w:Person)=>boolean
+export function invite(cars:readonly Motorist[],people:Person[],world:World,free:Free){
+  for(const car of cars){
+    const service=car.service
+    if(!service||service.atStop===undefined||service.onboard!==undefined||service.entering!==undefined||
+      service.door<.999||service.remaining<1.1||car.speed>.01)continue
+    const along=opening(service.coach),side=stance(service.coach)
+    const endX=car.x+car.u*along-car.v*side,endZ=car.z+car.v*along+car.u*side
+    let best=5,chosen:Person|undefined
+    for(const w of people){
+      if(w.stop!==service.atStop||w.seated||w.ride||!w.waiting||w.waiting<1)continue
+      // The shuttle has a lower headliner and a horizontal rail at the
+      // front of its vestibule. Only use it with adequate standing room.
+      if(!service.coach&&w.scale>.994)continue
+      const dx=endX-w.x,dz=endZ-w.z,d=Math.hypot(dx,dz)
+      // A queue may be a few bays down the pavement. Extend the walk
+      // along the kerb only, never the permitted span across traffic.
+      const across=dx*car.v-dz*car.u
+      if(d>=best||across<.08||across>3.85)continue
+      let valid=true,last=w.y
+      const steps=Math.ceil(d/.2)
+      for(let i=1;i<=steps;i++){
+        const x=w.x+dx*i/steps,z=w.z+dz*i/steps,h=world.ground(x,z)
+        if(Math.abs(h-last)>.15||!free(x,z,w)){valid=false;break}
+        last=h
+      }
+      if(valid){best=d;chosen=w}
+    }
+    if(!chosen)continue
+    service.entering=chosen.seed
+    chosen.ride={mount:new Matrix4(),car,phase:'approach',startX:chosen.x,startZ:chosen.z,endX,endZ,
+      blocked:0,retreating:false,stop:service.atStop,look:chosen.look,waiting:chosen.waiting!,
+      seconds:best/1.32+.39,t:0}
+    chosen.waiting=undefined;chosen.stop=undefined;chosen.look=undefined
+  }
+}
+
+function turn(w:Person,yaw:number,dt:number){
+  const a=yaw-w.heading
+  w.heading+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*11))
+}
+
+export function board(w:Person,world:World,dt:number,free:Free){
+  const ride=w.ride!,c=ride.car,s=c.service!
+  if(ride.phase==='approach'){
+    const dx=ride.endX-ride.startX,dz=ride.endZ-ride.startZ
+    const t=MathUtils.clamp(ride.t+(ride.retreating?-dt:dt)/ride.seconds,0,1)
+    const ramp=.19/ride.seconds
+    const fraction=(t<ramp?t*t/(2*ramp):t>1-ramp?1-ramp-(1-t)**2/(2*ramp):t-ramp/2)/(1-ramp)
+    const x=ride.startX+dx*fraction,z=ride.startZ+dz*fraction
+    if(!free(x,z,w)){
+      w.speed=0;w.blend=Math.max(0,w.blend-dt*5)
+      ride.blocked+=dt
+      // The walker is still outside the vehicle. Release the door even
+      // if another walker blocks the return to the original waiting spot.
+      if(!ride.retreating&&ride.blocked>=1.25){
+        ride.retreating=true;s.entering=undefined
+      }
+      return
+    }
+    ride.blocked=0
+    const d=Math.hypot(x-w.x,z-w.z)
+    w.x=x;w.z=z;w.y=world.ground(x,z)
+    w.metres+=d;w.phase+=d/w.scale
+    w.speed=d/dt;w.blend=Math.min(1,w.speed/1.06)
+    ride.t=t
+    if(ride.retreating){
+      turn(w,Math.atan2(-dx,-dz),dt)
+      if(!t){
+        w.ride=undefined;w.stop=ride.stop;w.look=ride.look;w.waiting=ride.waiting
+        w.speed=w.blend=0
+      }
+      return
+    }
+    turn(w,t>1-1.4*ramp?Math.atan2(c.v,-c.u):Math.atan2(dx,dz),dt)
+    if(t<1)return
+    ride.t=0;ride.phase='climb'
+    w.speed=w.blend=w.rest=0
+  }
+  if(ride.phase==='climb'){
+    ride.t=Math.min(1,ride.t+dt/entryTime)
+    // Ownership switches only once both feet are inside. The driver
+    // can then shut the door and the rider follows the vehicle transform.
+    if(ride.t===1){
+      ride.phase='aboard'
+      s.entering=undefined;s.onboard=w.seed
+    }
+  }
+  const {forward,up}=entryRoot(ride.t,s.coach)
+  const side=stance(s.coach)-forward,along=opening(s.coach)
+  const yaw=Math.PI-smooth(ride.t,.82,1)*1.25
+  const mount=ride.mount.makeRotationY(yaw).setPosition(along,up,side)
+  mount.premultiply(vehiclePose(chassis,world,c))
+  w.x=mount.elements[12];w.y=mount.elements[13];w.z=mount.elements[14]
+  w.heading=Math.atan2(mount.elements[8],mount.elements[10])
+}
+
+const chassis=new Matrix4()

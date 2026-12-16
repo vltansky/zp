@@ -1,3 +1,4 @@
+import type {Mouth} from './courtyardArch.ts'
 import {porticoDepth,shafts,steps} from './arcadePlan.ts'
 import {arch,curve} from './april.ts'
 import {pediment,storefront} from './facades.ts'
@@ -174,20 +175,24 @@ function portal(f:Face,x:number,y:number,grade:number,post:boolean){
   }
 }
 
-export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elevation,shops:Frontage[]){
+export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elevation,shops:Frontage[],gate?:Mouth){
   if(edge!==0&&edge!==1&&edge!==9)return false
   const w=f.length,front=edge===0,near=lod===0
   const at=(u:number)=>grade(f.x+f.u*u,f.z+f.v*u)
   const count=front?40:Math.round(w/3.59),step=w/count
   const base=y-.28
-  f.panel(w/2,base-2.5,w,3.16,.016,0x876968,f.batches.basement,2.6,.81)
+  const spans=gate?.spans??[[w/2,w]]
+  for(const [u,span] of spans)f.panel(u,base-2.5,span,3.16,.016,0x876968,f.batches.basement,2.6,.81)
   if(near)for(let x=.59;x<w;x+=1.11){
+    if(gate&&Math.abs(x-gate.x)<gate.half+.55)continue
     f.panel(x,base-2,.019,2.56,.027,0x473b3b)
     if(x%4>2.85)f.patina(x,base-.77,1.05,1.3,.033,2)
   }
   for(const [h,t,d,tint] of [[base+.59,.13,.21,ash],[y+10.82,.367,.28,rose],[y+11.15,.128,.38,ash],
     [top-.81,.45,.36,bronze],[top-.42,.143,.52,rose],[top-.28,.25,.65,ash]]){
-    f.box(w/2,h,w+.06,t,d,d+.1,tint)
+    if(gate&&h<gate.ceiling){
+      for(const [u,span] of spans)f.box(u,h,span,t,d,d+.1,tint)
+    }else f.box(w/2,h,w+.06,t,d,d+.1,tint)
   }
   if(near)for(let x=.36;x<w;x+=.64)f.box(x,top-.83,.22,.397,.486,.325,0xa77e60)
   if(front)portico(f,y-.38,top,lod,at(w/2))
@@ -201,6 +206,7 @@ export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elev
     if(arches)hall(f,x,base,step,i,lod)
     if(postal||front&&i===1)portal(f,x,base,at(x),postal)
     for(let j=0;j<5;j++){
+      if(gate&&Math.abs(u-gate.x)<gate.half+1.33&&base+1+j*3.68<gate.ceiling+.34)continue
       if(centre&&j!==2||arches&&j<2||j===0&&(postal||front&&i===1))continue
       if(front&&k===17&&j<2)continue
       if(!j&&shops.some(s=>Math.abs(u-s.center)<s.width/2+1.12))continue

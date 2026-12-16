@@ -37,9 +37,10 @@ function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,se
 
 export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],lod:number,
   tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void){
-  for(const {p,angle,kind,seed} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+  for(const {p,angle,kind,seed,canopy} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
     const [x,z]=p
     if(kind==='tree'){
+      if(canopy){tree(x,z,canopy[0],0,2.69,canopy[1]);continue}
       const h=6.1+seed%6*.48
       tree(x,z,h,seed%3===0?1:0,2.42,h*.62)
       if(lod===0){

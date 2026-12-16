@@ -9,7 +9,10 @@ await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const page=await browser.newPage({viewport:{width:1280,height:800}})
 const events=[],errors=[]
-const shot=async name=>page.screenshot({path:dir+name+'.png'})
+// Hold the bounded set of PNGs until Chrome releases its temporary
+// profile. Writing both at once can exhaust free space during a run.
+const shots=new Map()
+const shot=async name=>{shots.set(name,await page.screenshot())}
 const frames=async n=>page.waitForFunction(f=>sim.stats.frames>=f,await page.evaluate(n=>sim.stats.frames+n,n))
 const settle=async()=>{await frames(4);await page.waitForFunction(()=>sim.district.queue.length===0);await frames(3)}
 const log=(name,data)=>{events.push({name,...data});console.log(name,data)}
@@ -174,6 +177,7 @@ try{
   errors.push(e.message);process.exitCode=1
 } finally{
   console.log('Errors',errors)
-  await writeFile(dir+'play.json',JSON.stringify({sha256,events,errors},null,2))
   await browser.close()
+  await writeFile(dir+'play.json',JSON.stringify({sha256,events,errors},null,2))
+  for(const [name,bytes] of shots)await writeFile(dir+name+'.png',bytes)
 }

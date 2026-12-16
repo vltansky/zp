@@ -1,3 +1,4 @@
+import {doorOpenings} from './busDoors.ts'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -14,10 +15,6 @@ const eave = 2.53
 const halfLength = 3.36
 const sideZ = 1.15
 const wheelCenters = [-1.35, 2.17]
-// These apertures must stay clear of the arched wheel cutouts or the
-// triangulator fills the front wheel with a sheet of bodywork.
-export const doorOpenings = [[-2.90, .87], [3.025, .61]] as const
-
 function panel<P extends T.Path>(path: P, x: number, y: number, width: number, height: number, radius: number) {
   const left = x - width / 2, right = x + width / 2
   const low = y - height / 2, high = y + height / 2
@@ -178,8 +175,8 @@ export function busBody(near: boolean, panes?: T.BufferGeometry[]): T.BufferGeom
       glass.deleteAttribute('uv')
       panes.push(glass)
       if (slider) {
-        rectangle(map(.012), 0x515752, x, y + .137, w - .074, .018, .006)
-        rectangle(map(.012), 0x515752, x + w * .12, y + h * .324, .019, h * .335, .006)
+        rectangle(map(.012), 0x919790, x, y + .137, w - .074, .024, .006)
+        rectangle(map(.012), 0x7e8584, x + w * .12, y + h * .324, .019, h * .335, .006)
       }
       return
     }
@@ -214,7 +211,7 @@ export function busBody(near: boolean, panes?: T.BufferGeometry[]): T.BufferGeom
     const openings = right
       ? [[-1.78, 1.14], [-.48, 1.31], [.86, 1.31], [2.047, .925]]
       : [[-2.86, .84], [-1.67, 1.45], [-.10, 1.55], [1.49, 1.47], [2.82, .89]]
-    const sideOpenings: Opening[] = openings.map(([x, width]) => [x, 1.934, width, .924, .088])
+    const sideOpenings: Opening[] = openings.map(([x, width]) => [x, 1.94, width, .866, .092])
     const skin = sideSkin(right, near ? 22 : 10, clear ? sideOpenings : [])
     face(skin, (x, y) => [x, y, sideZ * sign], paint, !right)
     if (clear) face(skin, (x, y) => [x, y, (sideZ - .014) * sign], lining, right)
@@ -224,7 +221,7 @@ export function busBody(near: boolean, panes?: T.BufferGeometry[]): T.BufferGeom
     }
     for (const [start, end] of right ? [[-2.435, -1.85], [-.85, 1.67]] : [[-3.33, -1.85], [-.85, 1.67], [2.67, 3.33]]) {
       const x = (start + end) / 2, width = end - start
-      rectangle(map(.006), 0x948023, x * sign, .626, width, .021, .008)
+      rectangle(map(.006), 0x493c22, x * sign, .763, width, .033, .008)
     }
     if (!right) rectangle(map(.012), 0x444034, 2.49 * sign, 1.282, .105, .049, .009)
     if (near) {

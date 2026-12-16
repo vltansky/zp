@@ -7,6 +7,8 @@ const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.m
 // Manual placements stay in city.json when the independent survey is replaced.
 export function cityPayload(){
   const city=read('city')
+  // Append the supplementary survey without replacing hand-edited city geometry.
+  city.areas.push(...read('hardscape'))
   city.details=read('details')
   city.trees=read('trees')
   city.signals=read('signals')

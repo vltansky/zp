@@ -1,3 +1,4 @@
+import {vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contact} from './contact.ts'
@@ -11,7 +12,7 @@ const ivory=0xb8b5af
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
 const vans=[0xe7e6de,0x1f4a9b,0xc5c6c0,0xe2ae29,0xf0eee6].map(n=>new T.Color(n))
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
-const transform=new T.Matrix4(),pose=new T.Matrix4(),angles=new T.Euler()
+const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
 // Geometry and textures belong to the loaded player's GLB. The two close
 // traffic slots must own only their paint and wheel pivots, so parked
@@ -81,7 +82,6 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders)
   }
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass)
-  const height=(x:number,z:number)=>w.ground(x,z)
   const turn=new T.Matrix4(),shift=new T.Matrix4()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
@@ -98,14 +98,11 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders)
     const rangeSq=(c:typeof near[number])=>(c.x-camera.position.x)**2+(c.z-camera.position.z)**2
     near.sort((a,b)=>rangeSq(a)-rangeSq(b))
     for(const car of traffic.cars){
-      const {x,z,u,v}=car
+      const {x,z}=car
       const dx=x-camera.position.x,dz=z-camera.position.z,range=Math.hypot(dx,dz)
       // Keep off-camera shadow casters within the local shadow volume.
       if(range>55&&dx*direction.x+dz*direction.z<range*cosine)continue
-      const y=height(x,z)
-      const pitch=Math.atan2(height(x+u*1.4,z+v*1.4)-height(x-u*1.4,z-v*1.4),2.8)
-      const roll=Math.atan2(height(x+v*.85,z-u*.85)-height(x-v*.85,z+u*.85),1.7)
-      pose.makeRotationFromEuler(angles.set(roll,-Math.atan2(v,u),pitch,'YZX')).setPosition(x,y+.012,z)
+      vehiclePose(pose,w,car)
       if(car.service){
         drawBus(car,pose,range,night,view)
         const {coach}=car.service

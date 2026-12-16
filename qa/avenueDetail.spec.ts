@@ -27,7 +27,7 @@ test('four avenue stops keep the seat back solid and the boarding side free',()=
 
 test('avenue props have a single owner, clear of the boarding strip and traffic',()=>{
   const features=[...pages.values()].flat()
-  assert.equal(features.filter(f=>f.kind==='tree').length,35)
+  assert.equal(features.filter(f=>f.kind==='tree').length,37)
   assert.equal(features.filter(f=>f.kind==='table').length,18)
   for(const [owner,list] of pages)for(const {p,kind} of list){
     assert.equal(owner,key(Math.floor(p[0]/size),Math.floor(p[1]/size)))
@@ -72,5 +72,19 @@ test('the photographed ad placements stay on the street wall at 133',()=>{
   for(const {p:[x,z]} of media){
     assert.ok(x>=2327&&x<=2455)
     assert.ok(Math.abs((x-2453.84)*.617-(z-1481.3)*.787)<1.1)
+  }
+})
+
+test('the 190 portico trees and median railing leave the avenue clear',()=>{
+  const a=w.steel!
+  const trees=[...pages.values()].flat().filter(f=>f.kind==='tree'&&distance(f.p,[a.x,a.z])<20)
+  assert.equal(trees.length,2)
+  const rails=[...w.cells.values()].flatMap(c=>c.details.filter(r=>r.id==='190/rail'))
+  assert.ok(rails.length)
+  for(const {p:[from,to]} of rails)for(let i=0;i<=12;i++){
+    const x=from[0]+(to[0]-from[0])*i/12,z=from[1]+(to[1]-from[1])*i/12
+    const {d,edge}=w.street(x,z,false,true)
+    assert.ok(edge&&d>edge.r.w/2+1)
+    assert.ok(w.wall(x,z,.12))
   }
 })

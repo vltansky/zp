@@ -1,3 +1,7 @@
+import {shelter} from './shelter.ts'
+import {paintStopSign,stopSign} from './stopSign.ts'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {concreteMaps} from './tramStreet.ts'
 import {arcade} from './arcades.ts'
 import {platform} from './platforms.ts'
 import * as T from 'three'
@@ -7,50 +11,19 @@ import {stopFixtures} from './stopFixtures.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
-const roof=new T.BoxGeometry()
-const trimMetal=new T.MeshStandardMaterial({roughness:.72,metalness:.18})
-function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number){
-  const {block,rod,ground,shadow}=detailFrame(batch,r.p[0],r.angle??0,height)
-  const [x,z]=r.p[0]
-  const variant=Math.abs(Math.round(x*23+z*79))%3
-  const offWhite=[0xd6d2bd,0xbabdb8,0xe6ddc6][variant],blue=[0x28546b,0x3b6275,0x345965][variant]
-  if(lod>1)block([0,2.57,0],4.3,.14,1.78,offWhite)
-  else{
-    // Segment the curved sheet across its depth. The longitudinal ribs
-    // follow the same profile and remain flush with the canopy.
-    const at=(i:number)=>[.08+1.69*Math.sin(i*.12),1.035+1.69*Math.cos(i*.12)]
-    for(let i=-5;i<5;i++){
-      const [v,y]=at(i),[v2,y2]=at(i+1)
-      const [x,z]=frame(r)(0,(v+v2)/2)
-      const q=new T.Quaternion().setFromEuler(new T.Euler((i+.5)*.12,-(r.angle??0),0,'YXZ'))
-      batch.stamp(roof,trimMetal,x,height(...r.p[0])+(y+y2)/2,z,4.42,.063,.21,q,offWhite)
-      for(const u of [-2.18,-.74,.74,2.18]){
-        const [px,pz]=frame(r)(u,(v+v2)/2)
-        batch.stamp(roof,trimMetal,px,height(...r.p[0])+(y+y2)/2,pz,.054,.085,.215,q,blue)
-      }
-    }
-    block([0,2.4,1.025],4.46,.13,.065,blue)
-    block([0,2.4,-.87],4.46,.13,.065,blue)
-    for(const u of [-1.93,1.93]){
-      block([u,2.377,0],.08,.085,1.82,blue)
-      const base=ground(u,-.59)
-      block([u,base+.05,-.59],.27,.17,.27,0x9a948a)
-      block([u,base+.23,-.59],.14,.32,.14,blue)
-      rod([u,1.95,-.59],[u,2.38,.18],.052,blue)
-      shadow(u,-.59,.81)
-      if(!lod){
-        for(const h of [.31,1.94,2.26])block([u,h,-.529],.046,.046,.021,0x979184)
-      }
-    }
-  }
-  for(const u of [-1.93,1.93]){
-    const base=ground(u,-.59)
-    block([u,1.225+base/2,-.59],.115,2.67-base,.115,blue)
-  }
-  if(lod>1)return
-  for(let i=0;i<3;i++)block([0,2.07+i*.16,-.61],3.9,.13,.076,0x668484)
-}
 
+const course=new RoundedBoxGeometry(1,1,1,1,.036)
+const granite=new T.MeshStandardMaterial({...concreteMaps,roughness:.92,normalScale:new T.Vector2(.41,.41)})
+// The source slab is brown. Keep its aggregate and relief but use the
+// pale cement finish of the four blocks rather than the tram bed tint.
+granite.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec3 scan=texture2D(map,vMapUv).rgb;
+    diffuseColor.rgb*=vec3(.48,.48,.49)+.79*dot(scan,vec3(.30,.55,.15));
+  `)
+}
+const coords=course.getAttribute('uv')
+for(let i=0;i<coords.count;i++)coords.setXY(i,.42+coords.getX(i)*.084,.23+coords.getY(i)*.076)
 function seat(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const {block,shadow,ground}=detailFrame(batch,r.p[0],r.angle??0,height)
   const wood=[0x76523a,0x88573c,0x79533a,0x7b5138]
@@ -61,7 +34,7 @@ function seat(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     block([u,.69,-.68],.064,.62,.069,0x414346)
     block([u,base+.025,-.39],.21,.066,.48,0x454440)
     if(lod===0){
-      for(let j=0;j<3;j++)block([u,.69+j*.136,-.588],.026,.026,.009,0x938875)
+      for(let j=0;j<3;j++)for(const dx of [-.022,.022])block([u+dx,.69+j*.136,-.588],.018,.018,.009,0x938875)
       shadow(u,-.39,.42,.85)
     }
   }
@@ -76,31 +49,19 @@ const up=new T.Vector3(0,1,0)
 
 // Sign faces are shared between directions and visits. The cache is bounded
 // by the distinct stop names in the bundled map, independent of tile churn.
-function face(label:string,trolley=false){
-  const key=label|| (trolley?'#trolley':'#bus')
+function face(label:string,sign?:ReturnType<typeof stopSign>){
+  const key=sign?JSON.stringify(sign):label
   const existing=faces.get(key)
   if(existing)return existing
   const canvas=document.createElement('canvas')
   canvas.width=label?512:192;canvas.height=label?80:256
   const g=canvas.getContext('2d')!
-  g.fillStyle='#f4f2e8';g.fillRect(0,0,canvas.width,canvas.height)
-  g.fillStyle=label?'#154365':'#164c91'
-  g.fillRect(4,4,canvas.width-8,canvas.height-8)
-  if(label){
+  if(sign)paintStopSign(g,sign)
+  else{
+    g.fillStyle='#f4f2e8';g.fillRect(0,0,canvas.width,canvas.height)
+    g.fillStyle='#154365';g.fillRect(4,4,canvas.width-8,canvas.height-8)
     g.fillStyle='#f2f0e5';g.textAlign='center';g.textBaseline='middle'
     g.font='bold 43px Arial';g.fillText(label,256,42,476)
-  }else{
-    g.fillStyle='#f3f0e8';g.fillRect(16,16,160,153)
-    g.fillStyle='#18212a';g.beginPath();g.roundRect(34,74,124,54,7);g.fill()
-    for(const u of [58,132]){
-      g.beginPath();g.arc(u,129,11,0,Math.PI*2);g.fill()
-    }
-    if(trolley)for(const u of [103,122]){
-      g.strokeStyle='#18212a';g.lineWidth=5
-      g.beginPath();g.moveTo(u,75);g.lineTo(u-54,45);g.stroke()
-    }
-    g.fillStyle='#f3f0e8'
-    for(let i=0;i<5;i++)g.fillRect(39+23*i,80,20,22)
   }
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const m=new T.MeshStandardMaterial({map,roughness:.51})
@@ -108,11 +69,11 @@ function face(label:string,trolley=false){
   return m
 }
 
-export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number){
+export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamps:T.Vector3[]){
   const registry=r.kind==='shelter'
   const special=r.stop?.shelter&&platform(r.id)
   if(special)arcade(batch,r,height,lod)
-  else if(registry||r.stop?.shelter)shelter(batch,r,height,lod)
+  else if(registry||r.stop?.shelter)shelter(batch,r,height,lod,lamps)
   if(lod>1)return
   if(registry||r.stop?.bench)seat(batch,r,height,lod)
   if(registry)return
@@ -127,6 +88,16 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   }
   for(const {kind,u,v} of stopFixtures(r)){
     const dy=ground(u,v)
+    if(kind==='stone'){
+      // Keep a dark joint between the two courses. The cap catches sun
+      // even when the lower half falls inside the kerb's contact shadow.
+      const [x,z]=at(u,v)
+      const turn=new T.Quaternion().setFromAxisAngle(up,-(r.angle??0)+.026*Math.sin(u*7))
+      batch.stamp(course,granite,x,y+dy+.063,z,.241,.211,.241,turn,0xbababa)
+      batch.stamp(course,granite,x,y+dy+.261,z,.24,.184,.24,turn,u>0?0xd5d2cc:0xcac7bf)
+      shadow(u,v,.92)
+      continue
+    }
     if(kind==='bin'){
       block([u,dy+.35,v],.4,.58,.4,0x2b686a,0,round)
       for(const h of [.102,.481])block([u,dy+h,v],.408,.024,.408,0x275554,0,round)
@@ -139,11 +110,26 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     block([u,dy+1.68,v],.072,3.46,.072,0x767b77,0,round)
     block([u,dy+.22,v],.135,.48,.135,0x434b4c,0,round)
     for(const offset of [2.81,3.35])block([u+.03,dy+offset,v+.023],.091,.059,.112,0x595d5e,.77)
-    panel(u+.06,dy+3.08,v+.061,.63,.84,.77,face('',r.stop?.trolleybus))
-    if(r.name&&!special){
-      if(!r.stop?.shelter)block([u,dy+2.19,v+.021],.16,.071,.067,0x424645)
-      if(r.stop?.shelter)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
-      else panel(u,dy+2.19,v+.064,1.58,.25,0,face(r.name))
+    panel(u+.06,dy+3.08,v+.061,.63,.84,.77,face('',stopSign(r)))
+    if(!lod&&r.stop?.board==='timetable'){
+      // The mapped case is present, but no departure times are known.
+      block([u,dy+1.57,v+.082],.379,.51,.049,0x485d64,.77)
+      const plate=(h:number,w:number,b:number,tint:number,depth:number)=>{
+        block([u+depth*Math.sin(.77),dy+h,v+.082+depth*Math.cos(.77)],w,b,.005,tint,.77)
+      }
+      plate(1.57,.349,.48,0xe4e0c9,.027)
+      plate(1.766,.32,.053,0x295270,.032)
+      for(let i=0;i<10;i++)plate(1.708-i*.037,.314,.006,0x8d8980,.032)
+    }
+    // Standalone poles carry the name inside the blue field. Keep the
+    // separate long fascia on canopies and the reviewed arcade lettering.
+    if(r.name&&!special&&r.stop?.shelter)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
+    if(!lod){
+      for(const h of [2.81,3.35]){
+        block([u+.036,dy+h,v+.037],.5,.042,.021,0x858982,.77)
+        block([u,dy+h,v],.096,.047,.097,0x525959,0,round)
+      }
+      block([u,dy+.027,v],.217,.076,.217,0x828077,0,round)
     }
     shadow(u,v,.54)
   }

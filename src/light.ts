@@ -1,4 +1,5 @@
-import {streetTime} from './lampGlow.ts'
+import {sunCascade} from './sunCascade.ts'
+import {streetTime,lampPower} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
@@ -10,6 +11,7 @@ import {clamp} from './geography.ts'
 const baseHaze=[.0051,.00337,.00255]
 export class Atmosphere {
   sky=new T.TextureLoader().load(sky)
+  private cascade:ReturnType<typeof sunCascade>
   sun=new T.DirectionalLight()
   ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)
   scene:T.Scene
@@ -17,6 +19,12 @@ export class Atmosphere {
   hour=8.5
   weather='Clear'
   quality=1
+  reduced=false
+  reduce(value:boolean){
+    if(value===this.reduced)return
+    this.reduced=value
+    this.set()
+  }
   dir=new T.Vector3()
   light=1
   private shadowRevision=-1
@@ -29,6 +37,7 @@ export class Atmosphere {
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
     scene.background=this.sky;scene.environment=this.sky
     scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
+    this.cascade=sunCascade(scene)
     const shadow=this.sun.shadow
     shadow.autoUpdate=false
     shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
@@ -45,7 +54,7 @@ export class Atmosphere {
   }
   set(){
     const {scene,sun,hour,weather,quality}=this
-    const shadowSize=quality===2&&this.maxShadowMapSize>=4096?4096:2048
+    const shadowSize=this.reduced?1024:quality===2&&this.maxShadowMapSize>=4096?4096:2048
     const shadowExtent=shadowSize===4096?88:49
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose()
@@ -69,6 +78,7 @@ export class Atmosphere {
     sun.intensity=(cloud?.63:2.68)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
+    this.cascade.set(sun,shadowSize===4096)
     this.ambient.intensity=(.42+day*(cloud?2.11:1.36))*(wet?.78:1)
     this.ambient.color.set(cloud?0xc5d3e4:0xd6e4ff)
     scene.environmentIntensity=.05+day*(wet?.34:.28)
@@ -80,7 +90,7 @@ export class Atmosphere {
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }
-  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false){
+  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))
     }
@@ -94,7 +104,7 @@ export class Atmosphere {
     if(this.light<1)lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
     for(let i=0;i<this.lights.length;i++){
       const lamp=this.lights[i]
-      lamp.intensity=lamps[i]?(1-this.light)*88:0
+      lamp.intensity=lamps[i]?(1-this.light)*lampPower(lamps[i]):0
       if(lamp.intensity)lamp.position.copy(lamps[i])
     }
     time.value=t
@@ -108,6 +118,7 @@ export class Atmosphere {
     this.shadowRevision=actorVisible?-1:streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
+    this.cascade.frame(p,this.dir,streamRevision,settled)
     if(this.drops.visible){
       this.drops.position.set(p.x,p.y-8,p.z)
       const attr=this.drops.geometry.attributes.position

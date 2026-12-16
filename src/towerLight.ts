@@ -7,7 +7,7 @@ import {batches,type Batches} from './masonry.ts'
 // reloads and LOD swaps, leaving glass on its independent occupancy schedule.
 const variants=new WeakMap<T.MeshStandardMaterial,Map<Tower['number'],T.MeshStandardMaterial>>()
 
-function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
+export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
   const pair=variants.get(source)??new Map<Tower['number'],T.MeshStandardMaterial>()
   if(pair.has(t.number))return pair.get(t.number)!
   const material=source.clone()
@@ -63,5 +63,6 @@ export function towerStone(group:T.Group,b:Batches,t:Tower,y:number,cast:boolean
   for(const m of walls.children){
     if(m instanceof T.Mesh&&m.material instanceof T.MeshStandardMaterial)m.material=illuminated(m.material,t,y)
   }
+  if(typeof document==='undefined')walls.userData.tower={t,y}
   group.add(walls)
 }

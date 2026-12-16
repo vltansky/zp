@@ -38,6 +38,31 @@ function chainLink(){
 }
 const mesh=chainLink()
 
+// A single cutout replaces 72 tiny rods per span. The posts and horizontal
+// rails stay three-dimensional at oblique angles and at lower detail.
+let scrollMaterial:T.MeshStandardMaterial|undefined
+function scrolls(){
+  if(scrollMaterial)return scrollMaterial
+  const c=document.createElement('canvas')
+  c.width=512;c.height=192
+  const g=c.getContext('2d')!
+  g.lineWidth=4;g.strokeStyle='#45504a'
+  for(let i=1;i<5;i++){
+    const x=i*c.width/5
+    g.moveTo(x,19);g.lineTo(x,164)
+    for(const s of [-1,1]){
+      g.moveTo(x,137)
+      g.bezierCurveTo(x,91,x+41*s,91,x+41*s,64)
+      g.bezierCurveTo(x+41*s,38,x+8*s,36,x+8*s,59)
+      g.bezierCurveTo(x+8*s,76,x+26*s,72,x+26*s,62)
+    }
+  }
+  g.stroke()
+  const map=new T.CanvasTexture(c)
+  map.colorSpace=T.SRGBColorSpace
+  return scrollMaterial=new T.MeshStandardMaterial({map,alphaTest:.24,side:T.DoubleSide,metalness:.26,roughness:.75})
+}
+
 export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   if(lod>1)return
   const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
@@ -76,6 +101,10 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     for(const dh of [Math.min(style.railing?.52:.28,h*.29),h-.09])
       batch.rod(ax,y+dh,az,bx,end+dh,bz,style.wood?.065:.046,iron)
     if(lod)continue
+    if(r.id==='190/rail'){
+      batch.stamp(panel,scrolls(),cx,base+h*.5,cz,span,h,1,q,0xffffff)
+      continue
+    }
     if(style.mesh){
       const slope=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(end-y,span))
       batch.stamp(panel,mesh,cx,base+h*.5,cz,Math.hypot(span,end-y),h-.16,1,q.clone().multiply(slope),0xc6ccc3)

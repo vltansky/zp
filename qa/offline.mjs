@@ -31,6 +31,13 @@ try{
   await page.goto(file.href)
   assert.equal(page.url(),file.href)
   await page.locator('#loading').waitFor({state:'detached'})
+  assert.equal(await text('#playCity'),'PLAY')
+  await tap('#citySettings')
+  await tap('#settings .close')
+  await tap('#cityMap')
+  await tap('#places .close')
+  await tap('#playCity')
+  await page.locator('#cityMenu').waitFor({state:'hidden'})
   Object.assign(result,await page.evaluate(()=>({
     offline:!navigator.onLine,coarsePointer:matchMedia('(pointer:coarse)').matches,
     controls:Array.from(document.querySelectorAll('#touch button')).filter(b=>{

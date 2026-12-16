@@ -1,0 +1,74 @@
+import routes from '../data/busLines.json' with {type:'json'}
+import type {MapDetail} from './mapDetail.ts'
+
+// OSM membership is per boarding point. Even identically named platforms
+// on the opposite side of the avenue can serve different lines.
+const buses=new Map<string,Set<string>>()
+for(const route of routes)for(const id of route.stops){
+  const key='stop/'+id
+  if(!buses.has(key))buses.set(key,new Set())
+  buses.get(key)!.add(route.ref)
+}
+export function stopSign(r:MapDetail){
+  const refs=Array.from(buses.get(r.id)??[]).sort((a,b)=>Number(a)-Number(b))
+  return {name:r.name?.trim()??'',trolley:!!r.stop?.trolleybus,buses:refs}
+}
+
+function rows(name:string){
+  if(!name)return []
+  if(name.length<=15||!name.includes(' '))return [name]
+  let best=0
+  for(let i=1;i<name.length;i++)if(name[i]===' '&&Math.abs(i-name.length/2)<Math.abs(best-name.length/2))best=i
+  return [name.slice(0,best),name.slice(best+1)]
+}
+
+// Draw directly into the existing 192 x 256 sign. The lower field follows
+// the period layout without inventing intervals, service times or operators.
+export function paintStopSign(g:CanvasRenderingContext2D,sign:ReturnType<typeof stopSign>){
+  const white='#f2f0e4',ink='#181e24'
+  const blue=g.createLinearGradient(0,0,42,256)
+  blue.addColorStop(0,'#20508c')
+  blue.addColorStop(.76,'#144789')
+  blue.addColorStop(1,'#133f79')
+  g.fillStyle=white;g.fillRect(0,0,192,256)
+  g.fillStyle=blue
+  g.beginPath();g.roundRect(4,4,184,248,7);g.fill()
+  g.fillStyle=white;g.fillRect(14,14,164,148)
+  g.fillStyle=ink
+  const y=sign.trolley?70:57
+  g.beginPath();g.roundRect(31,y,130,55,7);g.fill()
+  for(const u of [55,136]){
+    g.beginPath();g.arc(u,y+56,11,0,Math.PI*2);g.fill()
+  }
+  if(sign.trolley)for(const u of [103,124]){
+    g.strokeStyle=ink;g.lineWidth=4.5
+    g.beginPath();g.moveTo(u,y+1);g.lineTo(u-57,39);g.stroke()
+  }
+  g.fillStyle=white
+  for(let i=0;i<5;i++)g.fillRect(36+24.5*i,y+6,21,22)
+  g.fillRect(32,y+42,4,6)
+  g.fillRect(157,y+41,4,5)
+
+  const lines=rows(sign.name)
+  g.textAlign='center';g.textBaseline='middle'
+  const namesEnd=sign.buses.length?212:248
+  const lineHeight=lines.length===1?24:19
+  g.font='bold '+lineHeight+'px Arial'
+  for(const [i,line] of lines.entries()){
+    g.fillText(line,96,(164+namesEnd)*.5+(i-(lines.length-1)*.5)*lineHeight,166)
+  }
+  if(sign.buses.length){
+    // A trolley pictogram is not evidence for a trolley route number.
+    // Label the bus row independently on shared platforms.
+    const y=lines.length?227:204
+    g.fillRect(13,y-15,166,30)
+    g.fillStyle=ink
+    g.font='bold 24px Arial'
+    g.fillText('А  '+sign.buses.join(' · '),96,y+1,155)
+  }
+  for(const y of [10,246]){
+    g.fillStyle='#20304a';g.beginPath();g.arc(96,y+1,3.4,0,2*Math.PI);g.fill()
+    g.fillStyle='#b6b3a7';g.beginPath();g.arc(96,y,2.7,0,2*Math.PI);g.fill()
+    g.fillStyle='#f9f9ee';g.fillRect(94,y-2,3,1)
+  }
+}

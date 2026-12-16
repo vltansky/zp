@@ -38,16 +38,35 @@ try{
     const report=await page.evaluate(id=>{
       const {traffic,player,foot,stats,renderer}=sim
       const rank=traffic.cars.filter(c=>c.service?.atStop===id)
-      const waiting=foot.people.filter(person=>person.waiting).length
+      const passengers=foot.people.filter(person=>person.stop===id)
+      const waiting=passengers.length
+      const seated=passengers.filter(person=>person.seated)
+      const starts=new Map(seated.map(w=>[w,[w.x,w.z]]))
+      const aboard=new Set()
+      let slide=0,overlap=0
       const boarding=rank.every(c=>c.service.door===1&&c.speed===0)
       let openMoving=0
-      for(let i=0;i<450;i++){
+      for(let i=0;i<850;i++){
         traffic.frame(player,.04)
         foot.frame(player,.04)
         for(const c of traffic.cars)if(c.service?.door>0&&c.speed>0)openMoving++
+        for(const w of passengers){
+          if(!foot.people.includes(w))continue
+          const ride=w.ride,host=ride&&ride.phase!=='approach'?ride.car:undefined
+          if(host){
+            if(!rank.includes(host)||host.service[ride.phase==='aboard'?'onboard':'entering']!==w.seed)overlap++
+            if(ride.phase==='aboard')aboard.add(w.seed)
+            else if(host.speed||host.service.door<.99)openMoving++
+          }
+          if(traffic.obstacle(w.x,w.z,.31,host)||sim.world.wall(w.x,w.z,.3)||sim.district.obstacle(w.x,w.z,.3))overlap++
+          if(w.seated){
+            const [x,z]=starts.get(w)
+            slide=Math.max(slide,Math.hypot(w.x-x,w.z-z))
+          }
+        }
       }
       renderer.shadowMap.needsUpdate=true
-      return {waiting,boarding,openMoving,metres:rank.map(c=>c.metres),frame:stats.frames}
+      return {waiting,boarding,aboard:aboard.size,openMoving,slide,overlap,bench:seated.map(w=>w.metres),metres:rank.map(c=>c.metres),frame:stats.frames}
     },id)
     results.push({name,...report})
     await settle(report.frame)
@@ -55,7 +74,12 @@ try{
     console.log(name,report.metres.map(Math.round),report.waiting)
     assert.equal(report.metres.length,count,name+' missing vehicle')
     assert.ok(report.boarding&&report.metres.every(d=>d>4),name+' failed to depart')
+    assert.ok(report.aboard>=1,name+' no boarding')
     assert.equal(report.openMoving,0)
+    assert.ok(report.waiting>=2&&report.bench.length===1,name+' missing waiting passengers')
+    assert.equal(report.slide,0)
+    assert.equal(report.overlap,0)
+    assert.ok(report.bench[0]>1,name+' bench exit blocked')
   }
   assert.deepEqual(errors,[])
   await writeFile(out+'/report.json',JSON.stringify(results,null,2))

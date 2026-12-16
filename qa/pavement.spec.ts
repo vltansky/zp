@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,type Edge} from '../src/geography.ts'
+import {World,nearest,type Edge} from '../src/geography.ts'
 import {crossingCut,pavement,onPaving,curbSides,stripAt,walkWidth} from '../src/pavement.ts'
 import type {City,Road} from '../src/types.ts'
 
@@ -64,4 +64,13 @@ test('the two Sobornyi carriageways leave a median instead of two inferred footw
   assert.deepEqual(curbSides(e,p,cell.edges),[false,false])
   assert.deepEqual(curbSides({...e,r:{...e.r,sidewalk:'left'}},p,cell.edges),[true,false])
   assert.deepEqual(curbSides(e,p,[e]),[true,true])
+})
+
+test('a mapped sidewalk retains its walking width outside the estimated vehicle lanes',()=>{
+  const e=w.near(6627.79,2468.29).edges.find(e=>e.r.id===1011547032)!
+  const {gap,width,side,left,right}=stripAt(w,e,nearest(6627.79,2468.29,e.a,e.b))
+  assert.equal(side,-1)
+  assert.ok(gap<0&&gap>-.52)
+  assert.ok(right+gap>=width-.001)
+  assert.ok(left<=width/2)
 })

@@ -1,3 +1,7 @@
+import {board} from './passagePanels.ts'
+import {entrance} from './subwayInterior.ts'
+import {roofSkin} from './passageFinish.ts'
+import {round} from './detailPlay.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -36,8 +40,8 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const lemon=spec?.style==='lemon',steel=spec?.style==='steel'
   const bays=spec?.bays??1,length=portal?.length??bays*bayWidth
   const depth=portal?.depth??2.16,rise=portal?.depth?depth*.172:lemon?.24:.36
-  const eave=portal?2.51:2.39,frameColor=steel?0x405761:lemon?0x80632f:0xa69875
-  const paint=portal?0xe4c252:steel?0x405761:lemon?0xe1b343:0xddd4ae
+  const eave=portal?2.51:2.39,frameColor=portal?0x605c54:steel?0x405761:lemon?0x80632f:0xa69875
+  const paint=portal?0xc9bba6:steel?0x405761:lemon?0xe1b343:0xddd4ae
   const post=portal?Array.from({length:Math.round(length/2.7)+1},(_,i)=>i*(length-.3)/Math.round(length/2.7)-length/2+.15):supports(r)
   const label=(u:number,y:number,v:number,w:number,h:number,line:string,dir:number,paper:string,ink:string)=>{
     block([u,y,v],w+.028,h+.032,.071,frameColor)
@@ -54,9 +58,10 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const q=new T.Quaternion().setFromEuler(new T.Euler(-Math.atan2(dh,dv),-angle,0,'YXZ'))
     const stamp=(u:number,w:number,h:number,tint:number)=>{
       const [x,z]=at(u,v)
-      batch.stamp(sheet,metal,x,level+y,z,w,h,Math.hypot(dv,dh)+.014,q,tint)
+      batch.stamp(sheet,portal&&w===length?roofSkin:metal,x,level+y,z,w,h,Math.hypot(dv,dh)+.014,q,tint)
     }
     stamp(0,length,.057,lemon?0xe5be59:steel?0xb9bab2:0xd9d3bb)
+    if(portal&&lod<2)for(const dir of [-1,1])stamp(dir*length*.49,.081,.101,frameColor)
     if(lod<2)for(const u of post)stamp(u,.063,.103,frameColor)
   }
   for(const dir of [1,-1]){
@@ -67,23 +72,27 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const v=portal?depth/2-.13:-.87
     for(const z of portal?[v,-v]:[v]){
       const y=ground(u,z)
-      block([u,(y+eave)/2-.04,z],.11,eave-y+.16,.11,paint)
+      if(portal){
+        block([u,1.6,z],.201,1.73,.201,paint,0,round)
+        block([u,2.25,z],.225,.14,.225,0xb3b1a6,0,round)
+      }else block([u,(y+eave)/2-.04,z],.11,eave-y+.16,.11,paint)
       if(lod<2){
-        block([u,y+.125,z],.18,.34,.18,frameColor)
+        if(!portal)block([u,y+.125,z],.18,.34,.18,frameColor)
         if(!portal)rod([u,1.85,z],[u,eave,.32],.066,frameColor)
         shadow(u,z,.86)
       }
     }
     block([u,eave,0],.075,.09,depth,frameColor)
   }
+  if(portal)entrance(batch,r,height,lod)
   if(lod>1)return
-  shadow(0,0,length*1.27,depth*1.52)
+  if(!portal)shadow(0,0,length*1.27,depth*1.52)
   if(!portal){
-    const count=bays>2?2:1
+    const baburka=r.id==='stop/4126457164',count=bays>2?2:1
     for(let j=0;j<count;j++){
-      const u=count===1?0:(j-.5)*length*.52
-      const line=r.id==='stop/4126457164'?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':(r.name??'').toUpperCase()
-      label(u,2.668,depth/2+.067,3.47,.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
+      const u=count===1?0:(j-.5)*length*(baburka?.74:.52)
+      const line=baburka?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':(r.name??'').toUpperCase()
+      label(u,baburka?2.806:2.668,depth/2+.067,baburka?3.79:3.47,baburka?.62:.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
       for(const off of [-1.12,1.12])block([u+off,2.56,depth/2],.046,.4,.045,frameColor)
     }
     for(let i=0;i<bays;i++){
@@ -93,29 +102,29 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     }
     return
   }
-  // Exterior only. Stair cavities remain reserved until the terrain can
-  // be cut. Dark lower faces and handrails mark the descending flights.
-  const stall=length*.46
+  if(length<20)return
+  // Only the long, double-ended canopies carry shops above a landing.
+  // The two shorter stairs must remain open all the way down.
+  const stall=8.3
+  // Leave head clearance where the stair passes below the shop.
+  block([0,.97,0],stall,2.76,depth-.48,0x5a5046)
   for(const dir of [-1,1]){
-    const v=dir*(depth/2-.14)
-    block([0,.36,v],length,.99,.28,0x60554a)
-    block([0,.879,v],length,.082,.33,0xada398)
-    block([0,.976,v],length,.052,.049,frameColor)
-    for(const u of post)block([u,.944,v],.039,.146,.039,frameColor)
-    block([0,1.53,v],stall,1.78,.2,0x46423c)
-    const face=v+dir*.116
-    for(let i=0;i<6;i++){
-      const u=(i-2.5)*stall/6
-      block([u,1.48,face],stall/6-.074,1.28,.041,i%2?0x415154:0x313e45)
-      block([u,1.53,face+dir*.029],stall/6-.132,.09,.018,0xc2af87)
-      if(!lod)for(let j=0;j<3;j++)block([u+(j-1)*stall/22,1.31,face+dir*.031],stall/28,.28,.02,[0x966346,0xbbac86,0x99604c][(i+j)%3])
+    const face=dir*(depth/2-.085)
+    block([0,1.13,face],stall,2.45,.25,0x3c302a)
+    for(let i=0;i<3;i++){
+      const u=(i-1)*stall/3
+      board(batch,at(u,face+dir*.145),level+1.19,angle+(dir<0?Math.PI:0),stall/3-.11,1.42,i===0?'notices':i===1?'kiosk':'films')
+      block([u,.451,face+dir*.16],stall/3-.035,.079,.16,0x969184)
+      block([u,1.917,face+dir*.16],stall/3-.035,.055,.1,0x827660)
     }
-    label(0,2.269,face+dir*.074,Math.min(stall,4.46),.46,'ПІДЗЕМНИЙ ПЕРЕХІД',dir,'#174776','#edeade')
-    for(const sign of [1,-1]){
-      const u=sign*length*.48
-      rod([u,.86,v-dir*.31],[sign*length*.33,.015,v-dir*.31],.053,0x9c9888)
-    }
+    const end=dir*stall/2
+    for(let j=-5;j<=5;j++)block([end,1.06,j*(depth-.86)/11],.072,2.56,(depth-.92)/11,0xa18d71)
+    const rotation=angle-dir*Math.PI/2
+    board(batch,at(end+dir*.052,0),level+1.14,rotation,depth-.93,1.48,dir>0?'films':'sale')
+    for(const y of [.332,1.95])block([end+dir*.06,y,0],.115,.11,depth-.55,0x685948)
+    block([end,-.291,0],.095,.18,depth-.59,0xd3cabb)
+    label(-stall/3,2.2,face+dir*.18,2.49,.32,'ОГОЛОШЕННЯ',dir,'#624436','#eadfcb')
+    label(0,2.2,face+dir*.18,2.49,.32,'ПРЕСА',dir,'#174776','#edeade')
+    label(stall/3,2.2,face+dir*.18,2.49,.32,'АФІША',dir,'#784037','#f6eddb')
   }
-  block([0,.04,0],length,.105,depth-.34,0x363530)
-  block([0,1.14,0],stall-.12,2.32,depth-.56,0x413e36)
 }

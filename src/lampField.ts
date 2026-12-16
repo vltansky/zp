@@ -1,4 +1,5 @@
 import {isDrive,size,type Edge,type Cell,type World} from './geography.ts'
+import {alleyBeds,alleyLight} from './hardscape.ts'
 import {damName} from './damba.ts'
 import {lampSite} from './trolleySupports.ts'
 import {roadsideLights} from './tramSupports.ts'
@@ -17,6 +18,13 @@ export function indexBulbs(w:World,edges:Edge[]){
         cell.bulbs.push(bulb)
       }
     }
+  }
+  for(const a of w.city.areas){
+    const beds=alleyBeds(a)
+    beds.forEach((bed,i)=>{
+      const p=alleyLight(bed,i,beds.length/2)
+      if(p)add(...p,0,0)
+    })
   }
   for(const e of edges){
     const {a,b,len,r}=e

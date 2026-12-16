@@ -11,7 +11,10 @@ const unit=new T.BoxGeometry()
 // The downward face sits against the rail bed or deck. Remove it once
 // from the shared geometry, retaining end caps at curves and switches.
 unit.setIndex(Array.from(unit.index!.array).filter(i=>unit.attributes.normal.getY(i)>-.5))
-const slab=new T.MeshStandardMaterial({map:texture(concrete),normalMap:texture(mortar,false),roughness:.88})
+// Share the concrete scan with the passenger island. Only the bed uses
+// planar world coordinates. Upright blocks need UVs on their sides too.
+export const concreteMaps={map:texture(concrete),normalMap:texture(mortar,false)}
+const slab=new T.MeshStandardMaterial({...concreteMaps,roughness:.88})
 const gravel=new T.MeshStandardMaterial({map:texture(soil),roughness:.98})
 // World UVs keep the scanned surface continuous across slabs, curves
 // and independently streamed pages. Use the same scale for its normals.

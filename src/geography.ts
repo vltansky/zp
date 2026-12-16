@@ -1,3 +1,4 @@
+import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
@@ -69,6 +70,7 @@ export class World {
   city:City
   signals?:SignalNetwork
   doors:DoorPlan
+  readonly steel?:CourtArch
   approaches:ReturnType<typeof entrances>
   constructor(city:City) {
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
@@ -78,6 +80,10 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     city={...city,buildings:resolvedOutlines(city.buildings),roads:courtRoads(city)}
     this.city=city
+    // Doors, parking and movement must all see the same through routes.
+    indexCourtArches(city)
+    const steel=city.buildings.find(b=>b.id===steelId)
+    if(steel)this.steel=courtArches.get(steel)
     this.approaches=entrances(city.buildings,this.height)
     const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>{
       const [l,t,r,b]=bounds(ps)
@@ -92,8 +98,10 @@ export class World {
         visit(d.p,c=>{c.covers.push(d);c.solids.push(d)},22)
         return
       }
+      // A waiting position can be 6 m off centre and the exit up to
+      // 10 m longer. Include the footway and its texture gutter.
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
-        visit(d.p,c=>c.covers.push(d),9)
+        visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
       if(['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
@@ -152,6 +160,12 @@ export class World {
     // Reserve stop footprints after the road and crossing indices are complete.
     // Existing surveyed structures retain priority over inferred placements.
     if(city.buildings.some(b=>b.id===428980449))for(const rail of railings)indexDetail(rail)
+    if(this.steel){
+      const {x,z,u,v}=this.steel
+      // Limit this period railing to the stretch visible in the street photo.
+      const p:Point[]=[-15,15].map(t=>[x+t*u-24.85*v,z+t*v+24.85*u])
+      for(const r of spans({id:'190/rail',kind:'fence',fenceType:'railing',height:.94,p}))indexDetail(r)
+    }
     for(const r of passages)indexDetail(r)
     const stops=city.items.filter(n=>n.type==='bus_stop')
     for(const node of stops){
@@ -196,6 +210,7 @@ export class World {
     y=parkGround(x,z,y,this.height)
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)
+    if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
     for(const a of this.approaches)y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.
@@ -225,7 +240,7 @@ export class World {
     const c=this.near(x,z)
     return c.water.some(hit=>hit(x,z))&&!c.edges.some(e=>e.r.bridge&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
   }
-  wall(x:number,z:number,radius:number) {
+  wall(x:number,z:number,radius:number,cameraY?:number) {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
     if(planterBlocked(x,z,radius))return true
@@ -234,6 +249,11 @@ export class World {
     for(const car of cell.parked)if(carBlocked(car,x,z,radius))return true
     for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
     for(const w of cell.walls){
+      const arch=courtArches.get(w)
+      if(arch){
+        if(arch.grand&&steelBlocked(arch,x,z,radius))return true
+        if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
+      }
       if(inside(x,z,w.p))return true
       for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){
         const a=w.p[i],b=w.p[j]

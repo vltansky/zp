@@ -1,3 +1,6 @@
+import platformViews from './platformViews.json' with {type:'json'}
+import surveyViews from './archSurveyViews.json' with {type:'json'}
+import archViews from './archViews.json' with {type:'json'}
 import avenueViews from './sobornyiViews.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -46,8 +49,13 @@ try {
       await page.keyboard.press('Escape')
     }
   }
-  for(const v of avenueViews){
-    const url=new URL('/zp/?qa='+v.id+'#sobornyi-'+v.id,base)
+  // Smoke-test each street entrance here. The full reverse and night
+  // camera sweep runs separately against the standalone build.
+  const links=[...platformViews.filter(v=>v.id==='stometrivka'||v.id==='market-return'||v.id==='metal-190'||v.id==='metal-blocks'||v.id.startsWith('stairs-')||v.id.endsWith('-walk')).map(v=>({v,hash:'stop-'+v.id})),
+    ...avenueViews.map(v=>({v,hash:'sobornyi-'+v.id})),
+    ...[...archViews,...surveyViews].filter(v=>v.id.startsWith('avenue')||v.id==='petishkin190'||v.id.endsWith('High')).map(v=>({v,hash:'arch-'+v.id}))]
+  for(const {v,hash} of links){
+    const url=new URL('/zp/?qa='+v.id+'#'+hash,base)
     await page.goto(url.href,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.sim?.stats.frames>6&&!window.sim.district.queue.length)
     const state=await page.evaluate(()=>{

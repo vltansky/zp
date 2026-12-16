@@ -86,8 +86,17 @@ export function stripAt(w:World,e:Edge,p:Point){
   const frontage=side?facade(w,p,-side*nx,-side*nz,avenue?(e.r.id===163458171?8.4:6.8):4.15):0
   const width=walkWidth(e.r,avenue)
   const toward=gap<width/2+1?Math.max(width/2,gap+.1):width/2
-  const away=Math.max(width/2,frontage+.19)
-  return {width,avenue,frontage,side,gap,left:side>0?away:toward,right:side<0?away:toward}
+  // A mapped sidewalk can fall just inside an estimated carriageway.
+  // Recover the walking width on the land side before asphalt overpaints
+  // the overlap. Preserve surveyed widths and the authored avenue strips.
+  const inset=ribbonInset(e,avenue,side,gap,width)
+  const away=Math.max(width/2+inset,frontage+.19)
+  return {width,avenue,frontage,side,gap,inset,left:side>0?away:toward,right:side<0?away:toward}
+}
+
+function ribbonInset(e:Edge,avenue:boolean,side:number,gap:number,width:number){
+  if(!side||avenue||e.r.widthTagged||e.r.footway!=='sidewalk'||e.r.bridge)return 0
+  return Math.max(0,width/2-gap)
 }
 
 export interface Band {
@@ -98,6 +107,11 @@ type Plan={walks:Band[];margins:Band[];verges:Verge[]}
 const cache=new WeakMap<Cell,Plan>()
 const segments=new WeakMap<Edge,Plan>()
 const footMargins=new WeakMap<Edge,Band[]>()
+const recovered=new WeakMap<Edge,Band[]>()
+export function displacedWalks(w:World,e:Edge){
+  segmentPlan(w,e,false)
+  return recovered.get(e)??[]
+}
 export function sidewalkBands(w:World,e:Edge){
   if(!isDrive(e.r)||e.r.w<=4||e.r.type==='service'||e.r.bridge||closeRoads.has(e.r.id)||looseRoad(e.r))return []
   segmentPlan(w,e,true)
@@ -125,6 +139,8 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
   const n=Math.ceil(len/(drive?4:2.45)),step=len/n
   const margin=r.w>7?2.5:1.625
   let lastLeft:Band|undefined,lastRight:Band|undefined
+  const usable:Band[]=[]
+  let last:Band|undefined
   function extend(start:number,side:number,prev?:Band){
     const offset=side*(r.w+margin)*.5
     const end=at(start+step,offset)
@@ -140,7 +156,15 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
       lastLeft=left?extend(d,-1,lastLeft):undefined
       lastRight=right?extend(d,1,lastRight):undefined
     }else{
-      const {left,right,avenue,gap,side,frontage}=stripAt(w,e,p)
+      const {left,right,avenue,gap,side,frontage,width,inset}=stripAt(w,e,p)
+      // Only add a parallel route where the centreline itself fails the
+      // traffic clearance. Keep intersections on the surveyed graph.
+      if(inset&&gap<.58){
+        const shift=-side*(inset-.24)
+        const a=at(d,shift),b=at(d+step,shift)
+        if(last&&distance(last.b,a)<.1)last.b=b
+        else{last={a,b,width,ink:pavementInk(r)};usable.push(last)}
+      }else last=undefined
       // Unspecialised footways already have a narrow stroke. Only bridge
       // the gap to a mapped retail frontage beside a parallel street.
       if(!r.footway&&!frontage)continue
@@ -157,6 +181,7 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
   // Foot traffic follows the two narrow strips even when a single wide
   // stroke paints both. A merged path would put people in moving traffic.
   if(drive)footMargins.set(e,result.margins)
+  else if(usable.length)recovered.set(e,usable)
   // Preserve the continuous original shoulder around bends without any
   // mapped side constraints. Avoid two offset strokes with gaps at corners.
   if(drive&&lastLeft&&lastRight&&result.margins.length===2&&

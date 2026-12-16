@@ -9,6 +9,8 @@ function apron(x:number,z:number,endX:number,endZ:number,depth:number){
   return [(x+endX-depth*Math.sin(a))/2,(z+endZ+depth*Math.cos(a))/2,Math.hypot(endX-x,endZ-z),depth,a]
 }
 export const avenuePaving=[
+  // Estimated paved strip opposite the Baburka stop. Its extent beyond frame 190 is unknown.
+  [-501.31,-831.66,18,6.2,-.88583],
   apron(2543.51,1560.23,2465.6,1496.02,6.5),
   apron(2453.84,1481.3,2327.98,1382.66,6.5),
   apron(2498.51,1450.65,2584.98,1523.46,6.5),

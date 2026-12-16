@@ -1,118 +1,90 @@
-import {isDrive,isRail,random,nearest,type World} from './geography.ts'
-import {footPaths,publicPath,type FootEdge} from './footPaths.ts'
+import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
+import {crossingStarts} from './crossingStarts.ts'
+import {board,invite,type Ride} from './boarding.ts'
+import {boardingPoint,doors,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
+import type {Motorist} from './traffic.ts'
+import {strides} from './stride.ts'
+import {clearFootway} from './stopWalks.ts'
+import {random,type World} from './geography.ts'
+import {footPaths,sample,heading,advance,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Player} from './motion.ts'
 
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number}
 type Blocked=(x:number,z:number,r:number)=>boolean
-type Step={edge:FootEdge;sign:number;at:number}
-type Person=Step & {
+export type Person=Step & {
+  pivot?:Pivot
+  starting?:boolean
+  ride?:Ride
   seed:number;x:number;z:number;y:number;heading:number;speed:number
-  waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
+  stride:typeof strides[number]
+  jersey?:number;lead?:number
+  seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
 }
 export const pedestrianLimit=18
-function sample({edge:e,at}:Step):Point{
-  return [e.a[0]+(e.b[0]-e.a[0])*at/e.len,e.a[1]+(e.b[1]-e.a[1])*at/e.len]
-}
-const heading=({edge:e,sign}:Step)=>Math.atan2((e.b[0]-e.a[0])*sign,(e.b[1]-e.a[1])*sign)
-function nearPlayer(p:Observer,x:number,z:number){
+function nearPlayer(p:Observer,x:number,z:number,y?:number){
+  if(y===undefined?p.belowStreet:p.y!==undefined&&Math.abs(y-p.y)>1.85)return false
   const dx=x-p.x,dz=z-p.z
-  if(!p.drive)return dx*dx+dz*dz<.96
+  if(!p.drive)return dx*dx+dz*dz<(y===undefined ? .96 : .75**2)
   const t=Math.max(-1.45,Math.min(1.45,dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)))
   return (dx-t*Math.sin(p.yaw))**2+(dz+t*Math.cos(p.yaw))**2<2.6
 }
-function chooseNext(world:World,w:Step){
-  const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
-  let best=-.5,found:Step|undefined
-  // Only shared OSM vertices connect two segments. A line crossing
-  // another in projection may lie beyond a fence or on a different level.
-  for(const edge of e.chain??world.near(...p).edges){
-    if(edge===e||!publicPath(edge.r))continue
-    const sign=edge.a[0]===p[0]&&edge.a[1]===p[1]?1:edge.b[0]===p[0]&&edge.b[1]===p[1]?-1:0
-    if(!sign)continue
-    const step={edge,sign,at:sign===1?0:edge.len}
-    const score=Math.cos(heading(step)-angle)+(edge.r===e.r?.3:0)
-    if(score>best){best=score;found=step}
-  }
-  return found
-}
-function advance(world:World,w:Person,metres:number):Step|undefined{
-  let next:Step={edge:w.edge,sign:w.sign,at:w.at}
-  while(metres>0){
-    const left=next.sign===1?next.edge.len-next.at:next.at
-    if(left>=metres){
-      next.at+=metres*next.sign
-      break
-    }
-    const onward=chooseNext(world,next)
-    if(!onward)return
-    next=onward
-    metres-=left
-  }
-  return next
-}
-
 export class FootTraffic{
+  seconds=0
   people:Person[]=[]
   private world:World
   private blocked:Blocked
-  private platforms:{x:number;z:number;angle:number;id:number}[]=[]
+  private platforms=new Map<number,BoardingPoint>()
+  private cars:()=>readonly Motorist[]
+  private crossings:ReturnType<typeof crossingStarts>
   private last:Point=[0,0]
-  constructor(world:World,blocked:Blocked=()=>false){
+  constructor(world:World,blocked:Blocked=()=>false,cars:()=>readonly Motorist[]=()=>[]){
+    this.cars=cars
+    this.crossings=crossingStarts(world)
     this.world=world;this.blocked=blocked
     for(const c of world.cells.values())for(const s of c.details){
       if(s.kind!=='bus_stop'||s.angle===undefined)continue
-      const [x,z]=s.p[0]
-      this.platforms.push({x,z,angle:s.angle,id:Number(s.id.slice(5))})
+      const stop=boardingPoint(world,s)
+      this.platforms.set(stop.id,stop)
     }
   }
   reset(p:Observer){
+    this.seconds=0
+    for(const w of this.people)if(w.ride?.phase==='approach'||w.ride?.phase==='climb')w.ride.car.service!.entering=undefined
     this.people=[]
     this.populate(p,7)
   }
-  private clear(x:number,z:number,who?:Person){
-    if(this.people.some(w=>w!==who&&(x-w.x)**2+(z-w.z)**2<.83**2))return false
-    const world=this.world
-    if(this.blocked(x,z,.35)||world.wall(x,z,.35)||world.wet(x,z))return false
-    for(const e of world.near(x,z).edges){
-      if(!isDrive(e.r)&&!isRail(e.r)||e.r.bridge)continue
-      const [a,b]=nearest(x,z,e.a,e.b)
-      if((x-a)**2+(z-b)**2<(e.r.w*.5+.58)**2)return false
-    }
-    return true
+  private clear(x:number,z:number,who?:Person,edge=who?.edge){
+    const step=edge?.crossing?.sample(x,z)
+    const floor=step?.y
+    if(this.people.some(w=>w!==who&&(x-w.x)**2+(z-w.z)**2<.83**2&&
+      (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85)))return false
+    // The mapped entrance occupies a solid surface footprint. Its
+    // walkable lip, like Player.free, still checks props outside the roof.
+    if(step)return !step.top||!this.blocked(x,z,.35)
+    return !this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
   }
   private populate(p:Observer,min:number){
     this.last=[p.x,p.z]
-    const starts:{step:Step;seed:number;d:number;x:number;z:number;face?:number}[]=[]
+    const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint}[]=[]
     const radius=118
     const paths=footPaths(this.world,this.last,radius)
-    // Project waiting spots onto walkable paths so people can leave by
-    // the same continuous route. Never place a figure on a stop pole.
-    for(const stop of this.platforms){
-      if(Math.hypot(stop.x-p.x,stop.z-p.z)>radius)continue
-      const {angle,id}=stop,u=Math.cos(angle),v=Math.sin(angle)
-      for(const [i,along] of [-3.1,1.7].entries()){
-        const seed=(id^Math.imul(i+1,0x85ebca6b))>>>0
-        if(i&&seed%3===0)continue
-        const a=stop.x+u*along,b=stop.z+v*along
-        let best=6,step:Step|undefined
-        for(const edge of paths){
-          if(edge.total<9)continue
-          const [x,z]=nearest(a,b,edge.a,edge.b)
-          const gap=Math.hypot(x-a,z-b)
-          if(gap>=best||Math.hypot(stop.x-x,stop.z-z)<1.1||!this.clear(x,z))continue
-          best=gap
-          step={edge,at:Math.hypot(x-edge.a[0],z-edge.a[1]),sign:seed%2?1:-1}
-        }
-        if(!step)continue
-        const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
-        if(d>=min&&d<=radius)starts.push({step,x,z,d,seed,face:-angle+(random(seed)()-.5)*.95})
+    for(const {step,seed} of this.crossings){
+      const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
+      if(d>=min&&d<=radius)starts.push({step,seed,x,z,d})
+    }
+    for(const stop of this.platforms.values()){
+      const [x,z]=stop.detail.p[0]
+      if(Math.hypot(x-p.x,z-p.z)>radius)continue
+      for(const slot of waitingPlaces(this.world,stop,paths,this.cars(),(x,z)=>this.clear(x,z))){
+        const d=Math.hypot(slot.x-p.x,slot.z-p.z)
+        if(d>=min&&d<=radius)starts.push({...slot,d})
       }
     }
     for(const edge of paths){
       if(edge.total<9)continue
       const r=edge.r
-      const spacing=edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
+      const spacing=edge.source==='promenade'?32:edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
         r.type==='path'?110:r.type==='pedestrian'?21:r.footway==='sidewalk'?31:53
       const phase=random(r.id)()*spacing
       // Seed by distance along the entire way. Additional OSM vertices
@@ -126,78 +98,149 @@ export class FootTraffic{
         if(d>=min&&d<=radius)starts.push({step,seed,d,x,z})
       }
     }
-    starts.sort((a,b)=>a.d-b.d||a.seed-b.seed)
-    for(const {step,seed,x,z,face} of starts){
+    // Preserve subway demand. Give passengers the departure distance
+    // plus one person's clearance before nearby walkers fill that space.
+    // This changes order only, never the cap or collision constraints.
+    const rank=(s:typeof starts[number])=>s.step.edge.crossing ? s.d*.23 : s.stop ? s.d-3.4 : s.d
+    starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
+    for(const {step,seed,x,z,face,stop,look,seated,jersey} of starts){
       if(this.people.length>=pedestrianLimit)break
-      if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<(face===undefined?4.5:1.75)**2)||!this.clear(x,z))continue
+      if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<(face===undefined?4.5:1.18)**2)||!this.clear(x,z,undefined,step.edge))continue
       const rnd=random(seed^9517)
-      const w:Person={...step,seed,x,z,y:this.world.ground(x,z),heading:heading(step),
-        speed:0,phase:rnd(),rest:random(seed^3781)(),metres:0,pause:0,scale:.91+rnd()*.148,blend:1,cruise:1.03+rnd()*.54}
+      // Select once from steady pace. Re-selecting while braking or
+      // pivoting jumps to a different foot position mid-cycle.
+      const phase=rnd(),height=.91+rnd()*.148,cruise=1.03+rnd()*.54,scale=seated||step.edge.crossing?1:height
+      const stride=strides[cruise/scale<1.2?2:cruise/scale<1.47?1:0]
+      const w:Person={...step,seed,x,z,y:step.edge.crossing?.sample(x,z)?.y??this.world.ground(x,z),heading:heading(step),
+        speed:0,phase,rest:random(seed^3781)(),metres:0,pause:0,scale,blend:1,cruise,stride}
       // Reject slivers of footway trapped between parked cars or railings.
       for(let n=0;n<2;n++){
         const ahead=advance(this.world,w,2.5)
-        if(ahead&&this.clear(...sample(ahead))){
+        if(ahead&&this.clear(...sample(ahead),undefined,ahead.edge)){
           w.heading=face??heading(w)
           if(face===undefined)w.speed=w.cruise
-          else {w.waiting=7+rnd()*11;w.blend=0}
+          else {
+            w.jersey=jersey
+            w.stop=stop!.id;w.look=look;w.seated=seated
+            w.waiting=seated?16+rnd()*9:7+rnd()*11
+            w.blend=0
+          }
           this.people.push(w)
           break
         }
+        if(w.edge.access)break
         w.sign*=-1
       }
     }
   }
-  obstacle(x:number,z:number,r:number){
-    return this.people.some(w=>(w.x-x)**2+(w.z-z)**2<(r+.31)**2)
+  obstacle(x:number,z:number,r:number,y?:number){
+    return this.people.some(w=>w.ride?.phase!=='aboard'&&(w.x-x)**2+(w.z-z)**2<(r+.31)**2&&
+      (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))
   }
   frame(p:Observer,dt:number){
+    if(dt<=0)return
+    this.seconds+=dt
+    const cars=this.cars()
+    // A boarded actor lives with the same vehicle until it streams out.
+    // Never reinsert that actor at the old platform as the camera moves.
+    if(this.people.some(w=>w.ride&&!cars.includes(w.ride.car))){
+      this.people=this.people.filter(w=>!w.ride||cars.includes(w.ride.car))
+    }
     // Refill at the edge of the walking area. Let people behind the
     // player retire sooner so a long drive cannot empty the next block.
     if(Math.hypot(p.x-this.last[0],p.z-this.last[1])>15){
       this.people=this.people.filter(w=>{
+        if(w.ride)return true
         const dx=w.x-p.x,dz=w.z-p.z
         const behind=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<-42
         return Math.hypot(dx,dz)<(behind?85:128)
       })
       this.populate(p,72)
     }
+    const free=(x:number,z:number,w:Person)=>!nearPlayer(p,x,z)&&!this.blocked(x,z,.31)&&
+      !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&
+      !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
+    invite(cars,this.people,this.world,free)
     for(const w of this.people){
       // The walk is driven by distance. Advance weight shifts separately
       // in simulation time so pausing and reference shots remain exact.
       if(w.blend<1)w.rest=(w.rest+dt/(5.7+(w.seed%24)*.112))%1
+      // Let the shoulders catch up with the head. Ease back to neutral
+      // before mounting a vehicle instead of snapping to the boarding pose.
+      if(w.lead)w.lead*=Math.exp(-dt*8)
+      if(w.ride){board(w,this.world,dt,free);continue}
       if(w.waiting!==undefined){
         w.waiting-=dt
-        if(w.waiting>0)continue
-        w.waiting=undefined
+        if(w.waiting>0){
+          if(w.seated)continue
+          const stop=this.platforms.get(w.stop!)!
+          const target=faceService(stop,w.x,w.z,doors(stop,this.cars()),w.look!)
+          const diff=target-w.heading
+          const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
+          w.lead=(w.lead??0)+Math.max(-.46,Math.min(.46,angle*.71))*(1-Math.exp(-dt*8))
+          w.heading+=angle*(1-Math.exp(-dt*2.5))
+          continue
+        }
+        if(w.seated){w.seated=false;w.rest=0}
+        w.waiting=undefined;w.stop=undefined;w.look=undefined
       }
       const a=heading(w)-w.heading
       const angle=Math.atan2(Math.sin(a),Math.cos(a))
+      if(pivotStep(w,angle,dt))continue
       const turn=Math.sign(angle)*Math.min(Math.abs(angle)*(1-Math.exp(-dt*8)),dt*3.4)
+      if(w.pause<=0&&Math.abs(angle)>.025){
+        w.lead=(w.lead??0)+Math.max(-.41,Math.min(.41,angle*.57))*(1-Math.exp(-dt*8))
+      }
       w.heading+=turn
       if(w.pause>0){
         w.pause-=dt
-        if(w.pause<=0)w.sign*=-1
+        if(w.pause<=0&&!w.edge.crossing)w.sign*=-1
       }else if(Math.cos(a)<=.76){
         // Pivot with short steps, without adding distance to the path.
         w.speed=0
+        w.starting=false
         w.phase+=Math.abs(turn)*.24
         w.blend=Math.min(.45,w.blend+dt*3)
         continue
       }else{
-        const speed=Math.min(w.cruise,w.speed+dt*2.1)
+        const crossing=w.edge.crossing
+        const run=crossing?.run(w.x,w.z)
+        const pace=run?run.f.tread*(1.6+w.cruise*.44):w.cruise
+        const speed=Math.min(pace,w.speed+dt*2.1)
         const step=advance(this.world,w,speed*dt)
         const [x,z]=step?sample(step):[w.x,w.z]
-        if(step&&!nearPlayer(p,x,z)&&this.clear(x,z,w)){
-          const y=this.world.ground(x,z)
+        const level=crossing?.sample(x,z)
+        if(step&&!nearPlayer(p,x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
+          const y=level?.y??this.world.ground(x,z)
           if(Math.abs(y-w.y)<.19){
+            // The right ankle rests 3 cm behind the origin. Match that
+            // point before advancing the next walking cycle, even after
+            // a long pause that interrupted the previous swing.
+            if(!w.blend&&!crossing){
+              w.phase=firstStepPhase(w.stride.length)*w.stride.length
+              w.starting=true
+            }
             Object.assign(w,step,{x,y,z,speed})
             w.metres+=speed*dt
             w.phase+=speed*dt/w.scale
+            if(w.starting&&(w.phase>=.75*w.stride.length||crossing))w.starting=false
             w.blend=Math.min(1,w.blend+dt*4)
             continue
           }
         }
-        w.pause=1.2+(w.seed%32)*.08
+        // Give a waiting passenger ahead time to leave the queue. A
+        // normal obstacle pause reverses direction, sending both back
+        // through the shelter instead of following each other out.
+        const queue=w.edge.access&&w.sign===1&&step&&this.people.some(o=>{
+          if(o===w||!o.edge.access||o.sign!==1||Math.abs(o.y-w.y)>=1.85||
+            (o.x-x)**2+(o.z-z)**2>=.83**2)return false
+          // Project onto the same bisector for both walkers. Only the
+          // one behind can yield, even when two approaches converge.
+          const a=heading(w),b=heading(o)
+          return Math.cos(b-a)>.5&&
+            (o.x-w.x)*(Math.sin(a)+Math.sin(b))+(o.z-w.z)*(Math.cos(a)+Math.cos(b))>0
+        })
+        if(!queue)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
       }
       w.speed=0
       w.blend=Math.max(0,w.blend-dt*4)

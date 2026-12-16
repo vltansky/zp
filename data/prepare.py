@@ -171,8 +171,12 @@ def bench_tags(node):
 
 def stop_tags(node):
     # A missing tag is unknown. Keep explicit False values through serialization.
-    features = {k: node.tags[k] == "yes" for k in ("shelter", "bench", "bin", "trolleybus")
+    features = {k: node.tags[k] == "yes" for k in ("shelter", "bench", "bin", "trolleybus", "lit")
                 if node.tags.get(k) in ("yes", "no")}
+    if node.tags.get("departures_board") in ("timetable", "realtime", "no"):
+        features["board"] = node.tags["departures_board"]
+    if node.tags.get("surface") in ("asphalt", "paving_stones", "concrete"):
+        features["surface"] = node.tags["surface"]
     return dict(node=node.id, stop=features)
 
 

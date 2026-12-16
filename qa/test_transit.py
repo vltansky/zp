@@ -14,6 +14,12 @@ class TransitTests(unittest.TestCase):
         node = SimpleNamespace(id=123, tags={"shelter": "no", "bench": "yes", "bin": "unknown"})
         self.assertEqual(stop_tags(node), {"node": 123, "stop": {"shelter": False, "bench": True}})
 
+    def test_station_details_distinguish_unknown_from_unlit(self):
+        node = SimpleNamespace(id=12, tags={"lit": "no", "departures_board": "timetable", "surface": "asphalt"})
+        self.assertEqual(stop_tags(node)["stop"], {"lit": False, "board": "timetable", "surface": "asphalt"})
+        node.tags = {"lit": "limited", "surface": "unknown", "departures_board": "unknown"}
+        self.assertEqual(stop_tags(node)["stop"], {})
+
     def test_directions_follow_reversed_road_geometry(self):
         tags = {"oneway": "-1", "trolley_wire:backward": "yes"}
         self.assertEqual(trolley_direction(tags, True), "forward")

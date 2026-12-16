@@ -1,6 +1,16 @@
 import * as T from 'three'
 import type {Batch} from './street.ts'
 
+// Low fixtures reuse a slot in the four-light pool at a lower intensity.
+// Key by position object so eviction also releases the fixture metadata.
+const fixtures=new WeakSet<T.Vector3>()
+export function localLamp(x:number,y:number,z:number){
+  const lamp=new T.Vector3(x,y,z)
+  fixtures.add(lamp)
+  return lamp
+}
+export const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
+
 export const nightPower={value:0}
 const quad=new T.PlaneGeometry()
 const facing=new T.Quaternion()

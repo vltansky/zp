@@ -1,9 +1,10 @@
+import {entryRoot,entryTime,floor,stance} from './boarding.ts'
 import {AnimationClip,AnimationMixer,MathUtils,Object3D,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 
 const forward=new Vector3(0,0,1),right=new Vector3(1,0,0),up=new Vector3(0,1,0)
 const pos=(o:Object3D)=>o.getWorldPosition(new Vector3())
 const place=(o:Object3D,p:Vector3)=>o.position.copy(o.parent!.worldToLocal(p.clone()))
-function rotate(o:Object3D,q:Quaternion){
+export function rotate(o:Object3D,q:Quaternion){
   const basis=o.parent!.getWorldQuaternion(new Quaternion())
   o.quaternion.premultiply(basis.clone().invert().multiply(q).multiply(basis))
 }
@@ -17,47 +18,176 @@ export function aim(joint:Object3D,from:Vector3,to:Vector3){
 // Sam's feet are independent controls under the armature. Moving one
 // alone leaves the trouser cuff behind. Solve the knee in the sagittal
 // plane of this leg and carry its rotation into the shank.
-function leg(thigh:Object3D,calf:Object3D,foot:Object3D,target:Vector3){
-  const hip=pos(thigh),knee=pos(calf),ankle=pos(foot)
+export function leg(thigh:Object3D,calf:Object3D,foot:Object3D,target:Vector3,cuff:Vector3,direction=forward){
+  const hip=pos(thigh),knee=pos(calf)
   const axis=target.clone().sub(hip),distance=axis.length()
   axis.normalize()
   // Lower-leg length measured in the neutral rig, before moving the pelvis.
   const a=knee.distanceTo(hip),b=.437
   const along=Math.min(a,(a*a-b*b+distance*distance)/(2*distance))
-  const bend=forward.clone().addScaledVector(axis,-axis.z).normalize()
+  const bend=direction.clone().addScaledVector(axis,-direction.dot(axis)).normalize()
   const shin=hip.clone().addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,a*a-along*along)))
-  const delta=aim(thigh,knee.clone().sub(hip),shin.clone().sub(hip))
-  aim(calf,ankle.sub(knee).applyQuaternion(delta),target.clone().sub(shin))
+  aim(thigh,knee.clone().sub(hip),shin.clone().sub(hip))
+  // The ankle controller stays on the floor when the pelvis moves.
+  // Aim the actual skinned shank, not the vector to that fixed controller.
+  aim(calf,calf.localToWorld(cuff.clone()).sub(pos(calf)),target.clone().sub(shin))
   place(foot,target)
 }
 
 const smooth=MathUtils.smoothstep
 export const walkSpeed=1.7
 const period=.9
-function step(t:number,side:number){
-  const length=walkSpeed*period
+// Length is the root travel over two steps at unit scale. The first
+// clip retains the player's authored speed and Walk binding.
+export const strides=[
+  {name:'Walk',length:walkSpeed*period},
+  {name:'WalkRegular',length:1.365},
+  {name:'WalkEasy',length:1.19},
+] as const
+export const strikeRatio=.37/strides[0].length
+function step(t:number,side:number,length:number){
   const swing=Math.max(0,(t-.55)/.45)
-  const pitch=-.22*(1-smooth(t,0,.105))+.68*smooth(t,.38,.585)-.9*smooth(t,.61,.934)
+  const pitch=-.22*(1-smooth(t,0,.105))+.69*smooth(t,.409,.623)-.91*smooth(t,.653,.916)
   // Pivot about the planted heel, then the ball of the foot. Counter
   // travel while grounded so the sole stays put as the root translates.
-  const pivot=pitch<0?-.034:.172
-  const y=.073*Math.cos(pitch)+pivot*Math.sin(pitch)+.061*Math.sin(Math.PI*swing)
-  const z=.37+length*(smooth(swing,0,1)-t)+.073*Math.sin(pitch)+pivot*(1-Math.cos(pitch))
-  return {target:new Vector3(side*.085,y,z),pitch}
+  const heel=-.034,toe=.172
+  const pivot=pitch<0?heel:toe
+  // Clear the departing toe, skim the ground as the feet pass,
+  // then raise the forefoot before the next heel contact.
+  const pass=smooth(t,.665,.78)-smooth(t,.78,.895)
+  const arc=Math.sin(Math.PI*swing)
+  const lift=arc*(.05-.042*pass)+.009*Math.sin(Math.PI*smooth(t,.91,1))
+  // A sharp change of pivot during flight briefly bends the knee
+  // backwards along its path. Round the heel/toe envelope in air only.
+  const tilt=Math.sin(pitch)
+  const roll=.5*(toe+heel)*tilt+Math.hypot(.5*(toe-heel)*tilt,.015*arc*arc)
+  const y=.073*Math.cos(pitch)+roll+lift
+  const z=strikeRatio*length+length*(smooth(swing,0,1)-t)+.073*Math.sin(pitch)+pivot*(1-Math.cos(pitch))
+  return {target:new Vector3(side*(.082+.016*arc*arc),y,z),pitch}
 }
 
-function pose(body:Object3D,motion:string,phase:number){
+// Pelvis height in metres at successive support phases on Sam's rig.
+// Shorter steps need less drop into double support. The periodic spline
+// preserves velocity when support switches from one leg to the other.
+const heights=[.872,.891,.912,.931,.942,.938,.918,.889]
+function walkHeight(phase:number,length:number){
+  const t=phase*2*heights.length,i=Math.floor(t),u=t-i
+  const at=(k:number)=>heights[(i+k+heights.length)%heights.length]
+  const [a,b,c,d]=[at(-1),at(0),at(1),at(2)]
+  const y=b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)))
+  return .942+(y-.942)*(length/strides[0].length)**2
+}
+
+// Denser keys at the high knee bend keep the independently driven
+// shoe within 5 mm of the trouser cuff between samples.
+export const entryFrames=96
+type Entry={t:number;coach:boolean}
+function stepUp({t,coach}:Entry,side:number){
+  const {forward,up}=entryRoot(t,coach)
+  const start=stance(coach)
+  const tread=coach?.454:.517,depth=start-(coach?1.08:.925)
+  // Lift the toe before crossing the sill. Keep the planted ankle fixed
+  // in vehicle space while the body moves through the opening.
+  let y=0,z=.012+side*.042
+  function move(a:number,b:number,h:number,d:number){
+    const f=smooth(t,a,b)
+    y+=h*smooth(f,0,.8)+.083*Math.sin(Math.PI*f)
+    z+=d*smooth(t,a+(b-a)*.19,b)
+  }
+  if(side===1){
+    move(0,.29,tread,depth-z)
+    move(.55,.86,floor(coach)-tread,start-.026-depth)
+  }else{
+    move(.234,.605,floor(coach),start-.62-z)
+    move(.765,.978,0,.51)
+  }
+  return new Vector3(side*.126,y+.073-up,z-forward)
+}
+
+// Solve the elbow below the shoulder-to-wrist axis. A fixed elbow
+// target flips the forearm as the shoulder travels past the post.
+function holdRail({t,coach}:Entry,arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D){
+  const grip=smooth(t,.04,.264)*(1-smooth(t,.38,.595))
+  if(!grip)return
+  const {up,forward}=entryRoot(t,coach)
+  const rail=new Vector3(coach?.339:.472,1.485-up,stance(coach)-(coach?.892:.715)-forward)
+  const target=rail.clone().add(new Vector3(-.053,-.05,-.044))
+  reachFor(arm,elbow,hand,palm,target,new Vector3(.095,-.56,-1),new Vector3(.055,.051,.043),grip)
+}
+
+function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D,target:Vector3,pole:Vector3,fingers:Vector3,grip:number){
+  const shoulder=pos(arm),wrist=pos(hand)
+  const axis=target.sub(shoulder),d=axis.length()
+  const a=shoulder.distanceTo(pos(elbow)),b=wrist.distanceTo(pos(elbow))
+  const length=MathUtils.clamp(d,Math.abs(a-b)+.02,a+b-.006)
+  axis.normalize()
+  const along=(a*a-b*b+length*length)/(2*length)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  const bend=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+  const reach=axis.multiplyScalar(length).sub(bend)
+  const steer=(a:Object3D,b:Object3D,to:Vector3)=>{
+    const dir=pos(b).sub(pos(a))
+    aim(a,dir.clone(),dir.lerp(to,grip))
+  }
+  steer(arm,elbow,bend)
+  steer(elbow,hand,reach)
+  steer(hand,palm,fingers)
+}
+
+export const riseDuration=1.52
+function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0){
   const bone=(name:string)=>body.getObjectByName(name)!
   const pelvis=bone('pelvis'),idle=motion==='Idle',running=motion==='Run'
   const cycle=phase*Math.PI*2
   const hips=pos(pelvis)
+  const pocket=waitingSide?smooth(phase,.055,.23)-smooth(phase,.702,.89):0
+  const seated=1-smooth(rise,.26,.91)
+  const tuck=entry?smooth(entry.t,.02,.28)*(1-smooth(entry.t,.71,.99)):0
+  const lean=.59*tuck+.1*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
   if(!running){
-    const sway=idle?.031*Math.cos(cycle):-.023*Math.sin(cycle)
-    place(pelvis,new Vector3(sway,idle?hips.y-.01:.896-.024*Math.cos(2*cycle),hips.z))
+    const sway=idle?.031*Math.cos(cycle)*(waitingSide||1)-.034*waitingSide*pocket:-.023*Math.sin(cycle)
+    const centre=new Vector3(sway,idle?hips.y-.01:walkHeight(phase,length),hips.z)
+    if(entry){
+      centre.y-=.092*tuck*(1-.52*smooth(entry.t,.31,.53))
+      centre.x+=.067*(smooth(entry.t,.17,.35)-2*smooth(entry.t,.47,.62)+smooth(entry.t,.79,.96))
+      for(const side of [1,-1]){
+        const foot=stepUp(entry,side)
+        const reach=Math.sqrt(Math.max(0,.845**2-(foot.z-centre.z)**2))
+        centre.y=Math.min(centre.y,foot.y+reach)
+      }
+    }
+    if(rise<1){
+      // Move the head over the feet before lifting the hips. Both shoes
+      // keep the idle targets until the pedestrian starts walking.
+      centre.x*=1-.84*seated
+      centre.y=MathUtils.lerp(centre.y,.594,seated)
+      centre.z=MathUtils.lerp(centre.z,-.536,1-smooth(rise,.13,.81))
+    }
+    place(pelvis,centre)
     const twist=(idle?.015:.093)*Math.cos(cycle)
     rotate(pelvis,new Quaternion().setFromAxisAngle(up,twist))
     rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,-1.83*twist))
-    if(!idle)rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.055))
+    if(waitingSide){
+      // Transfer weight over the planted leg before resting the other
+      // hand by the pocket. Counter-rotate the neck to keep the gaze level.
+      const tilt=waitingSide*pocket*.048
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,tilt))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-tilt*.83))
+    }
+    if(lean){
+      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(right,lean))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-lean*.48))
+    }
+    if(!idle){
+      const load=Math.cos(2*cycle-.66)*.018
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.076+load))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-.022-load*.67))
+      // Counterbalance the pelvis over the supporting leg. Keep the gaze
+      // level through the weight transfer and leave the foot targets alone.
+      const roll=.039*Math.sin(cycle-.19)*length/strides[0].length
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,roll))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-roll*.78))
+    }
     rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(up,.7*twist))
     if(idle){
       // The head leads the upper body into a glance, then linger. Slow sinusoidal
@@ -74,20 +204,61 @@ function pose(body:Object3D,motion:string,phase:number){
     const joint=(name:string)=>bone(name+(side===1?'_l':'_r'))
     const foot=joint('foot'),t=(phase+(side===1?.5:0))%1
     const {target,pitch}=running?{target:pos(foot).setX(side*.073),pitch:.78*smooth(pos(foot).y,.085,.34)*smooth(-pos(foot).z,-.24,.16)}
-      :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side)
-    leg(joint('thigh'),joint('calf'),foot,target)
+      :entry?{target:stepUp(entry,side),pitch:0}
+      :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side,length)
+    leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
     rotate(foot,new Quaternion().setFromAxisAngle(right,pitch))
     const arm=joint('upperarm'),elbow=joint('lowerarm'),hand=joint('hand')
-    const reach=idle?.021*Math.sin(cycle+side):running?-.175*target.z/.46:-.096*Math.cos(2*Math.PI*(t-.032))
-    aim(arm,pos(elbow).sub(pos(arm)),new Vector3(side*.052,-.24,reach-(running?.09:.04)))
-    aim(elbow,pos(hand).sub(pos(elbow)),new Vector3(-side*.008,running?-.046+.67*reach:-.25,running?.222+.18*reach:.068+reach))
-    // Bias the knuckles inwards and relax the fingers progressively.
+    // Elbows lead the change of direction. Offset the forearm and hand
+    // reversals so they do not swing as a single rigid pendulum.
+    const swing=(lag:number)=>-.105*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
+    const reach=idle?.084*tuck+.021*Math.sin(cycle+side):running?-.175*target.z/.46:swing(.012)-.016
+    const follow=idle||running?reach:swing(.063)
+    const across=idle||running?0:Math.max(0,follow)
+    const flex=idle||running?0:.016+.042*Math.max(0,swing(.035)/.105)
+    const lap=smooth(seated,0,1)
+    aim(arm,pos(elbow).sub(pos(arm)),new Vector3(side*(.052-(idle?.016:running?0:.011)*(1-lap)*(1-tuck)),-.24,reach-(running?.09:.04)+lap*.088))
+    aim(elbow,pos(hand).sub(pos(elbow)),new Vector3(-side*(.008+across*.32+lap*.061),running?-.046+.67*reach:-.25+lap*.163,running?.222+.18*reach:.068+follow+flex+across*.37+lap*.157))
+    // Aiming the wrist alone leaves both palms facing backwards. Roll
+    // the forearm around its own axis before aiming the knuckles so the
+    // turn is spread along the sleeve and never moves the wrist target.
+    const relaxed=(1-lap)*(1-tuck)
+    const roll=relaxed*(running?.58:idle?.86:.89+.073*Math.cos(2*Math.PI*t))
+    const axis=pos(hand).sub(pos(elbow)).normalize()
+    rotate(elbow,new Quaternion().setFromAxisAngle(axis,-side*roll))
     const palm=joint('middle_01')
-    aim(hand,pos(palm).sub(pos(hand)),new Vector3(-side*.008,running?-.022+.25*reach:-.105,running?.098:.012+reach*.27))
+    aim(hand,pos(palm).sub(pos(hand)),new Vector3(-side*.008,running?-.022+.25*reach:-.105+.068*lap,running?.098:idle?.012+reach*.27+.095*lap:.011+swing(.095)*.39))
+    // Let the elbows follow the moving shoulders while the wrists rest
+    // on the thighs. Release the hands before the pelvis clears the seat.
+    if(lap){
+      const support=pos(joint('thigh')).lerp(pos(joint('calf')),.61)
+      support.add(new Vector3(side*.027,.119,0))
+      reachFor(arm,elbow,hand,palm,support,new Vector3(side*.55,-.45,-1),new Vector3(-side*.018,-.032,.104),1-smooth(rise,.025,.35))
+    }
+    if(pocket&&side===waitingSide){
+      const target=pos(pelvis).add(new Vector3(side*.203,.091,.108))
+      reachFor(arm,elbow,hand,palm,target,new Vector3(side*.55,-.23,-1),new Vector3(-side*.019,-.105,.014),pocket)
+      // The thumb rests at the pocket opening. Keep the fingers pointing
+      // down the thigh rather than curling across the front of the trousers.
+      rotate(hand,new Quaternion().setFromAxisAngle(pos(palm).sub(pos(hand)).normalize(),side*.79*pocket))
+    }
+    if(entry&&side===1)holdRail(entry,arm,elbow,hand,palm)
+    // The neutral clip already flexes the fingers. Ease the knuckle more
+    // than the middle joint when the hand is hanging free. Keep the rail,
+    // pocket, lap and running grips independent of this correction.
+    const grip=entry&&side===1?smooth(entry.t,0,.055):0
+    const hanging=running?0:relaxed*(1-grip)*(1-(side===waitingSide?pocket:0))
+    if(hanging){
+      const thumb=joint('thumb_01')
+      const dir=pos(joint('thumb_03')).sub(pos(thumb))
+      const down=pos(palm).sub(pos(hand)).normalize().multiplyScalar(dir.length())
+      aim(thumb,dir.clone(),dir.lerp(down,.32*hanging))
+    }
     for(const [i,digit] of ['index','middle','ring','pinky'].entries()){
-      const curl=.16+.042*i+(running?.23:0)
+      const curl=.167+.038*i-(side===waitingSide?.24*pocket:0)+.027*relaxed*Math.cos(2*Math.PI*(t-.13))+(running?.23:0)+(side===1?.31*tuck:0)
       for(const phalanx of ['01','02']){
-        rotate(joint(digit+'_'+phalanx),new Quaternion().setFromAxisAngle(forward,-side*curl))
+        const angle=curl-hanging*(phalanx==='01'?.26+.026*i:.083)
+        rotate(joint(digit+'_'+phalanx),new Quaternion().setFromAxisAngle(forward,-side*angle))
       }
     }
   }
@@ -96,16 +267,26 @@ function pose(body:Object3D,motion:string,phase:number){
 // Retarget once, before the crowd atlas and the player mixer bind. Restore
 // every local transform between samples as the mixer skips constant tracks.
 export function naturalStride(body:Object3D,clips:AnimationClip[]){
+  // Capture the ankle socket in bind space before any clip retargets it.
+  const cuffs=new Map<Object3D,Vector3>()
+  for(const side of ['l','r']){
+    const foot=body.getObjectByName('foot_'+side)!
+    cuffs.set(foot,body.getObjectByName('calf_'+side)!.worldToLocal(pos(foot)))
+  }
   const mixer=new AnimationMixer(body)
   const idle=AnimationClip.findByName(clips,'Idle')!
-  return clips.map(clip=>{
+  const result=clips.flatMap(clip=>clip.name==='Walk'
+    ?strides.map(({name,length})=>generate(clip,name,length))
+    :[generate(clip,clip.name,strides[0].length)])
+  return [...result,generate(idle,'WaitLeft',0),generate(idle,'WaitRight',0),generate(idle,'Bench',0),generate(idle,'Rise',0),generate(idle,'BoardCoach',0),generate(idle,'BoardVan',0)]
+  function generate(clip:AnimationClip,name:string,length:number){
     if(!['Idle','Walk','Run'].includes(clip.name))return clip
-    const walking=clip.name==='Walk'
+    const walking=clip.name==='Walk',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'
     // The walk starts from one neutral pose. Keep the breathing clip
     // and the runner's authored flight phases for their respective states.
     const source=walking?idle:clip
-    const duration=walking?period:clip.duration
-    const count=walking?48:96
+    const duration=boarding?entryTime:rising?riseDuration:walking?period:clip.duration
+    const count=boarding?entryFrames:rising?32:walking?48:96
     const times=Array.from({length:count+1},(_,i)=>i/count*duration)
     const tracks=source.tracks.filter(t=>!t.name.endsWith('.scale')).map(track=>{
       const [name,key]=track.name.split('.')
@@ -114,9 +295,10 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
     })
     mixer.clipAction(source).play()
     for(let i=0;i<=count;i++){
-      mixer.setTime(walking||i===count?0:times[i])
+      mixer.setTime(walking||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
-      pose(body,clip.name,i%count/count)
+      pose(body,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
+        boarding?{coach:name==='BoardCoach',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
       for(const {node,key,values} of tracks){
         values.push(...(key==='quaternion'?node.quaternion:node.position).toArray())
       }
@@ -131,6 +313,6 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
       const Track=key==='quaternion'?QuaternionKeyframeTrack:VectorKeyframeTrack
       return new Track(track.name,times,values).optimize()
     })
-    return new AnimationClip(clip.name,duration,[...generated,...source.tracks.filter(t=>t.name.endsWith('.scale'))])
-  })
+    return new AnimationClip(name,duration,[...generated,...source.tracks.filter(t=>t.name.endsWith('.scale'))])
+  }
 }

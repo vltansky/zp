@@ -1,10 +1,12 @@
-import {distance,nearest,size,type World,type Edge} from './geography.ts'
-import {sidewalkBands} from './pavement.ts'
+import type {Walkway} from './underpass.ts'
+import {distance,inArea,isDrive,isRail,nearest,size,type World,type Edge} from './geography.ts'
+import {sidewalkBands,displacedWalks,type Band} from './pavement.ts'
 import {blockSidewalk,courtPaths,gateWalk,insideWalk,unlined} from './paths.ts'
 import {neighbourWalks} from './nearby.ts'
 import type {Point,Road} from './types.ts'
 
-export type FootEdge=Edge & {source?:'courtyard'|'verge'|'block';chain?:FootEdge[]}
+export type Step={edge:FootEdge;sign:number;at:number}
+export type FootEdge=Edge & {access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade';crossing?:Walkway;chain?:FootEdge[]}
 export function publicPath(r:Road){
   return !r.bridge&&r.footway!=='crossing'&&
     (r.type==='footway'||r.type==='pedestrian'||r.type==='path')
@@ -26,13 +28,98 @@ function strip(p:Point[],w:number,source:FootEdge['source']){
   }
   return chain
 }
+const promenade=new WeakMap<Edge,FootEdge[]>()
+function broadWalk(world:World,e:Edge){
+  if(e.r.type!=='pedestrian'||e.len<32)return []
+  const known=promenade.get(e)
+  if(known)return known
+  const result:FootEdge[]=[]
+  const mid:Point=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2]
+  const area=world.near(...mid).areas.find(a=>a.use==='footway'&&inArea(...mid,a))
+  if(area){
+    const ux=(e.b[0]-e.a[0])/e.len,uz=(e.b[1]-e.a[1])/e.len
+    // Keep the centreline for through travel. Additional pedestrian
+    // routes end within the paved area, clear of the planted edges.
+    for(const side of [-1,1]){
+      const points:Point[]=[]
+      const n=Math.ceil((e.len-17)/1.5)
+      for(let i=0;i<=n;i++){
+        const t=7+(e.len-17)*i/n
+        const d=side*(2.74+.38*Math.sin(t*.091+side))
+        const p:Point=[e.a[0]+t*ux-d*uz,e.a[1]+t*uz+d*ux]
+        if(!inArea(...p,area)||world.wall(...p,.42)||world.wet(...p))break
+        if(i%7===0||i===n)points.push(p)
+      }
+      result.push(...strip(points,1.55,'promenade'))
+    }
+  }
+  promenade.set(e,result)
+  return result
+}
+
 const yards=new WeakMap<World,FootEdge[]>()
 const blocks=new WeakMap<Road,FootEdge[]>()
 const kerbs=new WeakMap<Edge,FootEdge[]>()
+// Offset sidewalk strips on adjoining bends can overlap without sharing
+// a vertex. Join only consecutive short strips on the same side of the same
+// way, where the painted round caps meet and the centre stays off traffic.
+const fragments=new WeakMap<Band,FootEdge[]>()
+function aroundBend(world:World,e:Edge,b:Band){
+  const known=fragments.get(b)
+  if(known)return known
+  const side=(r:Edge,p:Point)=>Math.sign((r.b[0]-r.a[0])*(p[1]-r.a[1])-(r.b[1]-r.a[1])*(p[0]-r.a[0]))
+  const bank=side(e,b.a)
+  const run=[b],points:Point[]=[b.a,b.b]
+  for(const forward of [false,true]){
+    let prev=e
+    while(true){
+      const joint=forward?prev.b:prev.a
+      const next=world.near(...joint).edges.find(o=>o.r===e.r&&o!==prev&&
+        (forward?o.a===joint&&o.start>prev.start:o.b===joint&&o.start<prev.start))
+      if(!next)break
+      const end=forward?points.at(-1)!:points[0]
+      const other=sidewalkBands(world,next).find(band=>side(next,band.a)===bank&&
+        distance(band.a,band.b)<9&&distance(end,forward?band.a:band.b)<band.width)
+      if(!other)break
+      const p=forward?other.a:other.b
+      const mid:Point=[(p[0]+end[0])*.5,(p[1]+end[1])*.5]
+      if(world.wall(...mid,.35)||world.wet(...mid)||world.near(...mid).edges.some(o=>
+        !o.r.bridge&&(isDrive(o.r)||isRail(o.r))&&distance(mid,nearest(...mid,o.a,o.b))<o.r.w/2+.58))break
+      if(forward){
+        points[points.length-1]=mid
+        points.push(other.b);run.push(other)
+      }else{
+        points[0]=mid
+        points.unshift(other.a);run.unshift(other)
+      }
+      prev=next
+    }
+  }
+  // Road axes extend through junctions. Stop at the last walkable
+  // sample rather than joining the pavement to an intersecting lane.
+  const free=(p:Point)=>!world.near(...p).edges.some(o=>!o.r.bridge&&
+    (isDrive(o.r)||isRail(o.r))&&distance(p,nearest(...p,o.a,o.b))<o.r.w/2+.58)
+  for(const i of [0,points.length-1]){
+    const p=points[i],q=points[i===0?1:i-1]
+    const count=Math.ceil(distance(p,q)/.2)
+    for(let k=1;k<=count&&!free(points[i]);k++){
+      points[i]=[p[0]+(q[0]-p[0])*k/count,p[1]+(q[1]-p[1])*k/count]
+    }
+  }
+  const chain=strip(points,b.width,'verge')
+  // A wholly clipped end can collapse to a duplicate point. Do not
+  // shift the remaining segments onto the wrong source bands.
+  let segment=0
+  run.forEach((band,i)=>{
+    const part=distance(points[i],points[i+1])<.01?undefined:chain[segment++]
+    fragments.set(band,part?[part]:[])
+  })
+  return fragments.get(b)!
+}
 function sides(world:World,e:Edge){
   let list=kerbs.get(e)
   if(!list){
-    list=sidewalkBands(world,e).flatMap(b=>strip([b.a,b.b],b.width,'verge'))
+    list=sidewalkBands(world,e).flatMap(b=>distance(b.a,b.b)<9?aroundBend(world,e,b):strip([b.a,b.b],b.width,'verge'))
     kerbs.set(e,list)
   }
   return list
@@ -45,13 +132,22 @@ export function footPaths(world:World,p:Point,radius:number){
         if(seen.has(e))continue
         seen.add(e)
         if(distance(p,nearest(...p,e.a,e.b))>radius+16)continue
-        if(publicPath(e.r))result.push(e)
-        else if(unlined.has(e.r.id)&&e.r.w>5&&!local.has(e.r)){
+        if(publicPath(e.r)){
+          result.push(e,...broadWalk(world,e))
+          if(e.r.footway==='sidewalk'){
+            let recovery=kerbs.get(e)
+            if(!recovery){
+              recovery=displacedWalks(world,e).flatMap(b=>strip([b.a,b.b],b.width,'verge'))
+              kerbs.set(e,recovery)
+            }
+            result.push(...recovery)
+          }
+        }else if(unlined.has(e.r.id)&&e.r.w>5&&!local.has(e.r)){
           const r=e.r
           local.add(r)
           if(!blocks.has(r))blocks.set(r,[-1,1].flatMap(d=>strip(blockSidewalk(r,d),1.56,'block')))
           result.push(...blocks.get(r)!)
-        }else if(e.len>=9)result.push(...sides(world,e))
+        }else result.push(...sides(world,e))
       }
     }
   }
@@ -63,4 +159,40 @@ export function footPaths(world:World,p:Point,radius:number){
     result.push(...yards.get(world)!)
   }
   return result
+}
+
+export function sample({edge:e,at}:Step):Point{
+  return [e.a[0]+(e.b[0]-e.a[0])*at/e.len,e.a[1]+(e.b[1]-e.a[1])*at/e.len]
+}
+export const heading=({edge:e,sign}:Step)=>Math.atan2((e.b[0]-e.a[0])*sign,(e.b[1]-e.a[1])*sign)
+function chooseNext(world:World,w:Step){
+  const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
+  if(e.access)return w.sign===1?{...e.access}:undefined
+  let best=-.5,found:Step|undefined
+  // Only shared OSM vertices connect two segments. A line crossing
+  // another in projection may lie beyond a fence or on a different level.
+  for(const edge of e.chain??world.near(...p).edges){
+    if(edge===e||!publicPath(edge.r))continue
+    const sign=edge.a[0]===p[0]&&edge.a[1]===p[1]?1:edge.b[0]===p[0]&&edge.b[1]===p[1]?-1:0
+    if(!sign)continue
+    const step={edge,sign,at:sign===1?0:edge.len}
+    const score=Math.cos(heading(step)-angle)+(edge.r===e.r?.3:0)
+    if(score>best){best=score;found=step}
+  }
+  return found
+}
+export function advance(world:World,w:Step,metres:number):Step|undefined{
+  let next:Step={edge:w.edge,sign:w.sign,at:w.at}
+  while(metres>0){
+    const left=next.sign===1?next.edge.len-next.at:next.at
+    if(left>=metres){
+      next.at+=metres*next.sign
+      break
+    }
+    const onward=chooseNext(world,next)
+    if(!onward)return
+    next=onward
+    metres-=left
+  }
+  return next
 }

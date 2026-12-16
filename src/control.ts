@@ -1,3 +1,4 @@
+import {connectMenu,menu} from './menu.ts'
 import {damArrival} from './damba.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
@@ -80,9 +81,11 @@ export class Controls{
       dlg.showModal()
       if(dlg===places){atlas.fit();atlas.render()}
     }
+    this.paused=menu.open
+    connectMenu(()=>{this.paused=false;this.last=0},()=>open(places),()=>open(settings))
     for(const dlg of [places,settings]){
       dlg.querySelector('button.close')!.addEventListener('click',()=>dlg.close())
-      dlg.onclose=()=>{this.paused=false;this.last=0}
+      dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open;this.last=0}
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
     el('map').onclick=el('radar').onclick=()=>open(places)
@@ -107,14 +110,14 @@ export class Controls{
       b.append(n,p.name);b.onclick=()=>select(p);el('list').append(b)
     })
     select(arrival)
-    el('go').onclick=()=>{jump(atlas.selection,atlas.selection.id==='april'?square:atlas.selection.id==='damba'?damArrival:undefined);this.mode();atlas.goal=undefined;places.close()}
+    el('go').onclick=()=>{jump(atlas.selection,atlas.selection.id==='april'?square:atlas.selection.id==='damba'?damArrival:undefined);this.mode();atlas.goal=undefined;places.close();menu.close()}
     el('pose').onclick=()=>{
       const v=photos.get(atlas.selection.id)
       if(!v)return
       jump({...atlas.selection,p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
-      this.mode();atlas.goal=undefined;places.close()
+      this.mode();atlas.goal=undefined;places.close();menu.close()
     }
-    el('mark').onclick=()=>{atlas.goal=atlas.selection.p;places.close()}
+    el('mark').onclick=()=>{atlas.goal=atlas.selection.p;places.close();menu.close()}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Streets':'Satellite';atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
@@ -166,6 +169,17 @@ export class Controls{
       if(e.metaKey||e.ctrlKey||e.altKey)return
       if(e.code==='KeyM'&&!settings.open&&!e.repeat){open(places);return}
       if(e.code==='KeyC'&&!places.open&&!e.repeat){open(settings);return}
+      if(e.code==='Escape'&&!places.open&&!settings.open&&!document.body.classList.contains('clean')){
+        e.preventDefault()
+        if(!e.repeat){
+          if(menu.open)el('playCity').click()
+          else{
+            el('playCity').textContent='Resume'
+            open(menu)
+          }
+        }
+        return
+      }
       if(this.paused)return
       if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()

@@ -28,6 +28,8 @@ export function frame(r:MapDetail){
   return (u:number,v:number):Point=>[x+u*c-v*s,z+u*s+v*c]
 }
 
+export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
+
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   const [a,b]=r.p[0]
   if(r.kind==='kiosk'||r.portal){
@@ -52,7 +54,8 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
       if(Math.hypot(x-px,z-pz)<radius+.08)return true
     }
     const angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
-    return Math.abs((x-a)*c+(z-b)*s)<1.7+radius&&Math.abs((z-b)*c-(x-a)*s+.39)<radius+.25
+    return Math.abs((x-a)*c+(z-b)*s)<benchBounds.halfWidth+radius&&
+      Math.abs((z-b)*c-(x-a)*s-benchBounds.centre)<radius+benchBounds.halfDepth
   }
   if(r.kind!=='fence'&&r.kind!=='wall')return false
   const dx=r.p[1][0]-a,dz=r.p[1][1]-b

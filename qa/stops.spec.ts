@@ -3,6 +3,11 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,distance} from '../src/geography.ts'
 import {frontCourt} from '../src/civicPlan.ts'
+import {lampSite} from '../src/trolleySupports.ts'
+import {streetLimits} from '../src/streetPlan.ts'
+import {apron,shelterSize} from '../src/platforms.ts'
+import {earthShoulder} from '../src/stopPlan.ts'
+import {stopSign} from '../src/stopSign.ts'
 import {supports} from '../src/platforms.ts'
 import {post} from '../src/restaurantCourt.ts'
 import {detailBlocked,frame} from '../src/mapDetail.ts'
@@ -22,6 +27,31 @@ test('OSM stop inventory keeps explicit no separate from absence',()=>{
   assert.equal(nodes.filter(n=>n.stop?.bench===true).length,103)
   assert.equal(nodes.filter(n=>n.stop?.bin===true).length,50)
 })
+test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()=>{
+  assert.equal(nodes.filter(n=>n.stop?.lit).length,23)
+  assert.equal(nodes.filter(n=>n.stop?.lit===false).length,2)
+  assert.equal(stops.filter(d=>d.stop?.lit&&d.stop.shelter).length,18)
+  assert.equal(stops.filter(d=>d.stop?.board==='timetable').length,4)
+  assert.equal(stops.filter(d=>d.stop?.board==='realtime').length,3)
+  assert.equal(stops.filter(d=>d.surface==='asphalt').length,9)
+})
+
+test('street props respect the full stop pad, including registry wings and tile edges',()=>{
+  const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
+  assert.equal(sites.length,267)
+  assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
+  const registry=sites.filter(d=>d.kind==='shelter')
+  assert.equal(registry.length,23)
+  assert.ok(new Set(registry.map(r=>shelterSize(r).length)).size>8)
+  for(const s of sites){
+    const at=frame(s),{width,depth}=apron(s)
+    for(const u of [-width/2-.35,0,width/2+.35])for(const v of [-depth/2-.31,depth/2+1.5]){
+      const p=at(u,v)
+      assert.ok(streetLimits(world.near(...p),world).onPlatform(...p),s.id+' apron edge')
+    }
+  }
+})
+
 test('Poliaka platform faces the road, with an accessible front and solid posts',()=>{
   const stop=stops.find(d=>d.id==='stop/5028826021')
   assert.ok(stop)
@@ -92,4 +122,37 @@ test('the paved Ukraina forecourt reaches the gallery without filling the circus
   assert.ok(frontCourt(1568.73,757.38))
   assert.ok(frontCourt(1591,787))
   assert.ok(!frontCourt(1590,729))
+})
+
+test('Metalurhiv concrete blocks stay on the opposite pavement with walkable gaps',()=>{
+  const s=stops.find(d=>d.id==='stop/4126457164')!
+  const at=frame(s)
+  for(const u of [-1.62,-.4,.82,2.04]){
+    const point=at(u,11.09),{d,edge}=world.street(...point,false,true)
+    assert.ok(edge&&d-edge.r.w/2>.3)
+    assert.ok(world.wall(...point,.05),'missing block at '+u)
+    assert.ok(!world.wall(...at(u+.61,11.09),.34))
+    assert.ok(!world.wall(...at(u,11.88),.34))
+  }
+})
+
+test('stop signs use only direct bus memberships and never borrow a nearby route or a missing name',()=>{
+  const signs=stops.map(stopSign)
+  const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
+  assert.equal(signs.filter(s=>s.name).length,226)
+  assert.equal(signs.filter(s=>s.buses.length).length,56)
+  assert.deepEqual(sign(622289924),{name:'вул. Сталеварів',trolley:true,buses:['17','18','29']})
+  assert.deepEqual(sign(4126457164).buses,[])
+  assert.deepEqual(sign(13432089245).buses,[])
+  assert.equal(sign(9797877296).name,'')
+  assert.equal(sign(9797877296).buses.length,0)
+  for(const s of signs)assert.equal(new Set(s.buses).size,s.buses.length)
+})
+
+test('a standalone sign by a dirt road does not create a concrete waiting island',()=>{
+  const dirt=stops.filter(s=>earthShoulder(world,s)).map(s=>s.id).sort()
+  assert.deepEqual(dirt,['stop/9797873782','stop/9797877296'])
+  const stop=stops.find(s=>s.id===dirt[0])!
+  assert.ok(!earthShoulder(world,{...stop,stop:{bench:true}}))
+  assert.ok(!earthShoulder(world,{...stop,surface:'asphalt'}))
 })

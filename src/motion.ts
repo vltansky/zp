@@ -1,11 +1,22 @@
+import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance} from './geography.ts'
 import type {Place,Point} from './types.ts'
 export class Player {
   x=0;z=0;y=0;yaw=0;pitch=0;speed=0;vertical=0;steer=0;side=0;drive=false;view=0
   world:World
+  passage?:Walkway
+  belowStreet=false
+  people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
   obstacle:(x:number,z:number,r:number)=>boolean=()=>false
   constructor(w:World){this.world=w}
   free(x:number,z:number,driving=this.drive,yaw=this.yaw){
+    if(!driving){
+      if(this.passage){
+        const step=this.passage.sample(x,z)
+        if(step)return !this.people(x,z,.32,step.y)&&(!step.top||!this.obstacle(x,z,.32))
+        if(!this.passage.exit(x,z))return false
+      }else if(mouthAt(x,z))return !this.obstacle(x,z,.32)
+    }
     const r=driving?.93:.32
     for(const off of (driving?[0,1.17,-1.17]:[0])){
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
@@ -14,6 +25,7 @@ export class Player {
     return true
   }
   place(p:Place) {
+    this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
     this.x=p.p[0];this.z=p.p[1]
     this.yaw=Math.atan2(p.target[0]-this.x,this.z-p.target[1])
@@ -27,6 +39,7 @@ export class Player {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle() {
+    if(this.passage)return false
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
       this.drive=false
@@ -65,7 +78,11 @@ export class Player {
       const a=this.yaw+this.speed*Math.tan(this.steer)*dt/2.56
       if(this.free(this.x,this.z,true,a))this.yaw=a
     }else{
-      const factor=(fast?4.6:1.86)/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
+      // Advance roughly two treads per second. Smooth the speed change at
+      // the landing instead of playing a pavement stride through the steps.
+      const run=this.passage?.run(this.x,this.z)
+      const pace=run?run.f.tread*(fast?3.72:2.34):fast?4.6:1.86
+      const factor=pace/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
       if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
     }
@@ -77,6 +94,17 @@ export class Player {
     else if(dx||dz){
       if(this.free(this.x+dx,this.z))this.x+=dx
       else if(this.free(this.x,this.z+dz))this.z+=dz
+    }
+    if(!this.drive){
+      const next=this.passage?undefined:mouthAt(this.x,this.z)
+      if(next)this.passage=new Walkway(next,w.height)
+      const step=this.passage?.sample(this.x,this.z)
+      if(step){
+        this.y=step.y;this.vertical=0
+        this.belowStreet=this.y<w.height(this.x,this.z)-1.95
+        return
+      }
+      this.passage=undefined;this.belowStreet=false
     }
     const floor=w.ground(this.x,this.z,this.y)
     this.vertical-=dt*9.81;this.y+=this.vertical*dt

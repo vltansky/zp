@@ -1,3 +1,4 @@
+import {headroom} from './underpass.ts'
 import * as T from 'three'
 import {clamp} from './geography.ts'
 import type {Player} from './motion.ts'
@@ -12,9 +13,9 @@ export function followCamera(camera:T.PerspectiveCamera){
       return true
     }
 
-    const length=p.drive?6.2:3.45
+    const length=p.drive?6.2:p.passage?2.75:3.45
     const elevation=clamp(.36-p.pitch*.68,.12,1.12)
-    const shoulder=p.drive?0:.36
+    const shoulder=p.drive?0:p.passage?.52:.36
     anchor.set(p.x,p.y+(p.drive?1.05:1.40),p.z)
     offset.set(-forwardX*length*Math.cos(elevation)-forwardZ*shoulder,
       length*Math.sin(elevation),-forwardZ*length*Math.cos(elevation)+forwardX*shoulder)
@@ -25,7 +26,11 @@ export function followCamera(camera:T.PerspectiveCamera){
     const steps=Math.ceil(length/.23)
     for(let step=1;step<=steps;step++){
       sample.copy(anchor).addScaledVector(offset,step/steps)
-      if(p.world.wall(sample.x,sample.z,.18)||sample.y<p.world.ground(sample.x,sample.z,p.y)+.24)break
+      const stair=p.passage?.sample(sample.x,sample.z,.16)
+      if(stair){
+        if(sample.y<stair.y+.29||stair.covered&&sample.y>p.passage!.floor+headroom-.29)break
+      }else if(p.passage&&!p.passage.exit(sample.x,sample.z))break
+      else if(p.world.wall(sample.x,sample.z,.18,sample.y)||sample.y<p.world.ground(sample.x,sample.z,p.y)+.24)break
       clear=step/steps
     }
 

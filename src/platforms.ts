@@ -37,7 +37,31 @@ export const passages=[
   cover(163288112,[1204.35,389.57],[1196.98,399.07],5.6)
 ]
 
+// The register gives floor area for the entire stop complex. Limit
+// cantilevers to 1.2 m and keep the seats and post anchors unchanged.
+export function shelterSize(r:MapDetail){
+  if(r.kind!=='shelter'||!r.area)return {length:4.42,depth:1.91}
+  const length=Math.min(6.24,Math.max(4.18,Math.sqrt(2.35*r.area)))
+  return {length,depth:Math.max(1.77,Math.min(2.47,r.area/length))}
+}
+
+export function underCanopy(r:MapDetail,x:number,z:number){
+  if(!r.portal&&r.kind!=='shelter'&&!(r.kind==='bus_stop'&&r.stop?.shelter))return false
+  const a=r.angle??0,u=x-r.p[0][0],v=z-r.p[0][1],spec=platform(r.id)
+  const roof=r.portal??(spec?{length:bayWidth*spec.bays,depth:2.16}:shelterSize(r))
+  const offset=spec||r.portal?0:.08
+  return Math.abs(u*Math.cos(a)+v*Math.sin(a))<roof.length/2+.21&&
+    Math.abs(v*Math.cos(a)-u*Math.sin(a)-offset)<roof.depth/2+.21
+}
+
+// Identical kerb-side extension for the ground mask and street clutter.
+export const pad={end:.4,back:.35,front:1.55}
+
 export function apron(r:MapDetail){
+  if(r.kind==='shelter'){
+    const {length,depth}=shelterSize(r)
+    return {width:length+.38,depth:depth+.24}
+  }
   if(r.portal)return {width:r.portal.length+7,depth:r.portal.depth+6}
   const spec=platform(r.id)
   return spec?{width:spec.bays*bayWidth+12,depth:10}:{width:r.stop?.shelter||r.stop?.bench?5.85:2.7,depth:2.25}

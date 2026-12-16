@@ -89,3 +89,16 @@ export function pairedLights(f:Face,x:number,floor:number,rise:number,grade:numb
     f.poly([l,y-.016,.011],[r,y-.016,.011],[r,y-.016,.084],[l,y-.016,.084],0x727779)
   }
 }
+
+// Inferred finishes only. The five-storey landing has a painted lintel,
+// while the tiled nine-storey block carries a continuous recessed strip.
+export function landingFinish(f:Face,x:number,y:number,rise:number,levels:number,tiled:boolean,id:number){
+  if(tiled){
+    const surround=pick([0x9eaba9,0xa3abae,0xb5b1a4,0xb3bbb4],id)
+    f.panel(x,y+rise-.13,2.49,rise*(levels-1)+.31,.018,surround)
+    for(let j=1;j<=levels;j++)f.panel(x,y+j*rise-.13,2.49,.055,.025,0x737976)
+  }else if(levels===5){
+    const lintel=pick([0xc6bcaa,0xc3c1b4,0xcdbba5],id)
+    for(let j=1;j<levels;j++)f.panel(x,y+j*rise+2.38,2.04,.19,.028,lintel)
+  }
+}

@@ -1,3 +1,6 @@
+import {stopFixtures} from '../src/stopFixtures.ts'
+import {passages} from '../src/platforms.ts'
+import {railings} from '../src/restaurantCourt.ts'
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -12,7 +15,14 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
   await page.goto(game.href+'?qa&reference')
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
-  const report=await page.evaluate(async()=>{
+  // Compute expected offsets outside the built game. Check every fixture
+  // against the streamed world, including the far side of the carriageway.
+  const stopsInWorld=await page.evaluate(()=>[...sim.world.cells.values()]
+    .flatMap(c=>c.details.filter(d=>d.kind==='bus_stop')))
+  const fixtures=stopsInWorld.map(stop=>[stop.id,stopFixtures(stop)])
+  const authored=[...passages,...railings].map(d=>d.id)
+  const report=await page.evaluate(async({fixtures,authored})=>{
+    const points=new Map(fixtures)
     const {world,district,city,renderer,player}=sim
     const targets=[...world.cells.entries()].filter(([,cell])=>cell.details.length||cell.parked.length)
       .sort(([,a],[,b])=>a.i-b.i||a.j-b.j)
@@ -20,6 +30,12 @@ try{
     // a newly drawn platform cannot hide a missing detail from the registry.
     const stops=new Set(city.items.filter(n=>n.type==='bus_stop').map(n=>'stop/'+n.node))
     const platforms=stops.size,seen=new Set(),failed=[],cells=[]
+    // Signals may reuse a surveyed pole. Count each registry id once even
+    // if a long fence spans several cells or also supports a generated head.
+    const registry=new Set(city.details.map(d=>d.id))
+    const additions=new Set([...authored,...world.signals.heads.keys()].filter(id=>!registry.has(id)))
+    const extra=new Set()
+    let checkedFixtures=0
     // Exercise the production loader with a narrow queue. Only the cell under
     // test needs geometry here. The screenshot sweep covers normal visibility.
     let vehicles=0
@@ -53,11 +69,16 @@ try{
           const [x,z]=r.p[0],angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
           const solid=(u,v)=>world.wall(x+u*c-v*s,z+u*s+v*c,.14)
           if(r.stop.bench&&!solid(0,-.39))failed.push(r.id+' bench')
-          if(r.stop.shelter&&!solid(-1.93,-.59))failed.push(r.id+' support')
+          for(const {kind,u,v} of points.get(r.id)){
+            checkedFixtures++
+            if(!solid(u,v))failed.push(r.id+' '+kind+' at '+u+','+v)
+          }
           if([-.65,0,.65].every(u=>solid(u,.66)))failed.push(r.id+' blocked approach')
           continue
         }
-        seen.add(r.id)
+        if(registry.has(r.id))seen.add(r.id)
+        else if(additions.has(r.id))extra.add(r.id)
+        else failed.push(r.id+' unknown')
         if(r.kind==='kiosk'&&player.free(...r.p[0],false))failed.push(r.id)
         if(r.kind==='fence'||r.kind==='wall'){
           const [a,b]=r.p
@@ -69,11 +90,12 @@ try{
     }
     const cost=cells.map(c=>c.ms).sort((a,b)=>a-b)
     for(const d of city.details)if(!seen.has(d.id))failed.push(d.id+' missing')
-    return {records:city.details.length,loaded:seen.size,tiles:cells.length,failed,
+    for(const id of additions)if(!extra.has(id))failed.push(id+' missing')
+    return {records:city.details.length,loaded:seen.size,added:extra.size,checkedFixtures,tiles:cells.length,failed,
       vehicles,platforms,placed:platforms-stops.size,unplaced:[...stops].sort(),
       lost:renderer.getContext().isContextLost(),medianMs:cost[Math.floor(cost.length*.5)],
       p95Ms:cost[Math.floor(cost.length*.95)],cells}
-  })
+  },{fixtures,authored})
   await mkdir(out,{recursive:true})
   await writeFile(new URL('audit.json',out),JSON.stringify({...report,errors},null,2))
   const {cells,...summary}=report

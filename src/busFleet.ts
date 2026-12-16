@@ -2,7 +2,8 @@ import {cabin,glazingBatch} from './cabin.ts'
 import type {Riders} from './seated.ts'
 import * as T from 'three'
 import {shuttleBody} from './shuttleBody.ts'
-import {busBody,doorOpenings} from './busBody.ts'
+import {doorOpenings,shuttleDoor} from './busDoors.ts'
+import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
 
 export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean)=>T.InstancedMesh
@@ -66,7 +67,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     if(!service.coach){
       stage(shuttles[Number(near)],pose,white)
       // The panel pops out of its gasket before sliding behind the opening.
-      const x=.51-Math.max(0,service.door-.12)*1.22,z=.985+Math.min(1,service.door*8.33)*.081
+      const x=shuttleDoor-Math.max(0,service.door-.12)*1.22,z=.985+Math.min(1,service.door*8.33)*.081
       if(near){
         const enamel=0xe5e3d8
         panel(x,.985,z,1.018,1.03,.034,enamel)
