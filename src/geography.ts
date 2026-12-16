@@ -1,3 +1,4 @@
+import {indexAlleyEnds} from './alleyPlan.ts'
 import {rows} from './passageRows.ts'
 import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
 import {parkGround} from './parkPlan.ts'
@@ -182,6 +183,8 @@ export class World {
     for(const doors of this.doors.values())for(const d of doors){
       if(d.to)visit([d.p,d.to],cell=>cell.walks.push(d))
     }
+    // Mapped and inferred entrances both take priority over end-wall finishes.
+    indexAlleyEnds(this)
     // Pole positions depend on finished entry walks and parked cars.
     planSupports(this,wired)
     linkTrams(this,tracks)

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {test} from 'node:test'
+
+test('review retains both sides of the 450 leads, with local evidence and no automatic openings',()=>{
+  const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
+  const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
+  assert.equal(rows.length,450)
+  assert.ok(rows.every(row=>row.length===header.length))
+  for(const [kind,total] of [['gap',346],['stub',75],['pair',29]] as const){
+    assert.equal(rows.filter(row=>row[0]===kind).length,total)
+  }
+  const group=(key:string)=>rows.filter(row=>row[1]===key)
+  const metal=group('163553678/163553722')
+  assert.equal(metal.length,3)
+  assert.ok(metal.every(row=>row[11].includes('parallel ends')))
+  assert.equal(group('5674897')[0][11],'omitted footprint')
+  assert.ok(group('680080215')[0][11].includes('portal'))
+  assert.ok(!group('162939758')[0][11].includes('portal'))
+  assert.ok(!group('312042813')[0][11].includes('portal'))
+})

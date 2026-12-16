@@ -1,9 +1,12 @@
 // Geometry-only review list. A recess or an expansion joint is not evidence
 // of public access. Require photographs before emitting a new portal.
 import city from '../data/city.json' with {type:'json'}
-import {World,inside} from '../src/geography.ts'
+import details from '../data/details.json' with {type:'json'}
+import {alleyEnds} from '../src/alleyPlan.ts'
+import {rows} from '../src/passageRows.ts'
+import {World,inside,distance,nearest} from '../src/geography.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
-const world=new World(city)
+const world=new World(process.argv.includes('--review')?{...city,details}:city)
 const edges=b=>b.p.map(([x,z],i)=>{
   const [a,c]=b.p.at(i-1),w=Math.hypot(a-x,c-z)
   return {x,z,i,w,u:(a-x)/w,v:(c-z)/w}
@@ -78,11 +81,51 @@ for(const {p,type,id} of city.roads){
 const buildings=new Map(city.buildings.map(b=>[b.id,b]))
 const filter=process.argv.find(arg=>arg.startsWith('--building='))?.split('=')[1]
 const views=[],capture=process.argv.includes('--views')
+// A corner can be reported by both wings. Keep every source position,
+// grouping only for review so two different routes are never collapsed.
+const endKey=(a,b)=>[Math.min(a,b),Math.max(a,b)].join('/')
+const live=new Map(world.city.buildings.map(b=>[b.id,b]))
+const reviewed=new Map([
+  [60905833,'148 blank end'],[164165399,'150 balcony screens'],[1481463844,'150 low wing'],
+  [113812710,'216 attic oculi'],[162939758,'159 arched glazing'],[680080215,'212 twin passages'],
+  [92417267,'171 bridge'],[91461846,'173 bridge'],[162775557,'234 paired loggias'],
+  [163553678,'Metalurhiv 16'],[312042813,'Metalurhiv 8-B']
+])
+function review(line){
+  const [kind,id,number,ref,other,edge,x,z]=line
+  const b=live.get(id),second=kind==='gap'?live.get(ref):undefined
+  const targets=kind==='pair'?[[x,z],line.slice(8,10)]:[[x,z]]
+  const gap=kind==='gap'
+  const group=gap?endKey(id,ref):String(id)
+  const entries=[b,second].filter(Boolean)
+  const matches=entries.flatMap(owner=>{
+    const gates=rows.get(owner)??[courtArches.get(owner)].filter(Boolean)
+    return targets.flatMap(([a,c])=>{
+      const flags=[]
+      if(gates.some(g=>Math.min(Math.hypot(g.x-a,g.z-c),Math.hypot(g.x+g.length*g.v-a,g.z-g.length*g.u-c))<=g.half+.5))flags.push('portal')
+      if(owner.entrances?.some(([u,v])=>Math.hypot(a-u,c-v)<2))flags.push('mapped door')
+      if(world.doors.get(owner)?.some(({p})=>distance([a,c],p)<2))flags.push('door plan')
+      if(gap&&[...alleyEnds.get(owner)?.values()??[]].some(end=>end.other.id===(owner===b?ref:id)))flags.push('parallel ends')
+      const cell=world.near(a,c)
+      if(cell.solids.some(r=>['wall','fence'].includes(r.kind)&&r.p.slice(1).some((p,i)=>distance([a,c],nearest(a,c,r.p[i],p))<2)))flags.push('barrier')
+      if(cell.edges.some(e=>e.r.id!==ref&&distance([a,c],nearest(a,c,e.a,e.b))<2))flags.push('road')
+      return flags
+    })
+  })
+  if(!b||gap&&!second)matches.push('omitted footprint')
+  const photos=entries.map(o=>reviewed.get(o.id)).filter(Boolean)
+  return [kind,group,id,number,ref,other,edge,...targets.flat().map(x=>x.toFixed(2)),...(targets.length===1?['','']:[]),
+    [...new Set(matches)].join(', ')||'inspect',photos.join(', ')||'unconfirmed'].join('\t')
+}
+const audit=process.argv.includes('--review')
+if(audit)console.log('kind\tgroup\tbuilding\tnumber\tref\tdetail\tedge\tx\tz\tx2\tz2\tevidence\tphoto context')
+
 // Keep the ordering stable for comparisons between extracts. Emit a view
 // of each mouth separately so a wide pair still gets two close-ups.
 for(const line of lines.sort((a,b)=>a[1]-b[1])){
   const [kind,id]=line,b=buildings.get(id)
   if(filter&&String(id)!==filter&&!(kind==='gap'&&String(line[3])===filter))continue
+  if(audit){console.log(review(line));continue}
   if(!capture){
     console.log([...line.map(n=>typeof n==='number'?+n.toFixed(2):n),courtArches.has(b)?'indexed building':'check'].join('\t'))
     continue
@@ -107,4 +150,4 @@ for(const line of lines.sort((a,b)=>a[1]-b[1])){
     }
   }
 }
-if(capture)console.log(JSON.stringify(views))
+if(capture&&!audit)console.log(JSON.stringify(views))

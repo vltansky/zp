@@ -1,3 +1,8 @@
+import {metalurhivBays} from './metalurhivBays.ts'
+import {alleyEnds} from './alleyPlan.ts'
+import {alleyWall} from './alleyWall.ts'
+import {slabFront} from './slabFront.ts'
+import {avenueArches,avenueTones} from './sotsmistoArches.ts'
 import {rows} from './passageRows.ts'
 import {rowCuts,rowLining} from './rowWalls.ts'
 import {clockFront,cinemaFront} from './avenuePortals.ts'
@@ -179,7 +184,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const steel=id===steelId
     const rise=steel?3.78:id===6368086?4.35:profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
     const tiled=!profile&&precast(building)
-    const tint=steel?0xe4b387:profile?.[2]??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
+    const tint=steel?0xe4b387:profile?.[2]??avenueTones.get(id)??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
     const roof=pick(roofs,id+61)
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
@@ -310,6 +315,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if((id===87150230||id===91461846)&&squareWing(id,p.indexOf(a),f,y,rise,top,shops??[],lod))continue
       if(quarter(id,f,y,rise,lod,shops,elevation))continue
       if(small)continue
+      if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
+      if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
+      if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation))continue
+      const alley=alleyEnds.get(building)?.get(a)
+      if(alley&&!gate&&!shops){
+        alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick)
+        continue
+      }
       const col=Math.floor(w/(type==='school'?2.7:levels>5?3.17:3.44))
       if(!col)continue
       const bay=w/col, seed=Math.abs(id+edge*643)
