@@ -79,10 +79,13 @@ export class Atmosphere {
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.cascade.set(sun,shadowSize===4096)
-    this.ambient.intensity=(.42+day*(cloud?2.11:1.36))*(wet?.78:1)
+    // Diffuse sky and paving bounce in shaded courtyards. Keep the night
+    // floor and wet-weather contrast independent of the clear-day exposure.
+    this.ambient.groundColor.set(0xc1b199).lerp(new T.Color(0xd2d6db),cloud?0:day)
+    this.ambient.intensity=(.42+day*(cloud?2.11:1.91))*(wet?.78:1)
     this.ambient.color.set(cloud?0xc5d3e4:0xd6e4ff)
-    scene.environmentIntensity=.05+day*(wet?.34:.28)
-    scene.backgroundIntensity=.064+day*(cloud?.68:1.06)
+    scene.environmentIntensity=.05+day*(wet?.34:cloud?.28:.46)
+    scene.backgroundIntensity=.064+day*(cloud?.68:1.52)
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
     carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)

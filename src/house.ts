@@ -3,7 +3,7 @@ import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
 import {timber,plaster,runoff} from './yardWall.ts'
-import {leafyArch} from './climbers.ts'
+import {leaf,leafyArch} from './climbers.ts'
 import {centralBay,rose} from './frontage.ts'
 import {enclosure,ladderDetail,repair,rim,slimRail} from './windowDetails.ts'
 import {porches} from './entrances.ts'
@@ -11,14 +11,14 @@ import {porch} from './terrace.ts'
 import {planting} from './beds.ts'
 import type {Elevation} from './types.ts'
 import {Face,hash} from './masonry.ts'
-import {pick,opening,strip,balcony,condenser} from './fittings.ts'
+import {opening,strip,balcony,condenser} from './fittings.ts'
 
 // The surviving 2015 street photograph shows a two-level opening with vines above an iron grille.
 function loggia(f:Face,x:number,y:number,seed:number){
   const r=1.53, top=y+4.62
-  f.panel(x,y,2*r,4.63,.045,0x394133)
+  f.panel(x,y,2*r,4.63,.045,0x30362e)
   f.pane(x,y+.71,2.78,1.77,.055,3)
-  f.panel(x,y+.003,3,.662,.161,0xf4faff)
+  f.panel(x,y-.106,3,.771,.161,0xf4faff)
   for(let i=-9;i<=9;i++){
     const lx=x+i*.149
     f.box(lx,y+.76,.018,1.57,.184,.023,0xf9ffff)
@@ -26,18 +26,19 @@ function loggia(f:Face,x:number,y:number,seed:number){
   }
   for(let i=-2;i<=2;i++)f.box(x+i*.533,y+.75,.051,1.86,.11,.06,0xe3ebee)
   f.pane(x,y+3.03,2.56,1.48,.055,3)
+  // The lane photo shows a broad shaded reveal behind a narrow lip.
   for(let j=0;j<24;j++) {
     const a=Math.PI*j/24,b=Math.PI*(j+1)/24
     const point=(angle:number,radius:number,d:number):[number,number,number]=>[x+radius*Math.cos(angle),top+radius*Math.sin(angle),d]
-    f.poly([x,top,.044],point(a,r,.044),point(b,r,.044),[x,top,.044],0x4f5749)
-    f.poly(point(a,r,.044),point(a,r+.02,.24),point(b,r+.02,.24),point(b,r,.044),0x988c75)
-    f.poly(point(a,r,.24),point(a,r+.1,.24),point(b,r+.1,.24),point(b,r,.24),0xb79581)
+    f.poly([x,top,.044],point(a,r-.13,.046),point(b,r-.13,.046),[x,top,.044],0x39463e)
+    f.poly(point(a,r-.13,.046),point(a,r,.24),point(b,r,.24),point(b,r-.13,.046),0x848267)
+    f.poly(point(a,r,.24),point(a,r+.044,.24),point(b,r+.044,.24),point(b,r,.24),0xa77f69)
   }
   for(const sign of [-1,1]){
     f.box(x+sign*(r+.028),y,.084,4.66,.23,.26,0xcb9679)
     f.box(x+sign*(r+.014),top-.114,.33,.135,.297,.32,0xe2b697)
   }
-  f.box(x,y-.065,3.16,.14,.259,.27,0xe6e1d2)
+  f.box(x,y-.174,3.16,.14,.259,.27,0xe6e1d2)
   f.box(x,y+.678,3.06,.079,.292,.13,0xfffcef)
   // Arched ironwork extends past the upper rail in the oblique facade photograph.
   for(let i=0;i<5;i++){
@@ -56,7 +57,7 @@ function loggia(f:Face,x:number,y:number,seed:number){
   // Short triangular caps catch the light beneath each grille post.
   for(let i=-5;i<=5;i++){
     const u=x+i*.263,l=u-.13,r=u+.13
-    const bottom=y+.092,top=y+.614
+    const bottom=y-.017,top=y+.614
     f.poly([l,bottom,.19],[u,bottom+.084,.295],[u,top-.086,.295],[l,top,.19],0xe8f1fb)
     f.poly([u,bottom+.084,.295],[r,bottom,.19],[r,top,.19],[u,top-.086,.295],0xd6e6f0)
     f.poly([l,bottom,.19],[r,bottom,.19],[u,bottom+.084,.295],[l,bottom,.19],0xf7faff)
@@ -65,7 +66,7 @@ function loggia(f:Face,x:number,y:number,seed:number){
   }
   for(let i=-7;i<=7;i++)f.box(x+.2*i,y+.68,.022,1.93,.242,.03,0xfaf9f1)
   for(const h of [.68,.84,1.96,2.08]) f.box(x,y+h,3.03,.051,.257,.05,0xeef2fa)
-  f.box(x,y+2.93,3.06,.16,.27,.27,0x7d7969)
+  f.box(x,y+2.93,3.06,.16,.27,.27,0x555744)
   for(let j=0;j<2;j++)strip(f,x+1.05,y+2.44+j*.048,x+2.07,y+2.43+j*.052,.39,.023,0x4a3525)
   for(let bar=0;bar<5;bar++){
     for(let i=0;i<14;i++){
@@ -84,22 +85,21 @@ function loggia(f:Face,x:number,y:number,seed:number){
   leafyArch(f,x,y)
   let x0=x+.97
   for(let k=0;k<32;k++){
-    const x1=x+1.17+Math.sin(k*.22-.93)*.23
+    const x1=x+1.27+Math.sin(k*.22-.93)*.22
     strip(f,x0,y-1.22+k*.139,x1,y-1.22+(k+1)*.139,.43,.044,0x504d2a)
     x0=x1
   }
   for(let j=0;j<279;j++){
     const sy=Math.pow(hash(seed+j*5),.52)
     const trail=j>=257
-    const u=trail?1.17+Math.sin((j-257)*.303-.93)*.23:sy<.49?1.14+Math.sin(sy*11)*.22+hash(seed+j*3)*.11:(hash(seed+j*3)-.5)*(2.54-.31*sy)+.056-.38*sy
+    const u=trail?1.27+Math.sin((j-257)*.303-.93)*.22:sy<.49?1.14+Math.sin(sy*11)*.22+hash(seed+j*3)*.11:(hash(seed+j*3)-.5)*(2.54-.31*sy)+.056-.38*sy
     const q=trail?y-1.23+(j-257)*.204:y+.61+sy*3.57-.189*u+.18*Math.cos(u*4.1)+.13*hash(j*71)
     const l=trail||sy<.49?.024+hash(j+seed)*.069:.13+hash(j+seed)*.19,d=.264+hash(seed+j+82)*.207
-    const buf=f.batches.ivy,col=pick([0xaedde3,0x9eb7c5,0xbfd7d4,0xbcdace],j*34)
-    f.vertex(buf,[x+u-l,q-l,d],col,0,0)
-    f.vertex(buf,[x+u+l,q-l,d+.05],col,1,0)
-    f.vertex(buf,[x+u+l,q+l,d],col,1,1)
-    f.vertex(buf,[x+u-l,q+l,d-.07],col,0,1)
-    buf.quad()
+    if(trail||sy<.49){
+      leaf(f,[x+u,q,.472],l*1.67,l*2.05,hash(j+16)*2-1,hash(j*4)-.5,0x61814d,.32)
+    }else if(q>y+2.73){
+      leaf(f,[x+u,q,d],l,l*1.14,hash(j+21)*2-1,hash(j+42)-.5,0x4c6940,.24)
+    }
   }
 }
 
@@ -314,7 +314,7 @@ function laneFace(f:Face,y:number,rise:number){
   for(let i=0;i<13;i++){
     const x=2.2+i*bay
     if(i%4===0){
-      if(i===4){loggia(f,x,y+.89,100);condenser(f,x-1.47,y+3.26,true)}
+      if(i===4){loggia(f,x,y+.89,100);condenser(f,x-1.55,y+3.17,true)}
       else glazedArch(f,x,y,i,i===0||i===12)
       veranda(f,x,y+7.84,2.99,i,i<8)
       continue
@@ -337,7 +337,7 @@ function laneFace(f:Face,y:number,rise:number){
         else bow(f,x,sy+.58)
       }
       if(!door)rim(f,x,sy+1.38,1.43,1.81,i===5&&j===1?0xf3f7f7:0xc9bfae,i===5?6:i*5+j)
-      if((i===2||i===5||i===10)&&j===1||i===7&&j===2)condenser(f,x-(i===5?.82:1.14),sy+(i===5?2.47:3.08),true)
+      if((i===2||i===5||i===10)&&j===1||i===7&&j===2)condenser(f,x-(i===5?.92:1.14),sy+(i===5?2.68:3.08),true)
     }
     if(i===5){
       // Approximate centres from the July 2015 view. Keep the underlying
@@ -348,11 +348,11 @@ function laneFace(f:Face,y:number,rise:number){
       }
       const u=x-1.33
       for(let k=0;k<16;k++){
-        const p=(j:number):[number,number,number]=>[u+.148*Math.cos(j*Math.PI/8),y+6.85+.148*Math.sin(j*Math.PI/8),.08]
-        f.poly([u,y+6.85,.105],p(k),p(k+1),[u,y+6.85,.105],0xd8dedb)
+        const p=(j:number):[number,number,number]=>[u+.148*Math.cos(j*Math.PI/8),y+6.95+.148*Math.sin(j*Math.PI/8),.08]
+        f.poly([u,y+6.95,.105],p(k),p(k+1),[u,y+6.95,.105],0x666259)
       }
       for(const [j,dx,h,width,tall] of [[1,.81,3.99,.69,1.64],[2,.74,5.04,.49,.81],[3,1.73,4.65,.31,.8],[4,-.14,3.49,1.03,.61],[5,.28,1.02,1.31,.26],[6,1.81,3.18,.31,.59],[7,-.08,7.07,.44,.39]]){
-        repair(f,x+dx,y+h,width,tall,j,j%2?0xd3bdba:0xd1c0b6)
+        repair(f,x+dx,y+h,width,tall,j,j%2?0xbabbb6:0xbbada9)
       }
     }
     for(const j of [0,1,2])if(hash(988*i+j)<.61)f.patina(x,y+rise*j+.05,2.23,1.29,.026,2)

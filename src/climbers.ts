@@ -53,11 +53,13 @@ export function leafyArch(f:Face,x:number,y:number){
   // Outer leaves drape over the arch and break up the edge of the inner hedge.
   for(let i=0;i<3360;i++){
     const t=hash(i*53+9),a=hash(i+481)
-    const dx=(a-.55)*(2.71-.54*t)+Math.sin(t*9)*.061-(i>=1950?.271:0)
-    const dy=2.54+t*1.585-.191*dx+.084*Math.cos(a*12)
-    const d=.558+.162*hash(526+i)+Math.sin(dx*10+dy*5)*.07
-    const colors=[0x5c8c69,0x70ab79,0x4e7761,0x83b36e,0x79b273,0x49795e,0x83ab6d]
-    const h=.082+hash(i+542)*.098
+    // Irregular lobes leave the right springing visible. Their locations
+    // follow the July 2015 silhouette rather than the camera direction.
+    const dx=(a-.536)*(2.73-.55*t)+Math.sin(t*13)*.099-(i>=1950?.19:0)
+    const dy=2.60+t*1.735-.16*dx+.099*Math.cos(a*12)-.17*dx*dx*t
+    const d=.51+.202*hash(526+i)+Math.sin(dx*10+dy*5)*.105
+    const colors=[0x56785b,0x679268,0x3f5c4a,0x91a96e,0x729b67,0x385848,0x839e6b]
+    const h=.103+hash(i+542)*.115
     leaf(f,[x+dx,y+dy,d],h*.97,h,hash(i+66)*2.2-1.1,hash(320+i)*1.8-.95,colors[i%7],hash(i+8)*.76-.69)
   }
 }
