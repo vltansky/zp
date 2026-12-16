@@ -50,6 +50,10 @@ async function load(url:string,length:number,name:string){
       }
     }
     if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
+    if(url===estate&&m.name==='Glass'&&c.y<.8){
+      m.color.setHex(0xc3c1b6);m.opacity=.68;m.roughness=.24
+    }
+    if(url===estate&&m.name==='Wheel')g.scale(1.17,1,1).translate(-.17*c.x,0,0)
     if(url===estate&&m.name==='Body')coat(m,'aged')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
     if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'||m.name==='Circle.006_0'){
@@ -77,14 +81,33 @@ const align=new T.Matrix4().makeRotationY(-Math.PI/2)
 const local=new T.Matrix4(),spin=new T.Matrix4(),shift=new T.Matrix4()
 // Snapshot the garage before the player gets a driver and animated suspension.
 // Each mesh is drawn once for all vehicles of this type, at any distance.
-export function trafficModel(car:T.Group,pool:Pool,stage:Stage){
+export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
+  if(car.name==='Skoda Octavia'){
+    // Keep the rider separate from passengers in the bus instance pool.
+    const seated=new T.Mesh(driver.clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))
+    seated.rotation.y=Math.PI/2
+    seated.scale.setScalar(.87)
+    seated.position.set(-.35,.55,.06)
+    car.add(seated)
+  }
+  if(car.name==='VAZ-2107'){
+    const tag=plate('AP  7621  BA')
+    tag.position.set(0,.654,2.016)
+    car=car.clone()
+    car.add(tag)
+  }
   car.updateMatrixWorld(true)
   const parts:{batch:T.InstancedMesh;matrix:T.Matrix4;hub?:T.Vector3;paint:boolean}[]=[]
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
     const paint=['CarBody','material_12','.019','primary'].includes(m.name)
-    const material=paint?m.clone():m
+    const material=paint||m.name==='Windows'?m.clone():m
+    if(m.name==='Windows'){
+      coat(material,'glass')
+      material.roughness=.47
+      material.color.setHex(0x202932)
+    }
     if(paint){
       material.color.setHex(0xffffff)
       coat(material,'paint')

@@ -40,7 +40,7 @@ export function tyreTracks(){
         float block=smoothstep(.06,.22,abs(fract(phase)-.5));
         float detail=1.-smoothstep(.12,.53,fwidth(phase));
         float groove=smoothstep(.035,.105,min(abs(x-.26),abs(x-.65)));
-        gl_FragColor=vec4(.004,.003,.002,tread.z*edge*mix(.67,.26+.68*block*groove,detail));
+        gl_FragColor=vec4(.004,.003,.002,tread.z*edge*mix(.62,.43+.39*block*groove,detail));
         #include <colorspace_fragment>
       }`
   })

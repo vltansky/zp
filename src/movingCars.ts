@@ -42,7 +42,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   }
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass)
-  const fleet=[source,...models].map(car=>trafficModel(car,pool,stage))
+  const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const bounds=new T.Sphere()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
