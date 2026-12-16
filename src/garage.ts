@@ -1,3 +1,6 @@
+import {driveLights} from './driveLights.ts'
+import {coat,contactPatch,steelWheel} from './carFinish.ts'
+import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import samara from '../assets/samara.glb'
@@ -24,6 +27,9 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     if(!(part.material instanceof T.MeshStandardMaterial))throw new Error("Unexpected material in "+name)
     const g=part.geometry
     g.applyMatrix4(part.matrixWorld).translate(-shift.x,-shift.y,-shift.z).scale(scale,scale,scale)
+    // The Tavria export rests on one wheel. Level the axles before
+    // extracting their pivots, otherwise the right tyres float.
+    if(url===tavria)g.rotateZ(-.032).rotateY(-.023).rotateX(.007).translate(0,-.032,0)
     g.computeBoundingBox()
     const bounds=g.boundingBox!,center=bounds.getCenter(new T.Vector3())
     const size=bounds.getSize(new T.Vector3())
@@ -32,12 +38,23 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     const mesh=new T.Mesh(g,part.material)
     mesh.castShadow=!mesh.material.transparent
     mesh.receiveShadow=true
+    const m=mesh.material
     if(url===samara){
-      if(mesh.material.name==='material_12'){
-        mesh.material.color.setHex(0xa52b32)
-        mesh.material.metalness=.32;mesh.material.roughness=.31
-      }else if(mesh.material.color.getHex()===0)mesh.material.color.setHex(wheel?0x242326:0x202731)
-    }
+      if(m.name==='material_12'){
+        m.color.setHex(0x852124)
+        coat(m,'paint')
+      }else if(m.name==='material_23')coat(m,'glass')
+      else if(m.name==='StoplightGlass'||m.name==='Light')continue
+      else if(m.name==='material_22'){m.opacity=.68;m.color.setHex(0xaaa799)}
+      else if(m.name==='HazardGlass'){m.color.setHex(0xc04b0d);m.opacity=.92}
+      else if(m.name==='material')m.color.setHex(0x242427)
+      else if(m.name.startsWith('White'))m.color.setHex(0x696660)
+      else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
+    }else if(url===tavria){
+      if(wheel)m.color.setHex(0x282729)
+      else coat(m,'tavria')
+    }else if(m.name==='Glass'&&center.y>.8)coat(m,'glass')
+    else if(m.name==='Body')coat(m,'aged')
     if(!wheel){car.add(mesh);continue}
     const key='Wheel'+(center.z<0?'Front':'Rear')+(center.x<0?'Left':'Right')
     let pivot=wheels.get(key)
@@ -55,7 +72,9 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     radius+=(b.max.y-b.min.y)/8
     pivot.position.copy(c)
     for(const child of pivot.children)child.position.copy(c).negate()
+    if(url!==nexia)steelWheel(pivot,url===tavria)
   }
+  if(url!==nexia)fittings(car,url===tavria)
   return {car,radius}
 }
 
@@ -65,25 +84,42 @@ export async function garage(){
     importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
     importCar('Daewoo Nexia',nexia,4.24,true)
   ])
+  classic.car.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
+  })
   const models=[nine,zaz,daewoo]
   const car=new T.Group()
-  let active=0,roll=0
+  let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(m=>m.car)]
-  car.add(classic.car)
+  const lights=driveLights()
+  const shade=contactPatch()
+  car.add(classic.car,shade,lights.group)
+  let lamps:ReturnType<typeof driverLamps>|undefined
   return {car,classic:classic.car,models,choices,
     frame(p:Player,visible:boolean,dt:number,tilt:number){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.
-        car.remove(choices[active]);active=p.model;car.add(choices[active]);roll=0
+        car.remove(choices[active],shade,lights.group);active=p.model;car.add(choices[active],shade,lights.group);roll=rearRoll=0
       }
       car.visible=visible&&p.drive
+      if(!car.visible)return
+      lamps??=driverLamps(nine.car)
+      lamps(p)
+      lights.frame(p,tilt)
+      shade.position.set(p.x,p.y+.055,p.z)
+      shade.rotation.set(tilt,-p.yaw,0,'YXZ')
       if(!active){classic.frame(p,visible,dt,tilt);return}
       const {car:body,radius}=models[active-1]
       body.position.set(p.x,p.y,p.z)
-      body.rotation.set(tilt,-p.yaw,-p.steer*p.speed*.002,'YXZ')
+      body.rotation.set(tilt+p.dive,-p.yaw,p.lean,'YXZ')
       roll=(roll-p.speed*dt/radius)%(2*Math.PI)
+      if(!p.handbrake)rearRoll=(rearRoll-p.speed*dt/radius)%(2*Math.PI)
+      // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
-        wheel.rotation.set(roll,wheel.name.startsWith('WheelFront')?-p.steer:0,0,'YXZ')
+        wheel.userData.restY??=wheel.position.y
+        wheel.position.y=wheel.userData.restY+p.dive*wheel.position.z-p.lean*wheel.position.x
+        const front=wheel.name.startsWith('WheelFront')
+        wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean,'ZYX')
       }
     }}
 }

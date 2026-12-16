@@ -270,8 +270,8 @@ export class Controls{
     if(this.volume&&this.audio&&this.motor){
       this.volume.gain.setTargetAtTime(p.drive&&!this.paused?.048:0,this.audio.currentTime,.15)
       const speed=Math.abs(p.speed)
-      const ratio=speed<9?12:speed<17?7.4:speed<26?5.1:3.8
-      this.motor.frequency.setTargetAtTime(32+speed*ratio+has('KeyW')*9,this.audio.currentTime,.08)
+      const ratio=[0,12,7.4,5.1,3.8][p.gear]
+      this.motor.frequency.setTargetAtTime(32+speed*ratio*(p.shiftTime?.86:1)+has('KeyW')*9,this.audio.currentTime,.08)
     }
     if(!this.paused){
       const f=has('KeyW')-has('KeyS'),s=has('KeyD')-has('KeyA')

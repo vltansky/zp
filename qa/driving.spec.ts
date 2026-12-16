@@ -28,3 +28,57 @@ test('braking through zero delays reverse and a collision cancels lateral motion
   assert.equal(p.side,0)
   assert.equal(p.speed,0)
 })
+test('brake lights respond to pedals even at rest and stay off while coasting',()=>{
+  const p=track()
+  p.tick(.01,0,0,false,false,false)
+  assert.equal(p.braking,false)
+  p.tick(.01,-1,0,false,false,false)
+  assert.equal(p.braking,true)
+  p.speed=0
+  p.tick(.01,0,0,false,true,false)
+  assert.equal(p.braking,true)
+  p.tick(.01,1,0,false,false,false)
+  assert.equal(p.braking,false)
+})
+test('the gearbox holds a shift across a small speed fluctuation and resets on foot',()=>{
+  const p=track()
+  p.speed=0
+  for(let i=0;i<190;i++)p.tick(.01,1,0,false,false,false)
+  assert.equal(p.gear,2)
+  p.speed=8.7
+  p.tick(.01,0,0,false,false,false)
+  assert.equal(p.gear,2)
+  p.toggle()
+  assert.equal(p.gear,1)
+})
+test('a loaded rear axle can slide on power, releasing the throttle recovers grip',()=>{
+  const classic=track(),nine=track()
+  classic.model=0
+  for(const p of [classic,nine]){
+    for(let i=0;i<70;i++)p.tick(.01,1,.95,false,false,false)
+  }
+  assert.ok(Math.abs(classic.side)>Math.abs(nine.side)+.45)
+  for(let i=0;i<100;i++)classic.tick(.01,0,0,false,false,false)
+  assert.ok(Math.abs(classic.side)<.1)
+})
+test('high speed steering respects wet grip and the weight comes forward on braking',()=>{
+  const rain=track(),road=track()
+  for(const p of [rain,road]){
+    p.speed=27
+    for(let i=0;i<40;i++)p.tick(.01,0,1,false,false,p===rain)
+  }
+  assert.ok(rain.yaw<road.yaw*.93)
+  for(let i=0;i<20;i++)road.tick(.01,-1,0,false,false,false)
+  assert.ok(road.dive<-.01)
+})
+
+test('different frame steps converge on the same bend',()=>{
+  const turn=(hz:number)=>{
+    const p=track()
+    for(let i=0;i<hz;i++)p.tick(1/hz,1,.56,false,false,false)
+    return p
+  }
+  const a=turn(60),b=turn(144)
+  assert.ok(Math.abs(a.yaw-b.yaw)<.02)
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.35)
+})

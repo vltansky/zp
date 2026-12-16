@@ -19,17 +19,23 @@ export async function lada2107(){
     object.receiveShadow=true
   })
   registerLada(car)
-  let roll=0
+  const axles=wheels.map(wheel=>wheel.getWorldPosition(new T.Vector3()))
+  let roll=0,rearRoll=0
   return {
     car,
     frame(p:Player,visible:boolean,dt:number,tilt:number){
       car.visible=visible&&p.drive
-      if(!p.drive){roll=0;return}
+      if(!p.drive){roll=rearRoll=0;return}
       car.position.set(p.x,p.y,p.z)
-      car.rotation.set(tilt,-p.yaw,-p.steer*p.speed*.002,'YXZ')
+      car.rotation.set(tilt+p.dive,-p.yaw,p.lean,'YXZ')
       roll=(roll+p.speed*dt/.3114)%(Math.PI*2)
+      if(!p.handbrake)rearRoll=(rearRoll+p.speed*dt/.3114)%(Math.PI*2)
       // Wheel pivots are expressed in the source model's Z-up frame.
-      for(const [index,wheel] of wheels.entries())wheel.rotation.set(roll,0,index<2?-p.steer:0,'ZXY')
+      for(const [index,wheel] of wheels.entries()){
+        const {x,y,z}=axles[index]
+        wheel.position.z=y+p.dive*z-p.lean*x
+        wheel.rotation.set(index<2?roll:rearRoll,0,index<2?-p.steer:0,'ZXY')
+      }
     }
   }
 }

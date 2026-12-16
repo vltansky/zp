@@ -5,9 +5,19 @@ import type {Player} from './motion.ts'
 
 export function followCamera(camera:T.PerspectiveCamera){
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
-  return (p:Player,framed:boolean)=>{
+  let heading=0,following=false,lastX=0,lastZ=0
+  return (p:Player,framed:boolean,dt=1/60)=>{
     const pace=p.drive?Math.min(1,Math.abs(p.speed)/32):0
-    const yaw=p.yaw+(p.drive&&p.rear?Math.PI:p.view),forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
+    // Smooth the chassis heading only. Mouse look, rear view, and
+    // teleports stay immediate and the wall test runs on the final ray.
+    if(!following||!p.drive||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6)heading=p.yaw
+    else{
+      const drift=p.speed>3?Math.atan2(p.side,p.speed)*.46:0
+      const angle=p.yaw+drift-heading
+      heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
+    }
+    following=p.drive&&!framed;lastX=p.x;lastZ=p.z
+    const yaw=heading+(p.drive&&p.rear?Math.PI:p.view),forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
     if(framed){
       camera.position.set(p.x,p.y+1.64,p.z)
       camera.rotation.set(p.pitch,-yaw,0,'YXZ')

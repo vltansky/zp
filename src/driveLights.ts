@@ -1,0 +1,56 @@
+import * as T from 'three'
+import {nightPower} from './lampGlow.ts'
+import type {Player} from './motion.ts'
+
+// Per-car widths and bumper offsets follow the fitted GLBs. A soft pool
+// rides on the same ground plane as the shadow without adding scene lights.
+const housings=[
+  [2.04,2.06,.61,.68,.52],
+  [1.925,1.94,.612,.62,.44],
+  [1.82,1.83,.68,.63,.55],
+  [2.03,2.04,.59,.67,.59]
+] as const
+function bloom(){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=96
+  const c=canvas.getContext('2d')!
+  const g=c.createRadialGradient(48,48,0,48,48,48)
+  g.addColorStop(0,'#fff');g.addColorStop(.23,'#ffffff72');g.addColorStop(.59,'#ffffff18');g.addColorStop(1,'#ffffff00')
+  c.fillStyle=g;c.fillRect(0,0,96,96)
+  return new T.CanvasTexture(canvas)
+}
+
+export function driveLights(){
+  const map=bloom(),group=new T.Group()
+  group.name='Driver lights'
+  function flare(color:number,width:number,height:number){
+    const mat=new T.MeshBasicMaterial({color,map,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+    const quad=new T.PlaneGeometry(width,height)
+    const pair=[new T.Mesh(quad,mat),new T.Mesh(quad,mat)] as const
+    group.add(...pair)
+    return {mat,pair}
+  }
+  const head=flare(0xffe1af,.99,.57),rear=flare(0xff2d0e,.91,.51)
+  const pool=flare(0xff240a,1.56,2.7)
+  const reverse=flare(0xfff7e3,.37,.25)
+  function frame(p:Player,tilt:number){
+    const [nose,tail,y,ry,w]=housings[p.model]
+    const night=nightPower.value
+    group.position.set(p.x,p.y,p.z)
+    group.rotation.set(tilt,-p.yaw,0,'YXZ')
+    head.mat.opacity=night*.39
+    rear.mat.opacity=night*.35+(p.braking?.45:0)
+    pool.mat.opacity=night*(p.braking?.2:.055)
+    reverse.mat.opacity=p.speed<-.15?.96:0
+    for(const i of [0,1]){
+      const s=i?1:-1
+      head.pair[i].position.set(s*w,y+p.dive*nose+p.lean*s*w,-nose-.035)
+      head.pair[i].rotation.y=Math.PI
+      rear.pair[i].position.set(s*(p.model===1?.49:w),ry-p.dive*tail,tail+.048)
+      reverse.pair[i].position.set(s*(p.model===1?.39:w-.1),ry-.036-p.dive*tail,tail+.055)
+      pool.pair[i].position.set(s*.54,.061,tail+.24)
+      pool.pair[i].rotation.x=-Math.PI/2
+    }
+  }
+  return {group,frame}
+}

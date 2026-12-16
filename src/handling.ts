@@ -1,0 +1,74 @@
+import {clamp} from './geography.ts'
+
+// Arcade tuning in garage order. The shorter Tavria responds sooner,
+// while the rear-driven 2107 can rotate on power without the handbrake.
+const cars=[
+  {wheelbase:2.42,power:.97,steering:1,rearDrive:true},
+  {wheelbase:2.56,power:1,steering:1,rearDrive:false},
+  {wheelbase:2.32,power:.9,steering:1.08,rearDrive:false},
+  {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false}
+] as const
+const shiftAt=[0,9,17,26,Infinity]
+
+export class Handling{
+  speed=0;model=1;steer=0;side=0
+  gear=1
+  shiftTime=0
+  shiftDelay=0
+  slip=0
+  braking=false
+  handbrake=false
+  skid=0
+  dive=0
+  lean=0
+  private steerRate=0
+  protected resetHandling(){
+    this.gear=1
+    this.shiftTime=this.shiftDelay=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
+    this.braking=this.handbrake=false
+  }
+  protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number){
+    const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
+    const grip=(wet?.78:1)*(paved?1:.73)
+    const drag=(paved?.62:2.4)+speed**2*(paved?.0036:.032)
+    this.shiftDelay=Math.max(0,this.shiftDelay-dt)
+    this.shiftTime=Math.max(0,this.shiftTime-dt)
+    if(!f)this.shiftDelay=0
+    // Different downshift and upshift thresholds prevent hunting at cruise.
+    if(speed<2)this.gear=1
+    else if(!this.shiftTime&&this.speed>0){
+      if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
+      else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=.09}
+    }
+    this.braking=brake||stopping
+    this.handbrake=brake
+    const prior=this.speed
+    if(this.braking){
+      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13)*grip+drag))
+      if(!this.speed&&stopping)this.shiftDelay=.18
+    }else if(!this.shiftDelay){
+      const torque=f<0?4:(7.6-.083*speed)*car.power*(this.shiftTime?.28:1)
+      this.speed+=dt*(f*torque*Math.sqrt(grip)-clamp(grade,-.3,.3)*8)
+      this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
+    }
+    this.speed=clamp(this.speed,-9,36)
+    const load=clamp((speed-5)/10,0,1)*Math.abs(s)
+    const powerSlide=car.rearDrive&&f>0?load*(wet?.69:.48):0
+    const drift=brake?clamp((speed-3)/7,0,1):powerSlide
+    this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:6)*grip))
+    const lateral=Math.atan2(this.side,Math.max(4,speed))
+    const correction=this.speed>0&&!brake&&s*lateral>=0?lateral*this.slip*.45:0
+    const lock=.57*car.steering/(1+.009*speed**2/grip)
+    const target=clamp(s*lock+correction,-.62,.62)
+    // Exact critically damped spring keeps keyboard taps stable at 30–144 Hz.
+    const k=s?19:27,delta=this.steer-target,v=this.steerRate+k*delta,decay=Math.exp(-k*dt)
+    this.steer=target+(delta+v*dt)*decay
+    this.steerRate=(this.steerRate-k*v*dt)*decay
+    const yawRate=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)*(1+.85*this.slip)
+    const follow=1-Math.exp(-dt*9)
+    this.dive+=(clamp((this.speed-prior)/dt*.0027,-.038,.024)-this.dive)*follow
+    this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
+    this.skid=paved?clamp((speed-3)/6,0,1)*Math.max(brake?1:0,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
+    return {turn:yawRate*dt,grip}
+  }
+}

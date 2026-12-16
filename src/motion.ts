@@ -1,15 +1,16 @@
+import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance} from './geography.ts'
 import type {Place,Point} from './types.ts'
-export class Player {
-  x=0;z=0;y=0;yaw=0;pitch=0;speed=0;vertical=0;steer=0;side=0;drive=false;view=0
-  rear=false;model=1;shiftDelay=0;slip=0
+export class Player extends Handling {
+  x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
+  rear=false
   world:World
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
   obstacle:(x:number,z:number,r:number)=>boolean=()=>false
-  constructor(w:World){this.world=w}
+  constructor(w:World){super();this.world=w}
   free(x:number,z:number,driving=this.drive,yaw=this.yaw){
     if(!driving){
       if(this.passage){
@@ -26,7 +27,7 @@ export class Player {
     return true
   }
   place(p:Place) {
-    this.shiftDelay=this.slip=0
+    this.resetHandling()
     this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
     this.x=p.p[0];this.z=p.p[1]
@@ -42,7 +43,7 @@ export class Player {
   }
   toggle() {
     if(this.passage)return false
-    this.shiftDelay=this.slip=0
+    this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
       this.drive=false
@@ -67,29 +68,13 @@ export class Player {
     return true
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
+    if(dt<=0)return
     const w=this.world
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)
       const paved=edge&&d<=edge.r.w*.5+.4
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y)-this.y
-      const speed=Math.abs(this.speed),stopping=f*this.speed<0
-      const grip=(wet?.78:1)*(paved?1:.73)
-      const drag=(paved?.62:2.4)+speed**2*(paved?.0036:.032)
-      this.shiftDelay=Math.max(0,this.shiftDelay-dt)
-      if(!f)this.shiftDelay=0
-      if(brake||stopping){
-        this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13)*grip+drag))
-        if(!this.speed&&stopping)this.shiftDelay=.18
-      }else if(!this.shiftDelay){
-        const torque=f<0?4:7.4-.083*speed
-        this.speed+=dt*(f*torque*Math.sqrt(grip)-clamp(grade,-.3,.3)*8)
-        this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
-      }
-      this.speed=clamp(this.speed,-9,36)
-      const drift=brake?clamp((speed-3)/7,0,1):0
-      this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:6)*grip))
-      this.steer+=(s*.57/(1+.009*speed**2)-this.steer)*(1-Math.exp(-dt*(s?8:13)))
-      const turn=clamp(this.speed*Math.tan(this.steer)/2.56,-1.2,1.2)*(1+.85*this.slip)*dt
+      const {turn,grip}=this.driveStep(dt,f,s,brake,wet,!!paved,grade)
       // Retain part of the old velocity across a turn. Rear grip recovers
       // gradually so releasing the handbrake doesn't snap the car straight.
       if(this.free(this.x,this.z,true,this.yaw+turn)){
@@ -111,7 +96,7 @@ export class Player {
     const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
     if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
       this.x+=dx;this.z+=dz
-    }else if(this.drive)this.speed=this.side=this.slip=0
+    }else if(this.drive)this.speed=this.side=this.slip=this.skid=0
     else if(dx||dz){
       if(this.free(this.x+dx,this.z))this.x+=dx
       else if(this.free(this.x,this.z+dz))this.z+=dz

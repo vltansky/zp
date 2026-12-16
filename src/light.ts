@@ -1,3 +1,4 @@
+import type {Player} from './motion.ts'
 import {sunCascade} from './sunCascade.ts'
 import {streetTime,lampPower} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
@@ -29,7 +30,7 @@ export class Atmosphere {
   light=1
   private shadowRevision=-1
   private readonly maxShadowMapSize:number
-  headlights=new T.SpotLight(0xffefdb,0,57,.50,.68,1.65)
+  headlights=new T.SpotLight(0xffefdb,0,64,.57,.84,1.38)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
   constructor(scene:T.Scene,maxShadowMapSize=4096){
     this.maxShadowMapSize=maxShadowMapSize
@@ -93,14 +94,17 @@ export class Atmosphere {
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }
-  frame(p:T.Vector3,t:number,drive:boolean,yaw:number,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))
     }
-    this.headlights.intensity=drive?(1-this.light)*118+6*damp.value:0
+    // Spotlight follows the bumper. Camera orbit and wall clearance
+    // must never move the beam, even when the car becomes hidden.
+    const {drive,x:cx,y:cy,z:cz,yaw}=driver
+    this.headlights.intensity=drive?(1-this.light)*49+5*damp.value:0
     if(this.headlights.intensity){
-      this.headlights.position.set(p.x+Math.sin(yaw)*2,p.y-.48,p.z-Math.cos(yaw)*2)
-      this.headlights.target.position.set(p.x+Math.sin(yaw)*12,p.y-1.35+tilt*12,p.z-Math.cos(yaw)*12)
+      this.headlights.position.set(cx+Math.sin(yaw)*2.15,cy+.71+tilt*2.15,cz-Math.cos(yaw)*2.15)
+      this.headlights.target.position.set(cx+Math.sin(yaw)*15,cy-.12+tilt*15,cz-Math.cos(yaw)*15)
     }
     // Keep the light count stable. Recompiling all materials every time a new
     // block streams in would otherwise cause a hitch on night drives.

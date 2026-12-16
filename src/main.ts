@@ -1,3 +1,6 @@
+import {fitDriver} from './driverSeat.ts'
+import {tyreTracks} from './tyreTracks.ts'
+import {reflectCars} from './carFinish.ts'
 import {menu} from './menu.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {FrameBudget} from './frameBudget.ts'
@@ -68,6 +71,7 @@ async function start(){
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
   const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models)
+  fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
   let seeded=false
@@ -121,8 +125,10 @@ async function start(){
     if(!key&&!referenceCapture)player.toggle()
   }
   const frameCamera=followCamera(cam)
-  scene.add(garageFleet.car,pedestrian.body)
+  const tracks=tyreTracks()
+  scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  reflectCars(glazing.road)
   const draw=optics(renderer,cam,scene,glazing.road)
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
   let last=performance.now(),frames=0
@@ -159,11 +165,12 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
-    const obscured=frameCamera(p,referenceCapture||reference)
+    const obscured=frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
-    garageFleet.frame(p,!obscured,dt,tilt)
-    sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps,district.shadowRevision,
+    tracks.update(p,ui.paused?0:dt)
+    garageFleet.frame(p,!obscured,ui.paused?0:dt,tilt)
+    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
       pedestrian.body.visible||garageFleet.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
@@ -174,7 +181,7 @@ async function start(){
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{menu.close();document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})
