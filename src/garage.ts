@@ -1,3 +1,4 @@
+import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {coat,contactPatch,steelWheel} from './carFinish.ts'
 import {fittings,driverLamps} from './carTrim.ts'
@@ -79,10 +80,10 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
 }
 
 export async function garage(){
-  const [classic,nine,zaz,daewoo]=await Promise.all([
+  const [classic,nine,zaz,daewoo,street]=await Promise.all([
     lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
     importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
-    importCar('Daewoo Nexia',nexia,4.24,true)
+    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet()
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
@@ -90,12 +91,12 @@ export async function garage(){
   const models=[nine,zaz,daewoo]
   const car=new T.Group()
   let active=0,roll=0,rearRoll=0
-  const choices=[classic.car,...models.map(m=>m.car)]
+  const choices=[classic.car,nine.car,zaz.car,daewoo.car]
   const lights=driveLights()
   const shade=contactPatch()
   car.add(classic.car,shade,lights.group)
   let lamps:ReturnType<typeof driverLamps>|undefined
-  return {car,classic:classic.car,models,choices,
+  return {car,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street],choices,
     frame(p:Player,visible:boolean,dt:number,tilt:number){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.

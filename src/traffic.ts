@@ -1,4 +1,4 @@
-import {BusNetwork,busOffset,through,type Service} from './busNetwork.ts'
+import {BusNetwork,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {key,random,size,type World} from './geography.ts'
 import {lanesFor,type Lane} from './trafficLanes.ts'
@@ -179,6 +179,21 @@ export class Traffic {
       }
     }
     candidates.sort((a,b)=>distance(p,a)-distance(p,b))
+    // Reserve at most two ordinary traffic slots for through buses.
+    // Choose clear, separated approaches before filling the same road with cars.
+    const coaches=this.cars.filter(c=>c.service?.coach&&c.service.line.id===0)
+    for(const c of candidates){
+      if(coaches.length>=2||this.cars.length>=capacity)break
+      const {lane,at,seed}=c
+      if(lane.limit<10||lane.road.w<6.8||at<4||lane.len-at<5||distance(p,c)<18)continue
+      const service=throughCoach()
+      const bus={...c,...position(lane,at,seed,service),service,cruise:.78,speed:lane.limit*.72,
+        exit:exit(lane,seed,service)}
+      if(!this.clear(bus,p)||this.cars.some(o=>o.seed===seed||distance(o,bus)<16)||
+        coaches.some(o=>distance(o,bus)<104))continue
+      if(this.world.signals&&signalGap(this.world.signals,bus,5.2)<14)continue
+      coaches.push(bus);this.cars.push(bus)
+    }
     for(const c of candidates){
       if(this.cars.length>=capacity)break
       if(!this.clear(c,p)||this.cars.some(o=>o.seed===c.seed||distance(o,c)<11.5))continue

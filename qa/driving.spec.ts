@@ -82,3 +82,14 @@ test('different frame steps converge on the same bend',()=>{
   assert.ok(Math.abs(a.yaw-b.yaw)<.02)
   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.35)
 })
+
+test('the foot brake leaves rubber on asphalt and coasting clears it',()=>{
+  const p=track()
+  p.tick(.02,-1,0,false,false,false)
+  assert.ok(p.skid>.5)
+  p.tick(.02,0,0,false,false,false)
+  assert.equal(p.skid,0)
+  p.speed=0
+  p.tick(.02,-1,0,false,false,false)
+  assert.equal(p.skid,0)
+})

@@ -76,3 +76,16 @@ test('the Metalurhiv rank has a coach between two departing white minibuses',()=
   for(let i=0;i<380;i++)t.frame(p,.04)
   assert.ok(rank.every(c=>c.metres>4))
 })
+
+test('traffic includes moving full-size buses between stops near home and on Sobornyi',()=>{
+  for(const [x,z] of [[34,-164],[101,-449]]){
+    const t=new Traffic(world)
+    const player={x,z,drive:true,yaw:5.385}
+    t.reset(player)
+    const bus=t.cars.find(c=>c.service?.coach&&c.speed>0&&Math.hypot(c.x-x,c.z-z)<175)
+    assert.ok(bus)
+    for(let i=0;i<50;i++)t.frame(player,.04)
+    assert.ok(bus.metres>1)
+    assert.ok(t.obstacle(bus.x,bus.z,.32))
+  }
+})

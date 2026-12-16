@@ -68,7 +68,8 @@ export class Handling{
     const follow=1-Math.exp(-dt*9)
     this.dive+=(clamp((this.speed-prior)/dt*.0027,-.038,.024)-this.dive)*follow
     this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
-    this.skid=paved?clamp((speed-3)/6,0,1)*Math.max(brake?1:0,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
+    const rubber=brake?1:stopping?.84:0
+    this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
     return {turn:yawRate*dt,grip}
   }
 }

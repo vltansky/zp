@@ -13,6 +13,12 @@ export type Service={
   entering?:number;onboard?:number
   door:number;remaining:number;outOfService:boolean
 }
+// Through traffic has no invented stop or route number. Only mapped
+// departures participate in boarding and operate their doors.
+const transfer:Line={id:0,ref:'',ways:[],stops:[],roads:new Set(),nodes:new Set()}
+export function throughCoach():Service{
+  return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
+}
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
 const yellow=new Set([4126457164,1054380481,442086694,4281115356])
 const curb=(lane:Lane)=>lane.road.w/2-1.59

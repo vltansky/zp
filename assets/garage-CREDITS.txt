@@ -14,3 +14,26 @@ https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-142/8461662
 Daewoo - Nexia/Cielo by vsevolod_smoki
 https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
 https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-028/90006f59fd594d2b95f1469f651491f1.glb
+
+Moving traffic additions, downloaded 2026-12-16 via AllenAI Objaverse.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adaptations include texture compression, paint, scale, orientation and wheel pivots.
+
+Bus mesh simplified with meshoptimizer. Yellow paint and fictional plate.
+Bus Bogdan by fubarfanat2 (slideboom)
+https://sketchfab.com/3d-models/bus-bogdan-2e2308d8f6674abea0100c61d5ccf7b9
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-139/2e2308d8f6674abea0100c61d5ccf7b9.glb
+
+VAZ-2104 FREE by sMoKi (SevKa)
+https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-047/ba563a31b4754a66a5f0e7f893145922.glb
+
+VAZ-2101 by Houdou
+https://sketchfab.com/3d-models/vaz-2101-31200fbcff0c4f2d80c24f81a786b594
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-115/31200fbcff0c4f2d80c24f81a786b594.glb
+
+2000 Skoda Octavia by tonielpro520, CC BY 4.0
+https://sketchfab.com/3d-models/2000-skoda-octavia-892e152237fa4e8bbeb6afb20169f0c2
+https://github.com/gcojocaru/sedan-drive/blob/main/models/skoda-octavia.glb
+Git blob 6e79720baaad4b465c2f0510d19b1afa10b09a90, downloaded 2026-12-16.
+Original file, runtime orientation, scale, paint and wheel pivots.
