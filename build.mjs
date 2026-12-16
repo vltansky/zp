@@ -17,7 +17,7 @@ const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],for
 const data=cityPayload()
 const poster=await readFile('assets/april-menu.webp','base64')
 const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)
-const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','node_modules/three/LICENSE','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt'].map(read))
+const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','node_modules/three/LICENSE','assets/garage-CREDITS.txt','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt'].map(read))
 const html=(await read('index.html')).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/main.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})
 await writeFile('dist/Zaporizhzhia.html',html+'\n<!-- '+license.join('\n')+' -->')

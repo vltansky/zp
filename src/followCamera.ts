@@ -6,15 +6,16 @@ import type {Player} from './motion.ts'
 export function followCamera(camera:T.PerspectiveCamera){
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   return (p:Player,framed:boolean)=>{
-    const yaw=p.yaw+p.view,forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
+    const pace=p.drive?Math.min(1,Math.abs(p.speed)/32):0
+    const yaw=p.yaw+(p.drive&&p.rear?Math.PI:p.view),forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
     if(framed){
       camera.position.set(p.x,p.y+1.64,p.z)
       camera.rotation.set(p.pitch,-yaw,0,'YXZ')
       return true
     }
 
-    const length=p.drive?6.2:p.passage?2.75:3.45
-    const elevation=clamp(.36-p.pitch*.68,.12,1.12)
+    const length=p.drive?6.2+pace*1.38:p.passage?2.75:3.45
+    const elevation=clamp((p.drive?.265:.36)-p.pitch*.68,.12,1.12)
     const shoulder=p.drive?0:p.passage?.52:.36
     anchor.set(p.x,p.y+(p.drive?1.05:1.40),p.z)
     offset.set(-forwardX*length*Math.cos(elevation)-forwardZ*shoulder,
@@ -35,7 +36,7 @@ export function followCamera(camera:T.PerspectiveCamera){
     }
 
     camera.position.copy(anchor).addScaledVector(offset,clear)
-    const lookAhead=p.drive?2.65:1.28
+    const lookAhead=p.drive?2.65+pace*2.4:1.28
     target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*(p.drive?2.2:1.45)-(p.drive?0:.23),anchor.z+forwardZ*lookAhead)
     camera.lookAt(target)
     return length*clear<(p.drive?2.15:.84)

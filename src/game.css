@@ -8,8 +8,7 @@ button:hover,select:hover{background:oklch(1 0 0/.14)}
 button:active{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#game{display:block;width:100vw;height:100dvh;cursor:grab;touch-action:none}
-#game:active{cursor:grabbing}
+#game{display:block;width:100vw;height:100dvh;cursor:crosshair;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:24px;background:var(--bg);z-index:5}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}
@@ -119,3 +118,10 @@ a{color:var(--accent)}
   .cityTitle{font-size:min(3.8vw,2vh);margin-bottom:4vh}
   .choices button{height:clamp(44px,6.5vh,60px)}
 }
+#hour,#music{background:transparent;border:1px solid var(--line);padding:6px 9px;border-radius:6px}
+#music{width:100%;justify-content:space-between;color:var(--accent);margin:5px 0}
+#music:hover{background:var(--line)}
+#radio{position:fixed;top:calc(var(--pad) + 54px);right:var(--pad);background:var(--panel);width:min(356px,94vw);border-radius:10px;overflow:hidden}
+#radio header{padding:0 10px 0 14px;font-size:.86rem}
+#radio button{width:32px;font-size:20px}
+#radio iframe{border:none;display:block;width:100%;height:200px}

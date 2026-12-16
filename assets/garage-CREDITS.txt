@@ -1,0 +1,16 @@
+Downloaded 2026-12-16 via AllenAI Objaverse. All three models are licensed
+under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adaptations: orientation, scale, grounded wheel pivots, shadows, Samara
+paint and trim, Nexia texture resizing and compression.
+
+Lada Samara (VAZ 2109) by Broniev
+https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-129/618faa96c84b41ccab437ae32e78e327.glb
+
+ZAZ Tavria by SOSHA
+https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-142/84616620ca984f908daab7a3aab1bb29.glb
+
+Daewoo - Nexia/Cielo by vsevolod_smoki
+https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-028/90006f59fd594d2b95f1469f651491f1.glb

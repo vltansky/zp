@@ -34,9 +34,21 @@ function classic(source:T.Group){
   return {car,drive}
 }
 
-export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders){
+export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:{car:T.Group;radius:number}[]){
   const group=new T.Group()
-  const classics=[classic(source),classic(source)]
+  const align=new T.Matrix4().makeRotationY(-Math.PI/2)
+  // Two nearby slots share geometry with the garage. Choose by stable
+  // vehicle seed so overtaking never exchanges the two cars' bodies.
+  const slots=Array.from({length:2},()=>[classic(source),...models.map(model=>{
+    const car=model.car.clone()
+    car.matrixAutoUpdate=false
+    return {car,drive(pose:T.Matrix4,_color:T.Color,distance:number){
+      car.matrix.multiplyMatrices(pose,align);car.matrixWorldNeedsUpdate=true
+      for(const wheel of car.children)if(wheel instanceof T.Group)wheel.rotation.x=-distance/model.radius
+      car.visible=true
+    }}
+  })])
+  const classics=slots.flat()
   for(const c of classics)group.add(c.car)
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true){
@@ -120,7 +132,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders)
       const palette=variant===2?vans:colors
       const color=palette[Math.floor(car.paint*palette.length)]
       const rotation=-car.metres/.315
-      const detailed=classics[near.indexOf(car)]
+      const detailed=slots[near.indexOf(car)]?.[Math.floor(car.paint*(models.length+1))]
       if(detailed)detailed.drive(pose,color,car.metres)
       else for(const part of variants[range<39?1:0][variant]){
         if(part.hubX!==undefined){

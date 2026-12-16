@@ -23,7 +23,7 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {followCamera} from './followCamera.ts'
 import {walker} from './walker.ts'
-import {lada2107} from './lada2107.ts'
+import {garage} from './garage.ts'
 import {Controls} from "./control.ts"
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import * as T from 'three'
@@ -40,7 +40,7 @@ async function start(){
   const world=new World(survey),city=world.city
   // Both arrays are shared by all foreground terrain pages. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  const [lada,pedestrian,rooms]=await Promise.all([lada2107(),walker(world.height),roomTexture,localColor.ready,localNormal.ready,prepareAerial(green2016)])
+  const [garageFleet,pedestrian,rooms]=await Promise.all([garage(),walker(world.height),roomTexture,localColor.ready,localNormal.ready,prepareAerial(green2016)])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -67,7 +67,7 @@ async function start(){
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
-  const fleet=movingCars(world,traffic,lada.car,pedestrian.riders)
+  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
   let seeded=false
@@ -121,10 +121,10 @@ async function start(){
     if(!key&&!referenceCapture)player.toggle()
   }
   const frameCamera=followCamera(cam)
-  scene.add(lada.car,pedestrian.body)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,lada.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  scene.add(garageFleet.car,pedestrian.body)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   const draw=optics(renderer,cam,scene,glazing.road)
-  const ui=new Controls(player,sky,jump,resize,arrival)
+  const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
@@ -162,9 +162,9 @@ async function start(){
     const obscured=frameCamera(p,referenceCapture||reference)
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
-    lada.frame(p,!obscured,dt,tilt)
+    garageFleet.frame(p,!obscured,dt,tilt)
     sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||lada.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+      pedestrian.body.visible||garageFleet.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
@@ -174,7 +174,7 @@ async function start(){
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car,walker:pedestrian}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{menu.close();document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})

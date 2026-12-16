@@ -1,3 +1,4 @@
+import {radio} from './radio.ts'
 import {connectMenu,menu} from './menu.ts'
 import {damArrival} from './damba.ts'
 import {second,square} from './blockLayout.ts'
@@ -45,44 +46,51 @@ export class Controls{
   paused=false
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
-  mouseX=0;mouseY=0
+  lookDelay=0
   last=0;clearToast=0
   audio?:AudioContext
   volume?:GainNode
   motor?:OscillatorNode
-  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place){
+  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[]){
     this.player=player;this.sky=sky
     el('ui').innerHTML=`
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <nav id="tools"><button id="weatherClock" title="Time and weather"></button>${button('map','map','Map (M)')}${button('settingsBtn','settings','Settings and controls (C)')}${button('full','full','Full screen (F)')}</nav>
     <div id="action"><span id="speed" hidden></span><button id="mode"></button></div>
     <button id="radar" title="Map (M)" aria-label="Open city map"><canvas id="mini"></canvas><span id="north">N</span></button>
-    <div id="hint"><kbd>W A S D</kbd> Move <kbd>Drag</kbd> Look <kbd>M</kbd> Map <kbd>H</kbd> Hide</div>
+    <div id="hint"><kbd>W A S D</kbd> Move <kbd>Mouse</kbd> Look <kbd>V</kbd> Car <kbd>M</kbd> Map <kbd>H</kbd> Hide</div>
     <button id="goal" title="Clear marker" hidden></button><div id="toast" role="status" hidden></div>
     <div id="touch" class="touch">${['left','up','down','right'].map((i,n)=>button(['KeyA','KeyW','KeyS','KeyD'][n],i,i)).join('')}</div>
     <dialog id="places" aria-label="City map"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Satellite</button>${button('minus','minus','Zoom out')}${button('plus','plus','Zoom in')}${button('fit','full','Fit city')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Close map" class="close">${icon('close')}</button></header>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Mark</button><button id="pose" title="Stand where the photo was taken" aria-label="Reference viewpoint">${icon('camera')} Angle</button><button id="go">Go here</button></div></div></aside></dialog>
-    <dialog id="settings" aria-label="Settings"><header><h2>City walk</h2><button class="close" aria-label="Close settings">${icon('close')}</button></header>
-    <div class="settingsBody"><label>Time <output id="hour"></output><input id="time" type="range" min="0" max="23.75" step=".25" value="${sky.hour}"></label>
+    <dialog id="settings" aria-label="Settings"><header><h2>Запоріжжя</h2><button class="close" aria-label="Close settings">${icon('close')}</button></header>
+    <div class="settingsBody"><label>Time <input id="hour" type="time" aria-label="Exact time"><input id="time" type="range" min="0" max="23.983333333333334" step="any" value="${sky.hour}"></label>
+    <label>Car<select id="model"></select></label>
+    <button id="music">KHORTA · Запоріжжя — це Україна <kbd>B</kbd></button>
     <label>Weather<select id="weather"><option>Clear</option><option>Overcast</option><option>Rain</option><option>Mist</option></select></label>
     <label>Graphics<select id="quality"><option>Light</option><option selected>Balanced</option><option>High</option></select></label>
     <label>Street traffic<input type="checkbox" id="traffic"></label>
     <label>Engine sound<input type="checkbox" id="sound"></label>
-    <dl><dt>Walk or steer</dt><dd>W A S D</dd><dt>Look around</dt><dd>Drag or arrow keys</dd><dt>Run · Jump or brake</dt><dd>Shift · Space</dd><dt>Drive or walk</dt><dd>E</dd><dt>Map · Settings · Hide</dt><dd>M · C · H</dd><dt>Ivy arch · Gate</dt><dd>1 · 2</dd><dt>Courtyard · Kiosk</dt><dd>3 · 4</dd><dt>Vine · Burgundy door</dt><dd>5 · 6</dd><dt>Courtyard of 4А</dt><dd>7</dd><dt>Подъезд №2 · Башни</dt><dd>8 · 9</dd><dt>Дамба</dt><dd>0</dd><dt>Return home</dt><dd>R</dd><dt>Full screen</dt><dd>F</dd></dl>
-    <small>Map © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL<br>Streets GL · Poly Haven<br>Sam character by <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>VAZ-2107 adapted from <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Tree layout adapted from Meta and WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></div></dialog>`
+    <dl><dt>Walk or steer</dt><dd>W A S D</dd><dt>Look around</dt><dd>Mouse or arrows</dd><dt>Run · Jump or handbrake</dt><dd>Shift · Space</dd><dt>Rear view · Change car</dt><dd>Q · V</dd><dt>Drive or walk</dt><dd>E</dd><dt>Map · Settings · Hide</dt><dd>M · C · H</dd><dt>Ivy arch · Gate</dt><dd>1 · 2</dd><dt>Courtyard · Kiosk</dt><dd>3 · 4</dd><dt>Vine · Burgundy door</dt><dd>5 · 6</dd><dt>Courtyard of 4А</dt><dd>7</dd><dt>Подъезд №2 · Башни</dt><dd>8 · 9</dd><dt>Дамба</dt><dd>0</dd><dt>Return home</dt><dd>R</dd><dt>Full screen</dt><dd>F</dd></dl>
+    <small>Map © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL<br>Streets GL · Poly Haven<br>Sam character by <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Cars adapted for driving · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Samara by Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Tavria by SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia by vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>VAZ-2107 adapted from <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Tree layout adapted from Meta and WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></div></dialog>`
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     const atlas=this.atlas=new Atlas(player.world.city,player)
     const open=(dlg:HTMLDialogElement)=>{
       if(dlg.open){dlg.close();return}
+      if(document.pointerLockElement)document.exitPointerLock()
       this.keys.clear();this.dragging=false;this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
       if(dlg===places){atlas.fit();atlas.render()}
     }
     this.paused=menu.open
-    connectMenu(()=>{this.paused=false;this.last=0},()=>open(places),()=>open(settings))
+    const capture=()=>{
+      if(matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
+        canvas.requestPointerLock?.()?.catch(()=>this.toast('Mouse look limited to this window'))
+    }
+    connectMenu(()=>{this.paused=false;this.last=0;capture()},()=>open(places),()=>open(settings))
     for(const dlg of [places,settings]){
       dlg.querySelector('button.close')!.addEventListener('click',()=>dlg.close())
       dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open;this.last=0}
@@ -143,13 +151,26 @@ export class Controls{
       const road=player.world.street(...p,true,true).edge?.r.name||'Map point'
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:'Custom arrival, facing north.'})
     }
+    const model=el<HTMLSelectElement>('model')
+    for(const name of models)model.add(new Option(name))
+    model.selectedIndex=player.model
+    model.onchange=()=>{player.model=model.selectedIndex}
+    const music=radio()
+    el('music').onclick=()=>{settings.close();menu.close();music()}
+    const time=el<HTMLInputElement>('time'),hour=el<HTMLInputElement>('hour')
     const lighting=()=>{
-      sky.hour=el<HTMLInputElement>('time').valueAsNumber
+      sky.hour=Math.round(time.valueAsNumber*60)/60
       sky.weather=el<HTMLSelectElement>('weather').value;sky.quality=el<HTMLSelectElement>('quality').selectedIndex
       sky.set();resize()
-      el('hour').textContent=clock(sky.hour)
+      hour.value=clock(sky.hour)
       el('weatherClock').innerHTML=icon(sky.weather!=='Clear'?'cloud':sky.light<.1?'moon':'sun')+clock(sky.hour)
     }
+    hour.oninput=()=>{
+      if(!hour.value)return
+      time.valueAsNumber=hour.valueAsNumber/3600000
+      lighting()
+    }
+    hour.onblur=()=>{hour.value=clock(sky.hour)}
     for(const k of ['time','weather','quality'])el(k).oninput=lighting
     el<HTMLSelectElement>('weather').value=sky.weather
     lighting()
@@ -192,6 +213,11 @@ export class Controls{
           this.keys.clear();this.mode();atlas.goal=undefined
           return
         }
+        if(e.code==='KeyB')music()
+        if(e.code==='KeyV'){
+          model.selectedIndex=player.model=(player.model+1)%models.length
+          this.toast(models[player.model])
+        }
         if(e.code==='KeyE')el('mode').click()
         if(e.code==='KeyF')el('full').click()
         if(e.code==='KeyR'){select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
@@ -201,14 +227,21 @@ export class Controls{
     })
     window.addEventListener('keyup',e=>this.keys.delete(e.code))
     window.addEventListener('blur',()=>{this.keys.clear();this.dragging=false})
-    canvas.onpointerdown=e=>{this.dragging=true;this.mouseX=e.clientX;this.mouseY=e.clientY;canvas.setPointerCapture(e.pointerId)}
-    canvas.onpointermove=e=>{
-      if(!this.dragging||this.paused)return
-      const k=e.pointerType==='touch'?.006:.0036
-      this.turn((e.clientX-this.mouseX)*k,(this.mouseY-e.clientY)*k)
-      this.mouseX=e.clientX;this.mouseY=e.clientY
+    let touch:Point|undefined
+    canvas.onpointerdown=e=>{
+      if(e.pointerType==='mouse'){capture();return}
+      this.dragging=true;touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)
     }
-    canvas.onlostpointercapture=()=>{this.dragging=false}
+    canvas.onmousemove=e=>{
+      if(this.paused||e.altKey||('sourceCapabilities' in e&&(e.sourceCapabilities as {firesTouchEvents?:boolean}|null)?.firesTouchEvents))return
+      this.turn(e.movementX*.0034,-e.movementY*.0034)
+    }
+    canvas.onpointermove=e=>{
+      if(!touch||this.paused||e.pointerType==='mouse')return
+      this.turn((e.clientX-touch[0])*.006,(touch[1]-e.clientY)*.006)
+      touch=[e.clientX,e.clientY]
+    }
+    canvas.onlostpointercapture=()=>{this.dragging=false;touch=undefined}
     for(const b of el('touch').querySelectorAll('button')){
       b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.keys.add(b.id)}
       b.onlostpointercapture=()=>this.keys.delete(b.id)
@@ -221,7 +254,9 @@ export class Controls{
   }
   turn(a:number,b:number){
     const p=this.player
-    if(p.drive)p.view=clamp(p.view+a,-2.6,2.6)
+    if(!a&&!b)return
+    this.lookDelay=.85
+    if(p.drive)p.view=Math.atan2(Math.sin(p.view+a),Math.cos(p.view+a))
     else p.yaw+=a
     p.pitch=clamp(p.pitch+b,-1.37,1.41)
   }
@@ -234,12 +269,20 @@ export class Controls{
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.volume&&this.audio&&this.motor){
       this.volume.gain.setTargetAtTime(p.drive&&!this.paused?.048:0,this.audio.currentTime,.15)
-      this.motor.frequency.setTargetAtTime(44+Math.abs(p.speed)*4,this.audio.currentTime,.08)
+      const speed=Math.abs(p.speed)
+      const ratio=speed<9?12:speed<17?7.4:speed<26?5.1:3.8
+      this.motor.frequency.setTargetAtTime(32+speed*ratio+has('KeyW')*9,this.audio.currentTime,.08)
     }
     if(!this.paused){
       const f=has('KeyW')-has('KeyS'),s=has('KeyD')-has('KeyA')
       this.turn((has('ArrowRight')-has('ArrowLeft'))*dt*1.88,(has('ArrowUp')-has('ArrowDown'))*dt*1.31)
-      if(p.drive&&!this.dragging&&!has('ArrowLeft')&&!has('ArrowRight'))p.view*=Math.exp(-dt*4)
+      this.lookDelay=Math.max(0,this.lookDelay-dt)
+      if(p.drive&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
+        const follow=1-Math.exp(-dt*4)
+        p.view*=1-follow
+        p.pitch+=(-.035-p.pitch)*follow
+      }
+      p.rear=p.drive&&!!has('KeyQ')
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,!!(has('ShiftLeft')||has('ShiftRight')),!!has('Space'),this.sky.weather==='Rain')
@@ -251,7 +294,7 @@ export class Controls{
     const street=p.world.street(p.x,p.z,true,true).edge?.r.name
     el('name').textContent=place?.name||(nearHome?'Правды, 6':street||'Запоріжжя')
     el('addr').textContent=place?.current||(nearHome?atlas.city.places[0].current:street?'Запоріжжя':'')
-    if(p.drive)el('speed').textContent=Math.round(Math.abs(p.speed)*3.6)+' km/h'
+    if(p.drive)el('speed').textContent=(p.speed<-.1?'R  ':'')+Math.round(Math.abs(p.speed)*3.6)+' km/h'
     if(atlas.goal&&distance(pos,atlas.goal)<5){atlas.goal=undefined;this.toast('Destination reached')}
     el('goal').hidden=!atlas.goal
     if(atlas.goal){
