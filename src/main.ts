@@ -1,3 +1,4 @@
+import {menu} from './menu.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
@@ -124,6 +125,8 @@ async function start(){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now)
+    // Keep the first frames for loading, then skip GPU work behind the opaque menu.
+    if(menu.open&&frames>=2){requestAnimationFrame(render);return}
     // Fixed reference cameras and streaming spikes are not GPU benchmarks.
     if(!params.has('qa')&&!reference&&!ui.paused&&!document.hidden&&!district.queue.length&&budget.sample(elapsed)){
       sky.reduce(budget.reduced)
@@ -168,4 +171,4 @@ async function start(){
   if(location.search.includes('qa'))Object.assign(window,{sim:{traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:lada.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
-start().catch(err=>{document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})
+start().catch(err=>{menu.close();document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})
