@@ -137,5 +137,5 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }
-  return {refresh,ready,streetReady,streetCenter,get busy(){return roaming.busy}}
+  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix},get busy(){return roaming.busy}}
 }

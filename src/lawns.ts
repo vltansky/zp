@@ -33,7 +33,7 @@ function blades(){
   return {geometry,m}
 }
 
-type Ground=T.Mesh<T.PlaneGeometry,T.MeshStandardMaterial>
+type Ground=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 type Sample={pixels:Uint8Array;y:(i:number)=>number}
 const rate=4,span=(size+2)*rate
 const cache=new WeakMap<Ground,Sample>()

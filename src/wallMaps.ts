@@ -13,11 +13,15 @@ export function wallMaps(atlas:Facades){
     pixels[2*i]=data[i]
     pixels[2*i+1]=weather[i]
   }
+  return {texture:wallTexture(pixels,width,height),coordinates}
+}
+
+export function wallTexture(pixels:Uint8Array,width:number,height:number){
   const texture=new T.DataTexture(pixels,width,height,T.RGFormat)
   texture.channel=1
   texture.minFilter=texture.magFilter=T.LinearFilter
   texture.needsUpdate=true
-  return {texture,coordinates}
+  return texture
 }
 export type WallMaps=ReturnType<typeof wallMaps>
 

@@ -1,3 +1,4 @@
+import {DistantWindows} from './distantWindows.ts'
 import {glinka} from './glinka.ts'
 import {metalurhivFront} from './metalurhivFront.ts'
 import {ukraina,ukrainaId} from './ukraina.ts'
@@ -135,6 +136,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   const group=new T.Group()
   const shade=lod<2?new Facades(lod):undefined
   const b=batches()
+  // Keep an identical vertex layout across distant pages. A separate
+  // material for blank walls splits each skyline batch in two.
+  if(lod===2){
+    b.stucco.windows=new DistantWindows()
+    b.brick.windows=new DistantWindows()
+  }
   const plates:object[]=group.userData.plates=[]
   for(const building of buildings){
     const {id,p,type}=building
@@ -275,6 +282,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const dwelling=!profile&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
       const housing=faces&&dwelling
       const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
+      // Keep cut walls, surveyed openings and sloping foundations on the
+      // geometry path. The grid assumes full rows above a level plinth.
+      if(mat.windows&&apartment&&!blocks&&!tower&&!shopfronts.get(building)?.has(a)&&
+        levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
+        mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/bay,seed)
+        continue
+      }
       const stairs=estimated===2?pairedStairs(building,a,end):undefined
       // Register only the original panel after all hand-authored and
       // civic overrides have had a chance to claim this face.

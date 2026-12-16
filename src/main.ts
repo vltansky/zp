@@ -1,3 +1,5 @@
+import {GroundQueue} from './groundQueue.ts'
+import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {prepareAerial} from './aerial.ts'
 import {updatePorches} from './porchShader.ts'
@@ -30,6 +32,7 @@ import type {City,Place} from './types.ts'
 async function start(){
   const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const groundQueue=new GroundQueue(bytes)
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
   // Both arrays are shared by all foreground terrain pages. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
@@ -39,10 +42,17 @@ async function start(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
-  const world=new World(survey),city=world.city,sky=new Atmosphere(scene,renderer.capabilities.maxTextureSize),district=new District(world,scene),player=new Player(world)
+  const world=new World(survey),city=world.city,sky=new Atmosphere(scene,renderer.capabilities.maxTextureSize),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  const budget=new FrameBudget()
+  let preset=sky.quality
   function resize(){
+    if(preset!==sky.quality){
+      preset=sky.quality
+      budget.reset()
+      sky.reduce(false)
+    }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,[.78,1.13,1.65][sky.quality],Math.sqrt(4300000/(innerWidth*innerHeight))))
+    renderer.setPixelRatio(Math.min(devicePixelRatio,[.78,1.13,1.65][sky.quality],Math.sqrt(4300000/(innerWidth*innerHeight)))*budget.scale)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
@@ -69,7 +79,7 @@ async function start(){
     // only after the player has settled, including the initial car toggle.
     traffic.cars=[];foot.people=[];seeded=false
     district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
-    district.load();player.place(p)
+    district.load(Infinity,true);player.place(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     pedestrian.resetHeading(player.yaw)
     reference=!!view
@@ -103,9 +113,10 @@ async function start(){
     // destinations and reference captures retain their authored arrival.
     if(!key&&!referenceCapture)player.toggle()
   }
-  const frameCamera=followCamera(cam),draw=optics(renderer,cam,scene)
+  const frameCamera=followCamera(cam)
   scene.add(lada.car,pedestrian.body)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,lada.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  const draw=optics(renderer,cam,scene,glazing.road)
   const ui=new Controls(player,sky,jump,resize,arrival)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
@@ -113,6 +124,11 @@ async function start(){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now)
+    // Fixed reference cameras and streaming spikes are not GPU benchmarks.
+    if(!params.has('qa')&&!reference&&!ui.paused&&!document.hidden&&!district.queue.length&&budget.sample(elapsed)){
+      sky.reduce(budget.reduced)
+      resize()
+    }
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
@@ -139,12 +155,12 @@ async function start(){
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
     lada.frame(p,!obscured,dt,tilt)
     sky.frame(cam.position,now*.001,p.drive,p.yaw,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||lada.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused)
+      pedestrian.body.visible||lada.car.visible||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
-    glazing.refresh(cam.position,sky,district.queue.length===0)
-    draw(sky.quality)
+    glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
+    draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2)document.getElementById('loading')?.remove()
     requestAnimationFrame(render)

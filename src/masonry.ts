@@ -1,3 +1,4 @@
+import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
 import {chainRows,chainAtlas} from './chains.ts'
 import {Sheets} from './cladding.ts'
 import type {Bond} from './bond.ts'
@@ -59,7 +60,7 @@ export const glassMaterial = new T.MeshStandardMaterial({vertexColors:true,rough
 const signLight={value:0}
 export function setWindowLight(day:number){
   signLight.value=Math.pow(1-day,1.5)*.68
-  glassMaterial.emissiveIntensity=Math.pow(1-day,1.7)*1.5
+  windowGlow.value=glassMaterial.emissiveIntensity=Math.pow(1-day,1.7)*1.5
 }
 function atlas() {
   const canvas=document.createElement('canvas')
@@ -159,7 +160,6 @@ function atlas() {
   const ctx=lights.getContext('2d')!
   // Keep alpha zero outside the individual lights. Reflection coverage
   // and the five illuminated interiors then share one filtered texture.
-  const occupied=new Set([2,4,6,9,11])
   for(let idx=0;idx<12;idx++){
     ctx.save()
     ctx.translate((idx%4)*CELL,(idx>>2)*CELL)
@@ -263,6 +263,7 @@ class Batch {
   porches:PorchLamp[]=[]
   residential=false
   rooms?:RoomCodes
+  windows?:DistantWindows
   bond?:Bond
   constructor(readonly material:T.Material,readonly sheets?:Sheets) {
     if(material===glassMaterial)this.rooms=new RoomCodes()
@@ -294,6 +295,10 @@ class Batch {
       if(this.bond)g.setAttribute('bond',new T.BufferAttribute(this.bond.pack(this.positions.length/3),4))
       material=shaded(material,maps.texture,!!this.bond)
     }
+    if(this.windows&&material instanceof T.MeshStandardMaterial){
+      g.setAttribute('windows',new T.BufferAttribute(this.windows.pack(this.positions.length/3),4))
+      material=skyline(material)
+    }
     const m=new T.Mesh(g,material)
     m.castShadow=cast
     m.receiveShadow=true
@@ -304,6 +309,15 @@ class Batch {
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
 let palette: {steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
 export function batches() {
+  // Worker batches need distinct material identities for vertex layouts,
+  // but only the renderer can create the shared canvas and image textures.
+  if(!palette&&typeof document==='undefined'){
+    const slot=()=>new T.MeshStandardMaterial()
+    palette={steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
+      brick:slot(),paint:slot(),glass:glassMaterial,sign:slot(),ivy:slot()}
+    plain.name='plain'
+    for(const [key,m] of Object.entries(palette))m.name=key==='plaster'?'stucco':key
+  }
   if(!palette){
     palette={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
     lightWall(plain,true)

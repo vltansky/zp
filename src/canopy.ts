@@ -138,7 +138,7 @@ clusters.push(
   [-37.67,-107.69,8.31,-.69,.52],[-46.17,-100.88,11.52,.65,-.17]
 )
 
-export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves:T.Material[],tufts:T.Material){
+export function* canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves:T.Material[],tufts:T.Material){
   if(lod>1||c.i< -1||c.i>0||c.j< -2||c.j> -1)return
   const near=lod===0,own=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   const walks=neighbourWalks(w)
@@ -219,7 +219,9 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
       }
     }
   }
-  for(const args of clusters)plant(...args)
+  // Preserve the seeded scatter sequence while letting the page builder
+  // yield between clusters and dense patches on the home street.
+  for(const args of clusters){plant(...args);yield}
   for(const [u,d,height] of [[28.9,1.22,4.4],[29,2.17,4.38],[28.3,2.28,3.41],[30.4,2.87,2.88],[31.75,2.12,4.52]]){
   const [shrubX,shrubZ]=lane(u,d)
   if(own(shrubX,shrubZ)){
@@ -258,16 +260,19 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
       if(bush&&!onPath)b.shadow(x,y,z,h*1.38)
     }
     for(let j=0;j<119;j++){
+      if(j%48===0)yield
       const along=1+hash(j+55)*32.6
       scatter(...street(along,1.32+hash(j+12)*2.33),.29+hash(20+j)*.51+(Math.abs(along-18.4)<1.4?1.23:0))
     }
     for(let j=0;j<700;j++){
+      if(j%48===0)yield
       const u=rand()*46
       const inView=u>6&&u<28
       scatter(...lane(u,1+rand()*2.52),rand()<.12?(inView?.51:1.24)*rand()+.24:.13+rand()*.22)
     }
     // Dense groups at the south end of the lane, lower around the ivy arch.
     for(let j=0;j<260;j++){
+      if(j%48===0)yield
       const u=rand()*15.8-.2,d=1.2+rand()*2.36
       const [x,z]=lane(u,d)
       if(Math.hypot(x-7.558,z+119.23)<2.1)continue
@@ -275,12 +280,15 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
       scatter(x,z,nearArch?.13+rand()*.25:.16+rand()*(rand()<.13?.87:.25))
     }
     for(let j=0;j<560;j++){
+      if(j%48===0)yield
       scatter(...street(rand()*132-52,1.25+rand()*5.48),rand()<.085?.73*rand()+.41:.12+rand()*.25)
     }
     for(let j=0;j<635;j++){
+      if(j%48===0)yield
       scatter(...street(rand()*133-55,16.5+rand()*12),rand()<.16?.92*rand()+.47:.13+rand()*.21)
     }
     for(const [x,z,extent] of [[-11.7,-173.66,4.1],[-6.17,-175.48,2.21],[-19.5,-114.25,2.1],[-18,-111,5],[-8,-115,2],[-21,-146,7],[-34,-117,6],[-10,-134,2.7],[-10,-96,5],[-2,-120,3],[20,-100,5],[-16,-149,3],[-8,-130,2]]){
+      yield
       for(let j=0;j<82;j++){
         const dx=x+extent*(rand()*2-1),dz=z+extent*(rand()*2-1)
         if(Math.hypot(dx+5.5,dz+109)<3.2||Math.hypot(dx+11,dz+124)<2)continue
@@ -289,6 +297,7 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
     }
     for(const [x,z,r] of [[-3.37,-111.69,1.5],[-8.76,-105.33,2.3],[-11.43,-102.37,2.6],[-17.6,-116,2.3],
         [-13.52,-119.54,1.3],[-14.78,-148.7,2.15]]){
+      yield
       for(let i=0;i<74;i++){
         const a=rand()*6.28,dr=rand()*r
         scatter(x+Math.sin(a)*dr,z+Math.cos(a)*dr,.24+rand()*(i<13?.712:.155))
@@ -298,6 +307,7 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
     // hedge starts under the next bay in the photograph, beyond the car.
     if(c.i===-1&&c.j===-1){
       for(let j=0;j<240;j++){
+        if(j%48===0)yield
         const d=.72+rand()*2.55,t=7.84+rand()*39.98
         const gap=Math.min(1,Math.abs(t-10.27)*.36)
         scatter(...patriot(t,d),.12+rand()**3*(1.03-.42*gap))

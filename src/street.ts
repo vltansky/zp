@@ -1,12 +1,11 @@
 import {busRoads} from './busNetwork.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
-import {apron,platform} from './platforms.ts'
+import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
-import {vergeStones} from './vergeStones.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {lens,glow} from './lampGlow.ts'
@@ -16,13 +15,12 @@ import {tramStreet} from './tramStreet.ts'
 import {lampSite} from './trolleySupports.ts'
 import {flowerbeds} from './flowerbeds.ts'
 import {inBed} from './plantingPlan.ts'
-import {crossingCut,onPaving,pavement,walkWidth} from './pavement.ts'
+import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {slope} from './groundShade.ts'
-import {courtLights,island,square,vergeTrees,yard} from './islandCourt.ts'
-import {inside as inPolygon} from './geography.ts'
+import {courtLights,island,vergeTrees,yard} from './islandCourt.ts'
 import {alongBoulevard,clockAngle} from './boulevard.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
@@ -134,7 +132,7 @@ function sign(text:string){
   return signs.get(text)!
 }
 export type Blocker=[number,number,number]
-export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[]) {
+export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
   const batch=new Batch(w.height),near=lod===0
   const x0=c.i*size,z0=c.j*size
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
@@ -171,9 +169,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
-  const onWalk=(x:number,z:number)=>c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
-    ||courtyard&&inPolygon(x,z,square)
-  const plan=pavement(w,c)
+  const {onWalk,onPlatform}=streetLimits(c)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false)=>{
     if(restaurantCourt(x,z)||diameter&&onPaving(plan.walks,x,z))return
     if(onWalk(x,z)||courtyard&&vergeTrees.some(([u,v])=>Math.hypot(x-u,z-v)<3.6))return
@@ -201,7 +197,10 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   }
   // No random or fixed-interval roadside planting. Absent survey data means
   // no inferred trees; mapped stems and authored groves remain independent.
+  yield
+  let trees=0
   if(c.crowns)for(const [x,z,h,diameter] of decodeCrowns(c.i,c.j,c.crowns)){
+    if(++trees%24===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     addTree(x,z,h,treeForm(row?.form??'unknown',Math.round(x*917+z*311)),diameter,!!row)
   }
@@ -209,25 +208,9 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
   }
 
-  const onPlatform=(x:number,z:number)=>c.covers.some(d=>{
-    if(!d.portal&&!platform(d.id))return d.kind==='bus_stop'&&distance(d.p[0],[x,z])<3.25
-    const {width,depth}=apron(d),a=d.angle??0,u=x-d.p[0][0],v=z-d.p[0][1]
-    return Math.abs(u*Math.cos(a)+v*Math.sin(a))<width/2&&Math.abs(v*Math.cos(a)-u*Math.sin(a))<depth/2
-  })
   const links=c.edges.filter(e=>e.r.footway==='crossing')
-  // The low edge belongs to the planted side of the avenue. Leave breaks
-  // for platform access, side streets, crosswalks and authored forecourts.
-  if(lod<2)for(const {a,b,road} of plan.verges){
-    // Retain one tile owner for the entire strip, even after subdivision.
-    if(!inside((a[0]+b[0])/2,(a[1]+b[1])/2))continue
-    const stones=vergeStones(a,b,(x,z)=>{
-      if(onWalk(x,z)||onPlatform(x,z)||paved(x,z)||frontCourt(x,z)||forecourt(x,z))return true
-      if(c.crossings.some(cross=>inCrossing(cross,x,z,1.6)))return true
-      if(c.edges.some(e=>e.r!==road&&!e.r.bridge&&distance(nearest(x,z,e.a,e.b),[x,z])<
-        (isDrive(e.r)?e.r.w/2+.74:walkWidth(e.r,false)/2+.24)))return true
-      return c.areas.some(o=>['parking','pedestrian','water'].includes(o.type)&&inArea(x,z,o))
-    })
-    const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0])
+  yield
+  for(const {yaw,stones} of plan.strips){
     for(const [p,q] of stones){
       const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
       const h=w.height(...p),k=w.height(...q)
@@ -249,6 +232,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   }
   if(near){
     for(let i=0;i<320;i++){
+      if(i%24===0)yield
       const x=x0+size*rnd(),z=z0+size*rnd()
       if(w.wall(x,z,.4)||w.wet(x,z)||Math.hypot(x-474,z+111)<32)continue
       if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+2.8))continue
@@ -256,7 +240,9 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
       grass(x,z,.7+rnd()*.85)
     }
   }
-  canopy(w,c,lod,batch,blocks,leaves,tufts)
+  yield
+  yield* canopy(w,c,lod,batch,blocks,leaves,tufts)
+  yield
   avenueStreet(w,c,batch,blocks,lod,tree)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false)=>{
     if(!lampSite(w,x,z))return
@@ -344,6 +330,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
     }
   }
   for(const o of c.items){
+    if(++trees%24===0)yield
     const [x,z]=o.p
     if(o.type==='tree'){
       const [form,id,height]=w.treeNodes.get(x+','+z)??['unknown',0,null]
@@ -368,6 +355,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
   const parked:Parked[]=[]
   for(const e of c.edges){
+    yield
     const {a,b,len,r,start}=e
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
@@ -392,6 +380,7 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
       const major=r.w>7,curb=r.w/2+.11
       // Break the curb wherever another carriageway cuts across this street.
       for(let n=Math.ceil(start/2.5);n*2.5<start+len;n++){
+        if(n%3===0)yield
         const d=n*2.5-start
         for(const side of [-1,1]){
           const [x,z]=at(d,side*curb)
@@ -489,8 +478,11 @@ export function street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector
       batch.shadow(u,w.height(u,v),v,2.26,2.94,yaw)
     }
   }
+  yield
   if(parked.length)batch.group.add(cars(parked,false,near))
   flowerbeds(batch,c,w,lod,tree,blocks)
+  yield
   drawDetails(batch,c,w,lod,blocks)
+  yield
   return batch.finish(near)
 }
