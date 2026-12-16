@@ -17,7 +17,7 @@ import {wallMaps} from './wallMaps.ts'
 import type {DoorPlan} from './doorPlan.ts'
 import {HOME,profiles,delegated,cornices,quarterColors} from './profiles.ts'
 import {apartmentBalcony} from './balcony.ts'
-import {pairedLights,stairLight,porchTrim} from './apartmentDetails.ts'
+import {landingFinish,pairedLights,stairLight,porchTrim} from './apartmentDetails.ts'
 import {clearSill,estimatedFloors,pairedStairs,roofWings} from './residential.ts'
 import {civicFront} from "./campus.ts"
 import {circus,festival} from './civic.ts'
@@ -315,6 +315,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const column=door?entryX:x
         const grade=apartment?elevation(f.x+f.u*column,f.z+f.v*column):y
+        if(stair&&lod<2&&!brick&&grade<=y+.3&&rise===3.05&&building.levels===levels){
+          landingFinish(f,entryX,y,rise,levels,tiled,id)
+        }
         for(let j=0;j<levels;j++){
           const floor=y+j*rise
           const idx=seed+i*713+j*89
