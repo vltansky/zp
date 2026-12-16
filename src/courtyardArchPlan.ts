@@ -11,6 +11,8 @@ const surveys=new Map<number,readonly [road:number,front:number,back:number,half
 // Project reviewed street positions onto the facade. Some OSM tunnels
 // are excluded from the surface road network. See docs/arch-survey.md.
 const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number,half:number,walkOnly:boolean]>([
+  [60905932,[1,4,5006.62,3613.40,2.32,true]],
+  [164367174,[1,7,966.20,332.08,1.81,true]],
   [163559972,[4,0,-340.40,-789.46,1.38,true]],
   [163559967,[4,8,-400.97,-836.03,2.02,false]],
   [92417267,[7,13,240.93,-292.57,2.36,false]],
@@ -25,6 +27,7 @@ const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number
 ])
 export interface CourtArch {
   front:Point;back:Point;x:number;z:number;u:number;v:number
+  style?:'university'|'cafe'|'joint'
   length:number;half:number;grand:boolean;walkOnly:boolean;lavrov:boolean
 }
 export const courtArches=new WeakMap<Building,CourtArch>()
@@ -32,6 +35,19 @@ export const courtArches=new WeakMap<Building,CourtArch>()
 export function indexCourtArches(city:City){
   const roads=new Set([...surveys.values()].map(([road])=>road))
   const axes=new Map(city.roads.filter(r=>roads.has(r.id)).map(r=>[r.id,r.p]))
+  // The surveyed path at 192 follows a shared wall. Both footprints
+  // must admit the same capsule or the other half still blocks movement.
+  const pair=city.buildings.filter(b=>b.id===112577396||b.id===769123812)
+  const line=city.roads.find(r=>r.id===664585085)?.p
+  for(const b of pair)courtArches.delete(b)
+  if(line?.length===2&&pair.length===2&&pair.every(b=>line.every(([x,z])=>b.p.some(([a,c])=>x===a&&z===c)))){
+    const [[a,c],[x,z]]=line,length=Math.hypot(a-x,c-z)
+    for(const b of pair){
+      const left=b.id===769123812
+      courtArches.set(b,{style:'joint',front:b.p[left?10:0],back:b.p[left?8:2],x,z,
+        u:(z-c)/length,v:(a-x)/length,length,half:2.27,walkOnly:true,grand:false,lavrov:false})
+    }
+  }
   for(const b of city.buildings){
     const survey=surveys.get(b.id),pin=mouths.get(b.id)
     if(!survey&&!pin)continue
@@ -62,8 +78,9 @@ export function indexCourtArches(city:City){
       mid=along(a)+(along(c)-along(a))*(length/2-da)/(dc-da)+shift
     }
     const length=depthAt(mid)
-    if(!(length>=8&&length<=23)||Math.min(mid,w-mid,along(back)-mid,mid-along(other))<half+(pin?.2:1))continue
-    courtArches.set(b,{front,back,x:front[0]+mid*u,z:front[1]+mid*v,u,v,length,half,grand:b.id===steelId,
+    const style=b.id===60905932?'university':b.id===164367174?'cafe':undefined
+    if(!(length>=(style==='cafe'?5:8)&&length<=23)||Math.min(mid,w-mid,along(back)-mid,mid-along(other))<half+(pin?.2:1))continue
+    courtArches.set(b,{style,front,back,x:front[0]+mid*u,z:front[1]+mid*v,u,v,length,half,grand:b.id===steelId,
       walkOnly:pin?.[5]??false,lavrov:b.id===163559972||b.id===163559967})
   }
 }
@@ -72,14 +89,22 @@ export function archBase(a:CourtArch,height:Elevation){
   return Math.max(height(a.x,a.z),height(a.x+a.v*a.length,a.z-a.u*a.length))
 }
 
+export const cafeSteps={offset:1.24,half:.68,depth:2.11}
+export function cafeBlocked(a:CourtArch,x:number,z:number,r:number){
+  const dx=x-a.x,dz=z-a.z,out=dz*a.u-dx*a.v
+  return out>=-r&&out<cafeSteps.depth+r&&Math.abs(dx*a.u+dz*a.v+a.half+cafeSteps.offset)<cafeSteps.half+r
+}
+
 export function inCourtArch(arch:CourtArch,x:number,z:number,r:number,height:Elevation,y?:number){
   const dx=x-arch.x,dz=z-arch.z,depth=dx*arch.v-dz*arch.u
   const side=Math.abs(dx*arch.u+dz*arch.v)+r
   if(depth< -r-.05||depth>arch.length+r+.05||side>=arch.half)return false
+  if(arch.style==='university'&&Math.abs(depth-.65)<r+.065)return false
   if(y===undefined)return !arch.walkOnly||r<.9
   // Only the chase camera can rise above the lintel. Leave room for
   // coffer beams and light fittings below the centre of the vault.
-  const rise=arch.grand?4.46:3.34+1.12*Math.sqrt(1-(side/arch.half)**2)
+  const rise=arch.style==='joint'?8.6:arch.style==='cafe'?6.2:arch.style==='university'?
+    3.2+Math.sqrt(arch.half**2-side**2):arch.grand?4.46:3.34+1.12*Math.sqrt(1-(side/arch.half)**2)
   return y+r<archBase(arch,height)+rise-.24
 }
 

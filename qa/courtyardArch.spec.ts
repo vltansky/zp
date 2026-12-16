@@ -77,3 +77,30 @@ test('Sobornyi 190 has four solid column bases and two climbable shop stairs',()
     assert.ok(world.ground(...at(0,1))<start+.4)
   }
 })
+
+test('the pedestrian seam at 192 and the short portal at 153 clear both walls',()=>{
+  for(const id of [112577396,769123812,164367174]){
+    const a=courtArches.get(city.buildings.find(b=>b.id===id)!)
+    assert.ok(a)
+    for(let i=0;i<=80;i++){
+      const d=(a.length+1)*i/80-.5,x=a.x+a.v*d,z=a.z-a.u*d
+      assert.ok(player.free(x,z,false),id+' walk '+i)
+      if(i===40)assert.ok(!player.free(x,z,true,Math.atan2(a.v,a.u)))
+    }
+    for(const sign of [-1,1])assert.ok(world.wall(a.x+a.v*a.length/2+sign*a.u*a.half,a.z-a.u*a.length/2+sign*a.v*a.half,.32))
+  }
+})
+
+test('Chabanenka ironwork blocks the university passage',()=>{
+  const a=courtArches.get(city.buildings.find(b=>b.id===60905932)!)
+  assert.ok(a)
+  for(const d of [-1,.65,3])assert.equal(player.free(a.x+a.v*d,a.z-a.u*d,false),d!==.65)
+})
+
+test('gallery piers and cafe steps keep their approaches clear',()=>{
+  assert.ok(player.free(188.6,-423.5,false))
+  for(const z of [-428.85,-418.25])assert.ok(!player.free(188.6,z,false))
+  const a=courtArches.get(city.buildings.find(b=>b.id===164367174)!)!
+  const x=a.x-a.u*(a.half+1.24)-a.v,z=a.z-a.v*(a.half+1.24)+a.u
+  assert.ok(!player.free(x,z,false))
+})

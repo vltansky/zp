@@ -1,4 +1,4 @@
-import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
+import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
@@ -251,6 +251,7 @@ export class World {
     for(const w of cell.walls){
       const arch=courtArches.get(w)
       if(arch){
+        if(arch.style==='cafe'&&cafeBlocked(arch,x,z,radius))return true
         if(arch.grand&&steelBlocked(arch,x,z,radius))return true
         if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
       }

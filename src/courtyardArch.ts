@@ -17,7 +17,7 @@ export function mouth(plan:CourtArch|undefined,a:Point,f:Face,grade:Elevation):M
   const {u,v,length,half,grand}=plan,front=a===plan.front
   const x=(plan.x-a[0])*f.u+(plan.z-a[1])*f.v+(front?0:length*(v*f.u-u*f.v))
   const y=archBase(plan,grade)
-  const ceiling=y+(grand&&front?steelCeiling:4.46)
+  const ceiling=y+(plan.style==='university'?3.2+half:plan.style==='cafe'?6.2:grand&&front?steelCeiling:4.46)
   return {x,half,front,grand,ceiling,spans:[[(x-half)/2,x-half],[(f.length+x+half)/2,f.length-x-half]]}
 }
 

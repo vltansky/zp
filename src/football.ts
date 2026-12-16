@@ -110,6 +110,15 @@ function bleachers(s:Site){
         s.put(x,y+.605,z-.197,.458,.364,.067,c)
       }
     }
+    for(const sign of [-1,1]){
+      const x=cx+sign*8.62
+      for(let step=0;step<10;step++){
+        const h=.14+step*.18
+        s.put(x,h/2,-29.34-step*.405,.88,h,.402,0xbaae96)
+      }
+      for(const row of [0,2,4])s.bar(x,.22+row*.36,-29.56-row*.81,x,1.31+row*.36,-29.56-row*.81,.055,steel)
+      s.bar(x,1.31,-29.56,x,2.75,-32.8,.06,steel)
+    }
     for(let k=-9;k<=9;k+=2)s.bar(cx+k,1.55,-33.2,cx+k,2.93,-33.2,.055,steel)
     for(const y of [2.35,2.92])s.bar(cx-9,y,-33.2,cx+9,y,-33.2,.057,steel)
   }
@@ -129,6 +138,24 @@ export function football(s:Site){
             [0xba8e60,0xd3ab79,0xb08357,0xb89571][j%4])
         }
       }
+    }
+    // The gate leaves fold against the fence so the opening remains
+    // the same width as the gap in footballPlan.
+    if(!small)for(const sign of [-1,1]){
+      const z=sign*(b+.12)
+      for(const side of [-1,1]){
+        const x=f.gate+side*2.92
+        s.put(x,1.89,z,1.89,3.78,1,0x203c30,meshPlane,fence)
+        s.put(x,.65,z,1.86,1.26,.064,0xbac2c4)
+        for(const h of [.09,1.26,3.76])s.put(x,h,z,1.94,.067,.094,meshGreen)
+        for(const end of [-1,1])s.put(x+end*.929,1.89,z,.067,3.79,.088,meshGreen)
+        for(const h of [.24,1.52,3.45])s.put(f.gate+side*1.97,h,z,.112,.21,.148,steel)
+        s.put(x+side*.79,1.42,z,.21,.15,.13,steel)
+        s.put(x+side*.62,1.44,z+.086,.31,.037,.06,0x313335)
+      }
+      s.put(f.gate,3.82,z,4.08,.108,.12,meshGreen)
+      s.put(f.gate,3.64,z,.69,.23,.14,0x414543)
+      s.put(f.gate,3.64,z+sign*.079,.58,.17,.03,0xe9ebdc)
     }
     for(const [[u,v],[a,d]] of fences(f)){
       const len=Math.hypot(a-u,d-v),n=Math.ceil(len/3.45),step=len/n,rot=a===u?Math.PI/2:0

@@ -1,6 +1,7 @@
 import {DistantWindows} from './distantWindows.ts'
 import {steelFront} from './sobornyi190.ts'
 import {courtArches,steelId} from './courtyardArchPlan.ts'
+import {jointWall,heritagePassage} from './heritagePassage.ts'
 import {mouth,passage} from './courtyardArch.ts'
 import {glinka} from './glinka.ts'
 import {metalurhivFront} from './metalurhivFront.ts'
@@ -207,6 +208,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      if(tunnel?.style==='joint'&&jointWall(f,tunnel,id,p.indexOf(a),top,bottom,elevation,lod))continue
       if(building.party?.includes(a)&&building.party.includes(end)){
         // Cap any difference in grade without adding a door, balcony or
         // projecting trim inside the adjoining address.
@@ -244,7 +246,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
         }
         f.panel(gate.x,gate.ceiling,gate.half*2,top-gate.ceiling,0,tone,skin,3.64,blocks||steel?.95:.67)
-        passage(f,tunnel,gate,top,lod,elevation)
+        if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
+        else passage(f,tunnel,gate,top,lod,elevation)
       }else if(blocks){
         const first=b.paint.positions.length/3
         f.panel(w/2,y+.37,w,top-y-.37,0,0xd3b493,b.paint,3.57,.95)
@@ -362,6 +365,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(gate){
             const tall=gate.grand&&gate.front
             const offset=Math.min(Math.abs(x-gate.x),Math.abs(entryX-gate.x))
+            if(tunnel?.style==='cafe'&&gate.front&&floor<gate.ceiling&&offset<4.31)continue
+            if(tunnel?.style==='university'&&gate.front&&offset<4.2)continue
             if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue
             if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
           }

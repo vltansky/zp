@@ -11,14 +11,15 @@ const routes=new Map([[60908477,1353938034],[60908481,1353938030],[112577435,135
 const passages=[]
 for(const b of city.buildings){
   const arch=courtArches.get(b)
-  if(!arch)continue
+  if(!arch||arch.style==='university')continue
   const {x,z,u,v,length,walkOnly}=arch
   // Preserve independent road-based probes for the four original driveways.
   const line=city.roads.find(r=>r.id===routes.get(b.id))?.p??
     [[x-.5*v,z+.5*u],[x+(length+.5)*v,z-(length+.5)*u]]
   passages.push({id:b.id,line,walkOnly})
 }
-assert.equal(passages.length,15)
+// The shared arch at 192 is probed in both building tiles.
+assert.equal(passages.length,18)
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{

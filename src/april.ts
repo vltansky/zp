@@ -2,7 +2,7 @@ import type {Elevation,Point} from './types.ts'
 import type {Frontage} from './storefronts.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
 import {condenser,strip} from './fittings.ts'
-import type {Tower,TheatreSection} from './aprilPlan.ts'
+import {aprilGallery,type Tower,type TheatreSection} from './aprilPlan.ts'
 
 type Lod=0|1|2
 const limestone=0xeacfa8,stone=0xc6a482,cream=0xffeac9,iron=0x3e3734
@@ -237,11 +237,45 @@ export function arch(f:Face,x:number,y:number,w:number,h:number,idx:number,lod:L
 
 // The arch above the driveway connects to the tower, but the covered
 // passage must remain open below. The driveable gap follows the OSM walls.
+export function flower(f:Face,x:number,y:number,d:number,r:number,lod:Lod){
+  curve(f,x,y,r,d,r*.23,cream,0,2*Math.PI)
+  if(lod===2)return
+  curve(f,x,y,r*.77,d+.016,r*.17,shadow,0,2*Math.PI)
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5
+    strip(f,x,y,x+r*.73*Math.cos(a),y+r*.73*Math.sin(a),d+.042,r*.23,0xd2b290)
+  }
+  curve(f,x,y,r*.17,d+.049,r*.23,cream,0,2*Math.PI)
+}
+
 function gallery(b:Batches,y:number,lod:Lod){
-  const f=new Face([185.16,-429.39],[185.97,-417.3],b)
+  const {start,end,width,depth}=aprilGallery
+  const f=new Face(start,end,b)
   const m=f.length/2
   f.box(m,y+4.71,f.length+.25,14.38,-.36,6.27,stone,true)
   f.box(m,y+4.37,f.length+.12,.41,.28,6.99,limestone,true)
+  // Two recessed leaves frame the opening at 214. Leave the centre
+  // unobstructed under the connecting wing.
+  for(const sign of [-1,1]){
+    const pier=m+sign*(m-width/2)
+    f.box(pier,y-.66,width,5.07,.24,depth,0xc18f7b,true)
+    for(let i=0;i<8;i++)f.box(pier,y+.12+i*.54,1.49,.039,.26,7.12,shadow,true)
+    f.box(pier,y+3.96,1.65,.19,.42,7.36,limestone,true)
+    f.box(pier,y+4.15,1.88,.22,.5,7.47,cream,true)
+    for(let i=0;i<3;i++){
+      const height=y+5.12+i*3.33
+      f.box(m+sign*2.18,height,3.8,.102,.28,.49,shadow,true)
+      if(lod!==2)for(let k=-2;k<=2;k++)
+        f.box(m+sign*2.18+k*.69,height+.14,.54,.26,.12,.21,0xcaaf92)
+    }
+  }
+  for(let i=0;i<6;i++)f.box(m,y+4.19,f.length-2.86,.18,-.1-1.24*i,.19,shadow,true)
+  f.box(m,y+4.72,8.12,.32,.24,.29,stone,true)
+  f.box(m,y+5.04,8.42,.12,.35,.42,cream,true)
+  if(lod!==2){
+    for(let i=-6;i<=6;i++)flower(f,m+i*.57,y+4.875,.261,.127,lod)
+    for(let j=0;j<2;j++)for(let i=0;i<3;i++)flower(f,m,y+5.76+j*3.33+i*.95,.174,.31,lod)
+  }
   f.box(m,y+19.08,f.length+.34,.32,.37,7.29,limestone,true)
   for(const sign of [-1,1]){
     const x=m+sign*2.18

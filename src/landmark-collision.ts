@@ -3,7 +3,7 @@ import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
-import {pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
+import {aprilGallery,pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
 import {distance,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
 
@@ -42,6 +42,14 @@ export function buildLandmarkObstacles(city:City){
   }
   const arcade=city.buildings.find(b=>b.id===arcadeId)
   if(arcade?.p.length===10)for(const p of arcadeColumns(arcade.p))line(p,p,.56)
+  if(city.buildings.some(b=>b.id===312042971)){
+    const {start,end,width,depth}=aprilGallery
+    const len=distance(start,end),u=(end[0]-start[0])/len,v=(end[1]-start[1])/len
+    for(const offset of [width/2,len-width/2]){
+      const pier=(d:number):Point=>[start[0]+offset*u+d*v,start[1]+offset*v-d*u]
+      line(pier(width/2-.24),pier(depth-width/2-.24),width/2)
+    }
+  }
   hallBeds(line)
   sportsBarriers(line)
   parkBarriers(line)

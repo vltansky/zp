@@ -1,6 +1,8 @@
 import {inside,nearest} from './geography.ts'
 import type {Building,Point} from './types.ts'
 
+// Gallery geometry and collision share the street edge and pier widths.
+export const aprilGallery={start:[185.16,-429.39] as Point,end:[185.97,-417.3] as Point,width:1.46,depth:7.08}
 export type Tower={number:'214'|'171А';foot:[Point,Point,Point,Point];center:Point;storeys:8}
 
 // In this extract the northern tower is a separate way. The southern one is
