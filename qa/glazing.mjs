@@ -46,6 +46,9 @@ try{
       return stats.frames
     },{pose,hour,weather,quality})
     await page.waitForFunction(n=>sim.stats.frames>=n+16&&!sim.district.queue.length&&!sim.glazing.busy,start)
+    // Only the roaming probe reports busy. At the second entrance the three
+    // fixed probes update one per frame after the last streamed cell arrives.
+    if(id==='second')await page.waitForFunction(n=>sim.stats.frames>=n+3,await page.evaluate(()=>sim.stats.frames))
     const result=await page.evaluate(()=>{
       const {renderer,glazing,events,cam,player}=sim
       return {events,fixed:glazing.ready.value,ready:glazing.streetReady.value,

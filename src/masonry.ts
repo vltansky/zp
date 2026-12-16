@@ -84,14 +84,26 @@ function atlas() {
       c.font='bold 180px Arial';c.fillText('6',128,191)
     } else if (i===14) {
       fill(2,2,252,252,'#e5e1d8')
-      fill(10,9,236,237,'#b2b4b0')
-      for(let r=113;r>8;r-=3) {
-        c.beginPath(); c.arc(128,128,r,0,Math.PI*2)
-        c.strokeStyle=r%2?'#e7e6df':'#353732'; c.lineWidth=2;c.stroke()
+      // Bake the rotor and wire guard into the existing utility cell.
+      // Thin alternating rings alone collapse into a pale disc in the mipmaps.
+      c.translate(128,128)
+      const disc=(r:number,tone:string)=>{
+        c.fillStyle=tone;c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.fill()
+      }
+      disc(115,'#8d9394')
+      disc(110,'#434d55')
+      for(let a=0;a<3;a++){
+        c.rotate(2*Math.PI/3)
+        c.beginPath();c.moveTo(-14,4);c.bezierCurveTo(-73,-71,-6,-117,43,-90)
+        c.quadraticCurveTo(92,-68,17,-7);c.closePath();c.fillStyle='#768186';c.fill()
+      }
+      disc(26,'#2b3334')
+      c.strokeStyle='#d6ddde';c.lineWidth=2.2
+      for(let r=30;r<=110;r+=10){
+        c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke()
       }
       for(let a=0;a<6;a++){
-        c.translate(128,128); c.rotate(Math.PI/3);c.translate(-128,-128)
-        fill(126,15,3,110,'#e4e3da')
+        c.rotate(Math.PI/3);fill(-2,-112,4,86,'#b2bbbc')
       }
     } else if(i>=12) {
       const tone=i===12?'#415d5b':'#5b4035'

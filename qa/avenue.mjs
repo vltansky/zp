@@ -9,7 +9,12 @@ const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const load=async file=>JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'))
 const local=new Set(['second','left','view2019','four-yard','patriot-close','patriot-yard','slab-east','slab-entry','corner-up','front',
   'four-back','school','route-kiosk','route-approach','spire-fit','april','both'])
-const views=process.argv.includes('--district')
+const courtyard=new Set(['second','view2019','left','slab-entry','patriot-yard','four-yard','corner-up'])
+const views=process.argv.includes('--pravdy')
+  ? [{...(await load('./cameras.json')).find(v=>v.id==='home'),hour:9.5},
+      ...(await load('./quarterViews.json')).filter(v=>courtyard.has(v.id)),
+      {...(await load('./bondViews.json')).find(v=>v.id==='ukr8-0'),width:1280,height:720}]
+  : process.argv.includes('--district')
   ? [...(await load('./quarterViews.json')).filter(v=>local.has(v.id)),
       ...await load('./footballViews.json'),...await load('./cultureViews.json')]
   : await load('./avenue.json')
