@@ -1,3 +1,5 @@
+import {rows} from './passageRows.ts'
+import {timberGate} from './sichGates.ts'
 import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
 import {parkFountain} from './parkPlan.ts'
 import {fountainSpray} from './fountainSpray.ts'
@@ -470,6 +472,9 @@ function sich(w:World,s:Site){
   const rnd=random(447)
   const oak=()=>[0x9c876f,0x998874,0x907f69,0x93836e,0x998875][Math.floor(rnd()*5)]
   church(w,s)
+  const towers=w.city.buildings.filter(b=>b.id===532082992||b.id===532082993)
+  const gates=towers.flatMap(b=>rows.get(b)??[])
+  for(const b of towers)for(const gate of rows.get(b)??[])timberGate(s,gate,b.id===532082993,w.height)
   const fence=w.city.areas.find(a=>a.type==='palisade')!.p
   s.at(0,0,0)
   for(let i=0;i<fence.length;i++){
@@ -477,13 +482,15 @@ function sich(w:World,s:Site){
     const n=Math.ceil(Math.hypot(a-x,b-z)/.29)
     for(let j=0;j<n;j++){
       const u=x+(a-x)*j/n,v=z+(b-z)*j/n
+      // The palisade is a separate continuous ring in the survey.
+      if(gates.some(g=>Math.abs((u-g.x)*g.u+(v-g.z)*g.v)<g.half+.21&&Math.hypot(u-g.x,v-g.z)<10))continue
       const y=w.height(u,v),height=3.14+rnd()*.29
       s.put(u,y+height/2-.1,v,.315,height+.25,.315,oak(),beam,wall)
       s.put(u,y+height+.21,v,.307,.46,.307,oak(),needle)
     }
   }
   const towerRoof=new T.CylinderGeometry(.15,.76,1,4,1,false,Math.PI/4)
-  for(const [x,z,width,angle] of [[-2575.14,-757.97,6.44,-.8],[-2665.88,-862.45,6.6,.65],[-2603.96,-848.17,5.4,.51]]){
+  for(const [x,z,width,angle] of [[-2603.96,-848.17,5.4,.51]]){
     s.at(x,w.height(x,z),z,angle)
     for(let i=0;i<24;i++)s.put(0,i*.285-.35,0,width,.278,width,oak(),bit,wall)
     s.put(0,5.2,0,width*1.08,.28,width*1.08,0x69533c)

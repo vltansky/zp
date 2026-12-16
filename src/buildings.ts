@@ -1,3 +1,7 @@
+import {rows} from './passageRows.ts'
+import {rowCuts,rowLining} from './rowWalls.ts'
+import {clockFront,cinemaFront} from './avenuePortals.ts'
+import {clinicWall} from './clinic.ts'
 import {DistantWindows} from './distantWindows.ts'
 import {steelFront} from './sobornyi190.ts'
 import {courtArches,steelId} from './courtyardArchPlan.ts'
@@ -194,7 +198,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     cap(b,ring,top,roof)
     if(home||building.roof||!small&&levels<5)roofline(b,building,ring,top,roof)
     if(profile)landmark(id,b,p,y,top)
-    const tunnel=courtArches.get(building)
+    const tunnel=courtArches.get(building),grouped=rows.get(building)
+    if(grouped)for(const path of grouped)rowLining(b,path,id,elevation,lod)
     const plate=lod===0||home?plateEdge(building):undefined
     let finishWall:(()=>void)|undefined
     for(let edge=0;edge<ring.length;edge++){
@@ -232,7 +237,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const insideHome=home&&w>15&&f.v>.6
       const faceStart=mat.positions.length/3
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
-      const gate=mouth(tunnel,a,f,elevation)
+      const cuts=grouped?rowCuts(f,grouped,elevation):undefined
+      const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
+      if(id===113560155&&!gate){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,false);continue}
       if(gate&&tunnel){
         // Leave a true opening in both skins, including the distant mesh.
         // Continuous base trim would otherwise float across the driveway.
@@ -245,8 +252,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:pick(shades,id+69),mat,3,.33)
           if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
         }
-        f.panel(gate.x,gate.ceiling,gate.half*2,top-gate.ceiling,0,tone,skin,3.64,blocks||steel?.95:.67)
-        if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
+        for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,blocks||steel?.95:.67)
+        if(cuts){
+          if(id===92417267&&gate.front&&cuts.length===3){clockFront(f,cuts,top,lod);continue}
+          if(id===680080215&&gate.front&&cuts.length===2){cinemaFront(f,cuts,top,lod);continue}
+          if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
+        }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
         else passage(f,tunnel,gate,top,lod,elevation)
       }else if(blocks){
         const first=b.paint.positions.length/3
@@ -321,7 +332,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(!gate&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
         (mat.bond??=new Bond()).panels(faceStart,col,levels,rise,h,tiled)
       }
-      if(housing&&w>6){
+      if(housing&&w>6&&!cuts?.length){
         const weather=seed%3
         if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
         const runoff=.22
@@ -362,6 +373,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(let j=0;j<levels;j++){
           const floor=y+j*rise
           const idx=seed+i*713+j*89
+          if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
           if(gate){
             const tall=gate.grand&&gate.front
             const offset=Math.min(Math.abs(x-gate.x),Math.abs(entryX-gate.x))

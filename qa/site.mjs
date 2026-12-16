@@ -53,7 +53,7 @@ try {
   // camera sweep runs separately against the standalone build.
   const links=[...platformViews.filter(v=>v.id==='stometrivka'||v.id==='market-return'||v.id==='metal-190'||v.id==='metal-blocks'||v.id.startsWith('stairs-')||v.id.endsWith('-walk')).map(v=>({v,hash:'stop-'+v.id})),
     ...avenueViews.map(v=>({v,hash:'sobornyi-'+v.id})),
-    ...[...archViews,...surveyViews].filter(v=>v.id.startsWith('avenue')||v.id==='petishkin190'||v.id.endsWith('High')||['znuSide','joint192','cafe153','aprilGallery','metalurhGate'].includes(v.id)).map(v=>({v,hash:'arch-'+v.id}))]
+    ...[...archViews,...surveyViews].filter(v=>v.id.startsWith('avenue')||v.id==='petishkin190'||v.id.endsWith('High')||['znuSide','joint192','cafe153','aprilGallery','metalurhGate','dumka','clock171','meat','metal9','sichTower'].includes(v.id)).map(v=>({v,hash:'arch-'+v.id}))]
   for(const {v,hash} of links){
     const url=new URL('/zp/?qa='+v.id+'#'+hash,base)
     await page.goto(url.href,{waitUntil:'domcontentloaded'})

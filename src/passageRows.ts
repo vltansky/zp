@@ -1,0 +1,78 @@
+import type {Building,City,Point} from './types.ts'
+import type {CourtArch} from './courtyardArchPlan.ts'
+
+type Survey=readonly [road:number,half:number,rise:number]
+const ways=new Map<number,Survey[]>([
+  [164362733,[[664585087,1.91,5.75],[664585090,1.91,5.75]]],
+  [47497964,[[763046198,2.17,4.64]]],
+  [112577461,[[763046206,2.14,4.68]]],
+  [115537723,[[763046208,2.1,4.46]]],
+  [168892931,[[763046204,2.08,4.66],[763046212,2.08,4.66]]],
+  [164033357,[[763057087,2.04,4.26],[763057095,2.04,4.26]]],
+  [235264258,[[763067750,1.88,4.02]]],
+  [404695909,[[886132698,2.18,3.52]]],
+  [404695901,[[886132700,1.61,3.52]]],
+  [353989962,[[763136195,1.72,2.94]]],
+  [532082992,[[763037597,1.22,2.82]]],
+  [532082993,[[763037599,1.16,2.76]]]
+])
+
+export type RowArch=CourtArch & {clearance:number}
+export const rows=new WeakMap<Building,RowArch[]>()
+
+function axis(p:Point,q:Point,half:number,clearance:number,walkOnly=false):RowArch{
+  const [x,z]=p,length=Math.hypot(q[0]-x,q[1]-z)
+  return {front:p,back:q,x,z,u:(z-q[1])/length,v:(q[0]-x)/length,
+    half,length,clearance,grand:false,lavrov:false,walkOnly}
+}
+
+// A service line may continue far beyond the bridge. Intersect its
+// final straight segment with both abutments before indexing collision.
+function intersect(p:Point,q:Point,b:Building,i:number):Point{
+  const [x,z]=b.p[i],[a,c]=b.p[i-1],dx=q[0]-p[0],dz=q[1]-p[1]
+  const t=((x-p[0])*(c-z)-(z-p[1])*(a-x))/(dx*(c-z)-dz*(a-x))
+  return [p[0]+dx*t,p[1]+dz*t]
+}
+
+export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
+  const roads=new Map(city.roads.map(r=>[r.id,r.p]))
+  for(const b of city.buildings){
+    const list=ways.get(b.id)
+    if(!list&&b.id!==680080215&&b.id!==92417267&&b.id!==113560155)continue
+    // The legacy index rebuilds the primary path at 51 and 171 before
+    // this pass. Discard old row-only entries if the source ways changed.
+    rows.delete(b)
+    if(b.id!==115537723&&b.id!==92417267)primary.delete(b)
+    const main=primary.get(b),group:RowArch[]=[]
+    if(b.id===680080215&&b.p.length===16){
+      // The former cinema has no mapped path. Project each short return
+      // beside the auditorium back to the recessed street frontage.
+      for(const i of [4,8]){
+        const [x,z]=b.p[i],[u,v]=b.p[i-1],q:Point=[(x+u)/2,(z+v)/2]
+        const p=intersect(q,[q[0]+v-z,q[1]+x-u],b,14)
+        group.push(axis(p,q,2.08,5.08,true))
+      }
+    }else if(b.id===92417267&&main){
+      // The clock section has a carriageway flanked by two pedestrian bays.
+      for(const side of [0,-1,1])group.push({...main,x:main.x+side*4.18*main.u,z:main.z+side*4.18*main.v,
+        half:side?1.01:main.half,clearance:side?6.16:6.94,walkOnly:!!side})
+    }else if(b.id===113560155&&b.p.length===37){
+      for(const id of [1436222631,1459402122]){
+        const path=roads.get(id)
+        if(!path||path.length<2)continue
+        const p=path.at(-2)!,q=path.at(-1)!
+        group.push(axis(intersect(p,q,b,25),intersect(p,q,b,31),2.99,3.72))
+      }
+    }else if(list){
+      if(b.id===115537723&&main)group.push({...main,clearance:4.46})
+      for(const [id,half,rise] of list){
+        const path=roads.get(id)
+        if(path?.length!==2)continue
+        group.push(axis(path[0],path[1],half,rise,b.id===532082992||b.id===532082993))
+      }
+    }
+    if(!group.length||group.some(a=>!(a.length>4&&a.length<19)))continue
+    rows.set(b,group)
+    primary.set(b,group[0])
+  }
+}

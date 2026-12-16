@@ -1,3 +1,4 @@
+import {indexRows} from './passageRows.ts'
 import type {Building,City,Point,Elevation} from './types.ts'
 
 // Only reviewed pairs may open a wall. An arbitrary road intersection
@@ -27,6 +28,7 @@ const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number
 ])
 export interface CourtArch {
   front:Point;back:Point;x:number;z:number;u:number;v:number
+  clearance?:number
   style?:'university'|'cafe'|'joint'
   length:number;half:number;grand:boolean;walkOnly:boolean;lavrov:boolean
 }
@@ -83,6 +85,7 @@ export function indexCourtArches(city:City){
     courtArches.set(b,{style,front,back,x:front[0]+mid*u,z:front[1]+mid*v,u,v,length,half,grand:b.id===steelId,
       walkOnly:pin?.[5]??false,lavrov:b.id===163559972||b.id===163559967})
   }
+  indexRows(city,courtArches)
 }
 
 export function archBase(a:CourtArch,height:Elevation){
@@ -103,6 +106,7 @@ export function inCourtArch(arch:CourtArch,x:number,z:number,r:number,height:Ele
   if(y===undefined)return !arch.walkOnly||r<.9
   // Only the chase camera can rise above the lintel. Leave room for
   // coffer beams and light fittings below the centre of the vault.
+  if(arch.clearance)return y+r<archBase(arch,height)+arch.clearance-.19
   const rise=arch.style==='joint'?8.6:arch.style==='cafe'?6.2:arch.style==='university'?
     3.2+Math.sqrt(arch.half**2-side**2):arch.grand?4.46:3.34+1.12*Math.sqrt(1-(side/arch.half)**2)
   return y+r<archBase(arch,height)+rise-.24

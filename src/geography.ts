@@ -1,3 +1,4 @@
+import {rows} from './passageRows.ts'
 import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
@@ -254,6 +255,8 @@ export class World {
         if(arch.style==='cafe'&&cafeBlocked(arch,x,z,radius))return true
         if(arch.grand&&steelBlocked(arch,x,z,radius))return true
         if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
+        const group=rows.get(w)
+        if(group?.some((a,i)=>i>0&&inCourtArch(a,x,z,radius,this.height,cameraY)))continue
       }
       if(inside(x,z,w.p))return true
       for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){

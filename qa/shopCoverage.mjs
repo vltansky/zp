@@ -12,9 +12,11 @@ const city=new World(JSON.parse(await readFile('data/city.json','utf8'))).city
 // Those panels belong to the period model in april.ts, including the 2015
 // green fascia at 171A. Require its ownership at both distances.
 const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[4316627791,92417267]])
+// At 212 the newer tenant projects inside the eastern cinema arch.
+// cinemaFront owns the glazing between the two pedestrian routes.
 // Ukraina has its own continuous podium. The bakery at 186 retains only
 // its lettering above the arcade. Neither should acquire a second glass pane.
-const custom=new Map([[4921777522,60908531],[9430357523,60908531],
+const custom=new Map([[7760307619,680080215],[4921777522,60908531],[9430357523,60908531],
   [442087027,60908531],[14250024151,112577435]])
 const targets=[]
 for(const b of city.buildings){

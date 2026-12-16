@@ -342,11 +342,21 @@ export function squareWing(id:number,edge:number,f:Face,y:number,rise:number,top
   if(!long&&edge!==1)return false
   if(north&&long)gallery(f.batches,y,lod)
   if(!north&&long){
-    const g=new Face([152.92,-365.19],[150.96,-368.6],f.batches)
+    // The two wings meet at an angle. Span the gap across the walking
+    // direction so the fascia and soffit face the street, not the tower wall.
+    const g=new Face([155.74,-368.62],[150.96,-368.6],f.batches)
     const mid=g.length/2
     g.box(mid,y+4.45,g.length+.15,top-y-4.46,0,4.21,0xb8a58f,true)
     g.box(mid,top-.22,g.length+.51,.53,.38,4.69,limestone,true)
     g.box(mid,y+4.08,g.length+.36,.41,.21,4.44,stone,true)
+    for(const side of [-1,1]){
+      const pier=mid+side*(mid-.24)
+      g.box(pier,y-1,.48,5.08,.16,.51,stone,true)
+      for(let i=0;i<9;i++)g.box(pier,y+i*.45,.51,.032,.19,.56,shadow,true)
+      g.box(pier,y+3.79,.69,.29,.28,.61,cream,true)
+    }
+    for(let i=1;i<6;i++)g.box(mid,y+3.94,g.length,.15,-i*.69,.137,shadow,true)
+    for(let i=-4;i<=4;i++)flower(g,mid+i*.45,y+4.28,.24,.152,lod)
     arch(g,mid,y+4.65,1.98,1.94,2,lod)
     balcony(g,mid,y+8.21,2.41,false,lod)
     g.roomWindow(mid,y+8.35,1.64,2.43,.117,3)

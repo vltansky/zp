@@ -16,11 +16,22 @@ def survey(source):
     tree = sh.STRtree(walls)
     roads = {road["id"] for road in city["roads"]}
     counts = Counter()
+    elevated = set()
+    surface = []
     ways = osm.FileProcessor(source).with_locations().with_filter(osm.filter.EntityFilter(osm.osm.WAY))
     for way in ways:
+        # A hospital bridge may carry the layer tag on the footprint,
+        # leaving both service roads completely untagged.
+        if way.tags.get("building") and (way.tags.get("layer") == "1" or
+                                        way.tags.get("building:min_level") == "1"):
+            elevated.add(way.id)
         highway = way.tags.get("highway")
         tunnel = way.tags.get("tunnel")
-        if not highway or not (tunnel or way.tags.get("covered") == "yes"):
+        if not highway:
+            continue
+        if not tunnel and way.tags.get("covered") != "yes":
+            if way.id in roads and way.tags.get("layer", "0") == "0" and not way.tags.get("bridge"):
+                surface.append(way.id)
             continue
         # Mirror prepare.xy and BOUNDS. An incomplete regional way cannot
         # supply a reliable crossing, so report it separately.
@@ -40,6 +51,20 @@ def survey(source):
                       if line.intersection(walls[i]).length > 1)
         if hits or tag == "building_passage":
             print(way.id, tag, highway, "surface" if way.id in roads else "absent", hits)
+    # Ways are not ordered by feature class. Resolve after reading all
+    # building tags and check the exact polylines retained by the game.
+    raised = [i for i, b in enumerate(buildings) if b["id"] in elevated]
+    upper = sh.STRtree([walls[i] for i in raised])
+    surface = set(surface)
+    for road in city["roads"]:
+        if road["id"] not in surface:
+            continue
+        line = sh.LineString(road["p"])
+        hits = sorted(buildings[raised[j]]["id"] for j in upper.query(line)
+                      if line.intersection(walls[raised[j]]).length >= 3)
+        if hits:
+            counts["under raised building"] += 1
+            print(road["id"], "raised", road["type"], "surface", hits)
     print(counts, file=sys.stderr)
 
 

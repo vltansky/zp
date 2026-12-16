@@ -1,3 +1,4 @@
+import {rows} from '../src/passageRows.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -103,4 +104,36 @@ test('gallery piers and cafe steps keep their approaches clear',()=>{
   const a=courtArches.get(city.buildings.find(b=>b.id===164367174)!)!
   const x=a.x-a.u*(a.half+1.24)-a.v,z=a.z-a.v*(a.half+1.24)+a.u
   assert.ok(!player.free(x,z,false))
+})
+
+test('additional marked ways clear both thresholds along the mapped axis',()=>{
+  for(const id of [664585087,664585090,763037597,763037599,763046198,763046204,763046206,763046208,763046212,763057087,763057095,763067750,763112291,763136195,886132698,886132700]){
+    const [[x,z],[a,b]]=city.roads.find(r=>r.id===id)!.p
+    for(let i=0;i<=80;i++)assert.ok(player.free(x+(a-x)*i/80,z+(b-z)*i/80,false),id+' step '+i)
+  }
+})
+
+test('all bays at the clock, cinema and clinic retain independent access and solid piers',()=>{
+  for(const [id,count,walk] of [[92417267,3,2],[680080215,2,2],[113560155,2,0]]){
+    const b=city.buildings.find(b=>b.id===id)!
+    const group=rows.get(b)!
+    assert.equal(group.length,count)
+    assert.equal(group.filter(a=>a.walkOnly).length,walk)
+    for(const a of group){
+      const x=a.x+a.v*a.length/2,z=a.z-a.u*a.length/2
+      assert.equal(player.free(x,z,true,Math.atan2(a.v,a.u)),!a.walkOnly)
+      for(const sign of [-1,1])assert.ok(world.wall(x+sign*a.u*a.half,z+sign*a.v*a.half,.32))
+      for(let i=0;i<=40;i++){
+        const d=(a.length+1)*i/40-.5
+        assert.ok(player.free(a.x+a.v*d,a.z-a.u*d,false))
+      }
+    }
+  }
+})
+
+test('the diagonal pedestrian gap beside the green fascia is clear',()=>{
+  for(let i=0;i<=100;i++){
+    const z=-371+i*.13
+    assert.ok(player.free(152-(z+367)*.44,z,false))
+  }
 })
