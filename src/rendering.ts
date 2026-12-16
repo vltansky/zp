@@ -36,7 +36,10 @@ export function finish(map:T.Texture){
       float fadedArea=smoothstep(.08,.27,mottling.r*.7+stone.r*.3);
       vec3 base=mix(faded*vec3(1.,1.094,1.27),limewash,worn*.56+.198*fadedArea);
       float erosion=smoothstep(.635,.81,grain.b+.15*stone.b-.076*grain.r);
-      base=mix(base,limewash,.16*erosion);
+      // Worn-through pigment exposes cool grey backing on the lime render.
+      // Rain follows a separate vertical scale from the underlying plaster.
+      float wash=smoothstep(.48,.83,.37*grain.b+.27*drip+.39*fadedArea+.24*erosion);
+      base=mix(base,limewash*vec3(.91,.99,1.07),.21*erosion+.47*wash);
       diffuseColor.rgb=base*vec3(1.034,1.075,1.118)*(.923+.37*drip)*(.85+.218*grain);
     `)
   }
@@ -92,9 +95,24 @@ export function marks(){
   return new T.MeshStandardMaterial({map,roughness:.93,transparent:true,depthWrite:false,opacity:.72,alphaTest:.13})
 }
 
+// Broken edges on exposed base coat. Independent bands of noise produce
+// fine chips inside a wider, softer area of discoloured limewash.
+function limeDeposit(x:number,y:number,grit:number){
+  const field=(width:number,height:number)=>{
+    const u=x/width,v=y/height,a=Math.floor(u),b=Math.floor(v)
+    const sample=(j:number)=>hash(a+j*1049)*(1-u+a)+hash(a+1+j*1049)*(u-a)
+    return sample(b)*(1-v+b)+sample(b+1)*(v-b)
+  }
+  const width=.84+field(138,66)*.52
+  const edge=Math.hypot((x-512)/465/width,(y-128)/126)
+  const rough=.36*field(64,51)+.24*field(173,73)+.24*field(17,13)+.16*grit
+  const deposit=Math.max(0,Math.min(1,(1-edge)*1.5+rough*2.26-1.04))
+  return deposit*(.16+.52*rough)*Math.min(1,x/70,(1024-x)/70,y/20,(256-y)/20)
+}
+
 export function weathering(){
   const c=document.createElement('canvas')
-  c.width=1024;c.height=768
+  c.width=1024;c.height=1024
   const g=c.getContext('2d')!
   const pix=g.createImageData(c.width,c.height)
   for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
@@ -111,6 +129,10 @@ export function weathering(){
       const dx=Math.abs(x-512)/512,core=Math.max(0,1-Math.abs(dx-.711)*7)
       if(dx<.84)alpha=(.39+rain*.11)*(1-t)**8
       if(core>.03&&rain>.34){r=101;green=65;b=43;alpha+=core*(1-t)*(.32+rain*.52)*zone}
+    }
+    if(row===3){
+      r=157+grit*54;green=r+6;b=r+16
+      alpha=limeDeposit(x,y%256,grit)
     }
     pix.data.set([r,green,b,255*alpha*(.65+.4*grit)],i)
   }

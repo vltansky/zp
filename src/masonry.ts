@@ -1,3 +1,5 @@
+import type {Wall} from './wallShade.ts'
+import {shaded,type WallMaps} from './wallMaps.ts'
 import {paintedSteel} from './porchPaint.ts'
 import {leafMaterial} from './climbers.ts'
 import {marks,finish,weathering} from './rendering.ts'
@@ -47,7 +49,9 @@ function weathered() {
 
 const CELL=256
 export const glassMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:.226,metalness:.153,envMapIntensity:.65,emissive:0xffb564,emissiveIntensity:0})
+const signLight={value:0}
 export function setWindowLight(day:number){
+  signLight.value=Math.pow(1-day,1.5)*.68
   glassMaterial.emissiveIntensity=Math.pow(1-day,1.7)*1.5
 }
 function atlas() {
@@ -146,22 +150,25 @@ function atlas() {
   const lights=document.createElement('canvas')
   lights.width=lights.height=1024
   const ctx=lights.getContext('2d')!
-  ctx.fillStyle='#000'
-  ctx.fillRect(0,0,1024,1024)
-  for(const idx of [2,4,6,9,11]){
+  // Keep alpha zero outside the individual lights. Reflection coverage
+  // and the five illuminated interiors then share one filtered texture.
+  const occupied=new Set([2,4,6,9,11])
+  for(let idx=0;idx<12;idx++){
     ctx.save()
     ctx.translate((idx%4)*CELL,(idx>>2)*CELL)
-    const g=ctx.createRadialGradient(138,52,18,134,123,177)
-    g.addColorStop(0,'#ffebc2')
-    g.addColorStop(1,'#926748')
-    ctx.fillStyle=g
-    ctx.globalAlpha=.42+hash(idx)*.57
-    ctx.fillRect(20,19,216,217)
-    ctx.globalAlpha=1
     ctx.fillStyle='black'
-    ctx.fillRect(idx%3===1?90:122,14,12,229)
-    if(idx%3===1)ctx.fillRect(157,14,11,229)
-    if(idx%3!==2)ctx.fillRect(14,67,228,11)
+    ctx.fillRect(20,19,216,217)
+    if(occupied.has(idx)){
+      const g=ctx.createRadialGradient(138,52,18,134,123,177)
+      g.addColorStop(0,'#ffebc2')
+      g.addColorStop(1,'#926748')
+      ctx.fillStyle=g
+      ctx.globalAlpha=.42+hash(idx)*.57
+      ctx.fillRect(20,19,216,217)
+    }
+    ctx.clearRect(idx%3===1?90:122,14,12,229)
+    if(idx%3===1)ctx.clearRect(157,14,11,229)
+    if(idx%3!==2)ctx.clearRect(14,67,228,11)
     ctx.restore()
   }
   glassMaterial.map=map
@@ -195,7 +202,7 @@ function vineMaterial(){
   map.repeat.set(.34,.34)
   return new T.MeshStandardMaterial({map,alphaMap:new T.CanvasTexture(mask),vertexColors:true,alphaTest:.48,side:T.DoubleSide,roughness:.94})
 }
-const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯЁЭЫЪ.-/'
+const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯЁЭЫЪ.-/!&+,ʼ’"«»№—–|”‥\''
 const rows=4+Math.ceil(glyphs.length/16)
 function signAtlas(){
   const canvas=document.createElement('canvas')
@@ -216,7 +223,18 @@ function signAtlas(){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  return new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.72,vertexColors:true})
+  // A repeat above U=1 designates lit fascia letters. Civic signage and
+  // house plates in the original interval stay unlit in the same draw.
+  map.wrapS=T.RepeatWrapping
+  const material=new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.72,vertexColors:true})
+  material.onBeforeCompile=s=>{
+    s.uniforms.signLight=signLight
+    s.fragmentShader='uniform float signLight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance+=step(1.0001,vMapUv.x)*signLight*diffuseColor.rgb;
+    `)
+  }
+  return material
 }
 const plain = new T.MeshStandardMaterial({vertexColors:true,roughness:.81})
 const colors = new Map<number,T.Color>()
@@ -241,7 +259,7 @@ class Batch {
     const n=this.positions.length/3-4
     this.indices.push(n,n+1,n+2,n,n+2,n+3)
   }
-  add(group:T.Group,cast:boolean){
+  add(group:T.Group,cast:boolean,maps?:WallMaps){
     if(!this.positions.length)return
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
@@ -249,7 +267,13 @@ class Batch {
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
     g.setIndex(this.indices)
     g.computeVertexNormals()
-    const m=new T.Mesh(g,this.material)
+    const uv=maps?.coordinates.get(this)
+    let material=this.material
+    if(uv&&maps&&material instanceof T.MeshStandardMaterial){
+      g.setAttribute('uv1',new T.BufferAttribute(uv,2))
+      material=shaded(material,maps.texture)
+    }
+    const m=new T.Mesh(g,material)
     m.castShadow=cast
     m.receiveShadow=true
     group.add(m)
@@ -266,6 +290,7 @@ export function batches() {
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]
 export class Face {
+  wall?:Wall
   x:number;z:number;u:number;v:number;length:number
   constructor(a:Point,b:Point, readonly batches:Batches){
     this.x=a[0];this.z=a[1]
@@ -275,6 +300,10 @@ export class Face {
   }
   vertex(buf:Batch,p:Vertex,c:number,u:number,v:number,shade=1){
     const [a,y,d]=p
+    if(this.wall&&d>=-.03&&d<.1){
+      const b=this.batches
+      if(buf===b.paint||buf===b.stucco||buf===b.brick||buf===b.basement)this.wall.vertex(buf,a,y,buf.positions.length)
+    }
     buf.vertex(this.x+a*this.u-d*this.v,y,this.z+a*this.v+d*this.u,c,u,v,shade)
   }
   poly(a:Vertex,b:Vertex,c:Vertex,d:Vertex,col:number,shade=1){
@@ -301,11 +330,11 @@ export class Face {
     buf.quad()
   }
   patina(x:number,y:number,w:number,h:number,d:number,index:number){
-    const buf=this.batches.rain,b=1-(index+1)/3
+    const buf=this.batches.rain,b=1-(index+1)/4
     this.vertex(buf,[x-w/2,y,d],0xffffff,0,b+.001)
     this.vertex(buf,[x+w/2,y,d],0xffffff,1,b+.001)
-    this.vertex(buf,[x+w/2,y+h,d],0xffffff,1,b+.332)
-    this.vertex(buf,[x-w/2,y+h,d],0xffffff,0,b+.332)
+    this.vertex(buf,[x+w/2,y+h,d],0xffffff,1,b+.249)
+    this.vertex(buf,[x-w/2,y+h,d],0xffffff,0,b+.249)
     buf.quad()
   }
   tag(x:number,y:number,w:number,h:number,d:number,index:number){
@@ -316,12 +345,12 @@ export class Face {
     this.vertex(buf,[x-w/2,y+h,d],0xffffff,0,b+1/3)
     buf.quad()
   }
-  text(str:string,x:number,y:number,h:number,d:number,tint=0xffffff){
+  text(str:string,x:number,y:number,h:number,d:number,tint=0xffffff,lit=false){
     const buf=this.batches.sign,t=str.toUpperCase(),w=h*.56
     for(let j=0;j<t.length;j++){
       const i=glyphs.indexOf(t[j])
       if(i<0)continue
-      const u=(i%16+.014)/16,v=1-(5+(i>>4))/rows
+      const u=(lit?1:0)+(i%16+.014)/16,v=1-(5+(i>>4))/rows
       const a=x+w*(j-t.length/2)
       this.vertex(buf,[a,y,d],tint,u,v)
       this.vertex(buf,[a+w,y,d],tint,u+.0605,v)
@@ -340,6 +369,7 @@ export class Face {
     buf.quad()
   }
   box(x:number,y:number,w:number,h:number,d:number,thickness:number,col:number,back=false) {
+    this.wall?.box(x,y,w,h,d,thickness)
     const l=x-w/2,r=x+w/2,t=y+h,k=d-thickness
     this.panel(x,y,w,h,d,col)
     this.poly([r,y,d],[r,y,k],[r,t,k],[r,t,d],col,.82)

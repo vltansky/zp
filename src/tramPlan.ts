@@ -1,0 +1,58 @@
+import {distance,isDrive,isRail,nearest,type Cell,type Edge,type World} from './geography.ts'
+import type {Road} from './types.ts'
+
+export const headWidth=.068
+// Gauge is the distance between inner running faces. Only two ways in
+// this extract need the local majority gauge as an estimate.
+export function railOffset(r:Road){
+  return ((r.gauge??1524)*.001+headWidth)/2
+}
+
+export function tramAt(cell:Cell,x:number,z:number){
+  return cell.edges.some(e=>e.r.type==='tram'&&!e.r.bridge&&distance(nearest(x,z,e.a,e.b),[x,z])<1.59)
+}
+
+export function trackBed(w:World,e:Edge,x:number,z:number){
+  if(e.r.bridge)return 'bridge'
+  const cell=w.near(x,z)
+  // Two parallel ways down the middle of the street share their paving
+  // even when one OSM centreline is closer to the kerb than the other.
+  const points:[number,number][]=[[x,z]]
+  for(const o of cell.edges){
+    if(o.r.type!=='tram'||o.r===e.r||o.r.bridge)continue
+    const p=nearest(x,z,o.a,o.b)
+    if(distance(p,[x,z])>3.6)continue
+    const dot=(o.b[0]-o.a[0])*(e.b[0]-e.a[0])+(o.b[1]-o.a[1])*(e.b[1]-e.a[1])
+    if(Math.abs(dot)>.975*o.len*e.len)points.push(p)
+  }
+  let paved=false
+  for(const o of cell.edges){
+    if(o.r.bridge||isRail(o.r))continue
+    const drive=isDrive(o.r)
+    let d=Infinity
+    for(const p of points)d=Math.min(d,distance(nearest(...p,o.a,o.b),p))
+    if(drive&&d<o.r.w/2+2.15){
+      const dot=(o.b[0]-o.a[0])*(e.b[0]-e.a[0])+(o.b[1]-o.a[1])*(e.b[1]-e.a[1])
+      if(Math.abs(dot)>.92*e.len*o.len){paved=true;continue}
+    }
+    if(d<o.r.w/2+1.55)return 'crossing'
+  }
+  return paved?'paved':'open'
+}
+
+export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
+  const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
+  // Shared decks have a single outer edge. A guard between neighbouring
+  // tracks or between an adjacent lane and the track can cut across a rail.
+  let gap=Infinity
+  for(const o of w.near(x,z).edges){
+    if(o.r===e.r||!o.r.bridge||e.r.type!=='tram'&&o.r.type!=='tram')continue
+    if(Math.abs(u*(o.b[0]-o.a[0])+v*(o.b[1]-o.a[1]))<.93*o.len)continue
+    const [a,b]=nearest(x,z,o.a,o.b)
+    const across=((b-z)*u-(a-x)*v)*side
+    if(Math.abs(u*(a-x)+v*(b-z))<1.6&&across>0)gap=Math.min(gap,across-(o.r.w+e.r.w)*.5)
+  }
+  // Each adjacent way owns half the gap, plus a narrow seam allowance.
+  // Outside faces must carry the post at 1.59 m beyond the mapped edge.
+  return gap<2.43?{guard:false,width:Math.max(0,gap*.5)+.075}:{guard:true,width:1.75}
+}

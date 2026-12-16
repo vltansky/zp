@@ -1,0 +1,56 @@
+import {isDrive,size,type Edge,type Cell,type World} from './geography.ts'
+import {damName} from './damba.ts'
+import {lampSite} from './trolleySupports.ts'
+import {roadsideLights} from './tramSupports.ts'
+import type {Point} from './types.ts'
+
+const radius=18
+export function indexBulbs(w:World,edges:Edge[]){
+  function add(x:number,z:number,nx:number,nz:number){
+    const bulb:Point=[x+nx*1.64,z+nz*1.64]
+    // Include the entire light footprint. Both tiles must evaluate shared
+    // border vertices from the same emitters, independently of load order.
+    for(let i=Math.floor((bulb[0]-radius)/size);i<=Math.floor((bulb[0]+radius)/size);i++){
+      for(let j=Math.floor((bulb[1]-radius)/size);j<=Math.floor((bulb[1]+radius)/size);j++){
+        const cell=w.at(i,j)
+        cell.bulbs??=[]
+        cell.bulbs.push(bulb)
+      }
+    }
+  }
+  for(const e of edges){
+    const {a,b,len,r}=e
+    if(r.bridge||r.name===damName)continue
+    if(e.wires){
+      for(const s of e.wires)for(const p of s.poles){
+        add(p.x,p.z,(b[1]-a[1])/len*s.side,(a[0]-b[0])/len*s.side)
+      }
+    }else if(isDrive(r)&&r.w>=5.5&&r.id!==163288101&&r.id!==362227739){
+      for(const l of roadsideLights(e))if(lampSite(w,l.x,l.z))add(l.x,l.z,l.nx,l.nz)
+    }
+  }
+  for(const o of w.city.items)if(o.type==='street_lamp'&&lampSite(w,...o.p)){
+    const {edge}=w.street(...o.p,false,true)
+    const a=edge?Math.atan2(edge.a[1]-edge.b[1],edge.b[0]-edge.a[0]):0
+    add(...o.p,Math.sin(a),Math.cos(a))
+  }
+}
+
+// Store irradiance, not a second terrain texture. The four nearest point
+// lights still shade moving vehicles, pedestrians and building façades.
+export function poolGrid(cell:Cell,steps:number){
+  const grid=new Float32Array((steps+1)**2)
+  const step=size/steps
+  for(const [x,z] of cell.bulbs??[]){
+    const u=x-cell.i*size,v=z-cell.j*size
+    for(let j=Math.max(0,Math.ceil((v-radius)/step));j<=Math.min(steps,(v+radius)/step);j++){
+      for(let i=Math.max(0,Math.ceil((u-radius)/step));i<=Math.min(steps,(u+radius)/step);i++){
+        const q=((u-i*step)**2+(v-j*step)**2)/radius**2
+        if(q>=1)continue
+        const k=j*(steps+1)+i
+        grid[k]=Math.min(1,grid[k]+(1-q)**2/(1+4*q))
+      }
+    }
+  }
+  return grid
+}

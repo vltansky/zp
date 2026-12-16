@@ -58,7 +58,7 @@ try{
       return stats.frames
     },c)
     await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,start)
-    await page.waitForFunction(f=>sim.stats.frames>f+4,await page.evaluate(()=>sim.stats.frames))
+    await page.waitForFunction(f=>sim.stats.frames>f+4&&!sim.glazing?.busy,await page.evaluate(()=>sim.stats.frames))
     const perf=await page.evaluate(()=>{
       const {player:p,stats,renderer}=sim
       return {x:p.x,z:p.z,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost(),...stats}

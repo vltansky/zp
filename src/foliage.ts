@@ -22,7 +22,7 @@ export const upright:T.Material['onBeforeCompile']=s=>{
 }
 
 export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
-  const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.36})
+  const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true})
   const detail=texture(maps[i],false)
   m.onBeforeCompile=s=>{
     // The same two fields work on full trees and cropped branches. Use a
@@ -43,6 +43,20 @@ export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
       vec2 tilt=shape.xy*.78+branch.xy*.48;
       normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
         forward*dot(forward,normalize(vViewPosition))*(.24+.2*shape.z));
+    `).replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        // A leaf card represents several layers. Scatter some illumination
+        // through shaded leaves, with a stronger lobe when looking into the sun.
+        vec3 sunDir=directionalLights[0].direction;
+        float through=max(0.,dot(-normalize(vViewPosition),sunDir));
+        float warm=through*through*through*through;
+        float crownEdge=clamp(1.-shape.z,.05,1.);
+        float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
+        float thin=smoothstep(.025,.19,diffuseColor.g);
+        vec3 transmission=vec3(.94,1.,.56)*(.145+.32*warm+.075*crownEdge);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*transmission*sunHeight*thin;
+      #endif
     `)
   }
   return m

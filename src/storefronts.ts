@@ -8,7 +8,7 @@ const customShops=new Set([5674899,163559970])
 const excludedUses = new Set(['school','university','college','temple','church','hospital','train_station','garage','garages','shed','hut','roof','kiosk'])
 
 interface Candidate {building:Building; a:Point; length:number; offset:number; score:number; source:Building|Item;name:string}
-function walls(b:Building){
+export function walls(b:Building){
   const p=b.p
   const winding=p.reduce((sum,[x,z],i)=>sum+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0)
   const ring=winding>0?p.slice().reverse():p

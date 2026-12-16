@@ -152,6 +152,19 @@ def optional(**kwargs):
     return {k: v for k, v in kwargs.items() if v}
 
 
+def crossing_tags(node):
+    tags = node.tags
+    return optional(node=node.id, crossing=tags.get("crossing"),
+                    markings=tags.get("crossing:markings"), signals=tags.get("crossing:signals"))
+
+
+def stop_tags(node):
+    # A missing tag is unknown. Keep explicit False values through serialization.
+    features = {k: node.tags[k] == "yes" for k in ("shelter", "bench", "bin", "trolleybus")
+                if node.tags.get(k) in ("yes", "no")}
+    return dict(node=node.id, stop=features)
+
+
 def numeric(value):
     if value:
         match = re.fullmatch(r"([0-9]+(?:[.,][0-9]+)?)\s*(?:m|м)?", value.strip())
@@ -191,6 +204,8 @@ def area_type(t):
     n, lu, a, leisure = t.get("natural"), t.get("landuse"), t.get("amenity"), t.get("leisure")
     if n == "water" or lu in ("reservoir", "basin") or t.get("waterway") == "riverbank":
         return "water"
+    if lu == "flowerbed":
+        return "flowerbed"
     if n == "wood" or lu == "forest":
         return "wood"
     if leisure in ("park", "garden", "nature_reserve"):
@@ -223,6 +238,10 @@ def clipped(poly, tolerance):
             yield sh.orient_polygons(g.simplify(tolerance))
 
 
+def retail_tags(o):
+    return dict(node=o.id, retail=o.tags.get("shop") or o.tags.get("amenity"))
+
+
 def item_type(t):
     if t.get("natural") == "tree":
         return "tree"
@@ -238,6 +257,33 @@ def item_type(t):
         t.get("shop") or t.get("amenity") in ("cafe", "pharmacy", "restaurant", "fast_food", "bank")
     ):
         return "shop"
+
+
+def trolley_direction(t, one):
+    # Geometry is reversed below for oneway=-1. Directional tags use
+    # the original OSM way ordering, so flip those directions with it.
+    if t.get("trolley_wire") == "yes":
+        return "forward" if one else "both"
+    forward = t.get("trolley_wire:forward") == "yes"
+    backward = t.get("trolley_wire:backward") == "yes"
+    if forward and backward:
+        return "both"
+    if not forward and not backward:
+        return None
+    return "forward" if forward != (t.get("oneway") == "-1") else "backward"
+
+
+def walkway_tags(t):
+    footway = t.get("footway")
+    sidewalk = t.get("sidewalk")
+    if t.get("oneway") == "-1":
+        # Side names are relative to way order. Geometry is reversed below.
+        sidewalk = {"left": "right", "right": "left"}.get(sidewalk, sidewalk)
+    return optional(
+        footway=footway if footway in ("sidewalk", "crossing") else None,
+        sidewalk=sidewalk if sidewalk in ("no", "both", "left", "right") else None,
+        widthTagged=True if footway in ("sidewalk", "crossing") and numeric(t.get("width")) else None,
+    )
 
 
 def add_road(roads, o, t, kind, coords):
@@ -258,8 +304,14 @@ def add_road(roads, o, t, kind, coords):
     if t.get("service") == "driveway":
         width = min(3.2, width)
     extra = optional(
-        name=t.get("name"), lanes=lanes, surface=t.get("surface"), oneway=one, bridge=t.get("bridge", "no") != "no"
+        name=t.get("name"), lanes=lanes, surface=t.get("surface"), oneway=one, bridge=t.get("bridge", "no") != "no",
+        trolley=trolley_direction(t, one), **walkway_tags(t),
     )
+    if kind == "tram":
+        extra.update(optional(
+            gauge=int(t["gauge"]) if t.get("gauge", "").isdigit() else None,
+            tramPower=t.get("electrified"), yard=t.get("service") == "yard",
+        ))
     if not REGION.covers(line):
         line = line.intersection(REGION)
     for part in sh.get_parts(line):
@@ -291,10 +343,10 @@ def process(path):
         elif len(ps) > 1:
             (banks if o.id in outer else islands).append(sh.LineString(ps))
 
-    def area(poly, kind):
+    def area(poly, kind, source_id=None):
         for g in clipped(poly, 0.45 if kind == "water" else 0.25):
             holes = [points(r) for r in g.interiors]
-            areas.append(dict(type=kind, p=points(g.exterior), **optional(holes=holes)))
+            areas.append(dict(type=kind, p=points(g.exterior), **optional(holes=holes, id=source_id if kind == "flowerbed" else None)))
 
     # libosmium joins split ways and preserves interior rings before the scene is cropped.
     source = (
@@ -330,7 +382,14 @@ def process(path):
                 doors.add(o.id)
             k = item_type(t)
             if k:
-                items.append(dict(type=k, p=(x, z), **optional(name=t.get("name"))))
+                extra = {}
+                if k == "crossing":
+                    extra = crossing_tags(o)
+                elif k == "bus_stop":
+                    extra = stop_tags(o)
+                elif k == "shop":
+                    extra = retail_tags(o)
+                items.append(dict(type=k, p=(x, z), **optional(name=t.get("name")), **extra))
         elif o.is_way():
             t = o.tags
             k = t.get("railway") if t.get("railway") in ("tram", "rail") else t.get("highway", "")
@@ -373,7 +432,7 @@ def process(path):
                         )
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
                 elif k:
-                    area(poly, k)
+                    area(poly, k, oid)
                 elif t.get("amenity") == "fountain" and REGION.contains(poly.centroid):
                     items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]]))
     # The oblast extract clips the reservoir in the far north. Close its outer

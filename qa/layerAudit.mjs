@@ -14,12 +14,19 @@ try{
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   const report=await page.evaluate(async()=>{
     const {world,district,city,renderer,player}=sim
-    const targets=[...world.cells.entries()].filter(([,cell])=>cell.details.length)
+    const targets=[...world.cells.entries()].filter(([,cell])=>cell.details.length||cell.parked.length)
       .sort(([,a],[,b])=>a.i-b.i||a.j-b.j)
-    const seen=new Set(),failed=[],cells=[]
+    // Stops are derived from city.items. Check their membership separately so
+    // a newly drawn platform cannot hide a missing detail from the registry.
+    const stops=new Set(city.items.filter(n=>n.type==='bus_stop').map(n=>'stop/'+n.node))
+    const platforms=stops.size,seen=new Set(),failed=[],cells=[]
     // Exercise the production loader with a narrow queue. Only the cell under
     // test needs geometry here. The screenshot sweep covers normal visibility.
-    for(const [key,{i,j,details}] of targets){
+    let vehicles=0
+    for(const [key,cell] of targets){
+      const {i,j,details}=cell
+      const cars=cell.parked.filter(c=>world.near(c.x,c.z)===cell)
+      vehicles+=cars.length
       const x=(i+.5)*128,z=(j+.5)*128
       const start=performance.now()
       district.update(x,z,0,0)
@@ -28,8 +35,28 @@ try{
         district.load(Infinity)
         const page=district.pages.get(key)
         if(!page||page.lod!==lod||!page.group.children.length)failed.push({i,j,lod})
+        if(!cars.length)continue
+        const visible=[]
+        page.group.traverse(o=>{
+          if(o.name!=='parked-body')return
+          const m=o.instanceMatrix.array
+          for(let k=0;k<o.count*16;k+=16)visible.push([m[k+12],m[k+14]])
+        })
+        for(const car of cars){
+          if(!world.wall(car.x,car.z,.2)||!visible.some(([u,v])=>Math.hypot(u-car.x,v-car.z)<.75))
+            failed.push({i,j,lod,car})
+        }
       }
       for(const r of details){
+        if(r.kind==='bus_stop'){
+          if(!stops.delete(r.id))failed.push(r.id+' duplicate or unknown')
+          const [x,z]=r.p[0],angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
+          const solid=(u,v)=>world.wall(x+u*c-v*s,z+u*s+v*c,.14)
+          if(r.stop.bench&&!solid(0,-.39))failed.push(r.id+' bench')
+          if(r.stop.shelter&&!solid(-1.93,-.59))failed.push(r.id+' support')
+          if([-.65,0,.65].every(u=>solid(u,.66)))failed.push(r.id+' blocked approach')
+          continue
+        }
         seen.add(r.id)
         if(r.kind==='kiosk'&&player.free(...r.p[0],false))failed.push(r.id)
         if(r.kind==='fence'||r.kind==='wall'){
@@ -41,7 +68,9 @@ try{
       if(cells.length%45===0)await new Promise(resolve=>requestAnimationFrame(resolve))
     }
     const cost=cells.map(c=>c.ms).sort((a,b)=>a-b)
+    for(const d of city.details)if(!seen.has(d.id))failed.push(d.id+' missing')
     return {records:city.details.length,loaded:seen.size,tiles:cells.length,failed,
+      vehicles,platforms,placed:platforms-stops.size,unplaced:[...stops].sort(),
       lost:renderer.getContext().isContextLost(),medianMs:cost[Math.floor(cost.length*.5)],
       p95Ms:cost[Math.floor(cost.length*.95)],cells}
   })
@@ -51,6 +80,7 @@ try{
   console.log(summary)
   assert.ok(report.records>0&&report.tiles>0)
   assert.equal(report.records,report.loaded)
+  assert.ok(report.placed>0&&report.vehicles>0)
   assert.equal(report.lost,false)
   assert.deepEqual(report.failed,[])
   assert.deepEqual(errors,[])

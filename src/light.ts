@@ -1,3 +1,5 @@
+import {streetTime} from './lampGlow.ts'
+import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
 import {setWindowLight} from "./buildings.ts"
@@ -59,17 +61,21 @@ export class Atmosphere {
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
     const day=this.light=clamp(altitude*3,0,1)
     setWindowLight(day)
+    streetTime(day)
     const warm=new T.Color(0xffaf64).lerp(new T.Color(0xfff0d5),clamp(altitude*1.48,0,1))
     sun.color.copy(warm)
-    sun.shadow.needsUpdate=true
+    // Removing a shadow caster at sunset recompiles all receiving materials.
+    // Retain its shader slot, but freeze the shadow map while the sun is off.
     sun.intensity=(cloud?.63:2.68)*day
-    sun.castShadow=quality>0&&day>.01
+    sun.castShadow=quality>0
+    sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.ambient.intensity=(.42+day*(cloud?2.11:1.36))*(wet?.78:1)
     this.ambient.color.set(cloud?0xc5d3e4:0xd6e4ff)
     scene.environmentIntensity=.05+day*(wet?.34:.28)
     scene.backgroundIntensity=.064+day*(cloud?.68:1.06)
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
+    carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)
     const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xe4ebef),day)
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
@@ -98,7 +104,7 @@ export class Atmosphere {
     // Visible actors can animate while stationary. Keep one dirty frame
     // after switching to first person to erase their last shadow.
     if(actorVisible||streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z)
-      this.sun.shadow.needsUpdate=true
+      this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.shadowRevision=actorVisible?-1:streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)

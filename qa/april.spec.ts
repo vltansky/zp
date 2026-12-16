@@ -59,6 +59,8 @@ test('the square has a clear sightline to the cupolas, fading continuously to no
   const {aprilHaze}=await import('../src/aprilPlan.ts')
   const first=aprilHaze(69,-478)
   assert.ok(first>=.5&&first<.78)
+  assert.ok(aprilHaze(576,-54)<.8)
+  assert.ok(aprilHaze(326,-269)<.8)
   assert.equal(aprilHaze(36,-166.5),1)
   assert.equal(aprilHaze(-380,180),1)
   for(let z=-502;z< -166;z++){

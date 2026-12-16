@@ -1,0 +1,84 @@
+// World-anchored triangular blending borrows the idea of stochastic tiling.
+// Offset only, so the normal maps retain the same frame of reference. Sample
+// with the unshifted derivatives to avoid bright seams at triangle boundaries.
+export const scanSampling=`
+uniform highp sampler2DArray scans, normals;
+uniform sampler2D streetWear;
+vec2 tileShift(vec2 p){
+  vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yzx+33.33);
+  return fract((h.xx+h.yz)*h.zy);
+}
+vec3 sampleScan(highp sampler2DArray source,vec2 uv,float layer){
+  vec2 p=vec2(uv.x-uv.y*.57735,uv.y*1.1547)*1.43;
+  vec2 a=floor(p),f=fract(p);
+  float side=step(1.,f.x+f.y);
+  vec2 corner=a+vec2(side);
+  // The vertex opposite each axis switches on the upper half.
+  vec2 w=mix(f,1.-f.yx,side);
+  vec3 weights=vec3(1.-w.x-w.y,w.x,w.y);
+  weights*=weights;
+  weights/=dot(weights,vec3(1.));
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  return weights.x*textureGrad(source,vec3(uv+tileShift(corner),layer),dx,dy).rgb
+    +weights.y*textureGrad(source,vec3(uv+tileShift(a+vec2(1.,0.)),layer),dx,dy).rgb
+    +weights.z*textureGrad(source,vec3(uv+tileShift(a+vec2(0.,1.)),layer),dx,dy).rgb;
+}`
+
+export const roadShader=`
+ vec3 wear=texture2D(streetWear,vMapUv).rgb;
+ float fade=1.-smoothstep(65.,135.,length(cameraPosition.xz-st));
+ vec2 laneUV=st*mat2(.239,.157,-.157,.239);
+ vec3 aggregate=sampleScan(scans,laneUV,0.)*vec3(1.52,2.07,2.87);
+ vec3 exposed=sampleScan(scans,laneUV*.61,1.)*vec3(.79,1.,1.34);
+ vec3 leafDust=texture(scans,vec3(st*.54,3.)).rgb*vec3(.34,.53,.43);
+ vec3 earth=texture(scans,vec3(st*.42,2.)).rgb*vec3(.69,.78,1.26);
+ float gritVar=clamp(.42+aggregate.g*5.,.48,1.46);
+ float roughPatch=smoothstep(.123,.221,noiseVal.g*.8+.37*earth.g);
+ float gritEdge=wear.g*clamp(.32+7.*earth.b,.39,1.);
+ // The least detailed setting switches to the middle page at 130 m
+ // from its centre. Fade tracks before the closest possible page corner.
+ float bandWear=wear.r*gritVar*(1.-smoothstep(23.,38.,length(cameraPosition.xz-st)));
+ vec3 bitumen=mix(road*1.19,aggregate,.51);
+ bitumen=mix(bitumen,exposed,.18+.25*roughPatch);
+ bitumen*=1.-.14*bandWear-.32*gritEdge;
+ bitumen+=gritEdge*roughPatch*vec3(.052,.042,.031);
+ road=mix(road,bitumen,fade*(1.-customBlock*.78));
+ vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);
+ float reserved=max(max(plaza,boulevard),max(poliak,school));
+ float plainWalk=(1.-reserved)*(1.-customBlock);
+ // Preserve the lighter paving on the station forecourt. The default
+ // walk mix suggests age without treating every slab like broken cement.
+ float apron=1.-smoothstep(44.,66.,length(st-vec2(5763.,6104.)));
+ foot=mix(foot,mix(foot*.99,exposed*1.17,.39-.23*apron),plainWalk*fade);
+ foot=mix(foot,paverColor,wear.b*plainWalk*fade);
+ foot*=1.-.57*gritEdge*fade*plainWalk;
+ // Grey small-format paving between the Sobornyi 196 shop wall and the stop.
+ vec2 shopAxis=(st-vec2(840.29,111.81))*mat2(.7947,.607,-.607,.7947);
+ float retailWalk=1.-smoothstep(0.,.42,max(abs(shopAxis.x-37.43)-37.4,abs(shopAxis.y-2.85)-2.88));
+ float blocks=max(retailWalk,wear.r*plainWalk);
+ vec3 smallTile=texture2D(stonePath,camber/2.65).rgb;
+ vec3 paving=vec3(dot(smallTile,vec3(.34,.55,.11)))*vec3(1.29,1.23,1.16);
+ vec3 agedPaving=mix(paving,exposed*1.22,.28+.14*roughPatch);
+ foot=mix(foot,mix(agedPaving,mix(paving,exposed,.09),retailWalk),blocks*fade*.95);
+ float loose=max(0.,1.-m.r-m.g-m.b);
+ vec3 soilPatch=mix(dry*1.55,earth,.56);
+ vec3 gravel=mix(exposed*.77,aggregate,.45)*gritVar;
+ soilPatch=mix(soilPatch,gravel,wear.g);
+ soilPatch=mix(soilPatch,earth*vec3(2.03,2.16,2.23),wear.b);
+ dry=mix(dry,soilPatch*(1.-bandWear*.26),fade*(1.-customBlock));
+ ground=mix(ground,mix(leafDust,ground*1.06,.46),fade*(1.-customBlock)*.75);
+ // Break up the ruler-straight boundary only inside the filtered fringe.
+ float hard=clamp(m.g+m.b,0.,1.);
+ float rim=4.*hard*(1.-hard)*fade*(1.-max(water,marking));
+ float chip=rim*clamp((earth.r-.127)*2.9,-.18,.18)*(1.-customBlock);
+ m.gb=clamp(m.gb+chip*m.gb,0.,1.);
+ float scuff=clamp((.142-aggregate.g)*3.4,.0,.45)*fade*(1.-customBlock);
+ marking*=1.-scuff;
+`
+
+export const roadNormals=`
+ vec2 chips=sampleScan(normals,laneUV,0.).rg-.5;
+ vec2 stone=sampleScan(normals,laneUV*.61,1.).rg-.5;
+ vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*.34,stone*.75,m.b);
+ grain=mix(grain,rough,fade*(1.-customBlock)*clamp(m.g+m.b+loose*.75,0.,1.));`

@@ -60,7 +60,11 @@ export const aprilKioskApron:Point[]=[
 // extends beyond the bridge so a page load or a corner never changes the haze.
 export function aprilHaze(x:number,z:number){
   const t=Math.max(0,Math.min(1,(Math.hypot(x-86,z+460)-123)/146))
-  return .52+.48*t*t*(3-2*t)
+  // Keep the cross street at city hall visible down Sobornyi. Fade to
+  // normal streaming haze before reaching the courtyards on Pravdy.
+  const [u,v]=nearest(x,z,[86,-460],[613,-35])
+  const s=Math.max(0,Math.min(1,(Math.hypot(x-u,z-v)-54)/124))
+  return Math.min(.52+.48*t*t*(3-2*t),.69+.31*s*s*(3-2*s))
 }
 
 export interface TheatreSection {top:number;gables:number[];end:boolean;portico:boolean}

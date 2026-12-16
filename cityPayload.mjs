@@ -9,5 +9,6 @@ export function cityPayload(){
   const city=read('city')
   city.details=read('details')
   city.trees=read('trees')
+  city.signals=read('signals')
   return gzipSync(JSON.stringify(city),{level:9}).toString('base64')
 }

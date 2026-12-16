@@ -16,7 +16,7 @@ function light(f:Face,x:number,y:number,w:number,h:number,d:number,index:number,
     const pane=f.batches.paint
     for(const [i,[s,t]] of [[-.5,0],[.5,0],[.5,1],[-.5,1]].entries()){
       const u=x+s*w,v=y+t*h
-      f.vertex(pane,[u,v,d],tint,u*.57,v*.57,i<2?.68:1.04)
+      f.vertex(pane,[u,v,d],tint,u*.32,v*.32,i<2?.69:.98)
     }
     pane.quad()
     return
@@ -28,12 +28,13 @@ function light(f:Face,x:number,y:number,w:number,h:number,d:number,index:number,
   glass.quad()
 }
 
-function landing(f:Face,x:number,y:number,lod:Detail,phase:number){
+function landing(f:Face,x:number,y:number,lod:Detail,phase:number,floor:number){
   const frame=0x594236,w=1.93,h=2.268
   f.panel(x,y-.047,w+.18,h+.165,.033,0x463d34)
   f.panel(x,y,w,h,.048,frame)
+  // The bottom flight is smokier than the sky-facing upper lights.
+  const tint=[0x999580,0xa2a398,0xadb4b3,0xb3c3ca][floor]
   for(let col=0;col<2;col++)for(let row=0;row<3;row++){
-    const tint=[0x859da8,0x8da3ac,0x839ba7,0x8a9ca3][(phase+col+3*row)%4]
     light(f,x+(col-.5)*.928,y+.057+row*.737,.879,.675,.059,2,tint,true)
   }
   if(lod!==0)return
@@ -96,7 +97,7 @@ export function slabEntries(f:Face,y:number,rise:number,height:Elevation,lod:Det
   const entries=slabPercents.map(t=>t*f.length)
   for(const [i,x] of entries.entries()){
     entrance(f,x,height(f.x+f.u*x,f.z+f.v*x),lod,i)
-    for(let floor=0;floor<4;floor++)landing(f,x,y+3.088+floor*rise,lod,i+floor)
+    for(let floor=0;floor<4;floor++)landing(f,x,y+3.088+floor*rise,lod,i+floor,floor)
   }
   return entries
 }

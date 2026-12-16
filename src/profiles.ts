@@ -1,0 +1,24 @@
+// The district archive (heritage.zp.ua, 514/37774) records this loggia type.
+// Only the repeated L footprints around the school qualify. Their finishes are estimates.
+export const quarterColors = new Map<number,number>([
+  [138150858,0xd9ac8e],[118587619,0xe1bf9d],[137939389,0xcda38e],
+  [137939396,0xd7be9d],[137939398,0xe5c7a8],[137939400,0xd9b698],
+  [137939401,0xd5ada0],[164433977,0xceaf99],[164433990,0xe6a98e]
+])
+
+export const HOME=138150860
+export const profiles = new Map<number, [number,number,number]>([
+  [HOME,[3,3.55,0xd79982]], [164372326,[2,3.52,0xefd0a1]],
+  [164372305,[5,2.95,0xe6ded2]], [5674898,[3,4.38,0xf4dbad]],
+  [5674899,[2,4.38,0xf4dbad]], [475839945,[3,4.21,0xe7ecf0]],
+  [47497166,[3,3.55,0xe3d5c1]], [156580012,[3,4.07,0xeebc92]],
+  [680080215,[5,3.75,0xe9c18e]], [163559970,[5,3.75,0xebc1a5]], [52501585,[5,3.81,0xffe2aa]], [87150230,[5,3.74,0xf5ecd8]],
+  [91461846,[5,3.74,0xf2e5d1]], [92417267,[5,3.74,0xffe2a4]]
+])
+for(const [id,tint] of quarterColors) profiles.set(id,[3,3.55,tint])
+profiles.set(118587605,[4,3.76,0xf4ecd4])
+profiles.set(164372316,[2,3.52,0xd6987c])
+profiles.set(118587485,[3,3.55,0xd9c9b4])
+profiles.set(118587612,[3,3.55,0xd6cab8])
+export const delegated = new Set([426011451,532082992,532082993,1087072858])
+export const cornices = new Set([163559970,52501585,87150230,91461846,92417267,176074424,118587478,118587477])

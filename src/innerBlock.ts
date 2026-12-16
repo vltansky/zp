@@ -130,16 +130,18 @@ function downpipe(f:Face,x:number,y:number,h:number){
 // The reference crops both shrubs below their crowns. Keep the roots outside
 // the wide apron shown on the municipal plan and let only the tips overhang it.
 function doorwayBushes(f:Face,door:number,height:Elevation){
-  const greens=[0x83a452,0x99ac5c,0xa9bf69,0x86a964,0xadbf72,0xc2cb80,0x9bbb66]
+  const greens=[0x91ab57,0xb1c564,0xc7d470,0xa5c568,0xbad675,0xd1e18a,0x94bd61]
   const shade=[0x6f944e,0x657f47,0x749754,0x7d9f57,0x93af69,0x91b05b,0x7a9d61]
   for(const side of [-1,1]){
     const x=door+(side<0?-3.91:3.725),d=side<0?4.09:3.46
     const base=height(f.x+f.u*x-f.v*d,f.z+f.v*x+f.u*d)
+    // The left shrub fans out below the first floor. Stagger the
+    // outer shoots instead of clipping them to a symmetric hedge.
     for(let shoot=0;shoot<23;shoot++){
       const key=9137+shoot*101+side*1831
       const a=shoot*2.399+side*.44,r=.364+1.31*Math.sqrt(hash(key+4))
-      const dx=Math.cos(a)*r,dz=Math.sin(a)*r*.676
-      const h=(side<0?3.76:4.31)*(.74+.34*hash(key+6))-.49*r
+      const dx=Math.cos(a)*r*(side<0?1.22:1.09)-side*.25,dz=Math.sin(a)*r*.69
+      const h=(side<0?3.01:3.45)*(.63+.52*hash(key+6))-.34*r
       const stem=(t:number):Vertex=>[
         x+(.19+.81*t)*dx+.103*Math.sin(a+6*t),
         base-.088+h*t,d+(.36+.64*t)*dz+.123*Math.cos(a+.76*t)]
@@ -148,14 +150,14 @@ function doorwayBushes(f:Face,door:number,height:Elevation){
         strip(f,u,y,v,top,z,.037-.0036*j,j<4?0x695336:0x78723f)
         if(j<2)continue
         const angle=a+j*2.33
-        const reach=.38+.202*hash(key+j*17)
+        const reach=.44+.421*hash(key+j*17)
         const tx=reach*Math.cos(angle),tz=reach*Math.sin(angle),ty=.296+.26*hash(key+j*31)
         strip(f,u,y,u+tx,y+ty,z,.013,0x6a713c)
         for(let k=0;k<17;k++){
           const id=key*113+19*j+k,t=k/17
           const phase=k*2.399+angle,bend=.196*Math.sin(phase)
-          const sz=.126+.121*hash(id+34)
-          const hue=j>4&&t>.26?greens:shade
+          const sz=.081+.099*hash(id+34)
+          const hue=j>3&&t>.19?greens:shade
           const point:Vertex=[u+t*tx+bend,y+ty*t+.224*hash(id+221),z+t*tz+.225*Math.cos(phase)]
           leaf(f,point,sz*.91,sz,1.2*Math.sin(phase)+bend,phase,hue[id%7],hash(id+54)*1.34-.46)
         }

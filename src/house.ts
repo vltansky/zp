@@ -53,7 +53,11 @@ function loggia(f:Face,x:number,y:number,seed:number){
   }
   for(let i=0;i<15;i++) {
     const u=x-1.4+.2*i
-    f.box(u,y+.1,.116,.61,.227,.18,0xf0fbff)
+    // The white apron has deep, faceted flutes below the grille.
+    const l=u-.078,r=u+.078
+    f.poly([l,y+.12,.192],[u,y+.12,.248],[u,y+.58,.26],[l,y+.58,.192],0xf0f7ff)
+    f.poly([u,y+.12,.248],[r,y+.12,.192],[r,y+.58,.192],[u,y+.58,.26],0xe1eefa)
+    f.poly([l,y+.12,.192],[r,y+.12,.192],[u,y+.12,.248],[l,y+.12,.192],0xc4cfdb)
     f.box(u,y+.11,.136,.074,.23,.184,0xe0edf8)
     f.box(u,y+.554,.136,.112,.23,.184,0xe0edf8)
     f.box(u,y+.68,.022,1.93,.242,.03,0xfaf9f1)
@@ -335,6 +339,12 @@ function laneFace(f:Face,y:number,rise:number){
       if((i===2||i===5||i===10)&&j===1||i===7&&j===2)condenser(f,x-(i===5?.82:1.14),sy+(i===5?2.47:3.08),true)
     }
     if(i===5){
+      // Approximate centres from the July 2015 view. Keep the underlying
+      // plaster repairs visible and stay behind the grille and window glass.
+      for(const [dx,h,width,tall] of [[.51,4.58,1.34,2.95],[-.31,4.09,2.45,1.54],[1.01,6.73,.88,3.66],
+        [2.28,3.47,1.29,3.81],[.23,1.42,2.45,1.05],[3.42,1.39,3.85,1.54],[.37,9.04,2.36,1.91]]){
+        f.patina(x+dx,y+h-tall/2,width,tall,.029,3)
+      }
       const u=x-1.33
       for(let k=0;k<16;k++){
         const p=(j:number):[number,number,number]=>[u+.148*Math.cos(j*Math.PI/8),y+6.85+.148*Math.sin(j*Math.PI/8),.08]

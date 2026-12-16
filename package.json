@@ -14,6 +14,7 @@
     "compare": "node qa/compare.mjs",
     "avenue": "node qa/avenue.mjs",
     "links": "node qa/links.mjs",
+    "traffic": "node qa/traffic.mjs",
     "traversal": "node qa/traversal.mjs",
     "offline": "node qa/offline.mjs",
     "routeHome": "node qa/routeHome.mjs",

@@ -65,6 +65,15 @@ export class Atlas{
       }
       g.fillStyle=mini?'#626c67':'#47524f';g.fill()
     }
+    if(k>.4){
+      const approaches=mini?new Set(visible.flatMap(c=>c.walks)):[...world.doors.values()].flat()
+      g.beginPath()
+      for(const {p,to} of approaches){
+        if(!to||Math.abs(p[0]-cx)>radius+16||Math.abs(p[1]-cz)>radius+16)continue
+        g.moveTo(...p);g.lineTo(...to)
+      }
+      g.lineWidth=Math.max(.45/k,1.72);g.strokeStyle='#4e6056';g.stroke()
+    }
     for(const r of roads){
       const car=isDrive(r)
       if(!car&&k<.13||r.w<4.4&&k<.053)continue

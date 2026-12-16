@@ -1,10 +1,12 @@
+import {fountainSpray} from './fountainSpray.ts'
+import {alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
 import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
-import {buildLandmarkObstacles,columns,clockAngle,fountainAngle} from './landmark-collision.ts'
+import {buildLandmarkObstacles,columns,fountainAngle} from './landmark-collision.ts'
 import {random,type World} from './geography.ts'
 import {texture} from './surface.ts'
 import hedge from '../assets/hedge_diffuse.png'
@@ -159,10 +161,17 @@ function clock(w:World,s:Site){
       [-.68,1.53,1.40,3.7,ivory],[-.45,1.56,.65,3.79,0xcd0624],[-.99,1.47,.42,3.8,0xd90d2f],[-.99,1.47,.18,3.88,ivory]]){
     s.put(u,v,d,size,size,d===3.45?.23:.09,c,icon)
   }
+  const shrub=random(431),foliage=new T.SphereGeometry(.5,8,6)
+  for(const side of [-1,1])for(const d of [18,31,41,55,85]){
+    const [px,pz]=alongBoulevard(side<0?-9.65:10.15,d)
+    s.at(px,w.height(px,pz),pz,angle)
+    for(let k=0;k<6;k++){
+      const h=.7+shrub()*.81
+      s.put(shrub()*.74-.37,h*.34,shrub()*4-2,1.24,h,1.62,shrub()<.35?0x95ad65:0x7e9955,foliage,plant)
+    }
+  }
   const rnd=random(729)
-  for(let j=0;j<8;j++)for(const side of [-1,1]){
-    const u=side*9.8,v=j*19+7
-    const px=x+u*Math.cos(angle)+v*Math.sin(angle),pz=z-u*Math.sin(angle)+v*Math.cos(angle)
+  for(const [px,pz] of boulevardLights([x,z])){
     s.at(px,w.height(px,pz),pz,angle)
     s.put(0,2.21,0,.095,4.5,.095,0x4e3726,rod)
     s.put(0,.52,0,.22,1.05,.22,0x583724,rod)
@@ -177,20 +186,34 @@ function clock(w:World,s:Site){
 
 function fountains(w:World,out:T.Group){
   const s=new Site()
+  const hearts=heart()
   for(const a of w.city.areas){
-    const [x,z]=a.p[0]
-    if(a.type!=='water'||x<360||x>470||z>30||z< -102) continue
+    const kind=basinKind(a)
+    if(!kind)continue
     for(let i=0;i<a.p.length;i++){
       const [u,v]=a.p[i],[r,t]=a.p[(i+1)%a.p.length]
-      s.bar(u,w.height(u,v)+.14,v,r,w.height(r,t)+.14,t,.36,0x91847b,bit)
+      s.bar(u,w.height(u,v)+.045,v,r,w.height(r,t)+.045,t,.196,0x514940,bit)
+      s.bar(u,w.height(u,v)+.14,v,r,w.height(r,t)+.14,t,.088,0x887769,bit)
     }
     const u=a.p.reduce((sum,p)=>sum+p[0],0)/a.p.length,v=a.p.reduce((sum,p)=>sum+p[1],0)/a.p.length
-    s.at(u,w.height(u,v),v)
-    s.put(0,.13,0,1.7,.39,1.7,0x645345,ball)
-    s.put(0,.8,0,1.18,1.17,1.18,0x6e5a4b,ball,water)
-    for(let i=0;i<18;i++){
-      const d=i*tau/18
-      s.bar(0,1.44,0,Math.cos(d)*.76,.09,Math.sin(d)*.76,.032,0xdcebee)
+    const y=w.height(u,v)
+    s.at(u,y,v,clockAngle)
+    if(kind==='hearts'){
+      s.put(0,.054,0,2.84,.24,1.46,0x433e38,basinDrum)
+      for(const side of [-1,1])s.put(side*.49,.68,side*.18-.21,1.44,1.35,.42,0x733e36,hearts)
+    }else if(kind==='jet'){
+      // The upright sphere sits behind the smaller pierced stone on the
+      // approach from the river, leaving the water jet visible in silhouette.
+      s.put(-.29,.47,-.55,1.19,1.19,1.19,0x796353,ball,water)
+      s.put(0,.145,.36,.94,.63,.94,0x936450,ball,water)
+      out.add(fountainSpray(u+.36*Math.sin(clockAngle),y+.14,v+.36*Math.cos(clockAngle)))
+    }else{
+      s.put(0,.13,0,1.7,.39,1.7,0x645345,ball)
+      s.put(0,.8,0,1.18,1.17,1.18,0x6e5a4b,ball,water)
+      for(let i=0;i<18;i++){
+        const d=i*tau/18
+        s.bar(0,1.44,0,Math.cos(d)*.76,.09,Math.sin(d)*.76,.032,0xdcebee)
+      }
     }
     s.at(0,0,0)
   }

@@ -1,3 +1,4 @@
+import {registerLada} from './parkedLada.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import source from '../assets/lada2107.glb'
@@ -17,6 +18,7 @@ export async function lada2107(){
     object.castShadow=materials.every(material=>!material.transparent)
     object.receiveShadow=true
   })
+  registerLada(car)
   let roll=0
   return {
     car,

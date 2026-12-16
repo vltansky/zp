@@ -8,6 +8,9 @@ export const along=(x:number,z:number)=>((x-2614.73)*axisX+(z-1581.45)*axisZ)/le
 export const across=(x:number,z:number)=>((z-1581.45)*axisX-(x-2614.73)*axisZ)/length2
 export const axis=(s:number,d:number):Point=>[2614.73+axisX*s-axisZ*d,1581.45+axisZ*s+axisX*d]
 export const damName='Вознесенівський узвіз'
+// First and last suspension points belong to the hand-built embankment.
+// The streamed network snaps to these same crossbars at either end.
+export const damContact={first:13,last:773,step:38,offset:4.114,half:.33,height:6.12}
 const profile:Point[]=[[-95,74.9],[-31,69.2],[12,66.6],[97,62.3],[161,59.5],[208,57],[235,55.7],
   [320,51.1],[368,48.6],[412,46.4],[458,44.3],[502,42],[542,40.5],[586,38.6],[630,37.2],
   [691,36.4],[740,36.3],[807,35.8],[879,36.8],[954,39.1],[1040,40.6]]

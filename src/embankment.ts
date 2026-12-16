@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {axis,midline,roadLevel,outside} from './damba.ts'
+import {axis,midline,roadLevel,outside,damContact} from './damba.ts'
 import {texture} from './surface.ts'
 import {Batch} from './street.ts'
 import asphalt from '../assets/worn_asphalt.webp'
@@ -82,7 +82,7 @@ export function embankment(){
   // Paired concrete standards with suspended contact lines. Locations
   // interpolate the roughly 40 m spacing of the topographic plan.
   const steel=0x585452
-  for(let s=13;s<=773;s+=38){
+  for(let s=damContact.first;s<=damContact.last;s+=damContact.step){
     const y=roadLevel(s)
     const point=(off:number):Point=>axis(s,midline(s)+off)
     for(const sign of [-1,1]){
@@ -94,13 +94,13 @@ export function embankment(){
       batch.rod(a,y+9.44,b,u,y+9.85,v,.095,steel)
       batch.block(u,y+9.78,v,.438,.18,1.22,0x444039,-.637)
       batch.block(u,y+9.68,v,.374,.06,.98,0xe7dcc1,-.637)
-      const [cx,cz]=point(sign*4.114)
+      const [cx,cz]=point(sign*damContact.offset)
       batch.rod(x,y+7.95,z,cx,y+6.65,cz,.017,steel)
       batch.rod(cx,y+6.65,cz,cx,y+6.11,cz,.03,steel)
-      const [lx,lz]=point(sign*4.114-.37),[rx,rz]=point(sign*4.114+.37)
+      const [lx,lz]=point(sign*damContact.offset-.37),[rx,rz]=point(sign*damContact.offset+.37)
       batch.rod(lx,y+6.12,lz,rx,y+6.12,rz,.031,steel)
       for(const side of [-1,1]){
-        if(s<773)beam(s,s+38,offset(midline,sign*4.114+side*.33),6.12,.021,.021,0x352f2d)
+        if(s<damContact.last)beam(s,s+damContact.step,offset(midline,sign*damContact.offset+side*damContact.half),damContact.height,.021,.021,0x352f2d)
       }
     }
     const [a,b]=axis(s,outside(s,-1)+.28),[c,d]=axis(s,outside(s,1)-.28)

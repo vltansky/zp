@@ -1,0 +1,51 @@
+import * as T from 'three'
+import type {Facades} from './wallShade.ts'
+
+export function wallMaps(atlas:Facades){
+  const packed=atlas.pack()
+  if(!packed)return
+  const {data,weather,width,height,coordinates}=packed
+  // Three reads occlusion only from red. Green tracks the state of the
+  // surface independently, so dirt remains visible in direct sunlight.
+  const pixels=new Uint8Array(2*data.length)
+  for(let i=0;i<data.length;i++){
+    pixels[2*i]=data[i]
+    pixels[2*i+1]=weather[i]
+  }
+  const texture=new T.DataTexture(pixels,width,height,T.RGFormat)
+  texture.channel=1
+  texture.minFilter=texture.magFilter=T.LinearFilter
+  texture.needsUpdate=true
+  return {texture,coordinates}
+}
+export type WallMaps=ReturnType<typeof wallMaps>
+
+export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture){
+  const material=source.clone()
+  // Three does not copy shader callbacks when cloning a material. The
+  // custom limewash and weathered paint shader must survive paging.
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-rain'
+  material.onBeforeCompile=(s,renderer)=>{
+    source.onBeforeCompile(s,renderer)
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float stain=1.-texture2D(aoMap,vAoMapUv).g;
+      float flow=texture2D(map,vMapUv*vec2(6.3,.44)).g;
+      float pore=texture2D(map,vMapUv*1.56).r;
+      float soil=clamp(stain*(1.24-.39*flow+.22*(.5-pore)),0.,1.);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.24,.28,.34),soil);
+      roughnessFactor=mix(roughnessFactor,.95,soil*.67);
+    `)
+  }
+  material.aoMap=texture
+  material.userData.wallShade=true
+  if(!source.normalMap)material.onBeforeRender=()=>{
+    // The terrain can stream before the asynchronous masonry maps finish.
+    if(!source.normalMap)return
+    material.normalMap=source.normalMap
+    material.roughnessMap=source.roughnessMap
+    material.needsUpdate=true
+    material.onBeforeRender=()=>{}
+  }
+  return material
+}

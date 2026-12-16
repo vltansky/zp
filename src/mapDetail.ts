@@ -1,11 +1,13 @@
+import {stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
-import type {Point} from './types.ts'
+import type {Point,StopFeatures} from './types.ts'
 
 export interface MapDetail {
   id:string
   kind:string
   p:Point[]
   name?:string
+  stop?:StopFeatures
   sport?:string
   surface?:string
   angle?:number
@@ -33,9 +35,17 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
     const v=Math.max(0,Math.abs((z-b)*c-(x-a)*s)-depth/2)
     return u*u+v*v<radius*radius
   }
-  if(r.kind==='shelter'){
+  if(r.kind==='bus_stop'){
+    const at=frame(r)
+    for(const {u,v,radius:width} of stopFixtures(r)){
+      const [px,pz]=at(u,v)
+      if(Math.hypot(x-px,z-pz)<radius+width)return true
+    }
+    if(!r.stop?.bench)return false
+  }
+  if(r.kind==='shelter'||r.kind==='bus_stop'){
     const point=frame(r)
-    for(const u of [-1.93,1.93]){
+    if(r.kind==='shelter')for(const u of [-1.93,1.93]){
       const [px,pz]=point(u,-.59)
       if(Math.hypot(x-px,z-pz)<radius+.08)return true
     }

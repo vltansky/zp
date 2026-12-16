@@ -1,3 +1,5 @@
+import {displayGlass} from './shopGlass.ts'
+import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
 import type {Frontage} from './storefronts.ts'
 import {stairs,riser,tread} from './entrances.ts'
@@ -150,31 +152,85 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
   if(width<21)pediment(f,width/2,top-.08,width,1.96,.46,c)
 }
 
-const storefrontColors=[0x314134,0x794e38,0x304551,0x52323a,0x21323a,0x8b3529,0x64574c,0x324b36]
-export function storefront(f:Face,front:Frontage,y:number,seed:number) {
+export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
-  const color=storefrontColors[seed%storefrontColors.length]
-  const height=Math.min(.58,(w-.27)/(name.length*.56))
-  f.box(x,y-.86,w,3.49,.227,.26,0x47433c)
-  f.box(x,y+2.32,w+.08,.62,.499,.57,color)
-  f.box(x,y+2.927,w+.16,.069,.644,.68,0x827866)
-  f.text(name,x,y+2.63-height*.53,height,.534)
-  const door=x-w*.5+.816
-  f.box(door,y-.4,1.66,.58,1.04,1.26,0x8a8072)
-  f.box(door,y-.55,1.89,.617,1.33,1.41,0xaaa193)
-  f.pane(door,y+.19,1.18,2.1,.255,7,0xe5e1d6)
-  f.box(door+.37,y+.86,.043,.52,.375,.047,0xf4f4ed,true)
-  f.box(door+.37,y+.86,.043,.04,.375,.146,0xf4f4ed)
-  f.box(door+.37,y+1.35,.043,.04,.375,.146,0xf4f4ed)
-  const bays=Math.ceil((w-1.7)/2.18),unit=(w-1.7)/bays
-  for(let i=0;i<bays;i++){
-    const u=x-w*.5+1.56+(i+.5)*unit
-    f.pane(u,y+.45,unit-.048,1.8,.26,(seed+i*3)%12)
-    f.box(u,y+.367,unit,.085,.38,.2,0xa7a199)
+  const {kind,index,tone,metal,base}=retailStyle(front.source,seed)
+  const wood=kind==='bake'||kind==='cafe'
+  const {base:lintel,height:h,projection:d}=fascia(clearance)
+  const left=x-w/2,right=x+w/2
+  if(!near){
+    // Keep the row visible over a page transition. The canopy silhouette,
+    // room, door frame and text fit in two existing geometry batches plus glass.
+    f.panel(x,y-.39,w,lintel+.39,.24,base)
+    displayGlass(f,x,y+.26,w-.26,lintel-.36,index)
+    f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
+    f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
+    f.box(x,y+lintel,w,h,d,.18,tone)
+    const size=Math.min(h*.92,(w-.31)/(name.length*.56))
+    f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
+    return
   }
-  if(seed%3===0){
-    f.poly([x-w*.5,y+2.41,.44],[x-w*.5,y+2.19,1.41],[x+w*.5,y+2.19,1.41],[x+w*.5,y+2.41,.44],color)
-    f.box(x,y+2.055,w,.16,1.41,.06,color,true)
-    f.box(x,y+2.071,w,.027,1.418,.067,0xd8c2a1)
+  const trim=0xb3aea3
+  const door=left+.816
+  const transom=lintel-.32
+  const chrome=0xd3d0c6
+  f.box(x,y-.86,w,lintel+.89,.231,.27,base)
+  f.panel(x,y+.125,w-.14,lintel-.12,.246,0x1c1e1d)
+  displayGlass(f,x,y+.174,w-.26,lintel-.204,index)
+  for(const s of [-1,1]){
+    f.box(x+s*(w/2-.062),y+.08,.12,lintel-.08,.37,.161,base)
+    f.panel(x+s*(w/2-.112),y+.09,.025,lintel-.1,.375,trim)
+  }
+  // The glass plane spans the entire frontage. Metal profiles split the
+  // view into a transom, fixed panes and a separate recessed entrance.
+  const jamb=left+1.5
+  for(const u of [left+.17,jamb,right-.17])f.box(u,y+.16,.089,lintel-.16,.345,.094,metal)
+  f.box(x,y+transom,w-.28,.068,.342,.08,metal)
+  f.box(x,y+lintel-.08,w-.26,.08,.345,.085,metal)
+  const bays=Math.max(1,Math.round((w-1.67)/1.49)),span=(w-1.67)/bays
+  for(let i=1;i<bays;i++){
+    const u=jamb+span*i
+    f.box(u,y+.35,.059,lintel-.39,.331,.078,metal)
+    f.panel(u+.021,y+.38,.009,lintel-.42,.335,trim)
+  }
+  const sill=kind==='clothes'?.28:kind==='bank'?.61:.422
+  const win=(jamb+right-.17)/2
+  f.box(win,y-.48,w-1.67,sill+.48,.34,.13,base)
+  f.box(win,y+sill-.045,w-1.62,.064,.426,.18,trim)
+  f.box(win,y+sill+.018,w-1.65,.06,.349,.091,metal)
+  for(let i=0;i<bays;i++)f.panel(jamb+span*(i+.5),y+.04,span-.022,sill-.11,.345,0x575657)
+  f.box(door,y-.4,1.59,.58,1.04,1.18,0x827e76)
+  f.box(door,y-.55,1.79,.626,1.33,1.41,0x77726b)
+  for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]]){
+    f.box(door,y+level-.025,width,.031,depth,.33,trim)
+    f.panel(door,y+level-.043,width-.07,.017,depth+.002,0x4b4439)
+  }
+  f.panel(door,y+.18,1.31,.116,.349,metal)
+  f.panel(door,y+transom-.045,1.29,.05,.35,metal)
+  f.box(door+.487,y+.83,.041,.59,.439,.045,chrome,true)
+  for(const h of [.83,1.38])f.box(door+.487,y+h,.041,.04,.42,.146,chrome)
+  for(const h of [.42,1.63])f.box(door-.566,y+h,.049,.15,.383,.061,chrome)
+  // A small notice behind the door glass. Do not invent opening hours.
+  f.panel(door-.27,y+1.24,.23,.297,.28,0xd7d3bf)
+  for(let i=0;i<5;i++)f.panel(door-.27,y+1.298+i*.04,.166,.011,.284,0x74746d)
+  f.box(x,y+lintel-.026,w+.09,.046,d+.023,d+.038,0x48433e)
+  f.box(x,y+lintel,w+.062,h,d,.164,tone)
+  f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
+  const cross=kind==='pharmacy'
+  const font=Math.min(h*.92,(w-(cross?.85:.31))/(name.length*.56))
+  const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5
+  f.text(name,textX+.009,textY-.013,font,d+.006,0x1d1b18)
+  f.text(name,textX,textY,font,d+.016,wood?0xffde99:0xfff6e5,true)
+  if(cross){
+    const cx=left+.32,cy=y+lintel+h/2
+    f.panel(cx,cy-.063,.37,.126,d+.021,0xf1ffed)
+    f.panel(cx,cy-.185,.126,.37,d+.022,0xf1ffed)
+  }
+  if(wood&&d<.7){
+    const cloth=seed%2?0x35463a:0x72362c
+    f.poly([left,y+2.41,.44],[left,y+2.22,1.35],[right,y+2.22,1.35],[right,y+2.41,.44],cloth)
+    f.box(x,y+2.102,w,.126,1.36,.04,cloth,true)
+    f.box(x,y+2.116,w,.018,1.37,.06,0xdac3a0)
+    for(const u of [left+.09,right-.09])f.box(u,y+2.19,.038,.034,1.35,1.07,metal,true)
   }
 }

@@ -13,13 +13,21 @@ function release({group}:Page){
   group.removeFromParent()
   // Instanced templates and architecture materials are shared across pages. Only
   // instance attributes, generated triangles and the local ground mask expire here.
+  // Wall material clones borrow every surface texture from the palette.
+  // Release their shared occlusion texture only once, after the last mesh.
+  let shade:T.Texture|undefined
   group.traverse(o=>{
     if(o instanceof T.InstancedMesh)o.dispose()
     else if(o instanceof T.Mesh){
       o.geometry.dispose()
+      if(o.material.userData?.wallShade){
+        shade=o.material.aoMap
+        o.material.dispose()
+      }
       if(o.material.userData?.page){o.material.map.dispose();o.material.dispose()}
     }
   })
+  shade?.dispose()
 }
 export class District{
   lamps:T.Vector3[]=[]
@@ -58,7 +66,7 @@ export class District{
       const {i,j,lod}=this.queue.shift()!
       const k=key(i,j),old=this.pages.get(k),cell=this.world.at(i,j),blocks:Blocker[]=[],lamps:T.Vector3[]=[]
       const group=new T.Group()
-      group.add(terrain(this.world,cell,lod),buildBuildings(cell.buildings,this.world.height,lod),street(this.world,cell,lod,blocks,lamps),enclosures(this.world,cell,lod,blocks),courtyard(this.world,cell,lod,blocks))
+      group.add(terrain(this.world,cell,lod),buildBuildings(cell.buildings,this.world.height,lod,this.world.doors),street(this.world,cell,lod,blocks,lamps),enclosures(this.world,cell,lod,blocks),courtyard(this.world,cell,lod,blocks))
       if(old)release(old)
       this.pages.set(k,{group,lod,blocks,lamps});this.lamps=[...this.pages.values()].flatMap(p=>p.lamps);this.scene.add(group);this.shadowRevision++
       if(performance.now()>stop&&this.queue[0]?.priority>147)break

@@ -27,3 +27,35 @@ test('both landmarks have unblocked street and close views',()=>{
   const poses=JSON.parse(readFileSync(new URL('./centerViews.json',import.meta.url),'utf8'))
   for(const {x,z} of poses)assert.ok(!world.wall(x,z,.32)&&!world.wet(x,z))
 })
+
+test('twin doors face two walkable landings with gradual ramps back to the central path',()=>{
+  const face=city.buildings.find(b=>b.id===festivalId)!.p
+  const [x,z]=face[0],dx=face[3][0]-x,dz=face[3][1]-z,len=Math.hypot(dx,dz)
+  const at=(u:number,d:number):[number,number]=>[x+dx*(.5+u/len)-dz*d/len,z+dz*(.5+u/len)+dx*d/len]
+  for(const side of [-1,1]){
+    const door=at(22.5*side,1)
+    assert.ok(world.ground(...door)-world.height(...door)>.38)
+    const center=at(0,1)
+    assert.equal(world.ground(...center),world.height(...center))
+    let h=world.ground(...door)
+    for(let i=0;i<=155;i++){
+      const q=at((22.5-i*.125)*side,1)
+      const y=world.ground(...q)
+      assert.ok(Math.abs(y-h)<.032)
+      assert.ok(!world.wall(...q,.29))
+      h=y
+    }
+    const apron=at(22.5*side,6)
+    assert.equal(world.ground(...apron),world.height(...apron))
+  }
+})
+
+test('raised planters are solid but the paved centre and outer walks stay open',()=>{
+  for(const u of [-47,38]){
+    const at=(x:number,z:number)=>world.wall(2265.835+.777*x-.629*z,1170.165+.629*x+.777*z,.3)
+    assert.ok(at(u,37))
+    assert.ok(at(u+6.2,37))
+    assert.ok(!at(u,42.5))
+    assert.ok(!at(0,37))
+  }
+})

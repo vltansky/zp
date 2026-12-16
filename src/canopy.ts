@@ -1,3 +1,4 @@
+import {flaredTrunk} from './rootFlare.ts'
 import {neighbourWalks} from './nearby.ts'
 import {slabPoint,slabWalks} from './courtPlan.ts'
 import {yardClearance,leftApproach} from './blockLayout.ts'
@@ -14,8 +15,19 @@ import dirt from '../assets/park_dirt.webp'
 
 const bark=texture(willow),grain=texture(normal,false)
 bark.repeat.set(1.2,2.6);grain.repeat.copy(bark.repeat)
-const wood=new T.MeshStandardMaterial({map:bark,normalMap:grain,normalScale:new T.Vector2(.72,.72),roughness:.94})
-const earth=new T.MeshLambertMaterial({map:texture(dirt),polygonOffset:true,polygonOffsetFactor:-1})
+export const wood=new T.MeshStandardMaterial({map:bark,normalMap:grain,normalScale:new T.Vector2(.72,.72),roughness:.94})
+const earth=new T.MeshLambertMaterial({map:texture(dirt),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
+earth.onBeforeCompile=s=>{
+  // Keep the ground visible at the edge of the soil patch. Foliage and
+  // contact shade render over its translucent fringe.
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec2 root=vMapUv-.5;
+    float angle=atan(root.y,root.x);
+    float noise=.031*sin(7.*angle)+.023*cos(11.*angle)+.09*diffuseColor.g;
+    diffuseColor.a*=.83*(1.-smoothstep(.17,.423,length(root)+noise));
+  `)
+}
 const patch=new T.CircleGeometry(.5,10).rotateX(-Math.PI/2)
 const bough=new T.CylinderGeometry(.235,.5,1,5,1,true)
 const trunk=new T.CylinderGeometry(.391,.5,1,10,1,true)
@@ -134,10 +146,10 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
   const onWalk=(x:number,z:number)=>gateWalk.some((p,i)=>i&&distance([x,z],nearest(x,z,p,gateWalk[i-1]))<1.83)
   const clear=(x:number,z:number,r:number)=>yardClearance(x,z,r)&&!w.wall(x,z,r)&&!onWalk(x,z)&&!c.edges.some(e=>
     distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+r+(isDrive(e.r)&&e.r.w>5?1.6:.1))
-  const stem=(a:T.Vector3,d:T.Vector3,width:number,main:boolean,color:number)=>{
+  const stem=(a:T.Vector3,d:T.Vector3,width:number,main:boolean,color:number,base=false)=>{
     const between=d.clone().sub(a)
     const q=new T.Quaternion().setFromUnitVectors(up,between.clone().normalize())
-    b.stamp(main?trunk:bough,wood,(a.x+d.x)*.5,(a.y+d.y)*.5,(a.z+d.z)*.5,width,between.length()+width*.22,width,q,new T.Color(color).multiplyScalar(1.49))
+    b.stamp(base?flaredTrunk:main?trunk:bough,wood,(a.x+d.x)*.5,(a.y+d.y)*.5,(a.z+d.z)*.5,width,between.length()+width*.22,width,q,new T.Color(color).multiplyScalar(1.49))
   }
   const plant=(x:number,z:number,h:number,dx:number,dz:number)=>{
     if(walks.some(({p,width})=>p.some((point,i)=>i&&distance([x,z],nearest(x,z,point,p[i-1]))<Math.min(1.32,width*.5+.35))))return
@@ -149,16 +161,13 @@ export function canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leaves
     const base=v(x,y-.1,z),neck=v(x+dx*.35,y+fork,z+dz*.35)
     const joint=v(x+dx*.11+r()*.24-.12,y+fork*.41,z+dz*.11+r()*.24-.12)
     const tip=v(x+dx*2.1,y+h*.46,z+dz*2.1)
-    stem(base,joint,girth,true,trunkPaint);stem(joint,neck,girth*.84,true,trunkPaint)
+    stem(base,joint,girth,true,trunkPaint,near);stem(joint,neck,girth*.84,true,trunkPaint)
     stem(neck,tip,girth*.73,false,trunkPaint)
     blocks.push([x,z,girth*.57])
     if(near){
       const q=new T.Quaternion().setFromUnitVectors(up,v(w.height(x-.5,z)-w.height(x+.5,z),1,w.height(x,z-.5)-w.height(x,z+.5)).normalize())
-      b.stamp(patch,earth,x,y+.022,z,1.25+girth,.8,1.13+r()*.52,q,0xada092)
-      for(let j=0;j<5;j++){
-        const a=angle+j*1.27
-        stem(base.clone().add(v(0,.48,0)),v(x+.47*Math.cos(a),y-.05,z+.47*Math.sin(a)),girth*.46,false,trunkPaint)
-      }
+      b.stamp(patch,earth,x,y+.022,z,1.54+girth,.8,1.43+r()*.52,q,0xbcb4a3)
+
     }
     b.shadow(x,y,z,2.13)
     b.shadow(tip.x,w.height(tip.x,tip.z),tip.z,h*.62)

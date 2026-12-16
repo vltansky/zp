@@ -8,3 +8,29 @@ export function frontCourt(x:number,z:number){
   const u=x-2265.835,v=z-1170.165,t=.777*v-.629*u
   return t> -2&&t<114&&Math.abs(.777*u+.629*v)<48
 }
+
+// Shared with the two entrance meshes. The surface model slopes towards
+// the avenue, so the landing height is relative to the facade midpoint.
+export const councilAccess={door:22.5,half:8,start:4,landing:2.1,tread:.39,count:6,rise:.55}
+export function councilGround(x:number,z:number,base:number,height:(x:number,z:number)=>number){
+  const a=x-2265.835,b=z-1170.165
+  if(Math.abs(a)>29||Math.abs(b)>25)return base
+  const length=Math.hypot(79.65,64.43)
+  const u=Math.abs((a*79.65+b*64.43)/length),v=(b*79.65-a*64.43)/length
+  const {door,half,start,landing,tread,count,rise}=councilAccess
+  if(v<0||v>landing+tread*count||u<start||u>door+half)return base
+  if(u<door-half&&v>landing)return base
+  const top=height(2265.835,1170.165)+rise
+  const blend=u<door-half?(u-start)/(door-half-start):1-Math.max(0,v-landing)/(tread*count)
+  return base+Math.max(0,top-base)*blend
+}
+
+// Physical footprints stay resident when the visible flower meshes stream out.
+export const planterCenters=[-47,38]
+export function planterBlocked(x:number,z:number,radius:number){
+  const a=x-2265.835,b=z-1170.165
+  if(Math.abs(a)>75||Math.abs(b)>77)return false
+  const u=.777*a+.629*b,v=.777*b-.629*a
+  if(Math.abs(v-37)>3.61+radius)return false
+  return planterCenters.some(offset=>Math.abs(u-offset)<6.11+radius)
+}

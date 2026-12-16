@@ -13,8 +13,8 @@ export function repair(f:Face,x:number,y:number,w:number,h:number,seed:number,c=
   for(let i=0;i<26;i++){
     const a=point(i*2*Math.PI/26),b=point((i+1)*2*Math.PI/26)
     for(const t of [middle,a,b,middle]){
-      const edge=seed<=7&&h>.38?0xbe9787:c
-      f.vertex(layer,t,t===middle?c:edge,t[0]*.45,t[1]*.45,.92)
+      const edge=seed<=7&&h>.38?0xb69b94:c
+      f.vertex(layer,t,t===middle?c:edge,t[0]*.45,t[1]*.45,.85+.14*hash(seed*97+Math.floor(t[0]*11+t[1]*21)))
     }
     layer.quad()
   }

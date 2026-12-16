@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
@@ -14,8 +15,12 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 const report={sha256,browser:browser.version(),errors}
 try{
-  await page.goto(game.href+'?qa')
+  // This centreline replay advances only the player while UI time is
+  // paused. Keep static clearance independent of frozen traffic. The live
+  // driving and shared-clock collision sweep run in qa/traffic.mjs.
+  await page.goto(game.href+'?qa&traffic=off')
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&sim.district.queue.length===0)
+  assert.equal(await page.evaluate(()=>sim.ui.traffic),false)
   report.spawn=await page.evaluate(()=>[sim.player.x,sim.player.z])
   const [hx,hz]=await page.evaluate(()=>sim.city.places[0].p)
   if(Math.hypot(report.spawn[0]-hx,report.spawn[1]-hz)>4)throw Error('Initial spawn was outside the home street')

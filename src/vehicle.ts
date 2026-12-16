@@ -1,3 +1,4 @@
+import {parkedLadas,ladaReady} from './parkedLada.ts'
 import * as T from 'three'
 const up=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion()
 const cube=new T.BoxGeometry()
@@ -21,23 +22,80 @@ function shell(profiles:Fit[]){
 }
 const sedan=shell([[-2.23,.72,.25,.51],[-2.08,.876,.21,.63],[-1.68,.91,.19,.69],[-.94,.91,.18,.69],[.89,.9,.19,.65],[1.74,.881,.21,.59],[2.13,.79,.22,.48],[2.18,.66,.29,.32]])
 const cabin=shell([[-1.62,.836,.78,.06],[-.91,.744,.79,.58],[-.67,.724,.79,.64],[.44,.726,.79,.62],[.64,.741,.79,.56],[1.36,.829,.77,.056]])
+const wagon=shell([[-2.09,.79,.78,.14],[-1.89,.765,.79,.62],[-1.68,.715,.79,.71],[.44,.712,.79,.69],[.68,.744,.8,.61],[1.36,.829,.77,.056]])
+// Short high-roof shuttle proportions from the September 2015 avenue
+// photograph. Keep the overhangs within the same swept collision hull.
+const shuttle=shell([[-2.27,.88,.29,.68],[-2.16,.968,.214,.772],[1.59,.968,.214,.766],[2.09,.93,.242,.635],[2.226,.857,.28,.483]])
+const saloon=shell([[-2.264,.881,.884,1.18],[-2.16,.949,.88,1.38],[.971,.943,.88,1.38],[1.21,.926,.884,1.27],[1.915,.897,.854,.092]])
 const tire=new T.CylinderGeometry(.315,.315,.21,22).rotateX(Math.PI/2)
 const hub=new T.CylinderGeometry(.202,.202,.023,18).rotateX(Math.PI/2)
+const centerCap=new T.CylinderGeometry(.088,.088,.02,10).rotateX(Math.PI/2)
 const finish=new T.MeshStandardMaterial({metalness:.32,roughness:.32,side:T.DoubleSide})
 const glass=new T.MeshStandardMaterial({metalness:.53,roughness:.15,side:T.DoubleSide,envMapIntensity:1.55})
+const windscreen=new T.MeshPhysicalMaterial({metalness:.12,roughness:.115,ior:1.53,clearcoat:1,clearcoatRoughness:.084,side:T.DoubleSide})
+// Use the existing panorama, but expose it for glossy glass rather than
+// diffuse masonry. Keep twilight and weather in sync with the sky.
+export function carReflections(sky:T.Texture,brightness:number,rotation:number){
+  windscreen.envMap=sky
+  windscreen.envMapIntensity=brightness*1.85
+  windscreen.envMapRotation.y=rotation
+}
 const paints=[0xb8b5af,0xe4e3da,0x33465a,0x832626,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x4c4446]
-export type Parked=[number,number,number,number,number,number]
-export function cars(data:Parked[],detail=false){
+export type Parked=[x:number,y:number,z:number,yaw:number,grade:number,paint:number,roll?:number,variant?:number]
+export function cars(data:Parked[],detail=false,near=false,minibus=false){
   const out=new T.Group(),bins=new Map<T.BufferGeometry,[T.Matrix4,T.Color][]>()
-  for(const [x,y,z,a,grade,n] of data){
+  const classics:[T.Matrix4,number][]=[]
+  for(const [x,y,z,a,grade,n,roll=0,variant] of data){
     const paint=paints[Math.floor(n*paints.length)]
-    const root=new T.Matrix4().makeRotationFromEuler(new T.Euler(0,a,grade,'YXZ')).setPosition(x,y,z)
+    const root=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll,a,grade,'YZX')).setPosition(x,y,z)
+    // Limit the full 20k-triangle model to two per nearby page. The three
+    // hand-placed cars at No. 6 keep their authored shape and finish.
+    if(near&&variant!==undefined&&variant>.68&&variant<.85&&classics.length<2&&ladaReady()){
+      classics.push([root,paint])
+      continue
+    }
+    const estate=variant!==undefined&&variant<.36
+    if(variant!==undefined&&variant>.85)root.scale(new T.Vector3(.89,.98,.93))
     const add=(g:T.BufferGeometry,c:number,x=0,y=0,z=0,l=1,h=1,d=1,rot=0)=>{
       if(!bins.has(g))bins.set(g,[])
       bins.get(g)!.push([new T.Matrix4().compose(v.set(x,y,z),q.setFromAxisAngle(up,rot),scale.set(l,h,d)).premultiply(root),new T.Color(c)])
     }
-    add(sedan,paint);add(cabin,detail?0x475a6a:0x293a46)
-    add(cube,paint,-.132,1.398,0,1.28,.04,1.26)
+    if(minibus){
+      add(shuttle,paint);add(saloon,0x384956)
+      add(cube,paint,-.516,2.236,0,3.141,.165,1.704)
+      add(cube,paint,-.53,2.325,0,3.024,.052,1.339)
+      add(cube,paint,-2.252,1.507,0,.068,1.19,.068)
+      add(cube,0x333438,-2.249,.348,0,.126,.145,1.79)
+      add(cube,0x1a1d22,2.194,.601,0,.081,.232,.669)
+      for(const s of [-1,1]){
+        add(cube,paint,-.51,2.104,s*.804,3.268,.198,.16)
+        add(cube,paint,-.326,1.016,s*.933,3.754,.298,.064)
+        for(const [x,width] of [[-2.144,.15],[-1.118,.06],[-.22,.113],[.868,.057]]){
+          add(cube,paint,x,1.546,s*.883,width,.984,.145)
+        }
+        add(cube,0x151922,-.511,1.156,s*.95,3.28,.045,.034)
+        add(cube,0x17191b,-.196,.694,s*.971,3.89,.082,.025)
+        add(cube,0x202328,-.288,.985,s*.982,.185,.067,.041)
+        add(cube,paint,-.199,.71,s*.959,.037,.482,.042)
+        add(cube,0xb11c0d,-2.242,.804,s*.787,.093,.512,.157)
+        add(cube,0x292b2e,1.389,1.131,s*.981,.151,.205,.124)
+        for(let j=0;j<9;j++){
+          const x=1.08+j*.085,y=2.092-j*.131
+          add(cube,paint,x,y,s*(.851+.006*j),.109,.177,.077)
+        }
+      }
+    }else{
+      add(sedan,paint);add(estate?wagon:cabin,detail?0x475a6a:0x384956)
+    }
+    if(!minibus&&estate){
+      add(cube,paint,-.58,1.487,0,2.31,.042,1.28)
+      for(const side of [-1,1]){
+        add(cube,0x383733,-.61,1.538,side*.54,1.83,.058,.055)
+        add(cube,paint,-1.874,1.09,side*.757,.136,.6,.086)
+        add(cube,0x292b2c,-1.04,1.08,side*.771,.078,.68,.066)
+        add(cube,0x922818,-2.096,.871,side*.707,.068,.286,.126)
+      }
+    }else if(!minibus)add(cube,paint,-.132,1.398,0,1.28,.04,1.26)
     for(const side of [-1,1]){
       const z=side*.848
       for(const dx of [-1.4,1.34]){
@@ -45,12 +103,36 @@ export function cars(data:Parked[],detail=false){
         add(hub,0x979690,dx,.32,z+side*.109)
       }
       add(cube,0x191a1e,0,.305,z,4.21,.074,.076)
-      add(cube,0x202125,-.11,1.067,side*.797,.092,.58,.06)
-      add(cube,0x1f2225,.84,.97,side*.942,.19,.12,.2,-.23*side)
+      if(!minibus)add(cube,0x202125,-.11,1.067,side*.797,.092,.58,.06)
+      if(!minibus)add(cube,0x1f2225,.84,.97,side*.942,.19,.12,.2,-.23*side)
       add(cube,0xa9b0b0,.155,.743,side*.902,.21,.039,.028)
       add(cube,0xb5140c,-2.211,.64,side*.56,.098,.164,.391)
       add(cube,0xffedd6,2.126,.564,side*.547,.122,.152,.378)
       add(cube,0xe4e5da,side*2.192,.408,0,.09,.126,.49)
+    }
+    if(near&&!detail){
+      for(const side of [-1,1]){
+        for(const axle of [-1.4,1.34]){
+          add(centerCap,0x686967,axle,.32,side*.974)
+          for(let j=0;j<7;j++){
+            const phase=j*Math.PI*2/7
+            add(cube,0x353636,axle+Math.sin(phase)*.137,.32+Math.cos(phase)*.137,side*.975,.044,.045,.016)
+          }
+        }
+        add(cube,0x282928,-.14,.775,side*.911,2.94,.043,.024)
+        add(cube,0x292724,-.207,.52,side*.912,.012,.44,.017)
+        add(cube,0xb5b4ae,-1.13,.71,side*.914,.19,.041,.026)
+        add(cube,0xc58239,2.138,.555,side*.713,.132,.114,.074)
+        add(cube,0xd9baa3,-2.219,.651,side*.443,.098,.059,.113)
+        add(cube,0x39393b,2.131,.343,side*.655,.102,.087,.283)
+      }
+      for(let j=0;j<4;j++)add(cube,0x757677,2.202,.52+j*.036,0,.014,.014,.578)
+      for(const side of [-1,1]){
+        add(cube,0x303033,side*2.232,.414,0,.04,.156,.544)
+        add(cube,0xe6e3d4,side*2.258,.412,0,.018,.113,.503)
+        add(cube,0x364a72,side*2.27,.412,side*.217,.01,.112,.04)
+        for(let j=-4;j<5;j++)add(cube,0x5e5d5a,side*2.27,.41,j*.041,.01,.052,j===0?.007:.019)
+      }
     }
     if(detail){
       for(const side of [-1,1]){
@@ -102,9 +184,11 @@ export function cars(data:Parked[],detail=false){
     }
     add(cube,0x242529,2.143,.57,0,.11,.157,.59)
   }
+  if(classics.length)out.add(parkedLadas(classics))
   for(const [g,cars] of bins){
-    const m=new T.InstancedMesh(g,g===cabin?glass:finish,cars.length)
+    const m=new T.InstancedMesh(g,g===cabin||g===wagon||g===saloon?(detail?glass:windscreen):finish,cars.length)
     cars.forEach(([tr,c],i)=>{m.setMatrixAt(i,tr);m.setColorAt(i,c)})
+    if(g===sedan&&!detail)m.name="parked-body"
     m.castShadow=m.receiveShadow=true
     out.add(m)
   }

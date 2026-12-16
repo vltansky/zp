@@ -1,0 +1,50 @@
+import {distance,isDrive,isRail,nearest,type World} from './geography.ts'
+import {frame,type MapDetail} from './mapDetail.ts'
+import {inCrossing} from './crossings.ts'
+import {stopFixtures} from './stopFixtures.ts'
+import type {Item,Point} from './types.ts'
+
+function usable(w:World,stop:MapDetail){
+  const at=frame(stop),[center]=stop.p
+  const cell=w.near(...center)
+  if(cell.covers.some(d=>['shelter','bus_stop','gate','signal'].includes(d.kind)&&distance(d.p[0],center)<5.7))return false
+  if(w.city.places.some(p=>distance(center,nearest(...center,p.p,p.target))<3.5))return false
+  const clear=(point:Point,r:number)=>{
+    const [x,z]=point
+    if(w.wall(x,z,r)||w.wet(x,z))return false
+    if(cell.crossings.some(c=>inCrossing(c,x,z,r)))return false
+    return !cell.edges.some(e=>(isDrive(e.r)||isRail(e.r))&&distance(point,nearest(x,z,e.a,e.b))<e.r.w/2+r)
+  }
+  if(!clear(center,.54))return false
+  for(const {u,v,radius} of stopFixtures(stop)){
+    if(!clear(at(u,v),radius+.22))return false
+  }
+  if(stop.stop?.shelter||stop.stop?.bench){
+    for(const u of [-1.65,0,1.65])if(!clear(at(u,-.4),.67))return false
+  }
+  return true
+}
+
+export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
+  const {edge,d,q}=w.street(...node.p,false,true)
+  if(!edge||edge.r.bridge||d>edge.r.w/2+20)return
+  const [x,z]=node.p
+  const dx=(edge.b[0]-edge.a[0])/edge.len,dz=(edge.b[1]-edge.a[1])/edge.len
+  const side=(z-q[1])*dx-(x-q[0])*dz>0?1:-1
+  const angle=Math.atan2(-side*dz,-side*dx)
+  // Missing equipment is inferred only from a named companion platform.
+  // An explicit no always wins. The source point remains available for audits.
+  const paired=!!node.name&&stops.some(n=>n!==node&&n.name===node.name&&n.stop?.shelter&&distance(n.p,node.p)<165)
+  const shelter=node.stop?.shelter??paired
+  const stop={...node.stop,shelter,bench:node.stop?.bench??shelter}
+  const setback=stop.shelter?2.28:stop.bench?1.68:1.12
+  const offset=Math.max(0,edge.r.w/2+setback-d)
+  // Prefer the surveyed location. A short search along the verge handles
+  // platforms inside an estimated road width without changing the mapped side.
+  for(const shift of [0,1.8,-1.8,3.6,-3.6]){
+    const p:Point=[x-side*dz*offset+shift*dx,z+side*dx*offset+shift*dz]
+    if(distance(p,node.p)>6)continue
+    const detail:MapDetail={kind:'bus_stop',id:'stop/'+node.node,p:[p],angle,name:node.name,stop}
+    if(usable(w,detail))return detail
+  }
+}

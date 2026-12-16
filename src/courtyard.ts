@@ -43,7 +43,7 @@ export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
   const b=batches()
   // Small contact shadows share the ground elevation under each wheel or
   // step. A single horizontal quad would hover on the sloping courtyard.
-  const shade=new Batch()
+  const shade=new Batch(w.height)
   const owns=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   // A blocker is queried from the player's tile, which may differ from the
   // tile drawing a gate or parked car. Publish it on both sides of a seam.

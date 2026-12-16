@@ -29,3 +29,19 @@ test('only recorded conifers use fir silhouettes, no fabricated species in sourc
   assert.ok(treeForm('unknown',19)<4)
   assert.throws(()=>[...decodeCrowns(0,0,'AA==')])
 })
+
+test('OSM rows retain evidence and omit a mapped but treeless central divider',()=>{
+  const rows=survey.rows!
+  assert.equal(rows.length,52)
+  const ids=new Set(rows.map(r=>r.id))
+  assert.equal(ids.size,52)
+  assert.equal(rows.find(r=>r.id===1354008574)!.stems.length,0)
+  assert.ok(rows.find(r=>r.id===411350894)!.stems.length>0)
+  const accepted:[number,number][]=[]
+  for(const row of rows)for(const [x,z,h,d] of row.stems){
+    assert.ok(h>=4&&h<=31&&d>=2.5&&d<=10)
+    assert.ok(survey.nodes.every(([u,v])=>Math.hypot(x-u,z-v)>5))
+    assert.ok(accepted.every(([u,v])=>Math.hypot(x-u,z-v)>=4))
+    accepted.push([x,z])
+  }
+})

@@ -1,3 +1,4 @@
+import {councilDoors} from './council.ts'
 import {Face,hash,type Vertex,type Batches} from './masonry.ts'
 import {strip} from './fittings.ts'
 import type {Point,Elevation} from './types.ts'
@@ -121,7 +122,7 @@ export function festival(b:Batches,p:Point[],ground:Elevation,lod:number){
   for(let side=0;side<4;side++){
     const a=new Face(p[side],p[(side+3)%4],b),w=a.length,n=side%2?29:46
     const span=w/n
-    a.panel(w/2,y-2,w,9.61,.02,0x914f3b,b.basement,6,.8)
+    a.panel(w/2,y-2,w,9.61,.02,side===0?0xb47c6b:0x914f3b,b.basement,6,.88)
     a.panel(w/2,y+7.61,w,19.57,.021,0x665c54,b.paint,4,.79)
     a.box(w/2,y+26.65,w+3.7,2.97,1.9,2.54,0xb6a48e)
     a.panel(w/2,y+26.75,w,2.81,1.91,0xc8b59f,b.basement,5,.85)
@@ -130,9 +131,15 @@ export function festival(b:Batches,p:Point[],ground:Elevation,lod:number){
     for(let i=0;i<n;i++){
       const x=span*(i+.5)
       if(i%2===0)for(let j=0;j<2;j++){
+        if(side===0&&!j&&Math.abs(x+.46*span-m)<31.7)continue
         a.pane(x+.46*span,y+.64+j*3.39,span*1.58,2.36,.071,(i+j)%12,0xbcd3d7)
       }
-      a.box(x-span*.5,y+8.31,.375,19.84,2.09,2.12,0xad9473,true)
+      a.box(x-span*.5,y+8.31,.352,19.84,1.27,1.3,0xaca292,true)
+      if(side===0&&lod<2){
+        a.box(x,y+28.37,span-.09,.31,1.94,.074,0x443f36)
+        a.box(x-span*.5,y+28.18,.124,.87,2.02,.21,0xc2b7a6)
+        a.panel(x,y+8.38,span-.35,14.98,.042,0x494644,b.paint,2.3,.77)
+      }
       for(let j=0;j<5;j++){
         const h=y+8.91+j*3.66,seed=i*97+j*421
         a.pane(x,h,span-.41,2.48,.058,seed%12,0xb9d2df)
@@ -146,13 +153,7 @@ export function festival(b:Batches,p:Point[],ground:Elevation,lod:number){
       }
     }
   }
-  f.box(m,y+.31,34,3.72,.27,.28,0x60453f)
-  for(let i=-3;i<=3;i++){
-    f.pane(m+i*1.74,y+.24,1.61,3.38,.31,i+4,0xe7edef)
-    f.box(m+i*1.74,y+2.8,1.7,.078,.35,.12,0xb3b5b1)
-  }
-  f.box(m,y+3.84,35,.82,4.24,4.36,0x936454,true)
-  f.text('ЗАПОРІЗЬКА ОБЛАСНА РАДА',m,y+3.77,1,4.28,0xf5daa5)
+  councilDoors(f,y,ground,lod)
   badge(f,m,y+23.31)
   f.box(m,y+29.72,.082,9.18,0,.095,0x695e56,true)
   for(let i=0;i<13;i++){
@@ -163,5 +164,4 @@ export function festival(b:Batches,p:Point[],ground:Elevation,lod:number){
       f.poly(l,r,t,q,tint);f.poly(q,t,r,l,tint)
     }
   }
-  if(!lod)steps(f,30,8,ground)
 }

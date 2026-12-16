@@ -1,11 +1,19 @@
+import {avenueShops} from './sobornyi196.ts'
+import {Facades,corner} from './wallShade.ts'
+import {wallMaps} from './wallMaps.ts'
+import type {DoorPlan} from './doorPlan.ts'
+import {HOME,profiles,delegated,cornices,quarterColors} from './profiles.ts'
+import {apartmentBalcony,stairLight,porchTrim} from './apartmentDetails.ts'
+import {clearSill,estimatedFloors,pairedStairs,roofWings} from './residential.ts'
 import {civicFront} from "./campus.ts"
 import {circus,festival} from './civic.ts'
 import {culture} from './culture.ts'
 import {circusId,festivalId} from './civicPlan.ts'
 import {avenueTower,theatreSection} from './aprilPlan.ts'
+import {towerStone} from './towerLight.ts'
 import {spire,squareWing,twin,theatre} from './april.ts'
 import {innerBlock} from './innerBlock.ts'
-import {quarter,quarterColors} from './quarter.ts'
+import {quarter} from './quarter.ts'
 import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {homeFace} from './house.ts'
 export {setWindowLight} from './masonry.ts'
@@ -15,22 +23,6 @@ import * as T from 'three'
 import type {Building,Elevation,Point} from './types.ts'
 import {batches, Face, hash, type Batches} from './masonry.ts'
 
-const HOME=138150860
-const profiles = new Map<number, [number,number,number]>([
-  [HOME,[3,3.55,0xd79982]], [164372326,[2,3.52,0xefd0a1]],
-  [164372305,[5,2.95,0xe6ded2]], [5674898,[3,4.38,0xf4dbad]],
-  [5674899,[2,4.38,0xf4dbad]], [475839945,[3,4.21,0xe7ecf0]],
-  [47497166,[3,3.55,0xe3d5c1]], [156580012,[3,4.07,0xeebc92]],
-  [680080215,[5,3.75,0xe9c18e]], [163559970,[5,3.75,0xebc1a5]], [52501585,[5,3.81,0xffe2aa]], [87150230,[5,3.74,0xf5ecd8]],
-  [91461846,[5,3.74,0xf2e5d1]], [92417267,[5,3.74,0xffe2a4]]
-])
-for(const [id,tint] of quarterColors) profiles.set(id,[3,3.55,tint])
-profiles.set(118587605,[4,3.76,0xf4ecd4])
-profiles.set(164372316,[2,3.52,0xd6987c])
-profiles.set(118587485,[3,3.55,0xd9c9b4])
-profiles.set(118587612,[3,3.55,0xd6cab8])
-const delegated = new Set([426011451,532082992,532082993,1087072858])
-const cornices = new Set([163559970,52501585,87150230,91461846,92417267,176074424,118587478,118587477])
 const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
@@ -68,6 +60,17 @@ function roofline(b:Batches,building:Building,ring:Point[],top:number,c:number) 
       f.box(f.length/2,top-.094,span,.135,.353,.376,0x423834,true)
       f.box(f.length/2,top+.018,span,.047,.391,.107,0x796d5f,true)
       for(let k=.3;k<f.length;k+=1.23)f.box(k,top-.113,.036,.15,.367,.113,0x534c43)
+    }
+    return
+  }
+  if(!building.roof&&building.type==='apartments'&&estimatedFloors(building)===2){
+    for(const {a,end,depth} of roofWings(ring)){
+      const face=new Face(a,end,b)
+      ridgedRoof(face,top+.03,depth,top+2.39,depth*.47,c,0x69625f)
+      for(let x=8;x<face.length-5;x+=13.5){
+        face.box(x,top,.75,2.57,-depth*.31,.81,0x927761,true)
+        face.box(x,top+2.55,.92,.15,-depth*.31+.087,.99,0x504e4c,true)
+      }
     }
     return
   }
@@ -114,8 +117,9 @@ function cabin(b:Batches,ring:Point[],y:number,bottom:number,id:number,detailed:
     }
   }
 }
-export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2):T.Group {
+export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan):T.Group {
   const group=new T.Group()
+  const shade=lod<2?new Facades(lod):undefined
   const b=batches()
   for(const building of buildings){
     const {id,p,type,number}=building
@@ -126,7 +130,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===festivalId){festival(b,p,elevation,lod);continue}
     const tower=avenueTower(building)
     if(tower){
-      twin(tower,b,elevation,lod)
+      towerStone(group,b,tower,elevation(...tower.center),lod<2,parts=>twin(tower,parts,elevation,lod))
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
@@ -134,7 +138,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const home=id===HOME
     const small=!profile&&depots.has(type)
     const brick=id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
-    const levels=profile?.[0]??building.levels??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+    const estimated=profile?undefined:estimatedFloors(building)
+    const levels=profile?.[0]??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+    const openings=building.entrances?.length?building.entrances:plans?.get(building)?.map(d=>d.p)
     const rise=profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
     const tint=profile?.[2]??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):pick(brick?masonry:plaster,id))
     const roof=pick(roofs,id+61)
@@ -159,6 +165,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      if(shade&&w>1.4&&!small){
+        const prev=ring[(edge+ring.length-1)%ring.length],next=ring[(edge+2)%ring.length]
+        f.wall=shade.face(w,bottom,top,elevation(...a),elevation(...end),corner(prev,a,end),corner(a,end,next))
+        // Roof planes are drawn before the wall. Reserve the projection of
+        // the continuous eave even when its narrow trim drops out at distance.
+        if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
+      }
       const faces=lod===0||home
       const college=id===5674898||id===5674899
       const h=home?.86:college?1.29:.65
@@ -169,9 +182,16 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(!insideHome&&!section)f.panel(w/2,y+h,w,top-y-h,0,tint,mat,home?5.8:brick?2.56:3.64,.67)
       if(!insideHome&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:pick(shades,id+69),home?b.basement:mat,3,.33)
       if(faces&&!section){
-        f.box(w/2,top-.17,w+.12,.21,.32,.38,roof)
+        f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
+        if(home){
+          // A continuous deep overhang obscures the joint above the top
+          // windows on the archive view. The unseen return is estimated.
+          f.box(w/2,top-.105,w+.16,.117,.625,.67,0x38373a,true)
+          f.box(w/2,top-.136,w+.16,.048,.65,.082,0x56504c,true)
+          f.patina(w/2,top-1.61,w,1.43,.026,0)
+        }
         if(!insideHome)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
-        if(levels<=5) f.box(w/2,top-.37,w,.19,.19,.22,home?0x9b765d:0xd8cdbb)
+        if(levels<=5) f.box(w/2,top-.37,w,.19,.19,.22,home?0x504845:0xd8cdbb)
       }
       // Custom jambs and panes already occupy these survey edges. Generated
       // apartment windows and AC units would poke through the public facade.
@@ -179,9 +199,17 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
       if(w<3.1)continue
-      const shops=faces?shopfronts.get(building)?.get(a):undefined
+      const shops=lod<2||id===47497952?shopfronts.get(building)?.get(a):undefined
+      if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){
+        for(const shop of shops)if(shop.center<57){
+          const grade=elevation(f.x+f.u*shop.center,f.z+f.v*shop.center)
+          storefront(f,shop,grade,id,4,faces)
+        }
+        continue
+      }
       if(shops)for(const [i,shop] of shops.entries()){
-        storefront(f,shop,elevation(f.x+f.u*shop.center,f.z+f.v*shop.center),Math.abs(id+edge*643)+i)
+        const grade=elevation(f.x+f.u*shop.center,f.z+f.v*shop.center)
+        storefront(f,shop,grade,Math.abs(id+edge*643)+i,y+rise+.10-grade,faces)
       }
       if(section){theatre(f,section,shops??[],lod,elevation);continue}
       if((id===87150230||id===91461846)&&squareWing(id,p.indexOf(a),f,y,rise,top,shops??[],lod))continue
@@ -193,7 +221,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const ornate=levels<6&&rise>=3.4&&w>12&&!profile
       // Only generic residential walls receive these regional construction
       // details. Named landmarks and surveyed blocks own every opening.
-      const housing=faces&&!profile&&!section&&['apartments','residential','house','detached'].includes(type)
+      const dwelling=!profile&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
+      const housing=faces&&dwelling
+      const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
+      const stairs=estimated===2?pairedStairs(building,a,end):undefined
       if(housing&&w>6){
         const weather=seed%3
         f.patina(w/2,y+.04,w-.16,.63,.028,weather)
@@ -212,7 +243,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         f.box(w/2,y+rise+.19,w,.09,.145,.17,0xece4d8)
         if(id===475839945)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
       }
-      const entrances=(building.entrances??[]).flatMap(([x,z])=>{
+      const entrances=(openings??[]).flatMap(([x,z])=>{
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
       })
@@ -227,26 +258,41 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       if(ornate&&faces) {
         f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
-        f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
+        if(!apartment)f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
       }
       for(let i=0;i<col;i++){
         const x=(i+.5)*bay
-        const door=building.entrances?.length?entrances.some(a=>Math.abs(x-a)<=bay*.5):col>=5&&i%7===2&&edge%2===0&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)
-        const hasBalcony=col>3&&type!=='school'&&!profile&&i%4===1&&!door
+        const paired=stairs?.find(u=>Math.floor(u/bay)===i)
+        const door=stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/bay)===i):col>=5&&i%7===2&&edge%2===0&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)
+        const entryX=paired??entrances.find(a=>Math.floor(a/bay)===i)??x
+        const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
+          !shopfronts.get(building)?.get(a)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
+        if(ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
+        const hasBalcony=col>3&&(!apartment||levels>2||w>17)&&type!=='school'&&!profile&&i%4===1&&!door
         if(faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
+        const column=door?entryX:x
+        const grade=apartment?elevation(f.x+f.u*column,f.z+f.v*column):y
         for(let j=0;j<levels;j++){
           const floor=y+j*rise
           const idx=seed+i*713+j*89
           if(j===0&&shops?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
-          if(door&&j===0&&faces){
-            const u=entrances.find(a=>Math.abs(x-a)<=bay*.5)??x
-            entry(f,u,elevation(f.x+f.u*u,f.z+f.v*u),1.6,idx)
+          if(stair&&j>0&&lod<2){
+            const cut=Math.max(0,grade-y-(j-1)*rise)
+            if(rise-cut>1.2)stairLight(f,entryX,floor-rise+cut,rise-cut,seed+i,faces)
+            continue
+          }
+          if(door&&j===0&&lod<2&&(faces||stair)){
+            const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
+            entry(f,entryX,ground,1.6,idx)
+            if(faces&&stair)porchTrim(f,entryX,ground,idx)
             continue
           }
           if(id===47497166&&edge===0&&Math.abs(x-w*.44)<1.81&&j===0)continue
           const width=Math.min(bay*.7,school?2.44:ornate||profile?1.86:1.57)
-          const wh=rise*.51
-          const sill=floor+rise*(college?.423:.33)
+          const nominal=floor+rise*(college?.423:.33)
+          const sill=apartment?clearSill(nominal,rise*.51,grade):nominal
+          if(sill===undefined)continue
+          const wh=rise*.51-(sill-nominal)
           if(id===156580012&&edge===5)continue
           if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
           // At the opposite end of the embankment, wall/window separation
@@ -267,15 +313,17 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(faces&&id===47497166&&j===0){
             for(let k=-5;k<=5;k++)f.box(x+k*width*.087,sill,.021,wh,.154,.023,0xf4efea)
           }
-          if(hasBalcony&&j&&lod<2){
+          if(hasBalcony&&j&&lod<2&&(!apartment||floor>grade+.28)){
             const glass=hash(idx+79)>.58
-            if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
+            if(apartment)apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
+            else if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
             else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))
           } else if(faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college)condenser(f,x-1.31,floor+1.4)
         }
       }
     }
   }
-  for(const batch of Object.values(b)) batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass)
+  const maps=shade&&wallMaps(shade)
+  for(const batch of Object.values(b))batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass,maps)
   return group
 }

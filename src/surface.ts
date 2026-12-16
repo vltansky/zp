@@ -1,3 +1,18 @@
+import {poolGrid} from './lampField.ts'
+import {nightPower} from './lampGlow.ts'
+import {festivalXY,gardenType} from './plantingPlan.ts'
+import {festivalPaving} from './festivalPaving.ts'
+import {paintBands,pavement} from './pavement.ts'
+import {pavedRuns} from './retail.ts'
+import {looseRoad,pavementInk} from './roadFinish.ts'
+import {paintLanes} from './laneMarkings.ts'
+import {blankWear,roadWear} from './wear.ts'
+import {roadShader,roadNormals,scanSampling} from './roadShader.ts'
+import {imprint} from './groundShade.ts'
+import {square,island} from './islandCourt.ts'
+import {pairedStairs} from './residential.ts'
+import {promenade} from './boulevard.ts'
+import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,closeRoads,unlined} from './paths.ts'
@@ -29,7 +44,7 @@ const squares=[[956,205,74,24,.675],[5763,6104,122,54,1.3],[-3163,-2453,10.5,36,
   [-3161.4,-2436.2,26,1.82,.947],[-3156.42,-2444,1.9,13,.947],
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -42,7 +57,7 @@ function paint(w:World,cell:Cell,lod:number){
   const s=res*size
   // A one metre border preserves linear filtering across neighbouring pages.
   c.width=c.height=s+res*2
-  const g=c.getContext('2d',{alpha:false})!,x=cell.i*size,z=cell.j*size
+  const g=c.getContext('2d',{alpha:true})!,x=cell.i*size,z=cell.j*size
   g.scale(res,res);g.translate(1-x,1-z)
   g.fillStyle='#ea0000';g.fillRect(x-1,z-1,size+2,size+2)
   const rnd=random(key(cell.i,cell.j))
@@ -54,8 +69,37 @@ function paint(w:World,cell:Cell,lod:number){
   for(const a of cell.areas){
     const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#1d0000'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)
     if(!col)continue
-    g.fillStyle=col;g.beginPath();pointPath(g,a.p,true)
+    const surface=a.parking?.surface
+    g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':col
+    g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
+  }
+  // The pedestrian polygon stops short of both stairways. Bridge that
+  // measured gap and preserve the planted crescent between the two ramps.
+  if(cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9){
+    g.beginPath()
+    pointPath(g,[[-32,0],[32,0],[32,19],[14,19],[7,23],[-7,23],[-23,19],[-32,19]].map(([u,v])=>festivalXY(u,v)),true)
+    g.fillStyle='#0000fa';g.fill()
+    g.save();g.translate(...festivalXY(0,12));g.rotate(Math.atan2(.629,.777))
+    g.beginPath();g.ellipse(0,0,12.8,6.4,0,0,Math.PI*2)
+    g.fillStyle='#e40000';g.fill()
+    g.strokeStyle='#0000c8';g.lineWidth=.24;g.stroke()
+    g.restore()
+  }
+  // Beds cut into plazas even when the plaza is encoded without inner
+  // rings. Draw the soil before paths so mapped crossings remain intact.
+  for(const a of cell.areas){
+    const kind=gardenType(a)
+    if(!kind)continue
+    g.beginPath();pointPath(g,a.p,true)
+    a.holes?.forEach(h=>pointPath(g,h,true))
+    g.save()
+    g.clip('evenodd')
+    g.fillStyle=kind==='civic'?'#fc0000':'#cc0000'
+    g.fill('evenodd')
+    g.lineWidth=kind==='civic'?3.94:2.31
+    g.strokeStyle='#320000';g.stroke()
+    g.restore()
   }
   // Paint before kerbs and roads. Edge tiles share the same coordinates so
   // the apron meets the ground even when only one page owns the model.
@@ -69,7 +113,7 @@ function paint(w:World,cell:Cell,lod:number){
       continue
     }
     const [px,pz]=r.p[0],a=r.angle??0
-    const {width,depth}=r.kind==='shelter'?{width:4.8,depth:2.15}:r.kind==='kiosk'?kioskSize(r):{width:1.8,depth:1.45}
+    const {width,depth}=r.kind==='bus_stop'?{width:r.stop?.shelter||r.stop?.bench?5.85:2.7,depth:2.25}:r.kind==='shelter'?{width:4.8,depth:2.15}:r.kind==='kiosk'?kioskSize(r):{width:1.8,depth:1.45}
     g.save();g.translate(px,pz);g.rotate(a)
     g.fillStyle='#003cae';g.fillRect(-width/2-.4,-depth/2-.35,width+.8,depth+1.9)
     const {d,edge}=w.street(px,pz,false,true)
@@ -86,6 +130,19 @@ function paint(w:World,cell:Cell,lod:number){
   for(const b of cell.walls){
     g.beginPath();pointPath(g,b.p,true)
     line(2.25,'#000082');line(1.7,'#0000c0')
+    // Connect the reconstructed stair pair to the same mapped lane as the
+    // neighbouring entrances. Other branches of the road repaint their own edges.
+    if(b.type==='apartments'&&b.p.length===4)for(const [i,a] of b.p.entries()){
+      const end=b.p[(i+1)%b.p.length]
+      for(const offset of pairedStairs(b,a,end)??[]){
+        const t=offset/Math.hypot(end[0]-a[0],end[1]-a[1])
+        const u=a[0]+t*(end[0]-a[0]),v=a[1]+t*(end[1]-a[1])
+        const lane=w.street(u,v,false,true)
+        if(lane.d>8||lane.edge?.r.type!=='service')continue
+        g.beginPath();g.moveTo(u,v);g.lineTo(...lane.q)
+        line(2.29,'#000090');line(2.13,'#0019c5')
+      }
+    }
     // Entrance aprons follow the selected shop bay, not the centre of the building.
     const fronts=shopfronts.get(b)
     if(fronts){
@@ -94,6 +151,12 @@ function paint(w:World,cell:Cell,lod:number){
       for(const [a,stores] of fronts){
         const j=ring.indexOf(a),end=ring[(j+1)%ring.length]
         const angle=Math.atan2(end[1]-a[1],end[0]-a[0])
+        if(stores.length>1){
+          g.save();g.translate(...a);g.rotate(angle);g.fillStyle='#0000da'
+          for(const [start,end] of pavedRuns(stores))g.fillRect(start,0,end-start,2.73)
+          if(b.id===47497952&&a===b.p[0])g.fillRect(0,0,Math.hypot(end[0]-a[0],end[1]-a[1]),5.6)
+          g.restore()
+        }
         for(const shop of stores){
           const width=shop.width+.45
           g.save();g.translate(...a);g.rotate(angle);g.fillStyle='#0000da'
@@ -106,6 +169,23 @@ function paint(w:World,cell:Cell,lod:number){
         }
       }
     }
+  }
+  const plan=pavement(w,cell)
+  paintBands(g,plan.margins)
+  paintBands(g,plan.walks)
+  for(const {p,to} of cell.walks){
+    if(!to)continue
+    g.beginPath();g.moveTo(...p);g.lineTo(...to)
+    line(2.52,'#490010');line(2.22,'#23002f');line(2.05,'#000072');line(1.94,'#001acb')
+    // Align slab joints with the path, independent of the terrain tile grid.
+    const length=Math.hypot(to[0]-p[0],to[1]-p[1])
+    g.save();g.translate(...p);g.rotate(Math.atan2(to[1]-p[1],to[0]-p[0]))
+    g.fillStyle='#0015c0';g.fillRect(0,-1.28,Math.min(1.81,length),2.56)
+    if(lod===0)for(let t=1.8;t<length-.75;t+=1.56){
+      g.fillStyle='#001074';g.fillRect(t,-.97,.086,1.94)
+      g.fillStyle='#0022c0';g.fillRect(t+.087,-.96,.12,1.92)
+    }
+    g.restore()
   }
   if(cell.i>=-1&&cell.i<=0&&cell.j>=-2&&cell.j<=-1)paths(g,w)
   // Public forecourts are photo-based estimates between the mapped wings and kerb.
@@ -123,13 +203,13 @@ function paint(w:World,cell:Cell,lod:number){
     g.fillStyle='#0000c9';g.beginPath();pointPath(g,aprilKioskApron,true);g.fill()
   }
   for(const r of cell.roads) {
-    if(r.bridge)continue
+    if(r.bridge||r.footway)continue
     const width=r.w
     g.beginPath();pointPath(g,r.p)
     if(isRail(r)){line(3.5,'#003333');continue}
     if(!isDrive(r)){
       line(width+.28,'#390020')
-      line(width,['path','track'].includes(r.type)||r.surface==='ground'?'#200000':'#0000cf')
+      line(width,pavementInk(r))
     }else if(closeRoads.has(r.id)){
       line(width+2.3,'#460002');line(width+.84,'#0f0019')
       if(unlined.has(r.id))for(const dir of [-1,1]){
@@ -142,11 +222,19 @@ function paint(w:World,cell:Cell,lod:number){
         }
         line(2.19,'#460011');line(1.56,'#0a00a7')
       }
-    }else if(width>4&&r.type!=='service'){
-      const pad=width>7?5:3.25
-      line(width+pad+.15,'#270036');line(width+pad,'#0000de')
+    }else if(width>4&&r.type!=='service'&&!looseRoad(r)){
       line(width+.56,'#000077');line(width+.35,'#0000f8')
     }
+  }
+  // Rejoin the narrow OSM path strokes across the shared pedestrian area.
+  // Draw before the vehicle pass, retaining the mapped basins and parking.
+  if(cell.i>=2&&cell.i<=3&&cell.j>=-1&&cell.j<=0){
+    g.beginPath();pointPath(g,promenade,true)
+    for(const a of cell.areas)if(a.type==='water'||a.parking)pointPath(g,a.p,true)
+    g.save()
+    g.clip('evenodd')
+    g.beginPath();pointPath(g,promenade,true);g.fillStyle='#0000ed';g.fill()
+    g.restore()
   }
   for(const r of cell.roads) {
     if(r.bridge||!isDrive(r))continue
@@ -156,35 +244,25 @@ function paint(w:World,cell:Cell,lod:number){
       line(r.w-.12,unlined.has(r.id)?'#00ee00':'#008145')
       continue
     }
-    line(r.w+.08,'#007300');line(r.w,r.surface==='unpaved'?'#210000':'#00ee00')
+    if(looseRoad(r))line(r.w+.38,'#3e0000')
+    else line(r.w+.08,'#007300')
+    line(r.w,pavementInk(r))
   }
-  if(lod<2)for(const r of cell.roads) {
-    if(unlined.has(r.id)||r.bridge||!isDrive(r)||r.w<5.7||r.type==='service')continue
-    const lanes=r.lanes||Math.max(2,Math.round(r.w/3.4))
-    for(let lane=1;lane<lanes;lane++){
-      const offset=r.w*(lane/lanes-.5)
-      g.beginPath();r.p.forEach(([ax,az],i)=>{
-        const [bx,bz]=r.p[Math.min(i+1,r.p.length-1)],[cx,cz]=r.p[Math.max(0,i-1)]
-        const k=offset/(Math.hypot(bx-cx,bz-cz)||1)
-        const px=ax+(bz-cz)*k,pz=az-(bx-cx)*k
-        if(i)g.lineTo(px,pz);else g.moveTo(px,pz)
-      })
-      g.lineCap='butt';g.setLineDash(!offset&&!r.oneway&&r.w>10?[]:[3,6])
-      line(.135,'#e2ffe2');g.setLineDash([])
-    }
+  if(cell.i===1&&cell.j===-2){
+    // The paved square runs across both branches of the service drive.
+    // Cut out the island after the asphalt pass so its lawn survives at every LOD.
+    g.beginPath();pointPath(g,square,true);g.fillStyle='#002db8';g.fill()
+    line(.31,'#003c83')
+    g.beginPath();pointPath(g,island,true);g.fillStyle='#c60000';g.fill()
+    line(.45,'#320035');line(.19,'#0000dd')
   }
-  for(const o of cell.items)if(o.type==='crossing'){
-    const {edge,q,d}=w.street(...o.p,false,true)
-    if(!edge||d>edge.r.w*.6)continue
-    g.save();g.translate(...q);g.rotate(Math.atan2(edge.b[1]-edge.a[1],edge.b[0]-edge.a[0]))
-    g.fillStyle='#e7ffe7'
-    for(let i=-edge.r.w/2+.27;i<edge.r.w/2-.4;i+=.94)g.fillRect(-1.65,i,3.3,.48)
-    g.restore()
-  }
+  if(lod<2)paintLanes(g,cell)
+  for(const c of cell.crossings)paintCrossing(g,c)
+  imprint(g,cell.casters,lod)
   const t=new T.CanvasTexture(c);t.anisotropy=4
   return t
 }
-const vert='varying vec3 terrainPosition;\n'
+const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
 export function terrain(w:World,cell:Cell,lod:number){
   const s=size/scale,x0=size*cell.i,z0=size*cell.j
   const geo=new T.PlaneGeometry(size,size,s,s).rotateX(-Math.PI/2)
@@ -193,28 +271,38 @@ export function terrain(w:World,cell:Cell,lod:number){
     const x=p.getX(i)+size/2,z=p.getZ(i)+size/2
     p.setXYZ(i,x+x0,w.height(x+x0,z+z0),z+z0);uv.setXY(i,(x+1)/(size+2),1-(z+1)/(size+2))
   }
+  geo.setAttribute('pool',new T.BufferAttribute(poolGrid(cell,s),1))
   geo.computeVertexNormals()
   const m=new T.MeshStandardMaterial({map:paint(w,cell,lod),roughness:.88})
   m.userData.page=true
-  // Keep the expanded palette within WebGL2's 16-sampler fragment minimum.
-  // Only adjacent pages need these maps. The cache key separates shader variants.
+  // The stream releases the page material and its base mask on eviction.
+  // Generated wear masks follow their page. The blank and scans stay shared.
+  const wear=roadWear(w,cell,lod)
+  if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
+  // Cache each combination separately. Texture arrays keep the variant
+  // with the home override and wear within WebGL2's 16 sampler minimum.
   const near=cell.i>=-2&&cell.i<=1&&cell.j>=-3&&cell.j<=0
-  m.customProgramCacheKey=()=>near?'ground-6':'ground'
+  const festival=cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9
+  m.customProgramCacheKey=()=>`ground-${+near}-${Number(!!wear)}-${+festival}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
-    if(near){
+    if(wear)shader.uniforms.streetWear={value:wear}
+    if(near||wear){
       shader.uniforms.scans={value:localColor.map}
       shader.uniforms.normals={value:localNormal.map}
     }
     names.forEach((name,i)=>shader.uniforms[name]={value:diffuse[i]})
     shader.uniforms.damp=damp;shader.uniforms.clockSec=time
-    shader.vertexShader=vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position;')
+    shader.uniforms.nightPower=nightPower
+    shader.vertexShader='attribute float pool;\n'+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; lightingPool = pool;')
     shader.fragmentShader=vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
-${near?'uniform highp sampler2DArray scans, normals;':''}
+${wear?scanSampling:near?'uniform highp sampler2DArray scans, normals;':''}
 uniform float damp;
 uniform float clockSec;
+uniform float nightPower;
 `+shader.fragmentShader.replace('#include <map_fragment>',`
- vec3 m=texture2D(map,vMapUv).rgb;
+ vec4 groundMask=texture2D(map,vMapUv);
+ vec3 m=groundMask.rgb;
  vec2 st=terrainPosition.xz;
  float marking=smoothstep(.22,.81,min(min(m.r,m.g),m.b));
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
@@ -250,10 +338,20 @@ uniform float clockSec;
  vec2 joint=abs(fract(camber/.64)-.5);
  foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
 
+ vec2 walk=camber-vec2(300.23,-383.7);
+ float boulevard=(1.-smoothstep(9.,11.,abs(walk.x)))*smoothstep(11.,19.,walk.y)*(1.-smoothstep(173.,176.,walk.y));
+ vec3 rose=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.64)*vec3(1.01,.95,.96);
+ foot=mix(foot,rose,boulevard);
  vec3 dry=texture2D(soil,st*.19).rgb*.65;
+ float customBlock=0.;
  float shade=clamp(.53+noiseVal.g*1.7,.6,1.38);
  ${near?`
  float block=1.-smoothstep(99.,134.,length(st-vec2(0.,-144.)));
+ vec2 relative=st-vec2(171.575,-220.3);
+ vec2 inner=abs(vec2(dot(relative,vec2(.78,.626)),dot(relative,vec2(-.626,.78))));
+ float court=1.-smoothstep(0.,9.,max(inner.x-34.,inner.y-49.));
+ block=max(block,court);
+ customBlock=block;
  vec2 ruv=camber/3.24;
  vec3 gritColor=mix(vec3(.163,.156,.15),texture(scans,vec3(ruv,0.)).rgb*vec3(2.69,3.74,4.95),.47);
  vec3 concrete=texture(scans,vec3(camber/3.94,1.)).rgb*vec3(.86,1.03,1.26);
@@ -270,6 +368,11 @@ uniform float clockSec;
  float inYard=onWing*smoothstep(-39.,-34.,wing.y)*(1.-smoothstep(-14.,-10.,wing.y));
  vec3 pathTone=vec3(1.24,1.27,1.36)*(1.+.26*inYard);
  foot=mix(foot,concrete*mix(vec3(1.),pathTone,max(lane,inYard)),block);
+ // Keep wear on the main axis without washing out the grass on the island.
+ float wheel=1.-smoothstep(.13,.61,abs(abs(inner.x-6.)-.79));
+ float yardLane=1.-smoothstep(13.,18.,inner.y);
+ foot=mix(foot,mix(concrete*1.22,gritColor,.13+.27*wheel*yardLane),court);
+ ground*=1.-court*.28*(1.-smoothstep(.0,2.5,abs(inner.x-33.)));
  float repairMix=smoothstep(.135,.26,noiseVal.r)*.64;
  road=mix(road,mix(gritColor,concrete*.79,repairMix),block);
  road=mix(road,road*vec3(1.84,1.98,2.25),lane*.88);
@@ -292,9 +395,20 @@ uniform float clockSec;
  `:''}
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3161.,-2438.)));
  ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
+ ${wear?roadShader:''}
+ ${festival?festivalPaving:''}
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
- diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),vec3(.026,.115,.147),water);
+ diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),mix(vec3(.026,.115,.147),vec3(.021,.045,.041),boulevard),water);
+ `).replace('#include <aomap_fragment>',`
+ #include <aomap_fragment>
+ float exposure=mix(groundMask.a,1.,water);
+ // Fade the terrain contribution under the four live point lights.
+ float distant=smoothstep(8.,33.,distance(cameraPosition,terrainPosition));
+ float lamps=lightingPool*nightPower*(.3+.7*distant)*(1.-water);
+ reflectedLight.indirectDiffuse+=lamps*diffuseColor.rgb*vec3(1.26,.59,.21);
+ reflectedLight.indirectDiffuse*=exposure;
+ reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
  `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.91-damp*.57,.12,water);')
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,st/6.-clockSec*.014).rg)-1.;
@@ -304,6 +418,7 @@ uniform float clockSec;
  vec2 nPath=texture(normals,vec3(camber/3.94,1.)).rg-.5;
  grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
  `:''}
+ ${wear?roadNormals:''}
  vec2 bump=mix(grain,ripple*.48,water);
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));`)
   }

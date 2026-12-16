@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {portico} from './culturePlan.ts'
 import {leaf} from './climbers.ts'
 import {condenser, strip} from './fittings.ts'
 import {Face,hash,type Batches,type Vertex} from './masonry.ts'
@@ -137,27 +138,39 @@ function capital(f:Face,x:number,y:number,d:number,lod:number){
   }
 }
 
+// Low relief traced as paired lit and recessed strokes. The oblique photo
+// resolves the scrolls, but provides no legible text or coat of arms.
+function scroll(f:Face,m:number,y:number,side:number,d:number,width:number,path:Point[]){
+  for(let i=1;i<path.length;i++){
+    const [u,v]=path[i-1],[x,z]=path[i]
+    strip(f,m+side*u,y+v,m+side*x,y+z,d,width*1.65,0x9d8d78)
+    strip(f,m+side*u,y+v+width*.3,m+side*x,y+z+width*.3,d+.047,width,trim)
+  }
+}
+
 function hallRoof(f:Face,y:number,l:number,r:number,depth:number,rise:number,lod:number){
   const m=(l+r)*.5, peak=y+rise
-  f.poly([l,y,.58],[r,y,.58],[m,peak,.58],[m,peak,.58],ivory)
-  f.poly([l,y,-depth],[l,y,.68],[m,peak,.68],[m,peak,-depth],zinc)
-  f.poly([r,y,.68],[r,y,-depth],[m,peak,-depth],[m,peak,.68],zinc)
+  f.poly([l,y,1.93],[r,y,1.93],[m,peak,1.93],[m,peak,1.93],0xdac6ac)
+  f.poly([l,y,-depth],[l,y,2.21],[m,peak,2.21],[m,peak,-depth],zinc)
+  f.poly([r,y,2.21],[r,y,-depth],[m,peak,-depth],[m,peak,2.21],zinc)
   f.poly([r,y,-depth],[l,y,-depth],[m,peak,-depth],[m,peak,-depth],ivory)
   for(const [a,c] of [[l,m],[m,r]]){
     const ya=a===m?peak:y,yc=c===m?peak:y
-    for(const [out,width,col] of [[.65,.46,trim],[.75,.17,0x8a8b83],[.81,.065,zinc]]){
+    for(const [out,width,col] of [[2.02,.74,0x847b6b],[2.1,.43,trim],[2.23,.095,zinc]]){
       strip(f,a,ya,c,yc,out,width,col)
     }
     if(lod<2)for(let s=.04;s<.985;s+=.037){
-      f.box(a+(c-a)*s,ya+(yc-ya)*s-.32,.23,.23,.61,.15,trim)
+      f.box(a+(c-a)*s,ya+(yc-ya)*s-.32,.24,.22,2.14,.24,trim)
     }
   }
-  // The tympanum has raised ornament. These shapes reproduce the relief's visual weight.
-  f.box(m,y+.34,1.05,1.56,.65,.10,trim)
-  for(const s of [-1,1])for(let j=0;j<6;j++){
-    const x=m+s*(.69+j*.43),h=y+.48+j*.086
-    strip(f,x,h,x+s*.51,h+.30,.64,.13,trim)
-    f.box(x,h+.04,.21,.28,.66,.076,0xd6c8b2)
+  for(const side of [-1,1]){
+    scroll(f,m,y,side,1.98,.14,[[0,.43],[.74,.66],[.85,1.26],[.54,1.67],[.38,2.17],[.61,2.38],[.79,2.23],[.61,2.09]])
+    scroll(f,m,y,side,2.04,.11,[[0,.81],[.22,1.36],[.11,2.08],[0,2.78]])
+    for(let j=0;j<7;j++){
+      const base=m+side*(.8+j*.72),v=y+.48+(j%2)*.11
+      scroll(f,base,v,side,2,.085,[[0,.19],[.34,0],[.72,.13],[.91,.44]])
+      if(lod<2)scroll(f,base,v,side,2.07,.086,[[.3,.04],[.28,.29],[.02,.43]])
+    }
   }
   f.box(m,peak,.044,2.94,-1.16,.054,0xc7c7bc,true)
   for(let i=0;i<16;i++){
@@ -175,6 +188,7 @@ function hallRoof(f:Face,y:number,l:number,r:number,depth:number,rise:number,lod
 function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
   const p=building.p,sides=faces(b,p)
   const front=sides[13],m=front.length*.5
+  const {columns,windows}=portico(front.length)
   const y=ground(front.x+m*front.u,front.z+m*front.v)+.73
   const top=y+15.38
   cap(b,p,top,zinc)
@@ -182,15 +196,15 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
     const w=f.length,x=w/2
     f.panel(x,y-2,w,2.27,0,0x99948b,b.basement,2.6,.77)
     f.panel(x,y+.27,w,3.49,0,0xc6b69e,b.stucco,2.8)
-    f.panel(x,y+3.75,w,top-y-3.75,0,ivory,b.stucco,3.75,.94)
+    f.panel(x,y+3.75,w,top-y-3.75,0,i===13?0xb1a18e:ivory,b.stucco,3.75,.94)
     for(let h=.79;h<3.58;h+=.51)f.box(x,y+h,w,.048,.049,.056,0x9e8d77)
     for(const [h,t,d] of [[3.48,.13,.16],[3.62,.18,.28],[3.80,.16,.16]]){
       f.box(x,y+h,w+.1,t,d,d+.025,trim)
     }
     cornice(f,top-.87,trim,lod)
-    const n=i===13?6:Math.max(1,Math.round(w/(i===11||i===15?3.18:3.5)))
+    const n=i===13?windows.length:Math.max(1,Math.round(w/(i===11||i===15?3.18:3.5)))
     for(let j=0;j<n;j++){
-      const u=w*(j+.5)/n
+      const u=i===13?windows[j]:w*(j+.5)/n
       if(i!==13)window(f,u,y+.76,Math.min(1.31,w*.45),2.20,j+8,true)
       for(let row=0;row<3;row++){
         if(w<5&&row)continue
@@ -216,11 +230,10 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
     wing.poly([l,top,-16],[l,top,.38],a,a,zinc)
     wing.poly([r,top,.38],[r,top,-16],c,c,zinc)
   }
-  front.box(m,y+3.43,front.length+.36,.40,1.49,1.54,trim,true)
-  front.box(m,y+3.73,front.length+.44,.14,1.56,1.60,trim,true)
-  const colDepth=.82
-  for(let i=0;i<6;i++){
-    const x=m+(i-2.5)*(front.length-2.6)/5
+  front.box(m,y+3.43,front.length+.36,.40,1.87,1.92,trim,true)
+  front.box(m,y+3.73,front.length+.44,.14,1.95,2.0,trim,true)
+  const colDepth=1.14
+  for(const x of columns){
     front.box(x,y+3.83,1.37,.24,colDepth+.68,1.36,trim,true)
     drum(front,x,colDepth,y+4.06,.24,.60,.54,16,trim)
     drum(front,x,colDepth,y+4.30,8.88,.52,.42,lod===2?8:20,ivory)
@@ -228,11 +241,19 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
       const r=.52-j*.015
       drum(front,x,colDepth,y+4.30+j*1.45,.031,r+.004,r+.001,20,0xbdb09c)
     }
+    drum(front,x,colDepth,y+13.24,.52,.43,.64,12,0xd3c6af)
+    if(lod<2)for(const side of [-1,1]){
+      scroll(front,x,y+13.16,side,colDepth+.73,.053,[[.07,.13],[.11,.38],[.32,.55],[.48,.53],[.51,.41],[.39,.39]])
+    }
     capital(front,x,y+13.16,colDepth,lod)
   }
-  front.box(m,top-1.34,front.length+.26,.52,1.37,1.5,trim,true)
+  front.box(m,top-1.34,front.length+.26,.52,1.91,2.0,trim,true)
   for(const [h,t,d] of [[.86,.19,1.51],[.45,.16,1.67],[.19,.14,1.81]]){
-    front.box(m,top-h,front.length+.44,t,d,1.92,trim,true)
+    front.box(m,top-h,front.length+.44,t,d+.51,2.42,trim,true)
+  }
+  front.box(m,top-.67,front.length+.22,.22,2.02,.32,0x887965)
+  if(lod<2)for(let j=0;j<40;j++){
+    front.box((j+.5)*front.length/40,top-.71,.31,.23,2.21,.39,trim)
   }
   hallRoof(front,top,-.13,front.length+.13,12.3,4.24,lod)
   for(let i=-2;i<=2;i++){

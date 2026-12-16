@@ -1,0 +1,47 @@
+import * as T from 'three'
+import type {Batch} from './street.ts'
+
+export const nightPower={value:0}
+const quad=new T.PlaneGeometry()
+const facing=new T.Quaternion()
+
+// Small camera-facing halos stay depth tested. Their apparent diameter has
+// a pixel floor so a distant lens does not blink out between samples.
+export const glow=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{nightPower},
+  vertexShader:`
+    varying vec2 disk;
+    varying float attenuation;
+    void main(){
+      vec4 p=modelViewMatrix*instanceMatrix[3];
+      float reach=length(p.xyz);
+      float extent=length(instanceMatrix[0].xyz);
+      float size=extent+reach*.018;
+      p.xy+=position.xy*size;
+      attenuation=(1.-smoothstep(92.,310.,reach))*extent/size;
+      disk=uv*2.-1.;
+      gl_Position=projectionMatrix*p;
+    }`,
+  fragmentShader:`
+    uniform float nightPower;
+    varying vec2 disk;
+    varying float attenuation;
+    void main(){
+      float r=dot(disk,disk);
+      if(r>1.)discard;
+      vec3 halo=vec3(1.,.34,.064)*(.045*exp(-4.*r)+.37*exp(-26.*r));
+      vec3 lamp=vec3(1.,.76,.36)*5.*exp(-195.*r);
+      gl_FragColor=vec4((lamp+halo)*nightPower*attenuation,1.);
+      #include <colorspace_fragment>
+    }`
+})
+
+export function lens(batch:Batch,x:number,y:number,z:number,size=2.94){
+  batch.stamp(quad,glow,x,y,z,size,size,size,facing,0xffffff)
+}
+
+export function streetTime(day:number){
+  nightPower.value=(1-day)**1.4
+  glow.visible=nightPower.value>.001
+}

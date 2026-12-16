@@ -1,3 +1,4 @@
+import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
 import {pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
@@ -7,7 +8,6 @@ import type {City,Point} from './types.ts'
 type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
 export const columns:Point[]=[[30,-499],[51,-518],[-30,-550],[-9,-567]]
-export const clockAngle=-.684
 export const fountainAngle=-.63
 
 // Landmarks stay resident, independent of the streaming district's lifetime.

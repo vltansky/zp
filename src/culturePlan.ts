@@ -8,11 +8,14 @@ function approach(x:number,z:number){
   if(Math.abs(x-hall.x)<36&&Math.abs(z-hall.z)<36)return hall
   if(Math.abs(x-cinema.x)<33&&Math.abs(z-cinema.z)<33)return cinema
 }
-export function forecourt(x:number,z:number){
+export function forecourt(x:number,z:number,confirmedRow=false){
   const f=approach(x,z)
   if(!f)return false
   const a=Math.cos(f.angle),b=Math.sin(f.angle),dx=x-f.x,dz=z-f.z
   const u=dx*a+dz*b,d=dz*a-dx*b
+  // The city hall steps end before the kerbside row seen in September
+  // 2015. Preserve the central opening, including the path to the portico.
+  if(confirmedRow&&f===hall&&d>20&&Math.abs(u)>7)return false
   return d>=-1&&d<=(f===hall?25:11.5)&&Math.abs(u)<(f===hall?16:20)
 }
 
@@ -35,4 +38,13 @@ export function hallBeds(line:(p:Point,q:Point,r:number)=>void){
     const x=side*11.03
     for(const d of [6.54,7.16,7.78])line(point(x-1.84,d),point(x+1.84,d),.41)
   }
+}
+
+// The photo resolves the colonnade, but not each window behind it.
+// Estimate axial openings between supports, with the centre above the door.
+export function portico(length:number){
+  const step=(length-2.6)/5
+  const columns=Array.from({length:6},(_,i)=>1.3+i*step)
+  const windows=columns.slice(1).map(x=>x-step/2)
+  return {columns,windows}
 }

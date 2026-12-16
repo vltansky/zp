@@ -1,4 +1,9 @@
+import type {Point} from './types.ts'
+
+type Stem=[x:number,z:number,height:number,diameter:number]
+export type TreeRow={id:number;form:string;p:Point[];stems:Stem[]}
 export interface Survey {
+  rows?:TreeRow[]
   pages:[i:number,j:number,encoded:string][]
   nodes:[x:number,z:number,form:string,id:number,height:number|null][]
 }
@@ -20,4 +25,12 @@ export function* decodeCrowns(i:number,j:number,encoded:string):Generator<[numbe
     yield [i*128+bytes.charCodeAt(k)*.5+.25,j*128+bytes.charCodeAt(k+1)*.5+.25,
       dimensions&31,3+(dimensions>>>5)]
   }
+}
+
+// Pruned street crowns leave room for passing pedestrians. Keep the full
+// measured height. Neither a short shrub nor a distant wood gets a bare stem.
+export function streetCrown(h:number,d:number,form:number,row:boolean){
+  if(form===4)return {clearance:0,width:Math.min(d,h*.68)}
+  const clearance=Math.min(row?1.75:1.4,h*(form===1?.083:.192))
+  return {clearance,width:Math.min(d,h*(row?.72:.83))}
 }

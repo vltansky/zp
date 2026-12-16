@@ -21,3 +21,16 @@ for(const [way,edge,landing] of [[52501583,13,.73],[60908465,1,.72]]){
     if(way===52501583)for(const side of [-1,1])assert.ok(blocked(...pt(11.03*side,7.16),.32))
   })
 }
+
+test('the six city hall columns frame five clear upper window bays',async()=>{
+  const {portico}=await import('../src/culturePlan.ts')
+  const front=city.buildings.find(b=>b.id===52501583)!.p
+  const width=Math.hypot(front[13][0]-front[14][0],front[13][1]-front[14][1])
+  const {columns,windows}=portico(width)
+  assert.equal(columns.length,6)
+  assert.equal(windows.length,5)
+  for(const [i,x] of windows.entries()){
+    assert.ok(x-.73>columns[i]+.52&&x+.73<columns[i+1]-.52)
+  }
+  assert.ok(Math.abs(windows[2]-width/2)<.001)
+})

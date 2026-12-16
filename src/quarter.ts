@@ -1,3 +1,4 @@
+import {quarterColors} from './profiles.ts'
 import {backCourt,schoolCorner} from './nearby.ts'
 import type {Elevation} from './types.ts'
 import {yellowGable} from './schoolWing.ts'
@@ -5,14 +6,6 @@ import {strip,condenser} from './fittings.ts'
 import {barberLanding,lyceumSteps,riser,tread,type Staircase} from './entrances.ts'
 import {hash,type Face,type Vertex} from './masonry.ts'
 import type {Frontage} from './storefronts.ts'
-
-// The district archive (heritage.zp.ua, 514/37774) records this loggia type.
-// Only the repeated L footprints around the school qualify. Their finishes are estimates.
-export const quarterColors = new Map<number,number>([
-  [138150858,0xd9ac8e],[118587619,0xe1bf9d],[137939389,0xcda38e],
-  [137939396,0xd7be9d],[137939398,0xe5c7a8],[137939400,0xd9b698],
-  [137939401,0xd5ada0],[164433977,0xceaf99],[164433990,0xe6a98e]
-])
 
 type Level=0|1|2
 

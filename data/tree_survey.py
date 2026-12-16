@@ -17,6 +17,8 @@ from rasterio.warp import transform
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 
+from tree_rows import supplement
+
 ROOT = Path(__file__).resolve().parent
 TILES = {
     "1203300211": "d50d0ddf726edc1956647c0224586d28ff7e13413b8984fb0d77c5384f5790c9",
@@ -144,8 +146,13 @@ def build(folder, pbf, output):
         i, j, record = pack(*point)
         cells[i, j].extend(record)
     pages = [[i, j, b64encode(rows).decode()] for (i, j), rows in sorted(cells.items())]
+    # Keep the original packed forest stable when changing the row detector.
+    with ExitStack() as stack:
+        tiles = [stack.enter_context(rasterio.open(folder / (name + ".tif"))) for name in TILES]
+        rows = supplement(tiles, pbf, city, cells, nodes)
+    print("rows", len(rows), "additional candidates", sum(len(row["stems"]) for row in rows))
     output.write_text(
-        json.dumps(dict(nodes=nodes, pages=pages), separators=(",", ":")) + "\n"
+        json.dumps(dict(nodes=nodes, pages=pages, rows=rows), separators=(",", ":")) + "\n"
     )
     print(
         "raw",

@@ -1,70 +1,105 @@
+import {shopAtlas} from './shopAtlas.ts'
+import {shopProjection} from './shopGlass.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
+import {StreetProbe} from './streetProbe.ts'
+import {projection,windowLight} from './windowLight.ts'
 
-// One probe on each side of the corner avoids reflecting the school in the
-// inner court. Targets belong to the renderer, never to an evicted street tile.
-export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial){
+const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+
+// The three fixed cameras preserve the individual wings of No. 6. The rest
+// of the city shares one roaming capture with two renderer-owned buffers.
+export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,actors:T.Object3D[]){
   const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>{
-    const rt=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+    const rt=cube(256)
     const camera=new T.CubeCamera(.32,105,rt)
     camera.position.set(x,world.height(x,z)+4.15,z)
     return {camera,texture:rt.texture,key:''}
   })
-  const ready={value:0}
+  const ready={value:0},streetReady={value:0}
+  const roaming=new StreetProbe()
+  let active=cube(128),staging=cube(128)
+  const streetSky={value:active.texture},streetCenter={value:new T.Vector3()}
+  const lastSky={value:staging.texture},lastCenter={value:new T.Vector3()},streetMix={value:1}
+  const camera=new T.CubeCamera(1.35,105,staging)
+  camera.coordinateSystem=renderer.coordinateSystem
+  camera.updateCoordinateSystem()
+  // One atlas survives material recompilation and page evictions.
+  const shopRooms={value:shopAtlas()}
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
-      laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready
+      laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
+      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms
     })
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsitePos=(modelMatrix * vec4(position,1.)).xyz;')
     s.fragmentShader=`
       varying vec3 sitePos;
-      uniform samplerCube laneSky, yardSky, frontSky;
-      uniform float ready;
-    `+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 tile=fract(vMapUv*4.);
-      float nearestBorder=min(min(tile.x,tile.y),min(1.-tile.x,1.-tile.y));
-      if(ready>0. && vMapUv.y>.25 && nearestBorder>.073 && distance(sitePos.xz,vec2(0.,-145.))<69.){
-        vec3 N=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-        vec3 toEye=normalize(cameraPosition-sitePos);
-        vec3 ray=reflect(-toEye,N);
-        float edge=1.-clamp(dot(toEye,N),0.,1.);
-        float skyFade=smoothstep(.10,.38,ray.y);
-        float fresnel=.20+.45*pow(edge,2.)+.19*skyFade;
-        float metal=1.-smoothstep(.38,.68,max(diffuseColor.r,diffuseColor.g));
-        vec3 local=N.x>.72?textureCube(laneSky,ray,1.15).rgb:
-          N.z<-.68?textureCube(frontSky,ray,1.15).rgb:textureCube(yardSky,ray,1.15).rgb;
-        vec3 reflected=local*vec3(.86,.977,1.12);
-        reflected+=skyFade*(local.r+local.g)*vec3(.55,.58,.65);
-        // A photo taken looking along the lane shows a strong sky reflection
-        // at grazing angles. Dim it automatically at dusk with the local sky.
-        float glint=smoothstep(.32,.79,edge)*skyFade*smoothstep(.76,.79,N.x);
-        reflected+=vec3(.83,.91,1.)*glint*min(1.,(local.b+local.g)*10.)*2.1;
-        outgoingLight=mix(outgoingLight,reflected,fresnel*metal*ready*smoothstep(.073,.096,nearestBorder));
-      }
-      #include <opaque_fragment>`)
+      uniform samplerCube laneSky, yardSky, frontSky, streetSky, lastSky;
+      uniform vec3 streetCenter, lastCenter;
+      uniform float ready, streetReady, streetMix;
+      ${projection}
+      ${shopProjection}
+    `+s.fragmentShader.replace('#include <opaque_fragment>',windowLight)
   }
-  let previous=''
-  return (eye:T.Vector3,sky:Atmosphere,settled:boolean)=>{
-    if(!sky.quality||Math.hypot(eye.x,eye.z+145)>105){ready.value=0;return}
-    const key=sky.weather+':'+Math.round(sky.hour*4)
-    if(previous!==key){previous=key;ready.value=0;return}
-    if(!settled)return
-    const probe=probes.find(q=>q.key!==key)
-    if(probe){
-      // Avoid feedback while writing a texture the glass normally samples.
-      // Reuse the main view's shadow rather than rendering it six more times.
-      const old=renderer.shadowMap.autoUpdate
-      const pendingShadow=sky.sun.shadow.needsUpdate
-      renderer.shadowMap.autoUpdate=false
-      // CubeCamera renders six auxiliary views; leave any pending main-view
-      // shadow refresh for the next gameplay frame instead of consuming it here.
-      sky.sun.shadow.needsUpdate=false
-      material.visible=false
-      try{probe.camera.update(renderer,scene);probe.key=key}
-      finally{material.visible=true;renderer.shadowMap.autoUpdate=old;sky.sun.shadow.needsUpdate=pendingShadow}
+  function capture(sky:Atmosphere,render:()=>void){
+    // Auxiliary views borrow the last shadow map and must not consume a
+    // pending main camera refresh or capture the player across six frames.
+    const old=renderer.shadowMap.autoUpdate,pendingShadow=sky.sun.shadow.needsUpdate
+    const visible=actors.map(o=>o.visible)
+    const target=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+    renderer.shadowMap.autoUpdate=false
+    sky.sun.shadow.needsUpdate=false
+    material.visible=false
+    actors.forEach(o=>o.visible=false)
+    try{render()}
+    finally{
+      renderer.setRenderTarget(target,side,level)
+      material.visible=true
+      actors.forEach((o,i)=>o.visible=visible[i])
+      renderer.shadowMap.autoUpdate=old
+      sky.sun.shadow.needsUpdate=pendingShadow
     }
-    ready.value=probes.every(q=>q.key===key)?1:0
   }
+  function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean){
+    ready.value=streetReady.value=0
+    if(!sky.quality){roaming.reset();return}
+    const key=sky.weather+':'+Math.round(sky.hour*4)
+    const radius=Math.hypot(eye.x,eye.z+145)
+    if(radius<77){
+      const probe=probes.find(q=>q.key!==key)
+      if(probe&&settled){
+        capture(sky,()=>probe.camera.update(renderer,scene))
+        probe.key=key
+      }
+      ready.value=probes.every(q=>q.key===key)?1:0
+      if(probe)settled=false
+    }
+    if(radius<23){roaming.reset();return}
+    roaming.update(eye.x,eye.z,key,settled,(face,x,z)=>{
+      if(face===0){
+        camera.position.set(x,eye.y+1.3,z)
+        camera.updateMatrixWorld()
+      }
+      // Generate mipmaps only when all faces belong to the new location.
+      staging.texture.mipmapsAutoUpdate=face===5
+      capture(sky,()=>{
+        renderer.setRenderTarget(staging,face)
+        renderer.render(scene,camera.children[face] as T.PerspectiveCamera)
+      })
+      if(face===5){
+        const previous=active
+        active=staging
+        staging=previous
+        lastCenter.value.copy(streetCenter.value)
+        lastSky.value=previous.texture
+        streetSky.value=active.texture
+        streetCenter.value.copy(camera.position)
+      }
+    })
+    streetMix.value=roaming.mix
+    streetReady.value=Number(roaming.available)
+  }
+  return {refresh,ready,streetReady,streetCenter,get busy(){return roaming.busy}}
 }

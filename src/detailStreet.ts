@@ -1,3 +1,5 @@
+import {drawSignal} from './signalHeads.ts'
+import {drawStop} from './transit.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {drawProp,propBlocks} from './detailProps.ts'
@@ -88,49 +90,15 @@ function booth(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   for(let i=0;i<6;i++)block([.302*w,.49+i*.053,v+.089],.174*w,.019,.025,0x818984)
 }
 
-const roof=new T.BoxGeometry()
-const trimMetal=new T.MeshStandardMaterial({roughness:.72,metalness:.18})
-function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number){
-  const {block,shadow}=detailFrame(batch,r.p[0],r.angle??0,height)
-  const offWhite=0xd6d2bd,blue=0x345965
-  if(lod>1)block([0,2.57,0],4.3,.14,1.78,offWhite)
-  else{
-    // Segment the curved sheet across its depth. The longitudinal ribs
-    // follow the same profile and remain flush with the canopy.
-    const at=(i:number)=>[.08+1.69*Math.sin(i*.12),1.035+1.69*Math.cos(i*.12)]
-    for(let i=-5;i<5;i++){
-      const [v,y]=at(i),[v2,y2]=at(i+1)
-      const [x,z]=frame(r)(0,(v+v2)/2)
-      const q=new T.Quaternion().setFromEuler(new T.Euler((i+.5)*.12,-(r.angle??0),0,'YXZ'))
-      batch.stamp(roof,trimMetal,x,height(...r.p[0])+(y+y2)/2,z,4.42,.063,.21,q,offWhite)
-      for(const u of [-2.18,-.74,.74,2.18]){
-        const [px,pz]=frame(r)(u,(v+v2)/2)
-        batch.stamp(roof,trimMetal,px,height(...r.p[0])+(y+y2)/2,pz,.054,.085,.215,q,blue)
-      }
-    }
-    block([0,2.4,1.025],4.46,.13,.065,blue)
-    block([0,2.4,-.87],4.46,.13,.065,blue)
-    for(const u of [-1.93,1.93]){
-      block([u,2.377,0],.08,.085,1.82,blue)
-      block([u,.05,-.59],.24,.13,.24,0x9a948a)
-    }
-  }
-  for(const u of [-1.93,1.93])block([u,1.225,-.59],.115,2.67,.115,0x515c5c)
-  if(lod>1)return
-  for(const u of [-1.34,1.34])block([u,.2,-.39],.078,.48,.43,0x4e5050)
-  for(let i=0;i<4;i++)block([0,.47,-.57+i*.12],3.4,.058,.106,0x856247)
-  for(let i=0;i<3;i++)block([0,.69+i*.136,-.62],3.4,.11,.057,0x876449)
-  for(let i=0;i<3;i++)block([0,2.07+i*.16,-.61],3.9,.13,.076,0x668484)
-  shadow(0,-.38,5.3,1.52)
-}
-
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
   for(const r of c.details){
     if(r.kind==='kiosk')booth(batch,r,w.height,lod)
-    else if(r.kind==='shelter')shelter(batch,r,w.height,lod)
+    else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
     else if(lod<2){
-      drawProp(batch,r,w.height,lod)
+      const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)
+      if(approach)drawSignal(batch,r.p[0],w.height,lod,approach)
+      else drawProp(batch,r,w.height,lod)
       blocks.push(...propBlocks(r))
     }
   }

@@ -1,0 +1,33 @@
+import type {Area,Point} from './types.ts'
+
+export const clockAngle=-.684
+const c=Math.cos(clockAngle),s=Math.sin(clockAngle)
+
+// Distances from the clock. The two footways flank the basins and then
+// narrow beside the mapped parking strip. Widths between them are inferred.
+export function alongBoulevard(u:number,v:number):Point{
+  return [474.32+u*c+v*s,-111.44-u*s+v*c]
+}
+export const promenade:Point[]=[
+  [-8.6,10],[9.2,10],[9.2,77],[5.3,83],[4.1,174],[-7,174],[-7.6,83],[-9.3,77],[-9.3,58],[-8.6,55]
+].map(([u,v])=>alongBoulevard(u,v))
+
+export function basinKind(a:Area){
+  if(a.type!=='water')return
+  const [x,z]=a.p[0]
+  if(x<360||x>470||z>30||z< -102)return
+  if(a.p.length===8)return 'hearts'
+  const [u,v]=a.p[1]
+  return Math.hypot(x-u,z-v)<5&&Math.abs(v-z)<.5?'jet':'cascade'
+}
+
+// Use the same position as the hand-authored globe lights around the pools.
+// Their flower baskets extend beyond the thin pole.
+export function boulevardLights([x,z]:Point){
+  const lights:Point[]=[]
+  for(let j=0;j<8;j++)for(const side of [-1,1]){
+    const u=side*9.8,v=j*19+7
+    lights.push([x+u*c+v*s,z-u*s+v*c])
+  }
+  return lights
+}
