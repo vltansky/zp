@@ -14,7 +14,7 @@ try{
     const {world,district,player,renderer}=sim
     const failures=[],targets=new Map(),counts=new Map()
     let approaches=0,checks=0
-    for(const [b,doors] of world.doors)for(const {p,to,source} of doors){
+    for(const [b,doors] of world.walkPlans)for(const {p,to,source} of doors){
       counts.set(source,(counts.get(source)??0)+1)
       if(!to)continue
       approaches++
@@ -45,7 +45,7 @@ try{
       }
       if(++cells%12===0)await new Promise(requestAnimationFrame)
     }
-    return {buildings:world.doors.size,counts:Object.fromEntries(counts),approaches,cells,checks,failures,lost:renderer.getContext().isContextLost()}
+    return {buildings:world.walkPlans.size,counts:Object.fromEntries(counts),approaches,cells,checks,failures,lost:renderer.getContext().isContextLost()}
   })
   await mkdir('dist/walks',{recursive:true})
   await writeFile('dist/walks/audit.json',JSON.stringify({...results,errors},null,2))

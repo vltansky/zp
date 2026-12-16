@@ -2,7 +2,14 @@ import {arborDepth,arborPosts} from './courtPlan.ts'
 import type {Building, Elevation} from './types.ts'
 
 export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number}
+export const hallRails={offset:3.64,depth:5.62,length:2.36}
+export const walkEnd=(id:number)=>id===163557381?24.5:22.6
+export const studentHalls=new Map([[163557381,22],[163557382,19]])
 export const stairs=new Map<number,Staircase>([
+  // The archive shows one deep entrance. Its exact bay is inferred
+  // from the street-facing recess of each of the two identical plans.
+  [163557381,{edge:10,center:.48,width:5.8,landing:2.15,count:7,rise:1.2}],
+  [163557382,{edge:2,center:.48,width:5.8,landing:2.15,count:7,rise:1.1}],
   [47497166,{edge:4,center:.44,width:4.2,landing:1.56,count:9,rise:.31}],
   [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
@@ -52,6 +59,11 @@ class Approach {
     this.z=z+(bz-z)*(this.steps?.center??.5)
     this.floor=b.p.reduce((h,p)=>h+height(...p),0)/b.p.length+(this.steps?.rise??0)
     const add=(...r:Rect)=>this.solids.push(r)
+    if(studentHalls.has(b.id)&&s){
+      for(const dir of [-1,1])add(dir*2.76,s.landing*.5,.28,s.landing)
+      add(0,.09,s.width,.18)
+      for(const dir of [-1,1])add(dir*hallRails.offset,hallRails.depth,hallRails.length,.064)
+    }
     if(b.id===164372316)add(0,.133,2.3,.266)
     if(b.id===138150860&&door){
       this.floor=height(this.x,this.z)+door.rise
@@ -89,6 +101,16 @@ class Approach {
         add(0,1.482,w-.94,2.964)
       }
     }
+  }
+  paved(x:number,z:number){
+    const s=this.steps
+    if(!s||Math.abs(x-this.x)>28||Math.abs(z-this.z)>28)return false
+    const u=Math.abs((x-this.x)*this.u+(z-this.z)*this.v)
+    const d=(z-this.z)*this.u-(x-this.x)*this.v
+    if(d<0)return false
+    if(d<s.landing+tread*s.count+.25&&u<(s.width+.14*s.count)*.5+.2)return true
+    if(!studentHalls.has(this.buildingId))return false
+    return d>=1.8&&d<=walkEnd(this.buildingId)&&u<(d<7.7?4:1.7)
   }
   ground(x:number,z:number,y:number){
     const s=this.steps

@@ -1,8 +1,8 @@
 # Данные города и обновление карты
 
-Для обычной сборки достаточно [готового снимка города](../data/city.json), [слоя уличных объектов](../data/details.json) и [ресурсов](../assets/). Загружать область заново стоит только при изменении карты или рельефа. Если исправляете отдельный подъезд, сначала проверьте [источники по адресам](../data/SOURCES.md) и поправьте локальную модель. Обновление всей карты попутно изменит и другие районы.
+Для обычной сборки достаточно [готового снимка города](../data/city.json), [слоя уличных объектов](../data/details.json), [геометрии причалов](../data/shore.json) и [ресурсов](../assets/). Загружать область заново стоит только при изменении карты или рельефа. Если исправляете отдельный подъезд, сначала проверьте [источники по адресам](../data/SOURCES.md) и поправьте локальную модель. Обновление всей карты попутно изменит и другие районы.
 
-[Сборка уличных деталей и очередь проверки кварталов](layers.md) · [Деревья](trees.md) · [Ограды](fences.md) · [Поиск незаполненных участков](space-audit.md)
+[Сборка уличных деталей и очередь проверки кварталов](layers.md) · [Деревья](trees.md) · [Ограды](fences.md) · [Центральный пляж и причалы](beaches.md) · [Днепр и скалы Хортицы](river-grade.md) · [Поиск незаполненных участков](space-audit.md)
 
 ## Как внести наблюдение
 
@@ -21,7 +21,7 @@
 | `data/green-2016.bin` | [Пять сцен Sentinel-2A, лето 2016](lawns.md). Оценка состояния растительности на сетке 10 м. Contains modified Copernicus Sentinel data 2016. |
 | Кроны | Оценки высоты деревьев в отдельном квартале опираются на [WRI / Meta CHM](https://registry.opendata.aws/dataforgood-fb-forests/) и [CHM v2](https://registry.opendata.aws/dataforgood-fb-forestsv2/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Сохраняйте указание авторов, ссылку на лицензию и описание внесённых изменений. [Метаданные v1](https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/metadata/120330021.geojson) и [v2](https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/metadata/1203300211.geojson) относятся к съёмке 6 октября 2018 года. Лицензия моделей высот не даёт разрешения на распространение исходной коммерческой съёмки. |
 | Скамейки | [164 узла карты и сверка двора института](benches.md). Спинки, подлокотники, число мест и урны. |
-| Материалы и небо | Восемь наборов [Poly Haven](https://polyhaven.com/license) в [реестре](../data/materials.json) и отдельно [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky). Ассеты CC0. Это аналоги поверхностей и освещения. Изображения предпросмотра сайта не входят в эту лицензию. |
+| Материалы и небо | Девять наборов [Poly Haven](https://polyhaven.com/license) в [реестре](../data/materials.json) и отдельно [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky). Ассеты CC0. Это аналоги поверхностей и освещения. Изображения предпросмотра сайта не входят в эту лицензию. |
 | PNG поверхностей и растительности | [Ресурсы Streets GL](https://github.com/StrandedKitty/streets-gl/tree/2412c8ea85ea221356f0fe103e7a412743224120/src/resources). Сохраняйте [уведомление MIT](../assets/streets-gl-LICENSE.txt). Для новых файлов проверяйте также отдельные условия авторов исходных текстур. |
 
 ## Обновить снимок без перезаписи исходного файла

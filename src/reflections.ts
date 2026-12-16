@@ -1,5 +1,6 @@
 import {porchShader} from './porchShader.ts'
 import {glow} from './lampGlow.ts'
+import {recessedGlass,recessedLights} from './windowRecess.ts'
 import {roomProjection} from './roomLight.ts'
 import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
@@ -35,8 +36,8 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
       streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,roomStrip:{value:rooms}
     })
-    s.vertexShader='attribute vec3 aperture;varying vec3 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nroomCode=aperture;sitePos=(modelMatrix * vec4(position,1.)).xyz;')
+    s.vertexShader='attribute vec3 aperture;varying vec4 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nfloat inset=step(144.,aperture.y)*step(1.,aperture.x);roomCode=vec4(aperture.x,aperture.y-144.*inset,aperture.z,inset);sitePos=(modelMatrix * vec4(position,1.)).xyz;')
     s.fragmentShader=`
       varying vec3 sitePos;
       uniform samplerCube laneSky, yardSky, frontSky, streetSky, lastSky;
@@ -45,7 +46,9 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       ${projection}
       ${shopProjection}
       ${roomProjection}
-    `+s.fragmentShader.replace('#include <opaque_fragment>',windowLight)
+    `+s.fragmentShader.replace('#include <map_fragment>',recessedGlass)
+      .replace('#include <emissivemap_fragment>',recessedLights)
+      .replace('#include <opaque_fragment>',windowLight)
     porchShader(s)
   }
   // Vehicles borrow the street probe after the capture, while the fleet

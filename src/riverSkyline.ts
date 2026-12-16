@@ -1,0 +1,56 @@
+import {delegated} from './profiles.ts'
+import {buildingStyle,windowCount} from './buildingStyle.ts'
+import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
+import type {Building,Point} from './types.ts'
+
+// A seam at every corner keeps the local bay count independent of the
+// neighbouring wall. All faces, including the hotel, share one indexed draw.
+export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>number){
+  const positions:number[]=[],indices:number[]=[],grid:number[]=[],tint:number[]=[]
+  function strip(a:Point,b:Point,low:number,high:number,start:number,end:number,count:number,
+    width:number,levels:number,rgb:number,style:number,tip?:Point){
+    const first=positions.length/3
+    const [x,z]=a,[u,v]=b,[p,q]=tip??b,[s,t]=tip??a
+    positions.push(x,low,z,u,low,v,p,high,q,s,high,t)
+    grid.push(0,start,width,levels,count,start,width,levels,count,end,width,levels,0,end,width,levels)
+    const red=(rgb>>16)/255,green=((rgb>>8)&255)/255,blue=(rgb&255)/255
+    for(let k=0;k<4;k++)tint.push(red,green,blue,style)
+    indices.push(first,first+1,first+2)
+    if(!tip)indices.push(first,first+2,first+3)
+  }
+  for(const b of buildings){
+    if(b.p.length<3||delegated.has(b.id))continue
+    const {profile,levels,rise,estimated,tint:colour}=buildingStyle(b)
+    // Generic street defaults do not qualify a footprint for the skyline.
+    if(!(profile||b.levels||b.height||estimated)||levels*rise<15)continue
+    const ground=b.p.map(([x,z])=>height(x,z))
+    const y=ground.reduce((sum,v)=>sum+v,0)/ground.length
+    const bottom=Math.min(...ground)-2
+    if(b.id===palaceId){
+      const modes={tower:2,wing:3,podium:4,bridge:5,penthouse:6,crown:7}
+      for(const {kind,ring,low,high,floors,tint} of palaceParts(b)){
+        const apex:Point|undefined=kind==='crown'?
+          [(ring[0][0]+ring[2][0])/2,(ring[0][1]+ring[2][1])/2]:undefined
+        for(const [i,a] of ring.entries()){
+          const c=ring[(i+1)%ring.length],w=Math.hypot(c[0]-a[0],c[1]-a[1])
+          const base=kind==='podium'?bottom:y+low
+          const mode=kind==='tower'&&w<19?8:kind==='wing'&&wingEnd(i,ring)?9:modes[kind]
+          strip(a,c,base,y+high,(base-y-low)*floors/(high-low),floors,mode===9?1:Math.max(1,Math.round(w/1.65)),
+            mode===9?.27:.85,floors,tint,mode*16+i%12,apex)
+        }
+      }
+      continue
+    }
+    const tall=levels>=5&&(b.type==='apartments'||b.type==='residential'||!!estimated)
+    for(const [i,a] of b.p.entries()){
+      const c=b.p[(i+1)%b.p.length],w=Math.hypot(c[0]-a[0],c[1]-a[1])
+      if(w<.01)continue
+      const n=windowCount(b.type,levels,w)
+      const opening=(levels<6&&rise>=3.4&&w>12&&!profile?1.86:1.57)*n/w
+      strip(a,c,bottom,y+levels*rise+.66,(bottom-y)/rise,levels+.66/rise,n,opening,
+        levels,colour,(tall&&w>=17?16:0)+Math.abs(b.id+i*643)%12)
+    }
+  }
+  return {positions:new Float32Array(positions),indices:new Uint32Array(indices),
+    grid:new Float32Array(grid),tint:new Float32Array(tint)}
+}

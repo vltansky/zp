@@ -1,3 +1,4 @@
+import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {poster} from './avenuePosters.ts'
 import {detailFrame,round,dome} from './detailPlay.ts'
@@ -37,6 +38,24 @@ function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,se
 
 export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],lod:number,
   tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void){
+  for(const [x,z,h,d,source] of vergeCrowns.get(key(cell.i,cell.j))??[]){
+    // Trimmed median trees keep a shallow, broad crown over a clear stem.
+    const trimmed=source===2
+    tree(x,z,h,trimmed?0:Math.abs(Math.round(x*73+z*17))%3,trimmed?2.05:Math.min(3.1,h*.36),d)
+    if(source===3&&!lod){
+      // The 218 frontage has paving right up to the trees. Keep the
+      // grate flush so it doesn't introduce a barrier across the walk.
+      const {block,ground}=detailFrame(batch,[x,z],.679,world.height)
+      for(const side of [-1,1]){
+        block([side*.54,ground(side*.54,0)+.028,0],.08,.06,1.16,0x827e76)
+        block([0,ground(0,side*.54)+.028,side*.54],1,.06,.08,0x827e76)
+        for(let i=-4;i<=4;i++){
+          const u=i*.11,v=side*(Math.abs(i)<2?.36:.25)
+          block([u,ground(u,v)+.035,v],.065,.045,Math.abs(i)<2?.28:.5,0x383835)
+        }
+      }
+    }
+  }
   for(const {p,angle,kind,seed,canopy} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
     const [x,z]=p
     if(kind==='tree'){

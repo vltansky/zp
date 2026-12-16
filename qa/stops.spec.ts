@@ -30,7 +30,7 @@ test('OSM stop inventory keeps explicit no separate from absence',()=>{
 test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()=>{
   assert.equal(nodes.filter(n=>n.stop?.lit).length,23)
   assert.equal(nodes.filter(n=>n.stop?.lit===false).length,2)
-  assert.equal(stops.filter(d=>d.stop?.lit&&d.stop.shelter).length,18)
+  assert.equal(stops.filter(d=>d.stop?.lit&&d.stop.shelter).length,20)
   assert.equal(stops.filter(d=>d.stop?.board==='timetable').length,4)
   assert.equal(stops.filter(d=>d.stop?.board==='realtime').length,3)
   assert.equal(stops.filter(d=>d.surface==='asphalt').length,9)
@@ -38,7 +38,7 @@ test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()
 
 test('street props respect the full stop pad, including registry wings and tile edges',()=>{
   const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
-  assert.equal(sites.length,267)
+  assert.equal(sites.length,270)
   assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
   const registry=sites.filter(d=>d.kind==='shelter')
   assert.equal(registry.length,23)
@@ -90,10 +90,14 @@ test('recover Shevchenka at the kerb without moving the source or putting posts 
 test('unresolved stop inventory changes only after reviewing new placements',()=>{
   const mapped=new Set(stops.map(s=>s.id))
   const unresolved=nodes.filter(n=>!mapped.has('stop/'+n.node)).map(n=>n.node!).sort((a,b)=>a-b)
-  assert.deepEqual(unresolved,[1735563374,1747386719,1747386720,1747386735,13252537198,13690495080,13690495083])
+  assert.deepEqual(unresolved,[1735563374,13252537198,13690495080,13690495083])
   for(const s of stops){
     const n=nodes.find(o=>'stop/'+o.node===s.id)!
-    assert.ok(distance(n.p,s.p[0])<=6)
+    if(distance(n.p,s.p[0])>6){
+      const {edge,d}=world.street(...n.p,false,true)
+      assert.ok(edge?.r.oneway&&d<.05&&n.stop?.shelter)
+      assert.ok(distance(n.p,s.p[0])<=Math.hypot(edge.r.w/2+2.28,5.4))
+    }
     for(const k of ['shelter','bin','bench'] as const)if(n.stop?.[k]!==undefined)assert.equal(s.stop?.[k],n.stop[k])
   }
 })
@@ -139,7 +143,7 @@ test('Metalurhiv concrete blocks stay on the opposite pavement with walkable gap
 test('stop signs use only direct bus memberships and never borrow a nearby route or a missing name',()=>{
   const signs=stops.map(stopSign)
   const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
-  assert.equal(signs.filter(s=>s.name).length,226)
+  assert.equal(signs.filter(s=>s.name).length,229)
   assert.equal(signs.filter(s=>s.buses.length).length,56)
   assert.deepEqual(sign(622289924),{name:'вул. Сталеварів',trolley:true,buses:['17','18','29']})
   assert.deepEqual(sign(4126457164).buses,[])
@@ -155,4 +159,30 @@ test('a standalone sign by a dirt road does not create a concrete waiting island
   const stop=stops.find(s=>s.id===dirt[0])!
   assert.ok(!earthShoulder(world,{...stop,stop:{bench:true}}))
   assert.ok(!earthShoulder(world,{...stop,surface:'asphalt'}))
+})
+
+test('on-road platforms use the right verge of each one-way carriageway',()=>{
+  for(const id of [1747386719,1747386720,1747386735]){
+    const n=nodes.find(n=>n.node===id)!
+    const s=stops.find(s=>s.id==='stop/'+id)
+    assert.ok(s?.stop?.shelter&&s.stop.bench,s?.name??String(id))
+    const {edge,d}=world.street(...n.p,false,true)
+    assert.ok(edge?.r.oneway&&d<.05)
+    const [x,z]=s.p[0],dx=(edge.b[0]-edge.a[0])/edge.len,dz=(edge.b[1]-edge.a[1])/edge.len
+    const u=(x-n.p[0])*dx+(z-n.p[1])*dz,v=(z-n.p[1])*dx-(x-n.p[0])*dz
+    assert.ok(Math.abs(u)<=5.41&&Math.abs(v-edge.r.w/2-2.28)<.05)
+    const at=frame(s)
+    assert.ok(!world.wall(...at(0,.66),.4))
+    assert.ok(world.street(...at(0,.7),false,true).d<world.street(...at(0,-.7),false,true).d)
+  }
+})
+
+test('the river-side lattice has a side bench, clear centre and open path behind it',()=>{
+  const s=stops.find(s=>s.id==='stop/1747386719')!
+  const at=frame(s)
+  assert.ok(!world.wall(...at(0,-.39),.32))
+  for(const u of [-1.68,1.68])for(const v of [-.48,0,.48])assert.ok(world.wall(...at(u,v),.14))
+  assert.ok(world.wall(...at(-1.42,.05),.14))
+  assert.ok(world.wall(...at(0,-8),.14))
+  assert.ok(!world.wall(...at(6,-8),.4))
 })

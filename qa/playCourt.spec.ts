@@ -1,0 +1,102 @@
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World,distance,inArea,nearest} from '../src/geography.ts'
+import {playApproach} from '../src/playSoil.ts'
+import type {MapDetail} from '../src/mapDetail.ts'
+
+const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const plots=w.city.details!.filter(r=>r.kind==='playground')
+function site(id:string){
+  const r=plots.find(r=>r.id===id)
+  assert.ok(r,id)
+  return r
+}
+
+test('the city retains both Shevchenko play points, suppressing the node inside another plot',()=>{
+  for(const id of [4314573690,4314573691,1296167632,4317791691]){
+    const r=site('osm/n'+id)
+    assert.ok(r.play?.length)
+    assert.ok(r.estimated)
+  }
+  assert.ok(!plots.some(r=>r.id==='osm/n13241304486'))
+  assert.equal(new Set(plots.map(p=>p.id)).size,plots.length)
+})
+
+test('mapped equipment replaces the generic tower and swing pair',()=>{
+  const mag=site('osm/w1454964436'),el=site('osm/w1537747800')
+  const count=(r:MapDetail,k:string)=>r.play?.filter(p=>p.kind===k).length
+  assert.equal(count(mag,'swing'),2)
+  assert.equal(count(mag,'sandpit'),1)
+  assert.equal(count(el,'slide'),2)
+  assert.equal(count(el,'roundabout'),1)
+  assert.ok(el.play?.some(p=>p.ref==='n13747693709'&&Math.hypot(p.x-5984,p.z+1561)<1))
+})
+
+test('play structures belong to their ground, block solid centres and leave door paths open',()=>{
+  let n=0
+  for(const r of plots){
+    assert.ok(r.play?.length,r.id)
+    for(const p of r.play){
+      n++
+      assert.ok(inArea(p.x,p.z,{type:r.kind,p:r.p}),r.id)
+      const offset=p.kind==='rope'?4.3:0
+      assert.ok(w.wall(p.x+offset*Math.cos(p.angle),p.z+offset*Math.sin(p.angle),.32),r.id+' '+p.kind)
+      for(const d of w.near(p.x,p.z).walks)if(d.to){
+        const q=nearest(p.x,p.z,d.p,d.to)
+        if(distance(q,[p.x,p.z])<5&&distance(d.p,q)>.8)assert.ok(!w.wall(...q,.32),r.id)
+      }
+    }
+  }
+  assert.ok(n>85)
+})
+test('all play views are accessible without camera displacement',()=>{
+  const views=JSON.parse(readFileSync(new URL('playViews.json',import.meta.url),'utf8'))
+  views.push(...JSON.parse(readFileSync(new URL('municipalViews.json',import.meta.url),'utf8')))
+  for(const {x,z,id} of views)assert.ok(!w.wall(x,z,.32),id)
+})
+
+test('municipal addresses resolve to one estimated plot per courtyard',()=>{
+  const april=site('gov/w164372292')
+  assert.ok(april.estimated)
+  assert.ok(april.play?.some(p=>p.kind==='bridge'))
+  assert.ok(april.p.every(([x,z])=>x>-324&&x<-306&&z>120&&z<139))
+  for(const id of [1358879549,115330952,117092403,312042833]){
+    const court=site('gov/w'+id)
+    assert.ok(court.estimated&&court.play?.length)
+    assert.ok(court.play.every(p=>!p.ref))
+  }
+  for(const id of [164372282,107799711,138150861,60908481])
+    assert.ok(!plots.some(r=>r.id==='gov/w'+id))
+})
+
+test('a wider bridge fits the plot, keeps existing surveyed units and clears neighbouring gear',()=>{
+  let count=0
+  for(const r of plots)for(const p of r.play??[]){
+    if(p.kind!=='bridge')continue
+    count++
+    assert.ok(r.play?.every(u=>!u.ref))
+    for(const dx of [-3.8,3.8])for(const dz of [-.78,.78]){
+      const c=Math.cos(p.angle),s=Math.sin(p.angle)
+      assert.ok(inArea(p.x+dx*c-dz*s,p.z+dx*s+dz*c,{type:r.kind,p:r.p}),r.id)
+    }
+    assert.ok(r.play?.some(u=>u.kind==='swing'))
+  }
+  assert.ok(count>2)
+})
+
+test('worn paths end at a nearby lane and stay open on both sides of the bend',()=>{
+  const paths=new Set<string>()
+  for(const plot of plots){
+    const path=playApproach(w,plot)
+    if(!path)continue
+    paths.add(plot.id)
+    for(const [x,z] of path)assert.ok(!w.wall(x,z,.43)&&!w.wet(x,z),plot.id)
+    const {edge,d}=w.street(...path.at(-1)!)
+    assert.ok(edge&&Math.abs(d-edge.r.w/2)<.24,plot.id)
+  }
+  assert.ok(paths.has('gov/w164372292')&&paths.has('gov/w1358879549'))
+  assert.ok(!paths.has('gov/w312042833'))
+})

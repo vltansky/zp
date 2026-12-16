@@ -1,5 +1,6 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {readings} from '../src/housingReadings.ts'
 
@@ -10,16 +11,19 @@ try{
   const page=await browser.newPage({viewport:{width:800,height:540}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,450))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
+  const url=process.argv[3]?pathToFileURL(process.argv[3]):new URL('../dist/Zaporizhzhia.html',import.meta.url)
+  await page.goto(url.href+'?qa&reference')
   await page.waitForFunction(()=>window.sim?.stats.frames>4)
   const report=await page.evaluate(ids=>{
     const {world,district,renderer}=sim
     const estimates=new Set(ids),owners=new Map(),kinds=new Map()
     let count=0,fronts=0,profiled=0
-    const scans=[]
+    const scans=[],insetOwners=new Set(),insets=[0,0,0]
     for(const [key,{i,j,buildings}] of world.cells){
-      if(!buildings.some(b=>b.type==='apartments'||b.type==='residential'||estimates.has(b.id)))continue
-      const rows=[]
+      if(!buildings.some(b=>b.type==='apartments'||b.type==='residential'||b.type==='dormitory'||estimates.has(b.id)))continue
+      // Attribute counts can balance even if a doorway and window swap
+      // places. Match the physical centres across the two populated LODs.
+      const rows=[],panes=new Set()
       district.update((i+.5)*128,(j+.5)*128,0,0)
       // Force identical page ownership. The distance-based promotion
       // logic would otherwise hide LOD changes on long buildings.
@@ -62,6 +66,30 @@ try{
           if(!aperture)continue
           let state
           for(let v=0;v<aperture.count;v+=4){
+            if(aperture.getX(v)&&aperture.getY(v)>144){
+              const dx=p.getX(v+1)-p.getX(v),dz=p.getZ(v+1)-p.getZ(v)
+              const width=Math.hypot(dx,dz),h=p.getY(v+2)-p.getY(v)
+              if(Math.abs(width-aperture.getX(v)/40)>.013||Math.abs(h-(aperture.getY(v)-144)/40)>.013)
+                throw Error('Window dimensions do not match the aperture')
+              if(uv.getX(v)>1||uv.getY(v)<.25)throw Error('Non-window atlas tile inset')
+              insets[lod]++
+              const centre=[p.getX(v)+dx/2,p.getY(v),p.getZ(v)+dz/2].map(x=>x.toFixed(3)).join(',')
+              if(lod===0){
+                if(panes.has(centre))throw Error('Duplicate opening '+[key,centre])
+                panes.add(centre)
+                // Project the pane centre back to its source wall. A shared
+                // batch has no per-building index after the geometry upload.
+                const x=p.getX(v)+dx/2+.041*dz/width,z=p.getZ(v)+dz/2-.041*dx/width
+                const owner=buildings.find(b=>b.p.some(([u,t],k)=>{
+                  const [r,s]=b.p[(k+1)%b.p.length],len=Math.hypot(r-u,s-t)
+                  const along=((x-u)*(r-u)+(z-t)*(s-t))/len
+                  return along>0&&along<len&&Math.abs((x-u)*(s-t)-(z-t)*(r-u))/len<.003
+                }))
+                if(!owner)throw Error('Window missing its wall '+[x,z])
+                insetOwners.add(owner.id)
+              }else if(!panes.delete(centre))throw Error('Unexpected opening '+[key,centre])
+              continue
+            }
             if(aperture.getX(v)||!aperture.getY(v))continue
             const first=aperture.getY(v),last=aperture.getZ(v)
             const idx=(3-Math.floor(uv.getY(v)*4))*4+Math.floor(uv.getX(v)*4)
@@ -82,15 +110,24 @@ try{
         }
         rows.push(row)
       }
+      if(panes.size)throw Error('Lost opening '+[key,...panes])
       count++
       if(rows[0].closed)scans.push({key,rows})
-      if(JSON.stringify(rows[0])!==JSON.stringify(rows[1])||Object.values(rows[2]).some(Boolean))throw Error('LOD mismatch '+JSON.stringify([key,rows]))
+      // The hand-modelled Metalurhiv shop row keeps its six glazed
+      // balconies at skyline distance. Lock the measured counts on that
+      // page too, so an unrelated generic balcony cannot slip through.
+      const far=buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:0}
+      if(JSON.stringify(rows[0])!==JSON.stringify(rows[1])||JSON.stringify(rows[2])!==JSON.stringify(far))throw Error('LOD mismatch '+JSON.stringify([key,rows]))
     }
-    return {count,profiled,fronts,owners:[...owners],kinds:[...kinds],scans,lost:renderer.getContext().isContextLost()}
+    return {count,profiled,fronts,insets,insetOwners:[...insetOwners],owners:[...owners],kinds:[...kinds],scans,lost:renderer.getContext().isContextLost()}
   },[...readings.keys()])
   await mkdir(out,{recursive:true})
   await writeFile(out+'/survey.json',JSON.stringify(report))
   const total=field=>report.scans.reduce((sum,s)=>sum+s.rows[0][field],0)
+  assert.ok(report.insets[0]>0&&report.insets[1]>0&&report.insets[2]===0)
+  assert.ok(!report.insetOwners.includes(138150860))
+  assert.ok([163557381,163557382].every(id=>report.insetOwners.includes(id)))
+  console.log({insets:report.insets,homes:report.insetOwners.length})
   console.log({cells:report.count,profiles:report.profiled,fronts:report.fronts,buildings:report.owners.length,
     closed:total('closed'),lit:total('lit'),returns:total('returns')})
   assert(!report.lost&&report.fronts>0&&total('lit')>0&&total('lit')<total('closed'))

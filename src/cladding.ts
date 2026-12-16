@@ -30,3 +30,10 @@ export function sidePlane(f:Pick<Face,'x'|'z'|'u'|'v'>,at:number,depth:number,si
   const front:Point=[wall[0]-depth*f.v,wall[1]+depth*f.u]
   return sign>0?[front,wall]:[wall,front]
 }
+
+// The top return is a solid bar. Flat uprights below it share the same
+// side plane as the enclosed type and add no material or draw call.
+export function returnRail(side:Pick<Face,'panel'>,y:number,depth:number){
+  side.panel(depth/2,y+.102,depth,.057,.013,0x444745)
+  for(let i=0;i<5;i++)side.panel((i+.5)*depth/5,y,.026,.91,.008,0x353d3d)
+}

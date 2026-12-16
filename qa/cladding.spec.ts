@@ -1,7 +1,7 @@
 import {RoomCodes} from '../src/roomCodes.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Sheets,sidePlane} from '../src/cladding.ts'
+import {Sheets,sidePlane,returnRail} from '../src/cladding.ts'
 
 test('the ribs belong only to the four sheet vertices between plain porch panels',()=>{
   const layout=new Sheets()
@@ -42,4 +42,14 @@ test('balcony lights share a continuous span without projecting a second room ov
   for(const i of [12,24,36]){
     for(let k=3;k<=9;k+=3)assert.deepEqual(bytes.slice(i,i+3),bytes.slice(i+k,i+k+3))
   }
+})
+
+test('open balcony railings turn back to both walls with upright bars and a lower tie',()=>{
+  const panels:number[][]=[]
+  const face={panel:(...p:number[])=>panels.push(p)}
+  returnRail(face as Parameters<typeof returnRail>[0],4,.89)
+  const bars=panels.filter(([,y,w,h])=>y===4&&w<.04&&h>=.89)
+  assert.equal(bars.length,5)
+  assert(bars.every(([x])=>x>0&&x<.89))
+  assert(panels.some(([,y,w,h])=>y>4&&y<4.2&&w===.89&&h<.06))
 })

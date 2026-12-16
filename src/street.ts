@@ -1,4 +1,7 @@
+import {streetFurniture} from './yardFurniture.ts'
+import {drawHumps} from './roadHumps.ts'
 import {marketWalk} from './marketWalk.ts'
+import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {busRoads} from './busNetwork.ts'
 import {avenueStreet} from './avenueStreet.ts'
@@ -13,8 +16,14 @@ import {lensMaterial} from './signalHeads.ts'
 import {lens,glow} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
-import {tramStreet} from './tramStreet.ts'
+import {outcrops} from './outcrops.ts'
+import {docks} from './docks.ts'
+import {beach} from './beach.ts'
+import {tramStreet,concreteMaps} from './tramStreet.ts'
 import {lampSite} from './trolleySupports.ts'
+import type {Stem} from './woodland.ts'
+import {thickets} from './thickets.ts'
+import {frontPlants} from './frontPlants.ts'
 import {flowerbeds} from './flowerbeds.ts'
 import {inBed} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
@@ -33,7 +42,7 @@ import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {plantings} from './aprilPlan.ts'
-import {canopy,tended,wood} from './canopy.ts'
+import {undergrowth,canopy,tended,wood} from './canopy.ts'
 import {cars,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
@@ -51,6 +60,27 @@ const groves=[
 const up=new T.Vector3(0,1,0)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
+const castStone=new T.MeshStandardMaterial({...concreteMaps,roughness:.94,normalScale:new T.Vector2(.36,.36)})
+const kerbConcrete=castStone.clone()
+kerbConcrete.vertexColors=true
+// Sample different areas of the same concrete scan along a run. Instance
+// positions keep colour and normal detail aligned across page rebuilds.
+kerbConcrete.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+    #include <uv_vertex>
+    #ifdef USE_INSTANCING
+      vec2 offset=fract(instanceMatrix[3].xz*vec2(.713,.437));
+      vMapUv=vMapUv*.67+offset;
+      vNormalMapUv=vMapUv;
+    #endif
+  `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec3 baseTint=diffuseColor.rgb;
+    #include <map_fragment>
+    diffuseColor.rgb=mix(diffuseColor.rgb,baseTint*vec3(.38,.33,.26),.32);
+  `)
+}
+
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
   const g=c.getContext('2d')!,grad=g.createRadialGradient(64,64,1,64,64,64)
@@ -140,6 +170,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
+  const stems:Stem[]=[]
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number)=>{
     if(roadway(x,z,.65))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
@@ -151,6 +182,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const spread=.79+style()*.21
     const crown=h-clearance
     const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
+    if(diameter&&!clearance&&c.woodland){
+      stems.push([x,z,h,width])
+      if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
+        ||c.water.some(hit=>hit(x+16,z)||hit(x-16,z)||hit(x,z+16)||hit(x,z-16))){
+        const light=.48+style()*.31
+        tint.multiply(new T.Color(light*.82,light,light*1.09))
+      }
+    }
     const solid=near&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
     if(solid){
@@ -210,15 +249,25 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
   }
 
+  yield* thickets(batch,w,c,lod,stems,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
+    &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
+    &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
+  frontPlants(batch,c,w,lod)
+  for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   yield
-  for(const {yaw,stones} of plan.strips){
+  for(const {yaw,stones,yard} of plan.strips){
     for(const [p,q] of stones){
       const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
       const h=w.height(...p),k=w.height(...q)
       const rot=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,Math.atan2(k-h,len),'YXZ'))
       const color=[0x837e76,0x7a766c,0x726d66,0x817d70][Math.floor(x*11+z*3)&3]
-      batch.stamp(box,metal,x,(h+k)*.5,z,len-.022,.098,.118,rot,color)
+      if(yard){
+        const mix=Math.sin(71*x+233*z),tone=1.22+.23*mix+.31*Math.cos(x+z*.7)
+        const tint=new T.Color(tone*.83,tone,tone*1.39)
+        batch.stamp(box,castStone,x,(h+k)*.5,z,Math.hypot(len,k-h)-.012,.157+mix*.018,.154,rot,tint)
+        if(near)batch.shadow(x,(h+k)*.5,z,len*1.65,.46,yaw)
+      }else batch.stamp(box,metal,x,(h+k)*.5,z,len-.022,.098,.118,rot,color)
     }
   }
   function grass(x:number,z:number,d:number,lowered=false){
@@ -230,6 +279,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // Consume the same seeded samples even where a ramp suppresses a tuft.
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
     const angle=rnd()*3.14
+    if(w.approaches.some(a=>a.paved(x,z)))return
+    if(c.areas.some(a=>a.type==='sand'&&inArea(x,z,a)))return
+    if(c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))return
     if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
   }
   if(near){
@@ -356,13 +408,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     blocks.push([x,z,.085])
   }
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
+  streetFurniture(w,c,batch,blocks,lod,castStone,roadway)
+  if(lod<2)drawHumps(w,c,batch,kerbConcrete)
   const parked:Parked[]=[]
   for(const e of c.edges){
     yield
     const {a,b,len,r,start}=e
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
-    if(r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
+    if(w.riverBridges.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
     const blockRoad=r.id===31960621||r.id===36577543
     if(isDrive(r)&&r.w>=5.5&&!r.bridge&&r.id!==163288101&&r.id!==362227739){
@@ -383,13 +437,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       const major=r.w>7,curb=r.w/2+.11
       const blocked=(x:number,z:number)=>!inside(x,z)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(x,z,o.a,o.b),[x,z])<o.r.w*.5+.55)
       const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)
-      for(const {x,z,dx,dz,angle,span,n} of kerbStones(e)){
+      for(const stone of kerbStones(e)){
+        const {x,z,n}=stone
         if(n%6===0)yield
         if(blocked(x,z)||tramAt(c,x,z))continue
-        const y0=w.height(x-dx/2,z-dz/2),y1=w.height(x+dx/2,z+dz/2)
-        const rotation=new T.Quaternion().setFromEuler(new T.Euler(0,angle,Math.atan2(y1-y0,span),'YXZ'))
         const aged=blockRoad&&Math.hypot(x,z+156)<155
-        batch.stamp(box,metal,x,(y0+y1)/2,z,Math.hypot(span,y1-y0)-.005,cut(x,z)?.044:aged?.16:.23,.19,rotation,aged?(n%5?0x777267:0x625f55):n%5===0?0x898177:0xa59e93)
+        drawKerb(batch,kerbConcrete,w.height,stone,near,aged,cut)
       }
       // Keep the original centreline spacing for planting and parking. Their
       // seeded positions must not change when a bend gains or loses a stone.
@@ -451,25 +504,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
             batch.block(p.x,p.y+.43,p.z,.11,1,.11,0x536377,ang)
           }
           if(isDrive(r))bar(0,.01,.025,0xede8d7,.12)
-          if(r.name?.includes('Преображенського')&&isDrive(r)){
-            // The stacked road and railway ways need a common visual envelope.
-            const m=pos(0,j)
-            batch.block(m.x,m.y+6.73,m.z,.49,.63,r.w+3.13,0xb0ad9d,ang)
-            bar(0,7.09,.31,0x716e66,r.w+2.6)
-            for(const sign of [-1,1]){
-              const o=sign*(r.w*.5+.82),p=pos(o,j)
-              if(j%2===0){
-                batch.block(p.x,p.y+3.15,p.z,.57,7.09,.46,0xa8a49b,ang)
-                batch.rod(p.x,p.y+4.76,p.z,p.x+dz*sign*1.53,p.y+6.7,p.z-dx*sign*1.53,.3,0x99968d)
-              }
-              if(j%6===0&&p.y-w.height(p.x,p.z)>2){
-                const floor=w.height(p.x,p.z)-1
-                batch.block(p.x,(p.y+floor)/2,p.z,1.25,p.y-floor,1.18,0x9a907e,ang)
-              }
-              bar(sign*(r.w*.5+.32),.025,.17,0x969089,.61)
-              bar(o,6.53,.6,0x918e83,.55)
-            }
-          }
         }
         if(r.type==='rail')for(const o of [-.76,.76])bar(o,.085,.12,0x665950,.093)
         if(r.type==='tram'&&r.tramPower==='contact_line')bar(0,6.2,.022,0x34332e)
@@ -494,5 +528,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
   yield
+  docks(w,c,batch,lod,lamps)
+  if(c.rocks)outcrops(w,c,batch,lod)
+  beach(w,c,batch,lod)
   return batch.finish(near)
 }

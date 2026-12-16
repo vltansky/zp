@@ -16,6 +16,8 @@ const platforms=new Map<string,Platform>([
   ['stop/13432089245',{bays:2,style:'lemon'}]
 ])
 export const platform=(id:string)=>platforms.get(id)
+// Only the river-facing platform is visible in the 2014 photo sequence.
+export const latticeStop=(id:string)=>id==='stop/1747386719'
 export const bayWidth=4.32
 export function supports(r:MapDetail){
   const bays=platform(r.id)?.bays
@@ -40,6 +42,7 @@ export const passages=[
 // The register gives floor area for the entire stop complex. Limit
 // cantilevers to 1.2 m and keep the seats and post anchors unchanged.
 export function shelterSize(r:MapDetail){
+  if(latticeStop(r.id))return {length:5.14,depth:2.23}
   if(r.kind!=='shelter'||!r.area)return {length:4.42,depth:1.91}
   const length=Math.min(6.24,Math.max(4.18,Math.sqrt(2.35*r.area)))
   return {length,depth:Math.max(1.77,Math.min(2.47,r.area/length))}

@@ -1,3 +1,5 @@
+import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
+import {palaceDoor,palaceId,palaceGrade} from './palacePlan.ts'
 import {indexAlleyEnds} from './alleyPlan.ts'
 import {rows} from './passageRows.ts'
 import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
@@ -8,19 +10,23 @@ import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs} from './lampField.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
 import {planSupports} from './trolleySupports.ts'
-import type {TreeRow} from './treeSurvey.ts'
+import {gardenRails} from './frontGardens.ts'
+import type {GardenPatch,LowCover,TreeRow} from './treeSurvey.ts'
 import {councilGround,planterBlocked} from './civicPlan.ts'
 import {casterMargin} from './groundShade.ts'
+import {talus,type Boulder} from './talus.ts'
+import {riverGrade} from './riverGrade.ts'
 import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
+import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
-import {passages,platform} from './platforms.ts'
+import {passages,platform,latticeStop} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
-import {detailBlocked,spans,type MapDetail} from './mapDetail.ts'
+import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
 import {grounds} from './footballPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
@@ -63,15 +69,18 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
+  riverBridges=new Map<number,RiverBridge>()
+  private waterWalks=new Set<Road>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
   city:City
   signals?:SignalNetwork
   doors:DoorPlan
+  walkPlans:DoorPlan
   readonly steel?:CourtArch
   approaches:ReturnType<typeof entrances>
   constructor(city:City) {
@@ -82,6 +91,9 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     city={...city,buildings:resolvedOutlines(city.buildings),roads:courtRoads(city)}
     this.city=city
+    // Entrances and all later consumers need the same bank elevation as the terrain mesh.
+    const banks=bridgeApproaches(city.roads,this.originalHeight)
+    this.height=city.river?riverGrade(city.river,banks):banks
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)
@@ -92,6 +104,14 @@ export class World {
       for(let i=Math.floor((l-margin)/size);i<=(r+margin)/size;i++)
         for(let j=Math.floor((t-margin)/size);j<=(b+margin)/size;j++)fn(this.at(i,j))
     }
+    // Keep collision data on both sides of seams after the render owner
+    // streams out. The deck mesh itself has a single midpoint owner.
+    for(const d of city.shore?.piers??[]){
+      const [l,t,r,b]=bounds(d.p),owner=this.near((l+r)/2,(t+b)/2)
+      ;(owner.decks??=[]).push(d)
+      visit(d.p,c=>(c.piers??=[]).push(d))
+    }
+    for(const site of city.shore?.furniture??[])visit([site.p,...site.tiles??[]],c=>(c.beach??=[]).push(site),4)
     const indexDetail=(d:MapDetail)=>{
       const [l,t,r,b]=bounds(d.p)
       this.near((l+r)/2,(t+b)/2).details.push(d)
@@ -105,7 +125,7 @@ export class World {
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
-      if(['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
+      if(d.play||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
@@ -126,7 +146,12 @@ export class World {
     }
     // Preserve OSM identity separately. Decode estimated crowns only when
     // their owning page streams, not during initial city deserialization.
+    // A soil patch reaches up to 2.4 m beyond its centre. Include the
+    // texture gutter as well. Plants themselves use one midpoint owner.
+    for(const p of city.trees?.gardens??[])visit([[p[0],p[1]]],c=>(c.gardens??=[]).push(p),4)
+    for(const p of city.trees?.low??[])(this.near(p[0],p[1]).low??=[]).push(p)
     for(const [i,j,encoded] of city.trees?.pages??[])this.at(i,j).crowns=encoded
+    for(const [i,j,encoded] of city.trees?.woodland??[])this.at(i,j).woodland=encoded
     // A row may cross several cells. Index the line with a gutter, then
     // each page owns only the inferred stems inside its half-open bounds.
     for(const row of city.trees?.rows??[])visit(row.p,c=>(c.treeRows??=[]).push(row),5)
@@ -135,13 +160,24 @@ export class World {
     const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[]
     for(const r of city.roads) {
       const last=r.p[r.p.length-1]
-      if(r.bridge)this.bridges.set(r,[this.height(...r.p[0]),this.height(...last)])
+      // Bridge grades were surveyed on the original approaches. Dropping a
+      // single anchor to water level changes the entire span over the channel.
+      if(r.bridge)this.bridges.set(r,[this.originalHeight(...r.p[0]),this.originalHeight(...last)])
       let sum=0
       const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
       const touched=new Set<Cell>()
       for(let i=1;i<r.p.length;i++){
         const a=r.p[i-1],b=r.p[i],len=distance(a,b)
         if(len<.01)continue
+        // Water is indexed before roads. Mark pedestrian spans once, so
+        // the approach ramp engages on land without capturing underpasses.
+        if(r.bridge&&!isDrive(r)&&!isRail(r)&&!this.waterWalks.has(r)){
+          const n=Math.ceil(len/3)
+          for(let k=0;k<n;k++){
+            const t=(k+.5)/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
+            if(this.near(x,z).water.some(hit=>hit(x,z))){this.waterWalks.add(r);break}
+          }
+        }
         const edge={a,b,r,start:sum,len,total}
         if(r.trolley||r.w>=5.5&&isDrive(r))lit.push(edge)
         if(r.trolley)wired.push(edge)
@@ -150,6 +186,7 @@ export class World {
       }
       touched.forEach(c=>c.roads.push(r))
     }
+    this.riverBridges=indexBridges(this.bridges)
     connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
     // gutter, and a single crossing can affect both sides of a tile boundary.
@@ -172,23 +209,48 @@ export class World {
     const stops=city.items.filter(n=>n.type==='bus_stop')
     for(const node of stops){
       const stop=planStop(this,node,stops)
-      if(stop)indexDetail(stop)
+      if(!stop)continue
+      indexDetail(stop)
+      if(latticeStop(stop.id)){
+        // Approximate the photographed rear fence but leave the mapped
+        // path (way 1351216792) open where it crosses the line.
+        const at=frame(stop)
+        for(const [start,end] of [[-18,4],[8,21]])
+          indexDetail({id:'lastivka/'+start,kind:'fence',fenceType:'corrugated',height:1.78,p:[at(start,-8),at(end,-8)]})
+      }
     }
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
     for(const car of parkingCandidates(this))visit([[car.x,car.z]],c=>c.parked.push(car),5)
     indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d)
     // Shop spans and parked car collisions must already be known. A drawn
     // approach belongs to every page it crosses, even without its building.
-    this.doors=planDoors(this)
-    for(const doors of this.doors.values())for(const d of doors){
+    const {plans,walkPlans}=planDoors(this)
+    this.doors=plans
+    this.walkPlans=walkPlans
+    for(const doors of walkPlans.values())for(const d of doors){
       if(d.to)visit([d.p,d.to],cell=>cell.walks.push(d))
     }
+    // Plot the short rails after all entrance routes are fixed. Only
+    // their final segments belong in the spatial collision index.
+    gardenRails(this,indexDetail)
     // Mapped and inferred entrances both take priority over end-wall finishes.
     indexAlleyEnds(this)
     // Pole positions depend on finished entry walks and parked cars.
     planSupports(this,wired)
     linkTrams(this,tracks)
     indexBulbs(this,lit)
+    // Sample after all paths and buildings are indexed. Nearby tiles keep
+    // collision proxies when the owner of the visible boulder streams out.
+    const blocks:Boulder[]=[]
+    for(const [i,j,mask] of city.river?.stone??[]){
+      const cell=this.at(i,j)
+      cell.stone=typeof mask==='number'?new Uint8Array(1089).fill(mask):Uint8Array.from(atob(mask),c=>c.charCodeAt(0))
+      talus(this,cell,random(key(i,j)),stone=>{
+        ;(cell.rocks??=[]).push(stone)
+        if(stone.height>.44)blocks.push(stone)
+      })
+    }
+    for(const s of blocks)visit([[s.x,s.z]],cell=>(cell.boulders??=[]).push(s),s.r+2)
     // Additional posts must respect completed walks, parking and stop shelters.
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)
   }
@@ -199,11 +261,19 @@ export class World {
     return c
   }
   near(x:number,z:number){return this.at(Math.floor(x/size),Math.floor(z/size))}
-  height=(x:number,z:number)=>{
+  readonly height:(x:number,z:number)=>number
+  private originalHeight=(x:number,z:number)=>{
     const {x:x0,z:z0,step,nx,nz,h}=this.city.terrain
     const u=clamp((x-x0)/step,0,nx-1.00001),v=clamp((z-z0)/step,0,nz-1.00001)
     const i=u|0,j=v|0,k=i+j*nx,fx=u-i,fz=v-j
     return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
+  }
+  crossingAt(x:number,z:number){
+    if(x> -1450)return
+    for(const e of this.near(x,z).edges)if(e.r.bridge){
+      const run=this.riverBridges.get(e.r.id)
+      if(run)return run
+    }
   }
   deck(e:Edge,t:number){
     const [a,b]=this.bridges.get(e.r)!
@@ -212,6 +282,7 @@ export class World {
   ground=(x:number,z:number,previous?:number)=>{
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
+    y=palaceGrade(x,z,this.height,y)
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
@@ -219,8 +290,11 @@ export class World {
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.
     if(x>2730&&x<3190&&z>1640&&z<2020)y=damGround(x,z,y,previous)
+    const crossing=this.crossingAt(x,z)
+    const floor=crossing?.floor(x,z)
+    if(floor!==undefined)return Math.max(y,floor)
     const base=y
-    for(const e of this.near(x,z).edges)if(e.r.bridge&&e.r.name!==damName&&isDrive(e.r)&&e.len>0){
+    for(const e of this.near(x,z).edges)if(e.r.bridge&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&(isDrive(e.r)||this.waterWalks.has(e.r))&&e.len>0){
       const dx=x-e.a[0],dz=z-e.a[1],u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
       const along=dx*u+dz*v,side=Math.abs(dx*v-dz*u)
       const outside=Math.max(0,-along,along-e.len,side-e.r.w/2-1.65)
@@ -229,7 +303,16 @@ export class World {
       const deck=this.deck(e,clamp(along/e.len,0,1))+.15
       y=Math.max(y,base+(deck-base)*weight)
     }
+    const pier=this.pierAt(x,z)
+    if(pier)return pierY(pier,y)
+    if(x>-825&&x< -816&&z>1381&&z<1389&&inside(x,z,landingApron)){
+      const landing=this.near(x,z).piers?.find(d=>d.id===landingID)
+      if(landing)return Math.max(y,apronHeight(x,z))
+    }
     return y
+  }
+  pierAt(x:number,z:number){
+    return this.near(x,z).piers?.find(d=>inside(x,z,d.p))
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d=Infinity,q:Point=[x,z]
@@ -240,9 +323,30 @@ export class World {
     }
     return {edge:best,d,q}
   }
+  pierStep(x:number,z:number){
+    const c=this.near(x,z)
+    if(!c.piers)return false
+    if(this.pierAt(x,z))return true
+    // Some surveyed ends touch land at only one corner. Permit the
+    // pedestrian's foot to span a gap of at most 16 cm, and only when
+    // there is actual land directly opposite the nearest deck edge.
+    for(const d of c.piers){
+      if(d.id===landingID)continue
+      for(let i=0;i<d.p.length;i++){
+        const [u,v]=nearest(x,z,d.p[i],d.p[(i+1)%d.p.length])
+        const dx=x-u,dz=z-v,r=Math.hypot(dx,dz)
+        if(r>.16||r<1e-9)continue
+        const a=u+dx*.16/r,b=v+dz*.16/r
+        if(!c.water.some(hit=>hit(a,b)))return true
+      }
+    }
+    return false
+  }
   wet(x:number,z:number) {
     const c=this.near(x,z)
-    return c.water.some(hit=>hit(x,z))&&!c.edges.some(e=>e.r.bridge&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
+    if(!c.water.some(hit=>hit(x,z)))return false
+    if(this.crossingAt(x,z)?.floor(x,z)!==undefined)return false
+    return !c.edges.some(e=>e.r.bridge&&!this.riverBridges.has(e.r.id)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
   }
   wall(x:number,z:number,radius:number,cameraY?:number) {
     const [l,t,r,b]=this.city.bounds
@@ -250,9 +354,29 @@ export class World {
     if(planterBlocked(x,z,radius))return true
     for(const a of this.approaches)if(a.blocked(x,z,radius))return true
     const cell=this.near(x,z)
+    if(cell.boulders?.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r*.76+radius)**2&&
+      (cameraY??s.y)<s.y+s.height+.1))return true
+    if(cell.beach?.some(s=>beachObstacle(s,x,z,radius)))return true
+    const landing=cell.piers?.find(d=>d.id===landingID)
+    if(landing){
+      if(distance([x,z],marker)<1.29+radius||edgeLamps.some(p=>distance([x,z],p)<.12+radius)||
+        moorings.some(p=>distance([x,z],p)<.24+radius))return true
+      const points=landing.p
+      for(let i=0;i<points.length;i++){
+        const a=points[i],b=points[(i+1)%points.length]
+        if(!landingGap(a,b)&&distance([x,z],nearest(x,z,a,b))<.29+radius)return true
+      }
+    }
+    // Supports share the approach halo. Collision must outlive its
+    // visible facade and stay identical on both sides of a tile seam.
+    for(const d of cell.walks){
+      if(d.posts?.some(p=>Math.hypot(x-p[0],z-p[1])<radius+.052))return true
+      if(d.rails?.some(([a,b])=>distance([x,z],nearest(x,z,a,b))<radius+.029))return true
+    }
     for(const car of cell.parked)if(carBlocked(car,x,z,radius))return true
     for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
     for(const w of cell.walls){
+      if(w.id===palaceId&&palaceDoor(x,z,radius))return true
       const arch=courtArches.get(w)
       if(arch){
         if(arch.style==='cafe'&&cafeBlocked(arch,x,z,radius))return true

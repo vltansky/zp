@@ -53,7 +53,7 @@ try{
     const start=await page.evaluate(c=>{
       const {sky,jump,city,stats}=sim
       document.body.classList.add('clean')
-      sky.quality=1;sky.hour=c.hour??14;sky.set()
+      sky.weather=c.weather??'Clear';sky.quality=c.quality??1;sky.hour=c.hour??14;sky.set()
       jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
       return stats.frames
     },c)

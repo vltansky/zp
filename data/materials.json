@@ -175,5 +175,58 @@
         "sha256": "460dd08d240f4a1f02982415048c3c5c200f385db212da18dc7e2df68bf4d0be"
       }
     ]
+  },
+  {
+    "name": "Sand 01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "url": "https://polyhaven.com/a/sand_01",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sand_01/sand_01_diff_1k.jpg",
+        "md5": "c914c8edb419f040e04224081a3f79a5",
+        "target": "assets/sand_01.webp",
+        "size": 1024,
+        "quality": 84,
+        "sha256": "b1b46eb32e73b975fa3b89b3d60916d0a913b73acd8fe85e4df3f7ca7ee8a3fc"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sand_01/sand_01_nor_gl_1k.jpg",
+        "md5": "369b82aa417c77ec85c4c07c4c7b60a0",
+        "target": "assets/sand_01_n.webp",
+        "size": 512,
+        "quality": 86,
+        "sha256": "aed71291a0bad0ce657e6972365a2256d2fec36fe7f76d2797c48a94e305283f"
+      }
+    ]
+  },
+  {
+    "name": "Rock Face 03",
+    "authors": {
+      "Dario Barresi": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "url": "https://polyhaven.com/a/rock_face_03",
+    "license": "CC0-1.0",
+    "maps": [
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
+        "md5": "e4c34abb1aad5befe12754fad507147a",
+        "target": "assets/rock_face.webp",
+        "size": 1024,
+        "quality": 84,
+        "sha256": "389e5cd5d1a0f7b9ea3158ef089ccbcffd6ad028e3e7daf174606bf6a6bf7cd6"
+      },
+      {
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_nor_gl_1k.jpg",
+        "md5": "cbd30858439ece391480c5e67e09de89",
+        "target": "assets/rock_face_n.webp",
+        "size": 512,
+        "quality": 86,
+        "sha256": "b4536d15d2003b92e16a25ba484156af8d8a8f0d41f0c5e73417f2bdb86a3a03"
+      }
+    ]
   }
 ]

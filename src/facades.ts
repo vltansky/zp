@@ -7,7 +7,7 @@ import {stairs,riser,tread} from './entrances.ts'
 import type {Point} from './types.ts'
 import {Face, type Batches, type Vertex} from './masonry.ts'
 
-function steps(f:Face,id:number,floor:number,c:number) {
+export function steps(f:Face,id:number,floor:number,c:number) {
   const {width:w,landing:d,count:n,center,rise}=stairs.get(id)!
   const x=center*f.length,y=floor+rise
   for(let j=0;j<n;j++){

@@ -1,0 +1,96 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {Player} from '../src/motion.ts'
+import {World} from '../src/geography.ts'
+import type {City,Point} from '../src/types.ts'
+
+const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const w=new World(city)
+
+test('the river stays level at both banks, including under the floating arm',()=>{
+  for(const [x,z,y] of [[-3400,-1284,14.5],[-3412,-1284,14.5],[-2256,544,14.5],
+    [-2024,-3248,48.5],[-2016,-3224,48.5]]){
+    assert.ok(w.wet(x,z))
+    assert.equal(w.height(x,z),y,`river at ${x},${z}`)
+  }
+  assert.ok(Math.abs(w.ground(-2024,-3248)-48.81)<.001)
+})
+
+test('the deck entrance, bridge anchors, courtyard and high ground survive shoreline grading',()=>{
+  assert.ok(Math.abs(w.ground(-822.54,1386.37)-16.72)<.2)
+  const original=new World({...city,river:undefined} as City)
+  const dry:Point[]=[[2.95,-149.88],[-2621,-815.65],[3227,2024],[1204,416],[0,0]]
+  for(const p of dry)assert.equal(w.height(...p),original.height(...p))
+  for(const [r,ends] of w.bridges)assert.deepEqual(ends,original.bridges.get(r),r.name??String(r.id))
+})
+
+test('players and trees see the rendered terrain triangle on either side of a streaming seam',()=>{
+  for(const x of [-3391.97,-3392,-3392.03]){
+    const z=-1262.45,u=Math.floor(x/4)*4,v=Math.floor(z/4)*4
+    const a=(x-u)/4,b=(z-v)/4
+    const l=w.height(u+4,v),r=w.height(u,v+4)
+    const expected=a+b<=1?w.height(u,v)*(1-a-b)+a*l+b*r:w.height(u+4,v+4)*(a+b-1)+(1-b)*l+(1-a)*r
+    assert.ok(Math.abs(w.height(x,z)-expected)<.001)
+  }
+})
+
+test('the Lazni wall rises behind a walkable beach and preserves the waterline',()=>{
+  const face=w.height(-3392,-1264)-w.height(-3396,-1276)
+  assert.ok(face>7,`only ${face} m of relief at Lazni`)
+  assert.ok(w.height(-3373,-1280)<15.35)
+  assert.equal(w.height(-3400,-1284),14.5)
+})
+
+test('flat water reaches the abutments without a step at the Central Beach entrance',()=>{
+  for(const [x,z,level] of [[-832,1384,14.5],[-296,6256,14.5],[-2100,-2436,48.5]]){
+    assert.equal(w.height(x,z),level)
+  }
+  let previous=w.ground(-817.26,1381.87)
+  for(let i=1;i<=90;i++){
+    const h=w.ground(-817.26-5.75*i/90,1381.87+5.13*i/90)
+    assert.ok(Math.abs(previous-h)<.19)
+    previous=h
+  }
+})
+
+test('rocks keep their own collision footprint across the tile boundary',()=>{
+  let cross=0
+  for(const c of w.cells.values())for(const stone of c.rocks??[]){
+    const {x,z,r,height}=stone
+    if(height<=.44)continue
+    assert.ok(w.wall(x,z,.32))
+    assert.ok(!w.wet(x,z))
+    const other=w.near(x+r*.7,z)
+    if(c!==other){
+      assert.ok(other.boulders?.includes(stone))
+      cross++
+    }
+  }
+  assert.ok(cross>0)
+})
+
+test('foot and track bridges carry the walker above water on the rendered deck',()=>{
+  for(const [x,z,min] of [[-286.4,6267,23],[-2050,-2300,51],[-3568.54,-1392.08,39]]){
+    assert.ok(!w.wet(x,z))
+    assert.ok(w.ground(x,z)>=min,`walkway missing at ${x},${z}`)
+  }
+})
+
+test('the full approach stays above the terrain across its width',()=>{
+  for(let row=1;row<20;row++)for(let col=1;col<20;col++){
+    const x=-824.19+3.39*col/20+3.88*row/20,z=1384.6+3.79*col/20-3.46*row/20
+    assert.ok(w.ground(x,z)>w.height(x,z)+.003,`exposed terrain at ${x},${z}`)
+  }
+})
+
+test('a person can step across a shore survey gap but cannot walk along the open edge',()=>{
+  const player=new Player(w)
+  for(const [x,z] of [[-501.45,-2420],[849.5,2245.81],[4342.567,6629.433],[4310.5,5222.07]]){
+    assert.ok(w.wet(x,z)&&!w.pierAt(x,z))
+    assert.ok(player.free(x,z,false),`gap at ${x}, ${z}`)
+    assert.ok(!player.free(x,z,true))
+  }
+  assert.ok(!player.free(-864,1439,false))
+})

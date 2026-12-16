@@ -134,6 +134,13 @@ export function weathering(){
       r=157+grit*54;green=r+6;b=r+16
       alpha=limeDeposit(x,y%256,grit)
     }
+    // Feather the atlas inside each mark. Opaque edge texels would stamp
+    // a rectangular seam above every entrance and bleed across mip levels.
+    if(row<3){
+      const v=y%256
+      const edge=Math.min(1,Math.min(x,1023-x)/(70+zone*42),Math.min(v,255-v)/(21+rain*13))
+      alpha*=edge*edge*(3-2*edge)
+    }
     pix.data.set([r,green,b,255*alpha*(.65+.4*grit)],i)
   }
   g.putImageData(pix,0,0)

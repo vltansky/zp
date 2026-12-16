@@ -1,3 +1,4 @@
+import {playStructure} from './playStructures.ts'
 import {BoxGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {inArea} from './geography.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -197,6 +198,12 @@ export function drawPlay(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
   if(record.kind==='stadium')return
   if(record.kind==='playground'){
     if(lod===2)return
+    if(record.play){
+      const style=record.id==='osm/n4317791691'?0:record.id==='mtm/170'?2:
+        record.id.split('').reduce((n,s)=>(n*31+s.charCodeAt(0))>>>0,0)%4
+      for(const p of record.play)playStructure(batch,height,detailFrame(batch,[p.x,p.z],p.angle,height),p,lod,style)
+      return
+    }
     const plot=footprint(record.p,1.55,11)
     if(!plot||plot.length<4.25)return
     const offset=plot.length>8?plot.length*.21:0

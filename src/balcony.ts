@@ -1,4 +1,4 @@
-import {sheet,sidePlane} from './cladding.ts'
+import {sheet,sidePlane,returnRail} from './cladding.ts'
 import {Face,hash} from './masonry.ts'
 import {pick} from './fittings.ts'
 
@@ -60,7 +60,11 @@ export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:numb
     f.box(x,y+.887,width,.053,depth,.062,0x393d39)
     f.panel(x,y+.102,width,.057,depth,0x444745)
     for(let i=0;i<=16;i++)f.panel(x-half+.02+(width-.04)*i/16,y,.026,.91,depth-.022,0x353d3d)
-    for(const s of [-1,1])f.box(x+s*(half-.022),y+.887,.046,.053,depth,depth,0x393d39)
+    for(const s of [-1,1]){
+      const u=x+s*(half-.022)
+      f.box(u,y+.887,.046,.053,depth,depth,0x393d39)
+      returnRail(new Face(...sidePlane(f,u,depth,s),f.batches),y,depth)
+    }
     return
   }
 

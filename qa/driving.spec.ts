@@ -4,7 +4,7 @@ import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
 
 function track(){
-  const p=new Player({street:()=>({edge:{r:{w:10}},d:0}),ground:()=>0,wall:()=>false,wet:()=>false} as unknown as World)
+  const p=new Player({crossingAt:()=>undefined,street:()=>({edge:{r:{w:10}},d:0}),ground:()=>0,wall:()=>false,wet:()=>false} as unknown as World)
   p.drive=true
   p.speed=16
   return p

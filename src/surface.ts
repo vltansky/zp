@@ -1,3 +1,6 @@
+import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
+import {beachTint,beachRelief} from './beachShader.ts'
+import {riverWater,riverLight,blendRiver} from './riverWater.ts'
 import {groundGrid,paint} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
@@ -10,7 +13,7 @@ import {roadShader,roadNormals,scanSampling} from './roadShader.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
-import {World} from './geography.ts'
+import {World,size} from './geography.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_diffuse.png'
 import normal from '../assets/asphalt_normal.png'
@@ -27,7 +30,8 @@ export function texture(path:string,srgb=true){
   if(srgb)map.colorSpace=T.SRGBColorSpace
   return map
 }
-const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),texture(waves,false),texture(pavers),aerial]
+export const waterWaves=texture(waves,false)
+const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),waterWaves,texture(pavers),aerial]
 export const damp={value:0},time={value:0}
 function unpack(data:GroundData){
   const geo=new T.BufferGeometry()
@@ -41,6 +45,8 @@ function unpack(data:GroundData){
 const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
+  const rock=!!cell.stone
+  if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   const canvas=document.createElement('canvas')
   if(data){
     // Grass reads the original mask in canvas coordinates, including its border.
@@ -75,21 +81,25 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
       if(abs(local.x)<${d.portal!.length/2-.06} && abs(local.y)<${d.portal!.depth/2-.135}) discard;
     }`
   }).join('\n')
-  m.customProgramCacheKey=()=>`ground-${+near}-${Number(!!wear)}-${+festival}-${cuts}`
+  const beach=cell.areas.some(a=>a.type==='sand')
+  const river=cell.water.length>0,bank=lod===0&&river
+  m.customProgramCacheKey=()=>`ground-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cuts}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     if(wear)shader.uniforms.streetWear={value:wear}
-    if(near||wear){
+    if(near||wear||beach||rock){
       shader.uniforms.scans={value:localColor.map}
       shader.uniforms.normals={value:localNormal.map}
     }
     names.forEach((name,i)=>shader.uniforms[name]={value:diffuse[i]})
     shader.uniforms.damp=damp;shader.uniforms.clockSec=time
     shader.uniforms.nightPower=nightPower
-    shader.vertexShader='attribute float pool;\n'+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; lightingPool = pool;')
-    shader.fragmentShader=vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
-${wear?scanSampling:near?'uniform highp sampler2DArray scans, normals;':''}
+    const rockVarying=rock?'varying float stoneCover;\n':''
+    shader.vertexShader=(rock?'attribute float mineral;\n'+rockVarying:'')+'attribute float pool;\n'+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; lightingPool = pool;'+(rock?'stoneCover = mineral;':''))
+    shader.fragmentShader=rockVarying+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+${wear||beach?scanSampling:near||rock?'uniform highp sampler2DArray scans, normals;':''}
 uniform float damp;
+${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
 uniform float nightPower;
 `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -201,7 +211,24 @@ uniform float nightPower;
  ${festival?festivalPaving:''}
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
+ ${bank?`
+ // Sample the same banks as the collision mask. Restrict the silt band to
+ // unpaved land so hard quays and paths retain their surveyed boundaries.
+ vec2 stepUV=vec2(1./${size+2}.);
+ vec2 shoreX=vec2(stepUV.x,0.);
+ vec2 shoreY=shoreX.yx;
+ vec4 shore=vec4(
+   bankMask(texture2D(map,vMapUv+shoreX).rgb),bankMask(texture2D(map,vMapUv-shoreX).rgb),
+   bankMask(texture2D(map,vMapUv+shoreY).rgb),bankMask(texture2D(map,vMapUv-shoreY).rgb));
+ float wash=smoothstep(.28,.83,max(max(shore.x,shore.y),max(shore.z,shore.w)))*(1.-smoothstep(.05,.35,max(m.g,m.b)));
+ float grains=texture2D(soil,st*.54).r;
+ float bank=wash*smoothstep(.018,.21,grains*.64+noiseVal.r);
+ surf=mix(surf,vec3(.139,.111,.082)*(.48+grains*3.2+noiseVal.g*1.6),bank);
+ `:''}
+ ${rock?bedrockColor:''}
+ ${beach?beachTint:''}
  diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),mix(vec3(.026,.115,.147),vec3(.021,.045,.041),boulevard),water);
+ ${rock?stoneWash:''}
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
  float exposure=mix(groundMask.a,1.,water);
@@ -212,14 +239,15 @@ uniform float nightPower;
  reflectedLight.indirectDiffuse*=exposure;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- float film=damp*smoothstep(.35,.9,m.g)*(1.-marking)*(1.-water);
+ float film=damp*${beach?'(1.-beachWeight)*':''}smoothstep(.35,.9,m.g)*(1.-marking)*(1.-water);
  roughnessFactor=mix(.91-damp*.57-film*.16,.12,water);`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
- gl_FragColor.a=1.-film;`)
+ // Values above 1 only survive on the HDR path. Rain keeps [0,1].
+ gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,st/6.-clockSec*.014).rg)-1.;
+ vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,vec2(dot(st,vec2(.094,.114)),dot(st,vec2(-.114,.094)))-clockSec*.014).rg)-1.;
  vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
  ${near?`
  vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;
@@ -227,10 +255,21 @@ uniform float nightPower;
  grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
  `:''}
  ${wear?roadNormals+lawnRelief:''}
+ ${beach?beachRelief:''}
  // Shallow films smooth asphalt grain at grazing angles. Keep the
  // reflected sky and point lights broken by the existing rain ripples.
- vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),ripple*.48,water);
- normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));`)
+ vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),ripple*.29,water);
+ normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
+ ${rock?bedrockNormal:''}`)
+    if(river){
+      shader.uniforms.riverLight=riverLight
+      shader.fragmentShader='uniform vec4 riverLight;\n'+riverWater+shader.fragmentShader
+        .replace('#include <tonemapping_fragment>',blendRiver)
+        .replace('#include <fog_fragment>',`
+          vec3 clearWater=gl_FragColor.rgb;
+          #include <fog_fragment>
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,overlap);`)
+    }
     porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true

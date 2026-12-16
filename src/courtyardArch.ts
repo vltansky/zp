@@ -33,7 +33,7 @@ function soffit(f:Face,x:number,y:number,r:number,d:number,length:number,lod:Lod
     const depth=-d-length*t
     f.box(x,y-.19,.67,.092,depth,.35,bronze,true)
     f.lightStrip(x,y-.18,.55,.065,depth+.004,0xffda94)
-    f.batches.plain.porches.push(fixture(f,x,y-.22,depth,'hood'))
+    f.batches.plain.porches.push(fixture(f,x,y-.22,depth,'hood','passage'))
   }
 }
 
@@ -196,7 +196,7 @@ export function passage(f:Face,plan:CourtArch,m:Mouth,top:number,lod:Lod,grade:E
       const d=-len*i/4
       f.box(x,low-.17,.53,.13,d,.29,bronze,true)
       f.lightStrip(x,low-.161,.45,.09,d+.004,0xffd89e)
-      f.batches.plain.porches.push(fixture(f,x,low-.2,d,'hood'))
+      f.batches.plain.porches.push(fixture(f,x,low-.2,d,'hood','passage'))
     }
   }
 }

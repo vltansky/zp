@@ -31,8 +31,6 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   if(!edge||edge.r.bridge||d>edge.r.w/2+20)return
   const [x,z]=node.p
   const dx=(edge.b[0]-edge.a[0])/edge.len,dz=(edge.b[1]-edge.a[1])/edge.len
-  const side=(z-q[1])*dx-(x-q[0])*dz>0?1:-1
-  const angle=Math.atan2(-side*dz,-side*dx)
   // Use a named companion or a reviewed local reconstruction only if
   // equipment is unknown. An explicit no always wins.
   const paired=!!node.name&&stops.some(n=>n!==node&&n.name===node.name&&n.stop?.shelter&&distance(n.p,node.p)<165)
@@ -40,13 +38,29 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   const stop={...node.stop,shelter,bench:node.stop?.bench??shelter}
   const setback=stop.shelter?2.28:stop.bench?1.68:1.12
   const offset=Math.max(0,edge.r.w/2+setback-d)
+  // Some OSM platforms are vertices of a wide one-way road. Rounding
+  // leaves centimetres of noise, which cannot determine the boarding side.
+  // prepare.py normalises reversed ways. In south-positive Z, right is +1.
+  const onAxis=edge.r.oneway&&d<.05&&offset>6&&node.stop?.shelter
+  const side=onAxis||(z-q[1])*dx-(x-q[0])*dz>0?1:-1
+  const angle=Math.atan2(-side*dz,-side*dx)
   // Prefer the surveyed location. A short search along the verge handles
   // platforms inside an estimated road width without changing the mapped side.
-  for(const shift of [0,1.8,-1.8,3.6,-3.6]){
+  // For an axial marker only the along-kerb shift is an adjustment.
+  // Crossing the half-width of the carriageway is mandatory.
+  const shifts=onAxis?[0,1.8,-1.8,3.6,-3.6,5.4,-5.4]:[0,1.8,-1.8,3.6,-3.6]
+  for(const shift of shifts){
     const p:Point=[x-side*dz*offset+shift*dx,z+side*dx*offset+shift*dz]
-    if(distance(p,node.p)>6)continue
+    if(!onAxis&&distance(p,node.p)>6)continue
     const detail:MapDetail={kind:'bus_stop',id:'stop/'+node.node,p:[p],angle,name:node.name,surface:stop.surface,stop}
-    if(usable(w,detail))return detail
+    if(!usable(w,detail))continue
+    // The longer search may put the roof beside a kiosk. Keep a gap
+    // along the entire short edge, including the unsupported corners.
+    if(onAxis){
+      const at=frame(detail)
+      if([-2.3,2.3].some(u=>[-.8,0,.8].some(v=>w.wall(...at(u,v),.46))))continue
+    }
+    return detail
   }
 }
 

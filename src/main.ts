@@ -1,3 +1,4 @@
+import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
@@ -13,7 +14,15 @@ import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
 import {movingCars} from './movingCars.ts'
+import beachViews from '../qa/beachViews.json'
+import reveals from '../qa/revealViews.json'
+import shoreViews from '../qa/shoreViews.json'
 import platformViews from '../qa/platformViews.json'
+import municipalViews from '../qa/municipalViews.json'
+import playViews from '../qa/playViews.json'
+import frontGardenViews from '../qa/frontGardenViews.json'
+import entryViews from '../qa/entryViews.json'
+import wingViews from '../qa/wingViews.json'
 import surveyViews from '../qa/archSurveyViews.json'
 import archViews from '../qa/archViews.json'
 import avenueViews from '../qa/sobornyiViews.json'
@@ -28,6 +37,7 @@ import {followCamera} from './followCamera.ts'
 import {walker} from './walker.ts'
 import {garage} from './garage.ts'
 import {Controls} from "./control.ts"
+import {riverHorizon} from './riverHorizon.ts'
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import * as T from 'three'
 import {World,clamp} from './geography.ts'
@@ -41,9 +51,9 @@ async function start(){
   const groundQueue=new GroundQueue(bytes)
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
   const world=new World(survey),city=world.city
-  // Both arrays are shared by all foreground terrain pages. Finish decoding
+  // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  const [garageFleet,pedestrian,rooms]=await Promise.all([garage(),walker(world.height),roomTexture,localColor.ready,localNormal.ready,prepareAerial(green2016)])
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016)])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -93,7 +103,8 @@ async function start(){
     reference=!!view
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
   }
-  scene.add(landmarks(world))
+  scene.add(landmarks(world),shore.mesh)
+  const showSpans=riverSpans(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
   // Load the home cell only after the static and streamed collision queries are live.
@@ -104,7 +115,15 @@ async function start(){
     ??surveyViews.find(v=>'arch-'+v.id===key)
     ??archViews.find(v=>'arch-'+v.id===key)
     ??avenueViews.find(v=>'sobornyi-'+v.id===key)
+    ??beachViews.find(v=>'beach-'+v.id===key)
+    ??reveals.find(v=>'facade-'+v.id===key)
+    ??shoreViews.find(v=>'river-'+v.id===key)
     ??platformViews.find(v=>'stop-'+v.id===key)
+    ??municipalViews.find(v=>'court-'+v.id===key)
+    ??playViews.find(v=>'play-'+v.id===key)
+    ??frontGardenViews.find(v=>'garden-'+v.id===key)
+    ??entryViews.find(v=>'porch-'+v.id===key)
+    ??wingViews.find(v=>'yard-'+v.id===key)
   const view=quarterViews.find(v=>v.id===key)??layer
   const nearby=view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // Survey links use the nearest existing map selection. They do not replace
@@ -166,6 +185,7 @@ async function start(){
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
     const obscured=frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    showSpans(p.x,p.z,sky.quality)
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
@@ -176,6 +196,7 @@ async function start(){
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
+    shore.frame(cam,sky,now*.001)
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2)document.getElementById('loading')?.remove()

@@ -76,7 +76,7 @@ def pack(x, z, h, diameter):
     )
 
 
-def sample(tiles, bounds):
+def sample(tiles, bounds, detector=peaks):
     west, north, east, south = bounds
     ds = tiles[0]
     xs, ys = transform(
@@ -106,7 +106,7 @@ def sample(tiles, bounds):
                 )
         found = [
             (i + row - pad, j + left - pad, h, d)
-            for i, j, h, d in peaks(np.hstack(slices))
+            for i, j, h, d in detector(np.hstack(slices))
             if pad <= i < height + pad
         ]
         if not found:
@@ -120,18 +120,23 @@ def sample(tiles, bounds):
                 yield x, z, h, d
 
 
+def open_tiles(stack, folder):
+    tiles = []
+    for name, digest in TILES.items():
+        file = folder / (name + ".tif")
+        if sha256(file.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Unexpected CHM snapshot: {file}")
+        tiles.append(stack.enter_context(rasterio.open(file)))
+    return tiles
+
+
 def build(folder, pbf, output):
     city = json.loads((ROOT / "city.json").read_text())
     bounds = city["bounds"]
     nodes = inventory(pbf, bounds)
     assert len(nodes) == len([item for item in city["items"] if item["type"] == "tree"])
     with ExitStack() as stack:
-        tiles = []
-        for name, digest in TILES.items():
-            file = folder / (name + ".tif")
-            if sha256(file.read_bytes()).hexdigest() != digest:
-                raise ValueError(f"Unexpected CHM snapshot: {file}")
-            tiles.append(stack.enter_context(rasterio.open(file)))
+        tiles = open_tiles(stack, folder)
         candidates = list(sample(tiles, bounds))
     coords = np.array([p[:2] for p in candidates])
     mapped = np.array([p[:2] for p in nodes])

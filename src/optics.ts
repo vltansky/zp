@@ -1,3 +1,5 @@
+import {mirroredWater} from './waterMirror.ts'
+import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
 import * as T from 'three'
@@ -11,7 +13,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const night={value:0},rain={value:false}
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,eyeWorld:{value:cam.matrixWorld},night,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -31,6 +33,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec4 v=invProjection*vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
       return v.xyz/v.w;
     }
+    ${mirroredWater}
     float shade(vec3 p){
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
@@ -64,6 +67,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 p=point(st);
       vec3 color=pixel.rgb*shade(p);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+      if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
         vec3 ray=mat3(eyeWorld)*reflect(normalize(p),normal);

@@ -1,7 +1,7 @@
 // The emission atlas stores a pane mask in alpha, including unlit windows.
 // Frames, doors, number plates and condenser fans share the same draw call.
 export const windowLight=`
-  float pane=texture2D(emissiveMap,vEmissiveMapUv).a;
+  float pane=lightsAtGlass.a*paneCoverage;
   vec3 viewDelta=cameraPosition-sitePos;
   if(vMapUv.x>2.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
@@ -25,7 +25,7 @@ export const windowLight=`
   }
   if(roomCode.x>0. && pane>.01 && rangeToGlass<47.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-    vec3 insideRoom=roomInterior(fract(vMapUv*4.),viewDelta,facing,rangeToGlass);
+    vec3 insideRoom=roomInterior(fract(glassUv*4.),viewDelta,facing,rangeToGlass);
     float frontal=clamp(dot(normalize(viewDelta),facing),0.,1.);
     float weight=pane*(1.-smoothstep(27.,47.,rangeToGlass))*smoothstep(.06,.42,frontal);
     vec3 unlit=outgoingLight-totalEmissiveRadiance;
@@ -71,7 +71,7 @@ export const windowLight=`
     vec3 reflected=mix(local,vec3(dot(local,vec3(.2126,.7152,.0722))),.29+.18*sky);
     reflected*=vec3(.88,.96,1.02)*(1.+sky*.39);
     float reflection=coverage*fresnel;
-    outgoingLight=mix(outgoingLight,reflected+totalEmissiveRadiance,reflection);
+    outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
   #include <opaque_fragment>`
 

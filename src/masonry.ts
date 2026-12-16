@@ -19,11 +19,8 @@ import brick from '../assets/brick_wall_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
 import {masonryMaterial} from './facadeMaterials.ts'
 
-export function hash(seed: number) {
-  let k = Math.imul(seed ^ seed >>> 16, 0x7feb352d)
-  k = Math.imul(k ^ k >>> 15, 0x846ca68b)
-  return ((k ^ k >>> 16) >>> 0) / 4294967296
-}
+import {hash} from './buildingStyle.ts'
+export {hash} from './buildingStyle.ts'
 
 // Combine differently sized layers of periodic noise to avoid visible seams across bays.
 function weathered() {
@@ -384,10 +381,10 @@ export class Face {
   }
   // Doors, galleries and glazing around manually modelled balconies also
   // use the window atlas. Only an explicit room opening may add depth.
-  roomWindow(x:number,y:number,w:number,h:number,d:number,idx:number,col=0xffffff){
+  roomWindow(x:number,y:number,w:number,h:number,d:number,idx:number,col=0xffffff,inset=false){
     this.pane(x,y,w,h,d,idx,col)
     const buf=this.batches.glass
-    if(buf.residential)buf.rooms?.pane(buf.positions.length/3,idx,w,h,this.x+x*this.u,y,this.z+x*this.v)
+    if(buf.residential)buf.rooms?.pane(buf.positions.length/3,idx,w,h,this.x+x*this.u,y,this.z+x*this.v,inset)
   }
   patina(x:number,y:number,w:number,h:number,d:number,index:number){
     const buf=this.batches.rain,b=1-(index+1)/4

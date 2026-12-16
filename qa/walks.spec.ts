@@ -104,3 +104,22 @@ test('partial service lanes can orient a panel block but cannot manufacture a pa
   assert.equal(small(b,[{...part,p:[[0,21],[9,21]]}]),undefined)
   assert.equal(small(b,[part],[{id:55,type:'shed',p:[[0,14],[0,16],[48,16],[48,14]]}]),undefined)
 })
+
+const elbow:Building={...slab,p:[[0,0],[0,36],[12,36],[12,12],[60,12],[60,0]]}
+const inner:Road={...lane,p:[[14,20],[60,20]]}
+test('the served inside of a bent apartment block gets a full accessible row in either winding',()=>{
+  for(const p of [elbow.p,elbow.p.slice().reverse(),[...elbow.p.slice(3),...elbow.p.slice(0,3)]]){
+    const entries=small({...elbow,p},[inner])
+    assert.deepEqual(entries?.map(d=>[d.source,d.p,d.to]),[
+      ['wing',[24,12],[24,20]],['wing',[48,12],[48,20]]
+    ])
+  }
+})
+test('a second opposing lane, a short stub, a deep hall or a blocked approach cannot establish a wing',()=>{
+  const opposite:Road={...lane,id:108,p:[[0,-8],[60,-8]]}
+  assert.equal(small(elbow,[inner,opposite]),undefined)
+  assert.equal(small(elbow,[{...inner,p:[[23,20],[49,20]]}]),undefined)
+  assert.equal(small(elbow,[inner],[{id:55,type:'shed',p:[[21,15],[21,17],[26,17],[26,15]]}]),undefined)
+  assert.equal(small({...elbow,p:[[0,-12],[0,36],[12,36],[12,12],[60,12],[60,-12]]},[inner]),undefined)
+  assert.equal(small({...elbow,entrances:[[27,0]]},[inner])?.[0].source,'mapped')
+})

@@ -1,3 +1,4 @@
+import type {LowCover} from './treeSurvey.ts'
 import {leafSpray} from './leafSpray.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {neighbourWalks} from './nearby.ts'
@@ -79,6 +80,29 @@ function treetop(bottom:number,top:number){
   return g
 }
 const crowns=[treetop(0,1),treetop(.279,1),treetop(.21,.89)]
+
+// A low height peak can cover several shoots. Keep the first five rooted
+// fans identical across detail levels, without adding a collision trunk.
+export function undergrowth(b:Batch,w:World,leaves:T.Material[],patch:LowCover,near:boolean){
+  const [x,z,dm,density]=patch
+  const rnd=random(Math.round(x*457+z*1297))
+  const y=w.height(x,z),axis=rnd()*Math.PI
+  const width=1.18+density*.054,h=Math.min(dm*.098,width*.92)
+  const tint=new T.Color(.195+rnd()*.085,.265+rnd()*.1,.27+rnd()*.12)
+  const mat=crownMaterial(leaves[0],true)
+  for(let i=0;i<(near?13:5);i++){
+    const a=axis+2.4*i
+    const side=i===0?0:(i<5?.14:.26)*width
+    const u=x+Math.sin(a)*side,v=z+Math.cos(a)*side*.79
+    const height=h*(i===0?1:i<5?.62+rnd()*.29:.33+rnd()*.39)
+    const rotation=new T.Quaternion().setFromEuler(new T.Euler(-.38*rnd(),a,(rnd()-.5)*.52,'YXZ'))
+    const color=tint.clone().multiplyScalar(.59+.48*rnd())
+    b.stamp(crowns[0],mat,u,w.height(u,v)-.035,v,width*(i<5?.8:.54),height*1.6,.9,rotation,color)
+  }
+  if(near)rootSoil(b,w.height,x,z,.31,axis)
+  b.shadow(x,y,z,width*1.33,width*1.16,axis)
+}
+
 
 // Street and school-lane axes are measured from the two outer corners of 6.
 // Planting, trunk sizes and wire runs are estimates from the summer streetscape.

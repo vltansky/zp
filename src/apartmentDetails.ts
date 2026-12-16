@@ -1,3 +1,4 @@
+import type {PorchForm} from './porchPlan.ts'
 import {stairBands} from './bond.ts'
 import {fixture} from './porchLights.ts'
 import {hash,type Face} from './masonry.ts'
@@ -5,8 +6,8 @@ import {pick} from './fittings.ts'
 
 // The neighbouring 4A listing shows dark metal mullions, six panes per
 // landing and a stained slab. Their proportions are a regional reference.
-export function stairLight(f:Face,x:number,y:number,rise:number,seed:number,near:boolean){
-  const w=1.74,h=rise-.64,frame=pick([0x594139,0x655448,0x554a41,0x62584b],seed)
+export function stairLight(f:Face,x:number,y:number,rise:number,seed:number,near:boolean,w=1.74){
+  const h=rise-.64,frame=pick([0x594139,0x655448,0x554a41,0x62584b],seed)
   const bottom=y+2.84
   f.panel(x,bottom-.13,w+.18,h+.27,.042,0x978c7b)
   f.panel(x,bottom-.018,w+.055,h+.045,.056,frame)
@@ -35,19 +36,33 @@ export function stairLight(f:Face,x:number,y:number,rise:number,seed:number,near
   for(let i=1;i<3;i++)f.panel(x,bottom+i*h/3-.026,w,.052,.1,frame)
 }
 
-export function porchTrim(f:Face,x:number,y:number,seed:number){
+export function porchTrim(f:Face,x:number,y:number,seed:number,form:PorchForm){
   const steel=pick([0x564337,0x513e37,0x614536,0x60524a],seed)
-  f.box(x,y+2.463,2.43,.098,1.278,.084,steel)
-  f.box(x,y+2.57,2.49,.039,1.302,1.35,0x8c8780)
+  const panel=form==='panel'||form==='recess',vault=form==='vault'
+  const tint=panel?0x638780:vault?0x61584d:0x989184
+  const jamb=panel?.191:vault?.122:.083,front=panel?.369:.245
   for(const side of [-1,1]){
-    f.box(x+side*.936,y+.04,.105,2.4,.245,.24,0x989184)
-    f.box(x+side*.936,y+2.337,.132,.132,.796,.75,steel)
+    const u=x+side*(.835+jamb*.5)
+    f.box(u,y+.04,jamb,2.39,front,front-.006,tint)
+    f.panel(u,y+.047,jamb,.76,front+.004,panel?0x434e4c:0x655f56,f.batches.paint,1.8)
+    f.patina(u,y+.061,jamb,.62,front+.007,seed%3)
   }
-  f.panel(x,y+1.997,1.64,.369,.211,steel)
-  for(let k=-1;k<=1;k++)f.panel(x+k*.525,y+2.034,.477,.292,.224,0x515956,f.batches.plain,1,.46)
-  f.box(x-1.165,y+1.992,.184,.208,.158,.177,0x69675d)
-  f.box(x-1.165,y+2.011,.164,.174,.214,.071,0xe8e1cc)
-  f.batches.plain.porches.push(fixture(f,x-1.165,y+2.098,.146,'hood'))
+  f.panel(x,y+1.997,1.64,.427,.211,steel,f.batches.steel,1)
+  if(form==='posts'){
+    for(const side of [-1,1])f.panel(x+side*.39,y+2.031,.735,.332,.224,0x495250,f.batches.plain,1,.55)
+  }else if(panel||form==='folded'){
+    for(let k=-1;k<=1;k++)f.panel(x+k*.525,y+2.034,.477,.292,.224,0x515956,f.batches.plain,1,.46)
+  }else{
+    f.panel(x,y+2.02,1.56,.359,.224,vault?0x5a5146:0x706756,f.batches.steel,1.42,.64)
+    f.patina(x,y+2.027,1.54,.34,.228,seed%3)
+  }
+  // A deep panel return screens a flush light from the opposite approach.
+  // Project the housing and its emitter together on a short mounting block.
+  const offset=panel?.105:0
+  if(panel)f.box(x-1.165,y+2.029,.106,.14,.12,.129,0x554f44,true)
+  f.box(x-1.165,y+1.992,.184,.208,.158+offset,.177,0x69675d,true)
+  f.box(x-1.165,y+2.011,.164,.174,.214+offset,.071,0xe8e1cc)
+  f.batches.plain.porches.push(fixture(f,x-1.165,y+2.098,.146+offset,'hood'))
   f.patina(x,y+2.636,2.45,.47,.025,seed%3)
 }
 

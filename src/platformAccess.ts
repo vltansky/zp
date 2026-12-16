@@ -1,7 +1,7 @@
 import {distance,nearest,random,type World} from './geography.ts'
 import {stopFixtures} from './stopFixtures.ts'
 import {benchBounds,frame,detailBlocked,type MapDetail} from './mapDetail.ts'
-import {platform,bayWidth} from './platforms.ts'
+import {platform,bayWidth,latticeStop} from './platforms.ts'
 import {advance,sample,type FootEdge,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Motorist} from './traffic.ts'
@@ -145,7 +145,7 @@ export function waitingPlaces(world:World,stop:BoardingPoint,paths:FootEdge[],ca
   const [cx,cz]=at(0,benchBounds.centre)
   const passage:Passage=(a,b)=>{
     if(fixtures.some(({p,r})=>distance(p,nearest(...p,a,b))<r))return false
-    if(!detail.stop?.bench)return true
+    if(!detail.stop?.bench||latticeStop(detail.id))return true
     // Separate the segment from the expanded bench on its two local
     // axes and the segment normal. This catches even a grazing corner.
     const x=(a[0]+b[0])/2-cx,z=(a[1]+b[1])/2-cz

@@ -1,4 +1,7 @@
-import {distance,inArea,nearest,type World} from './geography.ts'
+import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
+import {facadeEntry} from './stairBays.ts'
+import {courtArches} from './courtyardArchPlan.ts'
+import {distance,inArea,inside,nearest,type World} from './geography.ts'
 import {precast} from './bond.ts'
 import {steps} from './islandCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
@@ -7,7 +10,7 @@ import {shopfronts,walls} from './storefronts.ts'
 import type {Building,Point} from './types.ts'
 
 type Wall=ReturnType<typeof walls>[number]
-export interface Door {p:Point;to?:Point;source:'mapped'|'plan'|'path'|'lane'|'frontage'}
+export interface Door {p:Point;to?:Point;posts?:[Point,Point];rails?:[Point,Point][];source:'setback'|'mapped'|'plan'|'path'|'lane'|'wing'|'frontage'|'facade'}
 export type DoorPlan=Map<Building,Door[]>
 
 function clear(world:World,p:Point,q:Point){
@@ -33,7 +36,7 @@ function blocked(b:Building,f:Wall,p:Point){
   return offset<2||f.length-offset<2||shopfronts.get(b)?.get(f.a)?.some(s=>Math.abs(s.center-offset)<s.width/2+1.8)
 }
 
-function target(world:World,f:Wall,p:Point,lane:boolean){
+function projection(world:World,f:Wall,p:Point,lane:boolean){
   let best=Infinity,to:Point|undefined
   for(const {a,b,r,len} of world.near(...p).edges){
     if(r.bridge||r.id<0||r.type!=='service'&&(lane||!['footway','pedestrian','path'].includes(r.type)))continue
@@ -42,7 +45,12 @@ function target(world:World,f:Wall,p:Point,lane:boolean){
     if(lane&&(d<r.w/2+1.3||len<4||Math.abs(along(f,[b[0]-a[0],b[1]-a[1]]))<len*.91))continue
     best=d;to=q
   }
-  if(to&&best>1&&clear(world,p,to))return to
+  if(best>1)return to
+}
+
+function target(world:World,f:Wall,p:Point,lane:boolean){
+  const to=projection(world,f,p,lane)
+  if(to&&clear(world,p,to))return to
 }
 
 function terminals(world:World,b:Building,faces:Wall[]){
@@ -65,6 +73,52 @@ function terminals(world:World,b:Building,faces:Wall[]){
   return doors
 }
 
+// On a slightly skewed, fully served facade one end can fall just
+// outside the centreline cutoff. Measure to the asphalt edge only if
+// one straight segment serves the entire row, never across a fork.
+function setback(world:World,f:Wall,count:number,b:Building){
+  const row:Door[]=[]
+  let lane
+  for(let i=0;i<count;i++){
+    const t=(i+.5)/count
+    const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
+    const {edge,d,q}=world.street(...p,false,true)
+    if(!edge||edge.r.type!=='service'||edge.r.id<0||edge.r.bridge||edge.r.w>=5.4)return
+    if(lane&&lane!==edge)return
+    lane=edge
+    const alignment=Math.abs((edge.b[0]-edge.a[0])*(f.end[0]-f.a[0])+
+      (edge.b[1]-edge.a[1])*(f.end[1]-f.a[1]))/(edge.len*f.length)
+    if(edge.len<f.length*.75||alignment<.99||gap(f,p,q)<d*.978)return
+    if(d-edge.r.w/2>14||d<edge.r.w/2+1.3||blocked(b,f,p)||!clear(world,p,q))return
+    row.push({p,to:q,source:'setback'})
+  }
+  return row
+}
+
+function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
+  if(b.id===vaultBlock){
+    for(const d of doors){
+      const f=faces.find(f=>distance(d.p,nearest(...d.p,f.a,f.end))<.03)
+      if(!d.to||!f)continue
+      const u=(f.end[0]-f.a[0])/f.length,v=(f.end[1]-f.a[1])/f.length
+      const front=postFeet(d.p,u,v),back=postFeet(d.p,u,v,railDepth)
+      d.rails=front.map((p,i)=>[back[i],p])
+    }
+    return
+  }
+  if(courtArches.has(b)||shopfronts.has(b))return
+  if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
+  for(const d of doors){
+    if(!d.to||distance(d.p,d.to)<5.4)continue
+    const f=faces.find(f=>distance(d.p,nearest(...d.p,f.a,f.end))<.03)
+    if(!f||blocked(b,f,d.p))continue
+    const feet=postFeet(d.p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length)
+    if(feet.some(p=>world.wall(...p,.29)||Math.abs(world.height(...p)-world.height(...d.p))>.2||
+      distance(p,nearest(...p,d.p,d.to!))<.58))continue
+    d.posts=feet
+  }
+}
+
 // Do not guess a frontage from the OSM ring's starting vertex. A regular
 // slab must have exactly one long side served by a continuous parallel lane.
 function laneDoors(world:World,b:Building,faces:Wall[]){
@@ -73,6 +127,7 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
   const split=!!b.party&&b.p.length===5&&faces.length===5
   if(!b.number||!split&&(faces.length!==4||b.p.length!==4))return []
   const candidates:Door[][]=[]
+  const extended:Door[][]=[]
   for(const [i,f] of faces.entries()){
     if(f.length<30||b.party?.includes(f.a)&&b.party.includes(f.end))continue
     if(!split){
@@ -90,8 +145,48 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
       row.push({p,to,source:'lane'})
     }
     if(row.length===count)candidates.push(row)
+    else if(!split&&b.type==='apartments'&&!precast(b)&&!courtArches.has(b)){
+      const alt=setback(world,f,count,b)
+      if(alt)extended.push(alt)
+    }
   }
+  if(!candidates.length&&extended.length===1)return extended[0]
   return candidates.length===1?candidates[0]:[]
+}
+
+// A bent footprint can have several independent stair rows. Only accept
+// whole rows on the inhabited depth of a wing, never its blank end wall.
+function wingDoors(world:World,b:Building,faces:Wall[]):Door[]{
+  if(!b.number||b.type!=='apartments'||b.p.length<5||b.party||courtArches.has(b))return []
+  const rows:{ux:number;uz:number;doors:Door[]}[]=[]
+  for(const f of faces){
+    if(f.length<16)continue
+    const ux=(f.end[0]-f.a[0])/f.length,uz=(f.end[1]-f.a[1])/f.length
+    const at=(t:number):Point=>[f.a[0]+t*(f.end[0]-f.a[0]),f.a[1]+t*(f.end[1]-f.a[1])]
+    const count=Math.round(f.length/((b.levels??5)>=8?23:20))
+    const doors:Door[]=[]
+    for(let i=0;i<count;i++){
+      const p=at((i+.5)/count)
+      const rear=faces.find(g=>{
+        if(g===f)return false
+        const q=nearest(...p,g.a,g.end),d=distance(p,q)
+        return d>=9&&d<=19&&gap(f,q,p)>.997*d&&inside((q[0]+p[0])/2,(q[1]+p[1])/2,b.p)
+      })
+      // A parallel lane behind this same section makes the choice
+      // ambiguous even when the opposite wall extends into another wing.
+      if(!rear||blocked(b,f,p)||projection(world,rear,nearest(...p,rear.a,rear.end),true))break
+      const to=target(world,f,p,true)
+      if(!to)break
+      doors.push({p,to,source:'wing'})
+    }
+    if(doors.length!==count)continue
+    // A short driveway pointing at a single bay is weak evidence. Require
+    // a parallel service lane over at least three quarters of the face.
+    let hits=0
+    for(let i=0;i<12;i++)if(projection(world,f,at((i+.5)/12),true))hits++
+    if(hits>=9)rows.push({ux,uz,doors})
+  }
+  return rows.filter(a=>!rows.some(b=>a.ux*b.ux+a.uz*b.uz<-.95)).flatMap(r=>r.doors)
 }
 
 // A partial service road can establish the stair side without establishing
@@ -131,7 +226,34 @@ function stairFrontage(world:World,b:Building,faces:Wall[]):Door[]{
   return candidates.length===1?candidates[0]:[]
 }
 
-export function planDoors(world:World):DoorPlan{
+// The renderer can already show a door on a facade without an address
+// plan. Accept only its existing bay, with a clear parallel lane outside.
+// Feeding these links back into the facade would erase doors on other wings.
+function facadeWalks(world:World,b:Building,faces:Wall[]){
+  const links:Door[]=[]
+  if(b.type!=='apartments'||!b.number||b.party||courtArches.has(b)||shopfronts.has(b))return links
+  const levels=b.levels??estimatedFloors(b)??(b.height?Math.round(b.height/3.2):5)
+  if(levels<2)return links
+  for(const f of faces){
+    const count=Math.floor(f.length/(levels>5?3.17:3.44))
+    for(let i=0;i<count;i++){
+      if(!facadeEntry(count,i,f.edge))continue
+      const t=(i+.5)/count
+      const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
+      if(Math.hypot(p[0],p[1]+144)<120||blocked(b,f,p))continue
+      const to=target(world,f,p,true)
+      if(!to||distance(p,to)>13)continue
+      const e=world.street(...to).edge
+      if(!e||e.r.type!=='service'||e.len<10||e.r.w>=5.4||distance(p,to)<e.r.w/2+2.45)continue
+      if(links.some(d=>d.to&&distance(d.to,to)<4))continue
+      links.push({p,to,source:'facade'})
+    }
+  }
+  return links
+}
+
+export function planDoors(world:World){
+  const walkPlans:DoorPlan=new Map()
   const plans:DoorPlan=new Map()
   const manual=new Set(world.city.places.map(place=>place.way))
   for(const b of world.city.buildings){
@@ -153,8 +275,16 @@ export function planDoors(world:World):DoorPlan{
       const path=terminals(world,b,faces)
       doors.push(...(path.length?path:laneDoors(world,b,faces)))
       if(!doors.length&&precast(b))doors.push(...stairFrontage(world,b,faces))
+      if(!doors.length)doors.push(...wingDoors(world,b,faces))
     }
-    if(doors.length)plans.set(b,doors)
+    if(doors.length){
+      supportPairs(world,b,faces,doors)
+      plans.set(b,doors)
+      walkPlans.set(b,doors)
+    }else if(!known){
+      const links=facadeWalks(world,b,faces)
+      if(links.length)walkPlans.set(b,links)
+    }
   }
-  return plans
+  return {plans,walkPlans}
 }

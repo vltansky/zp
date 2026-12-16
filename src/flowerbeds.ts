@@ -53,6 +53,14 @@ function annuals(){
 }
 const bloom=annuals()
 
+export function annualPatch(batch:Batch,x:number,y:number,z:number,angle:number,s:number,tint:number,near:boolean){
+  for(let k=0;k<(near?2:1);k++){
+    const q=new T.Quaternion().setFromAxisAngle(up,angle+k*1.57)
+    batch.stamp(quad,bloom,x,y+.169*s,z,(near?1.14:1.78)*s,.46*s,1,q,tint)
+  }
+}
+
+
 type Tree=(x:number,z:number,h:number,species:number,clearance?:number,diameter?:number)=>void
 export function flowerbeds(batch:Batch,c:Cell,w:World,lod:number,tree:Tree,blocks:Blocker[]){
   const own=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
@@ -142,11 +150,7 @@ export function flowerbeds(batch:Batch,c:Cell,w:World,lod:number,tree:Tree,block
     }
     if(lod<2)for(const [i,p] of plants(a).entries()){
       if(!own(p.x,p.z)||!near&&i%2||!clear(p.x,p.z))continue
-      const y=w.height(p.x,p.z),s=p.size
-      for(let k=0;k<(near?2:1);k++){
-        const q=new T.Quaternion().setFromAxisAngle(up,p.angle+k*1.57)
-        batch.stamp(quad,bloom,p.x,y+.169*s,p.z,(near?1.14:1.78)*s,.46*s,1,q,p.color)
-      }
+      annualPatch(batch,p.x,w.height(p.x,p.z),p.z,p.angle,p.size,p.color,near)
     }
     if(!civic)continue
     // Broad peaks from the 2018 canopy map inside the two lawn polygons.

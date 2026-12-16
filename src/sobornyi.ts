@@ -57,7 +57,7 @@ function windowBay(f:Face,unit:Unit,y:number,seed:number,lod:number){
     }
   }
   if(lod===2)return
-  if(name||coffee)f.batches.plain.porches.push(fixture(f,x,y+h-.13,d-.13,'hood'))
+  if(name||coffee)f.batches.plain.porches.push(fixture(f,x,y+h-.13,d-.13,'hood','shop'))
   const door=Math.floor(n/2),left=x-w/2+.17
   for(let i=0;i<=n;i++){
     const u=left+i*bay

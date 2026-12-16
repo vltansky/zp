@@ -94,6 +94,14 @@ export class Atmosphere {
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }
+  // Recompute from the base every frame. Both the bridge and the river can
+  // request a clear view, so take the clearer one without compounding them.
+  shoreHaze(weight:number){
+    if(!(this.scene.fog instanceof T.FogExp2))return
+    const density=baseHaze[this.quality]*(1-.822*weight)
+    if(this.weather==='Overcast')this.scene.fog.density=density
+    if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
+  }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))

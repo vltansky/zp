@@ -1,13 +1,14 @@
 type Position={x:number;y:number;z:number}
 type Wall={x:number;z:number;u:number;v:number}
 type Lamp='globe'|'hood'|'round'|'box'
-export type PorchLamp=Position&{nx:number;nz:number;kind:Lamp}
+type Mount='entry'|'passage'|'shop'
+export type PorchLamp=Position&{nx:number;nz:number;kind:Lamp;mount:Mount}
 
 // Each mounting point is expressed in the face's own frame, just like
 // the physical shade. It leaves the stream with the owning wall.
-export function fixture(face:Wall,u:number,y:number,d:number,kind:Lamp):PorchLamp{
+export function fixture(face:Wall,u:number,y:number,d:number,kind:Lamp,mount:Mount='entry'):PorchLamp{
   const {x,z,u:tx,v:tz}=face
-  return {x:x+u*tx-d*tz,y,z:z+u*tz+d*tx,nx:-tz,nz:tx,kind}
+  return {x:x+u*tx-d*tz,y,z:z+u*tz+d*tx,nx:-tz,nz:tx,kind,mount}
 }
 
 // The terrain already reaches the minimum WebGL2 sampler budget. Two

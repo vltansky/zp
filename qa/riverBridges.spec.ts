@@ -1,0 +1,87 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
+import type {Point} from '../src/types.ts'
+
+const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const player=new Player(w)
+const deck=(d:number):Point=>[-3578.78+26.30*.5-.9654*d,-1385.08+97.42*.5+.2606*d]
+
+test('the mapped sidewalk is carried by the same steel deck, including the strip between ways',()=>{
+  const top=w.ground(...deck(0))
+  for(let i=-12;i<=6;i+=.25){
+    const p=deck(i)
+    assert.ok(!w.wet(...p),'open water across deck at '+i)
+    assert.ok(Math.abs(w.ground(...p)-top)<.23,'separate grade at '+i)
+  }
+})
+
+test('the steel parapet keeps walkers on the sidewalk and cars inside the curb',()=>{
+  assert.ok(player.free(...deck(-11),false))
+  assert.ok(!player.free(...deck(-12.57),false))
+  assert.ok(!player.free(...deck(-11),true,2.88))
+  assert.ok(player.free(...deck(2),true,2.88))
+  assert.ok(w.wet(...deck(-14)))
+})
+
+test('the upper railway does not grant water access outside the lower deck',()=>{
+  const x=(-2501.28-2723.89)/2,z=(3169.25+3421.7)/2
+  assert.ok(w.wet(x-6.1*.75,z-6.1*.6614))
+})
+
+test('no rock below a span blocks either continuous walking route',()=>{
+  for(const c of new Set(w.riverBridges.values())){
+    for(const side of [-1,1]){
+      const offset=side*(c.steel?8.93:5.11)
+      let previous=c.top(1)
+      for(let s=1;s<c.length-1;s+=.3){
+        const [x,,z]=c.pos(s,offset)
+        assert.ok(player.free(x,z,false),c.road.id+' blocked at '+s+' along '+offset)
+        const y=w.ground(x,z)
+        assert.ok(Math.abs(previous-y)<.22)
+        previous=y
+      }
+    }
+  }
+})
+
+test('bridge geometry and vehicle sampling use the same centreline through every curve',()=>{
+  const runs=new Set(w.riverBridges.values())
+  assert.equal(runs.size,3)
+  assert.equal([...runs].reduce((sum,c)=>sum+c.profile.count,0),6)
+  for(const c of runs){
+    const {first,count,span}=c.profile
+    assert.ok(first>0&&first+count*span<c.length)
+    for(const e of c.segments)for(let s=e.start+1;s<e.end-1;s+=1.3){
+      for(const side of [-1,1]){
+        const [x,y,z]=c.pos(s,side*1.78)
+        assert.ok(player.free(x,z,true,Math.atan2(e.u,-e.v)))
+        assert.ok(Math.abs(y-w.ground(x,z))<.105)
+      }
+    }
+  }
+})
+
+test('the steel lamp bases and concrete pier towers are solid along a walkway',()=>{
+  const steel=w.riverBridges.get(31099264)!
+  const [x,,z]=steel.pos(102,7.53)
+  assert.ok(!player.free(x,z,false))
+  const east=w.riverBridges.get(57016216)!
+  const [a,,b]=east.pos(east.profile.first+140,3.98)
+  assert.ok(!player.free(a,b,false))
+})
+
+test('all six landings meet the road and walkway without a bank cutting through the asphalt',()=>{
+  for(const c of new Set(w.riverBridges.values())){
+    for(const s of [0,c.length]){
+      for(const side of [-.9,-.5,0,.5,.9]){
+        const [x,y,z]=c.pos(s,side*c.profile.half)
+        const error=y-w.height(x,z)
+        assert.ok(error>-.025&&error<.25,c.road.id+' approach offset '+error)
+      }
+    }
+  }
+})

@@ -1,15 +1,20 @@
+import {sandPaths} from './sandPaths.ts'
+import {playSoil} from './playSoil.ts'
+import {paintGardens} from './frontGardens.ts'
+import {paintApproach} from './yardWalk.ts'
 import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {mallCourt} from './civicPlan.ts'
 import {walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder} from './stopPlan.ts'
+import {studentHalls,walkEnd} from './entrances.ts'
+import {apron as palaceCourt} from './palacePlan.ts'
 import {apron,pad} from './platforms.ts'
 import {avenuePaving} from './sobornyiPlan.ts'
 import {institutePaving} from './institutePlan.ts'
 import {poolGrid} from './lampField.ts'
 import {festivalXY,gardenType} from './plantingPlan.ts'
 import {paintBands,pavement} from './pavement.ts'
-import {pavedRuns} from './retail.ts'
 import {looseRoad,pavementInk} from './roadFinish.ts'
 import {paintLanes} from './laneMarkings.ts'
 import {imprint} from './groundShade.ts'
@@ -20,7 +25,7 @@ import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,closeRoads,unlined,blockSidewalk} from './paths.ts'
-import {shopfronts} from './storefronts.ts'
+import {shopPaving} from './shopPaving.ts'
 import type {Point} from './types.ts'
 import {terrainStep} from './lawnField.ts'
 import * as T from 'three'
@@ -30,7 +35,7 @@ const scale=terrainStep
 const squares=[...avenuePaving,[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -52,16 +57,20 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     const grad=g.createRadialGradient(px,pz,0,px,pz,r);grad.addColorStop(0,'#2800008c');grad.addColorStop(1,'#28000000')
     g.fillStyle=grad;g.fillRect(px-r,pz-r,2*r,2*r)
   }
+  if(cell.gardens||cell.solids.some(r=>r.fenceType==='garden')){
+    paintGardens(g,cell.gardens??[],cell.solids)
+  }
   paintSurfaces(g,cell,false,true)
   paintBands(g,stopWalks(w,cell))
   for(const a of cell.areas){
-    const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#1d0000'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)
+    const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#00ffff'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)
     if(!col||a.use)continue
     const surface=a.parking?.surface
     g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':col
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
   }
+  if(cell.beach)sandPaths(g,cell.beach)
   if(x<=1660&&x+size>=1533&&z<=843&&z+size>=732){
     g.beginPath();pointPath(g,mallCourt,true)
     g.fillStyle='#0015de';g.fill()
@@ -101,7 +110,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       g.beginPath();pointPath(g,r.p,true)
       const hard=r.surface==='asphalt'||r.surface==='concrete'||(!r.surface&&r.sport==='basketball')
       g.fillStyle=hard?'#00cc08':r.surface==='grass'||r.sport==='soccer'?'#d50000':'#530000'
-      g.fill()
+      if(!r.estimated)g.fill()
+      if(!hard)playSoil(g,r,w)
       continue
     }
     const [px,pz]=r.p[0],a=r.angle??0
@@ -152,38 +162,18 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
         line(2.29,'#000090');line(2.13,'#0019c5')
       }
     }
-    // Entrance aprons follow the selected shop bay, not the centre of the building.
-    const fronts=shopfronts.get(b)
-    if(fronts){
-      const v=b.p.map(([x,z])=>new T.Vector2(x,z))
-      const ring=T.ShapeUtils.isClockWise(v)?b.p:b.p.slice().reverse()
-      for(const [a,stores] of fronts){
-        const j=ring.indexOf(a),end=ring[(j+1)%ring.length]
-        const angle=Math.atan2(end[1]-a[1],end[0]-a[0])
-        if(stores.length>1){
-          g.save();g.translate(...a);g.rotate(angle);g.fillStyle='#0000da'
-          for(const [start,end] of pavedRuns(stores))g.fillRect(start,0,end-start,2.73)
-          if(b.id===47497952&&a===b.p[0])g.fillRect(0,0,Math.hypot(end[0]-a[0],end[1]-a[1]),5.6)
-          g.restore()
-        }
-        for(const shop of stores){
-          const width=shop.width+.45
-          g.save();g.translate(...a);g.rotate(angle);g.fillStyle='#0000da'
-          g.fillRect(shop.center-width*.5,0,width,2.73)
-          const u=shop.center-shop.width/2+.816
-          const px=a[0]+u*Math.cos(angle),pz=a[1]+u*Math.sin(angle)
-          const h=w.street(px,pz)
-          if(h.edge&&h.d<11)g.fillRect(u-.8,0,1.53,h.d)
-          g.restore()
-        }
-      }
+    for(const {x,z,angle,start,width,depth} of shopPaving(w,b)){
+      g.save();g.translate(x,z);g.rotate(angle);g.fillStyle='#0000da'
+      g.fillRect(start,0,width,depth)
+      g.restore()
     }
   }
   const plan=pavement(w,cell)
   paintBands(g,plan.margins)
   paintBands(g,plan.walks)
-  for(const {p,to} of cell.walks){
-    if(!to)continue
+  for(const d of cell.walks){
+    const {p,to}=d
+    if(!to||paintApproach(g,w,d,lod))continue
     g.beginPath();g.moveTo(...p);g.lineTo(...to)
     line(2.52,'#490010');line(2.22,'#23002f');line(2.05,'#000072');line(1.94,'#001acb')
     // Align slab joints with the path, independent of the terrain tile grid.
@@ -233,6 +223,20 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Area paving takes precedence over thin pedestrian centre lines.
   // Paint platforms earlier than the track bed so rails retain their base.
   paintSurfaces(g,cell)
+  // The drive overlaps the forecourt. Give the road the last paint pass.
+  if(x< -555&&x+size> -660&&z<1260&&z+size>1180){
+    g.beginPath();pointPath(g,palaceCourt,true);g.fillStyle='#0020cf';g.fill()
+  }
+  // Keep each paved walk on the same axis as its steps. The exact
+  // extent of the path beyond the photographed landing is estimated.
+  if(x< -925&&x+size> -1100&&z< -610&&z+size> -795){
+    for(const a of w.approaches)if(studentHalls.has(a.buildingId)){
+      g.save();g.translate(a.x,a.z);g.rotate(Math.atan2(a.v,a.u))
+      g.fillStyle='#0025b5';g.fillRect(-4,1.8,8,5.9)
+      g.fillStyle='#004747';g.fillRect(-1.7,7.7,3.4,walkEnd(a.buildingId)-7.7)
+      g.restore()
+    }
+  }
   // Rejoin the narrow OSM path strokes across the shared pedestrian area.
   // Draw before the vehicle pass, retaining the mapped basins and parking.
   if(cell.i>=2&&cell.i<=3&&cell.j>=-1&&cell.j<=0){

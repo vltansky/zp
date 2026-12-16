@@ -14,7 +14,7 @@ export function walls(b:Building){
   const ring=winding>0?p.slice().reverse():p
   return ring.map((a,i)=>{
     const end=ring[(i+1)%p.length]
-    return {a,end,length:distance(a,end)}
+    return {a,end,edge:i,length:distance(a,end)}
   }).filter(w=>w.length>3.66)
 }
 

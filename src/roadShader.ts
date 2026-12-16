@@ -82,7 +82,13 @@ export const roadShader=`
  float rim=4.*hard*(1.-hard)*fade*(1.-max(water,marking));
  float chip=rim*clamp((earth.r-.127)*2.9,-.18,.18)*(1.-customBlock);
  m.gb=clamp(m.gb+chip*m.gb,0.,1.);
- float scuff=clamp((.142-aggregate.g)*3.4,.0,.45)*fade*(1.-customBlock);
+ // A worn stripe exposes asphalt, not the white RGB mask beneath it.
+ // Keep the island artwork intact and fade grain before it shimmers.
+ float fleck=smoothstep(.07,.18,aggregate.g*.62+earth.g*.38);
+ float tyreWear=wear.r*fade;
+ float missing=clamp(.12+(1.-fleck)*(.46+.34*tyreWear)+roughPatch*.14,0.,.88);
+ float scuff=missing*fade*(1.-customBlock)*marking;
+ m=mix(m,vec3(0.,1.,0.),scuff);
  marking*=1.-scuff;
 `
 

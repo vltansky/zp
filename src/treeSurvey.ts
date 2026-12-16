@@ -2,7 +2,12 @@ import type {Point} from './types.ts'
 
 type Stem=[x:number,z:number,height:number,diameter:number]
 export type TreeRow={id:number;form:string;p:Point[];stems:Stem[]}
+export type LowCover=[x:number,z:number,decimetres:number,density:number]
+export type GardenPatch=[x:number,z:number,kind:-2|-1|1|2]
 export interface Survey {
+  woodland?:[number,number,string][]
+  gardens?:GardenPatch[]
+  low?:LowCover[]
   rows?:TreeRow[]
   pages:[i:number,j:number,encoded:string][]
   nodes:[x:number,z:number,form:string,id:number,height:number|null][]

@@ -65,7 +65,8 @@ blankWear.needsUpdate=true
 // ambient light. This smaller map carries wheel wear, grit and finish tint.
 export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof pavement>['walks']){
   if(lod===2)return
-  if(!cell.roads.some(r=>!r.bridge&&!isRail(r)))return blankWear
+  const plots=cell.covers.filter(r=>r.play&&r.play[0].kind!=='rope')
+  if(!plots.length&&!cell.roads.some(r=>!r.bridge&&!isRail(r)))return blankWear
   const canvas=document.createElement('canvas')
   const density=lod===0?3:1
   canvas.width=canvas.height=(size+2)*density
@@ -73,6 +74,15 @@ export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof p
   g.scale(density,density)
   g.translate(1-cell.i*size,1-cell.j*size)
   g.lineCap=g.lineJoin='round'
+  // The blue finish channel gives exposed soil a pale granular surface.
+  // Keep roads and footways last so their own surveyed finish survives.
+  for(const plot of plots){
+    g.beginPath()
+    for(const [x,z] of plot.p)g.lineTo(x,z)
+    g.closePath()
+    g.fillStyle=plot.surface==='sand'?'#0000ff':'#0000cb'
+    g.fill()
+  }
   // Carriageways own intersections with footpaths just as in the base mask.
   // A red sample over the blue ground channel identifies small grey
   // pavers. Vehicle ribbons overwrite it at crossings before rendering.

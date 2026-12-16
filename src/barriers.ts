@@ -75,6 +75,31 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
     const y=height(ax,az),end=height(bx,bz),base=(y+end)*.5
     const cx=(ax+bx)/2,cz=(az+bz)/2
+    if(r.fenceType==='corrugated'){
+      batch.block(cx,base+h*.49,cz,span+.015,h+.04,.053,i%3?0x365850:0x425b51,angle)
+      batch.block(ax,y+h*.5,az,.091,h+.09,.11,0x54493e,angle)
+      if(!lod)for(let k=0;k<17;k++){
+        const t=(k+.5)/17
+        batch.block(ax+(bx-ax)*t,base+h*.5,az+(bz-az)*t,.039,h,.087,0x304e49,angle)
+      }
+      continue
+    }
+    if(r.fenceType==='garden'){
+      const wear=Math.sin(x*71+z*47+i*19)
+      const paint=r.material==='green'?(wear>0?0x40574b:0x364839):(wear>0?0x694736:0x573e31)
+      batch.block(ax,y+h*.47,az,.047,h+.08,.045,paint,angle)
+      if(i===n-1)batch.block(bx,end+h*.47,bz,.047,h+.08,.045,paint,angle)
+      batch.rod(ax,y+h-.023,az,bx,end+h-.023,bz,.033,paint)
+      if(!lod){
+        batch.rod(ax,y+.115,az,bx,end+.115,bz,.022,0x624d3c)
+        const t=.1+.23*Math.abs(wear)
+        batch.rod(ax+(bx-ax)*t,y+(end-y)*t+h-.023,az+(bz-az)*t,
+          ax+(bx-ax)*(t+.09),y+(end-y)*(t+.09)+h-.023,az+(bz-az)*(t+.09),.035,0x6f4c36)
+        batch.block(ax,y+.055,az,.059,.148,.056,0x594133,angle)
+        batch.shadow(cx,base,cz,span*1.39,.28,angle)
+      }
+      continue
+    }
     if(style.hedge){
       const rise=h*(.95+.053*Math.sin(cx*2.37+cz*1.93)+.031*Math.sin(cz*7.4))
       batch.stamp(leaves,shrubs,cx,base+rise*.48,cz,span*2.16,rise*1.08,.87,q,i%2?0xb3b697:0x939a79)

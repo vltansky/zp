@@ -4,6 +4,7 @@ https://registry.opendata.aws/dataforgood-fb-forests/
 https://creativecommons.org/licenses/by/4.0/
 Satellite acquisition 2018-10-06 in this extent. Cropped, smoothed and converted
 to estimated crown centres, diameters and heights for this reconstruction.
+The distant shore also uses mean canopy heights aggregated into 10 m cells.
 Mapped trees and barriers © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
 Tree diffuse, foliage and volume normals from Streets GL, StrandedKitty (MIT).

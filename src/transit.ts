@@ -3,7 +3,8 @@ import {paintStopSign,stopSign} from './stopSign.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {concreteMaps} from './tramStreet.ts'
 import {arcade} from './arcades.ts'
-import {platform} from './platforms.ts'
+import {latticeShelter} from './latticeShelter.ts'
+import {platform,latticeStop} from './platforms.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -70,6 +71,7 @@ function face(label:string,sign?:ReturnType<typeof stopSign>){
 }
 
 export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamps:T.Vector3[]){
+  if(latticeStop(r.id))return latticeShelter(batch,r,height,lod)
   const registry=r.kind==='shelter'
   const special=r.stop?.shelter&&platform(r.id)
   if(special)arcade(batch,r,height,lod)

@@ -1,0 +1,43 @@
+import type {Elevation} from './types.ts'
+
+type Page=[number,number,string|number]
+export type RiverGrade={levels:[number,number];pages:Page[];stone:Page[]}
+const stride=33
+
+// The high bit selects the pool. The other seven bits blend from the
+// untouched surface model to the level inferred from offshore samples.
+export function riverGrade(data:RiverGrade,base:Elevation):Elevation{
+  const pages=new Map<number,number|string|Uint8Array>()
+  for(const [i,j,block] of data.pages)pages.set(i*65536+j,block)
+
+  function vertex(x:number,z:number,code:number){
+    const weight=code&127
+    const level=data.levels[code>>7]
+    if(weight===127)return level
+    const h=base(x,z)
+    return h+(level-h)*(weight/127)
+  }
+
+  return (x,z)=>{
+    const i=Math.floor(x/128),j=Math.floor(z/128),key=i*65536+j
+    let page=pages.get(key)
+    if(page===undefined)return base(x,z)
+    if(typeof page==='number')return vertex(x,z,page)
+    if(typeof page==='string'){
+      // Decode only when this worker or the main thread first needs the tile.
+      // Adjacent pages share samples so eviction cannot change their seam.
+      page=Uint8Array.from(atob(page),c=>c.charCodeAt(0))
+      pages.set(key,page)
+    }
+    const u=Math.floor(x/4)*4,v=Math.floor(z/4)*4
+    const n=((v-j*128)*stride+u-i*128)/4
+    const a=(x-u)/4,b=(z-v)/4
+    if(!a&&!b)return vertex(u,v,page[n])
+    if(!(page[n]|page[n+1]|page[n+stride]|page[n+stride+1]))return base(x,z)
+    // Interpolate the actual PlaneGeometry triangle, including on land.
+    // Sampling only the smooth DEM here can put a walker inside the bank.
+    const l=vertex(u+4,v,page[n+1]),r=vertex(u,v+4,page[n+stride])
+    return a+b<=1?vertex(u,v,page[n])*(1-a-b)+l*a+r*b:
+      vertex(u+4,v+4,page[n+stride+1])*(a+b-1)+l*(1-b)+r*(1-a)
+  }
+}

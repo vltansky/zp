@@ -1,3 +1,5 @@
+import reveals from './revealViews.json' with {type:'json'}
+import shoreViews from './shoreViews.json' with {type:'json'}
 import platformViews from './platformViews.json' with {type:'json'}
 import surveyViews from './archSurveyViews.json' with {type:'json'}
 import archViews from './archViews.json' with {type:'json'}
@@ -53,6 +55,8 @@ try {
   // camera sweep runs separately against the standalone build.
   const links=[...platformViews.filter(v=>v.id==='stometrivka'||v.id==='market-return'||v.id==='metal-190'||v.id==='metal-blocks'||v.id.startsWith('stairs-')||v.id.endsWith('-walk')).map(v=>({v,hash:'stop-'+v.id})),
     ...avenueViews.map(v=>({v,hash:'sobornyi-'+v.id})),
+    ...reveals.filter(v=>['tre-portrait','fan-front','f87141809-0-night'].includes(v.id)).map(v=>({v,hash:'facade-'+v.id})),
+    ...shoreViews.filter(v=>['arch','steel-walk','preobrazhensky','old-dnipro','east-tower','quay','palace','canopy'].includes(v.id)).map(v=>({v,hash:'river-'+v.id})),
     ...[...archViews,...surveyViews].filter(v=>v.id.startsWith('avenue')||v.id==='petishkin190'||v.id.endsWith('High')||['znuSide','joint192','cafe153','aprilGallery','metalurhGate','dumka','clock171','meat','metal9','sichTower','roses216','roses218Side','arches222','gallery228','pairs234','slab150','gap163553678e0a','metal16','metal24','afina'].includes(v.id)).map(v=>({v,hash:'arch-'+v.id}))]
   for(const {v,hash} of links){
     const url=new URL('/zp/?qa='+v.id+'#'+hash,base)

@@ -1,0 +1,104 @@
+import * as T from 'three'
+import type {Batch} from './street.ts'
+import {key,random,type Cell,type World} from './geography.ts'
+import {leaves} from './foliage.ts'
+import {localColor,localNormal} from './surfaceLayers.ts'
+
+const granite=new T.MeshStandardMaterial({roughness:.93,color:0xffffff})
+granite.onBeforeCompile=s=>{
+  s.uniforms.cliffMap={value:localColor.map}
+  s.uniforms.fractures={value:localNormal.map}
+  s.vertexShader='varying vec3 stonePosition;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    stonePosition=(instanceMatrix*vec4(position,1.)).xyz;`)
+  s.fragmentShader='uniform highp sampler2DArray cliffMap, fractures; varying vec3 stonePosition;\n'+s.fragmentShader
+    .replace('#include <map_fragment>',`
+    vec3 p=stonePosition*.54;
+    vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+    vec3 plane=pow(abs(n),vec3(5.));
+    plane/=dot(plane,vec3(1.));
+    vec3 stone=texture(cliffMap,vec3(p.zy,5.)).rgb*plane.x+
+      texture(cliffMap,vec3(p.xz,5.)).rgb*plane.y+texture(cliffMap,vec3(p.xy,5.)).rgb*plane.z;
+    diffuseColor.rgb*=mix(stone,vec3(dot(stone,vec3(.25,.63,.12))),.57)*.91;
+    diffuseColor.rgb*=.61+.39*smoothstep(14.52,15.09,stonePosition.y);`)
+    .replace('#include <normal_fragment_maps>',`
+    vec2 a=texture(fractures,vec3(p.zy,3.)).rg-.5;
+    vec2 b=texture(fractures,vec3(p.xz,3.)).rg-.5;
+    vec2 c=texture(fractures,vec3(p.xy,3.)).rg-.5;
+    normal=normalize(normal+mat3(viewMatrix)*(vec3(0.,a.yx)*plane.x+
+      vec3(b.x,0.,b.y)*plane.y+vec3(c,0.)*plane.z)*1.52);`)
+}
+
+function broken(detail:number){
+  const g=new T.IcosahedronGeometry(1,detail)
+  const p=g.getAttribute('position')
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    // Fracture across two intersecting planes. Duplicated vertices use
+    // direction alone so neighbouring facets meet after displacement.
+    const r=1+.08*Math.sin(x*8-z*4)*Math.cos(y*9+z*3)+.055*Math.sin(13*z+x*7)
+    const cut=(a:number)=>Math.sign(a)*Math.pow(Math.abs(a),.72)*r
+    p.setXYZ(i,cut(x)+y*.17,Math.min(.81+x*.22-z*.18,cut(y)),cut(z)*.73+y*.13)
+  }
+  g.computeVertexNormals()
+  return g
+}
+const grit=broken(0),chips=broken(1),slabs=broken(3),spray=new T.PlaneGeometry()
+export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
+  const shore=random(key(cell.i,cell.j)^1844)
+  if(lod<2&&cell.stone){
+    for(let k=0;k<1024;k++){
+      const i=k%32,j=k>>5
+      if(cell.stone[j*33+i]<89)continue
+      const a=cell.i*128+i*4,b=cell.j*128+j*4
+      const state=w.wet(a,b)
+      if(state===w.wet(a+4,b)&&state===w.wet(a,b+4)&&state===w.wet(a+4,b+4))continue
+      // Place a broken strand on both sides of the surveyed edge. A
+      // shallow rock only protrudes a few centimetres above the water.
+      for(let s=0;s<12;s++){
+        const x=a+shore()*4,z=b+shore()*4,r=.046+.34*shore()**3
+        const angle=shore()*Math.PI*2,shade=.46+shore()*.76
+        if((lod>0&&r<.23)||w.pierAt(x,z))continue
+        const y=w.height(x,z)
+        if(y>14.9||Math.abs(w.height(x+1,z)-y)>.5)continue
+        const q=new T.Quaternion().setFromEuler(new T.Euler(.3,angle,.14,'YXZ'))
+        batch.stamp(r>.18?chips:grit,granite,x,y-r*.12,z,r*1.24,r*.82,r,q,new T.Color(shade,shade,shade))
+        if(lod===0&&!w.wet(x,z)&&r>.16)batch.shadow(x,y,z,r*3.6,r*2.5,angle)
+      }
+    }
+  }
+  const rng=random(key(cell.i,cell.j)^573211)
+  if(lod===0)for(const {x,z,r,shade} of cell.rocks??[]){
+    // Fine scree is decorative. Keep it rooted below the walking surface
+    // and clear of surveyed paths, even when the coarse rock lies uphill.
+    const n=3+Math.floor(rng()*7)
+    for(let i=0;i<n;i++){
+      const phi=rng()*6.28,d=(r+.32)*(1.04+rng()*1.31)
+      const a=x+d*Math.cos(phi),b=z+d*Math.sin(phi)
+      const radius=.04+rng()**2*.21
+      const y=w.height(a,b)
+      if(w.wet(a,b)||w.pierAt(a,b))continue
+      const {edge, d:gap}=w.street(a,b)
+      if(edge&&gap<edge.r.w*.5+.47)continue
+      const q=new T.Quaternion().setFromEuler(new T.Euler(.3,phi,.16,'YXZ'))
+      const tint=shade*(.77+rng()*.51)
+      batch.stamp(grit,granite,a,y,b,radius,radius*.72,radius,q,new T.Color(tint,tint,tint))
+      if(radius>.13)batch.shadow(a,y,b,radius*3.34,radius*2.57,phi)
+      if(i||rng()>.42||y<14.56)continue
+      const size=.53+rng()**2*1.32
+      for(let k=0;k<4;k++){
+        const t=k*2.399+phi,h=size*(.78+rng()*.56)
+        const rot=new T.Quaternion().setFromEuler(new T.Euler(.17,t,.16,'YXZ'))
+        batch.stamp(spray,leaves[0],a+.18*h*Math.sin(t),y+h*.28,b+.18*h*Math.cos(t),
+          h*1.46,h,1,rot,k%2===0?0x98a15e:0xa19965)
+      }
+      batch.shadow(a,y,b,size*1.71)
+    }
+  }
+  for(const {x,z,y,r,height,angle,shade} of cell.rocks??[]){
+    if(lod>0&&r<.3)continue
+    const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
+    batch.stamp(lod===0&&r>.31?slabs:chips,granite,x,y-.23*height,z,r*1.22,height,r,q,new T.Color(shade,shade,shade))
+    if(lod===0&&r>.28)batch.shadow(x,y,z,r*3.45,r*2.73,angle)
+  }
+}

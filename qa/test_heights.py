@@ -37,12 +37,12 @@ class HeightEnrichmentTest(unittest.TestCase):
 
     def test_skips_authored_duplicate_and_ambiguous_matches(self):
         city = {"buildings": [
-            building(1, 0), building(138150860, 20),
+            building(1, 0), building(138150860, 20), building(91234451, 120),
             building(2, 40), building(3, 60), building(3, 80),
             building(4, 100), building(5, 100),
         ]}
-        geometries = [box(x, 0, x + 10, 10) for x in (0, 20, 40, 41, 60, 100)]
-        self.assertEqual(matched_buildings(city, geometries, [10] * 6, AUTHORED), {1: 10})
+        geometries = [box(x, 0, x + 10, 10) for x in (0, 20, 40, 41, 60, 100, 120)]
+        self.assertEqual(matched_buildings(city, geometries, [10] * 7, AUTHORED), {1: 10})
 
     def test_requires_independent_height_controls_and_preserves_mapped_values(self):
         buildings = [building(n, 20 * n, height=10) for n in range(1, 21)]

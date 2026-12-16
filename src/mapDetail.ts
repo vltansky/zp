@@ -1,8 +1,17 @@
+import {latticeStop} from './platforms.ts'
 import {stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
 import type {Point,StopFeatures} from './types.ts'
 
+export type PlayUnit={
+  kind:'bridge'|'tower'|'swing'|'sandpit'|'roundabout'|'seesaw'|'slide'|'steps'|'platform'|'ladder'|
+    'pole'|'bench'|'bar'|'monkey'|'horizontal'|'rope'|'house'
+  x:number;z:number;angle:number;length:number;width:number;ref?:string
+}
+
 export interface MapDetail {
+  play?:PlayUnit[]
+  estimated?:boolean
   id:string
   kind:string
   p:Point[]
@@ -32,6 +41,14 @@ export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
 
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   const [a,b]=r.p[0]
+  if(r.play)return r.play.some(p=>{
+    const dx=x-p.x,dz=z-p.z,c=Math.cos(p.angle),s=Math.sin(p.angle)
+    if(p.kind==='roundabout')return Math.hypot(dx,dz)<p.width*.5+radius
+    const u=Math.abs(dx*c+dz*s),v=Math.abs(dz*c-dx*s)
+    if(p.kind==='rope')return Math.hypot(Math.abs(u-4.3),v)<.73+radius
+    if(p.kind==='swing'&&u<p.length*.5-.4)return v<radius+.15
+    return Math.hypot(Math.max(0,u-p.length*.5),Math.max(0,v-p.width*.5))<radius
+  })
   if(r.kind==='kiosk'||r.portal){
     const {width,depth}=r.portal?{width:r.portal.length,depth:r.portal.depth}:kioskSize(r)
     const angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
@@ -45,7 +62,7 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
       const [px,pz]=at(u,v)
       if(Math.hypot(x-px,z-pz)<radius+width)return true
     }
-    if(!r.stop?.bench)return false
+    if(!r.stop?.bench||latticeStop(r.id))return false
   }
   if(r.kind==='shelter'||r.kind==='bus_stop'){
     const point=frame(r)

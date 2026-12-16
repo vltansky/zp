@@ -5,10 +5,6 @@ import type {Frontage} from './storefronts.ts'
 import type {Elevation} from './types.ts'
 
 type Lod=0|1|2
-export const avenueTones=new Map([
-  [113812710,0xddd1bc],[114520204,0xe0d4bc],[163553701,0xbc9b7f],
-  [162775568,0xb39779],[162775557,0xb79372],[164165399,0xae9275],[60905833,0xbca186]
-])
 const plaster=0xe4d4ba,stone=0xbfa489,iron=0x514542,dark=0x383335
 
 function railing(f:Face,x:number,y:number,width:number,lod:Lod,balusters=false){

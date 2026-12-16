@@ -1,8 +1,18 @@
-import {bayWidth,platform,supports} from './platforms.ts'
+import {bayWidth,platform,supports,latticeStop} from './platforms.ts'
 import type {MapDetail} from './mapDetail.ts'
 
 // Rendering and collisions measure offsets along the kerb and towards traffic.
 export function stopFixtures(r:MapDetail){
+  // Sample both end frames and the transverse seat. The same discs
+  // constrain the vehicle, waiting positions and pedestrian approaches.
+  if(latticeStop(r.id)){
+    const parts=[{kind:'pole',u:-3.046,v:1.31,radius:.31}]
+    for(const u of [-1.68,1.68])for(let j=-3;j<=3;j++){
+      parts.push({kind:'post',u,v:j*.2,radius:.112})
+      if(u<0)parts.push({kind:'seat',u:-1.46,v:j*.2,radius:.157})
+    }
+    return parts
+  }
   const wide=r.stop?.shelter||r.stop?.bench
   const spec=platform(r.id)
   const end=spec&&r.stop?.shelter?spec.bays*bayWidth/2+.52:2.58

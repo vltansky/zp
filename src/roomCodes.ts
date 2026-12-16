@@ -2,7 +2,7 @@ import {HOME,quarterColors} from './profiles.ts'
 import {estimatedFloors} from './residential.ts'
 import type {Building} from './types.ts'
 
-const dwellings=new Set(['apartments','residential','house','detached'])
+const dwellings=new Set(['apartments','residential','house','detached','dormitory'])
 export function apartmentWindows(b:Building,tower:boolean){
   return tower||b.id===HOME||quarterColors.has(b.id)||dwellings.has(b.type)||
     (b.type==='yes'&&!!estimatedFloors(b))
@@ -12,12 +12,15 @@ export function apartmentWindows(b:Building,tower:boolean){
 // panes and the shop quads which bypass Face.pane entirely.
 export class RoomCodes{
   private cells:number[]=[]
-  pane(end:number,idx:number,w:number,h:number,x:number,y:number,z:number){
+  pane(end:number,idx:number,w:number,h:number,x:number,y:number,z:number,inset=false){
     if(idx<0||idx>=12||w<.77||w>3.6||h<.94||h>3.25)return
     // Seed by the physical opening, never by render order or atlas index.
     const seed=Math.imul(Math.round(x*4),73856093)^Math.imul(Math.round(y*4),19349663)^
       Math.imul(Math.round(z*4),83492791)
-    this.cells.push(end,Math.round(w*40),Math.round(h*40),(seed^(seed>>>13))&255)
+    // Plain heights stop at 130. Reserve 144..255 for shallow openings
+    // without extra attributes. Balcony ranges have zero width instead.
+    const height=Math.round(h*40)
+    this.cells.push(end,Math.round(w*40),height+(inset&&height<=111?144:0),(seed^(seed>>>13))&255)
   }
   // A zero width keeps room projection off. Reserve the other two
   // bytes for a balcony pane's position across one shared light spill.

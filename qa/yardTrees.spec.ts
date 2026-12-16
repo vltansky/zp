@@ -1,0 +1,34 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World,distance,nearest} from '../src/geography.ts'
+import {decodeCrowns} from '../src/treeSurvey.ts'
+import type {City,Point} from '../src/types.ts'
+
+const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const seen=(x:number,z:number)=>{
+  const c=world.near(x,z)
+  return [...decodeCrowns(c.i,c.j,c.crowns??'')].filter(([a,b])=>x===a&&z===b)
+}
+
+test('a supported crown behind the approach at Hvardiiskyi 30 survives the road-edge peak mask',()=>{
+  assert.equal(seen(-960.25,525.25).length,1)
+})
+
+test('courtyard estimates are packed once, clear of approaches, roads, walls and the authored court',()=>{
+  const trees:[number,number,number,number,number,number,number][]=JSON.parse(readFileSync('data/yardTrees.json','utf8'))
+  const used:Point[]=[]
+  for(const [x,z,h,older,green,score] of trees){
+    assert.ok(h>=6&&older>=6&&green>=5&&score>=5.6)
+    assert.equal(seen(x,z).length,1)
+    assert.ok(Math.hypot(x,z+144)>=135)
+    assert.ok(!world.wet(x,z)&&!world.wall(x,z,2.6))
+    for(const e of world.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>=e.r.w*.5+1.17)
+    for(const d of world.near(x,z).walks)if(d.to)assert.ok(distance([x,z],nearest(x,z,d.p,d.to))>=1.86)
+    assert.ok(used.every(p=>distance([x,z],p)>=10))
+    used.push([x,z])
+  }
+  assert.ok(used.length>50)
+})

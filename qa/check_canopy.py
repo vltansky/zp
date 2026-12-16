@@ -1,4 +1,4 @@
-"""Compare browser-measured centres against CHM v1, which is not used for placement."""
+"""Report CHMv1 agreement separately for estimates selected using CHMv1."""
 
 from collections import Counter
 from pathlib import Path
@@ -45,6 +45,15 @@ def agreement(folder, file):
         "rate",
         round(float(crown.mean()), 3),
     )
+    # Keep the old aggregate comparable. The supplementary rows already
+    # used CHMv1 for selection and cannot count as a held-out sample.
+    source = Path(__file__).resolve().parents[1] / "data" / "yardTrees.json"
+    yards = {(x, z) for x, z, *_ in json.loads(source.read_text())}
+    broad = json.loads((source.parent / "frontGardens.json").read_text())["crowns"]
+    yards.update((x, z) for x, z, *_ in broad)
+    used = np.array([(x, z) in yards for x, z in zip(xs, zs)])
+    print("yard supplement", int(used.sum()), "supported", int(crown[used].sum()))
+    print("other centres", int((~used).sum()), "supported", int(crown[~used].sum()))
     print(
         "unsupported by view",
         Counter(name for name, yes in zip(places, crown) if not yes),

@@ -12,7 +12,7 @@ export const roomTexture=new T.TextureLoader().loadAsync(atlas).then(t=>{
 
 export const roomProjection=`
   uniform sampler2D roomStrip;
-  varying vec3 roomCode;
+  varying vec4 roomCode;
   vec3 roomInterior(vec2 uv, vec3 delta, vec3 n, float metres){
     vec2 span=roomCode.xy*.025;
     float seed=floor(roomCode.z+.5);

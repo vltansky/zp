@@ -1,0 +1,65 @@
+// Only the half-float scene buffer carries the >1 water tag. Reconstruct
+// the reflection in the existing optics pass, never in the window probes.
+// The original water remains visible at screen edges and off-screen misses.
+export const mirroredWater=`
+uniform mat4 waterProjection;
+uniform sampler2D waves;
+uniform float waterTime;
+vec3 waterMirror(vec3 p,vec3 color){
+  vec3 up=vec3(eyeWorld[0].y,eyeWorld[1].y,eyeWorld[2].y);
+  vec3 eye=normalize(p);
+  float slope=-dot(up,eye);
+  if(slope<.004||slope>.91||p.z< -690.)return color;
+  vec2 xy=(mat3(eyeWorld)*p+eyeWorld[3].xyz).xz;
+  // Filter wind from the projected footprint before diverging rays
+  // inspect narrow railings. A large displacement turns them into pinholes.
+  vec2 wind=texture2D(waves,xy/27.+waterTime*vec2(.008,.013),.65).rg
+           +texture2D(waves,xy.yx/10.7-waterTime*.014,.65).rg-1.;
+  vec3 ray=reflect(eye,up);
+  vec4 clip=waterProjection*vec4(p+ray*1100.,1.);
+  if(clip.w<.01)return color;
+  vec2 delta=clip.xy/clip.w*.5+.5-st;
+  delta+=wind*vec2(.018,.039)*min(1.,length(delta)*5.);
+  float previous=0.;
+  float seed=.5+.23*wind.x;
+  vec3 base=mix(color,color*vec3(.87,.71,.72),smoothstep(.004,.027,slope)*(1.-smoothstep(480.,690.,-p.z)));
+  // Sample evenly along the projected ray. Reciprocal view depth varies
+  // linearly in screen space, even looking down from a high bank.
+  for(int i=0;i<22;i++){
+    float f=(float(i)+.36+.64*seed)/22.;
+    vec2 uv=st+delta*f;
+    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))break;
+    float travel=1./mix(-1./p.z,1./clip.w,f);
+    vec3 q=point(uv);
+    float gap=travel+q.z;
+    if(gap>0.&&gap<max(13.,travel*.24)&&-q.z> -p.z+.15){
+      float lo=previous,hi=f;
+      for(int j=0;j<4;j++){
+        float mid=(lo+hi)*.5;
+        vec3 v=point(st+delta*mid);
+        if(-v.z*mix(-1./p.z,1./clip.w,mid)<1.)hi=mid;
+        else lo=mid;
+      }
+      uv=st+delta*hi;
+      q=point(uv);
+      vec4 sampleColor=texture2D(image,uv);
+      if(sampleColor.a<1.4&&dot(q-p,up)>.17&&-q.z> -p.z){
+        vec2 border=min(uv,1.-uv);
+        float fresnel=.14+.51*pow(1.-slope,3.);
+        // Average along the ripple without bringing the water or sky
+        // across a silhouette in full. Keep the centre hit dominant.
+        vec2 offset=vec2(.43,1.32)/size;
+        vec4 a=texture2D(image,uv+offset),b=texture2D(image,uv-offset);
+        vec3 reflected=sampleColor.rgb;
+        reflected+=.20*(min(a.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,a.a));
+        reflected+=.20*(min(b.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,b.a));
+        float strength=fresnel*smoothstep(.0,.035,min(border.x,border.y))
+          *(1.-smoothstep(480.,690.,-p.z))*smoothstep(.004,.02,slope);
+        return mix(base,min(reflected,vec3(1.45))*.73,strength);
+      }
+    }
+    previous=f;
+  }
+  return base;
+}
+`

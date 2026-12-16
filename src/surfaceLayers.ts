@@ -1,4 +1,8 @@
 import * as T from 'three'
+import cliff from '../assets/rock_face.webp'
+import fracture from '../assets/rock_face_n.webp'
+import sand from '../assets/sand_01.webp'
+import ripples from '../assets/sand_01_n.webp'
 import tar from '../assets/worn_asphalt.webp'
 import cracks from '../assets/cracked_concrete.webp'
 import mortar from '../assets/cracked_concrete_n.webp'
@@ -30,5 +34,5 @@ function stack(paths:string[],size:number,srgb:boolean){
   })).then(()=>{map.needsUpdate=true})
   return {map,ready}
 }
-export const localColor=stack([tar,cracks,earth,leaves],1024,true)
-export const localNormal=stack([grain,mortar],512,false)
+export const localColor=stack([tar,cracks,earth,leaves,sand,cliff],1024,true)
+export const localNormal=stack([grain,mortar,ripples,fracture],512,false)

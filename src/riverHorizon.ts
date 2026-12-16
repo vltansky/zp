@@ -1,0 +1,104 @@
+import * as T from 'three'
+import {distantWoods} from './distantWoods.ts'
+import {riverLight} from './riverWater.ts'
+import raster from '../assets/horizon.webp'
+import {aerial} from './aerial.ts'
+import {coastWeight,reachGrid} from './horizonGrid.ts'
+import type {World} from './geography.ts'
+import {skylineWalls} from './riverSkyline.ts'
+import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
+import type {Atmosphere} from './light.ts'
+
+export async function riverHorizon(world:World){
+  const {bounds}=world.city
+  const image=new Image()
+  image.src=raster
+  await image.decode()
+  const {width,height}=image,[left,top,right,bottom]=bounds
+  if(width!==Math.ceil((right-left)/10)||height!==Math.ceil((bottom-top)/10))
+    throw Error('Rebuild horizon.webp for current map bounds')
+  const canvas=document.createElement('canvas')
+  canvas.width=width;canvas.height=height
+  const ctx=canvas.getContext('2d')!
+  ctx.drawImage(image,0,0)
+  const pixels=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+  const field=new T.DataTexture(pixels,width,height)
+  field.magFilter=field.minFilter=T.LinearFilter
+  field.needsUpdate=true
+  const uniforms={
+    sunVector:{value:new T.Vector3()},
+    field:{value:field},aerial:{value:aerial},
+    region:{value:new T.Vector4(left,top,width*10,height*10)},
+    extent:{value:new T.Vector2(right-left,bottom-top)},
+    strength:{value:0},haze:{value:new T.Color()},daylight:{value:1},rain:{value:0},
+    bearing:{value:0},arc:{value:1},seconds:{value:0},edge:{value:475}
+  }
+  const material=new T.ShaderMaterial({
+    uniforms,vertexShader:distantVertex,fragmentShader:distantFragment,
+    transparent:true,side:T.DoubleSide
+  })
+  material.forceSinglePass=true
+  const grids=new Map<number,T.BufferGeometry>()
+  function geometry(quality:number){
+    const existing=grids.get(quality)
+    if(existing)return existing
+    const {positions,indices}=reachGrid(quality)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(positions,3))
+    g.setIndex(new T.BufferAttribute(indices,1))
+    grids.set(quality,g)
+    return g
+  }
+  const mesh=new T.Mesh(geometry(0),material)
+  mesh.name='distant-shore'
+  // The vertices are angle and range pairs. Their CPU bounds are meaningless.
+  // Draw behind glass and foliage, leaving the opaque street depth untouched.
+  mesh.frustumCulled=false
+  mesh.renderOrder=-200
+  mesh.visible=false
+  // Share the terrain uniforms so weather and page hand-off stay in sync.
+  const walls=skylineWalls(world.city.buildings,world.height)
+  const blocks=new T.BufferGeometry()
+  blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
+  blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))
+  blocks.setAttribute('tint',new T.BufferAttribute(walls.tint,4))
+  blocks.setIndex(new T.BufferAttribute(walls.indices,1))
+  const silhouette=new T.ShaderMaterial({
+    uniforms,vertexShader:blocksVertex,fragmentShader:blocksFragment,
+    transparent:true,side:T.DoubleSide
+  })
+  silhouette.forceSinglePass=true
+  const towers=new T.Mesh(blocks,silhouette)
+  towers.name='distant-skyline'
+  towers.renderOrder=-199
+  const woods=distantWoods(world.city.trees?.woodland,uniforms)
+  mesh.add(towers,woods.mesh)
+  const direction=new T.Vector3()
+  function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number){
+    const {x,z}=camera.position
+    const fog=sky.scene.fog as T.FogExp2
+    const strength=coastWeight(pixels,width,height,x-left,z-top)
+    mesh.visible=strength>.002&&sky.weather!=='Mist'&&sky.weather!=='Rain'
+    sky.shoreHaze(mesh.visible?strength:0)
+    const light=riverLight.value
+    light[0]=mesh.visible?strength:0
+    if(!mesh.visible)return
+    light[1]=seconds
+    light[2]=sky.light
+    light[3]=sky.weather==='Overcast'?1:0
+    const q=sky.reduced?0:sky.quality
+    mesh.geometry=geometry(q)
+    camera.getWorldDirection(direction)
+    uniforms.bearing.value=Math.atan2(direction.x,-direction.z)
+    uniforms.arc.value=Math.min(Math.PI,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)+Math.abs(direction.y)*1.2+.12)
+    uniforms.strength.value=strength
+    uniforms.daylight.value=sky.light
+    uniforms.sunVector.value.copy(sky.dir)
+    uniforms.seconds.value=seconds
+    uniforms.rain.value=light[3]
+    uniforms.edge.value=[315,475,640][sky.quality]
+    uniforms.haze.value.copy(fog.color)
+    woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
+  }
+  return {mesh,frame}
+}

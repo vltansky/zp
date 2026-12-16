@@ -21,6 +21,12 @@ try{
     .flatMap(c=>c.details.filter(d=>d.kind==='bus_stop')))
   const fixtures=stopsInWorld.map(stop=>[stop.id,stopFixtures(stop)])
   const authored=[...passages,...railings].map(d=>d.id)
+  authored.push('190/rail','lastivka/-18','lastivka/8')
+  // Each photographed corner consists of a short side and a return.
+  // Derive expected IDs independently of the streamed street inventory.
+  for(const [way,count] of [[114432041,3],[52500958,2]])for(let i=0;i<count;i++){
+    for(const side of [-1,1])for(const span of [1,2])authored.push(`garden/${way}/${i}/${side}/${span}`)
+  }
   const report=await page.evaluate(async({fixtures,authored})=>{
     const points=new Map(fixtures)
     const {world,district,city,renderer,player}=sim
@@ -68,7 +74,7 @@ try{
           if(!stops.delete(r.id))failed.push(r.id+' duplicate or unknown')
           const [x,z]=r.p[0],angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
           const solid=(u,v)=>world.wall(x+u*c-v*s,z+u*s+v*c,.14)
-          if(r.stop.bench&&!solid(0,-.39))failed.push(r.id+' bench')
+          if(r.stop.bench&&!solid(...(r.id==='stop/1747386719'?[-1.46,0]:[0,-.39])))failed.push(r.id+' bench')
           for(const {kind,u,v} of points.get(r.id)){
             checkedFixtures++
             if(!solid(u,v))failed.push(r.id+' '+kind+' at '+u+','+v)

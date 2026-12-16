@@ -1,0 +1,308 @@
+import {painted,sand,sandMaterial} from './playMaterials.ts'
+import {BoxGeometry,ConeGeometry,CylinderGeometry,Quaternion,Vector3} from 'three'
+import type {detailFrame} from './detailPlay.ts'
+import type {PlayUnit} from './mapDetail.ts'
+import type {Batch} from './street.ts'
+import type {Elevation} from './types.ts'
+
+const pipe=new CylinderGeometry(.5,.5,1,10),plank=new BoxGeometry()
+const cap=new ConeGeometry(.81*Math.SQRT2,1,4,1,false,Math.PI/4)
+pipe.name='play-pipe'
+const up=new Vector3(0,1,0)
+type V=[number,number,number]
+type Frame=ReturnType<typeof detailFrame>
+const red=0xb04c37,blue=0x377aa1,yellow=0xd8ac43,green=0x518062,steel=0xa9b6ba,iron=0x494c47
+const slats=[red,blue,yellow,green]
+const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa54135,0xecab37],[0xa64a3f,0x4778a2,0xdcaa43]]
+
+// All tubes and inclined boards share two geometries. Orient the broad
+// axis across the chute even where its slope levels out near the soil.
+export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number){
+  const {block,ground,shadow}=frame
+  const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
+  const [post,edge,trim]=p.kind==='bridge'?[style%2?0xbf9240:0x997551,style%2?0x345986:0x365771,style%2?0xb34832:0x9d3a2e]:palettes[style%palettes.length]
+  const beam=([a,h,b]:V,[u,k,v]:V,d:number,color:number,width?:number)=>{
+    const vec=new Vector3(u-a,k-h,v-b),mid=(u+a)/2,side=(v+b)/2
+    const q=new Quaternion().setFromAxisAngle(up,-p.angle)
+    if(width){
+      q.multiply(new Quaternion().setFromAxisAngle(up,-Math.atan2(v-b,u-a)))
+        .multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),Math.atan2(k-h,Math.hypot(u-a,v-b))))
+    }else q.multiply(new Quaternion().setFromUnitVectors(up,vec.clone().normalize()))
+    batch.stamp(width?plank:pipe,painted,p.x+c*mid-s*side,base+(h+k)/2,p.z+s*mid+c*side,
+      width?vec.length()+.008:d,width?d:vec.length(),width??d,q,color)
+  }
+  const tube=(a:V,b:V,d:number,color:number)=>beam(a,b,d,color)
+  const leg=(u:number,v:number,h:number,d=.08,color=post)=>{
+    const y=ground(u,v)
+    tube([u,y-.11,v],[u,h,v],d,color)
+    if(near){
+      shadow(u,v,.64)
+      tube([u,y+.061,v],[u,Math.min(h,y+.186),v],d*1.04,0x72543e)
+      tube([u,y-.03,v],[u,y+.079,v],d*1.51,iron)
+      tube([u,h-.052,v],[u,h+.013,v],d*1.09,edge)
+    }
+  }
+  const slide=(a:number,b:number,h:number)=>{
+    const n=near?10:4,z=ground(b,0)+.125
+    const pt=(i:number):V=>{
+      const t=i/n
+      return [a+t*(b-a),h+(z-h)*(t*t*(3-2*t)),0]
+    }
+    for(let i=0;i<n;i++){
+      const f=pt(i),t=pt(i+1)
+      beam(f,t,.044,steel,.51)
+      for(const side of [-.277,.277]){
+        beam([f[0],f[1]+.047,side],[t[0],t[1]+.047,side],.14,trim,.048)
+      }
+    }
+    for(const v of [-.21,.21])leg(b-.14,v,z,.055,iron)
+    shadow((a+b)/2,0,b-a+.54,.89)
+  }
+  const steps=(a:number,b:number,h:number,curved:boolean)=>{
+    const y=ground(a,0)+.075,n=near?10:6
+    const at=(i:number,v:number):V=>{
+      const t=i/n
+      return [a+(b-a)*(curved?1-Math.cos(t*Math.PI*.5):t),y+(h-y)*(curved?Math.sin(t*Math.PI*.5):t),v]
+    }
+    for(let i=0;i<n;i++){
+      const m=at(i,0),t=at(i+1,0)
+      if(curved)beam(m,t,.055,slats[i%4],.72)
+      else block([t[0],t[1],0],Math.abs(t[0]-m[0])+.04,.052,i%2?.68:.7,i%2?edge:trim)
+      for(const v of [-.38,.38]){
+        const f=at(i,v),to=at(i+1,v)
+        tube(f,to,.054,edge)
+        if(!curved)tube([f[0],f[1]+.54,v],[to[0],to[1]+.54,v],.034,post)
+      }
+    }
+    if(!curved)for(const v of [-.38,.38])leg(a,v,y+.55,.045)
+  }
+  const platform=(x:number,h:number)=>{
+    for(const u of [x-.53,x+.53])for(const v of [-.52,.52])leg(u,v,h+1.25,.095)
+    block([x,h-.068,0],1.19,.117,1.16,edge)
+    if(near)for(let i=-3;i<=3;i++)block([x+i*.154,h,0],.148,.031,1.04,0xac8659)
+    if(p.kind!=='platform')for(const v of [-.53,.53]){
+      tube([x-.54,h+.7,v],[x+.54,h+.7,v],.05,trim)
+      for(let i=-2;i<=2;i++)block([x+i*.184,h+.332,v],.14,.56,.037,i%2?edge:post)
+    }
+    shadow(x,0,2.41,2.05)
+  }
+  const roof=(x:number,h:number)=>{
+    if(p.kind==='bridge'){
+      const y=h-.53
+      batch.stamp(cap,painted,p.x+c*x,base+y+.45,p.z+s*x,1,.9,1,
+        new Quaternion().setFromAxisAngle(up,-p.angle),trim)
+      for(const u of [-.53,.53])tube([x+u,y,-.71],[x+u,y,.71],.091,iron)
+      for(const u of [-.81,.81])for(const v of [-.81,.81]){
+        tube([x+u,y,v],[x,y+.91,0],.052,post)
+        tube([x+u,y,v],[x+u,y,0],.042,post)
+        tube([x+u,y,v],[x,y,v],.042,post)
+      }
+      if(near)for(let i=1;i<8;i++)for(const sign of [-1,1]){
+        const r=.814*(1-i/8),k=y+.9*i/8
+        tube([x-r,k,r*sign],[x+r,k,r*sign],.016,0x7c352a)
+        tube([x+r*sign,k,-r],[x+r*sign,k,r],.016,0x7c352a)
+      }
+      tube([x,y+.88,0],[x,y+1.02,0],.079,post)
+      return
+    }
+    for(const side of [-1,1]){
+      beam([x,h,0],[x,h-.52,.81*side],.055,trim,1.56)
+      tube([x-.8,h-.51,.817*side],[x+.8,h-.51,.817*side],.054,post)
+      if(near)for(let i=-4;i<=4;i++)tube([x+i*.17,h+.024,0],[x+i*.17,h-.49,.817*side],.018,0x873e31)
+    }
+    tube([x-.83,h+.025,0],[x+.83,h+.025,0],.068,post)
+  }
+  const l=p.length/2,w=p.width/2
+  switch(p.kind){
+    case 'bridge':{
+      const deck=1.13,n=near?14:8
+      for(const x of [-1.54,1.54]){
+        platform(x,deck)
+        roof(x,deck+1.64)
+      }
+      const arch=(i:number,v:number,h:number):V=>{
+        const u=2*i/n-1
+        return [u,deck+h+.26*(1-u*u),v]
+      }
+      for(let i=0;i<n;i++){
+        beam(arch(i,0,0),arch(i+1,0,0),.069,i%2?0x997554:0xb38b54,.89)
+        for(const v of [-.445,.445]){
+          tube(arch(i,v,-.06),arch(i+1,v,-.06),.081,edge)
+          tube(arch(i,v,.69),arch(i+1,v,.69),.049,trim)
+          if(i>0)tube(arch(i,v,0),arch(i,v,.69),.032,i%2?edge:post)
+        }
+      }
+      shadow(0,0,4.7,1.89)
+      shadow(-2.97,0,2.35,1.16)
+      // The lower rungs climb vertically before curving onto the landing.
+      const rung=(i:number,v:number):V=>{
+        const t=i*Math.PI/20
+        return [-2.07-1.72*Math.cos(t),.13+(deck-.13)*Math.sin(t)+ground(-3.79,v)*(1-Math.sin(t)),v]
+      }
+      for(let i=0;i<10;i++){
+        for(const v of [-.395,.395]){
+          tube(rung(i,v),rung(i+1,v),.055,red)
+          if(!i)leg(-3.79,v,rung(0,v)[1],.055,red)
+        }
+        tube(rung(i,-.4),rung(i,.4),.044,red)
+      }
+      slide(2.07,3.85,deck)
+      for(const v of [-.33,.33]){
+        tube([2.065,deck,v],[2.065,deck+.58,v],.055,yellow)
+        tube([2.065,deck+.58,v],[2.37,deck+.4,v],.052,yellow)
+        tube([2.37,deck+.4,v],[2.37,deck-.02,v],.052,yellow)
+      }
+      break
+    }
+    case 'tower':{
+      const deck=1.09
+      platform(-.46,deck)
+      if(style%4!==0)roof(-.46,deck+1.64)
+      steps(-2.08,-1,deck,style%2===0)
+      slide(.06,2.08,deck)
+      break
+    }
+    case 'swing':{
+      const h=2.26,u=l-.14
+      for(const a of [-u,u])for(const v of [-w*.91,w*.91]){
+        tube([a,ground(a,v)-.09,v],[a,h,0],.082,post)
+        if(near){
+          const foot=ground(a,v)
+          tube([a,foot-.065,v],[a,foot+.115,v*.91],.136,iron)
+          shadow(a,v,.54,.54)
+          if(v>0)tube([a,.82,v*.62],[a,.82,-v*.62],.042,edge)
+        }
+      }
+      tube([-l,h,0],[l,h,0],.104,edge)
+      for(const x of l>1.12?[-l*.426,l*.426]:[0]){
+        const y=ground(x,0)+.49
+        for(const side of [-1,1]){
+          const a=x+.225*side
+          tube([a,h-.088,0],[a,h+.078,0],.095,iron)
+          tube([a,h-.085,0],[a,y+.25,0],.021,steel)
+          for(const v of [-.145,.145])tube([a,y+.26,0],[a,y,v],.018,iron)
+        }
+        block([x,y,0],.49,.065,.32,trim)
+        if(near)for(const a of [-.17,.17])block([x+a,y+.036,0],.024,.01,.274,steel)
+        if(near&&l>1.12&&x<0){
+          for(const v of [-.21,.21]){
+            tube([x+v,y,.13],[x+v,y+.36,.155],.028,edge)
+            tube([x+v,y+.24,.15],[x+v,y+.24,-.13],.026,edge)
+            tube([x+v,y+.24,-.13],[x+v,y,-.13],.025,edge)
+          }
+          for(const h of [.21,.35])tube([x-.22,y+h,.15],[x+.22,y+h,.15],.032,edge)
+          block([x,y+.12,.145],.41,.119,.025,0x895938)
+        }
+        shadow(x,0,.96,1.9)
+      }
+      break
+    }
+    case 'roundabout':
+      leg(0,0,.84,.142,red)
+      tube([0,.77,0],[0,.88,0],.24,blue)
+      for(let i=0;i<6;i++){
+        const theta=i*Math.PI/3,dx=Math.cos(theta),dz=Math.sin(theta)
+        const pos=(r:number,h:number):V=>[r*dx,h,r*dz]
+        tube([0,.34,0],pos(1,.34),.059,red)
+        tube([0,.78,0],pos(.66,.78),.039,red)
+        tube(pos(.66,.78),pos(.66,.35),.039,red)
+        tube(pos(.93,.34),pos(.93,.405),.38,blue)
+        if(near){
+          tube(pos(.31,.78),pos(.49,.78),.041,0x88695c)
+          tube(pos(.53,.78),pos(.594,.78),.041,0x928275)
+          tube(pos(.66,.47),pos(.66,.59),.042,0x935b4b)
+          const outer:V=[1.112*dx,.72,1.112*dz]
+          tube(pos(1.06,.34),outer,.033,red)
+          tube([outer[0]-.12*dz,.72,outer[2]+.12*dx],[outer[0]+.12*dz,.72,outer[2]-.12*dx],.038,red)
+        }
+        tube(pos(.91,.16),pos(1,.33),.044,red)
+        tube(pos(.91,.16),pos(.58,.16),.064,iron)
+        if(near){
+          const end:V=[Math.cos(theta+Math.PI/3)*.58,.16,Math.sin(theta+Math.PI/3)*.58]
+          tube(pos(.58,.16),end,.043,red)
+          shadow(dx*.92,dz*.92,.58)
+        }
+      }
+      shadow(0,0,2.78)
+      break
+    case 'sandpit':{
+      const y=Math.max(...[-l,l].flatMap(u=>[-w,w].map(v=>ground(u,v))))+.14
+      if(near)batch.stamp(sand,sandMaterial,p.x,base+y-.03,p.z,p.length,1,p.width,
+        new Quaternion().setFromAxisAngle(up,-p.angle),0xffffff)
+      else block([0,y-.116,0],l*2-.04,.195,w*2-.04,0xbda377)
+      for(const side of [-1,1]){
+        block([side*l,y-.087,0],.072,.26,2*w,edge)
+        block([0,y-.087,side*w],l*2,.26,.073,post)
+        block([side*l,y+.055,0],.234,.057,2*w+.15,post)
+        block([0,y+.055,side*w],l*2-.18,.057,.214,trim)
+        if(near)for(const k of [-1,1])tube([side*l,y+.078,k*w],[side*l,y+.097,k*w],.042,iron)
+      }
+      shadow(0,0,l*2+1,w*2+1)
+      break
+    }
+    case 'seesaw':
+      for(const v of [-.18,.18])leg(0,v,.63,.111,edge)
+      tube([0,.55,-.244],[0,.55,.244],.113,iron)
+      beam([-l,.38,0],[l,.72,0],.089,post,.18)
+      for(const s of [-1,1]){
+        const y=.59+s*.146
+        block([s*(l-.22),y,0],.44,.074,.34,trim)
+        tube([s*.95,y,0],[s*.95,y+.32,0],.048,edge)
+        tube([s*.95,y+.32,-.23],[s*.95,y+.32,.23],.055,edge)
+        if(near)for(const v of [-1,1])tube([s*.95,y+.32,v*.09],[s*.95,y+.32,v*.2],.057,0x866d58)
+      }
+      shadow(0,0,p.length+.52,1)
+      if(near)for(const x of [-l+.28,l-.28])shadow(x,0,.81)
+      break
+    case 'rope':
+      for(const x of [-4.3,4.3]){
+        leg(x,0,4.23,.29,0x786044)
+        block([x,2.28,0],1.49,.137,1.59,0x81674a)
+      }
+      for(let i=0;i<20;i++){
+        const x=(i-9.5)*.36,y=1.78+.51*(x/3.6)**2
+        block([x,y,0],.256,.08,.96,0x866e50)
+        for(const v of [-.46,.46])tube([x,y,v],[x,3.52,v],.024,0xa79872)
+      }
+      for(const v of [-.46,.46])tube([-4.3,3.52,v],[4.3,3.52,v],.036,iron)
+      break
+    case 'house':platform(0,.17);roof(0,1.92);break
+    case 'platform':platform(0,.91);break
+    case 'slide':
+      if(p.length>3){
+        steps(-l,-l+1.3,1.09,false)
+        for(const v of [-.31,.31])leg(-l+1.3,v,1.61)
+        slide(-l+1.3,l,1.09)
+      }else slide(-l,l,.91)
+      break
+    case 'steps':steps(-l,l,.91,false);break
+    case 'pole':leg(0,0,2.08,.06,red);break
+    case 'bench':
+      for(const x of [-.6,.6]){
+        leg(x,0,.48)
+        if(!p.ref){
+          tube([x,.36,0],[x,.46,.16],.048,iron)
+          tube([x,.46,.16],[x,.9,.23],.048,iron)
+        }
+      }
+      for(const v of [-.14,0,.14])block([0,.51,v],1.72,.071,.124,0x996543)
+      if(!p.ref)for(const y of [.691,.833]){
+        block([0,y,.16+(y-.69)*.16],1.72,.122,.039,0x966343)
+        if(near)for(const x of [-.6,.6])tube([x,y,.11],[x,y,.19],.027,iron)
+      }
+      shadow(0,0,2.26,.95)
+      break
+    case 'monkey':
+      for(const x of [-l,l])for(const v of [-w,w])leg(x,v,2.05)
+      for(const v of [-w,w])tube([-l,2.05,v],[l,2.05,v],.073,post)
+      for(let i=-3;i<=3;i++)tube([i*.287,2.05,-w],[i*.287,2.05,w],.04,edge)
+      break
+    case 'horizontal':case 'bar':case 'ladder':{
+      const h=p.kind==='horizontal'?2.18:p.kind==='bar'?1.21:1.69
+      for(const x of [-l,l])leg(x,0,h)
+      tube([-l,h,0],[l,h,0],.063,edge)
+      if(p.kind==='ladder')for(let i=1;i<=5;i++)tube([-l,i*.27,0],[l,i*.27,0],.042,edge)
+      break
+    }
+  }
+}

@@ -8,7 +8,8 @@ import {paved} from './groundGrid.ts'
 import {stopWalks} from './stopWalks.ts'
 import {pavement,walkWidth,onPaving} from './pavement.ts'
 import {size,distance,inArea,inside as inPolygon,isDrive,nearest,type Cell,type World} from './geography.ts'
-import type {Point} from './types.ts'
+import {lowCover} from './lowCover.ts'
+import {yardEdges,type Strip} from './yardWalk.ts'
 
 export function streetLimits(c:Cell,w:World){
   const exits=stopWalks(w,c)
@@ -23,16 +24,27 @@ export function streetLimits(c:Cell,w:World){
     return Math.abs(u*Math.cos(a)+v*Math.sin(a))<width/2+pad.end+.15&&
       across> -depth/2-pad.back-.15&&across<depth/2+pad.front+.15
   })
-  return {onWalk,onPlatform}
+  return {onWalk,onPlatform,exits}
 }
 
-type Strip={yaw:number;stones:[Point,Point][]}
 const strips=new WeakMap<Cell,Strip[]>()
 function clipped(w:World,c:Cell){
   const cached=strips.get(c)
   if(cached)return cached
   const plan=pavement(w,c),{onWalk,onPlatform}=streetLimits(c,w)
-  const result:Strip[]=[]
+  // A candidate can straddle the page boundary. Every page must sample
+  // the same exclusions before assigning each stone to its midpoint.
+  const exclude=(page:Cell)=>{
+    const {onPlatform,exits}=streetLimits(page,w),{walks,margins}=pavement(w,page)
+    return (x:number,z:number)=>onPlatform(x,z)||onPaving(exits,x,z)||paved(x,z)||
+      frontCourt(x,z)||forecourt(x,z)||onPaving(walks,x,z)||onPaving(margins,x,z)||
+      page.crossings.some(cross=>inCrossing(cross,x,z,1.6))
+  }
+  const local=exclude(c)
+  const result=yardEdges(w,c,(x,z)=>{
+    const owner=w.near(x,z)
+    return (owner===c?local:exclude(owner))(x,z)
+  })
   const inside=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   // The low edge belongs to the planted side of the avenue. Leave breaks
   // for platform access, side streets, crosswalks and authored forecourts.
@@ -56,5 +68,9 @@ function clipped(w:World,c:Cell){
 
 export function streetPlan(w:World,c:Cell,lod:number){
   const {walks,margins}=pavement(w,c)
-  return {walks,margins,strips:lod<2?clipped(w,c):[]}
+  const cover=()=>{
+    const {onWalk,onPlatform}=streetLimits(c,w)
+    return lowCover(w,c,(x,z)=>onWalk(x,z)||onPlatform(x,z))
+  }
+  return {walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
 }

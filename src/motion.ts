@@ -22,7 +22,11 @@ export class Player extends Handling {
     const r=driving?.93:.32
     for(const off of (driving?[0,1.17,-1.17]:[0])){
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
-      if(this.world.wall(px,pz,r)||this.obstacle(px,pz,r)||this.world.wet(px,pz))return false
+      // A ground obstacle remains solid below a deck. Only the actor
+      // sampling the upper surface gets to clear a boulder beneath it.
+      const span=this.world.crossingAt(px,pz)
+      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz))||this.obstacle(px,pz,r)||
+        (this.world.wet(px,pz)&&(driving||!this.world.pierStep(px,pz))))return false
     }
     return true
   }

@@ -18,7 +18,7 @@ try{
   await writeFile(process.argv[2]??'dist/stopGround.json',JSON.stringify(report))
   for(const {lod,stops,paths,gaps} of report){
     console.log({lod,stops,paths,gaps:gaps.length})
-    assert.equal(stops,244)
+    assert.equal(stops,247)
     assert.ok(paths>=380)
     assert.deepEqual(gaps,[])
   }

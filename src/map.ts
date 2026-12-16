@@ -66,7 +66,7 @@ export class Atlas{
       g.fillStyle=mini?'#626c67':'#47524f';g.fill()
     }
     if(k>.4){
-      const approaches=mini?new Set(visible.flatMap(c=>c.walks)):[...world.doors.values()].flat()
+      const approaches=mini?new Set(visible.flatMap(c=>c.walks)):[...world.walkPlans.values()].flat()
       g.beginPath()
       for(const {p,to} of approaches){
         if(!to||Math.abs(p[0]-cx)>radius+16||Math.abs(p[1]-cz)>radius+16)continue

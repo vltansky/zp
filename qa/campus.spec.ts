@@ -60,3 +60,26 @@ test('institute side walk connects continuously to the cross walk, giving the fr
     }),String(d))
   }
 })
+
+test('the twin student residences have one stair each, safe landings and solid side walls',()=>{
+  for(const id of [163557381,163557382]){
+    const approaches=world.approaches.filter(a=>a.buildingId===id)
+    assert.equal(approaches.length,1)
+    const a=approaches[0]
+    const pt=(u:number,d:number):[number,number]=>[a.x+u*a.u-d*a.v,a.z+u*a.v+d*a.u]
+    assert.ok(world.wall(...pt(2.76,1),.32))
+    assert.ok(world.wall(...pt(-2.76,1),.32))
+    assert.ok(!world.wall(...pt(0,1),.32))
+    assert.ok(world.wall(...pt(3.65,5.62),.32))
+    assert.ok(!world.wall(...pt(0,5.62),.32))
+    assert.ok(a.paved(...pt(0,5.62)))
+    assert.ok(a.paved(...pt(0,2)))
+    assert.ok(!a.paved(...pt(12,4)))
+    assert.ok(world.wall(...pt(0,1),.92))
+    assert.ok(world.wall(...pt(0,.34),.32))
+    const grades=Array.from({length:91},(_,i)=>world.ground(...pt(0,5.5-i*.05)))
+    assert.ok(Math.abs(grades.at(-1)!-a.floor)<.002)
+    assert.ok(Math.max(...grades.slice(1).map((h,i)=>h-grades[i]))<.17)
+    assert.ok(grades.at(-1)!-grades[0]>.83)
+  }
+})
