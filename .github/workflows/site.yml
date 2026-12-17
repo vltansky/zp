@@ -1,0 +1,28 @@
+name: Request site build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Manual runs exercise both repositories without publishing to Wix.
+      - name: Dispatch the site workflow
+        env:
+          GH_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+          PUBLISH: ${{ github.event_name == 'push' }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set SITE_ACTIONS_TOKEN for vltansky/vltansky.com with Actions write permission."
+            exit 1
+          fi
+          gh api --method POST repos/vltansky/vltansky.com/actions/workflows/deploy-wix.yml/dispatches \
+            -f ref=main -F "inputs[publish]=$PUBLISH"
+          echo 'Check the [site build](https://github.com/vltansky/vltansky.com/actions/workflows/deploy-wix.yml) for the final result.' >> "$GITHUB_STEP_SUMMARY"

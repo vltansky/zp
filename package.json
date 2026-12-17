@@ -23,8 +23,7 @@
     "site": "node qa/site.mjs",
     "layers": "node qa/layers.mjs",
     "layerAudit": "node qa/layerAudit.mjs",
-    "layerLinks": "node qa/layerLinks.mjs",
-    "sync:site": "vite build --outDir ../vltansky.com/public/zp --emptyOutDir"
+    "layerLinks": "node qa/layerLinks.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
