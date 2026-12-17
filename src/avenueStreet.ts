@@ -1,12 +1,14 @@
 import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
-import {poster} from './avenuePosters.ts'
+import {menu,poster} from './avenuePosters.ts'
+import * as T from 'three'
 import {detailFrame,round,dome} from './detailPlay.ts'
 import {key,type World,type Cell} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Elevation,Point} from './types.ts'
 
 const steel=0x27373d,oak=0xb17443,cream=0xffebc2
+const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 
 function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,seed:number){
   const {block,shadow,ground}=detailFrame(batch,p,angle,height)
@@ -80,6 +82,31 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       batch.block(x,y,z,7.17,9.34,.092,steel,-angle)
       poster(batch,kind,x-.066*Math.sin(angle),y,z+.066*Math.cos(angle),angle,7,9.2)
       if(!lod)for(const side of [-1,1])batch.block(x,y+4.68*side,z,7.42,.085,.17,cream,-angle)
+    }else if(kind==='board'){
+      // Small kerbside props are drawn on the nearest detail level only.
+      blocks.push([x,z,.33])
+      if(lod)continue
+      const c=Math.cos(angle),s=Math.sin(angle),y=world.height(x,z)
+      for(const side of [-1,1]){
+        const u=side*.17,roll=side*.35
+        batch.lean(x+c*u,y+.47,z+s*u,.035,.98,.56,0x3a2a20,-angle,roll)
+        // Collision-only sweeps run without a DOM and never paint the chalk.
+        if(typeof document==='undefined')continue
+        const q=new T.Quaternion().setFromAxisAngle(up,-angle).multiply(new T.Quaternion().setFromAxisAngle(depth,roll))
+          .multiply(new T.Quaternion().setFromAxisAngle(up,side*Math.PI/2))
+        const o=u+side*.02
+        menu(batch,x+c*o,y+.5,z+s*o,q,.46,.8)
+      }
+    }else if(kind==='planter'){
+      blocks.push([x,z,.5])
+      if(lod===2)continue
+      const {block,shadow}=detailFrame(batch,p,angle,world.height)
+      block([0,.21,0],.92,.42,.42,0x8a8276)
+      block([0,.43,0],.84,.03,.34,0x3c2f24)
+      if(!lod){
+        shadow(0,0,1.3,.8)
+        for(let i=-1;i<2;i++)block([i*.27,.52,(i%2)*.04],.36,.3+(i===0?.12:0),.32,i?0x4d6b2c:0x3c5a25,0,dome)
+      }
     }else if(kind==='table'){
       terrace(batch,p,angle,world.height,lod,seed)
       if(outdoor){

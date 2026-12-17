@@ -13,7 +13,9 @@ const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]]
 test('retail keeps mapped names and categories at existing addresses',()=>{
   // 619 before the 2015–2016 pass: later tenants on the boulevard and square
   // lose their signs and the photographed ones are added (src/eraShops.ts).
-  assert.equal(shops.length,590)
+  // The dated cafe catalogue then restores 2015–2016 venues and unsigns
+  // later food tenants (src/cafeCatalogue.ts).
+  assert.equal(shops.length,597)
   for(const [name,kind] of [['Lviv Croissants','bake'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

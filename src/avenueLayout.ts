@@ -3,10 +3,12 @@ import {distance,inArea,inside,isDrive,isRail,key,nearest,size,type World} from 
 import {inCrossing} from './crossings.ts'
 import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopfronts,walls} from './storefronts.ts'
+import {retailStyle} from './retail.ts'
+import {terraceKeys} from './cafes.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
-type Feature={p:Point;angle:number;kind:'tree'|'table'|Artwork;seed:number;outdoor?:number;venue?:string;canopy?:readonly [height:number,width:number]}
+type Feature={p:Point;angle:number;kind:'tree'|'table'|'board'|'planter'|Artwork;seed:number;outdoor?:number;venue?:string;canopy?:readonly [height:number,width:number]}
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
 const outdoor=new Set([
@@ -14,7 +16,7 @@ const outdoor=new Set([
   4809992724,4965892940,5518738829,5518743827,10115600317,10814902879,
   10814993885,11387291447,12855449784,13201059084,13201059110,13890784202,
   13890809901,14163628998,14182662055,14202160074,14276822880,14384443725,
-  14384468615,14384523599
+  14384468615,14384523599,...terraceKeys
 ])
 const plans=new WeakMap<World,Map<number,Feature[]>>()
 export function cafeBay(unit:{name?:string},seed:number){
@@ -95,15 +97,27 @@ function plan(world:World){
     taken.push(p)
     return true
   }
+  // Small props stay off door approaches and keep a passing gap to tables.
+  function prop(p:Point,angle:number,kind:'board'|'planter',seed:number,r:number){
+    const cell=world.near(...p)
+    if(world.wall(...p,r-.1)||world.wet(...p)||nearStem(world,...p,.9)||
+      cell.crossings.some(c=>inCrossing(c,...p,r))||
+      cell.covers.some(d=>distance(p,d.p[0])<(d.kind==='bus_stop'?5.6:2.2))||
+      cell.edges.some(e=>(isDrive(e.r)||isRail(e.r)||e.r.footway==='crossing')&&distance(p,nearest(...p,e.a,e.b))<e.r.w/2+r+.35)||
+      cell.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1.2)||
+      cell.items.some(i=>(i.type==='bench'||i.type==='bus_stop')&&distance(p,i.p)<2)||
+      taken.some(q=>distance(p,q)<r+1.05))return false
+    add({p,angle,kind,seed})
+    taken.push(p)
+    return true
+  }
   for(const b of world.city.buildings){
     const venues=shopfronts.get(b)
     if(!venues&&b.id!==680080215)continue
     for(const {a,end,length} of walls(b)){
       const angle=Math.atan2(end[1]-a[1],end[0]-a[0]),c=Math.cos(angle),s=Math.sin(angle)
-      const place=(u:number,v:number,node:number)=>{
-        const p:Point=[a[0]+u*c-v*s,a[1]+u*s+v*c]
-        if(u>=1.25&&u<=length-1.25)seat(p,angle,node,node+Math.round(u))
-      }
+      const at=(u:number,v:number):Point=>[a[0]+u*c-v*s,a[1]+u*s+v*c]
+      const place=(u:number,v:number,node:number)=>u>=1.25&&u<=length-1.25&&seat(at(u,v),angle,node,node+Math.round(u))
       if(b.id===680080215){
         // Both arches and the centre doors have independent through routes.
         if(a===b.p[14])for(const side of [-1,1])for(const u of [4.8,7.7,10.6])place(length/2+side*u,2.65,4178423391)
@@ -111,7 +125,17 @@ function plan(world:World){
       }
       for(const {center,source} of venues?.get(a)??[]){
         if(!('node' in source)||!source.node||!outdoor.has(source.node))continue
-        for(const side of [-1,1])place(center+side*2.18,2.51,source.node)
+        let seated=0
+        for(const side of [-1,1])if(place(center+side*2.18,2.51,source.node))seated++
+        // Planters close the ends of a seated terrace, never a lone table.
+        if(seated===2)for(const side of [-1,1])prop(at(center+side*3.75,2.51),angle,'planter',source.node+side,.42)
+      }
+      // An A-frame menu at the display end, clear of the door approach.
+      for(const {center,width,source} of venues?.get(a)??[]){
+        const {kind}=retailStyle(source,0)
+        if(kind!=='cafe'&&kind!=='bake')continue
+        const u=center+width/2-.55
+        if(u>1&&u<length-1)prop(at(u,.98),angle,'board',Math.round(u*7)+b.id,.36)
       }
     }
   }

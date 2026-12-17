@@ -48,8 +48,9 @@ test('the far alley paving stays between the two carriageways and covers both ma
 test('shop points on the boulevard and square are limited to the 2015–2016 era',()=>{
   const items=eraItems(city.items,city.buildings)
   const names=new Set(items.filter(i=>i.type==='shop').map(i=>i.name))
-  // Mapped after 2016 and not visible on the dated photographs.
-  for(const late of ['Корица','People Cafe','Amy Shop','IQ Pizza','Jays Coffee Brewers'])assert.ok(!names.has(late),late)
+  // Mapped after 2016 and not visible on the dated photographs. KoriZZa
+  // (Корица) has Foursquare tips from 2014 and 2016 and stays: src/cafeCatalogue.ts.
+  for(const late of ['People Cafe','Amy Shop','IQ Pizza','Jays Coffee Brewers'])assert.ok(!names.has(late),late)
   // Mapped in 2011–2012 or legible on the 2014–2017 photographs.
   for(const old of ['Шелест','ОТП Банк','Ощадбанк','Аптека','Взуття','Стрекоза'])assert.ok(names.has(old),old)
   // Later tenants leave an unnamed frontage so the arcades stay paved.

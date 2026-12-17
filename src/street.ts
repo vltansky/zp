@@ -62,7 +62,7 @@ const groves=[
   [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
   [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
-const up=new T.Vector3(0,1,0)
+const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 const lampGlobe=new T.SphereGeometry(.5,9,6)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
@@ -134,6 +134,10 @@ export class Batch {
   }
   block(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,a=0,geo:T.BufferGeometry=box){
     this.stamp(geo,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,a),color)
+  }
+  // A box turned to `yaw`, then leaned about its own depth axis.
+  lean(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,yaw:number,roll:number){
+    this.stamp(box,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,yaw).multiply(new T.Quaternion().setFromAxisAngle(depth,roll)),color)
   }
   rod(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,width=d){
     const v=new T.Vector3(x2-x,y2-y,z2-z)

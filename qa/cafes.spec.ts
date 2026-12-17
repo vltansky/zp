@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {World,distance,isDrive,isRail,nearest} from '../src/geography.ts'
+import {inCrossing} from '../src/crossings.ts'
+import {shopfronts,walls,type Frontage} from '../src/storefronts.ts'
+import {cafes,cafeKey,cafeItems,terraceKeys} from '../src/cafes.ts'
+import {lateFood,unnamedFood} from '../src/cafeCatalogue.ts'
+import {avenueLayout} from '../src/avenueLayout.ts'
+import {avenueStreet} from '../src/avenueStreet.ts'
+import {cafeAwning,cafeBlade,cafeWindow,cloth} from '../src/cafeFront.ts'
+import type {City,Point} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const world=new World(city)
+const fronts=new Map<number,{b:number;front:Frontage;a:Point}>()
+for(const b of world.city.buildings)for(const [a,list] of shopfronts.get(b)??[])for(const front of list){
+  const s=front.source
+  if('node' in s&&s.node!==undefined)fronts.set(s.node,{b:b.id,front,a})
+}
+// Core corridors of the 2015–2016 centre: Sobornyi between Metalurhiv and
+// Festyvalna, the Shevchenko boulevard and the first Metalurhiv blocks.
+const corridors={sobornyi:[-950,-1500,2800,1700],bulvar:[-650,-200,560,1250],metallurgov:[-900,-1800,260,-80],mayakovsky:[1050,300,1700,850]} as const
+
+test('the cafe catalogue is dated, sourced, unique and inside its corridor',()=>{
+  assert.ok(cafes.length>=12,`${cafes.length} venues`)
+  const ids=new Set<string>(),nodes=new Set<number>()
+  const [x0,z0,x1,z1]=city.bounds
+  for(const c of cafes){
+    assert.ok(!ids.has(c.id),c.id);ids.add(c.id)
+    assert.equal(c.era,'2015-2016',c.id)
+    assert.match(c.source,/^https:\/\//,c.id)
+    assert.match(c.date,/^201[3-7](-\d\d){0,2}$/,c.id)
+    assert.ok(['high','medium','low'].includes(c.confidence),c.id)
+    assert.ok(c.name.trim()&&c.address.trim(),c.id)
+    const key=cafeKey(c)
+    assert.ok(!nodes.has(key),c.id);nodes.add(key)
+    if(c.node!==undefined){
+      assert.ok(city.items.some(i=>i.node===c.node),`${c.id} node ${c.node}`)
+      assert.ok(!lateFood.has(c.node),c.id)
+    }else assert.ok(c.p&&city.buildings.some(b=>b.id===c.building),`${c.id} needs a facade point on a mapped building`)
+    const p=c.p??city.items.find(i=>i.node===c.node)!.p
+    assert.ok(p[0]>x0&&p[0]<x1&&p[1]>z0&&p[1]<z1,c.id)
+    const [a,b,e,f]=corridors[c.corridor]
+    assert.ok(p[0]>a&&p[0]<e&&p[1]>b&&p[1]<f,`${c.id} outside ${c.corridor}`)
+  }
+})
+
+test('later food tenants leave an unsigned frontage and catalogue venues keep their sign',()=>{
+  const items=cafeItems(city.items,city.buildings)
+  for(const node of lateFood){
+    assert.ok(city.items.some(i=>i.node===node),String(node))
+    assert.ok(!items.some(i=>i.node===node))
+  }
+  assert.equal(items.filter(i=>i.type==='frontage').length-city.items.filter(i=>i.type==='frontage').length,lateFood.size)
+  for(const c of cafes)assert.equal(items.filter(i=>i.node===cafeKey(c)&&i.name===c.name).length,1,c.id)
+  // Anonymous 2015–2016 cafes keep their point (terrace, counter) but not the later name.
+  for(const node of unnamedFood){
+    const i=items.find(o=>o.node===node)
+    assert.ok(i&&i.type==='shop'&&!i.name,String(node))
+    assert.ok(!lateFood.has(node))
+  }
+})
+
+test('every catalogue cafe resolves to a named frontage on a street-facing wall',()=>{
+  for(const c of cafes){
+    const hit=fronts.get(cafeKey(c))
+    assert.ok(hit,`${c.id} has no frontage`)
+    assert.equal(hit.front.name,c.name)
+    if(c.building)assert.equal(hit.b,c.building,c.id)
+    const b=world.city.buildings.find(o=>o.id===hit.b)!
+    const wall=walls(b).find(w=>w.a===hit.a)!
+    const t=hit.front.center/wall.length
+    const mid:Point=[wall.a[0]+(wall.end[0]-wall.a[0])*t,wall.a[1]+(wall.end[1]-wall.a[1])*t]
+    const out:Point=[mid[0]-(wall.end[1]-wall.a[1])/wall.length*3,mid[1]+(wall.end[0]-wall.a[0])/wall.length*3]
+    // Three metres in front of the sign is open ground, not another house.
+    assert.ok(!world.wall(...out,.2),`${c.id} faces a wall`)
+    assert.ok(world.street(...out,false,true).d<45,`${c.id} is ${world.street(...out,false,true).d} m from a street`)
+  }
+})
+
+test('terraces, menu boards and planters stand on the footway clear of roads, walls and crossings',()=>{
+  const props=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='board'||f.kind==='planter'||f.kind==='table')
+  const keys=new Set(terraceKeys)
+  const served=new Set(props.filter(f=>f.outdoor!==undefined&&keys.has(f.outdoor)).map(f=>f.outdoor))
+  assert.ok(served.size>=Math.ceil(keys.size/2),`${served.size} of ${keys.size} terraces seated`)
+  assert.ok(props.filter(f=>f.kind==='board').length>=cafes.length/2)
+  for(const f of props){
+    const [x,z]=f.p,r=f.kind==='table'?1:f.kind==='planter'?.42:.36
+    assert.ok(!world.wall(x,z,r-.1),`${f.kind} in a wall at ${x},${z}`)
+    assert.ok(!world.wet(x,z))
+    const cell=world.near(x,z)
+    assert.ok(!cell.crossings.some(c=>inCrossing(c,x,z,r)),`${f.kind} on a crossing at ${x},${z}`)
+    for(const e of cell.edges)if(isDrive(e.r)||isRail(e.r))assert.ok(distance(f.p,nearest(x,z,e.a,e.b))>e.r.w/2+r,`${f.kind} on ${e.r.id}`)
+    for(const o of props)if(o!==f)assert.ok(distance(o.p,f.p)>.9,`${f.kind} overlaps ${o.kind} at ${x},${z}`)
+  }
+})
+
+test('cafe dressing draws only into the shared plain and sign batches',()=>{
+  const calls:string[]=[]
+  class Fake{
+    x=0;z=0;u=1;v=0;batches={} as never
+    constructor(..._:unknown[]){}
+    poly(){calls.push('poly')}
+    panel(){calls.push('panel')}
+    box(){calls.push('box')}
+    text(_:string,..._r:unknown[]){calls.push('text')}
+    lightStrip(){calls.push('light')}
+  }
+  const f=new Fake() as unknown as Parameters<typeof cafeAwning>[0]
+  const colors=cloth(3)
+  cafeAwning(f,'Фиеста',0,5,0,colors,false)
+  const far=calls.length
+  // Far fronts keep one cloth silhouette and valance: no per-stripe faces.
+  assert.ok(far<=2,String(far))
+  calls.length=0
+  cafeAwning(f,'Фиеста',0,5,0,colors,true)
+  cafeBlade(f,'Фиеста',4.9,2.5,.49,colors)
+  cafeWindow(f,.8,5,0,2.07)
+  // Stripes, valance, cheeks and frames are plain quads; lettering uses the
+  // glyph atlas and the warm strip the sign light pass. No new materials.
+  assert.ok(calls.every(c=>['poly','panel','box','text','light'].includes(c)))
+  assert.ok(calls.includes('text')&&calls.includes('light'))
+  assert.ok(calls.length<80,String(calls.length))
+  assert.equal(cloth(3,[1,2])[0],1)
+})
+
+test('menu boards are culled beyond the nearest detail level and planters on the far one',()=>{
+  const page=[...avenueLayout(world).entries()].find(([,list])=>list.some(f=>f.kind==='board'))!
+  const cell=[...world.cells.values()].find(c=>c.i*65536+c.j===page[0])!
+  const count=(lod:number)=>{
+    let n=0
+    const batch={block:()=>{n++},lean:()=>{n++},stamp:()=>{n++},shadow:()=>{n++},rod:()=>{n++}}
+    avenueStreet(world,cell,batch as never,[],lod,()=>{})
+    return n
+  }
+  assert.ok(count(0)>count(1)&&count(1)>=count(2))
+})

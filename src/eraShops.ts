@@ -1,4 +1,5 @@
 import type {Building,Item,Point} from './types.ts'
+import {cafeFor} from './cafes.ts'
 
 // The game shows 2015–2016. Along бульвар Шевченка and around площа
 // Маяковського, OSM shop points created after 2016 (node id above about
@@ -39,7 +40,8 @@ const near=(b:Building,[x,z]:Point,r:number)=>b.p.some(([u,v],i)=>{
 export function eraItems(items:Item[],buildings:Building[]):Item[]{
   const scope=buildings.filter(b=>eraBuildings.has(b.id))
   if(!scope.length)return items
-  const later=(i:Item)=>i.type==='shop'&&(i.node??0)>eraLimit&&scope.some(b=>near(b,i.p,9))
+  // Catalogue cafes carry their own dated evidence.
+  const later=(i:Item)=>i.type==='shop'&&(i.node??0)>eraLimit&&!cafeFor(i)&&scope.some(b=>near(b,i.p,9))
   const added=photographed.flatMap(s=>{
     const b=scope.find(o=>o.id===s.building)
     if(!b||b.p.length<=Math.max(s.from,s.to))return []

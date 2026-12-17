@@ -22,7 +22,7 @@ group('bank',['bank'])
 group('clothes',['shoes','clothes','sports','boutique','outdoor','fashion'])
 group('market',['supermarket','alcohol','convenience','deli','beverages','greengrocer','butcher','wine'])
 group('bake',['confectionery','bakery','pastry'])
-group('cafe',['cafe','restaurant','fast_food','coffee','ice_cream'])
+group('cafe',['cafe','restaurant','fast_food','coffee','ice_cream','pub','bar'])
 group('studio',['hairdresser','beauty','cosmetics','optician','chemist'])
 
 export function displayKind(source:Building|Item):Display{
