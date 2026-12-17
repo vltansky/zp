@@ -17,6 +17,7 @@
     "traffic": "node qa/traffic.mjs",
     "traversal": "node qa/traversal.mjs",
     "offline": "node qa/offline.mjs",
+    "mobile": "node qa/mobile.mjs",
     "routeHome": "node qa/routeHome.mjs",
     "gate": "node qa/gate.mjs",
     "dvir": "node qa/dvir.mjs",

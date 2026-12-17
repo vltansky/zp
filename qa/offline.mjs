@@ -54,22 +54,23 @@ try{
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
   Object.assign(result,await page.evaluate(()=>({
     offline:!navigator.onLine,coarsePointer:matchMedia('(pointer:coarse)').matches,
-    controls:Array.from(document.querySelectorAll('#touch button')).filter(b=>{
+    controls:Array.from(document.querySelectorAll('#pad button,#base')).filter(b=>{
       const {x,y,width,height}=b.getBoundingClientRect()
-      return document.elementFromPoint(x+width/2,y+height/2)?.closest('button')===b
-    }).map(b=>b.getAttribute('aria-label'))
+      return document.elementFromPoint(x+width/2,y+height/2)?.closest('button,#base')===b
+    }).map(b=>b.getAttribute('aria-label')||b.id)
   })))
   assert.ok(result.offline&&result.coarsePointer)
-  assert.deepEqual(result.controls,['Ліворуч','Уперед','Назад','Праворуч'])
+  assert.deepEqual(result.controls,['base','Вид назад','Ручник'])
   result.start=await here('Правди, 6')
   await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
   assert.match(await text('#mode'),/Вийти/)
   const session=await context.newCDPSession(page)
-  const button=await page.locator('#KeyW').boundingBox()
-  const point={x:button.x+button.width/2,y:button.y+button.height/2}
-  // A touch tap is too short to test acceleration. Hold the contact until
-  // the visible speedometer changes and release even if the wait fails.
+  const stick=await page.locator('#base').boundingBox()
+  const point={x:stick.x+stick.width/2,y:stick.y+stick.height/2}
+  // A touch tap is too short to test acceleration. Hold the stick forward
+  // until the visible speedometer changes and release even if the wait fails.
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+  await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point,y:point.y-stick.height*.42}]})
   try{
     await page.waitForFunction(()=>parseInt(document.querySelector('#speed').innerText,10)>=6)
     result.speed=await text('#speed')
