@@ -194,10 +194,10 @@ function sourceIds(){
 }
 
 export async function loadGame(){
-  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood},{isLarge,hipShape}]=await Promise.all([
+  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood},{isLarge,hipShape},{genericMonuments,excludedMonuments,formOf}]=await Promise.all([
     import('../src/geography.ts'),import('../src/storefronts.ts'),import('../src/buildingStyle.ts'),
     import('../src/residential.ts'),import('../src/monumentPlan.ts'),import('../src/profiles.ts'),import('../src/cafeCatalogue.ts'),
-    import('../src/massing.ts')])
+    import('../src/massing.ts'),import('../src/genericMonumentPlan.ts')])
   const read=name=>JSON.parse(readFileSync(new URL('data/'+name+'.json',root),'utf8'))
   const world=new World(read('city'))
   const city=world.city
@@ -239,6 +239,8 @@ export async function loadGame(){
   for(const i of items)itemGrid.add(i,i.p[0],i.p[1],i.p[0],i.p[1])
   return {city,bounds:city.bounds,buildings,byId,grid,custom,signedNodes,signedNames,areas,detailIds,roads,itemNodes,itemGrid,
     monuments:monuments.map(m=>({node:m.node,p:m.p})),places:city.places,
+    // Archetype plinths, and ingested points left out of the 2015–2016 city.
+    generic:new Map(genericMonuments.map(m=>[m.node,formOf(m)])),excludedMonuments:new Map(excludedMonuments.map(m=>[m.node,m])),
     // Dated venues with a bespoke front, and food points whose name (or venue) is later.
     catalogued:new Set(cafeCatalogue.map(c=>c.node).filter(Boolean)),lateFood:new Set([...lateFood,...unnamedFood])}
 }
@@ -331,6 +333,9 @@ export function classify(game,row){
   if(c.kind==='object'){
     if(c.cat==='monument'||c.cat==='memorial'||c.cat==='attraction'){
       if(game.monuments.some(m=>m.node===id||Math.hypot(m.p[0]-row.x,m.p[1]-row.z)<12))return set('custom','monumentPlan sculpture')
+      if(row.id[0]==='n'&&game.generic.has(id))return set('typed','generic '+game.generic.get(id)+' plinth')
+      const gone=row.id[0]==='n'&&game.excludedMonuments.get(id)
+      if(gone){out.later||=!!gone.late;return set('missing','excluded: '+gone.reason)}
       const h=host(game,row.x,row.z,1)
       if(h&&game.custom.has(h.b.id))return set('custom','inside landmark',h)
       if(game.places.some(p=>!p.way&&Math.hypot(p.p[0]-row.x,p.p[1]-row.z)<40))return set('custom','landmark place')
@@ -395,7 +400,7 @@ export function audit(game,snapshot,{top=15}={}){
     droppedSitePolygons:dropped.filter(r=>r.id[0]!=='n').length,
     amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
     monumentItems:game.city.items.filter(i=>i.type==='monument').length,
-    monumentsDrawn:game.monuments.length,
+    monumentsDrawn:game.monuments.length+game.generic.size,
     signsDrawn:game.buildings.reduce((s,h)=>s+h.signs.length,0),
     namedShopItems:game.city.items.filter(i=>i.type==='shop').length
   }
@@ -447,7 +452,7 @@ export function audit(game,snapshot,{top=15}={}){
     {id:'signs',title:'Keep unnamed and bar/pub/post/dentist tenants and amenity-tagged outlines as signs',
       places:count(r=>r.kind==='sign'&&r.status==='missing'&&!r.later)},
     {id:'monuments',title:'Generic plinth/stele/bust renderer for ingested monument items',
-      places:count(r=>memorial(r)&&r.status==='missing'),ingested:count(r=>memorial(r)&&r.status==='missing'&&r.ingest.startsWith('item'))},
+      places:count(r=>memorial(r)&&r.status==='missing'&&!r.later),ingested:count(r=>memorial(r)&&r.status==='missing'&&!r.later&&r.ingest.startsWith('item'))},
     {id:'transit',title:'Tram stops, stadium stands and market stalls',
       places:count(r=>['tram_stop','stadium','sports_centre','marketplace'].includes(r.cat)&&r.status==='missing')}
   ]

@@ -1,6 +1,7 @@
 import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
 import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
 import {monumentBarriers} from './monumentPlan.ts'
+import {genericBarriers} from './genericMonumentPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
@@ -71,6 +72,7 @@ export function buildLandmarkObstacles(city:City){
   }
   hallBeds(line)
   monumentBarriers(line)
+  genericBarriers(line)
   sportsBarriers(line)
   gymnasiumBarriers(line)
   parkBarriers(line)

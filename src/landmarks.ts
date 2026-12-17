@@ -1,6 +1,7 @@
 import {lifeSquare} from './lifePlan.ts'
 import {lifeFountain} from './lifeFountain.ts'
 import {drawMonuments} from './monuments.ts'
+import {drawGenericMonuments} from './genericMonuments.ts'
 import {rows} from './passageRows.ts'
 import {timberGate} from './sichGates.ts'
 import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
@@ -349,6 +350,7 @@ export function landmarks(w:World):T.Group {
   clock(w,boulevard)
   boulevard.finish(group)
   drawMonuments(w,()=>new Site(),group)
+  drawGenericMonuments(w,()=>new Site(),group)
   fountains(w,group)
   const grounds=new Site()
   football(grounds)
