@@ -4,7 +4,7 @@
 
 ## Как повторить
 
-Из apps/zp на том же [срезе OSM](arch-survey.md) выполнить после сборки
+Из корня игры на том же [срезе OSM](arch-survey.md) выполнить после сборки
 
 ```sh
 "$py" data/arch_audit.py "$tmp/region.osm.pbf"

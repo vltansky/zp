@@ -21,8 +21,9 @@ test('home is the mapped three-storey building on the former Pravdy street',()=>
   assert.ok(world.wall(...home.target,0))
 })
 
-test('the fifteen views have dry spawn points, a forward view and a finite ground elevation',()=>{
-  const ids=['home','alef','zieit','damba','april','bulvar','balka','college','station','island','circus','festival','metalurh','city-hall','dovzhenko']
+test('the map destinations have dry spawn points, a forward view and a finite ground elevation',()=>{
+  const ids=['home','alef','zieit','damba','april','bulvar','balka','college','station','island','circus','festival','metalurh','city-hall','dovzhenko',
+    'rainbow','dk','prince','steel','industry','plane','bucket','cross']
   assert.deepEqual(new Set(places.keys()),new Set(ids))
   assert.equal(city.places.length,ids.length)
   for(const {id,p,target} of places.values()){
@@ -108,4 +109,17 @@ test('avenue and Dnipro bridge approaches join continuously at driving speed',()
     }
   }
   assert.ok(worst<.10,'Discontinuous approach '+road+' rises or drops '+worst+' m per sample')
+})
+
+test('map and photo jumps agree on the cascade, palace and six sculpture approaches',()=>{
+  const cameras=JSON.parse(readFileSync(new URL('cameras.json',import.meta.url),'utf8'))
+  assert.deepEqual(cameras.map((v:{id:string})=>v.id).sort(),[...places.keys()].sort())
+  for(const id of ['rainbow','dk','prince','steel','industry','plane','bucket','cross']){
+    const {p,target,way}=places.get(id)!
+    const {x,z,yaw,arrival}=cameras.find((v:{id:string})=>v.id===id)
+    assert.equal(arrival,true,id)
+    assert.deepEqual(p,[x,z],id)
+    assert.ok(Math.cos(yaw-Math.atan2(target[0]-x,z-target[1]))>.98,id)
+    assert.equal(way,id==='dk'?52501586:undefined,id)
+  }
 })

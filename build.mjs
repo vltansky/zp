@@ -13,7 +13,7 @@ const inlineWorker={name:'inline-worker',setup(builder){
     }`}
   })
 }}
-const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl'},legalComments:'inline'})
+const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
 const data=cityPayload()
 const poster=await readFile('assets/april-menu.webp','base64')
 const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)

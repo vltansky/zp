@@ -66,3 +66,37 @@ test('the culture palace has a walkable raised landing above the pavement',()=>{
   assert.ok(!w.wall(x-.794*2,z-.609*2,.32))
   assert.ok(w.ground(x-.794*2,z-.609*2)>w.ground(x-.794*8,z-.609*8)+.5)
 })
+
+test('each surveyed outdoor venue has usable seating without blocking a path',()=>{
+  const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
+  const served=new Set(tables.map(f=>f.outdoor))
+  const absent=w.city.items.filter(i=>i.node&&[442489297,2431416232,4809992724,4965892940,5518738829,
+    5518743827,10814902879,12855449784,13201059084,13201059110,13890784202].includes(i.node)&&!served.has(i.node))
+  assert.deepEqual(absent.map(i=>i.name),[])
+  assert.equal(served.size,26)
+  for(const {p,outdoor} of tables){
+    assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
+    const c=w.near(...p)
+    for(const e of c.edges)assert.ok(distance(p,nearest(...p,e.a,e.b))>=e.r.w/2+1.05,String(outdoor))
+    for(const d of c.walks)if(d.to)assert.ok(distance(p,nearest(...p,d.p,d.to))>=1.85,String(outdoor))
+  }
+})
+
+test('the industrial frontage across from Alef steps up towards the avenue',()=>{
+  const floors=(id:number)=>buildingStyle(w.city.buildings.find(b=>b.id===id)!).levels
+  assert.ok(floors(162939762)>floors(162939761))
+  assert.equal(floors(5390584),5)
+})
+
+test('open-air sites have a kiosk without duplicating a mapped counter or occupying a path',()=>{
+  const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.id.startsWith('terrace/')))
+  assert.ok(booths.length>=3)
+  const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
+  for(const {p:[p]} of booths){
+    const cell=w.near(...p)
+    assert.ok(w.wall(...p,.3))
+    assert.equal(cell.covers.filter(d=>d.kind==='kiosk'&&distance(p,d.p[0])<7).length,1)
+    assert.ok(tables.every(t=>distance(t.p,p)>3.1))
+    assert.ok(cell.edges.every(e=>distance(p,nearest(...p,e.a,e.b))>e.r.w/2+2))
+  }
+})

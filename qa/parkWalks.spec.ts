@@ -29,3 +29,10 @@ test('park walks keep pedestrian and vehicle lanes clear and have one owner per 
   console.log(Object.fromEntries(counts))
   for(const place of ['bulvar','balka','rainbow','labour','other'])assert.ok(counts.has(place+'/seat'),place)
 })
+
+test('paths on peripheral squares and boulevards also get resting places',()=>{
+  const seats=[...w.cells.values()].flatMap(c=>parkWalks(w,c)).filter(p=>p.kind==='seat')
+  for(const [x,z] of [[5717,6206],[-4093,-2705],[5504,5196],[4336,2861]]){
+    assert.ok(seats.some(s=>Math.hypot(s.x-x,s.z-z)<90),String([x,z]))
+  }
+})

@@ -9,12 +9,6 @@ const local=new T.Matrix4()
 const coachRows=[1.85,1,.15,-.7,-1.55,-2.40]
 const shuttleRows=[-.40,-1.12,-2.00]
 
-export function glazingBatch(pool:Pool,glass:T.MeshStandardMaterial,parts:T.BufferGeometry[]){
-  const windows=mergeGeometries(parts)
-  for(const g of parts)g.dispose()
-  return pool(windows,glass,1,false)
-}
-
 export function cabin(pool:Pool,stage:Stage,riders:Riders){
   const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
   // Instance colours only dye the fabric, keeping the baked complexion
@@ -41,12 +35,13 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
   // Only the shell casts shadows, so clipped rows need no GPU instances.
   const bounds=new T.Sphere(new T.Vector3(),1.02)
   return (pose:T.Matrix4,coach:boolean,seed:number,range:number,view:T.Frustum)=>{
-    // The glass becomes opaque before the detailed shell switches out.
+    // Cull seat rows beyond the range where passengers are legible.
     if(range>=39)return
     const row=coach?coachRows:shuttleRows
     const cover=pattern[seed%pattern.length]
-    const h=coach?1.24:1.095
     const place=(x:number,z:number,i:number)=>{
+      // The donated van windscreens rake back over the driver.
+      const h=coach?1.24:i?1.095:.978
       bounds.center.set(x+.14,h+.11,z).applyMatrix4(pose)
       if(!view.intersectsSphere(bounds))return
       local.makeTranslation(x,h,z).premultiply(pose)
@@ -65,7 +60,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       const model=neighbour===0?occupants.forward:neighbour===1?occupants.left:occupants.right
       stage(model,local,trim[((k>>>12)+i*3)%trim.length])
     }
-    place(coach?2.635:1.595,coach?-.59:-.49,0)
+    place(coach?2.508:1.19,coach?-.59:-.49,0)
     for(let i=0;i<row.length;i++){
       place(row[i],coach?-.735:-.584,i*2+1)
       if(!coach||i!==row.length-1)place(row[i],coach?.735:.584,i*2+2)

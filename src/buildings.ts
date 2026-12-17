@@ -1,3 +1,4 @@
+import {workshopWall} from './workshopWall.ts'
 import {garageFronts,garageDoors} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
@@ -343,7 +344,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(section){theatre(f,section,shops??[],lod,elevation);continue}
       if((id===87150230||id===91461846)&&squareWing(id,p.indexOf(a),f,y,rise,top,shops??[],lod))continue
       if(quarter(id,f,y,rise,lod,shops,elevation))continue
-      if(small)continue
+      if(small){
+        if(!gate&&!measured?.length&&(type==='industrial'||type==='warehouse'))workshopWall(f,top,levels,elevation,lod,blocked)
+        continue
+      }
       if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
       if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
       if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation))continue
@@ -398,7 +402,11 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
       })
-      if(faces&&entrances.length&&(id===114432041||id===52500958||id===60908502))servicePipe(f,w,y,entrances)
+      const surveyedPipe=id===114432041||id===52500958||id===60908502
+      // The stair wall owns the pipe. Never bridge a shopfront or a passage.
+      if(lod<2&&entrances.length&&w>4&&(surveyedPipe||(
+        apartment&&levels<=9&&!gate&&!cuts?.length&&!shops?.length&&!measured?.length&&id%4!==0
+      )))servicePipe(f,w,y,entrances,id,surveyedPipe,faces)
       if(!gate&&ornate&&faces) {
         f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
         if(!apartment)f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)

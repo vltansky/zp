@@ -1,9 +1,11 @@
+import parkViews from '../qa/parkViews.json'
+import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
 import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
-import {menu} from './menu.ts'
+import {menu,menuReady} from './menu.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
@@ -37,7 +39,7 @@ import {optics} from './optics.ts'
 import {followCamera} from './followCamera.ts'
 import {walker} from './walker.ts'
 import {garage} from './garage.ts'
-import {Controls} from "./control.ts"
+import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon} from './riverHorizon.ts'
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import * as T from 'three'
@@ -81,7 +83,7 @@ async function start(){
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
-  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models)
+  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
@@ -99,6 +101,7 @@ async function start(){
     traffic.cars=[];foot.people=[];seeded=false
     district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
     district.load(Infinity,true);player.place(p)
+    view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     pedestrian.resetHeading(player.yaw)
     reference=!!view
@@ -115,6 +118,8 @@ async function start(){
   const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
     ??surveyViews.find(v=>'arch-'+v.id===key)
     ??archViews.find(v=>'arch-'+v.id===key)
+    ??parkViews.find(v=>'park-'+v.id===key)
+    ??monumentViews.find(v=>'monument-'+v.id===key)
     ??prospectViews.find(v=>'city-'+v.id===key)
     ??avenueViews.find(v=>'sobornyi-'+v.id===key)
     ??beachViews.find(v=>'beach-'+v.id===key)
@@ -201,10 +206,10 @@ async function start(){
     shore.frame(cam,sky,now*.001)
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
-    if(frames===2)document.getElementById('loading')?.remove()
+    if(frames===2)menuReady()
     requestAnimationFrame(render)
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
-start().catch(err=>{menu.close();document.getElementById('loading')!.textContent='Could not start. '+err.message;console.error(err)})
+start().catch(err=>{const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})

@@ -4,7 +4,7 @@
 
 ## Повторить по всей карте
 
-Использовать [срез OSM от 15 декабря](arch-survey.md), окружение [подготовки данных](data.md) и сборку игры. Из apps/zp выполнить
+Использовать [срез OSM от 15 декабря](arch-survey.md), окружение [подготовки данных](data.md) и сборку игры. Из корня игры выполнить
 
 ```sh
 node qa/passageCandidates.mjs --review > /tmp/portal-review.tsv

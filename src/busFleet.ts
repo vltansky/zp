@@ -1,7 +1,7 @@
-import {cabin,glazingBatch} from './cabin.ts'
+import {cabin} from './cabin.ts'
 import type {Riders} from './seated.ts'
 import * as T from 'three'
-import {shuttleBody} from './shuttleBody.ts'
+import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
@@ -20,27 +20,24 @@ function numberBoard(ref:string){
   const g=c.getContext('2d')!
   g.fillStyle='#e8e2cd';g.fillRect(0,0,384,160)
   g.fillStyle='#18232c';g.font='900 148px Arial';g.textBaseline='middle';g.textAlign='center'
-  g.fillText(ref,191,89,360)
+  if(ref)g.fillText(ref,191,89,360)
+  else{
+    g.font='900 53px Arial';g.fillText('МАРШРУТНЕ',192,46,362)
+    g.font='900 77px Arial';g.fillText('ТАКСІ',192,117,362)
+  }
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,roughness:.73})
 }
 
-export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial){
-  const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.51,metalness:.11,side:T.DoubleSide})
-  // Through an open door or a pane the opposite pillars expose their lining.
-  bodyMat.onBeforeCompile=s=>{
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb=vec3(.045,.043,.041);')
-  }
+export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group){
   const detail=new T.MeshStandardMaterial({roughness:.67,metalness:.12})
-  const coachGlass:T.BufferGeometry[]=[],vanGlass:T.BufferGeometry[]=[]
-  const bodies=[pool(busBody(false),bodyMat,1),pool(busBody(true,coachGlass),bodyMat,1)]
-  const shuttles=[pool(shuttleBody(false),bodyMat,1),pool(shuttleBody(true,vanGlass),bodyMat,1)]
-  const coachWindows=glazingBatch(pool,glass,coachGlass),vanWindows=glazingBatch(pool,glass,vanGlass)
+  const coach=busBody(buses,'Bogdan',glass,pool,stage)
+  const sprinter=busBody(buses,'Sprinter',glass,pool,stage)
+  const ruta=busBody(buses,'Ruta',glass,pool,stage)
   const drawCabin=cabin(pool,stage,riders)
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
-  const trim=pool(new T.BoxGeometry(),detail,84)
+  const trim=pool(new T.BoxGeometry(),detail,128)
   const cylinders=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,20)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
@@ -52,7 +49,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       stage(batch,local,tint.setHex(color))
     }
     const sign=(x:number,y:number,z:number,angle:number,w:number,tilt=0)=>{
-      const ref=service.line.ref
+      const ref=service.line.stops.length?service.line.ref:''
       if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),3,false))
       local.makeScale(w,w*.43,1).premultiply(rotate.makeRotationY(angle))
       if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
@@ -60,35 +57,23 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       stage(boards.get(ref)!,local,white)
     }
     if(near){
-      stage(service.coach?coachWindows:vanWindows,pose,white)
       drawCabin(pose,service.coach,c.seed,range,view)
     }
-    const numbered=near&&!service.outOfService&&service.line.stops.length
+    const display=near&&!service.outOfService
     if(!service.coach){
-      stage(shuttles[Number(near)],pose,white)
-      // The panel pops out of its gasket before sliding behind the opening.
-      const x=shuttleDoor-Math.max(0,service.door-.12)*1.22,z=.985+Math.min(1,service.door*8.33)*.081
+      const motion=shuttleMotion(c.seed,service.door)
+      const {dx,dz}=motion
+      const x=shuttleDoor+dx,z=.955+dz
+      const draw=motion.ruta?ruta:sprinter
+      draw(pose,near,dx,dz)
       if(near){
-        const enamel=0xe5e3d8
-        panel(x,.985,z,1.018,1.03,.034,enamel)
-        panel(x,2.195,z,1.018,.15,.034,enamel)
-        for(const side of [-1,1]){
-          panel(x+side*.473,1.81,z,.072,.624,.034,enamel)
-          panel(x+side*.453,1.81,z+.018,.035,.656,.012,seal)
-          panel(x,1.81+side*.327,z+.018,.929,.035,.012,seal)
-        }
-        panel(x,1.81,z+.018,.88,.622,1,0xffffff,doorGlass)
-      }else{
-        panel(x,1.37,z,1.018,1.80,.034,0xe5e3d8)
-        panel(x,1.81,z+.019,.93,.69,.012,seal)
-        panel(x,1.81,z+.027,.876,.623,.008,0x38474f)
+        panel(x+.352,1.237,z+.018,.165,.05,.04,rubber)
+        panel(shuttleDoor,.436,.888,1.045,.05,.183,seal)
       }
-      panel(x,.763,z+.02,1.019,.068,.028,0x4a4d4d)
-      if(near)panel(x+.361,1.258,z+.047,.161,.047,.04,rubber)
-      if(numbered){
-        sign(2.389,1.659,.41,Math.PI/2,.48,Math.atan(.96))
-        sign(x+.17,1.61,z+.035,0,.39)
-        sign(-2.91,1.66,.4,-Math.PI/2,.37)
+      if(display){
+        sign(motion.ruta?2.014:1.944,1.493,.385,Math.PI/2,.48,Math.atan(.96))
+        sign(x+.17,1.606,z-.015,0,.39)
+        sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
       for(const side of [-1,1]){
         for(const axle of [-1.78,1.78]){
@@ -102,15 +87,15 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
             panel(axle+Math.cos(a)*.125,.355+Math.sin(a)*.125,side*1.021,.042,.042,.016,seal)
           }
         }
-        if(night>.03)panel(2.9,.858,side*.758,.042,.10,.164,0xffebbd,lamp)
+        panel(motion.ruta?2.883:2.693,.876,side*.69,.072,.095,.154,night>.03?0xffebbd:0xafa993,lamp)
         if(c.braking||night>.03)panel(-2.874,1.13,side*.875,.038,.138,.093,c.braking?0xff301c:0x9b281c,lamp)
       }
       return
     }
-    stage(bodies[Number(near)],pose,white)
-    if(numbered){
-      sign(3.535,1.67,.55,Math.PI/2,.48)
-      sign(1.35,1.58,1.168,0,.49)
+    coach(pose,near,0,0)
+    if(display){
+      sign(3.413,1.644,.55,Math.PI/2,.48,.391)
+      sign(1.35,1.58,1.115,0,.49)
       sign(-3.566,1.63,.61,-Math.PI/2,.43)
     }
     for(const side of [-1,1]){

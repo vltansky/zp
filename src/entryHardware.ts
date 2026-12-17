@@ -24,6 +24,13 @@ export function residentialEntryDetails(f:Face,x:number,y:number,w:number,seed:n
   f.panel(grip-.006,y+1.028,.008,.261,.307,0xb9ab91)
   f.box(lock,y+1.345,.124,.251,.236,.044,0x4d4c47)
   f.panel(lock,y+1.51,.091,.058,.24,0x282624)
+  f.panel(lock,y+1.529,.062,.014,.244,seed%2?0x8caa7e:0xa45843)
+  for(let i=0;i<3;i++)f.panel(lock,y+1.573+i*.006,.061,.003,.243,0x171818)
+  f.box(lock,y+1.26,.079,.065,.232,.035,0x2c302d)
+  f.box(lock,y+1.273,.041,.038,.239,.012,0xaaa799)
+  f.box(grip-.15,y+1.878,.25,.071,.242,.044,0x474845)
+  f.box(grip-.034,y+1.945,.041,.057,.248,.047,0x99917d)
+  f.box(grip+.044,y+1.989,.184,.02,.248,.028,0x605e54)
   for(let row=0;row<4;row++)for(let i=-1;i<=1;i++)
     f.panel(lock+i*.029,y+1.366+row*.032,.018,.018,.241,0xc1b6a2)
 

@@ -1,11 +1,12 @@
-import {distance,isDrive,isRail,key,nearest,size,type World} from './geography.ts'
+import {nearStem} from './stemClearance.ts'
+import {distance,inArea,inside,isDrive,isRail,key,nearest,size,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopfronts,walls} from './storefronts.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
-type Feature={p:Point;angle:number;kind:'tree'|'table'|Artwork;seed:number;outdoor?:number;canopy?:readonly [height:number,width:number]}
+type Feature={p:Point;angle:number;kind:'tree'|'table'|Artwork;seed:number;outdoor?:number;venue?:string;canopy?:readonly [height:number,width:number]}
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
 const outdoor=new Set([
@@ -80,6 +81,20 @@ function plan(world:World){
     const p:Point=[a.x+a.u*along-a.v*out,a.z+a.v*along+a.u*out]
     if(clear(p,1.05))add({p,angle:Math.atan2(a.v,a.u),kind:'tree',seed:along<0?191:193,canopy:[h,width]})
   }
+  const served=new Set<number>()
+  const names=new Map<number,string>([[4178423391,'Думка']])
+  for(const i of world.city.items)if(i.node&&i.name&&outdoor.has(i.node)&&!names.has(i.node))names.set(i.node,i.name)
+  function seat(p:Point,angle:number,node:number,seed:number){
+    const cell=world.near(...p)
+    if(!clear(p,1.15)||
+      cell.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1.85)||
+      cell.edges.some(e=>distance(p,nearest(...p,e.a,e.b))<e.r.w/2+1.05)||
+      cell.items.some(i=>i.type==='bench'&&distance(p,i.p)<3))return false
+    add({p,angle,kind:'table',seed,outdoor:node,venue:names.get(node)})
+    served.add(node)
+    taken.push(p)
+    return true
+  }
   for(const b of world.city.buildings){
     const venues=shopfronts.get(b)
     if(!venues&&b.id!==680080215)continue
@@ -87,13 +102,7 @@ function plan(world:World){
       const angle=Math.atan2(end[1]-a[1],end[0]-a[0]),c=Math.cos(angle),s=Math.sin(angle)
       const place=(u:number,v:number,node:number)=>{
         const p:Point=[a[0]+u*c-v*s,a[1]+u*s+v*c]
-        const cell=world.near(...p)
-        if(u<1.25||u>length-1.25||!clear(p,1.15)||
-          cell.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1.85)||
-          cell.edges.some(e=>distance(p,nearest(...p,e.a,e.b))<e.r.w/2+1.05)||
-          cell.items.some(i=>i.type==='bench'&&distance(p,i.p)<3))return
-        add({p,angle,kind:'table',seed:node+Math.round(u),outdoor:node})
-        taken.push(p)
+        if(u>=1.25&&u<=length-1.25)seat(p,angle,node,node+Math.round(u))
       }
       if(b.id===680080215){
         // Both arches and the centre doors have independent through routes.
@@ -106,6 +115,34 @@ function plan(world:World){
       }
     }
   }
+  // Reserve confirmed fronts first. A park cafe may have no mapped building,
+  // so never attach its name to the nearest unrelated residential entrance.
+  for(const {node,p} of world.city.items){
+    if(!node||!outdoor.has(node)||served.has(node))continue
+    const cell=world.near(...p)
+    const wall=cell.walls.flatMap(b=>walls(b).map(({a,end})=>{
+      const foot=nearest(...p,a,end)
+      return {foot,d:distance(p,foot),angle:Math.atan2(end[1]-a[1],end[0]-a[0]),indoor:inside(...p,b.p)}
+    })).sort((l,r)=>l.d-r.d)[0]
+    const edge=world.street(...p).edge
+    const front=wall&&wall.d<9
+    const angle=front?wall.angle:edge?Math.atan2(edge.b[1]-edge.a[1],edge.b[0]-edge.a[0]):0
+    const anchor=front&&wall.indoor?wall.foot:p
+    const c=Math.cos(angle),s=Math.sin(angle)
+    let count=0
+    // Prefer a pair flanking the entrance. Search either bank of a path
+    // only when the POI is outside the building.
+    search:for(const v of front&&wall.indoor?[2.5,1.65,3.8,5.5,7.2]:[0,2.7,-2.7,4.6,-4.6,6,-6]){
+      for(const u of [-2.3,2.3,-4.9,4.9,-7.4,7.4]){
+        const q:Point=[anchor[0]+u*c-v*s,anchor[1]+u*s+v*c]
+        const tile=world.near(...q)
+        if(nearStem(world,...q,1.6)||tile.areas.some(o=>['parking','water','playground','pitch','flowerbed'].includes(o.type)&&inArea(...q,o))||
+          tile.covers.some(o=>distance(o.p[0],q)<2.1)||
+          [-1,1].some(k=>Math.abs(world.height(q[0]+c*k,q[1]+s*k)-world.height(...q))>.16))continue
+        if(seat(q,angle,node,node+Math.round(u))&&++count===2)break search
+      }
+    }
+  }
   return pages
 }
 
@@ -113,4 +150,30 @@ export function avenueLayout(world:World){
   let pages=plans.get(world)
   if(!pages){pages=plan(world);plans.set(world,pages)}
   return pages
+}
+
+// A few park and beach POIs have no building polygon. Reuse the city's
+// kiosk model and collision index only after every terrace has a footprint.
+export function terraceCounters(w:World,index:(d:import('./mapDetail.ts').MapDetail)=>void){
+  if(!w.city.items.some(i=>i.node&&outdoor.has(i.node)))return
+  const layout=[...avenueLayout(w).values()].flat()
+  for(const {node,p,name} of w.city.items){
+    if(!node||!outdoor.has(node))continue
+    const row=layout.filter(t=>t.outdoor===node)
+    if(!row.length||w.wall(...p,8)||w.near(...p).covers.some(o=>o.kind==='kiosk'&&distance(o.p[0],p)<9))continue
+    const {angle}=row[0],c=Math.cos(angle),s=Math.sin(angle)
+    const centre:Point=[(row[0].p[0]+row.at(-1)!.p[0])/2,(row[0].p[1]+row.at(-1)!.p[1])/2]
+    for(const d of [-3.7,3.7,-5,5]){
+      const q:Point=[centre[0]-s*d,centre[1]+c*d]
+      const tile=w.near(...q)
+      if(w.wall(...q,2.3)||w.wet(...q)||nearStem(w,...q,2.5)||layout.some(t=>distance(q,t.p)<3.4)||
+        tile.edges.some(e=>distance(q,nearest(...q,e.a,e.b))<e.r.w/2+2.5)||
+        tile.walks.some(e=>e.to&&distance(q,nearest(...q,e.p,e.to))<3)||
+        tile.covers.some(o=>distance(q,o.p[0])<7)||tile.items.some(o=>o.node!==node&&distance(q,o.p)<3)||
+        tile.areas.some(o=>['parking','pitch','playground','water','flowerbed'].includes(o.type)&&inArea(...q,o))||
+        [-2,2].some(k=>Math.abs(w.height(q[0]+c*k,q[1]+s*k)-w.height(...q))>.25))continue
+      index({kind:'kiosk',id:'terrace/'+node,name,estimated:true,p:[q],angle:angle+(d>0?Math.PI:0),area:5.5})
+      break
+    }
+  }
 }

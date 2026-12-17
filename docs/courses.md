@@ -25,7 +25,7 @@
 
 ## Повторная проверка
 
-Из apps/zp при установленном Chrome выполните
+Из корня игры при установленном Chrome выполните
 
 ```sh
 node --test qa/bond.spec.ts qa/walks.spec.ts

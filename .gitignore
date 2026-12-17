@@ -3,3 +3,9 @@ __pycache__/
 *.osm.pbf
 *.tif
 qa/PERCEPTION.md
+
+node_modules/
+dist/
+.ruff_cache/
+.DS_Store
+*.log

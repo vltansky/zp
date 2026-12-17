@@ -6,10 +6,10 @@
 
 ## 1. Зафиксируйте исходный вид
 
-Из папки `apps/zp` соберите игру и снимите сцену в Chrome до редактирования.
+Из корня игры соберите игру и снимите сцену в Chrome до редактирования.
 
 ```sh
-pnpm -w install --frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm run build
 pnpm run compare
 ```

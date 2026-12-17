@@ -2,7 +2,6 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {coat,plate} from './carFinish.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import bogdan from '../assets/bogdan.glb'
 import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
@@ -32,23 +31,6 @@ async function load(url:string,length:number,name:string){
       if(m.name==='.018')coat(m,'glass')
       if(m.name==='.021')m.color.setHex(0x232324)
     }
-    if(url===bogdan&&m.name==='Material'){
-      // The bus uses one atlas for windows, lights and sheet metal.
-      // Repaint only pale panels so the linework and panes stay dark.
-      m.metalness=.08;m.roughness=.44
-      m.onBeforeCompile=shader=>{
-        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          #include <map_fragment>
-          float paint=smoothstep(.23,.54,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
-          vec2 uv=vMapUv*vec2(512.,256.);
-          // The white sky baked into the windows is as bright as the body.
-          bool pane=uv.x<140. ? (uv.y>192.&&uv.y<232.||uv.y>103.&&uv.y<124.&&uv.x>36.&&uv.x<116.) :
-            (uv.y>93.&&uv.y<124.||uv.y>199.&&uv.y<230.||
-             uv.y>173.&&uv.y<200.&&(abs(uv.x-226.)<15.||abs(uv.x-373.)<15.));
-          diffuseColor.rgb*=pane?vec3(.18,.235,.27):mix(vec3(.55,.61,.68),vec3(1.16,.67,.036),paint);
-        `)
-      }
-    }
     if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
     if(url===estate&&m.name==='Glass'&&c.y<.8){
       m.color.setHex(0xc3c1b6);m.opacity=.68;m.roughness=.24
@@ -56,7 +38,7 @@ async function load(url:string,length:number,name:string){
     if(url===estate&&m.name==='Wheel')g.scale(1.17,1,1).translate(-.17*c.x,0,0)
     if(url===estate&&m.name==='Body')coat(m,'aged')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
-    if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'||m.name==='Circle.006_0'){
+    if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'){
       part.name='Wheel'
       part.position.copy(c)
       g.translate(-c.x,-c.y,-c.z)
@@ -64,16 +46,16 @@ async function load(url:string,length:number,name:string){
     part.castShadow=!m.transparent
     car.add(part)
   })
-  if(url===saloon||url===bogdan||url===octavia){
-    const tag=plate(url===saloon?'AP  1983  AK':url===bogdan?'AP  0642  AA':'AP  5284  CE')
-    tag.position.set(0,url===bogdan?.44:url===saloon?.34:.4,url===bogdan?-3.607:url===saloon?-2.045:-2.25)
+  if(url===saloon||url===octavia){
+    const tag=plate(url===saloon?'AP  1983  AK':'AP  5284  CE')
+    tag.position.set(0,url===saloon?.34:.4,url===saloon?-2.045:-2.25)
     car.add(tag)
   }
   return car
 }
 
 export function streetFleet(){
-  return Promise.all([load(estate,4.12,'VAZ-2104'),load(saloon,4.07,'VAZ-2101'),load(octavia,4.49,'Skoda Octavia'),load(bogdan,7.2,'Bus Bogdan')])
+  return Promise.all([load(estate,4.12,'VAZ-2104'),load(saloon,4.07,'VAZ-2101'),load(octavia,4.49,'Skoda Octavia')])
 }
 
 const white=new T.Color()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import {buildBuildings} from './buildings.ts'
 import {batches,type Batches} from './masonry.ts'
 import {shaded,wallTexture} from './wallMaps.ts'
@@ -12,6 +13,7 @@ type Part={
   material:keyof Batches
   cast:boolean
   index:T.TypedArray
+  ranges?:Float32Array
   attributes:[string,T.TypedArray,number,boolean][]
   bounds:[number,number,number,number]
   tower?:{t:Tower;y:number}
@@ -43,9 +45,11 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
     }
     const index=g.index!.array
     transfer.push(index.buffer)
+    const ranges=lod<2?facadeBounds(g):undefined
+    if(ranges)transfer.push(ranges.buffer)
     g.computeBoundingSphere()
     const {center,radius}=g.boundingSphere!
-    result.parts.push({material:mesh.material.name,cast:mesh.castShadow,index,attributes,
+    result.parts.push({material:mesh.material.name,cast:mesh.castShadow,index,attributes,ranges,
       bounds:[center.x,center.y,center.z,radius],tower:mesh.parent?.userData.tower})
   })
   return result
@@ -55,7 +59,7 @@ export function unpackBuildings({parts,shade}:Buildings){
   const group=new T.Group(),palette=batches()
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
-  for(const {material,cast,index,attributes,bounds,tower} of parts){
+  for(const {material,cast,index,attributes,ranges,bounds,tower} of parts){
     const g=new T.BufferGeometry()
     g.setIndex(new T.BufferAttribute(index,1))
     for(const [key,array,size,normalized] of attributes)g.setAttribute(key,new T.BufferAttribute(array,size,normalized))
@@ -76,6 +80,7 @@ export function unpackBuildings({parts,shade}:Buildings){
     const mesh=new T.Mesh(g,m)
     mesh.castShadow=cast
     mesh.receiveShadow=true
+    if(ranges)clipFacade(mesh,ranges)
     parent.add(mesh)
   }
   return group

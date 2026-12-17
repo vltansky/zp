@@ -29,10 +29,10 @@
 
 ## Проверки и производительность
 
-Запускайте из папки `apps/zp` с Node.js 24 и установленным Chrome. После изменений пересоберите HTML до запуска Playwright.
+Запускайте из корня игры с Node.js 24 и установленным Chrome. После изменений пересоберите HTML до запуска Playwright.
 
 ```sh
-pnpm -w install --frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run lint
 pnpm test

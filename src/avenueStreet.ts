@@ -56,7 +56,7 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       }
     }
   }
-  for(const {p,angle,kind,seed,canopy,outdoor} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+  for(const {p,angle,kind,seed,canopy,outdoor,venue} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
     const [x,z]=p
     if(kind==='tree'){
       if(canopy){tree(x,z,canopy[0],0,2.69,canopy[1]);continue}
@@ -85,6 +85,12 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       if(outdoor){
         const {block}=detailFrame(batch,p,angle,world.height)
         const tone=outdoor===4178423391?0x882e21:seed%2?0x265449:0x965131
+        // Hang the name from both sides of the canopy. Collision-only
+        // sweeps run without a DOM and never allocate text textures.
+        if(!lod&&venue&&typeof document!=='undefined')for(const side of [-1,1]){
+          const a=angle+(side<0?Math.PI:0)
+          poster(batch,`cafe:${venue}`,x-Math.sin(a)*.89,world.height(x,z)+2.17,z+Math.cos(a)*.89,a,1.43,.31)
+        }
         block([0,1.61,0],.046,2.09,.046,steel)
         block([0,2.36,0],2.25,.13,2.25,tone,0,round)
         block([0,2.48,0],1.65,.13,1.65,cream,0,round)

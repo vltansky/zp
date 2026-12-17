@@ -20,7 +20,7 @@
 
 ## Воспроизведение
 
-Из apps/zp с [зависимостями карты](data.md) и установленным Chrome:
+Из корня игры с [зависимостями карты](data.md) и установленным Chrome:
 
 ```sh
 python3 data/plates.py /path/to/region.osm.pbf
