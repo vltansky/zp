@@ -1,7 +1,7 @@
 import {ShapeUtils,Vector2} from 'three'
 import type {World} from './geography.ts'
 import type {Building} from './types.ts'
-import {shopfronts} from './storefronts.ts'
+import {pavedFronts} from './storefronts.ts'
 import {pavedRuns} from './retail.ts'
 
 type Apron={x:number;z:number;angle:number;start:number;width:number;depth:number}
@@ -9,7 +9,7 @@ type Apron={x:number;z:number;angle:number;start:number;width:number;depth:numbe
 // Both the surface mask and the planting survey must follow shop bays.
 // The walkway can extend much further into the yard than the storefront.
 export function shopPaving(w:World,b:Building):Apron[]{
-  const fronts=shopfronts.get(b)
+  const fronts=pavedFronts(b)
   if(!fronts)return []
   const v=b.p.map(([x,z])=>new Vector2(x,z))
   const ring=ShapeUtils.isClockWise(v)?b.p:b.p.slice().reverse()

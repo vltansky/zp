@@ -11,7 +11,9 @@ const world=new World(city)
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
 test('retail keeps mapped names and categories at existing addresses',()=>{
-  assert.equal(shops.length,619)
+  // 619 before the 2015–2016 pass: later tenants on the boulevard and square
+  // lose their signs and the photographed ones are added (src/eraShops.ts).
+  assert.equal(shops.length,590)
   for(const [name,kind] of [['Lviv Croissants','bake'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

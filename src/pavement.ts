@@ -1,7 +1,7 @@
 import {distance,inArea,isDrive,isRail,nearest,size,type Cell,type Edge,type World} from './geography.ts'
 import {closeRoads} from './paths.ts'
 import {looseRoad,pavementInk} from './roadFinish.ts'
-import {shopfronts,walls} from './storefronts.ts'
+import {pavedFronts,walls} from './storefronts.ts'
 import type {Point,Road} from './types.ts'
 
 export function walkWidth(r:Road,avenue:boolean){
@@ -52,7 +52,7 @@ function facade(w:World,p:Point,nx:number,nz:number,limit:number){
   const q:Point=[p[0]+nx*limit,p[1]+nz*limit]
   let back=Infinity
   for(const b of w.near(...q).walls){
-    const shops=shopfronts.get(b)
+    const shops=pavedFronts(b)
     if(!shops)continue
     for(const {a,end:c} of walls(b)){
       if(!shops.has(a))continue

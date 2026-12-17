@@ -6,6 +6,8 @@ import type {Building,Item,Point} from './types.ts'
 // era: Корица, People, BLAST, ПивBurger, Amy Shop, IQ Pizza, Jays, Lavazza
 // and others. Earlier points (Фиеста, Шелест, Istanbul, ОТП Банк, Ощадбанк,
 // Sandwich Market…) stay. A node id dates the map edit, not the opening.
+// The ground floors already traded in 2015–2016, so a later tenant leaves
+// an unnamed frontage: it keeps the shop paving but no sign or terrace.
 const eraLimit=4.6e9
 const eraBuildings=new Set([
   118587478,118587475,118587476,137939398,137939400,138150861,138219143,138219151,143977979,164372384,
@@ -43,5 +45,5 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
     return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
   })
-  return [...items.filter(i=>!later(i)),...added]
+  return [...items.map(i=>later(i)?{type:'frontage',p:i.p} as Item:i),...added]
 }

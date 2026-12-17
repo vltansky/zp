@@ -52,8 +52,11 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   for(const late of ['Корица','People Cafe','Amy Shop','IQ Pizza','Jays Coffee Brewers'])assert.ok(!names.has(late),late)
   // Mapped in 2011–2012 or legible on the 2014–2017 photographs.
   for(const old of ['Шелест','ОТП Банк','Ощадбанк','Аптека','Взуття','Стрекоза'])assert.ok(names.has(old),old)
+  // Later tenants leave an unnamed frontage so the arcades stay paved.
+  const fronts=items.filter(i=>i.type==='frontage')
+  assert.ok(fronts.length>30&&fronts.every(i=>!i.name&&!i.node))
   // Nothing is removed outside the boulevard and square.
-  const elsewhere=(list:typeof items)=>list.filter(i=>i.type!=='shop'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500).length
+  const elsewhere=(list:typeof items)=>list.filter(i=>i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500).length
   assert.equal(elsewhere(items),elsewhere(city.items))
 })
 

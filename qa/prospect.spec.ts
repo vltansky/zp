@@ -73,7 +73,9 @@ test('each surveyed outdoor venue has usable seating without blocking a path',()
   const absent=w.city.items.filter(i=>i.node&&[442489297,2431416232,4809992724,4965892940,5518738829,
     5518743827,10814902879,12855449784,13201059084,13201059110,13890784202].includes(i.node)&&!served.has(i.node))
   assert.deepEqual(absent.map(i=>i.name),[])
-  assert.equal(served.size,26)
+  // Пурі Чвені, «Проспект», People Cafe and BLAST are post-2016 tenants
+  // (src/eraShops.ts), so their terraces are absent from 2015–2016.
+  assert.equal(served.size,22)
   for(const {p,outdoor} of tables){
     assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
     const c=w.near(...p)
