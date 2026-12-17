@@ -1,34 +1,49 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {Mesh,MeshBasicMaterial,Raycaster,Vector3,DoubleSide,type BufferGeometry} from 'three'
-import {busBody} from '../src/busBody.ts'
-import {shuttleBody} from '../src/shuttleBody.ts'
+import {readFileSync} from 'node:fs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {doorOpenings,shuttleDoor} from '../src/busDoors.ts'
+import {lining} from '../src/busLining.ts'
+import {shuttleMotion} from '../src/shuttleBody.ts'
 
-for(const [label,body] of [['coach',busBody],['shuttle',shuttleBody]] as const){
-  test(label+' near glazing has outward normals, with a real opening under each pane',()=>{
-    const panes:BufferGeometry[]=[]
-    const shell=new Mesh(body(true,panes),new MeshBasicMaterial({side:DoubleSide}))
-    assert.ok(panes.length>=8)
-    for(const g of panes){
-      g.computeBoundingBox()
-      const center=g.boundingBox!.getCenter(new Vector3())
-      const side=Math.abs(center.z)>.9
-      // The coach has a real central windshield divider. Probe beside it.
-      if(!side&&label==='coach')center.z-=.32
-      const outward=side?new Vector3(0,0,Math.sign(center.z)):new Vector3(Math.sign(center.x),0,0)
-      const ray=new Raycaster(center.clone().addScaledVector(outward,.28),outward.negate(),0,.39)
-      assert.ok(ray.intersectObject(new Mesh(g)).length,'backwards pane '+center.toArray())
-      assert.equal(ray.intersectObject(shell).length,0,'blocked pane '+center.toArray())
+const bytes=readFileSync('assets/minibuses.glb')
+const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+for(const name of ['Bogdan','Sprinter','Ruta']){
+  const coach=name==='Bogdan'
+  const body=scene.getObjectByName(name)!
+  const meshes=body.children as Mesh<BufferGeometry,MeshBasicMaterial>[]
+  for(const mesh of meshes)mesh.material.side=DoubleSide
+  const fixed=meshes.filter(m=>!m.name.includes('_door'))
+  const panes=fixed.filter(m=>m.name.endsWith('_glass'))
+  const shell=fixed.filter(m=>!panes.includes(m))
+  const ray=(x:number,y:number,side=1)=>new Raycaster(new Vector3(x,y,1.4*side),new Vector3(0,0,-side),0,.83)
+  test(name+' side glass has real openings on both sides',()=>{
+    for(const side of [-1,1])for(const x of coach?[-1.76,-.42,.99]:[-2.1,-.96]){
+      const probe=ray(x,1.78,side)
+      assert.ok(probe.intersectObjects(panes).length,'missing window '+x+' '+side)
+      assert.equal(probe.intersectObjects(shell).length,0,'blocked window '+x+' '+side)
     }
-    const distant:BufferGeometry[]=[]
-    body(false,distant)
-    assert.equal(distant.length,0)
+  })
+  test(name+' clears the full boarding path, including the upper landing',()=>{
+    for(const [x] of coach?doorOpenings:[[shuttleDoor]]){
+      for(const offset of [-.2,0,.2])for(const y of [.59,1.1,1.7,2.28]){
+        assert.equal(ray(x+offset,y).intersectObjects(fixed).length,0,JSON.stringify({x,offset,y}))
+      }
+    }
+    if(coach)return
+    const door=meshes.filter(m=>m.name.includes('_door'))
+    const entry=ray(shuttleDoor,1.05)
+    assert.ok(entry.intersectObjects(door).length)
+    const {dx,dz}=shuttleMotion(1,1)
+    for(const m of door){m.position.set(dx,0,dz);m.updateMatrixWorld()}
+    assert.equal(entry.intersectObjects(door).length,0)
   })
 }
 
 test('inner wheel wells separate the passenger compartment from the road',()=>{
-  for(const [body,axles] of [[busBody,[-1.35,2.17]],[shuttleBody,[-1.78,1.78]]] as const){
-    const shell=new Mesh(body(true,[]),new MeshBasicMaterial({side:DoubleSide}))
+  for(const [body,axles] of [[true,[-1.35,2.17]],[false,[-1.78,1.78]]] as const){
+    const shell=new Mesh(lining(body),new MeshBasicMaterial({side:DoubleSide}))
     for(const x of axles)for(const sign of [-1,1]){
       const across=new Raycaster(new Vector3(x,.485,0),new Vector3(0,0,sign),0,.87)
       const down=new Raycaster(new Vector3(x,1.1,sign*.91),new Vector3(0,-1,0),0,.4)
@@ -64,4 +79,22 @@ test('off-camera passengers and individual seat rows are culled without moving v
   const close=capture(0)
   assert.ok(close.length>0&&close.length<near.length)
   assert.ok(close.every(x=>near.includes(x)))
+})
+
+test('the minibus driving position leaves head clearance under the sloping glass',async()=>{
+  const {cabin}=await import('../src/cabin.ts')
+  const {BufferGeometry,Frustum,Matrix4,InstancedMesh}=await import('three')
+  const riders={driver:new BufferGeometry(),left:new BufferGeometry(),right:new BufferGeometry(),forward:new BufferGeometry()}
+  const driver=new Vector3()
+  const draw=cabin((g,m)=>new InstancedMesh(g,m,13),(batch,m)=>{
+    if(batch.geometry===riders.driver)driver.setFromMatrixPosition(m)
+  },riders)
+  draw(new Matrix4(),false,1,5,new Frustum())
+  assert.ok(driver.x>1&&driver.y>.9)
+  for(const name of ['Sprinter','Ruta']){
+    const roof=scene.getObjectByName(name)!
+    const probe=new Raycaster(new Vector3(driver.x+.125,3,driver.z),new Vector3(0,-1,0))
+    const top=probe.intersectObject(roof)[0]
+    assert.ok(top&&top.point.y>driver.y+.94,name+' driver intersects glass')
+  }
 })

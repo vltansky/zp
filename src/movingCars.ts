@@ -14,7 +14,7 @@ const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
-export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[]){
+export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group){
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true){
@@ -41,7 +41,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)
   }
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
-  const drawBus=busFleet(pool,stage,riders,glass)
+  const drawBus=busFleet(pool,stage,riders,glass,buses)
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const bounds=new T.Sphere()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
@@ -62,13 +62,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(!view.intersectsSphere(bounds))continue
       }
       if(car.service){
-        if(car.service.line.id===0){
-          fleet[7](pose,white,car.metres)
-          for(const side of [-1,1]){
-            if(night>.03)stage(lamps,transform.makeScale(.08,.14,.27).setPosition(3.55,.68,side*.78).premultiply(pose),tint.copy(warm).multiplyScalar(5*night))
-            if(night>.03||car.braking)stage(lamps,transform.makeScale(.06,.18,.22).setPosition(-3.57,.7,side*.88).premultiply(pose),tint.copy(red).multiplyScalar(car.braking?3:night))
-          }
-        }else drawBus(car,pose,range,night,view)
+        drawBus(car,pose,range,night,view)
         const {coach}=car.service
         stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),white)
         // The chassis contact alone fades before the outside tires. Share

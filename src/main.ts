@@ -81,7 +81,7 @@ async function start(){
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
-  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models)
+  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)

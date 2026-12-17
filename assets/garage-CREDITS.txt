@@ -37,3 +37,22 @@ https://sketchfab.com/3d-models/2000-skoda-octavia-892e152237fa4e8bbeb6afb20169f
 https://github.com/gcojocaru/sedan-drive/blob/main/models/skoda-octavia.glb
 Git blob 6e79720baaad4b465c2f0510d19b1afa10b09a90, downloaded 2026-12-16.
 Original file, runtime orientation, scale, paint and wheel pivots.
+
+Minibus fleet, 2026-12-17. Derivative meshes in minibuses.glb,
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ via AllenAI Objaverse.
+Doors, windows, proportions, materials and trim adapted for the boarding rig.
+The Sprinter source was located via Octocode in
+https://github.com/nutricionistaalmeidavh-spec/assetscarros3d/blob/HEAD/CREDITS.md
+
+Mercedes-Benz Sprinter by Savelliy 07
+https://sketchfab.com/3d-models/152f62800be34652af0545487129ca2e
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-029/152f62800be34652af0545487129ca2e.glb
+
+Провинциальная маршрутка | Такси | Газель by vyimer2008
+https://sketchfab.com/3d-models/a89fcdd05e79470caf0c8b39dcf58fce
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-084/a89fcdd05e79470caf0c8b39dcf58fce.glb
+
+The Ruta approximation uses the GAZ donor, with a raised roof, changed
+wheelbase and yellow livery. The A092 approximation uses the Bus Bogdan
+mesh by fubarfanat2 credited above, with revised axle positions and two doors.
+Neither donor is claimed to be an exact match for these variants.
