@@ -83,7 +83,19 @@ export class Site {
         mesh.castShadow=m!==water
         mesh.receiveShadow=true
         mesh.computeBoundingSphere()
-        out.add(mesh)
+        // Drop small parts once they shrink below about two pixels. The
+        // largest instance sets the range; Three's LOD switches by distance.
+        if(!g.boundingSphere)g.computeBoundingSphere()
+        const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
+        const {center,radius}=mesh.boundingSphere!
+        const reach=Math.max(90,size*700)+radius
+        if(reach>1200){out.add(mesh);continue}
+        const lod=new T.LOD()
+        lod.position.copy(center)
+        mesh.position.copy(center).negate()
+        lod.addLevel(mesh,0)
+        lod.addLevel(new T.Object3D(),reach)
+        out.add(lod)
       }
     }
   }
