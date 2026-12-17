@@ -50,6 +50,10 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
       else if(m.name==='material_22'){m.opacity=.68;m.color.setHex(0xaaa799)}
       else if(m.name==='HazardGlass'){m.color.setHex(0xc04b0d);m.opacity=.92}
       else if(m.name==='material')m.color.setHex(0x242427)
+      // The near-black, quarter-opaque nose strip is exported as fully
+      // transmissive. Any visible 2109 then made Three re-render every opaque
+      // object into a refraction buffer each frame. Plain blending keeps its tint.
+      else if(m.name==='Chrome'&&m instanceof T.MeshPhysicalMaterial)m.transmission=0
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
     }else if(url===tavria){
