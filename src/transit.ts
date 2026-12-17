@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {concreteMaps} from './tramStreet.ts'
 import {arcade} from './arcades.ts'
 import {latticeShelter} from './latticeShelter.ts'
-import {platform,latticeStop} from './platforms.ts'
+import {avenueShelter,platform,latticeStop} from './platforms.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -74,10 +74,14 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
   if(latticeStop(r.id))return latticeShelter(batch,r,height,lod)
   const registry=r.kind==='shelter'
   const special=r.stop?.shelter&&platform(r.id)
+  const covered=!special&&(registry||!!r.stop?.shelter)
+  const avenue=covered?avenueShelter(r.id):undefined,pavilion=avenue==='frame'
+  const bench=registry||!!r.stop?.bench
   if(special)arcade(batch,r,height,lod)
-  else if(registry||r.stop?.shelter)shelter(batch,r,height,lod,lamps)
+  else if(covered)shelter(batch,r,height,lod,lamps,bench)
   if(lod>1)return
-  if(registry||r.stop?.bench)seat(batch,r,height,lod)
+  // The avenue frame carries its own steel seat.
+  if(bench&&!pavilion)seat(batch,r,height,lod)
   if(registry)return
   const {block,shadow,ground}=detailFrame(batch,r.p[0],r.angle??0,height)
   const at=frame(r),y=height(...r.p[0])
@@ -100,7 +104,14 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
       shadow(u,v,.92)
       continue
     }
-    if(kind==='bin'){
+    if(kind==='bin'&&pavilion){
+      // Black box bin on two legs, as beside the 2016 Poliaka frame.
+      block([u,dy+.52,v],.38,.5,.3,0x24272a)
+      block([u,dy+.78,v],.4,.03,.32,0x1b1d1f)
+      for(const side of [-1,1])block([u+side*.17,dy+.26,v],.035,.52,.035,0x2b2e31)
+      shadow(u,v,.8)
+    }
+    else if(kind==='bin'){
       block([u,dy+.35,v],.4,.58,.4,0x2b686a,0,round)
       for(const h of [.102,.481])block([u,dy+h,v],.408,.024,.408,0x275554,0,round)
       block([u,dy+.635,v],.43,.05,.43,0x3f5053,0,round)
@@ -123,9 +134,11 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
       plate(1.766,.32,.053,0x295270,.032)
       for(let i=0;i<10;i++)plate(1.708-i*.037,.314,.006,0x8d8980,.032)
     }
-    // Standalone poles carry the name inside the blue field. Keep the
-    // separate long fascia on canopies and the reviewed arcade lettering.
-    if(r.name&&!special&&r.stop?.shelter)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
+    // Standalone poles carry the name inside the blue field. Shelters add
+    // a separate board, arcades keep their reviewed lettering.
+    if(r.name&&covered&&!avenue)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
+    // Avenue boards hang below the front channel, left of centre.
+    if(r.name&&avenue)panel(-.45,2.1,.92,2.2,.32,0,face(r.name))
     if(!lod){
       for(const h of [2.81,3.35]){
         block([u+.036,dy+h,v+.037],.5,.042,.021,0x858982,.77)
