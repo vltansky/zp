@@ -6,9 +6,15 @@ import type {Point} from './types.ts'
 
 type YardSite={x:number;z:number;angle:number;seed:number;kind:'line'|'bins'}
 
+// Yard furniture and each nearby entrance query the same immutable page.
+// Reuse its occupied footprints until the world releases the cell.
+const cache=new WeakMap<Cell,YardSite[]>()
+
 // The same entrance is indexed in several cells. Keep the entire footprint
 // on one page so two streamed neighbours never own the same blockers.
 export function yardPlan(w:World,c:Cell){
+  const saved=cache.get(c)
+  if(saved)return saved
   const result:YardSite[]=[]
   for(const door of c.walks){
     if(!door.to||door.source==='plan')continue
@@ -39,5 +45,6 @@ export function yardPlan(w:World,c:Cell){
       break
     }
   }
+  cache.set(c,result)
   return result
 }

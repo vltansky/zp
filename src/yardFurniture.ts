@@ -1,3 +1,4 @@
+import {entranceSeats} from './entranceSeats.ts'
 import {yardLife} from './yardLife.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -15,6 +16,9 @@ const up=new T.Vector3(0,1,0)
 export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number,concrete:T.Material,
   roadway:(x:number,z:number,margin:number)=>boolean){
   yardLife(w,c,batch,blocks,lod)
+  if(lod<2)for(const seat of entranceSeats(w,c)){
+    drawBench(batch,w,lod,blocks,seat.p,seat.angle,roadway,{seats:3,backrest:true},seat.seed)
+  }
   for(const f of streetFittings(w,c)){
     const {kind,x,z,angle,seed}=f
     if(kind==='grate'||kind==='lid'){
