@@ -13,7 +13,7 @@ import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
-import {parkWalks} from './parkWalks.ts'
+import {isParkWalk,parkWalks} from './parkWalks.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
@@ -370,6 +370,20 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         bench(x,z,a,{armrest:true,bin:seed%4===0},seed)
       }else if(kind==='tree'){
         tree(x,z,7+seed%5,seed%2?1:4,2.5)
+      }else if(isParkWalk(x,z)){
+        // The central alley of бульвар Шевченка has dark-brown twin-globe
+        // standards with the bar across the walk, as at the fountains.
+        const y=w.ground(x,z),bronze=0x4b3428,ox=Math.sin(a)*.66,oz=Math.cos(a)*.66
+        batch.block(x,y+2.15,z,.1,4.3,.1,bronze,0,pole)
+        batch.block(x,y+.42,z,.23,.84,.23,bronze,0,pole)
+        batch.rod(x-ox*1.1,y+4.18,z-oz*1.1,x+ox*1.1,y+4.18,z+oz*1.1,.06,bronze)
+        for(const s of [-1,1]){
+          batch.block(x+s*ox,y+4.26,z+s*oz,.09,.18,.09,bronze,0,pole)
+          batch.block(x+s*ox,y+4.6,z+s*oz,.46,.46,.46,0xffefd2,0,lampGlobe)
+          lens(batch,x+s*ox,y+4.6,z+s*oz,2)
+        }
+        if(near)lamps.push(localLamp(x,y+4.6,z))
+        blocks.push([x,z,.12])
       }else{
         const y=w.ground(x,z),iron=0x344041
         batch.block(x,y+1.86,z,.102,3.74,.102,iron,0,pole)

@@ -18,6 +18,12 @@ const avenueTones=new Map([
   [113812710,0xddd1bc],[114520204,0xe0d4bc],[163553701,0xbc9b7f],
   [162775568,0xb39779],[162775557,0xb79372],[164165399,0xae9275],[60905833,0xbca186]
 ])
+// Storeys, floor height and finish read from photographs. Unlike profiles
+// these keep the generated doors and the residential window grid.
+// 151: ochre ashlar of the Vegman ensemble. 24/41: four storeys with the tower.
+const photographed=new Map<number,[number,number,number]>([
+  [60908481,[5,3.55,0xd9ad78]],[143977979,[4,3.35,0xe5d4ad]]
+])
 export const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
 const depots = new Set(['garage','garages','shed','industrial','warehouse','hut','roof','kiosk'])
@@ -32,11 +38,12 @@ export function buildingStyle(building:Building){
   const academy=studentHalls.has(id)
   const brick=academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
   const estimated=profile?undefined:estimatedFloors(building)
-  const levels=profile?.[0]??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+  const seen=photographed.get(id)
+  const levels=profile?.[0]??seen?.[0]??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
   const steel=id===steelId
-  const rise=steel?3.78:id===6368086?4.35:profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
+  const rise=steel?3.78:id===6368086?4.35:profile?.[1]??seen?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
   const tiled=!profile&&precast(building)
-  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
+  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
   return {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}
 }
 

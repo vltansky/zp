@@ -22,7 +22,7 @@ import {paintLanes} from './laneMarkings.ts'
 import {imprint} from './groundShade.ts'
 import {square,island} from './islandCourt.ts'
 import {pairedStairs} from './residential.ts'
-import {promenade} from './boulevard.ts'
+import {farAlley,promenade} from './boulevard.ts'
 import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
@@ -34,11 +34,13 @@ import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
 const scale=terrainStep
+const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p[1])),
+  Math.max(...farAlley.map(p=>p[0])),Math.max(...farAlley.map(p=>p[1]))]
 const squares=[...avenuePaving,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -269,6 +271,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.clip('evenodd')
     g.beginPath();pointPath(g,promenade,true);g.fillStyle='#0000ed';g.fill()
     g.restore()
+  }
+  // The far alley crosses two side streets. The vehicle pass below repaints them.
+  if(alleyBox[0]<x+size&&alleyBox[2]>x&&alleyBox[1]<z+size&&alleyBox[3]>z){
+    g.beginPath();pointPath(g,farAlley,true);g.fillStyle='#0000ed';g.fill()
   }
   for(const r of cell.roads) {
     if(r.bridge||!isDrive(r))continue

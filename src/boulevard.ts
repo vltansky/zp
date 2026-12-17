@@ -12,6 +12,13 @@ export const promenade:Point[]=[
   [-8.6,10],[9.2,10],[9.2,77],[5.3,83],[4.1,174],[-7,174],[-7.6,83],[-9.3,77],[-9.3,58],[-8.6,55]
 ].map(([u,v])=>alongBoulevard(u,v))
 
+// Beyond the pools the central alley is one paved walk spanning both mapped
+// footways (u ≈ -6.9 and +2.8…4.3), lit along its edges. Width from the 2026
+// Commons view; the paving in 2015-2016 is not documented. See docs/west.md.
+export const farAlley:Point[]=[
+  [-7.9,200],[5.6,200],[5.6,640],[-7.9,640]
+].map(([u,v])=>alongBoulevard(u,v))
+
 export function basinKind(a:Area){
   if(a.type!=='water')return
   const [x,z]=a.p[0]
