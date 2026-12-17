@@ -1,3 +1,4 @@
+import {yardLife} from './yardLife.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {detailFrame} from './detailPlay.ts'
@@ -13,6 +14,7 @@ const paver=new T.BoxGeometry()
 const up=new T.Vector3(0,1,0)
 export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number,concrete:T.Material,
   roadway:(x:number,z:number,margin:number)=>boolean){
+  yardLife(w,c,batch,blocks,lod)
   for(const f of streetFittings(w,c)){
     const {kind,x,z,angle,seed}=f
     if(kind==='grate'||kind==='lid'){

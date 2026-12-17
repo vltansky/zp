@@ -42,6 +42,9 @@ export const roadShader=`
  vec3 bitumen=mix(road*1.19,aggregate,.51);
  bitumen=mix(bitumen,exposed,.18+.25*roughPatch);
  bitumen*=1.-.14*bandWear-.32*gritEdge;
+ // Dark broken cores and exposed stone at the lip share the existing grit mask.
+ float spall=smoothstep(.71,.89,wear.g+clamp(aggregate.g,-.08,.08))*(1.-smoothstep(22.,38.,length(cameraPosition.xz-st)));
+ bitumen=mix(bitumen,bitumen*.48+exposed*.12,spall);
  bitumen+=gritEdge*roughPatch*vec3(.052,.042,.031);
  road=mix(road,bitumen,fade*(1.-customBlock*.78));
  vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);

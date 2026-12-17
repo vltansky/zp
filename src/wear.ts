@@ -2,7 +2,7 @@ import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
-import {isDrive,isRail,size,type World,type Cell} from './geography.ts'
+import {random,isDrive,isRail,size,type World,type Cell} from './geography.ts'
 import {finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
 
@@ -16,6 +16,42 @@ function path(g:CanvasRenderingContext2D,p:Point[],offset=0){
     const u=x+k*(d-b),v=z-k*(c-a)
     if(i===0)g.moveTo(u,v)
     else g.lineTo(u,v)
+  }
+}
+
+// Replay the full way on every overlapping page. Changing the random
+// sequence at a page border would split a repair or move its cracks.
+function yardWear(g:CanvasRenderingContext2D,r:Road){
+  const roll=random(r.id)
+  let next=2+roll()*7
+  for(let i=1;i<r.p.length;i++){
+    const [x,z]=r.p[i-1],[a,b]=r.p[i],len=Math.hypot(a-x,b-z)
+    for(;next<len;next+=6+roll()*15){
+      const u=(a-x)/len,v=(b-z)/len,shift=(roll()-.5)*(r.w-2.2)
+      g.save()
+      g.translate(x+next*u-shift*v,z+next*v+shift*u)
+      g.rotate(Math.atan2(v,u))
+      const patch=roll()<.34
+      g.fillStyle=patch?'#00a000':'#08f400'
+      if(patch)g.fillRect(-1,-.65,1.89,1.25)
+      else{
+        g.beginPath()
+        for(let j=0;j<13;j++){
+          const t=j*Math.PI*2/13,d=.35+roll()*.43
+          g.lineTo(Math.cos(t)*d*1.35,Math.sin(t)*d*.84)
+        }
+        g.fill()
+      }
+      g.strokeStyle='#00fa00'
+      g.lineWidth=.103
+      for(const side of [-1,1]){
+        g.beginPath()
+        for(let j=0;j<7;j++)g.lineTo(side*(.39+j*.248),side*j*.097+roll()*.38-.19)
+        g.stroke()
+      }
+      g.restore()
+    }
+    next-=len
   }
 }
 
@@ -54,6 +90,7 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean){
     line(.87,(soft?'#72':'#48')+core.slice(3))
     line(.42,(soft?'#fb':'#ca')+core.slice(3))
   }
+  if(r.type==='service'&&finish==='asphalt'&&w>=3&&w<5.4)yardWear(g,r)
 }
 
 // Pages without roads can still meet a street page inside the near field.

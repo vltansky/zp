@@ -193,6 +193,11 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
           for(const h of [.21,.35])tube([x-.22,y+h,.15],[x+.22,y+h,.15],.032,edge)
           block([x,y+.12,.145],.41,.119,.025,0x895938)
         }
+        if(near)for(const side of [-1,1]){
+          const a=x+.225*side
+          tube([a,y+.25,0],[a,y+.64,0],.036,trim)
+          for(const k of [.68,.76,.84])tube([a,y+k,0],[a,y+k+.033,0],.033,iron)
+        }
         shadow(x,0,.96,1.9)
       }
       break
@@ -236,6 +241,16 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         block([side*l,y+.055,0],.234,.057,2*w+.15,post)
         block([0,y+.055,side*w],l*2-.18,.057,.214,trim)
         if(near)for(const k of [-1,1])tube([side*l,y+.078,k*w],[side*l,y+.097,k*w],.042,iron)
+      }
+      if(near){
+        const a=l*.52,b=w*.41
+        tube([a,y-.034,b],[a,y+.163,b],.192,red)
+        tube([a,y+.164,b],[a,y+.185,b],.21,yellow)
+        tube([a,y+.186,b],[a,y+.19,b],.174,0x654937)
+        for(const s of [-1,1])tube([a+s*.095,y+.14,b],[a+s*.054,y+.268,b],.011,steel)
+        tube([a-.054,y+.268,b],[a+.054,y+.268,b],.013,steel)
+        block([a-.34,y-.006,b],.118,.03,.14,blue)
+        tube([a-.34,y,b],[a-.43,y+.013,b-.26],.029,yellow)
       }
       shadow(0,0,l*2+1,w*2+1)
       break

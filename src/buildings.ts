@@ -1,3 +1,4 @@
+import {garageFronts,garageDoors} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
 import {schools} from './schoolSites.ts'
@@ -209,6 +210,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(profile)landmark(id,b,p,y,top)
     const tunnel=courtArches.get(building),grouped=rows.get(building)
     if(grouped)for(const path of grouped)rowLining(b,path,id,elevation,lod)
+    const bays=lod<2&&(type==='garage'||type==='garages')?garageFronts(ring,blocked):undefined
     const plate=lod===0||home?plateEdge(building):undefined
     let finishWall:(()=>void)|undefined
     for(let edge=0;edge<ring.length;edge++){
@@ -301,6 +303,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(profile&&civicFront(id,ring===p?edge:p.indexOf(end)))continue
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
+      if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
       if(w<3.1)continue
       if(id===516781902&&w>50&&f.u>0){
         metalurhivFront(f,top,lod,elevation)

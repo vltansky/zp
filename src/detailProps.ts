@@ -100,8 +100,8 @@ function basket({block,rod,shadow}:Frame,lod:number,vary:number){
   }
 }
 
-function disposal({block,shadow}:Frame,lod:number,vary:number){
-  const painted=[0x53654d,0x526e69,0x5c6957,0x686a52][vary%4]
+export function disposal({block,shadow}:Frame,lod:number,vary:number){
+  const painted=[0x929692,0x526e69,0x5c6957,0x686a52][vary%4]
   block([0,.505,0],1.19,.72,.74,painted)
   block([0,.92,0],1.29,.112,.82,painted+0x080805,.057)
   block([0,.835,0],1.20,.057,.756,0x52594e)
@@ -115,6 +115,11 @@ function disposal({block,shadow}:Frame,lod:number,vary:number){
     for(const v of [-.248,.248])block([side*.599,.49,v],.022,.55,.038,painted+0x070806)
   }
   if(lod===0){
+    for(const side of [-1,1]){
+      for(let j=-2;j<=2;j++)block([j*.19,.427,side*.374],.039,.436,.022,painted+0x090909)
+      block([side*.37,.977,0],.16,.046,.052,coal)
+      block([side*.49,.217,.377],.092,.038,.013,0x77563d)
+    }
     block([.1,.681,.374],.285,.115,.013,0x9c9a82)
     block([.1,.682,.383],.208,.017,.005,0x6b7062)
     block([-.25,.149,.343],.35,.034,.061,0x73604c)
