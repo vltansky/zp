@@ -64,9 +64,18 @@ export function towerCorners(p:Point[]):Point[]{
 export const avenue151Id=60908481
 export const bayHalf=7.6
 export const inner=2.95,outer=6.7
+// Houses of the Vegman ensemble at площа Маяковського share buff ceramic ashlar,
+// a grey-brown cornice and shop storey (Commons photos 2013–2015). A wall given
+// by two footprint vertices may carry a giant portico (151: the 16 m end facing
+// the square) or a columned bay without a passage (186-А: the wall on the square).
+type Ensemble={portico?:[number,number];bay?:[number,number]}
+export const ensemble=new Map<number,Ensemble>([
+  [avenue151Id,{portico:[2,3]}],[60908477,{}],[1383635459,{bay:[0,1]}]
+])
+const onWall=(e:[number,number]|undefined,p:Point[],a:Point,end:Point)=>!!e&&[a,end].includes(p[e[0]])&&[a,end].includes(p[e[1]])
+export const endPortico=(id:number,p:Point[],a:Point,end:Point)=>onWall(ensemble.get(id)?.portico,p,a,end)
+export const squareBay=(id:number,p:Point[],a:Point,end:Point)=>onWall(ensemble.get(id)?.bay,p,a,end)
+export const inPortico=(offset:number,floor:number)=>floor>=2&&Math.abs(offset)<6.3
 // Regular windows stay beside the outer shafts and above the shops. Only the
 // loggia axis and the shafts of the giant order (two floors) own the wall.
-// The 16 m end of the avenue block facing the square carries the portico.
-export const portico151=(p:Point[],a:Point,end:Point)=>[a,end].includes(p[2])&&[a,end].includes(p[3])
-export const inPortico=(offset:number,floor:number)=>floor>=2&&Math.abs(offset)<6.3
 export const inBay=(offset:number,floor:number)=>offset<inner+.95||floor<2&&Math.abs(offset-outer)<1.25

@@ -20,9 +20,11 @@ const avenueTones=new Map([
 ])
 // Storeys, floor height and finish read from photographs. Unlike profiles
 // these keep the generated doors and the residential window grid.
-// 151: ochre ashlar of the Vegman ensemble. 24/41: four storeys with the tower.
+// 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
+// 24/41: four storeys with the tower.
 const photographed=new Map<number,[number,number,number]>([
-  [60908481,[5,3.55,0xd9ad78]],[143977979,[4,3.35,0xe5d4ad]]
+  [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
+  [143977979,[4,3.35,0xe5d4ad]]
 ])
 export const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]

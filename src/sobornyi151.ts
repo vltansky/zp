@@ -10,7 +10,7 @@ type Lod=0|1|2
 // shell niche with oculi either side and a low pediment with ball finials.
 // Proportions are scaled from Commons photographs 2013-2026 against the
 // floor height. The niche depth and ornament are estimates. See docs/prospect.md.
-const umber=0x5d4a3f,dusk=0x3f342e,sand=0xd9ad78,tan=0xb78f66,glassDark=0x2e2a28
+const umber=0x67594e,dusk=0x3f362f,sand=0xd3b58a,tan=0xb59d80,glassDark=0x2e2a28
 
 function column(f:Face,x:number,y:number,h:number,r:number,d:number,lod:Lod,full=false){
   const n=(lod===0?12:lod===1?8:6)*(full?2:1)
@@ -61,16 +61,17 @@ function finial(f:Face,x:number,y:number){
   f.box(x,y+.8,.5,.24,.42,.5,umber,true)
 }
 
-// Dark cornice with modillions and the band over the shops along the
-// whole avenue front. Extracted from the bay so every LOD keeps the line.
-export function avenue151Front(f:Face,m:Mouth,y:number,rise:number,top:number,lod:Lod){
+// Dark cornice with modillions on every wall of an ensemble house and, on
+// walls with shops or the passage, the dark brown shop storey (2014 photos).
+export function ensembleFront(f:Face,spans:readonly [number,number][],y:number,rise:number,top:number,lod:Lod,storey:boolean){
   const w=f.length
-  // Dark brown shop storey, broken only by the passage.
-  for(const [u,span] of m.spans)f.panel(u,y-.4,span,rise+.35,.02,0x5a463b)
+  if(storey){
+    for(const [u,span] of spans)f.panel(u,y-.4,span,rise+.35,.02,0x5a463b)
+    f.box(w/2,y+rise-.05,w,.42,.24,.3,umber)
+    f.box(w/2,y+2*rise+.02,w,.16,.16,.2,tan)
+  }
   f.box(w/2,top-.62,w+.3,.62,.78,.86,umber)
   f.box(w/2,top-.86,w+.2,.24,.42,.5,tan)
-  f.box(w/2,y+rise-.05,w,.42,.24,.3,umber)
-  f.box(w/2,y+2*rise+.02,w,.16,.16,.2,tan)
   if(lod===0)for(let x=.5;x<w;x+=.85)f.box(x,top-.95,.18,.3,.66,.5,dusk)
 }
 

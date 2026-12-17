@@ -47,9 +47,10 @@ export function buildLandmarkObstacles(city:City){
     if(type==='fountain'){
       if(lifeSquare(...p)){
         line(p,p,lifeBasin)
-        for(const {x,z} of carvings){
-          const q:Point=[p[0]+x,p[1]+z]
-          line(q,q,1.14)
+        // Each carved slab sits on a plinth up to 4 m wide, across its radius.
+        for(const {x,z,a} of carvings){
+          const u=Math.cos(a)*1.25,v=-Math.sin(a)*1.25
+          line([p[0]+x-u,p[1]+z-v],[p[0]+x+u,p[1]+z+v],.9)
         }
         continue
       }

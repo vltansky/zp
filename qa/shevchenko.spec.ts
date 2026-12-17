@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {inArea} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
-import {avenue151Id,bayHalf,boulevardRoofs,insetRing,portico151,shevchenka24Id,towerCorners} from '../src/shevchenkoPlan.ts'
+import {avenue151Id,bayHalf,boulevardRoofs,insetRing,endPortico,shevchenka24Id,towerCorners} from '../src/shevchenkoPlan.ts'
 import {courtArches,indexCourtArches} from '../src/courtyardArchPlan.ts'
 import {farAlley} from '../src/boulevard.ts'
+import {eraItems} from '../src/eraShops.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const byId=new Map(city.buildings.map(b=>[b.id,b]))
@@ -44,6 +45,18 @@ test('the far alley paving stays between the two carriageways and covers both ma
   for(const a of city.areas)if(a.type==='water'||a.parking)for(const [x,z] of a.p)assert.ok(!inArea(x,z,{type:'pedestrian',p:farAlley}))
 })
 
+test('shop points on the boulevard and square are limited to the 2015–2016 era',()=>{
+  const items=eraItems(city.items,city.buildings)
+  const names=new Set(items.filter(i=>i.type==='shop').map(i=>i.name))
+  // Mapped after 2016 and not visible on the dated photographs.
+  for(const late of ['Корица','People Cafe','Amy Shop','IQ Pizza','Jays Coffee Brewers'])assert.ok(!names.has(late),late)
+  // Mapped in 2011–2012 or legible on the 2014–2017 photographs.
+  for(const old of ['Шелест','ОТП Банк','Ощадбанк','Аптека','Взуття','Стрекоза'])assert.ok(names.has(old),old)
+  // Nothing is removed outside the boulevard and square.
+  const elsewhere=(list:typeof items)=>list.filter(i=>i.type!=='shop'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500).length
+  assert.equal(elsewhere(items),elsewhere(city.items))
+})
+
 test('the tower of Shevchenka 24 sits on the boulevard front of its footprint',()=>{
   const b=byId.get(shevchenka24Id)!
   const c=towerCorners(b.p)
@@ -65,7 +78,7 @@ test('the exedra bay of Sobornyi 151 is centred on the surveyed passage with roo
   // Exactly one end wall, facing the square across the avenue, takes the portico.
   const ends=b.p.flatMap((a,i)=>{
     const end=b.p[(i+1)%b.p.length]
-    return portico151(b.p,a,end)?[Math.hypot(end[0]-a[0],end[1]-a[1])]:[]
+    return endPortico(b.id,b.p,a,end)?[Math.hypot(end[0]-a[0],end[1]-a[1])]:[]
   })
   assert.equal(ends.length,1)
   assert.ok(ends[0]>14.4+1,String(ends[0]))

@@ -34,6 +34,7 @@ import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
 import {schoolAlignment,courtDrive,alignNeighbour} from './courtPlan.ts'
 import {indexShops} from './storefronts.ts'
+import {eraItems} from './eraShops.ts'
 import {entrances} from './entrances.ts'
 import type {Area,Building,City,Item,Point,Road} from './types.ts'
 export const size=128
@@ -91,7 +92,9 @@ export class World {
     }
     // Mesh, collision, ambient shading and entrance planning must all
     // see the same exterior before any of the spatial indexes are built.
-    city={...city,buildings:resolvedOutlines(city.buildings),roads:courtRoads(city)}
+    // Shop points are filtered to the 2015–2016 era on the boulevard and square.
+    const buildings=resolvedOutlines(city.buildings)
+    city={...city,buildings,roads:courtRoads(city),items:eraItems(city.items,buildings)}
     this.city=city
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     const banks=bridgeApproaches(city.roads,this.originalHeight)

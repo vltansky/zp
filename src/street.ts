@@ -14,6 +14,7 @@ import type {Seat} from './types.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {isParkWalk,parkWalks} from './parkWalks.ts'
+import {onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
@@ -370,6 +371,22 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         bench(x,z,a,{armrest:true,bin:seed%4===0},seed)
       }else if(kind==='tree'){
         tree(x,z,7+seed%5,seed%2?1:4,2.5)
+      }else if(onMayakovsky(x,z)){
+        // Площа Маяковського in 2015: cream posts with black lanterns on
+        // three scrolled arms, not globes (Commons photos, 30.10.2015).
+        const y=w.ground(x,z),cream=0xe7e0cc,black=0x1f2021
+        batch.block(x,y+1.9,z,.13,3.8,.13,cream,0,pole)
+        batch.block(x,y+.45,z,.3,.9,.3,cream,0,pole)
+        batch.block(x,y+4.05,z,.44,.62,.44,black,a)
+        for(let k=0;k<3;k++){
+          const t=a+k*2*Math.PI/3,ox=Math.cos(t)*.62,oz=-Math.sin(t)*.62
+          batch.rod(x,y+3.55,z,x+ox,y+3.62,z+oz,.05,black)
+          batch.block(x+ox,y+3.62,z+oz,.3,.46,.3,black,t)
+          batch.block(x+ox,y+3.68,z+oz,.22,.3,.22,0xffe7bc,t,lampGlobe)
+          lens(batch,x+ox,y+3.8,z+oz,1.6)
+        }
+        if(near)lamps.push(localLamp(x,y+3.8,z))
+        blocks.push([x,z,.15])
       }else if(isParkWalk(x,z)){
         // The central alley of бульвар Шевченка has dark-brown twin-globe
         // standards with the bar across the walk, as at the fountains.

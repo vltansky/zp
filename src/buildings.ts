@@ -33,10 +33,10 @@ import {retailWall} from './sobornyiPlan.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
 import {arcade} from './sobornyi186.ts'
-import {avenue151Front,cornerPortico,exedra} from './sobornyi151.ts'
+import {cornerPortico,ensembleFront,exedra} from './sobornyi151.ts'
 import {shevchenka24Tower} from './shevchenka24.ts'
 import {hipRoof} from './hipRoof.ts'
-import {avenue151Id,boulevardRoofs,boulevardTiles,inBay,inPortico,portico151,shevchenka24Id} from './shevchenkoPlan.ts'
+import {avenue151Id,boulevardRoofs,boulevardTiles,endPortico,ensemble,inBay,inPortico,shevchenka24Id,squareBay} from './shevchenkoPlan.ts'
 import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import type {PorchLamp} from './porchLights.ts'
@@ -256,8 +256,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const faceStart=mat.positions.length/3
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
       // Ochre ashlar of the Vegman ensemble, not the panel joints of a later block.
-      const ashlar=id===avenue151Id
-      const corner151=ashlar&&portico151(p,a,end)
+      const ashlar=ensemble.has(id)
+      const corner151=ashlar&&endPortico(id,p,a,end),bayFace=ashlar&&squareBay(id,p,a,end)
       const cuts=grouped?rowCuts(f,grouped,elevation):undefined
       const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
       const clock=tower&&clockBanks(building,a,end)
@@ -286,16 +286,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
         }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
         else passage(f,tunnel,gate,top,lod,elevation)
-        if(id===avenue151Id&&gate.front){
-          avenue151Front(f,gate,y,rise,top,lod)
-          exedra(f,gate,y,rise,top,lod)
-        }
+        if(id===avenue151Id&&gate.front)exedra(f,gate,y,rise,top,lod)
       }else if(blocks){
         const first=b.paint.positions.length/3
         f.panel(w/2,y+.37,w,top-y-.37,0,0xd3b493,b.paint,3.57,.95)
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section)f.panel(w/2,y+h,w,top-y-h,0,tint,mat,home?5.8:brick?2.56:3.64,tiled?.89:.67)
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
+      if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
       if(academy){
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
@@ -413,6 +411,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(id===475839945)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
       }
       if(corner151)cornerPortico(f,y,rise,top,lod)
+      // 186-А repeats the columned loggia and niche on the square, without a passage.
+      if(bayFace)exedra(f,{x:w/2,half:0,ceiling:y+2*rise+.2,front:true,grand:false,spans:[[w/2,w]]},y,rise,top,lod)
       const entrances=(openings??[]).flatMap(([x,z])=>{
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
@@ -462,7 +462,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
           }
           if(j===0&&shops?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
-          if(corner151&&inPortico(x-w/2,j))continue
+          if(corner151&&inPortico(x-w/2,j)||bayFace&&inBay(Math.abs(x-w/2),j))continue
           if(stair&&j>0&&lod<2){
             if(tiled){
               pairedLights(f,entryX,floor,rise,grade,idx,faces)
