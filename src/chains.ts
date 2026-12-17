@@ -29,8 +29,12 @@ const normalize=(name:string)=>name.trim().replace(/\s+/g,' ').toLowerCase()
 const byName=new Map<string,Chain>()
 for(const chain of profiles)for(const name of chain.names)byName.set(normalize(name),chain)
 
+// What trades behind the front: a shop point's tag, or the shop, amenity or
+// hotel tagged on a building outline.
+export const tenantTag=(source:Building|Item)=>'id' in source?source.shop??source.amenity??(source.tourism==='hotel'?'hotel':undefined):source.retail
+
 export function chainFor(source:Building|Item){
-  const tag='id' in source?source.shop:source.retail
+  const tag=tenantTag(source)
   const chain=source.name&&byName.get(normalize(source.name))
   if(chain&&chain.tags.some(t=>t===tag))return chain
 }

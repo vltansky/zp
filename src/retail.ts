@@ -1,5 +1,5 @@
 import {isFlagman,type Frontage} from './storefronts.ts'
-import {chainFor} from './chains.ts'
+import {chainFor,tenantTag} from './chains.ts'
 import type {Building,Item} from './types.ts'
 
 export const kinds=['general','pharmacy','bank','clothes','market','bake','cafe','studio'] as const
@@ -23,7 +23,7 @@ group('clothes',['shoes','clothes','sports','boutique','outdoor','fashion'])
 group('market',['supermarket','alcohol','convenience','deli','beverages','greengrocer','butcher','wine'])
 group('bake',['confectionery','bakery','pastry'])
 group('cafe',['cafe','restaurant','fast_food','coffee','ice_cream','pub','bar'])
-group('studio',['hairdresser','beauty','cosmetics','optician','chemist'])
+group('studio',['hairdresser','beauty','cosmetics','optician','chemist','dentist','doctors'])
 
 // Display choices for named buildings without shop tags stay local to
 // the renderer. The map retains its original, less specific classification.
@@ -32,7 +32,7 @@ const displays=new Map<number,string>([
   [683515338,'convenience'],[1350722194,'cafe'],[1441597776,'confectionery']
 ])
 function merchandise(source:Building|Item){
-  return 'id' in source?source.shop??displays.get(source.id):source.retail
+  return tenantTag(source)??('id' in source?displays.get(source.id):undefined)
 }
 
 export function displayKind(source:Building|Item):Display{

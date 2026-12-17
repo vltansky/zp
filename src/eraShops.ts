@@ -1,20 +1,64 @@
 import type {Building,Item,Point} from './types.ts'
 import {cafeFor} from './cafes.ts'
+import {unnamedFood} from './cafeCatalogue.ts'
+import {tenantTag} from './chains.ts'
+import tenants from '../data/eraTenants.json' with {type:'json'}
 
-// The game shows 2015–2016. Along бульвар Шевченка and around площа
-// Маяковського, OSM shop points created after 2016 (node id above about
-// 4.6e9, mapped from early 2017) are later tenants, not evidence for that
-// era: Корица, People, BLAST, ПивBurger, Amy Shop, IQ Pizza, Jays, Lavazza
-// and others. Earlier points (Фиеста, Шелест, Istanbul, ОТП Банк, Ощадбанк,
-// Sandwich Market…) stay. A node id dates the map edit, not the opening.
-// The ground floors already traded in 2015–2016, so a later tenant leaves
-// an unnamed frontage: it keeps the shop paving but no sign or terrace.
-const eraLimit=4.6e9
+// The game shows 2015–2016. OSM shop points created after 2016 (node id
+// above about 4.6e9, mapped from early 2017) are later tenants, not evidence
+// for that era: Корица, People, BLAST, ПивBurger, Amy Shop, IQ Pizza, Jays,
+// Lavazza and others. Earlier points (Фиеста, Шелест, Istanbul, ОТП Банк,
+// Ощадбанк, Sandwich Market…) stay. A node id dates the map edit, not the
+// opening, so the rule hides some older tenants too; it never shows a later
+// one. The ground floors already traded in 2015–2016, so a later tenant
+// leaves an unnamed frontage: it keeps the shop paving but no sign or terrace.
+// Around the boulevard and площа Маяковського every later shop is hidden;
+// elsewhere the cafés, bars, banks, pharmacies, post offices, clinics,
+// hotels, bakeries and supermarkets the gap audit counts. Building outlines
+// follow the same rule from way id 4.65e8 (2017-01-10).
+const eraLimit=4.6e9,wayLimit=4.65e8
 const eraBuildings=new Set([
   118587478,118587475,118587476,137939398,137939400,138150861,138219143,138219151,143977979,164372384,
   60908477,60908481,112577435,1383635459,112577440,112577406
 ])
+const eraTrades=new Set(['bakery','supermarket','hotel'])
+// Older points and outlines first signed by the wider import carry their
+// OSM history as of 2016-12-31 (data/eraTenants.mjs): `later` had no tenant
+// tag yet, `renamed` gives the 2016 name, '' when the tenant had none.
+const dated=tenants as {later:string[];renamed:Record<string,string>}
+const laterTenants=new Set(dated.later)
+const renamed=new Map(Object.entries(dated.renamed))
+// Tenants whose street entrance is unknown keep no sign. n429484891 was
+// «Наутилус» in 2016, a banquet hall entered from the yard (docs/cafes.md).
+// n4550935232 (Нова Пошта №23, December 2016) is mapped inside Донцова 4,
+// whose only near wall is the lane side with the three stair doors.
+// n1013323671 Melrose is entered from Лермонтова inside ТЦ «Україна»
+// (docs/cafes.md); the mall's glazed front carries no pub sign.
+// n429161700 is the Маяковского cinema, whose entrance and landing are
+// modelled in src/mayakPlan.ts; a shop sign would cover its doors.
+const unsigned=new Set([429484891,4550935232,1013323671,429161700])
+// Fronts with their own surveyed finish keep their mapped tenant: the film
+// office of Мотор-Банк on Центральний бульвар, 21 (docs/wing-grades.md).
+const modelled=new Set([6635909072])
+// Amenities that trade behind a shopfront. Schools, clinics and the rest
+// keep their own volume (data/prepare.py TENANTS).
+const tenantAmenities=new Set(['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist','doctors','cinema','ice_cream'])
+// Unnamed tenants and placeholder names get the plain sign of their trade.
+const generic:Record<string,string>={cafe:'Кафе',restaurant:'Ресторан',fast_food:'Кафе',ice_cream:'Морозиво',bar:'Бар',pub:'Бар',
+  pharmacy:'Аптека',bank:'Банк',post_office:'Пошта',dentist:'Стоматологія',hotel:'Готель'}
+const placeholder=/^(post office|cafe|bar|pub|кафе|бар)$/i
+const label=(name:string|undefined,tag:string|undefined)=>name&&!placeholder.test(name)?name:generic[tag??'']
 
+// The sign a building outline showed in 2015–2016: undefined without a
+// tenant, '' when its tenant came later (paved, never signed).
+export function buildingTenant(b:Building){
+  const tag=b.shop??(tenantAmenities.has(b.amenity??'')||b.tourism==='hotel'?tenantTag(b):undefined)
+  // Unnamed outlines sign only a trade with a plain sign of its own.
+  if(!tag||!b.name&&(b.shop||!generic[tag]))return
+  const key='w'+b.id
+  if(b.id>wayLimit||laterTenants.has(key))return ''
+  return label(renamed.get(key)??b.name,tag)??''
+}
 // Occupants legible on dated Commons photographs, placed on a footprint wall
 // between data vertices `from`→`to` at `at` metres from `from`. 24/41: signs
 // on the 2016 and 2017 views (Kon v ant; ЯдвигаВереск) and the view from the
@@ -39,13 +83,20 @@ const near=(b:Building,[x,z]:Point,r:number)=>b.p.some(([u,v],i)=>{
 
 export function eraItems(items:Item[],buildings:Building[]):Item[]{
   const scope=buildings.filter(b=>eraBuildings.has(b.id))
-  if(!scope.length)return items
-  // Catalogue cafes carry their own dated evidence.
-  const later=(i:Item)=>i.type==='shop'&&(i.node??0)>eraLimit&&!cafeFor(i)&&scope.some(b=>near(b,i.p,9))
+  const counted=(i:Item)=>tenantAmenities.has(i.retail??'')||eraTrades.has(i.retail??'')||scope.some(b=>near(b,i.p,9))
   const added=photographed.flatMap(s=>{
     const b=scope.find(o=>o.id===s.building)
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
     return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
   })
-  return [...items.map(i=>later(i)?{type:'frontage',p:i.p} as Item:i),...added]
+  // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
+  const era=(i:Item):Item=>{
+    if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    const key='n'+i.node
+    if(i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
+    if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
+    const name=label(renamed.get(key)??i.name,i.retail)
+    return name===i.name||!name?i:{...i,name}
+  }
+  return [...items.map(era),...added]
 }

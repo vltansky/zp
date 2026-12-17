@@ -1,6 +1,7 @@
 import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
+import {buildingTenant} from './eraShops.ts'
 
 export interface Frontage {center:number; width:number; name:string; source:Item|Building}
 export function isFlagman(source:Frontage['source']):boolean {
@@ -36,15 +37,29 @@ export function walls(b:Building){
   }).filter(w=>w.length>3.66)
 }
 
-function match(item:Item,nearby:Building[],exempt:Set<number>){
+// A point mapped on the footway, off the facade, still names the nearest
+// wall that faces it within this reach, but never across a carriageway or
+// track and never from inside another footprint (a pavilion or kiosk).
+export const snapReach=8
+type Crossing=(a:Point,b:Point)=>boolean
+function match(item:Item,nearby:Building[],exempt:Set<number>,crossesRoad:Crossing){
   let best:Candidate|undefined
+  const indoor=nearby.some(b=>inside(...item.p,b.p))
   for(const b of nearby){
     if(exempt.has(b.id)||excludedUses.has(b.type)||b.id>=426020119&&b.id<=426020139)continue
-    const bound=inside(...item.p,b.p)?8.75:.45
+    const within=inside(...item.p,b.p)
     for(const {a,end,length} of walls(b)){
       const projection=nearest(...item.p,a,end)
       const d=distance(projection,item.p)
-      if(d>bound)continue
+      if(d>(within?8.75:.45)){
+        if(within||indoor||d>snapReach)continue
+        // Outward side of the wall (walls() winds so the outside is on the left),
+        // with the foot on the wall span or just past its end; the sign itself
+        // is clamped inside the wall.
+        const along=((item.p[0]-a[0])*(end[0]-a[0])+(item.p[1]-a[1])*(end[1]-a[1]))/length
+        const facing=(end[0]-a[0])*(item.p[1]-a[1])-(end[1]-a[1])*(item.p[0]-a[0])>0
+        if(!facing||along<-2||along>length+2||crossesRoad(item.p,projection))continue
+      }
       const offset=distance(projection,a)
       const score=d+Math.max(0,1.58-Math.min(offset,length-offset))
       if(best&&score>=best.score)continue
@@ -54,8 +69,10 @@ function match(item:Item,nearby:Building[],exempt:Set<number>){
   return best
 }
 
-function bestWall(b:Building,roadDistance:(p:Point)=>number) {
+function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string) {
   let best:Candidate|undefined
+  // An era name differs from the outline's current one; sign and source agree.
+  const source=name===b.name?b:{...b,name}
   for(const {a,end,length} of walls(b)){
     const center:Point=[(a[0]+end[0])/2,(a[1]+end[1])/2]
     // Keep the portal, shop glass and approach on the same surveyed edge.
@@ -64,17 +81,17 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number) {
     if(plan&&a===b.p[plan[0]]&&end===b.p[plan[0]-1]){
       const pin=b.entrances?.find(p=>distance(nearest(...p,a,end),p)<.5)
       const offset=pin?distance(a,pin):length*plan[1]
-      return {building:b,a,length,offset,score:0,source:b,name:b.name!}
+      return {building:b,a,length,offset,score:0,source,name}
     }
     const score=roadDistance(center)-.22*Math.min(length,25)
-    if(!best||score<best.score)best={building:b,a,length,offset:length/2,score,source:b,name:b.name!}
+    if(!best||score<best.score)best={building:b,a,length,offset:length/2,score,source,name}
   }
   return best
 }
 
 // Resolve once across tile boundaries. Prefer POIs on the actual wall, then interior points.
 // Never repeat a building's own shop name around the block or infer a sign on an unrelated address.
-export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(p:Point)=>number) {
+export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(p:Point)=>number,crossesRoad:Crossing) {
   // Landmark models own their own signage. Build the exclusions per city
   // so adding a point on the map also removes its generated storefronts.
   const exempt=new Set(customShops)
@@ -95,33 +112,42 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   }
   for(const item of city.items){
     if(item.type!=='shop'||!item.name)continue
-    const found=match(item,nearby(item.p),exempt)
+    const found=match(item,nearby(item.p),exempt,crossesRoad)
     if(found)candidates.push(found)
   }
   candidates.sort((a,b)=>a.score-b.score)
   candidates.forEach(add)
+  // Tenants tagged on the outline itself (shop, cafe, bar, post office, hotel).
+  const vacant:Candidate[]=[]
   for(const b of city.buildings){
-    if(!b.name||exempt.has(b.id)||excludedUses.has(b.type))continue
-    if(!b.shop){
+    if(exempt.has(b.id)||excludedUses.has(b.type))continue
+    let name=buildingTenant(b)
+    if(name===undefined){
+      // A named retail footprint without a shop tag keeps one entrance.
       // A mapped tenant takes priority over the less specific building
       // label. Clipping creates synthetic edges with no real entrance.
-      if(b.type!=='retail'||shopfronts.has(b))continue
+      if(!b.name||b.shop||b.type!=='retail'||shopfronts.has(b))continue
       const [west,north,east,south]=city.bounds
       if(b.p.some(([x,z])=>x===west||x===east||z===north||z===south))continue
+      name=b.name
     }
-    const found=bestWall(b,roadDistance)
-    if(found)add(found)
+    const found=bestWall(b,roadDistance,name||b.name||'')
+    if(found&&name)add(found)
+    else if(found)vacant.push(found)
   }
-  for(const item of city.items){
-    if(item.type!=='frontage')continue
-    const found=match({...item,name:''},nearby(item.p),exempt)
-    if(!found)continue
+  const pave=(found:Candidate,item:Item|Building)=>{
     const {building:b,a,length,offset}=found,width=Math.min(length-.47,5.5)
     const center=Math.max(width/2+.19,Math.min(length-width/2-.19,offset))
     const taken=(list?:Frontage[])=>list?.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18)
-    if(taken(shopfronts.get(b)?.get(a))||taken(vacantFronts.get(b)?.get(a)))continue
+    if(taken(shopfronts.get(b)?.get(a))||taken(vacantFronts.get(b)?.get(a)))return
     const fronts=vacantFronts.get(b)??new Map<Point, Frontage[]>()
     fronts.set(a,[...fronts.get(a)??[],{center,width,name:'',source:item}])
     vacantFronts.set(b,fronts)
   }
+  for(const item of city.items){
+    if(item.type!=='frontage')continue
+    const found=match({...item,name:''},nearby(item.p),exempt,crossesRoad)
+    if(found)pave(found,item)
+  }
+  for(const found of vacant)pave(found,found.building)
 }

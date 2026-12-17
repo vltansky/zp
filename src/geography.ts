@@ -63,6 +63,10 @@ export function inside(x:number,z:number,ps:Point[]) {
   }
   return yes
 }
+function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){
+  const side=(px:number,pz:number,qx:number,qz:number,rx:number,rz:number)=>Math.sign((qx-px)*(rz-pz)-(qz-pz)*(rx-px))
+  return side(ax,az,bx,bz,cx,cz)!==side(ax,az,bx,bz,dx,dz)&&side(cx,cz,dx,dz,ax,az)!==side(cx,cz,dx,dz,bx,bz)
+}
 export function inArea(x:number,z:number,a:Area) {
   return inside(x,z,a.p)&&!a.holes?.some(h=>inside(x,z,h))
 }
@@ -235,7 +239,7 @@ export class World {
     }
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
     for(const car of parkingCandidates(this))visit([[car.x,car.z]],c=>c.parked.push(car),5)
-    indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d)
+    indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
     // Shop spans and parked car collisions must already be known. A drawn
     // approach belongs to every page it crosses, even without its building.
     const {plans,walkPlans}=planDoors(this)
@@ -330,6 +334,16 @@ export class World {
   }
   pierAt(x:number,z:number){
     return this.near(x,z).piers?.find(d=>inside(x,z,d.p))
+  }
+  // Does the segment a→b cross a carriageway or track (its centreline or
+  // the paved half-width either side)?
+  crossesRoad(a:Point,b:Point){
+    const edges=new Set([...this.near(...a).edges,...this.near(...b).edges])
+    for(const e of edges){
+      if(!isDrive(e.r)&&!isRail(e.r))continue
+      if(segmentsCross(a,b,e.a,e.b)||distance(b,nearest(...b,e.a,e.b))<e.r.w/2)return true
+    }
+    return false
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d=Infinity,q:Point=[x,z]

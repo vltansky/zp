@@ -28,7 +28,8 @@ test('four avenue stops keep the seat back solid and the boarding side free',()=
 test('avenue props have a single owner, clear of the boarding strip and traffic',()=>{
   const features=[...pages.values()].flat()
   assert.equal(features.filter(f=>f.kind==='tree').length,37)
-  assert.equal(features.filter(f=>f.kind==='table'&&!f.outdoor).length,18)
+  // Later banks and pharmacies leave unnamed fronts; some become cafe bays (cafeBay).
+  assert.equal(features.filter(f=>f.kind==='table'&&!f.outdoor).length,22)
   for(const [owner,list] of pages)for(const {p,kind} of list){
     assert.equal(owner,key(Math.floor(p[0]/size),Math.floor(p[1]/size)))
     if(kind!=='tree'&&kind!=='table')continue

@@ -37,6 +37,9 @@ py="$tmp/venv/bin/python"
 curl -fL https://download.openstreetmap.fr/extracts/europe/ukraine/zaporizhia_oblast-latest.osm.pbf -o "$tmp/region.osm.pbf"
 curl -fL https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N47_00_E035_00_DEM/Copernicus_DSM_COG_10_N47_00_E035_00_DEM.tif -o "$tmp/dem.tif"
 shasum -a 256 "$tmp/region.osm.pbf" "$tmp/dem.tif"
+# Вернуть выгрузку к снимку 13.12.2026, из которого собран city.json (около 6 минут запросов к API OSM)
+"$py" data/rewind.py "$tmp/region.osm.pbf" 2026-12-13T02:34:29Z "$tmp/pinned.osm.pbf"
+mv "$tmp/pinned.osm.pbf" "$tmp/region.osm.pbf"
 cp data/prepare.py "$tmp/prepare.py"
 "$py" "$tmp/prepare.py" "$tmp/region.osm.pbf" "$tmp/dem.tif"
 "$py" data/parking.py "$tmp/region.osm.pbf" "$tmp/city.json" "$tmp/full.json"
@@ -44,7 +47,7 @@ mv "$tmp/full.json" "$tmp/city.json"
 shasum -a 256 data/city.json "$tmp/city.json"
 ```
 
-Сравните входные SHA-256 с [журналом источников](../data/SOURCES.md#database-and-elevation-credits). Ссылка `latest` меняется. Для побайтового повтора нужны сохранённые исходные файлы с теми же суммами. Снимок OSM от 13 декабря 2026 года, 02:34:29 UTC с указанным тайлом давал SHA-256 `ee4c050ffdb506af12fb9c7cfa5a9f43ebadfae3121dc4c358628207ba9afaec`. В нём 14 677 контуров зданий, 8 002 линии дорог, 1 233 площади и полигона с учётом [стоянок](parking.md), 2 338 точечных объектов и 15 мест перехода. Высота или этажность указана лишь для 2 087 зданий.
+Сравните входные SHA-256 с [журналом источников](../data/SOURCES.md#database-and-elevation-credits). Ссылка `latest` меняется. Выгрузку 13 декабря уже не скачать, поэтому [`rewind.py`](../data/rewind.py) берёт пакеты правок OSM в пределах города, закрытые после этого момента, и возвращает затронутые объекты к прежним версиям. На выгрузке от 17 декабря 2026 года (SHA-256 `cc4f060f…6e1f`) это 39 пакетов и 1583 объекта. Исходный `prepare.py` на такой выгрузке даёт прежний `city.json`, кроме углов шести переходов на перекрёстках: при равном расстоянии до двух дорог `STRtree` выбирает дорогу иначе. Без отката свежая выгрузка меняет переходы, скамейки, провода и тротуары, и тесты с зафиксированными числами падают. Отношение водохранилища снова имеет номер 49303 (правка 16.12.2026 отменила вандальную замену 21217234), `prepare.py` принимает оба номера. Для побайтового повтора нужны сохранённые исходные файлы с теми же суммами. Снимок OSM от 13 декабря 2026 года, 02:34:29 UTC с указанным тайлом давал SHA-256 `ee4c050ffdb506af12fb9c7cfa5a9f43ebadfae3121dc4c358628207ba9afaec`. В нём 14 677 контуров зданий, 8 002 линии дорог, 1 233 площади и полигона с учётом [стоянок](parking.md), 2 338 точечных объектов и 15 мест перехода. Высота или этажность указана лишь для 2 087 зданий.
 
 Сравните размеры массивов, пропавшие привязки и изменившиеся контуры. Этот пример проверяет здания, на которые ссылаются точки обзора.
 

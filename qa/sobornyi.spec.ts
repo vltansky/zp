@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {retailWall,units,avenuePaving} from '../src/sobornyiPlan.ts'
 import {World} from '../src/geography.ts'
-import {shopfronts,walls} from '../src/storefronts.ts'
+import {pavedFronts,shopfronts,walls} from '../src/storefronts.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -13,7 +13,9 @@ test('the three offset retail pins at 156 face the avenue, clear of the side win
   const b=world.near(2550,1492).walls.find(b=>b.id===112577443)!
   const front=walls(b).find(w=>w.length>100&&w.end[0]>w.a[0])!
   const shops=shopfronts.get(b)?.get(front.a)??[]
-  assert.deepEqual(shops.map(s=>s.name).sort(),['Eva','Подорожник','Сирне Королівство'])
+  // Подорожник is a pharmacy mapped in 2025: a later tenant on an unsigned, paved front.
+  assert.deepEqual(shops.map(s=>s.name).sort(),['Eva','Сирне Королівство'])
+  assert.ok(pavedFronts(b)?.get(front.a)?.some(f=>!f.name))
   for(const s of shops){
     const t=s.center/front.length
     const x=front.a[0]+t*(front.end[0]-front.a[0]),z=front.a[1]+t*(front.end[1]-front.a[1])

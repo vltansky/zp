@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {walls,shopfronts} from '../src/storefronts.ts'
+import {walls,shopfronts,pavedFronts} from '../src/storefronts.ts'
 import {World} from '../src/geography.ts'
 import {clockBanks} from '../src/clockPlan.ts'
 import {fanlight} from '../src/fanlight.ts'
@@ -15,8 +15,10 @@ test('the two shop wings stop at the clock portal, tower and courtyard',()=>{
   assert.deepEqual(edges.map(e=>clock.p.indexOf(e.a)),[9,8,6,5,4])
   const stores=edges.flatMap(e=>shopfronts.get(clock)?.get(e.a)??[])
   // Пинта and the chocolate workshop are dated 2016; GINZA and Булка are
-  // later tenants with unsigned frontages (src/cafeCatalogue.ts).
-  assert.equal(stores.length,9)
+  // later tenants with unsigned frontages (src/cafeCatalogue.ts), as are
+  // Ощад Банк (mapped 2025) and Lviv Croissants (no branch before 2017).
+  assert.equal(stores.length,7)
+  assert.ok(edges.some(e=>pavedFronts(clock)?.get(e.a)?.some(f=>!f.name)))
   for(const {a,end,length} of edges){
     const plan=clockBanks(clock,a,end)!
     assert.equal(clockBanks(clock,end,a),undefined)

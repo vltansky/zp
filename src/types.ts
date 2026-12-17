@@ -2,7 +2,7 @@ import type {Lot} from './parking.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {MapDetail} from './mapDetail.ts'
 export type Point = [number,number] // x east, z south, metres
-export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;entrances?:Point[]}
+export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;amenity?:string;tourism?:string;entrances?:Point[]}
 export interface Road {
   footway?:'sidewalk'|'crossing'
   sidewalk?:'left'|'right'|'both'|'no'

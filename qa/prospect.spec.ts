@@ -6,6 +6,7 @@ import {World,distance,nearest} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {streetFittings} from '../src/streetFittings.ts'
+import {cafes,cafeKey} from '../src/cafes.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 test('Sobornyi 220 and school 71 retain their own profiles',()=>{
@@ -70,15 +71,17 @@ test('the culture palace has a walkable raised landing above the pavement',()=>{
 test('each surveyed outdoor venue has usable seating without blocking a path',()=>{
   const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
   const served=new Set(tables.map(f=>f.outdoor))
-  const absent=w.city.items.filter(i=>i.node&&[442489297,2431416232,4809992724,4965892940,5518738829,
-    5518743827,12855449784,13201059084,13201059110,13890784202].includes(i.node)&&!served.has(i.node))
+  const absent=w.city.items.filter(i=>i.node&&[442489297,2431416232,12855449784].includes(i.node)&&!served.has(i.node))
   assert.deepEqual(absent.map(i=>i.name),[])
-  // Пурі Чвені, «Проспект», People Cafe and BLAST are post-2016 tenants
-  // (src/eraShops.ts), so their terraces are absent from 2015–2016. Добра
-  // піца is a later tenant (src/cafeCatalogue.ts); Bella Vita keeps its
+  // Outdoor venues mapped after 2016 (Пурі Чвені, «Проспект», People Cafe,
+  // BLAST, Da Vinci, Піца-Сіті, Барбекю №1, Coffee Mood…) are later
+  // tenants (src/eraShops.ts), so their terraces are absent from 2015–2016.
+  // Добра піца is a later tenant (src/cafeCatalogue.ts); Bella Vita keeps its
   // unnamed 2015 terrace. The dated cafe catalogue seats Пинта, Loft,
-  // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан and Рино.
-  assert.equal(served.size,27)
+  // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан, Рино and Аристократ.
+  const dated=new Set(cafes.map(cafeKey))
+  for(const node of served)assert.ok(node<4.6e9||dated.has(node!),String(node))
+  assert.equal(served.size,18)
   for(const {p,outdoor} of tables){
     assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
     const c=w.near(...p)
@@ -95,7 +98,8 @@ test('the industrial frontage across from Alef steps up towards the avenue',()=>
 
 test('open-air sites have a kiosk without duplicating a mapped counter or occupying a path',()=>{
   const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.id.startsWith('terrace/')))
-  assert.ok(booths.length>=3)
+  // Bella Vita's park terrace; the later park and beach venues are gone.
+  assert.ok(booths.length>=1)
   const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
   for(const {p:[p]} of booths){
     const cell=w.near(...p)

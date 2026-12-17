@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inside} from '../src/geography.ts'
-import {shopfronts} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
+import {indexShops,shopfronts,snapReach} from '../src/storefronts.ts'
+import {buildingTenant,eraItems} from '../src/eraShops.ts'
+// @ts-expect-error -- plain ESM data script without declarations
+import {atCutoff} from '../data/eraTenants.mjs'
+import type {Building,City,Item,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const world=new World(city)
@@ -30,7 +33,7 @@ test('Storefronts use mapped names once per building and respect non-commercial 
         }else{
           const q=shop.source.p
           const nearestWall=Math.min(...b.p.map((a,i)=>distance(q,nearest(...q,a,b.p[(i+1)%b.p.length]))))
-          assert.ok(nearestWall<=(inside(...q,b.p)?8.75:.45))
+          assert.ok(nearestWall<=(inside(...q,b.p)?8.75:snapReach))
           poiCount++
         }
       }
@@ -63,4 +66,49 @@ test('shopping centres face their photographed approaches instead of the nearest
     assert.equal(main?.length,1,b.name)
     if(id===112577418)assert.ok(Math.abs(main[0].center-distance(b.p[start],b.entrances![0]))<.1)
   }
+})
+
+test('a footway point names the facing wall within reach, never across a road or from a pavilion',()=>{
+  const shop:[number,number][]=[[0,0],[20,0],[20,12],[0,12]]
+  const index=(items:Item[],crosses=false,extra:Building[]=[])=>{
+    const b:Building={id:1,type:'yes',p:shop.map(p=>[...p] as Point)}
+    const c={buildings:[b,...extra],items,places:[]} as unknown as City
+    indexShops(c,()=>[b,...extra],()=>5,()=>crosses)
+    return [...shopfronts.get(b)?.values()??[]].flat().map(f=>f.name)
+  }
+  assert.deepEqual(index([{type:'shop',p:[10,-6],name:'Кафе'}]),['Кафе'],'6 m off the facade')
+  assert.deepEqual(index([{type:'shop',p:[10,-snapReach-.5],name:'Кафе'}]),[],'beyond reach')
+  assert.deepEqual(index([{type:'shop',p:[10,-6],name:'Кафе'}],true),[],'across a carriageway')
+  assert.deepEqual(index([{type:'shop',p:[23,-4],name:'Кафе'}]),[],'diagonal, past the corner')
+  const kiosk:Building={id:2,type:'kiosk',p:[[8,-7],[12,-7],[12,-4],[8,-4]]}
+  assert.deepEqual(index([{type:'shop',p:[10,-5.5],name:'Кафе'}],false,[kiosk]),[],'inside a pavilion')
+})
+
+test('the 2015–2016 filter hides later tenants and dates the newly signed ones',()=>{
+  const out=eraItems([
+    {type:'shop',p:[0,0],name:'Ощадбанк',node:13472915785,retail:'bank'},
+    {type:'shop',p:[0,0],name:'Humana',node:13472915784,retail:'clothes'},
+    {type:'shop',p:[0,0],node:442489217,retail:'cafe'},
+    {type:'shop',p:[0,0],name:'Дніпро',node:2094917225,retail:'hotel'},
+    {type:'shop',p:[0,0],name:'Post office',node:4235525438,retail:'post_office'},
+    {type:'shop',p:[0,0],node:442489297,retail:'cafe'}
+  ],[])
+  assert.deepEqual(out.map(i=>i.type==='frontage'?'paved':i.name),['paved','Humana','Кафе','Днепр','Пошта',undefined])
+  const outline=(id:number,tags:Partial<Building>)=>buildingTenant({id,type:'yes',p:[],...tags})
+  assert.equal(outline(425071345,{name:'Senator',amenity:'restaurant'}),'Аристократ','2016 name from the OSM history')
+  assert.equal(outline(1232751800,{name:'Coffee Art',amenity:'cafe'}),'','outline drawn after 2016')
+  assert.equal(outline(354842521,{name:'Cartel',amenity:'restaurant'}),'','tagged after 2016')
+  assert.equal(outline(300574801,{amenity:'cafe'}),'Сэн-Су-Яки','unnamed now, named in 2016')
+  assert.equal(outline(1,{amenity:'cafe'}),'Кафе')
+  assert.equal(outline(1,{name:'Школа',amenity:'school'}),undefined)
+  assert.equal(outline(1,{name:'Дніпро',tourism:'hotel'}),'Дніпро')
+})
+
+test('OSM history decides the tenant as of the last day of 2016',()=>{
+  const v=(timestamp:string,tags:Record<string,string>,visible=true)=>({timestamp,tags,visible})
+  assert.deepEqual(atCutoff([v('2015-01-01T00:00:00Z',{amenity:'cafe'}),v('2020-01-01T00:00:00Z',{amenity:'cafe',name:'X'})]),{name:''})
+  assert.deepEqual(atCutoff([v('2016-12-21T00:00:00Z',{amenity:'bar',name:'ЗЕВС'})]),{name:'ЗЕВС'})
+  assert.deepEqual(atCutoff([v('2017-02-01T00:00:00Z',{amenity:'pub'})]),{later:true})
+  assert.deepEqual(atCutoff([v('2014-01-01T00:00:00Z',{building:'yes'}),v('2022-01-01T00:00:00Z',{building:'yes',amenity:'cafe'})]),{later:true})
+  assert.deepEqual(atCutoff([v('2014-01-01T00:00:00Z',{amenity:'cafe'}),v('2016-05-01T00:00:00Z',{},false)]),{later:true})
 })

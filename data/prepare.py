@@ -112,7 +112,7 @@ FOCUS = [
     ('city-hall', 'Запорізька міська рада', 'Соборний проспект, 206', (505, -124), (527.321, -163.074), 52501583, 'Колонада й фронтон біля бульвару Шевченка. Пропорції відновлено за фотографіями.'),
     ('dovzhenko', 'Кінотеатр ім. Довженка', 'Соборний проспект, 145', (1751, 866), (1722.929, 901.171), 60908465, 'Фасад кінотеатру з боку проспекту. Оформлення входу змінювалось.'),
     ('rainbow', 'Каскад «Райдуга»', 'Вознесенівський парк', (458, 1687), (517.68, 1606.5), None, 'Від нижньої чаші сходи ведуть до арки. Розміри терас приблизні.'),
-    ('dk', 'ДК «Дніпроспецсталь»', 'Бульвар Шевченка', (371, 14), (411.875, 39.52), 52501586, 'Палац культури з широкими сходами й заскленим фоє. Глибину входу оцінено за фото.'),
+    ('dk', 'ДК «Дніпроспецсталь»', 'Бульвар Шевченка', (370.7, 14), (411.875, 39.52), 52501586, 'Палац культури з широкими сходами й заскленим фоє. Глибину входу оцінено за фото.'),
     ('prince', 'Князь Святослав', 'Вознесенівський парк', (577.91, 1861.13), (577.91, 1846.13), None, 'Бронзова постать на гранітному постаменті біля ставка.'),
     ('steel', 'Пам’ятник сталевару', 'Проспект Металургів', (141.38, -1595.36), (141.38, -1609.36), None, 'Сталевар прикриває очі піднятою рукою. Позу відтворено приблизно.'),
     ('industry', 'Запоріжжя промислове', 'Соборний проспект', (-456.96291783844066, -874.227154233204), (-465.94, -862.21), None, 'Сталевий шпиль із металевими панелями навпроти Макдональдса.'),
@@ -188,6 +188,10 @@ def bench_tags(node):
     if tags.get("material") == "wood":
         seat["material"] = "wood"
     return dict(node=node.id, **optional(seat=seat))
+
+
+# Stop names whose OSM spelling differs from the Ukrainian form on the signs.
+STOP_NAMES = {7447218147: "Бульвар Шевченка", 7447218148: "Бульвар Шевченка"}
 
 
 def stop_tags(node):
@@ -275,7 +279,15 @@ def clipped(poly, tolerance):
 
 
 def retail_tags(o):
-    return dict(node=o.id, retail=o.tags.get("shop") or o.tags.get("amenity"))
+    t = o.tags
+    return dict(node=o.id, retail=t.get("shop") or t.get("amenity") or t.get("tourism"))
+
+
+# Tenants behind a shopfront. Named points of these become signs; unnamed
+# ones get a generic sign in the game ("Кафе", "Аптека", "Пошта").
+TENANTS = ("cafe", "pharmacy", "restaurant", "fast_food", "bank", "bar", "pub", "post_office", "dentist", "doctors",
+           "cinema", "ice_cream")
+UNNAMED_TENANTS = ("cafe", "pharmacy", "restaurant", "fast_food", "bank", "bar", "pub", "post_office", "dentist")
 
 
 def item_type(t):
@@ -289,10 +301,12 @@ def item_type(t):
         return "monument"
     if t.get("name") == "Годинник закоханих":
         return "clock"
-    if t.get("name") and (
-        t.get("shop") or t.get("amenity") in ("cafe", "pharmacy", "restaurant", "fast_food", "bank")
-    ):
+    if t.get("name") and (t.get("shop") or t.get("amenity") in TENANTS or t.get("tourism") == "hotel"):
         return "shop"
+    if t.get("amenity") in UNNAMED_TENANTS:
+        return "shop"
+    if t.get("tourism") == "attraction" and t.get("name"):
+        return "attraction"
 
 
 def trolley_direction(t, one):
@@ -363,7 +377,8 @@ def process(path):
     roads, items, buildings, areas = [], [], [], []
     doors, outer, inners, banks, islands = set(), set(), set(), [], []
     for r in osm.FileProcessor(path, osm.osm.RELATION):
-        if r.id == 21217234:
+        # 21217234 replaced the reservoir in August 2026; a December 2026 revert restored 49303.
+        if r.id in (21217234, 49303):
             outer = {m.ref for m in r.members if m.role == "outer"}
             inners = {m.ref for m in r.members if m.role == "inner"}
     # The water relation uses untagged member ways. Process them before tag filtering.
@@ -402,6 +417,7 @@ def process(path):
                 "historic",
                 "shop",
                 "name",
+                "tourism",
                 "waterway",
                 "place",
                 "water",
@@ -427,7 +443,10 @@ def process(path):
                     extra = stop_tags(o)
                 elif k == "shop":
                     extra = retail_tags(o)
-                items.append(dict(type=k, p=(x, z), **optional(name=t.get("name")), **extra))
+                elif k == "attraction":
+                    extra = dict(node=o.id)
+                name = STOP_NAMES.get(o.id, t.get("name")) if k == "bus_stop" else t.get("name")
+                items.append(dict(type=k, p=(x, z), **optional(name=name), **extra))
         elif o.is_way():
             t = o.tags
             k = t.get("railway") if t.get("railway") in ("tram", "rail") else t.get("highway", "")
@@ -468,6 +487,8 @@ def process(path):
                             material=t.get("building:material"),
                             colour=t.get("building:colour"),
                             shop=t.get("shop"),
+                            amenity=t.get("amenity"),
+                            tourism=t.get("tourism"),
                             entrances=[xy(n) for n in ring if n.ref in doors],
                         )
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))

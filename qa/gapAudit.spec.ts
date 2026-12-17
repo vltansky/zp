@@ -2,27 +2,44 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {audit,category,ingested,isFlattened,itemType,loadGame,normalize,overpassQuery,ZONES,REGISTRIES} from './gapAudit.mjs'
+import {audit,category,ingested,isFlattened,itemType,later,loadGame,normalize,overpassQuery,TENANTS,UNNAMED_TENANTS,ZONES,REGISTRIES} from './gapAudit.mjs'
 
 const prepare=readFileSync(new URL('../data/prepare.py',import.meta.url),'utf8')
 const snapshot=JSON.parse(readFileSync(new URL('./gapAuditOsm.json',import.meta.url),'utf8')).features
 const tuple=(source:string)=>[...source.matchAll(/"([^"]+)"/g)].map(m=>m[1])
 
 test('ingest mirror follows data/prepare.py', () => {
-  // item_type keeps named tenants of these amenities only; the audit's drop counts depend on it.
-  const kept=tuple(/t\.get\("amenity"\) in \(([^)]*)\)\s*\n\s*\):\s*\n\s*return "shop"/.exec(prepare)![1])
-  assert.deepEqual(kept,['cafe','pharmacy','restaurant','fast_food','bank'])
-  for(const amenity of kept){
-    assert.equal(itemType({amenity,name:'X'}),'shop',amenity)
-    assert.equal(itemType({amenity}),undefined,'unnamed '+amenity)
-  }
-  for(const amenity of ['bar','pub','post_office','school','dentist'])assert.equal(itemType({amenity,name:'X'}),undefined,amenity)
+  // item_type keeps named tenants of these amenities and unnamed ones of a shorter list;
+  // the audit's drop counts depend on it.
+  const kept=tuple(/^TENANTS = \(([^)]*)\)/m.exec(prepare)![1])
+  const unnamed=tuple(/^UNNAMED_TENANTS = \(([^)]*)\)/m.exec(prepare)![1])
+  assert.deepEqual(kept,TENANTS)
+  assert.deepEqual(unnamed,UNNAMED_TENANTS)
+  assert.match(prepare,/t\.get\("amenity"\) in TENANTS or t\.get\("tourism"\) == "hotel"\):\s*\n\s*return "shop"/)
+  assert.match(prepare,/amenity=t\.get\("amenity"\),\s*\n\s*tourism=t\.get\("tourism"\)/,'outlines keep their amenity')
+  for(const amenity of kept)assert.equal(itemType({amenity,name:'X'}),'shop',amenity)
+  for(const amenity of ['bar','pub','post_office','dentist','doctors','cinema'])assert.equal(itemType({amenity,name:'X'}),'shop',amenity)
+  for(const amenity of unnamed)assert.equal(itemType({amenity}),'shop','unnamed '+amenity)
+  for(const amenity of ['cinema','doctors','school'])assert.equal(itemType({amenity}),undefined,'unnamed '+amenity)
+  assert.equal(itemType({tourism:'hotel',name:'Дніпро'}),'shop')
+  assert.equal(itemType({tourism:'attraction',name:'Курган'}),'attraction')
+  assert.equal(itemType({amenity:'school',name:'X'}),undefined)
   const dropped=tuple(/b not in \(([^)]*)\)/.exec(prepare)![1])
   for(const building of dropped)assert.equal(ingested({id:'w1',tags:{building}}),undefined,building)
   assert.equal(ingested({id:'w1',tags:{building:'yes',amenity:'school'}}),'building')
   assert.equal(ingested({id:'w1',tags:{amenity:'school',name:'Гімназія №50'}}),undefined)
   assert.equal(ingested({id:'w1',tags:{leisure:'playground'}}),'area:pitch')
   assert.equal(ingested({id:'n1',tags:{historic:'memorial'}}),'item:monument')
+})
+
+test('tenants mapped or tagged after 2016 count as later places', () => {
+  assert.ok(later({id:'n4600000001',tags:{amenity:'cafe'}}))
+  assert.ok(!later({id:'n4599999999',tags:{amenity:'cafe'}}))
+  assert.ok(later({id:'w465000001',tags:{building:'yes',amenity:'cafe'}}),'outline drawn in 2017')
+  assert.ok(!later({id:'w465000001',tags:{building:'yes',amenity:'school'}}),'only tenants are dated')
+  assert.ok(later({id:'w425000000',tags:{building:'yes',amenity:'cafe',start_date:'2018'}}))
+  // OSM history: the outline existed in 2016 but its restaurant tag came later.
+  assert.ok(later({id:'w354842521',tags:{building:'commercial',amenity:'restaurant'}}),'Cartel')
 })
 
 test('categories prefer the amenity over the building tag', () => {
@@ -79,6 +96,12 @@ test('audit of the bundled snapshot is consistent', async () => {
   assert.ok(REGISTRIES.has('schoolSites.ts'))
   assert.ok(!game.custom.has(118932679),'school №89 only has a map label')
   assert.ok(report.pipeline.droppedAtIngest>0&&report.pipeline.monumentsDrawn<=report.pipeline.monumentItems)
+  // Pass 3: bars, pubs, post offices and unnamed tenants are signs now; what
+  // stays missing is mostly a pavilion without an outline or a later tenant.
+  const signs=report.passes.find(p=>p.id==='signs')!
+  assert.ok(signs.places<=60,`${signs.places} sign places still missing`)
+  for(const id of ['n4296399400','w425071345','n1013330874'])
+    assert.ok(['typed','custom'].includes(report.features.find(r=>r.id===id)!.status),id)
 })
 
 test('node qa/gapAudit.mjs --json stays wired', () => {

@@ -12,9 +12,13 @@ const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]]
 
 test('retail keeps mapped names and categories at existing addresses',()=>{
   // Includes named retail buildings without a mapped tenant and the dated
-  // 2015–2016 shop and cafe catalogue, which leaves later tenants unsigned.
-  assert.equal(shops.length,611)
-  for(const [name,kind] of [['Lviv Croissants','bake'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
+  // 2015–2016 shop and cafe catalogue, which leaves later tenants unsigned
+  // (src/eraShops.ts, src/cafeCatalogue.ts). Pass 3 signs bars, pubs, post
+  // offices, clinics, hotels, unnamed tenants and outline tenants, and hides
+  // later cafés, banks, pharmacies and shops across the map (611 before).
+  // Кинотеатр «Байда» signs the detached part 9298377.
+  assert.equal(shops.length,631)
+  for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
   }

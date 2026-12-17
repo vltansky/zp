@@ -99,13 +99,17 @@ export function normalize(json){
 // filter in process() (closed ways and multipolygons). Returns what survives
 // into city.json, or undefined when the ingest drops the feature.
 const DROPPED_BUILDINGS=new Set(['no','roof','construction','ruins','greenhouse'])
+export const TENANTS=['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist','doctors','cinema','ice_cream']
+export const UNNAMED_TENANTS=['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist']
 export function itemType(t){
   if(t.natural==='tree')return 'tree'
   if(['bus_stop','crossing','street_lamp'].includes(t.highway))return t.highway
   if(['bench','fountain','clock'].includes(t.amenity))return t.amenity
   if(t.historic==='monument'||t.historic==='memorial')return 'monument'
   if(t.name==='Годинник закоханих')return 'clock'
-  if(t.name&&(t.shop||['cafe','pharmacy','restaurant','fast_food','bank'].includes(t.amenity)))return 'shop'
+  if(t.name&&(t.shop||TENANTS.includes(t.amenity)||t.tourism==='hotel'))return 'shop'
+  if(UNNAMED_TENANTS.includes(t.amenity))return 'shop'
+  if(t.tourism==='attraction'&&t.name)return 'attraction'
 }
 export function areaType(t){
   const {natural:n,landuse:lu,leisure}=t
@@ -128,12 +132,17 @@ export function ingested(row){
   if(t.amenity==='fountain')return 'item:fountain'
 }
 
-// Sign tenants mapped after 2016 (node id above ~4.6e9, see src/eraShops.ts)
-// or a start date after 2016 are probably not 2015–2016 places.
+// Sign tenants mapped after 2016 (node id above ~4.6e9, outline above
+// ~4.65e8, see src/eraShops.ts), dated later by their OSM history
+// (data/eraTenants.json) or with a start date after 2016 are probably not
+// 2015–2016 places.
+const eraTenants=new Set(JSON.parse(readFileSync(new URL('data/eraTenants.json',root),'utf8')).later)
 export function later(row){
   const year=parseInt(row.tags.start_date??row.tags.opening_date??'',10)
   if(year>2016)return true
-  return row.id[0]==='n'&&Number(row.id.slice(1))>4.6e9&&category(row.tags)?.kind==='sign'
+  if(category(row.tags)?.kind!=='sign')return false
+  const id=Number(row.id.slice(1))
+  return eraTenants.has(row.id)||(row.id[0]==='n'?id>4.6e9:row.id[0]==='w'&&id>4.65e8)
 }
 
 function inside(x,z,p){
@@ -398,7 +407,8 @@ export function audit(game,snapshot,{top=15}={}){
     droppedUnnamedTenants:dropped.filter(r=>r.id[0]==='n'&&category(r.tags).kind==='sign'&&!r.tags.name).length,
     droppedNamedNonShop:dropped.filter(r=>r.id[0]==='n'&&r.tags.name).length,
     droppedSitePolygons:dropped.filter(r=>r.id[0]!=='n').length,
-    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
+    // data/prepare.py keeps amenity and tourism on building outlines.
+    amenityOnBuilding:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
     monumentItems:game.city.items.filter(i=>i.type==='monument').length,
     monumentsDrawn:game.monuments.length+game.generic.size,
     signsDrawn:game.buildings.reduce((s,h)=>s+h.signs.length,0),
@@ -436,7 +446,9 @@ export function audit(game,snapshot,{top=15}={}){
   const zones=ZONES.map(zone=>{
     const z=rows.filter(r=>r.zone===zone.id),hs=game.buildings.filter(h=>zoneOf(game,...h.c)===zone.id)
     const t=tally(z)
+    // era: the same share among places not hidden as post-2016 tenants.
     return {zone:zone.id,name:zone.name,...t,score:t.total?Math.round(100*(t.custom+t.typed)/t.total):0,
+      era:t.total>t.later?Math.round(100*(t.custom+t.typed)/(t.total-t.later)):0,
       buildings:hs.length,bespoke:hs.filter(h=>game.custom.has(h.b.id)).length,
       evidenceFloors:hs.length?Math.round(100*hs.filter(h=>h.source!=='default'&&h.source!=='massing').length/hs.length):0,
       flatBuildings:hs.filter(h=>isFlattened(h)&&!game.custom.has(h.b.id)).length}
@@ -491,7 +503,7 @@ function print(report,{source,diff}){
   L.push('',`Places: ${report.places} after merging ${report.duplicates} campus/building/node duplicates.`)
   L.push(`Pipeline: ${p.droppedAtIngest}/${p.snapshot} notable OSM features dropped by data/prepare.py `+
     `(${p.droppedUnnamedTenants} unnamed tenants, ${p.droppedNamedNonShop} named nodes of unkept amenities, ${p.droppedSitePolygons} site polygons); `+
-    `${p.amenityOnBuildingLost} buildings lose their amenity tag; monuments drawn ${p.monumentsDrawn}/${p.monumentItems} items; `+
+    `${p.amenityOnBuilding} buildings keep their amenity tag; monuments drawn ${p.monumentsDrawn}/${p.monumentItems} items; `+
     `signs drawn ${p.signsDrawn} from ${p.namedShopItems} named shop items.`)
   L.push(`Floors: ${f.buildings} buildings — survey ${f.survey}, OSM levels ${f.osm}, housing register ${f.housing}, height ${f.height}, use/depth rule ${f.massing}, default ${f.default}. `+
     `Large (≥350 m², non-utility) ${f.large}; flattened ${f.flattened} (default 2 storeys ${f.flattenedDefault}, tagged 1 level ${f.flattenedOneLevel}); `+
@@ -509,10 +521,10 @@ function print(report,{source,diff}){
   L.push('',`3. Top unmodeled named civic/school/health/culture/commerce buildings (${report.unmodeledTotal})`)
   for(const r of report.unmodeled)
     L.push(`  ${pad(r.id,12)} ${pad(r.status,9)} ${pad(r.cat,16)} «${r.name}» ${r.building?`w${r.building} ${r.type} ${r.levels} fl ${r.area} m² `:''}${place(r)}`)
-  L.push('','4. Coverage by corridor / zone (score = custom+typed share of notable features)')
-  L.push(pad('zone',26)+['score%','feat','custom','typed','generic','flat','missing','bldgs','bespoke','floors%','flatB'].map(h=>num(h,8)).join(''))
+  L.push('','4. Coverage by corridor / zone (score = custom+typed share of notable features; era = the same without post-2016 tenants)')
+  L.push(pad('zone',26)+['score%','era%','feat','custom','typed','generic','flat','missing','bldgs','bespoke','floors%','flatB'].map(h=>num(h,8)).join(''))
   for(const z of report.zones)
-    L.push(pad(z.name,26)+[z.score,z.total,z.custom,z.typed,z.generic,z.flattened,z.missing,z.buildings,z.bespoke,z.evidenceFloors,z.flatBuildings].map(v=>num(v,8)).join(''))
+    L.push(pad(z.name,26)+[z.score,z.era,z.total,z.custom,z.typed,z.generic,z.flattened,z.missing,z.buildings,z.bespoke,z.evidenceFloors,z.flatBuildings].map(v=>num(v,8)).join(''))
   L.push('','5. Systemic passes and the places each would close')
   for(const p of report.passes)L.push(`  ${pad(p.id,13)}${num(p.places,5)}  ${p.title}${p.buildings?` (${p.buildings} buildings)`:''}${p.ingested!==undefined?` (${p.ingested} already ingested)`:''}`)
   return L.join('\n')
