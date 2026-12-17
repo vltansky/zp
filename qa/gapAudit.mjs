@@ -194,9 +194,10 @@ function sourceIds(){
 }
 
 export async function loadGame(){
-  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood}]=await Promise.all([
+  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood},{isLarge,hipShape}]=await Promise.all([
     import('../src/geography.ts'),import('../src/storefronts.ts'),import('../src/buildingStyle.ts'),
-    import('../src/residential.ts'),import('../src/monumentPlan.ts'),import('../src/profiles.ts'),import('../src/cafeCatalogue.ts')])
+    import('../src/residential.ts'),import('../src/monumentPlan.ts'),import('../src/profiles.ts'),import('../src/cafeCatalogue.ts'),
+    import('../src/massing.ts')])
   const read=name=>JSON.parse(readFileSync(new URL('data/'+name+'.json',root),'utf8'))
   const world=new World(read('city'))
   const city=world.city
@@ -207,9 +208,12 @@ export async function loadGame(){
   const buildings=city.buildings.map(b=>{
     const style=buildingStyle(b),estimate=estimatedFloors(b)
     const fallback=b.levels??estimate??(b.height?Math.round(b.height/3.2):depots.has(b.type)?1:b.type==='apartments'?5:b.type==='school'?3:2)
-    const source=profiles.has(b.id)||style.levels!==fallback?'survey':b.levels!=null?'osm':estimate!=null?'housing':b.height?'height':'default'
+    // 'massing' = storeys from use and plan depth (massing.ts), a rule rather than evidence.
+    const source=profiles.has(b.id)?'survey':style.mass?'massing':style.levels!==fallback?'survey':b.levels!=null?'osm':estimate!=null?'housing':b.height?'height':'default'
     const signs=[...shopfronts.get(b)?.values()??[]].flat()
-    return {b,area:ringArea(b.p),levels:style.levels,source,depot:depots.has(b.type),signs,c:centre(b.p)}
+    // Mirrors buildBuildings: roofline() hips a narrow rectangle under five storeys unless a parapet or roof tag owns it.
+    const hipped=!b.roof&&!style.flat&&!style.small&&style.levels<5&&!!hipShape(b.p)
+    return {b,area:ringArea(b.p),levels:style.levels,rise:style.rise,source,depot:depots.has(b.type),large:isLarge(b),hipped,signs,c:centre(b.p)}
   })
   const byId=new Map(buildings.map(r=>[r.b.id,r]))
   const grid=new Grid(64)
@@ -260,8 +264,12 @@ export function buildingStatus(game,h){
 }
 // The Gymnasium №50 pattern: a large non-utility footprint whose storeys
 // come from a default or a single tagged level, drawn as a 1–2 storey box.
+// A use/depth rule counts only if its walls clear two ordinary storeys,
+// or one hall storey (4.5 m and more) for a supermarket or market hall.
 export function isFlattened(h){
-  return !h.depot&&h.area>=350&&h.levels<=2&&(h.source==='default'||h.source==='osm'&&h.levels<=1)
+  if(h.depot||h.area<350)return false
+  if(h.source==='massing')return h.levels===1?h.rise<4.5:h.levels*h.rise<7
+  return h.levels<=2&&(h.source==='default'||h.source==='osm'&&h.levels<=1)
 }
 
 export function zoneOf(game,x,z){
@@ -394,7 +402,10 @@ export function audit(game,snapshot,{top=15}={}){
   // Buildings: floor evidence and the flattened footprints.
   const big=game.buildings.filter(h=>h.area>=350&&!h.depot)
   const floors={buildings:game.buildings.length,large:big.length,
-    ...Object.fromEntries(['survey','osm','housing','height','default'].map(s=>[s,game.buildings.filter(h=>h.source===s).length])),
+    ...Object.fromEntries(['survey','osm','housing','height','massing','default'].map(s=>[s,game.buildings.filter(h=>h.source===s).length])),
+    // Large public, commercial and unknown-use footprints still under a hipped residential roof.
+    hippedLarge:game.buildings.filter(h=>h.large&&h.hipped).length,
+    flatLarge:game.buildings.filter(h=>h.large&&!h.hipped&&!h.b.roof).length,
     flattened:game.buildings.filter(isFlattened).length,
     flattenedDefault:game.buildings.filter(h=>isFlattened(h)&&h.source==='default').length,
     flattenedOneLevel:game.buildings.filter(h=>isFlattened(h)&&h.source==='osm').length,
@@ -422,7 +433,7 @@ export function audit(game,snapshot,{top=15}={}){
     const t=tally(z)
     return {zone:zone.id,name:zone.name,...t,score:t.total?Math.round(100*(t.custom+t.typed)/t.total):0,
       buildings:hs.length,bespoke:hs.filter(h=>game.custom.has(h.b.id)).length,
-      evidenceFloors:hs.length?Math.round(100*hs.filter(h=>h.source!=='default').length/hs.length):0,
+      evidenceFloors:hs.length?Math.round(100*hs.filter(h=>h.source!=='default'&&h.source!=='massing').length/hs.length):0,
       flatBuildings:hs.filter(h=>isFlattened(h)&&!game.custom.has(h.b.id)).length}
   })
   // What each systemic pass would close at once (places, not OSM features).
@@ -477,9 +488,10 @@ function print(report,{source,diff}){
     `(${p.droppedUnnamedTenants} unnamed tenants, ${p.droppedNamedNonShop} named nodes of unkept amenities, ${p.droppedSitePolygons} site polygons); `+
     `${p.amenityOnBuildingLost} buildings lose their amenity tag; monuments drawn ${p.monumentsDrawn}/${p.monumentItems} items; `+
     `signs drawn ${p.signsDrawn} from ${p.namedShopItems} named shop items.`)
-  L.push(`Floors: ${f.buildings} buildings — survey ${f.survey}, OSM levels ${f.osm}, housing register ${f.housing}, height ${f.height}, default ${f.default}. `+
-    `Large (≥350 m², non-utility) ${f.large}; flattened ${f.flattened} (default 2 storeys ${f.flattenedDefault}, tagged 1 level ${f.flattenedOneLevel}).`)
-  L.push('','1. Summary by category (custom = bespoke model, typed = archetype/sign/ground layer, generic = plain box, flattened = 1–2 storey default, later = missing but probably post-2016)')
+  L.push(`Floors: ${f.buildings} buildings — survey ${f.survey}, OSM levels ${f.osm}, housing register ${f.housing}, height ${f.height}, use/depth rule ${f.massing}, default ${f.default}. `+
+    `Large (≥350 m², non-utility) ${f.large}; flattened ${f.flattened} (default 2 storeys ${f.flattenedDefault}, tagged 1 level ${f.flattenedOneLevel}); `+
+    `large non-residential under a hipped roof ${f.hippedLarge}.`)
+  L.push('','1. Summary by category (custom = bespoke model, typed = archetype/sign/ground layer, generic = plain box, flattened = 1–2 storey default or a low use rule, later = missing but probably post-2016)')
   L.push(pad('group/category',30)+['total','custom','typed','generic','flat','missing','later'].map(h=>num(h,8)).join(''))
   for(const g of report.groups){
     L.push(pad(g.group.toUpperCase(),30)+[g.total,g.custom,g.typed,g.generic,g.flattened,g.missing,g.later].map(v=>num(v,8)).join(''))

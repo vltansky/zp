@@ -4,6 +4,7 @@ import {steelId} from './courtyardArchPlan.ts'
 import {brickFronts} from './porchPlan.ts'
 import {precast} from './bond.ts'
 import {estimatedFloors} from './residential.ts'
+import {depots,massing,parapet} from './massing.ts'
 import {gymnasiumId,levels as gymnasiumLevels,rise as gymnasiumRise,palette as gymnasiumPalette} from './gymnasiumPlan.ts'
 import type {Building} from './types.ts'
 
@@ -31,7 +32,6 @@ const photographed=new Map<number,[number,number,number]>([
 ])
 export const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
-const depots = new Set(['garage','garages','shed','industrial','warehouse','hut','roof','kiosk'])
 
 // Use the same surveyed overrides, fallbacks and colour seed at street
 // level and across the river. A fallback floor count is never evidence.
@@ -44,12 +44,17 @@ export function buildingStyle(building:Building){
   const brick=academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
   const estimated=profile?undefined:estimatedFloors(building)
   const seen=photographed.get(id)
-  const levels=profile?.[0]??seen?.[0]??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+  // Large non-residential footprints take storeys and ceiling height from
+  // use and plan depth; see massing.ts. Measured values still come first.
+  const mass=profile||seen?undefined:massing(building)
+  const levels=profile?.[0]??seen?.[0]??mass?.levels??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
   const steel=id===steelId
-  const rise=steel?3.78:id===6368086?4.35:profile?.[1]??seen?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
+  const rise=steel?3.78:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
   const tiled=!profile&&precast(building)
   const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
-  return {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}
+  // Parapets replace the hipped roof only where one could have been drawn.
+  const flat=!profile&&!seen&&levels<5&&parapet(building)
+  return {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint,mass,flat}
 }
 
 export function windowCount(type:string,levels:number,width:number){

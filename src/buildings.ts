@@ -9,6 +9,7 @@ import {gymnasiumBuilding} from './gymnasium.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
+import {hipShape} from './massing.ts'
 import {metalurhivBays} from './metalurhivBays.ts'
 import {alleyEnds} from './alleyPlan.ts'
 import {alleyWall} from './alleyWall.ts'
@@ -75,6 +76,7 @@ import {batches, Face, hash, type Batches} from './masonry.ts'
 
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
+const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
 function cap(b:Batches,ring:Point[],y:number,tint:number){
   const poly=ring.map(([x,z])=>new T.Vector2(x,z))
   const buf=b.plain, start=buf.positions.length/3
@@ -119,10 +121,9 @@ function roofline(b:Batches,building:Building,ring:Point[],top:number,c:number) 
     }
     return
   }
-  if(ring.length!==4||building.roof==='flat')return
-  const pts=ring.map(([x,z],i)=>Math.hypot(x-ring[(i+1)%4][0],z-ring[(i+1)%4][1]))
-  const i=pts.indexOf(Math.max(...pts)),w=pts[i],d=pts[(i+1)%4]
-  if(d>29||d<3||Math.abs(d-pts[(i+3)%4])>.57||Math.abs(w-pts[(i+2)%4])>.57)return
+  const shape=building.roof==='flat'?undefined:hipShape(ring)
+  if(!shape)return
+  const {i,w,d}=shape
   const hip=building.roof==='gabled'?0:building.roof==='pyramidal'?w*.5:d*.43
   ridgedRoof(new Face(ring[i],ring[(i+1)%4],b),top+.02,d,top+Math.min(2.48,d*.167),hip,c)
 }
@@ -191,7 +192,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
-    const {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}=buildingStyle(building)
+    const {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     const academy=studentHalls.has(id)
     const home=id===HOME
     const openings=building.entrances?.length?building.entrances:plans?.get(building)?.map(d=>d.p)
@@ -210,11 +211,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       cabin(b,ring,y,bottom,id,lod===0)
       continue
     }
-    cap(b,ring,top,roof)
+    // Flat bitumen behind a parapet instead of a hipped residential roof.
+    const flat=parapet&&!home&&!boulevardRoofs.has(id)
+    cap(b,ring,top,flat?pick(bitumen,id+61):roof)
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
     const hipped=boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
-    if(!hipped&&(home||building.roof||!small&&levels<5))roofline(b,building,ring,top,roof)
+    if(!hipped&&!flat&&(home||building.roof||!small&&levels<5))roofline(b,building,ring,top,roof)
     if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)
     if(profile)landmark(id,b,p,y,top)
     const tunnel=courtArches.get(building),grouped=rows.get(building)
@@ -248,6 +251,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         // the continuous eave even when its narrow trim drops out at distance.
         if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
       }
+      if(flat&&lod<2&&w>1.4)f.box(w/2,top-.02,w,.64,.04,.3,0xb4aea4)
       const faces=lod===0||home
       const college=id===5674898||id===5674899
       const h=academy?1.27:home?.86:college?1.29:id===114432041?.46:id===52500958?.54:.65
