@@ -6,6 +6,7 @@ import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
+import {gymnasiumBarriers} from './gymnasiumPlan.ts'
 import {aprilGallery,pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
 import {distance,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
@@ -71,6 +72,7 @@ export function buildLandmarkObstacles(city:City){
   hallBeds(line)
   monumentBarriers(line)
   sportsBarriers(line)
+  gymnasiumBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){

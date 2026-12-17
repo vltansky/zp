@@ -45,5 +45,7 @@
   {"id":"lower","x":931,"z":1126,"yaw":2.09,"pitch":0.09,"fov":63},
   {"id":"lowerSide","x":893,"z":1165,"yaw":1.38,"pitch":0.05,"fov":66},
   {"id":"storage","x":1514,"z":-469,"yaw":1.4,"pitch":0.04,"fov":62},
-  {"id":"workshop","x":908,"z":-680,"yaw":2.08,"pitch":0.09,"fov":63}
+  {"id":"workshop","x":908,"z":-680,"yaw":2.08,"pitch":0.09,"fov":63},
+  {"id":"gym50","x":-701.53,"z":-722.27,"yaw":-2.6884,"pitch":0.13,"fov":58,"hour":13},
+  {"id":"gym50Door","x":-711.47,"z":-697.52,"yaw":-2.4629,"pitch":0.2,"fov":50,"hour":13}
 ]

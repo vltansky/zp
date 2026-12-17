@@ -5,6 +5,7 @@ import {clockWing} from './clockWing.ts'
 import {schools} from './schoolSites.ts'
 import {mcDrive} from './mcDrive.ts'
 import {prospectBuilding} from './prospect.ts'
+import {gymnasiumBuilding} from './gymnasium.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
@@ -211,6 +212,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     }
     cap(b,ring,top,roof)
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
+    if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
     const hipped=boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     if(!hipped&&(home||building.roof||!small&&levels<5))roofline(b,building,ring,top,roof)
     if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)

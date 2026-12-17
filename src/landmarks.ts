@@ -9,6 +9,7 @@ import {fountainSpray} from './fountainSpray.ts'
 import {bloom} from './flowerbeds.ts'
 import {promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
+import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -43,6 +44,8 @@ const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(ya
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
+  // Thin railings and small props skip the shadow pass.
+  shadows=true
   local=new T.Matrix4()
   at(x:number,y:number,z:number,yaw=0){this.local=frame(x,y,z,yaw)}
   put(x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number,
@@ -80,7 +83,7 @@ export class Site {
       for(const part of parts.values()){
         const mesh=new T.InstancedMesh(g,m,part.length)
         part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-        mesh.castShadow=m!==water
+        mesh.castShadow=this.shadows&&m!==water
         mesh.receiveShadow=true
         mesh.computeBoundingSphere()
         // Drop small parts once they shrink below about two pixels. The
@@ -350,6 +353,10 @@ export function landmarks(w:World):T.Group {
   const grounds=new Site()
   football(grounds)
   grounds.finish(group)
+  const school=new Site()
+  school.shadows=false
+  gymnasiumFence(w,school)
+  school.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height))
   for(const draw of [april,balka,sich,rainbow,lakeside]){
     const s=new Site()

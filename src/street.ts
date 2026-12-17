@@ -53,6 +53,7 @@ import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} 
 import type {Point} from './types.ts'
 import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
+import {schoolTrees} from './gymnasiumPlan.ts'
 const groves=[
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
   [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
@@ -179,7 +180,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
   const stems:Stem[]=[]
-  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number)=>{
+  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,columnar?:number)=>{
     if(roadway(x,z,.65))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
@@ -189,7 +190,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
     const spread=.79+style()*.21
     const crown=h-clearance
-    const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
+    const width=columnar??(diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98))
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
       if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
@@ -201,7 +202,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const solid=near&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
     if(solid){
-      batch.stamp(species===4?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+      // Columnar poplars keep one straight stem inside the narrow crown.
+      batch.stamp(species===4||columnar?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
         new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
       blocks.push([x,z,h*.014])
       rootSoil(batch,w.height,x,z,h*.03,a)
@@ -222,7 +224,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false)=>{
     if(restaurantCourt(x,z)||diameter&&onPaving(plan.walks,x,z))return
     if(onWalk(x,z)||courtyard&&vergeTrees.some(([u,v])=>Math.hypot(x-u,z-v)<3.6))return
-    if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
+    if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30)||schoolTrees.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
     // A row of low firs borders each fountain. Avoid broadleaf crowns
     // generated on the approaches or on the median between the towers.
     if(c.covers.some(r=>{
@@ -356,6 +358,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
+  // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
+  for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
   if(lod<2){
     // Facing benches and planted margins are visible in the view from
     // the clock. Only their approximate spacing is known.

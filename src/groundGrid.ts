@@ -7,6 +7,7 @@ import {paintApproach} from './yardWalk.ts'
 import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {mallCourt} from './civicPlan.ts'
+import {yardSurfaces} from './gymnasiumPlan.ts'
 import {drivePaving,walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder} from './stopPlan.ts'
 import {studentHalls,walkEnd} from './entrances.ts'
@@ -40,7 +41,7 @@ const squares=[...avenuePaving,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return yardSurfaces.some(p=>inside(px,pz,p))||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -80,6 +81,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(x<=1660&&x+size>=1533&&z<=843&&z+size>=732){
     g.beginPath();pointPath(g,mallCourt,true)
     g.fillStyle='#0015de';g.fill()
+  }
+  // Gymnasium №50: asphalt yard, forecourt and gate walk (Esri imagery).
+  if(x<=-650&&x+size>=-790&&z<=-610&&z+size>=-760){
+    g.beginPath()
+    for(const p of yardSurfaces)pointPath(g,p,true)
+    g.fillStyle='#00d01b';g.fill('nonzero')
   }
   // The pedestrian polygon stops short of both stairways. Bridge that
   // measured gap and preserve the planted crescent between the two ramps.
