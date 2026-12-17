@@ -23,6 +23,8 @@ import pavement from '../assets/pavement_diffuse.png'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
+// Twenty-centimetre petunia clumps hang four metres up; 80 facets keep the silhouette.
+const blossom=new T.SphereGeometry(.5,10,5)
 const beam=new T.CylinderGeometry(.5,.5,1,7)
 const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
@@ -34,6 +36,7 @@ const foam=new T.MeshStandardMaterial({roughness:.33,emissive:0x737c81})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
+const siteCell=128,siteSplit=8000
 const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
 
 // Each site has separate bounds for frustum culling. Decorative parts share
@@ -58,12 +61,30 @@ export class Site {
   }
   finish(out:T.Group){
     for(const [m,bin] of this.bins)for(const [g,stamps] of bin){
-      const mesh=new T.InstancedMesh(g,m,stamps.length)
-      stamps.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-      mesh.castShadow=m!==water
-      mesh.receiveShadow=true
-      mesh.computeBoundingSphere()
-      out.add(mesh)
+      // A heavy bin spread along a boulevard or palisade has one bounding
+      // sphere for the whole run and is never culled, not even by the sun.
+      // Split it by ground cell so only nearby parts are drawn.
+      // Compact squares stay one draw per bin.
+      const tris=(g.index?g.index.count:g.attributes.position.count)/3
+      const xs=stamps.map(s=>s[0].elements[12]),zs=stamps.map(s=>s[0].elements[14])
+      const spread=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))
+      const split=tris*stamps.length>siteSplit&&spread>2*siteCell
+      const parts=new Map<string,Stamp[]>()
+      for(const stamp of stamps){
+        const e=stamp[0].elements
+        const k=split?Math.floor(e[12]/siteCell)+','+Math.floor(e[14]/siteCell):''
+        const part=parts.get(k)
+        if(part)part.push(stamp)
+        else parts.set(k,[stamp])
+      }
+      for(const part of parts.values()){
+        const mesh=new T.InstancedMesh(g,m,part.length)
+        part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+        mesh.castShadow=m!==water
+        mesh.receiveShadow=true
+        mesh.computeBoundingSphere()
+        out.add(mesh)
+      }
     }
   }
 }
@@ -199,7 +220,7 @@ function clock(w:World,s:Site){
       s.bar(0,4.06,0,dir*.8,4.24,0,.045,0x51322b)
       s.put(dir*.8,4.43,0,.36,.36,.36,ivory,ball)
       for(let k=0;k<22;k++)s.put(dir*.41+rnd()*.55-.29,3.27+rnd()*.36,rnd()*.44-.22,.19,.21,.17,
-        rnd()<.45?0xcd205b:0x456335,ball)
+        rnd()<.45?0xcd205b:0x456335,blossom)
     }
   }
 }

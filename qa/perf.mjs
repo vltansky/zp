@@ -1,0 +1,209 @@
+// Frame cost evaluator. Opens the built HTML in headless Chrome (software
+// GL) and records draw calls, triangles, scene size, shadow casters and the
+// split of CPU time between simulation and renderer.render for fixed poses.
+// Software rasterisation makes absolute FPS meaningless; compare runs only.
+//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id]
+import {chromium} from 'playwright'
+import {mkdir,writeFile,readFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+const args=process.argv.slice(2)
+const label=args[0]&&!args[0].startsWith('--')?args[0]:'run'
+const opt=name=>{const i=args.indexOf('--'+name);return i<0?undefined:args[i+1]}
+const frames=Number(opt('frames')??16)
+const out=opt('out')??'/workspace/zp-shots/perf'
+const shots=opt('shots')
+const only=opt('only')?.split(',')
+const profile=opt('profile')
+const diag=args.includes('--diag')
+const html=opt('html')??new URL('../dist/Zaporizhzhia.html',import.meta.url).pathname
+const views=[
+  {id:'sobornyi',x:2448,z:1407,yaw:-.15,pitch:.17,fov:65,note:'Sobornyi prospekt overview at the forum'},
+  {id:'bulvar',x:465.37879,z:-104.86395,yaw:1.04666,pitch:.07888,fov:58,note:'Shevchenko boulevard'},
+  {id:'maySquare',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,note:'Mayakovsky square and the Fountain of Life'},
+  {id:'busStop',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,note:'Sobornyi bus stop, kiosks and traffic'},
+  {id:'courtyard',x:-19,z:-162,yaw:1.64,pitch:.175,fov:62,note:'Home courtyard'},
+].filter(v=>!only||only.includes(v.id))
+const sha256=createHash('sha256').update(await readFile(html)).digest('hex').slice(0,12)
+await mkdir(out,{recursive:true})
+if(shots)await mkdir(shots,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-precise-memory-info']})
+const errors=[]
+const report={label,sha256,frames,date:new Date().toISOString(),views:[]}
+try{
+  const page=await browser.newPage({deviceScaleFactor:1,viewport:{width:1280,height:800}})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+  // Time every animation callback. The game has a single rAF loop.
+  // Time every animation callback (the game has a single rAF loop). After the
+  // callback a 1 px readPixels waits for the GPU process, which separates
+  // main-thread JS from rasterisation cost in SwiftShader.
+  await page.addInitScript(()=>{
+    const raf=window.requestAnimationFrame.bind(window)
+    const perf=window.__perf={rows:[],acc:0,sacc:0,first:null,on:false}
+    const px=new Uint8Array(4)
+    window.requestAnimationFrame=f=>raf(t=>{
+      const a=performance.now()
+      perf.acc=perf.sacc=0
+      try{f(t)}finally{
+        const b=performance.now()
+        if(!perf.first&&window.sim)perf.first={start:Math.round(a),ms:Math.round(b-a)}
+        if(perf.on){
+          const gl=sim.renderer.getContext()
+          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
+          const info=sim.renderer.info.render
+          perf.rows.push({ts:b,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:performance.now()-b,calls:info.calls,tris:info.triangles})
+        }
+      }
+    })
+  })
+  const t0=Date.now()
+  await page.goto('file://'+html+'?qa',{waitUntil:'load',timeout:300000})
+  const loaded=Date.now()-t0
+  await page.waitForFunction(()=>window.sim?.stats.frames>=1,undefined,{timeout:300000,polling:200})
+  // Software GL draws a frame every few seconds, so drain streaming
+  // synchronously instead of waiting for the 1.2 ms per-frame budget.
+  report.startup=await page.evaluate(loaded=>{const a=performance.now();sim.district.load(Infinity);return {loadEventMs:loaded,firstFrameStartMs:__perf.first.start,firstFrameMs:__perf.first.ms,drainMs:Math.round(performance.now()-a)}},loaded)
+  // Wrap the renderer after boot so per-frame render and shadow cost are split.
+  await page.evaluate(()=>{
+    const r=sim.renderer,render=r.render.bind(r),shadow=r.shadowMap.render.bind(r.shadowMap)
+    const P=window.__perf
+    let depth=0
+    // Probe cube faces render before optics() resets renderer.info, so keep
+    // our own per-pass counts: main/post, shadow, cube probe.
+    P.pass={}
+    const add=(k,a,c,t)=>{const q=P.pass[k]??={n:0,ms:0,calls:0,tris:0};q.n++;q.ms+=performance.now()-a;q.calls+=r.info.render.calls-c;q.tris+=r.info.render.triangles-t}
+    r.render=(s,c)=>{
+      const a=performance.now(),c0=r.info.render.calls,t0=r.info.render.triangles,target=r.getRenderTarget()
+      depth++
+      try{render(s,c)}finally{
+        depth--
+        if(!depth){
+          P.acc+=performance.now()-a
+          // optics() resets info right before the main pass.
+          const reset=r.info.render.calls<c0
+          add(target?.isWebGLCubeRenderTarget?'cube':c.isOrthographicCamera?'post':'main',a,reset?0:c0,reset?0:t0)
+        }
+      }
+    }
+    r.shadowMap.render=(...x)=>{const a=performance.now(),c0=r.info.render.calls,t0=r.info.render.triangles;try{shadow(...x)}finally{P.sacc+=performance.now()-a;add('shadow',a,c0,t0)}}
+  })
+  const cdp=await page.context().newCDPSession(page)
+  for(const v of views){
+    await page.evaluate(({x,z,yaw,pitch,fov})=>{
+      const {player,cam,sky,world,city,jump}=sim
+      sky.hour=14;sky.weather='Clear';sky.quality=1;sky.set()
+      const pl=city.places.reduce((a,b)=>Math.hypot(a.p[0]-x,a.p[1]-z)<Math.hypot(b.p[0]-x,b.p[1]-z)?a:b)
+      jump({...pl,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{yaw,pitch,fov})
+      document.body.classList.add('clean')
+      Object.assign(player,{x,z,yaw,pitch,y:world.ground(x,z)})
+      sim.district.update(x,z,yaw,sky.quality);sim.district.load(Infinity)
+    },v)
+    // Let traffic seed, probes capture and shadows settle.
+    const until=async n=>page.waitForFunction(f=>sim.stats.frames>=f,await page.evaluate(n=>sim.stats.frames+n,n),{timeout:600000,polling:100})
+    await until(6)
+    if(profile===v.id)await cdp.send('Profiler.enable'),await cdp.send('Profiler.setSamplingInterval',{interval:200}),await cdp.send('Profiler.start')
+    let sample=await page.evaluate(async n=>{
+      const P=window.__perf
+      P.rows=[];P.pass={};P.on=true
+      while(P.rows.length<n)await new Promise(r=>setTimeout(r,50))
+      P.on=false
+      const k=P.rows.length,passes={}
+      for(const [name,q] of Object.entries(P.pass))passes[name]={perFrame:+(q.n/k).toFixed(2),ms:+(q.ms/k).toFixed(2),calls:Math.round(q.calls/k),tris:Math.round(q.tris/k)}
+      return {rows:P.rows.slice(0,n),passes}
+    },frames)
+    let cpuProfile
+    if(profile===v.id)({profile:cpuProfile}=await cdp.send('Profiler.stop'))
+    const scene=await page.evaluate(()=>{
+      const s=sim.district.scene,info=sim.renderer.info
+      let meshes=0,visible=0,casters=0,visibleCasters=0,instanced=0,instances=0,materials=new Set(),points=0
+      s.traverse(o=>{
+        if(!o.isMesh&&!o.isLine&&!o.isPoints)return
+        meshes++
+        let on=true
+        for(let p=o;p;p=p.parent)if(!p.visible){on=false;break}
+        if(on)visible++
+        if(o.castShadow){casters++;if(on)visibleCasters++}
+        if(o.isInstancedMesh){instanced++;instances+=o.count}
+        for(const m of [o.material].flat())materials.add(m)
+      })
+      const shadows=[]
+      s.traverse(o=>{if(o.isLight&&o.castShadow)shadows.push({type:o.type,size:o.shadow.mapSize.x,visible:o.visible})})
+      const mem=performance.memory
+      return {meshes,visible,casters,visibleCasters,instanced,instances,materials:materials.size,programs:info.programs.length,geometries:info.memory.geometries,textures:info.memory.textures,shadows,pixelRatio:sim.renderer.getPixelRatio(),heapMB:mem?+(mem.usedJSHeapSize/1048576).toFixed(1):null,pages:sim.district.pages.size,cars:sim.traffic.cars.length,people:sim.foot.people.length}
+    })
+    const stat=a=>{if(!a.length)return {avg:0,p95:0};const s=[...a].sort((x,y)=>x-y);return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2),p95:+s[Math.min(s.length-1,Math.ceil(.95*s.length)-1)].toFixed(2)}}
+    const passes=sample.passes
+    sample=sample.rows
+    const col=k=>stat(sample.map(r=>r[k]))
+    const intervals=sample.slice(1).map((r,i)=>r.ts-sample[i].ts)
+    const row={id:v.id,note:v.note,
+      calls:Math.round(col('calls').avg),triangles:Math.round(col('tris').avg),
+      frame:stat(intervals),fps:+(1000/stat(intervals).avg).toFixed(2),
+      cpu:col('cb'),update:stat(sample.map(r=>r.cb-r.render)),render:col('render'),shadow:col('shadow'),gpu:col('gpu'),passes,...scene}
+    report.views.push(row)
+    console.log(v.id,JSON.stringify(row))
+    if(diag){
+      // Where do triangles go? Bucket frustum-visible meshes by material and
+      // name, separately for the camera and for the sun shadow camera.
+      const d=await page.evaluate(()=>{
+        const planes=(cam)=>{
+          const m=cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).elements
+          const row=i=>[m[i],m[i+4],m[i+8],m[i+12]]
+          const [r0,r1,r2,r3]=[0,1,2,3].map(row)
+          return [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]].map(([sg,k])=>{const r=[r0,r1,r2][k];const p=r3.map((v,i)=>v+sg*r[i]);const l=Math.hypot(p[0],p[1],p[2]);return p.map(v=>v/l)})
+        }
+        const hit=(P,c,r)=>P.every(p=>p[0]*c.x+p[1]*c.y+p[2]*c.z+p[3]>=-r)
+        const main=planes(sim.cam),sun=sim.sky.sun
+        sun.shadow.camera.updateMatrixWorld();const shadow=planes(sun.shadow.camera)
+        const out={main:{},shadow:{}}
+        const add=(b,k,t)=>{const q=b[k]??={objects:0,tris:0};q.objects++;q.tris+=t}
+        sim.district.scene.traverse(o=>{
+          if(!o.isMesh)return
+          for(let p=o;p;p=p.parent)if(!p.visible)return
+          const g=o.geometry
+          if(!g.boundingSphere)g.computeBoundingSphere()
+          if(o.isInstancedMesh&&!o.boundingSphere)o.computeBoundingSphere()
+          const bs=(o.isInstancedMesh?o.boundingSphere:g.boundingSphere).clone().applyMatrix4(o.matrixWorld)
+          const n=(g.index?g.index.count:g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)
+          let root=o;while(root.parent&&root.parent!==sim.district.scene)root=root.parent
+          const page=[...sim.district.pages.values()].find(p=>p.group===root)
+          const where=page?'page'+page.lod+'/'+page.group.children.findIndex(c=>{let q=o;while(q&&q.parent!==root)q=q.parent;return q===c}):(root.name||root.type+root.children.length)
+          const mat=[o.material].flat()[0]
+          const mats=(mat.name||mat.type)+(mat.map?'+map':'')+(mat.alphaTest?'+alpha':'')+(mat.transparent?'+tr':'')
+          const per=o.isInstancedMesh?'x'+Math.round(n/Math.max(1,o.count)):''
+          const k=(o.isBatchedMesh?'B ':o.isInstancedMesh?'I ':'')+mats+' | '+(o.name||o.parent?.name||'')+' '+g.type+per+' | '+where
+          if(!o.frustumCulled||hit(main,bs.center,bs.radius))add(out.main,k,n)
+          if(o.castShadow&&(!o.frustumCulled||hit(shadow,bs.center,bs.radius)))add(out.shadow,k,n)
+        })
+        const top=b=>Object.entries(b).sort((x,y)=>y[1].tris-x[1].tris).slice(0,35).map(([k,v])=>`${String(Math.round(v.tris)).padStart(8)} ${String(v.objects).padStart(4)}  ${k}`)
+        const sum=b=>Object.values(b).reduce((a,v)=>({objects:a.objects+v.objects,tris:a.tris+v.tris}),{objects:0,tris:0})
+        return {mainSum:sum(out.main),shadowSum:sum(out.shadow),main:top(out.main),shadow:top(out.shadow)}
+      })
+      const text=`${v.id} main ${JSON.stringify(d.mainSum)}\n${d.main.join('\n')}\nshadow ${JSON.stringify(d.shadowSum)}\n${d.shadow.join('\n')}`
+      console.log(text)
+      await writeFile(`${out}/${label}-${v.id}.diag.txt`,text)
+    }
+    if(cpuProfile){
+      await writeFile(`${out}/${label}-${v.id}.cpuprofile`,JSON.stringify(cpuProfile))
+      const self=new Map(),total=cpuProfile.samples.length
+      const byId=new Map(cpuProfile.nodes.map(n=>[n.id,n]))
+      const counts=new Map();for(const s of cpuProfile.samples)counts.set(s,(counts.get(s)??0)+1)
+      for(const [id,c] of counts){const n=byId.get(id),k=`${n.callFrame.functionName||'(anon)'} ${n.callFrame.url.split('/').pop().slice(0,30)}:${n.callFrame.lineNumber}:${n.callFrame.columnNumber}`;self.set(k,(self.get(k)??0)+c)}
+      const top=[...self].sort((a,b)=>b[1]-a[1]).slice(0,40).map(([k,c])=>`${(100*c/total).toFixed(1).padStart(5)}% ${k}`)
+      console.log(top.join('\n'))
+      await writeFile(`${out}/${label}-${v.id}.top.txt`,top.join('\n'))
+    }
+    if(shots){
+      const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:90})
+      await writeFile(`${shots}/${v.id}.jpg`,Buffer.from(data,'base64'))
+    }
+  }
+}finally{await browser.close()}
+report.errors=errors
+await writeFile(`${out}/${label}.json`,JSON.stringify(report,null,2))
+const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','frame','gpu','cpu','update','render','shadow','heapMB']
+const cell=v=>typeof v==='object'&&v?`${v.avg}/${v.p95}`:String(v)
+console.log(`\n${label} ${sha256} startup ${JSON.stringify(report.startup)}`)
+console.log(cols.join('\t'))
+for(const r of report.views)console.log(cols.map(c=>cell(r[c])).join('\t'))
+if(errors.length)console.log('ERRORS',errors.slice(0,5))
