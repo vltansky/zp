@@ -1,3 +1,4 @@
+import {paintYardTrails} from './yardGames.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
 import {playSoil} from './playSoil.ts'
@@ -62,6 +63,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(cell.gardens||cell.solids.some(r=>r.fenceType==='garden')){
     paintGardens(g,cell.gardens??[],cell.solids)
   }
+  paintYardTrails(g,w,cell)
   paintSurfaces(g,cell,false,true)
   paintBands(g,stopWalks(w,cell))
   for(const a of cell.areas){
