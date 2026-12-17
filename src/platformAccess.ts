@@ -1,5 +1,5 @@
 import {distance,nearest,random,type World} from './geography.ts'
-import {stopFixtures} from './stopFixtures.ts'
+import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {benchBounds,frame,detailBlocked,type MapDetail} from './mapDetail.ts'
 import {platform,bayWidth,latticeStop} from './platforms.ts'
 import {advance,sample,type FootEdge,type Step} from './footPaths.ts'
@@ -140,7 +140,7 @@ export function waitingPlaces(world:World,stop:BoardingPoint,paths:FootEdge[],ca
   const clear=(x:number,z:number)=>!detailBlocked(detail,x,z,.35)&&free(x,z)
   // A tangent can clip the post between two terrain samples. Test the
   // full connector against the same fixture radii used during movement.
-  const fixtures=stopFixtures(detail).map(f=>({p:at(f.u,f.v),r:f.radius+.35}))
+  const fixtures=[...stopFixtures(detail),...pavilionWalls(detail)].map(f=>({p:at(f.u,f.v),r:f.radius+.35}))
   const c=Math.cos(angle),s=Math.sin(angle)
   const [cx,cz]=at(0,benchBounds.centre)
   const passage:Passage=(a,b)=>{
