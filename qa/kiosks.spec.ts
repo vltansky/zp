@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {readFileSync} from 'node:fs'
+import {cityPayload} from '../cityPayload.mjs'
+import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {drawKiosk,kioskSetting} from '../src/kiosk.ts'
+import {kioskType,type KioskType} from '../src/kioskTypes.ts'
+import type {Batch,Blocker} from '../src/street.ts'
+
+const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.kind==='kiosk').map(d=>({c,d})))
+
+test('kiosk trades follow size, stops and rows and stay stable',()=>{
+  const seen=new Map<KioskType,number>()
+  for(const {c,d} of booths){
+    const setting=kioskSetting(w,c,d),type=kioskType(d,setting),area=d.area??8
+    assert.equal(kioskType(d,setting),type)
+    seen.set(type,(seen.get(type)??0)+1)
+    if(d.id.startsWith('terrace/'))assert.ok(['coffee','tobacco'].includes(type),d.id)
+    if(area<6.5)assert.ok(!['pavilion','grocery','shawarma'].includes(type),d.id)
+    if(area>=17)assert.ok(['pavilion','grocery','shawarma'].includes(type),d.id)
+    if(setting.row>=2)assert.ok(!['press','coffee','legacy'].includes(type),d.id)
+  }
+  assert.ok(booths.length>250)
+  assert.ok(seen.size>=8,[...seen].join())
+  for(const n of seen.values())assert.ok(n<booths.length*.4)
+})
+
+test('kiosk extras have blockers off roads and match between near levels',()=>{
+  const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const batch={block(){},rod(){},stamp(){},shadow(){}} as unknown as Batch
+  const extras=(lod:number)=>booths.map(({c,d})=>{
+    const blocks:Blocker[]=[]
+    drawKiosk(batch,d,w,c,lod,blocks)
+    return blocks
+  })
+  const near=extras(0)
+  assert.deepEqual(extras(1),near)
+  assert.ok(near.flat().length>30)
+  for(const [x,z,r] of near.flat()){
+    assert.ok(w.near(x,z).edges.every(e=>!isDrive(e.r)||distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+r))
+    assert.ok(!w.wall(x,z,Math.min(r,.1)),`${x},${z}`)
+  }
+})
+
+test('kiosk review cameras stand free and face their kiosk',()=>{
+  const views=JSON.parse(readFileSync(new URL('kioskViews.json',import.meta.url),'utf8'))
+  for(const v of views){
+    const booth=booths.find(b=>b.d.id===v.ref)
+    assert.ok(booth,v.ref)
+    const [x,z]=booth.d.p[0]
+    assert.ok(!w.wall(v.x,v.z,.3),v.id)
+    assert.ok(distance([v.x,v.z],[x,z])<15,v.id)
+    assert.ok(Math.abs(Math.atan2(x-v.x,v.z-z)-v.yaw)<.3,v.id)
+  }
+})
