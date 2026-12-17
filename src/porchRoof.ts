@@ -1,3 +1,4 @@
+import {pipeRoute} from './entryYards.ts'
 import type {Face} from './masonry.ts'
 import {hash} from './masonry.ts'
 import {postInset,postDepth,railDepth,type PorchForm} from './porchPlan.ts'
@@ -35,6 +36,11 @@ function rolledSheet(f:Face,x:number,y:number,arch:boolean,near:boolean){
     for(const h of [.49,.96])f.box(u,y+h,.052,.043,postDepth+.022,postDepth-railDepth+.044,strip,true)
   }
   if(!near)return
+  // Seams follow the curved profile, clear of the handrail and supports.
+  for(let j=1;j<8;j++){
+    const u=x-w+j*w/4,top=at(j*count/8)
+    brace(f,u,top-.022,arch?1.18:1.04,top+(arch?.038:.103),0,0x494e49)
+  }
   if(arch)brace(f,x,y+2.604,1.18,y+2.664,.01,strip)
   for(const s of [-1,1]){
     const u=x+s*(w-.075)
@@ -60,6 +66,10 @@ export function porchRoof(f:Face,x:number,y:number,form:PorchForm,seed:number,ne
     f.panel(x,base,span,h,front+.003,0xaaa399,f.batches.stucco,1.18,.67)
     f.patina(x,base,span,h,front+.009,seed%3)
     f.box(x,base+h,span+.056,.038,front+.033,front+.051,0x54504a)
+    for(const sign of [-1,1]){
+      f.box(x+sign*(span/2-.038),base+h-.025,.065,.095,front+.05,front+.054,0x676861,true)
+      f.box(x+sign*(span/2-.09),base+.02,.112,.048,front+.026,.026,0x625a4e)
+    }
     f.box(x,base-.029,span-.09,.046,front-.024,.037,0x514a41)
   }
   if(posts){
@@ -78,13 +88,24 @@ export function porchRoof(f:Face,x:number,y:number,form:PorchForm,seed:number,ne
   }
 }
 
-export function servicePipe(f:Face,w:number,y:number,entries:number[]){
-  const oxide=0x66402d
-  f.box(w/2,y+2.696,w,.052,.191,.052,oxide,true)
-  for(let x=1;x<w;x+=3.8)f.box(x,y+2.668,.067,.109,.203,.209,0x503d31)
-  for(const x of entries)if(x>1.38){
-    f.box(x-1.31,y+1.893,.046,.839,.184,.046,oxide,true)
-    f.box(x-1.31,y+1.974,.067,.061,.196,.201,0x574336)
+export function servicePipe(f:Face,w:number,y:number,entries:number[],seed:number,survey:boolean,near:boolean){
+  const paint=survey?0x66402d:seed%3?0xb99848:0x806549
+  const joint=0x5e5140
+  const h=y+2.74
+  f.box(w/2,h,w-.24,.061,.207,.061,paint,true)
+  if(near)for(let x=1;x<w-.2;x+=3.8){
+    f.box(x,h-.027,.062,.114,.217,.222,joint,true)
+    f.box(x,h+.012,.067,.039,.224,.02,paint)
+  }
+  for(const x of pipeRoute(w,entries,seed)){
+    f.box(x,y+1.54,.053,1.235,.204,.053,paint,true)
+    f.box(x,y+1.54,.055,.058,.202,.211,paint,true)
+    if(!near)continue
+    for(const level of [1.57,1.92,2.13,2.712])f.box(x,y+level,.081,.062,.216,.084,joint,true)
+    f.box(x,y+1.975,.083,.101,.221,.091,0x947643,true)
+    f.box(x,y+2.01,.035,.036,.265,.062,joint,true)
+    f.box(x+.042,y+2.017,.139,.028,.279,.029,0x913e2a,true)
+    f.box(x,y+1.65,.068,.08,.212,.219,joint,true)
   }
 }
 

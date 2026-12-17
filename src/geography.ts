@@ -1,3 +1,4 @@
+import {terraceCounters} from './avenueLayout.ts'
 import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
 import {palaceDoor,palaceId,palaceGrade} from './palacePlan.ts'
 import {indexAlleyEnds} from './alleyPlan.ts'
@@ -255,6 +256,8 @@ export class World {
     for(const s of blocks)visit([[s.x,s.z]],cell=>(cell.boulders??=[]).push(s),s.r+2)
     // Additional posts must respect completed walks, parking and stop shelters.
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)
+    // Counters have last choice of space after every fixed street obstacle.
+    terraceCounters(this,indexDetail)
   }
   at(i:number,j:number):Cell {
     const k=key(i,j)

@@ -17,7 +17,7 @@
 3. [Lythwood Room](https://polyhaven.com/a/lythwood_room)
 4. [Lythwood Lounge](https://polyhaven.com/a/lythwood_lounge)
 
-Загрузите версии HDR 1k в отдельный каталог. Пример из apps/zp для установленного ImageMagick 7 и зависимостей проекта.
+Загрузите версии HDR 1k в отдельный каталог. Пример из корня игры для установленного ImageMagick 7 и зависимостей проекта.
 
 ```sh
 dir="$(mktemp -d)"

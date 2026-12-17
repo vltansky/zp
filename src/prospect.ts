@@ -97,29 +97,82 @@ function registry(f:Face,y:number,top:number){
   f.text('ПАЛАЦ УРОЧИСТИХ ПОДІЙ',m,y+2.81,.54,.43,0x53392d)
 }
 
-function ribbon(f:Face,y:number,top:number,floors:number,school:boolean,lod:Lod){
-  const n=Math.max(1,Math.round(f.length/3.32)),w=f.length/n,rise=(top-y-.66)/floors
-  for(let j=0;j<floors;j++){
+function schoolFacade(f:Face,y:number,top:number,lod:Lod){
+  const n=Math.max(1,Math.round(f.length/3.32)),w=f.length/n,rise=(top-y-.66)/4
+  for(let j=0;j<4;j++){
     const h=y+j*rise
-    f.box(f.length/2,h,f.length,.91,.13,.19,school?0xbd8058:0xd2cfc1)
+    f.box(f.length/2,h,f.length,.91,.13,.19,0xbd8058)
     for(let i=0;i<n;i++){
       const x=(i+.5)*w
-      f.pane(x,h+.92,w-.14,rise-1.06,.06,(i+j*3)%12,school?0xc5c1b9:0x818c97)
-      f.box(i*w,h,school?.46:.17,rise,.17,.21,school?0xcf9064:white)
+      f.pane(x,h+.92,w-.14,rise-1.06,.06,(i+j*3)%12,0xc5c1b9)
+      f.box(i*w,h,.46,rise,.17,.21,0xcf9064)
       if(lod<2)f.box(x,h+.91,.065,rise-1.01,.136,.17,white)
-      if(school&&j>0&&lod<2)curve(f,x,h+.45,.33,.18,.086,cream,0,Math.PI*2)
+      if(j>0&&lod<2)curve(f,x,h+.45,.33,.18,.086,cream,0,Math.PI*2)
     }
   }
   f.box(f.length/2,top-.68,f.length+.28,.69,.35,.42,white,true)
-  if(f.length<25||school&&f.length<50)return
+  if(f.length<50)return
   const x=f.length/2
   f.box(x,y-.76,5.23,3.9,.32,.41,iron)
   for(const side of [-1,1])f.pane(x+side*.91,y,1.73,2.7,.39,4)
-  f.box(x,y+2.78,7.22,.95,2.01,2.12,school?0x215440:0x61615d,true)
-  if(school)f.text('ГІМНАЗІЯ №71',x,y+2.89,.72,2.04,cream)
+  f.box(x,y+2.78,7.22,.95,2.01,2.12,0x215440,true)
+  f.text('ГІМНАЗІЯ №71',x,y+2.89,.72,2.04,cream)
 }
 
-const civic=new Set([163553722,52501586,5390583,5390584,164367166,162939761])
+// The catalogue shows the two heights together. Keep the masonry ends
+// solid around the tall hall's narrow service windows at every distance.
+function factory(f:Face,y:number,top:number,tall:boolean,lod:Lod){
+  const m=f.length/2,rise=(top-y-.55)/(tall?6:4)
+  const end=f.length<36,margin=end?3.3:tall?8.1:3.5
+  const n=end?5:Math.round((f.length-2*margin)/3.2),w=(f.length-2*margin)/n
+  for(let j=0;j<(tall?6:4);j++){
+    const h=y+j*rise
+    if(!end)f.box(m,h,w*n,.85,.26,.29,0xd4d2c6)
+    for(let i=0;i<n;i++){
+      const x=margin+(i+.5)*w
+      f.pane(x,h+1,end?1.46:w-.11,end?1.84:rise-1.12,.076,(j*5+i)%12,0x737e80)
+      if(lod===2)continue
+      if(!end)f.box(x-w/2,h+.84,.14,rise-.82,.23,.25,iron)
+      f.box(x,h+1,.055,end?1.84:rise-1.12,.15,.17,0x454845)
+      f.box(x,h+2.18,end?1.5:w,.064,.17,.2,iron)
+    }
+  }
+  f.box(m,top-.5,2*m+.2,.51,.32,.39,0xbfb9a8,true)
+  if(end||tall)return
+  f.box(m,y-.42,8,3.5,.42,.49,iron)
+  for(const side of [-1,1])f.pane(m+side*1.12,y,2.1,2.75,.53,3)
+  f.box(m,y+3,9.6,.5,1.9,2,0x64747b,true)
+}
+
+// The five white slab edges sit behind paired brick piers. The dark
+// infill represents the earlier occupied building before glazing was lost.
+function institute(f:Face,y:number,top:number,lod:Lod){
+  const m=f.length/2,n=Math.max(1,Math.round(f.length/10)),w=f.length/n
+  const rise=(top-y-.74)/5
+  if(f.length<6)return
+  for(let j=0;j<5;j++){
+    const h=y+rise*j
+    f.box(m,h,f.length,.91,.28,.32,0xe7e1d5)
+    for(let i=0;i<n;i++){
+      const x=(i+.5)*w
+      f.pane(x,h+.91,w-.1,rise-.91,.06,(i+3*j)%12,0x525763)
+      if(lod<2)for(const d of [-.25,0,.25])f.box(x+d*w,h+.91,.085,rise-.91,.18,.21,iron)
+    }
+  }
+  f.box(m,top-.74,2*m,.75,.29,.35,cream,true)
+  for(let i=0;i<=n;i++){
+    const x=i*w
+    for(const side of [-1,1]){
+      if(!i&&side<0||i===n&&side>0)continue
+      const u=x+side*w*.161,h=top-y+1.4
+      f.box(u,y-.91,w*.172,h,.83,.92,0x964e3c,true)
+      if(lod<2)f.panel(u,y-.9,w*.17,h,.84,0xc08268,f.batches.brick,3)
+      f.box(u,top+.48,w*.18,.12,.89,.98,0x65443c,true)
+    }
+  }
+}
+
+const civic=new Set([162939762,163553722,52501586,5390583,5390584,164367166,162939761])
 export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom:number,top:number,
   elevation:Elevation,lod:Lod){
   if(!civic.has(building.id))return false
@@ -138,9 +191,10 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
         steps(f,id,floor,0x96877a)
         palace(f,floor+stairs.get(id)!.rise,top,lod)
       }else palace(f,y,top,lod)
-    }
-    else if(id===5390583)registry(f,y,top)
-    else ribbon(f,y,top,id===5390584?5:4,id===164367166,lod)
+    }else if(id===5390583)registry(f,y,top)
+    else if(id===5390584)institute(f,y,top,lod)
+    else if(id===164367166)schoolFacade(f,y,top,lod)
+    else factory(f,y,top,id===162939762,lod)
   }
   return true
 }

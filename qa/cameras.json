@@ -9,7 +9,7 @@
     "width": 860,
     "height": 1200,
     "source": "https://s16.postimg.cc/9e11lfrc5/dom24.jpg",
-    "credit": "ZaBor, July 2015",
+    "credit": "ZaBor, липень 2015",
     "check": "Look along the arch and then the enclosed white balcony. Compare the ironwork, vine, windows, brackets and height of the plinth."
   },
   {
@@ -22,7 +22,7 @@
     "width": 1190,
     "height": 652,
     "source": "https://ria-m.tv/news/366878/v-rezultate-udara-ballistikoy-po-zaporojyu-10-dekabrya-postradalo-zdanie-evreyskoy-gimnazii-alef-%28foto%29.html",
-    "credit": "RIA South, December 2024",
+    "credit": "RIA South, грудень 2024",
     "check": "Compare window bands, masonry, fence and lawn from the pavement. The chosen entrance and undamaged condition are reconstructed."
   },
   {
@@ -35,7 +35,7 @@
     "width": 1220,
     "height": 600,
     "source": "https://www.zieit.edu.ua/?page_id=42",
-    "credit": "Institute history, courtyard",
+    "credit": "Історія інституту, подвір’я",
     "check": "Use the left wing, entry columns, red steps and lawn as anchors. Compare the number and height of trees and the depth of the portico."
   },
   {
@@ -48,7 +48,7 @@
     "width": 1200,
     "height": 900,
     "source": "https://misto.zp.ua/img/town/photoalbum/1/damba.jpg",
-    "credit": "Iryna Bordunova, city album",
+    "credit": "Iryna Bordunova, міський альбом",
     "check": "Compare the road dip, median, paired carriageways and trees at the edges of the valley. This is a similar longitudinal view, with an uncertain historic lens and camera side."
   },
   {
@@ -61,7 +61,7 @@
     "width": 1250,
     "height": 664,
     "source": "https://etoretro.ru/pic94158.htm",
-    "credit": "Historic avenue overpass, via EtoRetro",
+    "credit": "Старий шляхопровід на проспекті, EtoRetro",
     "check": "Look toward the distant spire between the two pairs of pylons. Tram operations and traffic belong to the source era."
   },
   {
@@ -87,7 +87,7 @@
     "width": 1200,
     "height": 800,
     "source": "https://zabor.zp.ua/www/content/interesnoe-zaporozhe-strannaya-sudba-fontana-s-tarelkami",
-    "credit": "ZaBor, February 2020",
+    "credit": "ZaBor, лютий 2020",
     "check": "Compare the curved wall, three fountain dishes and surrounding trees. The identification of this ravine and exact basin position are provisional."
   },
   {
@@ -126,7 +126,7 @@
     "width": 850,
     "height": 980,
     "source": "https://commons.wikimedia.org/wiki/File:Church_of_the_Intercession,_Khortytsia.jpg",
-    "credit": "Church of the Intercession, Wikimedia Commons",
+    "credit": "Покровська церква, Wikimedia Commons",
     "check": "Compare the three stepped towers, height of the central drum, shingled roofs, weathering, doors and log courses."
   },
   {
@@ -198,5 +198,117 @@
     "source": "https://zprz.city/news/view/kinoteatr",
     "credit": "ZPRZ.CITY",
     "check": "Фасад кінотеатру з боку проспекту. Оформлення входу змінювалось."
+  },
+  {
+    "id": "rainbow",
+    "arrival": true,
+    "x": 458,
+    "z": 1687,
+    "yaw": 0.61,
+    "pitch": 0.08,
+    "fov": 51,
+    "width": 1280,
+    "height": 800,
+    "source": "https://www.zaporizhzhia.city/places/kaskad-fontanov-rajduga",
+    "credit": "Туристичний портал Запоріжжя",
+    "check": "Look uphill along the cascade at the arch and staircases."
+  },
+  {
+    "id": "dk",
+    "arrival": true,
+    "x": 371,
+    "z": 14,
+    "yaw": 2.1421338066285234,
+    "pitch": 0.14,
+    "fov": 59,
+    "width": 1280,
+    "height": 800,
+    "source": "https://oldgallery.zabor.zp.ua/data/media/132/dss.jpg",
+    "credit": "ЗаБор",
+    "check": "Compare the entrance steps, glazing and roof lettering."
+  },
+  {
+    "id": "prince",
+    "arrival": true,
+    "x": 577.91,
+    "z": 1861.13,
+    "yaw": 0,
+    "pitch": 0.17,
+    "fov": 50,
+    "width": 1280,
+    "height": 800,
+    "source": "https://zaporizhzhia.city/places/pamyatnik-svyatoslavu-hrabromu",
+    "credit": "Туристичний портал Запоріжжя",
+    "check": "Check the silhouette and pedestal from the pond."
+  },
+  {
+    "id": "steel",
+    "arrival": true,
+    "x": 141.38,
+    "z": -1595.36,
+    "yaw": 0,
+    "pitch": 0.12,
+    "fov": 50,
+    "width": 1280,
+    "height": 800,
+    "source": "https://zaporizhzhia.city/en/places/pamyatnik-stalevaru",
+    "credit": "Туристичний портал Запоріжжя",
+    "check": "Check the raised arm, tool and steps."
+  },
+  {
+    "id": "industry",
+    "arrival": true,
+    "x": -456.96291783844066,
+    "z": -874.227154233204,
+    "yaw": -2.5,
+    "pitch": 0.16,
+    "fov": 50,
+    "width": 1280,
+    "height": 800,
+    "source": "https://zaporizhzhia.city/en/places/stella-zaporozhe-promyshlennoe",
+    "credit": "Туристичний портал Запоріжжя",
+    "check": "Compare the spire and metal panels."
+  },
+  {
+    "id": "plane",
+    "arrival": true,
+    "x": 19.28,
+    "z": 475.73,
+    "yaw": 0,
+    "pitch": 0.19,
+    "fov": 50,
+    "width": 1280,
+    "height": 800,
+    "source": "https://subbota.ua/news/177402/u-zaporizhzhi-osuchasnili-pamyatnik-vo%D1%97nam-aviatoram-foto",
+    "credit": "Субота Плюс",
+    "check": "Check the aircraft angle and inclined support."
+  },
+  {
+    "id": "bucket",
+    "arrival": true,
+    "x": 2198.21,
+    "z": 1389.18,
+    "yaw": 0,
+    "pitch": 0.045,
+    "fov": 50,
+    "width": 1280,
+    "height": 800,
+    "source": "https://ua.igotoworld.com/ru/poi_object/75196_pamyatnik-slava-trudu.htm",
+    "credit": "IGotoWorld",
+    "check": "Check the ladle, molten metal and wheat."
+  },
+  {
+    "id": "cross",
+    "arrival": true,
+    "x": -68.07,
+    "z": -637.51,
+    "yaw": 0,
+    "pitch": 0.17,
+    "fov": 60,
+    "width": 1280,
+    "height": 800,
+    "source": "https://www.ucrdc.org/holodomor-monuments/zaporizh.html",
+    "credit": "UCRDC",
+    "check": "Compare the full cross, stele and mourning figure."
   }
 ]

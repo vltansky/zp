@@ -7,7 +7,9 @@ import avenueViews from './sobornyiViews.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
-import handler from '../../../.wix/site-server/entry.mjs'
+// Only this integration check needs the site's generated Wix handler.
+const entry = new URL('../../vltansky.com/.wix/site-server/entry.mjs', import.meta.url)
+const {default:handler} = await import(entry.href)
 
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:4173')
 assert.ok(['127.0.0.1', 'localhost'].includes(base.hostname))
@@ -18,7 +20,7 @@ await mkdir('dist/site', {recursive:true})
 for (const path of ['/zp','/zp/','/zp-absent']) {
   const res = await handler.fetch(new Request(new URL(path,base)))
   assert.equal(res.status,path==='/zp-absent'?404:200,path)
-  if(res.ok) assert.match(await res.text(),/Запоріжжя · City walk/)
+  if(res.ok) assert.match(await res.text(),/Запоріжжя · Прогулянка містом/)
 }
 const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors = []
@@ -27,7 +29,7 @@ try {
   page.on('pageerror',error=>errors.push(error.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   page.on('requestfailed',r=>errors.push(r.url()))
-  for(const [path,label,id] of [['/zp','start','home'],['/zp/','slash','home'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival'],['/zp/#metalurh','metalurh','metalurh'],['/zp/#city-hall','city-hall','city-hall'],['/zp/#dovzhenko','dovzhenko','dovzhenko'],['/zp/#route-kiosk','route-kiosk','april']]){
+  for(const [path,label,id] of [['/zp','start','home'],['/zp/','slash','home'],['/zp/#rainbow','rainbow','rainbow'],['/zp/#dk','dk','dk'],['/zp/#prince','prince','prince'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival'],['/zp/#metalurh','metalurh','metalurh'],['/zp/#city-hall','city-hall','city-hall'],['/zp/#dovzhenko','dovzhenko','dovzhenko'],['/zp/#route-kiosk','route-kiosk','april']]){
     const url=new URL(path,base)
     // A fragment-only navigation keeps the previous world alive. Test a fresh launch.
     url.search='qa&view='+label
@@ -47,7 +49,7 @@ try {
     if(id==='home'){
       await page.keyboard.press('m')
       await page.locator('#places').waitFor()
-      assert.equal(await page.locator('#list button').count(),15)
+      assert.equal(await page.locator('#list button').count(),23)
       await page.keyboard.press('Escape')
     }
   }

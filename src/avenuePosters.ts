@@ -5,12 +5,13 @@ import type {Artwork} from './avenueLayout.ts'
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented wall in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
-const stock=new Map<Artwork,T.MeshStandardMaterial>()
-function print(kind:Artwork){
+type Print=Artwork|`cafe:${string}`
+const stock=new Map<Print,T.MeshStandardMaterial>()
+function print(kind:Print){
   const existing=stock.get(kind)
   if(existing)return existing
   const c=document.createElement('canvas')
-  c.width=kind==='optics'?1024:512;c.height=kind==='optics'?256:768
+  c.width=kind==='optics'?1024:512;c.height=kind==='optics'?256:kind.startsWith('cafe:')?112:768
   const g=c.getContext('2d')!
   const rect=(x:number,y:number,w:number,h:number,color:string)=>{
     g.fillStyle=color;g.fillRect(x,y,w,h)
@@ -21,7 +22,11 @@ function print(kind:Artwork){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind==='ukrtelecom'){
+  if(kind.startsWith('cafe:')){
+    rect(0,0,512,112,'#263730')
+    rect(0,102,512,7,'#eab668')
+    label(kind.slice(5),256,54,69,'#fff4d8')
+  }else if(kind==='ukrtelecom'){
     // June 2017. Retain the observed colour fields and legible headline.
     // The tree hides part of the price and conditions, so omit that offer.
     rect(0,0,512,768,'#343872')
@@ -82,6 +87,6 @@ function print(kind:Artwork){
   return material
 }
 
-export function poster(batch:Batch,kind:Artwork,x:number,y:number,z:number,angle:number,width:number,height:number){
+export function poster(batch:Batch,kind:Print,x:number,y:number,z:number,angle:number,width:number,height:number){
   batch.stamp(plate,print(kind),x,y,z,width,height,1,new T.Quaternion().setFromAxisAngle(up,-angle),0xffffff)
 }

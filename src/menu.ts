@@ -1,3 +1,5 @@
+import {titleMusic} from './radio.ts'
+
 // Show the artwork while the city decodes. Controls take ownership once the
 // world exists so a slow launch cannot accept input against a partial scene.
 export const menu=document.createElement('dialog')
@@ -13,31 +15,45 @@ menu.innerHTML=`
       </g>
     </svg>
     <div class="cityTitle" lang="uk">Запоріжжя</div>
-    <div class="choices">
-      <button id="playCity" disabled>Loading…</button>
-      <button id="cityMap" disabled>Map</button>
-      <button id="citySettings" disabled>Settings</button>
+    <div class="choices" hidden>
+      <button id="playCity" disabled>Грати</button>
+      <button id="cityMap" disabled>Мапа</button>
+      <button id="citySettings" disabled>Налаштування</button>
     </div>
-  </div>`
+  </div>
+  <button id="theme" hidden>
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M3 9h4l5-4v14l-5-4H3z"/>
+      <path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
+      <path class="silent" d="M16 9l6 6m0-6-6 6"/>
+    </svg>
+  </button>`
 document.body.append(menu)
 menu.oncancel=e=>e.preventDefault()
 if(!location.hash&&!new URLSearchParams(location.search).has('qa'))menu.showModal()
+const choices=menu.querySelector<HTMLElement>('.choices')!
+if(menu.open)choices.before(document.getElementById('loading')!)
+titleMusic(menu)
+
+export function menuReady(){
+  document.getElementById('loading')?.remove()
+  choices.hidden=false
+  if(menu.open)document.getElementById('playCity')!.focus()
+}
 
 export function connectMenu(play:()=>void,map:()=>void,settings:()=>void){
-  const buttons=Array.from(menu.querySelectorAll('button'))
+  const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.choices button'))
   const [start,places,options]=buttons
   for(const button of buttons){
     button.disabled=false
     button.onpointermove=()=>button.focus()
   }
-  start.textContent='Play'
   start.onclick=()=>{
     menu.close()
     play()
   }
   places.onclick=map
   options.onclick=settings
-  if(menu.open)start.focus()
   menu.onkeydown=e=>{
     if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
     e.preventDefault()

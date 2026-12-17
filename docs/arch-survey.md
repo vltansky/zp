@@ -77,7 +77,7 @@ ID относятся к [линиям OpenStreetMap](https://www.openstreetmap.
 |tunnel=yes, footway|Соборный, 230 · 162775560|163951676|avenue230 пешком|
 |tunnel=yes, service|Трегубенко, 8 · 162824576|163951674|trehub8|
 
-Запустить [аудит](../data/arch_audit.py) в окружении из [инструкции](data.md) из apps/zp. Срез OSM France 15.12.2026 02:50:50 UTC, SHA-256 `de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487`. Игровую карту не перегенерировали.
+Запустить [аудит](../data/arch_audit.py) в окружении из [инструкции](data.md) из корня игры. Срез OSM France 15.12.2026 02:50:50 UTC, SHA-256 `de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487`. Игровую карту не перегенерировали.
 
 ```sh
 "$py" data/arch_audit.py "$tmp/region.osm.pbf"

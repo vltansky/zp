@@ -1,3 +1,4 @@
+import {railPattern} from './entryYards.ts'
 import * as T from 'three'
 import {barrierStyle} from './barrierStyle.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -92,6 +93,25 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       batch.rod(ax,y+h-.023,az,bx,end+h-.023,bz,.033,paint)
       if(!lod){
         batch.rod(ax,y+.115,az,bx,end+.115,bz,.022,0x624d3c)
+        const pattern=railPattern(r.id)
+        if(pattern===1){
+          for(let j=0;j<7;j++){
+            const t=(j+.5)/7
+            batch.block(ax+(bx-ax)*t,y+(end-y)*t+h*.54,az+(bz-az)*t,.081,h*(.91+.08*Math.sin(31*j+i)),.038,
+              j===3?0x947557:paint,angle)
+          }
+        }else if(pattern){
+          const count=pattern===2?2:4
+          for(let j=0;j<count;j++){
+            const left=j/count,right=(j+1)/count
+            for(const side of [-1,1]){
+              const high=pattern===2?(side===1?right:left):(left+right)/2
+              const low=side===1?left:right
+              batch.rod(ax+(bx-ax)*low,y+(end-y)*low+.115,az+(bz-az)*low,
+                ax+(bx-ax)*high,y+(end-y)*high+h-.023,az+(bz-az)*high,.026,paint)
+            }
+          }
+        }
         const t=.1+.23*Math.abs(wear)
         batch.rod(ax+(bx-ax)*t,y+(end-y)*t+h-.023,az+(bz-az)*t,
           ax+(bx-ax)*(t+.09),y+(end-y)*(t+.09)+h-.023,az+(bz-az)*(t+.09),.035,0x6f4c36)

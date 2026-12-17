@@ -19,10 +19,14 @@ const w=new World(JSON.parse(gunzipSync(Buffer.from(payload,'base64')).toString(
 const source=readFileSync('docs/public-spaces.md','utf8')
 const [places,outdoor]=source.split('## Кафе')
 const points=[]
+const counters=new Set()
 for(const c of [...w.cells.values()]){
   for(const f of streetFittings(w,c))if(f.kind==='seat')points.push(['seat',[f.x,f.z]])
   for(const f of parkWalks(w,c))points.push([f.kind,[f.x,f.z]])
-  for(const d of c.details)if(d.id.startsWith('return/'))points.push(['rail',d.p[0]])
+  for(const d of c.details){
+    if(d.id.startsWith('return/'))points.push(['rail',d.p[0]])
+    if(d.id.startsWith('terrace/'))counters.add(Number(d.id.slice(8)))
+  }
 }
 for(const m of monuments)points.push(['monument',m.p])
 const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
@@ -48,7 +52,7 @@ for(const b of w.city.buildings){
 }
 const cafes=Array.from(venues,([node,name])=>{
   const count=tables.filter(t=>t.outdoor===node).length
-  return {node,name,count,reason:count?'':matched.has(node)?'Проверить ширину прохода':'Проверить привязку фасада'}
+  return {node,name,count,reason:count?(counters.has(node)?'Киоск по оценке':''):matched.has(node)?'Проверить ширину прохода':'Проверить привязку фасада'}
 })
 assert.ok(cafes.length>1)
 assert.ok(tables.every(t=>venues.has(t.outdoor)))
@@ -59,7 +63,7 @@ console.log('# Проверка окружения\n')
 console.log('В радиусе 100 м от каждой опорной точки учтены кандидаты новых генераторов, включая прежние дворовые скамейки. Счётчики до проверки видимости. Области пересекаются. Ноль требует осмотра.\n')
 console.log('| Место | Позиций | Из них скамейки |\n|---|---:|---:|')
 for(const p of locations.sort((a,b)=>a.features-b.features))console.log('| ['+p.name+']('+p.ref+') | '+p.features+' | '+p.benches+' |')
-console.log('\n## Летние площадки\n\n| Узел | Столы | Что уточнить |\n|---|---:|---|')
+console.log('\n## Летние площадки\n\n| Узел | Столы | Примечание |\n|---|---:|---|')
 for(const c of cafes.sort((a,b)=>a.count-b.count))console.log('| ['+c.name+'](https://www.openstreetmap.org/node/'+c.node+') | '+c.count+' | '+c.reason+' |')
 console.error({counts:Object.fromEntries(counts),locations:locations.length,empty:locations.filter(p=>!p.features).length,
-  cafes:cafes.length,terraces:cafes.filter(c=>c.count).length})
+  cafes:cafes.length,counters:counters.size,terraces:cafes.filter(c=>c.count).length})

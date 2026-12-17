@@ -13,9 +13,9 @@ export const bedrockColor=`
  float mineral=smoothstep(.24,.79,stoneCover+rockSlope*.67+noiseVal.r*.87-.14);
  mineral*=smoothstep(.15,.54,m.r)*(1.-smoothstep(.09,.47,max(m.g,m.b)));
  float lum=dot(rawRock,vec3(.25,.63,.12));
- vec3 fleck=texture(scans,vec3(rp.xy*.62+rp.z*vec2(.32,-.27),5.)).rgb;
+ vec3 rockFleck=texture(scans,vec3(rp.xy*.62+rp.z*vec2(.32,-.27),5.)).rgb;
  float banding=(.39+.69*smoothstep(.033,.23,noiseVal.g+rawRock.g*.78))
-    *(.68+.54*smoothstep(.025,.19,fleck.g));
+    *(.68+.54*smoothstep(.025,.19,rockFleck.g));
  banding*=.61+.39*smoothstep(14.53,15.3,terrainPosition.y);
  vec3 granite=mix(rawRock,vec3(lum),.59)*vec3(1.14,1.04,1.13)*banding;
  surf=mix(surf,granite,mineral);

@@ -1,3 +1,5 @@
+import {tyreBed} from './tyreBed.ts'
+import {tyreSite} from './entryYards.ts'
 import * as T from 'three'
 import {inArea,key,size,random,type Cell,type World} from './geography.ts'
 import type {Batch} from './street.ts'
@@ -58,6 +60,10 @@ export function frontPlants(batch:Batch,c:Cell,w:World,lod:number){
     const bloom=rnd()
     if(kind===1&&bloom<.28){
       const tint=bloom<.087?0xffb73e:bloom<.18?0xad4943:0xf5e6cb
+      if(bloom<.24&&tyreSite(c,x,z,w.wall(x,z,.52)||w.wet(x,z))){
+        tyreBed(batch,x,w.height(x,z),z,axis,tint,!lod)
+        continue
+      }
       annualPatch(batch,x,w.height(x,z),z,axis,.69+.47*rnd(),tint,!lod)
     }
     if(lod)continue

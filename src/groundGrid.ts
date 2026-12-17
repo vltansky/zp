@@ -1,3 +1,4 @@
+import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
 import {playSoil} from './playSoil.ts'
 import {paintGardens} from './frontGardens.ts'
@@ -168,6 +169,16 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     for(const {x,z,angle,start,width,depth} of shopPaving(w,b)){
       g.save();g.translate(x,z);g.rotate(angle);g.fillStyle='#0000da'
       g.fillRect(start,0,width,depth)
+      g.restore()
+    }
+  }
+  // Include adjacent owners so terrace paving crosses the texture gutter.
+  const layout=avenueLayout(w)
+  for(let i=cell.i-1;i<=cell.i+1;i++)for(let j=cell.j-1;j<=cell.j+1;j++){
+    for(const t of layout.get(key(i,j))??[]){
+      if(!t.outdoor)continue
+      g.save();g.translate(...t.p);g.rotate(t.angle)
+      g.fillStyle='#0028c1';g.fillRect(-1.45,-1.1,2.9,2.2)
       g.restore()
     }
   }
