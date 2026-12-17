@@ -64,6 +64,23 @@ function scrolls(){
   return scrollMaterial=new T.MeshStandardMaterial({map,alphaTest:.24,side:T.DoubleSide,metalness:.26,roughness:.75})
 }
 
+// School and hospital grounds: welded steel bars as one cutout per span,
+// 20 bars between the posts. Thin bars skip the shadow pass (street.ts).
+let barMaterial:T.MeshStandardMaterial|undefined
+function bars(){
+  if(barMaterial)return barMaterial
+  const c=document.createElement('canvas')
+  c.width=320;c.height=64
+  const g=c.getContext('2d')!
+  g.fillStyle='#4f5753'
+  for(let i=0;i<20;i++)g.fillRect(i*16+6,0,4,64)
+  const map=new T.CanvasTexture(c)
+  map.colorSpace=T.SRGBColorSpace
+  barMaterial=new T.MeshStandardMaterial({map,alphaTest:.4,side:T.DoubleSide,metalness:.3,roughness:.7})
+  barMaterial.userData.thin=true
+  return barMaterial
+}
+
 export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   if(lod>1)return
   const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
@@ -148,6 +165,11 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     if(lod)continue
     if(r.id==='190/rail'){
       batch.stamp(panel,scrolls(),cx,base+h*.5,cz,span,h,1,q,0xffffff)
+      continue
+    }
+    if(r.fenceType==='metal_bars'){
+      const slope=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(end-y,span))
+      batch.stamp(panel,bars(),cx,base+h*.5,cz,Math.hypot(span,end-y),h-.1,1,q.clone().multiply(slope),0xffffff)
       continue
     }
     if(style.mesh){

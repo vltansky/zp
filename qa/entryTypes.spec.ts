@@ -18,7 +18,7 @@ test('the photographed courtyard of Hvardiiskyi 30 has stairs on the parallel la
 test('only one continuous long lane can qualify by its near edge',()=>{
   const b:Building={id:169,type:'apartments',levels:5,number:'19',p:[[0,0],[0,12],[60,12],[60,0]]}
   const full:Road={id:17,type:'service',w:3.8,p:[[-5,27],[65,27]]}
-  const run=(...roads:Road[])=>new World({...city,roads,buildings:[b],items:[],details:[],areas:[],places:[],trees:undefined}).doors.get(b)
+  const run=(...roads:Road[])=>new World({...city,roads,buildings:[b],campuses:[],items:[],details:[],areas:[],places:[],trees:undefined}).doors.get(b)
   assert.equal(run(full)?.length,3)
   assert.equal(run({...full,p:[[5,27],[30,27]]}),undefined)
   assert.equal(run({...full,p:[[0,28.5],[60,28.5]]}),undefined)

@@ -123,10 +123,16 @@ export function areaType(t){
   if(t.amenity==='parking')return 'parking'
   if(t.highway==='pedestrian'&&t.area==='yes'||t.place==='square')return 'pedestrian'
 }
+// Grounds without a building tag kept as city.campuses (prepare.py CAMPUS).
+export const CAMPUS={amenity:['school','kindergarten','hospital','clinic','university','college','marketplace'],leisure:['stadium','sports_centre'],railway:['station']}
+export function campusType(t){
+  for(const [k,values] of Object.entries(CAMPUS))if(values.includes(t[k]))return t[k]
+}
 export function ingested(row){
   const t=row.tags
   if(row.id[0]==='n'){const k=itemType(t);return k?'item:'+k:undefined}
   if(t.building&&!DROPPED_BUILDINGS.has(t.building))return 'building'
+  if(!t.building&&campusType(t))return 'campus'
   const k=areaType(t)
   if(k)return 'area:'+k
   if(t.amenity==='fountain')return 'item:fountain'
@@ -203,10 +209,10 @@ function sourceIds(){
 }
 
 export async function loadGame(){
-  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood},{isLarge,hipShape},{genericMonuments,excludedMonuments,formOf}]=await Promise.all([
+  const [{World},{shopfronts},{buildingStyle},{estimatedFloors},{monuments},{profiles},{cafeCatalogue,lateFood,unnamedFood},{isLarge,hipShape},{genericMonuments,excludedMonuments,formOf},{institutions}]=await Promise.all([
     import('../src/geography.ts'),import('../src/storefronts.ts'),import('../src/buildingStyle.ts'),
     import('../src/residential.ts'),import('../src/monumentPlan.ts'),import('../src/profiles.ts'),import('../src/cafeCatalogue.ts'),
-    import('../src/massing.ts'),import('../src/genericMonumentPlan.ts')])
+    import('../src/massing.ts'),import('../src/genericMonumentPlan.ts'),import('../src/institutionPlan.ts')])
   const read=name=>JSON.parse(readFileSync(new URL('data/'+name+'.json',root),'utf8'))
   const world=new World(read('city'))
   const city=world.city
@@ -217,12 +223,15 @@ export async function loadGame(){
   const buildings=city.buildings.map(b=>{
     const style=buildingStyle(b),estimate=estimatedFloors(b)
     const fallback=b.levels??estimate??(b.height?Math.round(b.height/3.2):depots.has(b.type)?1:b.type==='apartments'?5:b.type==='school'?3:2)
+    const civic=institutions.get(b)
     // 'massing' = storeys from use and plan depth (massing.ts), a rule rather than evidence.
-    const source=profiles.has(b.id)?'survey':style.mass?'massing':style.levels!==fallback?'survey':b.levels!=null?'osm':estimate!=null?'housing':b.height?'height':'default'
+    // A typical-project storey count (institutionPlan.ts typology) is a rule, not a survey.
+    const typology=!!civic&&!style.mass&&!profiles.has(b.id)&&b.levels==null&&estimate==null&&!b.height
+    const source=profiles.has(b.id)?'survey':style.mass?'massing':typology?'typology':style.levels!==fallback?'survey':b.levels!=null?'osm':estimate!=null?'housing':b.height?'height':'default'
     const signs=[...shopfronts.get(b)?.values()??[]].flat()
     // Mirrors buildBuildings: roofline() hips a narrow rectangle under five storeys unless a parapet or roof tag owns it.
-    const hipped=!b.roof&&!style.flat&&!style.small&&style.levels<5&&!!hipShape(b.p)
-    return {b,area:ringArea(b.p),levels:style.levels,rise:style.rise,source,depot:depots.has(b.type),large:isLarge(b),hipped,signs,c:centre(b.p)}
+    const hipped=!b.roof&&!style.flat&&!civic&&!style.small&&style.levels<5&&!!hipShape(b.p)
+    return {b,area:ringArea(b.p),levels:style.levels,rise:style.rise,source,depot:depots.has(b.type),large:isLarge(b),hipped,signs,c:centre(b.p),civic}
   })
   const byId=new Map(buildings.map(r=>[r.b.id,r]))
   const grid=new Grid(64)
@@ -270,7 +279,8 @@ function areaAt(game,x,z,types){
 export function buildingStatus(game,h){
   if(game.custom.has(h.b.id))return 'custom'
   if(isFlattened(h))return 'flattened'
-  if(h.b.type==='school')return 'typed'
+  // The public-building archetype (institution.ts) or the school wall rules.
+  if(h.civic||h.b.type==='school')return 'typed'
   return 'generic'
 }
 // The Gymnasium №50 pattern: a large non-utility footprint whose storeys
@@ -312,7 +322,8 @@ export function classify(game,row){
     const h=game.byId.get(id)
     if(!h)return set('missing','building way not in city.json (clipped or re-mapped)')
     if(c.kind==='sign'&&!game.custom.has(id))return h.signs.length?set('typed','signed building',h):set('missing','building drawn, tenant unsigned',h)
-    return set(buildingStatus(game,h),row.tags.amenity&&row.tags.building!==row.tags.amenity?'amenity='+row.tags.amenity+' dropped from building':'',h)
+    const lost=row.tags.amenity&&row.tags.building!==row.tags.amenity&&h.b.amenity!==row.tags.amenity
+    return set(buildingStatus(game,h),lost?'amenity='+row.tags.amenity+' dropped from building':h.civic?h.civic.kind+' archetype':'',h)
   }
   // A site polygon (campus, hospital grounds) without a building tag: judge its main building.
   if(row.ring&&(c.kind==='building'||c.kind==='sign')){
@@ -321,7 +332,7 @@ export function classify(game,row){
     if(!within.length)return set('missing','site polygon dropped, no building inside')
     const main=within.find(h=>game.custom.has(h.b.id))??within.sort((a,b)=>b.area-a.area)[0]
     if(c.kind==='sign')return main.signs.length?set('typed','signed site',main):set('missing','site dropped, tenant unsigned',main)
-    return set(buildingStatus(game,main),'site polygon dropped at ingest; main block judged',main)
+    return set(buildingStatus(game,main),kept==='campus'?'campus kept; main block judged':'site polygon dropped at ingest; main block judged',main)
   }
   if(c.kind==='sign'){
     const h=host(game,row.x,row.z,9)
@@ -409,6 +420,10 @@ export function audit(game,snapshot,{top=15}={}){
     droppedSitePolygons:dropped.filter(r=>r.id[0]!=='n').length,
     // data/prepare.py keeps amenity and tourism on building outlines.
     amenityOnBuilding:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
+    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building'&&game.byId.get(Number(r.id.slice(1)))?.b.amenity!==r.tags.amenity).length,
+    campusesKept:game.city.campuses?.length??0,
+    amenityBuildings:game.city.buildings.filter(b=>b.amenity).length,
+    archetypes:game.buildings.filter(h=>h.civic).length,
     monumentItems:game.city.items.filter(i=>i.type==='monument').length,
     monumentsDrawn:game.monuments.length+game.generic.size,
     signsDrawn:game.buildings.reduce((s,h)=>s+h.signs.length,0),
@@ -417,7 +432,7 @@ export function audit(game,snapshot,{top=15}={}){
   // Buildings: floor evidence and the flattened footprints.
   const big=game.buildings.filter(h=>h.area>=350&&!h.depot)
   const floors={buildings:game.buildings.length,large:big.length,
-    ...Object.fromEntries(['survey','osm','housing','height','massing','default'].map(s=>[s,game.buildings.filter(h=>h.source===s).length])),
+    ...Object.fromEntries(['survey','osm','housing','height','massing','typology','default'].map(s=>[s,game.buildings.filter(h=>h.source===s).length])),
     // Large public, commercial and unknown-use footprints still under a hipped residential roof.
     hippedLarge:game.buildings.filter(h=>h.large&&h.hipped).length,
     flatLarge:game.buildings.filter(h=>h.large&&!h.hipped&&!h.b.roof).length,
@@ -503,9 +518,10 @@ function print(report,{source,diff}){
   L.push('',`Places: ${report.places} after merging ${report.duplicates} campus/building/node duplicates.`)
   L.push(`Pipeline: ${p.droppedAtIngest}/${p.snapshot} notable OSM features dropped by data/prepare.py `+
     `(${p.droppedUnnamedTenants} unnamed tenants, ${p.droppedNamedNonShop} named nodes of unkept amenities, ${p.droppedSitePolygons} site polygons); `+
-    `${p.amenityOnBuilding} buildings keep their amenity tag; monuments drawn ${p.monumentsDrawn}/${p.monumentItems} items; `+
+    `${p.amenityOnBuilding} buildings keep their amenity tag (${p.amenityOnBuildingLost} lose it); ${p.campusesKept} campus polygons and ${p.amenityBuildings} amenity-tagged buildings kept; `+
+    `${p.archetypes} buildings drawn with the public-building archetype; monuments drawn ${p.monumentsDrawn}/${p.monumentItems} items; `+
     `signs drawn ${p.signsDrawn} from ${p.namedShopItems} named shop items.`)
-  L.push(`Floors: ${f.buildings} buildings — survey ${f.survey}, OSM levels ${f.osm}, housing register ${f.housing}, height ${f.height}, use/depth rule ${f.massing}, default ${f.default}. `+
+  L.push(`Floors: ${f.buildings} buildings — survey ${f.survey}, OSM levels ${f.osm}, housing register ${f.housing}, height ${f.height}, use/depth rule ${f.massing}, typology ${f.typology}, default ${f.default}. `+
     `Large (≥350 m², non-utility) ${f.large}; flattened ${f.flattened} (default 2 storeys ${f.flattenedDefault}, tagged 1 level ${f.flattenedOneLevel}); `+
     `large non-residential under a hipped roof ${f.hippedLarge}.`)
   L.push('','1. Summary by category (custom = bespoke model, typed = archetype/sign/ground layer, generic = plain box, flattened = 1–2 storey default or a low use rule, later = missing but probably post-2016)')

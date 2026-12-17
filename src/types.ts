@@ -2,7 +2,7 @@ import type {Lot} from './parking.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {MapDetail} from './mapDetail.ts'
 export type Point = [number,number] // x east, z south, metres
-export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;amenity?:string;tourism?:string;entrances?:Point[]}
+export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;entrances?:Point[];amenity?:string;tourism?:string;startDate?:string;roofLevels?:number}
 export interface Road {
   footway?:'sidewalk'|'crossing'
   sidewalk?:'left'|'right'|'both'|'no'
@@ -13,7 +13,9 @@ export interface Area {id?:number;use?:'platform'|'footway'|'forecourt';surface?
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
 export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean}
 export interface Item {type:string;seat?:Seat;retail?:string;stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
+// Grounds mapped without a building tag (OSM way or relation, e.g. 'w154388619').
+export interface Campus {id:string;type:string;p:Point[];name?:string}
 export interface Place {id:string;name:string;current:string;p:Point;target:Point;way?:number;note:string}
 interface Terrain {x:number;z:number;step:number;nx:number;nz:number;h:number[]}
-export interface City {river?:import('./riverGrade.ts').RiverGrade;shore?:import('./quayPlan.ts').Shore;signals?:import('./signalPlan.ts').SignalNode[];trees?:Survey;details?:MapDetail[];buildings:Building[];roads:Road[];areas:Area[];items:Item[];places:Place[];terrain:Terrain;bounds:[number,number,number,number]}
+export interface City {river?:import('./riverGrade.ts').RiverGrade;shore?:import('./quayPlan.ts').Shore;signals?:import('./signalPlan.ts').SignalNode[];trees?:Survey;details?:MapDetail[];buildings:Building[];campuses?:Campus[];roads:Road[];areas:Area[];items:Item[];places:Place[];terrain:Terrain;bounds:[number,number,number,number]}
 export type Elevation = (x:number,z:number)=>number

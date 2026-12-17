@@ -40,9 +40,11 @@ import {indexShops} from './storefronts.ts'
 import {eraItems} from './eraShops.ts'
 import {cafeItems} from './cafes.ts'
 import {entrances} from './entrances.ts'
+import {planCampuses,bespoke,type CampusPlan} from './institutionPlan.ts'
+import {profiles} from './profiles.ts'
 import type {Area,Building,City,Item,Point,Road} from './types.ts'
-export const size=128
-export const key=(i:number,j:number)=>i*65536+j
+import {size,key} from './grid.ts'
+export {size,key}
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 export const distance=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1])
 export function random(seed:number) {
@@ -94,6 +96,7 @@ export class World {
   walkPlans:DoorPlan
   readonly steel?:CourtArch
   approaches:ReturnType<typeof entrances>
+  campus:CampusPlan
   constructor(city:City) {
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}
@@ -105,6 +108,10 @@ export class World {
     const buildings=resolvedOutlines(city.buildings)
     city={...city,buildings,roads:courtRoads(city),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
+    // Storeys of public buildings come from their purpose. Plan before the
+    // first buildingStyle reader (entrances, doors, mesh and the audit).
+    const ways=new Set(city.places.map(p=>p.way))
+    this.campus=planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     const banks=bridgeApproaches(city.roads,this.originalHeight)
     const surface=city.river?riverGrade(city.river,banks):banks
@@ -146,6 +153,7 @@ export class World {
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
+    for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(const a of city.areas){
       const water=a.type==='water'?shoreline(a):undefined
       visit(a.p,c=>{

@@ -12,6 +12,7 @@ import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {mallCourt,cinemaCourt,libraryCourt,museumCourt} from './civicPlan.ts'
 import {yardSurfaces} from './gymnasiumPlan.ts'
+import {campusPaving,onCampusPaving} from './institutionPlan.ts'
 import {drivePaving,walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder,kerbGap} from './stopPlan.ts'
 import {studentHalls,walkEnd} from './entrances.ts'
@@ -53,7 +54,7 @@ export function paved(px:number,pz:number){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true
   }
-  return yardSurfaces.some(p=>inside(px,pz,p))||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
+  return yardSurfaces.some(p=>inside(px,pz,p))||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
     onMemorialCourt(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
     px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
@@ -117,6 +118,13 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(x<=-650&&x+size>=-790&&z<=-610&&z+size>=-760){
     g.beginPath()
     for(const p of yardSurfaces)pointPath(g,p,true)
+    g.fillStyle='#00d01b';g.fill('nonzero')
+  }
+  // School and hospital grounds: asphalt walk from the gate and the forecourt.
+  const campus=campusPaving(w.campus,x,z,x+size,z+size)
+  if(campus.length){
+    g.beginPath()
+    for(const p of campus)pointPath(g,p,true)
     g.fillStyle='#00d01b';g.fill('nonzero')
   }
   // The pedestrian polygon stops short of both stairways. Bridge that

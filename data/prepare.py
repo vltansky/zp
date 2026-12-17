@@ -262,6 +262,32 @@ def area_type(t):
         return "pedestrian"
 
 
+# Grounds mapped without a building tag: school and hospital campuses, markets,
+# stadiums and station sites. The archetype renderer fences and paves them.
+CAMPUS = (
+    ("amenity", ("school", "kindergarten", "hospital", "clinic", "university", "college", "marketplace")),
+    ("leisure", ("stadium", "sports_centre")),
+    ("railway", ("station",)),
+)
+# Purpose tags copied onto buildings. --purpose refreshes only these and campuses.
+PURPOSE = ("amenity", "tourism", "startDate", "roofLevels")
+
+
+def campus_type(t):
+    for key, values in CAMPUS:
+        if t.get(key) in values:
+            return t[key]
+
+
+def purpose_tags(t):
+    return optional(
+        amenity=t.get("amenity"),
+        tourism=t.get("tourism"),
+        startDate=t.get("start_date"),
+        roofLevels=numeric(t.get("roof:levels")),
+    )
+
+
 def points(ring):
     return [[round(x, 2), round(z, 2)] for x, z in ring.coords[:-1]]
 
@@ -374,7 +400,7 @@ def add_road(roads, o, t, kind, coords):
 
 
 def process(path):
-    roads, items, buildings, areas = [], [], [], []
+    roads, items, buildings, areas, campuses = [], [], [], [], []
     doors, outer, inners, banks, islands = set(), set(), set(), [], []
     for r in osm.FileProcessor(path, osm.osm.RELATION):
         # 21217234 replaced the reservoir in August 2026; a December 2026 revert restored 49303.
@@ -467,7 +493,8 @@ def process(path):
             if not b and t.get("building:part") == "yes":
                 b = DETACHED_PARTS.get(oid)
             k = area_type(t)
-            if not b and not k and t.get("amenity") != "fountain":
+            site = None if b else campus_type(t)
+            if not b and not k and not site and t.get("amenity") != "fountain":
                 continue
             for ring in o.outer_rings():
                 if len(ring) < 4 or not ring[0].location.valid():
@@ -487,12 +514,16 @@ def process(path):
                             material=t.get("building:material"),
                             colour=t.get("building:colour"),
                             shop=t.get("shop"),
-                            amenity=t.get("amenity"),
-                            tourism=t.get("tourism"),
                             entrances=[xy(n) for n in ring if n.ref in doors],
+                            **purpose_tags(t),
                         )
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
-                elif k:
+                    continue
+                if site:
+                    ref = ("w" if o.from_way() else "r") + str(oid)
+                    for g in clipped(poly, 0.25):
+                        campuses.append(dict(id=ref, type=site, p=points(g.exterior), **optional(name=t.get("name"))))
+                if k:
                     area(poly, k, oid)
                 elif t.get("amenity") == "fountain" and REGION.contains(poly.centroid):
                     items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]]))
@@ -523,10 +554,37 @@ def process(path):
                 a, b = line.interpolate(max(0, d - 1)), line.interpolate(d + 1)
                 item["angle"] = round(float(np.arctan2(b.y - a.y, b.x - a.x)), 4)
     print(Counter(i["type"] for i in items), Counter(a["type"] for a in areas))
-    return dict(roads=roads, items=items, buildings=buildings, areas=areas, places=PLACES, bounds=BOUNDS)
+    print(Counter(c["type"] for c in campuses))
+    return dict(roads=roads, items=items, buildings=buildings, areas=areas, campuses=campuses, places=PLACES, bounds=BOUNDS)
 
 
-if __name__ == "__main__":
+def refresh_purpose(city, fresh):
+    """Copy purpose tags and campus grounds from a fresh extract onto the
+    committed snapshot. Geometry, ids and every other key stay unchanged."""
+    found = {}
+    for b in fresh["buildings"]:
+        found.setdefault(b["id"], {k: b[k] for k in PURPOSE if k in b})
+    for b in city["buildings"]:
+        for k in PURPOSE:
+            b.pop(k, None)
+        b.update(found.get(b["id"], {}))
+    city["campuses"] = fresh["campuses"]
+    return city
+
+
+def write(city, out):
+    out.write_text(json.dumps(city, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+
+
+if __name__ == "__main__" and sys.argv[1] == "--purpose":
+    # python prepare.py --purpose region.osm.pbf [city.json]
+    # Refresh amenity/tourism/start_date/roof:levels and campus grounds in place.
+    out = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(__file__).with_name("city.json")
+    city = refresh_purpose(json.loads(out.read_text(encoding="utf-8")), process(sys.argv[2]))
+    print(sum(any(k in b for k in PURPOSE) for b in city["buildings"]), "buildings with purpose tags,",
+          len(city["campuses"]), "campus polygons")
+    write(city, out)
+elif __name__ == "__main__":
     city = process(sys.argv[1])
     city["terrain"] = terrain(sys.argv[2])
     solids = [sh.Polygon(b["p"]) for b in city["buildings"]]
@@ -542,5 +600,4 @@ if __name__ == "__main__":
         for b in city["buildings"]:
             if b["id"] == p.get("way"):
                 print(p["name"], b["id"], b["type"], b.get("levels"))
-    out = Path(__file__).with_name("city.json")
-    out.write_text(json.dumps(city, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    write(city, Path(__file__).with_name("city.json"))

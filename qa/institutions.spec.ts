@@ -1,0 +1,161 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import type {Face} from '../src/masonry.ts'
+import {World} from '../src/geography.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {paved} from '../src/groundGrid.ts'
+import {gymnasiumId} from '../src/gymnasiumPlan.ts'
+import {institutionFront} from '../src/institution.ts'
+import {fascia,institutionKind,institutions,periodName,plaque,typology,walkRing,type Institution} from '../src/institutionPlan.ts'
+import {REGISTRIES} from './gapAudit.mjs'
+import type {Building,City,Point} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const world=new World(city)
+const byId=new Map(world.city.buildings.map(b=>[b.id,b]))
+const claimed=world.city.buildings.filter(b=>institutions.has(b))
+const inside=(x:number,z:number,p:Point[])=>{
+  let yes=false
+  for(let i=0,j=p.length-1;i<p.length;j=i++){const [a,b]=p[i],[u,v]=p[j];if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))yes=!yes}
+  return yes
+}
+const segment=([x,z]:Point,a:Point,b:Point)=>{
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
+  return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+}
+const onRing=(p:Point,ring:Point[])=>ring.some((a,k)=>segment(p,a,ring[(k+1)%ring.length])<.02)
+
+test('city.json keeps campus grounds and building purpose tags', () => {
+  const campuses=city.campuses!
+  assert.ok(campuses.length>=95,String(campuses.length))
+  for(const c of campuses){
+    assert.match(c.id,/^[wr]\d+$/)
+    assert.ok(c.p.length>=3)
+  }
+  const gym=campuses.find(c=>c.id==='w154388619')!
+  assert.equal(gym.type,'school')
+  assert.equal(gym.name,'Гімназія №50')
+  const types=new Set(campuses.map(c=>c.type))
+  for(const t of ['school','kindergarten','hospital','university','stadium'])assert.ok(types.has(t),t)
+  assert.ok(city.buildings.filter(b=>b.amenity).length>=190)
+  assert.equal(city.buildings.find(b=>b.id===164372310)?.type,'kindergarten')
+  assert.ok(city.buildings.some(b=>b.amenity==='clinic')&&city.buildings.some(b=>b.tourism))
+})
+
+test('purpose comes from the amenity, then the building type, then the campus', () => {
+  const b=(t:Partial<Building>):Building=>({id:1,p:[],type:'yes',...t})
+  const school={id:'w1',type:'school',p:[]}
+  assert.equal(institutionKind(b({amenity:'clinic'}),school),'clinic')
+  assert.equal(institutionKind(b({type:'kindergarten'})),'kindergarten')
+  assert.equal(institutionKind(b({}),school),'school')
+  assert.equal(institutionKind(b({amenity:'theatre'})),'culture')
+  assert.equal(institutionKind(b({type:'apartments'}),school),undefined,'housing inside a campus stays housing')
+  assert.equal(institutionKind(b({type:'garage'}),{id:'w2',type:'hospital',p:[]}),undefined)
+  assert.equal(institutionKind(b({}),{id:'w3',type:'stadium',p:[]}),undefined)
+})
+
+test('plaques use 2015–2016 wording and the real OSM name', () => {
+  assert.equal(periodName('ЗДО №186 "Іскра"'),'ДНЗ №186 "Іскра"')
+  assert.equal(periodName('Заклад дошкільної освіти №253 «Малятко»'),'дошкільний навчальний заклад №253 «Малятко»')
+  const kindergarten:Institution={kind:'kindergarten',main:true,name:'Дитячий садок №118 "Чайка"',number:118}
+  assert.deepEqual(plaque(kindergarten),['ЗАПОРІЗЬКА МІСЬКА РАДА','ДИТЯЧИЙ САДОК №118','"ЧАЙКА"','М. ЗАПОРІЖЖЯ'])
+  assert.equal(fascia(kindergarten),'ДИТЯЧИЙ САДОК №118')
+  const unnamed=plaque({kind:'school',main:true,number:94})
+  assert.deepEqual(unnamed,['ЗАПОРІЗЬКА МІСЬКА РАДА','ЗАГАЛЬНООСВІТНЯ ШКОЛА №94','М. ЗАПОРІЖЖЯ'])
+  assert.equal(plaque({kind:'hospital',main:true,name:'Обласна інфекційна лікарня'})[0],'ЗАПОРІЗЬКА ОБЛАСНА РАДА')
+  assert.equal(plaque({kind:'hospital',main:true,name:'Uniclinic'})[0],'UNICLINIC','private clinics carry no council line')
+  // The fascia follows the real name: an evening school on kindergarten grounds stays a school.
+  assert.equal(fascia({kind:'kindergarten',main:true,name:'Вечірня школа №12'}),'ВЕЧІРНЯ ШКОЛА №12')
+  assert.equal(fascia({kind:'culture',main:true,name:'Запорізький академічний театр молоді'}),'ТЕАТР')
+  assert.equal(fascia({kind:'hospital',main:true,name:'Запорізька міська клінічна лікарня № 10'}),'ЛІКАРНЯ №10')
+  for(const b of claimed)for(const line of plaque(institutions.get(b)!))assert.ok(line.length<=36,line)
+})
+
+test('the archetype never claims a bespoke landmark', () => {
+  const literals=new Set<number>()
+  for(const f of readdirSync(new URL('../src/',import.meta.url)))
+    if(f.endsWith('.ts')&&!REGISTRIES.has(f)&&f!=='institutionPlan.ts')
+      for(const m of readFileSync(new URL('../src/'+f,import.meta.url),'utf8').matchAll(/\b\d{6,11}\b/g))literals.add(Number(m[0]))
+  const ways=new Set(world.city.places.map(p=>p.way))
+  const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
+  assert.deepEqual(clash,[])
+  assert.ok(!institutions.has(byId.get(gymnasiumId)!))
+  assert.ok(claimed.length>=250,String(claimed.length))
+  assert.ok(claimed.filter(b=>institutions.get(b)!.front).length>=150)
+  // Gymnasium №50 keeps its own fence; no generic run on its campus.
+  assert.ok(!world.campus.fences.some(f=>f.id.startsWith('campus/w154388619/')))
+})
+
+test('typical storeys apply only without OSM levels or a use/depth rule', () => {
+  // A large kindergarten takes its storeys from use and plan depth (massing.ts).
+  const kindergarten=byId.get(164372310)!
+  assert.equal(kindergarten.levels,undefined)
+  const style=buildingStyle(kindergarten)
+  assert.deepEqual([style.levels,style.rise],[style.mass!.levels,style.mass!.rise])
+  // A small public building has no such rule and takes its typical project.
+  const small=claimed.filter(b=>b.levels==null&&!b.height&&!buildingStyle(b).mass&&!buildingStyle(b).estimated)
+  assert.ok(small.length>10)
+  for(const b of small)assert.deepEqual([buildingStyle(b).levels,buildingStyle(b).rise],typology[institutions.get(b)!.kind],String(b.id))
+  const tagged=claimed.find(b=>b.levels&&!b.height)!
+  assert.equal(buildingStyle(tagged).levels,tagged.levels)
+})
+
+test('campus fences follow the boundary, avoid walls and roads, and leave a gate', () => {
+  const {fences,walks}=world.campus
+  assert.ok(fences.length>300)
+  assert.equal(new Set(fences.map(f=>f.id)).size,fences.length)
+  const rings=new Map(city.campuses!.map(c=>[c.id,c.p]))
+  const drives=world.city.roads.filter(r=>!['footway','pedestrian','path','cycleway','steps','track','bridleway','tram','rail'].includes(r.type))
+  for(const f of fences){
+    const ring=rings.get(f.id.split('/')[1])!
+    assert.equal(f.p.length,2)
+    for(const p of f.p)assert.ok(onRing(p,ring),f.id)
+    if(f.kind!=='fence')continue
+    assert.equal(f.fenceType,'metal_bars')
+    const mid:Point=[(f.p[0][0]+f.p[1][0])/2,(f.p[0][1]+f.p[1][1])/2]
+    for(const b of world.near(...mid).walls)assert.ok(!inside(mid[0],mid[1],b.p),f.id+' inside '+b.id)
+    for(const r of drives)for(let k=1;k<r.p.length;k++)
+      if(segment(mid,r.p[k-1],r.p[k])<r.w/2+.5)assert.fail(f.id+' on road '+r.id)
+  }
+  assert.ok(walks.length>=50)
+  for(const w of walks){
+    // The gate end sits on a boundary with no fence across the walk.
+    assert.ok(!fences.some(f=>f.kind==='fence'&&segment(w.b,f.p[0],f.p[1])<1.5))
+    const mid:Point=[(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2]
+    assert.ok(paved(...mid),'walk paved at '+mid)
+    assert.equal(walkRing(w).length,4)
+  }
+})
+
+// Records Face calls as triangles per shared batch, plus text and windows.
+function recorder(a:Point,b:Point){
+  const tris=new Map<string,number>(),texts:{str:string;x:number;y:number;d:number}[]=[]
+  const add=(batch:string,n:number)=>tris.set(batch,(tris.get(batch)??0)+n)
+  const length=Math.hypot(b[0]-a[0],b[1]-a[1])
+  const face={x:a[0],z:a[1],u:(b[0]-a[0])/length,v:(b[1]-a[1])/length,length,batches:{stucco:'stucco',plain:'plain'},
+    panel:(...args:unknown[])=>add(String(args[6]??'plain'),2),box:()=>add('plain',10),poly:()=>add('plain',2),
+    pane:()=>add('glass',2),roomWindow:()=>add('glass',2),
+    text:(str:string,x:number,y:number,_h:number,d:number)=>{add('sign',2*str.replace(/ /g,'').length);texts.push({str,x,y,d})}
+  } as unknown as Face
+  return {face,tris,texts,total:()=>[...tris.values()].reduce((s,n)=>s+n,0)}
+}
+
+test('the entrance risalit carries the plaque and fascia within a small budget', () => {
+  const b=byId.get(164372310)!,i=institutions.get(b)!,f=i.front!
+  assert.equal(i.kind,'kindergarten')
+  assert.ok(i.main)
+  const budget=[2600,900,500]
+  for(const lod of [0,1,2] as const){
+    const r=recorder(f.a,f.b),y=60
+    const span=institutionFront(r.face,i,y,3.4,2,y+2*3.4+.66,y-1.2,()=>y-.2,lod)
+    assert.equal(span.x,f.at)
+    assert.ok(span.half>=f.width/2)
+    assert.ok(r.total()<budget[lod],`lod ${lod}: ${r.total()}`)
+    assert.ok([...r.tris.keys()].every(k=>['stucco','plain','glass','sign'].includes(k)))
+    if(lod===2){assert.equal(r.texts.length,0);continue}
+    assert.ok(r.texts.some(t=>t.str==='ДИТЯЧИЙ САДОК №118'))
+    for(const t of r.texts)assert.ok(t.d>f.out,'text stands proud of the risalit')
+    assert.equal(r.texts.filter(t=>t.str.includes('ЗАПОРІЗЬКА')).length,lod===0?1:0)
+  }
+})

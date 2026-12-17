@@ -8,6 +8,7 @@ import {precast} from './bond.ts'
 import {estimatedFloors} from './residential.ts'
 import {depots,massing,parapet} from './massing.ts'
 import {gymnasiumId,levels as gymnasiumLevels,rise as gymnasiumRise,palette as gymnasiumPalette} from './gymnasiumPlan.ts'
+import {institutions,typology} from './institutionPlan.ts'
 import type {Building} from './types.ts'
 
 export function hash(seed: number) {
@@ -53,12 +54,15 @@ export function buildingStyle(building:Building){
     (building.levels??1)===1&&!building.height
   const estimated=profile||market?undefined:estimatedFloors(building)
   const seen=photographed.get(id)
+  // Public buildings without a storey count, use or plan-depth rule take
+  // their typical project (institutionPlan.ts).
+  const civic=institutions.get(building),typical=civic&&typology[civic.kind]
   // Preserve hand-fitted volumes before inferring storeys from plan depth.
   const mass=profile||seen||market||centres.has(id)?undefined:massing(building)
-  const levels=profile?.[0]??seen?.[0]??mass?.levels??building.levels??(market?1:estimated)??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+  const levels=profile?.[0]??seen?.[0]??mass?.levels??building.levels??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:type==='apartments'?5:type==='school'?3:2)
   const steel=id===steelId
   const centre=centres.get(id)
-  const rise=centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
+  const rise=centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):typical?typical[1]:levels<4?3.44:3.05)
   const tiled=!profile&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
   const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id))

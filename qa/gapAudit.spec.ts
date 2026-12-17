@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {audit,category,ingested,isFlattened,itemType,later,loadGame,normalize,overpassQuery,TENANTS,UNNAMED_TENANTS,ZONES,REGISTRIES} from './gapAudit.mjs'
+import {audit,campusType,category,CAMPUS,ingested,isFlattened,itemType,later,loadGame,normalize,overpassQuery,TENANTS,UNNAMED_TENANTS,ZONES,REGISTRIES} from './gapAudit.mjs'
 
 const prepare=readFileSync(new URL('../data/prepare.py',import.meta.url),'utf8')
 const snapshot=JSON.parse(readFileSync(new URL('./gapAuditOsm.json',import.meta.url),'utf8')).features
@@ -27,7 +27,15 @@ test('ingest mirror follows data/prepare.py', () => {
   const dropped=tuple(/b not in \(([^)]*)\)/.exec(prepare)![1])
   for(const building of dropped)assert.equal(ingested({id:'w1',tags:{building}}),undefined,building)
   assert.equal(ingested({id:'w1',tags:{building:'yes',amenity:'school'}}),'building')
-  assert.equal(ingested({id:'w1',tags:{amenity:'school',name:'Гімназія №50'}}),undefined)
+  assert.equal(ingested({id:'w1',tags:{amenity:'school',name:'Гімназія №50'}}),'campus')
+  assert.equal(ingested({id:'w1',tags:{amenity:'fuel'}}),undefined)
+  // The campus kinds match prepare.py CAMPUS key by key.
+  const block=/CAMPUS = \(([\s\S]*?)\n\)/.exec(prepare)![1]
+  const kinds=Object.fromEntries([...block.matchAll(/\("(\w+)", \(([^)]*)\)\)/g)].map(m=>[m[1],tuple(m[2])]))
+  assert.deepEqual(kinds,CAMPUS)
+  assert.equal(campusType({leisure:'stadium'}),'stadium')
+  // Buildings keep their purpose tags (prepare.py purpose_tags).
+  for(const tag of ['amenity','tourism','start_date','roof:levels'])assert.match(prepare,new RegExp(`t\\.get\\("${tag}"\\)`),tag)
   assert.equal(ingested({id:'w1',tags:{leisure:'playground'}}),'area:pitch')
   assert.equal(ingested({id:'n1',tags:{historic:'memorial'}}),'item:monument')
 })
@@ -82,7 +90,12 @@ test('audit of the bundled snapshot is consistent', async () => {
   const gym=report.features.find(r=>r.id==='w154388619')!
   assert.equal(gym.status,'custom','campus resolves to the modelled classroom block')
   assert.equal(gym.building,901653413)
-  assert.equal(gym.ingest,'dropped','prepare.py still drops amenity=school campuses')
+  assert.equal(gym.ingest,'campus','prepare.py keeps amenity=school campuses')
+  assert.equal(report.pipeline.amenityOnBuildingLost,0,'buildings keep amenity')
+  assert.ok(report.pipeline.campusesKept>=95&&report.pipeline.archetypes>=200)
+  // Typology storeys are a rule, never a survey; they do not count as flattened.
+  const kindergartens=report.categories.find(c=>c.cat==='kindergarten')!
+  assert.ok(kindergartens.typed>kindergartens.flattened)
   for(const row of [...report.groups,...report.categories])
     assert.equal(row.custom+row.typed+row.generic+row.flattened+row.missing,row.total,row.cat??row.group)
   assert.equal(report.groups.reduce((s,g)=>s+g.total,0),report.places)

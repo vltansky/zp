@@ -1,5 +1,5 @@
 import rows from '../data/vergeCrowns.json' with {type:'json'}
-import {key,size} from './geography.ts'
+import {key,size} from './grid.ts'
 
 type Crown=[x:number,z:number,height:number,diameter:number,source:0|1|2|3]
 // The same page owns the crown, stem and root across all detail levels.

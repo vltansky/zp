@@ -1,0 +1,297 @@
+import {gymnasiumId} from './gymnasiumPlan.ts'
+import type {MapDetail} from './mapDetail.ts'
+import {decodeCrowns} from './treeSurvey.ts'
+import {vergeCrowns} from './vergeCrowns.ts'
+import type {Building,Campus,City,Point,Road} from './types.ts'
+
+// Public buildings of 1930–1980s typical projects: schools, kindergartens,
+// hospitals, polyclinics, institutes, palaces of culture and libraries. The
+// purpose comes from the building's own amenity or type (OSM), or from the
+// campus polygon around it. Bespoke landmarks (Gymnasium №50 and others)
+// keep their own renderer and never receive this archetype.
+export type Kind='school'|'kindergarten'|'hospital'|'clinic'|'university'|'college'|'culture'|'library'|'civic'
+interface Front {a:Point;b:Point;at:number;width:number;out:number;door:Point;normal:Point}
+export interface Institution {kind:Kind;main:boolean;name?:string;number?:number;campus?:Campus;front?:Front}
+export interface Walk {a:Point;b:Point;width:number}
+export interface CampusPlan {fences:MapDetail[];walks:Walk[];courts:Point[][]}
+
+const byAmenity:Record<string,Kind>={school:'school',kindergarten:'kindergarten',hospital:'hospital',clinic:'clinic',
+  university:'university',college:'college',library:'library',theatre:'culture',cinema:'culture',community_centre:'culture',
+  arts_centre:'culture',townhall:'civic',courthouse:'civic',public_building:'civic'}
+const byType:Record<string,Kind>={school:'school',kindergarten:'kindergarten',hospital:'hospital',university:'university',college:'college',civic:'civic',public:'civic'}
+// Campus grounds lend their purpose only to plain or matching volumes, never to housing or sheds.
+const plain=new Set(['yes','school','kindergarten','hospital','university','college','civic','public'])
+// Grounds that get a perimeter fence. Markets and stations stay open.
+const fenced=new Set(['school','kindergarten','hospital','clinic','university','college','stadium'])
+
+// Storeys and floor height of the typical project for each kind, applied only
+// when OSM, a survey and the housing register give no storey count.
+export const typology:Record<Kind,[levels:number,rise:number]>={school:[3,3.6],kindergarten:[2,3.4],hospital:[4,3.5],
+  clinic:[3,3.4],university:[4,3.8],college:[3,3.6],culture:[2,5],library:[2,4],civic:[3,3.5]}
+// Entrance risalit width along the facade, metres.
+const porch:Record<Kind,number>={school:9,kindergarten:5.6,hospital:8,clinic:7,university:12,college:9,culture:14,library:8,civic:10}
+
+// Civic footprints with their own renderer, profile or facade survey (the
+// gymnasium, palaces, the electrotechnical college and others). qa/campus
+// tests fail if a building claimed here is named anywhere else in src.
+export const bespoke=new Set([901653413,47497166,52501583,52501586,60905932,112599984,113560155,115537719,118587605,
+  162775557,162775560,162775568,162825890,164367166,2852676,5390583,5674898,5674899,475839945])
+
+// Filled by planCampuses; buildingStyle, the facade and the audit read it.
+export const institutions=new WeakMap<Building,Institution>()
+
+const area=(p:Point[])=>p.reduce((s,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return s+x*v-z*u},0)/2
+const centre=(p:Point[]):Point=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]
+function inside(x:number,z:number,p:Point[]){
+  let yes=false
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    const [a,b]=p[i],[u,v]=p[j]
+    if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))yes=!yes
+  }
+  return yes
+}
+function nearest(x:number,z:number,a:Point,b:Point):Point{
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
+  return [a[0]+dx*t,a[1]+dz*t]
+}
+const dist=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1])
+function cross(a:Point,b:Point,c:Point,d:Point):Point|undefined{
+  const r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],den=r[0]*s[1]-r[1]*s[0]
+  if(Math.abs(den)<1e-9)return
+  const t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/den,u=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/den
+  if(t>=0&&t<=1&&u>=0&&u<=1)return [a[0]+r[0]*t,a[1]+r[1]*t]
+}
+
+// Segments in 32 m buckets so each probe only reads its neighbourhood.
+class Segments<T>{
+  cells=new Map<number,[Point,Point,T][]>()
+  add(a:Point,b:Point,v:T){
+    const item:[Point,Point,T]=[a,b,v]
+    for(let i=Math.floor(Math.min(a[0],b[0])/32);i<=Math.floor(Math.max(a[0],b[0])/32);i++)
+      for(let j=Math.floor(Math.min(a[1],b[1])/32);j<=Math.floor(Math.max(a[1],b[1])/32);j++){
+        const k=i*65536+j,list=this.cells.get(k)
+        if(list)list.push(item);else this.cells.set(k,[item])
+      }
+  }
+  near(x:number,z:number,r:number){
+    const out=new Set<[Point,Point,T]>()
+    for(let i=Math.floor((x-r)/32);i<=Math.floor((x+r)/32);i++)for(let j=Math.floor((z-r)/32);j<=Math.floor((z+r)/32);j++)
+      for(const s of this.cells.get(i*65536+j)??[])out.add(s)
+    return out
+  }
+}
+const paths=new Set(['footway','pedestrian','path','cycleway','steps','track','bridleway'])
+const drive=(r:Road)=>r.type!=='tram'&&r.type!=='rail'&&!paths.has(r.type)
+
+export function institutionKind(b:Building,campus?:Campus):Kind|undefined{
+  return byAmenity[b.amenity??'']??byType[b.type]??(campus&&plain.has(b.type)?byAmenity[campus.type]:undefined)
+}
+
+// Plaque wording as on 2015–2016 boards. Post-2017 reform names in today's
+// OSM (ЗДО, ліцей, КНП) are rolled back to the terms then in use.
+const period:[RegExp,string][]=[
+  [/заклад дошкільної освіти/gi,'дошкільний навчальний заклад'],[/(?<!\p{L})ЗДО(?!\p{L})/gu,'ДНЗ'],
+  [/заклад загальної середньої освіти/gi,'загальноосвітній навчальний заклад'],[/(?<!\p{L})КНП(?!\p{L})/gu,'КУ'],
+  [/комунальне некомерційне підприємство/gi,'комунальна установа']]
+const fallback:Record<Kind,string>={school:'Загальноосвітня школа',kindergarten:'Дошкільний навчальний заклад',hospital:'Міська лікарня',
+  clinic:'Поліклініка',university:'Університет',college:'Коледж',culture:'Будинок культури',library:'Бібліотека',civic:'Адміністрація'}
+const short:Record<Kind,string>={school:'Школа',kindergarten:'Дитячий садок',hospital:'Лікарня',clinic:'Поліклініка',
+  university:'Університет',college:'Коледж',culture:'Будинок культури',library:'Бібліотека',civic:'Адміністрація'}
+// The word on the fascia follows the real name when it has one.
+const words=['вечірня школа','школа','гімназія','ліцей','колегіум','дитячий садок','ясла-сад','пологовий будинок','лікарня','поліклініка',
+  'диспансер','амбулаторія','клініка','університет','академія','інститут','коледж','училище','театр','будинок культури','палац культури',
+  'бібліотека','суд','поліція','адміністрація','райвиконком']
+export function periodName(name:string){
+  return period.reduce((s,[re,to])=>s.replace(re,to),name).replace(/№\s+/g,'№').replace(/\s+/g,' ').trim()
+}
+const numberIn=(s?:string)=>{const m=/№\s*(\d+)/.exec(s??'');return m?Number(m[1]):undefined}
+function wrap(text:string,width:number){
+  const lines:string[]=[]
+  for(const word of text.split(' ')){
+    const last=lines.at(-1)
+    // A number never starts a line: «№94» stays with «школа».
+    if(last!==undefined&&((last+' '+word).length<=width||word.startsWith('№')))lines[lines.length-1]=last+' '+word
+    else lines.push(word)
+  }
+  return lines
+}
+// Board lines: owner, name wrapped to 24 characters (at most three), city.
+export function plaque(i:Institution):string[]{
+  const name=periodName(i.name??fallback[i.kind]+(i.number?' №'+i.number:''))
+  // Private clinics and institutes carry no council line.
+  const owner=/приватн/i.test(name)||!/[а-яіїєґ]/i.test(name)?undefined:/обласн/i.test(name)?'Запорізька обласна рада':
+    i.kind==='university'||i.kind==='college'?'Міністерство освіти і науки України':'Запорізька міська рада'
+  return [...owner?[owner]:[],...wrap(name,24).slice(0,3),'м. Запоріжжя'].map(s=>s.toUpperCase())
+}
+// Large fascia letters over the porch: the kind and number, readable from the street.
+export function fascia(i:Institution){
+  const name=i.name&&periodName(i.name),n=i.number??numberIn(i.name)
+  if(name&&name.length<=20)return name.toUpperCase()
+  const word=words.find(w=>name?.toLowerCase().includes(w))
+  return ((word??short[i.kind])+(n?' №'+n:'')).toUpperCase()
+}
+
+function orient(b:Building,i:Institution,roads:Segments<Road>){
+  // buildings.ts draws each wall on a clockwise ring; +d on a Face points outwards.
+  const ring=area(b.p)<0?b.p:b.p.slice().reverse()
+  const lengths=ring.map((a,k)=>dist(a,ring[(k+1)%ring.length])),longest=Math.max(...lengths)
+  const roadAt=(x:number,z:number)=>{
+    let d=60
+    for(const [a,c,r] of roads.near(x,z,60))if(drive(r))d=Math.min(d,dist([x,z],nearest(x,z,a,c))-r.w/2)
+    return d
+  }
+  let best:Front|undefined,score=Infinity
+  for(const [k,a] of ring.entries()){
+    const c=ring[(k+1)%ring.length],w=lengths[k]
+    if(w<Math.max(6,longest*.45))continue
+    const u=[(c[0]-a[0])/w,(c[1]-a[1])/w],normal:Point=[-u[1],u[0]]
+    // A mapped entrance node on this wall fixes the door; otherwise the middle.
+    const mapped=b.entrances?.map(e=>(e[0]-a[0])*u[0]+(e[1]-a[1])*u[1]).find((t,n)=>{
+      const e=b.entrances![n];return Math.abs((e[0]-a[0])*normal[0]+(e[1]-a[1])*normal[1])<.5&&t>0&&t<w
+    })
+    const width=Math.max(4,Math.min(porch[i.kind],w*.45))
+    const at=Math.max(width/2+.5,Math.min(w-width/2-.5,mapped??w/2))
+    const door:Point=[a[0]+u[0]*at,a[1]+u[1]*at]
+    const s=roadAt(door[0]+normal[0]*15,door[1]+normal[1]*15)-.08*w-(mapped!==undefined?6:0)
+    if(s<score){score=s;best={a,b:c,at,width,out:i.kind==='culture'?1.6:1.2,door,normal}}
+  }
+  return best
+}
+
+// Fence runs along the campus edge, with gaps for the gate, every road or
+// path that crosses the line, building walls on the line and fences
+// already mapped in OSM. Sampled every half metre, kept runs ≥ 1.5 m.
+function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Building>,mapped:Segments<MapDetail>,trunks:Segments<null>){
+  const out:MapDetail[]=[],step=.5,gap=2.3
+  let run=0
+  for(const [k,a] of c.p.entries()){
+    const b=c.p[(k+1)%c.p.length],len=dist(a,b),n=Math.max(1,Math.round(len/step))
+    // Candidates per 16 m of edge; each sample then tests a short list.
+    const chunks=new Map<number,(x:number,z:number)=>boolean>()
+    const test=(t:number)=>{
+      const key=Math.floor(t*len/16)
+      let hit=chunks.get(key)
+      if(hit)return hit
+      const lo=key*16/len,hi=Math.min(1,(key+1)*16/len)
+      const m:Point=[a[0]+(b[0]-a[0])*(lo+hi)/2,a[1]+(b[1]-a[1])*(lo+hi)/2],reach=(hi-lo)*len/2+2
+      const near=[...roads.near(m[0],m[1],reach+22)].filter(([p,q,r])=>dist(m,nearest(m[0],m[1],p,q))<reach+r.w/2+2)
+      const lanes=near.filter(([,,r])=>drive(r)),ways=near.filter(([p,q,r])=>!drive(r)&&cross(a,b,p,q))
+      const edges=[...walls.near(m[0],m[1],reach)],blocks=[...new Set(edges.map(e=>e[2]))]
+      const lines=[...mapped.near(m[0],m[1],reach)],doors=gates.filter(g=>dist(g,m)<reach+gap),stems=[...trunks.near(m[0],m[1],reach)]
+      hit=(x:number,z:number)=>doors.some(g=>dist([x,z],g)<gap)||
+        lanes.some(([p,q,r])=>dist([x,z],nearest(x,z,p,q))<r.w/2+1.2)||
+        ways.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<1.4)||
+        edges.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<.8)||blocks.some(w=>inside(x,z,w.p))||
+        lines.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<1.6)||stems.some(([p])=>dist([x,z],p)<1.4)
+      chunks.set(key,hit)
+      return hit
+    }
+    const blocked=(x:number,z:number)=>{
+      const t=Math.max(0,Math.min(.999999,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/(len*len)))
+      return test(t)(x,z)
+    }
+    let start=-1
+    const flush=(end:number)=>{
+      if(start>=0&&(end-start)*len/n>=1.5)out.push({id:`campus/${c.id}/${run++}`,kind:'fence',fenceType:'metal_bars',height:1.6,
+        p:[[a[0]+(b[0]-a[0])*start/n,a[1]+(b[1]-a[1])*start/n],[a[0]+(b[0]-a[0])*end/n,a[1]+(b[1]-a[1])*end/n]]})
+      start=-1
+    }
+    for(let s=0;s<=n;s++){
+      if(blocked(a[0]+(b[0]-a[0])*s/n,a[1]+(b[1]-a[1])*s/n))flush(s-1)
+      else if(start<0)start=s
+    }
+    flush(n)
+    // Two brick piers frame each street gate on this edge.
+    const u=[(b[0]-a[0])/len,(b[1]-a[1])/len]
+    for(const g of gates){
+      if(dist(g,nearest(g[0],g[1],a,b))>.01)continue
+      for(const side of [-1,1]){
+        const x=g[0]+u[0]*side*(gap+.15),z=g[1]+u[1]*side*(gap+.15),t=(x-a[0])*u[0]+(z-a[1])*u[1]
+        if(t>.3&&t<len-.3&&!blocked(x,z))
+          out.push({id:`campus/${c.id}/pier${k}${side}`,kind:'wall',material:'brick',height:2.05,p:[[x-u[0]*.24,z-u[1]*.24],[x+u[0]*.24,z+u[1]*.24]]})
+      }
+    }
+  }
+  return out
+}
+
+// Asphalt walks and forecourts as polygons with bounds, for ground paint and
+// for keeping grass tufts and shrubs off the paving.
+type Paving=[x0:number,z0:number,x1:number,z1:number,p:Point[]]
+let paving:Paving[]=[]
+export function walkRing({a,b,width}:Walk):Point[]{
+  const l=dist(a,b)||1,nx=-(b[1]-a[1])/l*width/2,nz=(b[0]-a[0])/l*width/2
+  return [[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]]
+}
+export function campusPaving(plan:CampusPlan,x0=-Infinity,z0=-Infinity,x1=Infinity,z1=Infinity){
+  return [...plan.walks.map(walkRing),...plan.courts].filter(p=>p.some(([x,z])=>x>=x0-4&&x<=x1+4&&z>=z0-4&&z<=z1+4))
+}
+export const onCampusPaving=(x:number,z:number)=>paving.some(([a,b,c,d,p])=>x>=a&&x<=c&&z>=b&&z<=d&&inside(x,z,p))
+
+export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
+  const plan:CampusPlan={fences:[],walks:[],courts:[]}
+  const roads=new Segments<Road>(),walls=new Segments<Building>(),mapped=new Segments<MapDetail>()
+  for(const r of city.roads)for(let k=1;k<r.p.length;k++)roads.add(r.p[k-1],r.p[k],r)
+  for(const d of city.details??[])if(d.kind==='fence'||d.kind==='wall')for(let k=1;k<d.p.length;k++)mapped.add(d.p[k-1],d.p[k],d)
+  const campuses=city.campuses??[]
+  const boxes=campuses.map(c=>[Math.min(...c.p.map(p=>p[0])),Math.min(...c.p.map(p=>p[1])),Math.max(...c.p.map(p=>p[0])),Math.max(...c.p.map(p=>p[1]))])
+  const members=new Map<Campus,{b:Building,size:number}[]>(campuses.map(c=>[c,[]]))
+  const gates:Point[]=[],open:Campus[]=[],ways=new Set(city.places.map(p=>p.way))
+  // Surveyed trunks on the boundary: the fence stops short instead of running through a stem.
+  const trunks=new Segments<null>()
+  const near=(x:number,z:number,m:number)=>boxes.some(([a,c,e,f])=>x>=a-m&&x<=e+m&&z>=c-m&&z<=f+m)
+  for(const rows of vergeCrowns.values())for(const [x,z] of rows)if(near(x,z,2))trunks.add([x,z],[x,z],null)
+  for(const [i,j,code] of city.trees?.pages??[])if(near(i*128+64,j*128+64,92))
+    for(const [x,z] of decodeCrowns(i,j,code))if(near(x,z,2))trunks.add([x,z],[x,z],null)
+  const own=(campus:Campus)=>city.places.some(p=>inside(p.p[0],p.p[1],campus.p))
+  for(const b of city.buildings){
+    // Only walls near some campus can cut a fence run.
+    const xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1]),l=Math.min(...xs),t=Math.min(...zs),r=Math.max(...xs),d=Math.max(...zs)
+    if(boxes.some(([a,c,e,f])=>l<=e+3&&r>=a-3&&t<=f+3&&d>=c-3))for(const [k,a] of b.p.entries())walls.add(a,b.p[(k+1)%b.p.length],b)
+    const [x,z]=centre(b.p),size=Math.abs(area(b.p))
+    const k=campuses.findIndex((c,n)=>x>=boxes[n][0]&&x<=boxes[n][2]&&z>=boxes[n][1]&&z<=boxes[n][3]&&inside(x,z,c.p))
+    const campus=k<0?undefined:campuses[k]
+    if(campus)members.get(campus)!.push({b,size})
+    const kind=size>=120?institutionKind(b,campus):undefined
+    if(!kind||bespoke(b.id))continue
+    institutions.set(b,{kind,main:!campus,campus,name:b.name??campus?.name,number:numberIn(b.name??campus?.name)})
+  }
+  for(const c of campuses){
+    const list=members.get(c)!.sort((p,q)=>q.size-p.size)
+    // The largest claimed block is the main entrance; annexes keep the facade only.
+    const main=list.map(m=>institutions.get(m.b)).find(Boolean)
+    if(main)main.main=true
+    // Gymnasium №50 and landmark places (the institute, the college, the station) have hand-built grounds.
+    if(list.some(m=>m.b.id===gymnasiumId||ways.has(m.b.id))||own(c))continue
+    const host=list.find(m=>institutions.get(m.b)===main)?.b
+    if(main&&host){
+      main.front=orient(host,main,roads)
+      const f=main.front
+      if(f){
+        const step:Point=[f.door[0]+f.normal[0]*(f.out+2.6),f.door[1]+f.normal[1]*(f.out+2.6)]
+        let g:Point|undefined,best=Infinity
+        for(const [k,a] of c.p.entries()){const q=nearest(...step,a,c.p[(k+1)%c.p.length]);if(dist(q,step)<best){best=dist(q,step);g=q}}
+        // Walk from the gate only if no other block stands in the way.
+        const clear=g&&![...walls.near((g[0]+step[0])/2,(g[1]+step[1])/2,dist(g,step)/2+2)].some(([p,q,w])=>w!==host&&cross(step,g!,p,q))
+        if(g&&clear&&best<80){gates.push(g);plan.walks.push({a:step,b:g,width:3})}
+        const u=[f.b[0]-f.a[0],f.b[1]-f.a[1]],l=Math.hypot(u[0],u[1]),half=f.width/2+2
+        const at=(s:number,o:number):Point=>[f.door[0]+u[0]/l*s+f.normal[0]*o,f.door[1]+u[1]/l*s+f.normal[1]*o]
+        plan.courts.push([at(-half,0),at(half,0),at(half,f.out+5.5),at(-half,f.out+5.5)])
+      }
+    }
+    if(fenced.has(c.type))open.push(c)
+  }
+  // Neighbouring grounds share edges: fence each line once, gates of either side stay open.
+  for(const c of open){
+    const runs=fence(c,gates,roads,walls,mapped,trunks)
+    for(const r of runs)mapped.add(r.p[0],r.p[1],r)
+    plan.fences.push(...runs)
+  }
+  // Stand-alone civic buildings face the street from their own outline.
+  for(const b of city.buildings){
+    const i=institutions.get(b)
+    if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
+  }
+  paving=campusPaving(plan).map(p=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1])),p])
+  return plan
+}

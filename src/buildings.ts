@@ -24,6 +24,8 @@ import {schools} from './schoolSites.ts'
 import {mcDrive} from './mcDrive.ts'
 import {prospectBuilding} from './prospect.ts'
 import {gymnasiumBuilding} from './gymnasium.ts'
+import {institutionFront} from './institution.ts'
+import {institutions} from './institutionPlan.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
@@ -214,6 +216,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const {publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     const academy=studentHalls.has(id)
     const home=id===HOME
+    const civic=institutions.get(building),front=civic?.front
     let openings=building.entrances?.length?building.entrances:plans?.get(building)?.map(d=>d.p)
     const roof=pick(roofs,id+61)
     const heights=p.map(([x,z])=>elevation(x,z))
@@ -247,7 +250,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(wings)openings=retained
     const shells:WingSection[]=wings??stepped??[{ring,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
-    const flat=parapet&&!home&&!boulevardRoofs.has(id)
+    // Public buildings of the typical projects have the same flat roof.
+    const flat=(parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
     for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat?pick(bitumen,id+61):roof)
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
@@ -397,6 +401,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         continue
       }
       if(profile&&civicFront(id,ring===p?edge:p.indexOf(end)))continue
+      const porch=front&&Math.hypot(a[0]-front.a[0],a[1]-front.a[1])<.01&&Math.hypot(end[0]-front.b[0],end[1]-front.b[1])<.01?institutionFront(f,civic!,y,rise,levels,top,bottom,elevation,lod):undefined
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
       if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
@@ -466,7 +471,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
         continue
       }
-      const col=windowCount(type,levels,w)
+      const col=windowCount(civic?'school':type,levels,w)
       if(!col)continue
       const pitch=w/col, seed=Math.abs(id+edge*643)
       const ornate=levels<6&&rise>=3.4&&w>12&&!profile
@@ -493,11 +498,11 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
       }
       const schoolNumber=schools.get(id)
-      const school=id===47497166||id===475839945||type==='school'||!!schoolNumber
+      const school=id===47497166||id===475839945||type==='school'||!!schoolNumber||!!civic
       // The middle row at Alef is the scale reference for standard classroom
       // wings. Keep authored setbacks, doors, universities and short returns.
       const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
-      if(schoolNumber&&w>24&&lod<2){
+      if(schoolNumber&&w>24&&lod<2&&!civic?.main){
         f.box(w/2,y+rise-.36,5.1,.86,.42,.48,0x244838,true)
         f.text('ШКОЛА №'+schoolNumber,w/2,y+rise-.29,.7,.45,0xffebc4)
       }
@@ -551,6 +556,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       for(let i=0;i<(layout?.length??col);i++){
         const slot=layout?.[i]
         const bay=slot?.span??pitch,x=slot?.x??(i+.5)*pitch
+        if(porch&&Math.abs(x-porch.x)<porch.half+1.25)continue
         const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
         const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
         const entryX=slot?x:paired??entrances.find(a=>Math.floor(a/pitch)===i)??x

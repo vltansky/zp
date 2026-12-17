@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 
-test('review retains both sides of the 450 leads, with local evidence and no automatic openings',()=>{
+// The ZNU campus fence (institutionPlan.ts) closes one side of the 24-А / 22 gap.
+test('review retains both sides of the 449 leads, with local evidence and no automatic openings',()=>{
   const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
   const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
-  assert.equal(rows.length,450)
+  assert.equal(rows.length,449)
   assert.ok(rows.every(row=>row.length===header.length))
-  for(const [kind,total] of [['gap',346],['stub',75],['pair',29]] as const){
+  for(const [kind,total] of [['gap',345],['stub',75],['pair',29]] as const){
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)

@@ -164,7 +164,7 @@ export class Batch {
       stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
-      mesh.castShadow=mesh.receiveShadow&&m!==earth
+      mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
       this.group.add(mesh)
     }
     return this.group
