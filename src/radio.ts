@@ -8,65 +8,54 @@ const stations=[
 
 // The same mute state follows the player between the modal and the city.
 export const sound={muted:false}
+let intro:HTMLAudioElement|undefined
 export function titleMusic(menu:HTMLDialogElement){
   const button=menu.querySelector<HTMLButtonElement>('#theme')!
   const theme=new Audio()
-  theme.loop=true
-  theme.autoplay=true
-  let blocked=false,fade=0
   const show=()=>{
-    const silent=sound.muted||blocked
-    button.setAttribute('aria-pressed',String(silent))
-    button.title=silent?'Увімкнути звук':'Вимкнути звук'
+    button.setAttribute('aria-pressed',String(sound.muted))
+    button.title=sound.muted?'Увімкнути звук':'Вимкнути звук'
     button.setAttribute('aria-label',button.title)
   }
-  // Native autoplay can still start after the initial play request was rejected.
-  theme.onplaying=()=>{blocked=false;show()}
+  const finish=()=>{
+    if(intro!==theme)return
+    intro=undefined
+    button.dispatchEvent(new Event('introend'))
+  }
+  theme.onended=theme.onerror=finish
+  theme.volume=.45
+  // Autoplay permission and the player's mute preference are independent.
   const play=()=>{
-    if(!menu.open||sound.muted)return
-    if(!theme.src)theme.src=themeUrl
-    theme.volume=.45
-    blocked=false
-    show()
+    if(intro!==theme||!theme.paused)return
     void theme.play().catch(error=>{
-      if(!menu.open||!theme.paused||error.name==='AbortError')return
-      blocked=true
-      show()
-      if(error.name!=='NotAllowedError')button.title='Музика недоступна'
+      if(!theme.paused||error.name==='AbortError')return
+      if(error.name!=='NotAllowedError'||!menu.open)finish()
     })
   }
   const sync=()=>{
-    clearInterval(fade)
-    blocked=false
     show()
+    // Closing the menu releases the loop but keeps the current pass alive.
+    theme.loop=menu.open
     if(menu.open){
       menu.append(button)
       button.hidden=false
-      play()
+      intro=theme
+      theme.src=themeUrl
     }else{
       document.getElementById('tools')?.append(button)
-      if(theme.paused)return
-      // Let the last note decay while the live stream buffers.
-      fade=window.setInterval(()=>{
-        theme.volume=Math.max(0,theme.volume-.03)
-        if(!theme.volume){clearInterval(fade);theme.pause();theme.currentTime=0}
-      },35)
     }
+    play()
   }
   button.onclick=()=>{
-    sound.muted=!(sound.muted||blocked&&theme.paused)
+    sound.muted=!sound.muted
     theme.muted=sound.muted
-    if(!sound.muted&&theme.paused)play()
+    play()
     show()
     button.dispatchEvent(new Event('soundchange'))
   }
-  // A browser may reject audible autoplay until the first trusted gesture.
-  const unlock=(event:Event)=>{
-    if(blocked&&!button.contains(event.target as Node))play()
-  }
-  menu.addEventListener('pointerdown',unlock)
-  menu.addEventListener('pointerup',unlock)
-  menu.addEventListener('keydown',unlock)
+  menu.addEventListener('pointerdown',play)
+  menu.addEventListener('pointerup',play)
+  menu.addEventListener('keydown',play)
   new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['open']})
   sync()
 }
@@ -94,7 +83,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   const tune=(attempt=0)=>{
     stop()
     status.textContent=enabled?'Вимкнути радіо':'Увімкнути радіо'
-    if(!enabled||menu.open)return
+    if(!enabled||menu.open||intro)return
     if(!navigator.onLine){status.textContent='Немає мережі · Вимкнути радіо';return}
     const audio=stream=new Audio(stations[select.selectedIndex][1])
     audio.muted=sound.muted
@@ -135,6 +124,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
     if(event.target===document.getElementById("music")||(event as KeyboardEvent).code==='KeyB')return
     if(!stream&&!menu.open){enabled=true;tune()}
   }
+  button.addEventListener('introend',()=>tune())
   select.onchange=()=>{enabled=true;tune()}
   window.addEventListener('online',()=>tune())
   window.addEventListener('offline',()=>tune())
