@@ -1,5 +1,5 @@
 import {latticeStop} from './platforms.ts'
-import {stopFixtures} from './stopFixtures.ts'
+import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
 import type {Point,StopFeatures} from './types.ts'
 
@@ -55,6 +55,13 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
     const u=Math.max(0,Math.abs((x-a)*c+(z-b)*s)-width/2)
     const v=Math.max(0,Math.abs((z-b)*c-(x-a)*s)-depth/2)
     return u*u+v*v<radius*radius
+  }
+  if(r.kind==='bus_stop'||r.kind==='shelter'){
+    const at=frame(r)
+    for(const {u,v,radius:width} of pavilionWalls(r)){
+      const [px,pz]=at(u,v)
+      if(Math.hypot(x-px,z-pz)<radius+width)return true
+    }
   }
   if(r.kind==='bus_stop'){
     const at=frame(r)

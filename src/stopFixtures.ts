@@ -1,5 +1,18 @@
-import {bayWidth,platform,supports,latticeStop} from './platforms.ts'
+import {avenueShelter,bayWidth,platform,supports,latticeStop,shelterSize} from './platforms.ts'
 import type {MapDetail} from './mapDetail.ts'
+
+export const pavilionFrame={front:.86,back:-.59,post:1.93}
+// The slim road-side posts stand flush with the eave, as in the photo.
+export const corner=(r:MapDetail)=>shelterSize(r).length/2-.07
+// Avenue shelters add the two road-side posts and a short end panel to the
+// anchored rear posts and the bench. The panel stops well short of the
+// front, leaving the gap used to walk past the seat.
+export function pavilionWalls(r:MapDetail){
+  const kind=avenueShelter(r.id)
+  if(!kind||latticeStop(r.id)||platform(r.id))return []
+  const {front,back,post}=pavilionFrame
+  return [...kind==='vault'?[{u:0,v:back,radius:.05}]:[],{u:-corner(r),v:front,radius:.05},{u:corner(r),v:front,radius:.05},...[-.5,-.32,-.14].map(v=>({u:post,v,radius:.05}))]
+}
 
 // Rendering and collisions measure offsets along the kerb and towards traffic.
 export function stopFixtures(r:MapDetail){
