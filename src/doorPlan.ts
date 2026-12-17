@@ -257,7 +257,8 @@ export function planDoors(world:World){
   const plans:DoorPlan=new Map()
   const manual=new Set(world.city.places.map(place=>place.way))
   for(const b of world.city.buildings){
-    if(profiles.has(b.id)||cornices.has(b.id)||delegated.has(b.id)||manual.has(b.id)||b.id===312042971)continue
+    // The tower replaces the shell but retains the mapped shop entrance.
+    if((profiles.has(b.id)&&b.id!==163553722)||cornices.has(b.id)||delegated.has(b.id)||manual.has(b.id)||b.id===312042971)continue
     if(b.type!=='apartments'&&b.type!=='residential'&&!estimatedFloors(b))continue
     if((b.levels??2)<2||pairedStairs(b,b.p[0],b.p[1])!==undefined)continue
     const faces=walls(b)

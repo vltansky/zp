@@ -2,7 +2,11 @@ import {claddingShader} from './claddingShader.ts'
 import * as T from 'three'
 import {hash} from './masonry.ts'
 
-export function paintedSteel(){
+let shared:T.CanvasTexture|undefined
+// Porches and pole bases use the same paint grain but different shaders.
+// Keep one texture alive for both, independent of streamed page lifetimes.
+function steelMap(){
+  if(shared)return shared
   const tile=document.createElement('canvas')
   tile.width=tile.height=512
   const g=tile.getContext('2d')!
@@ -23,6 +27,12 @@ export function paintedSteel(){
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
+  shared=map
+  return map
+}
+
+export function paintedSteel(){
+  const map=steelMap()
   const material=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.63,metalness:.13,bumpMap:map,bumpScale:.005})
   material.onBeforeCompile=claddingShader
   return material

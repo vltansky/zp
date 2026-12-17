@@ -1,0 +1,12 @@
+[
+  {"id": "prince", "x": 577.91, "z": 1861.13, "yaw": 0, "pitch": 0.17, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "side", "x": 562.7594748789555, "z": 1853.841134064235, "yaw": 1.1, "pitch": 0.16, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "cross", "x": -68.07, "z": -637.51, "yaw": 0, "pitch": 0.03, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "steel", "x": 141.38, "z": -1595.36, "yaw": 0, "pitch": 0.12, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "bucket", "x": 2198.21, "z": 1389.18, "yaw": 0, "pitch": 0.045, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "bust", "x": 5288.4, "z": 3568.74, "yaw": 0, "pitch": 0.01, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "plane", "x": 19.28, "z": 475.73, "yaw": 0, "pitch": 0.19, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "prince-far", "x": 577.91, "z": 1951.13, "yaw": 0, "pitch": 0.02, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "industry", "x": -456.96291783844066, "z": -874.227154233204, "yaw": -2.5, "pitch": 0.16, "hour": 11, "fov": 50, "width": 1100, "height": 720},
+  {"id": "industry-side", "x": -465.94, "z": -849.21, "yaw": 0, "pitch": 0.18, "hour": 11, "fov": 50, "width": 1100, "height": 720}
+]

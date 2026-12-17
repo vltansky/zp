@@ -10,6 +10,7 @@ export const stairs=new Map<number,Staircase>([
   // from the street-facing recess of each of the two identical plans.
   [163557381,{edge:10,center:.48,width:5.8,landing:2.15,count:7,rise:1.2}],
   [163557382,{edge:2,center:.48,width:5.8,landing:2.15,count:7,rise:1.1}],
+  [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
   [47497166,{edge:4,center:.44,width:4.2,landing:1.56,count:9,rise:.31}],
   [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],

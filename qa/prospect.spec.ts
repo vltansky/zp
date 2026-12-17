@@ -1,0 +1,68 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World,distance,nearest} from '../src/geography.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {avenueLayout} from '../src/avenueLayout.ts'
+import {streetFittings} from '../src/streetFittings.ts'
+
+const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+test('Sobornyi 220 and school 71 retain their own profiles',()=>{
+  for(const [id,floors] of [[163553722,7],[164367166,4]]){
+    assert.equal(buildingStyle(w.city.buildings.find(b=>b.id===id)!).levels,floors)
+  }
+})
+test('Dumka has two wings of outdoor seating with a clear centre',()=>{
+  const tables=[...avenueLayout(w).values()].flat().filter(o=>o.kind==='table'&&distance(o.p,[279,-350])<16)
+  assert.ok(tables.length>=4)
+  for(const t of tables)assert.ok(!w.wall(...t.p,1))
+})
+test('courtyard rails and benches reach other neighbourhoods and leave walking space',()=>{
+  let rails=0,seats=0
+  for(const c of [...w.cells.values()]){
+    for(const r of c.details)if(r.id.startsWith('return/')){
+      rails++
+      const [a,b]=r.p
+      for(const p of [a,b,nearest((a[0]+b[0])/2,(a[1]+b[1])/2,a,b)]){
+        assert.ok(w.wall(...p,.05))
+        for(const d of w.near(...p).walks)if(d.to)assert.ok(distance(p,nearest(...p,d.p,d.to))>1.3)
+      }
+    }
+    seats+=streetFittings(w,c).filter(o=>o.kind==='seat').length
+  }
+  console.log({rails,seats})
+  assert.ok(rails>100&&seats>250)
+})
+
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {driveAt,bollards} from '../src/restaurantCourt.ts'
+import {carvings} from '../src/lifePlan.ts'
+import {schools,civicLabels} from '../src/schoolSites.ts'
+
+test('the lane is open along its centre while the menu, bollards and Life fountain stay solid',()=>{
+  const blocked=buildLandmarkObstacles(w.city)
+  for(let t=0;t<23;t+=.35){
+    assert.ok(!blocked(...driveAt(t,0),.98))
+    assert.ok(!w.wall(...driveAt(t,0),.98))
+  }
+  for(const p of [...bollards,driveAt(12,2.47)])assert.ok(blocked(...p,.32))
+  for(const {x,z} of carvings)assert.ok(blocked(1400.34+x,519.45+z,.32))
+  assert.ok(blocked(1400.34,519.45,.32))
+  assert.ok(!blocked(1414,519.45,.32))
+})
+
+test('campus numbers and signs stay separate from street numbers',()=>{
+  const labels=civicLabels(w.city).map(([,label])=>label)
+  assert.equal(labels.filter(t=>t.startsWith('№')).length,schools.size)
+  assert.equal(schools.get(164362734),79)
+  assert.equal(schools.get(164367166),71)
+  assert.ok(labels.includes('ОРТ Алеф'))
+})
+
+test('the culture palace has a walkable raised landing above the pavement',()=>{
+  const x=411.875,z=39.52
+  assert.ok(w.wall(x-.794*2,z-.609*2,.92))
+  assert.ok(!w.wall(x-.794*2,z-.609*2,.32))
+  assert.ok(w.ground(x-.794*2,z-.609*2)>w.ground(x-.794*8,z-.609*8)+.5)
+})

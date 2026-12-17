@@ -6,7 +6,7 @@ import {units,type Unit} from './sobornyiPlan.ts'
 import {fixture} from './porchLights.ts'
 import type {Frontage} from './storefronts.ts'
 import {displayGlass} from './shopGlass.ts'
-import {retailStyle} from './retail.ts'
+import {interiors,retailStyle} from './retail.ts'
 import {apartmentBalcony} from './balcony.ts'
 import {opening,condenser} from './fittings.ts'
 
@@ -25,7 +25,8 @@ function windowBay(f:Face,unit:Unit,y:number,seed:number,lod:number){
   const h=lobby?3.41:2.58
   const n=Math.max(2,Math.round(w/1.65)),bay=(w-.34)/n
   f.box(x,y-.76,w-.018,h+1.02,.225,.26,frame)
-  displayGlass(f,x,y+.12,w-.34,h-.14,style?.index??(coffee?6:lobby?2:seed%4===0?6:0))
+  const fallback=unit.sign?'office':lobby?'bank':coffee||seed%4===0?'cafe':'general'
+  displayGlass(f,x,y+.12,w-.34,h-.14,style?.index??interiors.indexOf(fallback))
   const d=lobby?2.65:cafe||coffee?1.84:name?1.14:.72
   f.box(x,y+h,w-.02,lobby?.89:.64,d,d+.03,accent,true)
   f.box(x,y+h-.076,w-.024,.076,d+.03,d+.05,trim,true)

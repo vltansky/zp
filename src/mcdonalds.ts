@@ -1,7 +1,7 @@
 import {archiveRestaurant} from './mcdonaldsArchive.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
 import type {Point} from './types.ts'
-import {displayGlass} from './shopGlass.ts'
+import {displayGlass,type ShopBand} from './shopGlass.ts'
 import {kinds} from './retail.ts'
 
 const steel=0x303639,green=0x163c31,ceramic=0xf0ebe2,walnut=0x874831
@@ -37,8 +37,8 @@ function fins(f:Face,x:number,y:number,width:number,lod:number){
   for(let i=0;i<5;i++)f.box(x,y+.13*i,width,.089,.51,.12,walnut)
 }
 
-function glazing(f:Face,x:number,y:number,w:number,h:number,lod:number){
-  displayGlass(f,x,y,w,h,cafe)
+function glazing(f:Face,x:number,y:number,w:number,h:number,lod:number,band?:ShopBand){
+  displayGlass(f,x,y,w,h,cafe,band)
   if(lod===2)return
   for(const side of [-1,1])f.box(x+side*w/2,y,.075,h,.32,.14,steel)
   if(!lod){
@@ -78,8 +78,9 @@ function diningRoom(f:Face,y:number,front:boolean,lod:number){
     const step=width/bays
     for(let i=0;i<bays;i++){
       const x=left+(i+.5)*step
-      glazing(f,x,y+.21,step,3.45,lod)
-      glazing(f,x,y+4.31,step,3.25,lod)
+      const count=front?2:3,band:ShopBand=[i%count,count,step*count]
+      glazing(f,x,y+.21,step,3.45,lod,band)
+      glazing(f,x,y+4.31,step,3.25,lod,band)
     }
     fins(f,left+width/2,y+3.66,width,lod)
     fins(f,left+width/2,y+7.56,width,lod)

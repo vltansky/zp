@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bloom} from './flowerbeds.ts'
 import type {Site} from './landmarks.ts'
 import {random,type World} from './geography.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
@@ -13,7 +14,7 @@ const drum=new T.CylinderGeometry(.5,.5,1,24)
 const bead=new T.IcosahedronGeometry(.5)
 const slabs=new T.MeshStandardMaterial({map:texture(paving)})
 const blue=new T.MeshStandardMaterial({roughness:.22,metalness:.14})
-const block=new T.BoxGeometry()
+const block=new T.BoxGeometry(),flowers=new T.PlaneGeometry()
 const globe=new T.SphereGeometry(.5,10,8)
 const rings=new T.TorusGeometry(1,.025,4,40)
 const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2)
@@ -26,6 +27,10 @@ export function rainbow(w:World,s:Site){
   s.put(0,head+.62,-bay/2,18,2.7,1.2,granite)
   for(let i=-8;i<=8;i++)s.put(i,head+.85,-bay/2+.62,.984,2.1,.08,i%2?0x919299:0x888992,block,slabs)
   s.put(0,head+2,-bay/2,18.35,.16,1.35,stone)
+  // The upstream face is visible from the approach at the top.
+  for(let j=0;j<20;j++){
+    s.put((j-9.5)*.895,head+.81,-bay/2-.618,.88,2.18,.092,j%3?0x898388:0x9b938e,block,slabs)
+  }
   // Abutting radial segments preserve the individual bands on both faces.
   const colors=[0x60267d,0x1c4caa,0x24a8ca,0x559541,0xffdf32,0xe87521,0xc43133]
   colors.forEach((color,i)=>{
@@ -64,6 +69,13 @@ export function rainbow(w:World,s:Site){
       s.put(15*side,h-.016,v+tread*.49,8,.033,.08,stone)
       for(const u of [10.82,19.18])s.put(side*u,h-.12,v,.36,.64,tread+.01,stone)
       s.put(side*9.91,h-.22,v,1.48,.65,tread,0x657933)
+      // The narrow strip follows the treads. Do not spill the flower
+      // clusters over the inside coping into the stair route.
+      for(let k=0;k<3;k++){
+        const x=side*(9.9+(k-1)*.304),z=v+(k-1)*.31
+        const hue=[0xdc2544,0xffcd45,0xffeee1][Math.floor(j/5)%3]
+        s.put(x,h+.235,z,1.11,.49,1,hue,flowers,bloom,k*1.26+j%3)
+      }
     }
     for(let j=0;j<9;j++){
       const u=21*side,v=j*10-2,h=height(u,v)
@@ -117,6 +129,18 @@ export function lakeside(w:World,s:Site){
       }
     }
   }
+  for(const side of [-1,1]){
+    const z=side*2.49,rail=0x354958
+    const y=(u:number)=>u*(right-left)/bridgeLength
+    for(const h of [.12,.93])s.bar(-half,y(-half)+h,z,half,y(half)+h,z,.068,rail,block)
+    for(let k=0;k<29;k++){
+      const u=bridgeLength*((k+.5)/29-.5)
+      for(const d of [-1,1]){
+        s.bar(u,y(u)+.84,z,u+.293*d,y(u)+.51,z,.029,rail,block)
+        s.bar(u,y(u)+.18,z,u+.293*d,y(u)+.51,z,.029,rail,block)
+      }
+    }
+  }
   s.put(0,-.29,0,6,.62,6,stone,drum)
   s.put(0,3.67,0,6.28,.34,6.28,0xf7f3e5,drum)
   s.put(0,3.83,0,6.38,2.63,6.38,0x605952,new T.SphereGeometry(.5,32,12,0,tau,0,Math.PI/2))
@@ -128,6 +152,11 @@ export function lakeside(w:World,s:Site){
   for(const side of [-1,1])for(const x of [-1.67,0,1.67]){
     const z=side*(x?1.7:2.31)
     s.put(x,1.8,z,.35,3.52,.35,0xf7f5ef,drum)
+    for(const y of [.37,3.16]){
+      s.put(x,y,z,.438,.086,.438,0xddd9cd,drum)
+      s.put(x,y+.065,z,.404,.05,.404,0xf9f3e6,drum)
+    }
+    s.put(x,3.45,z,.58,.12,.58,0xf4efde)
     for(const y of [.18,3.36])s.put(x,y,z,.51,.32,.51,stone,drum)
   }
   s.at(0,0,0)

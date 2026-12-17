@@ -18,3 +18,11 @@ export const railings:MapDetail[]=beds.map((p,i)=>({
 }))
 export const shrubs:Point[]=[-1,1].flatMap(side=>[4.9,6.58,8.24].flatMap(v=>[3.35,4.88,6.55].map(u=>local(side*u,v))))
 export const post=local(-6.4,9.4)
+
+// Keep the single order lane of the earlier restaurant. The menu and
+// speaker stand on the outer shoulder of service way 379523586.
+export const driveAt=(t:number,d:number):Point=>[-408+.597*t-.802*d,-949.59-.802*t-.597*d]
+export const drivePaving=[driveAt(-2,3.5),driveAt(25,3.5),driveAt(25,-5.9),driveAt(-2,-6.3)]
+export const menuEnds=[driveAt(10,2.47),driveAt(13.4,2.47)] as const
+export const bollards=[local(-2.27,2.72),local(2.27,2.72),local(-2.27,10.32),local(2.27,10.32)]
+export const forecourtSeats=[local(-5,12.3),local(5,12.3)]

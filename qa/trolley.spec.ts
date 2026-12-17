@@ -72,6 +72,22 @@ test('the central avenue shares its painted light standards with trolley bracket
   assert.deepEqual(supports(873413978),new Set([false]))
 })
 
+test('the grey supports by 218-A do not repaint the neighbouring avenue',()=>{
+  let grey=0,avenue=0
+  for(const edge of edges)if(edge.wires){
+    drawOverhead({rod(){}} as Batch,world,edge,0,()=>true,(x,z,_dx,_dz,_h,striped,neutral)=>{
+      const here=Math.hypot(x+405.45,z+929.975)<35
+      if(neutral){
+        assert.ok(here&&!striped)
+        grey++
+      }
+      if(striped&&here)avenue++
+      return false
+    })
+  }
+  assert.ok(grey>0&&avenue>0)
+})
+
 test('both sides of the avenue and both directions on Portova share tied spans',()=>{
   const poles=(id:number)=>edges.filter(e=>e.r.id===id).flatMap(e=>e.wires?.flatMap(s=>s.poles??[])??[])
   assert.ok(poles(213514944).some(p=>p.tie))

@@ -3,10 +3,24 @@
 export const windowLight=`
   float pane=lightsAtGlass.a*paneCoverage;
   vec3 viewDelta=cameraPosition-sitePos;
+  // The texture footprint follows the whole bay. A long lens can fill the
+  // screen with a distant facade just as a close camera can.
+  vec2 footprint=fwidth(vMapUv)*vec2(512.,256.);
+  float frontReflectance=.115;
   if(vMapUv.x>2.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-    float level=clamp(log2(max(1.,length(viewDelta)*.16)),0.,4.);
+    float level=clamp(log2(max(1.,max(footprint.x,footprint.y)*.91)),0.,4.);
+    float sizeCode=floor(vMapUv.x)-2.;
+    float span=mod(sizeCode,256.)*.1;
+    float height=floor(sizeCode/256.)*.1;
+    float day=1.-smoothstep(.02,1.,emissive.r);
+    float cabinet=(1.-smoothstep(1.6,2.6,span))*(1.-smoothstep(2.1,2.5,height));
+    float dining=floor(vMapUv.y)==6.?smoothstep(3.,6.,span)*mix(.23,1.,smoothstep(2.25,2.75,height)):0.;
+    frontReflectance+=.23*cabinet-.063*dining;
     vec3 insideShop=throughShop(vMapUv,viewDelta,facing,level);
+    // Small street cabinets catch the sky. The deeper dining room sits
+    // behind solar glazing. Preserve the lamps when the sun has set.
+    insideShop*=mix(vec3(1.),vec3(.18,.32,.38),dining*day);
     totalEmissiveRadiance=insideShop*emissive*vec3(.3,.36,.42);
     outgoingLight=insideShop*(.60-.35*min(1.,emissive.r))+totalEmissiveRadiance;
     pane=1.;
@@ -57,16 +71,17 @@ export const windowLight=`
         N.z<-.68?textureLod(frontSky,ray,1.35).rgb:textureLod(yardSky,ray,1.35).rgb;
     }
     if(streetReady>0. && fixedWeight<1.){
-      vec3 street=textureLod(streetSky,streetRay(sitePos-streetCenter,ray),.78).rgb;
+      float mip=vMapUv.x>2.?.12:.78;
+      vec3 street=textureLod(streetSky,streetRay(sitePos-streetCenter,ray),mip).rgb;
       if(streetMix<1.){
-        vec3 previous=textureLod(lastSky,streetRay(sitePos-lastCenter,ray),.78).rgb;
+        vec3 previous=textureLod(lastSky,streetRay(sitePos-lastCenter,ray),mip).rgb;
         street=mix(previous,street,streetMix);
       }
       local=mix(street,local,fixedWeight);
     }
-    // The probe already contains the weather and sky radiance. Preserve
-    // the lamp term and let the reflection displace only the unlit pane.
-    float fresnel=vMapUv.x>2.?.39+.54*pow(edge,2.):.27+.55*pow(edge,3.);
+    // The probe already includes weather and sky. Only displace unlit
+    // colour, with a stronger reflection at grazing incidence.
+    float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,pow(edge,4.)):.27+.55*pow(edge,3.);
     float sky=smoothstep(.09,.49,ray.y);
     vec3 reflected=mix(local,vec3(dot(local,vec3(.2126,.7152,.0722))),.29+.18*sky);
     reflected*=vec3(.88,.96,1.02)*(1.+sky*.39);

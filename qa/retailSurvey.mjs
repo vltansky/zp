@@ -1,0 +1,73 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {interiors,kinds} from '../src/retail.ts'
+import {targets} from './shopTargets.mjs'
+
+const [out='dist/displays',game='dist/Zaporizhzhia.html',...layouts]=process.argv.slice(2)
+const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
+const rows=targets.filter(t=>!t.owned&&!t.period&&requested.has(interiors[t.cell]))
+assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({viewport:{width:800,height:480}}),errors=[]
+  await mkdir(out,{recursive:true})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))})
+  await page.goto(pathToFileURL(resolve(game)).href+'?qa&reference')
+  await page.waitForFunction(()=>window.sim?.stats.frames>3)
+  const report=[]
+  for(const t of rows){
+    const id=interiors[t.cell]+'-'+(t.node??t.id)
+    const start=await page.evaluate(t=>{
+      const {city,world,player,jump,stats}=sim
+      document.body.classList.add('clean')
+      // Keep the same lens. Try a modest lateral offset, then look straight
+      // at the frontage from either side of a parked car or a lamp post.
+      // A parallel row of shops is only 4.6 m from the south market.
+      // Scale the fallback to the bay, keeping the camera on this side.
+      const close=Math.max(3.4,t.width*.81)
+      for(const distance of [6.6,5.3,8.1,close,close+.35]){
+        const narrow=distance<5.3
+        for(const offset of narrow?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
+          const x=t.x-t.v*distance+t.u*offset,z=t.z+t.u*distance+t.v*offset
+          if(world.wall(x,z,.5)||world.wet(x,z))continue
+          const yaw=Math.atan2(t.x-x,z-t.z)
+          jump({...city.places[0],p:[x,z],target:[t.x,t.z]},{yaw,pitch:narrow?-.053:.04,fov:51})
+          if(Math.hypot(player.x-x,player.z-z)<.01&&player.free(x,z))return stats.frames
+        }
+      }
+      throw Error('No free approach to '+t.name)
+    },t)
+    await page.waitForFunction(n=>sim.stats.frames>n+12&&!sim.district.queue.length&&!sim.glazing.busy,start)
+    const state=await page.evaluate(t=>{
+      const {district,cam,player,renderer}=sim
+      let hit
+      // Recover the target pane by its surveyed centre, then project its
+      // real corners. A frame can contain several windows of the same type.
+      for(const {group} of district.pages.values())group.traverse(o=>{
+        if(hit||!o.geometry?.attributes.aperture)return
+        const {position:p,uv}=o.geometry.attributes
+        for(let i=0;i<p.count;i+=4){
+          if(uv.getX(i)<2||Math.floor(uv.getY(i))!==t.cell)continue
+          if(Math.hypot((p.getX(i)+p.getX(i+2))/2-t.x,(p.getZ(i)+p.getZ(i+2))/2-t.z)>.045)continue
+          hit=[0,1,2,3].map(k=>{
+            const v=cam.position.clone().fromBufferAttribute(p,i+k).project(cam)
+            return [Math.round((1+v.x)*innerWidth/2),Math.round((1-v.y)*innerHeight/2)]
+          })
+          break
+        }
+      })
+      return {hit,x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,fov:cam.fov,free:player.free(player.x,player.z),lost:renderer.getContext().isContextLost()}
+    },t)
+    assert.ok(state.free&&!state.lost,id)
+    assert.ok(state.hit?.every(([x,y])=>x>=0&&x<800&&y>=0&&y<480),id+' window outside view')
+    await page.screenshot({path:out+'/'+id+'.png'})
+    report.push({id,shop:t.name,way:t.id,layout:interiors[t.cell],...state})
+    console.log(id,t.name)
+  }
+  assert.deepEqual(errors,[])
+  await writeFile(out+'/report.json',JSON.stringify(report,null,2))
+}finally{await browser.close()}

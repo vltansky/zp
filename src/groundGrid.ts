@@ -5,7 +5,7 @@ import {paintApproach} from './yardWalk.ts'
 import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {mallCourt} from './civicPlan.ts'
-import {walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
+import {drivePaving,walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder} from './stopPlan.ts'
 import {studentHalls,walkEnd} from './entrances.ts'
 import {apron as palaceCourt} from './palacePlan.ts'
@@ -32,10 +32,11 @@ import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
 const scale=terrainStep
-const squares=[...avenuePaving,[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
+const squares=[...avenuePaving,
+  [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [953.4,1019.7,5.2,16,-.91],[959.9,1025,36,3.8,-.91],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
-  return inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+  return Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -139,6 +140,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   }
   // Paved approach between the restaurant doors and the avenue crossing.
   if(cell.walls.some(b=>b.id===428980449)){
+    g.beginPath();pointPath(g,drivePaving,true)
+    g.fillStyle='#003cae';g.fill()
     g.beginPath();pointPath(g,walkIn,true)
     g.fillStyle='#003cae';g.fill()
     for(const bed of restaurantBeds){
@@ -189,6 +192,13 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(cell.i>=-1&&cell.i<=0&&cell.j>=-2&&cell.j<=-1)paths(g,w)
   // Public forecourts are photo-based estimates between the mapped wings and kerb.
   g.fillStyle="#0000f3"
+  if(Math.abs(x+size/2-1400)<90&&Math.abs(z+size/2-519)<90){
+    g.beginPath();g.arc(1400.34,519.45,18.8,0,Math.PI*2);g.fill()
+    for(const radius of [8.1,12.6,16.8]){
+      g.beginPath();g.arc(1400.34,519.45,radius,0,Math.PI*2)
+      g.lineWidth=.51;g.strokeStyle='#0027bb';g.stroke()
+    }
+  }
   for(const [x,z,a,b,angle] of squares){
     if(Math.abs(x-cell.i*size-size/2)>145||Math.abs(z-cell.j*size-size/2)>145)continue
     g.save();g.translate(x,z);g.rotate(angle);g.fillRect(-a/2,-b/2,a,b);g.restore()

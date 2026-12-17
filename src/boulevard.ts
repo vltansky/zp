@@ -31,3 +31,8 @@ export function boulevardLights([x,z]:Point){
   }
   return lights
 }
+
+// One layout for planting and seat clearance. The two diamond-shaped
+// pools need extra room beyond their corners.
+export const promenadeBeds=[-5.23,2.68].flatMap(u=>
+  [93,102,123,138,153].map(v=>alongBoulevard(u,v)))

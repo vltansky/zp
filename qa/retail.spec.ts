@@ -3,7 +3,7 @@ import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {shopfronts} from '../src/storefronts.ts'
-import {displayKind,fascia,retailStyle} from '../src/retail.ts'
+import {displayKind,fascia,frontageTop,interiors,kinds,retailStyle} from '../src/retail.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -20,9 +20,36 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   assert.equal(displayKind({type:'retail',id:1,p:[],shop:'bakery'}),'bake')
   for(const shop of shops){
     const style=retailStyle(shop.source,207)
-    assert.ok(style.index>=0&&style.index<8)
+    assert.ok(style.index>=0&&style.index<interiors.length)
     assert.equal(style.index,retailStyle(shop.source,302).index)
   }
+})
+
+test('interior displays use mapped product types independently of the sign palette',()=>{
+  for(const [retail,layout] of [
+    ['mobile_phone','devices'],['computer','devices'],['mobile_phone_accessories','devices'],
+    ['pawnshop','general'],['pawnbroker','office'],['travel_agency','office'],['copyshop','office'],
+    ['jewelry','jewelry'],['furniture','showroom'],['general','general']
+  ]){
+    const style=retailStyle({type:'shop',p:[1,1],name:'Shop',retail},22)
+    assert.equal(style.kind,'general')
+    assert.equal(interiors[style.index],layout,retail)
+  }
+  assert.deepEqual(interiors.slice(0,kinds.length),kinds)
+  assert.equal(new Set(interiors).size,interiors.length)
+  assert.equal(interiors.length,12)
+})
+
+test('Sobornyi 149 bank keeps its full entrance clear on the uphill wall',()=>{
+  const b=world.city.buildings.find(b=>b.id===60908477)!
+  const shop=[...shopfronts.get(b)!.values()].flat().find(s=>'node' in s.source&&s.source.node===432499680)!
+  const grade=world.height(1440.86,664.84)
+  const second=b.p.reduce((sum,p)=>sum+world.height(...p),0)/b.p.length+3.05
+  const bands=[{...shop,grade}]
+  const ceiling=frontageTop(bands,shop.center-shop.width/2-.8,3.04,second)
+  assert.ok(ceiling>second+.24&&ceiling<second+3.05)
+  assert.ok(ceiling>=grade+2.76)
+  assert.equal(frontageTop(bands,shop.center+shop.width/2+2,3.04,second),-Infinity)
 })
 
 test('a rising sidewalk cannot hide the fascia behind the next balcony',()=>{

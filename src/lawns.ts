@@ -1,25 +1,15 @@
 import * as T from 'three'
-import {key,random,size} from './geography.ts'
+import {key,size} from './geography.ts'
 import type {District} from './stream.ts'
-import {capacity,reach,lawnPoints,plantingMask,terrainStep,terrainY} from './lawnField.ts'
+import {bladeCluster,coverAt,capacity,reach,lawnPoints,plantingMask,terrainStep,terrainY} from './lawnField.ts'
 import {aerial} from './aerial.ts'
 import {upright} from './foliage.ts'
 
 function blades(){
-  const r=random(1548)
-  const vertices:number[]=[],colors:number[]=[]
-  // Distribute individual blades in both axes. A single alpha-tested strip
-  // makes an obvious straight row when viewed from above or along its edge.
-  for(let i=0;i<9;i++){
-    const a=2.4*i,radius=.41*Math.sqrt(r())
-    const x=Math.cos(a)*radius,z=Math.sin(a)*radius
-    const w=.017+r()*.017,dx=w*Math.cos(a+1.1),dz=w*Math.sin(a+1.1)
-    vertices.push(x-dx,0,z-dz,x+dx,0,z+dz,x*1.32+.09,.38+r()*.62,z*1.38-.04)
-    const tint=.118+r()*.096
-    colors.push(.078,.1,.028,.093,.099,.036,tint*1.32,tint*1.53,tint*.52)
-  }
+  const {positions,colors,indices}=bladeCluster()
   const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geometry.setIndex(indices)
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.computeVertexNormals()
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -28,7 +18,7 @@ function blades(){
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float range=distance(cameraPosition.xz,instanceMatrix[3].xz);
-      transformed.y*=1.-smoothstep(4.,8.5,range);`)
+      transformed.y*=1.-smoothstep(3.8,7.6,range);`)
   }
   return {geometry,m}
 }
@@ -59,7 +49,7 @@ export function lawns(district:District){
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const m=new T.Matrix4(),color=new T.Color()
   const {width,height,data:buffer}=aerial.image
-  if(!buffer)throw Error("Vegetation must load before the lawn field")
+  if(!(buffer instanceof Uint8Array))throw Error("Vegetation must load before the lawn field")
   const data=buffer
   let lastX=Infinity,lastZ=Infinity
   const owners=new Map<number,Ground>()
@@ -84,26 +74,29 @@ export function lawns(district:District){
     for(const [id,ground] of owners)sources.set(id,sample(ground))
     lawnPoints(cx,cz,(x,z,seed)=>{
       // The anchor is at most sqrt(8) metres away. Cull outside the
-      // nine-metre fade plus that margin without popping on the next square.
+      // 7.6 m fade plus that margin without popping on the next square.
       if((x-cx)**2+(z-cz)**2>reach*reach)return
       const i=Math.floor(x/size),j=Math.floor(z/size),tile=sources.get(key(i,j))
       if(!tile)return
       const u=x-i*size,v=z-j*size
       const at=(Math.floor((v+1)*rate)*span+Math.floor((u+1)*rate))
       if(!tile.pixels[at]||!tile.pixels[at-1]||!tile.pixels[at+1]||!tile.pixels[at-span]||!tile.pixels[at+span])return
-      const row=height-1-Math.floor((z+3336)*height/10563),col=Math.floor((x+4114)*width/11445)
-      const green=row<0||row>=height||col<0||col>=width ? .5 : data[4*(row*width+col)+3]/255
+      const green=coverAt(data,width,height,(x+4114)/11445,1-(z+3336)/10563)
       const strength=tile.pixels[at]/255
-      const patch=.8+.16*Math.sin(x*2.14+z*.62)+.14*Math.cos(z*3.18-x)
+      // Separate acceptance from rotation and height. Sharing their bits
+      // made all the surviving stems on a dry verge lean the same way.
+      const word=Math.imul(seed^0x713f,0x7feb352d)
+      const form=(word^(word>>>16))>>>0
+      const patch=.87+.20*Math.sin(x*2.14+z*.62+Math.sin(z*1.28))+.16*Math.cos(z*3.18-x)
       if((seed&255)>255*strength*(.23+.76*green)*patch)return
-      const angle=(seed>>>8)*.02454
-      const h=(.055+.102*((seed>>>5)&31)/31)*(.64+.56*green)*patch
-      const w=.26+.24*((seed>>>11)&31)/31
+      const angle=(form&255)*.02454
+      const h=(.045+.109*((form>>>8)&255)/255)*(.72+.69*green)*patch
+      const w=.31+.19*((form>>>16)&255)/255
       const dx=w*Math.cos(angle),dz=w*Math.sin(angle)
       const y=terrainY(u,v,size/terrainStep,tile.y)
       m.set(dx,0,dz,x, 0,h,0,y-.012, -dz,0,dx,z, 0,0,0,1)
       mesh.setMatrixAt(count,m)
-      const gain=.61+.61*((seed>>>3)&31)/31
+      const gain=.67+.53*(form>>>24)/255
       mesh.setColorAt(count++,color.setRGB(gain*(1.1-.34*green),gain*(.78+.24*green),gain*.84))
     })
     mesh.count=count

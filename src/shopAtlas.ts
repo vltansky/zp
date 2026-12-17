@@ -1,18 +1,19 @@
 import * as T from 'three'
-import {kinds,type Display} from './retail.ts'
+import {displayColumns} from './shopGlass.ts'
+import {interiors,type Interior} from './retail.ts'
 
 // One 512 × 256 back wall and one transparent close display per use.
 // All cells face the same way so a moving camera sees a coherent shop
 // behind independent panes of the same storefront.
 export function shopAtlas(){
   const atlas=document.createElement('canvas')
-  atlas.width=1024
+  atlas.width=displayColumns*512
   atlas.height=2048
   const g=atlas.getContext('2d')!
-  for(const [i,kind] of kinds.entries()){
+  for(const [i,kind] of interiors.entries()){
     for(const front of [false,true]){
       g.save()
-      g.translate(i%2*512,(Math.floor(i/2)+(front?4:0))*256)
+      g.translate(i%displayColumns*512,(Math.floor(i/displayColumns)+(front?4:0))*256)
       g.beginPath();g.rect(0,0,512,256);g.clip()
       display(g,kind,front,277+i*67)
       g.restore()
@@ -24,7 +25,7 @@ export function shopAtlas(){
   return map
 }
 
-function display(g:CanvasRenderingContext2D,kind:Display,front:boolean,seed:number){
+function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:number){
   // Seed each cell separately so editing one arrangement preserves all others.
   const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const rect=(x:number,y:number,w:number,h:number,c:string|CanvasGradient)=>{
@@ -80,6 +81,88 @@ function display(g:CanvasRenderingContext2D,kind:Display,front:boolean,seed:numb
       rect(a-6,y+23,2,len-30,'#fff2')
     }
   }
+  const strip=(x:number,y:number,w:number,h:number,upper:string,lower:string)=>{
+    const grad=g.createLinearGradient(0,y,0,y+h)
+    grad.addColorStop(0,upper);grad.addColorStop(1,lower);rect(x,y,w,h,grad)
+  }
+  function cabinet(x:number){
+    rect(x,49,178,180,'#39312a')
+    for(let i=0;i<3;i++){
+      const y=55+53*i
+      strip(x+5,y,168,49,'#f0cf95','#5a4634')
+      rect(x+5,y,168,2,'#fff2c2')
+      for(let j=0;j<4;j++){
+        const u=x+29+j*39
+        ellipse(u,y+43,15,3,'#36271ba8')
+        if(roll()<.33){
+          rect(u-13,y+35,26,7,'#422927')
+          ellipse(u,y+30,9,6,'#d8ad6f')
+          ellipse(u,y+29,7,4,'#5b4d3d')
+          continue
+        }
+        ellipse(u,y+27,12,16,roll()<.45?'#493d36':'#ede4d4')
+        g.strokeStyle='#e5b459';g.lineWidth=2
+        g.beginPath();g.ellipse(u,y+17,9,14,0,0,Math.PI);g.stroke()
+        ellipse(u,y+32,2,3,'#fff1a4')
+      }
+    }
+  }
+  function electronics(x:number){
+    strip(x,53,178,153,'#39434a','#232727')
+    for(let row=0;row<3;row++){
+      const y=60+row*47
+      for(let i=0;i<7;i++){
+        const a=x+8+i*24
+        rect(a,y+3,18,32,'#0e1012')
+        strip(a+1,y+5,16,27,roll()<.5?'#406580':'#ab7457','#202630')
+        rect(a+5,y+36,9,4,'#dedbd1')
+      }
+      rect(x,y+41,178,3,'#818d93')
+      rect(x+4,y,170,1,'#e1f6ff')
+    }
+  }
+  function dining(x:number){
+    strip(x,47,179,162,'#422f26','#866044')
+    for(let i=0;i<14;i++)rect(x+i*13,47,2,155,'#2a180f70')
+    rect(x+23,59,130,59,'#c79a69')
+    strip(x+26,62,124,53,'#504238','#29231c')
+    if(x>200){
+      strip(x+29,65,118,47,'#8f8375','#ccaf86')
+      for(let i=0;i<22;i++){
+        const h=10+roll()*23
+        rect(x+30+5*i,112-h,6,h,tone())
+      }
+    }else for(let i=0;i<7;i++){
+      rect(x+38,70+i*6,38+roll()*36,1.5,'#ebe1c09c')
+      rect(x+123,70+i*6,12,1.5,'#ebe1c09c')
+    }
+    strip(x+3,133,173,67,'#6c3f2a','#321e1b')
+    for(let i=1;i<9;i++)rect(x+19*i,134,2,51,'#231a169e')
+    rect(x+3,184,173,10,'#966340')
+    rect(x+3,194,173,23,'#432e27')
+    for(const u of [x+41,x+126]){
+      rect(u,167,5,62,'#282325');rect(u-30,166,65,5,'#e7bc84')
+      rect(u-15,156,9,10,'#ddd2c3');rect(u+16,149,5,17,'#365045')
+    }
+  }
+  function desk(x:number){
+    rect(x,54,177,96,'#e9e6da')
+    strip(x+6,60,165,84,x>200?'#89493a':'#4f8296','#c4d2c9')
+    ellipse(x+114,81,10,10,'#f0ddba')
+    rect(x+6,104,165,40,x>200?'#505746':'#3b767e')
+    for(let i=0;i<12;i++)rect(x+15+roll()*121,106+i*3,10+roll()*26,1,'#bdd8da66')
+    for(let i=0;i<5;i++)rect(x+15,69+i*5,51-i*5,2,'#fff9')
+    for(let i=0;i<18;i++)rect(x+i*10,170+roll()*8,9,47,tone())
+    rect(x,212,180,6,'#564938')
+  }
+  function furniture(x:number){
+    rect(x+12,48,153,174,'#41352b')
+    for(let i=0;i<3;i++){
+      const a=x+16+i*49
+      strip(a,52,46,163,i===1?'#bec7c1':'#ba9368',i===1?'#636e71':'#77533d')
+      rect(a+39,105,2,30,'#312a23')
+    }
+  }
   if(!front){
     const wall=g.createLinearGradient(0,0,0,256)
     wall.addColorStop(0,wood?'#514239':'#908f85')
@@ -91,7 +174,12 @@ function display(g:CanvasRenderingContext2D,kind:Display,front:boolean,seed:numb
     rect(210,37,79,212,'#534941')
     rect(213,39,68,120,'#433f39')
     for(const x of [13,316]){
-      if(kind==='clothes')rail(x,74,181)
+      if(kind==='cafe')dining(x)
+      else if(kind==='office')desk(x)
+      else if(kind==='devices')electronics(x)
+      else if(kind==='jewelry')cabinet(x)
+      else if(kind==='showroom')furniture(x)
+      else if(kind==='clothes')rail(x,74,181)
       else if(kind==='bank'||kind==='studio'){
         rect(x,54,177,96,'#e9e6da')
         rect(x+6,60,165,84,kind==='bank'?'#396456':'#72535b')
@@ -103,7 +191,37 @@ function display(g:CanvasRenderingContext2D,kind:Display,front:boolean,seed:numb
     for(let i=0;i<4600;i++)rect(512*roll(),256*roll(),1.6,1.3,roll()<.5?'#0001':'#fff1')
     return
   }
-  if(kind==='clothes'){
+  if(kind==='devices'||kind==='jewelry'){
+    const gold=kind==='jewelry'
+    for(const x of [161,333]){
+      const y=x===161?157:144
+      strip(x,y,153,88,'#cbcabf77','#bcdcdc22')
+      strip(x,y+46,153,53,gold?'#7c5341':'#cecfcc',gold?'#39271e':'#737c82')
+      rect(x,y,153,3,'#ceccba')
+      for(const k of [x,x+150])rect(k,y,3,47,'#575854')
+      for(let j=0;j<4;j++){
+        const a=x+10+34*j
+        if(gold){
+          rect(a,y+35,28,8,'#4c3333')
+          ellipse(a+14,y+32,11,4,'#ddc385')
+          ellipse(a+14,y+30,8,3,'#694835')
+        }else{
+          rect(a,y+11,24,17,'#141c22')
+          strip(a+1,y+12,22,15,'#768995','#1d3246')
+          rect(a-2,y+28,28,3,'#bcbdbd')
+        }
+        rect(a+5,y+39,15,4,'#ffffec')
+      }
+    }
+  }else if(kind==='showroom'){
+    for(const x of [173,329]){
+      ellipse(x+63,236,78,9,'#0004')
+      strip(x,138,131,71,'#9e9a84','#585343')
+      for(const a of [x+5,x+68])strip(a,144,57,47,'#b4ad98','#766a5c')
+      strip(x,188,131,36,'#b9ae9c','#504a43')
+      for(const a of [x+6,x+117])rect(a,224,7,13,'#322318')
+    }
+  }else if(kind==='clothes'){
     rail(162,90,126);rail(333,115,161)
   }else if(wood){
     for(const x of [87,258,418]){
@@ -118,10 +236,15 @@ function display(g:CanvasRenderingContext2D,kind:Display,front:boolean,seed:numb
       rect(x-27,152,12,14,'#eee9dc')
       rect(x+14,147,34,86,'#583925');rect(x+17,151,28,28,'#bb815c')
     }
-  }else if(kind==='bank'||kind==='studio'){
+  }else if(kind==='bank'||kind==='studio'||kind==='office'){
     rect(182,155,307,80,medical?'#a09385':'#abbbb1')
     rect(174,152,318,7,'#eeeadd')
-    for(const x of [231,386]){
+    if(kind==='office'){
+      rect(300,150,48,2,'#eeeece');rect(294,146,47,4,'#dbccb0')
+      rect(450,131,18,21,'#7a4a37')
+      for(let i=0;i<13;i++)ellipse(440+roll()*40,103+roll()*30,5,10,roll()<.5?'#536749':'#344b36')
+    }
+    for(const x of [225,383]){
       rect(x,132,6,20,'#363a3b');rect(x-28,110,56,34,'#272c30')
       rect(x-25,113,50,27,'#465357')
     }

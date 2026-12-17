@@ -2,7 +2,7 @@ import {lens} from './lampGlow.ts'
 import type {World,Edge} from './geography.ts'
 import type {Batch} from './street.ts'
 
-type Mount=(x:number,z:number,dx:number,dz:number,h:number,avenue:boolean)=>boolean|undefined
+type Mount=(x:number,z:number,dx:number,dz:number,h:number,avenue:boolean,grey:boolean)=>boolean|undefined
 
 export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:number,z:number)=>boolean,mount:Mount){
   if(!e.wires)return
@@ -38,7 +38,10 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
     for(const {x,z,t,tie} of span.poles){
       if(!inside(x,z))continue
       const y=onWire(t)
-      if(!mount(x,z,nx,nz,y+2.28-w.ground(x,z),r.name==='Соборний проспект'))continue
+      // Frame 191 shows a grey finish at the restaurant junction. The
+      // coloured avenue standards continue across the other carriageway.
+      const grey=r.name==='проспект Металургів'&&Math.hypot(x+405.45,z+929.975)<35
+      if(!mount(x,z,nx,nz,y+2.28-w.ground(x,z),r.name==='Соборний проспект',grey))continue
       if(tie){
         // Each mast owns the half up to the shared low point. Keep the
         // main silhouette at both LODs, including on opposite tile edges.
@@ -80,11 +83,13 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
 
 // The 2015 city hall photograph shows a high curved road arm above
 // two shorter lights. Keep the lower hanger independent of the mast top.
-export function avenueLight(batch:Batch,pole:import('three').BufferGeometry,x:number,y:number,z:number,dx:number,dz:number,h:number){
+export function avenueLight(batch:Batch,pole:import('three').BufferGeometry,x:number,y:number,z:number,dx:number,dz:number,h:number,hasSleeve:boolean){
   const top=y+h,steel=0x595d5c,heading=-Math.atan2(dz,dx)
   batch.block(x,y+h/2,z,.197,h,.197,0xa8a69c,0,pole)
-  batch.block(x,y+.52,z,.3,1.08,.3,0xe1ae18,0,pole)
-  batch.block(x,y+1.46,z,.262,.81,.262,0x235a99,0,pole)
+  if(!hasSleeve){
+    batch.block(x,y+.52,z,.3,1.08,.3,0xe1ae18,0,pole)
+    batch.block(x,y+1.46,z,.262,.81,.262,0x235a99,0,pole)
+  }
   batch.block(x,top-.14,z,.249,.134,.249,steel,0,pole)
   for(const reach of [2.49,1.63,-1.63]){
     const upper=reach>2,u=x+dx*reach,v=z+dz*reach

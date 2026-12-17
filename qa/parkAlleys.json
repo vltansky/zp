@@ -1,0 +1,6 @@
+[
+ {"id":"labour","x":426,"z":467,"yaw":1.86,"pitch":-0.04,"hour":14,"fov":62},
+ {"id":"grove","x":367,"z":930,"yaw":2.85,"pitch":-0.045,"hour":15,"fov":64},
+ {"id":"promenade","x":303,"z":87.6,"yaw":-2.46,"pitch":-0.04,"hour":15,"fov":63},
+ {"id":"pondLane","x":536,"z":1883,"yaw":-1.13,"pitch":-0.05,"hour":15,"fov":65}
+]

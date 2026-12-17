@@ -29,13 +29,31 @@ export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
     // common upward bias so intersecting cards do not alternate lit/dark faces.
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
-    s.vertexShader='varying vec3 crownRight;\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot; varying float rimFade; varying vec3 crownRight;\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
+      rimFade=crownFoot;
       crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);`)
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
-    `+s.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+      varying float rimFade;
+    `+s.fragmentShader.replace('#include <alphatest_fragment>',`
+      // Only the survey hull supplies crownFoot. Plain branch and shrub
+      // quads get the WebGL default zero and retain their authored edges.
+      // The other two crossed planes retain the silhouette when viewed
+      // edge-on. Suppress the paper-thin bright stripe at the summit.
+      if(rimFade!=0.){
+        vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
+        float facing=abs(dot(axis,normalize(vViewPosition)));
+        diffuseColor.a*=smoothstep(.065,.38,facing);
+      }
+      if(rimFade>0.){
+        float gaps=smoothstep(.01,.21,diffuseColor.g);
+        float fade=smoothstep(.02,.96,1.-rimFade+(gaps-.55)*.42);
+        diffuseColor.a*=fade;
+      }
+      #include <alphatest_fragment>
+    `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
       vec3 branch=texture2D(leafNormal,vMapUv).rgb*2.-1.;
       vec3 shape=texture2D(crownNormal,vMapUv).rgb*2.-1.;

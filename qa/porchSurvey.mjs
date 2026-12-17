@@ -73,7 +73,14 @@ try{
   assert.ok(report.cells>0&&counts.hood>0&&counts.box>0)
   assert.ok(mounts.entry>0&&mounts.passage>0&&mounts.shop>0)
   assert.equal(counts.globe,3)
-  assert.equal(counts.round,3)
+  // The housing sample also streams the neighbouring portico. Its two
+  // round retail lamps cannot stand in for the three stairwell fixtures.
+  const rounds=report.lights.filter(s=>s.kind==='round')
+  assert.equal(rounds.filter(s=>s.mount==='entry').length,3)
+  assert.equal(rounds.filter(s=>s.mount==='shop').length,2)
+  assert.equal(rounds.length,5)
+  assert.ok(report.lights.some(s=>s.halfSpan))
+  assert.ok(report.lights.filter(s=>s.halfSpan!==undefined).every(s=>s.mount==='passage'&&s.halfSpan>0))
   assert.equal(report.bad.length,0)
   assert.ok(!report.lost)
   assert.deepEqual(errors,[])

@@ -5,7 +5,7 @@ import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {busRoads} from './busNetwork.ts'
 import {avenueStreet} from './avenueStreet.ts'
-import {restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
+import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
 import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {benchAngle} from './benchPlan.ts'
@@ -13,13 +13,16 @@ import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
-import {lens,glow} from './lampGlow.ts'
+import {parkWalks} from './parkWalks.ts'
+import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
 import {outcrops} from './outcrops.ts'
 import {docks} from './docks.ts'
 import {beach} from './beach.ts'
 import {tramStreet,concreteMaps} from './tramStreet.ts'
+import {paintedSteel} from './porchPaint.ts'
+import {sleeve,paintSleeves} from './lampSleeve.ts'
 import {lampSite} from './trolleySupports.ts'
 import type {Stem} from './woodland.ts'
 import {thickets} from './thickets.ts'
@@ -58,9 +61,13 @@ const groves=[
   [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
 const up=new T.Vector3(0,1,0)
+const lampGlobe=new T.SphereGeometry(.5,9,6)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
 const castStone=new T.MeshStandardMaterial({...concreteMaps,roughness:.94,normalScale:new T.Vector2(.36,.36)})
+const paintedPost=paintSleeves(paintedSteel())
+const footings=[sleeve(false),sleeve(true)]
+const uprightPost=new T.Quaternion()
 const kerbConcrete=castStone.clone()
 kerbConcrete.vertexColors=true
 // Sample different areas of the same concrete scan along a run. Instance
@@ -231,8 +238,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return
     if(c.areas.some(a=>['pitch','parking','sand','pedestrian'].includes(a.type)&&inArea(x,z,a)
       &&(a.type!=='pedestrian'||!inBed(c.areas,x,z))))return
-    if(diameter&&(row||roadway(x,z,6.5))){
-      const {clearance,width}=streetCrown(h,diameter,species,row)
+    const recovered=!!diameter&&w.recoveredTrees.has(x+','+z)
+    if(diameter&&(row||recovered||roadway(x,z,6.5))){
+      const {clearance,width}=streetCrown(h,diameter,species,row,recovered)
       tree(x,z,h,species,clearance,width)
     }else tree(x,z,h,species,0,diameter)
   }
@@ -299,16 +307,20 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   avenueStreet(w,c,batch,blocks,lod,tree)
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
-  const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false)=>{
+  const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
     const y=w.ground(x,z)
+    if(near){
+      batch.stamp(footings[Number(avenue)],paintedPost,x,y,z,1,1,1,uprightPost,grey?0xb0b6b9:0xffffff)
+      batch.shadow(x,y,z,.88,.84)
+    }
     if(avenue){
       h+=2.33
-      avenueLight(batch,pole,x,y,z,dx,dz,h)
+      avenueLight(batch,pole,x,y,z,dx,dz,h,near)
     }else{
       batch.block(x,y+h/2,z,.17,h,.17,0x757675,0,pole)
-      batch.block(x,y+.45,z,.29,1,.29,0xe6e1cc,0,pole)
+      if(!near)batch.block(x,y+.45,z,.29,1,.29,grey?0x929590:0xe6e1cc,0,pole)
       batch.rod(x,y+h-.65,z,x+dx*1.5,y+h+.25,z+dz*1.5,.075,0x565d64)
       batch.block(x+dx*1.64,y+h+.22,z+dz*1.64,.74,.17,.33,0x484c50,-Math.atan2(dz,dx))
       batch.block(x+dx*1.64,y+h+.13,z+dz*1.64,.64,.07,.28,0xffefd1,-Math.atan2(dz,dx))
@@ -338,6 +350,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
   }
+  for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
@@ -349,6 +362,23 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       for(const d of [23,35,49]){
         const [x,z]=alongBoulevard(side<0?-7.9:8.75,d)
         if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,clockAngle-side*Math.PI/2)
+      }
+    }
+    for(const {kind,x,z,a,seed} of parkWalks(w,c)){
+      if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
+      if(kind==='seat'){
+        bench(x,z,a,{armrest:true,bin:seed%4===0},seed)
+      }else if(kind==='tree'){
+        tree(x,z,7+seed%5,seed%2?1:4,2.5)
+      }else{
+        const y=w.ground(x,z),iron=0x344041
+        batch.block(x,y+1.86,z,.102,3.74,.102,iron,0,pole)
+        batch.block(x,y+.31,z,.23,.76,.23,iron,0,pole)
+        batch.block(x,y+3.68,z,.28,.12,.28,iron,0,pole)
+        batch.block(x,y+3.93,z,.45,.45,.45,0xffefd2,0,lampGlobe)
+        lens(batch,x,y+3.93,z,2.3)
+        if(near)lamps.push(localLamp(x,y+3.93,z))
+        blocks.push([x,z,.12])
       }
     }
     if(c.buildings.some(b=>b.id===475839945))instituteEdge(batch,w,near)

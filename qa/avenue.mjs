@@ -17,6 +17,8 @@ const views=process.argv.includes('--pravdy')
   : process.argv.includes('--district')
   ? [...(await load('./quarterViews.json')).filter(v=>local.has(v.id)),
       ...await load('./footballViews.json'),...await load('./cultureViews.json')]
+  : process.argv.includes('--monuments')
+  ? await load('./monumentViews.json')
   : await load('./avenue.json')
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 const dir=new URL('../dist/'+run+'/',import.meta.url)

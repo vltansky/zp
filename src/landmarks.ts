@@ -1,9 +1,13 @@
+import {lifeSquare} from './lifePlan.ts'
+import {lifeFountain} from './lifeFountain.ts'
+import {drawMonuments} from './monuments.ts'
 import {rows} from './passageRows.ts'
 import {timberGate} from './sichGates.ts'
 import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
 import {parkFountain} from './parkPlan.ts'
 import {fountainSpray} from './fountainSpray.ts'
-import {alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
+import {bloom} from './flowerbeds.ts'
+import {promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
@@ -174,6 +178,18 @@ function clock(w:World,s:Site){
       s.put(shrub()*.74-.37,h*.34,shrub()*4-2,1.24,h,1.62,shrub()<.35?0x95ad65:0x7e9955,foliage,plant)
     }
   }
+  // Pool-side planting continues along the narrowing apron. Keep these
+  // soft beds outside the parallel footways and below sight lines.
+  const annual=new T.PlaneGeometry()
+  for(const [px,pz] of promenadeBeds){
+    if(w.wet(px,pz)||w.wall(px,pz,1))continue
+    s.at(px,w.height(px,pz),pz,angle)
+    for(let j=0;j<9;j++){
+      const z=(j-4)*.38
+      s.put(0,.15,z,.86,.52,.69,j%2?0x627837:0x566c32,foliage,plant)
+      s.put(.123*Math.sin(j*5),.368,z,.85,.47,1,j%3?0xde2245:0xffc47a,annual,bloom,j*1.3)
+    }
+  }
   const rnd=random(729)
   for(const [px,pz] of boulevardLights([x,z])){
     s.at(px,w.height(px,pz),pz,angle)
@@ -225,6 +241,7 @@ function fountains(w:World,out:T.Group){
   for(const f of w.city.items)if(f.type==='fountain'){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
+    if(lifeSquare(x,z)){lifeFountain(b,water);b.finish(out);continue}
     const park=parkFountain(x,z)
     if(park==='cascade')continue
     if(park==='pond'){
@@ -295,6 +312,7 @@ export function landmarks(w:World):T.Group {
   const boulevard=new Site()
   clock(w,boulevard)
   boulevard.finish(group)
+  drawMonuments(w,()=>new Site(),group)
   fountains(w,group)
   const grounds=new Site()
   football(grounds)

@@ -1,6 +1,6 @@
 import {post} from './restaurantCourt.ts'
 import {Face,type Batches} from './masonry.ts'
-import {displayGlass} from './shopGlass.ts'
+import {displayGlass,type ShopBand} from './shopGlass.ts'
 import {kinds} from './retail.ts'
 import type {Point} from './types.ts'
 
@@ -9,9 +9,9 @@ const restaurant=kinds.indexOf('cafe')
 
 // In the 2015 view the second storey bows toward Sobornyi. Build its
 // glazing as individual chords so the reflections follow the white frames.
-function windowBand(f:Face,y:number,lod:number,upper:boolean){
+function windowBand(f:Face,y:number,lod:number,upper:boolean,band?:ShopBand){
   const w=f.length,x=w/2
-  displayGlass(f,x,y,w,2.84,restaurant)
+  displayGlass(f,x,y,w,2.84,restaurant,band)
   f.box(x,y-.061,w,.102,.338,.26,white)
   f.box(x,y+2.78,w,.088,.338,.26,white)
   for(const h of upper?[.98,2.22]:[2.23])f.box(x,y+h,w,.067,.335,.18,white)
@@ -33,10 +33,10 @@ function bay(f:Face,y:number,lod:number,arches:Logo){
     glass.box(wide/2,y+3.25,wide+.016,.94,.265,1.37,sand)
     glass.box(wide/2,y+4.17,wide,.96,.265,.38,0xdcc477)
     glass.box(.012,y+4.17,.087,.96,.34,.28,white)
-    windowBand(glass,y+5.14,lod,true)
+    windowBand(glass,y+5.14,lod,true,[i%5,5,w/2])
     glass.box(wide/2,y+7.96,wide+.022,2.13,.36,1.45,sand)
     glass.box(wide/2,y+10.075,wide+.02,.073,.38,1.5,bronze)
-    windowBand(new Face([f.x+x*f.u,f.z+x*f.v],[f.x+next*f.u,f.z+next*f.v],f.batches),y+.33,lod,false)
+    windowBand(new Face([f.x+x*f.u,f.z+x*f.v],[f.x+next*f.u,f.z+next*f.v],f.batches),y+.33,lod,false,[i%5,5,w/2])
   }
   arches(f,c,y+7.99,1.77,1.456,lod,sand)
   for(const side of [-1,1]){
@@ -51,6 +51,56 @@ function bay(f:Face,y:number,lod:number,arches:Logo){
 }
 
 type Logo=(f:Face,x:number,y:number,size:number,d:number,lod:number,backing:number)=>void
+
+// The 2015 view from across the drive shows a recessed gallery behind
+// the parapet. Its bay spacing is estimated from the adjacent curved facade.
+function driveTerrace(f:Face,y:number,lod:number,arches:Logo){
+  const w=f.length,start=w-6.18,edge=start+1.13
+  const at=(u:number):Point=>[f.x+u*f.u,f.z+u*f.v]
+  for(let i=0;i<6;i++){
+    const a=start+i*1.03
+    windowBand(new Face(at(a),at(a+1.03),f.batches),y+5.14,lod,true,[i,6,w-start])
+    f.box(a+.515,y+4.16,1.03,.91,.265,.32,sand)
+    f.box(a,y+4.16,.065,.91,.34,.17,white)
+  }
+  f.box(w+.13,y+.34,.36,7.64,.35,.69,white,true)
+  f.box(w-3,y+8.34,5.88,1.12,.45,.48,bronze)
+  f.text("McDonald's",w-2.66,y+8.47,.82,.48,white,true)
+  arches(f,w-5.4,y+8.54,.55,.5,lod,bronze)
+  arches(f,start-1.67,y+6.26,1.29,.19,lod,sand)
+  const recess=start-3.18
+  f.panel(recess/2,y+4.14,recess,3.84,.44,0x24261d)
+  for(let i=0;i<4;i++){
+    const x=.18+i*(recess-.36)/3
+    f.box(x,y+4.14,.36,3.85,.89,.94,0x6b5a37)
+    f.panel(x,y+4.14,.36,3.85,.9,sand)
+  }
+  f.box(recess/2,y+7.96,recess,1.26,.89,.94,sand)
+  f.box(edge/2,y+3.82,edge,1.04,1.92,1.99,sand,true)
+  f.box(edge/2,y+3.79,edge,.057,1.94,2.01,white,true)
+  if(lod<2){
+    for(const h of [4.97,5.18,5.31]){
+      f.box(edge/2,y+h,edge,.045,1.85,.046,bronze,true)
+      f.box(edge-.05,y+h,.045,.045,1.85,1.59,bronze,true)
+    }
+    for(let i=0;i<=10;i++)f.box(.06+(edge-.11)*i/10,y+4.86,.049,.45,1.85,.049,bronze,true)
+  }
+  // The overhang shades the service lane, including when dynamic shadows are off.
+  f.panel(edge/2,y+.32,edge,3.46,.057,0x938251,f.batches.plain,3,1.48)
+  const x=edge-.46
+  f.box(x,y+.86,3.54,2.65,.29,.32,white)
+  for(const side of [-1,1])f.pane(x+.86*side,y+.99,1.6,2.39,.31,4)
+  f.box(x,y+2.86,3.52,.09,.35,.09,white)
+  f.panel(x+.86,y+1.02,1.58,1.8,.32,forest)
+  f.box(x-.81,y+1,.06,1.89,.37,.13,white)
+  f.box(x-1.22,y+1.07,.79,1.29,.58,.25,white,true)
+  f.pane(x-1.22,y+1.15,.62,1.13,.592,4)
+  f.box(x-1.22,y+2.36,.92,.064,.72,.46,bronze,true)
+  f.box(x,y+.85,3.67,.11,.63,.68,white,true)
+  f.box(x,y+3.49,3.79,.29,.39,.43,sand)
+  windowBand(new Face(at(w-2.08),at(w-1.04),f.batches),y+.39,lod,false,[0,2,2.08])
+  windowBand(new Face(at(w-1.04),at(w),f.batches),y+.39,lod,false,[1,2,2.08])
+}
 
 export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,lod:number,
   cap:(b:Batches,ring:Point[],top:number,tint:number)=>void,arches:Logo){
@@ -71,15 +121,29 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
     f.box(c,bottom,w,base+.3-bottom,.135,.18,0x6b6054)
     if(i===7){bay(f,base,lod,arches);continue}
     f.box(c,base+10.046,w,.095,.15,.26,bronze)
-    if(i!==0&&i!==6&&i!==1)continue
+    if(i===4||i===6){
+      const x=i===4?c:4.2
+      f.box(x,base+.84,3.22,2.37,.16,.22,bronze)
+      for(const side of [-1,1])f.pane(x+side*.73,base+1.04,1.36,1.97,.18,4)
+      f.box(x,base+.91,3.45,.14,.58,.65,white,true)
+      f.box(x,base+3.16,4.19,.66,1.39,1.44,0x164431,true)
+      f.text(i===4?'1  КАСА':'2  ВИДАЧА',x,base+3.28,.42,1.41,white)
+      if(i===6)driveTerrace(f,base,lod,arches)
+      continue
+    }
+    if(i!==0&&i!==1)continue
     const bays=i===0?12:Math.floor(w/1.65)
-    const start=i===6?.72:0
+    const start=0
     for(let j=0;j<bays;j++){
       const u=start+j*1.58
       if(u+1.58>w)break
       const g=new Face([a[0]+f.u*u,a[1]+f.v*u],[a[0]+f.u*(u+1.58),a[1]+f.v*(u+1.58)],b)
-      windowBand(g,base+5.14,lod,true)
-      if(j<5||j>8)windowBand(g,base+.39,lod,false)
+      const count=Math.min(4,bays-j+j%4)
+      windowBand(g,base+5.14,lod,true,[j%4,count,count*1.58])
+      if(j<5||j>8){
+        const first=j<5?0:9,last=j<5?Math.min(5,bays):bays
+        windowBand(g,base+.39,lod,false,[j-first,last-first,1.58*(last-first)])
+      }
       if(j<4)g.box(.79,base+3.19,1.58,1.95,.264,.32,sand)
       if((j+1)%4===0)g.box(1.47,base+3.52,.28,4.63,.37,.41,sand)
     }

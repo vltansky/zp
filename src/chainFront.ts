@@ -1,5 +1,62 @@
-import {cell,type Chain} from './chains.ts'
-import type {Face} from './masonry.ts'
+import {cell,printCell,type Print,type Chain} from './chains.ts'
+import {Face} from './masonry.ts'
+
+export function poster(f:Face,id:Print,x:number,y:number,w:number,h:number){
+  const {l,t}=printCell(id)
+  f.imprint(x,y,w,h,.28,l,t,76,120)
+}
+
+export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number,span:number){
+  const id=chain.id
+  const accent=id==='anc'||id==='capital'?0xfcd02f:id==='dnipro'?0xff5824:id==='gold'?0x782a39:undefined
+  if(accent){
+    for(const side of [-1,1])f.box(door+side*.666,y+.18,.061,lintel-.18,.364,.06,accent)
+    f.panel(door,y+lintel-.09,1.38,.068,.371,accent)
+  }
+  const print=id==='anc'?'pharmacy':id==='allo'?'allo':id==='blago'?'pawn':id==='kyivstar'?'star':undefined
+  if(print){
+    const w=Math.min(span*.62,id==='blago'?.83:.58)
+    poster(f,print,door+.684+span/2,y+1.26-w*.75,w,w*1.5)
+  }
+  if(id==='ukrsib'||id==='oschad'||id==='econom'||id==='pumb'){
+    const color=id==='oschad'?0xf4da28:id==='ukrsib'?0x068555:chain.tone
+    f.panel(door,y+1.07,1.22,.058,.281,color)
+    f.panel(door,y+1.14,1.22,.015,.281,color)
+  }
+}
+
+// A perpendicular blade reads on approach from either end of the pavement.
+// The bracket starts at the fascia, entirely above the walkable doorway.
+function blade(f:Face,id:Chain['id'],x:number,y:number,d:number){
+  const cross=id==='anc'||id==='opt'
+  const frame=0x272b29,arm=.165
+  f.box(x,y-.038,.073,.076,d+.31,.33,frame)
+  const front=new Face([f.x+x*f.u-(d+.49)*f.v,f.z+x*f.v+(d+.49)*f.u],
+    [f.x+x*f.u-(d+1.49)*f.v,f.z+x*f.v+(d+1.49)*f.u],f.batches)
+  const back=new Face([front.x,front.z],[front.x-front.u,front.z-front.v],f.batches)
+  if(cross){
+    front.box(0,y-arm/2,.52,arm,.048,.096,frame)
+    front.box(0,y-.26,arm,.52,.048,.096,frame)
+    for(const plane of [front,back]){
+      plane.lightStrip(0,y-.052,.458,.104,.051,0x22ce6b)
+      for(const side of [-1,1])plane.lightStrip(0,y+side*.14-.088,.104,.176,.051,0x22ce6b)
+    }
+    return
+  }
+  if(id==='allo'){
+    front.box(0,y-.22,.44,.44,.05,.1,0xd81235)
+    for(const plane of [front,back])plane.text('а',0,y-.15,.32,.054)
+    return
+  }
+  // The bank uses a round projecting lightbox with a darker metal rim.
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,b=a+Math.PI/8
+    const l=.25*Math.cos(a),u=y+.25*Math.sin(a),r=.25*Math.cos(b),v=y+.25*Math.sin(b)
+    front.poly([l,u,-.05],[r,v,-.05],[r,v,.05],[l,u,.05],0x992436)
+    for(const plane of [front,back])plane.poly([0,y,.05],[l,u,.05],[r,v,.05],[0,y,.05],0xdb1235)
+  }
+  for(const plane of [front,back])plane.text('ПУМБ',0,y-.08,.16,.054)
+}
 
 export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
   if(chain.id==='lviv'){
@@ -10,13 +67,26 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
     }
     return
   }
+  const id=chain.id
+  if(id==='oschad'||id==='ukrsib'){
+    const accent=id==='oschad'?0xf3d423:0x00815b
+    f.box(x,y+.018,id==='oschad'?w*.76:w,.045,d+.065,.072,accent)
+    if(id==='ukrsib')f.panel(x,y+h-.034,w,.033,d+.007,accent)
+  }
+  if(near&&(id==='anc'||id==='opt'||id==='allo'||id==='pumb')){
+    blade(f,id,x+(id==='allo'?-1:1)*(w/2-.026),y+h*.52,d)
+  }
+  if(id==='blago'||id==='econom'){
+    f.box(x,y-.014,Math.min(w,h*chain.ratio+.09),h+.028,d+.07,.087,chain.tone)
+  }
   fasciaMark(f,chain,x,y,w,h,d,near)
 }
 
 function fasciaMark(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
   const {l,t}=cell(chain)
   const height=Math.min(h*(chain.id==='atb'?1.54:chain.id==='lviv'?.71:.96),(w-.23)/chain.ratio)
-  const width=height*chain.ratio
+  const stretch=chain.id==='opt'||chain.id==='econom'||chain.id==='blago'
+  const width=stretch?Math.min(w-.19,Math.max(w*.55,height*chain.ratio),height*chain.ratio*1.36):height*chain.ratio
   const bottom=y+(h-height)/2
   if(chain.id==='atb'){
     f.box(x,bottom-.015,width+.03,height+.03,d+.072,.105,0xfaf9ef)

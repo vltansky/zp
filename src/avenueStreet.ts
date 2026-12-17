@@ -56,7 +56,7 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       }
     }
   }
-  for(const {p,angle,kind,seed,canopy} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+  for(const {p,angle,kind,seed,canopy,outdoor} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
     const [x,z]=p
     if(kind==='tree'){
       if(canopy){tree(x,z,canopy[0],0,2.69,canopy[1]);continue}
@@ -82,6 +82,15 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       if(!lod)for(const side of [-1,1])batch.block(x,y+4.68*side,z,7.42,.085,.17,cream,-angle)
     }else if(kind==='table'){
       terrace(batch,p,angle,world.height,lod,seed)
+      if(outdoor){
+        const {block}=detailFrame(batch,p,angle,world.height)
+        const tone=outdoor===4178423391?0x882e21:seed%2?0x265449:0x965131
+        block([0,1.61,0],.046,2.09,.046,steel)
+        block([0,2.36,0],2.25,.13,2.25,tone,0,round)
+        block([0,2.48,0],1.65,.13,1.65,cream,0,round)
+        block([0,2.59,0],1.03,.11,1.03,tone,0,round)
+        block([0,2.69,0],.38,.12,.38,cream,0,round)
+      }
       for(const u of [-.68,0,.68])blocks.push([x+u*Math.cos(angle),z+u*Math.sin(angle),u?.32:.41])
     }else if(lod<2){
       const optics=kind==='optics'

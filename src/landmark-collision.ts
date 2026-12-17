@@ -1,3 +1,6 @@
+import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
+import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
+import {monumentBarriers} from './monumentPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
@@ -28,6 +31,12 @@ export function buildLandmarkObstacles(city:City){
   }
   const local=([x,z]:Point,angle:number)=>(u:number,v:number):Point=>[
     x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]
+  if(city.buildings.some(b=>b.id===428980449)){
+    line(...menuEnds,.21)
+    const speaker=driveAt(6.5,2.53)
+    line(speaker,speaker,.32)
+    for(const p of [post,...bollards])line(p,p,p===post?.21:.1)
+  }
   for(const {type,p} of city.items){
     if(type==='clock'){
       const toWorld=local(p,clockAngle)
@@ -36,6 +45,14 @@ export function buildLandmarkObstacles(city:City){
       for(const side of [-1,1])line(toWorld(side*3.75,1.15),toWorld(side*5.65,1.15),1.12)
     }
     if(type==='fountain'){
+      if(lifeSquare(...p)){
+        line(p,p,lifeBasin)
+        for(const {x,z} of carvings){
+          const q:Point=[p[0]+x,p[1]+z]
+          line(q,q,1.14)
+        }
+        continue
+      }
       const park=parkFountain(...p)
       if(park!=='cascade')line(p,p,park==='pond'?.45:pavedAtPoliak(...p)?basinRadius:2.53)
     }
@@ -51,6 +68,7 @@ export function buildLandmarkObstacles(city:City){
     }
   }
   hallBeds(line)
+  monumentBarriers(line)
   sportsBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)

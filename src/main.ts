@@ -1,3 +1,4 @@
+import prospectViews from '../qa/prospectViews.json'
 import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
 import {tyreTracks} from './tyreTracks.ts'
@@ -114,6 +115,7 @@ async function start(){
   const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
     ??surveyViews.find(v=>'arch-'+v.id===key)
     ??archViews.find(v=>'arch-'+v.id===key)
+    ??prospectViews.find(v=>'city-'+v.id===key)
     ??avenueViews.find(v=>'sobornyi-'+v.id===key)
     ??beachViews.find(v=>'beach-'+v.id===key)
     ??reveals.find(v=>'facade-'+v.id===key)

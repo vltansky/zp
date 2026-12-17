@@ -35,10 +35,11 @@ try{
       if(atlas)break
     }
     const c=atlas.image.getContext('2d')
-    c.clearRect(0,0,1024,2048)
+    const {width,height}=atlas.image
+    c.clearRect(0,0,width,height)
     for(let i=0;i<4;i++){
-      c.fillStyle='#ff0808';c.fillRect(0,i*256,1024,128)
-      c.fillStyle='#0808ff';c.fillRect(0,i*256+128,1024,128)
+      c.fillStyle='#ff0808';c.fillRect(0,i*256,width,128)
+      c.fillStyle='#0808ff';c.fillRect(0,i*256+128,width,128)
     }
     atlas.needsUpdate=true
     return sim.stats.frames

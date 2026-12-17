@@ -41,3 +41,17 @@ test('the bole forks remain tapered after the nonuniform trunk scale',()=>{
     assert.ok(base<.5&&tip<base*.4)
   }
 })
+
+test('only the lower rim of each survey crown fades into the separate trunk',()=>{
+  for(const g of canopyCards){
+    const p=g.getAttribute('position'),mask=g.getAttribute('crownFoot')
+    assert.ok(mask&&mask.count===p.count)
+    const low=Math.min(...Array.from({length:p.count},(_,i)=>p.getY(i)))
+    for(let i=0;i<p.count;i++){
+      const h=p.getY(i)-low
+      if(h<.001)assert.equal(mask.getX(i),1)
+      if(h>.09)assert.ok(mask.getX(i)<0)
+      assert.ok(Math.abs((1-mask.getX(i))*.064-h)<.00001)
+    }
+  }
+})

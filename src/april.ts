@@ -1,6 +1,7 @@
 import type {Elevation,Point} from './types.ts'
 import type {Frontage} from './storefronts.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
+import {roundPane} from './fanlight.ts'
 import {condenser,strip} from './fittings.ts'
 import {aprilGallery,type Tower,type TheatreSection} from './aprilPlan.ts'
 
@@ -15,7 +16,7 @@ export function curve(f:Face,x:number,y:number,r:number,d:number,width:number,co
   }
 }
 
-function balcony(f:Face,x:number,y:number,w:number,glass:boolean,lod:Lod) {
+export function balcony(f:Face,x:number,y:number,w:number,glass:boolean,lod:Lod) {
   f.box(x,y-.21,w+.23,.21,1.12,1.18,stone)
   if(glass){
     f.box(x,y,w,2.83,1,1.04,0xb3a998)
@@ -220,11 +221,7 @@ export function twin(t:Tower,b:Batches,elevation:Elevation,lod:Lod){
 export function arch(f:Face,x:number,y:number,w:number,h:number,idx:number,lod:Lod) {
   const r=w/2
   f.pane(x,y,w,h,.072,idx%12)
-  for(let i=0;i<12;i++){
-    const point=(j:number):Vertex=>[x+r*Math.cos(j*Math.PI/12),y+h+r*Math.sin(j*Math.PI/12),.074]
-    const origin:Vertex=[x,y+h,.074]
-    f.poly(origin,point(i),point(i+1),origin,0x42423e)
-  }
+  roundPane(f,x,y+h,r,0,.074,idx,lod===2?6:12,0xdddde0)
   curve(f,x,y+h,r+.1,.106,.18,cream)
   if(lod!==2){
     f.box(x,y+h,w,.077,.147,.15,limestone)

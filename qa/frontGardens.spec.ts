@@ -28,7 +28,7 @@ test('garden samples retain a single plant owner and a soil halo across streamin
 test('photographed low garden rails have continuous collision and keep every entrance open',()=>{
   const ids=new Set<number>()
   for(const c of w.cells.values())for(const r of c.details){
-    if(r.fenceType!=='garden')continue
+    if(r.fenceType!=='garden'||!r.id.startsWith('garden/'))continue
     ids.add(Number(r.id.split('/')[1]))
     const [a,b]=r.p
     for(let i=0;i<=20;i++){

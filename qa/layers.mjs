@@ -50,6 +50,10 @@ try{
   }
   await writeFile(folder+'/poses.json',JSON.stringify(cameraList,null,2))
   for(const c of cameraList){
+    // A cropped archival photo needs its original aspect ratio. Restore
+    // the normal viewport before the next uncalibrated street camera.
+    const height=c.viewportHeight??680
+    if(page.viewportSize().height!==height)await page.setViewportSize({width:1120,height})
     const start=await page.evaluate(c=>{
       const {sky,jump,city,stats}=sim
       document.body.classList.add('clean')

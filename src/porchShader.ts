@@ -13,7 +13,8 @@ export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number){
   for(const {source,weight} of selectPorches(sources,eye)){
     const {x,y,z,nx,nz,kind}=source
     const hood=kind==='hood'||kind==='round'
-    const radius=kind==='globe'?.145:kind==='round'?.13:.112
+    // Negative radii encode the half-width of a ceiling beam in the same two vectors.
+    const radius=source.halfSpan?-source.halfSpan:kind==='globe'?.145:kind==='round'?.13:.112
     const i=active.value++
     emitters.value[i].set(x,y,z,weight*(1-day)**1.5)
     shields.value[i].set(nx,nz,radius,hood?1:0)
@@ -36,9 +37,21 @@ export function porchShader(s:Program,lens=false){
         vec4 lamp=porchEmitter[k];
         vec3 dp=porchPosition-lamp.xyz;
         float r2=dot(dp,dp);
-        if(r2>=25.)continue;
         vec4 fixture=porchShield[k];
+        if(r2>=(fixture.z<0.?81.:25.))continue;
         float front=dot(dp.xz,fixture.xy);
+        if(fixture.z<0.){
+          // An overhead fitting lights both directions but only beneath the
+          // soffit. Clip against the jambs even for the narrow pedestrian lanes.
+          float across=abs(dot(dp.xz,vec2(fixture.y,-fixture.x)));
+          if(dp.y>.38 || across> -fixture.z+.09 || abs(front)>4.)continue;
+          float cone=(1.-smoothstep(2.,4.,abs(front)))*(1.-smoothstep(49.,81.,r2));
+          float incidence=max(0.,dot(porchNormal,-dp)*inversesqrt(r2+.1));
+          float strength=lamp.w*cone*(.29+incidence)*4.6/(r2+1.54);
+          strength*=1.-smoothstep(-.13,.38,dp.y);
+          reflectedLight.directDiffuse+=strength*vec3(1.,.764,.514)*diffuseColor.rgb;
+          continue;
+        }
         vec3 bulb=mix(vec3(1.,.565,.252),vec3(1.,.742,.471),fixture.w);
         ${lens?`
         float glass=(1.-smoothstep(fixture.z-.014,fixture.z+.014,sqrt(r2)))*smoothstep(-.03,.02,front);

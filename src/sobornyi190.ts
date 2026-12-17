@@ -5,6 +5,8 @@ import {Bond} from './bond.ts'
 import {pediment} from './facades.ts'
 import {balcony,condenser,opening,strip} from './fittings.ts'
 import type {Face,Vertex} from './masonry.ts'
+import {poster} from './chainFront.ts'
+import {type citrusPair,interiors} from './retail.ts'
 import {displayGlass} from './shopGlass.ts'
 import type {Frontage} from './storefronts.ts'
 import type {Elevation} from './types.ts'
@@ -178,6 +180,40 @@ function display(f:Face,x:number,y:number,top:number,w:number,i:number,lod:Lod){
     for(const k of [-1,0])f.box(x+k*(w-.285)/2,y+.11,.093,.54,.33,.096,metal)
     f.box(x-.165,sill+.22,.051,.71,.46,.178,cap,true)
   }
+}
+
+// The two mapped bays retain their centres and share the middle pane.
+// Their single sign and plinth also reserve the gap from wing infill.
+export function citrusFront(f:Face,pair:NonNullable<ReturnType<typeof citrusPair>>,grade:Elevation,lod:Lod){
+  const {a,b,center:x,width:w}=pair
+  const y=grade(f.x+x*f.u,f.z+x*f.v)
+  const line=y+3.45,frame=0x604d42,orange=0xf34c12
+  f.box(x,y-.8,w,5.38,.215,.26,granite)
+  f.panel(x,y-.6,w,1.08,.265,0x884738,f.batches.basement,2.4,.76)
+  const gap=b.center-a.center-a.width/2-b.width/2
+  for(const [i,unit] of [a,{center:x,width:gap},b].entries()){
+    const u=unit.center,door=i===1
+    const base=y+(door?.14:.48)
+    displayGlass(f,u,base,unit.width,line-base,interiors.indexOf('devices'),[i,3,w])
+    for(const s of [-1,1])f.box(u+s*(unit.width-.06)/2,base,.06,line-base,.357,.11,frame)
+    f.box(u,base,unit.width,.065,.361,.135,frame)
+    f.box(u,y+2.67,unit.width,.067,.349,.094,frame)
+    f.box(u,base,.062,line-base,.349,.092,frame)
+    if(door){
+      f.box(u,y-.39,unit.width,.53,.836,.65,granite)
+      if(!lod)for(const s of [-1,1])f.box(u+s*.119,y+.91,.036,.72,.425,.067,0xa09990)
+    }else if(!lod){
+      f.box(u,y+.405,unit.width,.074,.41,.168,0xb29580)
+      poster(f,i===0?'headset':'phone',u+(i===0?.85:-.85),y+.78,1.07,1.68)
+    }
+  }
+  f.box(x,line,w,1.13,.49,.29,0xf5ecd9)
+  f.box(x,line-.047,w,.052,.505,.26,frame)
+  for(const side of [-1,1]){
+    f.box(x,line+.545+side*.428,3.14,.052,.583,.105,orange)
+    f.box(x+side*1.545,line+.14,.052,.81,.583,.105,orange)
+  }
+  f.text('ЦИТРУС',x,line+.176,.729,.591,orange,true)
 }
 
 function wing(f:Face,x:number,s:number,top:number,grade:Elevation,shops:Frontage[],lod:Lod){

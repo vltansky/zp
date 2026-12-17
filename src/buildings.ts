@@ -1,3 +1,8 @@
+import {clockBanks} from './clockPlan.ts'
+import {clockWing} from './clockWing.ts'
+import {schools} from './schoolSites.ts'
+import {mcDrive} from './mcDrive.ts'
+import {prospectBuilding} from './prospect.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
@@ -12,7 +17,8 @@ import {clockFront,cinemaFront} from './avenuePortals.ts'
 import {clinicWall} from './clinic.ts'
 import {facadeEntry,stairBays} from './stairBays.ts'
 import {DistantWindows} from './distantWindows.ts'
-import {steelFront} from './sobornyi190.ts'
+import {citrusPair,frontageTop} from './retail.ts'
+import {citrusFront,steelFront} from './sobornyi190.ts'
 import {courtArches} from './courtyardArchPlan.ts'
 import {jointWall,heritagePassage} from './heritagePassage.ts'
 import {mouth,passage} from './courtyardArch.ts'
@@ -190,7 +196,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
     if(id===162825890){glinka(b,ring,y,bottom,lod);continue}
     if(id===ukrainaId){ukraina(b,ring,y,bottom,lod,cap);continue}
-    if(id===428980449){mcdonalds(b,ring,y,bottom,lod,cap);continue}
+    if(id===428980449){mcDrive(b,elevation,lod);mcdonalds(b,ring,y,bottom,lod,cap);continue}
     if(id===179269646){ecoTower(b,ring,y,bottom,lod,elevation,shopfronts.get(building),cap);continue}
     // The museum compound has timber kurins and workshops which only carry building=yes.
     if((id>=426020119&&id<=426020139)||id===1087072857){
@@ -198,6 +204,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       continue
     }
     cap(b,ring,top,roof)
+    if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(home||building.roof||!small&&levels<5)roofline(b,building,ring,top,roof)
     if(profile)landmark(id,b,p,y,top)
     const tunnel=courtArches.get(building),grouped=rows.get(building)
@@ -241,22 +248,28 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
       const cuts=grouped?rowCuts(f,grouped,elevation):undefined
       const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
+      const clock=tower&&clockBanks(building,a,end)
+      if(clock&&!gate){
+        clockWing(f,clock,top,elevation,lod===2?[]:shopfronts.get(building)?.get(a)??[],lod)
+        continue
+      }
       if(id===113560155&&!gate){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,false);continue}
       if(gate&&tunnel){
         // Leave a true opening in both skins, including the distant mesh.
         // Continuous base trim would otherwise float across the driveway.
         const base=steel?-.04:blocks?.37:h,skin=blocks||steel?b.paint:mat
-        const tone=blocks?0xd3b493:tint
+        const clockFace=id===92417267&&gate.front&&cuts?.length===3
+        const tone=clockFace?0xdfc19e:blocks?0xd3b493:tint
         for(const [x,span] of gate.spans){
           const first=skin.positions.length/3
-          f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,blocks||steel?.95:.67)
-          if((blocks||steel)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
+          f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
+          if((blocks||steel||clockFace)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
           f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:pick(shades,id+69),mat,3,.33)
           if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
         }
-        for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,blocks||steel?.95:.67)
+        for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
         if(cuts){
-          if(id===92417267&&gate.front&&cuts.length===3){clockFront(f,cuts,top,lod);continue}
+          if(clockFace){clockFront(f,cuts,top,lod);continue}
           if(id===680080215&&gate.front&&cuts.length===2){cinemaFront(f,cuts,top,lod);continue}
           if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
         }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
@@ -307,11 +320,23 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         }
         continue
       }
+      const bands=shops?.length?[] as {center:number;width:number;grade:number}[]:undefined
+      const citrus=id===112577440&&gate?.grand&&gate.front&&shops?citrusPair(shops):undefined
       if(shops)for(const [i,shop] of shops.entries()){
+        if(citrus&&(citrus.a===shop||citrus.b===shop))continue
         const grade=elevation(f.x+f.u*shop.center,f.z+f.v*shop.center)
+        bands?.push({center:shop.center,width:shop.width,grade})
         storefront(f,shop,grade,Math.abs(id+edge*643)+i,y+rise+.10-grade,faces)
       }
-      if(gate?.grand&&gate.front){steelFront(f,gate,top,lod,elevation,shops??[]);continue}
+      if(gate?.grand&&gate.front){
+        const units=shops??[]
+        if(citrus)citrusFront(f,citrus,elevation,lod)
+        steelFront(f,gate,top,lod,elevation,citrus?[
+          ...units.filter(s=>s!==citrus.a&&s!==citrus.b),
+          {...citrus.a,center:citrus.center,width:citrus.width}
+        ]:units)
+        continue
+      }
       if(section){theatre(f,section,shops??[],lod,elevation);continue}
       if((id===87150230||id===91461846)&&squareWing(id,p.indexOf(a),f,y,rise,top,shops??[],lod))continue
       if(quarter(id,f,y,rise,lod,shops,elevation))continue
@@ -353,7 +378,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         f.box(runoff,y+.35,.094,top-y-.5,.144,.11,0x747573)
         for(let j=0;j<levels;j++)f.box(runoff,y+.89+j*rise,.142,.064,.151,.139,0x515555)
       }
-      const school=id===47497166||id===475839945
+      const schoolNumber=schools.get(id)
+      const school=id===47497166||id===475839945||type==='school'||!!schoolNumber
+      if(schoolNumber&&w>24&&lod<2){
+        f.box(w/2,y+rise-.36,5.1,.86,.42,.48,0x244838,true)
+        f.text('ШКОЛА №'+schoolNumber,w/2,y+rise-.29,.7,.45,0xffebc4)
+      }
       if(gate?.front&&tunnel?.lavrov&&w<12)continue
       if(!gate&&faces&&cornices.has(id))classical(f,y,rise,top,shops)
       if(faces&&(school||college)&&w>9){
@@ -381,8 +411,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=col>3&&(!apartment||levels>2||w>17)&&type!=='school'&&!profile&&i%4===1&&!door
+        const hasBalcony=col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
+        const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
         // A fixed doorway keeps its previous fittings and glass when an
         // adjacent span gains or loses a window during redistribution.
@@ -428,7 +459,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           const width=Math.min(bay*.7,school?2.44:ornate||profile?1.86:1.57)
           const nominal=floor+rise*(college?.423:.33)
           const sill=apartment?clearSill(nominal,rise*.51,grade):nominal
-          if(sill===undefined)continue
+          if(sill===undefined||sill<canopy)continue
+          const clearBalcony=hasBalcony&&floor+.09>=canopy
           const wh=rise*.51-(sill-nominal)
           if(id===156580012&&edge===5)continue
           if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
@@ -440,7 +472,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           }
           // The balcony owns its opening. A regular wall window behind
           // it used to poke through the door frame and cast a second sill.
-          if(residentialBay&&hasBalcony&&j&&lod<2&&floor>grade+.28){
+          if(residentialBay&&clearBalcony&&j&&lod<2&&floor>grade+.28){
             apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
             continue
           }
@@ -459,7 +491,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(faces&&id===47497166&&j===0){
             for(let k=-5;k<=5;k++)f.box(x+k*width*.087,sill,.021,wh,.154,.023,0xf4efea)
           }
-          if(!apartment&&hasBalcony&&j&&lod<2){
+          if(!apartment&&clearBalcony&&j&&lod<2){
             const glass=hash(idx+79)>.58
             if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
             else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))

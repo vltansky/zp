@@ -1,39 +1,10 @@
 import {chromium} from 'playwright'
-import {readFile,writeFile} from 'node:fs/promises'
+import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {World} from '../src/geography.ts'
-import {shopfronts,walls} from '../src/storefronts.ts'
-import {cell} from '../src/chains.ts'
 import {bandRows} from '../src/plateAtlas.ts'
-import {retailStyle} from '../src/retail.ts'
+import {interiors} from '../src/retail.ts'
+import {targets,custom,periodTowers} from './shopTargets.mjs'
 
-const city=new World(JSON.parse(await readFile('data/city.json','utf8'))).city
-// OSM has three newer tenants on the two custom towers at Poliak Square.
-// Those panels belong to the period model in april.ts, including the 2015
-// green fascia at 171A. Require its ownership at both distances.
-const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[4316627791,92417267]])
-// At 212 the newer tenant projects inside the eastern cinema arch.
-// cinemaFront owns the glazing between the two pedestrian routes.
-// Ukraina has its own continuous podium. The bakery at 186 retains only
-// its lettering above the arcade. Neither should acquire a second glass pane.
-const custom=new Map([[7760307619,680080215],[4921777522,60908531],[9430357523,60908531],
-  [442087027,60908531],[14250024151,112577435]])
-const targets=[]
-for(const b of city.buildings){
-  const front=shopfronts.get(b)
-  if(!front)continue
-  for(const {a,end,length} of walls(b)){
-    const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
-    for(const shop of front.get(a)??[]){
-      const {center:c,source}=shop
-      const {chain,index}=retailStyle(source,0)
-      const owned=custom.get(source.node??source.id)===b.id
-      // The building pin coincides with the middle of five podium bays (i % 4).
-      const room=source.id===60908531?2:index
-      targets.push({id:b.id,owned,mark:chain&&!owned?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
-    }
-  }
-}
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage()
@@ -44,7 +15,7 @@ try{
   await page.waitForFunction(()=>window.sim?.stats.frames>4)
   const report=await page.evaluate(({targets,bandRows})=>{
     const {district,world}=sim
-    const missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
+    const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
     let pages=0
     for(const [key,{buildings,i,j}] of world.cells){
       const list=buildings.flatMap(b=>expected.get(b.id)??[])
@@ -58,6 +29,26 @@ try{
         district.load(Infinity)
         const panes=[],marks=[]
         district.pages.get(key).group.traverse(o=>{
+          // Steel balcony skirts can hide the door even with a valid sign
+          // and glass quad. Check a 34 cm strip across the expected entrance.
+          if(o.geometry?.attributes.sheetProfile){
+            const p=o.geometry.attributes.position
+            for(const r of list){
+              if(r.owned||r.period)continue
+              const offset=.816-r.width/2
+              const x=r.x+offset*r.u,z=r.z+offset*r.v
+              const grade=world.height(r.x+.268*r.v,r.z-.268*r.u)
+              const along=n=>(p.getX(n)-x)*r.u+(p.getZ(n)-z)*r.v
+              const depth=n=>(p.getZ(n)-z)*r.u-(p.getX(n)-x)*r.v
+              for(let k=0;k+3<p.count;k+=4){
+                if(Math.abs(p.getY(k)-grade)>3||Math.abs(p.getX(k)-x)>5||Math.abs(p.getZ(k)-z)>5)continue
+                if(depth(k)<.29||depth(k)>1.13||Math.abs(depth(k)-depth(k+1))>.01)continue
+                if(along(k)>-.17||along(k+1)<.17||p.getY(k)>grade+1.8||p.getY(k+2)<grade+.5)continue
+                blocked.push({node:r.node,id:r.id,lod,name:r.name,d:depth(k),h:p.getY(k+2)-p.getY(k)})
+                break
+              }
+            }
+          }
           // Compare the actual printed rectangle to the expected atlas cell.
           // A branch with paired hoods has two copies offset from its centre.
           const image=o.material?.map?.image
@@ -88,16 +79,21 @@ try{
         }
       }
     }
-    return {targets:targets.length,owned:targets.filter(r=>r.owned).length,brands:targets.filter(r=>r.mark).length,wrongMarks,period:targets.filter(r=>r.period).length,pages,missing,overlaps,lost:sim.renderer.getContext().isContextLost()}
+    return {blocked,targets:targets.length,owned:targets.filter(r=>r.owned).length,brands:targets.filter(r=>r.mark).length,wrongMarks,period:targets.filter(r=>r.period).length,pages,missing,overlaps,lost:sim.renderer.getContext().isContextLost()}
   },{targets,bandRows})
+  // Count only windows owned by this generator. Custom and period
+  // facades intentionally substitute or omit some present-day occupants.
+  const visible=targets.filter(t=>!t.owned&&!t.period)
+  report.interiors=Object.fromEntries(interiors.map((layout,i)=>[layout,visible.filter(t=>t.cell===i).length]))
   await writeFile(process.argv[2]??'dist/shop-coverage.json',JSON.stringify(report,null,2))
   console.log(report.targets,report.pages,report.missing.length,report.lost)
   assert.deepEqual(errors,[])
   assert.ok(!report.lost)
   assert.equal(report.period,periodTowers.size)
   assert.equal(report.owned,custom.size)
-  assert.equal(report.brands,66)
+  assert.equal(report.brands,128)
   assert.deepEqual(report.wrongMarks,[])
+  assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)
   assert.equal(report.missing.length,0)
 }finally{

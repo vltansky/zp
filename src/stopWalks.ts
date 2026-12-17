@@ -19,13 +19,37 @@ export function clearFootway(w:World,x:number,z:number){
   return true
 }
 
+// Use the same static boarding routes for painted paths and overhead supports.
+// A short connection can fit entirely inside the apron and have no extra paint.
+const cachedSlots=new WeakMap<MapDetail,ReturnType<typeof waitingPlaces>>()
+function staticSlots(w:World,s:MapDetail){
+  let slots=cachedSlots.get(s)
+  if(!slots){
+    slots=waitingPlaces(w,boardingPoint(w,s),footPaths(w,s.p[0],18),[],(x,z)=>clearFootway(w,x,z))
+    cachedSlots.set(s,slots)
+  }
+  return slots
+}
+
+export function obstructsStopExit(w:World,x:number,z:number){
+  for(const s of w.near(x,z).covers){
+    if(s.kind!=='bus_stop'||distance(s.p[0],[x,z])>20)continue
+    for(const {step} of staticSlots(w,s)){
+      for(let e=step.edge;e.access;e=e.access.edge){
+        if(distance([x,z],nearest(x,z,e.a,e.b))<.13+.32+.10)return true
+      }
+    }
+  }
+  return false
+}
+
 const byStop=new WeakMap<MapDetail,Band[]>()
 const byPage=new WeakMap<Cell,Band[]>()
 function links(w:World,s:MapDetail){
   const out:Band[]=[]
   if(s.kind!=='bus_stop'||platform(s.id)||earthShoulder(w,s))return out
-  const origin=s.p[0],stop=boardingPoint(w,s),paths=footPaths(w,origin,18)
-  const slots=waitingPlaces(w,stop,paths,[],(x,z)=>clearFootway(w,x,z))
+  const origin=s.p[0],stop=boardingPoint(w,s)
+  const slots=staticSlots(w,s)
   const {width,depth}=apron(s),c=Math.cos(stop.angle),d=Math.sin(stop.angle)
   for(const {step} of slots){
     let e=step.edge

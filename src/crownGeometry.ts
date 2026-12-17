@@ -17,6 +17,10 @@ function card(base:number,bands:Band[]){
     p.setXY(i,-left,y);p.setXY(i+1,right,y)
     uv.setXY(i,.5-left,v);uv.setXY(i+1,.5+right,v)
   }
+  // Shared attribute, not per instance. Negative values above the lower
+  // 6.4% keep the taper independent of the number of silhouette strips.
+  const foot=Array.from({length:p.count},(_,i)=>1-(p.getY(i)-p.getY(p.count-1))/.064)
+  g.setAttribute('crownFoot',new T.Float32BufferAttribute(foot,1))
   g.name='survey-crown'
   return g
 }

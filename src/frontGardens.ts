@@ -1,4 +1,5 @@
-import {distance,nearest,random,type World} from './geography.ts'
+import {nearStem} from './stemClearance.ts'
+import {inArea,distance,nearest,random,type World} from './geography.ts'
 import type {Point} from './types.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {GardenPatch} from './treeSurvey.ts'
@@ -6,6 +7,32 @@ import type {GardenPatch} from './treeSurvey.ts'
 // A courtyard photo establishes a low rail, not a perimeter fence for
 // every block. Short returns leave both the wall and the lane accessible.
 export function gardenRails(w:World,add:(d:MapDetail)=>void){
+  // The two measured sites own their whole frontage. Elsewhere use short
+  // returns only beside residential approaches with a clear verge.
+  for(const [b,doors] of w.walkPlans){
+    if(b.id===114432041||b.id===52500958||!['apartments','residential'].includes(b.type))continue
+    for(const [i,{p,to}] of doors.entries()){
+      if(!to||distance(p,to)<6.8||Math.hypot(p[0],p[1]+145)<145)continue
+      const len=distance(p,to),u=(to[0]-p[0])/len,v=(to[1]-p[1])/len
+      const side=(b.id+i)%2?1:-1,d=Math.min(len-2.6,5.2)
+      const at=(t:number):Point=>[p[0]+u*d-v*t*side,p[1]+v*d+u*t*side]
+      const width=2.7+(b.id+i)%4*.55
+      const [x,z]=at(1.9+width/2)
+      if(nearStem(w,x,z,2.75+width/2))continue
+      let clear=true
+      for(let j=0;j<=12;j++){
+        const q=at(1.9+j*width/12),[x,z]=q,c=w.near(x,z)
+        if(w.wall(x,z,.83)||w.wet(x,z)||c.walks.some(a=>a.to&&distance(q,nearest(x,z,a.p,a.to))<1.68)||
+           c.edges.some(e=>distance(q,nearest(x,z,e.a,e.b))<e.r.w/2+1)||
+           c.items.some(a=>distance(q,a.p)<2)||c.areas.some(a=>['parking','pitch','pedestrian','sand'].includes(a.type)&&inArea(x,z,a))){
+          clear=false
+          break
+        }
+      }
+      if(clear)add({id:`return/${b.id}/${i}`,kind:'fence',fenceType:'garden',
+        material:(b.id+i)%3?'green':'oxide',height:.54,p:[at(1.9),at(1.9+width)]})
+    }
+  }
   for(const [b,doors] of w.doors){
     if(b.id!==114432041&&b.id!==52500958)continue
     const green=b.id===114432041
@@ -42,7 +69,7 @@ export function gardenRails(w:World,add:(d:MapDetail)=>void){
 // Paint before all mapped hard surfaces. Order and seeds are shared in
 // overlapping cells and at all LODs so a patch does not end at a tile edge.
 export function paintGardens(g:CanvasRenderingContext2D,patches:GardenPatch[],edges:MapDetail[]){
-  // Worn planting strips follow only the documented low rails. The same
+  // Worn planting strips follow the low rails. The same
   // solid index reaches both sides of page boundaries.
   g.save()
   for(const edge of edges){

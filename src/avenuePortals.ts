@@ -1,5 +1,5 @@
 import {arch,curve,flower} from './april.ts'
-import {opening,strip} from './fittings.ts'
+import {condenser,opening,strip} from './fittings.ts'
 import type {Face} from './masonry.ts'
 import type {Mouth} from './courtyardArch.ts'
 
@@ -45,23 +45,40 @@ export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
     f.box(m.x,m.ceiling+.26,m.half*2,.12,.34,.41,cream,true)
   }
   for(const s of [-1,1]){
-    for(let i=0;i<2;i++){
-      const u=x+s*(7.55+i*3.21)
+    const mid=x+s*10.59
+    f.box(mid,top-.45,8.44,.22,.351,.39,shade,true)
+    f.box(mid,y+9.96,8.51,.26,.263,.311,ochre,true)
+    f.box(mid,y+10.18,8.57,.075,.344,.415,shade,true)
+    for(let i=0;i<3;i++){
+      const u=x+s*(7.51+i*2.91)
       for(let j=0;j<5;j++){
-        const floor=y+.68+j*3.63
-        opening(f,u,floor,1.42,2.04,i+j,!lod)
-        if(i===1&&(j===1||j===3))rail(f,u,floor,2.23,lod)
+        const deck=i===1&&j!==0&&j!==3
+        const floor=y+(deck?.31:.831)+j*3.52
+        opening(f,u,floor,1.41,deck?2.34:1.87,i+j,!lod)
+        if(deck)rail(f,u,floor,2.11,lod)
+        else if(!lod&&i===0&&(j===1||j===4))condenser(f,u+s*1.04,floor+.22,true)
+      }
+      if(!lod){
+        f.box(u,top-.753,.207,.358,.305,.334,stone)
+        f.box(u,top-.636,.378,.164,.312,.359,ochre)
       }
     }
   }
-  for(let i=-2;i<=2;i++){
-    const u=x+2.25*i
-    opening(f,u,y+7.63,1.34,1.54,i+5,!lod)
-    for(const h of [y+10.71,y+14.04]){
-      if(i===-2&&h>y+13){opening(f,u,h,1.53,2.27,3,!lod);rail(f,u,h,2.01,lod);continue}
-      f.box(u,h-.22,2.21,2.76,.31,.39,0xbaa895,true)
-      f.pane(u,h+.34,2.08,1.87,.34,i+5)
+  // Four bays visible in the 2025 frontal view. The leftmost loggia
+  // remains open above a single long band of enclosed balconies.
+  for(let i=0;i<4;i++){
+    const u=x+(i-1.5)*2.849
+    opening(f,u,y+7.51,1.45,1.78,i+5,!lod)
+    if(!lod&&i!==3)f.box(u+1.405,y+9.18,.325,.534,.377,.437,ochre,true)
+    for(const h of [y+10.82,y+14.15]){
+      if(i===0&&h>y+13){opening(f,u,h,1.53,2.27,3,!lod);rail(f,u,h,2.01,lod);continue}
+      f.box(u,h-.22,2.83,2.76,.315,.39,h>y+13?0xbeaf9d:0xafa99c,true)
+      f.pane(u,h+.34,2.53,1.87,.34,i+5)
       for(const s of [-1,1])f.box(u+s*.49,h+.31,.052,1.94,.37,.05,cream)
+      if(!lod){
+        f.box(u,h+.28,2.644,.07,.409,.128,shade,true)
+        f.box(u,h+2.19,2.671,.08,.414,.166,stone,true)
+      }
     }
   }
   cornice(f,x,y+9.95,w,lod)
@@ -77,6 +94,17 @@ export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
     curve(f,x+sign*5.91,t+.82,.19,.42,.29,shade,0,2*Math.PI)
   }
   f.poly([x-1.7,t+3,.45],[x+1.7,t+3,.45],[x,t+3.69,.45],[x,t+3.69,.45],ochre)
+  if(!lod){
+    for(const s of [-1,1]){
+      for(const u of [3.25,5.78,9.11,12.32]){
+        const xx=x+u*s,level=t+(u>6?-.35:.45)
+        f.box(xx,level,.36,.36,.316,.71,stone,true)
+        curve(f,xx,level+.506,.146,.331,.279,ochre,0,Math.PI*2)
+      }
+      f.box(x+s*10.51,t+.014,8.49,.046,.15,.065,iron,true)
+      for(let i=0;i<35;i++)f.panel(x+s*(6.57+i*.23),t-.32,.026,.372,.14,iron)
+    }
+  }
   const cy=t+1.93
   curve(f,x,cy,.51,.51,1.04,iron,0,2*Math.PI)
   curve(f,x,cy,1.02,.58,.13,cream,0,2*Math.PI)
@@ -134,6 +162,6 @@ export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
   }
   for(let i=-1;i<=1;i++)arch(f,x+i*1.83,y+.19,1.54,2.68,i+6,lod)
   for(let i=-2;i<=2;i++)pilaster(f,x+i*1.84-.88,y+.14,7.93,.26,lod)
-  f.box(x,y+3.84,5.14,.66,.42,.48,iron)
-  f.text('ДУМКА',x,y+3.91,.46,.45,cream)
+  f.box(x,y+3.67,5.14,1.12,.68,.73,iron)
+  f.text('ДУМКА',x,y+3.74,.96,.705,cream,true)
 }

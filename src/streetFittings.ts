@@ -1,3 +1,5 @@
+import {nearStem} from './stemClearance.ts'
+import {isParkWalk} from './parkWalks.ts'
 import {distance,nearest,inArea,isDrive,isRail,size,type Cell,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {finishFor} from './roadFinish.ts'
@@ -76,6 +78,32 @@ export function streetFittings(w:World,c:Cell){
       if(Math.abs(w.height(px+u,pz+v)-w.height(px-u,pz-v))>.13)continue
       list.push({kind:'seat',x:px,z:pz,angle:Math.atan2(v,u)+(sign>0?Math.PI:0),seed})
       break
+    }
+  }
+  // A path may span several pages. Sample from its original start and
+  // reserve the whole seat outside the effective walking width.
+  for(const {a,b,r,len,total,start} of c.edges){
+    if(!['footway','pedestrian'].includes(r.type)||r.bridge||r.footway==='crossing'||len<2||total<35)continue
+    const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
+    const step=48+r.id%21,phase=12+r.id%16
+    for(let n=Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-7,start+len);n++){
+      const t=phase+n*step-start,seed=r.id+n,px=a[0]+u*t,pz=a[1]+v*t
+      if(isParkWalk(px,pz)||Math.hypot(px,pz+145)<145||Math.hypot(px-376,pz-923)<130||
+        c.areas.some(o=>(o.type==='park'||o.type==='wood')&&inArea(px,pz,o)))continue
+      for(const sign of [seed%2?1:-1,seed%2?-1:1]){
+        const d=sign*(r.w/2+1.15),x=px-d*v,z=pz+d*u
+        // Don't retry the other bank from another tile. Otherwise the
+        // same path station can have two owners at a page boundary.
+        if(!owns(x,z))break
+        if(nearStem(w,x,z,1.68)||!clear(x,z,1.58)||c.items.some(o=>distance([x,z],o.p)<5)||
+          c.walks.some(o=>o.to&&distance([x,z],nearest(x,z,o.p,o.to))<2.4)||
+          c.areas.some(o=>(excluded.has(o.type)||o.type==='park'||o.type==='wood')&&inArea(x,z,o))||
+          c.covers.some(o=>distance([x,z],o.p[0])<5)||c.gardens?.some(([a,b])=>Math.hypot(x-a,z-b)<1.9)||
+          c.edges.some(e=>e.r!==r&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+2.1)||
+          Math.abs(w.height(x+u,z+v)-w.height(x-u,z-v))>.14)continue
+        list.push({kind:'seat',x,z,angle:Math.atan2(v,u)+(sign>0?Math.PI:0),seed})
+        break
+      }
     }
   }
   cache.set(c,list)

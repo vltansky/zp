@@ -1,8 +1,18 @@
+import type {Frontage} from './storefronts.ts'
 import {chainFor} from './chains.ts'
 import type {Building,Item} from './types.ts'
 
 export const kinds=['general','pharmacy','bank','clothes','market','bake','cafe','studio'] as const
 export type Display=typeof kinds[number]
+// Preserve the indices of the eight hand-authored rooms and the exterior
+// palette. The extra rooms change only what is visible behind the glass.
+export const interiors=[...kinds,'office','devices','jewelry','showroom'] as const
+export type Interior=typeof interiors[number]
+const layouts=new Map<string,Interior>([
+  ['travel_agency','office'],['copyshop','office'],['pawnbroker','office'],
+  ['mobile_phone','devices'],['mobile_phone_accessories','devices'],['computer','devices'],
+  ['jewelry','jewelry'],['furniture','showroom']
+])
 const uses=new Map<string,Display>()
 function group(kind:Display,types:string[]){
   for(const type of types)uses.set(type,kind)
@@ -29,11 +39,25 @@ const signs:Record<Display,number[]>={
   cafe:[0x54352a,0x303c3a,0x493126],studio:[0x824157,0x9c394e,0x3b414d]
 }
 
+// The 2025 view along Sobornyi 190 shows one continuous shop. Only
+// consume the gap if both pins still sit together on this wall.
+export function citrusPair(shops:readonly Frontage[]){
+  const a=shops.find(s=>'node' in s.source&&s.source.node===4433275889&&s.name==='Citrus')
+  const b=shops.find(s=>'node' in s.source&&s.source.node===4407435589&&s.name==='Цитрус')
+  if(!a||!b)return
+  const distance=b.center-a.center
+  if(distance<5||distance>8||shops.some(s=>s!==a&&s!==b&&s.center>a.center&&s.center<b.center))return
+  return {a,b,center:(a.center+b.center)/2,width:distance+(a.width+b.width)/2}
+}
+
 export function retailStyle(source:Building|Item,seed:number){
   const chain=chainFor(source)
-  const kind=chain?.id==='eva'?'studio':displayKind(source),swatches=signs[kind]
+  const kind=chain?.id==='eva'?'studio':chain?.id==='econom'?'market':displayKind(source),swatches=signs[kind]
   const bright=kind==='pharmacy'||kind==='studio'||kind==='bank'
-  return {chain,kind,index:kinds.indexOf(kind),tone:chain?.tone??swatches[seed%swatches.length],
+  const tag='id' in source?source.shop:source.retail
+  const citrus='node' in source&&source.node===4407435589&&source.name==='Цитрус'
+  const interior=citrus?'devices':kind==='general'?layouts.get(tag??'')??kind:kind
+  return {chain,kind,index:interiors.indexOf(interior),tone:chain?.tone??swatches[seed%swatches.length],
     metal:chain?.metal??(bright?0xd8d9ce:seed%3?0x414241:0xd5cebd),
     base:bright?0x867e70:0x55504b}
 }
@@ -42,6 +66,18 @@ export function retailStyle(source:Building|Item,seed:number){
 // the front of the entrance canopy, clear of the concrete slab above.
 export function fascia(clearance:number){
   return clearance<3.04?{base:2.23,height:.48,projection:1.31}:{base:2.39,height:.57,projection:.49}
+}
+
+// The building floors use the mean terrain elevation. Uphill shops sit
+// higher, so each overlapping bay needs the actual top of the canopy.
+export function frontageTop(bands:readonly {center:number;width:number;grade:number}[],x:number,width:number,second:number){
+  let top=-Infinity
+  for(const band of bands){
+    if(Math.abs(x-band.center)>(band.width+width)/2+.08)continue
+    const {base,height}=fascia(second+.1-band.grade)
+    top=Math.max(top,band.grade+base+height+.057)
+  }
+  return top
 }
 
 // A short gap between adjacent shop aprons is usually a pier, not a lawn.

@@ -1,4 +1,5 @@
 import {distance,isDrive,nearest,type Edge,type World} from './geography.ts'
+import {obstructsStopExit} from './stopWalks.ts'
 import {underCanopy} from './platforms.ts'
 import type {WireSpan} from './trolley.ts'
 
@@ -62,29 +63,38 @@ export function planSupports(w:World,edges:Edge[]){
       // Fit its chainage on the mapped road and reuse the actual wire grips.
       const platform=r.id===162975639&&span.side===1?80.65-start:-1
       if(platform>=0&&platform<len)stations.push(platform)
-      for(const d of stations){
-        for(const extra of d===platform?[.61]:[1.15,1.95,2.75,3.55]){
-          const offset=r.w/2+extra
-          const x=a[0]+dx*d-nx*offset,z=a[1]+dz*d-nz*offset
-          if(!lampSite(w,x,z))continue
-          const pole:Pole={x,z,t:d/len}
-          span.poles.push(pole)
-          const i=Math.floor(x/40),j=Math.floor(z/40)
-          const current={pole,edge,span,nx,nz,y:w.height(a[0]+dx*d,a[1]+dz*d)+6.12}
-          // A 40 m bin fits the largest accepted span. Process in PBF order
-          // once, so streaming or evicting a page cannot reassign a partner.
-          for(let u=i-1;u<=i+1&&!pole.tie;u++)for(let v=j-1;v<=j+1&&!pole.tie;v++){
-            for(const o of grid.get(u*65536+v)??[]){
-              if(o.pole.tie||nx*o.nx+nz*o.nz>-.96)continue
-              if(o.edge!==edge&&(!r.oneway||!o.edge.r.oneway||!r.name||o.edge.r.name!==r.name))continue
-              connect(w,current,o)
-              if(pole.tie)break
+      // Try nearby chainages only when a generated support would block a
+      // boarding route. Keep the measured platform pole and span endpoints fixed.
+      for(const station of stations){
+        let blocked=false
+        search:for(const delta of [0,1.2,-1.2,2.4,-2.4]){
+          if(delta&&!blocked)break
+          const d=station+delta
+          if(d<0||d>=len)continue
+          for(const extra of station===platform?[.61]:[1.15,1.95,2.75,3.55]){
+            const offset=r.w/2+extra
+            const x=a[0]+dx*d-nx*offset,z=a[1]+dz*d-nz*offset
+            if(!lampSite(w,x,z))continue
+            if(station!==platform&&obstructsStopExit(w,x,z)){blocked=true;continue}
+            const pole:Pole={x,z,t:d/len}
+            span.poles.push(pole)
+            const i=Math.floor(x/40),j=Math.floor(z/40)
+            const current={pole,edge,span,nx,nz,y:w.height(a[0]+dx*d,a[1]+dz*d)+6.12}
+            // A 40 m bin fits the largest accepted span. Process in PBF order
+            // once, so streaming or evicting a page cannot reassign a partner.
+            for(let u=i-1;u<=i+1&&!pole.tie;u++)for(let v=j-1;v<=j+1&&!pole.tie;v++){
+              for(const o of grid.get(u*65536+v)??[]){
+                if(o.pole.tie||nx*o.nx+nz*o.nz>-.96)continue
+                if(o.edge!==edge&&(!r.oneway||!o.edge.r.oneway||!r.name||o.edge.r.name!==r.name))continue
+                connect(w,current,o)
+                if(pole.tie)break
+              }
             }
+            const k=i*65536+j
+            if(!grid.has(k))grid.set(k,[])
+            grid.get(k)!.push(current)
+            break search
           }
-          const k=i*65536+j
-          if(!grid.has(k))grid.set(k,[])
-          grid.get(k)!.push(current)
-          break
         }
       }
     }

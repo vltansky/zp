@@ -3,6 +3,42 @@ import {gzipSync} from 'node:zlib'
 
 const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.meta.url),'utf8'))
 
+// A recovered stem replaces one rejected summit, even if it crosses a
+// page boundary. Keep height, width and every unaffected byte unchanged.
+export function shiftCrowns(pages,offsets){
+  const shifts=new Map(),index=new Map(),placed=new Set()
+  for(const [x,z,h,d,,u,v] of offsets){
+    const target=u+','+v
+    if(shifts.has(x+','+z)||placed.has(target))throw Error('Duplicate crown correction')
+    shifts.set(x+','+z,{h,d,u,v})
+    placed.add(target)
+  }
+  const append=(i,j,a,b,size)=>{
+    const key=i+','+j
+    if(!index.has(key))index.set(key,[i,j,[]])
+    index.get(key)[2].push(a,b,size)
+  }
+  for(const [i,j,code] of pages){
+    const bytes=Buffer.from(code,'base64')
+    for(let k=0;k<bytes.length;k+=3){
+      const a=bytes[k],b=bytes[k+1],size=bytes[k+2]
+      const source=(i*128+a*.5+.25)+','+(j*128+b*.5+.25)
+      const move=shifts.get(source)
+      if(!move){
+        if(placed.has(source))throw Error('Occupied crown target '+source)
+        append(i,j,a,b,size)
+        continue
+      }
+      const {h,d,u,v}=move
+      if((size&31)!==h||(size>>>5)+3!==d)throw Error('Stale crown correction '+source)
+      shifts.delete(source)
+      append(Math.floor(u/128),Math.floor(v/128),Math.floor(2*u)&255,Math.floor(2*v)&255,size)
+    }
+  }
+  if(shifts.size)throw Error('Rebuild crown offsets against current survey')
+  return Array.from(index.values(),([i,j,bytes])=>[i,j,Buffer.from(bytes).toString('base64')])
+}
+
 // Pack supplemental estimates into the same page as native peaks. Append
 // after the original records so streaming, species and collision stay shared.
 function withYardTrees(survey,extra){
@@ -21,7 +57,8 @@ function withYardTrees(survey,extra){
 
 // Both Vite and the standalone file receive the same immutable city snapshot.
 // Manual placements stay in city.json when the independent survey is replaced.
-export function cityPayload(){
+// The offline survey must always start from uncorrected coordinates.
+export function cityPayload(resolveCrowns=true){
   const city=read('city')
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
@@ -34,7 +71,13 @@ export function cityPayload(){
     item.play=plans[item.id]
   }
   const {patches,crowns}=read('frontGardens')
-  city.trees=withYardTrees(read('trees'),crowns)
+  const survey=read('trees')
+  if(resolveCrowns){
+    const offsets=read('crownOffsets')
+    survey.pages=shiftCrowns(survey.pages,offsets)
+    survey.recovered=offsets.map(row=>row.slice(5,7))
+  }
+  city.trees=withYardTrees(survey,crowns)
   city.trees.low=read('yardCover')
   city.trees.woodland=read('woodland')
   city.trees.gardens=patches.map(([x,z,k])=>[x,z,k])

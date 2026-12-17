@@ -51,7 +51,7 @@ function annuals(){
   }
   return m
 }
-const bloom=annuals()
+export const bloom=annuals()
 
 export function annualPatch(batch:Batch,x:number,y:number,z:number,angle:number,s:number,tint:number,near:boolean){
   for(let k=0;k<(near?2:1);k++){

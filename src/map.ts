@@ -1,3 +1,4 @@
+import {civicLabels} from './schoolSites.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
 import {isRail,isDrive,distance,clamp} from './geography.ts'
@@ -7,6 +8,7 @@ const draw=(g:CanvasRenderingContext2D,p:Point[],closed=false)=>{
   g.moveTo(...p[0]);for(let j=1;j<p.length;j++)g.lineTo(...p[j]);if(closed)g.closePath()
 }
 export class Atlas{
+  labels:ReturnType<typeof civicLabels>
   city:City
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
@@ -18,6 +20,7 @@ export class Atlas{
   zoom=1
   cx=0;cz=0
   constructor(city:City,player:Player){
+    this.labels=civicLabels(city)
     this.image.src=summer
     this.city=city;this.player=player
     this.selection=city.places[0]
@@ -89,6 +92,18 @@ export class Atlas{
     if(!mini){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
       for(const [name,px,pz] of [['ХОРТИЦЯ',-2380,2010],['ДНІПРО',-580,2450],['ЗАПОРІЖЖЯ',2740,-810]] as const)g.fillText(name,px,pz)
+      // These labels identify buildings only. Numbered jump targets retain
+      // their original hit areas and priority when the map is zoomed out.
+      if(k>.29){
+        g.save()
+        g.font='bold '+13/k+'px system-ui'
+        g.lineWidth=3/k;g.strokeStyle='#172523';g.fillStyle='#ffe1a1'
+        for(const [[px,pz],name] of this.labels){
+          const lift=this.city.places.some(p=>distance(p.p,[px,pz])*k<45)?21/k:0
+          g.strokeText(name,px,pz-lift);g.fillText(name,px,pz-lift)
+        }
+        g.restore()
+      }
       this.city.places.forEach((p,i)=>{
         const selected=this.selection.id===p.id
         g.beginPath();g.arc(...p.p,(selected?13:10)/k,0,TAU)

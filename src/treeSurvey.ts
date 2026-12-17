@@ -5,6 +5,7 @@ export type TreeRow={id:number;form:string;p:Point[];stems:Stem[]}
 export type LowCover=[x:number,z:number,decimetres:number,density:number]
 export type GardenPatch=[x:number,z:number,kind:-2|-1|1|2]
 export interface Survey {
+  recovered?:Point[]
   woodland?:[number,number,string][]
   gardens?:GardenPatch[]
   low?:LowCover[]
@@ -34,8 +35,11 @@ export function* decodeCrowns(i:number,j:number,encoded:string):Generator<[numbe
 
 // Pruned street crowns leave room for passing pedestrians. Keep the full
 // measured height. Neither a short shrub nor a distant wood gets a bare stem.
-export function streetCrown(h:number,d:number,form:number,row:boolean){
+export function streetCrown(h:number,d:number,form:number,row:boolean,recovered=false){
   if(form===4)return {clearance:0,width:Math.min(d,h*.68)}
+  // Near hard surfaces adjacent peaks can merge into one broad blob.
+  // Retain its measured height, lifting only the estimated lower branches.
+  if(recovered&&!row)return {clearance:Math.min(3,h*.235),width:Math.min(d,h*.61)}
   const clearance=Math.min(row?1.75:1.4,h*(form===1?.083:.192))
   return {clearance,width:Math.min(d,h*(row?.72:.83))}
 }

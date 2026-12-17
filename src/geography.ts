@@ -75,6 +75,7 @@ export class World {
   bridges=new Map<Road,[number,number]>()
   riverBridges=new Map<number,RiverBridge>()
   private waterWalks=new Set<Road>()
+  readonly recoveredTrees=new Set<string>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
   city:City
@@ -155,6 +156,7 @@ export class World {
     // A row may cross several cells. Index the line with a gutter, then
     // each page owns only the inferred stems inside its half-open bounds.
     for(const row of city.trees?.rows??[])visit(row.p,c=>(c.treeRows??=[]).push(row),5)
+    for(const [x,z] of city.trees?.recovered??[])this.recoveredTrees.add(x+','+z)
     for(const [x,z,form,id,h] of city.trees?.nodes??[])this.treeNodes.set(x+','+z,[form,id,h])
     for(const o of city.items)this.near(...o.p).items.push(o)
     const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[]

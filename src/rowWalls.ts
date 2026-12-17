@@ -1,4 +1,5 @@
 import {Face,type Batches,type Vertex} from './masonry.ts'
+import {ceilingStrip} from './porchLights.ts'
 import {archBase} from './courtyardArchPlan.ts'
 import type {RowArch} from './passageRows.ts'
 import type {Elevation} from './types.ts'
@@ -40,6 +41,81 @@ export function rowCuts(f:Face,arches:RowArch[],grade:Elevation){
 function axisFace(b:Batches,a:RowArch){
   return new Face([a.x-a.u*a.half,a.z-a.v*a.half],[a.x+a.u*a.half,a.z+a.v*a.half],b)
 }
+// Sky visibility falls as both openings recede. Sample it on the surface,
+// not per camera, to keep the two directions and the LOD transitions alike.
+function exposure(d:number,length:number,height:number){
+  const end=Math.max(0,Math.min(d,length-d))
+  return .26+.74/(1+Math.pow(2.4*end/height,2))
+}
+
+function lining(f:Face,r:number,len:number,y:number,h:number,side:number,lod:Lod,stone:boolean){
+  const finish=f.batches.stucco,base=f.batches.basement
+  const n=lod===0?Math.ceil(len/1.3):4
+  const x=r+side*(r-.008)
+  function panel(a:number,b:number,low:number,high:number,d:number,c:number,bottom:number,top:number){
+    const buf=d?base:finish
+    function vertex(z:number,level:number,shade:number){
+      f.vertex(buf,[x-side*d,y+level,-z],c,z/2.35,level/2.35,shade*exposure(z,len,h))
+    }
+    vertex(a,low,bottom);vertex(b,low,bottom);vertex(b,high,top);vertex(a,high,top)
+    buf.quad()
+  }
+  for(let i=0;i<n;i++){
+    const a=len*(side<0?i:i+1)/n,b=len*(side<0?i+1:i)/n
+    const tone=stone?0xd5baa0:0xb9aa96
+    panel(a,b,.756,1.38,0,tone,.54,.86)
+    panel(a,b,1.38,h-.43,0,tone,.86,.71)
+    panel(a,b,h-.43,h,0,tone,.71,.31)
+    panel(a,b,-1,.73,.019,0xa18d7e,.22,.94)
+  }
+  if(lod)return
+  // Use the existing paint and weathering maps, without placing a new
+  // obstacle on the walkway or moving the collision walls.
+  const at=(z:number):[number,number]=>[f.x+f.u*x+f.v*z,f.z+f.v*x-f.u*z]
+  const wall=new Face(at(side<0?0:len),at(side<0?len:0),f.batches)
+  for(let i=0;i<4;i++)wall.patina(len*(i+.5)/4,y+.75,len*.251,h-.76,.004,i)
+  for(let i=0;i<Math.ceil(len/1.28);i++)wall.panel(i*1.28,y-.45,.012,1.16,.021,0x372f2b)
+  wall.panel(len/2,y+.363,len,.014,.021,0x423732)
+  wall.panel(len/2,y+.815,len,.017,.009,0x69574c)
+  if(!stone)return
+  for(const at of [.28,len-.28])wall.panel(at,y+.8,.023,h-.81,.012,0x826c5e)
+  for(let d=1;d<len;d+=2.6){
+    const u=side<0?d:len-d
+    wall.box(u,y+h-.32,.241,.218,.093,.104,0x827262,true)
+    wall.box(u,y+h-.18,.319,.113,.144,.155,0xac907a,true)
+  }
+}
+
+function passageFloor(f:Face,a:RowArch,grade:Elevation,lod:Lod){
+  const {half:r,length:len}=a,buf=f.batches.basement
+  const lanes=[-r,-r+.18,0,r-.18,r]
+  function point(x:number,d:number){
+    const y=yAt(x,d)-.005
+    const weight=Math.abs(x)===r?.42:1
+    f.vertex(buf,[x+r,y,-d],0xe1d9d1,x/1.83,d/1.83,weight*exposure(d,len,a.clearance))
+  }
+  const count=Math.ceil(len)
+  for(let i=0;i<count;i++){
+    const a=i*len/count,b=(i+1)*len/count
+    for(let j=1;j<lanes.length;j++){
+      const l=lanes[j-1],right=lanes[j]
+      point(l,a);point(right,a);point(right,b);point(l,b);buf.quad()
+    }
+  }
+  if(lod||!a.walkOnly)return
+  for(let i=1;i<count;i++){
+    const d=i*len/count
+    for(const s of [-1,1]){
+      const start:Vertex=[r,yAt(0,d),-d],end:Vertex=[r+s*r,yAt(s*r,d),-d]
+      const [l,t]=s===1?[start,end]:[end,start]
+      f.poly(l,t,[t[0],t[1],-d-.013],[l[0],l[1],-d-.013],0x534e4b)
+    }
+  }
+  function yAt(x:number,d:number){
+    return grade(a.x+x*a.u+d*a.v,a.z+x*a.v-d*a.u)+.074
+  }
+}
+
 export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod){
   const f=axisFace(b,a),r=a.half,len=a.length,y=archBase(a,grade),h=a.clearance
   const cinema=id===680080215,clock=id===92417267,hospital=id===113560155,utility=h<4.1
@@ -50,6 +126,7 @@ export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod)
     f.box(x,y-2,.14,spring+2,.15,len+.3,utility?0x7d736a:0xa78a74,true)
     f.box(x,y-1.2,.17,1.93,.18,len+.36,0x594d45,true)
     f.box(x,y+.71,.19,.064,.18,len+.36,stone,true)
+    if(lod!==2)lining(f,r,len,y,spring,side,lod,clock||cinema)
     if(hospital||clock)continue
     for(const z of [.16,-len+.13]){
       f.box(x,y-1,.34,spring+1,z,.3,stone,true)
@@ -88,10 +165,8 @@ export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod)
       if(!cinema)f.box(r,y+h-.11,2*r,.12,-d,.23,stone,true)
       f.box(r,y+h-.18,.64,.088,-d,.26,iron,true)
       f.lightStrip(r,y+h-.16,.49,.044,.004-d,0xffdc99)
+      b.plain.porches.push(ceilingStrip(f,r,y+h-.19,-d-.13))
     }
   }
-  if(cinema||clock){
-    const point=(x:number,d:number):Vertex=>[x+r,grade(a.x+x*a.u+d*a.v,a.z+x*a.v-d*a.u)+.069,-d]
-    for(let j=-1;j<=Math.ceil(len);j++)f.poly(point(-r,j),point(r,j),point(r,j+1),point(-r,j+1),j%2?0x908176:0x958679)
-  }
+  if(cinema||clock)passageFloor(f,a,grade,lod)
 }

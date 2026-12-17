@@ -23,7 +23,22 @@ function cabinet(f:Face,x:number,y:number,w:number,near:boolean){
     f.panel(x,sy,w,.025,.274,0x918677)
     for(let j=0;j<4;j++){
       const px=x+((j+.5)/4-.5)*w,half=w*.091
-      const c=pick([0x746c5a,0x80776b,0x527379,0x999486,0xa5805e],i*11+j+Math.floor(w*81))
+      const seed=i*11+j+Math.floor(w*81)
+      const c=pick([0xb2aaa0,0x8a9285,0x377485,0x477374,0x735744,0xa8a196],seed)
+      if((seed+2*i)%3===0){
+        for(let k=0;k<3;k++){
+          f.panel(px,sy+.027+.033*k,half*1.8,.028,.277,c)
+          f.panel(px,sy+.047+.033*k,half*1.93,.011,.279,0xced9c9)
+        }
+        continue
+      }
+      if((seed+3*i)%4===1){
+        f.panel(px,sy+.027,half*1.68,.168,.277,c)
+        f.panel(px-half*.49,sy+.042,.014,.135,.279,0xb9bdaf)
+        f.panel(px,sy+.19,half*1.9,.012,.279,0xdbc399)
+        f.panel(px,sy+.202,half*.52,.019,.278,0x403d3a)
+        continue
+      }
       f.poly([px-half*.59,sy+.03,.277],[px+half*.59,sy+.03,.277],
         [px+half,sy+.144,.277],[px-half,sy+.144,.277],c)
       f.panel(px,sy+.135,half*2,.017,.278,0xccc1a6)

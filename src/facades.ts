@@ -1,4 +1,4 @@
-import {chainFront} from './chainFront.ts'
+import {chainFront,windowTrim} from './chainFront.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
@@ -102,6 +102,16 @@ function alef(f:Face,y:number) {
   f.box(x,h+2.78,4.55,.18,1.97,2.1,0x7d7061)
   f.box(x,h+2.96,4.55,.62,1.92,.12,0xf4f2eb,true)
   f.sign(x,h+2.97,3.66,.57,1.937,0)
+  for(const sign of [-1,1]){
+    const u=x+sign*3.07
+    f.box(u,y-1.36,.54,3.74,10.18,.55,0xe6ded0,true)
+    f.box(u,y+2.38,.68,.12,10.25,.69,0x62574f,true)
+    if(sign<0){
+      f.box(u-1.14,y+.79,2.41,1.01,10.19,.115,0x193e60,true)
+      f.text('ГІМНАЗІЯ',u-1.14,y+1.35,.34,10.21,0xffffff)
+      f.text('ОРТ АЛЕФ',u-1.14,y+.88,.43,10.21,0xffdf86)
+    }
+  }
   for(const sign of [-1,1]){
     const c=x+sign*10.91
     for(let i=-4;i<=4;i++)f.box(c+i*2,y-1.75,.11,3.11,10,.11,g,true)
@@ -219,7 +229,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(x,y+lintel,w+.062,h,d,.164,tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
   if(chain){
-    if(chain.id==='leaf'){
+    windowTrim(f,chain,door,y,lintel,span)
+    if(chain.id==='leaf'||chain.id==='anc'){
       for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]])f.panel(door,y+level,width,.031,depth+.004,0xffd62d)
     }
     return chainFront(f,chain,x,y+lintel,w,h,d,true)
