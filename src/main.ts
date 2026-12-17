@@ -156,6 +156,8 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const draw=optics(renderer,cam,scene,glazing.road)
+  // Everything else in the scene is static between streaming updates.
+  sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car])
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}

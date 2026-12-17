@@ -15,6 +15,9 @@ const shots=opt('shots')
 const only=opt('only')?.split(',')
 const profile=opt('profile')
 const diag=args.includes('--diag')
+// --frozen opens ?qa&reference: traffic and people stay at their seeded spots,
+// so screenshots of two builds can be compared pixel for pixel.
+const frozen=args.includes('--frozen')
 const html=opt('html')??new URL('../dist/Zaporizhzhia.html',import.meta.url).pathname
 const views=[
   {id:'sobornyi',x:2448,z:1407,yaw:-.15,pitch:.17,fov:65,note:'Sobornyi prospekt overview at the forum'},
@@ -39,11 +42,11 @@ try{
   // main-thread JS from rasterisation cost in SwiftShader.
   await page.addInitScript(()=>{
     const raf=window.requestAnimationFrame.bind(window)
-    const perf=window.__perf={rows:[],acc:0,sacc:0,first:null,on:false}
+    const perf=window.__perf={rows:[],acc:0,sacc:0,ext:{calls:0,tris:0},first:null,on:false}
     const px=new Uint8Array(4)
     window.requestAnimationFrame=f=>raf(t=>{
       const a=performance.now()
-      perf.acc=perf.sacc=0
+      perf.acc=perf.sacc=0;perf.ext={calls:0,tris:0}
       try{f(t)}finally{
         const b=performance.now()
         if(!perf.first&&window.sim)perf.first={start:Math.round(a),ms:Math.round(b-a)}
@@ -51,13 +54,13 @@ try{
           const gl=sim.renderer.getContext()
           gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
           const info=sim.renderer.info.render
-          perf.rows.push({ts:b,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:performance.now()-b,calls:info.calls,tris:info.triangles})
+          perf.rows.push({ts:b,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:performance.now()-b,calls:info.calls+perf.ext.calls,tris:info.triangles+perf.ext.tris})
         }
       }
     })
   })
   const t0=Date.now()
-  await page.goto('file://'+html+'?qa',{waitUntil:'load',timeout:300000})
+  await page.goto('file://'+html+(frozen?'?qa&reference':'?qa'),{waitUntil:'load',timeout:300000})
   const loaded=Date.now()-t0
   await page.waitForFunction(()=>window.sim?.stats.frames>=1,undefined,{timeout:300000,polling:200})
   // Software GL draws a frame every few seconds, so drain streaming
@@ -85,7 +88,15 @@ try{
         }
       }
     }
-    r.shadowMap.render=(...x)=>{const a=performance.now(),c0=r.info.render.calls,t0=r.info.render.triangles;try{shadow(...x)}finally{P.sacc+=performance.now()-a;add('shadow',a,c0,t0)}}
+    // Shadow passes drawn before optics() resets renderer.info are added back
+    // to the frame totals so counts stay comparable with in-render shadows.
+    r.shadowMap.render=(...x)=>{
+      const a=performance.now(),c0=r.info.render.calls,t0=r.info.render.triangles
+      try{shadow(...x)}finally{
+        P.sacc+=performance.now()-a;add('shadow',a,c0,t0)
+        if(!depth){P.acc+=performance.now()-a;P.ext.calls+=r.info.render.calls-c0;P.ext.tris+=r.info.render.triangles-t0}
+      }
+    }
   })
   const cdp=await page.context().newCDPSession(page)
   for(const v of views){
