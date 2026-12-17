@@ -24,7 +24,8 @@
     "site": "node qa/site.mjs",
     "layers": "node qa/layers.mjs",
     "layerAudit": "node qa/layerAudit.mjs",
-    "layerLinks": "node qa/layerLinks.mjs"
+    "layerLinks": "node qa/layerLinks.mjs",
+    "gapAudit": "node qa/gapAudit.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
