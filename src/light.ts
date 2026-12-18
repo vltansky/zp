@@ -14,8 +14,14 @@ import {damp,time} from './surface.ts'
 import {clamp} from './geography.ts'
 const openSky=new T.Color(0xa2b7cc),dayMist=new T.Color(0xd1dce7)
 const baseHaze=[.0051,.00337,.00255]
+// Until the sky decodes, Three has no PMREM for scene.environment and builds
+// every lit material without it, then again with it. Boot waits for the image
+// so the first frame compiles only the variants the game keeps using.
+let skyLoaded=()=>{}
+export const skyReady=new Promise<void>(resolve=>skyLoaded=resolve)
+const skyMap=new T.TextureLoader().load(sky,()=>skyLoaded(),undefined,()=>skyLoaded())
 export class Atmosphere {
-  sky=new T.TextureLoader().load(sky)
+  sky=skyMap
   private cascade:ReturnType<typeof sunCascade>
   sun=new T.DirectionalLight()
   ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)

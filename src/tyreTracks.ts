@@ -44,6 +44,9 @@ export function tyreTracks(){
         #include <colorspace_fragment>
       }`
   })
+  // Flat quads on the road show one side at a time, so the back-then-front
+  // transparent pass would only add a second program and draw.
+  material.forceSinglePass=true
   const mesh=new T.Mesh(geometry,material)
   mesh.frustumCulled=false;mesh.visible=false;mesh.name='Tyre tracks'
   let cursor=0,count=0,previous=-1,x=0,z=0,last=0,metres=0

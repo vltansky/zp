@@ -15,9 +15,10 @@ function noise(x:number,y:number,seed:number){
   return ((n^(n>>>15))>>>0)/4294967296
 }
 
-function derivedMaps(image:CanvasImageSource,kind:MasonryKind){
+const size=512
+
+function derivedMaps(image:CanvasImageSource,kind:MasonryKind,normalCanvas:HTMLCanvasElement,roughCanvas:HTMLCanvasElement){
   const canvas=document.createElement('canvas')
-  const size=512
   canvas.width=canvas.height=size
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!
   ctx.drawImage(image,0,0,size,size)
@@ -60,27 +61,30 @@ function derivedMaps(image:CanvasImageSource,kind:MasonryKind){
     roughness.data[p]=roughness.data[p+1]=roughness.data[p+2]=Math.round(value*255)
     roughness.data[p+3]=255
   }
-  const normalCanvas=document.createElement('canvas')
-  normalCanvas.width=normalCanvas.height=size
   normalCanvas.getContext('2d')!.putImageData(normal,0,0)
-  const roughCanvas=document.createElement('canvas')
-  roughCanvas.width=roughCanvas.height=size
   roughCanvas.getContext('2d')!.putImageData(roughness,0,0)
-  const normalMap=repeat(new T.CanvasTexture(normalCanvas))
-  normalMap.colorSpace=T.NoColorSpace
-  const roughnessMap=repeat(new T.CanvasTexture(roughCanvas))
-  roughnessMap.colorSpace=T.NoColorSpace
-  return {normalMap,roughnessMap}
+}
+
+// A flat normal and full roughness until the photo arrives, so the program
+// key never changes and every wall clone keeps one compiled variant.
+function neutralMap(fill:string){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size
+  const ctx=canvas.getContext('2d')!
+  ctx.fillStyle=fill
+  ctx.fillRect(0,0,size,size)
+  const texture=repeat(new T.CanvasTexture(canvas))
+  texture.colorSpace=T.NoColorSpace
+  return {canvas,texture}
 }
 
 export function masonryMaterial(src:string,kind:MasonryKind){
+  const normal=neutralMap('rgb(128,128,255)'),rough=neutralMap('#fff')
   const map=repeat(new T.TextureLoader().load(src,image=>{
-    const maps=derivedMaps(image.image,kind)
-    material.normalMap=maps.normalMap
-    material.roughnessMap=maps.roughnessMap
-    material.needsUpdate=true
+    derivedMaps(image.image,kind,normal.canvas,rough.canvas)
+    normal.texture.needsUpdate=rough.texture.needsUpdate=true
   }))
   map.colorSpace=T.SRGBColorSpace
-  const material=new T.MeshStandardMaterial({map,vertexColors:true,roughness:kind==='brick'?.86:.92,normalScale:new T.Vector2(kind==='brick'?.55:.24,kind==='brick'?.55:.24)})
-  return material
+  return new T.MeshStandardMaterial({map,vertexColors:true,roughness:kind==='brick'?.86:.92,
+    normalMap:normal.texture,roughnessMap:rough.texture,normalScale:new T.Vector2(kind==='brick'?.55:.24,kind==='brick'?.55:.24)})
 }
