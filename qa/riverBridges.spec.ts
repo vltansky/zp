@@ -85,3 +85,23 @@ test('all six landings meet the road and walkway without a bank cutting through 
     }
   }
 })
+
+test('both lanes meet all six river landings without a step or a spike in the ramp',()=>{
+  const runs=new Set(w.riverBridges.values())
+  assert.equal(runs.size,3)
+  const failures:string[]=[]
+  for(const c of runs)for(const dir of [-1,1])for(const offset of [-1.5,0,1.5]){
+    let last:number|undefined,peak=0
+    // At 43.2 km/h each sample is one 60 Hz frame. Include the adjacent
+    // road and its short overpasses, not just the main bridge centreline.
+    for(let i=-240;i<=10;i++){
+      const s=(dir===1?0:c.length)+dir*i*.2
+      const [x,,z]=c.pos(s,offset)
+      const y=w.ground(x,z,undefined,true)
+      if(last!==undefined)peak=Math.max(peak,Math.abs(y-last))
+      last=y
+    }
+    if(peak>=.10)failures.push([c.road.id,dir,offset,peak.toFixed(3)].join('/'))
+  }
+  assert.deepEqual(failures,[])
+})

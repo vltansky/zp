@@ -52,6 +52,22 @@ export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
     const across=((b-z)*u-(a-x)*v)*side
     if(Math.abs(u*(a-x)+v*(b-z))<1.6&&across>0)gap=Math.min(gap,across-(o.r.w+e.r.w)*.5)
   }
+  // At a fork, either end of a six-metre panel can cut across the other
+  // road. Retain the rail when the two carriageways cross at different levels.
+  if(gap>=2.43&&isDrive(e.r)){
+    const offset=side*(e.r.w/2+1.59),half=e.len/Math.ceil(e.len/6)/2
+    for(const t of [-half,0,half]){
+      const a=x+t*u-v*offset,b=z+t*v+u*offset
+      for(const o of w.near(a,b).edges){
+        if(o.r===e.r||!isDrive(o.r))continue
+        const q=nearest(a,b,o.a,o.b)
+        if(distance([a,b],q)>o.r.w/2+.5)continue
+        const h=Math.max(w.height(a,b),w.deck(e,Math.min(1,distance(e.a,[x+u*t,z+v*t])/e.len))+.14)
+        const road=o.r.bridge?Math.max(w.height(...q),w.deck(o,distance(o.a,q)/o.len)+.14):w.height(...q)
+        if(Math.abs(h-road)<2)return {guard:false,width:1.75}
+      }
+    }
+  }
   // Each adjacent way owns half the gap, plus a narrow seam allowance.
   // Outside faces must carry the post at 1.59 m beyond the mapped edge.
   return gap<2.43?{guard:false,width:Math.max(0,gap*.5)+.075}:{guard:true,width:1.75}
