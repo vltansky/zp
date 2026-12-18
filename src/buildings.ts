@@ -115,6 +115,7 @@ import {shopfronts} from './storefronts.ts'
 import {instituteId,instituteStair} from './institutePlan.ts'
 import {landmark,classical,storefront} from './facades.ts'
 import * as T from 'three'
+import {eastPowerhouseId} from './dniproHesPlan.ts'
 import type {Building,Elevation,Point} from './types.ts'
 import {batches, Face, hash, type Batches} from './masonry.ts'
 import {barykadnaTower,barykadnaTowerId} from './barykadnaTower.ts'
@@ -225,6 +226,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   }
   const plates:object[]=group.userData.plates=[]
   for(const building of buildings){
+    // The spanning dam landmark owns the machine hall mesh; the city index keeps its walls.
+    if(building.id===eastPowerhouseId)continue
     const {id,p}=building
     if(p.length<3||delegated.has(id))continue
     // Glass is batched across buildings. Reset eligibility before any

@@ -45,6 +45,11 @@ void main(){
   float altitude=data.r*127.5+cover*crown*3.85-1.7*(1.-cover);
   location=vec3(p.x,altitude,p.y);
   gl_Position=projectBank(location,r);
+  // Keep the coarse reservoir bank behind the modeled spillway. The
+  // reservoir step otherwise paints over the concrete in distant views.
+  vec2 damWindow=smoothstep(vec2(-2240.,-2300.),vec2(-2200.,-2270.),p)
+    *(1.-smoothstep(vec2(-1350.,-1670.),vec2(-1310.,-1640.),p));
+  gl_Position.z=mix(gl_Position.z,gl_Position.w*.999997,damWindow.x*damWindow.y);
 }`
 
 export const distantFragment=sampling+riverWater+`

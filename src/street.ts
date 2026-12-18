@@ -35,6 +35,7 @@ import {isParkWalk,parkWalks} from './parkWalks.ts'
 import {onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
+import {damWalks} from './dniproHesPlan.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
 import {railCrossingCut} from './railCrossings.ts'
 import {outcrops} from './outcrops.ts'
@@ -587,6 +588,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
     if(w.riverBridges.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
+    // Trolley spans keep their existing wire network. The dam owns the
+    // road and rails only along its three dedicated deck models.
+    if(w.damCrossings.has(r.id)||damWalks.has(r.id)&&w.damCrossingAt(...at(len/2,0),15))continue
     // The two trolley ways still own their overhead contact lines. The
     // shared bridge owns the road, both pavements and the outer railings.
     if(r.bridge&&onPoliakSpan(r))continue

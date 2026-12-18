@@ -29,6 +29,7 @@ import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {joinHydroDeck,bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
+import {indexDamCrossings} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
@@ -92,6 +93,7 @@ export class World {
   bridges=new Map<Road,[number,number]>()
   private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
+  damCrossings:ReturnType<typeof indexDamCrossings>
   private waterWalks=new Set<Road>()
   // Footprint bounds per cell, filled on the first collision query there.
   private wallBoxes=new WeakMap<Cell,Float64Array>()
@@ -231,6 +233,7 @@ export class World {
     }
     joinHydroDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
+    this.damCrossings=indexDamCrossings(this.bridges)
     connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
     // gutter, and a single crossing can affect both sides of a tile boundary.
@@ -350,7 +353,18 @@ export class World {
     const i=u|0,j=v|0,k=i+j*nx,fx=u-i,fz=v-j
     return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
   }
+  damCrossingAt(x:number,z:number,shoulder=2){
+    if(!this.damCrossings.size||x< -2130||x> -1370||z< -2460||z> -1320)return
+    let best:RiverBridge|undefined,dist=Infinity
+    for(const run of this.damCrossings.values()){
+      const {s,t}=run.locate(x,z),side=Math.abs(t)
+      if(run.containsStation(s)&&side<run.profile.half+shoulder&&side<dist){best=run;dist=side}
+    }
+    return best
+  }
   crossingAt(x:number,z:number){
+    const dam=this.damCrossingAt(x,z)
+    if(dam)return dam
     if(x> -1450)return
     for(const e of this.near(x,z).edges)if(e.r.bridge){
       const run=this.riverBridges.get(e.r.id)

@@ -5,6 +5,7 @@ import {changeRequestPanel} from './changeRequestPanel.ts'
 import parkViews from '../qa/parkViews.json'
 import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
+import {dniproHes} from './dniproHes.ts'
 import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
 import {tyreSurface} from './vehiclePose.ts'
@@ -167,6 +168,7 @@ async function start(){
   const prepared=district.prepare(...first.p,heading(first),sky.quality)
   scene.add(landmarks(world),shore.mesh)
   const showSpans=riverSpans(world,scene)
+  const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r)
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
@@ -245,6 +247,7 @@ async function start(){
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
+    showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
