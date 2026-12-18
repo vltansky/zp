@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
@@ -57,7 +58,7 @@ try{
     try{
       await page.waitForFunction(start=>sim.ui.atlas.guide?.metres<start-.22,state.metres)
     }finally{await page.keyboard.up('w')}
-    await page.keyboard.press('r')
+    await visitPlace(page)
     await page.waitForFunction(()=>!sim.ui.atlas.guide&&sim.ui.atlas.selection.id==='home')
     console.log(hash,state)
   }

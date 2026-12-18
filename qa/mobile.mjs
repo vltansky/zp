@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -29,7 +30,7 @@ const open=async(viewport,touch,query='?qa')=>{
   return {context,page}
 }
 const frames=async(page,n)=>page.waitForFunction(f=>sim.stats.frames>=f,await page.evaluate(n=>sim.stats.frames+n,n))
-const home=async page=>{await page.keyboard.press('r');await frames(page,2)}
+const home=async page=>{await visitPlace(page);await frames(page,2)}
 const state=page=>page.evaluate(()=>{const p=sim.player;return {x:p.x,z:p.z,yaw:p.yaw,view:p.view,speed:p.speed,drive:p.drive}})
 // Visible HUD boxes. The stick base and action buttons must clear every
 // other control, the place name and the radar.

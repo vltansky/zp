@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import {driveGaps,sampleDrive} from './driveGaps.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
@@ -35,6 +36,11 @@ try{
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   await settle()
   const arrival=await status()
+  for(const key of ['r',...'0123456789']){
+    await page.keyboard.press(key)
+    const {x,z,drive}=await status()
+    assert.deepEqual([x,z,drive],[arrival.x,arrival.z,arrival.drive],key+' must not teleport')
+  }
   log('Poliak Square car',arrival)
   assert.equal(await page.evaluate(()=>sim.ui.atlas.selection.id),'april')
   assert.ok(Math.hypot(arrival.x-69,arrival.z+478)<3&&Math.cos(arrival.heading-2.255)>.99,'faces the two towers on Sobornyi')
@@ -86,9 +92,9 @@ try{
   }
   await press('e')
   assert.ok(await page.evaluate(()=>!sim.player.drive&&!sim.car.visible&&!sim.walker.body.visible),'E exits the car on launch into first person')
-  await press('r')
+  await visitPlace(page)
   const start=await status()
-  assert.ok(start.free&&await page.evaluate(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)<.05),'R returns to the walkable home position')
+  assert.ok(start.free&&await page.evaluate(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)<.05),'The Places menu returns to the walkable home position')
   assert.ok(await cameraOffset()<.01,'walking camera stays at eye level')
   await press('m')
   await shot('map')
@@ -112,24 +118,24 @@ try{
   const tele=await status()
   log('Boulevard map teleport',tele)
   assert.ok(Math.hypot(tele.x-466,tele.z+101)<6)
-  for(const [key,x,z] of [['1',pose.x,pose.z],['2',0,-105.04],['3',-24,-123.5],['4',-6,-194]]){
-    await press(key);await settle()
+  for(const [name,x,z] of [['Арка з плющем',pose.x,pose.z],['Ворота',0,-105.04],['Подвір’я',-24,-123.5],['Кіоск',-6,-194]]){
+    await visitPlace(page,name);await settle()
     const place=await status()
     assert.ok(Math.hypot(place.x-x,place.z-z)<.02&&!place.drive&&place.free)
-    log('Home shortcut '+key,place)
+    log('Home view '+name,place)
   }
-  await press('r');await settle()
+  await visitPlace(page);await settle()
   await page.mouse.move(507,304);await page.mouse.down();await page.mouse.move(585,352,{steps:4});await page.mouse.up()
   const turned=await status()
   assert.ok(Math.abs(turned.heading-start.heading)>.1)
-  await press('r')
+  await visitPlace(page)
   await page.keyboard.down('w')
   await page.waitForFunction(()=>sim.walker.motion==='Walk'&&!sim.walker.body.visible)
   await page.waitForFunction(()=>Math.hypot(sim.player.x-36,sim.player.z+166.5)>.25)
   await page.keyboard.up('w')
   const step=await status();log('Walk',step)
   assert.ok(Math.hypot(step.x-start.x,step.z-start.z)>.18)
-  await press('r')
+  await visitPlace(page)
   await page.keyboard.down('s')
   await page.waitForFunction(()=>sim.walker.motion==='Walk'&&!sim.walker.body.visible&&sim.player.x>36.55)
   const facing=await page.evaluate(()=>sim.walker.body.rotation.y)
@@ -138,7 +144,7 @@ try{
   await frames(18)
   const sameDirection=await page.evaluate(facing=>Math.cos(sim.walker.body.rotation.y-facing),facing)
   assert.ok(sameDirection>.98,'the avatar keeps facing its last walking direction when it stops')
-  await press('r')
+  await visitPlace(page)
   await page.keyboard.down('Shift');await page.keyboard.down('w')
   await page.waitForFunction(()=>sim.walker.motion==='Run'&&!sim.walker.body.visible)
   await page.waitForFunction(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)>9,undefined,{timeout:10000})
@@ -149,7 +155,7 @@ try{
   log('Walk into home',wall)
   assert.ok(wall.free&&wall.z< -150)
   await shot('wall')
-  await press('r');await press('e');await settle()
+  await visitPlace(page);await press('e');await settle()
   const a=await status()
   log('Drive mode',a);assert.ok(a.drive)
   assert.ok(await cameraOffset()>2.15,'driving camera frames the car from outside')
@@ -165,7 +171,7 @@ try{
   log('Drive',b);log('Brake',c)
   assert.ok(Math.hypot(b.x-a.x,b.z-a.z)>2&&b.free&&Math.abs(c.speed)<Math.abs(b.speed))
   await press('e');assert.equal((await status()).drive,false)
-  await press('r');await press('c');await shot('settings')
+  await visitPlace(page);await press('c');await shot('settings')
   // The menu is localized. Graphics levels are indexed in the same
   // order as Atmosphere. Weather options have explicit string values.
   await page.selectOption('#quality',{index:2})
@@ -178,7 +184,7 @@ try{
   await press('c');await page.selectOption('#quality',{index:1});await page.click('#tab-world');await page.click('[data-weather=Clear]')
   await page.locator('#time').fill('9.5');await press('Escape')
   assert.ok(await page.evaluate(()=>sim.sky.quality===1&&sim.sky.weather==='Clear'&&sim.sky.hour===9.5))
-  await press('r')
+  await visitPlace(page)
   await settle()
   const result=await page.evaluate(async()=>{
     const samples=[],complete=[],gl=sim.renderer.getContext()

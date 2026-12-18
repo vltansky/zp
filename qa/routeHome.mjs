@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -20,13 +21,13 @@ try{
    await page.waitForFunction(f=>window.sim?.stats.frames>f+6&&!sim.district.queue.length,frame)
  }
  await settle()
- const keys=[]
- for(const [key,v] of [['Digit9',square],['Digit8',second]]){
-   await page.keyboard.press(key)
+ const views=[]
+ for(const [name,v] of [['Вежі',square],['Під’їзд № 2',second]]){
+   await visitPlace(page,name)
    await settle()
    const state=await page.evaluate(()=>({x:sim.player.x,z:sim.player.z,yaw:sim.player.yaw,ok:sim.player.free(sim.player.x,sim.player.z),fov:sim.cam.fov}))
    assert.ok(state.ok&&Math.hypot(state.x-v.x,state.z-v.z)<.01&&Math.abs(state.yaw-v.yaw)<.001&&state.fov===v.fov)
-   keys.push(state)
+   views.push({name,...state})
  }
  const live=await page.evaluate(({bins,path})=>{
    const {world,player:p,ui,district,sky}=sim
@@ -61,7 +62,7 @@ try{
    }
  },{bins:binCenters.map(q=>gateSide(...q)),path:[...leftApproach,insideWalk[1]]})
  console.log(live)
- await writeFile(new URL('../dist/validation/routeHome.json',import.meta.url),JSON.stringify({sha256,errors,keys,live},null,2)+'\n')
+ await writeFile(new URL('../dist/validation/routeHome.json',import.meta.url),JSON.stringify({sha256,errors,views,live},null,2)+'\n')
  assert.deepEqual(errors,[])
  assert.ok(live.shed&&live.bins.every(b=>b.blocked&&b.roadClearance>2.64)&&live.old.every(Boolean),'service area and old pad')
  assert.ok(live.blocked&&live.arrival.ok&&live.back.ok,'walk in and back from second door')

@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
@@ -5,8 +6,8 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises'
 const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const validation=new URL('../dist/validation/',import.meta.url)
 const digest=async()=>createHash('sha256').update(await readFile(game)).digest('hex')
-const errors=[],shortcuts=[]
-const report={sha256:await digest(),shortcuts,errors}
+const errors=[],views=[]
+const report={sha256:await digest(),views,errors}
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
 try{
   report.browser=browser.version()
@@ -16,8 +17,8 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected network request')})
   await page.goto(game.href+'?qa&reference')
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.district.queue.length)
-  for(const [code,x,z] of [['Digit5',-.13,-153.11],['Digit6',-6.225,-136.76],['Digit7',-58.92,-154.76]]){
-    await page.keyboard.press(code)
+  for(const [name,x,z] of [['Лоза',-.13,-153.11],['Бордові двері',-6.225,-136.76],['Подвір’я будинку 4А',-58.92,-154.76]]){
+    await visitPlace(page,name)
     const frame=await page.evaluate(()=>sim.stats.frames)
     // Wait for both streamed obstacles and view-dependent glass to settle.
     await page.waitForFunction(f=>sim.stats.frames>f+4&&!sim.district.queue.length,frame)
@@ -27,8 +28,8 @@ try{
         fov:cam.fov,draws:stats.draws,triangles:stats.triangles,tiles:district.pages.size,lost:renderer.getContext().isContextLost()}
     })
     const error=Math.hypot(data.x-x,data.z-z)
-    shortcuts.push({code,target:[x,z],error,...data})
-    if(!(error<=.02&&data.free&&!data.drive&&!data.lost&&data.triangles>0))errors.push(code+' did not reach the expected clear pedestrian view')
+    views.push({name,target:[x,z],error,...data})
+    if(!(error<=.02&&data.free&&!data.drive&&!data.lost&&data.triangles>0))errors.push(name+' did not reach the expected clear pedestrian view')
   }
   const route=await page.evaluate(async()=>{
     const {world,district,player:p,sky,stats,renderer,ui}=sim
@@ -146,7 +147,7 @@ try{
   if(!(c.ready&&!c.blocked.length&&c.free&&c.parked&&Math.abs(c.speed)<.01&&c.metres>=73&&c.endDistance<=2.6&&c.maxLateralError<=1.2&&c.maxRoadOffset<.05))
     errors.push('4A service lane failed the drivable centreline, approach or braking check')
   if(route.lost||!route.renderedFrames)errors.push('Rendering interrupted during replay')
-  console.log(JSON.stringify({shortcuts,doors:route.doors,car:{...c,trace:c.trace.length,blocked:c.blocked.length}}))
+  console.log(JSON.stringify({views,doors:route.doors,car:{...c,trace:c.trace.length,blocked:c.blocked.length}}))
 }catch(e){errors.push(e.message)}
 finally{
   await browser.close()

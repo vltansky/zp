@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,views} from '../src/pauseMenu.ts'
+import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs} from '../src/pauseMenu.ts'
 
 const closed={sub:false,pause:false,title:false,clean:false}
 test('escape closes the topmost layer before opening the pause menu',()=>{
@@ -33,8 +33,8 @@ test('time presets and forecasts stay within what the sky accepts',()=>{
   assert.deepEqual(forecasts.map(f=>f[0]),['Clear','Overcast','Rain','Mist'])
 })
 
-test('every number key has a named quick view',()=>{
-  assert.deepEqual(views.map(v=>v[0]).sort(),Array.from({length:10},(_,i)=>'Digit'+i).sort())
+test('the places reference only advertises opening the map',()=>{
+  assert.deepEqual(bindings.find(([name])=>name==='Місця')?.[1],[['M','Мапа']])
 })
 
 test('the key reference lists the menu, transport and map keys',()=>{
