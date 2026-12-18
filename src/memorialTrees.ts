@@ -40,7 +40,10 @@ export function memorialTrees(w:World,c:Cell){
 // No fabricated names or functional QR codes on the small plaques.
 export function dedication(batch:Batch,blocks:Blocker[],t:Sapling,y:number){
   const {x,z,side}=t
-  const a=-.876,u=x+side*.768*.54,v=z+side*.64*.54
+  // Local +Z looks out from each trunk to its side of the strip.
+  // Keep the attachment points on the local X axis when the row changes.
+  const dx=side*.768,dz=side*.64
+  const a=Math.atan2(dx,dz),u=x+dx*.54,v=z+dz*.54
   batch.block(u,y+.38,v,.04,.83,.04,0x393d39,a)
   batch.block(u,y+.78,v,.42,.27,.044,0x333938,a)
   batch.block(u,y+.78,v,.376,.226,.049,0x796243,a)
@@ -49,7 +52,7 @@ export function dedication(batch:Batch,blocks:Blocker[],t:Sapling,y:number){
     batch.block(u,y+.78+dy,v,width,.011,.06,0xbfa77d,a)
   }
   for(const sign of [-1,1]){
-    batch.block(u+sign*.101,y+.85,v+sign*.121,.016,.016,.064,0xc2ad87,a)
+    batch.block(u+sign*.158*dz,y+.85,v-sign*.158*dx,.016,.016,.064,0xc2ad87,a)
   }
   batch.block(x,y+1.36,z,.109,.076,.109,0x255bb5,a)
   batch.block(x,y+1.29,z,.109,.066,.109,0xf5c236,a)
