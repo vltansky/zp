@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
-import {eastPowerhouseId,forebayWay,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
+import {eastPowerhouseId,forebayPavement,forebayWay,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import type {Point} from './types.ts'
 import type {World} from './geography.ts'
@@ -88,8 +88,7 @@ function forebayJoint(shell:Shell,spillway:DamCrossing,forebay:DamCrossing){
   for(const side of [-1,1]){
     const a=side*spillway.profile.curb,b=side*forebay.profile.curb
     shell.triangle(spillway.pos(s,0),spillway.pos(s,a),forebay.pos(0,b),0x666662)
-    shell.quad(spillway.pos(s,a,.145),forebay.pos(0,b,.145),
-      forebay.pos(0,side*forebay.profile.half,.145),spillway.pos(s,side*spillway.profile.half,.145),0xa9a89e)
+    shell.quad(...forebayPavement(spillway,forebay,side),0xa9a89e)
   }
 }
 
