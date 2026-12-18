@@ -68,7 +68,7 @@ export function invite(cars:readonly Motorist[],people:Person[],world:World,free
     const endX=car.x+car.u*along-car.v*side,endZ=car.z+car.v*along+car.u*side
     let best=5,chosen:Person|undefined
     for(const w of people){
-      if(w.stop!==service.atStop||w.seated||w.ride||!w.waiting||w.waiting<1)continue
+      if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1)continue
       // The shuttle has a lower headliner and a horizontal rail at the
       // front of its vestibule. Only use it with adequate standing room.
       if(!service.coach&&w.scale>.994)continue

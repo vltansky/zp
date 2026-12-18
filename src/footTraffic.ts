@@ -1,3 +1,4 @@
+import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {crossingStarts} from './crossingStarts.ts'
@@ -14,6 +15,7 @@ import type {Player} from './motion.ts'
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
+  reaction?:Reaction
   pivot?:Pivot
   starting?:boolean
   ride?:Ride
@@ -141,6 +143,9 @@ export class FootTraffic{
       }
     }
   }
+  vehicleContact(p:Vehicle,x:number,z:number,r:number,y:number){
+    return contact(this.people,p,x,z,r,y)
+  }
   obstacle(x:number,z:number,r:number,y?:number){
     return this.people.some(w=>w.ride?.phase!=='aboard'&&(w.x-x)**2+(w.z-z)**2<(r+.31)**2&&
       (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))
@@ -165,9 +170,13 @@ export class FootTraffic{
       })
       this.populate(p,false)
     }
-    const free=(x:number,z:number,w:Person)=>!nearPlayer(p,x,z)&&!this.blocked(x,z,.31)&&
+    // During impact the pedestrian begins inside the car's clearance.
+    // Only the return and the normal boarding approach require a free gap.
+    const occupied=(x:number,z:number)=>nearPlayer(p,x,z)
+    const landing=(x:number,z:number,w:Person)=>!this.blocked(x,z,.31)&&
       !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&
       !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
+    const free=(x:number,z:number,w:Person)=>!occupied(x,z)&&landing(x,z,w)
     invite(cars,this.people,this.world,free)
     for(const w of this.people){
       // The walk is driven by distance. Advance weight shifts separately
@@ -176,6 +185,7 @@ export class FootTraffic{
       // Let the shoulders catch up with the head. Ease back to neutral
       // before mounting a vehicle instead of snapping to the boarding pose.
       if(w.lead)w.lead*=Math.exp(-dt*8)
+      if(w.reaction){recover(w,this.world,dt,landing,occupied);continue}
       if(w.ride){board(w,this.world,dt,free);continue}
       if(w.waiting!==undefined){
         w.waiting-=dt

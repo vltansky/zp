@@ -251,10 +251,11 @@ test('the lower-leg mesh meets the independently posed ankle, including when sea
   }
 })
 
-test('every turn sample keeps one shoe planted, both cuffs attached and restores the rig',async()=>{
+test('every turn and stumble sample keeps one shoe planted, both cuffs attached and restores the rig',async()=>{
   const {pivotRows,pivotStrips}=await import('../src/pivotStrips.ts')
+  const {stumbleRows,stumbleStrips}=await import('../src/stumblePose.ts')
   const {scene,animations}=await rigSource()
-  const turns=pivotStrips(scene,0)
+  const turns=pivotStrips(scene,0),stumble=stumbleStrips(scene,pivotRows)
   const clips=naturalStride(scene,animations),mixer=new AnimationMixer(scene)
   const rig=(scene.getObjectByName('eyebrow001') as SkinnedMesh).skeleton
   const state=()=>rig.bones.flatMap(b=>[...b.position.toArray(),...b.quaternion.toArray()])
@@ -272,15 +273,21 @@ test('every turn sample keeps one shoe planted, both cuffs attached and restores
   mixer.setTime(0)
   const original=state(),raised=[0,0]
   let rows=0
-  turns.bake((row,fit)=>{
+  function verify(row:number,fit:()=>void){
     assert.equal(row,rows++)
     fit()
     scene.updateMatrixWorld(true)
     const heights=feet.map(f=>f())
     assert.ok(Math.abs(Math.min(...heights)-.073)<.001,'unplanted at '+row)
     heights.forEach((h,i)=>{if(h>.093)raised[i]++})
-  })
+  }
+  turns.bake(verify)
   assert.equal(rows,pivotRows)
+  assert.ok(raised.every(n=>n>30))
+  assert.deepEqual(state(),original)
+  raised.fill(0)
+  stumble(verify)
+  assert.equal(rows,pivotRows+stumbleRows)
   assert.ok(raised.every(n=>n>30))
   assert.deepEqual(state(),original)
   mixer.stopAllAction()
