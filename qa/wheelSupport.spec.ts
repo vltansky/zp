@@ -1,0 +1,32 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {BufferGeometry,Float32BufferAttribute} from 'three'
+import {World} from '../src/geography.ts'
+import {size,key} from '../src/grid.ts'
+import {terrainStep} from '../src/lawnField.ts'
+import {tyreSurface,WheelSupport,tracks} from '../src/vehiclePose.ts'
+
+test('way 539949004 uses the visible road at each tyre and releases the old page',()=>{
+  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const x=-2730.718681,z=3423.359996,y=world.ground(x,z)
+  const i=Math.floor(x/size),j=Math.floor(z/size),n=size/terrainStep+1
+  const position=new Float32BufferAttribute(new Float32Array(n*n*3),3)
+  for(let k=0;k<n*n;k++)position.setY(k,world.height(i*size+k%n*terrainStep,j*size+Math.floor(k/n)*terrainStep))
+  const geometry=new BufferGeometry().setAttribute('position',position)
+  const pages=new Map([[key(i,j),{ground:{geometry}}]])
+  const road=tyreSurface({world,pages})
+  assert.ok(Math.abs(road(x,z,y)-y-.160)<.001)
+  const support=new WheelSupport()
+  for(const model of tracks.keys()){
+    support.fit(road,x,y,z,-.999997585,-.002197797,model)
+    assert.ok(support.twist>.025&&support.twist<=.04)
+    assert.ok(support.height>y+.12&&support.height<y+.21)
+  }
+  const floor=world.ground
+  world.ground=()=>y+6
+  assert.equal(road(x,z,y+6),y+6)
+  world.ground=floor
+  pages.clear()
+  assert.equal(road(x,z,y),y)
+})
