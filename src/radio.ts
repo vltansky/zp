@@ -1,4 +1,5 @@
 import themeUrl from '../assets/khorta-menu.mp3'
+import {menuThemeCue} from './menuTheme.ts'
 
 const stations=[
   ['Хіт FM · Українські хіти','https://online.hitfm.ua/HitFM_Ukr'],
@@ -32,15 +33,19 @@ export function titleMusic(menu:HTMLDialogElement){
       if(error.name!=='NotAllowedError'||!menu.open)finish()
     })
   }
+  const cue=menuThemeCue()
   const sync=()=>{
     show()
+    const start=cue(menu.open)
     // Closing the menu releases the loop but keeps the current pass alive.
-    theme.loop=menu.open
+    theme.loop=start
     if(menu.open){
       menu.append(button)
       button.hidden=false
-      intro=theme
-      theme.src=themeUrl
+      if(start){
+        intro=theme
+        theme.src=themeUrl
+      }
     }else{
       document.getElementById('tools')?.append(button)
     }

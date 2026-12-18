@@ -26,6 +26,16 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.ended,t.muted])),[[true,true],[false,true]])
   await mute.tap()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),false)
+  // The pause menu after entry pauses the radio but never replays the theme.
+  for(let i=0;i<2;i++){
+    await page.keyboard.press('Escape')
+    await page.locator('#cityMenu[open]').waitFor()
+    await page.waitForTimeout(500)
+    assert.equal(await page.evaluate(()=>window.tracks[0].ended&&window.tracks.every(t=>t.paused)),true)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(n=>window.tracks[n]?.currentTime>0,2+i)
+    assert.equal(await page.evaluate(()=>window.tracks[0].ended),true)
+  }
 }finally{
   await browser.close()
 }

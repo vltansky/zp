@@ -65,8 +65,12 @@ try{
   const view=await page.evaluate(()=>sim.player.view)
   await page.mouse.move(710,400,{steps:4})
   assert.ok(await page.evaluate(v=>Math.abs(sim.player.view-v)>.2,view),'mouse looks without a button')
-  for(const name of ['Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія']){
+  // V opens the transport chooser. Card n + 2 drives garage model n.
+  for(const [card,name] of [['4','ЗАЗ-1102 Таврія'],['5','Daewoo Nexia'],['6','ЗАЗ-968М Запорожець'],['2','VAZ-2107'],['3','ВАЗ-2109']]){
     await press('v')
+    assert.ok(await page.evaluate(()=>!document.querySelector('#chooser').hidden),'V opens the transport chooser')
+    await press(card)
+    assert.ok(await page.evaluate(()=>sim.player.drive&&document.querySelector('#chooser').hidden))
     assert.equal(await page.evaluate(()=>sim.car.children[0].name),name)
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('WheelFrontLeft')?.visible))

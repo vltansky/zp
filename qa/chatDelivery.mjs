@@ -31,7 +31,7 @@ try{
       emit(data){this.onmessage({data:JSON.stringify(data)})}
       welcome(){this.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[]})}
     }
-    game.multiplayer({keys:new Set(),toast(){}},{add(){}})
+    game.multiplayer({release(){},toast(){}},{add(){}})
     socket.welcome()
   })
   const input=page.locator('#message'),output=page.locator('#cityChat output')

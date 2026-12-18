@@ -18,6 +18,13 @@ export function knob(dx:number,dy:number,radius:number):[number,number]{
   const d=Math.hypot(dx,dy),k=d>radius?radius/d:1
   return [dx*k,dy*k]
 }
+// WASD and the arrows hold the same axes. A direction stays held until
+// every key for it is released. The photo lens keeps the arrows for aiming.
+const axes=[['KeyW','ArrowUp'],['KeyS','ArrowDown'],['KeyD','ArrowRight'],['KeyA','ArrowLeft']]
+export function keyDrive(keys:ReadonlySet<string>,arrows=true):Drive{
+  const [f,b,r,l]=axes.map(([letter,arrow])=>Number(keys.has(letter)||arrows&&keys.has(arrow)))
+  return {f:f-b,s:r-l,fast:keys.has('ShiftLeft')||keys.has('ShiftRight')}
+}
 // Keys and the stick add up, so a keyboard on a tablet still works. The
 // outer ring runs on foot. A car uses the same axes as throttle and wheel.
 export function steer(keys:Drive,v:Stick):Drive{

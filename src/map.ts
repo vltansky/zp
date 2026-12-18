@@ -1,3 +1,4 @@
+import {roadBlocks} from './streetFittings.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {civicLabels} from './schoolSites.ts'
 import summer from '../assets/satellite.jpg'
@@ -128,6 +129,17 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       })
+    }
+    // Show the physical obstruction across the lane at street scale.
+    // Keep the player arrow above it and leave citywide navigation uncluttered.
+    if(mini||k>.4)for(const b of roadBlocks(world)){
+      if(Math.abs(b.x-cx)>radius||Math.abs(b.z-cz)>radius)continue
+      g.save();g.translate(b.x,b.z);g.rotate(b.angle);g.scale(1/k,1/k)
+      g.fillStyle='#162b23';g.fillRect(-8,-3,16,6)
+      g.fillStyle='#ff764c';g.fillRect(-7,-2,14,4)
+      g.fillStyle='#fff4d7'
+      for(const side of [-1,1])g.fillRect(side*4-1,-2,2,4)
+      g.restore()
     }
     g.save();g.translate(x,z);g.scale(1/k,1/k);g.rotate(yaw+view)
     if(mini){

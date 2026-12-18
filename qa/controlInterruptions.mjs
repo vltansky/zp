@@ -1,0 +1,151 @@
+import {build} from 'esbuild'
+import {chromium} from 'playwright'
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+// Mount the game controls without the renderer or a live relay.
+// Imported scenery decodes images on startup, even without a WebGL scene.
+const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+const assets={name:'assets',setup(b){
+  b.onLoad({filter:/\.(jpg|png|webp|mp3|glb)$/},()=>({contents:pixel,loader:'text'}))
+}}
+const bundle=await build({stdin:{contents:`
+  import {Controls} from './src/control.ts'
+  import {cityChat} from './src/cityChat.ts'
+  import {menuReady} from './src/menu.ts'
+  const place={id:'test',name:'Запоріжжя',p:[0,0]}
+  const player={drive:true,model:0,world:{city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
+  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['car'],{},{})
+  cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
+  menuReady()
+`,resolveDir:process.cwd()},plugins:[assets],bundle:true,write:false})
+const browser=await chromium.launch({channel:'chrome'})
+try{
+  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<canvas id="game"></canvas><div id="ui"></div>'}))
+  await page.goto('http://localhost/zp/?qa&touch=1')
+  await page.addStyleTag({content:await readFile('src/game.css','utf8')})
+  await page.addScriptTag({content:bundle.outputFiles[0].text})
+  assert.deepEqual(errors,[])
+  const session=await page.context().newCDPSession(page)
+  const touch=(type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const keys=()=>page.evaluate(()=>[...controls.keys])
+  const power=()=>page.evaluate(()=>controls.thumb.value.power)
+  const k=page.keyboard
+  const failures=[]
+  await touch('touchStart',[{x:100,y:290}])
+  await touch('touchMove',[{x:145,y:200}])
+  assert.ok(await power()>.9)
+  await k.press('t')
+  await page.locator('#message').waitFor({timeout:2000})
+  if(process.argv[2])await page.screenshot({path:process.argv[2]})
+  if(await power())failures.push('stick still active in chat')
+  await touch('touchEnd')
+  await k.down('w')
+  await k.press('Escape')
+  await k.down('w')
+  if((await keys()).includes('KeyW'))failures.push('typing repeats after chat')
+  await k.up('w')
+  for(const event of ['blur','hidden','pause','touchcancel']){
+    await k.down('a')
+    assert.ok((await keys()).includes('KeyA'))
+    if(event==='pause'){
+      await k.press('Escape')
+      await k.press('Escape')
+    }else if(event==='hidden'){
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.hidden
+      })
+    }else await page.evaluate(type=>window.dispatchEvent(new Event(type)),event)
+    assert.deepEqual(await keys(),[])
+    await k.down('a')
+    if((await keys()).includes('KeyA'))failures.push('steering repeats after '+event)
+    await k.up('a')
+  }
+  await k.press('t')
+  await k.type('wasd q e m p ')
+  assert.deepEqual(await keys(),[])
+  await k.press('Escape')
+  await k.down('w')
+  assert.deepEqual(await keys(),['KeyW'])
+  await k.up('w')
+  assert.deepEqual(await keys(),[])
+  // Arrows hold the same axes as WASD and share their release paths.
+  const prevented=code=>page.evaluate(code=>{
+    const e=new KeyboardEvent('keydown',{code,key:code,bubbles:true,cancelable:true})
+    document.activeElement.dispatchEvent(e)
+    window.dispatchEvent(new KeyboardEvent('keyup',{code,key:code}))
+    return e.defaultPrevented
+  },code)
+  assert.equal(await prevented('ArrowUp'),true,'gameplay arrows do not scroll the page')
+  await k.down('w')
+  await k.down('ArrowUp')
+  await k.up('w')
+  assert.deepEqual(await keys(),['ArrowUp'],'ArrowUp keeps moving after W lifts')
+  await k.up('ArrowUp')
+  assert.deepEqual(await keys(),[])
+  for(const event of ['blur','hidden','chat']){
+    await k.down('ArrowLeft')
+    await k.down('d')
+    if(event==='chat')await k.press('t')
+    else if(event==='hidden'){
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.hidden
+      })
+    }else await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    assert.deepEqual(await keys(),[],'arrows clear on '+event)
+    await k.up('d')
+    await k.up('ArrowLeft')
+    if(event==='chat'){
+      await k.type('ab')
+      for(const arrow of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])await k.press(arrow)
+      assert.deepEqual(await keys(),[])
+      assert.equal(await page.locator('#message').evaluate(i=>i.value),'ab')
+      assert.equal(await page.locator('#message').evaluate(i=>i.selectionStart),2)
+      await k.press('ArrowLeft')
+      assert.equal(await page.locator('#message').evaluate(i=>i.selectionStart),1,'chat arrows move the caret')
+      await page.locator('#message').fill('')
+      await k.press('Escape')
+    }
+  }
+  await page.evaluate(()=>{const i=document.createElement('input');i.id='field';i.value='abc';document.body.append(i)})
+  await page.locator('#field').focus()
+  await page.locator('#field').evaluate(i=>i.setSelectionRange(3,3))
+  await k.down('ArrowLeft')
+  await k.down('ArrowUp')
+  assert.deepEqual(await keys(),[],'a focused field keeps its arrows')
+  await k.up('ArrowLeft')
+  await k.up('ArrowUp')
+  assert.ok(await page.locator('#field').evaluate(i=>i.selectionStart<3),'field arrows move the caret')
+  assert.equal(await prevented('ArrowDown'),false)
+  await page.locator('#field').evaluate(i=>{i.blur();i.remove()})
+  assert.deepEqual(errors,[])
+  for(const code of ['Space','KeyQ']){
+    const {x,y,width,height}=await page.locator('#'+code).boundingBox()
+    const point={x:x+width/2,y:y+height/2}
+    await touch('touchStart',[point])
+    assert.ok((await keys()).includes(code))
+    await k.down(code)
+    await k.up(code)
+    if(!(await keys()).includes(code))failures.push('keyboard release cancels held '+code)
+    await touch('touchCancel')
+    assert.deepEqual(await keys(),[])
+    await touch('touchStart',[point])
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    await k.down(code)
+    assert.ok((await keys()).includes(code))
+    await touch('touchEnd')
+    if(!(await keys()).includes(code))failures.push('old touch cancels new '+code)
+    await k.up(code)
+    assert.deepEqual(await keys(),[])
+  }
+  assert.deepEqual(errors,[])
+  assert.deepEqual(failures,[])
+  console.log('PASS driving input interruptions')
+}finally{await browser.close()}

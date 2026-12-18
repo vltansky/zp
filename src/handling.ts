@@ -9,6 +9,7 @@ const cars=[
   {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false},
   {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true}
 ] as const
+export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
 const shiftAt=[0,9,17,26,Infinity]
 // The player starts in the ЗАЗ-1102 Таврія, third in garage order.
 export const defaultModel=2
