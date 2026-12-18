@@ -51,7 +51,9 @@ function build(c:RiverBridge,w:World){
   const edge=half-.09,web=steel?5.36:3.98
   const grey=0xaca391,dark=0x494342,rust=0x6d4d3f
   const ribs=steel?0x915943:0xd5c6ac
-  const bay=span/(span===140?12:20)
+  // The steel approach and arch use the same ~12.8 m post rhythm.
+  // Concrete portals retain the collision stations from RiverBridge.
+  const bay=span/(steel?16:span===140?12:20)
   const post=(b:Batch,s:number,t:number,base:number,cap:number,a:number,d:number,color:number,m:Material=iron)=>{
     if(cap<=base)return
     const [x,y,z]=pos(s,t,(base+cap)*.5)
@@ -79,9 +81,13 @@ function build(c:RiverBridge,w:World){
     const rise=(u:number)=>{
       const foot=c.top(at(u))-(steel?19.6:19.1)
       const depth=steel?3.04:3.32
-      return -depth-(foot-depth)*(2*u-1)**2
+      // Scale the circular steel profile to the retained terrain anchors.
+      // A literal 190 m radius with our chord would bury the shoes.
+      const d=2*u-1
+      const sag=steel?(190-Math.sqrt(190**2-(d*span/2)**2))/(190-Math.sqrt(190**2-(span/2)**2)):d*d
+      return -depth-(foot-depth)*sag
     }
-    const n=span>150?44:32
+    const n=steel?48:span>150?44:32
     for(let j=0;j<n;j++){
       const l=j/n,r=(j+1)/n
       for(const sign of sides){
@@ -122,22 +128,34 @@ function build(c:RiverBridge,w:World){
     const toe=(steel?19.6:19.1)-c.top(s)
     post(main,s,0,floor,toe+.21,steel?5.2:9.6,web*2+4,0x938677,stone)
     post(main,s,0,toe-.57,toe+.4,steel?5.6:10.3,web*2+4.45,0x756b60,stone)
+    // A wider, darker footing meets the bank or river bed. Omit it
+    // where the terrain already covers the arch springing.
+    if(floor<toe-1.2)post(main,s,0,floor,toe-1.18,steel?6:10.8,web*2+4.8,0x665e53,stone)
     for(const sign of sides){
       const t=sign*web
       post(main,s,t,toe,-.8,steel?.73:4.14,steel?.82:2.54,steel?rust:grey,steel?iron:stone)
-      if(steel)continue
-      // Paired lookout towers have open upper apertures, a projecting
-      // cornice and a recessed dark cap, visible in the archival profiles.
-      post(main,s,t,-2.68,7.31,4.22,1.09,0xb2a38b,stone)
+      if(steel){
+        post(main,s,t,toe+.39,toe+.86,2.84,1.69,dark)
+        post(main,s,t,toe+.86,toe+1.18,1.68,1.41,rust)
+        continue
+      }
+      // The tower is cantilevered beyond the railway. Continuing the
+      // lower pier straight up would put both tracks through masonry.
+      const tower=sign*6.96
+      post(main,s,t,-2.68,6.44,4.22,1.09,0xb2a38b,stone)
+      post(main,s,t,-.61,-.09,4.9,2.95,0x706355)
+      post(main,s,sign*5.73,6.32,7.50,4.65,4.55,0xbbaa92,stone)
       for(const side of sides){
-        post(main,s+side*1.62,t,7.2,11.52,.98,2.37,0xc6b49a,stone)
-        post(main,s+side*1.97,t+sign*.53,-2.2,7.19,.37,.49,0x93846f,stone)
+        const at=s+side*1.62
+        beam(main,pos(at,t,4.45),pos(at,tower,6.62),.68,.86,grey,stone)
+        post(main,at,tower,7.47,11.52,.98,1.79,0xc6b49a,stone)
+        post(main,s+side*1.97,t+sign*.53,-2.2,6.35,.37,.49,0x93846f,stone)
       }
-      for(const h of [-.61,6.32,7.32,11.4]){
-        post(main,s,t,h,h+.29,4.9,2.95,0x706355)
-        post(main,s,t,h+.29,h+.52,4.65,2.78,0xc9b89f,stone)
+      for(const h of [6.32,7.32,11.4]){
+        post(main,s,tower,h,h+.29,4.9,2.32,0x706355)
+        post(main,s,tower,h+.29,h+.52,4.65,2.16,0xc9b89f,stone)
       }
-      post(main,s,t,11.91,12.27,4.19,2.62,0x574e45)
+      post(main,s,tower,11.91,12.27,4.19,2.02,0x574e45)
     }
   }
 
@@ -146,10 +164,16 @@ function build(c:RiverBridge,w:World){
     const portal=Math.abs((s-first)/span-Math.round((s-first)/span))<.01
     for(const sign of sides){
       const t=sign*web
-      if(outside)post(main,s,t,fromLand(s,t),-1,steel?.68:1.6,steel?.77:1.36,steel?rust:grey,steel?iron:stone)
+      if(outside){
+        const floor=fromLand(s,t)
+        post(main,s,t,floor,-1,steel?.68:1.6,steel?.77:1.36,steel?rust:grey,steel?iron:stone)
+        if(steel)post(main,s,t,floor,floor+1.85,2.28,2.16,grey,stone)
+      }
       if(steel||portal)continue
       post(main,s,t,-.65,6.56,.78,.68,0xb7ab99,stone)
       post(main,s,t,.12,.6,1.03,.81,0x827c71,stone)
+      post(main,s,t,4.54,4.79,1.06,.91,0xa49782,stone)
+      post(main,s,t,4.79,4.9,1.18,1.01,0x746b60)
       for(const side of sides)beam(main,pos(s,t,4.82),pos(s+1.37*side,t,6.33),.49,.63,grey,stone)
       beam(main,pos(s,t,4.85),pos(s,t*.6,6.32),.56,.56,grey,stone)
     }
@@ -183,6 +207,7 @@ function build(c:RiverBridge,w:World){
         line(main,s,b,t,1.24,.105,.104,0x454c4d)
         line(main,s,b,t,.36,.07,.08,0x656362)
         post(main,s,t,.14,1.24,.088,.088,0x525453)
+        post(detail,s,t,.145,.265,.174,.162,0x383c3d)
         for(let k=1;k<15;k++)post(detail,s+k*d/15,t,.36,1.21,.033,.033,0x565a57)
         line(main,s,b,sign*(curb-.21),.011,.012,.106,0xa6a599)
         if(steel){
@@ -191,6 +216,7 @@ function build(c:RiverBridge,w:World){
           beam(main,pos(s,sign*web,-1.54),pos(s,t,-.6),.23,.18,dark)
         }else{
           line(main,s,b,sign*4.19,6.33,.68,1.14,0x746b60)
+          line(main,s,b,sign*5.83,7.55,.31,.27,0x8e826e,stone)
           line(main,s,b,sign*5.81,8.54,.071,.072,0x3e4140)
           post(main,s,sign*5.81,7.36,8.54,.074,.077,0x50514e)
         }
@@ -204,7 +230,8 @@ function build(c:RiverBridge,w:World){
       post(main,s,t,.12,1.15,.32,.32,0x74736a)
       beam(main,pos(s,t,7.06),pos(s,t-sign*2.68,9.02),.113,.111,0xdadbd6)
       post(main,s,t-sign*2.68,8.86,9.16,.29,.77,0x8a8c88)
-      lens(main,...pos(s,t-sign*2.68,8.84))
+      post(main,s,t-sign*2.68,8.79,8.87,.25,.67,0xe8e1cb)
+      lens(main,...pos(s,t-sign*2.68,8.76))
     }
     else{
       post(main,s,0,7.45,14.62,.19,.22,0x4d4940)
@@ -212,7 +239,13 @@ function build(c:RiverBridge,w:World){
         beam(main,pos(s,0,13.7),pos(s,sign*4.5,13.18),.09,.088,0x444340)
         beam(main,pos(s,0,12.3),pos(s,sign*3.19,13.37),.066,.06,0x515151)
         line(main,s,Math.min(length,s+46),sign*3.16,13.12,.045,.041,0x353634)
-        lens(main,...pos(s,sign*4.55,6.11),2.12)
+        // The girder soffit is at 5.99 m. Keep the lens below both
+        // the concrete and its housing so the depth test admits the glow.
+        const fixture=Math.abs(s-first-Math.round((s-first)/bay)*bay)<2.75?s+3.6:s
+        if(fixture>=length)continue
+        post(main,fixture,sign*4.19,5.82,6.01,1.08,.48,dark)
+        post(main,fixture,sign*4.19,5.76,5.83,.97,.39,0xeee1bd)
+        lens(main,...pos(fixture,sign*4.19,5.73),2.12)
       }
     }
   }

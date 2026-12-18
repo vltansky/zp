@@ -158,7 +158,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 [Лес по берегам Днепра и рябь на воде](docs/riparian.md) — `#river-waterfront`, `#river-island` и `#river-arch`.
 
-[Арочный и мосты Преображенского](docs/river-bridges.md) — `#river-arch`, `#river-preobrazhensky` и `#river-old-dnipro`.
+[Арочный и мосты Преображенского](docs/river-bridges.md) — `#river-arch`, `#river-preobrazhensky` и `#river-old-dnipro`. Шаг стальных стоек уточнён по описанию конструкции, верх башен вынесен за железнодорожные пути. Точная высота фундаментов у воды и форма консолей остаются оценочными.
 
 [Днепр и скалы Хортицы](docs/river-grade.md) — `#river-lazni` с берега и `#river-ledge` с уступа.
 
