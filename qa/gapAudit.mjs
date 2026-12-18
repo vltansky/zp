@@ -215,8 +215,11 @@ export async function loadGame(){
     import('../src/residential.ts'),import('../src/monumentPlan.ts'),import('../src/profiles.ts'),import('../src/cafeCatalogue.ts'),
     import('../src/massing.ts'),import('../src/genericMonumentPlan.ts'),import('../src/institutionPlan.ts')])
   const read=name=>JSON.parse(readFileSync(new URL('data/'+name+'.json',root),'utf8'))
-  const world=new World(read('city'))
+  const raw=read('city')
+  const world=new World(raw)
   const city=world.city
+  // Ingest checks compare with city.json before outline fixes drop a shell.
+  const rawById=new Map(raw.buildings.map(b=>[b.id,b]))
   const literals=sourceIds()
   const custom=new Set(city.buildings.filter(b=>literals.has(b.id)||b.id>=426020119&&b.id<=426020139).map(b=>b.id))
   for(const p of city.places)if(p.way)custom.add(p.way)
@@ -235,6 +238,11 @@ export async function loadGame(){
     return {b,area:ringArea(b.p),levels:style.levels,rise:style.rise,source,depot:depots.has(b.type),large:isLarge(b),hipped,signs,c:centre(b.p),civic}
   })
   const byId=new Map(buildings.map(r=>[r.b.id,r]))
+  // A market block mapped as one building is drawn by the hall and rows inside it.
+  for(const b of raw.buildings)if(!byId.has(b.id)&&b.amenity==='marketplace'){
+    const hall=buildings.filter(r=>inside(r.c[0],r.c[1],b.p)).sort((p,q)=>q.area-p.area)[0]
+    if(hall)byId.set(b.id,hall)
+  }
   const grid=new Grid(64)
   for(const r of buildings){const [a,b,c,d]=bbox(r.b.p);grid.add(r,a,b,c,d)}
   const signedNodes=new Set(),signedNames=new Set()
@@ -256,7 +264,7 @@ export async function loadGame(){
   const itemNodes=new Set(items.filter(i=>i.node).map(i=>i.node))
   const itemGrid=new Grid(64)
   for(const i of items)itemGrid.add(i,i.p[0],i.p[1],i.p[0],i.p[1])
-  return {city,bounds:city.bounds,buildings,byId,grid,custom,signedNodes,signedNames,areas,detailIds,roads,itemNodes,itemGrid,
+  return {city,bounds:city.bounds,buildings,byId,rawById,grid,custom,signedNodes,signedNames,areas,detailIds,roads,itemNodes,itemGrid,
     monuments:monuments.map(m=>({node:m.node,p:m.p})),places:city.places,
     // Archetype plinths, and ingested points left out of the 2015–2016 city.
     generic:new Map(genericMonuments.map(m=>[m.node,formOf(m)])),excludedMonuments:new Map(excludedMonuments.map(m=>[m.node,m])),
@@ -421,7 +429,7 @@ export function audit(game,snapshot,{top=15}={}){
     droppedSitePolygons:dropped.filter(r=>r.id[0]!=='n').length,
     // data/prepare.py keeps amenity and tourism on building outlines.
     amenityOnBuilding:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
-    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building'&&game.byId.get(Number(r.id.slice(1)))?.b.amenity!==r.tags.amenity).length,
+    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building'&&game.rawById.get(Number(r.id.slice(1)))?.amenity!==r.tags.amenity).length,
     campusesKept:game.city.campuses?.length??0,
     amenityBuildings:game.city.buildings.filter(b=>b.amenity).length,
     archetypes:game.buildings.filter(h=>h.civic).length,

@@ -23,6 +23,7 @@ import {busTerminal} from './busTerminal.ts'
 import {railStation} from './railStation.ts'
 import {hallFront} from './publicHalls.ts'
 import {marketHall} from './marketHall.ts'
+import {coveredHall,marketRow} from './marketRows.ts'
 import {alefFront,alefGrille,alefPlinth,schoolRailing} from './alefFront.ts'
 import {classroomFrame} from './classroomFrame.ts'
 import {centralLoggia} from './centralLoggias.ts'
@@ -251,7 +252,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
-    const {type,heritage,publicHall,domesticBalconies,market,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
+    const {type,heritage,publicHall,domesticBalconies,market,stall,hall,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     // At 189 and 224 the five-storey tag includes the raised section.
     // Subtract it only here, so the skyline still uses the full height.
     const levels=(id===163552835||id===163553688)&&rowsAtPeak===5?4:rowsAtPeak
@@ -499,6 +500,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
       if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
       if(market)marketHall(f,building,top,bottom,lod,elevation,shopfronts.get(building)?.get(a)??[])
+      if(hall){coveredHall(f,ring,top,bottom,lod,elevation);continue}
+      if(stall){marketRow(f,id,edge,top,lod,elevation);continue}
       if(w<3.1)continue
       if(id===516781902&&w>50&&f.u>0){
         metalurhivFront(f,top,lod,elevation)

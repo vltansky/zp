@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {bazaars,bazaarAt,coveredHallId,marketPavilion,marketTerritoryId,within} from '../src/bazaarGrounds.ts'
+import {mapBlocker,planAll,planBazaar} from '../src/bazaarPlan.ts'
+import {signNames} from '../src/bazaarAtlas.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {resolvedOutlines} from '../src/outlines.ts'
+import type {City} from '../src/types.ts'
+
+const raw:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city={...raw,buildings:resolvedOutlines(raw.buildings)}
+const byId=(id:number)=>raw.buildings.find(b=>b.id===id)!
+const plans=planAll(city)
+
+test('every mapped marketplace in the city has a bazaar',()=>{
+  // New marketplace grounds in a data refresh must join the registry.
+  const ids=new Set(bazaars.map(b=>b.osm))
+  const mapped=[...(raw.campuses??[]).filter(c=>c.type==='marketplace').map(c=>c.id),
+    ...raw.buildings.filter(b=>b.amenity==='marketplace').map(b=>'w'+b.id)]
+  assert.ok(mapped.length>=7)
+  for(const id of mapped)assert.ok(ids.has(id),id)
+  assert.equal(ids.size,bazaars.length)
+  // A copied ground must stay identical to the imported outline.
+  for(const c of raw.campuses??[]){
+    const b=bazaars.find(q=>q.osm===c.id)
+    if(b)assert.deepEqual(b.ground,c.p,c.id)
+  }
+  const [l,t,r,d]=raw.bounds
+  for(const b of bazaars)for(const [x,z] of b.ground)assert.ok(x>l&&x<r&&z>t&&z<d,b.id)
+})
+
+test('the market block no longer stands as one slab, the hall stays',()=>{
+  assert.ok(raw.buildings.some(b=>b.id===marketTerritoryId))
+  assert.ok(!city.buildings.some(b=>b.id===marketTerritoryId))
+  assert.ok(city.buildings.some(b=>b.id===coveredHallId))
+  const hall=buildingStyle(byId(coveredHallId))
+  assert.equal(hall.levels,1)
+  assert.ok(hall.hall&&hall.flat&&hall.rise>6)
+})
+
+test('mapped trading rows become one-storey pavilions, housing does not',()=>{
+  const rows=city.buildings.filter(marketPavilion)
+  assert.ok(rows.length>=60,`${rows.length} rows`)
+  for(const b of rows){
+    const s=buildingStyle(b)
+    // A surveyed heritage facade keeps its own storeys.
+    if(s.heritage||s.profile)continue
+    assert.deepEqual([s.levels,s.stall,s.domesticBalconies],[1,true,false],String(b.id))
+  }
+  // Three storeys on Velykyi bazaar and the four-storey blocks by the hall keep their tags.
+  for(const id of [353742112,91234924,91234927])assert.ok(!marketPavilion(byId(id)),String(id))
+  assert.ok(!marketPavilion(byId(coveredHallId)))
+  assert.ok(raw.buildings.filter(b=>b.type==='apartments').every(b=>!marketPavilion(b)))
+})
+
+test('stalls stand inside their ground, clear of walls, roads and each other',()=>{
+  for(const {bazaar:b,stalls,gate} of plans){
+    assert.ok(stalls.length>=Math.min(b.limit,12),`${b.id}: ${stalls.length}`)
+    assert.ok(stalls.length<=b.limit)
+    assert.ok(gate,`${b.id} has an entrance arch`)
+    const blocked=mapBlocker(city,b.ground)
+    for(const s of stalls){
+      const c=Math.cos(s.angle),n=Math.sin(s.angle)
+      for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const x=s.x+u*s.width/2*c-v*s.depth/2*n,z=s.z+u*s.width/2*n+v*s.depth/2*c
+        assert.ok(within(x,z,b.ground),`${b.id} corner outside`)
+        assert.ok(!blocked(x,z,.3),`${b.id} corner at ${x.toFixed(1)},${z.toFixed(1)} meets a wall or road`)
+      }
+      assert.equal(bazaarAt(s.x,s.z),b)
+    }
+    // All rows of one market share an axis, so footprints compare as boxes.
+    for(const [i,s] of stalls.entries())for(const q of stalls.slice(i+1)){
+      const c=Math.cos(s.angle),n=Math.sin(s.angle),dx=q.x-s.x,dz=q.z-s.z
+      const du=Math.abs(dx*c+dz*n),dv=Math.abs(dz*c-dx*n)
+      assert.ok(du>=(s.width+q.width)/2-.01||dv>=(s.depth+q.depth)/2-.01,`${b.id} stalls overlap`)
+    }
+  }
+})
+
+test('layout is deterministic and every sign is painted',()=>{
+  const again=planAll(city)
+  assert.deepEqual(again.map(p=>p.stalls),plans.map(p=>p.stalls))
+  const names=new Set(signNames)
+  for(const {bazaar,stalls,gate} of plans){
+    assert.ok(names.has(gate!.sign),bazaar.id)
+    for(const s of stalls)if(s.sign)assert.ok(names.has(s.sign),s.sign)
+  }
+  const trades=new Set(plans.flatMap(p=>p.stalls.map(s=>s.trade)))
+  for(const t of ['produce','fruit','flowers','meat','clothes','shoes','pets','secondhand','parts'])assert.ok(trades.has(t as never),t)
+  assert.ok(plans.flatMap(p=>p.stalls).some(s=>s.sign))
+})
+
+test('a blocked ground yields no stalls and no gate',()=>{
+  const plan=planBazaar(bazaars[0],()=>true)
+  assert.deepEqual([plan.stalls.length,plan.gate],[0,undefined])
+})
+
+test('shoppers get clear aisles in front of the stalls',()=>{
+  for(const {bazaar:b,aisles,stalls} of plans){
+    if(stalls.length>=20)assert.ok(aisles.length>=1,b.id)
+    const blocked=mapBlocker(city,b.ground)
+    for(const [p,q] of aisles){
+      assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])>=9)
+      for(let t=0;t<=1;t+=.05){
+        const x=p[0]+(q[0]-p[0])*t,z=p[1]+(q[1]-p[1])*t
+        assert.ok(within(x,z,b.ground)&&!blocked(x,z,.3),`${b.id} aisle crosses a wall`)
+        // Stall counters keep at least a shoulder's width from the walking line.
+        for(const s of stalls)assert.ok(Math.hypot(s.x-x,s.z-z)>Math.min(s.depth,s.width)/2+.6,`${b.id} aisle runs through a stall`)
+      }
+    }
+  }
+})

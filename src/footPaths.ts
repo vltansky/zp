@@ -3,10 +3,11 @@ import {distance,inArea,isDrive,isRail,nearest,size,type World,type Edge} from '
 import {sidewalkBands,displacedWalks,type Band} from './pavement.ts'
 import {blockSidewalk,courtPaths,gateWalk,insideWalk,unlined} from './paths.ts'
 import {neighbourWalks} from './nearby.ts'
+import {bazaarAisles} from './bazaars.ts'
 import type {Point,Road} from './types.ts'
 
 export type Step={edge:FootEdge;sign:number;at:number}
-export type FootEdge=Edge & {access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade';crossing?:Walkway;chain?:FootEdge[]}
+export type FootEdge=Edge & {access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[]}
 export function publicPath(r:Road){
   return !r.bridge&&r.footway!=='crossing'&&
     (r.type==='footway'||r.type==='pedestrian'||r.type==='path')
@@ -124,6 +125,7 @@ function sides(world:World,e:Edge){
   }
   return list
 }
+const aisles=new WeakMap<Point[],FootEdge[]>()
 export function footPaths(world:World,p:Point,radius:number){
   const result:FootEdge[]=[],seen=new Set<Edge>(),local=new Set<Road>()
   for(let i=Math.floor((p[0]-radius)/size);i<=Math.floor((p[0]+radius)/size);i++){
@@ -150,6 +152,10 @@ export function footPaths(world:World,p:Point,radius:number){
         }else result.push(...sides(world,e))
       }
     }
+  }
+  for(const line of bazaarAisles(world,p,radius)){
+    if(!aisles.has(line))aisles.set(line,strip(line,3,'market'))
+    result.push(...aisles.get(line)!)
   }
   if(Math.hypot(...p)<radius+298){
     if(!yards.has(world))yards.set(world,[

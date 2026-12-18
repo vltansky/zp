@@ -94,7 +94,7 @@ export class FootTraffic{
     for(const edge of paths){
       if(edge.total<9)continue
       const r=edge.r
-      const spacing=edge.source==='promenade'?32:edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
+      const spacing=edge.source==='market'?11:edge.source==='promenade'?32:edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
         r.type==='path'?110:r.type==='pedestrian'?21:r.footway==='sidewalk'?31:53
       const phase=random(r.id)()*spacing
       // Seed by distance along the entire way. Additional OSM vertices

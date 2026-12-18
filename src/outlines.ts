@@ -1,4 +1,5 @@
 import {alignGallery} from './galleryPlan.ts'
+import {coveredHallId,marketTerritoryId} from './bazaarGrounds.ts'
 import type {Building,Point} from './types.ts'
 
 const same=(a:Point,b:Point)=>a[0]===b[0]&&a[1]===b[1]
@@ -20,6 +21,12 @@ export function resolvedOutlines(buildings:Building[]){
   if(part&&shell&&part.type===shell.type&&part.number==='115-Б'&&shell.number===part.number&&
     plain(part)&&part.levels===9&&shell.levels===9&&part.p.length===8&&shell.p.length===10&&
     matches(part,shell,2)&&same(part.p[4],[2412.29,2178.37]))omit.add(part)
+
+  // OSM draws the whole Krytyi rynok block as one building=market. The
+  // hall is the separate way inside it, the rest are open rows (bazaars.ts).
+  const territory=byId.get(marketTerritoryId),hall=byId.get(coveredHallId)
+  if(territory&&hall&&territory.type==='market'&&hall.type==='market'&&territory.name==='Критий ринок'&&
+    hall.p.every(([x,z])=>x>1190&&x<1460&&z>-36&&z<185))omit.add(territory)
 
   const bare=byId.get(354665480),shop=byId.get(877446072)
   if(bare&&shop&&bare.type==='yes'&&!bare.number&&!bare.levels&&plain(bare)&&shop.type==='commercial'&&

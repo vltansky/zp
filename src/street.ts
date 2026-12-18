@@ -17,6 +17,7 @@ import {memorialTrees,dedication} from './memorialTrees.ts'
 import {streetFurniture} from './yardFurniture.ts'
 import {drawHumps} from './roadHumps.ts'
 import {marketWalk} from './marketWalk.ts'
+import {drawBazaars} from './bazaars.ts'
 import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {busRoads} from './busNetwork.ts'
@@ -406,6 +407,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   avenueStreet(w,c,batch,blocks,lod,tree)
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
+  yield* drawBazaars(w,c,batch,blocks,lod)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
