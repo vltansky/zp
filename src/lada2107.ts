@@ -1,12 +1,12 @@
 import {coat} from './carFinish.ts'
 import {registerLada} from './parkedLada.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadModel} from './models.ts'
 import source from '../assets/lada2107.glb'
 import type {Player} from './motion.ts'
 
 export async function lada2107(){
-  const {scene:car}=await new GLTFLoader().loadAsync(source)
+  const {scene:car}=await loadModel(source)
   car.name='VAZ-2107'
   const wheels=['WheelFrontLeft','WheelFrontRight','WheelRearLeft','WheelRearRight'].map(name=>{
     const wheel=car.getObjectByName(name)

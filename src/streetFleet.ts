@@ -1,6 +1,6 @@
 import {saloonWheels} from './saloonWheels.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
@@ -11,7 +11,7 @@ import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
 
 async function load(url:string,length:number,name:string){
-  const {scene}=await new GLTFLoader().loadAsync(url)
+  const {scene}=await loadModel(url)
   if(url!==saloon)scene.rotation.y+=Math.PI
   const box=new T.Box3().setFromObject(scene,true)
   const scale=length/(box.max.z-box.min.z)

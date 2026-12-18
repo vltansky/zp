@@ -1,6 +1,6 @@
 import {setAvenueTime} from './clockHands.ts'
 import type {Player} from './motion.ts'
-import {sunCascade,districtShadow,squareContrast} from './sunCascade.ts'
+import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.ts'
 import {ShadowCache} from './shadowCache.ts'
 import {castsProxyShadows} from './shadowProxy.ts'
 import {streetTime,lampPower} from './lampGlow.ts'
@@ -69,7 +69,7 @@ export class Atmosphere {
   }
   set(){
     const {scene,sun,hour,weather,quality}=this
-    const shadowSize=this.reduced?1024:quality===2&&this.maxShadowMapSize>=4096?4096:2048
+    const shadowSize=sunShadow(quality,this.reduced,this.maxShadowMapSize)
     const shadowExtent=shadowSize===4096?88:49
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose()

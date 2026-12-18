@@ -10,7 +10,7 @@ import {dressPlayer} from './outfit.ts'
 import {hairCards} from './hairCards.ts'
 import {crowd} from './crowd.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadModel} from './models.ts'
 import source from '../assets/sam-pedestrian.glb'
 import type {Player} from './motion.ts'
 
@@ -20,7 +20,7 @@ const authoredSpeed={Idle:0,Walk:walkSpeed,Run:4.5}
 
 export async function walker(height:Elevation){
   const cuts=hairCards()
-  const {scene:body,animations:raw}=await new GLTFLoader().loadAsync(source)
+  const {scene:body,animations:raw}=await loadModel(source)
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })

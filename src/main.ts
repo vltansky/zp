@@ -52,6 +52,8 @@ import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {polyakWalk} from './polyakWalk.ts'
+import {device,pixelRatio} from './deviceProfile.ts'
+import {lostContext} from './contextLoss.ts'
 import type {City,Place} from './types.ts'
 async function start(){
   const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
@@ -64,12 +66,15 @@ async function start(){
   // The sky joins them so lit materials compile once, with the environment.
   const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016),skyReady])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
-  const sky=new Atmosphere(scene,renderer.capabilities.maxTextureSize),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   const budget=new FrameBudget()
+  // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
+  renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
+  lostContext(canvas)
   let preset=sky.quality
   function resize(){
     if(preset!==sky.quality){
@@ -78,7 +83,7 @@ async function start(){
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,[.78,1.13,1.65][sky.quality],Math.sqrt(4300000/(innerWidth*innerHeight)))*budget.scale)
+    renderer.setPixelRatio(pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale))
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
