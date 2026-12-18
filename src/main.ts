@@ -1,3 +1,4 @@
+import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import parkViews from '../qa/parkViews.json'
@@ -176,7 +177,7 @@ async function start(){
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars)
     // Keep the first frames for loading, then skip GPU work behind the opaque menu.
-    if(menu.open&&frames>=2){requestAnimationFrame(render);return}
+    if(menu.open&&frames>=2){telemetry?.flush();requestAnimationFrame(render);return}
     // Fixed reference cameras and streaming spikes are not GPU benchmarks.
     if(!params.has('qa')&&!reference&&!ui.paused&&!document.hidden&&!district.queue.length&&budget.sample(elapsed)){
       sky.reduce(budget.reduced)
@@ -203,6 +204,8 @@ async function start(){
       followService(p)
       ui.checkExit()
     }
+    telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
+      Math.hypot(p.x-x,p.z-z),p.trip?'ride':p.drive?'drive':'walk')
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     if(world.signals){
@@ -230,10 +233,10 @@ async function start(){
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
-    if(frames===2)menuReady()
+    if(frames===2){menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
-start().catch(err=>{const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})
+start().catch(err=>{telemetry?.fault('startup',err);const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})

@@ -1,0 +1,56 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {meter} from '../src/telemetry.ts'
+
+test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
+  const records:any[]=[]
+  const m=meter((event,data)=>records.push({event,...data}))
+  m.frame(.1,false,1,'walk')
+  m.frame(.1,true,0,'walk')
+  assert.equal(records.length,0)
+  m.frame(.1,true,.4,'walk')
+  m.frame(.1,true,3,'drive')
+  m.frame(.1,true,500,'walk')
+  m.frame(32,true,0,'walk')
+  m.frame(.1,true,0,'walk')
+  m.flush()
+  m.flush()
+  assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10}])
+})
+
+test('input starts a stationary session, background flushes once and passenger time checkpoints',()=>{
+  const events:string[]=[]
+  const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))
+  m.input()
+  m.frame(.1,true,0,'walk')
+  m.frame(.1,false,2,'ride')
+  m.flush()
+  for(let i=0;i<60;i++)m.frame(.5,true,2,'ride')
+  m.flush()
+  assert.deepEqual(events,['zp_started:0','zp_play:0','zp_play:120'])
+})
+
+test('browser events omit private values and respect storage, privacy and offline boundaries',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function visit(origin:string,search='',navigator={}){
+    const events:string[]=[]
+    const window=new EventTarget()
+    const document=Object.assign(new EventTarget(),{querySelector:()=>null})
+    runInNewContext(source,{window,document,location:{origin,pathname:'/zp/',search},navigator,URLSearchParams,crypto,
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
+    for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),{error:new Error('private-text')}))
+    return events
+  }
+  const site='https://vltansky.com'
+  assert.deepEqual(visit('null'),[])
+  assert.deepEqual(visit('http://localhost'),[])
+  assert.deepEqual(visit(site,'?qa'),[])
+  assert.deepEqual(visit(site,'',{doNotTrack:'1'}),[])
+  assert.deepEqual(visit(site,'',{globalPrivacyControl:true}),[])
+  const bodies=visit(site)
+  assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])
+  assert.ok(!bodies.join('').includes('private-text'))
+})

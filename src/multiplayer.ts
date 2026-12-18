@@ -1,3 +1,4 @@
+import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
@@ -91,6 +92,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     }
     ws.onclose=e=>{
       if(socket!==ws)return
+      telemetry?.fault('multiplayer',e.code)
       if(e.code===4001)return stop('Оновіть гру')
       if(e.code===4002||e.code===4003)return stop('Місто зайняте · Повторити')
       stop('Відновлення · Соло',true)
