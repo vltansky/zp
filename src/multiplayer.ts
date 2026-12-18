@@ -5,7 +5,7 @@ import {endpoint,revision,type Pose} from './cityWire.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
-  |{type:'welcome',name:string,roster:Peer[],chat:boolean}
+  |{type:'welcome',name:string,roomId?:string,roster:Peer[],chat:boolean}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number}
@@ -18,6 +18,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   url.searchParams.set('v',revision)
   const actors=cityActors(...args)
   const peers=new Map<string,number>()
+  let roomId:string|undefined
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
@@ -34,7 +35,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     else connect()
   }
   const chat=cityChat(ui,send,toggle)
-  function stop(label:string){
+  function stop(label:string,reconnecting=false){
     clearTimeout(retry)
     clearTimeout(ack)
     retry=waiting=0
@@ -46,10 +47,11 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     jump=true
     actors.clear()
     peers.clear()
+    if(!reconnecting)chat.resetHistory()
     chat.status(label)
   }
   function connect(){
-    stop('З’єднання · Соло')
+    stop('З’єднання · Соло',true)
     const ws=socket=new WebSocket(url)
     lastSeen=Date.now()
     ws.onmessage=e=>{
@@ -58,6 +60,9 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       if(e.data==='pong')return
       const event:Event=JSON.parse(e.data)
       if(event.type==='welcome'){
+        // Keep history across transport loss only if guest numbers still identify the same people.
+        if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
+        roomId=event.roomId
         self=event.name
         attempt=0
         peers.set(self,0)
@@ -88,7 +93,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       if(socket!==ws)return
       if(e.code===4001)return stop('Оновіть гру')
       if(e.code===4002||e.code===4003)return stop('Місто зайняте · Повторити')
-      stop('Відновлення · Соло')
+      stop('Відновлення · Соло',true)
       retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
     }
   }
