@@ -17,7 +17,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // offices, clinics, hotels, unnamed tenants and outline tenants, and hides
   // later cafés, banks, pharmacies and shops across the map (611 before).
   // Кинотеатр «Байда» signs the detached part 9298377.
-  assert.equal(shops.length,631)
+  // Пинта's sign belongs to its pavilion model, not to a generated shopfront
+  // (src/pintaPavilion.ts).
+  assert.equal(shops.length,629)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

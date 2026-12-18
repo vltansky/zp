@@ -36,7 +36,7 @@
 | Meet Street | restaurant | Соборний (Леніна), 167 | bulvar | [2015-09](https://ru.foursquare.com/v/meet-street/55feb449498eb741a6405644) | high |
 | KINTO | restaurant | Соборний (Леніна), 208 | sobornyi | [2016-08-17](https://yandex.com/maps/org/x/1571147530/) | high |
 | Хуторок | restaurant | Соборний (Леніна), 208 | sobornyi | [2014](https://zp.vgorode.ua/reference/bary/106296) | medium |
-| Пинта | pub | Соборний (Леніна), 171 | sobornyi | [2016-07-21](https://www.openstreetmap.org/api/0.6/node/1013320906/history) | high |
+| Пинта | pub | Соборний (Леніна), 171, торец у 169, [павильон](../src/pintaPavilion.ts) | sobornyi | [2016-07-21](https://www.openstreetmap.org/api/0.6/node/1013320906/history) | high |
 | Coffee Life | coffee | Соборний (Леніна), 171 | sobornyi | [2013-08-25](https://www.openstreetmap.org/api/0.6/node/2430799322/history) | high |
 | Львівська майстерня шоколаду | pastry | Соборний (Леніна), 171 | sobornyi | [2013-03-08](https://foursquare.com/v/львівська-майстерня-шоколаду--lviv-handmade-chocolate/5139cc5ce4b) | medium |
 | Сім собак | cafe | Соборний (Леніна), 212 | sobornyi | [2016-05-11](https://www.openstreetmap.org/api/0.6/node/4178423391/history) | high |

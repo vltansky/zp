@@ -10,6 +10,9 @@ export interface Cafe {
   id:string;name:string;kind:CafeKind;address:string;corridor:Corridor
   node?:number;p?:Point;building?:number
   terrace?:boolean;awning?:readonly [number,number];fascia?:number;ink?:number
+  // A landmark model draws the venue, its signs and seating (e.g. Пинта's
+  // pavilion in src/pintaPavilion.ts); no generated shopfront is added.
+  landmark?:string
   source:string;date:string;confidence:'high'|'medium'|'low';era:'2015-2016';note?:string
 }
 
@@ -18,6 +21,7 @@ export const cafes:readonly Cafe[]=cafeCatalogue
 // Venues without an OSM point get a stable negative key, so seeds,
 // terraces and lookups never collide with real node ids.
 export const cafeKey=(c:Cafe)=>c.node??-1-cafes.indexOf(c)
+const pintaEndWallCafe=442489217
 const byKey=new Map(cafes.map(c=>[cafeKey(c),c]))
 export const terraceKeys=cafes.filter(c=>c.terrace).map(cafeKey)
 
@@ -36,11 +40,18 @@ export function cafeItems(items:Item[],buildings:readonly {id:number}[]):Item[]{
   const out=items.map((i):Item=>{
     if(i.type!=='shop'||i.node===undefined)return i
     if(lateFood.has(i.node))return {type:'frontage',p:i.p} as Item
+    // Unnamed cafe 442489217 (OSM amenity=cafe, 2016) sits on the north-east end
+    // wall of 171, inside Пинта's pavilion; its generic «Кафе» front and door
+    // would cover the pavilion's hall door, so Пинта's model stands for it.
+    if(i.node===pintaEndWallCafe)return {type:'frontage',p:i.p} as Item
     if(unnamedFood.has(i.node)){const {name:_,...rest}=i;return rest}
     if(!listed.has(i.node))return i
     const c=byKey.get(i.node)!
+    // A landmark model draws this venue's own signs (Пинта's pavilion), so its
+    // mapped point stays an unsigned frontage.
+    if(c.landmark)return {type:'frontage',p:c.p??i.p} as Item
     return {...i,p:c.p??i.p,name:c.name,retail:tags[c.kind]}
   })
-  for(const c of cafes)if(c.node===undefined&&c.p&&present.has(c.building!))out.push({type:'shop',p:c.p,name:c.name,retail:tags[c.kind],node:cafeKey(c)})
+  for(const c of cafes)if(c.node===undefined&&c.p&&!c.landmark&&present.has(c.building!))out.push({type:'shop',p:c.p,name:c.name,retail:tags[c.kind],node:cafeKey(c)})
   return out
 }

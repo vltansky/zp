@@ -59,6 +59,7 @@ import type {Point} from './types.ts'
 import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
+import {pintaGarden} from './pintaGrounds.ts'
 const groves=[
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
   [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
@@ -374,6 +375,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
   }
   for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
+  pintaGarden(batch,w,lod,blocks,lamps,inside,bench,tree)
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }

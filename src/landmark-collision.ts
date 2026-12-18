@@ -10,6 +10,7 @@ import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
 import {gymnasiumBarriers} from './gymnasiumPlan.ts'
+import {pintaBarriers,pintaFountain} from './pintaPlan.ts'
 import {aprilGallery,pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
 import {distance,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
@@ -67,6 +68,8 @@ export function buildLandmarkObstacles(city:City){
         }
         continue
       }
+      // Пинта's basin is sized in pintaBarriers.
+      if(pintaFountain(...p))continue
       const park=parkFountain(...p)
       if(park!=='cascade')line(p,p,park==='pond'?.45:pavedAtPoliak(...p)?basinRadius:2.53)
     }
@@ -89,6 +92,7 @@ export function buildLandmarkObstacles(city:City){
   genericBarriers(line)
   sportsBarriers(line)
   gymnasiumBarriers(line)
+  pintaBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){

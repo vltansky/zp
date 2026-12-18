@@ -26,6 +26,7 @@ import {prospectBuilding} from './prospect.ts'
 import {gymnasiumBuilding} from './gymnasium.ts'
 import {institutionFront} from './institution.ts'
 import {institutions} from './institutionPlan.ts'
+import {pintaPavilion} from './pintaPavilion.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
@@ -263,6 +264,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       schoolRailing(new Face(p[edge+1],p[edge],b),elevation,lod)
     }
     if(profile)landmark(id,b,p,y,top)
+    pintaPavilion(id,(a,end)=>new Face(a,end,b),elevation,lod)
     if(grouped)for(const path of grouped)rowLining(b,path,id,elevation,lod)
     const bays=lod<2&&(type==='garage'||type==='garages')?garageFronts(ring,blocked):undefined
     const centre=centres.get(id)

@@ -15,6 +15,8 @@ import {bloom} from './flowerbeds.ts'
 import {promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
+import {pintaRailings} from './pintaGrounds.ts'
+import {pintaFountain,fountainRadius} from './pintaPlan.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -284,6 +286,21 @@ function fountains(w:World,out:T.Group){
     b.at(x,w.height(x,z),z)
     if(isFestivalBasin(x,z)){festivalBasin(b,w,x,z);b.finish(out);continue}
     if(lifeSquare(x,z)){lifeFountain(b,water);b.finish(out);continue}
+    if(pintaFountain(x,z)){
+      // Пинта's garden: a low round concrete basin with a bowl on a stem.
+      // Seat the rim on the lowest point so the downhill side never floats.
+      const r=fountainRadius,low=Math.min(...[0,1,2,3].map(i=>w.height(x+r*Math.cos(i*tau/4),z+r*Math.sin(i*tau/4))))
+      b.at(x,low,z)
+      b.put(0,.1,0,2*r,.6,2*r,0x9d958b,basinDrum,stone)
+      b.put(0,.41,0,2*r+.12,.06,2*r+.12,0xb3aa9e,basinDrum,stone)
+      b.put(0,.37,0,2*r-.3,.04,2*r-.3,0x4b7c85,basinDrum,water)
+      b.put(0,.78,0,.24,.8,.24,0x8f877c,rod)
+      b.put(0,1.2,0,1.1,.14,1.1,0xa39a8e,basinDrum,stone)
+      b.put(0,1.28,0,.94,.03,.94,0x4b7c85,basinDrum,water)
+      b.finish(out)
+      out.add(fountainSpray(x,low+1.05,z))
+      continue
+    }
     const park=parkFountain(x,z)
     if(park==='cascade')continue
     if(park==='pond'){
@@ -369,6 +386,10 @@ export function landmarks(w:World):T.Group {
   school.shadows=false
   gymnasiumFence(w,school)
   school.finish(group)
+  const pinta=new Site()
+  pinta.shadows=false
+  pintaRailings(w,pinta)
+  pinta.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height))
   for(const draw of [april,balka,sich,rainbow,lakeside]){
     const s=new Site()
