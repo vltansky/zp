@@ -1,7 +1,8 @@
+import {mallYard,rearBlock} from './ukrainaYard.ts'
 import {mallArt} from './ukrainaPrints.ts'
 import {displayGlass} from './shopGlass.ts'
 import {Face,type Batches} from './masonry.ts'
-import type {Point} from './types.ts'
+import type {Elevation,Point} from './types.ts'
 
 export const ukrainaId=60908531
 const limestone=0xbeb8a4, joint=0x827e70, cladding=0x829196, satin=0x68767b
@@ -224,7 +225,7 @@ function cornerShops(faces:Face[],street:number,y:number,lod:number){
 // https://img-fotki.yandex.ru/get/5204/11705260.24/0_11610a_5ef6fbbf_XL.jpg
 // https://img-fotki.yandex.ru/get/9802/11705260.24/0_11610f_e3485fa0_XL.jpg
 export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number,
-  cap:(b:Batches,ring:Point[],top:number,tint:number)=>void){
+  cap:(b:Batches,ring:Point[],top:number,tint:number)=>void,height:Elevation=()=>y){
   const low=y+podiumHeight,top=y+blockHeight
   // The long northeast-facing edge runs from the east wing toward Zaitseva.
   const faces=ring.map((a,i)=>new Face(a,ring[(i+1)%ring.length],b))
@@ -232,6 +233,12 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   const street=faces[streetIndex]
   cap(b,ring,low,roof)
   for(const [i,f] of faces.entries()){
+    const edge=(i-streetIndex+ring.length)%ring.length
+    if(street&&edge>=10){
+      f.panel(f.length*.5,bottom,f.length,low-bottom,0,0xb4b8b5,b.stucco)
+      mallYard(f,y,low,lod,height)
+      continue
+    }
     f.panel(f.length*.5,bottom,f.length,low-bottom,0,cladding,b.paint)
     if(f===street)continue
     podium(f,y,lod,streetIndex>=0&&[1,2,3,4,5,6,7,8,9].includes((i-streetIndex+ring.length)%ring.length))
@@ -239,22 +246,18 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   if(!street)return
   const end=street.length-.39,start=end-55.7,depth=-25.4
   const point=(x:number,d:number):Point=>[street.x+x*street.u-d*street.v,street.z+x*street.v+d*street.u]
-  // The upper frontage steps in before the rear service wing. Keep its
-  // Zaitseva-facing wall inside the mapped recess along the parking entrance.
-  const serviceNear=end-31.55,serviceFar=start+1.2,serviceDepth=-58.7
-  const high=[point(start,0),point(end,0),point(end,depth),point(serviceNear,depth),
-    point(serviceNear,serviceDepth),point(serviceFar,serviceDepth),point(serviceFar,depth),point(start,depth)]
+  // Keep the measured front bays. At the back the higher roof follows the
+  // inset between the two loading courts, stopping inside the OSM footprint.
+  const high=[point(start,0),point(end,0),point(end,depth),
+    point(street.length-31.6,depth),point(street.length-31.6,-58.6),
+    point(street.length-79,-58.6),point(street.length-79,depth),point(start,depth)]
   cap(b,high,top,roof)
   for(const [i,a] of high.entries()){
     const f=new Face(a,high[(i+1)%high.length],b)
-    if(i!==0)jointed(f,f.length*.5,low,f.length,top-low,0,i===0?cladding:limestone,joint,lod)
+    if(i>=3&&i<=5)rearBlock(f,low,top,lod)
+    else if(i!==0)jointed(f,f.length*.5,low,f.length,top-low,0,limestone,joint,lod)
     if(i===0)front(f,y,top,lod)
     if(i===1)returnWall(f,y,top,lod)
-    if(i===3){
-      podium(f,y,lod,false)
-      f.box(f.length*.55,y+2.18,6.35,.97,.09,.16,navy)
-      f.text('ПАРКІНГ',f.length*.55,y+2.39,.56,.26,0xe3dfd0)
-    }
   }
   const lowerFront=new Face(point(0,0),point(start,0),b)
   podium(lowerFront,y,lod,true)

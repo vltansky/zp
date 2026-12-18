@@ -30,8 +30,10 @@ test('Ukraina keeps the six four-light bays and the full shop mark at all distan
         points.push([56.09-dx*u-dz*v,y,dx*v-dz*u,kind,...attrs])
       },quad(){}
     })
-    ukraina({plain:batch(0),paint:batch(1),glass:batch(2),sign:batch(3)},ring,0,-1,lod,()=>{})
+    ukraina({plain:batch(0),stucco:batch(4),paint:batch(1),glass:batch(2),sign:batch(3)},ring,0,-1,lod,()=>{})
     const rear=points.filter(([,level,depth])=>level>20&&depth< -57)
+    assert.ok(rear.some(([,level,d,kind])=>kind===4&&Math.abs(d+58.6)<.01&&level>21),
+      'a continuous wall must close the joints between rear panels')
     assert.ok(rear.length,'upper block must reach the rear service wing')
     assert.ok(points.some(([x,h,d,kind])=>kind===3&&d< -36&&d> -54&&x>24&&x<29&&h<5),
       'the parking entrance needs its sign facing Zaitseva')

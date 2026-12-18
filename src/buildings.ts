@@ -226,7 +226,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const mat=home?b.paint:brick?b.brick:b.stucco
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
     if(id===162825890){glinka(b,ring,y,bottom,lod);continue}
-    if(id===ukrainaId){ukraina(b,ring,y,bottom,lod,cap);continue}
+    if(id===ukrainaId){ukraina(b,ring,y,bottom,lod,cap,elevation);continue}
     if(id===428980449){mcDrive(b,elevation,lod);mcdonalds(b,ring,y,bottom,lod,cap);continue}
     if(id===179269646){ecoTower(b,ring,y,bottom,lod,elevation,shopfronts.get(building),cap);continue}
     // The museum compound has timber kurins and workshops which only carry building=yes.
