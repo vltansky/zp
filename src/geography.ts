@@ -90,6 +90,8 @@ export class World {
   private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
   private waterWalks=new Set<Road>()
+  // Footprint bounds per cell, filled on the first collision query there.
+  private wallBoxes=new WeakMap<Cell,Float64Array>()
   readonly recoveredTrees=new Set<string>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
@@ -428,6 +430,18 @@ export class World {
     if(this.crossingAt(x,z)?.floor(x,z)!==undefined)return false
     return !c.edges.some(e=>e.r.bridge&&!this.riverBridges.has(e.r.id)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
   }
+  private boxes(cell:Cell){
+    let boxes=this.wallBoxes.get(cell)
+    if(boxes?.length===cell.walls.length*4)return boxes
+    boxes=new Float64Array(cell.walls.length*4)
+    cell.walls.forEach((w,n)=>{
+      let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
+      for(const [x,z] of w.p){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z)}
+      boxes.set([a,b,c,d],n*4)
+    })
+    this.wallBoxes.set(cell,boxes)
+    return boxes
+  }
   wall(x:number,z:number,radius:number,cameraY?:number) {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
@@ -455,7 +469,9 @@ export class World {
     }
     for(const car of cell.parked)if(carBlocked(car,x,z,radius))return true
     for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
-    for(const w of cell.walls){
+    const boxes=this.boxes(cell)
+    for(let n=0;n<cell.walls.length;n++){
+      const w=cell.walls[n]
       if(w.id===palaceId&&palaceDoor(x,z,radius))return true
       const arch=courtArches.get(w)
       if(arch){
@@ -465,6 +481,9 @@ export class World {
         const group=rows.get(w)
         if(group?.some((a,i)=>i>0&&inCourtArch(a,x,z,radius,this.height,cameraY)))continue
       }
+      // Outside the grown footprint bounds neither the polygon nor an edge can hit.
+      const k=n*4
+      if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
       if(inside(x,z,w.p))return true
       for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){
         const a=w.p[i],b=w.p[j]
