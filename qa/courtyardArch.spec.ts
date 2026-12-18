@@ -150,9 +150,10 @@ test('footway tunnels missing from the ground network open on foot only',()=>{
     const [a]=group
     assert.ok(a.walkOnly&&a.length>11&&a.length<15&&a.clearance>3,id+' profile')
     assert.equal(!!a.paved,id!==311769691,id+' floor only where no mapped footway')
-    for(let i=0;i<=80;i++){
-      const d=(a.length+1)*i/80-.5
-      assert.ok(player.free(a.x+a.v*d,a.z-a.u*d,false),id+' walk '+i)
+    // Include 8 m of approach on each side, clear of garden returns.
+    for(let i=0;i<=120;i++){
+      const d=(a.length+16)*i/120-8
+      assert.ok(player.free(a.x+a.v*d,a.z-a.u*d,false),id+' walk '+d.toFixed(2))
     }
     const x=a.x+a.v*a.length/2,z=a.z-a.u*a.length/2
     assert.ok(!player.free(x,z,true,Math.atan2(a.v,a.u)),id+' no car')

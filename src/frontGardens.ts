@@ -1,5 +1,6 @@
 import {nearStem} from './stemClearance.ts'
 import {inArea,distance,nearest,random,type World} from './geography.ts'
+import {rows} from './passageRows.ts'
 import type {Point} from './types.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {GardenPatch} from './treeSurvey.ts'
@@ -19,9 +20,16 @@ export function gardenRails(w:World,add:(d:MapDetail)=>void){
       const width=2.7+(b.id+i)%4*.55
       const [x,z]=at(1.9+width/2)
       if(nearStem(w,x,z,2.75+width/2))continue
+      // Keep returns out of the approach to a passage mouth.
+      const passages=rows.get(b)??[]
       let clear=true
       for(let j=0;j<=12;j++){
         const q=at(1.9+j*width/12),[x,z]=q,c=w.near(x,z)
+        if(passages.some(a=>{
+          const dx=x-a.x,dz=z-a.z,depth=dx*a.v-dz*a.u
+          return depth>-8&&depth<a.length+8&&Math.abs(dx*a.u+dz*a.v)<a.half+1
+        }))clear=false
+        if(!clear)break
         if(w.wall(x,z,.83)||w.wet(x,z)||c.walks.some(a=>a.to&&distance(q,nearest(x,z,a.p,a.to))<1.68)||
            c.edges.some(e=>distance(q,nearest(x,z,e.a,e.b))<e.r.w/2+1)||
            c.items.some(a=>distance(q,a.p)<2)||c.areas.some(a=>['parking','pitch','pedestrian','sand'].includes(a.type)&&inArea(x,z,a))){
