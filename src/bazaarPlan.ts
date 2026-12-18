@@ -50,7 +50,7 @@ export function planBazaar(b:Bazaar,blocked:Blocked):BazaarPlan{
 }
 
 // Yields after every pair of rows so streaming can spread the work.
-export function* planSteps(b:Bazaar,blocked:Blocked):Generator<void,BazaarPlan>{
+export function* planSteps(b:Bazaar,blocked:Blocked,stem?:Blocked):Generator<void,BazaarPlan>{
   const a=b.axis??longestEdge(b.ground),c=Math.cos(a),s=Math.sin(a)
   const us=b.ground.map(([x,z])=>x*c+z*s),vs=b.ground.map(([x,z])=>z*c-x*s)
   const [u0,u1,v0,v1]=[Math.min(...us),Math.max(...us),Math.min(...vs),Math.max(...vs)]
@@ -88,6 +88,9 @@ export function* planSteps(b:Bazaar,blocked:Blocked):Generator<void,BazaarPlan>{
   const [gx,gz]=gate?[gate.x,gate.z]:b.gate?.at??[candidates[0]?.x??0,candidates[0]?.z??0]
   for(const q of candidates)q.order=Math.hypot(q.x-gx,q.z-gz)
   const kept=candidates.filter(q=>!gate||Math.hypot(q.x-gate.x,q.z-gate.z)>gate.width/2+5)
+    // Filter after assigning seeds so a tree never changes the stock or
+    // shutters of the remaining stalls. Reserve the canopy, not just its legs.
+    .filter(q=>!stem||!stem(q.x,q.z,Math.hypot(q.width/2+.15,q.depth/2+.25)+.2))
     .sort((p,q)=>p.order-q.order).slice(0,b.limit)
   // Shoppers walk the aisles in front of the kept stalls, in clear runs.
   const lanes=new Map<number,[number,number,number]>()
@@ -98,7 +101,32 @@ export function* planSteps(b:Bazaar,blocked:Blocked):Generator<void,BazaarPlan>{
   const aisles:Point[][]=[]
   for(const [start,end,v] of [...lanes.values()].sort((p,q)=>p[2]-q[2]||p[0]-q[0])){
     let run:Point[]=[]
-    const close=()=>{if(run.length>1&&Math.hypot(run[0][0]-run.at(-1)![0],run[0][1]-run.at(-1)![1])>=9)aisles.push([run[0],run.at(-1)!]);run=[]}
+    const close=()=>{
+      const first=run[0],last=run.at(-1)
+      run=[]
+      if(!first||!last)return
+      const length=Math.hypot(last[0]-first[0],last[1]-first[1])
+      if(length<9)return
+      if(!stem){aisles.push([first,last]);return}
+      // The shopper follows a straight line. Check between the original
+      // 1.5 m samples and prefer the centre before either parallel detour.
+      const steps=Math.ceil(length/.25)
+      for(const offset of [0,.45,-.45,.7,-.7]){
+        const point=(i:number):Point=>[first[0]+c*length*i/steps-s*offset,first[1]+s*length*i/steps+c*offset]
+        // Leave half a metre for turns where a shifted end crosses the boundary.
+        const trim=offset?2:0
+        if(length*(steps-2*trim)/steps<9)continue
+        let clear=true
+        for(let i=trim;i<=steps-trim;i++){
+          const p=point(i)
+          if(stem(...p,.58)||offset&&(!within(...p,b.ground)||blocked(...p,.36))){
+            clear=false
+            break
+          }
+        }
+        if(clear){aisles.push([point(trim),point(steps-trim)]);return}
+      }
+    }
     for(let u=start;u<=end+.01;u+=1.5){
       const p=at(u,v)
       if(within(p[0],p[1],b.ground)&&!blocked(p[0],p[1],.5))run.push(p);else close()
