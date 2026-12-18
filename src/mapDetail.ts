@@ -18,6 +18,7 @@ export interface MapDetail {
   name?:string
   stop?:StopFeatures
   portal?:{length:number,depth:number}
+  shelterRoof?:{length:number,depth:number}
   sport?:string
   surface?:string
   angle?:number
@@ -37,10 +38,20 @@ export function frame(r:MapDetail){
   return (u:number,v:number):Point=>[x+u*c-v*s,z+u*s+v*c]
 }
 
+export const shelterPostWidth=.092
+export function shelterPostOffsets({length,depth}:NonNullable<MapDetail['shelterRoof']>){
+  return [length/2-.22,depth/2-.22] as const
+}
+
 export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
 
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   const [a,b]=r.p[0]
+  if(r.shelterRoof){
+    const [u,v]=shelterPostOffsets(r.shelterRoof)
+    const angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle),dx=x-a,dz=z-b
+    return Math.hypot(Math.abs(dx*c+dz*s)-u,Math.abs(dz*c-dx*s)-v)<radius+shelterPostWidth*Math.SQRT1_2
+  }
   if(r.play)return r.play.some(p=>{
     const dx=x-p.x,dz=z-p.z,c=Math.cos(p.angle),s=Math.sin(p.angle)
     if(p.kind==='roundabout')return Math.hypot(dx,dz)<p.width*.5+radius

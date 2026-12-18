@@ -31,6 +31,7 @@ import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
+import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
@@ -155,7 +156,7 @@ export class World {
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
-      if(d.play||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
+      if(d.play||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
@@ -251,6 +252,9 @@ export class World {
           indexDetail({id:'lastivka/'+start,kind:'fence',fenceType:'corrugated',height:1.78,p:[at(start,-8),at(end,-8)]})
       }
     }
+    // These roofs have their own measured footprint. Index them after stop
+    // planning so their posts cannot relocate existing signs or aprons.
+    for(const roof of shelterRoofs)indexDetail(roof)
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
     for(const car of parkingCandidates(this))visit([[car.x,car.z]],c=>c.parked.push(car),5)
     indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
