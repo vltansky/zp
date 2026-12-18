@@ -6,6 +6,7 @@ import {isFestivalBasin,festivalYaw,festivalHalf,gardenCenter,gardenArcs,gardenR
 import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
 import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
 import {unityBarriers} from './unityPlan.ts'
+import {gateLeafRadius,gatePostRadius,sichGateSites} from './sichGatePlan.ts'
 import {monumentBarriers} from './monumentPlan.ts'
 import {genericBarriers} from './genericMonumentPlan.ts'
 import {riverMastSites} from './riverMastPlan.ts'
@@ -123,6 +124,10 @@ export function buildLandmarkObstacles(city:City){
   for(const arc of gardenArcs)for(let i=1;i<arc.length;i++)line(arc[i-1],arc[i],.92)
   monumentBarriers(line)
   unityBarriers(city.roads,line)
+  for(const gate of sichGateSites(city)){
+    for(const p of gate.posts)line(p,p,gatePostRadius)
+    for(const [a,b] of gate.leaves)line(a,b,gateLeafRadius)
+  }
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)
   sportsBarriers(line)

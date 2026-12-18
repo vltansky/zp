@@ -3,6 +3,7 @@ import {archBase} from './courtyardArchPlan.ts'
 import type {RowArch} from './passageRows.ts'
 import type {Site} from './landmarks.ts'
 import type {Elevation} from './types.ts'
+import {gateLeafRadius,gatePostRadius,sichGateSites} from './sichGatePlan.ts'
 
 const roof=new T.CylinderGeometry(.13,.76,1,4,1,false,Math.PI/4)
 const logs=new T.CylinderGeometry(.5,.5,1,9).rotateZ(Math.PI/2)
@@ -44,5 +45,29 @@ export function timberGate(s:Site,a:RowArch,bell:boolean,grade:Elevation){
     s.put(shift,13.94,0,1.74,1.07,1.74,0x393635,roof)
     s.put(shift,14.98,0,.082,1.64,.08,0x3c3029)
     s.put(shift,15.24,0,.91,.08,.08,0x3c3029)
+  }
+}
+
+export function palisadeGate(s:Site,gate:ReturnType<typeof sichGateSites>[number],grade:Elevation){
+  const height=3.05
+  for(const [x,z] of gate.posts){
+    s.at(x,grade(x,z),z)
+    const width=2*gatePostRadius
+    s.put(0,height/2-.12,0,width,height+.24,width,0x625343)
+    s.put(0,height,0,width+.035,.15,width+.035,0x544639)
+  }
+  const boards=[0x8a755b,0x8e7a61,0x807054,0x9a8368]
+  for(const [[x,z],[a,b]] of gate.leaves){
+    const span=Math.hypot(a-x,b-z),angle=-Math.atan2(b-z,a-x)
+    const mx=(x+a)/2,mz=(z+b)/2
+    const y=Math.max(grade(x,z),grade(mx,mz),grade(a,b))
+    s.at(mx,y,mz,angle)
+    const count=Math.ceil(span/.19),step=span/count
+    for(let i=0;i<count;i++){
+      const u=(i+.5)*step-span/2
+      s.put(u,1.39,0,step-.009,2.62,gateLeafRadius*2,boards[i%boards.length])
+    }
+    for(const h of [.53,2.15])s.put(0,h,0,span,.13,.24,post)
+    s.bar(-span/2,.59,.115,span/2,2.09,.115,.11,post)
   }
 }

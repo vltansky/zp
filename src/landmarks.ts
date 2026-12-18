@@ -10,7 +10,8 @@ import {lifeFountain,lifeLevel} from './lifeFountain.ts'
 import {drawMonuments} from './monuments.ts'
 import {drawGenericMonuments} from './genericMonuments.ts'
 import {rows} from './passageRows.ts'
-import {timberGate} from './sichGates.ts'
+import {palisadeGate,timberGate} from './sichGates.ts'
+import {sichGateSites} from './sichGatePlan.ts'
 import {lakeside,rainbow} from './parkDetails.ts'
 import {fountainSpray,poolSurface} from './fountainSpray.ts'
 import {bell,film,polishedGranite,sheet} from './fountainWater.ts'
@@ -580,6 +581,8 @@ function sich(w:World,s:Site){
   const gates=towers.flatMap(b=>rows.get(b)??[])
   for(const b of towers)for(const gate of rows.get(b)??[])timberGate(s,gate,b.id===532082993,w.height)
   const fence=w.city.areas.find(a=>a.type==='palisade')!.p
+  const palisadeGates=sichGateSites(w.city)
+  for(const gate of palisadeGates)palisadeGate(s,gate,w.height)
   s.at(0,0,0)
   for(let i=0;i<fence.length;i++){
     const [x,z]=fence[i],[a,b]=fence[(i+1)%fence.length]
@@ -588,9 +591,12 @@ function sich(w:World,s:Site){
       const u=x+(a-x)*j/n,v=z+(b-z)*j/n
       // The palisade is a separate continuous ring in the survey.
       if(gates.some(g=>Math.abs((u-g.x)*g.u+(v-g.z)*g.v)<g.half+.21&&Math.hypot(u-g.x,v-g.z)<10))continue
-      const y=w.height(u,v),height=3.14+rnd()*.29
-      s.put(u,y+height/2-.1,v,.315,height+.25,.315,oak(),beam,wall)
-      s.put(u,y+height+.21,v,.307,.46,.307,oak(),needle)
+      const height=3.14+rnd()*.29,wood=oak(),tip=oak()
+      // Sample the timber before cutting openings so the remaining boards keep their finish.
+      if(palisadeGates.some(({anchor:[x,z],half})=>Math.hypot(u-x,v-z)<half+.12))continue
+      const y=w.height(u,v)
+      s.put(u,y+height/2-.1,v,.315,height+.25,.315,wood,beam,wall)
+      s.put(u,y+height+.21,v,.307,.46,.307,tip,needle)
     }
   }
   const towerRoof=new T.CylinderGeometry(.15,.76,1,4,1,false,Math.PI/4)
