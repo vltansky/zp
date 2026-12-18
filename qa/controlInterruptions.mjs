@@ -14,7 +14,7 @@ const bundle=await build({stdin:{contents:`
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
-  const player={drive:true,model:0,world:{city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
+  const player={drive:true,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
   window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['car'],{},{})
   cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
   menuReady()

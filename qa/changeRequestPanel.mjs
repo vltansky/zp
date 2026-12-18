@@ -15,7 +15,7 @@ const bundle=await build({stdin:{contents:`
   import {menuReady} from './src/menu.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
-  const world={city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
+  const world={cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
   const player={drive:true,model:0,x:74.8,z:-111.18,yaw:Math.PI/2,world}
   window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],{},{})
   cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
