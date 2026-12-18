@@ -9,6 +9,11 @@ const address=({i,j,lod,architecture=lod}:Omit<Tile,'priority'>)=>i+','+j+','+lo
 // waiting behind a dozen stale tiles, and the main thread can build any tile
 // that has not been posted yet without duplicating work.
 const depth=2
+// Release the bitmaps of a result that will never be assembled.
+export function discard(result:GroundData){
+  result.mask.close()
+  result.wear?.close()
+}
 
 export class GroundQueue{
   private worker?:Worker
@@ -35,7 +40,7 @@ export class GroundQueue{
         let job:Job|undefined
         for(const j of this.jobs.values())if(j.id===data.id)job=j
         if(job)job.result=data.result
-        else data.result.mask.close()
+        else discard(data.result)
         this.pump()
       }
       worker.postMessage(bytes,[bytes.buffer])
@@ -46,7 +51,7 @@ export class GroundQueue{
     this.worker=undefined
     this.stats.failed=true
     console.warn('Using synchronous terrain',error)
-    for(const job of this.jobs.values())job.result?.mask.close()
+    for(const job of this.jobs.values())if(job.result)discard(job.result)
     this.jobs.clear()
     this.flight.clear()
     this.wake?.()
@@ -79,7 +84,7 @@ export class GroundQueue{
     }
     const keep=new Set(next.map(address))
     for(const [key,job] of this.jobs)if(!keep.has(key)){
-      job.result?.mask.close()
+      if(job.result)discard(job.result)
       this.jobs.delete(key)
     }
     for(const tile of next){

@@ -2,7 +2,7 @@ import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
 import {SkylineBatches} from './skylineBatches.ts'
-import type {GroundQueue} from './groundQueue.ts'
+import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
 import {select,urgent,type Lod,type Request} from './streamPolicy.ts'
@@ -70,7 +70,7 @@ export class District{
       const {i,j,lod,architecture}=this.pending.request
       const n=this.queue.findIndex(r=>r.i===i&&r.j===j&&r.lod===lod&&r.architecture===architecture)
       if(n<0){
-        this.pending.data?.mask.close()
+        if(this.pending.data)discard(this.pending.data)
         this.pending=undefined
       }else this.queue[n].priority=-1
     }
@@ -87,7 +87,11 @@ export class District{
     const porches=data?.buildings.porches??[]
     const furniture=yield* street(this.world,cell,lod,blocks,lamps,data?.street)
     yield
+    // Each phase below is indivisible, so yield between them and let the
+    // frame budget split a page across frames. An abandoned page was never
+    // drawn and owns no GPU resources yet.
     const fences=enclosures(this.world,cell,lod,blocks)
+    yield
     const court=courtyard(this.world,cell,lod,blocks)
     yield
     const buildings=data?unpackBuildings(data.buildings):
@@ -95,12 +99,16 @@ export class District{
     yield
     // Worker pages already carry their bounds. Immediate arrivals build
     // the same ranges locally. Distant geometry belongs to SkylineBatches.
-    if(!data&&architecture<2)buildings.traverse(mesh=>{
-      if(!(mesh instanceof T.Mesh))return
-      const ranges=facadeBounds(mesh.geometry)
-      if(ranges)clipFacade(mesh,ranges)
-    })
+    if(!data&&architecture<2){
+      buildings.traverse(mesh=>{
+        if(!(mesh instanceof T.Mesh))return
+        const ranges=facadeBounds(mesh.geometry)
+        if(ranges)clipFacade(mesh,ranges)
+      })
+      yield
+    }
     const ground=terrain(this.world,cell,lod,data)
+    yield
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
     // A page never moves after assembly. Bake its world matrices once so
     // every render skips the subtree instead of recomposing ~1000 objects.

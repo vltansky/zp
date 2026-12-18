@@ -103,14 +103,44 @@ blankWear.needsUpdate=true
 
 // The page's RGB mask is already used by surface blending and its alpha by
 // ambient light. This smaller map carries wheel wear, grit and finish tint.
+const playPlots=(cell:Cell)=>cell.covers.filter(r=>r.play&&r.play[0].kind!=='rope')
+// Distant pages carry no wear. Pages without roads or play plots share the blank sample.
+export function wearKind(cell:Cell,lod:number){
+  if(lod===2)return 'none'
+  return !playPlots(cell).length&&!cell.roads.some(r=>!r.bridge&&!isRail(r))?'blank':'paint'
+}
 export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof pavement>['walks']){
-  if(lod===2)return
-  const plots=cell.covers.filter(r=>r.play&&r.play[0].kind!=='rope')
-  if(!plots.length&&!cell.roads.some(r=>!r.bridge&&!isRail(r)))return blankWear
+  const kind=wearKind(cell,lod)
+  if(kind!=='paint')return kind==='blank'?blankWear:undefined
   const canvas=document.createElement('canvas')
+  paintWear(w,cell,lod,canvas,walks)
+  return wearTexture(canvas)
+}
+// The terrain worker paints the same map on an OffscreenCanvas. Its bitmap
+// moves into a canvas without a copy, as the page's base mask does.
+export function workerWear(cell:Cell,lod:number,bitmap?:ImageBitmap){
+  const kind=wearKind(cell,lod)
+  if(kind!=='paint'||!bitmap)return kind==='blank'?blankWear:undefined
+  const canvas=document.createElement('canvas')
+  canvas.width=bitmap.width;canvas.height=bitmap.height
+  const target=canvas.getContext('bitmaprenderer')
+  if(target)target.transferFromImageBitmap(bitmap)
+  else{
+    try{canvas.getContext('2d')!.drawImage(bitmap,0,0)}
+    finally{bitmap.close()}
+  }
+  return wearTexture(canvas)
+}
+function wearTexture(canvas:HTMLCanvasElement){
+  const texture=new T.CanvasTexture(canvas)
+  texture.anisotropy=2
+  return texture
+}
+export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|OffscreenCanvas,walks?:ReturnType<typeof pavement>['walks']){
+  const plots=playPlots(cell)
   const density=lod===0?3:1
   canvas.width=canvas.height=(size+2)*density
-  const g=canvas.getContext('2d',{alpha:false})!
+  const g=canvas.getContext('2d',{alpha:false}) as CanvasRenderingContext2D
   g.scale(density,density)
   g.translate(1-cell.i*size,1-cell.j*size)
   g.lineCap=g.lineJoin='round'
@@ -147,7 +177,4 @@ export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof p
       for(const r of roads)draw(g,r,lod,false)
     }
   }
-  const texture=new T.CanvasTexture(canvas)
-  texture.anisotropy=2
-  return texture
 }
