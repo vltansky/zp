@@ -135,10 +135,10 @@ try{
       ui.last=now
       ui.frame(.05,now+50)
       const finished=!a.timed&&toast.textContent==='Фініш · 0:59'
-      document.getElementById('map').click()
+      document.getElementById('radar').click()
       const message=toast.textContent
       ui.frame(.1,now+200)
-      const stable=message===toast.textContent
+      const stable=ui.paused&&document.getElementById('places').open&&message===toast.textContent
       document.getElementById('places').close()
       return {finished,stable}
     })
