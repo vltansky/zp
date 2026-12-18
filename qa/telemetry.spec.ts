@@ -35,11 +35,11 @@ test('browser events omit private values and respect storage, privacy and offlin
   const {stripTypeScriptTypes}=await import('node:module')
   const {readFileSync}=await import('node:fs')
   const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
-  function visit(origin:string,search='',navigator={}){
+  function visit(origin:string,search='',navigator={},pathname='/zp/'){
     const events:string[]=[]
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
-    runInNewContext(source,{window,document,location:{origin,pathname:'/zp/',search},navigator,URLSearchParams,crypto,
+    runInNewContext(source,{window,document,location:{origin,pathname,search},navigator,URLSearchParams,crypto,
       fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
     for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),{error:new Error('private-text')}))
     return events
@@ -50,6 +50,10 @@ test('browser events omit private values and respect storage, privacy and offlin
   assert.deepEqual(visit(site,'?qa'),[])
   assert.deepEqual(visit(site,'',{doNotTrack:'1'}),[])
   assert.deepEqual(visit(site,'',{globalPrivacyControl:true}),[])
+  for(const path of ['/zp','/zp/','/zp/index.html']){
+    assert.equal(visit('https://www.vltansky.com','',{},path).length,2,path)
+  }
+  assert.deepEqual(visit(site,'',{},'/zp/changelog/'),[])
   const bodies=visit(site)
   assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])
   assert.ok(!bodies.join('').includes('private-text'))
