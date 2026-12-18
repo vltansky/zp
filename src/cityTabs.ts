@@ -2,7 +2,7 @@ import {decode,revision,type Pose} from './cityWire.ts'
 
 export function tabRoute(url:URL,host:string){
   return !host&&!url.hash&&/^https?:$/.test(url.protocol)&&/^\/zp(?:\/(?:index\.html)?)?$/.test(url.pathname)&&
-    !['qa','reference','multiplayer'].some(key=>url.searchParams.has(key))
+    !['qa','reference','benchmark','multiplayer'].some(key=>url.searchParams.has(key))
 }
 
 type TabEvent={type:'leave',name:string}|(NonNullable<ReturnType<typeof decode>>&{name:string})

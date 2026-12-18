@@ -22,7 +22,8 @@ export function decode(raw:string):Pose|Chat|null{
 
 export function endpoint(url:URL,host:string){
   const q=url.searchParams
-  if(url.protocol==='file:'||q.has('reference'))return
+  // Fixed views and performance replays must not exchange poses with real players.
+  if(url.protocol==='file:'||url.hash||q.has('reference')||q.has('benchmark'))return
   if(['localhost','127.0.0.1'].includes(url.hostname)&&q.get('multiplayer')==='local')return 'ws://127.0.0.1:8787/'
   if(!q.has('qa')&&host.startsWith('wss://'))return host
 }

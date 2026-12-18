@@ -19,3 +19,14 @@ test('isolated routes never dial the public relay',()=>{
     assert.equal(endpoint(new URL(url),'wss://relay.test/'),undefined)
   assert.equal(endpoint(new URL('http://localhost:5193/zp/?qa&multiplayer=local'),''),'ws://127.0.0.1:8787/')
 })
+
+test('a configured city connects from Play without a room and ignores benchmark and viewpoint links',()=>{
+  const host='wss://relay.test/'
+  for(const path of ['/zp','/zp/','/zp/index.html']){
+    const game=new URL(path,'https://site.test')
+    assert.equal(endpoint(game,host),host)
+    for(const suffix of ['?benchmark=qa','?benchmark=qa&mobile=1','#arch-afina']){
+      assert.equal(endpoint(new URL(path+suffix,game),host),undefined,suffix)
+    }
+  }
+})
