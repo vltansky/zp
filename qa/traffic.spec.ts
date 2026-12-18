@@ -1,3 +1,5 @@
+import {Matrix4,Vector3} from 'three'
+import {trafficCarPose} from '../src/vehiclePose.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -76,4 +78,44 @@ test('turns at Pryvokzalna join the receiving lane without jamming oncoming cars
     }
   }
   assert.ok(stopped.size>=3)
+})
+
+test('traffic wheel angles follow accepted turns and freeze when blocked',()=>{
+  const p=new Player(world),t=new Traffic(world)
+  p.place(city.places.find(a=>a.id==='station')!)
+  t.reset(p)
+  const signs=new Set<number>()
+  let stopped=0
+  for(let i=0;i<200;i++){
+    const previous=new Map(t.cars.filter(c=>!c.service).map(c=>[c,{...c}]))
+    t.frame(p,.04)
+    for(const [car,old] of previous){
+      const distance=Math.hypot(car.x-old.x,car.z-old.z)
+      if(!distance){
+        assert.equal(car.metres,old.metres)
+        assert.equal(car.curvature,old.curvature)
+        assert.equal(car.sweep,old.sweep)
+        stopped++
+        continue
+      }
+      const turn=Math.atan2(old.u*car.v-old.v*car.u,old.u*car.u+old.v*car.v)
+      if(Math.abs(turn)<.001)continue
+      signs.add(Math.sign(turn))
+      assert.ok(Math.abs(car.curvature!*distance-turn)<1e-8)
+      assert.ok(Math.abs(car.sweep!-(old.sweep??0)-turn)<1e-8)
+    }
+  }
+  assert.equal(signs.size,2)
+  assert.ok(stopped>0)
+})
+
+test('ZAZ wheels follow the grade break on way 799673467',()=>{
+  const lane=graph.find(l=>l.road.id===799673467&&Math.abs((l.a[0]+l.b[0])/2-l.v*l.offset+3612.066)<.01)!
+  const {a,b,u,v,offset}=lane
+  const x=(a[0]+b[0])/2-v*offset,z=(a[1]+b[1])/2+u*offset
+  const pose=trafficCarPose(new Matrix4(),world,{x,z,u,v},7)
+  for(const axle of [1.1625,-.9975])for(const side of [-.614,.614]){
+    const p=new Vector3(axle,0,side).applyMatrix4(pose)
+    assert.ok(Math.abs(p.y-world.ground(p.x,p.z))<.022)
+  }
 })

@@ -8,6 +8,7 @@ type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
 export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
+  curvature?:number;sweep?:number
   braking:boolean;exit:Lane;committed?:Approach
 }
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
@@ -35,8 +36,8 @@ function exit(lane:Lane,seed:number,service?:Service){
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
-function lateral(l:Lane,seed:number,service?:Service){
-  if(service)return busOffset(l)
+function lateral(l:Lane,seed:number,service?:Service,at=0){
+  if(service)return busOffset(l,at)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
   // a separate through lane get parallel flows, never the home courtyards.
@@ -48,7 +49,7 @@ function lateral(l:Lane,seed:number,service?:Service){
   return side
 }
 function position(l:Lane,at:number,seed:number,service?:Service){
-  const side=lateral(l,seed,service)
+  const side=lateral(l,seed,service,at)
   return {x:l.a[0]+l.u*at-l.v*side,z:l.a[1]+l.v*at+l.u*side}
 }
 // The meeting point of the two shifted lane axes can be several metres
@@ -57,7 +58,7 @@ function position(l:Lane,at:number,seed:number,service?:Service){
 function corner(c:Motorist){
   const l=c.lane,k=c.exit,cos=l.u*k.u+l.v*k.v
   if(cos>.75)return {end:l.len,start:0}
-  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed,c.service)
+  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed,c.service,l.len)
   const back=(cos*side-lateral(k,c.seed,c.service))/cross
   return {end:l.len+Math.max(-l.len*.72,back),start:Math.min(k.len*.72,back*cos+side*cross)}
 }
@@ -272,12 +273,19 @@ export class Traffic {
       c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
-      const angle=Math.atan2(c.v,c.u)+Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
+      const delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
+      const angle=Math.atan2(c.v,c.u)+delta
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
       const body={x,z,u,v,service:c.service}
       if(!this.clear(body,p)||this.cars.some(o=>o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&
         anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))){
         c.speed=0;c.braking=true;continue
+      }
+      // Only accepted motion advances wheel travel. Accumulate signed
+      // heading changes here so offscreen cars keep the same wheel phase.
+      if(!c.service){
+        c.curvature=delta/d
+        c.sweep=(c.sweep??0)+delta
       }
       c.x=x;c.z=z;c.u=u;c.v=v;c.metres+=d
       c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
