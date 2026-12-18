@@ -48,7 +48,7 @@ import * as T from 'three'
 import {World,clamp} from './geography.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
-import {Atmosphere} from './light.ts'
+import {Atmosphere,skyReady} from './light.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import type {City,Place} from './types.ts'
 async function start(){
@@ -59,7 +59,8 @@ async function start(){
   const world=new World(survey),city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016)])
+  // The sky joins them so lit materials compile once, with the environment.
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016),skyReady])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap

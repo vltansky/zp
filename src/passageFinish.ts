@@ -2,10 +2,13 @@ import * as T from 'three'
 
 // Physical sizes are in metres. Generate continuous mortar and aggregate
 // coordinates from each instance, so the tiles don't stretch on long runs.
+// The three finishes share one program: tile size, grout and grain are uniforms.
 function ceramic(size:number,grout:number,grain:number){
   const material=new T.MeshStandardMaterial({roughness:.61,metalness:.045})
-  material.customProgramCacheKey=()=>'passage-'+size
+  const finish={value:new T.Vector3(size,grout,grain)}
+  material.customProgramCacheKey=()=>'passage'
   material.onBeforeCompile=shader=>{
+    shader.uniforms.ceramic=finish
     const vary='varying vec2 finishUV; varying vec3 extent;\n'
     shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -14,16 +17,16 @@ function ceramic(size:number,grout:number,grain:number){
       vec3 q=position*scale;
       finishUV=abs(normal.y)>.5?q.xz:abs(normal.z)>.5?q.xy:q.zy;
     `)
-    shader.fragmentShader=vary+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=vary+'uniform vec3 ceramic;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec2 uv=finishUV/${size.toFixed(4)};
+      vec2 uv=finishUV/ceramic.x;
       float px=max(.0001,max(fwidth(uv.x),fwidth(uv.y)));
       vec2 seams=abs(fract(uv)-.5);
-      float joint=smoothstep(.5-${grout.toFixed(4)}-px,.5,max(seams.x,seams.y));
+      float joint=smoothstep(.5-ceramic.y-px,.5,max(seams.x,seams.y));
       float shade=fract(sin(dot(floor(uv),vec2(15.61,91.42)))*132.8);
       vec2 q=fract(floor(finishUV*294.)*vec2(.1031,.11369));
       float grain=fract(39.15*dot(q,q.yx))-.5;
-      float speck=grain*${grain.toFixed(4)}*(1.-smoothstep(.03,.28,px));
+      float speck=grain*ceramic.z*(1.-smoothstep(.03,.28,px));
       diffuseColor.rgb*=(.91+shade*.13+speck)*(1.-joint*.37*(1.-smoothstep(.05,.31,px)));
       // Fluorescent light pools follow the fixture spacing along the gallery.
       if(extent.x>19.){

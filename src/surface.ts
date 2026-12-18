@@ -79,18 +79,24 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const festival=cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9
   // Cut both sides of page seams from the same survey frame. Keep the
   // road above the tunnel opaque. Only the covered stair wells are open.
+  // The wells are uniforms, so every stairwell page shares one program.
   const wells=cell.covers.filter(d=>d.portal)
-  const cuts=wells.map(d=>{
-    const [x,z]=d.p[0],a=d.angle!,c=Math.cos(a),s=Math.sin(a)
-    return `{
-      vec2 relative=st-vec2(${x},${z});
-      vec2 local=mat2(${c},${-s},${s},${c})*relative;
-      if(abs(local.x)<${d.portal!.length/2-.06} && abs(local.y)<${d.portal!.depth/2-.135}) discard;
-    }`
-  }).join('\n')
+  const cutSlots=4*Math.ceil(wells.length/4)
+  const cutRows=wells.flatMap(d=>{
+    const [x,z]=d.p[0],a=d.angle!
+    return [x,z,Math.cos(a),Math.sin(a),d.portal!.length/2-.06,d.portal!.depth/2-.135,0,0]
+  })
+  const cuts=cutSlots?`
+    for(int k=0;k<${cutSlots};k++){
+      if(k>=cutCount)break;
+      vec4 well=cutRows[2*k],extent=cutRows[2*k+1];
+      vec2 relative=st-well.xy;
+      vec2 local=mat2(well.z,-well.w,well.w,well.z)*relative;
+      if(abs(local.x)<extent.x && abs(local.y)<extent.y) discard;
+    }`:''
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
-  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cuts}`
+  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     if(slots){
@@ -98,6 +104,12 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
       pads.forEach((row,i)=>data.set(row,i*4))
       shader.uniforms.padCount={value:pads.length}
       shader.uniforms.padRows={value:data}
+    }
+    if(cutSlots){
+      const data=new Float32Array(cutSlots*8)
+      data.set(cutRows)
+      shader.uniforms.cutCount={value:wells.length}
+      shader.uniforms.cutRows={value:data}
     }
     if(wear)shader.uniforms.streetWear={value:wear}
     if(near||wear||beach||rock){
@@ -112,6 +124,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.fragmentShader=rockVarying+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${wear||beach?scanSampling:near||rock?'uniform highp sampler2DArray scans, normals;':''}
 ${slots?`uniform int padCount; uniform vec4 padRows[${slots}];`:''}
+${cutSlots?`uniform int cutCount; uniform vec4 cutRows[${2*cutSlots}];`:''}
 uniform float damp;
 ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
