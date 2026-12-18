@@ -84,3 +84,16 @@ test('low clear sun warms direct light and distant haze without tinting shade',(
     }
   }
 })
+
+test('summer mornings clear gradually across the city without removing mist or rain',()=>{
+  for(const weather of weathers){
+    let last=1
+    for(let minute=0;minute<1440;minute++){
+      const {hazeScale}=lightingProfile(minute/60,weather)
+      if(weather!=='Clear'||minute<=360||minute>=630)assert.equal(hazeScale,1)
+      if(weather==='Clear'&&minute>=450&&minute<=540)assert.equal(hazeScale,0)
+      assert.ok(hazeScale>=0&&hazeScale<=1&&Math.abs(hazeScale-last)<.018)
+      last=hazeScale
+    }
+  }
+})

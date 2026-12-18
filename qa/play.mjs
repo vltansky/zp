@@ -42,6 +42,7 @@ try{
   assert.ok(await page.evaluate(()=>sim.car.visible&&!sim.walker.body.visible))
   assert.ok(await cameraOffset()>2.15,'the car is framed on launch')
   await shot('opening')
+  assert.deepEqual(await page.evaluate(()=>[sim.sky.hour,sim.sky.weather,sim.sky.scene.fog.density]),[8,'Clear',0])
   const originalHour=await page.evaluate(()=>sim.sky.hour)
   const beam=()=>page.evaluate(()=>sim.sky.headlights.position.toArray())
   await page.evaluate(()=>{sim.sky.hour=21.5;sim.sky.set()})
