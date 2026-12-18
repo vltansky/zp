@@ -27,7 +27,7 @@ import {riverGrade} from './riverGrade.ts'
 import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
-import {parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
+import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {joinHydroDeck,bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
 import {indexDamCrossings} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
@@ -87,7 +87,7 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
@@ -232,6 +232,8 @@ export class World {
       touched.forEach(c=>c.roads.push(r))
     }
     joinHydroDeck(this.bridges)
+    // Check access after indexing every road, then share grip across the lot's cell seams.
+    for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
     this.riverBridges=indexBridges(this.bridges)
     this.damCrossings=indexDamCrossings(this.bridges)
     connectWires(wired)
@@ -424,10 +426,11 @@ export class World {
   }
   // Does the segment a→b cross a carriageway or track (its centreline or
   // the paved half-width either side)?
-  crossesRoad(a:Point,b:Point){
+  crossesRoad(a:Point,b:Point,drivableOnly=false){
     const edges=new Set([...this.near(...a).edges,...this.near(...b).edges])
     for(const e of edges){
       if(!isDrive(e.r)&&!isRail(e.r))continue
+      if(drivableOnly&&(e.r.bridge||isRail(e.r)))continue
       if(segmentsCross(a,b,e.a,e.b)||distance(b,nearest(...b,e.a,e.b))<e.r.w/2)return true
     }
     return false

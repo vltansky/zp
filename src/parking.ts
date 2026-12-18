@@ -24,6 +24,16 @@ export function carBlocked(c:ParkedCar,x:number,z:number,radius:number){
   return a*a+b*b<radius*radius
 }
 
+export function* pavedParking(w:World){
+  for(const area of w.city.areas){
+    const lot=area.parking
+    if(!lot||lot.space||lot.access!=='yes'&&lot.access!=='permissive')continue
+    if(lot.surface!=='asphalt'&&lot.surface!=='paving_stones')continue
+    // A track or a bridge above the lot does not provide a surface approach.
+    if(area.p.some((a,i)=>w.crossesRoad(a,area.p[(i+1)%area.p.length],true)))yield area
+  }
+}
+
 export function* parkingCandidates(w:World):Generator<ParkedCar>{
   if(!w.city.areas.some(a=>a.parking))return
   const blocked=buildLandmarkObstacles(w.city)

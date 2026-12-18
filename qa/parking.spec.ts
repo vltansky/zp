@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,distance,inArea} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -48,4 +49,43 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
   }
   assert.ok(world.wall(1536.44,820.32,.31))
   for(let d=.6;d<8;d+=.2)assert.ok(!world.wall(1536.44-.775*d,820.32-.631*d,.31))
+})
+
+// One clear run outside the road ribbon for each public hard-surface polygon
+// touching a drivable street in the OSM coverage audit.
+const lots:[id:number,x:number,z:number,degrees:number][]=[
+  [87409263,-3181,-1071,90],[155940805,6266,4214,120],[156580015,5734,6140,-16],
+  [743421159,-876,-1834,90],[768657792,2625,1634,270],[1232751807,-291,-1229,180],
+  [1301404577,5558,5141,30],[1301404599,-210,1614,300],[1367383864,-673,-846,210],
+  [1367387253,4659,3976,120],[1367660596,7069,7223,0]
+]
+
+test('cars keep road grip across public asphalt and paving beyond the aisle',()=>{
+  const slow:number[]=[]
+  for(const [id,x,z,degrees] of lots){
+    const area=city.areas.find(a=>a.parking?.id===id)!
+    const car=new Player(world)
+    Object.assign(car,{x,z,y:world.ground(x,z),drive:true,speed:5,yaw:degrees*Math.PI/180})
+    for(let i=0;i<48;i++){
+      const {edge,d}=world.street(car.x,car.z,false,true)
+      assert.ok(!edge||d>edge.r.w/2+.4,String(id))
+      assert.ok(inArea(car.x,car.z,area)&&car.free(car.x,car.z),String(id))
+      car.tick(1/60,0,0,false,false,false)
+    }
+    assert.equal(car.damage,0)
+    if(car.speed<4)slow.push(id)
+  }
+  assert.deepEqual(slow,[])
+})
+
+test('parking grip follows the whole connected polygon across cells and excludes other lots',()=>{
+  const expected=new Set(lots.map(([id])=>id))
+  const actual=new Set<number>()
+  for(const cell of world.cells.values()){
+    for(const a of cell.pavedLots??[])actual.add(a.parking!.id)
+    for(const a of cell.areas)if(a.parking){
+      assert.equal(!!cell.pavedLots?.includes(a),expected.has(a.parking.id),String(a.parking.id))
+    }
+  }
+  assert.deepEqual(actual,expected)
 })
