@@ -90,6 +90,8 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 ## Район Правды, 6
 
+Фотосверка 18.12.2026 по пути к остановке — [Правды, 6](docs/pravdy-photo-pass.md), [школа](docs/lyceum-photo-pass.md), [улица 12 Апреля](docs/heroiv-krut-photo.md), [арка мастерской](docs/poliak-passage.md) и [площадь, галерея №214 и мост](docs/poliak-square.md). Во дворах №3-А положение северного входа оценочное. Витрины и посадки на площади относятся к разным годам.
+
 - [Второй подъезд и цоколь](docs/yard-update.md) — `#second`, `#left`, `#view2019`.
 - [Соседние дома](docs/neighbours.md) — `#patriot-close`, `#four-yard`, `#slab-entry`.
 - [Киоск и башни](docs/april-update.md) — `#route-kiosk`, `#route-approach`, `#spire-fit`.
