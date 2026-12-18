@@ -64,7 +64,7 @@ try{
   const view=await page.evaluate(()=>sim.player.view)
   await page.mouse.move(710,400,{steps:4})
   assert.ok(await page.evaluate(v=>Math.abs(sim.player.view-v)>.2,view),'mouse looks without a button')
-  for(const name of ['ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109']){
+  for(const name of ['Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія']){
     await press('v')
     assert.equal(await page.evaluate(()=>sim.car.children[0].name),name)
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))

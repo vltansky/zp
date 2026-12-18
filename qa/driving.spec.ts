@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stick,steer} from '../src/joystick.ts'
 import {Player} from '../src/motion.ts'
+import {defaultModel} from '../src/handling.ts'
 import type {World} from '../src/geography.ts'
 
 function track(){
@@ -10,6 +11,10 @@ function track(){
   p.speed=16
   return p
 }
+test('a new player starts in the ЗАЗ-1102 Таврія',()=>{
+  assert.equal(defaultModel,2)
+  assert.equal(track().model,2)
+})
 test('handbrake breaks rear grip and releasing it restores traction',()=>{
   const p=track()
   for(let i=0;i<40;i++)p.tick(.01,1,1,false,true,false)
@@ -54,7 +59,7 @@ test('the gearbox holds a shift across a small speed fluctuation and resets on f
 })
 test('a loaded rear axle can slide on power, releasing the throttle recovers grip',()=>{
   const classic=track(),nine=track()
-  classic.model=0
+  classic.model=0;nine.model=1
   for(const p of [classic,nine]){
     for(let i=0;i<70;i++)p.tick(.01,1,.95,false,false,false)
   }
@@ -154,15 +159,18 @@ test('a small opposite thumb correction settles without swinging past the reques
 })
 
 test('matching the current wheel angle cancels residual velocity before the next thumb movement',()=>{
-  for(const hz of [30,60,120,144]){
-    const p=track(),rest=track()
-    p.speed=rest.speed=0
+  for(const model of [0,1,2,3,4])for(const hz of [30,60,120,144]){
+    const p=track(),rest=track(),full=track()
+    p.model=rest.model=full.model=model
+    p.speed=rest.speed=full.speed=0
+    // Each car has its own steering lock, so measure it at rest.
+    for(let i=0;i<200;i++)full.tick(.01,0,1,false,false,false)
     p.tick(.05,0,1,false,false,false)
     rest.steer=p.steer
-    const hold=p.steer/.57
+    const hold=p.steer/full.steer
     for(const s of [hold,hold-.02,0]){
       for(const car of [p,rest])car.tick(1/hz,0,s,false,false,false)
-      assert.ok(Math.abs(p.steer-rest.steer)<1e-10,JSON.stringify({hz,s,actual:p.steer,expected:rest.steer}))
+      assert.ok(Math.abs(p.steer-rest.steer)<1e-10,JSON.stringify({model,hz,s,actual:p.steer,expected:rest.steer}))
     }
   }
 })
