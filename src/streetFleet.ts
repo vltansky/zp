@@ -3,6 +3,8 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {coat,plate} from './carFinish.ts'
 import type {Pool,Stage} from './busFleet.ts'
+import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
@@ -87,7 +89,8 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     car.add(tag)
   }
   car.updateMatrixWorld(true)
-  const parts:{batch:T.InstancedMesh;matrix:T.Matrix4;hub?:T.Vector3;paint:boolean}[]=[]
+  const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;hub?:T.Vector3;paint:boolean}[]=[]
+  const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[]}[]=[]
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
@@ -102,10 +105,12 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       material.color.setHex(0xffffff)
       coat(material,'paint')
     }
-    // Tiny trim pieces need no additional cascade passes. The shell and
-    // wheel silhouettes still cast a continuous shadow under the vehicle.
+    // Tiny trim pieces and glass never shaded the street. The shell and
+    // wheel silhouettes now cast through one low-poly hull per model.
     o.geometry.computeBoundingSphere()
-    const batch=pool(o.geometry,material,4,o.castShadow&&o.geometry.boundingSphere!.radius>.25)
+    const solid=o.castShadow&&o.geometry.boundingSphere!.radius>.25
+    if(solid)hull.push({geometry:o.geometry,matrix:align.clone().multiply(o.matrixWorld)})
+    const batch=pool(o.geometry,material,4,false,solid)
     batch.name=car.name
     // The 2107 nests Wheel*Mesh under a Wheel* hub. Only the outer
     // transform is the axle centre. Standalone wheels use their own origin.
@@ -114,13 +119,25 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(node.name.startsWith('Wheel'))pivot=node
     }
     const hub=pivot?.getWorldPosition(new T.Vector3())
-    parts.push({batch,matrix:o.matrixWorld.clone(),hub,paint})
+    const tiers=carErrors.map(()=>batch)
+    sources.push({geometry:o.geometry,material,solid,tiers})
+    parts.push({tiers,matrix:o.matrixWorld.clone(),hub,paint})
   })
   const hubs=parts.flatMap(part=>part.hub?[part.hub.z]:[])
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
-  return (pose:T.Matrix4,color:T.Color,metres:number,curvature=0,sweep=0)=>{
-    for(const {batch,matrix,hub,paint} of parts){
+  const proxy=shadowProxy(pool,shadowHull(hull))
+  // Far tiers share the vertex buffers and use the detailed mesh until the
+  // simplifier has compiled.
+  lodReady.then(()=>{
+    for(const {geometry,material,solid,tiers} of sources)for(let t=1;t<tiers.length;t++){
+      const g=lodGeometry(geometry,carErrors[t])
+      if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
+    }
+  },e=>console.error('Vehicle LOD',e))
+  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0)=>{
+    stage(proxy,pose,white)
+    for(const {tiers,matrix,hub,paint} of parts){
       local.copy(matrix)
       if(hub){
         // Local +X is right. The inside wheel travels a shorter arc and
@@ -132,7 +149,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
         spin.premultiply(shift.makeTranslation(hub.x,hub.y,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
         local.premultiply(spin)
       }
-      stage(batch,local.premultiply(align).premultiply(pose),paint?color:white)
+      stage(tiers[tier],local.premultiply(align).premultiply(pose),paint?color:white)
     }
   }
 }

@@ -49,6 +49,7 @@ import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
+import {subCells,visibilityRange} from './furnitureCull.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {slope} from './groundShade.ts'
 import {courtLights,island,vergeTrees,yard} from './islandCourt.ts'
@@ -171,14 +172,16 @@ export class Batch {
       matrix.elements[5]=dz
     }
   }
-  finish(near:boolean){
-    for(const [m,types] of this.bins)for(const [geo,stamps] of types){
+  // Page furniture is culled by sub-cell and visibility range. Other batches
+  // keep one draw per material and geometry.
+  finish(near:boolean,cull=false){
+    for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
       const mesh=new T.InstancedMesh(geo,m,stamps.length)
       stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
-      this.group.add(mesh)
+      this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
     return this.group
   }
@@ -683,5 +686,5 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   docks(w,c,batch,lod,lamps)
   if(c.rocks)outcrops(w,c,batch,lod)
   beach(w,c,batch,lod)
-  return batch.finish(near)
+  return batch.finish(near,true)
 }

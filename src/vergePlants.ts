@@ -9,13 +9,16 @@ const protectedAreas=new Set(['pitch','sand','playground','water','parking','flo
 
 function material(from:number,to:number){
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  m.customProgramCacheKey=()=>`petals-${from}-${to}`
+  // Both stands share one program; the fade range is a uniform.
+  const fade={value:new T.Vector2(+from.toFixed(1),+to.toFixed(1))}
+  m.customProgramCacheKey=()=>'petals'
   m.onBeforeCompile=shader=>{
     // Shrink around the root before the camera square or home page changes.
     // Bias thin leaves toward skylight without flattening petal creases.
-    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.petalFade=fade
+    shader.vertexShader='uniform vec2 petalFade;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      transformed*=1.-smoothstep(${from.toFixed(1)},${to.toFixed(1)},distance(cameraPosition.xz,instanceMatrix[3].xz));`)
+      transformed*=1.-smoothstep(petalFade.x,petalFade.y,distance(cameraPosition.xz,instanceMatrix[3].xz));`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       normal=normalize(normal+mat3(viewMatrix)*vec3(0.,.78,0.));`)
