@@ -11,7 +11,7 @@ type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
   shuttle?:'Sprinter'|'Ruta'
-  entering?:number;onboard?:number;passenger?:boolean
+  entering?:number;onboard?:number;passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
 // Through traffic has no invented stop or route number. Only mapped
@@ -23,8 +23,20 @@ export function throughCoach():Service{
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
 const yellow=new Set([4126457164,1054380481,442086694,4281115356])
 const curb=(lane:Lane)=>lane.road.w/2-1.59
-export function busOffset(lane:Lane){
-  return Math.max(lane.road.oneway?0:1.29,curb(lane))
+export function busOffset(lane:Lane,at=0){
+  const side=Math.max(lane.road.oneway?0:1.29,curb(lane))
+  if(!lane.road.oneway)return side
+  // On Sobornyi the kerb lane overlaps no. 43 and the next frontage.
+  // Move into the middle lane after the stop and return before the junction.
+  if(lane.road.id===1442596890)return side*Math.min(1,Math.max(0,(lane.len-at)/24))
+  if(lane.road.id===723264320)return side*Math.min(1,Math.max(0,(at-180)/32))
+  // At the bend by footprint 354831716 both incident edges need the
+  // same clearance. Taper back to the usual kerb line outside the bend.
+  if(lane.road.id===199623510){
+    const z=lane.a[1]+lane.v*at
+    return side-.8*Math.max(0,Math.min(1,(z-5455)/14,(5500-z)/15))
+  }
+  return side
 }
 
 export function through(lane:Lane,s:Service){
@@ -103,6 +115,20 @@ export class BusNetwork {
       remaining:waiting?4+seed%4:0,outOfService:false}
   }
 
+  // Ride only along the directed exits used by the driver. A line may
+  // leave the map or loop back to the boarding stop without serving another.
+  private connects(lane:Lane,at:number,s:Service){
+    const visited=new Set<Lane>()
+    while(s.line.roads.has(lane.road.id)){
+      if(this.stops.get(lane)?.some(b=>b.at>=at-.12&&b.id!==s.last&&b.lines.includes(s.line)))return true
+      if(visited.has(lane))break
+      visited.add(lane)
+      lane=through(lane,s)
+      at=0
+    }
+    return false
+  }
+
   advance(c:{lane:Lane;at:number;speed:number;service?:Service},dt:number){
     const s=c.service
     if(!s||s.outOfService)return Infinity
@@ -111,6 +137,7 @@ export class BusNetwork {
       s.door=Math.max(0,Math.min(1,s.door+(s.remaining>.9?dt:-dt)*1.65))
       if(s.remaining>0||s.door>0)return 0
       s.last=s.atStop;s.atStop=undefined
+      if(s.passenger)s.noMoreStops=!this.connects(c.lane,c.at,s)
     }
     let lane=c.lane,d=-c.at
     while(d<58&&s.line.roads.has(lane.road.id)){
