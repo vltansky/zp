@@ -33,15 +33,20 @@ test('Tab opens the panel only from free play',()=>{
   assert.equal(requestKey(key('Escape'),scene),'pass')
 })
 
-test('inside the panel Tab and Escape close, Ctrl/Cmd+Enter sends, other keys stay out of the game',()=>{
+test('inside the panel Tab and Escape close, Enter sends, Shift+Enter is a new line, other keys stay out of the game',()=>{
   const open={...scene,open:true,paused:true}
   assert.equal(requestKey(key('Tab',{target:field}),open),'close')
   assert.equal(requestKey(key('Escape',{target:field}),open),'close')
+  assert.equal(requestKey(key('Enter'),open),'submit','Enter sends while recording')
+  assert.equal(requestKey(key('Enter',{target:field}),open),'submit','Enter in the text field sends too')
+  assert.equal(requestKey(key('NumpadEnter'),open),'submit')
   assert.equal(requestKey(key('Enter',{ctrlKey:true}),open),'submit')
   assert.equal(requestKey(key('NumpadEnter',{metaKey:true}),open),'submit')
-  assert.equal(requestKey(key('Enter',{ctrlKey:true,repeat:true}),open),'swallow')
-  assert.equal(requestKey(key('Tab',{repeat:true}),open),'swallow','a held Tab does not reopen')
-  assert.equal(requestKey(key('Enter'),open),'swallow','plain Enter is a new line')
+  assert.equal(requestKey(key('Enter',{shiftKey:true,target:field}),open),'swallow','Shift+Enter types a new line')
+  assert.equal(requestKey(key('Enter',{shiftKey:true}),open),'submit','outside the text field Shift+Enter still sends')
+  assert.equal(requestKey(key('Enter',{repeat:true}),open),'swallow','a held Enter does not send')
+  assert.equal(requestKey(key('Enter',{isComposing:true}),open),'swallow','IME keeps its Enter')
+  assert.equal(requestKey(key('Tab',{repeat:true}),open),'swallow','a held Tab does not close the panel it opened')
   for(const code of ['KeyW','ArrowUp','KeyM','KeyV','KeyT','Space','KeyE'])assert.equal(requestKey(key(code),open),'swallow',code)
   assert.equal(requestKey(key('Tab',{shiftKey:true}),open),'pass','Shift+Tab walks the form')
   assert.equal(requestKey(key('Escape',{isComposing:true}),open),'swallow','IME keeps its Escape')

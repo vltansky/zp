@@ -75,12 +75,13 @@ const failures:Record<string,string>={
 }
 export const unsupportedMessage='Запис голосу недоступний у цьому браузері. Напишіть текст або скористайтеся диктуванням'
 
+export type VoiceRecorder=ReturnType<typeof voiceRecorder>
 export function voiceRecorder(env:RecorderEnv,on:Events){
   const now=env.now??(()=>Date.now())
   const every=env.every??((f,ms)=>setInterval(f,ms)),cancel=env.cancel??(t=>clearInterval(t as number))
   let state:RecState='idle',stream:MediaStream|undefined,rec:Recorder|undefined,timer:unknown,began=0,bytes=0
   let chunks:Blob[]=[],clip:Clip|undefined,url:string|undefined,stopping:Promise<Clip|undefined>|undefined,finishStop:((c:Clip|undefined)=>void)|undefined
-  let session=0
+  let session=0,quiet=false
   const set=(next:RecState)=>{if(state!==next){state=next;on.state(next)}}
   const elapsed=()=>(now()-began)/1000
   function release(){
@@ -104,6 +105,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     const type=(r.mimeType||mime||chunks[0]?.type||'audio/webm').split(';')[0]
     const blob=new Blob(chunks,{type})
     chunks=[]
+    if(quiet){set('idle');settle(undefined);return}
     if(!blob.size){set('idle');on.error('Запис порожній. Спробуйте ще раз');settle(undefined);return}
     if(blob.size>maxAudioBytes){set('idle');on.error('Запис завеликий. Скоротіть до '+clock(maxAudioSec*maxAudioBytes/blob.size*.9));settle(undefined);return}
     clip={blob,mime:type,durationSec,sizeBytes:blob.size}
@@ -124,6 +126,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     discard()
     if(!env.Recorder||!env.getUserMedia){on.error(unsupportedMessage);return}
     const mine=++session
+    quiet=false
     set('starting')
     let media:MediaStream
     try{media=await env.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})}
@@ -171,6 +174,8 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     supported:!!(env.Recorder&&env.getUserMedia),
     get state(){return state},
     get clip(){return clip},
+    // Seconds heard so far, or the length of the finished clip.
+    get seconds(){return state==='recording'?Math.min(maxAudioSec,elapsed()):clip?.durationSec??0},
     start,
     stop,
     toggle(){return state==='recording'?stop():start()},
@@ -187,6 +192,12 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
       const kept=await stop()
       unpreview()
       return kept
+    },
+    // Escape: drop the recording without a word and free the microphone.
+    async cancel(){
+      quiet=true
+      await stop()
+      discard()
     }
   }
 }

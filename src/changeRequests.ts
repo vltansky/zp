@@ -165,7 +165,12 @@ export function requestKey(e:Key,s:Scene):'open'|'close'|'submit'|'swallow'|'pas
     if(e.isComposing)return 'swallow'
     if(e.code==='Escape')return 'close'
     if(e.code==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey)return e.repeat?'swallow':'close'
-    if((e.code==='Enter'||e.code==='NumpadEnter')&&(e.ctrlKey||e.metaKey))return e.repeat?'swallow':'submit'
+    if(e.code==='Enter'||e.code==='NumpadEnter'){
+      // A held Enter from the game does not send; Shift+Enter is a new line in the text.
+      if(e.repeat)return 'swallow'
+      const target=e.target as {matches?:(q:string)=>boolean}|null
+      return e.shiftKey&&target?.matches?.('textarea')?'swallow':'submit'
+    }
     // Shift+Tab still walks the panel's buttons. Every other key stays out of the game.
     return e.code==='Tab'?'pass':'swallow'
   }

@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 // Mount the controls, chat and change-request panel in Chrome without the renderer.
-// Usage: node qa/changeRequestPanel.mjs [screenshot.png]
+// Usage: node qa/changeRequestPanel.mjs [screenshot folder]
 const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 const assets={name:'assets',setup(b){
   b.onLoad({filter:/\.(jpg|png|webp|mp3|glb)$/},()=>({contents:pixel,loader:'text'}))
@@ -22,9 +22,11 @@ const bundle=await build({stdin:{contents:`
   changeRequestPanel(controls,['Таврія'])
   menuReady()
 `,resolveDir:process.cwd()},plugins:[assets],bundle:true,write:false})
-const browser=await chromium.launch({channel:'chrome'})
-try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
+// Chrome's fake microphone grants getUserMedia without a prompt and feeds a tone to MediaRecorder.
+const browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+const shots=process.argv[2]
+async function mount(viewport,init){
+  const page=await browser.newPage({viewport})
   const errors=[],posts=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',async route=>{
@@ -43,75 +45,112 @@ try{
       abort(){}
     }
   })
-  await page.goto('http://localhost/zp/?qa&requests=https://requests.example')
+  if(init)await page.addInitScript(init)
+  await page.goto('http://localhost/zp/?qa&requests=https://requests.example'+(viewport.width<600?'&touch=1':''))
   await page.addStyleTag({content:await readFile('src/game.css','utf8')})
   await page.addScriptTag({content:bundle.outputFiles[0].text})
   assert.deepEqual(errors,[])
+  return {page,errors,posts}
+}
+try{
+  const {page,errors,posts}=await mount({width:1280,height:800})
   const k=page.keyboard
   const keys=()=>page.evaluate(()=>[...controls.keys])
   const open=()=>page.evaluate(()=>document.getElementById('changeRequest').open)
+  const state=()=>page.locator('#changeRequest .take').getAttribute('data-state')
+  const recording=()=>page.locator('#changeRequest .take[data-state=recording]').waitFor({timeout:5000})
   const text=page.locator('#changeRequest textarea')
 
   await k.down('w')
   assert.deepEqual(await keys(),['KeyW'])
-  const prevented=await page.evaluate(()=>{
-    const e=new KeyboardEvent('keydown',{code:'Tab',key:'Tab',bubbles:true,cancelable:true})
-    document.body.dispatchEvent(e)
-    return e.defaultPrevented
-  })
-  assert.equal(prevented,true,'Tab does not move focus')
+  await k.press('Tab')
   assert.equal(await open(),true)
   assert.deepEqual(await keys(),[],'held W released')
   assert.equal(await page.evaluate(()=>controls.paused),true)
   await k.up('w')
-  assert.equal(await page.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
+  await recording()
+  assert.equal(await text.isVisible(),false,'voice first: the text field waits behind its toggle')
   assert.match(await page.locator('#changeRequest .spot').textContent(),/^вулиця Правди · авто Таврія · x 75, z -111 · 47\.85100, 35\.11100$/)
-  await k.type('Тут бракує лавки mvt')
-  assert.deepEqual(await keys(),[],'typing does not drive')
-  assert.equal(await page.evaluate(()=>document.querySelector('#places').open),false,'M typed, map stays shut')
-  assert.equal(await page.locator('#cityChat form').isHidden(),true,'T typed, chat stays shut')
+  await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
+  if(shots)await page.screenshot({path:shots+'/desktop-recording.png'})
+  await k.type('mvt')
+  assert.deepEqual(await keys(),[],'keys do not drive')
+  assert.equal(await page.evaluate(()=>document.querySelector('#places').open),false,'M pressed, map stays shut')
+  assert.equal(await page.locator('#cityChat form').isHidden(),true,'T pressed, chat stays shut')
   await k.press('Escape')
   assert.equal(await open(),false)
   assert.equal(await page.evaluate(()=>controls.paused),false)
   assert.equal(await page.evaluate(()=>document.getElementById('cityMenu').open),false,'Escape did not open the pause menu')
-  assert.match(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),/лавки/,'draft kept')
+  await page.waitForTimeout(100)
+  assert.equal(await state(),'idle','Escape stops and drops the recording')
+  assert.equal(posts.length,0,'Escape sends nothing')
 
-  // Tab toggles; the draft is restored; dictation appends.
+  // Enter while recording: stop, finalize, send audio, text and metadata, close, toast.
   await k.press('Tab')
-  assert.equal(await open(),true)
-  assert.equal(await text.inputValue(),'Тут бракує лавки mvt')
+  await recording()
+  await page.locator('#changeRequest .manual').click()
+  assert.equal(await page.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
+  await k.type('Тут бракує лавки mvt')
+  await k.press('Shift+Enter')
+  await k.type('біля входу')
+  assert.equal(await text.inputValue(),'Тут бракує лавки mvt\nбіля входу','Shift+Enter is a new line')
+  assert.equal(await state(),'recording','typing does not stop the recording')
+  assert.deepEqual(await keys(),[],'typing does not drive')
+  await page.waitForTimeout(1300)
+  if(shots)await page.screenshot({path:shots+'/desktop-recording-text.png'})
+  await k.press('Enter')
+  await page.waitForFunction(()=>!document.getElementById('changeRequest').open,null,{timeout:5000})
+  assert.equal(posts.length,1)
+  const [post]=posts
+  assert.deepEqual({text:post.text,inputMethod:post.inputMethod,lang:post.lang,mode:post.mode,vehicleModel:post.vehicleModel,street:post.street,
+    pos:post.pos,heading:post.heading},{text:'Тут бракує лавки mvt\nбіля входу',inputMethod:'mixed',lang:'uk-UA',mode:'car',vehicleModel:'Таврія',
+    street:'вулиця Правди',pos:{x:74.8,z:-111.18,lat:47.851,lng:35.111},heading:90})
+  assert.match(post.audio.dataUrl,/^data:audio\/webm;base64,./)
+  assert.equal(post.audio.mime,'audio/webm')
+  assert.ok(post.audio.durationSec>=1&&post.audio.durationSec<5,String(post.audio.durationSec))
+  assert.ok(post.audio.sizeBytes>0)
+  assert.equal(await page.locator('#toast').textContent(),'Запит надіслано. Дякуємо!')
+  if(shots)await page.screenshot({path:shots+'/desktop-sent-toast.png'})
+  assert.equal(await page.evaluate(()=>controls.paused),false,'back to the game')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)
+
+  // Stop by hand, preview, re-record, then Enter sends at once.
+  await k.press('Tab')
+  await recording()
+  await page.waitForTimeout(1100)
+  await page.locator('#changeRequest .rec').click()
+  await page.locator('#changeRequest .clip audio').waitFor()
+  assert.equal(await state(),'ready')
+  if(shots)await page.screenshot({path:shots+'/desktop-stopped.png'})
+  await page.locator('#changeRequest .again').click()
+  await recording()
+  await page.waitForTimeout(1100)
+  await page.locator('#changeRequest .rec').click()
+  await page.locator('#changeRequest .take[data-state=ready]').waitFor()
+  await k.press('Enter')
+  await page.waitForFunction(()=>!document.getElementById('changeRequest').open)
+  assert.equal(posts.length,2)
+  assert.equal(posts[1].inputMethod,'voice')
+
+  // Dictation still fills the optional text; Tab closes and stops it.
+  await k.press('Tab')
+  await page.locator('#changeRequest .manual').click()
   await text.fill('Тут бракує')
   await page.locator('#changeRequest .mic').click()
   assert.equal(await page.locator('#changeRequest .mic').getAttribute('aria-pressed'),'true')
-  await page.evaluate(()=>{
-    const r=window.recognizer
-    r.onresult({resultIndex:0,results:[Object.assign([{transcript:'лавки'}],{isFinal:false})]})
-  })
-  assert.equal(await page.locator('#changeRequest .interim').textContent(),'лавки')
   await page.evaluate(()=>{
     window.recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:'лавки біля входу'}],{isFinal:true})]})
   })
   assert.equal(await text.inputValue(),'Тут бракує лавки біля входу')
   await page.locator('#changeRequest .lang').click()
   assert.equal(await page.locator('#changeRequest .lang').textContent(),'RU')
-  if(process.argv[2])await page.screenshot({path:process.argv[2]})
   await k.press('Tab')
   assert.equal(await open(),false,'Tab closes')
   assert.equal(await page.locator('#changeRequest .mic').getAttribute('aria-pressed'),'false','closing stops dictation')
-
-  // Ctrl+Enter sends the captured spot with the merged input method.
+  assert.match(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),/лавки/,'typed draft kept')
   await k.press('Tab')
-  await page.locator('#changeRequest textarea').focus()
-  await k.press('Control+Enter')
-  await page.locator('#changeRequest output.done').waitFor({timeout:3000})
-  assert.equal(await page.locator('#changeRequest output').textContent(),'Збережено! Дякуємо')
-  assert.equal(posts.length,1)
-  const [post]=posts
-  assert.deepEqual({text:post.text,inputMethod:post.inputMethod,lang:post.lang,mode:post.mode,vehicleModel:post.vehicleModel,street:post.street,
-    pos:post.pos,heading:post.heading},{text:'Тут бракує лавки біля входу',inputMethod:'mixed',lang:'ru-RU',mode:'car',vehicleModel:'Таврія',
-    street:'вулиця Правди',pos:{x:74.8,z:-111.18,lat:47.851,lng:35.111},heading:90})
-  assert.equal(await text.inputValue(),'')
-  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)
+  assert.equal(await text.isVisible(),true,'a draft reopens the text field')
+  await text.fill('')
   await k.press('Escape')
 
   // The V chooser keeps Tab for its cards; chat keeps Tab in its field.
@@ -124,12 +163,38 @@ try{
   await k.press('Tab')
   assert.equal(await open(),false,'chat field keeps Tab')
   await k.press('Escape')
-  // The settings button opens the same form on touch.
+  // The settings button opens the same form, recording.
   await k.press('c')
   await page.locator('#requestBtn').click()
   assert.equal(await open(),true)
+  await recording()
   await k.press('Escape')
   assert.equal(await page.evaluate(()=>controls.paused),true,'settings still open')
+  assert.equal(posts.length,2)
   assert.deepEqual(errors,[])
-  console.log('PASS change-request panel: Tab, release, draft, dictation, submit, chooser, chat, settings')
+
+  // No microphone: a short note, the text field opens with focus, Enter sends the text.
+  const denied=await mount({width:390,height:760},()=>{
+    navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('denied','NotAllowedError'))
+  })
+  const d=denied.page
+  await d.evaluate(()=>document.getElementById('requestBtn').click())
+  await d.locator('#changeRequest output.error').waitFor()
+  assert.equal(await d.locator('#changeRequest output').textContent(),'Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера')
+  assert.equal(await d.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
+  await d.keyboard.type('Немає світлофора')
+  if(shots)await d.screenshot({path:shots+'/mobile-denied.png'})
+  await d.keyboard.press('Enter')
+  await d.waitForFunction(()=>!document.getElementById('changeRequest').open)
+  assert.deepEqual(denied.posts.map(p=>[p.text,p.inputMethod,!!p.audio]),[['Немає світлофора','text',false]])
+  assert.deepEqual(denied.errors,[])
+
+  if(shots){
+    const mobile=await mount({width:390,height:760})
+    await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
+    await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
+    await mobile.page.waitForTimeout(1200)
+    await mobile.page.screenshot({path:shots+'/mobile-recording.png'})
+  }
+  console.log('PASS change-request panel: Tab records, Enter sends voice and text, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
 }finally{await browser.close()}
