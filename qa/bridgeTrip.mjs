@@ -36,6 +36,44 @@ try{
     await page.waitForFunction(()=>window.sim?.stats.frames>4)
     await page.evaluate(()=>document.body.classList.add('clean'))
     const arrival=await capture(id,road)
+    const shape=await page.evaluate(road=>{
+      const run=sim.world.riverBridges.get(road)
+      const {first,span,count}=run.profile
+      const stations=[],towers=[],obstructions=[],shoulders=[]
+      sim.sky.scene.getObjectByName('span-'+road).traverse(o=>{
+        if(!o.isInstancedMesh)return
+        const a=o.instanceMatrix.array
+        for(let i=0;i<a.length;i+=16){
+          const {s,t}=run.locate(a[i+12],a[i+14])
+          const h=a[i+13]-run.top(s),dy=a[i+5],width=Math.hypot(a[i+8],a[i+10])
+          if(run.steel){
+            if(Math.abs(width-.58)<.001&&Math.abs(h+dy/2+1.12)<.01&&s>first&&s<first+span)
+              stations.push(s-first)
+          }else if(Math.abs(width-4.55)<.001&&Math.abs(h-dy/2-6.32)<.02){
+            shoulders.push(h+dy/2)
+          }else if(dy>2&&h+dy/2>9&&h-dy/2<10&&width>1){
+            towers.push(s)
+            if(Math.abs(t)-width/2<5.7)obstructions.push(s)
+          }
+        }
+      })
+      return {count,towers:towers.length,obstructions:obstructions.length,stations,shoulders}
+    },road)
+    if(id==='arch'){
+      // Both ribs follow the curved OSM centreline. Projection at bends
+      // can shift a station by half a metre between opposite sides.
+      assert.equal(shape.stations.length,30)
+      shape.stations.sort((a,b)=>a-b).forEach((s,i)=>{
+        assert.ok(Math.abs(s-(1+Math.floor(i/2))*205/16)<.65,'steel post at '+s)
+      })
+    }else{
+      assert.equal(shape.towers,4*(shape.count+1))
+      assert.equal(shape.obstructions,0)
+      assert.equal(shape.shoulders.length,2*(shape.count+1))
+      // Leave room below the rail foot even where the OSM line bends.
+      for(const top of shape.shoulders)assert.ok(top<7.52+.084-.139/2)
+    }
+
     assert.ok(Math.hypot(view.x-arrival.x,view.z-arrival.z)<.01)
     if(id==='arch')for(const q of [0,2,1]){
       await page.evaluate(q=>{sim.sky.quality=q;sim.sky.set()},q)
