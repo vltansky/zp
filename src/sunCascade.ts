@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {castsProxyShadows} from './shadowProxy.ts'
 
 // This scene owns exactly one sun. Use its two nested shadow cameras only in
 // the two-shadow variant, preserving custom façade and road shader hooks.
@@ -36,6 +37,7 @@ export function sunCascade(scene:T.Scene){
   shadow.normalBias=.125
   shadow.bias=-.00032
   shadow.radius=1.5
+  castsProxyShadows(far)
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
   let revision=-1

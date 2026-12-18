@@ -6,7 +6,7 @@ import {doorOpenings,shuttleDoor} from './busDoors.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
 
-export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean)=>T.InstancedMesh
+export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean,receive?:boolean)=>T.InstancedMesh
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
 const white=new T.Color(),tint=new T.Color()
 const local=new T.Matrix4(),rotate=new T.Matrix4()
@@ -41,7 +41,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const cylinders=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,20)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
-  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum)=>{
+  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
     const near=range<58
     const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
@@ -65,7 +65,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       const {dx,dz}=motion
       const x=shuttleDoor+dx,z=.955+dz
       const draw=motion.ruta?ruta:sprinter
-      draw(pose,near,dx,dz)
+      draw(pose,near,dx,dz,tier)
       if(near){
         panel(x+.352,1.237,z+.018,.165,.05,.04,rubber)
         panel(shuttleDoor,.436,.888,1.045,.05,.183,seal)
@@ -92,7 +92,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       }
       return
     }
-    coach(pose,near,0,0)
+    coach(pose,near,0,0,tier)
     if(display){
       sign(3.413,1.644,.55,Math.PI/2,.48,.391)
       sign(1.35,1.58,1.115,0,.49)
