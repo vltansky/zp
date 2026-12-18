@@ -58,8 +58,8 @@ try{
           }
           press('KeyA',side<0)
           press('KeyD',side>0)
-          press('ArrowRight',!side&&turn>.13)
-          press('ArrowLeft',!side&&turn<-.13)
+          // Arrows move like WASD, so turn at the former arrow-key rate.
+          if(!side&&Math.abs(turn)>.13)ui.turn(Math.sign(turn)*dt*1.88,0)
           press('KeyW',!side&&Math.abs(turn)<.5)
           const {x,z}=p
           ui.frame(dt,now+=dt*1000,traffic.cars)

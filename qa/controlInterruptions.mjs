@@ -74,6 +74,57 @@ try{
   assert.deepEqual(await keys(),['KeyW'])
   await k.up('w')
   assert.deepEqual(await keys(),[])
+  // Arrows hold the same axes as WASD and share their release paths.
+  const prevented=code=>page.evaluate(code=>{
+    const e=new KeyboardEvent('keydown',{code,key:code,bubbles:true,cancelable:true})
+    document.activeElement.dispatchEvent(e)
+    window.dispatchEvent(new KeyboardEvent('keyup',{code,key:code}))
+    return e.defaultPrevented
+  },code)
+  assert.equal(await prevented('ArrowUp'),true,'gameplay arrows do not scroll the page')
+  await k.down('w')
+  await k.down('ArrowUp')
+  await k.up('w')
+  assert.deepEqual(await keys(),['ArrowUp'],'ArrowUp keeps moving after W lifts')
+  await k.up('ArrowUp')
+  assert.deepEqual(await keys(),[])
+  for(const event of ['blur','hidden','chat']){
+    await k.down('ArrowLeft')
+    await k.down('d')
+    if(event==='chat')await k.press('t')
+    else if(event==='hidden'){
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.hidden
+      })
+    }else await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    assert.deepEqual(await keys(),[],'arrows clear on '+event)
+    await k.up('d')
+    await k.up('ArrowLeft')
+    if(event==='chat'){
+      await k.type('ab')
+      for(const arrow of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])await k.press(arrow)
+      assert.deepEqual(await keys(),[])
+      assert.equal(await page.locator('#message').evaluate(i=>i.value),'ab')
+      assert.equal(await page.locator('#message').evaluate(i=>i.selectionStart),2)
+      await k.press('ArrowLeft')
+      assert.equal(await page.locator('#message').evaluate(i=>i.selectionStart),1,'chat arrows move the caret')
+      await page.locator('#message').fill('')
+      await k.press('Escape')
+    }
+  }
+  await page.evaluate(()=>{const i=document.createElement('input');i.id='field';i.value='abc';document.body.append(i)})
+  await page.locator('#field').focus()
+  await page.locator('#field').evaluate(i=>i.setSelectionRange(3,3))
+  await k.down('ArrowLeft')
+  await k.down('ArrowUp')
+  assert.deepEqual(await keys(),[],'a focused field keeps its arrows')
+  await k.up('ArrowLeft')
+  await k.up('ArrowUp')
+  assert.ok(await page.locator('#field').evaluate(i=>i.selectionStart<3),'field arrows move the caret')
+  assert.equal(await prevented('ArrowDown'),false)
+  await page.locator('#field').evaluate(i=>{i.blur();i.remove()})
   assert.deepEqual(errors,[])
   for(const code of ['Space','KeyQ']){
     const {x,y,width,height}=await page.locator('#'+code).boundingBox()
