@@ -1,3 +1,4 @@
+import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
 import {avenueCanopy} from './poliakCanopy.ts'
@@ -252,7 +253,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const promenadeTrees=c.i>=0&&c.i<=2&&c.j>=-4&&c.j<=-2?avenueCanopy(w):[]
-  for(const [x,z,h,width,form] of promenadeTrees)if(inside(x,z))tree(x,z,h,form,2.13,width)
+  // Keep row reservations stable for furniture and paving. At either
+  // side of a tile boundary the mapped verge wins over an inferred tree.
+  for(const [x,z,h,width,form] of promenadeTrees){
+    if(inside(x,z)&&!nearVergeTree(x,z,3.3))tree(x,z,h,form,2.13,width)
+  }
   const courtyard=c.i===1&&c.j===-2
   const {onWalk,onPlatform}=streetLimits(c,w)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0)=>{
@@ -456,6 +461,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(kind==='seat'){
         bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)
       }else if(kind==='tree'){
+        if(nearVergeTree(x,z,3.3))continue
         // Odd stations all have the same parity along a way. Mix by
         // position instead so an entire boulevard cannot turn into firs.
         const variety=random(Math.round(x*733+z*1543))
