@@ -3,6 +3,7 @@ import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {key,random,size,type World} from './geography.ts'
 import {lanesFor,type Lane} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
+import {AgentGrid} from './agentGrid.ts'
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
@@ -23,7 +24,7 @@ const overhang=(b:Body)=>b.service?.coach?1.43:b.service?.75:0
 
 // Match the three discs used for the player's car, including its nose
 // and tail. Foot traffic gets the smaller player radius.
-function hits(c:Body,x:number,z:number,r:number){
+export function hits(c:Body,x:number,z:number,r:number){
   const dx=x-c.x,dz=z-c.z
   const reach=r+2.25+overhang(c)
   if(Math.abs(dx)>reach||Math.abs(dz)>reach)return false
@@ -108,6 +109,12 @@ export class Traffic {
   private wave=0
   private world:World
   private blocked:Blocked
+  // Cars by 24 m cell. Rebuilt when the array is replaced or resized and
+  // moved with each car inside frame(), the only writer of car positions.
+  private grid=new AgentGrid(24,capacity+8)
+  private indexed:Motorist[]=[]
+  private near=new Int32Array(capacity+8)
+  private hit=new Int32Array(capacity+8)
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     const rnd=random(7831)
@@ -123,7 +130,25 @@ export class Traffic {
       }
     }
   }
-  obstacle=(x:number,z:number,r:number,except?:Motorist)=>this.cars.some(c=>c!==except&&hits(c,x,z,r))
+  private index(){
+    const cars=this.cars
+    if(this.indexed===cars&&this.grid.count===cars.length)return
+    this.indexed=cars
+    this.grid.clear()
+    for(const c of cars)this.grid.add(c.x,c.z)
+    if(this.near.length<cars.length){this.near=new Int32Array(cars.length*2);this.hit=new Int32Array(cars.length*2)}
+  }
+  // `hits` never reaches beyond r + 2.25 m plus the longest coach overhang.
+  obstacle=(x:number,z:number,r:number,except?:Motorist)=>{
+    this.index()
+    const reach=r+3.68,cars=this.cars,out=this.hit
+    const n=this.grid.query(x-reach,z-reach,x+reach,z+reach,out)
+    for(let k=0;k<n;k++){
+      const c=cars[out[k]]
+      if(c!==except&&hits(c,x,z,r))return true
+    }
+    return false
+  }
   reset(p:Observer){
     this.cars=[];this.clock=0;this.wave=0
     this.seed(p,true)
@@ -208,6 +233,16 @@ export class Traffic {
       this.cars.push(c)
     }
   }
+  // Would car c, moved to x, z with heading u, v, overlap another car?
+  private bumps(c:Motorist,x:number,z:number,u:number,v:number){
+    const cars=this.cars,out=this.hit
+    const n=this.grid.query(x-8,z-8,x+8,z+8,out)
+    for(let k=0;k<n;k++){
+      const o=cars[out[k]]
+      if(o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))return true
+    }
+    return false
+  }
   frame(p:Observer,dt:number,wet=false){
     const lights=this.world.signals
     if(lights)lights.time=(lights.time+dt)%period
@@ -220,7 +255,10 @@ export class Traffic {
       this.wave++
       this.seed(p,false)
     }
-    for(const c of this.cars){
+    this.index()
+    const cars=this.cars,near=this.near,grid=this.grid
+    for(let i=0;i<cars.length;i++){
+      const c=cars[i]
       const berth=this.buses.advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;continue}
       const {end,start}=corner(c)
@@ -244,7 +282,9 @@ export class Traffic {
       }
       if(!p.trip&&!p.belowStreet)yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
       if(p.drive)for(const d of [-1.17,1.17])yieldTo(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,2,0)
-      for(const o of this.cars){
+      const n=grid.query(c.x-42,c.z-42,c.x+42,c.z+42,near)
+      for(let k=0;k<n;k++){
+        const o=cars[near[k]]
         const dx=o.x-c.x,dz=o.z-c.z
         if(o===c||Math.abs(dx)>42||Math.abs(dz)>42)continue
         const cosine=dot(c,o)
@@ -277,8 +317,7 @@ export class Traffic {
       const angle=Math.atan2(c.v,c.u)+delta
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
       const body={x,z,u,v,service:c.service}
-      if(!this.clear(body,p)||this.cars.some(o=>o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&
-        anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))){
+      if(!this.clear(body,p)||this.bumps(c,x,z,u,v)){
         c.speed=0;c.braking=true;continue
       }
       // Only accepted motion advances wheel travel. Accumulate signed
@@ -288,6 +327,7 @@ export class Traffic {
         c.sweep=(c.sweep??0)+delta
       }
       c.x=x;c.z=z;c.u=u;c.v=v;c.metres+=d
+      grid.move(i,x,z)
       c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
       // At a right turn the shifted paths meet before the OSM node.
       // Switch on the heading bisector as well to avoid circling the node.

@@ -2,6 +2,7 @@ import {setAvenueTime} from './clockHands.ts'
 import type {Player} from './motion.ts'
 import {sunCascade,districtShadow,squareContrast} from './sunCascade.ts'
 import {ShadowCache} from './shadowCache.ts'
+import {castsProxyShadows} from './shadowProxy.ts'
 import {streetTime,lampPower} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
@@ -47,6 +48,7 @@ export class Atmosphere {
     const shadow=this.sun.shadow
     shadow.autoUpdate=false
     shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
+    castsProxyShadows(this.sun)
     const vertices=[]
     for(let j=0;j<2200;j++){
       const x=Math.random()*36-18,y=Math.random()*25,z=Math.random()*36-18

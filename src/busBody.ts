@@ -2,6 +2,8 @@ import * as T from 'three'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
+import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 
 const white=new T.Color(),shift=new T.Matrix4()
 export type BodyName='Bogdan'|'Sprinter'|'Ruta'
@@ -11,7 +13,8 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   if(!body)throw new Error('Missing vehicle '+name)
   const coach=name==='Bogdan',gaz=name==='Ruta'
   const paint=new T.Color(coach?0xefb723:gaz?0xf6bd36:0xe4e1d8)
-  const fixed:{batch:T.InstancedMesh;moving:boolean;color:T.Color}[]=[]
+  const fixed:{tiers:T.InstancedMesh[];moving:boolean;color:T.Color}[]=[]
+  const hull:HullPart[]=[],identity=new T.Matrix4()
   for(const part of body.children){
     if(!(part instanceof T.Mesh))continue
     const kind=part.name.slice(name.length+1)
@@ -20,16 +23,27 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
     const mat=pane?glass:new T.MeshStandardMaterial({
       vertexColors:!!part.geometry.attributes.color,side:T.DoubleSide,metalness:.17,roughness:.39
     })
-    const batch=pool(part.geometry,mat,1,!pane)
+    // The body casts through one low-poly hull. Panes never cast.
+    const batch=pool(part.geometry,mat,1,false,!pane)
     batch.name=part.name
-    fixed.push({batch,moving,color:kind==='paint'||kind==='door'?paint:white})
+    if(!pane)hull.push({geometry:part.geometry,matrix:identity})
+    const tiers=carErrors.map(()=>batch)
+    fixed.push({tiers,moving,color:kind==='paint'||kind==='door'?paint:white})
+    lodReady.then(()=>{
+      for(let t=1;t<tiers.length;t++){
+        const g=lodGeometry(part.geometry,carErrors[t])
+        if(g!==part.geometry)(tiers[t]=pool(g,mat,1,false,!pane)).name=part.name
+      }
+    },e=>console.error('Bus LOD',e))
   }
+  const proxy=shadowProxy(pool,shadowHull(hull,10))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const tag=plate(coach?'AP  0642  AA':gaz?'AP  3521  BE':'AP  7315  BT')
   const board=pool(tag.geometry,tag.material,2,false)
-  return (pose:T.Matrix4,near:boolean,dx:number,dz:number)=>{
+  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0)=>{
+    stage(proxy,pose,white)
     shift.makeTranslation(dx,0,dz).premultiply(pose)
-    for(const part of fixed)stage(part.batch,part.moving?shift:pose,part.color)
+    for(const part of fixed)stage(part.tiers[tier],part.moving?shift:pose,part.color)
     stage(interior,pose,white)
     if(near){
       stage(board,shift.makeTranslation(coach?3.61:2.914,coach?.49:.5,0).multiply(front).premultiply(pose),white)

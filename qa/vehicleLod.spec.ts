@@ -1,0 +1,152 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import * as T from 'three'
+import {carErrors,carTiers,lodGeometry,lodReady,pickTier,screenRange,simplify,TierMemory,triangles} from '../src/vehicleLod.ts'
+import {shadowHull} from '../src/shadowProxy.ts'
+
+// Read every primitive of a GLB as an indexed geometry, scaled to metres
+// along its longest axis, without a DOM or texture loader.
+function glb(name:string,length:number){
+  const b=readFileSync(`assets/${name}.glb`),len=b.readUInt32LE(12)
+  const j=JSON.parse(b.subarray(20,20+len).toString()),bin=b.subarray(28+len)
+  const types:Record<number,Float32ArrayConstructor|Uint16ArrayConstructor|Uint32ArrayConstructor|Uint8ArrayConstructor>={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}
+  const sizes:Record<string,number>={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}
+  const read=(i:number)=>{
+    const a=j.accessors[i],view=j.bufferViews[a.bufferView],A=types[a.componentType],n=sizes[a.type]
+    const at=bin.byteOffset+(view.byteOffset??0)+(a.byteOffset??0)
+    return new T.BufferAttribute(new A(bin.buffer.slice(at,at+a.count*n*A.BYTES_PER_ELEMENT)),n)
+  }
+  const parts:T.BufferGeometry[]=[]
+  for(const mesh of j.meshes)for(const p of mesh.primitives){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',read(p.attributes.POSITION))
+    if(p.attributes.NORMAL!==undefined)g.setAttribute('normal',read(p.attributes.NORMAL))
+    if(p.attributes.TEXCOORD_0!==undefined)g.setAttribute('uv',read(p.attributes.TEXCOORD_0))
+    if(p.indices!==undefined)g.setIndex(read(p.indices))
+    parts.push(g)
+  }
+  const box=new T.Box3()
+  for(const g of parts){g.computeBoundingBox();box.union(g.boundingBox!)}
+  const size=box.getSize(new T.Vector3()),scale=length/Math.max(size.x,size.y,size.z)
+  // Lay the length along X, the axis the hull is sliced along in the game.
+  const turn=size.y>=size.x&&size.y>=size.z?new T.Matrix4().makeRotationZ(Math.PI/2):size.z>=size.x?new T.Matrix4().makeRotationY(Math.PI/2):new T.Matrix4()
+  for(const g of parts){g.scale(scale,scale,scale);g.applyMatrix4(turn);g.computeBoundingBox()}
+  return parts
+}
+const sum=(parts:T.BufferGeometry[])=>parts.reduce((s,g)=>s+triangles(g),0)
+
+test('a tier changes only past its margin, in either direction',()=>{
+  assert.equal(pickTier(undefined,10),0)
+  assert.equal(pickTier(undefined,33),1)
+  assert.equal(pickTier(undefined,500),2)
+  const {end,margin}=carTiers[0]
+  assert.equal(pickTier(0,end+margin-.01),0)
+  assert.equal(pickTier(0,end+margin+.01),1)
+  assert.equal(pickTier(1,end-margin+.01),1)
+  assert.equal(pickTier(1,end-margin-.01),0)
+  // A jump across both boundaries settles in one call.
+  assert.equal(pickTier(0,400),2)
+  assert.equal(pickTier(2,1),0)
+})
+
+test('a car oscillating around a boundary never flickers',()=>{
+  const memory=new TierMemory<object>(),car={}
+  const {end,margin}=carTiers[1]
+  const seen:number[]=[]
+  for(let i=0;i<200;i++)seen.push(memory.pick(car,end+Math.sin(i/3)*margin*.9))
+  assert.equal(new Set(seen).size,1)
+  // Each vehicle has its own state.
+  const other={}
+  assert.equal(memory.pick(other,end+margin+1),2)
+  assert.equal(memory.pick(car,end-margin+1),seen[0])
+})
+
+test('ranges are normalised to the 60 degree field of view',()=>{
+  assert.ok(Math.abs(screenRange(50,60)-50)<1e-9)
+  assert.ok(screenRange(50,30)<30)
+  assert.ok(screenRange(50,90)>80)
+})
+
+test('a hull is closed, outward, inside its source and within budget',()=>{
+  const box=new T.BoxGeometry(4.4,1.4,1.7,24,12,12).translate(0,.7,0)
+  const g=shadowHull([{geometry:box,matrix:new T.Matrix4()}])
+  assert.equal(triangles(g),7*8*2+2*6)
+  const p=g.attributes.position,i=g.index!
+  let volume=0
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
+  for(let t=0;t<i.count;t+=3){
+    a.fromBufferAttribute(p,i.getX(t));b.fromBufferAttribute(p,i.getX(t+1));c.fromBufferAttribute(p,i.getX(t+2))
+    volume+=a.dot(b.clone().cross(c))/6
+  }
+  // Positive signed volume means counter-clockwise from outside.
+  assert.ok(volume>.6*4.4*1.4*1.7,String(volume))
+  g.computeBoundingBox()
+  box.computeBoundingBox()
+  assert.ok(box.boundingBox!.containsBox(g.boundingBox!))
+})
+
+const fleet:[string,number][]=[['nexia',4.24],['octavia',4.49],['vaz2104',4.12],['vaz2101',4.07],['lada2107',4.16],['tavria',3.71],['samara',4.06]]
+test('real vehicle hulls stay under 130 triangles and cover the footprint',()=>{
+  for(const [name,length] of fleet){
+    const parts=glb(name,length)
+    const hull=shadowHull(parts.map(geometry=>({geometry,matrix:new T.Matrix4()})))
+    assert.ok(triangles(hull)<=130,name)
+    hull.computeBoundingBox()
+    const box=new T.Box3()
+    for(const g of parts)box.union(g.boundingBox!)
+    const h=hull.boundingBox!.getSize(new T.Vector3()),s=box.getSize(new T.Vector3())
+    // Shadow-pass triangles drop by two to three orders of magnitude.
+    assert.ok(sum(parts)/triangles(hull)>40,name)
+    for(const k of ['x','y','z'] as const)assert.ok(h[k]>s[k]*.85&&h[k]<=s[k]+1e-4,`${name} ${k} ${h[k]} ${s[k]}`)
+  }
+})
+
+test('far tiers cut the heavy cars and keep their silhouette',async()=>{
+  await lodReady
+  for(const [name,length] of fleet){
+    const parts=glb(name,length)
+    const full=sum(parts)
+    const tiers=carErrors.map(e=>sum(parts.map(g=>lodGeometry(g,e))))
+    assert.equal(tiers[0],full)
+    assert.ok(tiers[1]<=full&&tiers[2]<=tiers[1],name)
+    if(full>15000)assert.ok(tiers[1]<full*.45&&tiers[2]<full*.25,`${name} ${tiers}`)
+    for(const g of parts){
+      const lod=lodGeometry(g,carErrors[2])
+      if(lod===g)continue
+      // Index-only LOD: shares the vertex buffer of the detailed mesh.
+      assert.equal(lod.attributes.position,g.attributes.position)
+      const used=new T.Box3(),v=new T.Vector3()
+      for(let i=0;i<lod.index!.count;i++)used.expandByPoint(v.fromBufferAttribute(g.attributes.position,lod.index!.getX(i)))
+      // Pruning may drop loose parts below the error, never grow the mesh.
+      assert.ok(g.boundingBox!.clone().expandByScalar(1e-4).containsBox(used),name)
+    }
+  }
+})
+
+// The procedural ЗАЗ-968М joins traffic as model 7. Its parts are merged
+// unindexed, so the simplifier must still weld and cut them.
+test('the procedural Zaporozhets gets far tiers and a hull within budget',async()=>{
+  // A canvas whose drawing calls do nothing: only the geometry matters.
+  const g=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:10}):()=>{},set:()=>true})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const {zaporozhets}=await import('../src/zaporozhets.ts')
+  await lodReady
+  const {car}=zaporozhets()
+  car.updateMatrixWorld(true)
+  const meshes:T.Mesh[]=[]
+  car.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+  const full=sum(meshes.map(o=>o.geometry))
+  const tiers=carErrors.map(e=>sum(meshes.map(o=>lodGeometry(o.geometry,e))))
+  assert.ok(tiers[1]<full*.45&&tiers[2]<full*.25,String(tiers))
+  // Same caster filter as trafficModel.
+  const solid=meshes.filter(o=>{o.geometry.computeBoundingSphere();return o.castShadow&&o.geometry.boundingSphere!.radius>.25})
+  const hull=shadowHull(solid.map(o=>({geometry:o.geometry,matrix:o.matrixWorld})))
+  assert.ok(triangles(hull)<=130&&full/triangles(hull)>40,String(triangles(hull)))
+})
+
+test('simplifying an already coarse mesh keeps the source',async()=>{
+  await lodReady
+  const box=new T.BoxGeometry(1,1,1)
+  assert.equal(simplify(box,.05),box)
+})

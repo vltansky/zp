@@ -4,9 +4,10 @@ import {busFleet} from './busFleet.ts'
 import {contact} from './contact.ts'
 import * as T from 'three'
 import {trafficModel} from './streetFleet.ts'
-import {capacity,type Traffic} from './traffic.ts'
+import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {nightPower} from './lampGlow.ts'
+import {TierMemory,screenRange} from './vehicleLod.ts'
 
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
 const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
@@ -17,12 +18,13 @@ const white=new T.Color(0xffffff),tint=new T.Color()
 export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group){
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
-  function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true){
+  // Render meshes that keep receiving shadows may hand casting to a proxy.
+  function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true,receive=shadow){
     let batch=pools.get(g)
     if(!batch){
       batch=new T.InstancedMesh(g,m,capacity*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      batch.count=0;batch.castShadow=shadow;batch.receiveShadow=shadow
+      batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
       // The local pool follows the player. A sphere computed at the
       // previous teleport would hide vehicles on the other side of town.
       batch.frustumCulled=false
@@ -44,6 +46,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   const drawBus=busFleet(pool,stage,riders,glass,buses)
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const bounds=new T.Sphere()
+  const tiers=new TierMemory<Motorist>()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
     camera.getWorldDirection(direction)
@@ -65,8 +68,10 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=car.service?5:3
         if(!view.intersectsSphere(bounds))continue
       }
+      // Off-screen cars keep their tier, so only on-screen ranges switch it.
+      const tier=tiers.pick(car,screenRange(range,camera.fov))
       if(car.service){
-        drawBus(car,pose,range,night,view)
+        drawBus(car,pose,range,night,view,tier)
         const {coach}=car.service
         stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),white)
         // The chassis contact alone fades before the outside tires. Share
@@ -77,7 +82,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
         continue
       }
-      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,car.curvature,car.sweep)
+      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,tier,car.curvature,car.sweep)
       const [nose,tail,y,width]=lampsAt[model]
       stage(shade,transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).setPosition(0,.039,0).premultiply(pose),white)
       if(range<55){
