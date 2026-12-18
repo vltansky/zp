@@ -1,7 +1,11 @@
 import {decode,revision} from '../src/cityWire.ts'
+import {changeRequests,path} from './requests.js'
+export {Requests} from './requests.js'
 
 export default {
   fetch(request,env){
+    // Plain HTTP with CORS for the static site. The socket rule below stays exact.
+    if(new URL(request.url).pathname===path)return changeRequests(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
     return env.CITY.get(env.CITY.idFromName('public')).fetch(request)

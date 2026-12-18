@@ -19,6 +19,7 @@ menu.innerHTML=`
       <button id="playCity" disabled>Грати</button>
       <button id="cityMap" disabled>Мапа</button>
       <button id="citySettings" disabled>Налаштування</button>
+      <button id="cityRequest" class="minor" disabled>Запросити зміни</button>
     </div>
   </div>
   <button id="theme" hidden>

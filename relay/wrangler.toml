@@ -8,6 +8,12 @@ CHAT = "on"
 [[durable_objects.bindings]]
 name = "CITY"
 class_name = "City"
+[[durable_objects.bindings]]
+name = "REQUESTS"
+class_name = "Requests"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["City"]
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Requests"]

@@ -1,6 +1,7 @@
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
+import {changeRequestPanel} from './changeRequestPanel.ts'
 import parkViews from '../qa/parkViews.json'
 import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
@@ -181,6 +182,7 @@ async function start(){
   const draw=optics(renderer,cam,scene,glazing.road)
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
+  changeRequestPanel(ui,garageFleet.choices.map(c=>c.name))
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)

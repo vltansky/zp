@@ -1,0 +1,144 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import worker,{Requests} from '../relay/city.js'
+import {csv,normalize} from '../relay/requests.js'
+
+const site='https://www.vltansky.com'
+const local='http://localhost:5193'
+// A Durable Object SQL cursor backed by a real in-memory SQLite.
+function storage(){
+  const db=new DatabaseSync(':memory:')
+  return {sql:{exec(query:string,...args:unknown[]){
+    const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}))
+    return {toArray:()=>rows}
+  }}}
+}
+function setup(token='secret'){
+  const requests=new Requests({storage:storage()})
+  const sockets:Request[]=[]
+  const env={
+    ORIGINS:'http://localhost:5193,http://127.0.0.1:5193',CHAT:'on',REQUESTS_READ_TOKEN:token,
+    REQUESTS:{idFromName:(n:string)=>n,get:()=>({fetch:(input:string,init?:RequestInit)=>requests.fetch(new Request(input,init))})},
+    CITY:{idFromName:(n:string)=>n,get:()=>({fetch:(r:Request)=>{sockets.push(r);return new Response('city')}})}
+  }
+  const call=(path:string,init:RequestInit&{headers?:Record<string,string>}={})=>
+    worker.fetch(new Request('https://zp-city.example'+path,init),env) as Promise<Response>
+  const post=(body:unknown,headers:Record<string,string>={},ip='1.1.1.1')=>call('/api/change-requests',{method:'POST',
+    body:typeof body==='string'?body:JSON.stringify(body),headers:{Origin:site,'content-type':'application/json','CF-Connecting-IP':ip,...headers}})
+  const read=(query='',headers:Record<string,string>={Authorization:'Bearer secret'})=>call('/api/change-requests'+query,{headers})
+  return {env,call,post,read,sockets}
+}
+const sample={text:'  Тут бракує кіоску біля зупинки  ',inputMethod:'voice',lang:'uk-UA',playerName:'Гість 3',
+  pos:{x:12.5,z:-34.25,lat:47.8503,lng:35.1102},heading:370,mode:'car',vehicleModel:'Таврія',district:'Правди, 6',street:'вулиця Правди',
+  userAgent:'TestBrowser/1',clientVersion:'zp-1-map1-garage5'}
+
+test('POST stores a normalized request and answers 201 with CORS for the site',async()=>{
+  const {post,read}=setup()
+  const response=await post(sample)
+  assert.equal(response.status,201)
+  assert.equal(response.headers.get('access-control-allow-origin'),site)
+  const body=await response.json()
+  assert.deepEqual(body,{ok:true,id:1})
+  const page=await (await read()).json()
+  assert.equal(page.items.length,1)
+  const row=page.items[0]
+  assert.equal(row.text,'Тут бракує кіоску біля зупинки')
+  assert.match(row.created_at,/^\d{4}-\d\d-\d\dT/)
+  assert.deepEqual({...row,created_at:undefined},{id:1,created_at:undefined,text:'Тут бракує кіоску біля зупинки',input_method:'voice',lang:'uk-UA',
+    x:12.5,z:-34.25,lat:47.8503,lng:35.1102,heading:10,mode:'car',vehicle_model:'Таврія',place_label:'вулиця Правди · Правди, 6',
+    player_name:'Гість 3',status:'new',user_agent:'TestBrowser/1',client_version:'zp-1-map1-garage5'})
+})
+
+test('POST validation rejects empty, oversized and malformed bodies, and defaults bad enums',async()=>{
+  const {post,read}=setup()
+  assert.equal((await post({...sample,text:'   '})).status,400)
+  assert.equal((await post({...sample,text:7})).status,400)
+  assert.equal((await post({...sample,text:'я'.repeat(2001)})).status,400)
+  assert.equal((await post({...sample,text:'я'.repeat(2000)})).status,201)
+  assert.equal((await post('{not json')).status,400)
+  assert.equal((await post([1,2])).status,400)
+  assert.equal((await post('x'.repeat(20000))).status,413)
+  const odd=await post({text:'ok',inputMethod:'telepathy',lang:'<script>',mode:'plane',heading:'north',
+    pos:{x:Infinity,z:1e9,lat:200,lng:'35'},playerName:'a‮b\n'.repeat(40),district:42})
+  assert.equal(odd.status,201)
+  const [row]=(await (await read()).json()).items
+  assert.equal(row.input_method,'text')
+  assert.equal(row.lang,'uk')
+  assert.equal(row.mode,'foot')
+  assert.deepEqual([row.x,row.z,row.lat,row.lng,row.heading,row.place_label],[null,null,null,null,null,null])
+  assert.ok([...row.player_name].length<=60&&!/[‮\n]/.test(row.player_name))
+  assert.equal(normalize({text:'a\r\nb\u0000'}).row?.text,'a\nb')
+})
+
+test('preflight, disallowed origin and unknown methods',async()=>{
+  const {call,post}=setup()
+  const preflight=await call('/api/change-requests',{method:'OPTIONS',headers:{Origin:'https://vltansky.com'}})
+  assert.equal(preflight.status,204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'),'https://vltansky.com')
+  assert.match(preflight.headers.get('access-control-allow-methods')!,/POST.*GET.*OPTIONS/)
+  assert.match(preflight.headers.get('access-control-allow-headers')!,/content-type.*authorization/)
+  assert.equal((await call('/api/change-requests',{method:'OPTIONS',headers:{Origin:local}})).status,204)
+  assert.equal((await call('/api/change-requests',{method:'OPTIONS',headers:{Origin:'https://evil.example'}})).status,403)
+  const evil=await post(sample,{Origin:'https://evil.example'})
+  assert.equal(evil.status,403)
+  assert.equal(evil.headers.get('access-control-allow-origin'),null)
+  assert.equal((await post(sample,{Origin:'https://vltansky.com.evil.example'})).status,403)
+  assert.equal((await call('/api/change-requests',{method:'POST',body:JSON.stringify(sample)})).status,403,'no Origin')
+  assert.equal((await call('/api/change-requests',{method:'DELETE',headers:{Origin:site}})).status,405)
+})
+
+test('reading needs the bearer secret, and is unavailable without one',async()=>{
+  const {read,post}=setup()
+  await post(sample)
+  assert.equal((await read('',{})).status,401)
+  assert.equal((await read('',{Authorization:'Bearer wrong'})).status,401)
+  assert.equal((await read('',{Authorization:'Bearer secretx'})).status,401)
+  assert.equal((await read('',{Authorization:'secret'})).status,401)
+  const closed=setup('')
+  await closed.post(sample)
+  assert.equal((await closed.read()).status,503)
+  assert.equal((await closed.read('',{Authorization:'Bearer undefined'})).status,503)
+})
+
+test('listing is newest first with limit, before and status filters, and CSV export',async()=>{
+  const {post,read}=setup()
+  for(let i=1;i<=5;i++)assert.equal((await post({...sample,text:'запит '+i},{},'10.0.0.'+i)).status,201)
+  await post({...sample,text:'=HYPERLINK("x")',district:'кома, "лапки"'},{},'10.0.0.9')
+  const first=await (await read('?limit=2')).json()
+  assert.deepEqual(first.items.map((r:{id:number})=>r.id),[6,5])
+  assert.equal(first.next,5)
+  const second=await (await read('?limit=2&before=5')).json()
+  assert.deepEqual(second.items.map((r:{text:string})=>r.text),['запит 4','запит 3'])
+  assert.equal((await (await read('?limit=999')).json()).items.length,6)
+  assert.equal((await (await read('?status=done')).json()).items.length,0)
+  assert.equal((await (await read('?status=new')).json()).items.length,6)
+  const file=await read('?format=csv&limit=1')
+  assert.match(file.headers.get('content-type')!,/^text\/csv/)
+  assert.match(file.headers.get('content-disposition')!,/attachment/)
+  const text=await file.text()
+  const [header,row]=text.replace('﻿','').trim().split('\r\n')
+  assert.ok(header.startsWith('id,created_at,text,input_method'))
+  assert.ok(row.startsWith('6,'))
+  assert.ok(row.includes('"\'=HYPERLINK(""x"")"'),'formula neutralized and quotes escaped')
+  assert.equal(csv([{id:1,text:'a\nb'}]).split('\r\n')[1].split(',')[2],'"a\nb"')
+})
+
+test('each address gets 10 requests per 10 minutes',async()=>{
+  const {post}=setup()
+  for(let i=0;i<10;i++)assert.equal((await post(sample)).status,201)
+  const blocked=await post(sample)
+  assert.equal(blocked.status,429)
+  assert.equal(blocked.headers.get('access-control-allow-origin'),site)
+  assert.equal((await post(sample,{},'2.2.2.2')).status,201,'other address unaffected')
+})
+
+test('the WebSocket relay keeps its exact origin rule',async()=>{
+  const {call,sockets}=setup()
+  const upgrade={Upgrade:'websocket'}
+  assert.equal((await call('/?v=1',{headers:{...upgrade,Origin:site}})).status,403,'site origin is not added for sockets')
+  assert.equal((await call('/?v=1',{headers:upgrade})).status,403)
+  assert.equal((await call('/?v=1',{headers:{Origin:local}})).status,426)
+  assert.equal(await (await call('/?v=1',{headers:{...upgrade,Origin:local}})).text(),'city')
+  assert.equal(sockets.length,1)
+})

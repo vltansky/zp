@@ -1,0 +1,158 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {appendDictation,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,requestKey,requestsEndpoint,saveDraft,spot,submit,
+  type Payload} from '../src/changeRequests.ts'
+
+function memory(){
+  const data=new Map<string,string>()
+  return {data,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)},removeItem:(k:string)=>{data.delete(k)}}
+}
+function server(...statuses:number[]){
+  const calls:{url:string,body:Payload}[]=[]
+  const send=(async(url:string,init:RequestInit)=>{
+    calls.push({url,body:JSON.parse(init.body as string)})
+    const status=statuses.length>1?statuses.shift()!:statuses[0]
+    if(status===0)throw new TypeError('Failed to fetch')
+    return new Response(JSON.stringify(status===201?{ok:true,id:calls.length}:{ok:false,error:status===400?'Порожній запит':undefined}),{status})
+  }) as typeof fetch
+  return {calls,send}
+}
+const key=(code:string,extra:Partial<Parameters<typeof requestKey>[0]>={})=>({code,shiftKey:false,ctrlKey:false,altKey:false,metaKey:false,
+  repeat:false,isComposing:false,target:{matches:()=>false},...extra})
+const scene={open:false,chooser:false,loading:false,paused:false,photo:false,otherDialog:false}
+const field={matches:(q:string)=>q.includes('textarea')}
+
+test('Tab opens the panel only from free play',()=>{
+  assert.equal(requestKey(key('Tab'),scene),'open')
+  for(const extra of [{repeat:true},{shiftKey:true},{ctrlKey:true},{altKey:true},{metaKey:true},{isComposing:true},{target:field},
+    {target:{isContentEditable:true}}])
+    assert.equal(requestKey(key('Tab',extra),scene),'pass',JSON.stringify(extra))
+  for(const flag of ['chooser','loading','paused','photo','otherDialog'])
+    assert.equal(requestKey(key('Tab'),{...scene,[flag]:true}),'pass',flag+' keeps its own Tab')
+  assert.equal(requestKey(key('KeyT'),scene),'pass')
+  assert.equal(requestKey(key('Escape'),scene),'pass')
+})
+
+test('inside the panel Tab and Escape close, Ctrl/Cmd+Enter sends, other keys stay out of the game',()=>{
+  const open={...scene,open:true,paused:true}
+  assert.equal(requestKey(key('Tab',{target:field}),open),'close')
+  assert.equal(requestKey(key('Escape',{target:field}),open),'close')
+  assert.equal(requestKey(key('Enter',{ctrlKey:true}),open),'submit')
+  assert.equal(requestKey(key('NumpadEnter',{metaKey:true}),open),'submit')
+  assert.equal(requestKey(key('Enter',{ctrlKey:true,repeat:true}),open),'swallow')
+  assert.equal(requestKey(key('Tab',{repeat:true}),open),'swallow','a held Tab does not reopen')
+  assert.equal(requestKey(key('Enter'),open),'swallow','plain Enter is a new line')
+  for(const code of ['KeyW','ArrowUp','KeyM','KeyV','KeyT','Space','KeyE'])assert.equal(requestKey(key(code),open),'swallow',code)
+  assert.equal(requestKey(key('Tab',{shiftKey:true}),open),'pass','Shift+Tab walks the form')
+  assert.equal(requestKey(key('Escape',{isComposing:true}),open),'swallow','IME keeps its Escape')
+})
+
+test('coordinates convert back to the latitude and longitude used by data/prepare.py',()=>{
+  assert.deepEqual(geo(0,0),{lat:47.85,lng:35.11})
+  const lon=35.1395,lat=47.8378,x=(lon-35.11)*74800,z=(47.85-lat)*111180
+  const back=geo(x,z)
+  assert.ok(Math.abs(back.lat-lat)<1e-6&&Math.abs(back.lng-lon)<1e-6)
+})
+
+test('the attached spot records mode, heading, vehicle and place',()=>{
+  const car=spot({x:100.456,z:-200.123,yaw:-Math.PI/2,drive:true},'Таврія','вулиця Правди','Правди, 6')
+  assert.deepEqual({...car,lat:undefined,lng:undefined},{x:100.46,z:-200.12,lat:undefined,lng:undefined,heading:270,mode:'car',
+    vehicleModel:'Таврія',street:'вулиця Правди',district:'Правди, 6'})
+  assert.deepEqual([car.lat,car.lng],[geo(100.456,-200.123).lat,geo(100.456,-200.123).lng])
+  const foot=spot({x:0,z:0,yaw:Math.PI*4.5,drive:false},'Таврія','Соборний проспект','Соборний проспект')
+  assert.equal(foot.mode,'foot')
+  assert.equal(foot.vehicleModel,undefined)
+  assert.equal(foot.heading,90)
+  assert.equal(foot.district,undefined,'the HUD repeats the street')
+  assert.equal(spot({x:0,z:0,yaw:0,drive:false,trip:{}}).vehicleModel,'Автобус')
+  assert.equal(placeLine(car),'вулиця Правди · Правди, 6 · авто Таврія · x 100, z -200 · '+car.lat.toFixed(5)+', '+car.lng.toFixed(5))
+  assert.match(placeLine(spot({x:0,z:0,yaw:0,drive:false})),/^Запоріжжя · пішки · x 0, z 0 · 47\.85000, 35\.11000$/)
+})
+
+test('payload carries the text, method, position and mode the panel captured',()=>{
+  const s=spot({x:12,z:-34,yaw:0,drive:true},'Самара','вулиця Правди')
+  const body=payload('  Додайте лавку  ','mixed',s,'ru-RU',{userAgent:'UA',clientVersion:'v1'})
+  assert.deepEqual(body,{text:'Додайте лавку',inputMethod:'mixed',lang:'ru-RU',pos:{x:12,z:-34,lat:s.lat,lng:s.lng},heading:0,mode:'car',
+    vehicleModel:'Самара',street:'вулиця Правди',userAgent:'UA',clientVersion:'v1'})
+})
+
+test('typing and dictation combine into one input method',()=>{
+  assert.equal(mergeMethod(undefined,'text'),'text')
+  assert.equal(mergeMethod('voice','voice'),'voice')
+  assert.equal(mergeMethod('text','voice'),'mixed')
+  assert.equal(mergeMethod('mixed','text'),'mixed')
+  assert.equal(appendDictation('','  лавка '),'лавка')
+  assert.equal(appendDictation('Додайте','лавку'),'Додайте лавку')
+  assert.equal(appendDictation('Додайте\n','лавку'),'Додайте\nлавку')
+  assert.equal(appendDictation('Додайте','  '),'Додайте')
+})
+
+test('the endpoint comes from the meta tag or a ?requests= override, http(s) only',()=>{
+  const page=(q='')=>new URL('https://www.vltansky.com/zp/'+q)
+  assert.equal(requestsEndpoint(page(),''),undefined)
+  assert.equal(requestsEndpoint(page(),'https://zp-city.example.workers.dev'),'https://zp-city.example.workers.dev/api/change-requests')
+  assert.equal(requestsEndpoint(page('?requests=http://127.0.0.1:8787'),'https://a.example'),'http://127.0.0.1:8787/api/change-requests')
+  assert.equal(requestsEndpoint(page('?requests=javascript:alert(1)'),''),undefined)
+  assert.equal(requestsEndpoint(page('?requests=wss://a.example'),'not a url'),undefined)
+})
+
+test('drafts survive reloads and broken storage',()=>{
+  const store=memory()
+  assert.deepEqual(loadDraft(store),{text:''})
+  saveDraft(store,{text:'Тут бракує',method:'voice'})
+  assert.deepEqual(loadDraft(store),{text:'Тут бракує',method:'voice'})
+  saveDraft(store,{text:''})
+  assert.equal(store.data.size,0)
+  store.setItem('zp-change-draft','{bad')
+  assert.deepEqual(loadDraft(store),{text:''})
+  const broken={getItem(){throw Error('denied')},setItem(){throw Error('denied')},removeItem(){throw Error('denied')}}
+  assert.deepEqual(loadDraft(broken),{text:''})
+  assert.equal(saveDraft(broken,{text:'x'}),false)
+})
+
+const body=payload('Додайте зупинку','text',spot({x:1,z:2,yaw:0,drive:false}),'uk-UA')
+test('submission posts JSON and reports success',async()=>{
+  const store=memory(),{calls,send}=server(201)
+  assert.deepEqual(await submit('https://r.example/api/change-requests',body,store,send),{state:'sent',id:1})
+  assert.equal(calls[0].url,'https://r.example/api/change-requests')
+  assert.deepEqual(calls[0].body,body)
+  assert.deepEqual(outbox(store),[])
+})
+
+test('without a server or network the request waits on this device',async()=>{
+  const store=memory()
+  assert.deepEqual(await submit(undefined,body,store,server(201).send),{state:'queued'})
+  assert.deepEqual(await submit('https://r.example',body,store,server(0).send),{state:'queued'})
+  assert.deepEqual(await submit('https://r.example',body,store,server(503).send),{state:'queued'})
+  assert.equal(outbox(store).length,3)
+  const full=memory()
+  for(let i=0;i<60;i++)await submit(undefined,{...body,text:String(i)},full,server(201).send)
+  assert.equal(outbox(full).length,50)
+  assert.equal(outbox(full)[0].text,'10','oldest requests make room')
+})
+
+test('rejections keep the text in the form with a reason',async()=>{
+  const store=memory()
+  assert.deepEqual(await submit('https://r.example',body,store,server(429).send),{state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'})
+  assert.deepEqual(await submit('https://r.example',body,store,server(400).send),{state:'failed',message:'Порожній запит'})
+  assert.deepEqual(await submit('https://r.example',body,store,server(403).send),{state:'failed',message:'Сервер не прийняв запит (403)'})
+  assert.deepEqual(outbox(store),[])
+  const broken={getItem:()=>null,setItem(){throw Error('quota')},removeItem(){}}
+  assert.equal((await submit(undefined,body,broken,server(201).send)).state,'failed')
+})
+
+test('the outbox flushes in order and keeps what can still succeed',async()=>{
+  const store=memory()
+  for(const text of ['a','b','c','d'])await submit(undefined,{...body,text},store,server(201).send)
+  assert.equal(await flush(undefined,store,server(201).send),0,'no server: nothing leaves')
+  assert.equal(outbox(store).length,4)
+  // a sent, b permanently rejected, c hits the rate limit: c and d wait.
+  const first=server(201,400,429)
+  assert.equal(await flush('https://r.example',store,first.send),1)
+  assert.deepEqual(first.calls.map(c=>c.body.text),['a','b','c'])
+  assert.deepEqual(outbox(store).map(p=>p.text),['c','d'])
+  const second=server(201)
+  assert.equal(await flush('https://r.example',store,second.send),2)
+  assert.deepEqual(outbox(store),[])
+  assert.equal(store.data.has('zp-change-outbox'),false)
+})

@@ -14,3 +14,24 @@
 Статична гра без адреси сервера працює самостійно. Після окремого дозволу на запуск оператор має налаштувати захищений Worker, дозволити лише точні адреси сайту в ORIGINS і вказати адресу WSS у тегу `<meta name="zp-relay" content="wss://HOST/">` у head сайту гри. Перевірте обидва маршрути /zp та /zp/ на різних пристроях. Автономний файл, контрольні ракурси та звичайний режим QA не підключаються. Для вимкнення чату встановіть CHAT = "off" і оновіть Worker. Щоб повернути всіх до окремої гри, відключіть маршрут та вилучіть тег.
 
 Усі гості бачать координати й повідомлення одне одного. Сервер не засвідчує особу чи правдивість координат. Обмеження частоти та вимкнення гостя не захищають від повторного входу. Не вмикайте запис повідомлень. Перевірте квоти Free до запуску. Ліміт у 12 з’єднань не гарантує цілодобової роботи. Після вичерпання квоти гра переходить до локального режиму й повторює підключення. Після зміни координат або порядку авто оновіть revision у src/cityWire.ts на обох сторонах.
+
+## Запити змін від гравців
+
+Tab, кнопка «Запросити зміни» в меню або в налаштуваннях відкриває форму. Гравець пише або диктує (Web Speech, українська чи російська), чого не вистачає на карті. Гра додає місце: вулицю чи район, режим (пішки чи авто), x і z, широту й довготу.
+
+Worker приймає `POST /api/change-requests` лише з https://www.vltansky.com, https://vltansky.com і локальних адрес з ORIGINS, з CORS і preflight. Правило Origin для WebSocket не змінилося. Записи зберігає Durable Object `Requests` у SQLite (міграція v2): id, created_at, text, input_method, lang, x, z, lat, lng, heading, mode, vehicle_model, place_label, player_name, status, user_agent, client_version. Текст до 2000 символів, тіло до 16 КБ, до 10 запитів з однієї IP за 10 хв (зберігається лише хеш IP).
+
+Запуск після окремого дозволу оператора:
+
+    npx wrangler deploy --config relay/wrangler.toml
+    npx wrangler secret put REQUESTS_READ_TOKEN --config relay/wrangler.toml
+
+Перед deploy увімкніть `workers_dev = true` або додайте route у wrangler.toml. Без секрету читання повертає 503. Записи ніколи не доступні без токена:
+
+    curl -H "Authorization: Bearer $TOKEN" "https://HOST/api/change-requests?limit=50"
+    curl -H "Authorization: Bearer $TOKEN" "https://HOST/api/change-requests?status=new&before=120"
+    curl -H "Authorization: Bearer $TOKEN" -o requests.csv "https://HOST/api/change-requests?format=csv&limit=200"
+
+Відповідь JSON містить `items` від найновіших і `next` для параметра `before`.
+
+Гра знаходить сервер у тегу `<meta name="zp-requests" content="https://HOST">` в index.html. Порожній тег вимикає надсилання. Для перевірки додайте `?requests=http://127.0.0.1:8787` до адреси гри. Без сервера чи мережі запит лишається в localStorage цього пристрою, а гра надсилає його, коли сервер стане доступним. Чернетка теж зберігається. Автоматична перевірка: `node --test qa/changeRequests*.spec.ts qa/voiceInput.spec.ts` і `node qa/changeRequestPanel.mjs` (потрібен Chrome).

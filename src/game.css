@@ -204,3 +204,34 @@ a{color:var(--accent)}
   #cityChat button{padding:0 6px}
   #cityChat:not(.writing) #cityLog>:nth-last-child(n+3){display:none}
 }
+/* Change requests: Tab, the menu or settings. */
+#changeRequest{width:min(460px,94vw);max-height:92dvh}
+#changeRequest form{display:grid;gap:10px;padding:14px 18px 16px}
+#changeRequest header{padding:0;align-items:flex-start}
+#changeRequest h2{margin:0;font-size:1.15rem}
+#changeRequest header p{margin:2px 0 0}
+#changeRequest .spot{margin:0;padding:6px 9px;border-radius:7px;background:oklch(1 0 0/.06);font-size:.78rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeRequest textarea{display:block;width:100%;min-height:118px;resize:vertical;padding:9px 11px;font:inherit;color:inherit;background:oklch(.13 .01 160);border:1px solid var(--line);border-radius:8px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#changeRequest textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+#changeRequest .interim{margin:4px 2px 0;min-height:1.2em;font-style:italic}
+#changeRequest .interim:empty{display:none}
+#changeRequest .voice{display:flex;align-items:center;gap:8px}
+#changeRequest .voice button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px}
+#changeRequest .mic.recording{color:var(--bg);background:oklch(.68 .19 25);border-color:transparent;animation:recording 1.1s ease-in-out infinite alternate}
+#changeRequest .mic:disabled{opacity:.45;cursor:default}
+#changeRequest .lang{width:46px;font-weight:650;font-size:.82rem}
+#changeRequest .count{margin-left:auto;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+#changeRequest output{font-size:.86rem;color:var(--muted)}
+#changeRequest output:empty{display:none}
+#changeRequest output.error{color:oklch(.78 .14 40)}
+#changeRequest output.done{color:var(--accent)}
+#changeRequest .row small{flex:1}
+#changeRequest .row button{flex:none;padding:0 16px}
+#changeRequest .send{color:var(--bg);background:var(--accent);font-weight:600}
+#changeRequest.busy .send{opacity:.6}
+@keyframes recording{from{box-shadow:0 0 0 0 oklch(.68 .19 25/.55)}to{box-shadow:0 0 0 7px oklch(.68 .19 25/0)}}
+@media(prefers-reduced-motion:reduce){#changeRequest .mic.recording{animation:none}}
+#requestBtn{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent)}
+.choices button.minor{height:clamp(34px,5vh,50px);font-size:min(1.3vw,2.2vh,20px);color:#fff7dfcc}
+@media(max-aspect-ratio:6/5){.choices button.minor{height:clamp(34px,5vh,46px);font-size:min(3.6vw,2vh)}}
+.touchUi #changeRequest .row small{visibility:hidden}
