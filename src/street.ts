@@ -33,7 +33,7 @@ import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {isParkWalk,parkWalks} from './parkWalks.ts'
-import {onMayakovsky} from './lifePlan.ts'
+import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {damWalks} from './dniproHesPlan.ts'
@@ -49,7 +49,7 @@ import {lampSite} from './trolleySupports.ts'
 import type {Stem} from './woodland.ts'
 import {thickets} from './thickets.ts'
 import {frontPlants} from './frontPlants.ts'
-import {flowerbeds} from './flowerbeds.ts'
+import {flowerbeds,hangingPetunias} from './flowerbeds.ts'
 import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
@@ -484,6 +484,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         const y=w.ground(x,z),cream=0xe7e0cc,black=0x1f2021
         batch.block(x,y+1.9,z,.13,3.8,.13,cream,0,pole)
         batch.block(x,y+.45,z,.3,.9,.3,cream,0,pole)
+        if(lifeBasket(x,z))hangingPetunias(batch,x,y,z,a,near)
         batch.block(x,y+4.05,z,.44,.62,.44,black,a)
         for(let k=0;k<3;k++){
           const t=a+k*2*Math.PI/3,ox=Math.cos(t)*.62,oz=-Math.sin(t)*.62

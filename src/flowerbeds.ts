@@ -63,6 +63,24 @@ export function annualPatch(batch:Batch,x:number,y:number,z:number,angle:number,
 }
 
 
+// The lamp owns both the collar and the flowers. They stream out together
+// and share its existing ground clearance and collision footprint.
+export function hangingPetunias(batch:Batch,x:number,y:number,z:number,a:number,near:boolean){
+  const bowl=2.64
+  batch.block(x,y+bowl-.13,z,.29,.12,.29,0x383533,0,axis)
+  batch.block(x,y+bowl,z,.72,.22,.72,0xb3542c,0,axis)
+  batch.block(x,y+bowl+.11,z,.84,.06,.84,0xd77e49,0,axis)
+  for(let k=0;k<4;k++){
+    const t=a+k*Math.PI/2
+    const tint=k%2?0xb33b8d:0xee497c
+    annualPatch(batch,x+.23*Math.cos(t),y+bowl+.09,z-.23*Math.sin(t),t+Math.PI/2,near?.63:.45,tint,near)
+    if(near){
+      const q=new T.Quaternion().setFromEuler(new T.Euler(0,t+Math.PI/2,Math.PI,'YXZ'))
+      batch.stamp(quad,bloom,x+.42*Math.cos(t),y+bowl+.015,z-.42*Math.sin(t),.43,k%2?.32:.43,1,q,tint)
+    }
+  }
+}
+
 type Tree=(x:number,z:number,h:number,species:number,clearance?:number,diameter?:number)=>void
 export function flowerbeds(batch:Batch,c:Cell,w:World,lod:number,tree:Tree,blocks:Blocker[]){
   const own=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j

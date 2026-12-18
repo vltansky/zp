@@ -4,6 +4,7 @@ import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,nearest,inArea} from '../src/geography.ts'
 import {parkWalks,isParkWalk} from '../src/parkWalks.ts'
+import {lifeBasket} from '../src/lifePlan.ts'
 import {promenade} from '../src/boulevard.ts'
 import {nearStem} from '../src/stemClearance.ts'
 import {offset} from '../src/benchPlan.ts'
@@ -105,4 +106,15 @@ test('the lamp on Zaitseva stays on the same path away from the displaced trunk'
   assert.ok(fixture)
   assert.ok(Math.hypot(fixture.x-1624.15,fixture.z-654.25)>3.3)
   assert.ok(Math.hypot(fixture.x-1623.44,fixture.z-653.95)<5)
+})
+
+test('hanging petunias stay on the inner lamp circuit around the Fountain of Life',()=>{
+  const baskets=[...w.cells.values()].flatMap(c=>parkWalks(w,c))
+    .filter(p=>p.kind==='lamp'&&lifeBasket(p.x,p.z))
+  // Two opposite posts share a walk seed. Match supports by position.
+  const posts=[[1382,521],[1384,538],[1413,498],[1419,526]]
+  assert.equal(baskets.length,posts.length)
+  for(const p of posts){
+    assert.equal(baskets.filter(({x,z})=>Math.hypot(x-p[0],z-p[1])<1).length,1)
+  }
 })
