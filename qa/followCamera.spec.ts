@@ -1,0 +1,117 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {PerspectiveCamera} from 'three'
+import {World} from '../src/geography.ts'
+import {followCamera} from '../src/followCamera.ts'
+import {Player} from '../src/motion.ts'
+import {courtArches} from '../src/courtyardArchPlan.ts'
+import {rows} from '../src/passageRows.ts'
+
+const rates=[[1/30],[1/60],[1/120],[.009,.014,.045,.008,.024]]
+const boom=(c:PerspectiveCamera,p:Player)=>Math.hypot(c.position.x-p.x,c.position.z-p.z,c.position.y-p.y-1.05)
+function rig(){
+  const cam=new PerspectiveCamera(),follow=followCamera(cam)
+  let limit=Infinity,ceiling=Infinity
+  const p=new Player({ground:()=>0,wall:(_x:number,z:number,_r:number,y:number)=>z>limit||y>ceiling} as unknown as World)
+  Object.assign(p,{drive:true,pitch:-.035,speed:10})
+  return {cam,p,follow,wall:(z:number)=>{limit=z},roof:(y:number)=>{ceiling=y}}
+}
+
+test('a wall or low ceiling retracts immediately and releases over time at every render rate',()=>{
+  for(const steps of rates)for(const kind of ['wall','roof'] as const){
+    const r=rig(),{p,cam,follow}=r
+    follow(p,false)
+    const full=boom(cam,p)
+    r[kind](kind==='wall'?2.6:2.01)
+    follow(p,false,0)
+    const near=boom(cam,p)
+    assert.ok(near<full-3)
+    assert.ok(kind==='wall'?cam.position.z<=2.6:cam.position.y<=2.01)
+    r[kind](Infinity)
+    follow(p,false,0)
+    assert.equal(boom(cam,p),near,'paused')
+    let last=near,t=0
+    for(let i=0;t<.5;i++){
+      const dt=steps[i%steps.length]
+      t+=dt
+      follow(p,false,dt)
+      const next=boom(cam,p)
+      assert.ok(next>last&&next-last<=18*dt+1e-8,`${kind}: ${next-last} m over ${dt} s`)
+      if(t>=.1)assert.ok(next-near>1.4,'return must begin promptly')
+      last=next
+    }
+    assert.ok(full-last<.05)
+    r[kind](kind==='wall'?2.6:2.01)
+    follow(p,false)
+    assert.equal(boom(cam,p),near)
+  }
+})
+
+test('rear-view edges, a teleport, walking and framed cameras discard a shortened boom',()=>{
+  for(const action of ['rear','release','teleport','walk','frame']){
+    const {p,cam,follow,wall}=rig()
+    if(action==='release'){p.yaw=Math.PI;p.rear=true}
+    wall(1.9)
+    assert.ok(follow(p,false))
+    wall(Infinity)
+    if(action==='rear'||action==='release')p.rear=!p.rear
+    if(action==='teleport'){p.x=20;p.yaw=Math.PI}
+    if(action==='walk')p.drive=false
+    if(action==='frame'){
+      assert.ok(follow(p,true))
+      assert.equal(cam.position.y,1.64)
+    }
+    assert.ok(!follow(p,false))
+    if(action==='walk')assert.ok(cam.position.z>3)
+    else assert.ok(boom(cam,p)>6.6)
+    if(action!=='walk'&&action!=='frame')assert.ok(cam.position.z< -6)
+  }
+})
+
+test('open-road heading and distance retain the chase response through turns, reverse and mouse look',()=>{
+  for(const steps of rates)for(const speed of [-5,2,10]){
+    const {p,cam,follow}=rig()
+    p.speed=speed
+    follow(p,false)
+    let heading=0,t=0
+    for(let i=0;t<2;i++){
+      const dt=steps[i%steps.length]
+      t+=dt
+      p.yaw=speed===10?.45*Math.sin(4*t):speed<0?-.7*t:.5*t
+      p.view=t>.7&&t<1.2?1.35:0
+      heading+=(p.yaw-heading)*(1-Math.exp(-7.5*dt))
+      follow(p,false,dt)
+      assert.ok(Math.abs(Math.atan2(-cam.position.x,cam.position.z)-heading-p.view)<1e-7)
+      assert.ok(Math.abs(boom(cam,p)-6.2-Math.abs(speed)*1.38/32)<1e-7)
+    }
+  }
+})
+
+test('looking sideways out of every drivable arch keeps the camera clear without jumping outward',()=>{
+  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  // Some buildings have multiple separate drives. A single facade lookup misses the other exits.
+  const plans=new Set(world.city.buildings.flatMap(b=>rows.get(b)??[courtArches.get(b)]))
+  let sampled=0
+  for(const a of plans){
+    if(!a||a.walkOnly)continue
+    for(const dir of [1,-1]){
+      const p=new Player(world),cam=new PerspectiveCamera(),follow=followCamera(cam)
+      Object.assign(p,{drive:true,speed:5,pitch:-.035,view:1.35,yaw:Math.atan2(a.v*dir,a.u*dir)})
+      // Advance 5 m/s at 60 Hz with the same sideways look held through the exit.
+      let last=Infinity
+      for(let i=0;i<=96;i++){
+        const d=(dir===1?a.length:0)+dir*(i/12-1)
+        p.x=a.x+a.v*d;p.z=a.z-a.u*d;p.y=world.ground(p.x,p.z)
+        if(!p.free(p.x,p.z)){last=Infinity;continue}
+        follow(p,false,1/60)
+        const length=boom(cam,p)
+        assert.ok(length-last<=.300001,`exit at ${p.x},${p.z}: ${length-last} m`)
+        assert.ok(!world.wall(cam.position.x,cam.position.z,.18,cam.position.y))
+        last=length
+        sampled++
+      }
+    }
+  }
+  assert.ok(sampled>1000)
+})
