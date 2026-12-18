@@ -1,10 +1,15 @@
 import * as T from 'three'
+import {terrainY} from '../src/lawnField.ts'
 import {garage} from '../src/garage.ts'
 import {trafficModel} from '../src/streetFleet.ts'
-import {trafficCarPose} from '../src/vehiclePose.ts'
+import {trafficCarPose,WheelSupport} from '../src/vehiclePose.ts'
 
-let bend=0,grade=0,bank=0,yaw=0
-const world={ground:(x,z)=>bend*Math.abs(x*Math.sin(yaw)-z*Math.cos(yaw))+grade*(x*Math.sin(yaw)-z*Math.cos(yaw))+bank*(x*Math.cos(yaw)+z*Math.sin(yaw))}
+let diagonal=false,bend=0,grade=0,bank=0,yaw=0
+// Way 539949004 near (-2730.719,3423.360). The four-metre grid
+// straddles the grade break. Heights are relative to the simulation floor.
+const elevations=[.07504,-.11616,-.11629,1.28304,.28827,-.10906,3.27703,1.88276,.56921]
+const patch=(x,z)=>terrainY(x+5.281319,z+3.359996,2,k=>elevations[k])
+const world={ground:(x,z)=>diagonal?patch(x,z):bend*Math.abs(x*Math.sin(yaw)-z*Math.cos(yaw))+grade*(x*Math.sin(yaw)-z*Math.cos(yaw))+bank*(x*Math.cos(yaw)+z*Math.sin(yaw))}
 const point=new T.Vector3()
 function contacts(){
   const lowest=[Infinity,Infinity,Infinity,Infinity]
@@ -35,18 +40,21 @@ window.measure=async()=>{
     for(const [index,car] of models.entries()){
       let worst=0
       const planes=[[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]
-      if(mode==='traffic')planes.push([0,0,0,.08],[0,0,-1.1,-.08])
-      for(const [slope,cross,heading,transition=0] of planes){
+      planes.push([0,0,0,.08],[0,0,-1.1,-.08])
+      planes.push([0,0,-1.568599,0,true])
+      for(const [slope,cross,heading,transition=0,uneven=false] of planes){
+        diagonal=uneven
+        const support=new WheelSupport()
         bend=transition
         grade=slope;bank=cross;yaw=heading
         for(const braking of [false,true]){
           sample=contacts()
           if(mode==='traffic'){
-            const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},index)
-            fleet[index](pose,new T.Color(),braking?.92:.37)
+            const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},index,world.ground,support)
+            fleet[index](pose,new T.Color(),braking?.92:.37,0,0,0,support.twist)
           }else{
             Object.assign(player,{model:index,yaw,braking,handbrake:braking,dive:braking?-.035:0,lean:braking?.04:0,steer:braking?.19:0})
-            rig.frame(player,true,.04,grade)
+            rig.frame(player,true,.04,world.ground)
             car.updateMatrixWorld(true)
             car.traverse(o=>{if(o instanceof T.Mesh)sample.visit(o.geometry,o.matrixWorld)})
           }
@@ -58,6 +66,7 @@ window.measure=async()=>{
   }
   // At zero yaw the model faces -Z. Compare each part with its straight
   // pose so exporters' local wheel axes cannot hide a reversed turn.
+  diagonal=false
   yaw=grade=bank=bend=0
   const level=new T.Matrix4().makeRotationY(Math.PI/2)
   for(const [index,draw] of fleet.entries()){
@@ -103,7 +112,7 @@ window.measure=async()=>{
   yaw=grade=0;bank=.12
   ground.rotation.z=Math.atan(bank)
   Object.assign(player,{model:4,yaw,speed:0,braking:false,handbrake:false,dive:0,lean:0,steer:0})
-  rig.frame(player,true,0,0)
+  rig.frame(player,true,0,world.ground)
   const ramp=ground.clone(),body=new T.Group()
   ramp.rotation.z=0
   ramp.geometry=new T.PlaneGeometry(40,40,1,2).rotateX(-Math.PI/2)

@@ -135,7 +135,7 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
   const sizing=new T.Matrix4(),axes=new T.Vector3()
   group.add(capMesh,packMesh,shade.shadows,frames)
-  function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4){
+  function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root){
     const row=Math.floor(t),next=row+1,r=Math.floor(restRow)
     function sample(bone:number){
       for(let i=0;i<16;i++){
@@ -158,10 +158,10 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
       mesh.setMatrixAt(mesh.count,bone===head?atHead():sample(bone).premultiply(root))
       mesh.setColorAt(mesh.count++,cloth[key%cloth.length])
     }
-    if(grounded&&!run)shade.body(root)
+    if(grounded&&!run)shade.body(support)
     if(grounded&&distance<18){
-      shade.foot(root,sample(left),1,run,heading)
-      shade.foot(root,sample(right),-1,run,heading)
+      shade.foot(support,sample(left),1,run,heading)
+      shade.foot(support,sample(right),-1,run,heading)
     }
     // Hair stays with the visible body beyond the accessory cutoff.
     if(hair)hair.copy(atHead())

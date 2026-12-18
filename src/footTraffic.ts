@@ -50,6 +50,7 @@ export class FootTraffic{
       this.platforms.set(stop.id,stop)
     }
   }
+  get ground(){return this.world.ground}
   reset(p:Observer){
     this.seconds=0
     for(const w of this.people)if(w.ride?.phase==='approach'||w.ride?.phase==='climb')w.ride.car.service!.entering=undefined

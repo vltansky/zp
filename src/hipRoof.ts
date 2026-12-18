@@ -24,11 +24,16 @@ export function hipRoof(b:Batches,ring:Point[],top:number,seed:number,tint:numbe
   for(const [i,j,k] of T.ShapeUtils.triangulateShape(ridge.map(([x,z])=>new T.Vector2(x,z)),[])){
     buf.indices.push(start+k,start+j,start+i)
   }
-  // Brick stacks along the longer ridge lines.
-  if(lod<2)for(let i=0;i<n;i++){
+  // At skyline distance a single capped volume preserves the ridge profile
+  // without doubling the vertex count for the narrow coping.
+  for(let i=0;i<n;i++){
     const f=new Face(ridge[i],ridge[(i+1)%n],b)
     if(f.length<6)continue
     const at=f.length*(.25+.5*hash(seed*7+i))
+    if(lod===2){
+      f.box(at,peak-.9,.78,2.04,.63,.78,0x815744,true)
+      continue
+    }
     f.box(at,peak-.9,.62,1.95,.55,.62,0x8c5a48,true)
     f.box(at,peak+1.02,.78,.12,.63,.78,0x6d6560,true)
   }

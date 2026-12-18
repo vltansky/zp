@@ -152,6 +152,22 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
   const venue=wood&&!chain?cafeFor(front.source):undefined,colors=cloth(seed,venue?.awning)
+  // Sobornyi, 17 August 2016. Keep the photographed word groups on the
+  // fascia only. Side lettering size and offsets are estimates.
+  function cafeSign(){
+    if(!venue?.fascia)return false
+    const sides=venue.id==='teplo'
+    const size=Math.min(.83*h,(w-.32)/(.56*(name.length+(sides?5:0))))
+    const ink=venue.ink??0xfff2d9
+    function word(label:string,at:number,height:number){
+      const bottom=y+lintel+(h-height)/2
+      if(near)f.text(label,at+.012,bottom-.016,height,d+.006,0x32251e)
+      f.text(label,at,bottom,height,d+.02,ink,true)
+    }
+    word(name,x,size)
+    if(sides)for(const side of [-1,1])word('cafe',x+side*(name.length+2.8)*.28*size,size*.52)
+    return true
+  }
   // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
   const awning=wood&&!chain&&d<.7
   if(!near){
@@ -163,8 +179,10 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
-    const size=Math.min(h*.92,(w-.31)/(name.length*.56))
-    f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,venue?.ink??(wood?0xffde99:0xfff6e5),true)
+    if(!cafeSign()){
+      const size=Math.min(h*.92,(w-.31)/(name.length*.56))
+      f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
+    }
     if(awning)cafeAwning(f,name,left,right,y,colors,false)
     return
   }
@@ -232,8 +250,10 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const cross=kind==='pharmacy'
   const font=Math.min(h*.92,(w-(cross?.85:.31))/(name.length*.56))
   const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5
-  f.text(name,textX+.009,textY-.013,font,d+.006,0x1d1b18)
-  f.text(name,textX,textY,font,d+.016,venue?.ink??(wood?0xffde99:0xfff6e5),true)
+  if(!cafeSign()){
+    f.text(name,textX+.009,textY-.013,font,d+.006,0x1d1b18)
+    f.text(name,textX,textY,font,d+.016,wood?0xffde99:0xfff6e5,true)
+  }
   if(cross){
     const cx=left+.32,cy=y+lintel+h/2
     f.panel(cx,cy-.063,.37,.126,d+.021,0xf1ffed)

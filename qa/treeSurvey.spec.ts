@@ -45,3 +45,17 @@ test('OSM rows retain evidence and omit a mapped but treeless central divider',(
     accepted.push([x,z])
   }
 })
+
+test('mapped genera and crown axes stay stable when only the close detail falls away',async()=>{
+  const {crownPlanes}=await import('../src/treeSurvey.ts')
+  const recorded=new Map([['Picea',4],['Quercus',0],['Catalpa',2]])
+  for(const [, ,form,id] of survey.nodes)if(recorded.has(form))assert.equal(treeForm(form,id+1),recorded.get(form))
+  for(const species of [0,1,2,3,4]){
+    const near=crownPlanes(species,true),mid=crownPlanes(species,false)
+    assert.equal(near.length,3)
+    assert.equal(mid.length,2)
+    assert.deepEqual(near.slice(0,2),mid)
+    assert.equal(mid[0],0)
+    assert.equal(mid[1],Math.PI/2)
+  }
+})

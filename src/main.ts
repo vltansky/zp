@@ -6,6 +6,7 @@ import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
 import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
+import {tyreSurface} from './vehiclePose.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
 import {menu,menuReady} from './menu.ts'
@@ -88,7 +89,8 @@ async function start(){
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
-  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses)
+  const road=tyreSurface(district)
+  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
@@ -202,7 +204,7 @@ async function start(){
     // streams around its own free camera.
     const photo=ui.photo
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
-    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality)
+    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     district.load(1.2)
     if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
@@ -230,7 +232,7 @@ async function start(){
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
-    garageFleet.frame(p,!obscured,ui.paused?0:dt,tilt)
+    garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
       pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)

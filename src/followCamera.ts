@@ -6,11 +6,13 @@ import type {Player} from './motion.ts'
 export function followCamera(camera:T.PerspectiveCamera){
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
+  let reach=1,lastRear=false
   return (p:Player,framed:boolean,dt=1/60)=>{
     const pace=p.drive?Math.min(1,Math.abs(p.speed)/32):0
     // Smooth the chassis heading only. Mouse look, rear view, and
     // teleports stay immediate and the wall test runs on the final ray.
-    if(!following||!p.drive||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6)heading=p.yaw
+    const reset=!following||!p.drive||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
+    if(reset)heading=p.yaw
     else{
       const drift=p.speed>3?Math.atan2(p.side,p.speed)*.46:0
       const angle=p.yaw+drift-heading
@@ -45,6 +47,12 @@ export function followCamera(camera:T.PerspectiveCamera){
       clear=step/steps
     }
 
+    // Retract immediately for safety. Ease only the return after an obstruction,
+    // capped at 18 m/s. A fraction keeps speed-based distance and mouse aim live.
+    if(!reset&&lastRear===p.rear&&clear>reach){
+      clear=Math.min(reach+18*dt/length,T.MathUtils.damp(reach,clear,12,dt))
+    }
+    reach=clear;lastRear=p.rear
     camera.position.copy(anchor).addScaledVector(offset,clear)
     const lookAhead=p.drive?2.65+pace*2.4:1.28
     target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*(p.drive?2.2:1.45)-(p.drive?0:.23),anchor.z+forwardZ*lookAhead)

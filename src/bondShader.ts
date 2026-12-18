@@ -62,6 +62,17 @@ const functions=`
       colour*=mix(1.,.961+.091*fract(p.y),fade);
     }else{
       colour*=1.+(ceramic?.16:.087)*variation;
+      // Faded cement repairs follow the slab joint. Use both adjoining
+      // panels' shared edge as the seed so the patch crosses the crack.
+      vec2 joint=vec2(floor(p.x+.5),cell.y);
+      if(joint.x>0.&&joint.x<vBond.w){
+        float paint=blockSeed(joint+vec2(vBond.w,17.));
+        float strip=1.-smoothstep(.008,.026,abs(signedEdge.x));
+        float ends=smoothstep(.0,.1,min(fract(p.y),1.-fract(p.y)));
+        float repair=strip*ends*smoothstep(.73,.87,paint)*(1.-smoothstep(.008,.04,pixel.x));
+        colour=mix(colour,vec3(.46,.425,.36),repair*.52);
+        rough=mix(rough,.94,repair);
+      }
       // A narrow, faded lip above each floor is discoloured by rain.
       colour*=1.-.072*fade*(1.-smoothstep(.0,.057,fract(p.y)));
     }

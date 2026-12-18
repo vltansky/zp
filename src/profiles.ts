@@ -1,3 +1,5 @@
+import {eduExcluded,eduProfiles} from './edu/index.ts'
+
 // The district archive (heritage.zp.ua, 514/37774) records this loggia type.
 // Only the repeated L footprints around the school qualify. Their finishes are estimates.
 export const quarterColors = new Map<number,number>([
@@ -43,8 +45,9 @@ profiles.set(118587605,[4,3.76,0xf4ecd4])
 profiles.set(164372316,[2,3.52,0xd6987c])
 profiles.set(118587485,[3,3.55,0xd9c9b4])
 profiles.set(118587612,[3,3.55,0xd6cab8])
-export const delegated = new Set([426011451,532082992,532082993,1087072858])
+export const delegated = new Set([426011451,532082992,532082993,1087072858,...eduExcluded])
 export const cornices = new Set([163559970,52501585,87150230,91461846,92417267,176074424,118587478,118587477])
 
 // One continuous 1956 frontage split into two address polygons.
 profiles.set(1383635459,profiles.get(112577435)!)
+for(const [id,profile] of eduProfiles)profiles.set(id,profile)
