@@ -61,10 +61,13 @@ export class Handling{
     const correction=this.speed>0&&!brake&&s*lateral>=0?lateral*this.slip*.45:0
     const lock=.57*car.steering/(1+.009*speed**2/grip)
     const target=clamp(s*lock+correction,-.62,.62)
-    // Exact critically damped spring keeps keyboard taps stable at 30–144 Hz.
-    const k=s?19:27,delta=this.steer-target,v=this.steerRate+k*delta,decay=Math.exp(-k*dt)
+    // Unwind faster through centre, then resume the normal turn-in spring.
+    // Bound inherited velocity so a small opposite thumb input cannot overshoot.
+    const k=!s?40:s*this.steer<0?30:19
+    const delta=this.steer-target,limit=k*Math.abs(delta)
+    const rate=clamp(this.steerRate,-limit,limit),v=rate+k*delta,decay=Math.exp(-k*dt)
     this.steer=target+(delta+v*dt)*decay
-    this.steerRate=(this.steerRate-k*v*dt)*decay
+    this.steerRate=(rate-k*v*dt)*decay
     const yawRate=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)*(1+.85*this.slip)
     const follow=1-Math.exp(-dt*9)
     this.dive+=(clamp((this.speed-prior)/dt*.0027,-.038,.024)-this.dive)*follow
