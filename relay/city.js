@@ -78,10 +78,14 @@ export class City {
       p.seq=event.seq
       p.pose=event
       this.broadcast({...event,name:p.name},socket)
+    }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
+      // Only the sender needs a repeated confirmation. Keep one receipt per live socket.
+      socket.send(JSON.stringify({...event,name:p.name}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       socket.send(JSON.stringify({type:'reject',id:event.id}))
     }else{
       p.id=event.id
+      p.lastText=event.text
       this.broadcast({...event,name:p.name})
     }
   }
