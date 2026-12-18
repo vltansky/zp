@@ -54,7 +54,7 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
 // One clear run outside the road ribbon for each public hard-surface polygon
 // touching a drivable street in the OSM coverage audit.
 const lots:[id:number,x:number,z:number,degrees:number][]=[
-  [87409263,-3181,-1071,90],[155940805,6266,4214,120],[156580015,5734,6140,-16],
+  [87409263,-3181,-1071,90],[155940805,6265,4214,120],[156580015,5734,6140,-16],
   [743421159,-876,-1834,90],[768657792,2625,1634,270],[1232751807,-291,-1229,180],
   [1301404577,5558,5141,30],[1301404599,-210,1614,300],[1367383864,-673,-846,210],
   [1367387253,4659,3976,120],[1367660596,7069,7223,0]
@@ -76,6 +76,17 @@ test('cars keep road grip across public asphalt and paving beyond the aisle',()=
     if(car.speed<4)slow.push(id)
   }
   assert.deepEqual(slow,[])
+})
+
+// The service bridge runs inside the parking polygon. Starting one metre east
+// of the grip run must still hit its outside rail, even on the paved surface.
+test('a car approaching bridge 763042123 from the parking lot hits the guard',()=>{
+  const car=new Player(world)
+  Object.assign(car,{x:6266,z:4214,y:world.ground(6266,4214),drive:true,speed:5,yaw:120*Math.PI/180})
+  assert.ok(car.free(car.x,car.z))
+  for(let i=0;i<48;i++)car.tick(1/60,0,0,false,false,false)
+  assert.ok(car.damage>0&&car.speed<1)
+  assert.ok(car.free(car.x,car.z))
 })
 
 test('parking grip follows the whole connected polygon across cells and excludes other lots',()=>{
