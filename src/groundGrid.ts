@@ -11,6 +11,7 @@ import {paintApproach} from './yardWalk.ts'
 import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
 import {mallCourt,cinemaCourt,libraryCourt,museumCourt} from './civicPlan.ts'
+import {yardSurfaces} from './gymnasiumPlan.ts'
 import {drivePaving,walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder,kerbGap} from './stopPlan.ts'
 import {studentHalls,walkEnd} from './entrances.ts'
@@ -28,7 +29,7 @@ import {paintLanes} from './laneMarkings.ts'
 import {imprint} from './groundShade.ts'
 import {square,island} from './islandCourt.ts'
 import {pairedStairs} from './residential.ts'
-import {promenade} from './boulevard.ts'
+import {farAlley,promenade} from './boulevard.ts'
 import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
@@ -40,6 +41,8 @@ import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
 const scale=terrainStep
+const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p[1])),
+  Math.max(...farAlley.map(p=>p[0])),Math.max(...farAlley.map(p=>p[1]))]
 // Link the uphill door to the mapped transverse path. Share the
 // rectangle with the vegetation test so the landing stays clear.
 const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,
@@ -50,10 +53,10 @@ export function paved(px:number,pz:number){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true
   }
-  return px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
+  return yardSurfaces.some(p=>inside(px,pz,p))||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
     onMemorialCourt(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
-    px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
+    px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
   })
@@ -109,6 +112,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(x<=1660&&x+size>=1533&&z<=843&&z+size>=732){
     g.beginPath();pointPath(g,mallCourt,true)
     g.fillStyle='#0015de';g.fill()
+  }
+  // Gymnasium №50: asphalt yard, forecourt and gate walk (Esri imagery).
+  if(x<=-650&&x+size>=-790&&z<=-610&&z+size>=-760){
+    g.beginPath()
+    for(const p of yardSurfaces)pointPath(g,p,true)
+    g.fillStyle='#00d01b';g.fill('nonzero')
   }
   // The pedestrian polygon stops short of both stairways. Bridge that
   // measured gap and preserve the planted crescent between the two ramps.
@@ -318,6 +327,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.clip('evenodd')
     g.beginPath();pointPath(g,promenade,true);g.fillStyle='#0000ed';g.fill()
     g.restore()
+  }
+  // The far alley crosses two side streets. The vehicle pass below repaints them.
+  if(alleyBox[0]<x+size&&alleyBox[2]>x&&alleyBox[1]<z+size&&alleyBox[3]>z){
+    g.beginPath();pointPath(g,farAlley,true);g.fillStyle='#0000ed';g.fill()
   }
   for(const r of cell.roads) {
     if(r.bridge||!isDrive(r))continue

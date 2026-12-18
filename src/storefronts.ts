@@ -13,6 +13,15 @@ export function shopDoor(shop:Frontage):number {
 
 type FaceShops=Map<Point, Frontage[]>
 export const shopfronts = new WeakMap<Building, FaceShops>()
+// Era frontages without a known tenant: paved like a shop, never signed.
+const vacantFronts = new WeakMap<Building, FaceShops>()
+export function pavedFronts(b:Building){
+  const named=shopfronts.get(b),vacant=vacantFronts.get(b)
+  if(!vacant)return named
+  const all=new Map(named)
+  for(const [a,list] of vacant)all.set(a,[...all.get(a)??[],...list])
+  return all
+}
 const customShops=new Set([5674899,163559970])
 const excludedUses = new Set(['school','university','college','temple','church','hospital','train_station','garage','garages','shed','hut','roof','kiosk'])
 
@@ -71,7 +80,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   const exempt=new Set(customShops)
   for(const place of city.places)if(place.way!==undefined)exempt.add(place.way)
   const candidates:Candidate[]=[]
-  for(const b of city.buildings)shopfronts.delete(b)
+  for(const b of city.buildings){shopfronts.delete(b);vacantFronts.delete(b)}
   const add=(c:Candidate)=>{
     const {building:b,a,length,offset,name,source}=c
     const fronts=shopfronts.get(b)??new Map<Point, Frontage[]>()
@@ -102,5 +111,17 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
     }
     const found=bestWall(b,roadDistance)
     if(found)add(found)
+  }
+  for(const item of city.items){
+    if(item.type!=='frontage')continue
+    const found=match({...item,name:''},nearby(item.p),exempt)
+    if(!found)continue
+    const {building:b,a,length,offset}=found,width=Math.min(length-.47,5.5)
+    const center=Math.max(width/2+.19,Math.min(length-width/2-.19,offset))
+    const taken=(list?:Frontage[])=>list?.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18)
+    if(taken(shopfronts.get(b)?.get(a))||taken(vacantFronts.get(b)?.get(a)))continue
+    const fronts=vacantFronts.get(b)??new Map<Point, Frontage[]>()
+    fronts.set(a,[...fronts.get(a)??[],{center,width,name:'',source:item}])
+    vacantFronts.set(b,fronts)
   }
 }

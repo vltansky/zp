@@ -1,0 +1,36 @@
+import type {MapDetail} from './mapDetail.ts'
+
+// Street kiosk types seen around the centre in 2015-2016. The registry gives
+// only a point, an area and a kind, so the trade is inferred from the area,
+// the setting and a stable hash of the record. See docs/kiosks.md.
+export type KioskType='press'|'tobacco'|'grocery'|'pavilion'|'shawarma'|'flowers'|'coffee'|'legacy'
+export type KioskSetting={stop:boolean,row:number}
+
+export function kioskHash(id:string){
+  let h=2166136261
+  for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619)
+  return (h>>>0)/4294967296
+}
+
+function pick(h:number,weights:[KioskType,number][]){
+  const total=weights.reduce((s,[,w])=>s+w,0)
+  let t=h*total
+  for(const [type,w] of weights)if((t-=w)<0)return type
+  return weights.at(-1)![0]
+}
+
+export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  const area=r.area??8,h=kioskHash(r.id)
+  // Park and beach counters sold coffee, ice cream and bottled drinks.
+  if(r.id.startsWith('terrace/'))return h<.55?'coffee':'tobacco'
+  // Rows of three or more booths are market or station rows of shops.
+  if(row>=2)return area>=16?pick(h,[['pavilion',6],['grocery',2],['shawarma',1]]):
+    area<6.5?pick(h,[['tobacco',3],['flowers',1]]):pick(h,[['grocery',4],['tobacco',3],['flowers',1],['shawarma',1]])
+  // Lottery and top-up sales were stickers on press and tobacco booths, not a kiosk type.
+  if(area<6.5)return pick(h,stop?[['press',4],['coffee',3],['tobacco',2]]:[['coffee',3],['tobacco',3],['legacy',2]])
+  if(area<11)return pick(h,stop?[['press',4],['tobacco',5],['shawarma',1],['legacy',1]]:
+    [['tobacco',5],['press',2],['flowers',2],['grocery',2],['legacy',2]])
+  if(area<17)return pick(h,stop?[['tobacco',3],['grocery',3],['shawarma',2],['press',1],['flowers',1]]:
+    [['grocery',5],['tobacco',2],['shawarma',2],['flowers',2]])
+  return pick(h,stop?[['pavilion',4],['shawarma',2],['grocery',2]]:[['pavilion',6],['grocery',2],['shawarma',1]])
+}

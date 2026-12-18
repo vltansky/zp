@@ -19,7 +19,7 @@ const bronze=0x51473a,patina=0x42514b,granite=0x635250,black=0x302d30,marble=0xe
 const axis=new T.Vector3(0,0,1)
 const tilt=(a:number)=>new T.Quaternion().setFromAxisAngle(axis,a)
 
-function head(s:Site,x:number,y:number,z:number,k:number,c:number){
+export function head(s:Site,x:number,y:number,z:number,k:number,c:number){
   s.put(x,y-.31*k,z,.34*k,.42*k,.33*k,c,sleeve)
   s.put(x,y,z,.52*k,.66*k,.58*k,c,sphere)
   s.put(x,y-.12*k,z+.08*k,.41*k,.41*k,.44*k,c,sphere)

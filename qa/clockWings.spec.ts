@@ -14,7 +14,9 @@ test('the two shop wings stop at the clock portal, tower and courtyard',()=>{
   const edges=walls(clock).filter(({a,end})=>clockBanks(clock,a,end))
   assert.deepEqual(edges.map(e=>clock.p.indexOf(e.a)),[9,8,6,5,4])
   const stores=edges.flatMap(e=>shopfronts.get(clock)?.get(e.a)??[])
-  assert.equal(stores.length,10)
+  // Пинта and the chocolate workshop are dated 2016; GINZA and Булка are
+  // later tenants with unsigned frontages (src/cafeCatalogue.ts).
+  assert.equal(stores.length,9)
   for(const {a,end,length} of edges){
     const plan=clockBanks(clock,a,end)!
     assert.equal(clockBanks(clock,end,a),undefined)

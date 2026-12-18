@@ -1,5 +1,6 @@
 import type {Player} from './motion.ts'
 import {sunCascade} from './sunCascade.ts'
+import {ShadowCache} from './shadowCache.ts'
 import {streetTime,lampPower} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
@@ -29,6 +30,8 @@ export class Atmosphere {
   dir=new T.Vector3()
   light=1
   private shadowRevision=-1
+  private actorsShown=false
+  private shadowCache=new ShadowCache()
   private readonly maxShadowMapSize:number
   headlights=new T.SpotLight(0xffefdb,0,64,.57,.84,1.38)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
@@ -60,6 +63,7 @@ export class Atmosphere {
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose()
       sun.shadow.map=null
+      this.shadowCache.dispose()
       sun.shadow.mapSize.set(shadowSize,shadowSize)
       Object.assign(sun.shadow.camera,{left:-shadowExtent,right:shadowExtent,bottom:-shadowExtent,top:shadowExtent,near:5,far:235})
       sun.shadow.camera.updateProjectionMatrix()
@@ -81,6 +85,7 @@ export class Atmosphere {
     sun.intensity=(cloud?.63:2.98)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
+    this.shadowCache.dirty=true
     this.cascade.set(sun,shadowSize===4096)
     // Diffuse sky and paving bounce in shaded courtyards. Keep the night
     // floor and wet-weather contrast independent of the clear-day exposure.
@@ -95,6 +100,10 @@ export class Atmosphere {
     const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xd1dce7),day)
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
+  }
+  // Moving actors are redrawn over cached static shadows every frame.
+  cacheShadows(renderer:T.WebGLRenderer,actors:T.Object3D[]){
+    this.shadowCache.install(renderer,this.sun,actors)
   }
   // Recompute from the base every frame. Both the bridge and the river can
   // request a clear view, so take the clearer one without compounding them.
@@ -129,10 +138,14 @@ export class Atmosphere {
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
     const x=Math.round(p.x/6)*6,y=Math.round(p.y/3)*3,z=Math.round(p.z/6)*6
     // Visible actors can animate while stationary. Keep one dirty frame
-    // after switching to first person to erase their last shadow.
-    if(actorVisible||streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z)
+    // after switching to first person to erase their last shadow. Only
+    // streaming and the grid snap invalidate the cached static casters.
+    const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
+    if(moved)this.shadowCache.dirty=true
+    if(actorVisible||this.actorsShown||moved)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
-    this.shadowRevision=actorVisible?-1:streamRevision
+    this.actorsShown=actorVisible
+    this.shadowRevision=streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
     this.cascade.frame(p,this.dir,streamRevision,settled)

@@ -8,6 +8,7 @@ import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
+import {Thumb,sprint,steer,touchMode} from './joystick.ts'
 import {clamp,distance} from './geography.ts'
 import type {Player} from './motion.ts'
 import type {Atmosphere} from './light.ts'
@@ -42,7 +43,8 @@ const icons=new Map([
  ['minus','M5 12h14'],['plus','M5 12h14M12 5v14'],
  ['car','M3 17v-5l2-2 2-5h10l2 5 2 2v5H3ZM5 10h14M6 13.5h2m8 0h2M5 17v2M19 17v2'],
  ['walk','M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 15 4ZM6 13l1.5-4 5-1.5L16 12h3M13 8l-2 6 4 3 1.3 5M11 14l-2 5-4 2'],
- ['up','M12 20V4m-7 7 7-7 7 7'],['left','M20 12H4m7-7-7 7 7 7'],['right','M4 12h16m-7-7 7 7-7 7'],['down','M12 4v16m-7-7 7 7 7-7']
+ ['up','M12 20V4m-7 7 7-7 7 7'],['jump','M12 16V4m-6 6 6-6 6 6M5 20h14'],
+ ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3']
 ])
 const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
@@ -56,6 +58,9 @@ export class Controls{
   paused=false
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
+  touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
+  thumb=new Thumb()
+  look?:{id:number;at:Point}
   lookDelay=0
   last=0;clearToast=0
   ambience?:ReturnType<typeof citySound>
@@ -64,14 +69,16 @@ export class Controls{
   motor?:OscillatorNode
   constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[]){
     this.player=player;this.sky=sky
+    document.body.classList.toggle('touchUi',this.touch)
     el('ui').innerHTML=`
+    <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <nav id="tools"><button id="weatherClock" title="Час і погода"></button>${button('map','map','Мапа (M)')}${button('settingsBtn','settings','Налаштування та керування (C)')}${button('full','full','На весь екран (F)')}</nav>
     <div id="action"><span id="speed" hidden></span><button id="mode"></button></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
     <div id="hint"><kbd>W A S D</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Авто <kbd>M</kbd> Мапа <kbd>H</kbd> Сховати</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
-    <div id="touch" class="touch">${['left','up','down','right'].map((i,n)=>button(['KeyA','KeyW','KeyS','KeyD'][n],i,['Ліворуч','Уперед','Назад','Праворуч'][n])).join('')}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('Space','jump','Стрибок')}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -93,7 +100,7 @@ export class Controls{
     const open=(dlg:HTMLDialogElement)=>{
       if(dlg.open){dlg.close();return}
       if(document.pointerLockElement)document.exitPointerLock()
-      this.keys.clear();this.dragging=false;this.paused=true
+      this.release();this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
       if(dlg===places){
@@ -104,7 +111,7 @@ export class Controls{
     }
     this.paused=menu.open
     const capture=()=>{
-      if(matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
+      if(!this.touch&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
         canvas.requestPointerLock?.()?.catch(()=>this.toast('Огляд мишею обмежено вікном'))
     }
     connectMenu(()=>{this.paused=false;this.last=0;capture()},()=>open(places),()=>open(settings))
@@ -269,23 +276,42 @@ export class Controls{
       this.keys.add(e.code)
     })
     window.addEventListener('keyup',e=>this.keys.delete(e.code))
-    window.addEventListener('blur',()=>{this.keys.clear();this.dragging=false})
-    let touch:Point|undefined
+    // Lifting a finger outside the page, a system gesture or a hidden tab
+    // must not leave the player walking or the camera held.
+    window.addEventListener('blur',()=>this.release())
+    window.addEventListener('touchcancel',()=>this.release())
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.release()})
     canvas.onpointerdown=e=>{
       if(e.pointerType==='mouse'){capture();return}
-      this.dragging=true;touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)
+      if(this.look||this.paused)return
+      this.dragging=true;this.look={id:e.pointerId,at:[e.clientX,e.clientY]};canvas.setPointerCapture(e.pointerId)
     }
     canvas.onmousemove=e=>{
       if(this.paused||e.altKey||('sourceCapabilities' in e&&(e.sourceCapabilities as {firesTouchEvents?:boolean}|null)?.firesTouchEvents))return
       this.turn(e.movementX*.0034,-e.movementY*.0034)
     }
     canvas.onpointermove=e=>{
-      if(!touch||this.paused||e.pointerType==='mouse')return
-      this.turn((e.clientX-touch[0])*.006,(touch[1]-e.clientY)*.006)
-      touch=[e.clientX,e.clientY]
+      const look=this.look
+      if(look?.id!==e.pointerId||this.paused||e.pointerType==='mouse')return
+      this.turn((e.clientX-look.at[0])*.006,(look.at[1]-e.clientY)*.006)
+      look.at=[e.clientX,e.clientY]
     }
-    canvas.onlostpointercapture=()=>{this.dragging=false;touch=undefined}
-    for(const b of el('touch').querySelectorAll('button')){
+    canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+      if(this.look?.id===e.pointerId){this.dragging=false;this.look=undefined}
+    }
+    // The stick appears under the left thumb and returns to its rest place.
+    const zone=el('stick'),base=el('base')
+    zone.onpointerdown=e=>{
+      const r=base.offsetWidth/2,box=zone.getBoundingClientRect()
+      const x=clamp(e.clientX,box.left+r+4,box.right-r),y=clamp(e.clientY,box.top+r,box.bottom-r-4)
+      if(this.paused||!this.thumb.down(e.pointerId,x,y))return
+      zone.setPointerCapture(e.pointerId)
+      base.style.left=x-box.left-r+'px';base.style.bottom=box.bottom-y-r+'px'
+      this.thumb.move(e.pointerId,e.clientX,e.clientY,r);this.stick()
+    }
+    zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2))this.stick()}
+    zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
+    for(const b of el('pad').querySelectorAll('button')){
       b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.keys.add(b.id)}
       b.onlostpointercapture=()=>this.keys.delete(b.id)
     }
@@ -294,6 +320,19 @@ export class Controls{
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
     el('speed').hidden=!this.player.drive;this.last=0
+    const drive=this.player.drive,jump=el('Space'),label=drive?'Ручник':'Стрибок'
+    jump.innerHTML=icon(drive?'brake':'jump');jump.title=label;jump.setAttribute('aria-label',label)
+    el('KeyQ').hidden=!drive
+  }
+  stick(){
+    const base=el('base'),[x,y]=this.thumb.offset,held=this.thumb.id!==undefined
+    el('knob').style.transform=x||y?'translate('+x+'px,'+y+'px)':''
+    base.classList.toggle('held',held);base.classList.toggle('run',this.thumb.value.power>=sprint)
+    if(!held)base.style.left=base.style.bottom=''
+  }
+  release(){
+    this.keys.clear();this.dragging=false;this.look=undefined
+    this.thumb.reset();this.stick()
   }
   turn(a:number,b:number){
     const p=this.player
@@ -310,14 +349,15 @@ export class Controls{
   frame(dt:number,now:number,cars:Motorist[]=[]){
     const p=this.player,atlas=this.atlas
     const has=(key:string)=>Number(this.keys.has(key))
+    if(this.paused&&this.thumb.id!==undefined)this.release()
+    const {f,s,fast}=steer({f:has('KeyW')-has('KeyS'),s:has('KeyD')-has('KeyA'),fast:!!(has('ShiftLeft')||has('ShiftRight'))},this.thumb.value)
     if(this.volume&&this.audio&&this.motor){
       this.volume.gain.setTargetAtTime(p.drive&&!this.paused&&!sound.muted?.048:0,this.audio.currentTime,.15)
       const speed=Math.abs(p.speed)
       const ratio=[0,12,7.4,5.1,3.8][p.gear]
-      this.motor.frequency.setTargetAtTime(32+speed*ratio*(p.shiftTime?.86:1)+has('KeyW')*9,this.audio.currentTime,.08)
+      this.motor.frequency.setTargetAtTime(32+speed*ratio*(p.shiftTime?.86:1)+Math.max(0,f)*9,this.audio.currentTime,.08)
     }
     if(!this.paused){
-      const f=has('KeyW')-has('KeyS'),s=has('KeyD')-has('KeyA')
       this.turn((has('ArrowRight')-has('ArrowLeft'))*dt*1.88,(has('ArrowUp')-has('ArrowDown'))*dt*1.31)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
       if(p.drive&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
@@ -328,7 +368,7 @@ export class Controls{
       p.rear=p.drive&&!!has('KeyQ')
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,!!(has('ShiftLeft')||has('ShiftRight')),!!has('Space'),this.sky.weather==='Rain')
+      for(let i=0;i<n;i++)p.tick(dt/n,f,s,fast,!!has('Space'),this.sky.weather==='Rain')
     }
     if(now-this.last<110&&this.last)return
     this.last=now

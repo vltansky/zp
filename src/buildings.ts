@@ -23,9 +23,11 @@ import {clockWing} from './clockWing.ts'
 import {schools} from './schoolSites.ts'
 import {mcDrive} from './mcDrive.ts'
 import {prospectBuilding} from './prospect.ts'
+import {gymnasiumBuilding} from './gymnasium.ts'
 import {palace} from './palace.ts'
 import {palaceId} from './palacePlan.ts'
 import {buildingStyle,windowCount,plaster} from './buildingStyle.ts'
+import {hipShape} from './massing.ts'
 import {metalurhivBays} from './metalurhivBays.ts'
 import {alleyEnds} from './alleyPlan.ts'
 import {alleyWall} from './alleyWall.ts'
@@ -51,6 +53,10 @@ import {retailWall,hasRetailWall} from './sobornyiPlan.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
 import {arcade} from './sobornyi186.ts'
+import {cornerPortico,ensembleFront,exedra} from './sobornyi151.ts'
+import {shevchenka24Tower} from './shevchenka24.ts'
+import {hipRoof} from './hipRoof.ts'
+import {avenue151Id,boulevardRoofs,boulevardTiles,endPortico,ensemble,inBay,inPortico,shevchenka24Id,squareBay} from './shevchenkoPlan.ts'
 import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import type {PorchLamp} from './porchLights.ts'
@@ -89,6 +95,7 @@ import {batches, Face, hash, type Batches} from './masonry.ts'
 
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
+const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
 function cap(b:Batches,ring:Point[],y:number,tint:number){
   const poly=ring.map(([x,z])=>new T.Vector2(x,z))
   const buf=b.plain, start=buf.positions.length/3
@@ -133,10 +140,9 @@ function roofline(b:Batches,building:Building,ring:Point[],top:number,c:number) 
     }
     return
   }
-  if(ring.length!==4||building.roof==='flat')return
-  const pts=ring.map(([x,z],i)=>Math.hypot(x-ring[(i+1)%4][0],z-ring[(i+1)%4][1]))
-  const i=pts.indexOf(Math.max(...pts)),w=pts[i],d=pts[(i+1)%4]
-  if(d>29||d<3||Math.abs(d-pts[(i+3)%4])>.57||Math.abs(w-pts[(i+2)%4])>.57)return
+  const shape=building.roof==='flat'?undefined:hipShape(ring)
+  if(!shape)return
+  const {i,w,d}=shape
   const hip=building.roof==='gabled'?0:building.roof==='pyramidal'?w*.5:d*.43
   ridgedRoof(new Face(ring[i],ring[(i+1)%4],b),top+.02,d,top+Math.min(2.48,d*.167),hip,c)
 }
@@ -205,7 +211,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
-    const {publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}=buildingStyle(building)
+    const {publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     const academy=studentHalls.has(id)
     const home=id===HOME
     let openings=building.entrances?.length?building.entrances:plans?.get(building)?.map(d=>d.p)
@@ -240,9 +246,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const wings=eligible?fitWings(ring,elevation,retained??[],shopfronts.get(building)):undefined
     if(wings)openings=retained
     const shells:WingSection[]=wings??stepped??[{ring,level:y}]
-    for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),roof)
+    // Flat bitumen behind a parapet instead of a hipped residential roof.
+    const flat=parapet&&!home&&!boulevardRoofs.has(id)
+    for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat?pick(bitumen,id+61):roof)
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
-    if(home||building.roof||!small&&levels<5)roofline(b,building,ring,top,roof)
+    if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
+    const hipped=boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
+    if(!hipped&&!flat&&(home||building.roof||!small&&levels<5))roofline(b,building,ring,top,roof)
+    if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)
     if(id===alefFront.id){
       const edge=alefFront.edge
       schoolRailing(new Face(p[edge+1],p[edge],b),elevation,lod)
@@ -304,6 +315,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(id===199547954&&p.indexOf(end)===7)ridgedRoof(f,top+.015,11.65,top+1.55,5.2,0x823f34)
         continue
       }
+      if(flat&&lod<2&&w>1.4)f.box(w/2,top-.02,w,.64,.04,.3,0xb4aea4)
       const faces=lod===0||home
       const college=id===5674898||id===5674899
       const h=academy?1.27:home?.86:college?1.29:id===114432041?.46:id===52500958?.54:.65
@@ -316,6 +328,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const rear=id===91461846&&p.indexOf(a)>=3||id===92417267&&end===p[14]
       const faceStart=mat.positions.length/3
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
+      // Ochre ashlar of the Vegman ensemble, not the panel joints of a later block.
+      const ashlar=ensemble.has(id)
+      const corner151=ashlar&&endPortico(id,p,a,end),bayFace=ashlar&&squareBay(id,p,a,end)
       const cuts=grouped?rowCuts(f,grouped,elevation):undefined
       const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
       const clock=tower&&clockBanks(building,a,end)
@@ -333,7 +348,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(const [x,span] of gate.spans){
           const first=skin.positions.length/3
           f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
-          if((blocks||steel||clockFace)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
+          if((blocks||steel||clockFace||ashlar)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
           f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:pick(shades,id+69),mat,3,.33)
           if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
         }
@@ -344,6 +359,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
         }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
         else passage(f,tunnel,gate,top,lod,elevation)
+        if(id===avenue151Id&&gate.front)exedra(f,gate,y,rise,top,lod)
       }else if(blocks){
         const first=b.paint.positions.length/3
         f.panel(w/2,y+.37,w,top-y-.37,0,0xd3b493,b.paint,3.57,.95)
@@ -352,6 +368,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const start=rear?bottom:y+h
         f.panel(w/2,start,w,top-start,0,tint,mat,home?5.8:brick?2.56:3.64,tiled?.89:.67)
       }
+      if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
+      if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
       if(academy){
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
@@ -467,7 +485,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const stairs=estimated===2?pairedStairs(building,a,end):undefined
       // Register only the original panel after all hand-authored and
       // civic overrides have had a chance to claim this face.
-      if(!gate&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
+      if(!gate&&!ashlar&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
         (mat.bond??=new Bond()).panels(faceStart,col,levels,rise,h,tiled)
       }
       if(housing&&w>6&&!cuts?.length){
@@ -499,6 +517,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         f.box(w/2,y+rise+.19,w,.09,.145,.17,id===alefFront.id?0xac977f:0xece4d8)
         if(id===475839945)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
       }
+      if(corner151)cornerPortico(f,y,rise,top,lod)
+      // 186-А repeats the columned loggia and niche on the square, without a passage.
+      if(bayFace)exedra(f,{x:w/2,half:0,ceiling:y+2*rise+.2,front:true,grand:false,spans:[[w/2,w]]},y,rise,top,lod)
       const entrances=(openings??[]).flatMap(([x,z])=>{
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
@@ -536,7 +557,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=!publicHall&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&i%4===1&&!door
+        const hasBalcony=!publicHall&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
@@ -561,11 +582,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             const tall=gate.grand&&gate.front
             const offset=Math.min(Math.abs(x-gate.x),Math.abs(entryX-gate.x))
             if(tunnel?.style==='cafe'&&gate.front&&floor<gate.ceiling&&offset<4.31)continue
+            if(id===avenue151Id&&gate.front&&inBay(offset,j))continue
             if(tunnel?.style==='university'&&gate.front&&offset<4.2)continue
             if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue
             if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
           }
           if(j===0&&shops?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
+          if(corner151&&inPortico(x-w/2,j)||bayFace&&inBay(Math.abs(x-w/2),j))continue
           if(stair&&j>0&&lod<2){
             if(tiled){
               pairedLights(f,entryX,floor,rise,grade,idx,faces)

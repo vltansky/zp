@@ -5,6 +5,7 @@ import {festivalBasin,unionGarden} from './civicGardens.ts'
 import {lifeSquare} from './lifePlan.ts'
 import {lifeFountain} from './lifeFountain.ts'
 import {drawMonuments} from './monuments.ts'
+import {drawGenericMonuments} from './genericMonuments.ts'
 import {rows} from './passageRows.ts'
 import {timberGate} from './sichGates.ts'
 import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
@@ -13,6 +14,7 @@ import {fountainSpray} from './fountainSpray.ts'
 import {bloom} from './flowerbeds.ts'
 import {promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
+import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -27,6 +29,8 @@ import pavement from '../assets/pavement_diffuse.png'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
+// Twenty-centimetre petunia clumps hang four metres up; 80 facets keep the silhouette.
+const blossom=new T.SphereGeometry(.5,10,5)
 const beam=new T.CylinderGeometry(.5,.5,1,7)
 const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
@@ -38,12 +42,15 @@ const foam=new T.MeshStandardMaterial({roughness:.33,emissive:0x737c81})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
+const siteCell=128,siteSplit=8000
 const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
 
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
+  // Thin railings and small props skip the shadow pass.
+  shadows=true
   local=new T.Matrix4()
   at(x:number,y:number,z:number,yaw=0){this.local=frame(x,y,z,yaw)}
   put(x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number,
@@ -62,12 +69,42 @@ export class Site {
   }
   finish(out:T.Group){
     for(const [m,bin] of this.bins)for(const [g,stamps] of bin){
-      const mesh=new T.InstancedMesh(g,m,stamps.length)
-      stamps.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-      mesh.castShadow=m!==water
-      mesh.receiveShadow=true
-      mesh.computeBoundingSphere()
-      out.add(mesh)
+      // A heavy bin spread along a boulevard or palisade has one bounding
+      // sphere for the whole run and is never culled, not even by the sun.
+      // Split it by ground cell so only nearby parts are drawn.
+      // Compact squares stay one draw per bin.
+      const tris=(g.index?g.index.count:g.attributes.position.count)/3
+      const xs=stamps.map(s=>s[0].elements[12]),zs=stamps.map(s=>s[0].elements[14])
+      const spread=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))
+      const split=tris*stamps.length>siteSplit&&spread>2*siteCell
+      const parts=new Map<string,Stamp[]>()
+      for(const stamp of stamps){
+        const e=stamp[0].elements
+        const k=split?Math.floor(e[12]/siteCell)+','+Math.floor(e[14]/siteCell):''
+        const part=parts.get(k)
+        if(part)part.push(stamp)
+        else parts.set(k,[stamp])
+      }
+      for(const part of parts.values()){
+        const mesh=new T.InstancedMesh(g,m,part.length)
+        part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+        mesh.castShadow=this.shadows&&m!==water
+        mesh.receiveShadow=true
+        mesh.computeBoundingSphere()
+        // Drop small parts once they shrink below about two pixels. The
+        // largest instance sets the range; Three's LOD switches by distance.
+        if(!g.boundingSphere)g.computeBoundingSphere()
+        const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
+        const {center,radius}=mesh.boundingSphere!
+        const reach=Math.max(90,size*700)+radius
+        if(reach>1200){out.add(mesh);continue}
+        const lod=new T.LOD()
+        lod.position.copy(center)
+        mesh.position.copy(center).negate()
+        lod.addLevel(mesh,0)
+        lod.addLevel(new T.Object3D(),reach)
+        out.add(lod)
+      }
     }
   }
 }
@@ -203,7 +240,7 @@ function clock(w:World,s:Site){
       s.bar(0,4.06,0,dir*.8,4.24,0,.045,0x51322b)
       s.put(dir*.8,4.43,0,.36,.36,.36,ivory,ball)
       for(let k=0;k<22;k++)s.put(dir*.41+rnd()*.55-.29,3.27+rnd()*.36,rnd()*.44-.22,.19,.21,.17,
-        rnd()<.45?0xcd205b:0x456335,ball)
+        rnd()<.45?0xcd205b:0x456335,blossom)
     }
   }
 }
@@ -320,6 +357,7 @@ export function landmarks(w:World):T.Group {
   drawMonuments(w,()=>new Site(),group)
   miTwo(w,new Site(),group)
   labourGarden(w,new Site(),group,plant)
+  drawGenericMonuments(w,()=>new Site(),group)
   fountains(w,group)
   const garden=new Site()
   unionGarden(garden,w,plant)
@@ -327,6 +365,10 @@ export function landmarks(w:World):T.Group {
   const grounds=new Site()
   football(grounds)
   grounds.finish(group)
+  const school=new Site()
+  school.shadows=false
+  gymnasiumFence(w,school)
+  school.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height))
   for(const draw of [april,balka,sich,rainbow,lakeside]){
     const s=new Site()

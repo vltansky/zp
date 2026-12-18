@@ -129,6 +129,11 @@ export class District{
     })
     const ground=terrain(this.world,cell,lod,data)
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
+    // A page never moves after assembly. Bake its world matrices once so
+    // every render skips the subtree instead of recomposing ~1000 objects.
+    group.updateMatrixWorld(true)
+    group.traverse(o=>{o.matrixAutoUpdate=false})
+    group.matrixWorldAutoUpdate=false
     const leave=architecture===2?this.skyline?.join(i,j,buildings):undefined
     return {leave,group,ground,lod,architecture,blocks,lamps,porches}
   }

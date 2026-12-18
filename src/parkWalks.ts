@@ -6,12 +6,12 @@ import {gardenSeats} from './gardenSeats.ts'
 import {nearStem} from './stemClearance.ts'
 import {inCrossing} from './crossings.ts'
 import {key,distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
-import {clockAngle,promenade,promenadeBeds} from './boulevard.ts'
+import {clockAngle,farAlley,promenade,promenadeBeds} from './boulevard.ts'
 import {sidewalkBands} from './pavement.ts'
 import {offset} from './benchPlan.ts'
 import {slope} from './parkPlan.ts'
 
-const apron={type:'pedestrian',p:promenade}
+const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
 const c=Math.cos(clockAngle),s=Math.sin(clockAngle)
 const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
 
@@ -113,7 +113,7 @@ export function parkWalks(w:World,cell:Cell){
         // opposite banks can each place a copy of the same station.
         if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)break
         if(insideGardenBed(x,z))continue
-        if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
+        if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||inArea(x,z,alley)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
         if(boulevard&&promenadeBeds.some(p=>distance([x,z],p)<3.3))continue
         if(Math.hypot(x-577.91,z-1846.13)<5.5||Math.hypot(x-19.28,z-454.73)<5.5)continue
         if(result.some(o=>Math.hypot(o.x-x,o.z-z)<4)||cell.items.some(o=>distance([x,z],o.p)<4))continue

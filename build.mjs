@@ -2,6 +2,8 @@ import {build} from 'esbuild'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {cityPayload} from './cityPayload.mjs'
 const read=path=>readFile(path,'utf8')
+// ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
+const profile=process.env.ZP_PROFILE==='1'
 // Match Vite's inline worker for file://, where a separate script cannot load.
 const inlineWorker={name:'inline-worker',setup(builder){
   builder.onResolve({filter:/\?worker&inline$/},()=>({path:'src/groundWorker.ts',namespace:'worker'}))
@@ -13,12 +15,12 @@ const inlineWorker={name:'inline-worker',setup(builder){
     }`}
   })
 }}
-const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:true,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
+const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
 const data=cityPayload()
 const poster=await readFile('assets/april-menu.webp','base64')
 const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)
 const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','node_modules/three/LICENSE','assets/garage-CREDITS.txt','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt'].map(read))
 const html=(await read('index.html')).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/main.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})
-await writeFile('dist/Zaporizhzhia.html',html+'\n<!-- '+license.join('\n')+' -->')
+await writeFile(profile?'dist/Zaporizhzhia-profile.html':'dist/Zaporizhzhia.html',html+'\n<!-- '+license.join('\n')+' -->')
 console.log('Standalone game built · '+(html.length/1e6).toFixed(1)+' MB')

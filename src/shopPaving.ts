@@ -3,14 +3,14 @@ import {distance,inArea,isDrive,isRail,key,nearest,size,type Cell,type World} fr
 import {pavement} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {closeRoads} from './paths.ts'
-import {shopDoor,shopfronts,walls} from './storefronts.ts'
+import {pavedFronts,shopDoor,shopfronts,walls} from './storefronts.ts'
 import {pavedRuns} from './retail.ts'
 import {hasRetailWall} from './sobornyiPlan.ts'
 import type {Building,Point} from './types.ts'
 
 type Connector={from:Point;to:Point;kind:'path'|'margin'|'service';source:number}
 type Apron={x:number;z:number;angle:number;start:number;width:number;depth:number;finish?:string;link?:Connector}
-const plots=new WeakMap<NonNullable<ReturnType<typeof shopfronts.get>>,Apron[]>()
+const plots=new WeakMap<Building,Apron[]>()
 const pages=new WeakMap<Cell,Apron[]>()
 const sensitive=new Set(['water','parking','pitch','grass','flowerbed','forest','wood','sand','playground'])
 const custom=new Set([47497952,312042971,92417267,680080215,60908531,112577435])
@@ -97,10 +97,11 @@ function connect(w:World,from:Point,angle:number,source:number,width:number):Apr
 }
 
 export function shopPaving(w:World,b:Building):Apron[]{
-  const fronts=shopfronts.get(b)
-  if(!fronts)return []
-  const ready=plots.get(fronts)
+  const ready=plots.get(b)
   if(ready)return ready
+  const fronts=pavedFronts(b)
+  if(!fronts)return []
+  const named=shopfronts.get(b)
   const result:Apron[]=[]
   const hand=custom.has(b.id)||hasRetailWall(b.id)
   for(const {a,end,length} of walls(b)){
@@ -110,7 +111,7 @@ export function shopPaving(w:World,b:Building):Apron[]{
     const add=(start:number,width:number,depth:number,finish?:string)=>result.push({x:a[0],z:a[1],angle,start,width,depth,finish})
     for(const [start,end] of pavedRuns(shops))add(start,end-start,lip)
     if(shops.length>1&&b.id===47497952&&a===b.p[0])add(0,length,5.6)
-    for(const shop of shops){
+    for(const shop of named?.get(a)??[]){
       const source='id' in shop.source?shop.source.id:shop.source.node??b.id
       const door=shopDoor(shop),width=shop.width+.45
       const p:Point=[a[0]+u*door,a[1]+v*door]
@@ -129,7 +130,7 @@ export function shopPaving(w:World,b:Building):Apron[]{
       if(lane)result.push(lane)
     }
   }
-  plots.set(fronts,result)
+  plots.set(b,result)
   return result
 }
 
@@ -141,7 +142,7 @@ export function shopPlots(w:World,c:Cell){
   const result:Apron[]=[],seen=new Set<Building>()
   for(let i=c.i-1;i<=c.i+1;i++)for(let j=c.j-1;j<=c.j+1;j++){
     for(const b of w.cells.get(key(i,j))?.walls??[]){
-      if(!shopfronts.has(b)||seen.has(b))continue
+      if(seen.has(b))continue
       seen.add(b)
       for(const p of shopPaving(w,b)){
         const u=Math.cos(p.angle),v=Math.sin(p.angle),t=p.start+p.width/2

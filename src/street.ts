@@ -18,7 +18,8 @@ import type {Seat} from './types.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
-import {parkWalks} from './parkWalks.ts'
+import {isParkWalk,parkWalks} from './parkWalks.ts'
+import {onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
@@ -57,6 +58,7 @@ import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} 
 import type {Point} from './types.ts'
 import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
+import {schoolTrees} from './gymnasiumPlan.ts'
 const groves=[
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
   [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
@@ -67,7 +69,7 @@ const groves=[
   [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
   [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
-const up=new T.Vector3(0,1,0)
+const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 const lampGlobe=new T.SphereGeometry(.5,9,6)
 const box=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10),plane=new T.PlaneGeometry()
 const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
@@ -140,6 +142,10 @@ export class Batch {
   block(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,a=0,geo:T.BufferGeometry=box){
     return this.stamp(geo,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,a),color)
   }
+  // A box turned to `yaw`, then leaned about its own depth axis.
+  lean(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,yaw:number,roll:number){
+    this.stamp(box,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,yaw).multiply(new T.Quaternion().setFromAxisAngle(depth,roll)),color)
+  }
   rod(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,width=d){
     const v=new T.Vector3(x2-x,y2-y,z2-z)
     this.stamp(box,metal,(x+x2)/2,(y+y2)/2,(z+z2)/2,width,v.length(),d,new T.Quaternion().setFromUnitVectors(up,v.normalize()),color)
@@ -185,7 +191,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
   const stems:Stem[]=[],avenue:Stem[]=[]
-  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number)=>{
+  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,columnar?:number)=>{
     if(roadway(x,z,.65))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
@@ -195,7 +201,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
     const spread=.79+style()*.21
     const crown=h-clearance
-    const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
+    const width=columnar??(diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98))
     if(c.woodland&&clearance&&species<3&&h>=7)avenue.push([x,z,h,width])
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
@@ -208,7 +214,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const solid=near&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
     if(solid){
-      batch.stamp(species===4?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+      // Columnar poplars keep one straight stem inside the narrow crown.
+      batch.stamp(species===4||columnar?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
         new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
       blocks.push([x,z,h*.014])
       rootSoil(batch,w.height,x,z,h*.03,a)
@@ -229,7 +236,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false)=>{
     if(restaurantCourt(x,z)||diameter&&onPaving(plan.walks,x,z))return
     if(onWalk(x,z)||courtyard&&vergeTrees.some(([u,v])=>Math.hypot(x-u,z-v)<3.6))return
-    if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
+    if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30)||schoolTrees.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
     // A row of low firs borders each fountain. Avoid broadleaf crowns
     // generated on the approaches or on the median between the towers.
     if(c.covers.some(r=>{
@@ -371,6 +378,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
+  // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
+  for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
   if(lod<2){
     // Facing benches and planted margins are visible in the view from
     // the clock. Only their approximate spacing is known.
@@ -391,6 +400,36 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         const h=7+seed%5
         if(shade)tree(x,z,h,Math.floor(variety()*3),2.5,h*(.62+.22*variety()))
         else tree(x,z,h,seed%2?1:4,2.5)
+      }else if(onMayakovsky(x,z)){
+        // Площа Маяковського in 2015: cream posts with black lanterns on
+        // three scrolled arms, not globes (Commons photos, 30.10.2015).
+        const y=w.ground(x,z),cream=0xe7e0cc,black=0x1f2021
+        batch.block(x,y+1.9,z,.13,3.8,.13,cream,0,pole)
+        batch.block(x,y+.45,z,.3,.9,.3,cream,0,pole)
+        batch.block(x,y+4.05,z,.44,.62,.44,black,a)
+        for(let k=0;k<3;k++){
+          const t=a+k*2*Math.PI/3,ox=Math.cos(t)*.62,oz=-Math.sin(t)*.62
+          batch.rod(x,y+3.55,z,x+ox,y+3.62,z+oz,.05,black)
+          batch.block(x+ox,y+3.62,z+oz,.3,.46,.3,black,t)
+          batch.block(x+ox,y+3.68,z+oz,.22,.3,.22,0xffe7bc,t,lampGlobe)
+          lens(batch,x+ox,y+3.8,z+oz,1.6)
+        }
+        if(near)lamps.push(localLamp(x,y+3.8,z))
+        blocks.push([x,z,.15])
+      }else if(isParkWalk(x,z)){
+        // The central alley of бульвар Шевченка has dark-brown twin-globe
+        // standards with the bar across the walk, as at the fountains.
+        const y=w.ground(x,z),bronze=0x4b3428,ox=Math.sin(a)*.66,oz=Math.cos(a)*.66
+        batch.block(x,y+2.15,z,.1,4.3,.1,bronze,0,pole)
+        batch.block(x,y+.42,z,.23,.84,.23,bronze,0,pole)
+        batch.rod(x-ox*1.1,y+4.18,z-oz*1.1,x+ox*1.1,y+4.18,z+oz*1.1,.06,bronze)
+        for(const s of [-1,1]){
+          batch.block(x+s*ox,y+4.26,z+s*oz,.09,.18,.09,bronze,0,pole)
+          batch.block(x+s*ox,y+4.6,z+s*oz,.46,.46,.46,0xffefd2,0,lampGlobe)
+          lens(batch,x+s*ox,y+4.6,z+s*oz,2)
+        }
+        if(near)lamps.push(localLamp(x,y+4.6,z))
+        blocks.push([x,z,.12])
       }else{
         const y=w.ground(x,z),iron=0x344041
         if(rail){

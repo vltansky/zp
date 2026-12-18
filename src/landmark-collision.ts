@@ -3,11 +3,13 @@ import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
 import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
 import {unityBarriers} from './unityPlan.ts'
 import {monumentBarriers} from './monumentPlan.ts'
+import {genericBarriers} from './genericMonumentPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
+import {gymnasiumBarriers} from './gymnasiumPlan.ts'
 import {aprilGallery,pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
 import {distance,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
@@ -58,9 +60,10 @@ export function buildLandmarkObstacles(city:City){
       }
       if(lifeSquare(...p)){
         line(p,p,lifeBasin)
-        for(const {x,z} of carvings){
-          const q:Point=[p[0]+x,p[1]+z]
-          line(q,q,1.14)
+        // Each carved slab sits on a plinth up to 4 m wide, across its radius.
+        for(const {x,z,a} of carvings){
+          const u=Math.cos(a)*1.25,v=-Math.sin(a)*1.25
+          line([p[0]+x-u,p[1]+z-v],[p[0]+x+u,p[1]+z+v],.9)
         }
         continue
       }
@@ -83,7 +86,9 @@ export function buildLandmarkObstacles(city:City){
   for(const arc of gardenArcs)for(let i=1;i<arc.length;i++)line(arc[i-1],arc[i],.92)
   monumentBarriers(line)
   unityBarriers(city.roads,line)
+  genericBarriers(line)
   sportsBarriers(line)
+  gymnasiumBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){

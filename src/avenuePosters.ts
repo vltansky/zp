@@ -5,13 +5,13 @@ import type {Artwork} from './avenueLayout.ts'
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented wall in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
-type Print=Artwork|`cafe:${string}`
+type Print=Artwork|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
   if(existing)return existing
   const c=document.createElement('canvas')
-  c.width=kind==='optics'?1024:512;c.height=kind==='optics'?256:kind.startsWith('cafe:')?112:768
+  c.width=kind==='optics'?1024:kind==='menu'?128:512;c.height=kind==='optics'?256:kind.startsWith('cafe:')?112:kind==='menu'?224:768
   const g=c.getContext('2d')!
   const rect=(x:number,y:number,w:number,h:number,color:string)=>{
     g.fillStyle=color;g.fillRect(x,y,w,h)
@@ -22,7 +22,14 @@ function print(kind:Print){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind.startsWith('cafe:')){
+  if(kind==='menu'){
+    // One chalk board shared by every cafe: a heading and blank lines,
+    // no invented dishes or prices.
+    rect(0,0,128,224,'#5a3f2a');rect(7,7,114,210,'#23292a')
+    g.font='bold 27px Arial';g.textAlign='center';g.fillStyle='#f3ecd8';g.fillText('МЕНЮ',64,44,104)
+    g.fillStyle='#e5b867';g.fillText('КАВА',64,84,104)
+    for(let i=0;i<5;i++)rect(22,112+i*20,i%2?62:84,3,'#cfc9b8')
+  }else if(kind.startsWith('cafe:')){
     rect(0,0,512,112,'#263730')
     rect(0,102,512,7,'#eab668')
     label(kind.slice(5),256,54,69,'#fff4d8')
@@ -85,6 +92,10 @@ function print(kind:Print){
   const material=new T.MeshStandardMaterial({map,roughness:.8})
   stock.set(kind,material)
   return material
+}
+
+export function menu(batch:Batch,x:number,y:number,z:number,q:T.Quaternion,width:number,height:number){
+  batch.stamp(plate,print('menu'),x,y,z,width,height,1,q,0xffffff)
 }
 
 export function poster(batch:Batch,kind:Print,x:number,y:number,z:number,angle:number,width:number,height:number){

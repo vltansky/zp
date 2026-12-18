@@ -1,6 +1,7 @@
 import type {Building,Elevation} from './types.ts'
 import {estimatedFloors} from './residential.ts'
 import {profiles} from './profiles.ts'
+import {massing} from './massing.ts'
 
 // One metre of texture padding and one more for texture filtering. A building
 // outside the physics page can still shade the last visible pavement texel.
@@ -8,6 +9,8 @@ const reach=7
 export const casterMargin=reach+2
 
 function tall(b:Building){
+  const mass=profiles.has(b.id)?undefined:massing(b)
+  if(mass)return mass.levels*mass.rise>=8
   const levels=profiles.get(b.id)?.[0]??b.levels??estimatedFloors(b)
   if(levels!=null)return levels>=3
   if(b.height!=null)return b.height>=8

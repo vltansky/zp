@@ -1,4 +1,6 @@
 import {chainFront,windowTrim} from './chainFront.ts'
+import {cafeAwning,cafeBlade,cafeWindow,cloth} from './cafeFront.ts'
+import {cafeFor} from './cafes.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
@@ -149,6 +151,9 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
+  const venue=wood&&!chain?cafeFor(front.source):undefined,colors=cloth(seed,venue?.awning)
+  // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
+  const awning=wood&&!chain&&d<.7
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.
@@ -156,10 +161,11 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     displayGlass(f,x,y+.26,w-.26,lintel-.36,index,undefined,film)
     f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
-    f.box(x,y+lintel,w,h,d,.18,tone)
+    f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
     const size=Math.min(h*.92,(w-.31)/(name.length*.56))
-    f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
+    f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,venue?.ink??(wood?0xffde99:0xfff6e5),true)
+    if(awning)cafeAwning(f,name,left,right,y,colors,false)
     return
   }
   const trim=0xb3aea3
@@ -214,7 +220,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.panel(door-.27,y+1.24,.23,.297,.28,0xd7d3bf)
   for(let i=0;i<5;i++)f.panel(door-.27,y+1.298+i*.04,.166,.011,.284,0x74746d)
   f.box(x,y+lintel-.026,w+.09,.046,d+.023,d+.038,0x48433e)
-  f.box(x,y+lintel,w+.062,h,d,.164,tone)
+  f.box(x,y+lintel,w+.062,h,d,.164,venue?.fascia??tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
   if(chain){
     windowTrim(f,chain,door,y,lintel,span)
@@ -227,17 +233,15 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const font=Math.min(h*.92,(w-(cross?.85:.31))/(name.length*.56))
   const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5
   f.text(name,textX+.009,textY-.013,font,d+.006,0x1d1b18)
-  f.text(name,textX,textY,font,d+.016,wood?0xffde99:0xfff6e5,true)
+  f.text(name,textX,textY,font,d+.016,venue?.ink??(wood?0xffde99:0xfff6e5),true)
   if(cross){
     const cx=left+.32,cy=y+lintel+h/2
     f.panel(cx,cy-.063,.37,.126,d+.021,0xf1ffed)
     f.panel(cx,cy-.185,.126,.37,d+.022,0xf1ffed)
   }
-  if(wood&&d<.7){
-    const cloth=seed%2?0x35463a:0x72362c
-    f.poly([left,y+2.41,.44],[left,y+2.22,1.35],[right,y+2.22,1.35],[right,y+2.41,.44],cloth)
-    f.box(x,y+2.102,w,.126,1.36,.04,cloth,true)
-    f.box(x,y+2.116,w,.018,1.37,.06,0xdac3a0)
-    for(const u of [left+.09,right-.09])f.box(u,y+2.19,.038,.034,1.35,1.07,metal,true)
+  if(wood){
+    cafeWindow(f,door,right,y,transom)
+    if(awning)cafeAwning(f,name,left,right,y,colors,true)
+    if(w>3.6)cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,colors)
   }
 }

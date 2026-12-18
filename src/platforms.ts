@@ -16,6 +16,24 @@ const platforms=new Map<string,Platform>([
   ['stop/13432089245',{bays:2,style:'lemon'}]
 ])
 export const platform=(id:string)=>platforms.get(id)
+// Standard shelters on Lenin (now Sobornyi) Avenue and Bulvar Shevchenka,
+// with the 2015-2016 type. Others keep the vault seen at «Техникум».
+type Kind='frame'|'advert'|'vault'
+const avenueStops=new Map<string,Kind>([
+  // Photographed 2015-2016: Poliaka, station, library, Shevchenka junction.
+  ['stop/5028826021','frame'],['stop/1738581416','frame'],['stop/8254788187','frame'],['stop/9406282399','frame'],
+  ['stop/1748616255','vault'],['stop/1748616261','vault'],['stop/442085330','vault'],['stop/1738581397','vault'],
+  // Estimated: the common lightbox shelter and the frame alternate.
+  ['stop/2085527472','advert'],['ts/446','advert'],['stop/1738581410','frame'],['stop/3048904253','advert'],
+  ['stop/4282923147','advert'],['stop/255003710','frame'],['stop/255004948','advert'],['stop/1748616249','advert'],
+  ['ts/877','frame'],['stop/255004934','advert'],['stop/1747507055','advert'],['stop/1026369792','frame'],
+  ['stop/1738581398','advert'],['stop/1747453742','advert'],['stop/1750215373','frame'],['stop/1012848375','advert'],
+  ['stop/1012848663','advert'],['stop/1323898559','frame'],['stop/1747406388','advert'],['stop/1747406412','advert'],
+  ['stop/13333453195','frame'],['stop/7445085830','advert'],
+  // Bulvar Shevchenka: no period photo, the lightbox type is assumed.
+  ['stop/1026377279','advert'],['stop/1515188525','advert']
+])
+export const avenueShelter=(id:string)=>avenueStops.get(id)
 // Only the river-facing platform is visible in the 2014 photo sequence.
 export const latticeStop=(id:string)=>id==='stop/1747386719'
 export const bayWidth=4.32
