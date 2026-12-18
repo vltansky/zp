@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World,key,size} from '../src/geography.ts'
 import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import {deviceBudget} from '../src/deviceProfile.ts'
 import type {City} from '../src/types.ts'
 
 const detail=168
@@ -150,4 +151,21 @@ test('looking around on the spot at an arrival keeps the loaded neighbourhood',(
     const after=replay(path,quality,false)
     assert.equal(after.thrash,0,`quality ${quality}: ${JSON.stringify(after)}`)
   }
+})
+
+test('the handheld near band holds fewer full-detail pages and leaves desktop selection alone',()=>{
+  const nearLimit=deviceBudget(true).nearPages
+  assert.equal(deviceBudget(false).nearPages,Infinity)
+  let desktop=0,handheld=0
+  for(const p of world.city.places.slice(0,12))for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const quality of [1,2]){
+    const [x,z]=p.p
+    const wide=select(world,new Map(),x,z,yaw,quality),capped=select(world,new Map(),x,z,yaw,quality,yaw,nearLimit)
+    assert.deepEqual(select(world,new Map(),x,z,yaw,quality,yaw,Infinity),wide)
+    // The same pages stay loaded, only their detail changes.
+    assert.deepEqual([...capped.keep].sort(),[...wide.keep].sort())
+    desktop+=wide.queue.filter(r=>r.lod===0).length
+    handheld+=capped.queue.filter(r=>r.lod===0).length
+    for(const r of capped.queue)if(r.lod===0)assert.ok(rectDistance(x,z,r.i,r.j)<nearLimit)
+  }
+  assert.ok(handheld<desktop*.8,`${handheld} of ${desktop}`)
 })

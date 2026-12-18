@@ -26,6 +26,7 @@ import pavers from '../assets/herringbone_diffuse.png'
 import {aerial} from './aerial.ts'
 import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
+import {uploadOnce} from './uploadOnce.ts'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
   const map=loader.load(path)
@@ -61,7 +62,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
       finally{data.mask.close()}
     }
   }else paint(w,cell,lod,canvas)
-  const map=new T.CanvasTexture(canvas)
+  // Grass samples only the near mask, which keeps its pixels.
+  const map=lod?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
   map.anisotropy=4
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true

@@ -4,6 +4,7 @@ import type {Site} from './landmarks.ts'
 import {texture} from './surface.ts'
 import stone from '../assets/cracked_concrete.webp'
 import grass from '../assets/grass_diffuse.png'
+import {uploadOnce} from './uploadOnce.ts'
 const floor=new T.PlaneGeometry().rotateX(-Math.PI/2)
 const concrete=new T.BoxGeometry()
 const pipe=new T.CylinderGeometry(.5,.5,1,8)
@@ -38,7 +39,7 @@ function pitch(l:number,b:number,small:boolean){
     circle(a,d,1,Math.PI,Math.PI*1.5);circle(a,-d,1,Math.PI*.5,Math.PI)
     g.rotate(Math.PI)
   }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
   const mat=new T.MeshStandardMaterial({map,roughness:.93})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.blades={value:turf}
@@ -65,7 +66,7 @@ function grid(light:boolean){
     if(light){g.moveTo(0,j);g.lineTo(128,j)}else{g.moveTo(j,0);g.lineTo(j+128,128)}
     g.stroke()
   }
-  const t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
+  const t=uploadOnce(new T.CanvasTexture(canvas));t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
   const mat=new T.MeshStandardMaterial({map:t,side:T.DoubleSide,roughness:.76,transparent:true,depthWrite:false})
   // Gates and goal nets share one unit plane. Instance scales keep the
   // physical mesh spacing constant across panels of different lengths.

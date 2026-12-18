@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {displayColumns} from './shopGlass.ts'
 import {interiors,type Interior} from './retail.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 // One 512 × 256 back wall and one transparent close display per use.
 // All cells face the same way so a moving camera sees a coherent shop
@@ -19,7 +20,7 @@ export function shopAtlas(){
       g.restore()
     }
   }
-  const map=new T.CanvasTexture(atlas)
+  const map=uploadOnce(new T.CanvasTexture(atlas))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   return map

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Site} from './landmarks.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const relief=0xeee2d2
 const panel=new T.PlaneGeometry()
@@ -22,7 +23,7 @@ function lettering(lines:string[],color:string){
   ctx.shadowOffsetY=lines.length===1?9:1
   ctx.shadowBlur=4
   lines.forEach((line,i)=>ctx.fillText(line,512,lines.length===1?139:88+88*i,953))
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
   return new T.MeshStandardMaterial({map,alphaTest:.3,roughness:.78})
 }

@@ -18,10 +18,13 @@ export type DeviceBudget={
   // The sun and its static cache share this size. Below 4096 the far
   // cascade stays off, as in the frame-budget fallback.
   shadowMapSize:number
+  // Radius of full-detail pages. Each holds a 1040 px ground mask, 4.3 MB
+  // in its canvas and 5.8 MB with mipmaps on the GPU, plus its architecture.
+  nearPages:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024,nearPages:130}
 
 // ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
 // user agent, so a Mac with touch points is a tablet. A touch laptop with

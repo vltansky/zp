@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {districtShadow,sunShadow} from '../src/sunCascade.ts'
 import {deviceBudget,mobileDevice,pixelRatio} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
+import {uploadOnce} from '../src/uploadOnce.ts'
+import * as T from 'three'
 
 const iphone='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 const ipad='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
@@ -22,7 +24,7 @@ test('phones and tablets use the handheld budget, desktops and touch laptops do 
 
 test('the desktop budget keeps the original renderer limits',()=>{
   const desktop=deviceBudget(false)
-  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity})
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity})
   // The previous inline formula in main.ts.
   for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
     assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
@@ -62,4 +64,15 @@ test('model textures scale down to the budget and keep their aspect',()=>{
   assert.equal(fitSize(512,512,512),undefined)
   assert.equal(fitSize(2048,2048,Infinity),undefined)
   assert.equal(fitSize(0,0,512),undefined)
+})
+
+test('a handheld empties drawn-once canvases after their first upload, a desktop keeps them',()=>{
+  const canvas=()=>({width:512,height:128})
+  const phone=uploadOnce(new T.Texture(canvas() as never),true)
+  phone.onUpdate!(phone)
+  assert.deepEqual({width:phone.image.width,height:phone.image.height},{width:0,height:0})
+  assert.equal(phone.onUpdate,null,'later uploads keep the GPU copy')
+  const desktop=uploadOnce(new T.Texture(canvas() as never),false)
+  assert.equal(desktop.onUpdate,null)
+  assert.deepEqual({width:desktop.image.width,height:desktop.image.height},{width:512,height:128})
 })

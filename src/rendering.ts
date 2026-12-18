@@ -3,6 +3,7 @@ import aged from '../assets/red_plaster_weathered.webp'
 import textureNormal from '../assets/red_plaster_weathered_n.webp'
 import aggregate from '../assets/grey_plaster_02.webp'
 import {hash} from './masonry.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 function plasterMap(src:string,albedo=true){
   const t=new T.TextureLoader().load(src)
@@ -91,7 +92,7 @@ export function marks(){
   const pix=c.getImageData(0,0,1024,768)
   for(let i=3;i<pix.data.length;i+=4)pix.data[i]*=.46+hash(i)*.56
   c.putImageData(pix,0,0)
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,roughness:.93,transparent:true,depthWrite:false,opacity:.72,alphaTest:.13})
 }
 
@@ -144,6 +145,6 @@ export function weathering(){
     pix.data.set([r,green,b,255*alpha*(.65+.4*grit)],i)
   }
   g.putImageData(pix,0,0)
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(c));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,transparent:true,depthWrite:false,roughness:.97})
 }

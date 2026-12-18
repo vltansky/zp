@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadOnce} from './uploadOnce.ts'
 
 // Original weathering patterns. The 2013 study shows chipped rings and
 // overlapping faded paint on the drum, not legible lettering to reproduce.
@@ -35,7 +36,7 @@ export function agedFinish(kind:'drum'|'band'|'door'){
     g.fillStyle=i%3?'#55342692':'#7b41298a'
     for(let k=0;k<32;k++)g.fillRect(x+r()*13,y+r()*18-7,r()*6,r()*7)
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   return new T.MeshStandardMaterial({map,roughness:.81,side:T.DoubleSide})

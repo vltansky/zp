@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {random,type World} from './geography.ts'
 import type {Site} from './landmarks.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 type Chamber={x:number;z:number;r:number;main:boolean}
 // Centres follow OSM way 426011451. The 22 m overall height is from the
@@ -41,7 +42,7 @@ function timber(shingle:boolean){
       g.strokeStyle=i%5?'#38231723':'#fff5e977';g.lineWidth=.2+rand()*1.5;g.stroke()
     }
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.wrapS=T.RepeatWrapping;map.repeat.x=shingle?12:7
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:shingle?.15:.074,roughness:.89})

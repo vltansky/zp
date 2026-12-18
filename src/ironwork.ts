@@ -3,6 +3,7 @@ import {random,type World} from './geography.ts'
 import {slope} from './groundShade.ts'
 import type {Batch} from './street.ts'
 import type {Fitting} from './streetFittings.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const plane=new T.PlaneGeometry()
 
@@ -78,7 +79,7 @@ function ironAtlas(){
     // Canvas rows start at the top. UV row zero samples the bottom row.
     ctx.drawImage(tile,(i%3)*512,(1-Math.floor(i/3))*320,512,320)
   }
-  const map=new T.CanvasTexture(sheet)
+  const map=uploadOnce(new T.CanvasTexture(sheet))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const material=new T.MeshStandardMaterial({map,alphaTest:.48,roughness:.79,metalness:.23,polygonOffset:true,polygonOffsetFactor:-1})
   material.onBeforeCompile=shader=>{

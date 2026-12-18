@@ -4,6 +4,7 @@ import {size,type Cell,type World} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import {sites,bedAngle,wallAngle,flagField,motif} from './memorySites.ts'
 import {beacon} from './beacon.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const plane=new T.PlaneGeometry()
 const flags=flagField()
@@ -42,7 +43,7 @@ function surface(kind:'bed'|'wall'){
       g.fillStyle='#d5c7a7';g.fillRect(x+3,y+59,31,2)
     }
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide})

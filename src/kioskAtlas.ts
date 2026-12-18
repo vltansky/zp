@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadOnce} from './uploadOnce.ts'
 
 // One painted sheet for every street kiosk: fascia signs at the top and
 // window displays below. Each tile has its own plane geometry so all kiosks
@@ -151,7 +152,7 @@ function paint(){
     }
     g.restore()
   })
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return map
 }

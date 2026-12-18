@@ -6,6 +6,7 @@ import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
 import {select,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {device} from './deviceProfile.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
@@ -59,7 +60,7 @@ export class District{
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
     if(this.last===id)return
     this.last=id
-    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality,travel)
+    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages)
     this.queue=queue
     this.ahead=ahead
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
