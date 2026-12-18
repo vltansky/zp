@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
 import {audit,campusType,category,CAMPUS,ingested,isFlattened,itemType,later,loadGame,normalize,overpassQuery,TENANTS,UNNAMED_TENANTS,ZONES,REGISTRIES} from './gapAudit.mjs'
 
 const prepare=readFileSync(new URL('../data/prepare.py',import.meta.url),'utf8')
@@ -115,12 +114,4 @@ test('audit of the bundled snapshot is consistent', async () => {
   assert.ok(signs.places<=60,`${signs.places} sign places still missing`)
   for(const id of ['n4296399400','w425071345','n1013330874'])
     assert.ok(['typed','custom'].includes(report.features.find(r=>r.id===id)!.status),id)
-})
-
-test('node qa/gapAudit.mjs --json stays wired', () => {
-  const out=JSON.parse(execFileSync(process.execPath,['qa/gapAudit.mjs','--json','--top','3'],{cwd:new URL('..',import.meta.url),encoding:'utf8'}))
-  assert.equal(out.flattened.length,3)
-  assert.equal(out.unmodeled.length,3)
-  assert.ok(out.features.length>=out.places)
-  assert.ok(out.ms<5000,'offline audit runs under 5 s: '+out.ms)
 })
