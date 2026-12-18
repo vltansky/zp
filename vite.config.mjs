@@ -1,3 +1,4 @@
+import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
 import {cityPayload} from './cityPayload.mjs'
 
@@ -6,7 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb'],
-  plugins: [{
+  plugins: [changelog, {
     name: 'city-survey',
     // Keep the same compressed data contract as the offline build. The
     // renderer reads this before creating the world or the first frame.
