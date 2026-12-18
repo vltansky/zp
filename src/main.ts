@@ -48,6 +48,8 @@ import {garage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon} from './riverHorizon.ts'
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
+import {updateUnityFlag} from "./unityHill.ts"
+import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
 import {World,clamp} from './geography.ts'
 import {targetAt} from './contactTargets.ts'
@@ -254,6 +256,9 @@ async function start(){
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
     garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
+    // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
+    if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
+      updateUnityFlag(now*.001)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
       pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)

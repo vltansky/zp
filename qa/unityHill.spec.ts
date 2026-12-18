@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
+import {Group,type BufferGeometry} from 'three'
+import {unityHill,updateUnityFlag} from '../src/unityHill.ts'
+import type {Site} from '../src/landmarks.ts'
 import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {monuments} from '../src/monumentPlan.ts'
@@ -40,4 +43,34 @@ test('the accessible approach climbs without dropping back down the hill at a ha
     assert.ok(peak-h<.48,'drop '+(peak-h))
   }
   assert.ok(peak-levels[0]>10)
+})
+
+test('both flag stripes ripple together without leaving the mast',()=>{
+  const stripes:BufferGeometry[]=[]
+  const site={
+    at(){},
+    put(...args:Parameters<Site['put']>){
+      if(args[1]===36.4)stripes.push(args[7]!)
+    },
+    bar(){},
+    finish(){},
+  } as unknown as Site
+  updateUnityFlag(0)
+  unityHill(world,site,new Group())
+  assert.equal(stripes.length,2)
+  const position=stripes.map(g=>g.attributes.position)
+  const before=position.map(vertices=>Array.from(vertices.array))
+  updateUnityFlag(1)
+  assert.notDeepEqual(Array.from(position[0].array),before[0],'the free edge must move over time')
+  for(const [stripe,vertices] of position.entries()){
+    for(let i=0;i<vertices.count;i+=37){
+      assert.ok(vertices.getX(i)===0&&vertices.getZ(i)===0)
+      assert.equal(vertices.getY(i),before[stripe][i*3+1])
+    }
+  }
+  for(let i=0;i<37;i++){
+    const blueHem=6*37+i
+    assert.equal(position[0].getY(blueHem),position[1].getY(i))
+    assert.equal(position[0].getZ(blueHem),position[1].getZ(i))
+  }
 })

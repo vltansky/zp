@@ -10,18 +10,35 @@ const rail=new T.TorusGeometry(.49,.016,7,32)
 const alongZ=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2)
 const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.86})
 
-// Both stripes share the same centre seam and fold profile. Vertices
-// start at the pole so the hoist stays fixed in the breeze.
-function stripe(row:number){
-  const g=new T.PlaneGeometry(10,3.25,36,6),pos=g.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const t=(pos.getX(i)+5)/10,v=pos.getY(i)+row*1.625
-    pos.setXYZ(i,-10*t,v-.86*t+.28*t*Math.sin(9*t+v*.15),t*(1.06*Math.sin(t*10+v*.19)+.35*Math.sin(t*17)))
+function stripe(){
+  const geometry=new T.PlaneGeometry(10,3.25,36,6)
+  const {position,normal}=geometry.attributes
+  for(const attribute of [position,normal]){
+    if(attribute instanceof T.BufferAttribute)attribute.setUsage(T.DynamicDrawUsage)
   }
-  g.computeVertexNormals()
-  return g
+  // Keep the entire ripple inside the culling bounds, including at the tip.
+  geometry.boundingBox=new T.Box3(new T.Vector3(-10,-4.39,-1.41),new T.Vector3(0,3.25,1.41))
+  geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere())
+  return geometry
 }
-const yellow=stripe(-1),blue=stripe(1)
+const yellow=stripe(),blue=stripe()
+
+export function updateUnityFlag(seconds:number){
+  // One phase for both stripes keeps their seam closed and their hoists fixed.
+  const phase=seconds*3.6
+  for(const [geometry,row] of [[yellow,-1],[blue,1]] as const){
+    const {position,uv}=geometry.attributes
+    for(let i=0;i<position.count;i++){
+      const t=uv.getX(i),v=(uv.getY(i)-.5)*3.25+row*1.625
+      const wave=10*t-phase
+      position.setXYZ(i,-10*t,v-.86*t+.28*t*Math.sin(wave+v*.15),
+        t*(1.06*Math.sin(wave+v*.19)+.35*Math.sin(17*t-phase*1.25)))
+    }
+    position.needsUpdate=true
+    geometry.computeVertexNormals()
+  }
+}
+updateUnityFlag(0)
 
 function flag(s:Site){
   s.put(0,-.11,0,1.46,.66,1.46,stone,disc)
