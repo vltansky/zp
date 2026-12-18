@@ -74,3 +74,12 @@ test('distant legs of the same named interchange produce one label in view',()=>
   const marks=labels(766,720,[-388,-915],1.44)
   assert.equal(marks.filter(m=>m.poi.label==='просп. Металургів').length,1)
 })
+
+test('the three 2016 wall trades have labels at street zoom',()=>{
+  for(const [id,label] of [['n4045571651','Ломбард'],['n4233401991','Продукти'],['n4239175363','Перукарня']]){
+    const pin=pois.find(p=>p.id===id)
+    assert.ok(pin,id)
+    assert.equal(pin.label,label)
+    assert.ok(labels(766,720,pin.p,5).some(mark=>mark.poi===pin),id)
+  }
+})

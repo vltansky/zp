@@ -1,3 +1,4 @@
+import trades from '../data/wallTrades.json' with {type:'json'}
 import type {Building,Item,Point} from './types.ts'
 import {cafeFor} from './cafes.ts'
 import {unnamedFood} from './cafeCatalogue.ts'
@@ -46,6 +47,9 @@ const tenantAmenities=new Set(['cafe','pharmacy','restaurant','fast_food','bank'
 // Unnamed tenants and placeholder names get the plain sign of their trade.
 const generic:Record<string,string>={cafe:'Кафе',restaurant:'Ресторан',fast_food:'Кафе',ice_cream:'Морозиво',bar:'Бар',pub:'Бар',
   pharmacy:'Аптека',bank:'Банк',post_office:'Пошта',dentist:'Стоматологія',hotel:'Готель'}
+// Keep these generic labels local to the surveyed nodes. Extending generic
+// would sign unrelated unnamed building outlines and later businesses.
+const wallTrades=new Map(trades.map(t=>[t.node,t]))
 const placeholder=/^(post office|cafe|bar|pub|кафе|бар)$/i
 const label=(name:string|undefined,tag:string|undefined)=>name&&!placeholder.test(name)?name:generic[tag??'']
 
@@ -95,7 +99,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     const key='n'+i.node
     if(i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
-    const name=label(renamed.get(key)??i.name,i.retail)
+    const trade=wallTrades.get(i.node)
+    const name=label(renamed.get(key)??i.name,i.retail)??(trade&&trade.shop===i.retail?trade.label:undefined)
     return name===i.name||!name?i:{...i,name}
   }
   return [...items.map(era),...added]

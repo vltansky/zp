@@ -1,3 +1,4 @@
+import trades from '../data/wallTrades.json' with {type:'json'}
 // Gap audit: what real places inside the playable rectangle does the game
 // drop, flatten to a generic box or leave without a sign? Compares a compact
 // OSM snapshot (qa/gapAuditOsm.json) against the game's own World: resolved
@@ -101,14 +102,14 @@ export function normalize(json){
 const DROPPED_BUILDINGS=new Set(['no','roof','construction','ruins','greenhouse'])
 export const TENANTS=['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist','doctors','cinema','ice_cream']
 export const UNNAMED_TENANTS=['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist']
-export function itemType(t){
+export function itemType(t,node){
   if(t.natural==='tree')return 'tree'
   if(['bus_stop','crossing','street_lamp'].includes(t.highway))return t.highway
   if(['bench','fountain','clock'].includes(t.amenity))return t.amenity
   if(t.historic==='monument'||t.historic==='memorial')return 'monument'
   if(t.name==='Годинник закоханих')return 'clock'
   if(t.name&&(t.shop||TENANTS.includes(t.amenity)||t.tourism==='hotel'))return 'shop'
-  if(UNNAMED_TENANTS.includes(t.amenity))return 'shop'
+  if(UNNAMED_TENANTS.includes(t.amenity)||trades.some(r=>r.node===node&&r.shop===t.shop))return 'shop'
   if(t.tourism==='attraction'&&t.name)return 'attraction'
 }
 export function areaType(t){
@@ -130,7 +131,7 @@ export function campusType(t){
 }
 export function ingested(row){
   const t=row.tags
-  if(row.id[0]==='n'){const k=itemType(t);return k?'item:'+k:undefined}
+  if(row.id[0]==='n'){const k=itemType(t,Number(row.id.slice(1)));return k?'item:'+k:undefined}
   if(t.building&&!DROPPED_BUILDINGS.has(t.building))return 'building'
   if(!t.building&&campusType(t))return 'campus'
   const k=areaType(t)

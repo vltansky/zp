@@ -69,7 +69,8 @@ function match(item:Item,nearby:Building[],exempt:Set<number>,crossesRoad:Crossi
         const facing=(end[0]-a[0])*(item.p[1]-a[1])-(end[1]-a[1])*(item.p[0]-a[0])>0
         if(!facing||along<-2||along>length+2||crossesRoad(item.p,projection))continue
       }
-      const offset=distance(projection,a)
+      // Keep the grocery bay clear of the stair door at Profspilok 3.
+      const offset=distance(projection,a)-(b.id===164033423&&item.node===4233401991?2.1:0)
       const score=d+Math.max(0,1.58-Math.min(offset,length-offset))
       if(best&&score>=best.score)continue
       best={building:b,a,length,offset,score,source:item,name:item.name!}
