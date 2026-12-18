@@ -26,6 +26,8 @@ body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
 body:not(.touchUi) #ride{border-right:0}
 #menuBtn{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #menuBtn.touch{display:inline-flex!important}
+#find{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
+.touchUi #find.touch{display:inline-flex!important}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
 #action button{padding:0 13px;font-weight:530;min-height:45px}
 #transport{display:flex;align-items:center;gap:7px;border-right:1px solid var(--line)}
@@ -175,7 +177,7 @@ a{color:var(--accent)}
 #timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 #ride,#horn{border-right:1px solid var(--line)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
-.photograph :is(#cityChat,.cityTag,#menuBtn,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
+.photograph :is(#cityChat,.cityTag,#menuBtn,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
 #photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
 #photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
 #photoPanel select,#lightTime{border:1px solid var(--line);background:var(--bg);border-radius:6px}
@@ -326,3 +328,28 @@ a{color:var(--accent)}
 #changeRequest .where .spot{flex:1;min-width:0}
 #changeRequest .shot{flex:none;width:56px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
 #changeRequest .shot[hidden]{display:none}
+#search{width:min(600px,94vw);max-height:min(560px,80dvh);margin:11vh auto auto;padding:0;overflow:hidden;flex-direction:column}
+#search[open]{display:flex}
+#searchBar{display:flex;align-items:center;gap:11px;padding:13px 16px;border-bottom:1px solid var(--line)}
+#searchBar svg{flex-shrink:0;color:var(--accent)}
+#searchInput{flex:1;min-width:0;background:none;border:0;outline:0;font-size:1.08rem;padding:4px 0;user-select:text}
+#searchInput::placeholder{color:var(--muted);opacity:.75}
+#searchInput::-webkit-search-cancel-button{display:none}
+#searchBar kbd,#searchHint kbd{font:500 .72rem/1 inherit;border:1px solid var(--line);border-radius:5px;padding:3px 5px;color:var(--muted)}
+#searchList{list-style:none;margin:0;padding:6px;overflow:auto;flex:1;min-height:0}
+#searchList li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:9px;cursor:pointer}
+#searchList li[aria-selected=true]{background:oklch(.34 .038 160)}
+#searchList li[aria-selected=true] b{color:var(--accent)}
+#searchList .what{flex:1;min-width:0;display:flex;flex-direction:column}
+#searchList b{font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#searchList b i{font-style:normal;color:var(--muted);font-weight:400}
+#searchList small{font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#searchList .far{color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+#searchList .none{cursor:default;color:var(--muted);font-size:.9rem;padding:14px 10px}
+.badge{flex-shrink:0;width:86px;text-align:center;font-size:.7rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;padding:3px 0;border-radius:6px;background:oklch(1 0 0/.08);color:var(--muted)}
+.badge.address{background:oklch(.42 .09 160/.55);color:oklch(.92 .08 160)}
+.badge.street{background:oklch(.42 .08 245/.5);color:oklch(.9 .06 245)}
+.badge.crossing{background:oklch(.45 .1 70/.5);color:oklch(.92 .09 80)}
+.badge.landmark{background:oklch(.42 .09 330/.45);color:oklch(.9 .07 330)}
+#searchHint{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.76rem}
+@media(max-width:520px){#search{margin-top:5vh}.badge{width:68px;font-size:.62rem}#searchHint span+span{display:none}}
