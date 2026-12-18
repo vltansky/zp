@@ -6,7 +6,9 @@ import type {City} from '../src/types.ts'
 
 test('a wall near a page boundary occludes both terrain masks without extending collisions',()=>{
   const b={id:1,type:'apartments',levels:5,p:[[110,16],[110,26],[123,26],[123,16]]}
-  const w=new World({buildings:[b],roads:[],places:[],areas:[],items:[]} as unknown as City)
+  // World samples the elevation grid during construction, even on an empty tile.
+  const terrain={x:0,z:0,nx:2,nz:2,step:128,h:[43,43,43,43]}
+  const w=new World({buildings:[b],roads:[],places:[],areas:[],items:[],terrain} as unknown as City)
   assert.deepEqual(w.at(1,0).walls,[])
   assert.deepEqual(w.at(1,0).casters,[b])
   assert.deepEqual(w.at(0,0).casters,[b])

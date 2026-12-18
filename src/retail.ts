@@ -1,4 +1,4 @@
-import type {Frontage} from './storefronts.ts'
+import {isFlagman,type Frontage} from './storefronts.ts'
 import {chainFor} from './chains.ts'
 import type {Building,Item} from './types.ts'
 
@@ -25,8 +25,18 @@ group('bake',['confectionery','bakery','pastry'])
 group('cafe',['cafe','restaurant','fast_food','coffee','ice_cream'])
 group('studio',['hairdresser','beauty','cosmetics','optician','chemist'])
 
+// Display choices for named buildings without shop tags stay local to
+// the renderer. The map retains its original, less specific classification.
+const displays=new Map<number,string>([
+  [162939766,'supermarket'],[300567272,'furniture'],[300567274,'supermarket'],
+  [683515338,'convenience'],[1350722194,'cafe'],[1441597776,'confectionery']
+])
+function merchandise(source:Building|Item){
+  return 'id' in source?source.shop??displays.get(source.id):source.retail
+}
+
 export function displayKind(source:Building|Item):Display{
-  const tagged='id' in source?source.shop:source.retail
+  const tagged=merchandise(source)
   return uses.get(tagged??'')??'general'
 }
 
@@ -54,7 +64,7 @@ export function retailStyle(source:Building|Item,seed:number){
   const chain=chainFor(source)
   const kind=chain?.id==='eva'?'studio':chain?.id==='econom'?'market':displayKind(source),swatches=signs[kind]
   const bright=kind==='pharmacy'||kind==='studio'||kind==='bank'
-  const tag='id' in source?source.shop:source.retail
+  const tag=merchandise(source)
   const citrus='node' in source&&source.node===4407435589&&source.name==='Цитрус'
   const interior=citrus?'devices':kind==='general'?layouts.get(tag??'')??kind:kind
   return {chain,kind,index:interiors.indexOf(interior),tone:chain?.tone??swatches[seed%swatches.length],
@@ -70,12 +80,13 @@ export function fascia(clearance:number){
 
 // The building floors use the mean terrain elevation. Uphill shops sit
 // higher, so each overlapping bay needs the actual top of the canopy.
-export function frontageTop(bands:readonly {center:number;width:number;grade:number}[],x:number,width:number,second:number){
+export function frontageTop(bands:readonly {center:number;width:number;grade:number;source?:Frontage['source']}[],x:number,width:number,second:number){
   let top=-Infinity
   for(const band of bands){
     if(Math.abs(x-band.center)>(band.width+width)/2+.08)continue
     const {base,height}=fascia(second+.1-band.grade)
-    top=Math.max(top,band.grade+base+height+.057)
+    const cap=band.source&&isFlagman(band.source)?4.49:base+height
+    top=Math.max(top,band.grade+cap+.057)
   }
   return top
 }

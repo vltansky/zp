@@ -1,3 +1,6 @@
+import {courtSurface} from './courtSurface.ts'
+import {landingRows} from './platformFinish.ts'
+import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
 import {riverWater,riverLight,blendRiver} from './riverWater.ts'
@@ -68,6 +71,10 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
   // Cache each combination separately. Texture arrays keep the variant
   // with the home override and wear within WebGL2's 16 sampler minimum.
+  const pads=wear?landingRows(w,cell):[]
+  // Share one compiled variant across ordinary stop tiles. Denser future
+  // imports receive larger arrays instead of silently dropping platforms.
+  const slots=18*Math.ceil(pads.length/18)
   const near=cell.i>=-2&&cell.i<=1&&cell.j>=-3&&cell.j<=0
   const festival=cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9
   // Cut both sides of page seams from the same survey frame. Keep the
@@ -83,9 +90,15 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   }).join('\n')
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
-  m.customProgramCacheKey=()=>`ground-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cuts}`
+  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cuts}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
+    if(slots){
+      const data=new Float32Array(slots*4)
+      pads.forEach((row,i)=>data.set(row,i*4))
+      shader.uniforms.padCount={value:pads.length}
+      shader.uniforms.padRows={value:data}
+    }
     if(wear)shader.uniforms.streetWear={value:wear}
     if(near||wear||beach||rock){
       shader.uniforms.scans={value:localColor.map}
@@ -98,6 +111,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.vertexShader=(rock?'attribute float mineral;\n'+rockVarying:'')+'attribute float pool;\n'+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; lightingPool = pool;'+(rock?'stoneCover = mineral;':''))
     shader.fragmentShader=rockVarying+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${wear||beach?scanSampling:near||rock?'uniform highp sampler2DArray scans, normals;':''}
+${slots?`uniform int padCount; uniform vec4 padRows[${slots}];`:''}
 uniform float damp;
 ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
@@ -142,9 +156,6 @@ uniform float nightPower;
  ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
  float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
  foot=mix(foot,tile*vec3(1.14,1.24,1.31),poliak*.58);
- float school=1.-smoothstep(16.,17.,length(st-vec2(955.,1023.)));
- float band=fract((st.x+.14*st.y)/2.9);
- foot=mix(foot,tile*(band<.27?vec3(.19,.71,1.98):band<.68?vec3(1.3,1.21,.83):vec3(1.32,1.85,2.27)),school);
  vec2 joint=abs(fract(camber/.64)-.5);
  foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
 
@@ -205,7 +216,8 @@ uniform float nightPower;
  `:''}
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3161.,-2438.)));
  ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
- ${wear?roadShader:''}
+ ${wear?roadShader+courtSurface:''}
+ ${slots?platformColor:''}
  ${lawnTone}
  ${wear?lawnDetail:''}
  ${festival?festivalPaving:''}
@@ -254,7 +266,8 @@ uniform float nightPower;
  vec2 nPath=texture(normals,vec3(camber/3.94,1.)).rg-.5;
  grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
  `:''}
- ${wear?roadNormals+lawnRelief:''}
+ ${wear?roadNormals+lawnRelief+'grain+=courtRelief;':''}
+ ${slots?'grain+=padRelief;':''}
  ${beach?beachRelief:''}
  // Shallow films smooth asphalt grain at grazing angles. Keep the
  // reflected sky and point lights broken by the existing rain ripples.

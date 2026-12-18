@@ -1,0 +1,233 @@
+{
+  "source": "https://vmylenko.com/2015/12/30/11-kilometriv-istoriyi-2/",
+  "frame": "walk190",
+  "sha256": "69ac8db94a06d0b6635a5bafb3796daefdc5e1239959757aedf096bff5b46345",
+  "photoSize": [
+    800,
+    600
+  ],
+  "renderSize": [
+    1120,
+    840
+  ],
+  "initial": "route3",
+  "matched": "perspective0",
+  "points": [
+    {
+      "key": "stone-1",
+      "photo": [
+        127,
+        544
+      ],
+      "initial": [
+        271,
+        731
+      ],
+      "matched": [
+        169,
+        745
+      ],
+      "initialError": 70.07,
+      "matchedError": 13.42,
+      "estimatedDepthMetres": 11.09
+    },
+    {
+      "key": "stone-2",
+      "photo": [
+        279,
+        550
+      ],
+      "initial": [
+        489,
+        723
+      ],
+      "matched": [
+        398,
+        770
+      ],
+      "initialError": 77.89,
+      "matchedError": 5.29,
+      "estimatedDepthMetres": 11.09
+    },
+    {
+      "key": "stone-3",
+      "photo": [
+        456,
+        566
+      ],
+      "initial": [
+        699,
+        723
+      ],
+      "matched": [
+        653,
+        793
+      ],
+      "initialError": 65.81,
+      "matchedError": 10.44,
+      "estimatedDepthMetres": 11.09
+    },
+    {
+      "key": "stone-4",
+      "photo": [
+        657,
+        583
+      ],
+      "initial": [
+        904,
+        731
+      ],
+      "matched": [
+        930,
+        816
+      ],
+      "initialError": 61.89,
+      "matchedError": 7.29,
+      "estimatedDepthMetres": 11.09
+    },
+    {
+      "key": "left-wheel",
+      "photo": [
+        319,
+        384
+      ],
+      "initial": [
+        303,
+        531
+      ],
+      "matched": [
+        404,
+        516
+      ],
+      "initialError": 102.68,
+      "matchedError": 34.12,
+      "estimatedDepthMetres": 4.7
+    },
+    {
+      "key": "right-wheel",
+      "photo": [
+        502,
+        388
+      ],
+      "initial": [
+        635,
+        549
+      ],
+      "matched": [
+        690,
+        529
+      ],
+      "initialError": 48.61,
+      "matchedError": 13.66,
+      "estimatedDepthMetres": 4.688
+    },
+    {
+      "key": "coach-top",
+      "photo": [
+        306,
+        252
+      ],
+      "initial": [
+        317,
+        351
+      ],
+      "matched": [
+        349,
+        344
+      ],
+      "initialError": 79.58,
+      "matchedError": 57.06,
+      "estimatedDepthMetres": 4.7
+    },
+    {
+      "key": "coach-back",
+      "photo": [
+        598,
+        247
+      ],
+      "initial": [
+        776,
+        363
+      ],
+      "matched": [
+        860,
+        349
+      ],
+      "initialError": 45.41,
+      "matchedError": 16.45,
+      "estimatedDepthMetres": 4.7
+    },
+    {
+      "key": "pharmacy-left",
+      "photo": [
+        621,
+        175
+      ],
+      "initial": [
+        765,
+        298
+      ],
+      "matched": [
+        846,
+        281
+      ],
+      "initialError": 83.63,
+      "matchedError": 30.67,
+      "estimatedDepthMetres": -1.75
+    },
+    {
+      "key": "shop-left",
+      "photo": [
+        250,
+        201
+      ],
+      "initial": [
+        300,
+        298
+      ],
+      "matched": [
+        419,
+        300
+      ],
+      "initialError": 37.63,
+      "matchedError": 51.04,
+      "estimatedDepthMetres": -1.75
+    },
+    {
+      "key": "cable-post",
+      "photo": [
+        423,
+        201
+      ],
+      "initial": [
+        550,
+        280
+      ],
+      "matched": [
+        622,
+        285
+      ],
+      "initialError": 30.16,
+      "matchedError": 21.44,
+      "estimatedDepthMetres": 2.75
+    },
+    {
+      "key": "awning",
+      "photo": [
+        503,
+        61
+      ],
+      "initial": [
+        678,
+        90
+      ],
+      "matched": [
+        756,
+        92
+      ],
+      "initialError": 19.0,
+      "matchedError": 37.3,
+      "estimatedDepthMetres": -1.5
+    }
+  ]
+}

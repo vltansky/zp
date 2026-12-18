@@ -27,9 +27,15 @@ const errors = []
 try {
   const page = await browser.newPage({viewport:{width:1280,height:800}})
   page.on('pageerror',error=>errors.push(error.message))
+  // A broken terrain shader can still produce frames and a free camera.
+  // WebGL reports compilation failures to the console rather than pageerror.
+  page.on('console',message=>{
+    if(message.type()==='error'&&/THREE.WebGLProgram|Shader Error|shader is not compiled/i.test(message.text()))
+      errors.push(message.text().slice(0,500))
+  })
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   page.on('requestfailed',r=>errors.push(r.url()))
-  for(const [path,label,id] of [['/zp','start','home'],['/zp/','slash','home'],['/zp/#rainbow','rainbow','rainbow'],['/zp/#dk','dk','dk'],['/zp/#prince','prince','prince'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival'],['/zp/#metalurh','metalurh','metalurh'],['/zp/#city-hall','city-hall','city-hall'],['/zp/#dovzhenko','dovzhenko','dovzhenko'],['/zp/#route-kiosk','route-kiosk','april']]){
+  for(const [path,label,id] of [['/zp','start','april'],['/zp/','slash','april'],['/zp/#home','home','home'],['/zp/#walk','walk','home'],['/zp/#walk-back','walk-back','april'],['/zp/#rainbow','rainbow','rainbow'],['/zp/#dk','dk','dk'],['/zp/#prince','prince','prince'],['/zp/#damba','damba','damba'],['/zp/#circus','circus','circus'],['/zp/#festival','festival','festival'],['/zp/#metalurh','metalurh','metalurh'],['/zp/#city-hall','city-hall','city-hall'],['/zp/#dovzhenko','dovzhenko','dovzhenko'],['/zp/#route-kiosk','route-kiosk','april']]){
     const url=new URL(path,base)
     // A fragment-only navigation keeps the previous world alive. Test a fresh launch.
     url.search='qa&view='+label
@@ -41,6 +47,7 @@ try {
       return [ui.atlas.selection.id,player.free(player.x,player.z),renderer.getContext().isContextLost(),player.drive]
     })
     assert.deepEqual(state,[id,true,false,label==='start'||label==='slash'])
+    if(label.startsWith('walk'))assert.ok(await page.evaluate(()=>sim.ui.atlas.guide?.metres>400))
     const asset=await page.locator('script[src]').first().getAttribute('src')
     assert.ok(asset.startsWith('/zp/assets/'))
     assert.match((await page.request.get(new URL(asset,base).href)).headers()['content-type'],/javascript/)

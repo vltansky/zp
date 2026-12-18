@@ -1,3 +1,4 @@
+import type {walkGuide} from './polyakWalk.ts'
 import {civicLabels} from './schoolSites.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
@@ -14,7 +15,19 @@ export class Atlas{
   mini:HTMLCanvasElement
   player:Player
   selection:Place
-  goal?:Point
+  private pin?:Point
+  walk?:Point[]
+  guide?:ReturnType<typeof walkGuide>
+  get goal(){return this.pin}
+  set goal(point:Point|undefined){
+    // A new map pin, teleport or cancellation retires the previous itinerary.
+    this.pin=point
+    this.walk=this.guide=undefined
+  }
+  guideWalk(path:Point[]){
+    this.goal=path.at(-1)
+    this.walk=path
+  }
   satellite=false
   image=new Image()
   zoom=1
@@ -86,7 +99,10 @@ export class Atlas{
     }
     g.globalAlpha=1
     if(this.goal){
-      g.beginPath();g.moveTo(x,z);g.lineTo(...this.goal);g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])
+      g.beginPath()
+      if(this.guide)draw(g,[[x,z],...this.guide.path])
+      else{g.moveTo(x,z);g.lineTo(...this.goal)}
+      g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])
       g.fillStyle='#ffcd7e';g.beginPath();g.arc(...this.goal,5/k,0,TAU);g.fill()
     }
     if(!mini){

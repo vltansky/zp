@@ -27,6 +27,9 @@ export function porchForm(id:number,levels:number,posts:boolean):PorchForm{
 // contrast depend on the lighting in the reference and remain estimates.
 export const brickFronts=new Map<number,[wall:number,base:number]>([
   [114432041,[0xe3d7c5,0xac7a88]],
+  [117092395,[0xd5cbb6,0x938977]],
+  [117092414,[0xb8836c,0xa36958]],
+  [164033357,[0xd4b896,0x744e3c]],
   [164356378,[0xcbbfa9,0x955950]],
   [60908502,[0xc6ab7e,0x89745e]]
 ])

@@ -72,25 +72,27 @@ export class Atmosphere {
     const day=this.light=clamp(altitude*3,0,1)
     setWindowLight(day)
     streetTime(day)
-    const warm=new T.Color(0xffaf64).lerp(new T.Color(0xfff0d5),clamp(altitude*1.48,0,1))
+    // Keep warm side light on the limestone at opening time. At noon the
+    // sun approaches white, while cloud cover removes the amber cast.
+    const warm=new T.Color(0xffad66).lerp(new T.Color(0xfff3e1),cloud?1:clamp(altitude*1.07,0,1))
     sun.color.copy(warm)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
-    sun.intensity=(cloud?.63:2.68)*day
+    sun.intensity=(cloud?.63:2.98)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.cascade.set(sun,shadowSize===4096)
     // Diffuse sky and paving bounce in shaded courtyards. Keep the night
     // floor and wet-weather contrast independent of the clear-day exposure.
     this.ambient.groundColor.set(0xc1b199).lerp(new T.Color(0xd2d6db),cloud?0:day)
-    this.ambient.intensity=(.42+day*(cloud?2.11:1.91))*(wet?.78:1)
-    this.ambient.color.set(cloud?0xc5d3e4:0xd6e4ff)
+    this.ambient.intensity=(.42+day*(cloud?2.11:1.67))*(wet?.78:1)
+    this.ambient.color.set(cloud?0xc5d3e4:0xcbdfff)
     scene.environmentIntensity=.05+day*(wet?.34:cloud?.28:.46)
     scene.backgroundIntensity=.064+day*(cloud?.68:1.52)
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
     carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)
-    const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xe4ebef),day)
+    const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xd1dce7),day)
     scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }

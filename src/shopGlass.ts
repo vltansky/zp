@@ -5,12 +5,13 @@ import type {Face} from './masonry.ts'
 // Frames stay on their individual chords, including on the curved corner.
 export type ShopBand=readonly [panel:number,count:number,span:number]
 
-export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:number,band?:ShopBand){
+export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:number,band?:ShopBand,film=false){
   const [panel,count,span]=band??[0,1,w]
-  // Keep V's integer part as the existing shop index. U stores decimetres
-  // below 2^14 so the .003 inset survives the Float32 upload at both ends.
+  // Keep V's integer part as the shop index. Reserve bit 14 of the
+  // packed size for privacy film. Decode before computing parallax.
+  // The .003 inset keeps both edges in the same Float32 cell.
   const code=(m:number,limit:number)=>Math.max(1,Math.min(limit,Math.round(m*10)))
-  const u=2+256*code(h,63)+code(span,255)
+  const u=2+256*code(h,63)+code(span,255)+(film?16384:0)
   const left=u+.003+.994*panel/count,right=u+.003+.994*(panel+1)/count
   const buf=f.batches.glass
   f.vertex(buf,[x-w/2,y,.268],0xffffff,left,index+.004)

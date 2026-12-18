@@ -52,7 +52,7 @@ export class FootTraffic{
     this.seconds=0
     for(const w of this.people)if(w.ride?.phase==='approach'||w.ride?.phase==='climb')w.ride.car.service!.entering=undefined
     this.people=[]
-    this.populate(p,7)
+    this.populate(p,true)
   }
   private clear(x:number,z:number,who?:Person,edge=who?.edge){
     const step=edge?.crossing?.sample(x,z)
@@ -64,7 +64,8 @@ export class FootTraffic{
     if(step)return !step.top||!this.blocked(x,z,.35)
     return !this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
   }
-  private populate(p:Observer,min:number){
+  private populate(p:Observer,initial:boolean){
+    const min=initial?7:72
     this.last=[p.x,p.z]
     const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint}[]=[]
     const radius=118
@@ -76,9 +77,13 @@ export class FootTraffic{
     for(const stop of this.platforms.values()){
       const [x,z]=stop.detail.p[0]
       if(Math.hypot(x-p.x,z-p.z)>radius)continue
-      for(const slot of waitingPlaces(this.world,stop,paths,this.cars(),(x,z)=>this.clear(x,z))){
+      // On arrival a seven-metre exclusion erases the queue at wide aprons.
+      // Keep a standing rider near an open door, never refill near a moving player.
+      const cars=this.cars()
+      const boarding=initial&&!p.drive&&cars.some(c=>c.service?.atStop===stop.id&&c.service.door>=.999&&c.speed<=.01)
+      for(const slot of waitingPlaces(this.world,stop,paths,cars,(x,z)=>this.clear(x,z))){
         const d=Math.hypot(slot.x-p.x,slot.z-p.z)
-        if(d>=min&&d<=radius)starts.push({...slot,d})
+        if(d>=(boarding&&!slot.seated?3:min)&&d<=radius)starts.push({...slot,d})
       }
     }
     for(const edge of paths){
@@ -155,7 +160,7 @@ export class FootTraffic{
         const behind=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<-42
         return Math.hypot(dx,dz)<(behind?85:128)
       })
-      this.populate(p,72)
+      this.populate(p,false)
     }
     const free=(x:number,z:number,w:Person)=>!nearPlayer(p,x,z)&&!this.blocked(x,z,.31)&&
       !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&

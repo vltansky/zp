@@ -14,10 +14,26 @@ function approach(id:number,edge:number,k=.5){
   return (offset:number,d:number):Point=>[x+u*(k*length+offset)-v*d,z+v*(k*length+offset)+u*d]
 }
 
-test('Alef fence keeps the gate open and blocks both sides',()=>{
-  const p=approach(47497166,4,.44)
-  for(const offset of [-12,-4,4,12])assert.equal(world.wall(...p(offset,9.97),.32),true)
-  assert.equal(world.wall(...p(0,9.97),.32),false)
+test('Alef boulevard has a continuous railing, a level lawn and a clear public walk',()=>{
+  const p=approach(47497166,4,0)
+  const front=world.approaches.find(a=>a.buildingId===47497166)!
+  assert.equal(front.steps,undefined,'the broken fence is not evidence of steps')
+  for(let offset=1;offset<66;offset+=.5){
+    for(const radius of [.32,.93])assert.ok(world.wall(...p(offset,9),radius),'missing rail at '+offset)
+    assert.ok(!world.wall(...p(offset,11),.32),'blocked public path at '+offset)
+  }
+  const at=approach(47497166,4,.44)
+  for(const d of [1,2,3,4,6,8]){
+    const pos=at(0,d)
+    assert.equal(world.ground(...pos),world.height(...pos))
+    assert.equal(world.wall(...pos,.93),false,'phantom entrance collision')
+  }
+  const player=new Player(world)
+  player.place({...city.places[0],p:at(0,14),target:at(0,0)})
+  for(let i=0;i<260;i++)player.tick(1/60,1,0,false,false,false)
+  const stop=at(0,9)
+  const gap=Math.hypot(player.x-stop[0],player.z-stop[1])
+  assert.ok(gap>=.31&&gap<.56,'pedestrian should stop at the railing, gap '+gap)
 })
 
 test('Pillars stop pedestrians at the college, institute and station',()=>{
@@ -27,7 +43,7 @@ test('Pillars stop pedestrians at the college, institute and station',()=>{
   }
 })
 
-for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,3,.5],[47497166,4,.44],[156580012,21,.5]]){
+for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,3,.5],[156580012,21,.5]]){
   test('Walk up to the door and back down without passing through the wall at '+id,()=>{
     const player=new Player(world),p=approach(id,edge,ratio)
     const start=p(0,13),end=p(0,0)

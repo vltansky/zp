@@ -1,4 +1,7 @@
+import {paintMemorialCourts} from './memorialCourtsPlan.ts'
+import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {paintSurfaces} from './hardscape.ts'
+import {paintShops} from './shopPaving.ts'
 import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
@@ -123,13 +126,26 @@ export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof p
   // Carriageways own intersections with footpaths just as in the base mask.
   // A red sample over the blue ground channel identifies small grey
   // pavers. Vehicle ribbons overwrite it at crossings before rendering.
+  paintShops(g,w,cell,lod,true)
   paintBands(g,stopWalks(w,cell),true)
   paintBands(g,walks??pavement(w,cell).walks,true)
+  const plazas=plazaPaths(cell.areas)
   for(const drive of [false,true]){
-    if(drive)paintSurfaces(g,cell,true)
+    if(drive){
+      paintSurfaces(g,cell,true)
+      paintMemorialCourts(g,cell.i*size,cell.j*size,size,true)
+    }
     const roads=cell.roads.filter(r=>!r.bridge&&!isRail(r)&&isDrive(r)===drive&&!r.footway)
-    for(const r of roads)draw(g,r,lod,true)
-    for(const r of roads)draw(g,r,lod,false)
+    if(!drive&&plazas.length){
+      outsidePlazas(g,plazas,cell.i*size,cell.j*size,size,()=>{
+        for(const r of roads)draw(g,r,lod,true)
+        for(const r of roads)if(inferredWalk(r))draw(g,r,lod,false)
+      })
+      for(const r of roads)if(!inferredWalk(r))draw(g,r,lod,false)
+    }else{
+      for(const r of roads)draw(g,r,lod,true)
+      for(const r of roads)draw(g,r,lod,false)
+    }
   }
   const texture=new T.CanvasTexture(canvas)
   texture.anisotropy=2

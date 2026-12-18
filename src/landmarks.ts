@@ -1,3 +1,7 @@
+import {miTwo} from './miTwo.ts'
+import {labourGarden} from './labourGarden.ts'
+import {isFestivalBasin} from './civicGardenPlan.ts'
+import {festivalBasin,unionGarden} from './civicGardens.ts'
 import {lifeSquare} from './lifePlan.ts'
 import {lifeFountain} from './lifeFountain.ts'
 import {drawMonuments} from './monuments.ts'
@@ -241,6 +245,7 @@ function fountains(w:World,out:T.Group){
   for(const f of w.city.items)if(f.type==='fountain'){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
+    if(isFestivalBasin(x,z)){festivalBasin(b,w,x,z);b.finish(out);continue}
     if(lifeSquare(x,z)){lifeFountain(b,water);b.finish(out);continue}
     const park=parkFountain(x,z)
     if(park==='cascade')continue
@@ -313,7 +318,12 @@ export function landmarks(w:World):T.Group {
   clock(w,boulevard)
   boulevard.finish(group)
   drawMonuments(w,()=>new Site(),group)
+  miTwo(w,new Site(),group)
+  labourGarden(w,new Site(),group,plant)
   fountains(w,group)
+  const garden=new Site()
+  unionGarden(garden,w,plant)
+  garden.finish(group)
   const grounds=new Site()
   football(grounds)
   grounds.finish(group)

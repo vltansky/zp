@@ -172,9 +172,9 @@ export class Traffic {
       // yellow bus. Keep all three independently blocked and staggered.
       if(initial&&id===4126457164)for(const shift of [8.15,-8.15]){
         if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
-        const van={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
+        const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
-          service:{...service,coach:false,remaining:shift>0?2.7:8.4}}
+          service:{...service,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}}
         if(this.clear(van,p)&&!this.cars.some(o=>distance(o,van)<8))this.cars.push(van)
       }
     }

@@ -43,3 +43,23 @@ test('surveyed woodland stays sparse, with unique foreground samples and bounded
   }
   assert.ok(close>100000&&far>70000)
 })
+
+test('survey peaks in public gardens and pedestrian boulevards retain nearby crown detail',async()=>{
+  const {gardenPeak}=await import('../src/gardenPeaks.ts')
+  const city=JSON.parse(readFileSync('data/city.json','utf8'))
+  const pages=JSON.parse(readFileSync('data/woodland.json','utf8'))
+  const points=pages.flatMap(([i,j,p]:[number,number,string])=>[...patches(i,j,p)].filter(t=>!t[3]))
+  const parks=city.areas.filter((a:{type:string})=>a.type==='park')
+  const walks=city.roads.filter((r:{name:string})=>/бельфор/i.test(r.name)).map((r:{p:[number,number][]})=>({a:r.p[0],b:r.p[1],r}))
+  for(const [x,z,r] of [[3718,2145,22],[-4040,-2630,58],[5124,3948,60],[5255,2874,57],[5623,4587,36]]){
+    assert.ok(points.some(([a,b])=>Math.hypot(a-x,b-z)<r&&gardenPeak(a,b,parks,walks)),String(x))
+  }
+  assert.ok(!gardenPeak(0,0,parks,walks))
+})
+
+test('A high garden sample can use a pruned avenue trunk without planting a new tree',()=>{
+  const point=branchSite(-4018,-2634,12,[],[[-4020,-2634,11,8]])
+  assert.ok(point&&point[0]>-4020&&point[0]<-4018)
+  assert.equal(branchSite(-4018,-2634,12,[],[[-4020,-2634,6,8]]),null)
+  assert.deepEqual(branchSite(3,0,9,[[1,0,11,8]],[[5,0,11,8]]),branchSite(3,0,9,[[1,0,11,8]]))
+})

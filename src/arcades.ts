@@ -1,3 +1,4 @@
+import {enamel,stopSheet} from './canopySheet.ts'
 import {board} from './passagePanels.ts'
 import {entrance} from './subwayInterior.ts'
 import {roofSkin} from './passageFinish.ts'
@@ -9,7 +10,7 @@ import {bayWidth,platform,supports} from './platforms.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
-const sheet=new T.BoxGeometry(),panel=new T.PlaneGeometry(),vertical=new T.Vector3(0,1,0)
+const panel=new T.PlaneGeometry(),vertical=new T.Vector3(0,1,0)
 const metal=new T.MeshStandardMaterial({roughness:.59,metalness:.16})
 const boards=new Map<string,T.MeshStandardMaterial>()
 
@@ -58,7 +59,7 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const q=new T.Quaternion().setFromEuler(new T.Euler(-Math.atan2(dh,dv),-angle,0,'YXZ'))
     const stamp=(u:number,w:number,h:number,tint:number)=>{
       const [x,z]=at(u,v)
-      batch.stamp(sheet,portal&&w===length?roofSkin:metal,x,level+y,z,w,h,Math.hypot(dv,dh)+.014,q,tint)
+      batch.stamp(stopSheet,portal?(w===length?roofSkin:metal):enamel,x,level+y,z,w,h,Math.hypot(dv,dh)+.014,q,tint)
     }
     stamp(0,length,.057,lemon?0xe5be59:steel?0xb9bab2:0xd9d3bb)
     if(portal&&lod<2)for(const dir of [-1,1])stamp(dir*length*.49,.081,.101,frameColor)
@@ -83,6 +84,25 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
     }
     block([u,eave,0],.075,.09,depth,frameColor)
+    if(!portal&&!lod){
+      // Stay inside the existing post footprint and keep braces above
+      // headroom. The narrow cap and shoe follow each post's own grade.
+      const base=ground(u,v)
+      block([u,base+.04,v],.278,.096,.29,0x827c6d)
+      block([u,base+.25,v],.203,.049,.203,paint)
+      block([u,base+.302,v],.153,.028,.153,0x615b50)
+      for(const side of [-1,1]){
+        block([u+.107*side,base+.105,v+.106],.03,.04,.03,0x524b45)
+        block([u,2.39,side*1.12],.152,.134,.021,frameColor)
+        block([u,2.394,side*1.136],.032,.032,.016,0x999080)
+      }
+      block([u,1.86,v],.142,.098,.136,frameColor)
+      block([u,1.86,v+.074],.04,.04,.019,0x817d72)
+      for(const side of [-1,1]){
+        const a=.48*side
+        rod([u,2.413,0],[u,eave+rise*(1-a*a),a*depth/2],.034,frameColor)
+      }
+    }
   }
   if(portal)entrance(batch,r,height,lod)
   if(lod>1)return
@@ -94,6 +114,18 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       const line=baburka?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':(r.name??'').toUpperCase()
       label(u,baburka?2.806:2.668,depth/2+.067,baburka?3.79:3.47,baburka?.62:.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
       for(const off of [-1.12,1.12])block([u+off,2.56,depth/2],.046,.4,.045,frameColor)
+    }
+    // Two empty dark frames between the signs are visible above the
+    // yellow coach in the 2015 view towards the Baburka platform.
+    if(baburka)for(const u of [-2.93,2.93]){
+      for(const side of [-1,1]){
+        block([u+side*.256,2.827,1.061],.035,.9,.038,0x504e41)
+        block([u,2.85+side*.403,1.061],.548,.031,.036,0x514d3f)
+      }
+    }
+    if(!lod)for(const side of [-1,1]){
+      block([0,eave+.065,side*1.09],length+.042,.024,.096,0x968f77)
+      block([0,eave-.084,side*1.064],length+.026,.03,.086,0x4a4436)
     }
     for(let i=0;i<bays;i++){
       const x=(post[i]+post[i+1])/2

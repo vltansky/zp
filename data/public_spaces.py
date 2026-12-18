@@ -29,7 +29,13 @@ class Survey(osmium.SimpleHandler):
         if tags.get("amenity") in ("cafe", "restaurant") and tags.get("outdoor_seating") == "yes":
             if kind == "node" and obj.id in self.nodes:
                 self.outdoor.append((obj.id, name))
-        if tags.get("place") != "square" and not re.search(
+        # Named installations and memorials mapped as areas can be absent
+        # from both the POI nodes and the name-based list of parks.
+        landmark = kind == "way" and (
+            tags.get("historic") in ("memorial", "monument")
+            or tags.get("tourism") == "artwork"
+        )
+        if not landmark and tags.get("place") != "square" and not re.search(
             r"\b(алея|аллея|сквер|бульвар|площа|майдан|площадь)\b", name, re.I
         ):
             return

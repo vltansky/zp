@@ -36,3 +36,57 @@ test('paths on peripheral squares and boulevards also get resting places',()=>{
     assert.ok(seats.some(s=>Math.hypot(s.x-x,s.z-z)<90),String([x,z]))
   }
 })
+
+test('sparse civic walks have shade in gaps between mapped trees',()=>{
+  const trees=[...w.cells.values()].flatMap(c=>parkWalks(w,c)).filter(p=>p.kind==='tree')
+  for(const [x,z] of [[1846,460],[4314,2895],[5511,5211]]){
+    const nearby=trees.filter(s=>Math.hypot(s.x-x,s.z-z)<100)
+    assert.ok(nearby.length>=3,String(x))
+  }
+})
+
+test('long pedestrian boulevards allow trees on both banks of the same station',()=>{
+  const trees=[...w.cells.values()].flatMap(c=>parkWalks(w,c)).filter(t=>
+    t.kind==='tree'&&Math.hypot(t.x+3990,t.z+2563)<180)
+  assert.ok(trees.some(t=>trees.some(u=>w.near(u.x,u.z)===w.near(t.x,t.z)&&u.seed===t.seed&&Math.abs(Math.hypot(t.x-u.x,t.z-u.z)-9.8)<.01)))
+})
+
+test('seats on civic walks have a landing that faces the footway',()=>{
+  const pads=[...w.cells.values()].flatMap(c=>parkWalks(w,c)).filter(t=>t.landing)
+  assert.ok(pads.length>0)
+  for(const t of pads){
+    assert.equal(t.kind,'seat')
+    assert.ok(!w.near(t.x,t.z).areas.some(a=>(a.type==='pedestrian'||a.type==='square')&&inArea(t.x,t.z,a)))
+    const x=t.x+Math.sin(t.a)*1.03,z=t.z+Math.cos(t.a)*1.03
+    assert.ok(!w.wall(x,z,.2)&&!w.wet(x,z))
+  }
+})
+
+test('the rebuilt Pioneers garden has over forty seats inside its actual perimeter',()=>{
+  const garden=w.near(5496,4424).areas.find(a=>a.type==='park'&&inArea(5496,4424,a))!
+  const seats=[...w.cells.values()].flatMap(c=>parkWalks(w,c)).filter(f=>f.kind==='seat'&&inArea(f.x,f.z,garden))
+  assert.ok(seats.length>=41,String(seats.length))
+  for(const a of seats)for(const b of seats)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>2.5)
+})
+
+test('the diagonal entrance to Festival square stays clear of perimeter seating',()=>{
+  const a:[number,number]=[2056,1306],b:[number,number]=[2073,1298.4]
+  for(const f of parkWalks(w,w.near(...a)))if(f.row){
+    for(const d of [-1,0,1]){
+      const q=offset([f.x,f.z],f.a,d)
+      assert.ok(distance(q,nearest(...q,a,b))>1)
+    }
+  }
+})
+
+test('both rows of inferred park trees stay off paved squares across the city',()=>{
+  const blocked=[]
+  for(const c of [...w.cells.values()]){
+    const paved=c.areas.filter(o=>o.type==='pedestrian'||o.type==='square')
+    if(!paved.length)continue
+    for(const {x,z,kind} of parkWalks(w,c)){
+      if(kind==='tree'&&paved.some(o=>inArea(x,z,o)))blocked.push([Math.round(x),Math.round(z)])
+    }
+  }
+  assert.equal(blocked.length,0,JSON.stringify(blocked))
+})

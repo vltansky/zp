@@ -22,6 +22,8 @@
     "dvir": "node qa/dvir.mjs",
     "site": "node qa/site.mjs",
     "layers": "node qa/layers.mjs",
+    "survey": "node qa/rebuild.mjs",
+    "facades": "python3 -B qa/facade_map.py",
     "layerAudit": "node qa/layerAudit.mjs",
     "layerLinks": "node qa/layerLinks.mjs"
   },

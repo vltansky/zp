@@ -1,3 +1,4 @@
+import {enamel,stopSheet} from './canopySheet.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -7,19 +8,6 @@ import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
 const box=new T.BoxGeometry()
-const trim=new T.MeshStandardMaterial({roughness:.57,metalness:.25})
-// Sheet laps and dirt at the roll-formed edge live on the same
-// instanced geometry at every distance, including the far canopy.
-trim.onBeforeCompile=s=>{
-  s.vertexShader='varying vec2 sheetUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsheetUv=uv;')
-  s.fragmentShader='varying vec2 sheetUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-    #include <color_fragment>
-    float seam=abs(fract(sheetUv.x*12.)-.5);
-    float aa=max(.004,fwidth(sheetUv.x)*12.);
-    float fold=(1.-smoothstep(.018,.026+aa,seam))*(1.-smoothstep(.085,.45,aa));
-    diffuseColor.rgb*=1.-.115*fold-.13*pow(abs(sheetUv.x*2.-1.),7.);
-  `)
-}
 const lamp=new T.MeshStandardMaterial({roughness:.46})
 lamp.onBeforeCompile=s=>{
   s.uniforms.nightPower=nightPower
@@ -46,7 +34,7 @@ export function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamp
     const v=.08+(a+b)*depth*.25
     const strip=(u:number,width:number,thickness:number,colour:number)=>{
       const [px,pz]=at(u,v)
-      batch.stamp(box,trim,px,y0+(y(a)+y(b))*.5,pz,width,thickness,Math.hypot(span,rise)+.007,rotation,colour)
+      batch.stamp(stopSheet,enamel,px,y0+(y(a)+y(b))*.5,pz,width,thickness,Math.hypot(span,rise)+.007,rotation,colour)
     }
     strip(0,length,.042,[0xd6d2bd,0xc9c8bb,0xe6ddc6][variant])
     if(lod<2)for(let j=0;j<=divs;j++){

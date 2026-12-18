@@ -1,3 +1,4 @@
+import {rearLintel,towerRear} from './polyakYards.ts'
 import type {Elevation,Point} from './types.ts'
 import type {Frontage} from './storefronts.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
@@ -128,7 +129,7 @@ function lantern(b:Batches,center:Point,y:number,angle:number,lod:Lod,north:bool
   }
 }
 
-function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod) {
+function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod,elevation:Elevation) {
   const w=f.length,m=w/2,top=y+t.storeys*rise,wide=side%2===1
   const north=t.number==='214',tint=north?0xf6f0e2:0xf0e4d2
   f.panel(m,y-1.48,w,4.87,.024,north?0xf1dca7:0xc4b7a6,f.batches.stucco,2.3,.57)
@@ -150,12 +151,14 @@ function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod) {
       pilaster(f,m+s*(m*.337),y+rise*v+.26,rise*2-.7,.62,lod)
     }
   }
+  const rear=!north&&side===3
+  if(rear)towerRear(f,y,elevation,lod)
   for(let k=0;k<3;k++){
     const x=m+(k-1)*w*.235
     if(!north&&side===0){
       f.pane(x,y+.39,2.83,2.54,.12,k===1?12:k+2)
       f.box(m,y+3.03,w-.7,.61,.39,.45,0x216055)
-    }else{
+    }else if(!rear){
       f.box(x,y+.24,2.31,2.74,.12,.16,stone)
       f.pane(x,y+.3,1.96,2.51,.138,k===1?13:6)
     }
@@ -213,7 +216,7 @@ function towerSide(f:Face,y:number,t:Tower,side:number,rise:number,lod:Lod) {
 export function twin(t:Tower,b:Batches,elevation:Elevation,lod:Lod){
   const rise=3.56,y=elevation(...t.center)
   const [a,c]=t.foot
-  for(let i=0;i<4;i++)towerSide(new Face(t.foot[(i+1)%4],t.foot[i],b),y,t,i,rise,lod)
+  for(let i=0;i<4;i++)towerSide(new Face(t.foot[(i+1)%4],t.foot[i],b),y,t,i,rise,lod,elevation)
   lantern(b,t.center,y+t.storeys*rise+3.07,Math.atan2(a[1]-c[1],a[0]-c[0])+Math.PI/8,lod,t.number==='214')
 }
 
@@ -342,6 +345,8 @@ export function squareWing(id:number,edge:number,f:Face,y:number,rise:number,top
     // The two wings meet at an angle. Span the gap across the walking
     // direction so the fascia and soffit face the street, not the tower wall.
     const g=new Face([155.74,-368.62],[150.96,-368.6],f.batches)
+    const back=(x:number):Point=>[g.x+g.u*x+4.21*g.v,g.z+g.v*x-4.21*g.u]
+    rearLintel(new Face(back(g.length),back(0),f.batches),y,top,lod)
     const mid=g.length/2
     g.box(mid,y+4.45,g.length+.15,top-y-4.46,0,4.21,0xb8a58f,true)
     g.box(mid,top-.22,g.length+.51,.53,.38,4.69,limestone,true)

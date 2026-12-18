@@ -1,3 +1,4 @@
+import {downspout} from './downspout.ts'
 import {sheet,sidePlane} from './cladding.ts'
 import {condenser,strip} from './fittings.ts'
 import {leaf} from './climbers.ts'
@@ -115,18 +116,6 @@ function enclosure(f:Face,x:number,y:number,rise:number,key:number,finish:Finish
   }
 }
 
-function downpipe(f:Face,x:number,y:number,h:number){
-  const count=10
-  for(let k=0;k<count;k++){
-    const a=k*2*Math.PI/count,b=(k+1)*2*Math.PI/count
-    const x1=x+.068*Math.sin(a),x2=x+.068*Math.sin(b)
-    const z1=.133+.068*Math.cos(a),z2=.133+.068*Math.cos(b)
-    f.poly([x1,y,z1],[x2,y,z2],[x2,y+h,z2],[x1,y+h,z1],0x958b78,.91)
-  }
-  for(let v=1;v<h-.1;v+=2.69)f.box(x,y+v,.169,.047,.216,.215,0x655745,true)
-  f.box(x,y,.149,.122,.254,.234,0x736351,true)
-}
-
 // The reference crops both shrubs below their crowns. Keep the roots outside
 // the wide apron shown on the municipal plan and let only the tips overhang it.
 function doorwayBushes(f:Face,door:number,height:Elevation){
@@ -230,7 +219,7 @@ export function innerBlock(f:Face,y:number,rise:number,lod:Detail,height:Elevati
     return
   }
   if(lod===0){
-    for(const x of [.41,w-.41])downpipe(f,x,y+.58,top-y-.94)
+    for(const x of [.41,w-.41])downspout(f,x,top,height,'sand',true,garden?y+2.96:undefined)
     if(garden){
       f.box(w/2,y+2.94,w+.248,.057,.136,.058,0xa38b54,true)
       for(let i=0;i<14;i++)f.box((i+.948)*w/14,y+2.896,.051,.14,.164,.163,0x64594b,true)

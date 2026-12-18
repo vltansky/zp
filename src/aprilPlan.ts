@@ -22,7 +22,9 @@ export function avenueTower({id,p}:Building):Tower|undefined {
 // 900 px high, its roughly 205 px rim suggests an outer diameter near 9 m.
 export const basinRadius=4.42
 export const plaza:Point[][]=[
-  [[61,-396],[98,-448],[170,-391],[151,-371],[146,-366],[68,-402]],
+  // Overlap the covered path at the mouth of the arch. The former
+  // diagonal left a wedge of lawn between the paving and the 173 wall.
+  [[61,-396],[98,-448],[170,-391],[167,-379],[151,-366],[146,-366],[68,-402]],
   [[102,-473],[134,-509],[143,-504],[195,-429],[186,-414],[168,-416]]
 ]
 // West apron around 173A, including the low triangular lawn on the plan.

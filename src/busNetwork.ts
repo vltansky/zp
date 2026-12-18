@@ -10,6 +10,7 @@ type Line=typeof lines[number]
 type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
+  shuttle?:'Sprinter'|'Ruta'
   entering?:number;onboard?:number
   door:number;remaining:number;outOfService:boolean
 }

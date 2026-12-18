@@ -1,7 +1,14 @@
+import {khmelnytsky,unityHill} from './unityHill.ts'
+import {champion,trio} from './labourGlory.ts'
+import {mourning,winter,voliStone,eternalBowl,grave,register} from './memorialCourts.ts'
+import {metalTree,memoryFrames} from './metalTree.ts'
+import {universityMemorial} from './universityMemorial.ts'
+import {liquidator,paratroop,borderGuard} from './squareMemorials.ts'
+import {kombat} from './kombat.ts'
 import * as T from 'three'
 import type {Site} from './landmarks.ts'
 import type {World} from './geography.ts'
-import {monuments} from './monumentPlan.ts'
+import {monuments,secondarySites} from './monumentPlan.ts'
 
 const sphere=new T.SphereGeometry(.5,14,10)
 const stone=new T.DodecahedronGeometry(.55)
@@ -136,7 +143,106 @@ function industry(s:Site){
   }
 }
 
-function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]){
+const carving=new T.SphereGeometry(.5,8,6)
+const column=new T.CylinderGeometry(.5,.5,1,8,1,false,Math.PI/8)
+
+function pioneer(s:Site,skirt:boolean,top=false){
+  const white=0xeae7df
+  s.put(0,.68,0,.29,.38,.21,white,sleeve,undefined,0,tilt(Math.PI))
+  s.put(0,.82,0,.36,.15,.23,white,carving)
+  s.put(0,.91,0,.106,.15,.105,white,drum)
+  s.put(0,1.045,.014,.21,.267,.219,white,carving)
+  s.put(0,1.11,-.015,.226,.166,.237,marble,carving)
+  s.put(0,1.038,.123,.047,.063,.042,white,carving)
+  if(skirt){
+    s.put(0,.459,0,.38,.28,.29,white,sleeve)
+    s.put(0,1.017,-.107,.175,.2,.113,marble,carving)
+  }
+  for(const d of [-1,1]){
+    const x=d*(top?.09:.176),z=d*.064
+    s.bar(.067*d,.59,0,.117*d,.304,z,.14,white,sleeve)
+    s.bar(.117*d,.317,z,x,.067,z,.099,white,sleeve)
+    s.put(x,.045,z+.035,.106,.094,.194,white,carving)
+    const raised=top&&d>0,elbow=raised?1.02:.73
+    const hand=raised?1.25:top?.45:skirt?.68:.63
+    const reach=top?.237:skirt?.276:.366
+    s.bar(.136*d,.82,0,.244*d,elbow,.031,.104,white)
+    s.bar(.244*d,elbow,.031,reach*d,hand,.092,.076,white)
+    s.put(reach*d,hand,.092,.092,.118,.099,white,carving)
+  }
+}
+
+function friendship(s:Site,width:number){
+  const origin=s.local,r=width/2
+  // The former basin now holds soil. Its continuous rim sets the collision
+  // radius, including the flowerbed rather than just the central plinth.
+  const rim=new T.LatheGeometry([[r-.29,.19],[r-.28,.36],[r-.3,.42],[r-.25,.47],
+    [r-.06,.47],[r,.425],[r,.37],[r-.05,.35],[r-.05,-.56]].reverse().map(([x,y])=>new T.Vector2(x,y)),64)
+  s.put(0,0,0,1,1,1,0xd3c6b8,rim)
+  s.put(0,.085,0,width-.42,.357,width-.42,0x574336,new T.CylinderGeometry(.5,.5,1,64))
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18,rad=i%2?2.1:2.65
+    const x=rad*Math.sin(a),z=rad*Math.cos(a)
+    s.put(x,.352,z,.57,.365,.54,i%2?0x596338:0x6c733b,carving)
+    if(i%3===0){
+      s.bar(x,.43,z,x,.883,z,.047,0x675342)
+      s.put(x,.89,z,.487,.523,.484,0x687b44,carving)
+    }else for(let k=0;k<4;k++)s.put(x+.128*Math.cos(k*1.57),.499,z+.128*Math.sin(k*1.57),
+      .115,.099,.121,i%2?0xbc4759:0xe3c4a5,carving)
+  }
+  for(const [y,d,h] of [[.475,2.55,.475],[.729,2.68,.113],[1.003,2.22,.456],[1.25,2.37,.097],
+    [1.341,2.18,.102],[1.67,.98,.588],[2.13,.792,.487],[2.463,.971,.182],[2.595,1.038,.089],
+    [2.725,.754,.176],[2.851,.593,.093]])s.put(0,y,0,d,h,d,marble,column)
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,x=Math.sin(a),z=Math.cos(a)
+    s.bar(.361*x,2,z*.361,.448*x,2.47,.448*z,.057,marble)
+  }
+  for(let i=0;i<12;i++){
+    const a=Math.floor(i/2)*Math.PI/3+(i%2?.193:-.193)
+    s.local=origin.clone().multiply(new T.Matrix4().makeRotationY(a)).multiply(new T.Matrix4().makeTranslation(0,1.386,.793))
+    pioneer(s,i%2===0)
+  }
+  s.local=origin.clone().multiply(new T.Matrix4().makeTranslation(0,2.896,0)).multiply(new T.Matrix4().makeRotationY(1.17))
+  pioneer(s,false,true)
+  s.local=origin
+}
+
+function nativity(s:Site){
+  s.put(0,-.14,0,1.88,.51,1.45,granite)
+  s.put(0,.263,0,1.29,.337,.981,black)
+  s.put(0,1.31,0,1.39,2.161,.926,0x827369,stone)
+  s.put(0,1.375,.451,.663,.762,.073,black)
+  s.put(0,1.442,.495,.051,.398,.028,0xc7b083)
+  s.put(0,1.521,.495,.241,.055,.028,0xc7b083)
+  for(const d of [-1,1]){
+    s.bar(-.88,.477,d*.666,.88,.477,d*.666,.034,black)
+    s.bar(d*.88,.477,-.666,d*.88,.477,.666,.034,black)
+    for(const z of [-.666,.666]){
+      s.bar(d*.88,.09,z,d*.88,.638,z,.083,black)
+      s.put(d*.88,.651,z,.114,.114,.114,bronze,carving)
+    }
+  }
+}
+
+function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]|typeof secondarySites[number]){
+  if(form==='khmelnytsky')return khmelnytsky(s)
+  if(form==='trio')return trio(s,head)
+  if(form==='champion')return champion(s,head)
+  if(form==='mourning')return mourning(s)
+  if(form==='winter')return winter(s)
+  if(form==='voliStone')return voliStone(s)
+  if(form==='eternalBowl')return eternalBowl(s)
+  if(form==='grave')return grave(s)
+  if(form==='register')return register(s)
+  if(form==='memoryFrames')return memoryFrames(s)
+  if(form==='metalTree')return metalTree(s)
+  if(form==='university')return universityMemorial(s)
+  if(form==='liquidator')return liquidator(s)
+  if(form==='paratroop')return paratroop(s)
+  if(form==='borderGuard')return borderGuard(s)
+  if(form==='kombat')return kombat(s,w,d)
+  if(form==='friendship')return friendship(s,w)
+  if(form==='nativity')return nativity(s)
   if(form==='stone'){
     s.put(0,w*.84,0,w,w*2.45,d,0x95877a,stone)
     return
@@ -191,6 +297,14 @@ function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]){
 export function drawMonuments(w:World,site:()=>Site,group:T.Group){
   // Bound each site separately so distant sculptures outside the frustum
   // don't force the entire city's instances into every reflection pass.
+  // Share the wall's batches so individual panels do not multiply draw calls.
+  unityHill(w,site(),group)
+  const court=site()
+  for(const m of secondarySites){
+    court.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)
+    sculpture(court,m)
+  }
+  court.finish(group)
   for(const m of monuments){
     const s=site()
     s.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)

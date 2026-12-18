@@ -69,3 +69,25 @@ export function runoff(f:Face,x:number,y:number,w:number,red:boolean){
     }
   }
 }
+
+// Preserve a strip of reflecting glass between the pale curtains and bars.
+// Each fold has its own depth but shares the edge of the adjacent fold.
+export function netCurtain(f:Face,x:number,y:number,width:number,h:number,seed:number){
+  const cloth=f.batches.steel
+  const n=16,gap=.018+hash(seed)*.155,shift=hash(seed+7)-.5
+  const pleat=(i:number,t:number)=>{
+    const sway=Math.sin(Math.PI*(.07+t*.72))
+    const u=x+width*(i/n-.5)*(1-gap*sway*3)+shift*.15*sway
+    const fall=.055*hash(seed+5)+.01*hash(i+seed)
+    const height=y+fall+(h-fall)*t
+    const d=.078+.006*Math.cos(i*1.49+.8*t)+.002*hash(seed+i)
+    const shade=(.84+.16*Math.sin(i*1.49+t))*(t<.07?.8:t>.95?.76:1)
+    f.vertex(cloth,[u,height,d],0xded4c3,u/.52,height/.52,shade)
+  }
+  const rows=[0,.041,.049,.058,.63,1]
+  for(let i=0;i<n;i++)for(let j=1;j<rows.length;j++){
+    pleat(i,rows[j-1]);pleat(i+1,rows[j-1])
+    pleat(i+1,rows[j]);pleat(i,rows[j])
+    cloth.quad()
+  }
+}

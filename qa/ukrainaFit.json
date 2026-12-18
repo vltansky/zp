@@ -1,0 +1,7 @@
+{
+  "camera": "qa/platformFinishViews.json#mall1",
+  "sha256": "7822192abc2364f7adbecbc133ba408ba290411794a7cbbde8c3d0fc6958a695",
+  "count": 6,
+  "reference": {"size":[800,600],"wall":[23,753],"strip":[141,146,660,156],"cutoff":84,"gap":6,"minimum":32},
+  "render": {"size":[1120,840],"wall":[58,1062],"strip":[212,230,926,243],"cutoff":114,"gap":7,"minimum":32}
+}

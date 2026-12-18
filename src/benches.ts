@@ -1,3 +1,4 @@
+import {onShopPlot,shopPlots} from './shopPaving.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -111,7 +112,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   for(const sign of forged&&a> -2?[-1,1]:[1,-1]){
     const spot=offset(p,a,(length*.5+.36)*sign)
     const [u,v]=spot
-    if(blocked(u,v,.28)||w.wall(u,v,.28)||w.wet(u,v))continue
+    if(blocked(u,v,.28)||w.wall(u,v,.28)||w.wet(u,v)||onShopPlot(shopPlots(w,w.near(u,v)),u,v))continue
     if(blocks.some(([bx,bz,r])=>Math.hypot(u-bx,v-bz)<r+.24))continue
     if(forged){
       const bin=detailFrame(batch,spot,-a,w.ground)

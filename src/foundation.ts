@@ -1,3 +1,4 @@
+import {porches} from './entrances.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
 import {strip} from './fittings.ts'
 
@@ -44,7 +45,10 @@ function weatheredPlinth(f:Face,y:number){
   const {paint}=f.batches
   const count=Math.ceil(f.length/.055)
   const ledges=[2.61,9.24,12.43,15.38,17.59,24.72,29.04,32.26]
-  const isDoor=(u:number)=>Math.abs(u-5.3)<1.69||Math.abs(u-21.38)<1.69
+  // Trim against the same bay centres used by the physical doorway.
+  const thresholds=porches(0,f.length).map(s=>s.center*f.length)
+  const isDoor=(u:number)=>thresholds.some(x=>Math.abs(u-x)<1.46)
+  for(const [i,centre] of ledges.entries())coping(f,centre,y+.49,i)
   const sample=(u:number,scale:number,seed:number)=>{
     const p=u*scale,a=Math.floor(p),t=p-a
     return hash(a+seed)*(1-t)+hash(a+seed+1)*t
@@ -52,7 +56,6 @@ function weatheredPlinth(f:Face,y:number){
   const section=(i:number)=>{
     const u=f.length*i/count
     const coarse=sample(u,4,651),fine=hash(i+74)
-    const projection=Math.max(...ledges.map(x=>Math.max(0,1.04-Math.abs(u-x)/.48)))**.7
     const lip=.466+(coarse-.5)*.081+(fine-.5)*.032
     const wash=lip+.145+sample(u,3.2,733)*.207+fine*.044
     return {
@@ -60,8 +63,8 @@ function weatheredPlinth(f:Face,y:number){
       points:[
         [u,y-.41,.029],
         [u,y+lip-.31-coarse*.055,.04+fine*.008],
-        [u,y+lip-.094-projection*.056,.036+coarse*.026+projection*.095],
-        [u,y+lip,.047+coarse*.023+projection*.12],
+        [u,y+lip-.094,.036+coarse*.026],
+        [u,y+lip,.047+coarse*.023],
         [u,y+lip+.025+fine*.024,.022],
         [u,y+wash,.017],
         [u,y+wash+.014+coarse*.019,.014],
@@ -91,7 +94,7 @@ function weatheredPlinth(f:Face,y:number){
     const x=.22+hash(i*13+911)*(f.length-.44)
     if(isDoor(x)||ledges.some(u=>Math.abs(x-u)<.43))continue
     const h=.15+.27*hash(i*7+434)**.6
-    const width=.021+.205*hash(i*37+89)**2,depth=.066+hash(i+609)*.012
+    const width=.015+.14*hash(i*37+89)**2,depth=.066+hash(i+609)*.012
     const center:Vertex=[x,y+h,depth]
     const boundary=(k:number):Vertex=>{
       const a=k*Math.PI/4,r=.55+hash(i*8+k%8+1291)*.66
@@ -117,5 +120,34 @@ function weatheredPlinth(f:Face,y:number){
       if(hash(j+Math.round(x*53))<.24)continue
       strip(f,...trace(j),...trace(j+1),.024,.007,0xc7ab9b)
     }
+  }
+}
+
+// The old cap broke away in separate pieces. Keep the bearing face almost
+// level and break the projecting edge independently of the lime band.
+function coping(f:Face,centre:number,y:number,key:number){
+  const stone=f.batches.paint
+  const width=.66+.54*hash(key+136),n=Math.ceil(width/.055)
+  const cross=(i:number):Vertex[]=>{
+    const x=centre+width*(i/n-.5),k=105*key+i
+    const taper=Math.min(1,i/(2+key%3),(n-i)/(2+key%4))
+    const d=.043+taper*(.115+.032*hash(k+310)-.042*hash(k+98)**4)
+    const top=y+.009*hash(k+221)+.018*hash(key+18)
+    const low=top-.072-.062*hash(k+37)
+    return [[x,y-.24,.031],[x,low,d-.036],[x,top-.054*hash(k+87)-.018,d],
+      [x,top,d-.015],[x,top+.005,.017]]
+  }
+  let a=cross(0)
+  for(let i=1;i<=n;i++){
+    const b=cross(i)
+    for(let j=0;j<4;j++){
+      const corners=[a[j],b[j],b[j+1],a[j+1]]
+      for(const [v,h,d] of corners){
+        const shade=[.57,.78,.96,1.07][j]*(.94+.11*hash(key*45+i))
+        f.vertex(stone,[v,h,d],0xb7aa9e,v*1.13,(h-d)*1.13,shade)
+      }
+      stone.quad()
+    }
+    a=b
   }
 }

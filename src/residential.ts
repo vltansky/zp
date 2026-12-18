@@ -13,10 +13,11 @@ export function floorBand(rate:number,ratio:number){
 
 const residential=new Set(['apartments','residential','yes'])
 export function estimatedFloors(b:Building){
+  // Central 25 has no tagged level count. Listings give twelve
+  // residential floors, while a photograph archive gives fourteen.
+  const central=b.id===117092395&&b.number==='25'&&b.type==='apartments'
   const reading=readings.get(b.id)
-  if(!reading||b.levels!=null||b.height!=null||!residential.has(b.type))return
-  const [number,footprint,heated,rate]=reading
-  if(number!==b.number)return
+  if((!reading&&!central)||b.levels!=null||b.height!=null||!residential.has(b.type))return
   let sum=0
   for(let i=0;i<b.p.length;i++){
     const [x,z]=b.p[i],[u,v]=b.p[(i+1)%b.p.length]
@@ -24,7 +25,10 @@ export function estimatedFloors(b:Building){
   }
   // Do not transfer a full-building measurement to one part after a map split.
   const area=Math.abs(sum)*.5
-  if(Math.abs(area-footprint)>.55)return
+  if(central&&Math.abs(area-1254.86)<.55)return 12
+  if(!reading)return
+  const [number,footprint,heated,rate]=reading
+  if(number!==b.number||Math.abs(area-footprint)>.55)return
   return floorBand(rate,heated/area)
 }
 

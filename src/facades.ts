@@ -2,7 +2,8 @@ import {chainFront,windowTrim} from './chainFront.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
-import type {Frontage} from './storefronts.ts'
+import {isFlagman,shopDoor,type Frontage} from './storefronts.ts'
+import {anglerFront} from './anglerFront.ts'
 import {stairs,riser,tread} from './entrances.ts'
 import type {Point} from './types.ts'
 import {Face, type Batches, type Vertex} from './masonry.ts'
@@ -94,33 +95,7 @@ function zieit(f:Face,y:number,top:number) {
   f.pane(m,h,2.96,3.08,.262,12)
   f.sign(m,top-1.14,4.02,.88,2.701,1)
 }
-function alef(f:Face,y:number) {
-  const x=f.length*stairs.get(47497166)!.center,h=y+stairs.get(47497166)!.rise,g=0x225648
-  steps(f,47497166,y,0x968875)
-  f.box(x,h,3.76,2.88,.34,.4,0xfff4d9)
-  f.pane(x,h,2.58,2.66,.38,12)
-  f.box(x,h+2.78,4.55,.18,1.97,2.1,0x7d7061)
-  f.box(x,h+2.96,4.55,.62,1.92,.12,0xf4f2eb,true)
-  f.sign(x,h+2.97,3.66,.57,1.937,0)
-  for(const sign of [-1,1]){
-    const u=x+sign*3.07
-    f.box(u,y-1.36,.54,3.74,10.18,.55,0xe6ded0,true)
-    f.box(u,y+2.38,.68,.12,10.25,.69,0x62574f,true)
-    if(sign<0){
-      f.box(u-1.14,y+.79,2.41,1.01,10.19,.115,0x193e60,true)
-      f.text('ГІМНАЗІЯ',u-1.14,y+1.35,.34,10.21,0xffffff)
-      f.text('ОРТ АЛЕФ',u-1.14,y+.88,.43,10.21,0xffdf86)
-    }
-  }
-  for(const sign of [-1,1]){
-    const c=x+sign*10.91
-    for(let i=-4;i<=4;i++)f.box(c+i*2,y-1.75,.11,3.11,10,.11,g,true)
-    for(let i=-44;i<=44;i++)f.box(c+i*.182,y-.84,.031,2,10,.039,g,true)
-    for(let j=0;j<3;j++)f.box(c,y-.89+j*1,16.1,.06,10,.08,g,true)
-  }
-}
 export function landmark(id:number,b:Batches,p:Point[],y:number,top:number) {
-  if(id===47497166)alef(new Face(p[5],p[4],b),y)
   if(id===5674898){
     for(const i of [7,9,11])collegeWing(new Face(p[(i+1)%p.length],p[i],b),y,top,i)
     college(new Face(p[10],p[9],b),y,top)
@@ -165,7 +140,12 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
 
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
-  const {chain,kind,index,tone,metal,base}=retailStyle(front.source,seed)
+  const style=retailStyle(front.source,seed)
+  const {chain,kind,index}=style
+  if(isFlagman(front.source))return anglerFront(f,front,y,index,near)
+  const film=kind==='bank'&&!chain&&w>3.6
+  const office=film&&'node' in front.source&&front.source.node===6635909072
+  const {tone,metal,base}=office?{tone:0x422c27,metal:0x4d302b,base:0xad8070}:style
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
@@ -173,7 +153,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.
     f.panel(x,y-.39,w,lintel+.39,.24,base)
-    displayGlass(f,x,y+.26,w-.26,lintel-.36,index)
+    displayGlass(f,x,y+.26,w-.26,lintel-.36,index,undefined,film)
     f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,tone)
@@ -183,12 +163,12 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     return
   }
   const trim=0xb3aea3
-  const door=left+.816
-  const transom=lintel-.32
+  const door=shopDoor(front)
+  const transom=lintel-(office?.48:.32)
   const chrome=0xd3d0c6
   f.box(x,y-.86,w,lintel+.89,.231,.27,base)
   f.panel(x,y+.125,w-.14,lintel-.12,.246,0x1c1e1d)
-  displayGlass(f,x,y+.174,w-.26,lintel-.204,index)
+  displayGlass(f,x,y+.174,w-.26,lintel-.204,index,undefined,film)
   for(const s of [-1,1]){
     f.box(x+s*(w/2-.062),y+.08,.12,lintel-.08,.37,.161,base)
     f.panel(x+s*(w/2-.112),y+.09,.025,lintel-.1,.375,trim)
@@ -205,7 +185,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.box(u,y+.35,.059,lintel-.39,.331,.078,metal)
     f.panel(u+.021,y+.38,.009,lintel-.42,.335,trim)
   }
-  const sill=kind==='clothes'?.28:kind==='bank'?.61:.422
+  const sill=office?.288:kind==='clothes'?.28:kind==='bank'?.61:.422
   const win=(jamb+right-.17)/2
   f.box(win,y-.48,w-1.67,sill+.48,.34,.13,base)
   f.box(win,y+sill-.045,w-1.62,.064,.426,.18,trim)
@@ -216,6 +196,14 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]]){
     f.box(door,y+level-.025,width,.031,depth,.33,trim)
     f.panel(door,y+level-.043,width-.07,.017,depth+.002,0x4b4439)
+  }
+  if(office){
+    for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]]){
+      f.box(door,y+level-.052,width,.059,depth+.01,.285,0xb28468)
+      for(let i=1;i<6;i++)f.panel(door+width*(i/6-.5),y+level-.046,.009,.049,depth+.016,0xe4d1b7)
+    }
+    f.box(jamb+.129,y+1.5,.372,.242,.414,.057,0x263f79)
+    f.box(door+.24,y+.18,.062,transom-.18,.358,.052,metal)
   }
   f.panel(door,y+.18,1.31,.116,.349,metal)
   f.panel(door,y+transom-.045,1.29,.05,.35,metal)

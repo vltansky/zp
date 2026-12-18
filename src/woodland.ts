@@ -2,7 +2,7 @@ export type Stem=[x:number,z:number,height:number,width:number]
 
 // A broad crown may register multiple peaks. Bind side branches to a
 // retained stem in this page so they disappear together when it streams out.
-export function branchSite(x:number,z:number,h:number,stems:Stem[]):[number,number]|null{
+export function branchSite(x:number,z:number,h:number,stems:Stem[],avenue?:Stem[]):[number,number]|null{
   if(h<=5)return [x,z]
   let nearest:Stem|undefined,best=169
   for(const stem of stems){
@@ -10,7 +10,9 @@ export function branchSite(x:number,z:number,h:number,stems:Stem[]):[number,numb
     const d=(x-stem[0])**2+(z-stem[1])**2
     if(d<best&&d<=(stem[3]*.62+5)**2){nearest=stem;best=d}
   }
-  if(!nearest)return null
+  // Preserve existing branch attachments. Only use avenue trees for
+  // otherwise unsupported garden peaks, never for the riparian survey.
+  if(!nearest)return avenue?.length?branchSite(x,z,h,avenue):null
   const [a,b,,diameter]=nearest
   const t=Math.min(.81,diameter*.23/Math.sqrt(Math.max(best,.01)))
   return [a+(x-a)*t,b+(z-b)*t]

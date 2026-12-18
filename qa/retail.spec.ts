@@ -11,7 +11,7 @@ const world=new World(city)
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
 test('retail keeps mapped names and categories at existing addresses',()=>{
-  assert.equal(shops.length,619)
+  assert.equal(shops.length,633)
   for(const [name,kind] of [['Lviv Croissants','bake'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

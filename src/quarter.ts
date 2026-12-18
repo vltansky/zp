@@ -1,3 +1,5 @@
+import {boxedBay} from './polyakYards.ts'
+import {downspout} from './downspout.ts'
 import {quarterColors} from './profiles.ts'
 import {backCourt,schoolCorner} from './nearby.ts'
 import type {Elevation} from './types.ts'
@@ -33,7 +35,12 @@ function hip(f:Face,y:number,seed:number,lod:Level){
 function windowBay(f:Face,x:number,y:number,w:number,h:number,seed:number,lod:Level){
   if(lod!==2)f.panel(x,y-.08,w+.159,h+.191,.026,0x574539)
   f.roomWindow(x,y,w,h,.041,seed%12,hash(seed)>.75?0xe9d4c3:0xfeffff)
-  if(lod===0)f.box(x,y-.085,w+.19,.081,.15,.18,0xb5a292)
+  if(lod===0){
+    f.box(x,y-.085,w+.19,.081,.195,.21,0xb5a292)
+    for(const dir of [-1,1])f.box(x+dir*(w/2+.041),y,.093,h+.072,.123,.134,0xd3bdab)
+    f.box(x,y+h,w+.193,.096,.151,.16,0xddcbb3)
+    f.patina(x,y-.42,w+.09,.325,.024,seed%3)
+  }
 }
 function rail(f:Face,x:number,y:number,w:number,d:number,lod:Level,paint:number){
   const count=Math.ceil(w/.17)
@@ -145,7 +152,7 @@ export function quarter(id:number,f:Face,y:number,rise:number,lod:Level,shops:Fr
     return true
   }
   if((id===118587485||id===118587612)&&f.length>36&&f.u>.7){
-    opposite(id===118587485,f,y,rise,lod)
+    opposite(id===118587485,f,y,rise,lod,height)
     return true
   }
   if(id===118587605){sportsSchool(f,y,rise,lod);return true}
@@ -336,15 +343,14 @@ function sportsSchool(f:Face,y:number,rise:number,lod:Level){
 
 // These two rectangular elevations across Pravdy have pale brick and rectangular
 // enclosures, distinct from the tall loggias in the quarter beside the school.
-function opposite(five:boolean,f:Face,y:number,rise:number,lod:Level){
+function opposite(five:boolean,f:Face,y:number,rise:number,lod:Level,height:Elevation){
   const w=f.length,n=five?15:11,span=(w-.67)/n,top=y+3*rise+.66
   if(five)hip(f,top+.025,487,lod)
   const plinth=five?1.74:.85
   f.panel(w/2,y-1.55,w,1.55+plinth,.063,0x813f39,f.batches.stucco,2.61,.47)
   f.box(w/2,y+plinth-.1,w,.08,.095,.124,0x934944)
   if(lod===0)for(const k of [.35,w-.35]){
-    f.box(k,y-.39,.105,top-y+.24,.18,.236,0xa9a59a)
-    for(let j=0;j<6;j++)f.panel(k,y+1.62*j+1.43,.144,.066,.197,0x61564f)
+    downspout(f,k,top,height,'sand',true,y+plinth)
   }
   const xAt=(i:number)=>.335+(i+.5)*span
   for(let i=0;i<n;i++){
@@ -377,6 +383,7 @@ function opposite(five:boolean,f:Face,y:number,rise:number,lod:Level){
         f.box(x,base+2.72,ww+.27,.132,d+.116,d+.168,0x544a42)
         f.pane(x,base+.952,ww-.117,1.697,d+.018,frame)
         if(lod===0){
+          boxedBay(f,x,base,ww,d,2.72,tone)
           for(let k=-1;k<=1;k++)f.panel(x+k*.712,base+.942,.052,1.73,d+.025,j===1?0x765235:0xc4c1bc)
           for(let k=0;k<6;k++)f.panel(x,base+.037+k*.142,ww,.022,d+.032,j===1?0x896338:0x77746c)
           f.panel(x,base+.903,ww,.068,d+.04,0x5d5347)
@@ -449,6 +456,7 @@ function ochre(f:Face,y:number,rise:number,lod:Level,barber:boolean){
       f.box(x,y+rise+.416,2.97,2.83,.903,.954,i===2?0xb7b7b0:0xeee5d9)
       f.pane(x,y+rise+1.47,2.786,1.69,.917,i===2?10:6)
       f.box(x,y+rise+3.204,3.08,.084,1.03,1.07,0x695c48)
+      if(!lod)boxedBay(f,x,y+rise+.417,2.97,.903,2.786,i===2?0xb7b7b0:0xeee5d9)
     }else windowBay(f,x,y+rise+1.137,1.66,1.826,[1,3,6,0][i%4],lod)
     if(lod===0&&(i===3||i===8))condenser(f,x-.463,y+rise+.433,true)
   }

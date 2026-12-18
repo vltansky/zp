@@ -1,3 +1,4 @@
+import {laneBorder} from './laneGarden.ts'
 import {yardEquipment} from './yardEquipment.ts'
 import {entranceSeats} from './entranceSeats.ts'
 import {yardLife} from './yardLife.ts'
@@ -16,6 +17,7 @@ const paver=new T.BoxGeometry()
 const up=new T.Vector3(0,1,0)
 export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number,concrete:T.Material,
   roadway:(x:number,z:number,margin:number)=>boolean){
+  laneBorder(w,c,batch,blocks,lod)
   yardEquipment(w,c,batch,blocks,lod)
   yardLife(w,c,batch,blocks,lod)
   if(lod<2)for(const seat of entranceSeats(w,c)){

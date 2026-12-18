@@ -1,0 +1,69 @@
+import type {Face} from './masonry.ts'
+import type {Elevation} from './types.ts'
+
+// Only the uninterrupted run facing the boulevard is reconstructed.
+// The footprint sets its extent. Depth and panel count are estimates.
+export const alefFront={id:47497166,edge:4,depth:9}
+
+export function schoolRailing(f:Face,height:Elevation,lod:number){
+  const d=alefFront.depth
+  const n=Math.round(f.length/2.6),bay=f.length/n
+  const grade=(u:number)=>height(f.x+f.u*u-f.v*d,f.z+f.v*u+f.u*d)
+  const post=0x164b3e
+  for(let i=0;i<=n;i++){
+    const x=i*bay,y=grade(x)
+    f.box(x,y-.12,.106,1.93,d+.053,.106,post,true)
+    if(!lod)f.box(x,y+1.81,.117,.024,d+.058,.117,0x41745a,true)
+    if(i===n)continue
+    // Short stepped sections follow the sloping lawn. The rolled sheet at
+    // the foot is visible in both standing sections of the damaged fence.
+    const u=x+bay*.5,base=grade(u)+.075
+    const green=[0x225849,0x205142,0x205648,0x245546][i%4]
+    f.box(u,base,bay-.08,.52,d+.018,.036,green,true)
+    for(const h of [.5,1.6])f.box(u,base+h,bay-.07,.051,d+.037,.066,post,true)
+    if(lod===2)continue
+    const bars=lod?9:15
+    for(let j=1;j<=bars;j++){
+      const at=x+j*bay/(bars+1)
+      f.box(at,base+.53,lod?.038:.027,1.07,d+.016,.032,post,true)
+      if(!lod)f.panel(at,base+.02,.019,.465,d+.021,0x173f36)
+    }
+    if(!lod)f.box(u,base-.021,bay-.07,.046,d+.039,.078,0x284c41,true)
+  }
+}
+
+// The second photograph shows painted diamond lattice over the ground-floor
+// lights. Keeping the grille planar avoids dozens of tiny boxes per opening.
+export function alefGrille(f:Face,x:number,y:number,w:number,h:number){
+  const bar=0xe3e3dc
+  const left=x-w*.483,step=w*.966/5
+  for(let j=0;j<=5;j++){
+    const u=left+step*j
+    f.panel(u,y,.022,h,.158,bar)
+    if(j===5)continue
+    for(const [from,to] of [[u,u+step],[u+step,u]]){
+      for(const level of [0,.5]){
+        const base=y+h*level,top=base+h*.5
+        f.poly([from-.009,base,.161],[from+.009,base,.161],[to+.009,top,.161],[to-.009,top,.161],bar)
+      }
+    }
+  }
+  for(const v of [0,.5,1])f.panel(x,y+v*(h-.028),w,.028,.164,bar)
+}
+
+export function alefPlinth(f:Face,y:number,top:number){
+  const w=f.length
+  f.box(w/2,top-.255,w,.096,.402,.17,0x56483b,true)
+  f.panel(w/2,y-1.78,w,2.43,.029,0x8c7967)
+  const n=Math.round(w/.74),step=w/n
+  for(let row=0;row<8;row++){
+    const shift=row%2*.5
+    for(let i=0;i<n+shift;i++){
+      const l=Math.max(0,i-shift)*step,r=Math.min(n,i+1-shift)*step
+      const c=[0xc5b69d,0xb2a58f,0xc2b5a0,0xbfb097,0xcabca6][(i*7+row*row)%5]
+      f.panel((l+r)*.5,y+.65-(row+1)*.298,r-l-.019,.278,.044,c,f.batches.plain,1.2,.72)
+    }
+  }
+  f.box(w/2,y+.62,w,.076,.126,.137,0x998879)
+  f.patina(w/2,y-.69,w,1.32,.049,1)
+}

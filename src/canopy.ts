@@ -10,7 +10,7 @@ import {texture} from './surface.ts'
 import {distance,nearest,key,random,size,type World,type Cell,isDrive} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Point} from './types.ts'
-import {gateWalk,insideWalk,doorWalks,courtPaths} from './paths.ts'
+import {gateWalk,insideWalk,doorWalks,onGardenPath} from './paths.ts'
 import willow from '../assets/bark_willow.webp'
 import normal from '../assets/bark_willow_n.webp'
 import {rootSoil} from './rootSoil.ts'
@@ -108,7 +108,7 @@ export function undergrowth(b:Batch,w:World,leaves:T.Material[],patch:LowCover,n
 // Planting, trunk sizes and wire runs are estimates from the summer streetscape.
 const street=(u:number,d:number):Point=>[.7825*u+.6226*d,-174.12+.6226*u-.7825*d]
 const lane=(u:number,d:number):Point=>[-2.89+.624*u+.781*d,-114.88-.781*u+.624*d]
-const clusters:[number,number,number,number,number][]=[]
+export const clusters:[number,number,number,number,number][]=[]
 for(const u of [-82,-69,-58,-38,-25,-13,-1.5,9.3,35.4,42,56,67,79,87,103,115,124]){
   clusters.push([...street(u,u< -10?6.66:5.6),14.8+Math.sin(u)*2.6,.6226,-.7825])
 }
@@ -264,8 +264,7 @@ export function* canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leave
       if(!own(x,z)||!clear(x,z,.37)||!verge(x,z,.72+h*.47))return
       // Keep the existing seeded plants outside these paths unchanged.
       // Consume each draw before discarding an obstructing shrub.
-      const onPath=courtPaths.some(path=>path.some((p,i)=>
-        i&&distance([x,z],nearest(x,z,p,path[i-1]))<.72+h*.47))
+      const onPath=onGardenPath(x,z,h)
       const a=rand()*Math.PI
       const tint=[0xb7c39e,0xe1daa3,0xa3bf89,0xb2be8e,0xd4d3ae][Math.floor(rand()*5)]
       const y=w.height(x,z)

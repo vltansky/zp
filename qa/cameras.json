@@ -23,7 +23,12 @@
     "height": 652,
     "source": "https://ria-m.tv/news/366878/v-rezultate-udara-ballistikoy-po-zaporojyu-10-dekabrya-postradalo-zdanie-evreyskoy-gimnazii-alef-%28foto%29.html",
     "credit": "RIA South, грудень 2024",
-    "check": "Compare window bands, masonry, fence and lawn from the pavement. The chosen entrance and undamaged condition are reconstructed."
+    "evidence": {
+      "condition": "damaged",
+      "allow": ["windowBand"],
+      "note": "Снимок после удара 10 декабря 2024 года. Секции ограды повалены. Сравниваем только ряд окон. Место входа не установлено."
+    },
+    "check": "Use only intact window spacing. The fallen fence is not a gate. Do not infer an entrance, stairs, paving or garden layout from debris."
   },
   {
     "id": "zieit",

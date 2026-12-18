@@ -1,0 +1,342 @@
+{
+  "buildings": {
+    "home": 138150860,
+    "alef": 47497166,
+    "zieit": 475839945,
+    "college": 5674898,
+    "station": 156580012,
+    "island": 426011451,
+    "circus": 112599984,
+    "festival": 2852676,
+    "city-hall": 52501583,
+    "dovzhenko": 60908465
+  },
+  "bands": {
+    "alef": {
+      "count": 5,
+      "reference": [
+        710,
+        385,
+        135,
+        575,
+        135,
+        575,
+        152,
+        385,
+        152
+      ],
+      "render": [
+        1190,
+        402,
+        237,
+        739,
+        237,
+        739,
+        275,
+        402,
+        275
+      ]
+    },
+    "city-hall": {
+      "count": 10,
+      "reference": [
+        760,
+        167,
+        201,
+        493,
+        292,
+        493,
+        324,
+        165,
+        253
+      ],
+      "render": [
+        760,
+        43,
+        239,
+        250,
+        231,
+        249,
+        250,
+        42,
+        257
+      ],
+      "review": "Ракурсы левого крыла различаются"
+    },
+    "college": {
+      "count": 5,
+      "reference": [
+        760,
+        532,
+        184,
+        682,
+        184,
+        682,
+        207,
+        532,
+        207
+      ],
+      "render": [
+        760,
+        533,
+        177,
+        684,
+        177,
+        684,
+        199,
+        533,
+        199
+      ],
+      "review": "Ветви перед правым крылом"
+    },
+    "festival": {
+      "count": 12,
+      "reference": [
+        760,
+        221,
+        267,
+        371,
+        267,
+        371,
+        352,
+        221,
+        352
+      ],
+      "render": [
+        760,
+        176,
+        112,
+        380,
+        112,
+        380,
+        231,
+        176,
+        231
+      ],
+      "review": "Рёбра и отражения могут совпасть с краями окон"
+    },
+    "dovzhenko": {
+      "count": 3,
+      "reference": [
+        760,
+        119,
+        49,
+        411,
+        51,
+        411,
+        84,
+        115,
+        82
+      ],
+      "render": [
+        760,
+        206,
+        112,
+        355,
+        112,
+        355,
+        133,
+        206,
+        133
+      ],
+      "review": "Проверить парные окна и число этажей"
+    },
+    "zieit": {
+      "count": 3,
+      "reference": [
+        760,
+        31,
+        218,
+        117,
+        215,
+        117,
+        241,
+        31,
+        241
+      ],
+      "render": [
+        1220,
+        297,
+        387,
+        640,
+        387,
+        640,
+        450,
+        297,
+        450
+      ],
+      "review": "Низкое разрешение стекла и переплётов"
+    }
+  },
+  "extras": [
+    {
+      "id": "slab-photo",
+      "building": 164372305,
+      "photo": "stair.jpg",
+      "sha256": "61b397a03d5cf378afad2b4ff84ada2b0b04c7bedaaf794920ad199d435f9953",
+      "camera": "lightViews.json",
+      "name": "Правды, 4А",
+      "source": "https://img003.domoscope.com/img/raw/card800/35765c1925a1bedbdffd9865bd45b749.webp"
+    },
+    {
+      "id": "mall1",
+      "building": 60908531,
+      "photo": "walk121.jpg",
+      "sha256": "7822192abc2364f7adbecbc133ba408ba290411794a7cbbde8c3d0fc6958a695",
+      "camera": "platformFinishViews.json",
+      "name": "ТЦ «Україна»",
+      "source": "https://vmylenko.com/2015/12/30/11-kilometriv-istoriyi-2/"
+    },
+    {
+      "id": "perspective0",
+      "photo": "walk190.jpg",
+      "sha256": "69ac8db94a06d0b6635a5bafb3796daefdc5e1239959757aedf096bff5b46345",
+      "camera": "platformFinishViews.json",
+      "name": "Металлургов",
+      "source": "https://vmylenko.com/2015/12/30/11-kilometriv-istoriyi-2/"
+    },
+    {
+      "id": "gate-front",
+      "building": 60905932,
+      "photo": "archref-znu-15.png",
+      "collection": "arches",
+      "sha256": "a78c3cda9db1f59a2268063a794d3646b60eb20437236ea5980fa50ce7ae9ee2",
+      "camera": "facadeMatchedViews.json",
+      "name": "Пятый корпус ЗНУ",
+      "credit": "М. Мордовской · март 2026",
+      "source": "https://zprz.city/news/view/atmosfera-starogo-mista-yaki-nezvichajni-budivli-mozhna-pobachiti-v-istorichnomu-tsentri-zaporizhzhya-foto"
+    },
+    {
+      "id": "joint-front",
+      "building": 112577396,
+      "photo": "192.png",
+      "collection": "arches",
+      "sha256": "f065fa30469b66d879d39d03d949589f377b247d838f7319074eb3fc05b4c1e5",
+      "camera": "facadeMatchedViews.json",
+      "name": "Соборный, 192 · общий проезд",
+      "credit": "Wikimedia Commons · проверить кроп",
+      "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_пр-т_Соборний,_192_(1).jpg"
+    },
+    {
+      "id": "lavrov177High",
+      "building": 163559972,
+      "photo": "archref-lav-02.png",
+      "collection": "arches",
+      "sha256": "3498b26a701d2240b2ebe96d3dad0ef29a69b460510d68bf4299db14f39c7036",
+      "camera": "archSurveyViews.json",
+      "name": "Дом Лаврова · Соборный, 177",
+      "credit": "А. Фролова · январь 2024",
+      "source": "https://zprz.city/news/view/naskrizni-arki-ta-nezvichajni-elementi-shho-ob-ta-039-ednue-zaporizki-budinki-ta-pam-ta-039-yatku-davnogo-vavilonu-foto"
+    },
+    {
+      "id": "sichTower",
+      "building": 532082992,
+      "photo": "z5gate-0.png",
+      "collection": "arches",
+      "sha256": "038e849dfd867a09034f4333aa3b5b99812d368e5149da3d772665364fe91129",
+      "camera": "archSurveyViews.json",
+      "name": "Хортица · въездная башня",
+      "credit": "Р. Гапонюк · июль 2020",
+      "source": "https://commons.wikimedia.org/wiki/File:В'їзна_вежа_ззовні_-_ІКК_Запорозька_Січ,_2020.jpg"
+    },
+    {
+      "id": "ward-front",
+      "building": 113560155,
+      "photo": "z5ex-2.png",
+      "collection": "arches",
+      "sha256": "b8ac384cdd80cc00dc06c7923a51b13916d9cb255c4b69584ac75b302e089f34",
+      "camera": "facadeMatchedViews.json",
+      "name": "Металлургов, 9 · больничный комплекс",
+      "credit": "Shev.vl.vas · 2022",
+      "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_Лікарня_пр._Металургів_7_%281%29.jpg"
+    },
+    {
+      "id": "dumka",
+      "building": 680080215,
+      "photo": "z5212-1.png",
+      "collection": "arches",
+      "sha256": "a4081298d22107ac7c5ce765f7a08d5d29816aa24741a4a8dc3c0c7b4a55139c",
+      "camera": "archSurveyViews.json",
+      "name": "Соборный, 212 · Думка",
+      "credit": "Shev.vl.vas · ноябрь 2025",
+      "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_пр-т_Соборний,_212_%282%29.jpg"
+    },
+    {
+      "id": "banner",
+      "building": 60908472,
+      "photo": "zpreal0.png",
+      "collection": "sobornyi",
+      "sha256": "84447935980bd758adeeb039e32beab71aab0154c33e8ff389f791add349699d",
+      "camera": "sobornyiViews.json",
+      "name": "Соборный, 133 · реклама",
+      "credit": "Картограф · июнь 2017",
+      "source": "https://www.google.com/maps/search/Соборний+133+Запоріжжя"
+    },
+    {
+      "id": "optics",
+      "building": 60908472,
+      "photo": "zpreal1.png",
+      "collection": "sobornyi",
+      "sha256": "33f3d8d1016c418756da69cbcacd48e94da5261f73b5e61d453148150399379d",
+      "camera": "sobornyiViews.json",
+      "name": "Соборный, 133 · оптика",
+      "credit": "Август 2021",
+      "source": "https://www.google.com/maps/search/Оптика+Центральна+Соборний+133+Запоріжжя"
+    },
+    {
+      "id": "branch393",
+      "building": 194517341,
+      "photo": "chainimg0.png",
+      "collection": "chains",
+      "sha256": "b33e9a3a389093bf3ba4f8e778bf70056cb998a7425583572791609a4433f8b5",
+      "camera": "chainViews.json",
+      "name": "Сталеваров, 27 · АТБ",
+      "credit": "V. Z. · август 2021",
+      "source": "https://www.google.com/maps/search/?api=1&query=АТБ+Сталеварів+27+Запоріжжя"
+    },
+    {
+      "id": "branch18",
+      "building": 49046997,
+      "photo": "chainimg1.png",
+      "collection": "chains",
+      "sha256": "bb776e62e857ae2e3b3f352169541f8e46fabae2a4d7d71784ca984385d518c3",
+      "camera": "chainViews.json",
+      "name": "Соборный, 208 · Апельмон",
+      "credit": "Дормидонт Спиридоныч · август 2021",
+      "source": "https://www.google.com/maps/search/?api=1&query=Апельмон+Соборний+208+Запоріжжя"
+    },
+    {
+      "id": "forum-front",
+      "building": 6368086,
+      "photo": "chainimg3.png",
+      "collection": "chains",
+      "sha256": "a7902f733393f5e61555455b84fba6be0f8961f032d8bdc407c4757f45b81140",
+      "camera": "facadeMatchedViews.json",
+      "name": "Соборный, 158 · Форум",
+      "credit": "Dmytro Tkachenko · сентябрь 2021",
+      "source": "https://www.google.com/maps/search/?api=1&query=ПриватБанк+Соборний+158+Запоріжжя"
+    },
+    {
+      "id": "branch124",
+      "building": 92417267,
+      "photo": "chainimg4.png",
+      "collection": "chains",
+      "sha256": "84d7d75f21d408687729ed03b4341ddabac50a15d17c6f4c8f0ad5730a5f28b4",
+      "camera": "chainViews.json",
+      "name": "Соборный, 171 · Lviv Croissants",
+      "credit": "Дормидонт Спиридоныч · август 2021",
+      "source": "https://www.google.com/maps/search/?api=1&query=Lviv+Croissants+Соборний+171+Запоріжжя"
+    },
+    {
+      "id": "branch160",
+      "building": 112577443,
+      "photo": "chainimg7.png",
+      "collection": "chains",
+      "sha256": "7dd718dc90907643fbb32c9aafa7912aaa4925d3e8240c210e69e5393fc10eb3",
+      "camera": "chainViews.json",
+      "name": "Соборный, 156 · Подорожник",
+      "credit": "Подорожник · сентябрь 2025",
+      "source": "https://www.google.com/maps/search/?api=1&query=Подорожник+Соборний+156+Запоріжжя"
+    }
+  ]
+}

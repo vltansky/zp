@@ -45,7 +45,7 @@ export class Player extends Handling {
     }
     this.y=this.world.ground(this.x,this.z)
   }
-  toggle() {
+  toggle(start?:'opening') {
     if(this.passage)return false
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -64,6 +64,9 @@ export class Player extends Handling {
         if(!edge.r.oneway&&Math.cos(this.yaw-a)<0)a+=Math.PI
       }
       const candidates:Point[]=edge&&distance(q,loc)<edge.r.w/2+4?[[q[0]+Math.cos(a)*edge.r.w*.19,q[1]+Math.sin(a)*edge.r.w*.19],q,loc]:[loc]
+      // The opening looks down a one-way three-lane carriageway. Its
+      // projected axis runs through the middle lane, clear of both dividers.
+      if(start==='opening'&&edge?.r.oneway&&(edge.r.lanes??Math.round(edge.r.w/3.4))%2)candidates.unshift(q)
       const p=candidates.find(([x,z])=>this.free(x,z,true,a))
       if(!p)return false
       this.x=p[0];this.z=p[1];this.yaw=a;this.drive=true

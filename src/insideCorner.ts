@@ -76,6 +76,11 @@ export function entranceTwo(f:Face,x:number,y:number){
   f.text('2',x-.108,y+2.311,.168,.158,0x5c3127)
   for(const dx of [-.092,.092])f.box(x-.108+dx,y+2.39,.013,.012,.168,.022,0x5b4d41)
   f.box(x,y-.046,1.49,.071,.314,.37,0x93887c,true)
+  f.panel(x,y-.046,1.487,.068,.316,0xb7a697,b.basement,.54,.54)
+  for(let j=0;j<5;j++){
+    const a=.15+.031*j
+    f.poly([x-.7,y+.026,a],[x+.7,y+.026,a],[x+.7,y+.026,a-.009],[x-.7,y+.026,a-.009],0x6c635a)
+  }
   f.panel(x,y+.031,1.298,.098,.113,0x49312a,b.steel,.93)
   f.panel(x,y+.047,1.253,.042,.118,0x624436,b.basement,1.32)
   for(const v of [.19,1.763]){
@@ -93,17 +98,51 @@ export function entranceTwo(f:Face,x:number,y:number){
   }
   const u=x-.378
   f.box(u,y+.805,.091,.411,.124,.024,0x322522)
-  f.box(u,y+.928,.043,.041,.147,.039,0x95877d)
-  f.panel(u,y+.937,.016,.016,.153,0x291e19)
+  // The pull masks the cylinder on axis. Seat the key escutcheon to
+  // its left with enough space to turn a key behind the projecting bar.
+  f.box(u-.084,y+.902,.065,.106,.121,.033,0x583c33)
+  f.box(u-.084,y+.928,.042,.044,.139,.021,0xb99e76)
+  f.panel(u-.084,y+.938,.008,.022,.141,0x291e19)
   f.box(u,y+.794,.011,.431,.235,.033,0x9c775e,true)
   f.patina(x-.12,y+.074,1.02,.229,.111,1)
-  for(let k=0;k<198;k++){
-    const t=k*2.4,r=.297*hash(k*13+101)
-    const h=y+1.015+Math.cos(t)*r*.78
-    f.panel(u+Math.sin(t)*r,h,.003+hash(987+k)*.015,.002+.009*hash(77+k),.117,k%4?0x68443b:0x896556)
+  for(let k=0;k<85;k++){
+    const t=k*2.4,r=.025+.139*hash(k*13+101)**2
+    const h=y+.95+Math.cos(t)*r*.77,a=u-.084+Math.sin(t)*r
+    strip(f,a,h,a+Math.sin(t)*.028,h+.011*Math.cos(t),.099,.002+hash(k+5)*.004,k%3?0xa4694b:0x522e29)
   }
+  // Dark folded edges and a bottom return anchor the smaller fixed leaf.
+  f.box(x+.315,y+.138,.03,1.986,.113,.024,0x542c29)
+  f.panel(x+.308,y+.14,.012,1.978,.115,0xb47359,b.steel,.64)
+  f.panel(x+.337,y+.14,.011,1.982,.109,0x25191a)
+  for(const dir of [-1,1]){
+    const v=x+dir*.64
+    f.box(v,y+.035,.033,2.079,.138,.047,0x653833)
+    f.panel(v-dir*.012,y+.143,.007,1.956,.141,0xc28a61,b.steel,.77)
+  }
+  intercom(f,x-.788,y+1.183)
   for(let i=0;i<34;i++){
     const side=i%2?1:-1,dx=x+side*(1.734+hash(i+117)*.38)
     repair(f,dx,y+.58+1.83*hash(i+808),.025+.095*hash(711+i),.013+.079*hash(i+23),i+107,0xf1b095)
   }
+}
+
+// The entry is partly blocked in the report. The aluminium call panel
+// is an inference and has no flat numbers or working access codes.
+function intercom(f:Face,x:number,y:number){
+  f.box(x,y,.136,.296,.205,.064,0x463832)
+  f.panel(x,y+.005,.124,.284,.207,0xb0a090,f.batches.steel,.27,.67)
+  f.box(x,y+.177,.102,.052,.212,.009,0x302d29)
+  for(let j=0;j<4;j++)f.panel(x,y+.238+.009*j,.085,.004,.21,0x443d35)
+  for(const side of [-1,1]){
+    f.panel(x+side*.049,y+.275,.008,.008,.211,0x584c40)
+    f.panel(x+side*.049,y+.011,.008,.008,.211,0x584c40)
+  }
+  f.panel(x,y+.054,.095,.109,.211,0x473b36)
+  for(let i=0;i<12;i++){
+    const u=x+((i%3)-1)*.03,h=y+.058+Math.floor(i/3)*.026
+    f.box(u,h,.024,.021,.218,.009,i%5?0xafa08d:0x90806d)
+    f.panel(u,h+.006,.006,.008,.22,0x514a44)
+  }
+  f.box(x,y+.011,.041,.036,.229,.023,0x39322c)
+  f.panel(x,y+.018,.022,.022,.231,0xbaac91)
 }

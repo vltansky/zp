@@ -48,7 +48,7 @@ export const roadShader=`
  bitumen+=gritEdge*roughPatch*vec3(.052,.042,.031);
  road=mix(road,bitumen,fade*(1.-customBlock*.78));
  vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);
- float reserved=max(max(plaza,boulevard),max(poliak,school));
+ float reserved=max(max(plaza,boulevard),poliak);
  float plainWalk=(1.-reserved)*(1.-customBlock);
  // Preserve the lighter paving on the station forecourt. The default
  // walk mix suggests age without treating every slab like broken cement.

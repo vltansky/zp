@@ -4,7 +4,7 @@ import {key,random,type Cell,type World} from './geography.ts'
 import {leaves} from './foliage.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 
-const granite=new T.MeshStandardMaterial({roughness:.93,color:0xffffff})
+export const granite=new T.MeshStandardMaterial({roughness:.93,color:0xffffff})
 granite.onBeforeCompile=s=>{
   s.uniforms.cliffMap={value:localColor.map}
   s.uniforms.fractures={value:localNormal.map}
@@ -43,7 +43,8 @@ function broken(detail:number){
   g.computeVertexNormals()
   return g
 }
-const grit=broken(0),chips=broken(1),slabs=broken(3),spray=new T.PlaneGeometry()
+export const slabs=broken(3)
+const grit=broken(0),chips=broken(1),spray=new T.PlaneGeometry()
 export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   const shore=random(key(cell.i,cell.j)^1844)
   if(lod<2&&cell.stone){

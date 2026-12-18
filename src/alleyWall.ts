@@ -1,9 +1,11 @@
+import {downspout} from './downspout.ts'
+import type {Elevation} from './types.ts'
 import {opening} from './fittings.ts'
 import type {Face} from './masonry.ts'
 
 // Narrow facing walls keep the full ground envelope. All fittings stay
 // within the existing plinth projection except the rainwater pipe.
-export function alleyWall(f:Face,y:number,rise:number,levels:number,top:number,depth:number|undefined,lod:0|1|2,brick:boolean){
+export function alleyWall(f:Face,y:number,rise:number,levels:number,top:number,depth:number|undefined,lod:0|1|2,brick:boolean,height:Elevation){
   const w=f.length,steel=0x6e706d,shadow=0x494747
   const vents=Math.max(2,Math.round(w/4)),pitch=w/vents
   // Preserve daylight on the wider lanes, without projecting balconies
@@ -16,7 +18,11 @@ export function alleyWall(f:Face,y:number,rise:number,levels:number,top:number,d
     for(let i=1;i<vents;i++)f.panel(i*pitch,y+.66,.038,top-y-.88,.018,0x857f74)
     for(let j=1;j<levels;j++)f.panel(w/2,y+rise*j+.54,w,.047,.019,0x89867e)
   }
-  f.box(.28,y+.24,.105,top-y-.49,.17,.13,steel)
+  if(!lod)downspout(f,.28,top,height,'grey',false)
+  else{
+    const base=height(f.x+.28*f.u-.15*f.v,f.z+.28*f.v+.15*f.u)+.22
+    if(top>base+.25)f.box(.28,base,.105,top-base-.25,.17,.13,steel)
+  }
   for(let i=0;i<vents;i++){
     const x=(i+.5)*pitch
     f.panel(x,y+.18,.66,.29,.039,shadow)
@@ -25,6 +31,4 @@ export function alleyWall(f:Face,y:number,rise:number,levels:number,top:number,d
   if(lod!==0)return
   f.patina(w/2,y+.03,w-.14,.56,.022,1)
   f.patina(.38,y+.69,.7,top-y-1,.024,2)
-  for(let j=0;j<levels;j++)f.box(.28,y+.99+rise*j,.17,.08,.18,.15,shadow)
-  f.box(.28,y+.22,.13,.14,.24,.2,shadow)
 }

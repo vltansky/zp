@@ -35,7 +35,7 @@ try{
             const p=o.geometry.attributes.position
             for(const r of list){
               if(r.owned||r.period)continue
-              const offset=.816-r.width/2
+              const offset=r.doorOffset
               const x=r.x+offset*r.u,z=r.z+offset*r.v
               const grade=world.height(r.x+.268*r.v,r.z-.268*r.u)
               const along=n=>(p.getX(n)-x)*r.u+(p.getZ(n)-z)*r.v

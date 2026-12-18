@@ -4,9 +4,28 @@ import type {Point} from './types.ts'
 // forecourt in the 2015 views. Keep the same bounds for grass and paving.
 const tx=1540.47,tz=765.5,axis=Math.atan2(76.25,94.95),cos=Math.cos(axis),sin=Math.sin(axis)
 export const mallCourt:Point[]=[[-7,-.7],[120,-.7],[120,34],[-7,34]].map(([u,v])=>[tx+cos*u+sin*v,tz+sin*u-cos*v])
+// The path bends at the grass island. Leave the three mapped conifers
+// on the lawn while connecting the cinema to both pavement ends.
+export const cinemaCourt:Point[]=[[2331,1239],[2387,1284],[2379,1294],[2358,1290],
+  [2343,1280],[2326,1282],[2338,1265],[2315,1246],[2320,1239]]
+// The library has an axial paved approach with planted strips on either side.
+export const libraryCourt:Point[]=[[-13,-1],[13,-1],[13,36],[23,36],[23,48],
+  [13,48],[13,54],[-13,54]].map(([u,v])=>[4237.62+.636*u-.772*v,2658.48+.772*u+.636*v])
 function mall(x:number,z:number){
   const u=(x-tx)*cos+(z-tz)*sin,v=(x-tx)*sin-(z-tz)*cos
   return u>=-7&&u<=120&&v>=-.7&&v<=34
+}
+
+// Approximate the apron between the museum return and the path up
+// the mound. Both terrain paint and grass suppression use this ring.
+export const museumCourt:Point[]=[[-2901,-1151],[-2909,-1181],[-2893,-1185],
+  [-2880,-1187],[-2862,-1160],[-2866,-1159]]
+
+// The uphill wing has a shallower roof band. Keep the sill above
+// local grade, reducing the opening as it approaches the parapet.
+export function museumWindow(grade:number,top:number){
+  const base=grade+.49
+  return {base,height:Math.min(1.38,top-.97-base)}
 }
 
 export const circusId=112599984,festivalId=2852676

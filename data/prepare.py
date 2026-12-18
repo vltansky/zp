@@ -157,6 +157,14 @@ BUILDING_IDS = {
 }
 
 
+# Standalone parts verified against the full footprint layer. Most parts
+# already have a parent and importing those would double their walls.
+DETACHED_PARTS = {
+    9298375: "office", 9298376: "office", 9298377: "public", 9298378: "cinema",
+    1354163112: "college",
+}
+
+
 def xy(n):
     return round((n.lon - 35.11) * EAST, 2), round((47.85 - n.lat) * SOUTH, 2)
 
@@ -437,6 +445,8 @@ def process(path):
             t = o.tags
             oid = o.orig_id()
             b = BUILDING_IDS.get(oid, t.get("building"))
+            if not b and t.get("building:part") == "yes":
+                b = DETACHED_PARTS.get(oid)
             k = area_type(t)
             if not b and not k and t.get("amenity") != "fountain":
                 continue

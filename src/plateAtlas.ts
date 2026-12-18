@@ -1,3 +1,4 @@
+import {mallPrints} from './ukrainaPrints.ts'
 import {ornament} from './arcadeRelief.ts'
 // Only street/district pairs in the local survey consume space. The
 // house numbers use printed cells in the same unlit draw.
@@ -19,6 +20,7 @@ export const bandRows=8
 export const digits='0123456789-АБВГЖЕ/ '
 export function districtHeaders(c:CanvasRenderingContext2D,top:number){
   c.save()
+  mallPrints(c,top)
   c.translate(768,top)
   ornament(c)
   c.restore()

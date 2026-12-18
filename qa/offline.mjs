@@ -61,7 +61,7 @@ try{
   })))
   assert.ok(result.offline&&result.coarsePointer)
   assert.deepEqual(result.controls,['Ліворуч','Уперед','Назад','Праворуч'])
-  result.start=await here('Правди, 6')
+  result.start=await here('Вулиця 12 Квітня')
   await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
   assert.match(await text('#mode'),/Вийти/)
   const session=await context.newCDPSession(page)

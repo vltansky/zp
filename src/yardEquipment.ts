@@ -1,3 +1,9 @@
+import * as T from 'three'
+import {leaves} from './foliage.ts'
+import {undergrowth} from './canopy.ts'
+import {annualPatch} from './flowerbeds.ts'
+import {plantGeometry} from './petals.ts'
+import {polyakBorder} from './polyakBorder.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {yardGames} from './yardGames.ts'
 import type {World,Cell} from './geography.ts'
@@ -89,7 +95,30 @@ function rack({block,rod,ground,shadow}:Frame,reserve:Reserve,seed:number,rug:bo
   for(let i=-19;i<=19;i++)block([i*.041,.419,0],.019,.069,.027,0xddd1ac)
 }
 
+const foxtail=plantGeometry('foxtail',true)
+const tuft=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const up=new T.Vector3(0,1,0)
+function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
+  if(lod>1)return
+  for(const {kind,p:[x,z],scale,angle} of polyakBorder(w,c)){
+    if(kind==='shrub'){
+      undergrowth(batch,w,leaves,[x,z,scale*10,6],!lod)
+    }else if(kind==='flower'){
+      annualPatch(batch,x,w.height(x,z),z,angle,scale,angle<1.5?0xf3b352:0xf5dfce,!lod)
+      if(!lod)batch.shadow(x,w.height(x,z),z,1.37*scale,.95*scale,angle)
+    }else if(!lod){
+      for(let k=0;k<3;k++){
+        const a=angle+k*2.4,u=x+Math.cos(a)*k*.17,v=z+Math.sin(a)*k*.17
+        const s=scale*(4.1-.68*k)
+        batch.stamp(foxtail,tuft,u,w.height(u,v)-.014,v,s,s*.86,s,new T.Quaternion().setFromAxisAngle(up,a),0xe4deb2)
+      }
+      batch.shadow(x,w.height(x,z),z,.96,.74,angle)
+    }
+  }
+}
+
 export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number){
+  plantedVerge(w,c,batch,lod)
   for(const {p,kind,seed,angle} of yardGames(w,c)){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     // Furniture and blockers share a transform at every detail level.

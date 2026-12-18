@@ -1,3 +1,4 @@
+import {mallArt} from './ukrainaPrints.ts'
 import {displayGlass} from './shopGlass.ts'
 import {Face,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -8,7 +9,7 @@ const mullion=0x495455, roof=0x686b62, navy=0x164276, gold=0xb8a45c
 const podiumHeight=7.25, blockHeight=21.2
 
 function jointed(f:Face,x:number,y:number,w:number,h:number,d:number,tint:number,seam:number,lod:number){
-  f.panel(x,y,w,h,d,tint,f.batches.paint,3.7,.9)
+  f.panel(x,y,w,h,d,tint,f.batches.plain,3.7,.93)
   const cols=Math.max(1,Math.round(w/2.04))
   const rows=Math.max(1,Math.round(h/1.08))
   if(lod<2)for(let i=1;i<cols;i++)f.panel(x-w/2+i*w/cols,y,.023,h,d+.009,seam)
@@ -65,93 +66,155 @@ function roofSign(f:Face,top:number,lod:number){
   }
   stripe(f,[w*.157,w*.244,w*.27,w*.295],top+.61,d,false)
   stripe(f,[w*.705,w*.73,w*.756,w*.843],top+1.39,d,true)
-  f.text('ТОРГОВИЙ',w*.076,top+.55,w*.020,d,0x544f3f)
-  f.text('ЦЕНТР',w*.921,top+.55,w*.020,d,0x544f3f)
+  for(const [name,offset,width] of [['ТОРГОВИЙ',.076,.124],['ЦЕНТР',.921,.086]] as const){
+    for(const [i,ch] of [...name].entries()){
+      f.text(ch,w*(offset+width*((i+.5)/name.length-.5)),top+.35,w*.028,d,0x584c37)
+    }
+  }
   if(lod<2)for(const share of [.045,.113,.158,.24,.277,.726,.758,.839,.882,.954]){
     f.box(w*share,top,.043,share>.24&&share<.76?1.56:1.25,d-.064,.052,0x606b69,true)
   }
 }
 
-function adPanels(f:Face,y:number,lod:number){
-  const w=f.length, left=w*.083, right=w*.921
-  f.box(left,y+4.69,w*.113,12.67,.097,.061,0xa64e29)
-  for(const [i,ch] of [...'АЛЛО'].entries()){
-    f.text(ch,left,y+13.12-i*1.37,1.38,.112,0xf0e6d5)
+function artwork(f:Face,id:keyof typeof mallArt,x:number,y:number,w:number,h:number,d:number){
+  const [l,t,du,dv]=mallArt[id]
+  f.imprint(x,y,w,h,d,l,t,du,dv)
+}
+
+function adPanels(f:Face,y:number){
+  const w=f.length
+  for(const [id,share,tint] of [['allo',.083,0x953d23],['child',.922,0x753053]] as const){
+    f.box(share*w,y+4.63,w*.114,12.92,.171,.125,0x474943)
+    f.panel(share*w,y+4.72,w*.112,12.73,.18,tint)
+    artwork(f,id,share*w,y+11.085,w*.112,6.365,.204)
+    artwork(f,id==='allo'?'alloBase':'childBase',share*w,y+4.72,w*.112,6.365,.204)
   }
-  f.text('ТЦ «УКРАЇНА»',left,y+5.29,.42,.113,0xe5c9ae)
-  f.box(right,y+4.69,w*.113,12.67,.097,.061,0x85375c)
-  f.panel(right,y+4.69,w*.113,1.19,.107,0xb49c56)
-  f.text('ДЕТСКИЙ МИР',right,y+14.9,.65,.111,0xeed084)
-  f.text('ІГРАШКИ',right,y+13.64,.46,.111,0xddb6c9)
-  f.text('ДИТЯЧИЙ ОДЯГ',right,y+7.6,.47,.111,0xe1bbcf)
-  // Painted display forms suggest the period banner. The photographed
-  // illustration is replaced by simple geometric shapes.
-  const d=.113
-  f.poly([right-.95,y+9.14,d],[right+.95,y+9.14,d],
-    [right+.48,y+12.13,d],[right-.48,y+12.13,d],0xc7adbc)
-  f.poly([right-1.53,y+10.94,d],[right-1.02,y+10.44,d],
-    [right-.29,y+11.77,d],[right-.49,y+12.12,d],0xc7adbc)
-  f.poly([right+1.02,y+10.44,d],[right+1.53,y+10.94,d],
-    [right+.49,y+12.12,d],[right+.29,y+11.77,d],0xc7adbc)
-  f.panel(right,y+12.14,.65,.65,d,0xd7b4a1)
-  f.box(w*.5,y+4.69,w*.719,3.04,.118,.13,0xa3b2b7)
-  f.text('YABLOKI',w*.526,y+5.04,2.23,.135,0x3e4c50)
-  const x=w*.409
-  f.box(x,y+5.15,1.59,1.65,.141,.039,0x87944c)
-  f.poly([x-.06,y+6.24,.146],[x+.11,y+6.24,.146],
-    [x+.69,y+7.32,.146],[x+.25,y+7.07,.146],0xc7bd63)
-  if(lod<2)f.text('ДИТЯЧІ ТОВАРИ',right,y+5.19,.35,.111,0x5a4639)
+  f.box(w*.503,y+4.72,w*.724,3.05,.213,.162,0xabbac0)
+  f.panel(w*.503,y+4.68,w*.724,.096,.23,0x404c51)
+  artwork(f,'word',w*.54,y+5.22,w*.283,2.29,.268)
+  artwork(f,'leaf',w*.356,y+4.82,3.20,3.97,.281)
+}
+
+// Positions in the rectified front of walk121. The four hanging ornaments
+// sit above the windows. The smaller ones alternate between piers and lintels.
+function reliefs(f:Face,y:number,lod:number){
+  const w=f.length
+  for(const x of [.205,.39,.573,.757])
+    artwork(f,'wreath',x*w,y+18.17,1.83,1.99,.222)
+  for(const x of [.205,.819])
+    artwork(f,'spray',x*w,y+11.52,2.12,1.88,.217)
+  if(lod===2)return
+  for(const [level,marks] of [[15.54,[.269,.511,.752]],[12.74,[.39,.632]],[9.59,[.269,.511,.752]]] as const){
+    for(const x of marks)artwork(f,'sprig',x*w,y+level-.49,1.04,1.05,.212)
+  }
 }
 
 function front(f:Face,y:number,top:number,lod:number){
-  const w=f.length, c=w/2
+  const w=f.length,c=w/2
   podium(f,y,lod,true)
-  jointed(f,c,y+4.66,w,top-y-4.66,.051,cladding,0x69777a,lod)
-  jointed(f,c,y+7.64,w*.683,top-y-7.63,.075,limestone,joint,lod)
-  const bay=w*.683/6
-  for(let i=0;i<6;i++){
-    const x=c+(i-2.5)*bay
-    for(const [row,level] of [10.02,13.17,16.3].entries()){
-      glazed(f,x,y+level,bay*.72,1.07,.129,5,lod,0x8b9da0,i+row)
-      f.box(x,y+level-.051,bay*.78,.083,.157,.13,0xa2a296)
+  f.box(c,y+3.56,w,.25,.384,.108,0x252a28)
+  f.panel(c,y+3.78,w,.076,1.034,0x333b3d)
+  f.panel(c,y+4.54,w,.092,1.034,0xb1b5ad)
+  if(lod<2)for(let i=1;i<36;i++)f.panel(w*i/36,y+3.84,.026,.7,1.033,0x4e5a5f)
+  jointed(f,c,y+4.66,w,top-y-4.66,.051,cladding,0x566468,lod)
+  const span=w*.6851, origin=w*.1657
+  const tile=span/34, base=y+7.73, rise=(top-base)/13
+  f.panel(origin+span/2,base,span,top-base,.075,0x958d7d)
+  if(lod===2)f.panel(origin+span/2,base,span,top-base,.085,limestone)
+  else for(let i=0;i<34;i++){
+    for(let j=0;j<13;j++){
+      const shade=(i*17+j*31+i*j)%7
+      f.panel(origin+tile*(i+.5),base+j*rise+.016,tile-.027,rise-.029,.087,
+        [0xb4a88f,0xb7ae96,0xb4a891,0xafa48d,0xbbb099,0xb5ab96,0xb4aa95][shade],f.batches.plain,3,.966)
     }
-    if(lod<2){
-      for(const h of (i%2?[12.41,15.56]:[11.96,15.09,19.18])){
-        const xMark=x+bay*(i%2?.34:-.32)
-        f.poly([xMark-.34,y+h,.089],[xMark+.4,y+h+.26,.089],
-          [xMark+.12,y+h+.52,.089],[xMark-.2,y+h+.4,.089],0x8d8a79)
-        f.panel(xMark,y+h-.29,.053,.76,.091,0x737566)
+  }
+  for(const h of [10.02,13.2,16.38,19.04]){
+    f.panel(origin+span/2,y+h+1.14,span,.105,.096,0x888170)
+    if(lod===0)f.panel(origin+span/2,y+h+1.22,span,.045,.12,0xddd4bc)
+  }
+  for(let i=0;i<6;i++){
+    const x=origin+tile*(2+i*6)
+    for(const [row,level] of [10.02,13.2,16.38].entries()){
+      const width=tile*4-.034, bottom=y+level
+      f.panel(x,bottom-.035,width+.15,1.19,.109,0x4e514a)
+      // Each half uses a two-light atlas cell without a domestic transom.
+      const style=[2,5,8,11][(i+row)%4]
+      for(const side of [-1,1])f.pane(x+side*width/4,bottom,width/2,1.08,.13,style,0xaebeca)
+      if(lod<2){
+        for(const k of [-1,0,1])f.panel(x+k*width/4,bottom,.091,1.11,.158,0x9d9f90)
+        f.box(x,bottom-.051,width+.17,.088,.19,.106,0xb4ae9d)
+        f.panel(x,bottom+1.027,width,.082,.177,0x474942)
       }
     }
   }
   f.box(c,top-.115,w,.164,.172,.27,0x888d86,true)
-  adPanels(f,y,lod)
+  adPanels(f,y)
+  reliefs(f,y,lod)
   roofSign(f,top,lod)
 }
 
 function returnWall(f:Face,y:number,top:number,lod:number){
   const w=f.length
-  const band=w*.39
+  const band=w*.32
   jointed(f,band*.5,y+podiumHeight,band,top-y-podiumHeight,.056,cladding,0x69777a,lod)
-  jointed(f,(w+band)/2,y+podiumHeight,w-band,top-y-podiumHeight,.056,limestone,joint,lod)
+  jointed(f,w*.465,y+podiumHeight,w*.29,top-y-podiumHeight,.056,0x85969e,0x5b686e,lod)
+  jointed(f,w*.805,y+podiumHeight,w*.39,top-y-podiumHeight,.056,limestone,joint,lod)
   for(const [i,h] of [8.25,11.19,14.26,16.91].entries()){
-    glazed(f,w*.535,y+h,w*.248,1.25,.124,4,lod,0x84969c,i)
+    for(const center of [.373,.534])glazed(f,w*center,y+h,w*.1,1.13,.124,3,lod,0xa4b6bc,i)
+    if(i<3)for(const center of [.69,.784]){
+      f.box(w*center,y+h-.1,.84,1.79,.146,.08,0x575953)
+      f.pane(w*center,y+h,.64,1.59,.164,2,0x8d9694)
+    }
   }
   f.box(band*.52,y+7.45,band*.78,10.65,.105,.054,0x6e909f)
-  f.text('ОРБІТА',band*.52,y+16.42,.77,.123,0xcbb8a4)
-  f.text('ТУР',band*.52,y+15.64,.62,.123,0xeee2d3)
-  f.box(band*.52,y+11.9,band*.76,1.02,.123,.051,0x814933)
-  f.text('ПОДОРОЖІ',band*.52,y+12.14,.47,.137,0xe6ccae)
+  artwork(f,'tour',band*.52,y+7.49,band*.776,10.57,.141)
+  if(lod<2){
+    for(const x of [.74,1.78,2.68,4.08,5.09,6.83,8.94,10.63,12.88]){
+      f.box(x,top,.066,x>2&&x<4.2?1.51:.86,-.41,.074,0x52615d,true)
+    }
+    f.box(8.77,top+.64,8.24,.043,-.41,.072,0x52615d,true)
+  }
+  stripe(f,[.6,1.84,2.49,4.17],top+.61,-.32,false)
+  f.text('ТОРГОВИЙ',7.03,top+.44,1.08,-.32,0x584c37)
+  f.text('ЦЕНТР',11.78,top+.44,1.08,-.32,0x584c37)
 }
 
-function storeSigns(f:Face,y:number){
-  const w=f.length
-  for(const [label,share,color,ink] of [
-    ['MEGASPORT',.19,0x839291,navy],['OGGI',.42,0x474743,0xe3dfd0],
-    ['ВЗУТТЯ',.63,0x745347,0xe6d8c2],['ОДЯГ',.84,0x585755,0xe5dcce]
-  ] as const){
-    f.panel(w*share,y+4.81,w*.18,1.49,.076,color)
-    f.text(label,w*share,y+5.14,.72,.093,ink)
+// The curved shop fascia belongs to the four short chords of the OSM
+// return. Advance by arc length so characters stay on their own wall even
+// when a chord is shorter than a whole word.
+function cornerShops(faces:Face[],street:number,y:number,lod:number){
+  const face=(i:number)=>faces[(street+i)%faces.length]
+  const arc=[face(3),face(4),face(5),face(6)]
+  const length=arc.reduce((n,f)=>n+f.length,0)
+  const title='MEGASPORT',spacing=length*.803/title.length
+  let start=0
+  for(const f of arc){
+    const w=f.length,c=w/2
+    f.box(c,y+4.67,w,2.57,.125,.13,0x969e9d,true)
+    f.box(c,y+6.98,w,.2,.18,.19,0x657071,true)
+    if(lod<2)f.panel(c,y+4.75,w,.055,.149,0xc9c8b2)
+    for(const [i,ch] of [...title].entries()){
+      const x=length/2+spacing*(i-(title.length-1)/2)-start
+      if(x>=0&&x<w)f.text(ch,x,y+4.95,1.83,.202,navy)
+    }
+    start+=w
+  }
+  const corner=face(1),mid=corner.length/2
+  jointed(corner,mid,y+4.66,corner.length,2.59,.079,cladding,0x59696e,lod)
+  corner.panel(mid,y+5.09,corner.length*.51,1.28,.126,0x3a858a)
+  corner.poly([mid-.91,y+5.5,.14],[mid-.68,y+5.4,.14],
+    [mid+.92,y+5.96,.14],[mid+.72,y+6.05,.14],0xd1d9cc)
+  const last=face(8),c=last.length/2
+  last.box(c,y+4.67,last.length,2.53,.132,.14,0x5b504a)
+  last.panel(c,y+4.88,last.length*.93,2.03,.153,0x333331)
+  last.box(c,y+3.16,last.length,.71,.453,.23,0x393938)
+  last.text('OGGI',c,y+3.17,.72,.49,0xe3dfd0)
+  // The photograph shows a projecting fascia with a dark soffit. Its
+  // contact line is visible in shade even outside the near shadow cascade.
+  for(const n of [1,3,4,5,6,8]){
+    const f=face(n)
+    f.panel(f.length/2,y+3.71,f.length,.135,.375,0x2c3436)
+    if(lod<2)f.panel(f.length/2,y+4.5,f.length,.074,1.04,0xbcbeb5)
   }
 }
 
@@ -180,12 +243,18 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   cap(b,high,top,roof)
   for(const [i,a] of high.entries()){
     const f=new Face(a,high[(i+1)%high.length],b)
-    jointed(f,f.length*.5,low,f.length,top-low,0,i===0?cladding:limestone,joint,lod)
+    if(i!==0)jointed(f,f.length*.5,low,f.length,top-low,0,i===0?cladding:limestone,joint,lod)
     if(i===0)front(f,y,top,lod)
     if(i===1)returnWall(f,y,top,lod)
   }
   const lowerFront=new Face(point(0,0),point(start,0),b)
   podium(lowerFront,y,lod,true)
   jointed(lowerFront,start*.5,y+4.66,start,podiumHeight-4.66,.05,cladding,0x677478,lod)
-  storeSigns(lowerFront,y)
+  // Preserve the estimated eastern shops. Only the two readable names
+  // from walk126 move around the corner onto Zaitseva.
+  for(const [share,label,tint] of [[.63,'ВЗУТТЯ',0x745347],[.84,'ОДЯГ',0x585755]] as const){
+    lowerFront.panel(start*share,y+4.81,start*.18,1.49,.076,tint)
+    lowerFront.text(label,start*share,y+5.14,.72,.093,0xe6d8c2)
+  }
+  cornerShops(faces,streetIndex,y,lod)
 }

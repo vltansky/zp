@@ -3,6 +3,9 @@ import {yardPlan} from './yardPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import {streetFittings} from './streetFittings.ts'
 import {walls} from './storefronts.ts'
+import {courtPaths,gateWalk,insideWalk} from './paths.ts'
+import {leftApproach} from './blockLayout.ts'
+import {offset} from './benchPlan.ts'
 import {HOME} from './profiles.ts'
 import type {Point} from './types.ts'
 
@@ -22,10 +25,21 @@ function furnished(w:World,p:Point){
   return false
 }
 
-function clear(w:World,p:Point,u:number,v:number){
+// The painted home paths are outside the OSM edge index. Protect the
+// full bench length here, including the crosswalk between entrances.
+const paths=[insideWalk,gateWalk,leftApproach,...courtPaths]
+const points=paths.flat()
+const west=Math.min(...points.map(p=>p[0]))-2,east=Math.max(...points.map(p=>p[0]))+2
+const north=Math.min(...points.map(p=>p[1]))-2,south=Math.max(...points.map(p=>p[1]))+2
+function clear(w:World,p:Point,angle:number){
   const h=w.ground(...p)
   for(const along of [-.75,0,.75]){
-    const x=p[0]-v*along,z=p[1]+u*along,c=w.near(x,z)
+    const [x,z]=offset(p,angle,along),c=w.near(x,z)
+    if(x>west&&x<east&&z>north&&z<south){
+      for(const path of paths)for(let i=1;i<path.length;i++){
+        if(distance([x,z],nearest(x,z,path[i-1],path[i]))<1.22)return false
+      }
+    }
     if(w.wall(x,z,.48)||w.wet(x,z)||nearStem(w,x,z,.84)||Math.abs(h-w.ground(x,z))>.075)return false
     if(yardPlan(w,c).some(o=>Math.hypot(x-o.x,z-o.z)<(o.kind==='bins'?2.48:2.96)))return false
     if(c.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+.64))return false
@@ -54,16 +68,19 @@ export function entranceSeats(w:World,c:Cell){
       const seed=Math.abs(Math.round(p[0]*271+p[1]*157))
       // The clockwise wall tangent points right when walking toward the door.
       // Keep the short seat inside the ropes on the two long-wing porches.
-      const depth=home&&face.length>30?1.86:2.4
-      for(const side of [1,-1]){
+      // Turn the seat parallel to the facade if its long axis would
+      // cut the cross path. Rotation and collision use the same yaw.
+      const depths=home?[face.length>30?1.86:2.4,.86]:[2.4]
+      search:for(const side of [1,-1])for(const depth of depths){
         const x=p[0]+side*u*2.08-v*depth,z=p[1]+side*v*2.08+u*depth
         if(distance(nearest(x,z,face.a,face.end),[x,z])>depth+.001)continue
         if(doors.some(d=>d.p!==p&&distance(d.p,[x,z])<4.2))continue
-        if(!clear(w,[x,z],u,v))continue
+        const angle=depth<1?Math.atan2(-v,u):Math.atan2(-side*u,-side*v)
+        if(!clear(w,[x,z],angle))continue
         // Resolve the same winning candidate in every intersecting cell,
         // then emit its mesh and collision circles only in the centre cell.
-        if(w.near(x,z)===c)seats.push({p:[x,z],angle:Math.atan2(-side*u,-side*v),door:p,right:side===1,seed,building:b.id})
-        break
+        if(w.near(x,z)===c)seats.push({p:[x,z],angle,door:p,right:side===1,seed,building:b.id})
+        break search
       }
     }
   }

@@ -1,7 +1,16 @@
+import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
 
 export interface Frontage {center:number; width:number; name:string; source:Item|Building}
+export function isFlagman(source:Frontage['source']):boolean {
+  return 'node' in source&&source.node===8374415744
+}
+
+export function shopDoor(shop:Frontage):number {
+  return isFlagman(shop.source)?shop.center+1.42:shop.center-shop.width/2+.816
+}
+
 type FaceShops=Map<Point, Frontage[]>
 export const shopfronts = new WeakMap<Building, FaceShops>()
 const customShops=new Set([5674899,163559970])
@@ -40,6 +49,14 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number) {
   let best:Candidate|undefined
   for(const {a,end,length} of walls(b)){
     const center:Point=[(a[0]+end[0])/2,(a[1]+end[1])/2]
+    // Keep the portal, shop glass and approach on the same surveyed edge.
+    // VARUS also has a door pin. Do not centre it over the next tenant.
+    const plan=centres.get(b.id)
+    if(plan&&a===b.p[plan[0]]&&end===b.p[plan[0]-1]){
+      const pin=b.entrances?.find(p=>distance(nearest(...p,a,end),p)<.5)
+      const offset=pin?distance(a,pin):length*plan[1]
+      return {building:b,a,length,offset,score:0,source:b,name:b.name!}
+    }
     const score=roadDistance(center)-.22*Math.min(length,25)
     if(!best||score<best.score)best={building:b,a,length,offset:length/2,score,source:b,name:b.name!}
   }
@@ -60,7 +77,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
     const fronts=shopfronts.get(b)??new Map<Point, Frontage[]>()
     const face=fronts.get(a)??[]
     if([...fronts.values()].some(list=>list.some(f=>f.name===name)))return
-    const width=Math.min(length-.47,Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
+    const width=Math.min(length-.47,isFlagman(source)?7.9:Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
     const center=Math.max(width/2+.19,Math.min(length-width/2-.19,offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return
     face.push({center,width,name,source})
@@ -75,7 +92,14 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   candidates.sort((a,b)=>a.score-b.score)
   candidates.forEach(add)
   for(const b of city.buildings){
-    if(!b.shop||!b.name||exempt.has(b.id)||excludedUses.has(b.type))continue
+    if(!b.name||exempt.has(b.id)||excludedUses.has(b.type))continue
+    if(!b.shop){
+      // A mapped tenant takes priority over the less specific building
+      // label. Clipping creates synthetic edges with no real entrance.
+      if(b.type!=='retail'||shopfronts.has(b))continue
+      const [west,north,east,south]=city.bounds
+      if(b.p.some(([x,z])=>x===west||x===east||z===north||z===south))continue
+    }
     const found=bestWall(b,roadDistance)
     if(found)add(found)
   }

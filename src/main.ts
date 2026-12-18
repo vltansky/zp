@@ -47,6 +47,7 @@ import {World,clamp} from './geography.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere} from './light.ts'
+import {polyakWalk} from './polyakWalk.ts'
 import type {City,Place} from './types.ts'
 async function start(){
   const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
@@ -111,7 +112,7 @@ async function start(){
   const showSpans=riverSpans(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
-  // Load the home cell only after the static and streamed collision queries are live.
+  // Load the arrival cell only after the static and streamed collision queries are live.
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
@@ -132,13 +133,17 @@ async function start(){
     ??entryViews.find(v=>'porch-'+v.id===key)
     ??wingViews.find(v=>'yard-'+v.id===key)
   const view=quarterViews.find(v=>v.id===key)??layer
-  const nearby=view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
-  // Survey links use the nearest existing map selection. They do not replace
-  // the home's default spawn or create unverified new landmark entries.
+  const walk=key==='walk'?polyakWalk:key==='walk-back'?polyakWalk.slice().reverse():undefined
+  const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
+  // The map and R still use the first place as home. Only an unlinked
+  // game starts on Sobornyi. Reference sweeps retain their original origin.
+  const opening=!key&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===nearby)??city.places[0]
-  if(view){
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?'april':nearby))??city.places[0]
+  if(walk){
+    jump({...arrival,p:walk[0],target:walk[1]})
+  }else if(view){
     const {x,z,yaw}=view
     sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
@@ -146,9 +151,7 @@ async function start(){
     jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
   }else{
     jump(arrival)
-    // An unlinked visit starts with the car on the home street. Linked
-    // destinations and reference captures retain their authored arrival.
-    if(!key&&!referenceCapture)player.toggle()
+    if(opening)player.toggle('opening')
   }
   const frameCamera=followCamera(cam)
   const tracks=tyreTracks()
@@ -157,12 +160,13 @@ async function start(){
   reflectCars(glazing.road)
   const draw=optics(renderer,cam,scene,glazing.road)
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
+  if(walk)ui.atlas.guideWalk(walk)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
-    ui.frame(dt,now)
+    ui.frame(dt,now,traffic.cars)
     // Keep the first frames for loading, then skip GPU work behind the opaque menu.
     if(menu.open&&frames>=2){requestAnimationFrame(render);return}
     // Fixed reference cameras and streaming spikes are not GPU benchmarks.

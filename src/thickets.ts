@@ -1,29 +1,38 @@
 import * as T from 'three'
 import type {Batch} from './street.ts'
-import {random,type Cell,type World} from './geography.ts'
+import {parkWalks} from './parkWalks.ts'
+import {distance,nearest,random,type Cell,type World} from './geography.ts'
 import {canopyCards} from './crownGeometry.ts'
 import {leaves} from './foliage.ts'
+import {gardenPeak} from './gardenPeaks.ts'
 import {patches,branchSite,type Stem} from './woodland.ts'
 
 const up=new T.Vector3(0,1,0)
 
 // Patch heights constrain the top of a group of branches. A sample carries
 // no evidence of another trunk, so it never enters the player's collision map.
-export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],clear:(x:number,z:number,h:number)=>boolean){
+export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],avenue:Stem[],clear:(x:number,z:number,h:number)=>boolean){
   if(!c.woodland)return
   let count=0
   for(const [u,v,h,natural] of patches(c.i,c.j,c.woodland)){
-    if(!natural)continue
+    if(!natural&&!gardenPeak(u,v,c.areas,c.edges))continue
     if(++count%28===0)yield
-    const point=branchSite(u,v,h,stems)
+    const point=branchSite(u,v,h,stems,natural?undefined:avenue)
     if(!point)continue
     const [x,z]=point
     if(!clear(x,z,h))continue
+    // A tall crown can overhang an alley. Low foliage must leave the
+    // entire walkway and the space in front of benches open.
+    if(!natural&&h<=5&&(c.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+3)||
+      c.items.some(item=>distance(item.p,[x,z])<3)||parkWalks(w,c).some(f=>Math.hypot(x-f.x,z-f.z)<3)))continue
     const r=random(Math.imul(u,73856093)^Math.imul(v,19349663))
     const a=r()*Math.PI,form=r()<.55?0:2
     const width=Math.min(10,3.6+h*.56)*(.76+.32*r())
     const top=h*(.82+.18*r())
-    const depth=h<=5?top*1.2:top*(.63+.21*r())
+    const thickness=h<=5?top*1.2:top*(.63+.21*r())
+    // Overhanging garden branches must clear pedestrians even when
+    // a surveyed peak sits just above the shrub height threshold.
+    const depth=natural||h<=5?thickness:Math.min(thickness,top-2.6)
     const base=w.height(x,z)
     const shade=.24+r()*.23
     const tint=new T.Color(shade*(.76+r()*.22),shade,shade*(.81+r()*.46))

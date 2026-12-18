@@ -12,7 +12,8 @@ const cases=[
   [4126457164,-486.11253,-832.19822],
   [622289924,1204.66,446.62],
   [1054380481,1604.53,780.20],
-  [13432089245,-397,-937]
+  [13432089245,-397,-937],
+  [1738581416,167.88,-382.4]
 ] as const
 
 for(const [id,x,z] of cases)test('passenger enters through a stationary open door and stays with the vehicle '+id,()=>{
@@ -95,4 +96,26 @@ test('a longer clear walk along the platform can reach a door near the end of th
     flow.frame(observer,.04)
     assert.ok(flow.people.some(w=>w.ride?.car===car),String(id))
   }
+})
+
+test('an open door can restore its waiting rider near a pedestrian without spawning on the player',()=>{
+  const observer={x:167.88,z:-382.4,yaw:.99,drive:false}
+  const traffic=new Traffic(world)
+  const flow=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars)
+  const id=1738581416
+  traffic.reset(observer)
+  const van=traffic.cars.find(c=>c.service?.atStop===id)
+  assert.equal(van?.service?.line.ref,'17')
+  const queue=(p=observer)=>{
+    flow.reset(p)
+    return flow.people.filter(w=>w.stop===id)
+  }
+  const [rider]=queue()
+  assert.ok(rider)
+  assert.ok(Math.hypot(rider.x-observer.x,rider.z-observer.z)>=3)
+  assert.deepEqual(queue({...observer,x:rider.x,z:rider.z}),[])
+  assert.deepEqual(queue({...observer,drive:true}),[])
+  assert.equal(queue()[0].seed,rider.seed)
+  van!.service!.door=0
+  assert.deepEqual(queue(),[])
 })

@@ -1,3 +1,4 @@
+import {alefFront} from './alefFront.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
 import type {Building, Elevation} from './types.ts'
 
@@ -5,13 +6,28 @@ export interface Staircase {edge:number; center:number; width:number; landing:nu
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
 export const walkEnd=(id:number)=>id===163557381?24.5:22.6
 export const studentHalls=new Map([[163557381,22],[163557382,19]])
+// Keep all eight shafts on the landing and reserve the central bay as a passage.
+export const maharColumns=(w:number)=>Array.from({length:8},(_,i)=>(i-3.5)*(w-2.28)/7)
+// Width and tread counts fit the local terrain at each entrance. Both
+// collision and the visible stairs use the original map edge orientation.
+export const campusStairs=new Map<number,Staircase>([
+  [242350182,{edge:37,center:.5,width:25,landing:2,count:13,rise:0}],
+  [60905957,{edge:3,center:.5,width:10,landing:1.6,count:4,rise:0}],
+  [60905894,{edge:2,center:.5,width:8,landing:1.6,count:4,rise:.82}],
+  [60905952,{edge:11,center:.5,width:11,landing:1.6,count:7,rise:0}],
+  [60905920,{edge:6,center:.5,width:9,landing:1.6,count:5,rise:0}]
+])
 export const stairs=new Map<number,Staircase>([
+  ...campusStairs,
   // The archive shows one deep entrance. Its exact bay is inferred
   // from the street-facing recess of each of the two identical plans.
   [163557381,{edge:10,center:.48,width:5.8,landing:2.15,count:7,rise:1.2}],
   [163557382,{edge:2,center:.48,width:5.8,landing:2.15,count:7,rise:1.1}],
+  // Terrain at the foot is 1.06 m below the mean of the long courtyard wing.
+  [60905925,{edge:7,center:.5,width:23,landing:2.53,count:10,rise:-.36}],
+  [127596501,{edge:5,center:.5,width:35,landing:2.72,count:4,rise:1.08}],
+  [9298377,{edge:7,center:.681,width:12.5,landing:1.35,count:6,rise:-.16}],
   [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
-  [47497166,{edge:4,center:.44,width:4.2,landing:1.56,count:9,rise:.31}],
   [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}]
@@ -76,10 +92,7 @@ class Approach {
     if(b.id===118587605&&door&&door.center<.5){
       for(const k of [-1,1])add(k*1.76,1.19,.085,2.38)
     }
-    if(b.id===47497166){
-      for(const dir of [-1,1])add(dir*10.91,9.95,16.11,.11)
-      add(0,.174,3.76,.348)
-    }
+    if(b.id===alefFront.id)add(0,alefFront.depth,w+.106,.106)
     if(b.id===475839945){
       const {start,end,depth}=instituteRail
       add((start+end)/2,depth,end-start,.055)
@@ -89,6 +102,7 @@ class Approach {
       }
       add(0,.13,3.75,.26)
     }
+    if(b.id===127596501)for(const x of maharColumns(w))add(x,1.42,1.86,1.86)
     if(b.id===5674898){
       for(let i=0;i<6;i++)add(1.42+i*(w-2.84)/5-w/2,2.27,1.88,1.95)
       add(-8.13,3.81,.06,.06)
@@ -124,7 +138,9 @@ class Approach {
     return Math.max(y,this.floor-step*riser)
   }
   blocked(x:number,z:number,r:number) {
-    if(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r)return false
+    // The school railing spans the entire frontage, beyond the ordinary
+    // doorway radius. Test its full length even at the far corners.
+    if(this.buildingId!==alefFront.id&&(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r))return false
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const d=(z-this.z)*this.u-(x-this.x)*this.v
     for(const [u,v,w,h] of this.solids){
@@ -167,9 +183,13 @@ export function entrances(buildings:Building[],height:Elevation){
       for(const door of lyceumSteps(w))list.push(new Approach(b,door.edge,height,door))
       continue
     }
+    if(b.id===alefFront.id){
+      list.push(new Approach(b,alefFront.edge,height))
+      continue
+    }
     if(!s)continue
     for(const edge of b.id===156580012?[19,21,23]:[s.edge]){
-      if(b.p[edge+1])list.push(new Approach(b,edge,height))
+      if(b.p[edge]&&b.p.length>1)list.push(new Approach(b,edge,height))
     }
   }
   return list

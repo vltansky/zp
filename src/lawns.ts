@@ -1,3 +1,5 @@
+import {vergePlants} from './vergePlants.ts'
+import {vergeSpecies} from './herbaceous.ts'
 import * as T from 'three'
 import {key,size} from './geography.ts'
 import type {District} from './stream.ts'
@@ -42,6 +44,7 @@ function sample(ground:Ground){
 }
 
 export function lawns(district:District){
+  const edge=vergePlants(district.world)
   const template=blades()
   const mesh=new T.InstancedMesh(template.geometry,template.m,capacity)
   mesh.name='lawn'
@@ -69,6 +72,7 @@ export function lawns(district:District){
     }
     if(!changed)return
     lastX=cx;lastZ=cz
+    edge.reset(cx,cz)
     let count=0
     const sources=new Map<number,Sample>()
     for(const [id,ground] of owners)sources.set(id,sample(ground))
@@ -81,6 +85,8 @@ export function lawns(district:District){
       const u=x-i*size,v=z-j*size
       const at=(Math.floor((v+1)*rate)*span+Math.floor((u+1)*rate))
       if(!tile.pixels[at]||!tile.pixels[at-1]||!tile.pixels[at+1]||!tile.pixels[at-span]||!tile.pixels[at+span])return
+      const herb=vergeSpecies(tile.pixels,at,span,seed)
+      if(herb)edge.add(herb,x,terrainY(u,v,size/terrainStep,tile.y),z,seed)
       const green=coverAt(data,width,height,(x+4114)/11445,1-(z+3336)/10563)
       const strength=tile.pixels[at]/255
       // Separate acceptance from rotation and height. Sharing their bits
@@ -99,6 +105,7 @@ export function lawns(district:District){
       const gain=.67+.53*(form>>>24)/255
       mesh.setColorAt(count++,color.setRGB(gain*(1.1-.34*green),gain*(.78+.24*green),gain*.84))
     })
+    edge.finish()
     mesh.count=count
     mesh.visible=count>0
     if(count){
@@ -107,5 +114,5 @@ export function lawns(district:District){
       mesh.computeBoundingSphere()
     }
   }
-  return {mesh,frame}
+  return {mesh:edge.group.add(mesh),frame}
 }

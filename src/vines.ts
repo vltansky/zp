@@ -1,7 +1,7 @@
 import {leaf} from './climbers.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
-import {arborDepth,arborPosts} from './courtPlan.ts'
+import {arborDepth,arborPosts,tyreCentres} from './courtPlan.ts'
 import {strip} from './fittings.ts'
 
 // TV5 00:28, 01:17, 03:37. The shoots were bare during filming. The
@@ -118,7 +118,7 @@ export function vineBeds(f:Face,height:Elevation,short:boolean){
 // Low, repurposed tyres flank a tree at 00:15. The exact planting spot
 // cannot be triangulated, so leave the doors and through paths clear.
 function planters(f:Face,ground:(u:number,d:number)=>number){
-  for(const [u,z] of [[11.81,3.95],[13.07,4.28],[14.18,4.09]]){
+  for(const [u,z] of tyreCentres){
     const y=ground(u,z)
     const point=(i:number,r:number,h:number):Vertex=>[u+r*Math.sin(i*Math.PI/16),y+h,z+r*Math.cos(i*Math.PI/16)]
     const profile=[[.338,-.06],[.359,.028],[.363,.075],[.352,.086],[.363,.097],[.357,.151],[.329,.172],[.253,.19],[.207,.186],[.198,.159],[.198,.122]]

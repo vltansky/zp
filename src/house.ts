@@ -1,8 +1,11 @@
+import {downspout} from './downspout.ts'
+import {chippedRender} from './flaking.ts'
+import {leaders} from './plinthPlan.ts'
 import {sheet} from './cladding.ts'
 import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
-import {timber,plaster,runoff} from './yardWall.ts'
+import {timber,plaster,runoff,netCurtain} from './yardWall.ts'
 import {leaf,leafyArch} from './climbers.ts'
 import {centralBay,rose} from './frontage.ts'
 import {enclosure,ladderDetail,repair,rim,slimRail} from './windowDetails.ts'
@@ -272,12 +275,7 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
             const xx=x+side*width*.246
             f.box(xx,bottom+.06,width*.47,1.451,.063,.024,0xece8df)
             f.pane(xx,bottom+.089,width*.427,1.392,.069,5,0xd3dfef)
-            for(let j=-6;j<=6;j++){
-              const u=xx+j*.048
-              const k=(j+6)%4
-              f.panel(u,bottom+.129,.048,1.338,.074,[0xfff8ec,0xe4d5c9,0xcabdb0,0xe6d8cb][k],f.batches.steel,.83,.73)
-              f.patina(u,bottom+.128,.048,.409,.077,1)
-            }
+            netCurtain(f,xx,bottom+.134,width*.39,1.331,idx+side*19)
           }
         }
         runoff(f,x,bottom,width,red)
@@ -296,14 +294,7 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
       }
     }
   }
-  for(const x of [1.03,w-1.03]){
-    for(let i=0;i<30;i++){
-      const u=x+(hash(i+Math.round(x*45))-.5)*1.89
-      const h=hash(i+17+x*24)**2*.46
-      f.panel(u,y+.93+h,hash(i+37)*.066+.007,.022+hash(i+38)*.029,.029,
-        i%4===0?0xad9984:0x9b725e,f.batches.stucco,.53)
-    }
-  }
+  for(const x of [1.03,w-1.03])chippedRender(f,x,y+.967)
 }
 function laneFace(f:Face,y:number,rise:number){
   // A paler patch of roughcast under the open balcony ends before the
@@ -396,8 +387,10 @@ export function homeFace(f:Face,y:number,rise:number,height:Elevation){
   else if(f.u>.55&&f.v<-.7){laneFace(f,y,rise);planting(f,height)}
   else if(f.u<-.75&&f.v<-.5)streetFace(f,y,rise)
   else gardenFace(f,y,rise,height)
-  for(const x of [.38,w-.38]){
-    f.box(x,y-.18,.105,rise*3+.82,.153,.139,0x6c5c51)
-    for(let i=0;i<5;i++)f.box(x,y+.43+i*2.33,.134,.053,.164,.14,0x473e35)
+  // The short courtyard wing ends at the same corner where the
+  // long wing starts. Keep its original service line separate.
+  const court=w>15&&f.v>.5
+  for(const x of leaders(w,court&&w<30)){
+    downspout(f,x,y+3*rise+.66,height,'brown',true,court?y+3.62:undefined)
   }
 }

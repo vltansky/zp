@@ -2,7 +2,7 @@ import {nearStem} from './stemClearance.ts'
 import {distance,inArea,inside,isDrive,isRail,key,nearest,size,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
-import {shopfronts,walls} from './storefronts.ts'
+import {shopDoor,shopfronts,walls} from './storefronts.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
@@ -109,9 +109,14 @@ function plan(world:World){
         if(a===b.p[14])for(const side of [-1,1])for(const u of [4.8,7.7,10.6])place(length/2+side*u,2.65,4178423391)
         continue
       }
-      for(const {center,source} of venues?.get(a)??[]){
+      for(const shop of venues?.get(a)??[]){
+        const {center,source}=shop
         if(!('node' in source)||!source.node||!outdoor.has(source.node))continue
-        for(const side of [-1,1])place(center+side*2.18,2.51,source.node)
+        // An asymmetric shop door often sits under the left-hand table.
+        // Reserve clearance for the chairs as well as the tabletop.
+        const door=shopDoor(shop)
+        place(Math.min(center-2.18,door-1.74),2.51,source.node)
+        place(Math.max(center+2.18,door+1.74),2.51,source.node)
       }
     }
   }

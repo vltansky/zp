@@ -1,3 +1,7 @@
+import {fieldMemorials} from './fieldMemorials.ts'
+import {stoneSites} from './stoneSites.ts'
+import {remembrancePanels} from './remembrancePanels.ts'
+import {memorialTrees,dedication} from './memorialTrees.ts'
 import {streetFurniture} from './yardFurniture.ts'
 import {drawHumps} from './roadHumps.ts'
 import {marketWalk} from './marketWalk.ts'
@@ -13,6 +17,7 @@ import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
 import {rootSoil,earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
+import {boulevardCanopy} from './boulevardCanopy.ts'
 import {parkWalks} from './parkWalks.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -28,7 +33,7 @@ import type {Stem} from './woodland.ts'
 import {thickets} from './thickets.ts'
 import {frontPlants} from './frontPlants.ts'
 import {flowerbeds} from './flowerbeds.ts'
-import {inBed} from './plantingPlan.ts'
+import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
@@ -55,8 +60,10 @@ import {leaves,upright} from './foliage.ts'
 const groves=[
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
   [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
-  [952,1036,11,1],[966,1006,7.8,0],[948,1031.6,12.1,1,4.91],[952.85,1027,12.9,1,4.06],
-  [960,1019,13.1,1,5.2],[962.64,1016.3,12,1,4.9],
+  // The photographed trunks are on the lawn behind the railing. Keep the
+  // boulevard footway clear. Individual stems and heights remain estimates.
+  [952,1036,11,1],[962.8,1003.8,7.8,0],[943.6,1028.1,12.1,1,4.91],[947.5,1022.8,12.9,1,4.06],
+  [954.4,1014.6,13.1,1,5.2],[956.45,1011.46,12,1,4.9],
   [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
   [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
@@ -131,7 +138,7 @@ export class Batch {
     return matrix
   }
   block(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,a=0,geo:T.BufferGeometry=box){
-    this.stamp(geo,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,a),color)
+    return this.stamp(geo,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,a),color)
   }
   rod(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,width=d){
     const v=new T.Vector3(x2-x,y2-y,z2-z)
@@ -177,7 +184,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
-  const stems:Stem[]=[]
+  const stems:Stem[]=[],avenue:Stem[]=[]
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number)=>{
     if(roadway(x,z,.65))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
@@ -189,6 +196,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const spread=.79+style()*.21
     const crown=h-clearance
     const width=diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98)
+    if(c.woodland&&clearance&&species<3&&h>=7)avenue.push([x,z,h,width])
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
       if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
@@ -257,9 +265,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
   }
 
-  yield* thickets(batch,w,c,lod,stems,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
-    &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
-    &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
+  fieldMemorials(batch,w,c,near,blocks)
+  stoneSites(batch,w,c,near,blocks)
+  remembrancePanels(batch,w,c,near,blocks)
+  for(const t of memorialTrees(w,c)){
+    tree(t.x,t.z,t.h,1,1.48,1.38)
+    if(near)dedication(batch,blocks,t,w.height(t.x,t.z))
+  }
+  for(const {x,z,h,species,diameter} of boulevardCanopy(w,c)){
+    if(onWalk(x,z)||onPlatform(x,z))continue
+    tree(x,z,h,species,3.25,diameter)
+  }
   frontPlants(batch,c,w,lod)
   for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
   const links=c.edges.filter(e=>e.r.footway==='crossing')
@@ -288,7 +304,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
     const angle=rnd()*3.14
     if(w.approaches.some(a=>a.paved(x,z)))return
-    if(c.areas.some(a=>a.type==='sand'&&inArea(x,z,a)))return
+    if(blocksTufts(c.areas,x,z))return
     if(c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))return
     if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
   }
@@ -364,14 +380,29 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,clockAngle-side*Math.PI/2)
       }
     }
-    for(const {kind,x,z,a,seed} of parkWalks(w,c)){
+    for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){
-        bench(x,z,a,{armrest:true,bin:seed%4===0},seed)
+        bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)
       }else if(kind==='tree'){
-        tree(x,z,7+seed%5,seed%2?1:4,2.5)
+        // Odd stations all have the same parity along a way. Mix by
+        // position instead so an entire boulevard cannot turn into firs.
+        const variety=random(Math.round(x*733+z*1543))
+        const h=7+seed%5
+        if(shade)tree(x,z,h,Math.floor(variety()*3),2.5,h*(.62+.22*variety()))
+        else tree(x,z,h,seed%2?1:4,2.5)
       }else{
         const y=w.ground(x,z),iron=0x344041
+        if(rail){
+          const dx=Math.sin(a),dz=Math.cos(a)
+          batch.block(x,y+2.95,z,.14,6,.14,iron,0,pole)
+          batch.block(x,y+5.89,z,.14,.14,1.64,iron,a,pole)
+          batch.block(x+dx,y+5.78,z+dz,.42,.16,.88,0xffefd2,a,lampGlobe)
+          lens(batch,x+dx,y+5.7,z+dz,2.3)
+          if(near)lamps.push(localLamp(x+dx,y+5.7,z+dz))
+          blocks.push([x,z,.12])
+          continue
+        }
         batch.block(x,y+1.86,z,.102,3.74,.102,iron,0,pole)
         batch.block(x,y+.31,z,.23,.76,.23,iron,0,pole)
         batch.block(x,y+3.68,z,.28,.12,.28,iron,0,pole)
@@ -428,6 +459,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(o.type==='bench')bench(x,z,benchAngle(o.p,c.edges,a),o.seat,o.node)
     if(o.type==='street_lamp')lamp(x,z,Math.sin(a),Math.cos(a))
   }
+  // Park fixtures have now passed collision checks. Only retained
+  // trunks can support the additional surveyed branches on this page.
+  yield* thickets(batch,w,c,lod,stems,avenue,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
+    &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
+    &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
   if(lod<2&&c.crossings.length)for(const {x,z,yaw} of signSites(c,w)){
     if(tended(x,z)||avoid(x,z,1)||blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.44))continue
     const y=w.height(x,z),dx=Math.sin(yaw),dz=Math.cos(yaw)

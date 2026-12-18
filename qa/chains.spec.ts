@@ -1,3 +1,4 @@
+import {wrapSlices} from '../src/anglerMural.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {cell,chainFor,chainRows,prints,printCell} from '../src/chains.ts'
@@ -67,6 +68,7 @@ test('all retail marks occupy distinct padded atlas cells above civic plates',()
     ['Подорожник','pharmacy'],['АТБ','supermarket'],['Lviv Croissants','bakery'],...additional]){
     const {l,t}=cell(chainFor(shop(name,tag))!)
     assert.ok(t>=-128*chainRows+4&&t+120<=-4&&l>0&&l+500<1024)
+    for(const slice of wrapSlices)assert.ok(slice.l!==l||slice.t!==t,'chain overlaps fishing scene '+name)
     cells.add(l+','+t)
   }
   assert.equal(cells.size,7+additional.length)
@@ -74,6 +76,7 @@ test('all retail marks occupy distinct padded atlas cells above civic plates',()
   for(const print of prints){
     const {l,t}=printCell(print)
     assert.ok(!cells.has((l<512?6:518)+','+t))
+    for(const slice of wrapSlices)assert.ok(slice.l!==518||slice.t!==t,'poster overlaps fishing scene')
     assert.ok(l+76<1024&&t+120<0)
   }
 })

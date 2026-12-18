@@ -1,3 +1,5 @@
+import {kerbGap} from './stopPlan.ts'
+import {onShopPlot,shopPlots} from './shopPaving.ts'
 import {vergeStones} from './vergeStones.ts'
 import {apron,pad} from './platforms.ts'
 import {inCrossing} from './crossings.ts'
@@ -12,19 +14,21 @@ import {lowCover} from './lowCover.ts'
 import {yardEdges,type Strip} from './yardWalk.ts'
 
 export function streetLimits(c:Cell,w:World){
-  const exits=stopWalks(w,c)
+  const exits=stopWalks(w,c),shops=shopPlots(w,c)
   const courtyard=c.i===1&&c.j===-2
   const onWalk=(x:number,z:number)=>c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
-    ||courtyard&&inPolygon(x,z,square)||onPaving(exits,x,z)
+    ||courtyard&&inPolygon(x,z,square)||onPaving(exits,x,z)||onShopPlot(shops,x,z)
   const onPlatform=(x:number,z:number)=>c.covers.some(d=>{
     if(!d.portal&&d.kind!=='bus_stop'&&d.kind!=='shelter')return false
     const {width,depth}=apron(d),a=d.angle??0,u=x-d.p[0][0],v=z-d.p[0][1]
     if(d.kind==='bus_stop'&&u*u+v*v<3.25**2)return true
     const across=v*Math.cos(a)-u*Math.sin(a)
-    return Math.abs(u*Math.cos(a)+v*Math.sin(a))<width/2+pad.end+.15&&
-      across> -depth/2-pad.back-.15&&across<depth/2+pad.front+.15
+    const along=Math.abs(u*Math.cos(a)+v*Math.sin(a))
+    if(along>=width/2+pad.end+.15||across<= -depth/2-pad.back-.15)return false
+    if(across<depth/2+pad.front+.15)return true
+    return across<8.15&&along<width*.48+.15&&across<kerbGap(w,d,depth)+.15
   })
-  return {onWalk,onPlatform,exits}
+  return {onWalk,onPlatform,exits,shops}
 }
 
 const strips=new WeakMap<Cell,Strip[]>()
@@ -35,8 +39,8 @@ function clipped(w:World,c:Cell){
   // A candidate can straddle the page boundary. Every page must sample
   // the same exclusions before assigning each stone to its midpoint.
   const exclude=(page:Cell)=>{
-    const {onPlatform,exits}=streetLimits(page,w),{walks,margins}=pavement(w,page)
-    return (x:number,z:number)=>onPlatform(x,z)||onPaving(exits,x,z)||paved(x,z)||
+    const {onPlatform,exits,shops}=streetLimits(page,w),{walks,margins}=pavement(w,page)
+    return (x:number,z:number)=>onPlatform(x,z)||onPaving(exits,x,z)||onShopPlot(shops,x,z)||paved(x,z)||
       frontCourt(x,z)||forecourt(x,z)||onPaving(walks,x,z)||onPaving(margins,x,z)||
       page.crossings.some(cross=>inCrossing(cross,x,z,1.6))
   }

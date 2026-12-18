@@ -1,3 +1,6 @@
+import {mayakGround} from './mayakPlan.ts'
+import {unityGrade} from './unityPlan.ts'
+import {barrowGrade} from './barrows.ts'
 import {terraceCounters} from './avenueLayout.ts'
 import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
 import {palaceDoor,palaceId,palaceGrade} from './palacePlan.ts'
@@ -95,7 +98,10 @@ export class World {
     this.city=city
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     const banks=bridgeApproaches(city.roads,this.originalHeight)
-    this.height=city.river?riverGrade(city.river,banks):banks
+    const surface=city.river?riverGrade(city.river,banks):banks
+    // Use a single grade for walking, the mesh and the stone bases.
+    const hill=unityGrade(surface,city.roads)
+    this.height=(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)
@@ -290,6 +296,7 @@ export class World {
     y=palaceGrade(x,z,this.height,y)
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)
+    y=mayakGround(x,z,y,this.height)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
     for(const a of this.approaches)y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.

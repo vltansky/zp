@@ -50,3 +50,8 @@ export function plants(a:Area){
   cache.set(a,ps)
   return ps
 }
+
+const protectedSurfaces=new Set(['sand','pedestrian','parking','square','pitch'])
+export function blocksTufts(areas:Area[],x:number,z:number){
+  return areas.some(a=>protectedSurfaces.has(a.type)&&inArea(x,z,a))
+}

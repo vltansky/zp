@@ -1,3 +1,5 @@
+import {centres} from './centrePlan.ts'
+import {districtPaint,renderZone} from './neighbourhood.ts'
 import {studentHalls} from './entrances.ts'
 import {profiles} from './profiles.ts'
 import {steelId} from './courtyardArchPlan.ts'
@@ -14,12 +16,16 @@ export function hash(seed: number) {
 
 export function pick(colors:number[],seed:number){return colors[Math.floor(hash(seed)*colors.length)]}
 
+const squareBlocks=new Set([60908477,60908481])
 const avenueTones=new Map([
+  [60908477,0xd8b48d],[60908481,0xd6b896],
   [113812710,0xddd1bc],[114520204,0xe0d4bc],[163553701,0xbc9b7f],
   [162775568,0xb39779],[162775557,0xb79372],[164165399,0xae9275],[60905833,0xbca186]
 ])
 export const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
+const publicUses=new Set(['hospital','school','university','college','kindergarten','public','civic',
+  'church','temple','synagogue','kingdom_hall','cinema','office','train_station','market','retail','commercial'])
 const depots = new Set(['garage','garages','shed','industrial','warehouse','hut','roof','kiosk'])
 
 // Use the same surveyed overrides, fallbacks and colour seed at street
@@ -30,14 +36,21 @@ export function buildingStyle(building:Building){
   const small=!profile&&depots.has(type)
   const survey=building.material?undefined:brickFronts.get(id)
   const academy=studentHalls.has(id)
-  const brick=academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
-  const estimated=profile?undefined:estimatedFloors(building)
-  const levels=profile?.[0]??building.levels??estimated??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+  const brick=id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
+  // A shop node in a residential block cannot change its host's roofline.
+  const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
+    (building.levels??1)===1&&!building.height
+  const estimated=profile||market?undefined:estimatedFloors(building)
+  const levels=profile?.[0]??building.levels??(market?1:estimated)??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
   const steel=id===steelId
-  const rise=steel?3.78:id===6368086?4.35:profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
+  const centre=centres.get(id)
+  const rise=centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.47):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
   const tiled=!profile&&precast(building)
-  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:plaster,id))
-  return {profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}
+  const zone=!brick&&!profile&&!tiled&&renderZone(building)
+  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id))
+  const publicHall=publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
+    /^(музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
+  return {publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}
 }
 
 export function windowCount(type:string,levels:number,width:number){

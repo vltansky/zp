@@ -61,7 +61,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     }
     const display=near&&!service.outOfService
     if(!service.coach){
-      const motion=shuttleMotion(c.seed,service.door)
+      const motion=shuttleMotion(c.seed,service.door,service.shuttle)
       const {dx,dz}=motion
       const x=shuttleDoor+dx,z=.955+dz
       const draw=motion.ruta?ruta:sprinter

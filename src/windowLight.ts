@@ -10,14 +10,23 @@ export const windowLight=`
   if(vMapUv.x>2.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
     float level=clamp(log2(max(1.,max(footprint.x,footprint.y)*.91)),0.,4.);
-    float sizeCode=floor(vMapUv.x)-2.;
+    float filmBit=step(16386.,vMapUv.x);
+    vec2 shopUv=vMapUv-vec2(filmBit*16384.,0.);
+    float sizeCode=floor(shopUv.x)-2.;
     float span=mod(sizeCode,256.)*.1;
     float height=floor(sizeCode/256.)*.1;
     float day=1.-smoothstep(.02,1.,emissive.r);
     float cabinet=(1.-smoothstep(1.6,2.6,span))*(1.-smoothstep(2.1,2.5,height));
     float dining=floor(vMapUv.y)==6.?smoothstep(3.,6.,span)*mix(.23,1.,smoothstep(2.25,2.75,height)):0.;
     frontReflectance+=.23*cabinet-.063*dining;
-    vec3 insideShop=throughShop(vMapUv,viewDelta,facing,level);
+    vec3 insideShop=throughShop(shopUv,viewDelta,facing,level);
+    if(filmBit>.5){
+      // Leave the hinged door and upper transom clear. The film cuts
+      // the view inside without erasing reflections on the outer pane.
+      vec2 metres=fract(shopUv)*vec2(span,height);
+      float frost=smoothstep(1.35,1.39,metres.x)*(1.-smoothstep(1.27,1.30,metres.y));
+      insideShop=mix(insideShop,vec3(.48,.54,.53)*(.26+.74*day),frost*.94);
+    }
     // Small street cabinets catch the sky. The deeper dining room sits
     // behind solar glazing. Preserve the lamps when the sun has set.
     insideShop*=mix(vec3(1.),vec3(.18,.32,.38),dining*day);

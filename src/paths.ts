@@ -2,15 +2,44 @@ import {neighbourWalks} from './nearby.ts'
 import {apron,kiosk,gateSide,leftApproach} from './blockLayout.ts'
 import {courtDrive,slabWalks,slabPercents,slabPoint} from './courtPlan.ts'
 import {distance,nearest,type World} from './geography.ts'
+import type {Band} from './pavement.ts'
 import type {Point,Road} from './types.ts'
 
 // These spurs fill the gaps between mapped roads and visible entrances. Their
 // widths and curves are inferred, particularly beyond the brick opening.
 export const gateWalk:Point[]=[[4.5,-101.5],[-.5,-105.1],[-5.5,-109],[-8.5,-111.6],[-12.7,-118.6],[-17.1,-127],[-17,-132.2]]
 export const insideWalk:Point[]=[[-14.11,-123.8],[7.08,-150.28],[-8.89,-163]]
+const kioskWalk:Point[]=[[.1,-178],[-3.5,-181],[-7.54,-182.61]]
 export const courtPaths:Point[][]=[
   [[-4,-149],[-17,-144],[-26,-140],[-34.7,-134.69]],
   [[.1,-178],[25.8,-157.5],[32.5,-151.8],[38.5,-148.4]],
+]
+// Inferred from the midpoint of the 171А rear wall. A softer shoulder
+// surrounds the worn centre, with the wider arch paving drawn over the join.
+const towerSpur:Point[]=[[159.55,-359.02],[158.94,-358.26],[158.43,-358.13],
+  [157.78,-358.41],[156.75,-359.16],[154.04,-361],[151.8,-362.73],[150.2,-363.3]]
+const spurBands=(width:number,ink:string):Band[]=>towerSpur.slice(1).map((b,i)=>({
+  a:towerSpur[i],b,width:width+(i<2?.31:i===3?.06:0),ink
+}))
+
+// The kiosk strip shares the planted verges but does not extend the
+// pedestrian network. Keep it out of the routes derived from courtPaths.
+const gardenPaths=[...courtPaths,kioskWalk]
+export function onGardenPath(x:number,z:number,height:number){
+  return gardenPaths.some(path=>path.some((p,i)=>
+    i&&distance([x,z],nearest(x,z,p,path[i-1]))<.72+height*.47))
+}
+// Inferred links, kept off the routing graph. The first continues the dead
+// end of 529064373 across soil. The second broadens under the arch at No. 171A.
+export const polyakLinks:Band[]=[
+  ...spurBands(1.79,'#34000a'),...spurBands(1.24,'#140b50'),
+  {a:[95.21,-339.3],b:[101.5,-348.5],width:1.82,ink:'#19002b'},
+  {a:[101.5,-348.5],b:[110,-361],width:1.84,ink:'#21002c'},
+  {a:[138,-345],b:[148,-360],width:1.94,ink:'#102286'},
+  {a:[148,-360],b:[152,-366],width:2.34,ink:'#0016bf'},
+  {a:[152,-366],b:[161,-378],width:2.44,ink:'#0016bf'},
+  {a:[161,-378],b:[164,-385.3],width:2.62,ink:'#0023bd'},
+  {a:[164,-385.3],b:[167.88,-382.4],width:2.62,ink:'#0023bd'}
 ]
 export const unlined=new Set([courtDrive.id,31960621,36577543])
 // Both the terrain paint and walking routes must follow this offset
@@ -71,7 +100,7 @@ export function paths(g:CanvasRenderingContext2D,world:World){
   line(leftApproach,2.28,'#2e0012')
   line(leftApproach,1.31,'#160032')
   walk([[kiosk[0]-1.27,kiosk[1]-.94],[kiosk[0]+1.79,kiosk[1]+1.49]],4.09)
-  walk([[.1,-178],[-3.5,-181],[-7.54,-182.61]],1.45)
+  walk(kioskWalk,1.45)
   line([...apron,apron[0]],.76,'#160046')
   g.closePath();g.fillStyle='#0800a9';g.fill()
   walk([[-9,-112.65],[-18.49,-119.7],[-23.96,-122.02],gateSide(-1.62,3.36)],2.23)

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "forum-front",
+    "x": 2418.5,
+    "z": 1392.1,
+    "yaw": 0.6754,
+    "pitch": 0.365,
+    "fov": 57,
+    "hour": 12,
+    "viewportWidth": 1020,
+    "viewportHeight": 780
+  },
+  {
+    "id": "gate-front",
+    "x": 4998.72,
+    "z": 3606.19,
+    "yaw": 2.35,
+    "pitch": 0.389,
+    "fov": 65,
+    "hour": 14,
+    "viewportWidth": 690,
+    "viewportHeight": 900
+  },
+  {
+    "id": "ward-front",
+    "x": -222,
+    "z": -1038,
+    "yaw": -2.85,
+    "pitch": 0.25,
+    "fov": 65,
+    "hour": 14
+  },
+  {
+    "id": "joint-front",
+    "x": 1050.8,
+    "z": 289.6,
+    "yaw": 0.690383,
+    "pitch": 0.38,
+    "fov": 59,
+    "hour": 14,
+    "viewportWidth": 620,
+    "viewportHeight": 900
+  }
+]

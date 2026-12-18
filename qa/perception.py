@@ -65,11 +65,21 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def permits(view, metric):
+    # An incident frame must never reward a reconstruction for reproducing
+    # damage. Only explicitly reviewed features can supply measurements.
+    evidence=view.get("evidence")
+    return evidence is None or metric in evidence.get("allow",[])
+
+
 def report(references):
     poses = json.loads((CAPTURES / "poses.json").read_text())
     cameras = json.loads((QA / "cameras.json").read_text())
     records = {r["id"]: r for r in poses["records"]}
-    if (poses.get("errors") or records.keys() != FRAMES.keys()
+    # A new destination can precede its first reviewed photo. Still require
+    # its real camera and every previously pinned reference in the capture.
+    if (poses.get("errors") or not FRAMES.keys() <= records.keys()
+            or len(poses["records"]) != len(records)
             or len(cameras) != len(records) or {c["id"] for c in cameras} != records.keys()):
         raise ValueError("Capture set incomplete or invalid. Run pnpm run compare.")
     rows = []
@@ -80,6 +90,10 @@ def report(references):
         if (not record["free"] or record["contextLost"] or record["live"][:5] != target
                 or any(record[k] != v for k, v in camera.items())):
             raise ValueError(f"Stale or invalid pose for {key}. Run pnpm run compare.")
+        if key not in FRAMES:
+            rows.append(f"| [{record['name']}](../dist/comparison/{key}.png) | "
+                        f"[{camera['credit']}]({camera['source']}) | No pinned photo | — | — | — | — |")
+            continue
         filename, expected = FRAMES[key]
         source = references / filename
         if not source.is_file() or digest(source) != expected:
@@ -87,7 +101,8 @@ def report(references):
         with Image.open(source) as photo, Image.open(CAPTURES / f"{key}.png") as shot:
             if shot.size != (record["width"], record["height"]):
                 raise ValueError(f"Wrong capture dimensions for {key}. Run pnpm run compare.")
-            values = " | ".join(f"{v:.4f}" for v in measure(photo, shot))
+            values = (" | ".join(f"{v:.4f}" for v in measure(photo, shot))
+                      if permits(camera,"wholeFrame") else "— | — | — | —")
             credit = ("Николай Мазепа, 2008, public domain" if key == "island" else camera["credit"])
             rows.append(f"| [{record['name']}](../dist/comparison/{key}.png) | "
                         f"[{credit}]({record['source']}) | `{filename}` {photo.width}×{photo.height} | {values} |")
@@ -106,7 +121,7 @@ Each row links a browser capture and its photographic source. Compare revisions 
 
 The [camera settings](cameras.json) approximate historical viewpoints. Small changes in the lens, crop, foliage, shadows and traffic can dominate the score. Large matching sky regions can raise it even with incorrect architecture. Colour is excluded. Use the [visual checks](../docs/realism.md) to judge actual details.
 
-The station's square source loses the top and bottom margins in the wider game frame. The college view is closer to avoid a tree. The view along Дамба is approximate and Балка remains a tentative identification. The Alef reference shows damage absent from the reconstructed school.
+The station's square source loses the top and bottom margins in the wider game frame. The college view is closer to avoid a tree. The view along Дамба is approximate and Балка remains a tentative identification. The Alef photo shows a damaged fence. Full-frame scoring is disabled. Only the intact window rhythm is measured in the facade report.
 
 ## Repeating the measurements
 

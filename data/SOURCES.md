@@ -89,3 +89,7 @@ The [closer review](../docs/courtyard.md) combines dated material with a 250 m q
 ## Bus relations
 
 `bus_lines.py` derives `busLines.json` from the same OpenStreetMap France extract as the road network. © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Rebuild after changing the road or stop IDs. The extract contains nine relevant numbered bus relations with 332 distinct in-game way IDs. Relations 17, 18, 29 and 48 include matching stop nodes. The other five supply road membership only. Preserve member order and repeated way IDs for loops. See the [matching rules and limitations](../docs/traffic.md).
+
+### Standalone building parts, checked 2026-12-17
+
+Added five records to the historical snapshot above, retaining the other layers (14,682 building outlines). © OpenStreetMap contributors, ODbL 1.0. Local oblast extract SHA-256 `de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487`. [Relation 9298375](https://www.openstreetmap.org/relation/9298375), [9298376](https://www.openstreetmap.org/relation/9298376), [9298377](https://www.openstreetmap.org/relation/9298377), [9298378](https://www.openstreetmap.org/relation/9298378), [way 1354163112](https://www.openstreetmap.org/way/1354163112). Original level tags and outlines, inferred building uses. Mixed snapshot SHA-256 `9abde7c8e718478be46bbe956f02faf34971104c062ddc810031700dfeea1d8b`.

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запорожье • Фасады</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121e25;color:#f4f7f5;font:15px/1.4 system-ui,sans-serif;display:grid;grid-template-columns:1fr clamp(400px,40vw,790px);height:100dvh}
+main{min-width:0;position:relative}
+canvas{position:absolute;width:100%;height:100%;cursor:grab;touch-action:none}
+header{position:absolute;top:0;left:0;right:0;background:linear-gradient(#121e25 65%,transparent);padding:20px 24px 46px;pointer-events:none}
+h1,h2,p{margin:0}
+h1{font-size:23px;font-weight:620;letter-spacing:-.02em}
+header p{margin-top:5px;color:#c1cfd5;font-size:13px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:11px;font-weight:550;font-size:14px}
+nav{display:flex;position:absolute;bottom:20px;left:22px;gap:6px;max-width:95%}
+button,input,select{font:inherit;border:1px solid #62778188;border-radius:6px;padding:8px 12px;color:inherit;background:#162831;cursor:pointer}
+input{width:min(35vw,210px);cursor:text}
+button:hover{background:#35505e}
+aside{background:#f4f3ee;color:#192d37;padding:20px 22px;overflow:auto;min-width:0}
+select{width:100%;background:white;margin-bottom:16px}
+h2{font-size:21px;margin:6px 0;letter-spacing:-.02em}
+small,summary{font-size:13px;color:#495e68}
+summary{cursor:pointer}
+figure{margin:11px 0}
+img{display:block;width:100%;height:clamp(165px,28vh,460px);object-fit:contain;background:#182932;border-radius:5px}
+figure a{position:relative;display:block}
+figure svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+.marked svg{display:block}
+label{display:inline-flex;align-items:center;gap:6px;color:#186259;font-size:13px;cursor:pointer}
+input[type=checkbox]{accent-color:#186259;width:auto;margin:0}
+figcaption{font-size:13px;font-weight:580;margin-bottom:4px;display:flex;justify-content:space-between}
+a{color:#186259}
+.note{color:#884715}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+details,section p{margin:9px 0}
+@media(max-width:800px){body{display:block}main{height:51dvh;min-height:330px}header{padding:12px 16px 26px}header p{font-size:12px}.legend{margin-top:4px}nav{bottom:10px;left:10px}aside{overflow:visible;padding:16px}button,input{padding:7px 9px}img{height:auto;max-height:42vh}}
+</style>
+<main>
+<canvas aria-label="Карта зданий Запорожья"></canvas>
+<header><h1>Запорожье · Фасады</h1><p id="counts"></p><div class="legend"></div></header>
+<nav>
+<button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button><button id="reset">Весь город</button>
+<form><input aria-label="Найти контур" placeholder="Номер OSM" type="search"></form>
+</nav>
+</main>
+<aside>
+<select aria-label="Набор фотографий"></select>
+<select id="examples" aria-label="Типовые фасады"></select>
+<section aria-live="polite"></section>
+<small><a href="./samples.json" download>Выборка</a> · <a href="./queue.json" download>Все ракурсы</a> · <a href="./photos.json" download>Результаты сравнения</a></small>
+</aside>
+<script>
+const {map:blocks,photos,summary}=__REVIEW_DATA__
+const $=s=>document.querySelector(s)
+const canvas=$('canvas'),ctx=canvas.getContext('2d'),panel=$('section'),menu=$('select')
+const colors={candidate:'#e7a1ba',photo:'#71e7d5',estimate:'#ffbe62',queue:'#637f8d',blocked:'#706f73',other:'#3b505c'}
+const fmt=n=>n.toLocaleString('ru-RU')
+$('#counts').textContent=fmt(summary.buildings)+' контуров · '+fmt(summary.rows)+' рядов окон · '+fmt(summary.proposals)+' ракурсов'
+const states={candidate:'Проверить фото',photo:'С фото',estimate:'По образцу',queue:'Нужен снимок',blocked:'Нет свободного ракурса',other:'Ряд окон не выделен'}
+function element(parent,tag,value){
+ const node=document.createElement(tag)
+ parent.append(node)
+ if(value!=null)node.textContent=value
+ return node
+}
+for(const s of ['photo','estimate','candidate','queue'].filter(s=>summary.states[s])){
+ element($('.legend'),'span',states[s]+'  '+fmt(summary.states[s]||0)).style.color=s==='queue'?'#b3ccda':colors[s]
+}
+const views=photos.filter(p=>p.available)
+const byKey=new Map(blocks.map(b=>[b.key,b])),byPhoto=new Map(views.map(v=>[v.key,v]))
+menu.add(new Option('Выбрать фотографию',''))
+for(const v of views)menu.add(new Option((v.key?'':'Обзор · ')+v.name,v.id))
+const examples=$('#examples')
+const samples=blocks.filter(b=>b.example===b.key).sort((a,b)=>b.groupSize-a.groupSize)
+examples.add(new Option('Группы похожих фасадов · '+fmt(summary.grouped)+' зданий',''))
+for(const b of samples){
+ const label=b.type==='apartments'?'Жилой дом':b.type==='industrial'?'Промышленное':b.name||'Здание'
+ examples.add(new Option(b.groupSize+' × '+label+' · '+b.levels+' эт. · шаг '+b.row.pitch+' м',b.key))
+}
+examples.onchange=()=>{if(examples.value)select(byKey.get(examples.value),null,true)}
+const limits=[Infinity,Infinity,-Infinity,-Infinity]
+const pins=[]
+for(const b of blocks){
+ const path=new Path2D()
+ let x=0,z=0
+ for(const [a,c] of b.p){
+   x+=a;z+=c;path.lineTo(a,c)
+   limits[0]=Math.min(limits[0],a);limits[1]=Math.min(limits[1],c)
+   limits[2]=Math.max(limits[2],a);limits[3]=Math.max(limits[3],c)
+ }
+ path.closePath()
+ b.shape=path;b.x=x/b.p.length;b.z=z/b.p.length
+ if(['photo','estimate','candidate'].includes(b.state))pins.push(b)
+}
+let scale,cx,cz,w,h,current,frame,drag
+function fit(){
+ const [l,t,r,b]=limits
+ cx=(l+r)/2;cz=(t+b)/2
+ scale=Math.min(w*.92/(r-l),(h-145)/(b-t))
+ cz-=22/scale
+ draw()
+}
+function draw(){
+ if(frame)return
+ frame=requestAnimationFrame(()=>{
+   frame=null
+   const d=canvas.width/w
+   ctx.setTransform(d,0,0,d,0,0)
+   ctx.clearRect(0,0,w,h)
+   ctx.save();ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-cx,-cz)
+   for(const b of blocks){
+     if(Math.abs(b.x-cx)*scale>w/2+450*scale||Math.abs(b.z-cz)*scale>h/2+450*scale)continue
+     ctx.fillStyle=b===current?'#fff':current?.example&&b.example===current.example?'#eb9d81':colors[b.state]
+     ctx.fill(b.shape)
+   }
+   ctx.restore()
+   for(const b of [...pins,current]){
+     if(!b)continue
+     ctx.beginPath();ctx.arc(w/2+(b.x-cx)*scale,h/2+(b.z-cz)*scale,b===current?10:b.state==='photo'?5:3.4,0,Math.PI*2)
+     ctx.fillStyle=colors[b.state];ctx.strokeStyle=b===current?'white':'#12232a';ctx.lineWidth=b===current?2:1
+     if(b!==current)ctx.fill()
+     ctx.stroke()
+   }
+ })
+}
+new ResizeObserver(()=>{
+ w=canvas.clientWidth;h=canvas.clientHeight
+ canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio
+ fit()
+}).observe(canvas)
+function zoom(f,x=w/2,y=h/2){
+ const prior=scale
+ scale=Math.max(.012,Math.min(15,scale*f))
+ cx+=(x-w/2)*(1/prior-1/scale);cz+=(y-h/2)*(1/prior-1/scale)
+ draw()
+}
+$('#plus').onclick=()=>zoom(2)
+$('#minus').onclick=()=>zoom(.5)
+$('#reset').onclick=fit
+canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX,e.offsetY)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,cx,cz]}
+canvas.onpointermove=e=>{
+ if(!drag)return
+ cx=drag[2]+(drag[0]-e.offsetX)/scale;cz=drag[3]+(drag[1]-e.offsetY)/scale
+ draw()
+}
+canvas.onpointercancel=()=>drag=null
+canvas.onpointerup=e=>{
+ if(!drag)return
+ const simple=Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<5
+ drag=null
+ if(!simple)return
+ const x=(e.offsetX-w/2)/scale+cx,z=(e.offsetY-h/2)/scale+cz
+ const near=b=>Math.hypot(b.x-x,b.z-z)
+ const first=pins.filter(b=>near(b)*scale<8).sort((a,b)=>near(a)-near(b))[0]
+ ctx.save();ctx.resetTransform()
+ const hit=first||blocks.find(b=>ctx.isPointInPath(b.shape,x,z))
+ ctx.restore()
+ if(hit)select(hit,byPhoto.get(hit.key))
+}
+function photo(path,label,detail,parent=panel,region){
+ const fig=element(parent,'figure'),cap=element(fig,'figcaption',label)
+ element(cap,'span',detail)
+ const a=element(fig,'a')
+ a.href='file://'+path.split('/').map(encodeURIComponent).join('/')
+ a.target='_blank'
+ const image=element(a,'img')
+ image.alt=label
+ if(region)image.onload=()=>{
+   // Keep the overlay in the same letterboxed photo space as object-fit.
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+   const polygon=document.createElementNS(svg.namespaceURI,'polygon')
+   svg.setAttribute('viewBox',[0,0,region[0],region[0]*image.naturalHeight/image.naturalWidth].join(' '))
+   polygon.setAttribute('points',region.slice(1).join(' '))
+   polygon.setAttribute('stroke','#ffcc43')
+   polygon.setAttribute('stroke-width','2')
+   polygon.setAttribute('vector-effect','non-scaling-stroke')
+   polygon.setAttribute('fill','#ffcc4318')
+   svg.append(polygon)
+   a.append(svg)
+ }
+ image.src=a.href
+}
+function select(b,v,focus=false){
+ current=b||v?.pose
+ if(focus&&current){cx=current.x;cz=current.z;scale=1.9}
+ draw()
+ menu.value=v?.id||''
+ examples.value=b?.example||''
+ $('input').value=''
+ panel.replaceChildren()
+ panel.classList.remove('marked')
+ element(panel,'small',b?states[b.state]+'  ·  OSM '+b.id+'  ·  '+b.levels+' эт.':'Общий вид улицы или площади')
+ element(panel,'h2',v?.name||b.name||'Контур '+b.id)
+ if(v){
+   if(v.evidence?.note)element(panel,'p',v.evidence.note).className='note'
+   const band=v.widthError!=null
+   if(v.photoBand){
+     const label=element(panel,'label'),toggle=element(label,'input')
+     toggle.type='checkbox'
+     label.append('Показать ряд окон · '+v.band.count)
+     toggle.onchange=()=>panel.classList.toggle('marked',toggle.checked)
+   }
+   photo(v.original,'Фотография',band?'Проём '+v.photoBand.width+'% шага':'',panel,v.photoBand&&v.band.reference)
+   photo(v.frame,'Игра',band?'Проём '+v.renderBand.width+'% шага':'',panel,v.renderBand&&v.band.render)
+   if(v.review)element(panel,'p',v.review).className='note'
+   if(v.jambs)element(panel,'p','Средняя ошибка краёв проёмов на снимке — '+v.jambs.meanEdgeErrorPx+' пикс.')
+   if(v.before){
+     const more=element(panel,'details')
+     element(more,'summary','До изменений'+(v.before.widthError!=null?' · проём '+v.before.renderBand.width+'% шага':''))
+     const slot=element(more,'div')
+     more.ontoggle=()=>{if(more.open&&!slot.children.length){photo(v.before.frame,'До изменений','',slot,v.before.renderBand&&v.band.render)}}
+   }
+   const line=element(panel,'small',v.ssim==null?'':'SSIM кадра '+v.ssim+' · ')
+   if(/^https?:\/\//.test(v.source)){
+     const link=element(line,'a',v.credit||'Источник')
+     link.href=v.source;link.target='_blank';link.rel='noreferrer'
+   }else element(line,'span','Локальный снимок')
+ }else{
+   if(b.state==='estimate')element(panel,'p','Типовые окна по образцу школы «Алеф». Фотографии этого здания нет.').className='note'
+   if(b.groupSize)element(panel,'p','Похожая геометрия у '+fmt(b.groupSize)+' зданий. Материал и цвет требуют отдельных фотографий.')
+   if(b.inspection)photo(b.inspection.frame,'Игра','Контрольный ракурс')
+   if(b.row)element(panel,'p',b.row.count+' проёмов в выбранном ряду · шаг '+b.row.pitch+' м')
+   if(b.camera)element(panel,'p','Имя снимка для сравнения — '+b.camera.id+'.jpg').style.overflowWrap='anywhere'
+ }
+ const pose=v?.pose||b?.camera
+ if(pose){
+   const d=element(panel,'details')
+   element(d,'summary',v?'Параметры камеры':'Предложенный ракурс')
+   element(d,'pre',JSON.stringify(pose,null,2))
+ }
+ $('aside').scrollTop=0
+}
+menu.onchange=()=>{
+ const v=views.find(v=>v.id===menu.value)
+ if(v)select(byKey.get(v.key),v,true)
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const input=$('input'),key=input.value.trim()
+ const match=byKey.get(key)||blocks.find(b=>String(b.id)===key)
+ if(match)select(match,byPhoto.get(match.key),true)
+ else{input.setCustomValidity('Контур не найден');input.reportValidity()}
+}
+$('input').oninput=e=>e.target.setCustomValidity('')
+const first=views.find(v=>v.id==='alef')||views[0]
+if(first)select(byKey.get(first.key),first)
+else select(samples[0]||blocks[0])
+</script>
+</html>

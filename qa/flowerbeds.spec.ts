@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import type {Area,City} from '../src/types.ts'
 import {inArea,World} from '../src/geography.ts'
-import {gardenType,plants,festivalXY} from '../src/plantingPlan.ts'
+import {gardenType,plants,festivalXY,blocksTufts} from '../src/plantingPlan.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const w=new World(city)
@@ -25,5 +25,15 @@ test('borders follow polygons, preserve holes, and keep the same positions after
     const ps=plants(a)
     assert.ok(ps.length>0)
     assert.ok(ps.every(({x,z})=>inArea(x,z,a)&&w.near(x,z).areas.includes(a)))
+  }
+})
+
+test('roadside tufts cannot grow through station paving or other sealed areas',()=>{
+  assert.ok(blocksTufts(w.near(5714,6182).areas,5714,6182))
+  for(const type of ['parking','pedestrian','square','pitch','sand']){
+    const area:Area={type,p:[[0,0],[10,0],[10,10],[0,10]],holes:[[[4,4],[6,4],[6,6],[4,6]]]}
+    assert.ok(blocksTufts([area],2,2),type)
+    assert.ok(!blocksTufts([area],5,5),type)
+    assert.ok(!blocksTufts([{...area,type:'grass'}],2,2))
   }
 })

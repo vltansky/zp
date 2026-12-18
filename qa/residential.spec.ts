@@ -54,8 +54,10 @@ test('every reviewed address maps to exactly one current footprint',async()=>{
   const {readings}=await import('../src/housingReadings.ts')
   const active=buildings.filter(b=>estimatedFloors(b))
   assert.equal(readings.size,85)
-  assert.equal(active.length,readings.size)
-  assert.deepEqual(new Set(active.map(b=>b.id)),new Set(readings.keys()))
+  // Central 25 uses the photo and listing estimate, outside the heating register.
+  const sourcesById=new Set([...readings.keys(),117092395])
+  assert.equal(active.length,sourcesById.size)
+  assert.deepEqual(new Set(active.map(b=>b.id)),sourcesById)
   const sources=new Set<string>()
   for(const [id,[,,,rate,year,page,row]] of readings){
     assert.ok(rate>0&&[2024,2025].includes(year)&&page>=2&&page<=51&&row>0)

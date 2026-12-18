@@ -7,6 +7,7 @@
 - [Алея іменних дерев полеглим у російсько-українській війні](https://www.openstreetmap.org/way/1531883636) · 1648, 714
 - [Бельфорський бульвар](https://www.openstreetmap.org/way/117330214) · -4105, -2696
 - [Запорізька площа](https://www.openstreetmap.org/way/29497274) · -1404, -1309
+- [Кам'яне коло](https://www.openstreetmap.org/way/1351248471) · -1298, -1256
 - [Майдан Вернадського](https://www.openstreetmap.org/way/162943131) · 3751, 2169
 - [Майдан Волі](https://www.openstreetmap.org/node/7446356329) · 5039, 3830
 - [Майдан Університетський](https://www.openstreetmap.org/node/7446356330) · 4921, 3605
@@ -22,6 +23,7 @@
 - [Сквер Прикордонників](https://www.openstreetmap.org/way/117530582) · 5214, 3992
 - [Сквер Піонерів](https://www.openstreetmap.org/way/795986809) · 5487, 4365
 - [Сквер імені Дениса Тарасова](https://www.openstreetmap.org/way/214621362) · 1719, 532
+- [Скіфський стан](https://www.openstreetmap.org/way/109128704) · 184, 4274
 - [Транспорта площа](https://www.openstreetmap.org/node/7445155378) · 5656, 4674
 - [Університетська площа](https://www.openstreetmap.org/way/806956497) · 5031, 3511
 - [Ярмаркова площа](https://www.openstreetmap.org/way/803669918) · 1846, 460

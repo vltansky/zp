@@ -1,5 +1,5 @@
 import {World} from '../src/geography.ts'
-import {shopfronts,walls} from '../src/storefronts.ts'
+import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell} from '../src/chains.ts'
 import {readFile} from 'node:fs/promises'
 import {retailStyle} from '../src/retail.ts'
@@ -27,7 +27,7 @@ for(const b of city.buildings){
       const owned=custom.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
       const room=source.id===60908531?2:index
-      targets.push({id:b.id,u,v,width:shop.width,name:shop.name,owned,mark:chain&&!owned?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
+      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,owned,mark:chain&&!owned?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
     }
   }
 }

@@ -5,6 +5,24 @@ import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
+import {World} from '../src/geography.ts'
+import {cityPayload} from '../cityPayload.mjs'
+import {gunzipSync} from 'node:zlib'
+
+// Rebuild these estimates outside the browser. A prefix allowlist alone
+// could hide absent, duplicated or displaced objects in the shipped game.
+function expectedEstimates(){
+  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const details=[...w.cells.values()].flatMap(c=>c.details)
+  const rails=details.filter(r=>r.id.startsWith('return/'))
+  const terraces=details.filter(r=>r.id.startsWith('terrace/'))
+  assert.ok(rails.length>100&&rails.every(r=>r.kind==='fence'&&r.fenceType==='garden'))
+  assert.ok(terraces.length&&terraces.every(r=>r.kind==='kiosk'&&r.estimated))
+  const rows=[...rails,...terraces].map(r=>[r.id,r])
+  assert.equal(new Map(rows).size,rows.length)
+  return rows
+}
+const estimates=expectedEstimates()
 const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const out=new URL('../dist/layers/',import.meta.url)
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
@@ -27,7 +45,8 @@ try{
   for(const [way,count] of [[114432041,3],[52500958,2]])for(let i=0;i<count;i++){
     for(const side of [-1,1])for(const span of [1,2])authored.push(`garden/${way}/${i}/${side}/${span}`)
   }
-  const report=await page.evaluate(async({fixtures,authored})=>{
+  const report=await page.evaluate(async({fixtures,authored,estimates})=>{
+    const predicted=new Map(estimates)
     const points=new Map(fixtures)
     const {world,district,city,renderer,player}=sim
     const targets=[...world.cells.entries()].filter(([,cell])=>cell.details.length||cell.parked.length)
@@ -40,6 +59,7 @@ try{
     // if a long fence spans several cells or also supports a generated head.
     const registry=new Set(city.details.map(d=>d.id))
     const additions=new Set([...authored,...world.signals.heads.keys()].filter(id=>!registry.has(id)))
+    for(const id of predicted.keys())additions.add(id)
     const extra=new Set()
     let checkedFixtures=0
     // Exercise the production loader with a narrow queue. Only the cell under
@@ -82,6 +102,15 @@ try{
           if([-.65,0,.65].every(u=>solid(u,.66)))failed.push(r.id+' blocked approach')
           continue
         }
+        const expected=predicted.get(r.id)
+        if(expected){
+          if(extra.has(r.id))failed.push(r.id+' duplicate')
+          if(r.kind!==expected.kind||r.p.length!==expected.p.length||
+            r.p.some(([x,z],i)=>Math.hypot(x-expected.p[i][0],z-expected.p[i][1])>.001)||
+            Math.abs((r.angle??0)-(expected.angle??0))>.0001||r.area!==expected.area||
+            r.height!==expected.height||r.material!==expected.material||r.fenceType!==expected.fenceType)
+            failed.push(r.id+' mismatched')
+        }
         if(registry.has(r.id))seen.add(r.id)
         else if(additions.has(r.id))extra.add(r.id)
         else failed.push(r.id+' unknown')
@@ -97,11 +126,11 @@ try{
     const cost=cells.map(c=>c.ms).sort((a,b)=>a-b)
     for(const d of city.details)if(!seen.has(d.id))failed.push(d.id+' missing')
     for(const id of additions)if(!extra.has(id))failed.push(id+' missing')
-    return {records:city.details.length,loaded:seen.size,added:extra.size,checkedFixtures,tiles:cells.length,failed,
+    return {records:city.details.length,loaded:seen.size,added:extra.size,estimates:predicted.size,checkedFixtures,tiles:cells.length,failed,
       vehicles,platforms,placed:platforms-stops.size,unplaced:[...stops].sort(),
       lost:renderer.getContext().isContextLost(),medianMs:cost[Math.floor(cost.length*.5)],
       p95Ms:cost[Math.floor(cost.length*.95)],cells}
-  },{fixtures,authored})
+  },{fixtures,authored,estimates})
   await mkdir(out,{recursive:true})
   await writeFile(new URL('audit.json',out),JSON.stringify({...report,errors},null,2))
   const {cells,...summary}=report
@@ -109,6 +138,7 @@ try{
   assert.ok(report.records>0&&report.tiles>0)
   assert.equal(report.records,report.loaded)
   assert.ok(report.placed>0&&report.vehicles>0)
+  assert.deepEqual(report.unplaced,['stop/13252537198','stop/13690495080','stop/13690495083','stop/1735563374'])
   assert.equal(report.lost,false)
   assert.deepEqual(report.failed,[])
   assert.deepEqual(errors,[])

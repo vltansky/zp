@@ -10,6 +10,7 @@ export function slabPoint(u:number,d:number):Point{
 export const slabWalks=slabPercents.map(t=>[slabPoint(t*47.01,0),slabPoint(t*47.01,19.85)])
 export const arborPosts=[1.02,3.77,6.52]
 export const arborDepth=4.3
+export const tyreCentres=[[11.81,3.95],[13.07,4.28],[14.18,4.09]] as const
 
 // Use №6 as the local datum for the municipal plan. Only shorten the east
 // return of the corner block. Translating the whole L would occupy 12 April.

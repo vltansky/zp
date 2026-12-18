@@ -1,3 +1,4 @@
+import {shuttleMotion} from '../src/shuttleBody.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -69,12 +70,15 @@ test('the Metalurhiv rank has a coach between two departing white minibuses',()=
   t.reset(p)
   const rank=t.cars.filter(c=>c.service?.atStop===4126457164).sort((a,b)=>a.at-b.at)
   assert.deepEqual(rank.map(c=>c.service!.coach),[false,true,false])
+  const fleet=()=>[rank[0],rank[2]].map(c=>shuttleMotion(c.seed,c.service!.door,c.service!.shuttle).ruta)
+  assert.deepEqual(fleet(),[false,false],'white Sprinters in frame 190')
   for(const van of [rank[0],rank[2]]){
     const spacing=Math.abs(van.at-rank[1].at)
     assert.ok(spacing>8&&spacing<8.5,"rank spacing "+spacing)
   }
   for(let i=0;i<380;i++)t.frame(p,.04)
   assert.ok(rank.every(c=>c.metres>4))
+  assert.deepEqual(fleet(),[false,false],'keep each van after departure')
 })
 
 test('traffic includes moving full-size buses between stops near home and on Sobornyi',()=>{

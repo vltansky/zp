@@ -137,3 +137,6 @@ a{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.loadTrack::after{animation:none;width:100%}}
 @media(max-aspect-ratio:6/5){#cityMenu #loading{height:calc(3 * clamp(44px,6.5vh,60px) + 2 * clamp(4px,1vh,12px))}}
 @media(max-width:480px){#tools #theme{width:35px}#place{max-width:calc(100vw - 2 * var(--pad) - 212px)}}
+#walkRoute{width:100%;margin-top:7px;color:var(--accent);font-size:.91rem;border:1px solid var(--line);border-radius:8px}
+#walkRoute svg{width:18px}
+@media(max-height:740px){#places aside{overflow:auto}#walkRoute{min-height:35px}#list{min-height:85px}}

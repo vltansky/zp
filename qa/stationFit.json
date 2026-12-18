@@ -1,0 +1,43 @@
+{
+  "camera": "qa/cameras.json#station",
+  "sha256": "e220b391d801c24b633134d81d3994bdcdd6880ecbf48540424b0958a2f1c45b",
+  "count": 2,
+  "reference": {
+    "size": [
+      600,
+      600
+    ],
+    "wall": [
+      80,
+      220
+    ],
+    "strip": [
+      85,
+      260,
+      210,
+      275
+    ],
+    "cutoff": 80,
+    "gap": 5,
+    "minimum": 10
+  },
+  "render": {
+    "size": [
+      1200,
+      900
+    ],
+    "wall": [
+      290,
+      550
+    ],
+    "strip": [
+      310,
+      400,
+      530,
+      410
+    ],
+    "cutoff": 170,
+    "gap": 8,
+    "minimum": 10
+  }
+}

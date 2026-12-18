@@ -22,8 +22,14 @@ try{
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&sim.district.queue.length===0)
   assert.equal(await page.evaluate(()=>sim.ui.traffic),false)
   report.spawn=await page.evaluate(()=>[sim.player.x,sim.player.z])
-  const [hx,hz]=await page.evaluate(()=>sim.city.places[0].p)
-  if(Math.hypot(report.spawn[0]-hx,report.spawn[1]-hz)>4)throw Error('Initial spawn was outside the home street')
+  const [hx,hz]=await page.evaluate(()=>sim.city.places.find(p=>p.id==='april').p)
+  if(Math.hypot(report.spawn[0]-hx,report.spawn[1]-hz)>4)throw Error('Initial spawn was outside Poliak Square')
+  // The longitudinal drive still begins at Pravdy, including both
+  // residential turns. Check the new opening independently above.
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>!sim.player.drive&&!sim.district.queue.length)
+  await page.keyboard.press('e')
+  await page.waitForFunction(()=>sim.player.drive&&Math.hypot(sim.player.x-36,sim.player.z+166.5)<4)
   const route=await page.evaluate(async(scan)=>{
     const {player:p,city,district,world,sky,stats}=window.sim
     if(!p.drive)throw Error('The game did not start in the car')

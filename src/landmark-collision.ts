@@ -1,5 +1,7 @@
+import {isFestivalBasin,festivalYaw,festivalHalf,gardenCenter,gardenArcs,gardenRadius} from './civicGardenPlan.ts'
 import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
 import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
+import {unityBarriers} from './unityPlan.ts'
 import {monumentBarriers} from './monumentPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
@@ -45,6 +47,15 @@ export function buildLandmarkObstacles(city:City){
       for(const side of [-1,1])line(toWorld(side*3.75,1.15),toWorld(side*5.65,1.15),1.12)
     }
     if(type==='fountain'){
+      if(isFestivalBasin(...p)){
+        const pos=local(p,festivalYaw),h=festivalHalf-.45
+        // Fill the square as well as its rim so a jump cannot spawn in the bowl.
+        for(let i=0;i<=32;i++){
+          const v=h*(i/16-1)
+          line(pos(-h,v),pos(h,v),.46)
+        }
+        continue
+      }
       if(lifeSquare(...p)){
         line(p,p,lifeBasin)
         for(const {x,z} of carvings){
@@ -68,7 +79,10 @@ export function buildLandmarkObstacles(city:City){
     }
   }
   hallBeds(line)
+  line(gardenCenter,gardenCenter,gardenRadius)
+  for(const arc of gardenArcs)for(let i=1;i<arc.length;i++)line(arc[i-1],arc[i],.92)
   monumentBarriers(line)
+  unityBarriers(city.roads,line)
   sportsBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)

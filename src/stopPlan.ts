@@ -74,3 +74,12 @@ export function earthShoulder(world:World,s:MapDetail){
     (e.r.type==='footway'||e.r.type==='pedestrian'||e.r.type==='path')&&
     distance(p,nearest(...p,e.a,e.b))<10)
 }
+
+// Ground paint and vegetation share the narrow apron extension. Longer
+// gaps can reach another road, so they stay under the pedestrian plan.
+export function kerbGap(w:World,r:MapDetail,depth:number){
+  if(r.portal||r.kind==='waste_disposal')return 0
+  const {d,edge}=w.street(...r.p[0],false,true)
+  const gap=d-(edge?.r.w??0)/2
+  return gap>depth/2&&gap<8?gap:0
+}
