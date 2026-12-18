@@ -1,4 +1,5 @@
 import {riverSteps,tileRed} from './riverSteps.ts'
+import {krutSections,krutWall,krutRise} from './krutTowerPlan.ts'
 import {delegated} from './profiles.ts'
 import {buildingStyle,windowCount} from './buildingStyle.ts'
 import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
@@ -21,7 +22,7 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
   }
   for(const b of buildings){
     if(b.p.length<3||delegated.has(b.id))continue
-    const {profile,levels,rise,estimated,tint:colour}=buildingStyle(b)
+    const {type,profile,levels,rise,estimated,tint:colour}=buildingStyle(b)
     // Generic street defaults do not qualify a footprint for the skyline.
     if(!(profile||b.levels||b.height||estimated)||levels*rise<15)continue
     const ground=b.p.map(([x,z])=>height(x,z))
@@ -57,11 +58,24 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
       }
       continue
     }
+    const parts=krutSections(b,height)
+    if(parts){
+      for(const part of parts)for(const [i,a] of part.ring.entries()){
+        const side=krutWall(parts,part,i)
+        if(!side)continue
+        const end=part.ring[(i+1)%part.ring.length]
+        const w=Math.hypot(end[0]-a[0],end[1]-a[1])
+        const n=side.kind==='party'?0:windowCount(type,part.levels,w)
+        strip(a,end,side.low,part.top,(side.low-part.base)/krutRise,part.levels+.66/krutRise,n,
+          1.57*n/w,part.levels,part.tint,(w>17?16:0)+side.index%12)
+      }
+      continue
+    }
     const tall=levels>=5&&(b.type==='apartments'||b.type==='residential'||!!estimated)
     for(const [i,a] of b.p.entries()){
       const c=b.p[(i+1)%b.p.length],w=Math.hypot(c[0]-a[0],c[1]-a[1])
       if(w<.01)continue
-      const n=windowCount(b.type,levels,w)
+      const n=windowCount(type,levels,w)
       const opening=(levels<6&&rise>=3.4&&w>12&&!profile?1.86:1.57)*n/w
       strip(a,c,bottom,y+levels*rise+.66,(bottom-y)/rise,levels+.66/rise,n,opening,
         levels,colour,(tall&&w>=17?16:0)+Math.abs(b.id+i*643)%12)

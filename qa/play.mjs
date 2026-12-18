@@ -64,7 +64,7 @@ try{
   const view=await page.evaluate(()=>sim.player.view)
   await page.mouse.move(710,400,{steps:4})
   assert.ok(await page.evaluate(v=>Math.abs(sim.player.view-v)>.2,view),'mouse looks without a button')
-  for(const name of ['ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2107','ВАЗ-2109']){
+  for(const name of ['ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109']){
     await press('v')
     assert.equal(await page.evaluate(()=>sim.car.children[0].name),name)
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))
@@ -164,15 +164,18 @@ try{
   assert.ok(Math.hypot(b.x-a.x,b.z-a.z)>2&&b.free&&Math.abs(c.speed)<Math.abs(b.speed))
   await press('e');assert.equal((await status()).drive,false)
   await press('r');await press('c');await shot('settings')
-  await page.selectOption('#quality','High')
+  // The menu is localized. Graphics levels are indexed in the same
+  // order as Atmosphere. Weather options have explicit string values.
+  await page.selectOption('#quality',{index:2})
   await page.selectOption('#weather','Rain')
   await page.locator('#hour').fill('23:59')
   assert.equal(await page.locator('#weatherClock').textContent(),'23:59')
   await page.locator('#time').fill('21')
   await press('Escape');await settle();await shot('rain')
   assert.ok(await page.evaluate(()=>sim.sky.drops.visible&&sim.sky.hour===21&&sim.sky.quality===2))
-  await press('c');await page.selectOption('#quality','Balanced');await page.selectOption('#weather','Clear')
+  await press('c');await page.selectOption('#quality',{index:1});await page.selectOption('#weather','Clear')
   await page.locator('#time').fill('9.5');await press('Escape')
+  assert.ok(await page.evaluate(()=>sim.sky.quality===1&&sim.sky.weather==='Clear'&&sim.sky.hour===9.5))
   await press('r')
   await settle()
   const result=await page.evaluate(async()=>{

@@ -54,6 +54,7 @@ test('play structures belong to their ground, block solid centres and leave door
 })
 test('all play views are accessible without camera displacement',()=>{
   const views=JSON.parse(readFileSync(new URL('playViews.json',import.meta.url),'utf8'))
+  views.push(...JSON.parse(readFileSync(new URL('parkPlayViews.json',import.meta.url),'utf8')))
   views.push(...JSON.parse(readFileSync(new URL('municipalViews.json',import.meta.url),'utf8')))
   for(const {x,z,id} of views)assert.ok(!w.wall(x,z,.32),id)
 })
@@ -99,4 +100,21 @@ test('worn paths end at a nearby lane and stay open on both sides of the bend',(
   }
   assert.ok(paths.has('gov/w164372292')&&paths.has('gov/w1358879549'))
   assert.ok(!paths.has('gov/w312042833'))
+})
+
+test('a wooded playground keeps surveyed perimeter trees outside equipment and paths',async()=>{
+  const {playTrees}=await import('../src/playTrees.ts')
+  const trees=[...w.cells.values()].flatMap(c=>playTrees(w,c))
+  const park=site('osm/w1351252064')
+  const inside=trees.filter(([x,z])=>inArea(x,z,{type:'pitch',p:park.p}))
+  assert.ok(inside.length>=2)
+  assert.equal(new Set(trees.map(([x,z])=>x+','+z)).size,trees.length)
+  for(const [x,z] of trees){
+    const c=w.near(x,z)
+    assert.ok(!w.wall(x,z,3)&&!w.wet(x,z))
+    assert.ok(c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.5))
+    for(const plot of c.covers)for(const p of plot.play??[]){
+      assert.ok(Math.hypot(p.x-x,p.z-z)>Math.hypot(p.length,p.width)/2+4)
+    }
+  }
 })

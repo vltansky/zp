@@ -6,7 +6,8 @@ const cars=[
   {wheelbase:2.42,power:.97,steering:1,rearDrive:true},
   {wheelbase:2.56,power:1,steering:1,rearDrive:false},
   {wheelbase:2.32,power:.9,steering:1.08,rearDrive:false},
-  {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false}
+  {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false},
+  {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true}
 ] as const
 const shiftAt=[0,9,17,26,Infinity]
 

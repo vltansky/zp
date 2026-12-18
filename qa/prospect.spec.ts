@@ -110,3 +110,21 @@ test('open-air sites have a kiosk without duplicating a mapped counter or occupy
     assert.ok(cell.edges.every(e=>distance(p,nearest(...p,e.a,e.b))>e.r.w/2+2))
   }
 })
+
+test('numbered school pins, direct footprints and the two halls at 21 resolve to classroom blocks',()=>{
+  const labels=civicLabels(w.city)
+  for(const [id,n] of [[353802200,15],[354789990,52],[379096451,65],[103801283,78],
+    [112577405,94],[475669939,39],[378530127,70],[60908526,72]]){
+    const b=w.city.buildings.find(b=>b.id===id)!
+    assert.equal(schools.get(b.id),n)
+    assert.equal(labels.filter(([,label])=>label==='№'+n).length,1)
+  }
+  // The campus is not a classroom. The photographed gymnasium occupies
+  // way 901653413 (docs/city-review.md, location 73 and gymnasium.spec.ts).
+  for(const id of [60908546,353798463,718485389,154388619])assert.ok(!schools.has(id))
+  assert.equal(schools.get(901653413),50)
+  assert.equal(labels.filter(([,label])=>label==='№50').length,1)
+  const first=w.city.buildings.find(b=>b.name==='Середня школа №1')!
+  assert.equal(first.id,60905951)
+  assert.equal(schools.get(first.id),1)
+})

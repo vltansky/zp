@@ -1,6 +1,10 @@
+import {gloryBeds} from './gloryPlan.ts'
 import {miTwo} from './miTwo.ts'
 import {labourGarden} from './labourGarden.ts'
-import {isFestivalBasin} from './civicGardenPlan.ts'
+import {bowlJets,festivalJets,poliakJets,upright} from './sprayPlan.ts'
+import {mappedBasin} from './mappedBasin.ts'
+import {mappedPool,pondOutlet} from './basinPlan.ts'
+import {isFestivalBasin,festivalYaw} from './civicGardenPlan.ts'
 import {festivalBasin,unionGarden} from './civicGardens.ts'
 import {lifeSquare} from './lifePlan.ts'
 import {lifeFountain} from './lifeFountain.ts'
@@ -10,9 +14,9 @@ import {rows} from './passageRows.ts'
 import {timberGate} from './sichGates.ts'
 import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
 import {parkFountain} from './parkPlan.ts'
-import {fountainSpray} from './fountainSpray.ts'
+import {fountainSpray,poolSurface} from './fountainSpray.ts'
 import {bloom} from './flowerbeds.ts'
-import {promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
+import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {pintaRailings} from './pintaGrounds.ts'
@@ -22,7 +26,8 @@ import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
 import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
-import {buildLandmarkObstacles,columns,fountainAngle} from './landmark-collision.ts'
+import {poliakBridge} from './poliakBridge.ts'
+import {buildLandmarkObstacles,fountainAngle} from './landmark-collision.ts'
 import {random,type World} from './geography.ts'
 import {texture} from './surface.ts'
 import hedge from '../assets/hedge_diffuse.png'
@@ -31,16 +36,16 @@ import pavement from '../assets/pavement_diffuse.png'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
-// Twenty-centimetre petunia clumps hang four metres up; 80 facets keep the silhouette.
-const blossom=new T.SphereGeometry(.5,10,5)
 const beam=new T.CylinderGeometry(.5,.5,1,7)
 const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
 const plant=new T.MeshStandardMaterial({map:texture(hedge),roughness:.87})
 const stone=new T.MeshStandardMaterial({map:texture(pavement),roughness:.75})
 const basinDrum=new T.CylinderGeometry(.5,.5,1,52)
-const droplet=new T.IcosahedronGeometry(.5)
-const foam=new T.MeshStandardMaterial({roughness:.33,emissive:0x737c81})
+// Chamfered coping stones are separated by radial seams over the drum.
+const coping=new T.LatheGeometry([[.461,-.63],[.499,-.63],[.5,.21],[.498,.5],[.462,.5],[.46,.23],[.46,-.63]]
+  .map(([r,h])=>new T.Vector2(r,h)),3,-Math.PI/52+.0012,tau/52-.0024)
+const wetStone=new T.MeshStandardMaterial({roughness:.42,metalness:.04})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
@@ -90,7 +95,7 @@ export class Site {
       for(const part of parts.values()){
         const mesh=new T.InstancedMesh(g,m,part.length)
         part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-        mesh.castShadow=this.shadows&&m!==water
+        mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface
         mesh.receiveShadow=true
         mesh.computeBoundingSphere()
         // Drop small parts once they shrink below about two pixels. The
@@ -233,7 +238,7 @@ function clock(w:World,s:Site){
       s.put(.123*Math.sin(j*5),.368,z,.85,.47,1,j%3?0xde2245:0xffc47a,annual,bloom,j*1.3)
     }
   }
-  const rnd=random(729)
+  const basket=new T.CylinderGeometry(.34,.18,.27,16),rnd=random(729)
   for(const [px,pz] of boulevardLights([x,z])){
     s.at(px,w.height(px,pz),pz,angle)
     s.put(0,2.21,0,.095,4.5,.095,0x4e3726,rod)
@@ -241,8 +246,15 @@ function clock(w:World,s:Site){
     for(const dir of [-1,1]){
       s.bar(0,4.06,0,dir*.8,4.24,0,.045,0x51322b)
       s.put(dir*.8,4.43,0,.36,.36,.36,ivory,ball)
-      for(let k=0;k<22;k++)s.put(dir*.41+rnd()*.55-.29,3.27+rnd()*.36,rnd()*.44-.22,.19,.21,.17,
-        rnd()<.45?0xcd205b:0x456335,blossom)
+      // The paired bowls sit on steel brackets below the globes.
+      s.bar(0,2.95,0,dir*.51,3.15,0,.039,0x44362e)
+      s.put(dir*.51,3.22,0,1,1,1,0xa75531,basket)
+      s.put(dir*.51,3.35,0,.69,.062,.69,0xc87d48,rod)
+      for(let k=0;k<22;k++){
+        const a=tau*k/22,d=.19+rnd()*.16
+        s.put(dir*.51+Math.cos(a)*d,3.4+rnd()*.18,Math.sin(a)*d,.2,.21,.17,
+          rnd()<.45?0xcd205b:0x456335,foliage)
+      }
     }
   }
 }
@@ -261,9 +273,27 @@ function fountains(w:World,out:T.Group){
     const u=a.p.reduce((sum,p)=>sum+p[0],0)/a.p.length,v=a.p.reduce((sum,p)=>sum+p[1],0)/a.p.length
     const y=w.height(u,v)
     s.at(u,y,v,clockAngle)
-    if(kind==='hearts'){
-      s.put(0,.054,0,2.84,.24,1.46,0x433e38,basinDrum)
-      for(const side of [-1,1])s.put(side*.49,.68,side*.18-.21,1.44,1.35,.42,0x733e36,hearts)
+    const jets=poolJets(a)
+    if(jets.length){
+      // Each long pool follows local grade. Keep the waterline at the
+      // nozzle, even when the ground slopes toward the river.
+      s.at(0,0,0)
+      for(const [x,z] of jets){
+        const base=w.height(x,z)
+        s.put(x,base+.044,z,.21,.115,.21,0x536359,rod)
+        s.put(x,base+.112,z,.14,.045,.14,0xb1a78f,rod)
+      }
+      const floor=Math.min(...jets.map(p=>w.height(...p)))
+      out.add(fountainSpray(u,floor,v,jets.map(([x,z])=>{
+        const h=w.height(x,z)-floor
+        return {...upright(x-u,z-v,h+.12,h+1.25),floor:h}
+      })))
+    }else if(kind==='hearts'){
+      s.put(0,.15,0,1.38,.34,1.1,0x433e38,basinDrum)
+      s.put(0,.36,0,2.26,.12,2.26,0xbdb2a8,bit,stone,Math.PI/4)
+      s.bar(-.97,.43,-.46,.19,1.08,-.46,.064,0x897969)
+      s.put(.19,1.08,-.46,.19,.19,.19,0xaa9686,ball)
+      for(const side of [-1,1])s.put(side*.49,1.09,side*.15-.21,1.44,1.35,.34,0x5a4038,hearts)
     }else if(kind==='jet'){
       // The upright sphere sits behind the smaller pierced stone on the
       // approach from the river, leaving the water jet visible in silhouette.
@@ -284,7 +314,13 @@ function fountains(w:World,out:T.Group){
   for(const f of w.city.items)if(f.type==='fountain'){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
-    if(isFestivalBasin(x,z)){festivalBasin(b,w,x,z);b.finish(out);continue}
+    const contour=mappedPool(f)
+    if(isFestivalBasin(x,z)){
+      const level=festivalBasin(b,w,x,z,poolSurface,stone,contour)
+      out.add(fountainSpray(x,level,z,festivalJets(),festivalYaw))
+      b.finish(out)
+      continue
+    }
     if(lifeSquare(x,z)){lifeFountain(b,water);b.finish(out);continue}
     if(pintaFountain(x,z)){
       // Пинта's garden: a low round concrete basin with a bowl on a stem.
@@ -308,53 +344,51 @@ function fountains(w:World,out:T.Group){
       b.finish(out)
       continue
     }
+    if(contour){
+      out.add(mappedBasin(b,w,f.p,contour,stone,f.basin?.way))
+      b.finish(out)
+      continue
+    }
+    if(pondOutlet(w.city,f)){
+      out.add(fountainSpray(x,w.height(x,z),z,[upright(0,0,.06,3.1,2400)]))
+      continue
+    }
     if(pavedAtPoliak(x,z)){
       // The near-side pavement rises 19 cm across the basin. Lift the
       // rim over the uphill edge while keeping the foot embedded below.
       b.at(x,w.height(x,z)+.14,z)
       const width=2*basinRadius
-      b.put(0,-.263,0,width-.16,.81,width-.16,0x413d3a,basinDrum,wall)
-      b.put(0,.138,0,width,.105,width,0xa59280,basinDrum,stone)
-      b.put(0,.189,0,width-.052,.038,width-.052,0xa59788,basinDrum)
-      for(let i=0;i<52;i+=2){
-        const a=(i+.5)*tau/52
-        b.put(Math.sin(a)*(basinRadius-.15),.207,Math.cos(a)*(basinRadius-.15),.012,.014,.274,0x635b54,bit,mat,a)
+      b.put(0,-.263,0,width-.16,.81,width-.16,0x756b60,basinDrum,wall)
+      b.put(0,.094,0,width-.073,.124,width-.073,0x766259,basinDrum,stone)
+      b.put(0,.169,0,width-.017,.097,width-.017,0x6f5f53,basinDrum)
+      for(let i=0;i<52;i++){
+        const a=i*tau/52
+        const col=[0x948375,0xa39484,0x94887b,0x9c8f80,0x877b71][(i*7)%5]
+        b.put(0,.212,0,width,.075,width,col,coping,wetStone,a)
       }
-      b.put(0,.204,0,width-.65,.037,width-.65,0x4b7c85,basinDrum,water)
-      b.put(0,.5,0,.38,.68,.38,0x675443,rod)
-      b.put(0,.87,0,.76,.17,.76,0x977a5c,rod)
-      const randomJet=random(215)
-      // Use the same parabolas for the spray and water columns. Fixed
-      // droplet positions keep matching angles comparable across runs.
-      for(let i=0;i<32;i++){
-        const a=i*tau/32,dx=Math.cos(a),dz=Math.sin(a)
-        const crest=.86+randomJet()*.19,reach=3.39+randomJet()*.23
-        const spot=(t:number):[number,number,number]=>{
-          const r=.21+reach*t
-          return [dx*r,.95+crest*5.68*t-(.722+crest*5.68)*t*t,dz*r]
-        }
-        for(let j=0;j<12;j++){
-          b.bar(...spot(j/12),...spot((j+1)/12),i%3?.016:.028,i%2?0xc3d5dc:0xd6e3e9,beam)
-          const [u,h,v]=spot((j+randomJet())/12)
-          const spread=.055+.013*j
-          b.put(u+(randomJet()-.5)*spread,h+(randomJet()-.5)*spread,v+(randomJet()-.5)*spread,.048,.076,.048,0xe8f8fb,droplet,foam)
-        }
-        const h=2.02+randomJet()*.72
-        b.bar(dx*.095,.89,dz*.095,dx*.22,h,dz*.22,.064,0xdbe9f0,beam)
-        // The aerated core is bright down to the waterline in the May 2012 photo.
-        for(let j=0;j<16;j++){
-          const u=randomJet(),r=.098+(.24+.51*randomJet())*u
-          const d=.061+randomJet()*.111
-          b.put(dx*r,h*(1-u)+u*.228,dz*r,d,d*1.34,d,0xeaf7ff,droplet,foam)
-        }
+      b.put(0,.238,0,width-.68,.031,width-.68,0x395957,basinDrum,poolSurface)
+      b.put(0,.438,0,.37,.43,.37,0x53625a,rod)
+      b.put(0,.746,0,.54,.219,.54,0x6f6557,rod)
+      b.put(0,.883,0,.69,.07,.69,0x6c7769,rod)
+      // A continuous column feeds each arc. Only the moving droplets leave
+      // the nozzles, following the same gravity and scene clock as the city.
+      const jets=poliakJets()
+      for(const j of jets){
+        const reach=Math.hypot(j.dx,j.dz)
+        if(reach<2)continue
+        const dx=j.dx/reach,dz=j.dz/reach
+        b.bar(dx*.16,.806,dz*.16,dx*.225,.929,dz*.225,.044,0x938875,beam)
       }
+      out.add(fountainSpray(x,w.height(x,z)+.394,z,jets,0,true))
       b.finish(out)
       continue
     }
     b.put(0,.13,0,5.1,.43,5.1,0xaa9886,rod,wall)
-    b.put(0,.35,0,4.66,.09,4.66,0x598582,rod,water)
+    b.put(0,.35,0,4.66,.09,4.66,0x598582,rod,poolSurface)
     b.put(0,.86,0,.42,1.09,.42,0x867d69,rod)
     b.put(0,1.34,0,1.48,.19,1.48,0xb0a08d,rod)
+    b.put(0,1.44,0,1.42,.012,1.42,0x527a80,rod,water)
+    out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     b.finish(out)
   }
 }
@@ -370,6 +404,35 @@ export function landmarks(w:World):T.Group {
   const group=new T.Group()
   const boulevard=new Site()
   clock(w,boulevard)
+  const globe=new T.SphereGeometry(.19,10,8),flower=new T.OctahedronGeometry(.19)
+  for(const {x,z,angle,length} of gloryBeds(w.city)){
+    const a=Math.cos(angle),b=Math.sin(angle)
+    const place=(u:number,v:number)=>{
+      const px=x+a*u+b*v,pz=z-b*u+a*v
+      boulevard.at(px,w.ground(px,pz),pz,angle)
+    }
+    const rows=Math.ceil(length/.73),step=length/rows
+    for(let i=0;i<rows;i++){
+      const v=(i+.5)*step-length/2
+      for(const sign of [-1,1]){
+        place(sign*5.1,v)
+        boulevard.put(0,.14,0,.48,.54,step+.025,0x40572d,bit,plant)
+      }
+      for(let j=-6;j<=6;j++){
+        place(j*.74,v)
+        const stripe=Math.abs(j-2*Math.sin(v*.39))<1.3
+        boulevard.put(0,.053,0,.76,.19,step+.02,0x48612b,bit,plant)
+        for(let k=0;k<3;k++)boulevard.put((k-1)*.21,.176,.21*Math.sin(i+j+k*4),.74,.50,.84,
+          stripe?0xf5bb42:k===0?0xa92e35:0xd94343,flower)
+      }
+    }
+    for(const side of [-1,1]){
+      place(side*6.48,0)
+      boulevard.put(0,1.96,0,.083,4.14,.083,0x535457,rod)
+      boulevard.put(0,.32,0,.25,.79,.25,0x989997,rod)
+      boulevard.put(0,4.19,0,1,1,1,0xf6f4de,globe)
+    }
+  }
   boulevard.finish(group)
   drawMonuments(w,()=>new Site(),group)
   miTwo(w,new Site(),group)
@@ -391,54 +454,13 @@ export function landmarks(w:World):T.Group {
   pintaRailings(w,pinta)
   pinta.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height))
-  for(const draw of [april,balka,sich,rainbow,lakeside]){
+  poliakBridge(w,new Site(),group)
+  for(const draw of [balka,sich,rainbow,lakeside]){
     const s=new Site()
     draw(w,s)
     s.finish(group)
   }
   return group
-}
-
-function april(w:World,s:Site){
-  const chalk=0xebe6d8,shadow=0x938675,iron=0x41352d
-  const urn=new T.LatheGeometry([[.1,0],[.51,.25],[.27,.34],[.24,.53],[.45,.78],[.51,1.1],[.36,1.39],[.51,1.43],[.59,1.49],[.04,1.54]].map(([x,y])=>new T.Vector2(x,y)),18)
-  const posts=columns
-  for(const [x,z] of posts){
-    s.at(x,w.height(x,z),z,-.68)
-    for(let i=0;i<5;i++)s.put(0,.11+.25*i,0,2.46-i*.094,.239,2.46-i*.094,i===4?0x897d6d:0x665849,bit,wall)
-    for(const a of [-.475,.475])for(const b of [-.475,.475]){
-      s.put(a,3.76,b,.8,5.1,.8,chalk,rod,wall)
-      for(const h of [1.36,1.55,5.97,6.17]){
-        const d=h===1.55||h===5.97?.88:1
-        s.put(a,h,b,d,.143,d,chalk,rod,wall)
-      }
-    }
-    for(const [h,scale,d] of [[6.42,2.01,.36],[6.68,2.29,.18],[6.91,2.38,.18],[7.04,2.55,.11],[7.26,1.62,.39],[7.52,1.92,.13]]){
-      s.put(0,h,0,scale,d,scale,chalk,bit,wall)
-    }
-    for(let i=-4;i<=4;i++)for(const side of [-1,1]){
-      s.put(i*.25,6.8,1.1*side,.14,.22,.23,0xe3ddcd)
-      s.put(1.1*side,6.8,i*.25,.23,.22,.14,0xe3ddcd)
-    }
-    s.put(0,7.57,0,1,1,1,shadow,urn)
-    s.put(0,9.38,0,.35,.69,.35,iron,ball)
-    for(let i=0;i<6;i++){
-      const u=Math.cos(i*tau/6),v=Math.sin(i*tau/6)
-      s.bar(.26*u,7.87,.26*v,1.04*u,8.13,1.04*v,.08,iron)
-      s.put(u,8.29,v,.43,.59,.43,0x504538,ball)
-    }
-  }
-  s.at(0,0,0)
-  for(const i of [0,1]){
-    const [x,z]=posts[i],[u,v]=posts[i+2]
-    for(let j=0;j<=36;j++){
-      const t=j/36,a=x+(u-x)*t,b=z+(v-z)*t
-      const h=w.height(x,z)*(1-t)+w.height(u,v)*t
-      s.put(a,h+.56,b,.106,1.23,.106,iron,rod)
-      s.put(a,h+1.24,b,.179,.18,.179,iron,ball)
-    }
-    for(const h of [.3,1.11])s.bar(x,w.height(x,z)+h,z,u,w.height(u,v)+h,v,.084,iron)
-  }
 }
 
 function concrete(){

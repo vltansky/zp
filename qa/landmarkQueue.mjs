@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {routeSamples} from './walkGaps.ts'
 import {alongBoulevard} from '../src/boulevard.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 
@@ -25,6 +26,9 @@ const centres=new Map([
 ])
 const route=JSON.parse(readFileSync(join(dir,'queue.json')))
 const ids=new Set(route.map(p=>p.id))
+// Keep the original OSM id for driving. Supplemental origins only widen
+// the walk survey along the exact way, without inventing a square centre.
+const publicWays=route.filter(a=>a.id.startsWith('way-'))
 const rows=readFileSync('docs/city-review.md','utf8').split('\n').filter(row=>/^\| \d+ \|/.test(row))
 const unlocated=[],located=[]
 assert.ok(rows.length>0)
@@ -58,6 +62,16 @@ for(const row of rows){
     if(ids.has(anchor.id))continue
     ids.add(anchor.id)
     route.push(anchor)
+  }
+}
+for(const origin of publicWays){
+  const road=streets.get(Number(origin.id.slice(4)))
+  if(!road)continue
+  for(const [i,[x,z]] of routeSamples(road.p).entries()){
+    if(route.some(a=>Math.hypot(a.x-x,a.z-z)<1))continue
+    const id=origin.id+'-sample-'+i
+    ids.add(id)
+    route.push({id,name:origin.name,x,z,kind:'road'})
   }
 }
 assert.equal(ids.size,route.length)

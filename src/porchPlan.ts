@@ -26,6 +26,7 @@ export function porchForm(id:number,levels:number,posts:boolean):PorchForm{
 // Photographed brick overrides for untagged walls only. Tone and mortar
 // contrast depend on the lighting in the reference and remain estimates.
 export const brickFronts=new Map<number,[wall:number,base:number]>([
+  [118587614,[0xdecfb6,0xb9b9b2]],
   [114432041,[0xe3d7c5,0xac7a88]],
   [117092395,[0xd5cbb6,0x938977]],
   [117092414,[0xb8836c,0xa36958]],

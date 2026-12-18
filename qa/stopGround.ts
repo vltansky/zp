@@ -1,6 +1,7 @@
 import {World,distance,size} from '../src/geography.ts'
 import type {Cell} from '../src/geography.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
+import {stopWalks} from '../src/stopWalks.ts'
 import {paint} from '../src/groundGrid.ts'
 import {looseRoad} from '../src/roadFinish.ts'
 import type {Point,City} from '../src/types.ts'
@@ -19,6 +20,14 @@ export function inspect(input:City){
       while(e.access){points.push(e.b);e=e.access.edge}
       if(!looseRoad(e.r))paths.push({id:s.id,seed:walker.seed,points})
     }
+  }
+  // Standalone shelters have no simulated boarding queue. Check their
+  // approach paint separately so it cannot inflate passenger coverage.
+  const routes=paths.length
+  for(const c of w.cells.values())for(const s of c.details){
+    if(s.kind!=='shelter')continue
+    const links=stopWalks(w,c).filter(b=>distance(b.a,s.p[0])<5)
+    for(const [seed,{a,b}] of links.entries())paths.push({id:s.id,seed,points:[a,b]})
   }
   const canvas=new OffscreenCanvas(1,1)
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!
@@ -43,6 +52,6 @@ export function inspect(input:City){
       }
       if(longest>=.7)gaps.push({id,seed,longest})
     }
-    return {lod,stops:stops.length,paths:paths.length,gaps}
+    return {lod,stops:stops.length,paths:routes,approaches:paths.length-routes,gaps}
   })
 }

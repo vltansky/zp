@@ -11,7 +11,7 @@ export const schools=new Map<number,number>([
   [1195063276,46],[98977339,49],[161851503,12],[163552838,62],
   // Campus way 154388619 «Гімназія №50» has no building tag; the classroom block is 901653413.
   [901653413,50],
-  [60905951,1],[60908526,72],[103801283,78],[112577405,94],[475669939,39],
+  [378530127,70],[60905951,1],[60908526,72],[103801283,78],[112577405,94],[475669939,39],
   // Match the separate school POI to its host block, never to the site boundary.
   [353802200,15],[354789990,52],[379096451,65]
 ])
@@ -50,4 +50,27 @@ export function civicLabels(city:City){
     labels.push([centre,label])
   }
   return labels
+}
+
+// Use the clockwise facade ring used by Face. Prefer the widest clear
+// elevation, then the bay nearest its centre. Ring order breaks ties.
+export function schoolEntry(ring:Point[],blocked?:(x:number,z:number,r:number)=>boolean):Point|undefined{
+  let best=0,door:Point|undefined
+  for(const [i,[x,z]] of ring.entries()){
+    const [u,v]=ring[(i+1)%ring.length],length=Math.hypot(u-x,v-z)
+    if(length<=best||length<10)continue
+    const dx=(u-x)/length,dz=(v-z)/length
+    const count=Math.floor(length/2.7),pitch=length/count
+    for(let j=0;j<count;j++){
+      const bay=Math.floor(count/2)+(j%2?-(j+1)/2:j/2)
+      const t=(bay+.5)*pitch
+      if(t<2.65||t>length-2.65)continue
+      const a=x+dx*t,b=z+dz*t
+      if(blocked&&[1.2,2.4,3.6].some(d=>blocked(a-dz*d,b+dx*d,.85)))continue
+      best=length
+      door=[a,b]
+      break
+    }
+  }
+  return door
 }

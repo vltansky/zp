@@ -4,7 +4,7 @@ import {parkWalks} from './parkWalks.ts'
 import {distance,nearest,random,type Cell,type World} from './geography.ts'
 import {canopyCards} from './crownGeometry.ts'
 import {leaves} from './foliage.ts'
-import {gardenPeak} from './gardenPeaks.ts'
+import {gardenPeak,yardBranch} from './gardenPeaks.ts'
 import {patches,branchSite,type Stem} from './woodland.ts'
 
 const up=new T.Vector3(0,1,0)
@@ -15,9 +15,10 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
   if(!c.woodland)return
   let count=0
   for(const [u,v,h,natural] of patches(c.i,c.j,c.woodland)){
-    if(!natural&&!gardenPeak(u,v,c.areas,c.edges))continue
     if(++count%28===0)yield
-    const point=branchSite(u,v,h,stems,natural?undefined:avenue)
+    const point=natural||gardenPeak(u,v,c.areas,c.edges)
+      ?branchSite(u,v,h,stems,natural?undefined:avenue)
+      :yardBranch(u,v,h,c.areas,stems,avenue)
     if(!point)continue
     const [x,z]=point
     if(!clear(x,z,h))continue

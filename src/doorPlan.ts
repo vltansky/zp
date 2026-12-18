@@ -1,3 +1,5 @@
+import {tread} from './entrances.ts'
+import {schools} from './schoolSites.ts'
 import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
 import {facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
@@ -10,15 +12,19 @@ import {shopfronts,walls} from './storefronts.ts'
 import type {Building,Point} from './types.ts'
 
 type Wall=ReturnType<typeof walls>[number]
-export interface Door {p:Point;to?:Point;posts?:[Point,Point];rails?:[Point,Point][];source:'setback'|'mapped'|'plan'|'path'|'lane'|'wing'|'frontage'|'facade'}
+export interface Door {p:Point;to?:Point;posts?:[Point,Point];rails?:[Point,Point][];source:'school'|'setback'|'mapped'|'plan'|'path'|'lane'|'wing'|'frontage'|'facade'}
 export type DoorPlan=Map<Building,Door[]>
 
 function clear(world:World,p:Point,q:Point){
   const len=distance(p,q)
   if(Math.abs(world.height(...p)-world.height(...q))>.24*len)return false
+  // The ordinary clearance radius counts as a vehicle on stairs. Probe
+  // with pedestrian clearance only on the steps of this exact doorway.
+  const stairs=world.approaches.find(a=>Math.hypot(a.x-p[0],a.z-p[1])<.01)?.steps
+  const foot=stairs?stairs.landing+stairs.count*tread+.8:0
   for(let s=.85;s<=len;s+=.38){
     const x=p[0]+(q[0]-p[0])*s/len,z=p[1]+(q[1]-p[1])*s/len
-    if(world.wall(x,z,.74)||world.wet(x,z))return false
+    if(world.wall(x,z,s<foot?.55:.74)||world.wet(x,z))return false
     const cell=world.near(x,z)
     if(cell.areas.some(a=>a.type==='parking'&&inArea(x,z,a)))return false
     if(cell.covers.some(d=>(d.kind==='pitch'||d.kind==='playground')&&inArea(x,z,{type:d.kind,p:d.p})))return false
@@ -252,6 +258,42 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
   return links
 }
 
+// Reserve the same bay for the sign, steps and paving. Keep the first
+// equal score in clockwise order so streamed pages agree on the entrance.
+function schoolApproach(world:World,b:Building):Door|undefined{
+  let best=Infinity,door:Door|undefined
+  // Authored school steps own the entrance, even when a shorter route
+  // exists on another wall. A path to an empty window is misleading.
+  const porch=world.approaches.find(a=>a.buildingId===b.id&&a.steps)
+  for(const f of walls(b)){
+    const {a,end,length}=f
+    if(length<10)continue
+    const count=Math.floor(length/2.7)
+    for(let j=1;j<count-1;j++){
+      if(porch&&j>1)break
+      const t=porch?porch.steps!.center:(j+.5)/count
+      const p:Point=[a[0]+(end[0]-a[0])*t,a[1]+(end[1]-a[1])*t]
+      if(porch&&distance(p,[porch.x,porch.z])>.01)continue
+      if(blocked(b,f,p))continue
+      for(const edge of world.near(...p).edges){
+        const {r}=edge
+        if(r.id<=0||r.bridge||!['footway','path','pedestrian','service'].includes(r.type))continue
+        const to=nearest(...p,edge.a,edge.b),d=distance(p,to)
+        if(d<=1||d>14)continue
+        const alignment=gap(f,p,to)/d
+        if(alignment<.91)continue
+        // Prefer pedestrian paths and central bays on the long frontage.
+        // A service lane can still win when it is substantially closer.
+        const score=d+(r.type==='service'?5:0)+8*(1-alignment)+12*Math.abs(t-.5)-Math.min(4,length/15)
+        if(score>=best||Math.abs(world.height(...p)-world.height(...to))>.14*d||!clear(world,p,to))continue
+        best=score
+        door={p,to,source:'school'}
+      }
+    }
+  }
+  return door
+}
+
 export function planDoors(world:World){
   const walkPlans:DoorPlan=new Map()
   const plans:DoorPlan=new Map()
@@ -259,6 +301,15 @@ export function planDoors(world:World){
   for(const b of world.city.buildings){
     // The tower replaces the shell but retains the mapped shop entrance.
     if((profiles.has(b.id)&&b.id!==163553722)||cornices.has(b.id)||delegated.has(b.id)||manual.has(b.id)||b.id===312042971)continue
+    if(schools.has(b.id)&&!b.entrances?.length){
+      const door=schoolApproach(world,b)
+      if(door){
+        const row=[door]
+        plans.set(b,row)
+        walkPlans.set(b,row)
+      }
+      continue
+    }
     if(b.type!=='apartments'&&b.type!=='residential'&&!estimatedFloors(b))continue
     if((b.levels??2)<2||pairedStairs(b,b.p[0],b.p[1])!==undefined)continue
     const faces=walls(b)

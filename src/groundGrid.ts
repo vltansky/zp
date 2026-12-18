@@ -1,4 +1,10 @@
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
+import {onLyceumWalk} from './lyceumCourt.ts'
+import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
+import {paintStationApron,stationApron} from './stationApron.ts'
+import {hasUnionVerge,paintUnionVerge} from './unionTrees.ts'
+import {paintParkPaving} from './parkPaving.ts'
+import {collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {memorialPaving} from './memorySites.ts'
@@ -35,6 +41,7 @@ import {pairedStairs} from './residential.ts'
 import {farAlley,promenade} from './boulevard.ts'
 import {paintCrossing} from './crossings.ts'
 import {kioskSize} from './mapDetail.ts'
+import {galleryPaving} from './galleryPlan.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,polyakLinks,closeRoads,unlined,blockSidewalk} from './paths.ts'
 import {paintShops} from './shopPaving.ts'
@@ -50,8 +57,13 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
 // rectangle with the vegetation test so the landing stays clear.
 const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
-  [471,-108,17,27,.68]]
+  // The administration basin has an open paved surround between three
+  // mapped walks. The footprint of the fourth approach is estimated.
+  [2337.91,1074.49,54,24,-.833],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
+  if(inPlantingIsland(px,pz))return false
+  if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
+  if(collegeVerge(px,pz))return false
   if(px< -2820&&px> -2920&&pz< -1150&&pz> -1240){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true
@@ -100,6 +112,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
   }
+  paintFrontages(g,cell)
+  paintStationApron(g,cell)
+  paintParkPaving(g,w,cell)
+  if(hasUnionVerge(cell))paintUnionVerge(g)
   if(x<=-2820&&x+size>=-2920&&z<=-1150&&z+size>=-1240){
     for(const [px,pz,r] of [[...summit,deckRadius+.35],...displays.map(({p})=>[...p,1.85])]){
       g.beginPath();g.arc(px,pz,r,0,Math.PI*2)
@@ -278,7 +294,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.save();g.translate(x,z);g.rotate(angle);g.fillRect(-a/2,-b/2,a,b);g.restore()
   }
   if(cell.i>=0&&cell.i<=1&&cell.j>=-4&&cell.j<=-3){
-    for(const p of [...plaza,westApron]){g.beginPath();pointPath(g,p,true);g.fill()}
+    for(const p of [...plaza,westApron,galleryPaving]){g.beginPath();pointPath(g,p,true);g.fill()}
     g.fillStyle='#b50000'
     for(const p of beds){g.beginPath();pointPath(g,p,true);g.fill();line(.15,'#0000b1')}
   }
@@ -334,6 +350,9 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       g.restore()
     }
   }
+  // Cut the surveyed lawns out of the plaza fill before repainting vehicle lanes.
+  paintPlantingIslands(g,cell)
+  if(cell.i===7&&cell.j===1)paintCollegeVerge(g)
   // Rejoin the narrow OSM path strokes across the shared pedestrian area.
   // Draw before the vehicle pass, retaining the mapped basins and parking.
   if(cell.i>=2&&cell.i<=3&&cell.j>=-1&&cell.j<=0){

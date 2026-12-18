@@ -5,6 +5,7 @@ import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,nearest,inArea} from '../src/geography.ts'
 import {parkWalks,isParkWalk} from '../src/parkWalks.ts'
 import {promenade} from '../src/boulevard.ts'
+import {nearStem} from '../src/stemClearance.ts'
 import {offset} from '../src/benchPlan.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -89,4 +90,19 @@ test('both rows of inferred park trees stay off paved squares across the city',(
     }
   }
   assert.equal(blocked.length,0,JSON.stringify(blocked))
+})
+
+test('inferred path lamps leave space for surveyed trees on either side of a page boundary',()=>{
+  const conflicts=[]
+  for(const c of [...w.cells.values()])for(const f of parkWalks(w,c)){
+    if(f.kind==='lamp'&&!f.rail&&nearStem(w,f.x,f.z,1.35))conflicts.push(f.seed)
+  }
+  assert.deepEqual(conflicts,[])
+})
+
+test('the lamp on Zaitseva stays on the same path away from the displaced trunk',()=>{
+  const fixture=parkWalks(w,w.near(1623,654)).find(t=>t.kind==='lamp'&&t.seed===1300740709)
+  assert.ok(fixture)
+  assert.ok(Math.hypot(fixture.x-1624.15,fixture.z-654.25)>3.3)
+  assert.ok(Math.hypot(fixture.x-1623.44,fixture.z-653.95)<5)
 })

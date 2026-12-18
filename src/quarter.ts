@@ -5,7 +5,8 @@ import {backCourt,schoolCorner} from './nearby.ts'
 import type {Elevation} from './types.ts'
 import {yellowGable} from './schoolWing.ts'
 import {strip,condenser} from './fittings.ts'
-import {barberLanding,lyceumSteps,riser,tread,type Staircase} from './entrances.ts'
+import {sportsSchool} from './sportsLyceum.ts'
+import {barberLanding,riser,tread} from './entrances.ts'
 import {hash,type Face,type Vertex} from './masonry.ts'
 import type {Frontage} from './storefronts.ts'
 
@@ -155,7 +156,7 @@ export function quarter(id:number,f:Face,y:number,rise:number,lod:Level,shops:Fr
     opposite(id===118587485,f,y,rise,lod,height)
     return true
   }
-  if(id===118587605){sportsSchool(f,y,rise,lod);return true}
+  if(id===118587605){sportsSchool(f,y,rise,lod,height);return true}
   const tint=quarterColors.get(id)
   if(!tint)return false
   const w=f.length,top=y+3*rise+.66
@@ -206,139 +207,6 @@ export function quarter(id:number,f:Face,y:number,rise:number,lod:Level,shops:Fr
     }
   }
   return true
-}
-
-// The school has twin ashlar portals. Only the western door has the red barrel
-// canopy in the regional council's photo series at zor.gov.ua/node/2058.
-function schoolPortal(f:Face,y:number,s:Staircase,lod:Level){
-  const c=s.center*f.length,west=s.center<.5,b=y+s.rise
-  const stone=0xc1ab8d, arch=y+4.73
-  for(let j=0;j<=s.count;j++){
-    const front=s.landing+tread*j,h=b-riser*j,w=s.width+j*.14
-    f.box(c,h-.159,w,.16,front,front+.08,j%2?0xaa8c75:0x997964)
-  }
-  f.box(c,b-s.count*riser-1.4,s.width+.14*s.count,1.4,s.landing+s.count*tread,s.landing+s.count*tread+.04,0x775e56)
-  f.box(c,b,3.76,arch-b,.17,.19,stone)
-  f.box(c,b,2.37,2.76,.216,.26,0x877666)
-  f.panel(c,b,2.22,2.67,.239,0xecebe0)
-  for(const side of [-1,1]){
-    if(west)f.pane(c+.532*side,b+1.06,.91,1.42,.251,9)
-    else f.panel(c+.532*side,b+.66,.928,1.84,.251,0xd5d4c9)
-    f.box(c+side*1.97,b,.58,arch-b,.253,.28,stone)
-    f.box(c+side*1.98,arch-.148,.94,.18,.373,.41,0xad987d)
-    if(lod===0)for(let i=0;i<(west?4:6);i++)f.box(c+side*2.19,b+i*.73,.328,.33,.291,.329,stone)
-  }
-  f.box(c,arch-.47,2.87,.174,.404,.442,0xb59b7e)
-  for(let i=0;i<20;i++){
-    const p=(k:number,r:number,d:number):Vertex=>[c+r*Math.cos(Math.PI*k/20),arch+r*Math.sin(Math.PI*k/20),d]
-    f.poly([c,arch,.173],p(i,2.07,.173),p(i+1,2.07,.173),[c,arch,.173],stone)
-    f.poly(p(i,1.82,.33),p(i,2.08,.33),p(i+1,2.08,.33),p(i+1,1.82,.33),0xd3bea0)
-    if(lod===0){
-      f.poly(p(i,1.82,.159),p(i,1.82,.33),p(i+1,1.82,.33),p(i+1,1.82,.159),0x8e765e)
-      f.poly(p(i,2.08,.33),p(i,2.08,.012),p(i+1,2.08,.012),p(i+1,2.08,.33),0xaf9878)
-      const q=(k:number,r:number,d:number):Vertex=>[c+r*Math.cos(k*Math.PI/10),arch+.63+r*Math.sin(k*Math.PI/10),d]
-      f.poly(q(i,.42,.299),q(i,.545,.299),q(i+1,.545,.299),q(i+1,.42,.299),0x7d6d59)
-      f.poly(q(i,.42,.294),q(i,.235,.38),q(i+1,.235,.38),q(i+1,.42,.294),0xab9274)
-    }
-  }
-  f.box(c,arch+1.83,.33,.439,.394,.429,stone)
-  if(lod===0){
-    f.box(c,arch-.225,2.98,.082,.459,.5,0xe0c5a0)
-    for(const k of [-1,1]){
-      f.box(c+k*.49,b+.82,.31,.071,.268,.063,0x605246)
-      f.box(c+k*1.22,b,.126,2.96,.274,.289,0xd5c1a4)
-      f.box(c+k*1.33,b+2.88,.234,.152,.308,.323,0x947960)
-      if(!west)for(let r=0;r<5;r++)f.panel(c+k*.537,b+.73+r*.074,.97,.038,.26,0xb4a38c)
-      for(let i=0;i<8;i++){
-        const r=.48+.126*i,up=arch+.31+.027*i
-        const xp=c+k*r
-        f.poly([xp,up,.234],[xp+k*.105,up+.063,.234],[xp+k*(.15-i*.016),up+.25-i*.023,.244],[xp,up+.196-i*.021,.245],0xa1876d)
-        const dx=k*(1.64-.38*i/8),dy=b+.167+i*(arch-b-.25)/8
-        f.poly([c+dx,dy,.261],[c+dx+k*.117,dy+.06,.261],[c+dx+k*.155,dy+.24,.265],[c+dx,dy+.172,.261],0xa58c74)
-      }
-    }
-    f.box(c,b-.2,4.45,.219,.36,.49,0x86695c)
-    f.panel(c,arch+.44,.453,.382,.28,0xbaa084)
-    for(const k of [-1,1])f.panel(c+k*.094,arch+.69,.069,.057,.311,0x785e47)
-    f.panel(c,arch+.521,.127,.029,.321,0x735640)
-  }
-  if(!west)return
-  f.panel(c-2.78,b+1.63,.64,.709,.109,0x193158)
-  f.panel(c-2.78,b+2.48,.64,.183,.109,0x193158)
-  for(let i=0;i<12;i++){
-    const p=(k:number,d:number,h=0):Vertex=>[c+(k-6)*.373,b+2.88+.91*Math.cos((k-6)*Math.PI/12)+h,d]
-    f.poly(p(i,2.81),p(i+1,2.81),p(i+1,.155),p(i,.155),i%2?0x903e30:0x803327)
-    f.poly(p(i,.155,-.061),p(i+1,.155,-.061),p(i+1,2.81,-.061),p(i,2.81,-.061),0x4a302b)
-    f.poly(p(i,2.81,-.07),p(i+1,2.81,-.07),p(i+1,2.81),p(i,2.81),0x514a45)
-  }
-  if(lod===0){
-    f.box(c,b+2.862,4.42,.047,2.774,.048,0x9b9b91)
-    f.panel(c-2.78,b+2.014,.458,.024,.132,0xecdaac)
-    for(let j=0;j<4;j++)f.panel(c-2.78,b+1.735+.046*j,.475-.026*j,.013,.132,0xe8d6a8)
-    f.text('7',c-2.78,b+2.491,.15,.138)
-    for(let j=1;j<8;j++){
-      const d=.15+j*.323
-      for(let i=0;i<12;i++){
-        const p=(k:number,d:number):Vertex=>[c+(k-6)*.373,b+2.889+.91*Math.cos((k-6)*Math.PI/12),d]
-        f.poly(p(i,d+.023),p(i+1,d+.023),p(i+1,d),p(i,d),0x6f2e25)
-      }
-    }
-  }
-  for(const k of [-1,1]){
-    f.box(c+k*1.76,b,.082,3.108,2.39,.088,0xcac9c0,true)
-    f.box(c+k*1.76,b+.91,.059,.066,2.36,2.098,0xd0d0cb,true)
-    if(lod===0)for(let j=0;j<4;j++)f.box(c+k*1.76,b,.044,.93,.44+j*.508,.042,0xc6c5bf,true)
-  }
-}
-
-function sportsSchool(f:Face,y:number,rise:number,lod:Level){
-  const w=f.length,front=w>50,t=y+rise*4+.66,mid=y+rise*2+.38
-  const flank=w>23&&!front,wing=w>14.35&&w<21.67
-  const baseHeight=(x:number)=>y+(front?Math.max(.67,1.489-x*.044):flank&&f.u<0?1.42:.71)
-  f.poly([0,y-2.2,.028],[w,y-2.2,.028],[w,baseHeight(w),.028],[0,baseHeight(0),.028],0x73574d)
-  f.box(w/2,t-.079,w+1.14,.118,.728,.83,0x67443a)
-  if(lod!==2){
-    f.box(w/2,mid-.172,w+.18,.19,.13,.164,0xb5a690)
-    f.box(w/2,mid,w+.35,.099,.21,.276,0x8d7c6c)
-    f.box(w/2,mid+.143,w+.39,.076,.247,.27,0xb5a994)
-    if(lod===0)for(const x of [.3,w-.3]){
-      f.box(x,y-.83,.091,t-y+.89,.291,.138,0xdcd6c6)
-      f.box(x,t-.138,.107,.106,.604,.391,0xdcd6c6)
-    }
-  }
-  if(front){
-    const c:Vertex=[7.55,t+1.84,-7.55],e:Vertex=[w-7.55,t+1.84,-7.55]
-    f.poly([-.69,t,.69],[w+.69,t,.69],e,c,0x954e44)
-    f.poly([w+.69,t,-15.79],[-.69,t,-15.79],c,e,0x854535)
-    f.poly([-.69,t,-15.79],[-.69,t,.69],c,c,0x714238)
-    f.poly([w+.69,t,.69],[w+.69,t,-15.79],e,e,0x714238)
-    for(const door of lyceumSteps(w))schoolPortal(f,y,door,lod)
-  }
-  if(wing){
-    const base=y+4.18
-    f.box(w/2,base,w+.51,.209,.53,.6,0x755545)
-    f.poly([-.25,base+.205,.535],[w+.25,base+.205,.535],[w+.25,base+.832,0],[-.25,base+.832,0],0x904939)
-    f.panel(w/2,t-2.42,1.26,1.12,.03,0xab9c8b)
-    f.panel(w/2,t-2.31,1.061,.892,.058,0xe4d9c5)
-  }
-  const n=front?17:flank?7:Math.max(2,Math.floor(w/2.89))
-  const inset=front?7.905:1.82
-  for(let i=0;i<n;i++){
-    const x=inset+(w-2*inset)*i/(n-1)
-    for(let j=0;j<(wing?1:4);j++){
-      const base=y+1.57+rise*j
-      if(!wing&&j>1&&front&&lod!==2){
-        f.panel(x,base-.16,2.03,2.45,.059,0xaf9f8b)
-        f.panel(x,base-.062,1.92,2.31,.061,0xeae1cd)
-      }
-      const pane=[0,6,3,0,9,6][(i+j*3)%6]
-      f.roomWindow(x,base,1.689,2.181,.091,pane,hash(771*i+52*j)>.79?0xe3e1db:0xfffefa)
-      if(lod===0){
-        f.box(x,base-.06,1.86,.087,.179,.192,0xdedbd1)
-        if(!j&&(front||wing))for(let k=-3;k<=3;k++)f.panel(x+k*.221,base,.025,2.178,.164,0xc0c1bf)
-      }
-    }
-  }
 }
 
 // These two rectangular elevations across Pravdy have pale brick and rectangular

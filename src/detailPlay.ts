@@ -1,3 +1,4 @@
+import {courtPaint} from './courtPaint.ts'
 import {playStructure} from './playStructures.ts'
 import {BoxGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {inArea} from './geography.ts'
@@ -10,7 +11,26 @@ export const dome=new SphereGeometry(.5,8,5)
 export const wornSteel=0x696e69
 const roofSlopes=[-1,1].map(side=>new BoxGeometry(1,.14,1).rotateX(side*.45))
 const paintStrip=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
-const paintMaterial=new MeshBasicMaterial({polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+const paintMaterial=new MeshBasicMaterial({
+  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,depthWrite:false
+})
+// At eye level a transverse stripe can be thinner than one pixel.
+// Expand only the colour pass and blend the fraction of a pixel covered
+// by paint. The original stamp still bounds shadows and the CPU geometry.
+paintMaterial.onBeforeCompile=shader=>{
+  const varying='varying float stripeDistance;\n'
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    transformed.z*=16.0;
+    stripeDistance=transformed.z;
+  `)
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float pixelWidth=max(fwidth(stripeDistance),0.0001);
+    float coverage=clamp(0.5+0.5*pixelWidth-abs(stripeDistance),0.0,min(pixelWidth,1.0));
+    diffuseColor.a*=coverage/pixelWidth;
+  `)
+}
 const up=new Vector3(0,1,0),cross=new Vector3(0,0,1)
 type Local=[x:number,y:number,z:number]
 
@@ -133,7 +153,7 @@ function court(frame:ReturnType<typeof detailFrame>,sport:string,length:number,w
       const x=u+(u2-u)*t,z=v+(v2-v)*t
       return [x,ground(x,z)+.026,z]
     }
-    for(let i=0;i<pieces;i++)stripe(point(i/pieces),point((i+1)/pieces),.065,paint)
+    for(let i=0;i<pieces;i++)stripe(point(i/pieces),point((i+1)/pieces),sport==='soccer'||sport==='football'?.11:.065,paint)
   }
   if(lod<2){
     for(const z of [-side,side])mark(-half,z,half,z)
@@ -143,7 +163,10 @@ function court(frame:ReturnType<typeof detailFrame>,sport:string,length:number,w
       for(const v of [-singles,singles])mark(-half,v,half,v)
       for(const u of [-service,service])mark(u,-singles,u,singles)
       mark(-service,0,service,0)
-    }else mark(0,-side,0,side)
+    }else{
+      mark(0,-side,0,side)
+      courtPaint(sport,half,side,lod,mark)
+    }
   }
   if(sport==='tennis'||sport==='volleyball'){
     const top=sport==='tennis'?1.07:2.32

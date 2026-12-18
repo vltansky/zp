@@ -19,9 +19,10 @@ test('unnumbered classroom wings and school 65 use institutional detailing',asyn
 test('a school number on the map must not stamp a green shop fascia on every long wall',async()=>{
   const source=`
     import {Face} from './src/masonry.ts'
+    import {schools} from './src/schoolSites.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function sample(blocks){
-      const signs=[],gable=[]
+      const violations=[],gable=[]
       const poly=Face.prototype.poly
       const original=Face.prototype.text
       try{
@@ -30,22 +31,28 @@ test('a school number on the map must not stamp a green shop fascia on every lon
             if(block.id===273097791&&color===0x993f33)gable.push(...[a,b,c,d].map(point=>point[1]))
             return poly.call(this,a,b,c,d,color,shade)
           }
+          let count=0
           Face.prototype.text=function(label){
-            if(String(label).startsWith('ШКОЛА №'))signs.push(block.id)
+            if(!String(label).startsWith('ШКОЛА №'))return
+            const number=schools.get(block.id)
+            if(!number||label!=='ШКОЛА №'+number||lod===2||++count>1)violations.push([block.id,lod,label])
           }
           const group=buildBuildings([block],()=>0,lod)
           group.traverse(o=>o.geometry?.dispose())
         }
       }finally{Face.prototype.text=original;Face.prototype.poly=poly}
-      return {signs:[...new Set(signs)],height:Math.max(...gable)-Math.min(...gable)}
+      return {violations,height:Math.max(...gable)-Math.min(...gable)}
     }`
   const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
     format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
   const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const blocks=city.buildings.filter(isSchool)
-  assert.equal(blocks.length,51)
-  const {signs,height}=sample(blocks)
-  assert.deepEqual(signs,[])
+  // School 70 was identified separately from the original 51 wings.
+  assert.equal(blocks.filter(b=>b.id!==378530127).length,51)
+  assert.equal(blocks.filter(b=>b.id===378530127).length,1)
+  assert.equal(schools.get(378530127),70)
+  const {violations,height}=sample(blocks)
+  assert.deepEqual(violations,[])
   assert.ok(height>.3&&height<.8,'school 23 gable below classroom windows, measured '+height)
 })
 

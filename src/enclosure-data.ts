@@ -15,7 +15,16 @@ export const frontages:Frontage[]=[
     [3.26,-17.5],[-36.64,-49.04]
   ]},
   {way:1451573416,paint:0x425964,height:1.46,p:[
-    [117.72,-247.73],[71.61,-190.24],[20.09,-231.53],[23.4,-237.1]
+    [58.16,-283.44],[63.58,-290.94],[117.72,-247.73],[71.61,-190.24],
+    [20.09,-231.53],[23.4,-237.1]
+  ]},
+  // Leave six metres around each mapped gate node. OSM supplies the centre,
+  // not the leaf width, and the service loop must remain passable both ways.
+  {way:1451573417,paint:0x425964,height:1.46,p:[
+    [23.4,-237.1],[24.82,-238.99]
+  ]},
+  {way:1451573417,paint:0x425964,height:1.46,p:[
+    [56.92,-281.78],[58.16,-283.44]
   ]},
   {way:1451573417,paint:0x425964,height:1.46,p:[
     [28.42,-243.79],[53.32,-276.98]

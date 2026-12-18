@@ -1,3 +1,4 @@
+import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,type Ride} from './boarding.ts'
@@ -212,9 +213,15 @@ export class FootTraffic{
         const crossing=w.edge.crossing
         const run=crossing?.run(w.x,w.z)
         const pace=run?run.f.tread*(1.6+w.cruise*.44):w.cruise
-        const speed=Math.min(pace,w.speed+dt*2.1)
-        const step=advance(this.world,w,speed*dt)
-        const [x,z]=step?sample(step):[w.x,w.z]
+        const desired=Math.min(pace,w.speed+dt*2.1)
+        const steer=passing(w,this.people,p,desired,dt)
+        const speed=steer?.speed??desired
+        const step=advance(this.world,w,steer?.forward??speed*dt)
+        let [x,z]=step?sample(step):[w.x,w.z]
+        if(steer&&step?.edge===w.edge){
+          x+=steer.offset*steer.fz
+          z-=steer.offset*steer.fx
+        }
         const level=crossing?.sample(x,z)
         if(step&&!nearPlayer(p,x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
           const y=level?.y??this.world.ground(x,z)
@@ -226,6 +233,7 @@ export class FootTraffic{
               w.phase=firstStepPhase(w.stride.length)*w.stride.length
               w.starting=true
             }
+            if(steer)w.heading+=steer.turn*(1-Math.exp(-dt*8))
             Object.assign(w,step,{x,y,z,speed})
             w.metres+=speed*dt
             w.phase+=speed*dt/w.scale

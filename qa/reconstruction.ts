@@ -44,9 +44,13 @@ function familyOf(b:Building,s:ReturnType<typeof buildingStyle>){
   if(towers.has(b.id))return 'towers'
   if(yardIds.has(b.id))return b.id===118587608||b.id===118587617?'yard-low':'yard-wing'
   if(quarterColors.has(b.id))return 'courtyard-loggia'
+  // A ground-floor shop does not turn the upper flats into a retail
+  // building. The renderer shares public-hall trim across several uses.
+  if(s.market||b.type==='retail'||b.type==='market'||b.type==='yes'&&b.shop&&!s.estimated&&!s.profile)return 'retail'
+  if(b.type==='commercial')return 'commercial'
+  if(b.type==='industrial'||b.type==='warehouse')return 'industrial'
   if(s.publicHall)return 'civic'
   if(s.small)return 'outbuilding'
-  if(s.market||b.shop)return 'retail'
   if(s.profile||delegated.has(b.id))return 'individual'
   if(b.type==='apartments'||b.type==='residential'||s.estimated){
     const height=s.levels<=3?'low':s.levels<=5?'mid':'high'

@@ -1,3 +1,4 @@
+import {saloonWheels} from './saloonWheels.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {coat,plate} from './carFinish.ts'
@@ -17,7 +18,9 @@ async function load(url:string,length:number,name:string){
   car.name=name
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
-    const g=o.geometry.clone() as T.BufferGeometry,m=o.material as T.MeshStandardMaterial
+    // Lamps and windows can share a source material. Tinting the glass
+    // must leave the headlight texture and reflectors intact.
+    const g=o.geometry.clone() as T.BufferGeometry,m=o.material.clone() as T.MeshStandardMaterial
     g.applyMatrix4(o.matrixWorld).translate(-center.x,-center.y,-center.z).scale(scale,scale,scale)
     g.computeBoundingBox()
     const c=g.boundingBox!.getCenter(new T.Vector3())
@@ -30,6 +33,10 @@ async function load(url:string,length:number,name:string){
       if(m.name==='.019')coat(m,'paint')
       if(m.name==='.018')coat(m,'glass')
       if(m.name==='.021')m.color.setHex(0x232324)
+      if(m.name==='.020'||m.name==='.021'){
+        saloonWheels(car,g,m)
+        return
+      }
     }
     if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
     if(url===estate&&m.name==='Glass'&&c.y<.8){
@@ -37,6 +44,7 @@ async function load(url:string,length:number,name:string){
     }
     if(url===estate&&m.name==='Wheel')g.scale(1.17,1,1).translate(-.17*c.x,0,0)
     if(url===estate&&m.name==='Body')coat(m,'aged')
+    if(url===octavia&&m.name==='glass.002')coat(m,'glazing')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
     if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'){
       part.name='Wheel'
@@ -83,7 +91,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
-    const paint=['CarBody','material_12','.019','primary'].includes(m.name)
+    const paint=['CarBody','ZAZ enamel','material_12','.019','primary'].includes(m.name)
     const material=paint||m.name==='Windows'?m.clone():m
     if(m.name==='Windows'){
       coat(material,'glass')
@@ -99,8 +107,12 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     o.geometry.computeBoundingSphere()
     const batch=pool(o.geometry,material,4,o.castShadow&&o.geometry.boundingSphere!.radius>.25)
     batch.name=car.name
-    let pivot:T.Object3D|null=o
-    while(pivot&&!pivot.name.startsWith('Wheel'))pivot=pivot.parent
+    // The 2107 nests Wheel*Mesh under a Wheel* hub. Only the outer
+    // transform is the axle centre. Standalone wheels use their own origin.
+    let pivot:T.Object3D|undefined
+    for(let node:T.Object3D|null=o;node;node=node.parent){
+      if(node.name.startsWith('Wheel'))pivot=node
+    }
     const hub=pivot?.getWorldPosition(new T.Vector3())
     parts.push({batch,matrix:o.matrixWorld.clone(),hub,paint})
   })

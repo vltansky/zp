@@ -1,3 +1,4 @@
+import {surveyRun} from './surveyEdge.ts'
 import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
@@ -21,37 +22,39 @@ try{
   for(const pose of stops){
     const {id,x,z}=pose
     assert.ok(/^[a-z0-9-]+$/i.test(id)&&Number.isFinite(x)&&Number.isFinite(z))
-    const run=await page.evaluate(({x,z,follow})=>{
+    const run=await page.evaluate(({x,z,follow,run:{distance,margin,minimum}})=>{
       const {world,player:p,jump,city,stats}=sim
       // Find a straight run beside the camera. Drive through player physics
       // in fixed steps to keep distance independent of the GPU frame rate.
-      const edges=world.near(x,z).edges.filter(e=>e.len>47&&e.r.w>=5&&['primary','secondary','tertiary','residential','unclassified'].includes(e.r.type))
+      const edges=world.near(x,z).edges.filter(e=>(e.len>47||follow&&e.len>=minimum)&&e.r.w>=5&&['primary','secondary','tertiary','residential','unclassified'].includes(e.r.type))
       // Keep the original nine camera runs fixed for image comparisons.
       // On a survey, finish the 27 m drive as close as possible to the anchor.
       const along=e=>{
         const projection=((x-e.a[0])*(e.b[0]-e.a[0])+(z-e.a[1])*(e.b[1]-e.a[1]))/e.len
-        return Math.min(e.len-9,Math.max(36,projection))
+        return Math.min(e.len-margin,Math.max(distance+margin,projection))
       }
       const score=e=>{
         const t=follow?along(e)/e.len:.5
         return Math.hypot(x-e.a[0]-t*(e.b[0]-e.a[0]),z-e.a[1]-t*(e.b[1]-e.a[1]))
       }
-      for(const e of edges.sort((a,b)=>score(a)-score(b))){
+      // Preserve existing comparisons. Only use shorter approaches if a
+      // conventional long segment cannot be driven in this cell.
+      for(const e of edges.sort((a,b)=>Number(a.len<=47)-Number(b.len<=47)||score(a)-score(b))){
         const dx=(e.b[0]-e.a[0])/e.len,dz=(e.b[1]-e.a[1])/e.len
-        const offset=follow?along(e)-27:9
+        const offset=follow?along(e)-distance:margin
         const start=[e.a[0]+dx*offset,e.a[1]+dz*offset]
         jump({...city.places[0],p:start,target:e.b})
         if(!p.toggle()||!p.drive)continue
         const from=[p.x,p.z]
         let metres=0
-        for(let i=0;i<420&&metres<27;i++){
+        for(let i=0;i<420&&metres<distance;i++){
           p.tick(1/60,1,0,false,false,false)
           metres=Math.hypot(p.x-from[0],p.z-from[1])
         }
         p.speed=p.side=0
         return {start,anchorDistance:Math.hypot(x-p.x,z-p.z),road:e.r.name,way:e.r.id,metres,free:p.free(p.x,p.z),frame:stats.frames}
       }
-    },{x,z,follow:Boolean(queue)})
+    },{x,z,follow:Boolean(queue),run:surveyRun})
     // A garden may have no drivable road in this tile. Keep it in the
     // findings for a walking inspection and finish the remaining routes.
     if(queue&&!run){

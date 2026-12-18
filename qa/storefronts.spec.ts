@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inside} from '../src/geography.ts'
-import {indexShops,shopfronts,snapReach} from '../src/storefronts.ts'
+import {indexShops,pavedFronts,shopfronts,snapReach} from '../src/storefronts.ts'
 import {buildingTenant,eraItems} from '../src/eraShops.ts'
 // @ts-expect-error -- plain ESM data script without declarations
 import {atCutoff} from '../data/eraTenants.mjs'
@@ -111,4 +111,46 @@ test('OSM history decides the tenant as of the last day of 2016',()=>{
   assert.deepEqual(atCutoff([v('2017-02-01T00:00:00Z',{amenity:'pub'})]),{later:true})
   assert.deepEqual(atCutoff([v('2014-01-01T00:00:00Z',{building:'yes'}),v('2022-01-01T00:00:00Z',{building:'yes',amenity:'cafe'})]),{later:true})
   assert.deepEqual(atCutoff([v('2014-01-01T00:00:00Z',{amenity:'cafe'}),v('2016-05-01T00:00:00Z',{},false)]),{later:true})
+})
+
+test('the exhibition entrance faces the forecourt and the hall clears its twelve metre ceiling',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const hall=city.buildings.find(b=>b.id===235295090)!
+  const faces=shopfronts.get(hall)
+  assert.equal(faces?.get(hall.p[2])?.[0].source,hall)
+  assert.equal(faces?.size,1)
+  const {rise,levels}=buildingStyle(hall)
+  assert.ok(rise*levels>=12)
+})
+
+test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
+  const {commercialWall}=await import('../src/centrePlan.ts')
+  const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
+  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059])
+})
+
+test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const hall=city.buildings.find(b=>b.id===768655275)!
+  assert.equal(buildingStyle(hall).levels,3)
+  const faces=shopfronts.get(hall)
+  // The photographed mall opened after the game period. Its approach
+  // remains paved, but the modern name must not appear above this door.
+  assert.equal(faces?.has(hall.p[13]),false)
+  const entrance=pavedFronts(hall)?.get(hall.p[13])?.[0]
+  assert.equal(entrance?.source,hall)
+  assert.equal(entrance?.name,'')
+  assert.equal(faces?.get(hall.p[21])?.[0].name,'Anabel Arto')
+})
+
+test('Panorama connects the rounded entrance to the paved square over a walkable landing',async()=>{
+  const a=world.approaches.find(a=>a.buildingId===768655275)
+  assert.ok(a?.steps)
+  const {onFrontage}=await import('../src/frontageSurvey.ts')
+  for(let d=.5;d<=8;d+=.25){
+    const x=a.x-a.v*d,z=a.z+a.u*d
+    assert.ok(onFrontage(x,z))
+    assert.ok(!a.blocked(x,z,.32))
+    if(d<=1)assert.equal(a.ground(x,z,0),a.floor)
+  }
 })

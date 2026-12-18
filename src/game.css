@@ -147,7 +147,7 @@ a{color:var(--accent)}
 #timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 #ride,#horn{border-right:1px solid var(--line)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
-.photograph :is(#tools,#place,#hint,#action,#radar,#goal){display:none}
+.photograph :is(#cityChat,.cityTag,#tools,#place,#hint,#action,#radar,#goal){display:none}
 #photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
 #photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
 #photoPanel select,#lightTime{border:1px solid var(--line);background:var(--bg);border-radius:6px}
@@ -157,3 +157,23 @@ a{color:var(--accent)}
 .photograph #KeyQ svg{color:var(--ink)}
 @media(max-width:960px){#hint{display:none}}
 @media(max-width:790px){#tools button{padding:0 7px}#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button,#speed{font-size:.82rem;padding:0 7px}#speed{max-width:110px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
+
+#cityChat{position:absolute;top:calc(var(--pad) + 64px);left:var(--pad);width:min(380px,100vw - 2 * var(--pad));font-size:14px}
+.cityBar,#cityChat form{display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:9px;background:var(--panel);overflow:hidden}
+#cityChat button{padding:0 10px;min-height:34px;font-size:13px}
+#cityChat form{width:100%;padding:4px;margin-top:6px}
+#message{width:0;flex:1;min-width:0;outline:none;background:none;border:0;padding:6px;font-size:16px;user-select:text}
+#cityLog{margin-top:5px;text-shadow:0 1px 3px black;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
+#cityLog>div{background:#09191caa;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content}
+#cityLog button{display:inline;min-height:0;padding:2px;color:var(--accent);font-weight:700}
+#cityChat:not(.writing) #cityLog>:is(.old,:nth-last-child(n+6)){display:none}
+#cityChat.writing #cityLog{pointer-events:auto;overflow:auto;touch-action:pan-y}
+#cityChat output:not(:empty){display:block;background:var(--panel);padding:6px;border-radius:6px;margin-top:4px}
+.cityTag{position:absolute;transform:translate(-50%,-100%);font-weight:650;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;color:#fff}
+.cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
+@media(max-width:650px),(max-height:520px){
+  #cityChat{top:calc(var(--pad) + 54px)}
+  #cityChat.writing{z-index:2}
+  #cityChat button{padding:0 6px}
+  #cityChat:not(.writing) #cityLog>:nth-last-child(n+3){display:none}
+}

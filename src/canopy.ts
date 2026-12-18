@@ -1,3 +1,5 @@
+import {lyceumPoint,lyceumTrees,lyceumVerge} from './lyceumCourt.ts'
+import {lyceumGate} from './lyceumGate.ts'
 import type {LowCover} from './treeSurvey.ts'
 import {leafSpray} from './leafSpray.ts'
 import {flaredTrunk} from './rootFlare.ts'
@@ -246,6 +248,12 @@ export function* canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leave
   // Preserve the seeded scatter sequence while letting the page builder
   // yield between clusters and dense patches on the home street.
   for(const args of clusters){plant(...args);yield}
+  // This strip lies wholly in the tile behind the gate. Keep every rail
+  // segment and its associated collision in one stream owner.
+  if(own(...lyceumPoint(21,3.4))){
+    for(const [u,d,h,dx,dz] of lyceumTrees){plant(...lyceumPoint(u,d),h,dx,dz);yield}
+    lyceumVerge(w,b,blocks)
+  }
   for(const [u,d,height] of [[28.9,1.22,4.4],[29,2.17,4.38],[28.3,2.28,3.41],[30.4,2.87,2.88],[31.75,2.12,4.52]]){
   const [shrubX,shrubZ]=lane(u,d)
   if(own(shrubX,shrubZ)){
@@ -381,27 +389,5 @@ export function* canopy(w:World,c:Cell,lod:number,b:Batch,blocks:Blocker[],leave
       for(let n=0;n<9;n++)b.rod(...at(n/9),...at((n+1)/9),.018,0x363735)
     }
   }
-  if(own(10.35,-108.17)){
-    const gate=(u:number,h:number,wid:number,ht:number,d:number,t:number,col:number)=>{
-      const x=10.35+.624*u+.781*d,z=-108.17-.781*u+.624*d
-      b.block(x,w.height(x,z)+h,z,wid,ht,t,col,.897)
-    }
-    for(const sign of [-1,1]){
-      gate(sign*2.35,1,.375,2.08,0,.375,0xd3c4a7)
-      gate(sign*2.35,2.04,.455,.1,0,.455,0x863837)
-      gate(sign*2.35,.15,.408,.36,0,.41,0x853533)
-      gate(sign*1.08,.96,2.139,1.24,0,.064,0xcfc3a7)
-      if(near)for(let j=0;j<21;j++)gate(sign*(.06+j*.103),.96,.018,1.236,-.035,.016,0xb6a88d)
-      for(const h of [.105,.34,1.58,1.815])gate(sign*1.08,h,2.16,.055,-.056,.045,0x893837)
-      for(const h of [.105,1.58])for(let j=0;j<8;j++)for(const k of [0,1]){
-        const node=(l:number,t:number):[number,number,number]=>{
-          const u=sign*.27*l,x=10.35+.624*u-.044,z=-108.17-.781*u-.035
-          return [x,w.height(x,z)+h+t*.235,z]
-        }
-        b.rod(...node(j,k),...node(j+1,1-k),.027,0x833431)
-      }
-      gate(sign*.028,.96,.053,1.75,-.056,.045,0x893837)
-    }
-    for(let k=-5;k<=5;k++)blocks.push([10.35+.28*k,-108.17-.35*k,.11])
-  }
+  if(own(10.35,-108.17))lyceumGate(w,b,blocks,near)
 }

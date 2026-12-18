@@ -1,0 +1,135 @@
+import type {Controls} from './control.ts'
+
+export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
+  const panel=document.createElement('section')
+  panel.id='cityChat'
+  panel.innerHTML=`
+    <div class="cityBar"><button id="speak">Чат <kbd>T</kbd></button><button id="connection"></button>
+    <button id="silence" aria-label="Сховати чат">Сховати</button></div>
+    <div id="cityLog" role="log"></div>
+    <form hidden><input id="message" aria-label="Усім" placeholder="Усім" autocomplete="off" dir="auto">
+    <button>Надіслати</button><button type="button" id="cancelChat">Esc</button></form>
+    <output></output>`
+  document.getElementById('ui')!.append(panel)
+  const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
+  const button=(id:string)=>panel.querySelector<HTMLButtonElement>('#'+id)!
+  const log=panel.querySelector<HTMLElement>('#cityLog')!
+  const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
+  let pending='',available=false,silent=false,relock=false
+  function clearLine(name:string){
+    clearTimeout(expires.get(name))
+    expires.delete(name)
+    lines.delete(name)
+  }
+  function close(discard=true){
+    if(form.hidden)return
+    form.hidden=true
+    panel.classList.remove('writing')
+    if(discard){input.value='';notice.value=''}
+    input.blur()
+    if(relock&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
+    relock=false
+  }
+  function open(){
+    if(ui.paused||document.querySelector('dialog[open],#loading'))return
+    document.body.classList.remove('clean')
+    if(!available){ui.toast('Чат недоступний');return}
+    if(pending){ui.toast('Очікуємо підтвердження');return}
+    if(silent)button('silence').click()
+    ui.keys.clear()
+    ui.dragging=false
+    relock=!!document.pointerLockElement
+    if(relock)document.exitPointerLock()
+    panel.classList.add('writing')
+    form.hidden=false
+    log.scrollTop=log.scrollHeight
+    input.focus()
+  }
+  button('connection').onclick=toggle
+  button('speak').onclick=open
+  button('cancelChat').onclick=()=>close()
+  button('silence').onclick=()=>{
+    silent=!silent
+    close()
+    log.hidden=silent
+    button('silence').textContent=silent?'Показати':'Сховати'
+    for(const key of lines.keys())clearLine(key)
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const text=input.value.trim()
+    if(!text)return close()
+    if([...text].length>140||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text)){
+      notice.value='До 140 символів без керівних знаків'
+      return
+    }
+    if(!available){notice.value='Немає зв’язку';return}
+    pending=text
+    close()
+    notice.value='Надсилання…'
+    send(text)
+  }
+  // Capture precedes the game's global shortcuts, including Escape and map jumps.
+  window.addEventListener('keydown',e=>{
+    if(form.hidden){
+      if(e.code!=='KeyT'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||ui.paused||e.isComposing||
+        (e.target as HTMLElement)?.matches?.('input,textarea,select,[contenteditable]'))return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      open()
+    }else{
+      e.stopImmediatePropagation()
+      if(e.isComposing)return
+      if(e.key==='Escape'){e.preventDefault();close()}
+      if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
+    }
+  },true)
+  for(const type of ['pointerdown','mousemove','pointermove','wheel','click']){
+    window.addEventListener(type,e=>{
+      if(!form.hidden&&!panel.contains(e.target as Node)){e.stopImmediatePropagation();e.preventDefault()}
+    },{capture:true,passive:false})
+  }
+  window.addEventListener('blur',()=>{relock=false;close(false)})
+  function finish(failure=''){
+    if(!pending)return
+    if(failure)input.value=pending
+    pending=''
+    notice.value=failure
+  }
+  function append(name:string,text:string,self:boolean){
+    if(silent||muted.has(name))return
+    const row=document.createElement('div'),sender=document.createElement('button')
+    sender.textContent=name
+    sender.disabled=self
+    sender.title=self?'Ви':'Вимкнути повідомлення'
+    sender.onclick=()=>{
+      muted.add(name)
+      clearLine(name)
+      for(const item of log.querySelectorAll('div'))if(item.firstChild?.textContent===name)item.remove()
+      ui.toast(name+' · повідомлення вимкнено')
+    }
+    const message=document.createElement('bdi')
+    message.textContent=text
+    row.append(sender,' ',message)
+    log.append(row)
+    if(log.childElementCount>40)log.firstChild!.remove()
+    log.scrollTop=log.scrollHeight
+    setTimeout(()=>row.classList.add('old'),12000)
+    clearLine(name)
+    lines.set(name,text)
+    expires.set(name,window.setTimeout(()=>clearLine(name),5000))
+  }
+  return {lines,append,finish,clearLine,get writing(){return !form.hidden},
+    status(title:string,online=false){
+      available=online
+      button('connection').textContent=title
+      button('speak').hidden=button('silence').hidden=!online
+      if(!online){
+        close(false)
+        finish('Доставку не підтверджено')
+        for(const name of lines.keys())clearLine(name)
+        log.replaceChildren()
+        muted.clear()
+      }
+    }}
+}

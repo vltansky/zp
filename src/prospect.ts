@@ -2,6 +2,7 @@ import {steps,storefront} from './facades.ts'
 import {stairs} from './entrances.ts'
 import {shopfronts} from './storefronts.ts'
 import {Face,type Batches} from './masonry.ts'
+import {ring as medallion} from './poliakStone.ts'
 import {arch,curve} from './april.ts'
 import {opening} from './fittings.ts'
 import type {Building,Elevation,Point} from './types.ts'
@@ -26,7 +27,8 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
         if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.19,sill-.07,.04,.82,.82,.045,iron)
       }
     }
-    for(const h of [19.52,23.24])arch(f,x,y+h,1.81,1.96,i+4,lod)
+    opening(f,x,y+19.63,1.72,2.13,i+4,!lod)
+    arch(f,x,y+23.04,2.29,1.91,i+4,lod)
   }
   for(const sign of [-1,1]){
     const x=m+sign*(m-.58)
@@ -35,14 +37,39 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
     f.box(x,top+1.13,.45,.72,.07,.46,bronze,true)
     if(lod<2)for(let j=0;j<31;j++)f.box(x,y+j*.59,.96,.038,.26,.04,0xac8966)
   }
-  // The small upper lantern is centred over the square footprint. Each
-  // outside wall owns one side, including its sloping roof at distant LOD.
-  const d=2.87-m
-  f.box(m,top-.11,6.18,.5,d+.22,3.42,cream,true)
-  f.box(m,top+.39,5.74,2.91,d,3.06,0xd1a875,true)
-  for(let i=-1;i<=1;i++)f.box(m+i*1.57,top+.63,.91,2.37,d+.05,.07,0x564436)
-  f.box(m,top+3.28,6.27,.36,d+.27,3.41,cream,true)
-  f.poly([m-3.14,top+3.64,d+.27],[m+3.14,top+3.64,d+.27],[m+.08,top+6.64,-m],[m-.08,top+6.64,-m],0x60554c)
+  f.box(m,y+23.89,2*m-1,.091,.23,.09,iron)
+  if(lod!==2)for(let x=.76;x<2*m-.72;x+=.2)f.box(x,y+23.04,.038,.87,.21,.054,iron)
+  f.box(m,top+.95,2*m-1,.09,.12,.12,iron)
+  const posts=lod===2?8:32
+  for(let i=1;i<posts;i++)f.box(.6+(2*m-1.2)*i/posts,top-.12,.05,1.1,.1,.06,iron)
+}
+
+// One shared centre keeps all eight hips of the lantern joined on the skewed footprint.
+function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
+  const cx=ring.reduce((s,p)=>s+p[0],0)/ring.length,cz=ring.reduce((s,p)=>s+p[1],0)/ring.length
+  const start=Math.atan2(ring[0][1]-cz,ring[0][0]-cx)+Math.PI/8
+  const points:Point[]=Array.from({length:8},(_,i)=>[
+    cx+3.35*Math.cos(start-i*Math.PI/4),cz+3.35*Math.sin(start-i*Math.PI/4)])
+  const radius=3.35*Math.cos(Math.PI/8)
+  for(const [i,a] of points.entries()){
+    const f=new Face(a,points[(i+1)%8],b),m=f.length/2
+    f.panel(m,top-.14,2*m,5.28,0,0xdbb180)
+    f.box(m,top,2*m+.18,.58,.21,.26,cream,true)
+    f.box(m,top+.86,1.32,2.86,.045,.06,0x483d37)
+    medallion(f,m,top+4.25,.32,.103,.092,cream)
+    for(const sign of [-1,1])f.box(m+sign*1.1,top+.56,.31,4.21,.15,.19,cream,true)
+    if(lod<2){
+      for(const dx of [-.33,0,.33])f.box(m+dx,top+.86,.05,2.86,.09,.06,bronze)
+      f.box(m,top+3.21,1.34,.07,.1,.07,bronze)
+    }
+    f.box(m,top+4.76,2*m+.32,.39,.36,.44,cream,true)
+    const peak:[number,number,number]=[m,top+6.24,-radius]
+    f.poly([-.16,top+5.15,.38],[2*m+.16,top+5.15,.38],peak,peak,0x944d39)
+    if(!i){
+      f.box(m,top+6,.29,.56,.15-radius,.29,bronze,true)
+      f.box(m,top+6.45,.087,1.51,.044-radius,.087,iron,true)
+    }
+  }
 }
 
 function palace(f:Face,y:number,top:number,lod:Lod){
@@ -177,13 +204,14 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
   elevation:Elevation,lod:Lod){
   if(!civic.has(building.id))return false
   const id=building.id
+  if(id===163553722)lookout(b,ring,top,lod)
   for(const [i,a] of ring.entries()){
     const end=ring[(i+1)%ring.length],f=new Face(a,end,b),m=f.length/2
     const y=elevation(f.x+m*f.u,f.z+m*f.v)
     f.panel(m,bottom,2*m,top-bottom,0,id===163553722?0xe6bf8f:0xb9ad97,b.stucco,3,.93)
     if(id===163553722){
       const row=shopfronts.get(building)?.get(a)??[]
-      tower(f,y,top,lod,row.length>0)
+      tower(f,top-.66-7*3.74,top,lod,row.length>0)
       for(const shop of row)storefront(f,shop,y,id,4,lod===0)
     }else if(id===52501586){
       if(a===building.p[1]){

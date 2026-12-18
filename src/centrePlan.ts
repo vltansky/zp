@@ -1,9 +1,18 @@
+import type {Building} from './types.ts'
+
 // Start vertex on the outward-facing ring, approximate frontage fraction
 // and parapet height in metres. See docs/retail-footprints.md for evidence.
 export const centres=new Map<number,readonly [start:number,fraction:number,height:number]>([
+  [768655275,[13,.5,14.7]],
+  [235295090,[2,.54,13.1]],
   [162939766,[3,.59,11.8]],
   [199519495,[1,.30,10.7]],
   [300598215,[2,.253,23]],
   [112577418,[2,.58,8.6]],
   [785827982,[1,.66,8.4]]
 ])
+
+// Ukraina and Athena own their curtain walls and their tenant signs.
+export function commercialWall(b:Building){
+  return b.shop==='mall'&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813
+}

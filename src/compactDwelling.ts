@@ -1,0 +1,74 @@
+import {Face,hash,type Batches} from './masonry.ts'
+import type {Point} from './types.ts'
+
+type Lod=0|1|2
+type Occupied=(x:number,z:number,r:number)=>boolean
+
+// Pick a single existing window bay on a long wall. Never invent a second
+// entrance on the opposite side or place a step against a neighbouring house.
+export function compactDoor(ring:Point[],occupied?:Occupied){
+  let best=0,point:Point|undefined
+  for(const [i,[x,z]] of ring.entries()){
+    const [a,c]=ring[(i+1)%ring.length],w=Math.hypot(a-x,c-z)
+    if(w<3.44||w<=best)continue
+    const n=Math.floor(w/3.44)
+    for(const j of [Math.floor(n/2),0,n-1]){
+      const t=(j+.5)/n,p:Point=[x+t*(a-x),z+t*(c-z)]
+      if(occupied?.(p[0]-(c-z)/w,p[1]+(a-x)/w,.63))continue
+      best=w
+      point=p
+      break
+    }
+  }
+  return point
+}
+
+// Include shallow returns under the eaves. A deep notch is a real courtyard,
+// so never span it with the oriented bounding rectangle.
+export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod){
+  const sides=ring.map((a,i)=>new Face(a,ring[(i+1)%ring.length],b))
+  const axis=sides.reduce((a,f)=>f.length>a.length?f:a)
+  const {x,z,u,v}=axis
+  const along=ring.map(([a,c])=>(a-x)*u+(c-z)*v)
+  const inset=ring.map(([a,c])=>(a-x)*v-(c-z)*u)
+  const lo=Math.min(...along),hi=Math.max(...along),near=Math.min(...inset),far=Math.max(...inset)
+  const w=hi-lo,d=far-near
+  const area=Math.abs(ring.reduce((sum,[a,c],i)=>{
+    const p=ring[(i+1)%ring.length]
+    return sum+a*p[1]-c*p[0]
+  },0))*.5
+  if(w<3.2||d<3.1||area<w*d*.868)return false
+  const at=(s:number):Point=>[x+u*s+v*near,z+v*s-u*near]
+  const f=new Face(at(lo),at(hi),b)
+  const y=top+.021,h=Math.min(d*.252,2.34),mid=-d/2
+  const color=hash(id+5)>.78?0x7c4133:hash(id+42)>.58?0x68645e:0x626d70
+  const hip=Math.min(w*.417,d*(hash(id+97)>.6?.23:.43))
+  const back=-d-.22,front=.22,left=-.22,right=w+.22
+  f.poly([left,y,front],[right,y,front],[w-hip,y+h,mid],[hip,y+h,mid],color)
+  f.poly([right,y,back],[left,y,back],[hip,y+h,mid],[w-hip,y+h,mid],color,.79)
+  f.poly([left,y,back],[left,y,front],[hip,y+h,mid],[hip,y+h,mid],color,.72)
+  f.poly([right,y,front],[right,y,back],[w-hip,y+h,mid],[w-hip,y+h,mid],color,.9)
+  const chimney=w*(hash(id+9)>.5?.36:.64)
+  f.box(chimney,y,.55,h+.485,mid+.06,.599,0xa37253,true)
+  if(lod<2){
+    f.box(chimney,y+h+.48,.675,.103,mid+.125,.723,0x524e47,true)
+    f.box(w/2,y+h-.036,w-2*hip+.11,.074,mid+.068,.136,0x665b4a,true)
+    for(const side of sides)side.box(side.length/2,top-.12,side.length+.395,.126,.205,.243,0x685c50)
+  }
+  return true
+}
+
+export function domesticEntry(f:Face,x:number,ground:number,lod:Lod,seed:number){
+  const painted=hash(seed)>.36?0x4e655d:0x714c35
+  const y=ground+.145
+  f.panel(x,y-.063,1.265,2.304,.139,0x383432)
+  f.pane(x,y,1.046,2.11,.16,12,0xa39d8b)
+  if(lod===2)return
+  f.box(x,ground-.187,1.44,.307,.598,.621,0x91887c)
+  f.box(x,y+2.263,1.74,.083,.737,.77,painted)
+  for(const k of [-1,1])f.box(x+k*.568,y-.02,.098,2.188,.202,.212,painted)
+  if(lod)return
+  for(const k of [-1,1])f.box(x+k*.494,y+2.15,.059,.134,.657,.689,0x4e483e)
+  f.box(x-.341,y+.977,.055,.145,.244,.091,0xa49e8e)
+  f.patina(x,y+.116,.912,.624,.167,2)
+}

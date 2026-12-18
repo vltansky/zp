@@ -1,3 +1,4 @@
+import {indexPoliakPassage} from './poliakPassagePlan.ts'
 import {indexRows} from './passageRows.ts'
 import type {Building,City,Point,Elevation} from './types.ts'
 
@@ -35,6 +36,7 @@ export interface CourtArch {
 export const courtArches=new WeakMap<Building,CourtArch>()
 
 export function indexCourtArches(city:City){
+  indexPoliakPassage(city)
   const roads=new Set([...surveys.values()].map(([road])=>road))
   const axes=new Map(city.roads.filter(r=>roads.has(r.id)).map(r=>[r.id,r.p]))
   // The surveyed path at 192 follows a shared wall. Both footprints

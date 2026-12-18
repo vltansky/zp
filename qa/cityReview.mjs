@@ -13,6 +13,25 @@ const read=(path)=>JSON.parse(readFileSync(path,'utf8'))
 const hash=(path)=>createHash('sha256').update(readFileSync(path)).digest('hex')
 const cityViews=new Set(read('qa/prospectViews.json').map(v=>v.id))
 const names=new Map(Object.entries({
+  uniSouth:'Университетская, южный подход',uniSouthBack:'Университетская, южный подход, обратный вид',
+  uniPark:'Университетская, у сквера',uniParkBack:'Университетская, у сквера, обратный вид',
+  borderNorth:'У сквера Пограничников',borderNorthBack:'У сквера Пограничников, обратный вид',
+  tarasovEast:'У сквера Тарасова',tarasovEastBack:'У сквера Тарасова, обратный вид',
+  v1p795986810:'Соборный севернее сквера Пионеров',v1p795986810side:'Соборный севернее сквера Пионеров, боковой вид',
+  v1p163212239:'Независимой Украины у Профсоюзов',v1p163212239side:'Независимой Украины у Профсоюзов, боковой вид',
+  v1p57035327:'От мостика к Тбилисской',v1p57035327side:'От мостика к Тбилисской, боковой вид',
+  v1p1527801904:'Благовещенская',v1p1527801904side:'Благовещенская, боковой вид',
+  v1p912165364:'Улица Валерия Лобановского',v1p912165364side:'Улица Валерия Лобановского, боковой вид',
+  v1p162818972:'Улица Леонида Жаботинского',v1p162818972side:'Улица Леонида Жаботинского, боковой вид',
+  v2p214626878:'Площадь Профсоюзов, дорожка',v2p214626878side:'Площадь Профсоюзов, дорожка, боковой вид',
+  v2p795986808:'Соборный у Почтовой',v2p795986808side:'Соборный у Почтовой, боковой вид',
+  v2p795986810:'Соборный у сквера Пионеров',v2p795986810side:'Соборный у сквера Пионеров, боковой вид',
+  v1p797316762:'Соборный, от Паркового к МИДА',v1p797316762side:'Соборный, от Паркового к МИДА, боковой вид',
+  v2p797316762:'Соборный у Портовой',v2p797316762side:'Соборный у Портовой, боковой вид',
+  v1p1436222592:'Победы у БШ',v1p1436222592side:'Победы у БШ, боковой вид',
+  v1p162941904:'Двор у Центрального',v1p162941904side:'Двор у Центрального, боковой вид',
+  v2p162941904:'Дорожка у школы №71',v2p162941904side:'Дорожка у школы №71, боковой вид',
+  v1p162946561:'Победы у бульвара Марии Примаченко',v1p162946561side:'Победы у бульвара Марии Примаченко, боковой вид',
   maharWide:'Театр с противоположной стороны проспекта',libWide:'Библиотека с проспекта',
   hmFace:'Знак казакам Хмельницкого',hmLeft:'Рельеф от входа',hmRight:'Рельеф с тропы',hmN:'Северная сторона знака',
   hmHill:'Памятный знак со склона',hmCross:'Крест у площадки',hmClose:'Бронзовое знамя',
@@ -116,6 +135,9 @@ const names=new Map(Object.entries({
   bucket:'Ковш',bust:'Бюст',plane:'Памятник авиаторам',industry:'Стела напротив Макдональдса',
   'industry-side':'Стела. Сбоку'
 }))
+for(const file of ['collegeViews','parkPavingViews','yardViews','parkPlayViews','stationApronViews','frontageSurveyViews','universViews','shopEdgeViews','surveyReturnViews','emptyWalkViews','vergePairViews','rimViews','rimTurnViews','longWalkViews','terminalViews','sprayViews','basinViews','narrowViews','parallelViews','lampViews','shelterViews','schoolBlockViews','schoolApproachViews','courtViews']){
+  for(const {id,label} of read('qa/'+file+'.json'))names.set(id,label)
+}
 const seen=new Set(),pairs=[]
 function poses(root){
   if(existsSync(join(root,'angles.json'))){

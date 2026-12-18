@@ -85,3 +85,38 @@ test('both basketball hoops face inward of their backboards',()=>{
     assert.equal(hoop.filter(([edge])=>Math.sign(edge)===Math.sign(x)&&Math.abs(edge)<Math.abs(x)).length,12)
   }
 })
+
+test('court interiors carry sport-specific paint on the slope at both visible levels',()=>{
+  const ground=(x:number,z:number)=>x*.021-z*.034
+  for(const sport of ['basketball','soccer','volleyball']){
+    const pitch:MapDetail={id:sport,kind:'pitch',sport,p:[[-16,-10],[16,-10],[16,10],[-16,10]]}
+    for(const lod of [0,1]){
+      const paint=stamps(pitch,lod,ground).surfaces.filter(s=>s[9]===0xafada0)
+      const half=Math.max(...paint.map(s=>s[2])),side=Math.max(...paint.map(s=>s[4]))
+      const interior=paint.filter(([,,x,,z])=>Math.abs(x)>.01&&Math.abs(x)<half-.01&&Math.abs(z)<side-.01)
+      for(const [,,x,y,z] of interior)assert.ok(Math.abs(y-ground(x,z)-.026)<1e-6)
+      for(const sign of [-1,1]){
+        const end=interior.filter(([,,x])=>sign*x>0)
+        if(sport==='volleyball'){
+          assert.ok(end.length>2&&end.every(([,,x])=>Math.abs(sign*x-half/3)<.001))
+        }else{
+          assert.ok(end.some(([,,x,,z])=>Math.abs(x)<half*.25&&Math.abs(z)>.2),sport+' centre circle')
+          assert.ok(end.some(([,,x,,z])=>Math.abs(x)>half*.6&&Math.abs(z)>.6),sport+' end markings')
+        }
+      }
+    }
+    assert.equal(stamps(pitch,2,ground).surfaces.filter(s=>s[9]===0xafada0).length,0)
+  }
+})
+
+test('pitch stripes use partially covered pixels at a distance without writing a wide depth mask',()=>{
+  const pitch:MapDetail={id:'long',kind:'pitch',sport:'soccer',p:[[0,0],[100,0],[100,70],[0,70]]}
+  const marks=stamps(pitch,1).surfaces
+  assert.ok(marks.length>0)
+  for(const [,,x,,,length,,width] of marks){
+    assert.ok(Number.isFinite(x)&&length<1.27&&width<=.12)
+  }
+  const material=marks[0][1]
+  assert.ok(material.transparent)
+  assert.equal(material.depthWrite,false)
+})

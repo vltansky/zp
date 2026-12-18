@@ -27,9 +27,16 @@ export function summerTop(top:T.BufferGeometry,far:boolean){
 // Bind-space tailoring precedes skinning in both shadow and colour passes.
 // Fade the fit at the neck, cuffs and shoes where the other meshes start.
 export function tailor(s:T.WebGLProgramParametersWithUniforms,garment:string){
+  // Apply identical shape weights to the sleeves and torso before the
+  // pose atlas rotates the joints, including in the depth material.
+  s.vertexShader='attribute vec4 modelDelta; attribute vec4 style;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    transformed.xz+=.0005*(modelDelta.xy*style.w+modelDelta.zw*(.25+.75*style.z));
+  `)
+  if(garment==='arms')return
   const shirt=garment==='top'
   const varying=shirt?'varying vec4 fabric;\n':''
-  s.vertexShader=varying+'attribute vec3 style;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     float fit=style.y;
     ${shirt?`
@@ -81,6 +88,16 @@ export function tailor(s:T.WebGLProgramParametersWithUniforms,garment:string){
       float band=abs(y-1.318);
       diffuseColor.rgb*=.76+.24*smoothstep(1.28,1.46,y);
       diffuseColor.rgb+=vec3(.18,.165,.14)*(1.-smoothstep(.010-aa,.010+aa,band));
+    }
+    if((cut>1.5&&cut<2.5)||cut>6.5){
+      float opening=.048+.034*smoothstep(1.19,1.47,y)+.012*(1.-smoothstep(.93,1.12,y));
+      float edge=x-opening;
+      float inset=front*(1.-smoothstep(-aa,aa,edge));
+      vec3 tee=vec3(.64,.59,.49)*(.8+.2*smoothstep(.0,.025,-edge));
+      diffuseColor.rgb=mix(diffuseColor.rgb,tee,inset);
+      diffuseColor.rgb*=1.-front*.46*(1.-smoothstep(.003,.005+aa,abs(edge-.009)));
+      float pocket=max(abs(x-.115)-.038,abs(y-1.321)-.041);
+      diffuseColor.rgb*=1.-.3*front*(1.-smoothstep(.001,.002+aa,abs(pocket)));
     }
     float hem=abs(y-.921);
     diffuseColor.rgb*=.88+.12*smoothstep(.001,.002+aa,hem);

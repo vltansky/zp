@@ -24,7 +24,8 @@ test('set the kiosk back from the road and leave the gap beside it open',()=>{
 test('the gap has a continuous cut-through from Pravdy to the inside of the elbow',()=>{
   const walks:Point[][]=[]
   let line:Point[]=[]
-  paths({beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
+  paths({save(){},restore(){},translate(){},rotate(){},fillRect(){},
+    beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
     closePath(){},fill(){},stroke(){walks.push(line)}} as unknown as CanvasRenderingContext2D,world)
   const on=(w:Point[],p:Point)=>w.some((q,i)=>i&&distance(p,nearest(...p,q,w[i-1]))<1.2)
   assert.ok(walks.some(w=>on(w,[-9.1,-180.5])&&on(w,[-16.9,-170.6])&&on(w,[-8.89,-163])))

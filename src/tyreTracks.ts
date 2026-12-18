@@ -4,7 +4,7 @@ import type {Player} from './motion.ts'
 // The two rear contact patches share one fixed-size ring. Each entry
 // owns its endpoints so an interrupted slide never bridges a teleport.
 const capacity=256
-const axles=[[.966,.716],[1.28,.66],[1.15,.69],[1.12,.72]] as const
+const axles=[[.966,.716],[1.28,.66],[1.15,.69],[1.12,.72],[.9975,.614]] as const
 export function tyreTracks(){
   const geometry=new T.BufferGeometry()
   const positions=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)

@@ -22,3 +22,14 @@ test('Trade Unions garden keeps its inner walk and four radial entrances',()=>{
     assert.ok(hit(2450+13*Math.cos(a+.7),939+13*Math.sin(a+.7),.3))
   }
 })
+
+test('Festival plumes return to the pool, including the four island rings',async()=>{
+  const {festivalJets}=await import('../src/sprayPlan.ts')
+  const jets=festivalJets()
+  assert.equal(jets.filter(j=>Math.abs(j.x)>3&&Math.abs(j.z)>3).length,64)
+  assert.ok(jets.some(j=>j.crest>3))
+  for(const j of jets){
+    assert.ok(j.height>=0&&j.crest>j.height)
+    assert.ok(Math.max(Math.abs(j.x+j.dx),Math.abs(j.z+j.dz))<13)
+  }
+})

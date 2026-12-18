@@ -1,3 +1,14 @@
+import {squareMast} from './aprilPlan.ts'
+import {plazaLight} from './squareFixtures.ts'
+import {avenueCanopy} from './poliakCanopy.ts'
+import {krutVerge} from './krutVerge.ts'
+import {onPoliakSpan} from './poliakSpan.ts'
+import {nearPool} from './basinPlan.ts'
+import {playTrees} from './playTrees.ts'
+import {unionTrees} from './unionTrees.ts'
+import {parkPockets} from './parkPaving.ts'
+import {collegeTrees} from './collegeVerge.ts'
+import {columnWidth,crownSites} from './crownPlacement.ts'
 import {fieldMemorials} from './fieldMemorials.ts'
 import {stoneSites} from './stoneSites.ts'
 import {remembrancePanels} from './remembrancePanels.ts'
@@ -41,7 +52,7 @@ import {canopyCards,forkedStem} from './crownGeometry.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {slope} from './groundShade.ts'
 import {courtLights,island,vergeTrees,yard} from './islandCourt.ts'
-import {alongBoulevard,clockAngle} from './boulevard.ts'
+import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
 import {pedestrianSign,signSites} from './crossingSigns.ts'
@@ -50,7 +61,7 @@ import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
-import {plantings} from './aprilPlan.ts'
+import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended,wood} from './canopy.ts'
 import {cars,type Parked} from './vehicle.ts'
 import * as T from 'three'
@@ -61,6 +72,7 @@ import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
 import {pintaGarden} from './pintaGrounds.ts'
 const groves=[
+  ...collegeTrees,
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
   [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
   // The photographed trunks are on the lawn behind the railing. Keep the
@@ -192,8 +204,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
   const stems:Stem[]=[],avenue:Stem[]=[]
-  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,columnar?:number)=>{
-    if(roadway(x,z,.65))return
+  const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
+    if(roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
@@ -202,8 +214,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
     const spread=.79+style()*.21
     const crown=h-clearance
-    const width=columnar??(diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98))
-    if(c.woodland&&clearance&&species<3&&h>=7)avenue.push([x,z,h,width])
+    const width=column||(diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98))
+    if(!column&&c.woodland&&clearance&&species<3&&h>=7)avenue.push([x,z,h,width])
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
       if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
@@ -212,11 +224,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         tint.multiply(new T.Color(light*.82,light,light*1.09))
       }
     }
-    const solid=near&&(h>4||diameter&&h===4)
+    const solid=near&&!scenery&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
     if(solid){
       // Columnar poplars keep one straight stem inside the narrow crown.
-      batch.stamp(species===4||columnar?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+      batch.stamp(column||species===4?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
         new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
       blocks.push([x,z,h*.014])
       rootSoil(batch,w.height,x,z,h*.03,a)
@@ -232,16 +244,22 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(lod<2)batch.shadow(x,y,z,width*.96)
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
+  const promenadeTrees=c.i>=0&&c.i<=2&&c.j>=-4&&c.j<=-2?avenueCanopy(w):[]
+  for(const [x,z,h,width,form] of promenadeTrees)if(inside(x,z))tree(x,z,h,form,2.13,width)
   const courtyard=c.i===1&&c.j===-2
   const {onWalk,onPlatform}=streetLimits(c,w)
-  const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false)=>{
-    if(restaurantCourt(x,z)||diameter&&onPaving(plan.walks,x,z))return
+  const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0)=>{
+    if(restaurantCourt(x,z)||promenadeTrees.some(([u,v])=>Math.hypot(u-x,v-z)<3.58))return
+    // A canopy peak can overhang a surfaced walk just as it can a
+    // centreline. The displaced stem still has to clear both surfaces.
+    if(diameter&&(onPaving(plan.walks,x,z)||nearPool(w.city,x,z)))return 'clipped'
     if(onWalk(x,z)||courtyard&&vergeTrees.some(([u,v])=>Math.hypot(x-u,z-v)<3.6))return
     if(groves.some(([a,b])=>(x-a)**2+(z-b)**2<30)||schoolTrees.some(([a,b])=>(x-a)**2+(z-b)**2<30))return
     // A row of low firs borders each fountain. Avoid broadleaf crowns
     // generated on the approaches or on the median between the towers.
+    const underPlayTree=diameter&&playTrees(w,c).some(p=>p[0]===x&&p[1]===z)
     if(c.covers.some(r=>{
-      if(r.kind==='pitch'||r.kind==='playground')return inArea(x,z,{type:r.kind,p:r.p})
+      if(r.kind==='pitch'||r.kind==='playground')return !underPlayTree&&inArea(x,z,{type:r.kind,p:r.p})
       return distance([x,z],r.p[0])<(r.kind==='signal'?5.7:r.kind==='gate'?3.2:3.55)
     }))return
     const u=along(x,z)
@@ -250,29 +268,66 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(forecourt(x,z,row))return
     if(x>12&&x<87&&z> -476&&z< -423)return
     if(x>50&&x<265&&z> -513&&z< -332&&Math.abs(.776*(z+462)-.632*(x-98))<21)return
-    if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||Math.hypot(x-376,z-923)<12||avoid(x,z,h*.47)||w.wall(x,z,h*.22)||w.wet(x,z))return
-    if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return
+    if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||Math.hypot(x-376,z-923)<12||avoid(x,z,h*.47)||w.wet(x,z))return
+    if(!column&&w.wall(x,z,h*.22))return 'clipped'
+    if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return 'clipped'
     if(c.areas.some(a=>['pitch','parking','sand','pedestrian'].includes(a.type)&&inArea(x,z,a)
-      &&(a.type!=='pedestrian'||!inBed(c.areas,x,z))))return
+      &&!(a.type==='pitch'&&underPlayTree)
+      &&(a.type!=='pedestrian'||!inBed(c.areas,x,z)&&
+        !(diameter&&parkPockets(w,c).some(p=>p[0]===x&&p[1]===z)))))return
     const recovered=!!diameter&&w.recoveredTrees.has(x+','+z)
-    if(diameter&&(row||recovered||roadway(x,z,6.5))){
+    if(column)tree(x,z,h,1,2.45,diameter,column)
+    else if(diameter&&(underPlayTree||row||recovered||roadway(x,z,6.5))){
       const {clearance,width}=streetCrown(h,diameter,species,row,recovered)
       tree(x,z,h,species,clearance,width)
     }else tree(x,z,h,species,0,diameter)
+    return 'placed'
   }
   // No random or fixed-interval roadside planting. Absent survey data means
   // no inferred trees; mapped stems and authored groves remain independent.
   yield
+  // The outside strip has no gameplay or collision ownership, even when
+  // the camera is close enough to request foreground geometry.
+  if(c.outerCrowns)for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.outerCrowns)){
+    if(onPaving(plan.walks,x,z)||onPaving(plan.margins,x,z))continue
+    tree(x,z,h,treeForm('unknown',Math.round(x*917+z*311)),2.6,d,0,true)
+  }
+  const shifted:Point[]=[]
+  const narrow:[Point,number,number][]=[]
   let trees=0
   if(c.crowns)for(const [x,z,h,diameter] of decodeCrowns(c.i,c.j,c.crowns)){
     if(++trees%24===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
-    addTree(x,z,h,treeForm(row?.form??'unknown',Math.round(x*917+z*311)),diameter,!!row)
+    const species=treeForm(row?.form??'unknown',Math.round(x*917+z*311))
+    // Keep mapped rows and previously corrected stems fixed. Only a
+    // collision with a wall, rim or path permits inferring a different trunk.
+    if(addTree(x,z,h,species,diameter,!!row)!=='clipped'||row||h<7||w.recoveredTrees.has(x+','+z))continue
+    let alternate:Point|undefined
+    for(const p of crownSites(w,c,x,z,diameter,shifted)){
+      if(onPlatform(...p)||onPaving(plan.margins,...p))continue
+      if(addTree(...p,h,species,diameter)==='placed'){shifted.push(p);alternate=undefined;break}
+      if(!alternate&&h>=10&&roadway(...p,8)&&columnWidth(w,...p,h))alternate=p
+    }
+    if(alternate)narrow.push([alternate,h,diameter])
+  }
+  // The primary pass owns all broad crowns. Reserve their final positions
+  // before fitting narrow silhouettes, including across neighbouring peaks.
+  for(const [p,h,diameter] of narrow){
+    if(shifted.some(q=>distance(p,q)<3.3))continue
+    const width=columnWidth(w,...p,h)
+    if(width&&addTree(...p,h,1,diameter,false,width)==='placed'){
+      shifted.push(p)
+    }
   }
   for(const row of c.treeRows??[])for(const [x,z,h,d] of row.stems){
     if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
   }
 
+  for(const [x,z,h,width] of krutVerge(w,c)){
+    if(shifted.some(q=>distance([x,z],q)<3.3))continue
+    addTree(x,z,h,1,width,true,width)
+  }
+  for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
   fieldMemorials(batch,w,c,near,blocks)
   stoneSites(batch,w,c,near,blocks)
   remembrancePanels(batch,w,c,near,blocks)
@@ -335,13 +390,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
     const y=w.ground(x,z)
-    if(near){
+    const curved=avenue&&squareMast(x,z)
+    if(near&&!curved){
       batch.stamp(footings[Number(avenue)],paintedPost,x,y,z,1,1,1,uprightPost,grey?0xb0b6b9:0xffffff)
       batch.shadow(x,y,z,.88,.84)
     }
     if(avenue){
       h+=2.33
-      avenueLight(batch,pole,x,y,z,dx,dz,h,near)
+      if(curved)plazaLight(batch,x,y,z,dx,dz,h,near)
+      else avenueLight(batch,pole,x,y,z,dx,dz,h,near)
     }else{
       batch.block(x,y+h/2,z,.17,h,.17,0x757675,0,pole)
       if(!near)batch.block(x,y+.45,z,.29,1,.29,grey?0x929590:0xe6e1cc,0,pole)
@@ -382,14 +439,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
 
   // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
   for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
+  poliakStreet(w,c,batch,lod,blocks,kerbConcrete,castStone)
   if(lod<2){
-    // Facing benches and planted margins are visible in the view from
-    // the clock. Only their approximate spacing is known.
-    if(c.i===3&&c.j===-1)for(const side of [-1,1]){
-      for(const d of [23,35,49]){
-        const [x,z]=alongBoulevard(side<0?-7.9:8.75,d)
-        if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,clockAngle-side*Math.PI/2)
-      }
+    if(c.i===3&&c.j===-1)for(const [x,z,a] of poolSeats){
+      if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
     }
     for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
@@ -457,32 +510,21 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     for(const [x,z,a,seat] of instituteSeats){
       if(inside(x,z)&&!w.wall(x,z,1.1))bench(x,z,a,seat)
     }
-    const seats=[[945,194,-.68],[970,213,-.68],[969,1012,-.92],[5753,6085,-1.36],[5761,6119,-1.36]]
-    for(const [x,z,a] of seats){
+    const [bx,bz]=collegeSeat
+    if(inside(bx,bz))bench(bx,bz,-.675,{backrest:true,bin:true})
+    for(const [x,z,a] of campusSeats){
       if(inside(x,z)&&!w.wall(x,z,1.1))bench(x,z,a)
     }
-    for(const [x,z,h] of plantings)if(inside(x,z))tree(x,z,h*1.27,4)
-    for(const [x,z,a] of [[94,-406,-.39],[112,-398,-.39],[133,-390,-.39],[142,-480,-.94],[153,-465,-.94],[166,-447,-.94]]){
-      if(inside(x,z))bench(x,z,a)
-    }
-    for(const side of [-1,1])for(let j=0;j<15;j++){
-      const offset=side*15.1,u=15+j*3.23
-      const x=98+u*.776-offset*.632,z=-462+u*.632+offset*.776
-      if(!inside(x,z)||roadway(x,z,1.35)||avoid(x,z,1))continue
-      const y=w.height(x,z)
-      batch.block(x,y+.218,z,.513,.491,.524,0xa59c91,-.684)
-      batch.block(x,y+.461,z,.55,.062,.561,0xcebea3,-.684)
-      batch.shadow(x,y,z,1.21)
-      blocks.push([x,z,.288])
-    }
-    // Estimated trunks from the campus compositions. Keep the paths and steps walkable.
-    for(const [x,z,h,s,clearance] of groves){
-      if(inside(x,z)&&!w.wall(x,z,1)&&!w.wet(x,z))tree(x,z,h,s,clearance)
-    }
+
+  }
+  // Keep the campus silhouettes across distance thresholds. Only the
+  // benches and their bins above disappear in the distant representation.
+  for(const [x,z,h,s,clearance] of groves){
+    if(inside(x,z)&&!w.wall(x,z,1)&&!w.wet(x,z))tree(x,z,h,s,clearance)
   }
   if(lod<2&&x0>=-128&&x0<=0&&z0>=-256&&z0<=-128){
     // The courtyard is inferred. Keep furniture clear of the service lane and entrance walks.
-    for(const [x,z,a] of [[-16.85,-145.2,-.66]]){
+    for(const [x,z,a] of courtSeats){
       if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
     }
   }
@@ -525,6 +567,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
     if(w.riverBridges.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
+    // The two trolley ways still own their overhead contact lines. The
+    // shared bridge owns the road, both pavements and the outer railings.
+    if(r.bridge&&onPoliakSpan(r))continue
     const blockRoad=r.id===31960621||r.id===36577543
     if(isDrive(r)&&r.w>=5.5&&!r.bridge&&r.id!==163288101&&r.id!==362227739){
       if(!e.wires&&lod<2)for(const {x,z,nx,nz} of roadsideLights(e)){

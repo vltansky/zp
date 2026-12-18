@@ -12,10 +12,11 @@ export interface Road {
 export interface Area {id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
 export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean}
-export interface Item {type:string;seat?:Seat;retail?:string;stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
+export interface Item {type:string;basin?:{way?:number;relation?:number;ring:Point[]};seat?:Seat;retail?:string;stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
 // Grounds mapped without a building tag (OSM way or relation, e.g. 'w154388619').
 export interface Campus {id:string;type:string;p:Point[];name?:string}
 export interface Place {id:string;name:string;current:string;p:Point;target:Point;way?:number;note:string}
 interface Terrain {x:number;z:number;step:number;nx:number;nz:number;h:number[]}
-export interface City {river?:import('./riverGrade.ts').RiverGrade;shore?:import('./quayPlan.ts').Shore;signals?:import('./signalPlan.ts').SignalNode[];trees?:Survey;details?:MapDetail[];buildings:Building[];campuses?:Campus[];roads:Road[];areas:Area[];items:Item[];places:Place[];terrain:Terrain;bounds:[number,number,number,number]}
+interface EdgeScenery {crowns:[number,number,string][];bounds:City['bounds'];roads:Road[];buildings:Building[];outlines:[number,Point[]][]}
+export interface City {scenery?:EdgeScenery;river?:import('./riverGrade.ts').RiverGrade;shore?:import('./quayPlan.ts').Shore;signals?:import('./signalPlan.ts').SignalNode[];trees?:Survey;details?:MapDetail[];buildings:Building[];campuses?:Campus[];roads:Road[];areas:Area[];items:Item[];places:Place[];terrain:Terrain;bounds:[number,number,number,number]}
 export type Elevation = (x:number,z:number)=>number

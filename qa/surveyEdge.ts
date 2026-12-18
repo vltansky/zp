@@ -10,3 +10,8 @@ export function needsWalk(stop:{walkOnly?:boolean;inFrame?:boolean;anchorDistanc
   return !!stop.walkOnly||stop.inFrame===false||(stop.anchorDistance??Infinity)>50||
     !!bounds&&edgeDistance([stop.x,stop.z],bounds)<35
 }
+
+// Transfer the same nominal run and end margins to the browser. The
+// physics advances in fixed steps and can finish just beyond the target.
+const distance=27,margin=9
+export const surveyRun={distance,margin,minimum:distance+2*margin}

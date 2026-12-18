@@ -225,6 +225,18 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
   }
   for(const edge of [11,15]){
     const wing=sides[edge],w=wing.length,l=-.27,r=w+.27,a:[number,number,number]=[3.1,top+2.72,-9],c:[number,number,number]=[w-3.1,top+2.72,-9]
+    // Two small dormers on each flanking hip sit back from the cornice.
+    for(const x of [w*.29,w*.71]){
+      const base=top+.69,d=-2.14
+      wing.box(x,base,1.83,1.13,d,3.32,ivory,true)
+      wing.panel(x,base+.12,.84,.86,d+.03,0x534e49)
+      wing.poly([x-1.12,base+1.13,d],[x+1.12,base+1.13,d],[x,base+1.82,d],[x,base+1.82,d],trim)
+      for(const sign of [-1,1]){
+        const e=x+sign*1.15
+        strip(wing,e,base+1.13,x,base+1.84,d+.07,.12,zinc)
+        wing.poly([e,base+1.13,d],[x,base+1.84,d],[x,base+1.84,-6.52],[e,base+1.13,-6.52],zinc)
+      }
+    }
     wing.poly([l,top,.38],[r,top,.38],c,a,zinc)
     wing.poly([r,top,-16],[l,top,-16],a,c,zinc,.83)
     wing.poly([l,top,-16],[l,top,.38],a,a,zinc)

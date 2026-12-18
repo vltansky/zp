@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {krutSections,krutWall} from '../src/krutTowerPlan.ts'
 import {riverSteps} from '../src/riverSteps.ts'
 import {skylineWalls} from '../src/riverSkyline.ts'
 import type {City,Point} from '../src/types.ts'
@@ -10,7 +11,7 @@ test('the river facade is stepped in the horizon mesh and fits a single footprin
   assert.equal(original.length,1)
   const {positions,indices}=skylineWalls(original,()=>0)
   const heights=new Set(Array.from(positions).filter((_,i)=>i%3===1))
-  assert.ok(heights.size>=7)
+  assert.deepEqual([...heights].sort((a,b)=>a-b),[-1.37,43.36,49.46,61.66].map(Math.fround))
   assert.ok(indices.length/3<70)
   assert.ok(positions.every(Number.isFinite))
 })
@@ -19,11 +20,11 @@ test('all three shells preserve the ground outline without duplicate walls',()=>
     const [u,v]=ring[(i+1)%ring.length]
     return a+x*v-u*z
   },0)/2
-  const tiers=original.flatMap(b=>riverSteps(b)??[])
-  assert.deepEqual(tiers.map(t=>t.floors),[14,17,20])
+  const tiers=krutSections(original[0],()=>0)!
+  assert.deepEqual(tiers.map(t=>t.levels),[14,16,20])
   assert.ok(tiers.every(t=>area(t.ring)<0))
   assert.ok(Math.abs(tiers.reduce((s,t)=>s+area(t.ring),0)+area(original[0].p))<.001)
-  const perimeter=tiers.flatMap(t=>t.ring.filter(a=>!t.party.has(a)))
+  const perimeter=tiers.flatMap(t=>t.ring.filter((_,i)=>{const wall=krutWall(tiers,t,i);return wall&&wall.kind!=='party'}))
   assert.equal(new Set(perimeter).size,12)
   assert.equal(perimeter.length,12)
 })

@@ -62,25 +62,34 @@ export function towerRear(f:Face,y:number,height:Elevation,lod:Lod){
   }
 }
 
-// The public frontage has an observed ornamental arch. Give the underside
-// a return on the yard side without adding any pier in the walking corridor.
-export function rearLintel(f:Face,y:number,top:number,lod:Lod){
-  const m=f.length/2
-  f.panel(m,y+4.5,f.length,top-y-4.6,.005,0xe4cdb6,f.batches.paint,2.7,.86)
-  for(const j of [0,1,2,3]){
-    const bottom=y+5.21+j*3.59
-    windowLight(f,m,bottom,1.68,1.88,6+j,lod,false)
-  }
+// The 2020 courtyard view shows a single low sash and a dark enclosed
+// top balcony. Keep the two intervening storeys in uninterrupted brick.
+export function rearLintel(f:Face,y:number,top:number,lod:Lod,height:Elevation){
+  const w=f.length,m=w/2,x=m+.085
+  const floor=top-3.24,d=.897,width=1.931,h=2.74,col=0x635858
+  windowLight(f,m,y+5.18,1.16,1.99,4,lod,false)
+  f.box(m,top-.29,w+.12,.24,.34,.41,cream,true)
+  f.box(x,floor-.152,width+.154,.174,d+.066,d+.091,0x625856,true)
+  f.box(x,floor,width,h,d,d+.04,col,true)
+  f.pane(x,floor+.97,width-.12,h-1.11,d+.028,1)
+  f.box(x,floor+h,width+.147,.093,d+.088,d+.125,0x453937,true)
+  f.box(m,y+4.53,w,.084,.089,.127,bronze,true)
+  f.box(m,top-7.09,w,.128,.089,.117,0xc7ac8a)
   if(lod===2)return
-  f.box(m,y+4.455,f.length+.11,.102,.176,.27,cream,true)
-  f.box(m,y+4.079,f.length+.23,.091,.34,.475,bronze,true)
-  f.box(m,y+4.156,f.length+.24,.236,.312,.341,0xc6a78c,true)
-  if(lod)return
-  for(let i=-6;i<=6;i++)f.box(m+.339*i,y+4.211,.174,.123,.361,.06,cream)
-  for(const d of [.62,3.37]){
-    f.box(m,y+3.91,.53,.163,-d,.35,metal,true)
-    f.box(m,y+3.878,.427,.07,-d-.041,.264,0xe2cfaa,true)
+  sheet(f,x,floor+.026,width-.083,.869,d+.031,col,.075)
+  for(const side of [-1,1]){
+    const frame=new Face(...sidePlane(f,x+side*width/2,d,side),f.batches)
+    sheet(frame,d/2,floor,d,.902,.012,col,.075)
+    frame.pane(d/2,floor+.974,d-.122,h-1.1,.011,5)
+    f.box(x+width/6*side,floor+.964,.056,h-.99,d+.059,.071,0x493c39)
   }
+  f.box(x,floor+.889,width+.023,.091,d+.069,.09,0x453937,true)
+  f.box(m,top-6.91,w,.078,.113,.142,0xae9278)
+  downspout(f,.224,top-.23,height,'grey',!lod,top-7.09)
+  if(lod)return
+  f.patina(m,top-1.05,w,.72,.028,0)
+  f.patina(x,floor-1.16,width+.24,.955,.023,3)
+  f.patina(m,y+7.69,w-.18,4.06,.026,1)
 }
 
 // The level cornice crosses both rear wings but the ground falls away
@@ -143,9 +152,9 @@ export function boxedBay(f:Face,x:number,y:number,w:number,d:number,h:number,tin
 
 // Use the two local slab fronts, the two low 3-А footprints and the
 // returns of 3 and 5 only. Their mapped uses and entrance axes stay intact.
-type Family='panel'|'low'|'brick'
+type Family='panel'|'low'|'brick'|'sand'
 const samples=new Map<number,Family>([
-  [118587614,'panel'],[312042783,'panel'],
+  [118587614,'sand'],[312042783,'panel'],
   [118587608,'low'],[118587617,'low'],
   [118587612,'brick'],[118587485,'brick']
 ])
@@ -167,7 +176,7 @@ export function yardFinish(f:Face,kind:Family,y:number,top:number,height:Elevati
     f.panel(w/2,y-.98,w,1.563,.071,0xb29e8e,f.batches.basement,1.9,.55)
   }
   if(lod)return
-  if(kind!=='panel')downspout(f,w-.287,top,height,'sand',false)
+  if(kind!=='panel'&&kind!=='sand')downspout(f,w-.287,top,height,'sand',false)
   f.patina(w/2,top-1.11,w,.729,.031,0)
   if(kind==='panel'){
     if(w>25)downspout(f,w-.27,top,height,'grey',true)
@@ -187,7 +196,7 @@ export function yardFinish(f:Face,kind:Family,y:number,top:number,height:Elevati
 export function yardWindow(f:Face,kind:Family,x:number,y:number,w:number,h:number,seed:number,j:number,lod:Lod){
   if(lod)return
   const old=hash(seed+803)>.71,c=old?0x92694e:0xe7ded0
-  const trim=kind==='low'?0xe7ceb0:kind==='brick'?0xbcaa96:0xaba49b
+  const trim=kind==='low'?0xe7ceb0:kind==='brick'?0xbcaa96:kind==='sand'?0xc4ad91:0xaba49b
   const inset=kind==='low'?.168:.113
   f.box(x,y-.091,w+.208,.083,inset+.089,inset+.11,trim)
   f.panel(x,y-.026,w+.224,.025,inset+.094,c)

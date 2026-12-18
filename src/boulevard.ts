@@ -43,3 +43,15 @@ export function boulevardLights([x,z]:Point){
 // pools need extra room beyond their corners.
 export const promenadeBeds=[-5.23,2.68].flatMap(u=>
   [93,102,123,138,153].map(v=>alongBoulevard(u,v)))
+
+// The long blue-lined pools have a row of nozzles. Square pools retain
+// the stone sculptures. Use the long axis even if the map ring is reversed.
+export function poolJets(a:Area):Point[]{
+  if(basinKind(a)!=='cascade'||a.p.length!==4)return []
+  const [p,q,,r]=a.p
+  const len=(v:Point)=>Math.hypot(v[0]-p[0],v[1]-p[1])
+  const end=len(q)>len(r)?q:r
+  if(len(end)<8)return []
+  const x=(a.p[0][0]+a.p[2][0])/2,z=(a.p[0][1]+a.p[2][1])/2
+  return [-.28,0,.28].map(t=>[x+t*(end[0]-p[0]),z+t*(end[1]-p[1])])
+}

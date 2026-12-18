@@ -1,3 +1,8 @@
+import {siteFixtures} from './siteFixtures.ts'
+import {playTrees} from '../src/playTrees.ts'
+import {parkPockets} from '../src/parkPaving.ts'
+import {unionTrees} from '../src/unionTrees.ts'
+import {fixtureChanges} from './walkGaps.ts'
 import {ring,pole,displays} from '../src/unityPlan.ts'
 import {roofExhibits} from '../src/roofExhibits.ts'
 import {sites} from '../src/memorySites.ts'
@@ -27,7 +32,7 @@ assert.ok(payload,'Expected a standalone city build with embedded map data')
 const w=new World(JSON.parse(gunzipSync(Buffer.from(payload,'base64')).toString()))
 const source=readFileSync('docs/public-spaces.md','utf8')
 const [places,outdoor]=source.split('## Кафе')
-const points=[]
+const points=siteFixtures(w)
 // A crown sample can share a trunk with other peaks. Neither it nor
 // paving under a bench represents another object in the route ranking.
 const peaks=[],landings=[],rows=[]
@@ -36,6 +41,9 @@ for(const c of [...w.cells.values()]){
   for(const f of streetFittings(w,c))if(f.kind==='seat')points.push(['seat',[f.x,f.z]])
   for(const f of remembrance(w,c))points.push(['stand',[f.x,f.z]])
   for(const f of memorialTrees(w,c))points.push(['sapling',[f.x,f.z]])
+  for(const p of playTrees(w,c))points.push(['play-peak',p])
+  for(const p of parkPockets(w,c))points.push(['park-peak',p])
+  for(const [x,z] of unionTrees(w,c))points.push(['park-group',[x,z]])
   for(const f of boulevardCanopy(w,c))points.push(['canopy',[f.x,f.z]])
   for(const f of parkWalks(w,c)){
     points.push([f.kind,[f.x,f.z]])
@@ -68,6 +76,7 @@ for(const [,name,ref,x,z] of places.matchAll(/^- \[([^\]]+)\]\(([^)]+)\) · (-?\
   const nearby=points.filter(([,q])=>distance(p,q)<=100)
   locations.push({name,ref,p,landings:landings.filter(q=>distance(p,q)<=100).length,
     heritage:nearby.filter(([k])=>k==='heritage').length,stands:nearby.filter(([k])=>k==='stand').length,saplings:nearby.filter(([k])=>k==='sapling').length,rows:rows.filter(q=>distance(p,q)<=100).length,canopy:nearby.filter(([k])=>k==='canopy').length,
+    playTrees:nearby.filter(([k])=>k==='play-peak').length,pockets:nearby.filter(([k])=>k==='park-peak').length,groups:nearby.filter(([k])=>k==='park-group').length,
     peaks:peaks.filter(q=>distance(p,q)<=100).length,features:nearby.length,benches:nearby.filter(([k])=>k==='seat').length,
     trees:nearby.filter(([k])=>k==='tree').length,lamps:nearby.filter(([k])=>k==='lamp').length})
 }
@@ -93,14 +102,14 @@ assert.ok(tables.every(t=>venues.has(t.outdoor)))
 console.log('# Проверка окружения\n')
 console.log('В радиусе 100 м от каждой опорной точки учтены кандидаты новых генераторов, включая прежние дворовые скамейки. Счётчики до проверки видимости. Области пересекаются. Ноль требует осмотра.\n')
 console.log('Площадки под скамейками и замеры крон учитываются отдельно. Несколько замеров могут относиться к одному дереву.\n')
-console.log('| Место | Позиций | Скамейки | Деревья у дорожек | Фонари у дорожек | Площадки под скамейками | Замеры крон в скверах и на аллеях | Из скамеек в рядах | Посадки бульваров | Именные деревья | Стенды и группы знаков памяти | Курганы, круги, изваяния и вышки |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
+console.log('| Место | Позиций | Скамейки | Деревья у дорожек | Фонари у дорожек | Площадки под скамейками | Замеры крон в скверах и на аллеях | Из скамеек в рядах | Посадки бульваров и дворов | Деревья на игровых площадках | Стволы на мощении по замерам | Стволы по группам на снимке | Именные деревья | Стенды и группы знаков памяти | Курганы, круги, изваяния и вышки |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 locations.sort((a,b)=>a.features-b.features)
 if(process.argv[3]){
   // Keep OSM identity when ranks change or two names share a junction.
   const route=locations.map(({name,ref,p:[x,z]})=>({id:ref.split('/').slice(-2).join('-'),name,x,z}))
   writeFileSync(process.argv[3],JSON.stringify(route,null,2))
 }
-for(const p of locations)console.log('| ['+p.name+']('+p.ref+') | '+p.features+' | '+p.benches+' | '+p.trees+' | '+p.lamps+' | '+p.landings+' | '+p.peaks+' | '+p.rows+' | '+p.canopy+' | '+p.saplings+' | '+p.stands+' | '+p.heritage+' |')
+for(const p of locations)console.log('| ['+p.name+']('+p.ref+') | '+p.features+' | '+p.benches+' | '+p.trees+' | '+p.lamps+' | '+p.landings+' | '+p.peaks+' | '+p.rows+' | '+p.canopy+' | '+p.playTrees+' | '+p.pockets+' | '+p.groups+' | '+p.saplings+' | '+p.stands+' | '+p.heritage+' |')
 console.log('\n## Летние площадки\n\n| Узел | Столы | Примечание |\n|---|---:|---:|---:|---:|---:|---:|---|')
 for(const c of cafes.sort((a,b)=>a.count-b.count))console.log('| ['+c.name+'](https://www.openstreetmap.org/node/'+c.node+') | '+c.count+' | '+c.reason+' |')
 console.error({rows:rows.length,landings:landings.length,peaks:peaks.length,counts:Object.fromEntries(counts),locations:locations.length,empty:locations.filter(p=>!p.features).length,
@@ -146,4 +155,13 @@ if(process.argv[4]){
   }))
   assert.equal(new Set(report.map(r=>r.id)).size,report.length)
   writeFileSync(process.argv[4],JSON.stringify({report},null,2))
+}
+
+// Save the full inventory so the next sweep can compare across builds
+// without applying today's placement rules to yesterday's map.
+const [inventory,prior]=process.argv.slice(6)
+if(inventory){
+  const previous=prior?JSON.parse(readFileSync(prior,'utf8')).points:points
+  assert.ok(Array.isArray(previous),'Expected a previous publicSpaces inventory')
+  writeFileSync(inventory,JSON.stringify({points,...fixtureChanges(previous,points)}))
 }

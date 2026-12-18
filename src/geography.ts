@@ -1,3 +1,5 @@
+import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
+import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
 import {unityGrade} from './unityPlan.ts'
 import {barrowGrade} from './barrows.ts'
@@ -81,10 +83,11 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
+  private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
   private waterWalks=new Set<Road>()
   readonly recoveredTrees=new Set<string>()
@@ -112,12 +115,13 @@ export class World {
     // first buildingStyle reader (entrances, doors, mesh and the audit).
     const ways=new Set(city.places.map(p=>p.way))
     this.campus=planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     const banks=bridgeApproaches(city.roads,this.originalHeight)
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
     const hill=unityGrade(surface,city.roads)
-    this.height=(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)
+    this.height=poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z))
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)
@@ -281,6 +285,39 @@ export class World {
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)
     // Counters have last choice of space after every fixed street obstacle.
     terraceCounters(this,indexDetail)
+    // Only rendering pages see the external strip. Keep clipped collision
+    // walls, door indexes, destinations and traffic on the playable side.
+    if(city.scenery){
+      const outlines=new Map(city.scenery.outlines)
+      for(const b of city.buildings){
+        const p=outlines.get(b.id)
+        if(!p)continue
+        const [l,t,r,h]=bounds(b.p)
+        const owner=this.near((l+r)/2,(t+h)/2)
+        const index=owner.buildings.indexOf(b)
+        if(index>=0)owner.buildings[index]={...b,p}
+      }
+      for(const b of city.scenery.buildings){
+        const [l,t,r,h]=bounds(b.p)
+        this.near((l+r)/2,(t+h)/2).buildings.push(b)
+      }
+      // Ground paint reads roads. Edges would also advertise these segments
+      // to route selection and allow a car to spawn outside the map.
+      for(const [i,j,code] of city.scenery.crowns)this.at(i,j).outerCrowns=code
+      for(const r of city.scenery.roads){
+        const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
+        const touched=new Set<Cell>()
+        let start=0
+        for(let i=1;i<r.p.length;i++){
+          const a=r.p[i-1],b=r.p[i],len=distance(a,b)
+          if(len<.01)continue
+          const edge={a,b,r,len,total,start}
+          visit([a,b],c=>{(c.outerEdges??=[]).push(edge);touched.add(c)},Math.max(20,r.w*.6+8))
+          start+=len
+        }
+        for(const c of touched)c.roads.push(r)
+      }
+    }
   }
   at(i:number,j:number):Cell {
     const k=key(i,j)
@@ -319,11 +356,15 @@ export class World {
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.
     if(x>2730&&x<3190&&z>1640&&z<2020)y=damGround(x,z,y,previous)
+    if(this.poliakSpan){
+      const bridge=spanFloor(x,z,y)
+      if(bridge!==undefined)return bridge
+    }
     const crossing=this.crossingAt(x,z)
     const floor=crossing?.floor(x,z)
     if(floor!==undefined)return Math.max(y,floor)
     const base=y
-    for(const e of this.near(x,z).edges)if(e.r.bridge&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&(isDrive(e.r)||this.waterWalks.has(e.r))&&e.len>0){
+    for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&(isDrive(e.r)||this.waterWalks.has(e.r))&&e.len>0){
       const dx=x-e.a[0],dz=z-e.a[1],u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
       const along=dx*u+dz*v,side=Math.abs(dx*v-dz*u)
       const outside=Math.max(0,-along,along-e.len,side-e.r.w/2-1.65)

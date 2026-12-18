@@ -4,6 +4,7 @@ import city from '../data/city.json' with {type:'json'}
 import details from '../data/details.json' with {type:'json'}
 import {alleyEnds} from '../src/alleyPlan.ts'
 import {rows} from '../src/passageRows.ts'
+import {poliakPassages} from '../src/poliakPassagePlan.ts'
 import {World,inside,distance,nearest} from '../src/geography.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 const world=new World(process.argv.includes('--review')?{...city,details}:city)
@@ -99,9 +100,11 @@ function review(line){
   const group=gap?endKey(id,ref):String(id)
   const entries=[b,second].filter(Boolean)
   const matches=entries.flatMap(owner=>{
+    const bridge=poliakPassages.get(owner)
     const gates=rows.get(owner)??[courtArches.get(owner)].filter(Boolean)
     return targets.flatMap(([a,c])=>{
       const flags=[]
+      if(gap&&bridge&&inside(a,c,[...bridge.front,...bridge.rear]))flags.push('covered gap')
       if(gates.some(g=>Math.min(Math.hypot(g.x-a,g.z-c),Math.hypot(g.x+g.length*g.v-a,g.z-g.length*g.u-c))<=g.half+.5))flags.push('portal')
       if(owner.entrances?.some(([u,v])=>Math.hypot(a-u,c-v)<2))flags.push('mapped door')
       if(world.doors.get(owner)?.some(({p})=>distance([a,c],p)<2))flags.push('door plan')

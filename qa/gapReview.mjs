@@ -26,11 +26,12 @@ for(const [i,pose] of poses.entries()){
   const candidate=candidates.find(c=>c.pose.id===pose.id&&c.pose.x===pose.x&&c.pose.z===pose.z)
   assert.ok(candidate,pose.id)
   visited.push(candidate.middle)
-  const {road,length,name,middle:[x,z]}=candidate
+  const {road,length,name,street,entrance,middle:[x,z]}=candidate
   const map='https://www.google.com/maps/@'+(47.85-z/111180).toFixed(7)+','+(35.11+x/74800).toFixed(7)+',115m/data=!3m1!1e3'
   const image='gaps/'+pose.id+'.png'
   assert.ok(existsSync(join(dir,image)))
-  rows.push('## '+(i+1)+'. '+name+' · '+length+' м','',
+  rows.push('## '+(i+1)+'. '+name+' · '+length+' м'+(entrance?' · входная площадка':''),'',
+    ...(street?['Рядом '+street.name+' · до оси дороги '+street.metres+' м','']:[]),
     '[Дорожка в OSM](https://www.openstreetmap.org/way/'+road+') · [Вид сверху]('+map+') · [Полный кадр]('+image+')','',
     '!['+name+']('+image+')','')
 }

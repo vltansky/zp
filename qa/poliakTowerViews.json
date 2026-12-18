@@ -1,0 +1,22 @@
+[
+  {"id":"171a_1","x":18.21,"z":-459.91,"yaw":1.94967,"pitch":0.112,"fov":23.76,"viewportWidth":1280,"viewportHeight":853,"hour":15.63},
+  {"id":"214_9","x":63.34164,"z":-482.67287,"yaw":1.68863,"pitch":0.15232,"fov":28.37438,"viewportWidth":1280,"viewportHeight":721,"hour":14},
+  {"id":"south-top","x":117,"z":-406,"yaw":2.24,"pitch":0.493,"fov":16,"hour":11,"viewportWidth":1120,"viewportHeight":700},
+  {"id":"north-top","x":119,"z":-426,"yaw":1.666,"pitch":0.414,"fov":14,"hour":13,"viewportWidth":1120,"viewportHeight":700},
+  {"id":"south-wing","x":116,"z":-420,"yaw":-2.72,"pitch":0.201,"fov":32,"hour":15,"viewportWidth":1120,"viewportHeight":700},
+  {"id":"north-wing","x":129,"z":-446,"yaw":0.87,"pitch":0.208,"fov":43,"hour":15,"viewportWidth":1120,"viewportHeight":700},
+  {"id":"night","x":94,"z":-427,"yaw":1.94,"pitch":0.175,"fov":34,"hour":21,"viewportWidth":1120,"viewportHeight":700},
+  {"id":"corner214","x":121.67,"z":-495.3,"yaw":1.718,"pitch":0.67,"fov":52,"hour":14.8,"viewportWidth":1000,"viewportHeight":940},
+  {"id":"north-shop","x":161,"z":-417,"yaw":1.44,"pitch":0.48,"fov":70,"hour":14.3,"viewportWidth":570,"viewportHeight":1000},
+  {"id":"bank","x":166.97,"z":-436.7,"yaw":0.919,"pitch":0.184,"fov":47,"hour":14,"viewportWidth":1080,"viewportHeight":740},
+  {"id":"laura","x":128.9,"z":-488.39,"yaw":0.92,"pitch":0.141,"fov":49,"hour":14,"viewportWidth":1080,"viewportHeight":740},
+  {"id":"rear214","x":199,"z":-431,"yaw":-1.49,"pitch":0.104,"fov":53,"hour":12,"viewportWidth":1080,"viewportHeight":740},
+  {"id":"arch173-photo","x":65.77,"z":-419.52,"yaw":2.896,"pitch":0.824,"fov":25.3,"hour":14.95,"viewportWidth":747,"viewportHeight":1120},
+  {"id":"bank214-photo","x":120,"z":-411.75,"yaw":1.285,"pitch":0.208,"fov":42.1,"hour":12,"viewportWidth":1280,"viewportHeight":960},
+  {"id":"banner214-photo","x":96,"z":-420.75,"yaw":1.364,"pitch":0.165,"fov":34,"hour":14,"viewportWidth":1280,"viewportHeight":960},
+  {"id":"front171-photo","x":144,"z":-403,"yaw":2.773,"pitch":0.328,"fov":66,"hour":14.28,"viewportWidth":840,"viewportHeight":1120},
+  {"id":"near171","x":147,"z":-384,"yaw":2.562,"pitch":0.124,"fov":58,"hour":14,"viewportWidth":1080,"viewportHeight":720},
+  {"id":"courtyard171","x":150,"z":-356,"yaw":1.02,"pitch":0.973,"fov":62,"hour":12.4,"viewportWidth":840,"viewportHeight":960},
+  {"id":"facade173","x":124,"z":-387,"yaw":-3.101,"pitch":0.475,"fov":57,"hour":14.5,"viewportWidth":1080,"viewportHeight":720},
+  {"id":"wing214-slope","x":151,"z":-456,"yaw":0.596,"pitch":0.33,"fov":41,"hour":13.5,"viewportWidth":1080,"viewportHeight":720}
+]

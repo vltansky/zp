@@ -1,3 +1,4 @@
+import {alignGallery} from './galleryPlan.ts'
 import type {Building,Point} from './types.ts'
 
 const same=(a:Point,b:Point)=>a[0]===b[0]&&a[1]===b[1]
@@ -29,6 +30,11 @@ export function resolvedOutlines(buildings:Building[]){
   // return of 156 within 1 cm. Retain its lane-facing entrance plan.
   const block=byId.get(112577443),wing=byId.get(1285137003)
   const revised=new Map<Building,Building>()
+  const north=byId.get(87150230),tower=byId.get(312042971)
+  if(north&&tower){
+    const fitted=alignGallery(north,tower)
+    if(fitted)revised.set(north,fitted)
+  }
   if(block&&wing&&block.number==='156'&&wing.number==='4'&&block.type==='apartments'&&
     wing.type==='apartments'&&!block.entrances?.length&&block.p.length===6&&wing.p.length===4&&
     wing.p.slice(0,3).every((p,i)=>same(p,block.p[i+2]))){
@@ -40,5 +46,14 @@ export function resolvedOutlines(buildings:Building[]){
       revised.set(wing,{...wing,party:[c,d]})
     }
   }
-  return buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
+  const result=buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
+  // The extract omits building:part without a parent. Anchor this single
+  // recovery to the shared vertex with No. 4 and yield to a resurvey.
+  if(byId.get(6178517)?.p.some(p=>same(p,[2015.66,1214.03]))&&!byId.has(1489174938)&&
+    !buildings.some(b=>b.p.some(p=>same(p,[2062.6,1180.69]))||
+      (b.number==='135'||b.type==='hotel')&&b.p.some(([x,z])=>Math.hypot(x-2042,z-1187)<75))){
+    result.push({id:1489174938,type:'hotel',number:'135',name:'Інтурист',levels:12,height:39,
+      p:[[2015.66,1214.03],[2039.56,1185.42],[2021.26,1170.88],[2033.12,1156.35],[2062.6,1180.69],[2023.26,1224.84]]})
+  }
+  return result
 }

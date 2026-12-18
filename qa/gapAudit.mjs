@@ -458,8 +458,10 @@ export function audit(game,snapshot,{top=15}={}){
     .sort((a,b)=>rank[b.group]-rank[a.group]||(b.area??0)-(a.area??0))
     // One row per drawn building: a campus, its block and a POI node often name the same volume.
     .filter(r=>!r.building||!seen.has(r.building)&&seen.add(r.building))
+  // Run the road proximity search once per building, preserving source order within each zone.
+  const byZone=Map.groupBy(game.buildings,h=>zoneOf(game,...h.c))
   const zones=ZONES.map(zone=>{
-    const z=rows.filter(r=>r.zone===zone.id),hs=game.buildings.filter(h=>zoneOf(game,...h.c)===zone.id)
+    const z=rows.filter(r=>r.zone===zone.id),hs=byZone.get(zone.id)??[]
     const t=tally(z)
     // era: the same share among places not hidden as post-2016 tenants.
     return {zone:zone.id,name:zone.name,...t,score:t.total?Math.round(100*(t.custom+t.typed)/t.total):0,

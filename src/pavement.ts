@@ -5,17 +5,26 @@ import {pavedFronts,walls} from './storefronts.ts'
 import type {Point,Road} from './types.ts'
 
 export function walkWidth(r:Road,avenue:boolean){
-  if(!r.footway||r.widthTagged||r.bridge)return r.w
+  if(r.widthTagged||r.bridge)return r.w
+  // Landward fan visible on the Tbiliska aerial. The deck has its own mesh.
+  if(r.id===57035327)return Math.max(r.w,6.4)
+  if(!r.footway)return r.w
   if(r.footway==='crossing')return Math.max(r.w,2.7)
   // The city plan places a wider, continuous footway along the #171 block.
   // Keep its road-facing boundary straight across gaps between shop units.
   return Math.max(r.w,avenue?(r.id===163458171?5.3:3.72):2.16)
 }
 
-function parallel(e:Edge,o:Edge,p:Point){
+function parallel(e:Edge,o:Edge,p:Point,untagged=false){
   const dx=(e.b[0]-e.a[0])/e.len,dz=(e.b[1]-e.a[1])/e.len
   const agreement=Math.abs((o.b[0]-o.a[0])*dx+(o.b[1]-o.a[1])*dz)/o.len
-  if(agreement<.91)return
+  if(agreement<(untagged?.98:.91))return
+  // A plain footway can also be a driveway spur. Restrict the inference
+  // to the overlapping run, without projecting ends across intersections.
+  if(untagged){
+    const along=(p[0]-o.a[0])*(o.b[0]-o.a[0])+(p[1]-o.a[1])*(o.b[1]-o.a[1])
+    if(along<0||along>o.len*o.len)return
+  }
   const q=nearest(...p,o.a,o.b)
   const u=q[0]-p[0],v=q[1]-p[1]
   // Do not project a short path beyond the corner into another street.
@@ -37,11 +46,17 @@ export function curbSides(e:Edge,p:Point,edges:Edge[]):[boolean,boolean]{
       const offset=parallel(e,o,p)
       if(offset!==undefined&&offset<0&&-offset-(w+o.r.w)/2<7)left=false
     }
-    if(o.r.footway!=='sidewalk')continue
-    const signed=parallel(e,o,p)
+    // Only replace an inferred shoulder. A mapped, unclassified walk
+    // must border a narrow verge, not a distant parallel park path.
+    const plain=!s&&!o.r.footway&&o.r.type==='footway'&&o.len>=16&&o.r.w>=1.5
+    if(!plain&&o.r.footway!=='sidewalk')continue
+    const signed=parallel(e,o,p,plain)
     if(!signed)continue
     const gap=Math.abs(signed)-w/2
-    if(gap<-.52||gap>14.4)continue
+    if(plain){
+      const verge=gap-o.r.w/2
+      if(verge<.4||verge>2.7)continue
+    }else if(gap<-.52||gap>14.4)continue
     if(signed<0)left=false
     else right=false
   }
@@ -167,11 +182,11 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
       }else last=undefined
       // Unspecialised footways already have a narrow stroke. Only bridge
       // the gap to a mapped retail frontage beside a parallel street.
-      if(!r.footway&&!frontage)continue
+      if(!r.footway&&!frontage&&width<=r.w)continue
       const offset=(right-left)*.5
       result.walks.push({a:at(d,offset),b:at(d+step,offset),width:left+right,
         ink:pavementInk(r),finish:avenue&&(!r.surface||r.surface==='paved')?'#ff0000':
-            r.surface==='paving_stones'?'#0000ff':'#000000'})
+            r.surface==='paving_stones'||(!r.surface&&width>r.w&&!r.footway)?'#0000ff':'#000000'})
       const border=side>0?right:-left
       if(avenue&&gap>Math.abs(border)+1.3&&gap<13){
         result.verges.push({a:at(d,border),b:at(d+step,border),road:r})
@@ -199,7 +214,7 @@ export function pavement(w:World,c:Cell):Plan{
   const x=c.i*size,z=c.j*size
   const nearby=({a,b}:{a:Point;b:Point})=>Math.max(a[0],b[0])>=x-20&&Math.min(a[0],b[0])<=x+size+20&&
     Math.max(a[1],b[1])>=z-20&&Math.min(a[1],b[1])<=z+size+20
-  for(const e of c.edges){
+  for(const e of c.outerEdges?c.edges.concat(c.outerEdges):c.edges){
     const {r}=e
     if(r.bridge||closeRoads.has(r.id))continue
     const drive=isDrive(r)&&r.w>4&&r.type!=='service'&&!looseRoad(r)

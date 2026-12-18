@@ -1,0 +1,20 @@
+[
+  {"id":"square212","x":18.21,"z":-459.91,"yaw":1.94967,"pitch":0.112,"fov":23.76,"viewportWidth":1280,"viewportHeight":853,"hour":15.63},
+  {"id":"gables","x":158,"z":-388,"yaw":1.8131294934479116,"pitch":0.137,"fov":23,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"west212","x":197,"z":-374,"yaw":1.2490457723982544,"pitch":0.295,"fov":45,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"west212front","x":213.6,"z":-349.9,"yaw":0.6634260078674269,"pitch":0.24,"fov":42,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"east212","x":305.35,"z":-273.5,"yaw":0.8877313709168629,"pitch":0.225,"fov":39,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"clock","x":267.1,"z":-331,"yaw":-2.52576316629224,"pitch":0.185,"fov":32,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"clock-detail","x":258.2,"z":-315.3,"yaw":-2.462763649543866,"pitch":0.51,"fov":34,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"clock-west","x":216,"z":-364,"yaw":-2.483704048407583,"pitch":0.301,"fov":46,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"clock-along","x":197,"z":-361,"yaw":2.5535900500422257,"pitch":0.16,"fov":32,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"clock-east","x":314.5,"z":-286.5,"yaw":-2.2539877720850914,"pitch":0.29,"fov":40,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"cinema","x":256.3,"z":-320.7,"yaw":0.6591501280452625,"pitch":0.247,"fov":47,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"cinema-detail","x":269.1,"z":-338.1,"yaw":0.6939111465259403,"pitch":0.44,"fov":68,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"cinema-oblique","x":233,"z":-337,"yaw":1.3063079442456642,"pitch":0.18,"fov":34,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"208","x":390.3,"z":-203.7,"yaw":0.7445682919145368,"pitch":0.214,"fov":40,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"210","x":365.63,"z":-235.2,"yaw":0.7436796545390957,"pitch":0.152,"fov":30,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"backdrop","x":309,"z":-264,"yaw":1.8412324519478969,"pitch":0.082,"fov":21,"hour":14,"viewportWidth":1100,"viewportHeight":720},
+  {"id":"after-dark","x":230.4,"z":-332,"yaw":1.2139496560742522,"pitch":0.21,"fov":41,"hour":21,"viewportWidth":1100,"viewportHeight":720},
+  {"x":276.5152682555754,"z":-347.2128415696242,"yaw":-2.7421347634663324,"pitch":0.236292734795554,"fov":34.918899112242116,"id":"photo171","hour":14,"weather":"Overcast","viewportHeight":399,"viewportWidth":1120}
+]

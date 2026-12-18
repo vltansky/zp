@@ -178,3 +178,14 @@ test('curated evidence is scoped to one shell, requires provenance and reopens a
   assert.equal(q.status().current.accepted,0)
   assert.equal(q.status().spent,4)
 })
+
+test('shop nodes keep their host family while retail and industrial shells get distinct assignments',()=>{
+  const classify=(type:string,shop?:string)=>survey([{...block,type,shop}])[0].family
+  assert.equal(classify('apartments','bakery'),classify('apartments'))
+  assert.equal(classify('retail'),'retail')
+  assert.equal(classify('commercial'),'commercial')
+  assert.equal(classify('market'),'retail')
+  assert.equal(classify('school'),'civic')
+  assert.equal(classify('industrial'),'industrial')
+  assert.equal(classify('garage'),'outbuilding')
+})

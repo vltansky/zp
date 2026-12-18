@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {parkedLadas,ladaReady} from './parkedLada.ts'
 import * as T from 'three'
 const up=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion()
@@ -27,15 +28,43 @@ const wagon=shell([[-2.09,.79,.78,.14],[-1.89,.765,.79,.62],[-1.68,.715,.79,.71]
 // photograph. Keep the overhangs within the same swept collision hull.
 const shuttle=shell([[-2.27,.88,.29,.68],[-2.16,.968,.214,.772],[1.59,.968,.214,.766],[2.09,.93,.242,.635],[2.226,.857,.28,.483]])
 const saloon=shell([[-2.264,.881,.884,1.18],[-2.16,.949,.88,1.38],[.971,.943,.88,1.38],[1.21,.926,.884,1.27],[1.915,.897,.854,.092]])
+// Each roof follows its own window profile. Merge the pillars once so
+// parked rows still use a single instance batch per style and page.
+function surround(estate:boolean){
+  const pieces:T.BufferGeometry[]=[]
+  function bar(a:T.Vector3,b:T.Vector3,width:number,depth:number){
+    const mid=a.clone().lerp(b,.5),axis=b.clone().sub(a)
+    pieces.push(new T.BoxGeometry(width,axis.length(),depth)
+      .applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize())).translate(mid.x,mid.y,mid.z))
+  }
+  for(const sign of [-1,1]){
+    const top=new T.Vector3(.55,estate?1.43:1.381,.675*sign)
+    const back=new T.Vector3(estate?-1.78:-.805,estate?1.446:1.37,.675*sign)
+    const foot=new T.Vector3(1.305,.814,.776*sign)
+    bar(foot,top,.055,.095)
+    bar(top,back,.059,.113)
+    bar(back,new T.Vector3(estate?-2.026:-1.568,.835,.784*sign),estate?.099:.114,.116)
+    bar(new T.Vector3(estate?-2.025:-1.569,.836,.791*sign),foot,.034,.042)
+  }
+  return mergeGeometries(pieces)
+}
+const sedanFrame=surround(false),wagonFrame=surround(true)
+const roof=shell([[-.84,.651,1.37,.024],[-.73,.715,1.369,.069],[.44,.709,1.366,.064],[.59,.658,1.354,.025]])
+const shoulder=new T.LatheGeometry([[.185,-.109],[.281,-.107],[.309,-.088],[.315,-.065],[.315,.065],[.309,.088],[.281,.107],[.185,.109]].map(([r,y])=>new T.Vector2(r,y)),24).rotateX(Math.PI/2)
 const tire=new T.CylinderGeometry(.315,.315,.21,22).rotateX(Math.PI/2)
 const hub=new T.CylinderGeometry(.202,.202,.023,18).rotateX(Math.PI/2)
 const centerCap=new T.CylinderGeometry(.088,.088,.02,10).rotateX(Math.PI/2)
 const finish=new T.MeshStandardMaterial({metalness:.32,roughness:.32,side:T.DoubleSide})
+const enamel=new T.MeshPhysicalMaterial({metalness:.22,roughness:.31,clearcoat:.68,clearcoatRoughness:.19,side:T.DoubleSide})
+const rubber=new T.MeshStandardMaterial({roughness:.86,side:T.DoubleSide})
 const glass=new T.MeshStandardMaterial({metalness:.53,roughness:.15,side:T.DoubleSide,envMapIntensity:1.55})
 const windscreen=new T.MeshPhysicalMaterial({metalness:.12,roughness:.115,ior:1.53,clearcoat:1,clearcoatRoughness:.084,side:T.DoubleSide})
 // Use the existing panorama, but expose it for glossy glass rather than
 // diffuse masonry. Keep twilight and weather in sync with the sky.
 export function carReflections(sky:T.Texture,brightness:number,rotation:number){
+  enamel.envMap=sky
+  enamel.envMapIntensity=brightness*.54
+  enamel.envMapRotation.y=rotation
   windscreen.envMap=sky
   windscreen.envMapIntensity=brightness*1.85
   windscreen.envMapRotation.y=rotation
@@ -85,7 +114,9 @@ export function cars(data:Parked[],detail=false,near=false,minibus=false){
         }
       }
     }else{
-      add(sedan,paint);add(estate?wagon:cabin,detail?0x475a6a:0x384956)
+      add(sedan,paint)
+      add(estate?wagonFrame:sedanFrame,paint)
+      add(estate?wagon:cabin,detail?0x475a6a:0x384956)
     }
     if(!minibus&&estate){
       add(cube,paint,-.58,1.487,0,2.31,.042,1.28)
@@ -95,11 +126,11 @@ export function cars(data:Parked[],detail=false,near=false,minibus=false){
         add(cube,0x292b2c,-1.04,1.08,side*.771,.078,.68,.066)
         add(cube,0x922818,-2.096,.871,side*.707,.068,.286,.126)
       }
-    }else if(!minibus)add(cube,paint,-.132,1.398,0,1.28,.04,1.26)
+    }else if(!minibus)add(roof,paint)
     for(const side of [-1,1]){
       const z=side*.848
       for(const dx of [-1.4,1.34]){
-        add(tire,0x19191a,dx,.32,z)
+        add(near||detail?shoulder:tire,0x19191a,dx,.32,z)
         add(hub,0x979690,dx,.32,z+side*.109)
       }
       add(cube,0x191a1e,0,.305,z,4.21,.074,.076)
@@ -114,11 +145,20 @@ export function cars(data:Parked[],detail=false,near=false,minibus=false){
       for(const side of [-1,1]){
         for(const axle of [-1.4,1.34]){
           add(centerCap,0x686967,axle,.32,side*.974)
-          for(let j=0;j<7;j++){
-            const phase=j*Math.PI*2/7
-            add(cube,0x353636,axle+Math.sin(phase)*.137,.32+Math.cos(phase)*.137,side*.975,.044,.045,.016)
+          for(let j=0;j<10;j++){
+            const phase=j*Math.PI*2/10
+            add(cube,0x353636,axle+Math.sin(phase)*.137,.32+Math.cos(phase)*.137,side*.975,.033,.033,.013)
           }
         }
+        add(cube,0x29292b,2.148,.565,.543*side,.107,.18,.409)
+        add(cube,0xe6dfcc,2.192,.565,.543*side,.034,.138,.373)
+        add(cube,0xcf7923,2.197,.561,.711*side,.035,.128,.055)
+        add(cube,0x27282a,-.994,.526,side*.906,.008,.428,.018)
+        add(cube,0x27282a,.817,.522,side*.903,.008,.423,.017)
+        add(cube,0x323236,.846,.951,side*.853,.146,.058,.15)
+        add(cube,0x889399,.742,.972,side*.922,.02,.083,.143,-.23*side)
+        add(cube,0x292b2e,-2.226,.335,side*.628,.091,.098,.389)
+        add(cube,0x292b2e,2.153,.325,side*.63,.099,.106,.357)
         add(cube,0x282928,-.14,.775,side*.911,2.94,.043,.024)
         add(cube,0x292724,-.207,.52,side*.912,.012,.44,.017)
         add(cube,0xb5b4ae,-1.13,.71,side*.914,.19,.041,.026)
@@ -186,7 +226,9 @@ export function cars(data:Parked[],detail=false,near=false,minibus=false){
   }
   if(classics.length)out.add(parkedLadas(classics))
   for(const [g,cars] of bins){
-    const m=new T.InstancedMesh(g,g===cabin||g===wagon||g===saloon?(detail?glass:windscreen):finish,cars.length)
+    const window=g===cabin||g===wagon||g===saloon
+    const body=g===sedan||g===sedanFrame||g===wagonFrame||g===roof
+    const m=new T.InstancedMesh(g,window?(detail?glass:windscreen):body?enamel:g===shoulder?rubber:finish,cars.length)
     cars.forEach(([tr,c],i)=>{m.setMatrixAt(i,tr);m.setColorAt(i,c)})
     if(g===sedan&&!detail)m.name="parked-body"
     m.castShadow=m.receiveShadow=true

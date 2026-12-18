@@ -1,3 +1,4 @@
+import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import type {Motorist} from './traffic.ts'
 
@@ -33,13 +34,23 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
 
 // Keep the sound field independent of camera direction and page eviction.
 // Only reindex the adjoining blocks when the player crosses a block edge.
-function soundSources(world:World,trees:readonly number[][]){
+export function soundSources(world:World,trees:readonly number[][]){
+  // Water polygons can span multiple terrain pages. Index their outlets
+  // once, independent of which side the listener approaches from.
+  const outlets:Source[]=[]
+  for(const area of world.city.areas){
+    const kind=basinKind(area)
+    if(!kind||kind==='hearts')continue
+    const jets=poolJets(area)
+    if(!jets.length)jets.push([(area.p[0][0]+area.p[2][0])/2,(area.p[0][1]+area.p[2][1])/2])
+    for(const p of jets)outlets.push({type:'fountain',p})
+  }
   let last=NaN,points:Source[]=[]
   return ({x,z}:Listener)=>{
     const i=Math.floor(x/size),j=Math.floor(z/size)
     if(last===key(i,j))return points
     last=key(i,j)
-    points=[]
+    points=outlets.filter(({p:[u,v]})=>Math.abs(u/size-i-.5)<1.5&&Math.abs(v/size-j-.5)<1.5)
     for(const [u,v] of trees)if(Math.abs(u/size-i-.5)<1.5&&Math.abs(v/size-j-.5)<1.5)
       points.push({type:'tree',p:[u,v]})
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){

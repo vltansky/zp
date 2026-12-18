@@ -81,6 +81,8 @@ export function cityPayload(resolveCrowns=true){
   city.trees.low=read('yardCover')
   city.trees.woodland=read('woodland')
   city.trees.gardens=patches.map(([x,z,k])=>[x,z,k])
+  city.scenery=read('edgeScenery')
+  if(city.bounds.some((v,i)=>v!==city.scenery.bounds[i]))throw Error('Rebuild edgeScenery.json for current bounds')
   city.river=read('riverGrade')
   city.shore=read('shore')
   city.signals=read('signals')
