@@ -13,7 +13,8 @@ import tifffile
 from scipy import ndimage as nd
 
 EAST, SOUTH = 74800, 111180
-BOUNDS = [-4114, -3336, 7331, 7227]
+NORTH_EXTENSION_SEAM = -3336
+BOUNDS = [-4114, -4820, 7331, 7227]
 REGION = sh.box(*BOUNDS)
 FOCUS = [
     (
@@ -222,7 +223,8 @@ def terrain(path):
         _, _, _, lon, lat, _ = meta["ModelTiepoint"]
         sx, sy, _ = meta["ModelPixelScale"]
         raw = tif.asarray()
-    x, z = -4200, -3420
+    # Keep the original 25 m grid phase so the existing height rows can be retained.
+    x, z = -4200, -4920
     step = 25
     row, col = np.mgrid[z:7350:step, x:7450:step]
     i = (lat - 47.85 + row / SOUTH) / sy
@@ -369,6 +371,10 @@ def walkway_tags(t):
     )
 
 
+# The two current street names were both part of Lassalia in the game era.
+PERIOD_ROADS = dict.fromkeys(("вулиця Микити Ханганова", "вулиця Тіграна Оганнісяна"), "вулиця Лассаля")
+
+
 def add_road(roads, o, t, kind, coords, *, region=REGION):
     line = sh.LineString(coords)
     if not region.intersects(line):
@@ -387,7 +393,8 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
     if t.get("service") == "driveway":
         width = min(3.2, width)
     extra = optional(
-        name=t.get("name"), lanes=lanes, surface=t.get("surface"), oneway=one, bridge=t.get("bridge", "no") != "no",
+        name=PERIOD_ROADS.get(t.get("name"), t.get("name")), lanes=lanes, surface=t.get("surface"),
+        oneway=one, bridge=t.get("bridge", "no") != "no",
         trolley=trolley_direction(t, one), **walkway_tags(t),
     )
     if kind == "tram":
@@ -400,7 +407,10 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
     for part in sh.get_parts(line):
         if part.geom_type != "LineString" or part.length < 0.3:
             continue
-        p = [[round(x, 2), round(z, 2)] for x, z in part.simplify(0.18).coords]
+        # Shared OSM nodes on the new route are also graph junctions.
+        # Retain them when a carriageway bends only slightly through a turn.
+        road = part if part.bounds[1] < NORTH_EXTENSION_SEAM else part.simplify(0.18)
+        p = [[round(x, 2), round(z, 2)] for x, z in road.coords]
         if t.get("oneway") == "-1":
             p.reverse()
         roads.append(dict(id=o.id, p=p, type=kind, w=round(min(width, 40), 2), **extra))
@@ -508,7 +518,9 @@ def process(path):
                 if len(ring) < 4 or not ring[0].location.valid():
                     continue
                 x, z = xy(ring[0])
-                if b and not (-4500 < x < 7800 and -3800 < z < 7700):
+                # Allow a footprint to begin outside the clip before testing the full ring.
+                if b and not (BOUNDS[0] - 385 < x < BOUNDS[2] + 470
+                              and BOUNDS[1] - 465 < z < BOUNDS[3] + 475):
                     continue
                 poly = sh.Polygon([xy(n) for n in ring], [[xy(n) for n in h] for h in o.inner_rings(ring)])
                 if b and b not in ("no", "roof", "construction", "ruins", "greenhouse"):
@@ -588,6 +600,17 @@ def write(city, out):
     out.write_text(json.dumps(city, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
 
+def validate(city):
+    solids = [sh.Polygon(b["p"]) for b in city["buildings"]]
+    lakes = [sh.Polygon(a["p"], a.get("holes")) for a in city["areas"] if a["type"] == "water"]
+    assert all(g.is_valid and g.exterior.is_ccw for g in solids + lakes)
+    assert any(w.contains(sh.Point(-1030, -2970)) for w in lakes), "upper river missing"
+    tree = sh.STRtree(solids + lakes)
+    for p in city["places"]:
+        point = sh.Point(p["p"])
+        assert not len(tree.query(point, predicate="dwithin", distance=1.3)), p["name"]
+
+
 if __name__ == "__main__" and sys.argv[1] == "--purpose":
     # python prepare.py --purpose region.osm.pbf [city.json]
     # Refresh amenity/tourism/start_date/roof:levels and campus grounds in place.
@@ -599,14 +622,7 @@ if __name__ == "__main__" and sys.argv[1] == "--purpose":
 elif __name__ == "__main__":
     city = process(sys.argv[1])
     city["terrain"] = terrain(sys.argv[2])
-    solids = [sh.Polygon(b["p"]) for b in city["buildings"]]
-    lakes = [sh.Polygon(a["p"], a.get("holes")) for a in city["areas"] if a["type"] == "water"]
-    assert all(g.is_valid and g.exterior.is_ccw for g in solids + lakes)
-    assert any(w.contains(sh.Point(-1030, -2970)) for w in lakes), "upper river missing"
-    tree = sh.STRtree(solids + lakes)
-    for p in PLACES:
-        point = sh.Point(p["p"])
-        assert not len(tree.query(point, predicate="dwithin", distance=1.3)), p["name"]
+    validate(city)
     print({k: len(v) for k, v in city.items()})
     for p in PLACES:
         for b in city["buildings"]:

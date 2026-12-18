@@ -13,12 +13,13 @@ import prepare
 from tree_survey import open_tiles, pack, sample
 
 
-def extract(source):
+def extract(source, *, city=None):
     core = sh.box(*prepare.BOUNDS)
     rim = core.buffer(190, join_style="mitre").difference(core)
     sh.prepare(rim)
     roads, buildings, outlines = [], [], []
-    city = json.loads(Path(__file__).with_name("city.json").read_text())
+    if city is None:
+        city = json.loads(Path(__file__).with_name("city.json").read_text())
     left, top, right, bottom = city["bounds"]
     clipped = {}
     for b in city["buildings"]:

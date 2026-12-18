@@ -3,7 +3,7 @@
 // over a satellite cell that includes the adjoining roof and path.
 export const lawnTone=`
  float turf=smoothstep(.22,.72,m.r)*(1.-smoothstep(.03,.3,max(m.g,m.b)))*(1.-sich)*(1.-lawn);
- float greenIndex=sceneColor.a-.5;
+ float greenIndex=(sceneColor.a-.5)*photoWeight;
  vec3 summer=vec3(1.-.36*greenIndex,1.+.49*greenIndex,1.-.34*greenIndex);
  ground*=mix(vec3(1.),summer,turf);
 `
