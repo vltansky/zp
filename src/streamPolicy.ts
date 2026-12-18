@@ -77,8 +77,9 @@ type Loaded={lod:Lod;architecture:Lod}
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
+  const east=Math.sin(travel),north=Math.cos(travel)
   const radius=[315,475,640][quality]
   // Keep the opposite skyline visible through a narrow strip. Loading a
   // full 1 km disc would needlessly stream the entire valley behind us.
@@ -94,9 +95,10 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
     if(!near&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
     const lod=lodAt(d,detail,prev?.lod)
-    // Start the next foreground strip in the direction of travel. It
-    // remains worker-only until the normal LOD boundary is crossed.
-    if(lod===1&&facing>.45&&d-detail<stride*1.5*facing){
+    // A passenger looking sideways still needs the next strip along
+    // the bus route. Only worker prefetch uses the travel direction.
+    const forward=(dx*east-dz*north)/(d||1)
+    if(lod===1&&forward>.45&&d-detail<stride*1.5*forward){
       ahead.push({i,j,lod:0,architecture:0,priority:d})
     }
     keep.add(k)

@@ -91,14 +91,19 @@ export function undergrowth(b:Batch,w:World,leaves:T.Material[],patch:LowCover,n
   const y=w.height(x,z),axis=rnd()*Math.PI
   const width=1.18+density*.054,h=Math.min(dm*.098,width*.92)
   const tint=new T.Color(.195+rnd()*.085,.265+rnd()*.1,.27+rnd()*.12)
+  // Tall clumps have upright shoots around a dark core. Low, sparse
+  // patches spread in a fan within the same surveyed footprint.
+  const upright=Math.min(1,h/width)
   const mat=crownMaterial(leaves[0],true)
   for(let i=0;i<(near?13:5);i++){
     const a=axis+2.4*i
     const side=i===0?0:(i<5?.14:.26)*width
     const u=x+Math.sin(a)*side,v=z+Math.cos(a)*side*.79
     const height=h*(i===0?1:i<5?.62+rnd()*.29:.33+rnd()*.39)
-    const rotation=new T.Quaternion().setFromEuler(new T.Euler(-.38*rnd(),a,(rnd()-.5)*.52,'YXZ'))
-    const color=tint.clone().multiplyScalar(.59+.48*rnd())
+    const rotation=new T.Quaternion().setFromEuler(new T.Euler(-(.49-.31*upright)*rnd(),a,(rnd()-.5)*.52,'YXZ'))
+    const color=tint.clone().multiplyScalar(.54+.37*rnd()+.18*height/h)
+    if(i>=5)color.multiplyScalar(.79)
+    else{color.r*=1.09;color.b*=.86}
     b.stamp(crowns[0],mat,u,w.height(u,v)-.035,v,width*(i<5?.8:.54),height*1.6,.9,rotation,color)
   }
   if(near)rootSoil(b,w.height,x,z,.31,axis)
