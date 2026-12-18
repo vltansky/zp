@@ -1,3 +1,4 @@
+import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
@@ -13,10 +14,10 @@ type Event=
   |Pose&{name:string}
 
 export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
-  const address=endpoint(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
-  if(!address)return
-  const url=new URL(address)
-  url.searchParams.set('v',revision)
+  const page=new URL(location.href),host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
+  const address=endpoint(page,host)
+  if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
+  let tabs:ReturnType<typeof cityTabs>|undefined
   const actors=cityActors(...args)
   const peers=new Map<string,number>()
   let roomId:string|undefined
@@ -24,6 +25,13 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
   function send(text:string,retryDraft:boolean){
+    if(tabs){
+      if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
+      // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
+      chat.finish()
+      chat.append(self,text,true)
+      return
+    }
     if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish('Немає зв’язку')
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
@@ -36,7 +44,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     ack=window.setTimeout(()=>chat.finish('Доставку не підтверджено',true),5000)
   }
   function toggle(){
-    solo=!!socket||!!retry
+    solo=!!tabs||!!socket||!!retry
     try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
     if(solo)stop('Соло · До міста')
     else connect()
@@ -50,6 +58,8 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     // Invalidate callbacks before closing. A late close must not clear a new roster.
     socket=undefined
     old?.close()
+    tabs?.close()
+    tabs=undefined
     self=previous=''
     jump=true
     actors.clear()
@@ -57,44 +67,61 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     if(!reconnecting)chat.resetHistory()
     chat.status(label)
   }
+  function receive(event:Event){
+    if(event.type==='welcome'){
+      // Keep history across transport loss only if guest numbers still identify the same people.
+      if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
+      roomId=event.roomId
+      self=event.name
+      attempt=0
+      peers.set(self,0)
+      for(const peer of event.roster){
+        peers.set(peer.name,0)
+        if(peer.pose)actors.receive(peer.name,peer.pose)
+      }
+      chat.status('Місто · '+self+' · Соло',event.chat)
+    }else if(event.type==='join')peers.set(event.name,0)
+    else if(event.type==='leave'){
+      peers.delete(event.name)
+      chat.clearLine(event.name)
+      actors.leave(event.name)
+    }else if(event.type==='pose')actors.receive(event.name,event)
+    else if(event.type==='chat'||event.type==='reject'){
+      if(event.id===waiting&&(event.type==='reject'||event.name===self)){
+        clearTimeout(ack)
+        waiting=0
+        chat.finish(event.type==='reject'?'Зачекайте й повторіть':'')
+      }
+      if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
+        peers.set(event.name,event.id)
+        chat.append(event.name,event.text,event.name===self)
+      }
+    }
+  }
   function connect(){
     stop('З’єднання · Соло',true)
+    if(!address){
+      try{
+        tabs=cityTabs(event=>{
+          const before=peers.size
+          if(event.type==='pose'&&!peers.has(event.name))peers.set(event.name,0)
+          receive(event)
+          if(before!==peers.size)chat.status(self+' · Соло',peers.size>0)
+        })
+        self=tabs.name
+        chat.status(self+' · Соло')
+      }catch{stop('Вкладки недоступні · Повторити')}
+      return
+    }
+    const url=new URL(address)
+    url.searchParams.set('v',revision)
     const ws=socket=new WebSocket(url)
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
       if(e.data==='pong')return
-      const event:Event=JSON.parse(e.data)
-      if(event.type==='welcome'){
-        // Keep history across transport loss only if guest numbers still identify the same people.
-        if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
-        roomId=event.roomId
-        self=event.name
-        attempt=0
-        peers.set(self,0)
-        for(const peer of event.roster){
-          peers.set(peer.name,0)
-          if(peer.pose)actors.receive(peer.name,peer.pose)
-        }
-        chat.status('Місто · '+self+' · Соло',event.chat)
-      }else if(event.type==='join')peers.set(event.name,0)
-      else if(event.type==='leave'){
-        peers.delete(event.name)
-        chat.clearLine(event.name)
-        actors.leave(event.name)
-      }else if(event.type==='pose')actors.receive(event.name,event)
-      else if(event.type==='chat'||event.type==='reject'){
-        if(event.id===waiting&&(event.type==='reject'||event.name===self)){
-          clearTimeout(ack)
-          waiting=0
-          chat.finish(event.type==='reject'?'Зачекайте й повторіть':'')
-        }
-        if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
-          peers.set(event.name,event.id)
-          chat.append(event.name,event.text,event.name===self)
-        }
-      }
+      receive(JSON.parse(e.data))
     }
     ws.onclose=e=>{
       if(socket!==ws)return
@@ -122,12 +149,14 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       if(!self)return
       const p=ui.player
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
-      if(socket?.readyState===WebSocket.OPEN&&now-last>=210&&socket.bufferedAmount<8192){
+      if(now-last>=210&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
         const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.
         if(jump||key!==previous||now-last>5000){
-          socket.send(JSON.stringify({type:'pose',...state,seq:++seq,jump}))
+          const pose:Pose={type:'pose',...state,seq:++seq,jump}
+          if(tabs)tabs.pose(pose)
+          else socket?.send(JSON.stringify(pose))
           jump=false
           previous=key
           last=now
