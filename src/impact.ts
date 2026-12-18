@@ -1,0 +1,81 @@
+import type {Player} from './motion.ts'
+
+export type Target={mass:number;vx?:number;vz?:number}
+
+// Relative arcade weights follow the garage order. A fixed boundary has
+// effectively infinite mass, even when it is a narrow post.
+const mass=[1.05,1,.78,1.25,.72]
+
+function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
+  const normal=Math.max(0,vx*nx+vz*nz)
+  const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)
+  const share=target?target.mass/(mass[p.model]+target.mass):1
+  const hit=closing*share
+  if(hit>3&&!p.impactDelay){
+    p.damage=Math.min(100,p.damage+Math.ceil((hit-3)*1.4))
+    p.impactDelay=.25
+    p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
+  }
+  // Traffic owns the other car's trajectory. Never propel the player
+  // through a stopped car or launch it backwards with an oncoming bus.
+  // Bias a slide outward by the angular probe error. Otherwise rounding
+  // can reject the remaining tangent for several consecutive frames.
+  const bounce=hit>3?Math.min(2,hit*.14):Math.abs(vx*nz-vz*nx)*.002
+  const impulse=normal+bounce
+  const x=vx-nx*impulse,z=vz-nz*impulse
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  p.speed=x*s-z*c
+  p.side=x*c+z*s
+  if(Math.hypot(x,z)<.025)p.speed=p.side=p.skid=p.slip=0
+}
+
+// Bracket both tangent directions around the last free pose. This also
+// covers procedural barriers whose collision API only returns a boolean.
+function resolve(p:Player,dx:number,dz:number,dt:number){
+  let lo=0,hi=1
+  for(let i=0;i<10;i++){
+    const t=(lo+hi)/2
+    if(p.clear(p.x+dx*t,p.z+dz*t))lo=t
+    else hi=t
+  }
+  p.x+=lo*dx;p.z+=lo*dz
+  const target=p.targetAt(p.x+dx*(hi-lo),p.z+dz*(hi-lo))
+  const length=Math.hypot(dx,dz),u=dx/length,v=dz/length
+  const clear=(angle:number)=>{
+    const a=.012*Math.cos(angle),b=.012*Math.sin(angle)
+    return p.clear(p.x+u*a-v*b,p.z+v*a+u*b)
+  }
+  if(!clear(Math.PI)||clear(0)){
+    respond(p,dx/dt,dz/dt,u,v,target)
+    p.speed=p.side=p.slip=p.skid=0
+    return
+  }
+  function tangent(sign:number){
+    let blocked=0,free=Math.PI
+    for(let i=0;i<10;i++){
+      const mid=(blocked+free)*.5
+      if(clear(sign*mid))free=mid
+      else blocked=mid
+    }
+    return sign*free
+  }
+  const angle=(tangent(1)+tangent(-1))*.5
+  const a=Math.cos(angle),b=Math.sin(angle)
+  respond(p,dx/dt,dz/dt,u*a-v*b,v*a+u*b,target)
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw),remaining=dt*(1-lo)
+  const x=p.x+(s*p.speed+c*p.side)*remaining,z=p.z+(s*p.side-c*p.speed)*remaining
+  if(p.clear(x,z)){p.x=x;p.z=z}
+}
+
+export function advance(p:Player,dt:number){
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  const steps=Math.ceil(Math.hypot(p.speed,p.side)*dt/.4)
+  p.impactDelay=Math.max(0,p.impactDelay-dt)
+  for(let i=0;i<steps;i++){
+    const dx=(p.speed*s+p.side*c)*dt/steps,dz=(p.side*s-p.speed*c)*dt/steps
+    if(!dx&&!dz)break
+    if(p.clear(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz}
+    else resolve(p,dx,dz,dt/steps)
+    p.touch()
+  }
+}

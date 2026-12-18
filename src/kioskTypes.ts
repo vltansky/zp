@@ -20,6 +20,8 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  if(r.pavilion)return 'pavilion'
+  if(r.id==='osm/n1515188502')return 'press'
   const area=r.area??8,h=kioskHash(r.id)
   // Park and beach counters sold coffee, ice cream and bottled drinks.
   if(r.id.startsWith('terrace/'))return h<.55?'coffee':'tobacco'

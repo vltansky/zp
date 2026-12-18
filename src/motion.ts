@@ -1,3 +1,4 @@
+import {advance,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
 import {Handling} from './handling.ts'
@@ -8,14 +9,41 @@ export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
   damage=0
+  impactDelay=0
+  touching=false
+  vehicleTarget?:(x:number,z:number,r:number)=>Target|undefined
+  pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
+  clear(x:number,z:number,yaw=this.yaw){
+    return this.free(x,z,true,yaw,true)
+  }
+  targetAt(x:number,z:number){
+    if(!this.vehicleTarget)return
+    for(const d of [0,1.17,-1.17]){
+      const target=this.vehicleTarget(x+d*Math.sin(this.yaw),z-d*Math.cos(this.yaw),.93)
+      if(target)return target
+    }
+  }
+  touch(){
+    if(!this.pedestrianContact)return
+    let contact=false
+    for(const d of [0,1.17,-1.17]){
+      if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),.93,this.y))contact=true
+    }
+    if(contact&&!this.touching){this.speed*=.92;this.side*=.92}
+    this.touching=contact
+  }
+  protected override resetHandling(){
+    super.resetHandling()
+    this.impactDelay=0;this.touching=false
+  }
   world:World
   trip?:Trip
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
-  obstacle:(x:number,z:number,r:number)=>boolean=()=>false
+  obstacle:(x:number,z:number,r:number,moving?:boolean)=>boolean=()=>false
   constructor(w:World){super();this.world=w}
-  free(x:number,z:number,driving=this.drive,yaw=this.yaw){
+  free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false){
     if(!driving){
       if(this.passage){
         const step=this.passage.sample(x,z)
@@ -29,7 +57,7 @@ export class Player extends Handling {
       // A ground obstacle remains solid below a deck. Only the actor
       // sampling the upper surface gets to clear a boulder beneath it.
       const span=this.world.crossingAt(px,pz)
-      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz))||this.obstacle(px,pz,r)||
+      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz))||this.obstacle(px,pz,r,moving)||
         (this.world.wet(px,pz)&&(driving||!this.world.pierStep(px,pz))))return false
     }
     return true
@@ -77,7 +105,7 @@ export class Player extends Handling {
       if(!p)return false
       this.x=p[0];this.z=p[1];this.yaw=a;this.drive=true
     }
-    this.y=this.world.ground(this.x,this.z,this.y);this.pitch=-.035
+    this.y=this.world.ground(this.x,this.z,this.y,this.drive);this.pitch=-.035
     return true
   }
   recover(){
@@ -96,11 +124,11 @@ export class Player extends Handling {
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)
       const paved=edge&&d<=edge.r.w*.5+.4
-      const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y)-this.y
+      const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
       const {turn,grip}=this.driveStep(dt,f,s,brake,wet,!!paved,grade)
       // Retain part of the old velocity across a turn. Rear grip recovers
       // gradually so releasing the handbrake doesn't snap the car straight.
-      if(this.free(this.x,this.z,true,this.yaw+turn)){
+      if(this.clear(this.x,this.z,this.yaw+turn)){
         this.yaw+=turn
         this.side-=this.speed*turn*(.16+.84*this.slip)
       }
@@ -115,20 +143,16 @@ export class Player extends Handling {
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
       if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
     }
-    const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
-    const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
-    if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
-      this.x+=dx;this.z+=dz
-    }else if(this.drive){
-      const impact=Math.hypot(this.speed,this.side)
-      if(impact>3)this.damage=Math.min(100,this.damage+Math.ceil((impact-3)*1.4))
-      this.speed=this.side=this.slip=this.skid=0
-    }
-    else if(dx||dz){
-      if(this.free(this.x+dx,this.z))this.x+=dx
-      else if(this.free(this.x,this.z+dz))this.z+=dz
-    }
-    if(!this.drive){
+    if(this.drive)advance(this,dt)
+    else{
+      const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
+      const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
+      if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
+        this.x+=dx;this.z+=dz
+      }else if(dx||dz){
+        if(this.free(this.x+dx,this.z))this.x+=dx
+        else if(this.free(this.x,this.z+dz))this.z+=dz
+      }
       const next=this.passage?undefined:mouthAt(this.x,this.z)
       if(next)this.passage=new Walkway(next,w.height)
       const step=this.passage?.sample(this.x,this.z)
@@ -139,7 +163,7 @@ export class Player extends Handling {
       }
       this.passage=undefined;this.belowStreet=false
     }
-    const floor=w.ground(this.x,this.z,this.y)
+    const floor=w.ground(this.x,this.z,this.y,this.drive)
     this.vertical-=dt*9.81;this.y+=this.vertical*dt
     if(this.y<floor||this.drive){this.vertical=0;this.y=floor}
   }

@@ -1,3 +1,4 @@
+import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
 import {avenueCanopy} from './poliakCanopy.ts'
@@ -23,6 +24,7 @@ import {avenueStreet} from './avenueStreet.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
 import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
+import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
@@ -34,6 +36,7 @@ import {onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
+import {railCrossingCut} from './railCrossings.ts'
 import {outcrops} from './outcrops.ts'
 import {docks} from './docks.ts'
 import {beach} from './beach.ts'
@@ -76,8 +79,7 @@ import {uploadOnce} from './uploadOnce.ts'
 import {device} from './deviceProfile.ts'
 const groves=[
   ...collegeTrees,
-  [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
-  [-3161,-2437.8,6.9,2,1.45],[-3163.83,-2442.84,12.7,1,3.17],
+  ...instituteTrees,
   // The photographed trunks are on the lawn behind the railing. Keep the
   // boulevard footway clear. Individual stems and heights remain estimates.
   [952,1036,11,1],[962.8,1003.8,7.8,0],[943.6,1028.1,12.1,1,4.91],[947.5,1022.8,12.9,1,4.06],
@@ -205,7 +207,7 @@ function sign(text:string){
   }
   return signs.get(text)!
 }
-export type Blocker=[number,number,number]
+export type Blocker=[x:number,z:number,r:number,mass?:number]
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
   const batch=new Batch(w.height),near=lod===0
   const x0=c.i*size,z0=c.j*size
@@ -258,9 +260,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const promenadeTrees=c.i>=0&&c.i<=2&&c.j>=-4&&c.j<=-2?avenueCanopy(w):[]
-  for(const [x,z,h,width,form] of promenadeTrees)if(inside(x,z))tree(x,z,h,form,2.13,width)
+  // Keep row reservations stable for furniture and paving. At either
+  // side of a tile boundary the mapped verge wins over an inferred tree.
+  for(const [x,z,h,width,form] of promenadeTrees){
+    if(inside(x,z)&&!nearVergeTree(x,z,3.3))tree(x,z,h,form,2.13,width)
+  }
   const courtyard=c.i===1&&c.j===-2
-  const {onWalk,onPlatform}=streetLimits(c,w)
+  const {onWalk,onPlatform}=streetLimits(c,w,plan.shops)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0)=>{
     if(restaurantCourt(x,z)||promenadeTrees.some(([u,v])=>Math.hypot(u-x,v-z)<3.58))return
     // A canopy peak can overhang a surfaced walk just as it can a
@@ -462,6 +468,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(kind==='seat'){
         bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)
       }else if(kind==='tree'){
+        if(nearVergeTree(x,z,3.3))continue
         // Odd stations all have the same parity along a way. Mix by
         // position instead so an entire boulevard cannot turn into firs.
         const variety=random(Math.round(x*733+z*1543))
@@ -519,7 +526,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         blocks.push([x,z,.12])
       }
     }
-    if(c.buildings.some(b=>b.id===475839945))instituteEdge(batch,w,near)
+    if(c.buildings.some(b=>b.id===instituteId))instituteEdge(batch,w,near)
     for(const [x,z,a,seat] of instituteSeats){
       if(inside(x,z)&&!w.wall(x,z,1.1))bench(x,z,a,seat)
     }
@@ -601,7 +608,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(lod<2&&isDrive(r)&&!r.bridge&&r.w>=5.4&&!looseRoad(r)){
       const major=r.w>7,curb=r.w/2+.11
       const blocked=(x:number,z:number)=>!inside(x,z)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(x,z,o.a,o.b),[x,z])<o.r.w*.5+.55)
-      const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)
+      const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)||railCrossingCut(c,r,x,z)
       for(const stone of kerbStones(e)){
         const {x,z,n}=stone
         if(n%6===0)yield
@@ -636,7 +643,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const ay=w.height(cx,cz)
           const facing=side<0&&!r.oneway?-1:1
           parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
-          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92])
+          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
           batch.shadow(cx,ay,cz,6,3.15,ang)
         }
       }

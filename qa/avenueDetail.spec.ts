@@ -89,3 +89,50 @@ test('the 190 portico trees and median railing leave the avenue clear',()=>{
     assert.ok(w.wall(x,z,.12))
   }
 })
+
+test('shop trees break the six-bay repeat without expanding a single trunk or shifting a well',()=>{
+  const batch={block(){},shadow(){}} as unknown as Batch
+  type Profile=[height:number,shape:number,clearance:number,width:number]
+  const profiles=new Map<number,Profile>()
+  const fronts=new Map<number,number>()
+  for(const [owner,list] of pages){
+    const trees=list.filter(f=>f.kind==='tree')
+    if(!trees.length)continue
+    // Keep posters out of this geometry-only pass. Preserve the two individually
+    // documented trees at 190 and check the full retail row on every detail level.
+    pages.set(owner,trees)
+    try{
+      for(const lod of [0,1,2,0]){
+        const seen=new Set<number>()
+        avenueStreet(w,w.cells.get(owner)!,batch,[],lod,(x,z,h,form,clearance,d)=>{
+          const item=trees.find(t=>t.p[0]===x&&t.p[1]===z)
+          if(!item)return
+          assert.ok(!seen.has(item.seed))
+          seen.add(item.seed)
+          if(item.seed===191||item.seed===193){
+            assert.deepEqual([h,d,form,clearance],item.seed===191?[14.67,12.08,0,2.69]:[15.31,11.24,0,2.69])
+            return
+          }
+          // The old height also fixed the collision radius (14 mm per metre).
+          assert.ok(h>4&&h<=6.1+item.seed%6*.48)
+          assert.ok(clearance>=2&&clearance<h)
+          const shape:Profile=[h,form,clearance,d]
+          fronts.set(item.seed,item.angle)
+          const earlier=profiles.get(item.seed)
+          if(earlier)assert.deepEqual(shape,earlier)
+          else profiles.set(item.seed,shape)
+        })
+        assert.equal(seen.size,trees.length)
+      }
+    }finally{pages.set(owner,list)}
+  }
+  const samePairs:number[]=[]
+  for(const [seed,shape] of profiles){
+    const next=profiles.get(seed+6)
+    if(next&&fronts.get(seed)===fronts.get(seed+6)&&shape.every((n,i)=>n===next[i]))samePairs.push(seed)
+  }
+  assert.equal(profiles.size,35)
+  assert.deepEqual(samePairs,[])
+  const byBanner=profiles.get(60908480)!,byShop=profiles.get(60908481)!
+  assert.ok(byBanner[0]>byShop[0]+1.5&&byBanner[3]>byShop[3])
+})

@@ -49,6 +49,7 @@ import {riverHorizon} from './riverHorizon.ts'
 import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import * as T from 'three'
 import {World,clamp} from './geography.ts'
+import {targetAt} from './contactTargets.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere,skyReady} from './light.ts'
@@ -165,7 +166,11 @@ async function start(){
   scene.add(landmarks(world),shore.mesh)
   const showSpans=riverSpans(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
-  player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
+  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r)
+  player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
+  // Placement and walking still require an empty hull. Only actual driving
+  // steps can trigger a pedestrian reaction after static clearance succeeds.
+  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   if(view){
     sky.hour=view.hour??14
@@ -233,7 +238,7 @@ async function start(){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
     }
-    const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
+    const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
     grass.frame(cam.position)

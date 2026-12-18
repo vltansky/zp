@@ -41,7 +41,7 @@ export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolea
 
 export function civicLabels(city:City){
   const names=new Map([
-    [47497166,'ОРТ Алеф'],[52501586,'ДК Дніпроспецсталь'],[5390583,'РАЦС'],
+    [475839945,'ЗІЕІТ'],[47497166,'ОРТ Алеф'],[52501586,'ДК Дніпроспецсталь'],[5390583,'РАЦС'],
     [428980449,'McDonald’s'],[680080215,'Думка'],[163553722,'Соборний, 220'],
     ...eduLabels
   ])

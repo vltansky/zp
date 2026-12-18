@@ -1,3 +1,4 @@
+import {kioskPlans} from '../src/kioskPlans.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -36,6 +37,13 @@ test('kiosk extras have blockers off roads and match between near levels',()=>{
     drawKiosk(batch,d,w,c,lod,blocks)
     return blocks
   })
+  for(const {c,d} of booths){
+    for(const lod of [0,1,2]){
+      let parts=0
+      drawKiosk({...batch,block(){parts++},stamp(){parts++}} as unknown as Batch,d,w,c,lod,[])
+      assert.ok(parts>0,d.id+' LOD '+lod)
+    }
+  }
   const near=extras(0)
   assert.deepEqual(extras(1),near)
   assert.ok(near.flat().length>30)
@@ -54,5 +62,35 @@ test('kiosk review cameras stand free and face their kiosk',()=>{
     assert.ok(!w.wall(v.x,v.z,.3),v.id)
     assert.ok(distance([v.x,v.z],[x,z])<15,v.id)
     assert.ok(Math.abs(Math.atan2(x-v.x,v.z-z)-v.yaw)<.3,v.id)
+  }
+})
+
+test('reviewed free-standing stalls occupy one cell and keep the boarding platform',()=>{
+  const reviewed=['ts/459','ts/460','ts/466','ts/496','ts/855','ts/1271','osm/n1515188502','osm/n4287997928']
+  for(const id of reviewed){
+    const matches=booths.filter(({d})=>d.id===id)
+    assert.equal(matches.length,1,id)
+    const {c,d}=matches[0]
+    assert.ok(w.wall(...d.p[0],.3),id)
+    if(id.startsWith('ts/'))assert.equal(kioskType(d,kioskSetting(w,c,d)),'pavilion')
+    if(id==='osm/n1515188502')assert.equal(kioskType(d,kioskSetting(w,c,d)),'press')
+  }
+  assert.ok(!w.wall(1603.57788,741.08513,.35),'Circus stair landing remains accessible')
+  assert.ok(!w.wall(5125.89,3181.505,.32),'gap between ts/459 and ts/460')
+  for(let i=0;i<=40;i++){
+    const t=i/40
+    assert.ok(!w.wall(1602.86+12.46*t,738.38+9.39*t,.32),'footway behind Ukraina')
+  }
+  assert.ok([...w.cells.values()].some(c=>c.details.some(d=>d.id==='stop/1054380500')))
+})
+
+test('the map and mini-map share one footprint per booth including the two authored shells',()=>{
+  const plans=kioskPlans(w.cells.values())
+  assert.equal(plans.size,booths.length+2)
+  for(const {d} of booths){
+    const p=plans.get(d.id)!
+    assert.equal(p.length,4)
+    assert.ok(Math.abs(distance(p[0],p[1])*distance(p[1],p[2])-(d.area??8))<1e-6)
+    for(const corner of p)assert.ok(w.wall(...corner,.03),d.id)
   }
 })

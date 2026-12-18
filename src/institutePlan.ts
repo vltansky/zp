@@ -1,16 +1,32 @@
 import type {Point} from './types.ts'
 
-// Local metres along the portico and out into the court. The axis comes
-// from the surveyed front wall, the path widths from the institute photos.
-const angle=Math.atan2(48.81,35.31)
+export const instituteId=475839945
+export const instituteStair={edge:4,center:.5,width:16.4,landing:2.56,count:4,rise:.62}
+export const instituteColumns=[-6.52,-4.83,-3.14,3.14,4.83,6.52]
+export const instituteColumnDepth=1.83
+export const instituteRail={start:-38,end:-10.3,depth:-7.91}
+
+// Use the southeast projection as the common basis for steps, paths and
+// planting. The southwest wing is recessed 9.36 m behind this wall.
+const angle=Math.atan2(-10.2,14.19)
 const c=Math.cos(angle),s=Math.sin(angle)
 export function courtPoint(u:number,d:number):Point{
-  return [-3178.315-c*u+s*d,-2441.745-s*u-c*d]
+  return [-3167.755+c*u-s*d,-2412.24+s*u+c*d]
 }
 
 export const institutePaving:[number,number,number,number,number][]=[
-  [...courtPoint(0,19),10.5,36,angle],
-  [...courtPoint(-14.4,10.45),26,1.82,angle],
-  [...courtPoint(-11,18),1.9,15.2,angle],
-  [...courtPoint(-12.65,15.72),1.53,3.32,angle]
+  [...courtPoint(0,14.15),6.6,21.1,angle],
+  [...courtPoint(-14.7,5.55),28.3,1.86,angle],
+  [...courtPoint(-11,12.15),1.9,13.2,angle],
+  [...courtPoint(-12.65,15.72),1.53,3.32,angle],
+  [...courtPoint(-23.5,-4.4),31.2,1.78,angle],
+  [...courtPoint(-27,1),1.83,9.2,angle],
+]
+
+export const instituteTrees:[number,number,number,number,number?][]=[
+  [...courtPoint(-16,15),9,1],
+  [...courtPoint(-16.8,8.6),12,1],
+  [...courtPoint(-7.8,11.5),8.8,1],
+  [...courtPoint(-7.9,5.9),6.9,2,1.45],
+  [...courtPoint(4.8,7.45),12.7,1,3.17],
 ]

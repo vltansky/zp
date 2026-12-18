@@ -156,7 +156,7 @@ uniform float nightPower;
  vec2 islandUV=abs(vec2(dot(islandOffset,vec2(.633,-.774)),dot(islandOffset,vec2(.774,.633))));
  float kerbTiles=1.-smoothstep(0.,.38,max(islandUV.x-8.75,islandUV.y-2.91));
  foot=mix(foot,mix(tile,foot*.94,.58)*vec3(1.22,1.06,1.04),kerbTiles);
- float institute=1.-smoothstep(22.,24.,length(st-vec2(-3163.,-2445.)));
+ float institute=1.-smoothstep(22.,24.,length(st-vec2(-3161.,-2398.)));
  foot=mix(foot,tile*vec3(1.14,.87,.76),plaza);
  // Pale interlocking pavers run all the way across the lawn to the entrance.
  foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
@@ -241,7 +241,7 @@ uniform float nightPower;
  shade=mix(shade,clamp(.65+noiseVal.g*1.72,.62,1.12),block);
  shade*=1.-.42*inYard*(1.-smoothstep(.02,.46,contact));
  `:''}
- float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3161.,-2438.)));
+ float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3170.,-2391.)));
  ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
  ${wear?roadShader+courtSurface:''}
  ${slots?platformColor:''}

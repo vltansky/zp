@@ -1,6 +1,7 @@
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
+import {instituteColumnDepth,instituteColumns,instituteId,instituteRail,instituteStair} from './institutePlan.ts'
 import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 
@@ -52,14 +53,11 @@ export const stairs=new Map<number,Staircase>([
   [127596501,{edge:5,center:.5,width:35,landing:2.72,count:4,rise:1.08}],
   [9298377,{edge:7,center:.681,width:12.5,landing:1.35,count:6,rise:-.16}],
   [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
-  [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
+  [instituteId,instituteStair],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
   ...eduStairs
 ])
-// The photographed railing ends on the left of the portico. Collision
-// and visible posts share the same offsets from the centre of the door.
-export const instituteRail={start:-28.55,end:-10.54,depth:1.45}
 export const tread=.34,riser=.15
 export const krutLanding=.661,krutCheek=.792,krutStairs=4
 export const krutDepth=krutLanding+tread*(krutStairs-1)
@@ -147,14 +145,11 @@ class Approach {
       const {end,railEnd}=alefPassage
       add(w/2+(end+railEnd)/2,alefFront.depth,railEnd-end+.106,.106)
     }
-    if(b.id===475839945){
+    if(b.id===instituteId){
       const {start,end,depth}=instituteRail
       add((start+end)/2,depth,end-start,.055)
-      for(const dir of [-1,1]){
-        for(let j=0;j<3;j++)add(dir*(3.84+j*2.23),1.75,1.58,1.7)
-        add(dir*2.79,1,.1,.1)
-      }
-      add(0,.13,3.75,.26)
+      for(const column of instituteColumns)add(column,instituteColumnDepth,1.16,1.14)
+      add(0,.13,3.33,.26)
     }
     if(b.id===127596501)for(const x of maharColumns(w))add(x,1.42,1.86,1.86)
     if(b.id===5674898){
@@ -202,7 +197,7 @@ class Approach {
   blocked(x:number,z:number,r:number) {
     // The school railing spans the entire frontage, beyond the ordinary
     // doorway radius. Test its full length even at the far corners.
-    if(this.buildingId!==alefFront.id&&(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r))return false
+    if(this.buildingId!==alefFront.id&&this.buildingId!==instituteId&&(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r))return false
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const d=(z-this.z)*this.u-(x-this.x)*this.v
     for(const [u,v,w,h] of this.solids){

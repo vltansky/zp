@@ -1,3 +1,4 @@
+import {driveGaps,sampleDrive} from './driveGaps.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
@@ -147,19 +148,7 @@ try{
   assert.ok(await page.evaluate(()=>sim.car.visible&&!sim.walker.body.visible&&!!sim.car.getObjectByName('WheelFrontLeft')))
   await shot('chase')
   await page.keyboard.down('w')
-  const moving=await page.evaluate(async()=>{
-    const start=performance.now(),intervals=[]
-    let prev=start
-    // Use elapsed time here so different refresh rates cover the same acceleration.
-    while(prev-start<2500){
-      await new Promise(done=>requestAnimationFrame(done))
-      const now=performance.now()
-      intervals.push(now-prev);prev=now
-    }
-    const n=intervals.length
-    intervals.sort((a,b)=>a-b)
-    return {frames:n,ms:prev-start,fps:n*1000/(prev-start),p95:intervals[Math.ceil(.95*n)-1],peakMs:intervals[n-1]}
-  })
+  const moving=driveGaps(await page.evaluate(sampleDrive,2500))
   log('Home acceleration 1280x800 balanced',moving)
   const b=await status()
   assert.ok(await page.evaluate(()=>Math.abs(sim.car.getObjectByName('WheelFrontLeft').rotation.x)>.001))

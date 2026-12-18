@@ -14,8 +14,8 @@ import {size,distance,inArea,inside as inPolygon,isDrive,nearest,type Cell,type 
 import {lowCover} from './lowCover.ts'
 import {yardEdges,type Strip} from './yardWalk.ts'
 
-export function streetLimits(c:Cell,w:World){
-  const exits=stopWalks(w,c),shops=shopPlots(w,c)
+export function streetLimits(c:Cell,w:World,shops=shopPlots(w,c)){
+  const exits=stopWalks(w,c)
   const courtyard=c.i===1&&c.j===-2
   const onWalk=(x:number,z:number)=>c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
     ||courtyard&&inPolygon(x,z,square)||onPaving(exits,x,z)||onShopPlot(shops,x,z)
@@ -80,5 +80,7 @@ export function streetPlan(w:World,c:Cell,lod:number){
   // GroundGrid paints these independently of pavement(). Include them in
   // the stem placement mask without modifying the shared terrain plan.
   const block=c.roads.flatMap(blockBands)
-  return {walks:block.length?walks.concat(block):walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
+  // The terrain worker already computed these aprons for the ground mask.
+  // Even an empty result avoids a second neighbourhood scan during rendering.
+  return {shops:shopPlots(w,c),walks:block.length?walks.concat(block):walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
 }

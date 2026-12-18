@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest} from '../src/geography.ts'
-import {streetPlan} from '../src/streetPlan.ts'
+import {streetPlan,streetLimits} from '../src/streetPlan.ts'
 import {closeRoads} from '../src/paths.ts'
 import type {City} from '../src/types.ts'
 
@@ -75,4 +75,17 @@ test('existing facade doors get approach clearance without changing the chosen f
     assert.equal(w.street(...match.to).edge?.r.type,'service')
   }
   for(const [b,doors] of w.doors)assert.equal(w.walkPlans.get(b),doors)
+})
+
+test('worker street plans preserve shop exclusions across the city, including empty pages',()=>{
+  let occupied=0,empty=0
+  for(const c of w.cells.values()){
+    const expected=streetLimits(c,w).shops
+    const shops=structuredClone(streetPlan(w,c,2).shops)
+    assert.deepEqual(shops,expected,`page ${c.i},${c.j}`)
+    assert.equal(streetLimits(c,w,shops).shops,shops)
+    if(shops.length)occupied++
+    else empty++
+  }
+  assert.ok(occupied&&empty)
 })

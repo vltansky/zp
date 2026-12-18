@@ -174,3 +174,63 @@ test('matching the current wheel angle cancels residual velocity before the next
     }
   }
 })
+
+test('every car holds a stop on grades until the requested direction has enough torque',()=>{
+  for(const model of [0,1,2,3,4])for(const wet of [false,true])for(const hz of [30,60,120]){
+    for(const slope of [-.12,.12])for(const touch of [false,true]){
+      const p=track(),up=Math.sign(slope),dt=1/(hz*Math.ceil(100/hz))
+      p.model=model
+      p.world.ground=(x,z)=>-slope*z
+      const tick=(axis:number)=>{
+        const {f}=steer({f:touch?0:axis,s:0,fast:false},stick(0,touch?-axis:0,1))
+        p.tick(dt,f,0,false,false,wet)
+      }
+      const label=JSON.stringify({model,wet,hz,slope,touch})
+      p.speed=10
+      for(let i=0;i<2/dt&&p.speed>0;i++)tick(touch?-.8:-1)
+      assert.equal(p.speed,0,label)
+      const stop=p.z
+      assert.ok(Math.abs(-stop-(wet?4.53:3.58))<.02,label)
+      for(let i=0;i<3/dt;i++)tick(0)
+      assert.equal(p.z,stop,label)
+      if(touch){
+        for(let i=0;i<.25/dt;i++)tick(.18*up)
+        assert.equal(p.z,stop,label)
+      }
+      tick(up)
+      assert.ok(p.speed*up>0,label)
+    }
+  }
+})
+
+test('only the requested direction change waits after braking to zero',()=>{
+  for(const direction of [-1,1])for(const wet of [false,true])for(const hz of [30,60,120]){
+    const dt=1/(hz*Math.ceil(100/hz))
+    for(const axis of [.35,1]){
+      const p=track()
+      p.speed=.05*direction
+      const tick=(sign:number)=>p.tick(dt,axis*direction*sign,0,false,false,wet)
+      tick(-1)
+      assert.equal(p.speed,0)
+      tick(1)
+      assert.ok(p.speed*direction>0)
+      tick(-1)
+      assert.equal(p.speed,0)
+      for(let i=0;i<Math.floor(.17/dt);i++)tick(-1)
+      assert.equal(p.speed,0)
+      for(let i=0;i<Math.ceil(.03/dt);i++)tick(-1)
+      assert.ok(p.speed*direction<0)
+    }
+  }
+})
+
+test('a moving car still coasts downhill and cannot roll back through zero uphill',()=>{
+  const p=track()
+  p.world.ground=(x,z)=>-.12*z
+  p.speed=-1
+  p.tick(.01,0,0,false,false,false)
+  assert.ok(p.speed< -1)
+  p.speed=.001
+  p.tick(.01,0,0,false,false,false)
+  assert.equal(p.speed,0)
+})

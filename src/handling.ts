@@ -19,6 +19,7 @@ export class Handling{
   gear=1
   shiftTime=0
   shiftDelay=0
+  private shiftDirection=0
   slip=0
   braking=false
   handbrake=false
@@ -28,7 +29,7 @@ export class Handling{
   private steerRate=0
   protected resetHandling(){
     this.gear=1
-    this.shiftTime=this.shiftDelay=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
+    this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
   }
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number){
@@ -37,7 +38,9 @@ export class Handling{
     const drag=(paved?.62:2.4)+speed**2*(paved?.0036:.032)
     this.shiftDelay=Math.max(0,this.shiftDelay-dt)
     this.shiftTime=Math.max(0,this.shiftTime-dt)
-    if(!f)this.shiftDelay=0
+    // Only holding the opposite pedal requests a gear change. Resuming
+    // the previous direction after a stop must respond on the next tick.
+    if(f*this.shiftDirection<=0)this.shiftDelay=0
     // Different downshift and upshift thresholds prevent hunting at cruise.
     if(speed<2)this.gear=1
     else if(!this.shiftTime&&this.speed>0){
@@ -49,10 +52,16 @@ export class Handling{
     const prior=this.speed
     if(this.braking){
       this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13)*grip+drag))
-      if(!this.speed&&stopping)this.shiftDelay=.18
+      if(!this.speed&&stopping){
+        this.shiftDirection=Math.sign(f)
+        this.shiftDelay=.18
+      }
     }else if(!this.shiftDelay){
       const torque=f<0?4:(7.6-.083*speed)*car.power*(this.shiftTime?.28:1)
       this.speed+=dt*(f*torque*Math.sqrt(grip)-clamp(grade,-.3,.3)*8)
+      // A slope can slow a coasting car to rest, but only the driver can
+      // start it again. Weak uphill thumb input must never engage reverse.
+      if(this.speed*(prior||f)<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
     this.speed=clamp(this.speed,-9,36)

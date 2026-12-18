@@ -17,7 +17,7 @@ const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa5413
 
 // All tubes and inclined boards share two geometries. Orient the broad
 // axis across the chute even where its slope levels out near the soil.
-export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number){
+export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number,site:string){
   const {block,ground,shadow}=frame
   const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
   const [post,edge,trim]=p.kind==='bridge'?[style%2?0xbf9240:0x997551,style%2?0x345986:0x365771,style%2?0xb34832:0x9d3a2e]:palettes[style%palettes.length]
@@ -205,6 +205,34 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     case 'roundabout':
       leg(0,0,.84,.142,red)
       tube([0,.77,0],[0,.88,0],.24,blue)
+      // MTM, 7 September 2016. The visible bench spans two places.
+      // Three repeated bays are an estimate confined to this courtyard.
+      if(site==='mtm/170'){
+        tube([0,.13,0],[0,.19,0],2.32,0x454449)
+        for(let i=0;i<3;i++){
+          const a=i*2*Math.PI/3,u=Math.cos(a),v=Math.sin(a)
+          const point=(r:number,h:number,t=0):V=>[u*r-v*t,h,v*r+u*t]
+          beam(point(.84,.49,-.42),point(.84,.49,.42),.048,0x3899c2,.32)
+          for(const side of [-1,1]){
+            const t=.38*side
+            tube(point(.84,.18,t),point(.84,.48,t),.052,iron)
+            tube(point(.99,.49,t),point(.99,.77,t),.036,red)
+            tube(point(.99,.77,t),point(.99,.85,.30*side),.036,red)
+          }
+          tube(point(.99,.85,-.30),point(.99,.85,.30),.036,red)
+          tube([0,.79,0],point(.99,.79),.036,red)
+          tube(point(.99,.50),point(.99,.85),.036,red)
+          const gap=a+Math.PI/3,x=.97*Math.cos(gap),z=.97*Math.sin(gap)
+          tube([0,.79,0],[x,.79,z],.036,red)
+          tube([x,.79,z],[x,.18,z],.036,red)
+          if(near){
+            tube(point(.84,.45,-.4),point(.84,.45,.4),.05,red)
+            for(const t of [-.38,.38])tube(point(.7,.45,t),point(1,.45,t),.04,red)
+          }
+        }
+        shadow(0,0,2.78)
+        break
+      }
       for(let i=0;i<6;i++){
         const theta=i*Math.PI/3,dx=Math.cos(theta),dz=Math.sin(theta)
         const pos=(r:number,h:number):V=>[r*dx,h,r*dz]

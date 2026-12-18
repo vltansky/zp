@@ -1,3 +1,4 @@
+import {nearStem} from './stemClearance.ts'
 import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {menu,poster} from './avenuePosters.ts'
@@ -58,12 +59,15 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       }
     }
   }
-  for(const {p,angle,kind,seed,canopy,outdoor,venue} of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+  for(const item of avenueLayout(world).get(key(cell.i,cell.j))??[]){
+    const {p,angle,kind,seed,outdoor,venue}=item
     const [x,z]=p
     if(kind==='tree'){
-      if(canopy){tree(x,z,canopy[0],0,2.69,canopy[1]);continue}
-      const h=6.1+seed%6*.48
-      tree(x,z,h,seed%3===0?1:0,2.42,h*.62)
+      // Keep the well reserved for furniture even where the survey
+      // already supplies a tree. Only the inferred bed yields to it.
+      if(item.bed&&nearStem(world,x,z,3.3))continue
+      tree(x,z,...item.shape)
+      if(!item.bed)continue
       if(lod===0){
         const {block,ground}=detailFrame(batch,p,angle,world.height)
         for(const s of [-1,1]){

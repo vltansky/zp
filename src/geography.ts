@@ -12,6 +12,7 @@ import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelG
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
+import {planFuelForecourt} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs} from './lampField.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
@@ -26,11 +27,12 @@ import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
-import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
+import {joinHydroDeck,bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
+import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
@@ -110,7 +112,13 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
+    const forecourt=planFuelForecourt(city.buildings)
     const buildings=resolvedOutlines(city.buildings)
+    if(forecourt){
+      const index=buildings.findIndex(b=>b.id===forecourt.building.id)
+      buildings[index]=forecourt.building
+      city={...city,areas:[...city.areas,forecourt.paving]}
+    }
     city={...city,buildings,roads:courtRoads(city),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
@@ -155,9 +163,11 @@ export class World {
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
-      if(d.play||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
+      if(d.fuel)visit([...d.p,...d.fuel.fixtures.map(f=>f.p)],c=>c.solids.push(d))
+      if(d.play||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
+    if(forecourt)indexDetail(forecourt.detail)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(const a of city.areas){
@@ -218,6 +228,7 @@ export class World {
       }
       touched.forEach(c=>c.roads.push(r))
     }
+    joinHydroDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
     connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
@@ -251,6 +262,9 @@ export class World {
           indexDetail({id:'lastivka/'+start,kind:'fence',fenceType:'corrugated',height:1.78,p:[at(start,-8),at(end,-8)]})
       }
     }
+    // These roofs have their own measured footprint. Index them after stop
+    // planning so their posts cannot relocate existing signs or aprons.
+    for(const roof of shelterRoofs)indexDetail(roof)
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
     for(const car of parkingCandidates(this))visit([[car.x,car.z]],c=>c.parked.push(car),5)
     indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
@@ -346,7 +360,7 @@ export class World {
     const [a,b]=this.bridges.get(e.r)!
     return a+(b-a)*(e.start+e.len*t)/e.total
   }
-  ground=(x:number,z:number,previous?:number)=>{
+  ground=(x:number,z:number,previous?:number,driving=false)=>{
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
     y=palaceGrade(x,z,this.height,y)
@@ -371,6 +385,13 @@ export class World {
       const along=dx*u+dz*v,side=Math.abs(dx*v-dz*u)
       const outside=Math.max(0,-along,along-e.len,side-e.r.w/2-1.65)
       if(outside>=2.5)continue
+      // A walking deck can cross a road far below it. Keep the footway
+      // over open water when it is the only surface supporting the player.
+      if(driving&&this.waterWalks.has(e.r)){
+        const cell=this.near(x,z)
+        if(!cell.water.some(hit=>hit(x,z))||cell.edges.some(o=>o.r.bridge&&isDrive(o.r)&&
+          distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.5))continue
+      }
       const t=outside/2.5,weight=1-t*t*(3-2*t)
       const deck=this.deck(e,clamp(along/e.len,0,1))+.15
       y=Math.max(y,base+(deck-base)*weight)

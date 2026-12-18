@@ -42,7 +42,7 @@ export function followCamera(camera:T.PerspectiveCamera){
     const steps=Math.ceil(length/.23)
     for(let step=1;step<=steps;step++){
       sample.copy(anchor).addScaledVector(offset,step/steps)
-      if(p.world.wall(sample.x,sample.z,.18,sample.y)||sample.y<p.world.ground(sample.x,sample.z,p.y)+.24)break
+      if(p.world.wall(sample.x,sample.z,.18,sample.y)||sample.y<p.world.ground(sample.x,sample.z,p.y,p.drive)+.24)break
       clear=step/steps
     }
 

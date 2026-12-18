@@ -61,8 +61,8 @@ try{
       if(world.wall(x,z,.29)||district.obstacle(x,z,.29))walk.push([x,z])
     }
     for(let d=21;d>=3;d-=.1)probe(0,d)
-    for(let d=24;d>=10.45;d-=.1)probe(-11,d)
-    for(let u=-11;u<=0;u+=.1)probe(u,10.45)
+    for(let d=18.7;d>=5.55;d-=.1)probe(-11,d)
+    for(let u=-11;u<=0;u+=.1)probe(u,5.55)
     return {tiles:tiles.size,rows,walk,lost:renderer.getContext().isContextLost()}
   })
   await writeFile(out,JSON.stringify({...result,errors},null,2))

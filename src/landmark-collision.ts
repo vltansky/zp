@@ -8,6 +8,7 @@ import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
 import {unityBarriers} from './unityPlan.ts'
 import {monumentBarriers} from './monumentPlan.ts'
 import {genericBarriers} from './genericMonumentPlan.ts'
+import {riverMastSites} from './riverMastPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
@@ -123,6 +124,7 @@ export function buildLandmarkObstacles(city:City){
   monumentBarriers(line)
   unityBarriers(city.roads,line)
   genericBarriers(line)
+  for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)
   sportsBarriers(line)
   gymnasiumBarriers(line)
   pintaBarriers(line)

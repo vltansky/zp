@@ -1,6 +1,7 @@
 import {roadBlocks} from './streetFittings.ts'
+import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
-import {civicLabels} from './schoolSites.ts'
+import {atlasPois,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
 import {isRail,isDrive,distance,clamp} from './geography.ts'
@@ -10,12 +11,14 @@ const draw=(g:CanvasRenderingContext2D,p:Point[],closed=false)=>{
   g.moveTo(...p[0]);for(let j=1;j<p.length;j++)g.lineTo(...p[j]);if(closed)g.closePath()
 }
 export class Atlas{
-  labels:ReturnType<typeof civicLabels>
+  private pois?:ReturnType<typeof atlasPois>
+  private zoomTools:HTMLElement|null
   city:City
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
   selection:Place
+  private readonly stalls:Point[][]
   private pin?:Point
   walk?:Point[]
   timed?:{drive:boolean;elapsed:number}
@@ -36,12 +39,13 @@ export class Atlas{
   zoom=1
   cx=0;cz=0
   constructor(city:City,player:Player){
-    this.labels=civicLabels(city)
+    this.stalls=[...kioskPlans(player.world.cells.values()).values()]
     this.image.src=summer
     this.city=city;this.player=player
     this.selection=city.places[0]
     this.map=document.querySelector('#atlas')!
     this.mini=document.querySelector('#mini')!
+    this.zoomTools=document.querySelector('#zoom')
     this.fit()
   }
   fit(){
@@ -60,6 +64,7 @@ export class Atlas{
     const {x,z,yaw,view,world}=this.player
     const cx=mini?x:this.cx,cz=mini?z:this.cz,k=mini?width/228:this.zoom
     const radius=Math.hypot(width,height)*.5/k
+    const blocks=mini||k>.4?roadBlocks(world):[]
     const visible=mini?[...new Set([-1,0,1].flatMap(i=>[-1,0,1].map(j=>world.near(x+128*i,z+128*j))))]:[]
     const roads=mini?new Set(visible.flatMap(c=>c.roads)):this.city.roads
     const areas=mini?new Set(visible.flatMap(c=>c.areas)):this.city.areas
@@ -101,6 +106,13 @@ export class Atlas{
       g.lineWidth=Math.max((car?.72:.45)/k,r.w*.87);g.stroke()
     }
     g.globalAlpha=1
+    if(k>.4){
+      g.beginPath()
+      for(const p of this.stalls){
+        if(Math.abs(p[0][0]-cx)<=radius+8&&Math.abs(p[0][1]-cz)<=radius+8)draw(g,p,true)
+      }
+      g.fillStyle='#d6aa72';g.fill()
+    }
     if(this.goal){
       g.beginPath()
       if(this.guide)draw(g,[[x,z],...this.guide.path])
@@ -111,16 +123,20 @@ export class Atlas{
     if(!mini){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
       for(const [name,px,pz] of [['ХОРТИЦЯ',-2380,2010],['ДНІПРО',-580,2450],['ЗАПОРІЖЖЯ',2740,-810]] as const)g.fillText(name,px,pz)
-      // These labels identify buildings only. Numbered jump targets retain
-      // their original hit areas and priority when the map is zoomed out.
+      // The expanded atlas owns these labels. Build them only on a zoomed-in
+      // map so minimap frames and opening the overview do no extra indexing.
       if(k>.29){
-        g.save()
-        g.font='bold '+13/k+'px system-ui'
-        g.lineWidth=3/k;g.strokeStyle='#172523';g.fillStyle='#ffe1a1'
-        for(const [[px,pz],name] of this.labels){
-          const lift=this.city.places.some(p=>distance(p.p,[px,pz])*k<45)?21/k:0
-          g.strokeText(name,px,pz-lift);g.fillText(name,px,pz-lift)
+        this.pois??=atlasPois(world)
+        g.save();g.setTransform(ratio,0,0,ratio,0,0)
+        const occupied=[...this.city.places.map(p=>p.p),[x,z] as Point]
+        if(this.goal)occupied.push(this.goal)
+        for(const {x,z} of blocks)occupied.push([x,z])
+        const overlays:[number,number,number,number][]=[]
+        if(this.zoomTools){
+          const {offsetLeft:l,offsetTop:t,offsetWidth:w,offsetHeight:h}=this.zoomTools
+          overlays.push([l-4,t-4,l+w+4,t+h+4])
         }
+        drawPois(g,this.pois,width,height,[cx,cz],k,occupied,overlays)
         g.restore()
       }
       this.city.places.forEach((p,i)=>{
@@ -132,7 +148,7 @@ export class Atlas{
     }
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
-    if(mini||k>.4)for(const b of roadBlocks(world)){
+    for(const b of blocks){
       if(Math.abs(b.x-cx)>radius||Math.abs(b.z-cz)>radius)continue
       g.save();g.translate(b.x,b.z);g.rotate(b.angle);g.scale(1/k,1/k)
       g.fillStyle='#162b23';g.fillRect(-8,-3,16,6)

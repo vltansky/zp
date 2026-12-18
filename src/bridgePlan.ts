@@ -118,3 +118,15 @@ export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
     return base
   }
 }
+
+// OSM splits the DniproHES carriageway over the channel. Its shared DEM
+// sample is below the reservoir. Estimate one continuous grade between
+// the two dry banks before the mesh and vehicle samplers read the ends.
+export function joinHydroDeck(bridges:Map<Road,Point>){
+  const roads=[...bridges.keys()]
+  const a=roads.find(r=>r.id===810577360),b=roads.find(r=>r.id===368431594)
+  if(!a||!b)return
+  const length=(r:Road)=>r.p.reduce((s,[x,z],i)=>i?s+Math.hypot(x-r.p[i-1][0],z-r.p[i-1][1]):s,0)
+  const l=length(a),r=length(b),first=bridges.get(a)!,last=bridges.get(b)!
+  first[1]=last[0]=first[0]+(last[1]-first[0])*l/(l+r)
+}

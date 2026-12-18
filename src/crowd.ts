@@ -1,3 +1,4 @@
+import {stumbleRows,stumbleStrips,stumbleView} from './stumblePose.ts'
 import {walkGrade} from './walkGrade.ts'
 import {entryPlacement} from './boarding.ts'
 import shapes from '../data/crowdShapes.json' with {type:'json'}
@@ -24,7 +25,8 @@ const leftStart=restStart+restFrames+1,rightStart=leftStart+restFrames+1
 const benchStart=rightStart+restFrames+1,riseStart=benchStart+restFrames+1,riseFrames=32
 const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
 const stairsStart=vanStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
-const startFrames=frames/2+1,atlasRows=startRow+strides.length*startFrames
+const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
+const atlasRows=stumbleStart+stumbleRows
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
 const models=new Map(Object.entries(shapes).map(([part,bytes])=>
@@ -39,6 +41,7 @@ const palette=(values:number[])=>values.map(v=>new T.Color(v))
 // Sample the actual walk once before the playable character starts its
 // mixer. All parts of Sam share one skeleton with an identity bind matrix.
 function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
+  const stumble=stumbleStrips(body,stumbleStart)
   const turns=pivotStrips(body,pivotStart)
   const stairs=stairStrips(body,height,stairsStart)
   const mixer=new T.AnimationMixer(body)
@@ -85,6 +88,7 @@ function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   }
   mixer.clipAction(T.AnimationClip.findByName(clips,'Idle')!).play()
   turns.bake((row,fit)=>sample(row,0,fit))
+  stumble((row,fit)=>sample(row,0,fit))
   mixer.stopAllAction()
   const easy=T.AnimationClip.findByName(clips,'WalkEasy')!
   mixer.clipAction(easy).play()
@@ -263,14 +267,15 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       const cycle=w.stride.length,offset=strides.indexOf(w.stride)*(frames+1)
       let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
       let r=restStart+w.rest*restFrames
-      if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
+      if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
+      else if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
       else if(w.starting)t=startRow+strides.indexOf(w.stride)*startFrames+(firstStepSample(w)-.25)*frames
       else if(climbing)r=(w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
       else if(w.seated){
         const remaining=w.waiting!-riseDuration
         if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames
         else r=riseStart+Math.min(.99999,-remaining/riseDuration)*riseFrames
-      }else if(w.waiting||w.ride?.phase==='approach'){
+      }else if(!w.reaction&&(w.waiting||w.ride?.phase==='approach')){
         // During an approach the walk slot is already in use. Keep the
         // original waiting arm until locomotion takes over, then prepare
         // the neutral entry posture before the first step onto the bus.

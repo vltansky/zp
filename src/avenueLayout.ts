@@ -1,5 +1,5 @@
 import {nearStem} from './stemClearance.ts'
-import {distance,inArea,inside,isDrive,isRail,key,nearest,size,type World} from './geography.ts'
+import {distance,inArea,inside,isDrive,isRail,key,nearest,random,size,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopDoor,shopfronts,walls} from './storefronts.ts'
@@ -8,7 +8,11 @@ import {terraceKeys} from './cafes.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
-type Feature={p:Point;angle:number;kind:'tree'|'table'|'board'|'planter'|Artwork;seed:number;outdoor?:number;venue?:string;canopy?:readonly [height:number,width:number]}
+type Shape=readonly [height:number,form:number,clearance:number,width:number]
+type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
+  {kind:'tree';shape:Shape;bed:boolean}|
+  {kind:'table'|'board'|'planter'|Artwork}
+)
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
 const outdoor=new Set([
@@ -21,6 +25,22 @@ const outdoor=new Set([
 const plans=new WeakMap<World,Map<number,Feature[]>>()
 export function cafeBay(unit:{name?:string},seed:number){
   return !unit.name&&seed%7===0
+}
+
+// The former height sets the collision radius, so a more varied silhouette
+// must never grow the footprint. Mix adjacent bay IDs before the first draw
+// and keep this sequence independent of furniture and page load order.
+function shopTree(seed:number,bannerOffset?:number):Shape{
+  const limit=6.1+seed%6*.48
+  // At 133 the 2017 view shows a tall tree by the banner and a smaller
+  // one towards the travel office. Reuse the nearest two existing wells.
+  if(bannerOffset!==undefined){
+    if(Math.abs(bannerOffset)<6.7)return [limit,0,2.18,limit*.79]
+    if(Math.abs(bannerOffset-13.4)<6.7)return [4.85,2,2.04,3.44]
+  }
+  const vary=random(Math.imul(seed,0x9e3779b1))
+  const h=Math.min(limit,4.8+4.5*vary())
+  return [h,Math.floor(vary()*3),Math.min(h*.42,2.24+.66*vary()),h*(.51+.27*vary())]
 }
 
 function plan(world:World){
@@ -50,8 +70,9 @@ function plan(world:World){
       const at=(u:number,v:number):Point=>[a[0]+u*c-v*s,a[1]+u*s+v*c]
       // The 2017 street photo places the banner left of the travel office
       // on the square end of 133. Its exact distance along the wall is estimated.
-      if(b.id===60908472){
-        add({p:at(length-44,.57),angle,kind:'ukrtelecom',seed:b.id})
+      const banner=b.id===60908472?length-44:undefined
+      if(banner!==undefined){
+        add({p:at(banner,.57),angle,kind:'ukrtelecom',seed:b.id})
         add({p:at(length-1.17,.43),angle,kind:'travel',seed:b.id})
       }
       const row=units(b.id,length,shopfronts.get(b)?.get(a)??[])
@@ -72,7 +93,8 @@ function plan(world:World){
         // Leave the travel office approach clear at the end of the row.
         const p=at(b.id===60908472&&length-u<9?u-3.4:u,plaza?10.3:5.91)
         if(row.some(t=>t.name&&Math.abs(t.x-u)<(t.shop?1.65:5.7))||!clear(p,1.32))continue
-        add({p,angle,kind:'tree',seed:b.id+i});taken.push(p)
+        const seed=b.id+i,shape=shopTree(seed,banner===undefined?undefined:u-banner)
+        add({p,angle,kind:'tree',seed,shape,bed:true});taken.push(p)
       }
     }
   }
@@ -81,7 +103,7 @@ function plan(world:World){
   const a=world.steel
   if(a)for(const [along,out,h,width] of [[-7.15,7.68,14.67,12.08],[13.15,7.94,15.31,11.24]]){
     const p:Point=[a.x+a.u*along-a.v*out,a.z+a.v*along+a.u*out]
-    if(clear(p,1.05))add({p,angle:Math.atan2(a.v,a.u),kind:'tree',seed:along<0?191:193,canopy:[h,width]})
+    if(clear(p,1.05))add({p,angle:Math.atan2(a.v,a.u),kind:'tree',seed:along<0?191:193,shape:[h,0,2.69,width],bed:false})
   }
   const served=new Set<number>()
   const names=new Map<number,string>([[4178423391,'Думка']])

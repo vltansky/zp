@@ -4,13 +4,17 @@ import {drawStop} from './transit.ts'
 import type * as T from 'three'
 import {drawProp,propBlocks} from './detailProps.ts'
 import {drawKiosk} from './kiosk.ts'
+import {drawFuelForecourt} from './fuelForecourt.ts'
 import {barrier} from './barriers.ts'
+import {drawShelterRoof} from './shelterRoof.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[],lamps:T.Vector3[]){
   for(const r of c.details){
-    if(r.portal)arcade(batch,r,w.height,lod)
+    if(r.shelterRoof)drawShelterRoof(batch,r,r.shelterRoof,w.height,lod)
+    else if(r.fuel)drawFuelForecourt(batch,r.fuel,w.height,lod)
+    else if(r.portal)arcade(batch,r,w.height,lod)
     else if(r.kind==='kiosk')drawKiosk(batch,r,w,c,lod,blocks)
     else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod,lamps)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
@@ -18,7 +22,10 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
       const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)
       if(approach)drawSignal(batch,r.p[0],w.height,lod,approach)
       else drawProp(batch,r,w.height,lod)
-      blocks.push(...propBlocks(r))
+      for(const [x,z,radius] of propBlocks(r)){
+        const mass=r.kind==='waste_basket'?.08:r.kind==='waste_disposal'?.35:undefined
+        blocks.push(mass?[x,z,radius,mass]:[x,z,radius])
+      }
     }
   }
 }

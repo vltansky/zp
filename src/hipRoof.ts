@@ -5,7 +5,7 @@ import {insetRing} from './shevchenkoPlan.ts'
 
 // A hipped roof for an arbitrary clockwise footprint. The ridge is a short
 // flat cap on the inset ring; from street level it reads as hips and valleys.
-export function hipRoof(b:Batches,ring:Point[],top:number,seed:number,tint:number,lod:0|1|2){
+export function hipRoof(b:Batches,ring:Point[],top:number,seed:number,tint:number,lod:0|1|2,chimneys=true){
   const eave=insetRing(ring,-.42)
   let ridge:Point[]|undefined,d=5.4
   for(;d>1.6&&!(ridge=insetRing(ring,d));d*=.8);
@@ -24,6 +24,7 @@ export function hipRoof(b:Batches,ring:Point[],top:number,seed:number,tint:numbe
   for(const [i,j,k] of T.ShapeUtils.triangulateShape(ridge.map(([x,z])=>new T.Vector2(x,z)),[])){
     buf.indices.push(start+k,start+j,start+i)
   }
+  if(!chimneys)return true
   // At skyline distance a single capped volume preserves the ridge profile
   // without doubling the vertex count for the narrow coping.
   for(let i=0;i<n;i++){

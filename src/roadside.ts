@@ -17,7 +17,7 @@ export function recoveryLane(p:Player){
       const cx=x+Math.cos(yaw)*side,cz=z+Math.sin(yaw)*side
       const distance=Math.hypot(p.x-cx,p.z-cz)
       if(distance>35)continue
-      const y=p.world.ground(cx,cz,p.y)
+      const y=p.world.ground(cx,cz,p.y,true)
       if(Math.abs(p.y-y)>2+distance*.18)continue
       candidates.push({x:cx,z:cz,y,yaw,distance})
     }

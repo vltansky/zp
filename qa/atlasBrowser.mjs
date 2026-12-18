@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {chromium} from 'playwright'
+
+const [output,html='dist/Zaporizhzhia.html',phase='after']=process.argv.slice(2)
+assert.ok(output,'Pass a directory for the Atlas screenshots')
+await mkdir(output,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const errors=[]
+try{
+  for(const mobile of [false,true]){
+    const page=await browser.newPage({
+      viewport:mobile?{width:390,height:844}:{width:1280,height:800},
+      deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,offline:true
+    })
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
+    await page.goto(pathToFileURL(resolve(html)).href+'?qa')
+    await page.waitForFunction(()=>window.sim?.stats.frames>2,null,{timeout:90000})
+    if(mobile)await page.locator('#radar').tap()
+    else await page.keyboard.press('m')
+    await page.locator('#places').waitFor()
+    const canvas=page.locator('#atlas')
+    const frame=async(cx,cz,zoom)=>canvas.evaluate((c,{cx,cz,zoom})=>{
+      const a=window.sim.ui.atlas
+      Object.assign(a,{cx,cz,zoom})
+      const ctx=c.getContext('2d'),original=ctx.fillText,labels=[]
+      ctx.fillText=function(text,...args){labels.push(text);return original.call(this,text,...args)}
+      try{a.render()}finally{ctx.fillText=original}
+      return labels
+    },{cx,cz,zoom})
+    const shot=name=>page.screenshot({path:resolve(output,phase+'-'+name+'.png')})
+    await page.evaluate(()=>{
+      const {atlas}=sim.ui
+      atlas.goal=atlas.city.places.find(p=>p.id==='dovzhenko').p
+    })
+    const dense=mobile?await frame(1435,580,1.24):await frame(1460,685,1.24)
+    if(phase==='after'){
+      assert.ok(dense.includes('Фонтан життя'))
+      assert.ok(dense.includes('Нова Пошта №27'))
+    }
+    await shot(mobile?'mobile':'dense')
+    if(!mobile){
+      const sparse=await frame(-2760,-1070,1.24)
+      if(phase==='after')assert.ok(sparse.includes('Музей козацтва'))
+      await shot('sparse')
+      // This junction includes the road block, stalls and dated stops in one view.
+      const junction=await frame(-388,-915,1.44)
+      if(phase==='after')assert.equal(junction.filter(label=>label==='просп. Металургів').length,1)
+      await shot('metalurh')
+      const kiosk=await frame(14,-336,2.4)
+      if(phase==='after')assert.ok(kiosk.includes('Кіоск'))
+      await shot('kiosk')
+    }
+    const initial=await frame(1380,671,1.24)
+    assert.ok(initial.includes('15'),'numbered destinations remain drawn')
+    const before=await page.evaluate(()=>sim.ui.atlas.zoom)
+    await page.locator('#plus').click()
+    assert.ok(await page.evaluate(zoom=>sim.ui.atlas.zoom>zoom,before))
+    await page.locator('#layer').click()
+    assert.ok(await page.evaluate(()=>sim.ui.atlas.satellite))
+    await page.locator('#layer').click()
+    if(!mobile){
+      const view=await canvas.boundingBox()
+      assert.ok(view)
+      const {x,y,width,height}=view
+      await page.mouse.move(x+width/2,y+height/2)
+      await page.mouse.down()
+      await page.mouse.move(x+width/2+35,y+height/2+29,{steps:4})
+      await page.mouse.up()
+      const state=await page.evaluate(()=>({cx:sim.ui.atlas.cx,goal:sim.ui.atlas.goal}))
+      assert.notEqual(state.cx,1380)
+      assert.ok(state.goal)
+    }
+    assert.equal(await page.locator('#list button').count(),23)
+    const clicked=await canvas.evaluate(c=>{
+      const a=sim.ui.atlas,place=a.city.places.find(p=>p.id==='dovzhenko')
+      Object.assign(a,{cx:place.p[0],cz:place.p[1],zoom:1.24})
+      a.render()
+      return {x:c.clientWidth/2,y:c.clientHeight/2}
+    })
+    if(mobile)await canvas.tap({position:clicked})
+    else await canvas.click({position:clicked})
+    assert.equal(await page.evaluate(()=>sim.ui.atlas.selection.id),'dovzhenko')
+    if(!mobile){
+      await page.keyboard.press('Escape')
+      await page.locator('#places').waitFor({state:'hidden'})
+    }
+    assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)&&!sim.renderer.getContext().isContextLost()))
+    await page.close()
+  }
+  assert.deepEqual(errors,[])
+  console.log(phase,'Atlas, zoom, satellite, destination selection, pointer drag, keyboard and offline touch')
+}finally{
+  await browser.close()
+}

@@ -26,6 +26,7 @@ import {church} from './sich.ts'
 import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
 import {poliakBridge} from './poliakBridge.ts'
+import {riverMasts} from './riverMasts.ts'
 import {buildLandmarkObstacles,fountainAngle} from './landmark-collision.ts'
 import {random,type World} from './geography.ts'
 import {texture} from './surface.ts'
@@ -443,7 +444,7 @@ export function landmarks(w:World):T.Group {
   pinta.shadows=false
   pintaRailings(w,pinta)
   pinta.finish(group)
-  group.add(embankment(),buildAprilKiosk(w.height))
+  group.add(embankment(),buildAprilKiosk(w.height),...riverMasts(w))
   poliakBridge(w,new Site(),group)
   for(const draw of [balka,sich,rainbow,lakeside]){
     const s=new Site()

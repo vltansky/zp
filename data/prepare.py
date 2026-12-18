@@ -38,10 +38,10 @@ FOCUS = [
         "zieit",
         "ЗІЕІТ",
         "вул. Кияшка, 16-Б",
-        (-3150, -2452),
-        (-3180, -2441),
+        (-3155.5, -2395.19),
+        (-3167.76, -2412.24),
         475839945,
-        "Адреса й межі території збігаються. Фасад і портик відтворено за світлинами інституту. Розміри приблизні.",
+        "Головний вхід із південно-східного подвір’я. Контур звірено з картою та архівним аерознімком, деталі фасаду відтворено за фото.",
     ),
     (
         "damba",
@@ -154,6 +154,8 @@ BUILDING_IDS = {
     5674899: "college",
     156580012: "train_station",
     426011451: "temple",
+    # The archival brick tower is a closed man_made way with no building key.
+    1331463300: "water_tower",
 }
 
 
@@ -440,6 +442,7 @@ def process(path):
                 "leisure",
                 "building",
                 "building:part",
+                "man_made",
                 "historic",
                 "shop",
                 "name",
@@ -508,10 +511,11 @@ def process(path):
                         attrs = optional(
                             number=t.get("addr:housenumber"),
                             levels=numeric(t.get("building:levels")),
-                            height=numeric(t.get("height")),
+                            # Archive proportions fill the missing height only for this reviewed way.
+                            height=numeric(t.get("height")) or (17.5 if oid == 1331463300 else None),
                             name=t.get("name"),
                             roof=t.get("roof:shape"),
-                            material=t.get("building:material"),
+                            material=t.get("building:material") or (t.get("material") if oid == 1331463300 else None),
                             colour=t.get("building:colour"),
                             shop=t.get("shop"),
                             entrances=[xy(n) for n in ring if n.ref in doors],

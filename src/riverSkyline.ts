@@ -75,6 +75,10 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
     for(const [i,a] of b.p.entries()){
       const c=b.p[(i+1)%b.p.length],w=Math.hypot(c[0]-a[0],c[1]-a[1])
       if(w<.01)continue
+      if(type==='water_tower'){
+        strip(a,c,bottom,y+levels*rise,0,1,1,0,0,0xa77458,0)
+        continue
+      }
       const n=windowCount(type,levels,w)
       const opening=(levels<6&&rise>=3.4&&w>12&&!profile?1.86:1.57)*n/w
       strip(a,c,bottom,y+levels*rise+.66,(bottom-y)/rise,levels+.66/rise,n,opening,

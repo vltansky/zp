@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import evidence from '../data/atlasPois.json' with {type:'json'}
+import {atlasPois, layoutPois} from '../src/atlasPois.ts'
+import {World} from '../src/geography.ts'
+import type {City, Point} from '../src/types.ts'
+
+const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const pois=atlasPois(world)
+const labels=(width:number,height:number,centre:Point,zoom:number,marks:Point[]=[])=>
+  layoutPois(pois,width,height,centre,zoom,marks, label=>label.length*6.5)
+
+test('the expanded map can find period landmarks, waiting areas and signed shops in the scene',()=>{
+  for(const id of ['w2090338','w199547954','w162939766','stop/1747386719','n425678139'])
+    assert.ok(pois.some(p=>p.id===id),id)
+  assert.ok(pois.every(p=>p.p.every(Number.isFinite)))
+  assert.equal(new Set(pois.map(p=>p.id)).size,pois.length)
+  for(const id of ['w768655275','stop/13252537198','stop/13690495080','n9430357523','n12311685268'])
+    assert.ok(!pois.some(p=>p.id===id),id)
+})
+
+
+test('all reviewed services and registry kiosks resolve once to loaded geometry',()=>{
+  const ids=new Set(pois.map(p=>p.id))
+  for(const [id,host,name] of evidence.services)
+    assert.ok(ids.has(id==='photo'?'photo/'+host+'/'+name:id),id)
+  const details=new Map([...world.cells.values()].flatMap(c=>c.details.map(d=>[d.id,d] as const)))
+  const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928'])
+  for(const [id,d] of details){
+    if(d.kind==='kiosk')assert.equal(ids.has(id),id.startsWith('ts/')||datedKiosks.has(id),id)
+  }
+  const stops=pois.filter(p=>p.kind==='stop')
+  const datedStops=new Set(evidence.stops.map(([id])=>'stop/'+id))
+  for(const {id,p,label} of stops){
+    assert.deepEqual(p,details.get(id)?.p[0],id)
+    if(id.startsWith('stop/'))assert.ok(datedStops.has(id),id)
+    for(const other of stops){
+      if(id===other.id||label==='Зупинка'||label!==other.label)continue
+      assert.ok(Math.hypot(p[0]-other.p[0],p[1]-other.p[1])>=125,id)
+    }
+  }
+})
+
+test('map zoom selectively reveals landmarks, stops and then local services',()=>{
+  assert.deepEqual(labels(766,720,[1380,671],.07),[])
+  assert.ok(labels(766,720,[1380,671],.44).some(p=>p.poi.kind==='landmark'))
+  assert.ok(labels(766,720,[1380,671],.89).some(p=>p.poi.kind==='stop'))
+  const local=labels(766,720,[1380,671],1.24)
+  assert.ok(local.some(p=>p.poi.kind==='service'))
+  assert.ok(labels(766,720,[-2760,-1070],1.24).some(p=>p.poi.id==='w2090338'))
+})
+
+test('small screens avoid overlapping labels, protected markers and the canvas edges',()=>{
+  const centre:Point=[1380,671], width=390,height=465
+  const marks=world.city.places.map(p=>p.p)
+  const zoomTools:[number,number,number,number]=[12,410,232,454]
+  const drawn=layoutPois(pois,width,height,centre,1.24,marks,s=>s.length*6.5,[zoomTools])
+  assert.ok(drawn.length>=2&&drawn.length<=7)
+  assert.deepEqual(drawn,layoutPois(pois,width,height,centre,1.24,marks,s=>s.length*6.5,[zoomTools]))
+  for(const [i,{box:[l,t,r,b]}] of drawn.entries()){
+    assert.ok(l>=0&&t>=0&&r<=width&&b<=height)
+    assert.ok(r<=12||b<=410||l>=232||t>=454)
+    for(const {box:[a,c,d,f]} of drawn.slice(0,i))assert.ok(r<=a||d<=l||b<=c||f<=t)
+    for(const [x,z] of marks){
+      const u=width/2+(x-centre[0])*1.24,v=height/2+(z-centre[1])*1.24
+      assert.ok(r<=u-18||l>=u+18||b<=v-18||t>=v+18)
+    }
+  }
+})
+
+test('distant legs of the same named interchange produce one label in view',()=>{
+  const marks=labels(766,720,[-388,-915],1.44)
+  assert.equal(marks.filter(m=>m.poi.label==='просп. Металургів').length,1)
+})

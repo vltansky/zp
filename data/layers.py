@@ -18,6 +18,27 @@ AREAS = {'stadium', 'playground', 'pitch'}
 PATH = {'footway', 'path', 'pedestrian', 'steps', 'cycleway', 'bridleway'}
 
 
+# Period kiosk pins are not surveyed outlines. Keep the counter on the
+# pavement and outside both the platform and the pedestrian underpass.
+KIOSK_FITS = {
+    'osm/n1515188502': ([47.16, 336.53], 5),
+    'osm/n4287997928': ([1605.69, 743.65], 3.5),
+}
+# Only individually reviewed sites. Retain the recorded area, including
+# the pair where the second centre moves 50 cm to keep a walkable gap.
+PAVILIONS = {'ts/459', 'ts/460', 'ts/466', 'ts/496', 'ts/855', 'ts/1271'}
+
+
+def reviewed_stall(r):
+    if r['kind'] == 'pavilion' and r['id'] in PAVILIONS:
+        p = [[5127.76, 3183.46]] if r['id'] == 'ts/460' else r['p']
+        return dict(r, kind='kiosk', p=p, pavilion=True)
+    if r['kind'] == 'kiosk' and r['id'] in KIOSK_FITS:
+        p, area = KIOSK_FITS[r['id']]
+        return dict(r, p=[p], area=area)
+    return r
+
+
 def registry(rows, when):
     active = {}
     # New registrations can reuse a code at a different point. Uncoded records
@@ -195,7 +216,7 @@ def merge(city, records):
     # can never close a known gate, existing path or newly placed shelter.
     for r in records:
         if r['kind'] not in LINE:
-            review(r, register(r))
+            review(r, register(reviewed_stall(r)))
     masks = STRtree([protected_area, *lanes, *walks, *gates, *(g.buffer(.35) for g in occupied)])
     for r in records:
         if r['kind'] not in LINE:
