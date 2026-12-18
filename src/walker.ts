@@ -2,7 +2,8 @@ import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
 import {contact} from './contact.ts'
 import {seatedModels} from './seated.ts'
-import {naturalStride,walkSpeed} from './stride.ts'
+import {naturalStride} from './stride.ts'
+import {blendGait,gaitFor,gaitSpeed,type Gait} from './gaitBlend.ts'
 import {footfall} from './footfall.ts'
 import {footContact} from './footContact.ts'
 import {knit,drape} from './knit.ts'
@@ -14,9 +15,7 @@ import {loadModel} from './models.ts'
 import source from '../assets/sam-pedestrian.glb'
 import type {Player} from './motion.ts'
 
-const motions=['Idle','Walk','Run'] as const
-type Motion=typeof motions[number]
-const authoredSpeed={Idle:0,Walk:walkSpeed,Run:4.5}
+const motions:Gait[]=['Idle','Walk','Run']
 
 export async function walker(height:Elevation){
   const cuts=hairCards()
@@ -78,7 +77,7 @@ export async function walker(height:Elevation){
     return {name,action:mixer.clipAction(clip).setEffectiveWeight(Number(name==='Idle')).play()}
   })
   const walk=actions.find(a=>a.name==='Walk')!.action
-  let motion:Motion='Idle',heading=0,continuous=false
+  let motion:Gait='Idle',heading=0,continuous=false
   body.visible=false
   return {
     body,passers,riders,animations,
@@ -103,7 +102,7 @@ export async function walker(height:Elevation){
       // does not keep the feet moving while the character stands still.
       const speed=dt>0?Math.hypot(dx,dz)/dt:0
       const run=p.passage?.run(p.x,p.z)
-      motion=speed>2.65&&!run?'Run':speed>.13?'Walk':'Idle'
+      motion=gaitFor(run?Math.min(speed,2.65):speed)
       steps.prepare(motion,walk,dx,dz,continuous&&body.visible&&!run&&Math.abs(p.vertical)<.1)
       continuous=body.visible&&!run
       body.position.set(p.x,p.y,p.z)
@@ -111,13 +110,9 @@ export async function walker(height:Elevation){
       if(motion!=='Idle')heading=Math.atan2(dx,-dz)
       const angle=Math.PI-heading-body.rotation.y
       body.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16))
-      for(const {name,action} of actions){
-        const weight=T.MathUtils.damp(action.getEffectiveWeight(),Number(name===motion),14,dt)
-        action.setEffectiveWeight(weight)
-        // Scale both strides during a blend so the outgoing motion can settle
-        // at zero travel without shuffling on the spot.
-        if(name!=='Idle')action.setEffectiveTimeScale(Math.min(speed/(run?run.f.tread*2/.9:authoredSpeed[name]),1.55))
-      }
+      // Scale the strides with ground speed so the outgoing motion can
+      // settle at zero travel without shuffling on the spot.
+      blendGait(actions,motion,dt,name=>Math.min(speed/(run?run.f.tread*2/.9:gaitSpeed[name]),1.55))
       mixer.update(dt)
       if(body.visible){
         if(run)stairs.fit(run,T.MathUtils.smoothstep(speed,.035,.48))

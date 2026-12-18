@@ -1,14 +1,15 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import type {Pose} from './cityWire.ts'
+import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mesh=clone(body)
   const mixer=new T.AnimationMixer(mesh)
-  const actions=['Idle','Walk','Run'].map(name=>mixer.clipAction(T.AnimationClip.findByName(clips,name)!).play())
+  const actions=(['Idle','Walk','Run'] as const).map(name=>({name,
+    action:mixer.clipAction(T.AnimationClip.findByName(clips,name)!).setEffectiveWeight(Number(name==='Idle')).play()}))
   return {mesh,update(dt:number,speed:number){
-    const motion=speed>2.65?2:speed>.13?1:0
-    actions.forEach((action,index)=>action.setEffectiveWeight(Number(index===motion)))
+    blendGait(actions,gaitFor(speed),dt,name=>Math.min(speed/gaitSpeed[name],1.55))
     mixer.update(dt)
   }}
 }

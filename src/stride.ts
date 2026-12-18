@@ -78,6 +78,46 @@ function walkHeight(phase:number,length:number){
   return .942+(y-.942)*(length/strides[0].length)**2
 }
 
+// The runner is procedural like the walk. The authored clip dropped the
+// pelvis 19 cm into a lunge during flight and peaked at mid-stance, the
+// inverse of a run, and planted each shoe 46 cm ahead of the hip.
+// Cadence of 176 steps a minute at 4.5 m/s, a quarter of each cycle on
+// the ground. Both clips put the right heel down at phase zero so the
+// walker can lock their phases while blending.
+export const runSpeed=4.5
+export const runPeriod=.68
+export const runLength=runSpeed*runPeriod
+const contactShare=.26,touchdown=.2,toeOff=.72,touchPitch=-.06
+// Ankle over a sole that rolls about the heel (pitch<0) or the ball.
+// The run rolls further onto the rounded toe cap than the walk.
+function planted(z:number,pitch:number){
+  const heel=-.034,toe=.184,tilt=Math.sin(pitch),pivot=pitch<0?heel:toe
+  const y=.073*Math.cos(pitch)+.5*(toe+heel)*tilt+Math.abs(.5*(toe-heel)*tilt)
+  return {y,z:z+.073*tilt+pivot*(1-Math.cos(pitch))}
+}
+const touch=planted(touchdown,touchPitch),liftoff=planted(touchdown-runLength*contactShare,toeOff)
+export function runStep(t:number,side:number){
+  if(t<contactShare){
+    // Land on the midfoot under the knee, then roll onto the ball while
+    // the root passes over it. The ball holds still until toe-off.
+    const pitch=touchPitch*(1-smooth(t,0,.06))+toeOff*smooth(t,.09,contactShare)
+    const {y,z}=planted(touchdown-runLength*t,pitch)
+    return {target:new Vector3(side*.07,y,z),pitch}
+  }
+  const s=(t-contactShare)/(1-contactShare),reach=touchdown+.07
+  // Fold the heel towards the seat behind the hip, drive the knee through,
+  // reach forward and draw the foot back just before it meets the ground.
+  const z=liftoff.z+(reach-liftoff.z)*smooth(s,0,.82)-(reach-touch.z)*smooth(s,.82,1)-.07*Math.sin(Math.PI*Math.min(1,s/.35))
+  const y=MathUtils.lerp(liftoff.y,touch.y,smooth(s,0,1))+.33*Math.sin(Math.PI*s**.7)**1.3
+  const fold=smooth(s,0,.55)
+  const pitch=toeOff*(1-fold)+.2*Math.sin(Math.PI*fold)+touchPitch*smooth(s,.55,.9)
+  return {target:new Vector3(side*(.07+.01*Math.sin(Math.PI*s)),y,z),pitch}
+}
+// Lowest at mid-stance as the knee absorbs the landing, highest in flight.
+export function runHeight(phase:number){
+  return .905-.028*Math.cos(4*Math.PI*(phase-contactShare/2))
+}
+
 // Denser keys at the high knee bend keep the independently driven
 // shoe within 5 mm of the trouser cuff between samples.
 export const entryFrames=96
@@ -148,9 +188,11 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
   const seated=1-smooth(rise,.26,.91)
   const tuck=entry?smooth(entry.t,.02,.28)*(1-smooth(entry.t,.71,.99)):0
   const lean=.59*tuck+.1*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
-  if(!running){
-    const sway=idle?.031*Math.cos(cycle)*(waitingSide||1)-.034*waitingSide*pocket:-.023*Math.sin(cycle)
-    const centre=new Vector3(sway,idle?hips.y-.01:walkHeight(phase,length),hips.z)
+  {
+    // A runner's narrow track needs less sway over the support foot.
+    const sway=idle?.031*Math.cos(cycle)*(waitingSide||1)-.034*waitingSide*pocket:
+      running?-.012*Math.sin(cycle+Math.PI*contactShare):-.023*Math.sin(cycle)
+    const centre=new Vector3(sway,idle?hips.y-.01:running?runHeight(phase):walkHeight(phase,length),hips.z)
     if(entry){
       centre.y-=.092*tuck*(1-.52*smooth(entry.t,.31,.53))
       centre.x+=.067*(smooth(entry.t,.17,.35)-2*smooth(entry.t,.47,.62)+smooth(entry.t,.79,.96))
@@ -168,7 +210,7 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       centre.z=MathUtils.lerp(centre.z,-.536,1-smooth(rise,.13,.81))
     }
     place(pelvis,centre)
-    const twist=(idle?.015:.093)*Math.cos(cycle)
+    const twist=idle?.015*Math.cos(cycle):running?.11*Math.cos(cycle+.3):.093*Math.cos(cycle)
     rotate(pelvis,new Quaternion().setFromAxisAngle(up,twist))
     rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,-1.83*twist))
     if(waitingSide){
@@ -178,17 +220,20 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,tilt))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-tilt*.83))
     }
-    if(lean){
-      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(right,lean))
-      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-lean*.48))
+    // Runners incline the whole trunk from the hips, not just the chest.
+    const incline=lean+(running?.11:0)
+    if(incline){
+      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(right,incline))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-incline*.48))
     }
     if(!idle){
-      const load=Math.cos(2*cycle-.66)*.018
+      // The chest flexes most as the supporting knee absorbs the load.
+      const load=running?Math.cos(2*cycle-2*Math.PI*contactShare)*.026:Math.cos(2*cycle-.66)*.018
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.076+load))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-.022-load*.67))
       // Counterbalance the pelvis over the supporting leg. Keep the gaze
       // level through the weight transfer and leave the foot targets alone.
-      const roll=.039*Math.sin(cycle-.19)*length/strides[0].length
+      const roll=running?.03*Math.sin(cycle+Math.PI*contactShare):.039*Math.sin(cycle-.19)*length/strides[0].length
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,roll))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-roll*.78))
     }
@@ -207,7 +252,7 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
   for(const side of [1,-1]){
     const joint=(name:string)=>bone(name+(side===1?'_l':'_r'))
     const foot=joint('foot'),t=(phase+(side===1?.5:0))%1
-    const {target,pitch}=running?{target:pos(foot).setX(side*.073),pitch:.78*smooth(pos(foot).y,.085,.34)*smooth(-pos(foot).z,-.24,.16)}
+    const {target,pitch}=running?runStep(t,side)
       :entry?{target:stepUp(entry,side),pitch:0}
       :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side,length)
     leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
@@ -221,13 +266,19 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
     // Elbows lead the change of direction. Offset the forearm and hand
     // reversals so they do not swing as a single rigid pendulum.
     const swing=(lag:number)=>-.105*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
-    const reach=idle?.084*tuck+.021*Math.sin(cycle+side):running?-.175*target.z/.46:swing(.012)-.016
+    // The runner's arm is furthest back as the same-side knee drives through.
+    const reach=idle?.084*tuck+.021*Math.sin(cycle+side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
     const follow=idle||running?reach:swing(.063)
     const across=idle||running?0:Math.max(0,follow)
     const flex=idle||running?0:.016+.042*Math.max(0,swing(.035)/.105)
     const lap=smooth(seated,0,1)
-    aim(arm,pos(elbow).sub(pos(arm)),new Vector3(side*(.052-(idle?.016:running?0:.011)*(1-lap)*(1-tuck)),-.24,reach-(running?.09:.04)+lap*.088))
-    aim(elbow,pos(hand).sub(pos(elbow)),new Vector3(-side*(.008+across*.32+lap*.061),running?-.046+.67*reach:-.25+lap*.163,running?.222+.18*reach:.068+follow+flex+across*.37+lap*.157))
+    const upper=new Vector3(side*(.052-(idle?.016:running?0:.011)*(1-lap)*(1-tuck)),-.24,reach-(running?.11:.04)+lap*.088)
+    aim(arm,pos(elbow).sub(pos(arm)),upper)
+    // A runner folds the elbow past a right angle as the hand rises towards
+    // the chest and opens it behind the hip. The hand drifts to the midline.
+    const fold=Math.atan2(upper.z,-upper.y)+1.64+.2*reach/.19
+    const pump=new Vector3(-side*(.03+.12*Math.max(0,reach)),-Math.cos(fold),Math.sin(fold))
+    aim(elbow,pos(hand).sub(pos(elbow)),running?pump:new Vector3(-side*(.008+across*.32+lap*.061),-.25+lap*.163,.068+follow+flex+across*.37+lap*.157))
     // Aiming the wrist alone leaves both palms facing backwards. Roll
     // the forearm around its own axis before aiming the knuckles so the
     // turn is spread along the sleeve and never moves the wrist target.
@@ -236,7 +287,7 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
     const axis=pos(hand).sub(pos(elbow)).normalize()
     rotate(elbow,new Quaternion().setFromAxisAngle(axis,-side*roll))
     const palm=joint('middle_01')
-    aim(hand,pos(palm).sub(pos(hand)),new Vector3(-side*.008,running?-.022+.25*reach:-.105+.068*lap,running?.098:idle?.012+reach*.27+.095*lap:.011+swing(.095)*.39))
+    aim(hand,pos(palm).sub(pos(hand)),running?pump.setY(pump.y-.75):new Vector3(-side*.008,-.105+.068*lap,idle?.012+reach*.27+.095*lap:.011+swing(.095)*.39))
     // Let the elbows follow the moving shoulders while the wrists rest
     // on the thighs. Release the hands before the pelvis clears the seat.
     if(lap){
@@ -263,11 +314,15 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       const down=pos(palm).sub(pos(hand)).normalize().multiplyScalar(dir.length())
       aim(thumb,dir.clone(),dir.lerp(down,.32*hanging))
     }
+    const knuckles=pos(joint('index_01')).sub(pos(joint('pinky_01'))).normalize()
     for(const [i,digit] of ['index','middle','ring','pinky'].entries()){
       const curl=.167+.038*i-(side===waitingSide?.24*pocket:0)+.027*relaxed*Math.cos(2*Math.PI*(t-.13))+(running?.23:0)+(side===1?.31*tuck:0)
       for(const phalanx of ['01','02']){
         const angle=curl-hanging*(phalanx==='01'?.26+.026*i:.083)
         rotate(joint(digit+'_'+phalanx),new Quaternion().setFromAxisAngle(forward,-side*angle))
+        // A runner's hand points forward, so curling about the body axis
+        // would only twist it. Close a loose fist across the knuckles.
+        if(running)rotate(joint(digit+'_'+phalanx),new Quaternion().setFromAxisAngle(knuckles,-side*.7))
       }
     }
   }
@@ -290,12 +345,12 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
   return [...result,generate(idle,'WaitLeft',0),generate(idle,'WaitRight',0),generate(idle,'Bench',0),generate(idle,'Rise',0),generate(idle,'BoardCoach',0),generate(idle,'BoardVan',0)]
   function generate(clip:AnimationClip,name:string,length:number){
     if(!['Idle','Walk','Run'].includes(clip.name))return clip
-    const walking=clip.name==='Walk',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'
-    // The walk starts from one neutral pose. Keep the breathing clip
-    // and the runner's authored flight phases for their respective states.
-    const source=walking?idle:clip
-    const duration=boarding?entryTime:rising?riseDuration:walking?period:clip.duration
-    const count=boarding?entryFrames:rising?32:walking?48:96
+    const striding=clip.name==='Walk'||clip.name==='Run',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'
+    // Both gaits start from one neutral pose. Keep the breathing clip
+    // for the idle states.
+    const source=striding?idle:clip
+    const duration=boarding?entryTime:rising?riseDuration:clip.name==='Run'?runPeriod:striding?period:clip.duration
+    const count=boarding?entryFrames:rising?32:striding?48:96
     const times=Array.from({length:count+1},(_,i)=>i/count*duration)
     const tracks=source.tracks.filter(t=>!t.name.endsWith('.scale')).map(track=>{
       const [name,key]=track.name.split('.')
@@ -304,7 +359,7 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
     })
     mixer.clipAction(source).play()
     for(let i=0;i<=count;i++){
-      mixer.setTime(walking||rising||boarding||i===count?0:times[i])
+      mixer.setTime(striding||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
       pose(body,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
         boarding?{coach:name==='BoardCoach',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
