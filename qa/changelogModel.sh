@@ -5,11 +5,11 @@ dir=$(mktemp -d)
 trap 'if [[ -n "${server:-}" ]]; then kill "$server" || true; fi' EXIT
 (
   cd "$dir"
-  curl -fsSL --retry 3 -o engine.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b8500/llama-b8500-bin-ubuntu-x64.tar.gz
-  echo "f143ec751cc9cb5b2276305dd7264d02d95cb8f825e1b914a18d8cc08f1a0039  engine.tar.gz" | sha256sum -c -
+  curl -fsSL --retry 3 -o engine.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-ubuntu-x64.tar.gz
+  echo "019514439e3397a7c83686c3529132bfe75787e6fd9893214a1416b84763f045  engine.tar.gz" | sha256sum -c -
   tar -xzf engine.tar.gz --strip-components=1
-  curl -fsSL --retry 3 -o model.gguf https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
-  echo "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5  model.gguf" | sha256sum -c -
+  curl -fsSL --retry 3 -o model.gguf https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q4_K_M.gguf
+  echo "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42  model.gguf" | sha256sum -c -
 )
 LD_LIBRARY_PATH="$dir" "$dir/llama-server" -m "$dir/model.gguf" -c 4096 -np 1 --host 127.0.0.1 --port 8185 >"$dir/server.log" 2>&1 &
 server=$!
