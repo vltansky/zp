@@ -2,7 +2,7 @@ import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {honk} from './roadside.ts'
-import {descent,duration} from './itinerary.ts'
+import {atFinish,descent,duration} from './itinerary.ts'
 import {citySound} from './citySound.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -293,6 +293,8 @@ export class Controls{
         jump({...atlas.selection,id:'return',p,target:[p[0]+1,p[1]]})
         this.toast('Повернення на зупинку')
       }else if(!player.toggle())this.toast('Щоб сісти в авто, знайдіть просторіше місце')
+      // A second toggle can restore the original mode before another frame.
+      else if(atlas.walk)atlas.goal=undefined
       this.mode()
     }
     this.mode()
@@ -461,7 +463,7 @@ export class Controls{
       this.photo.frame(p,dt,f,s,fast);return
     }
     if(!this.paused){
-      if(atlas.timed)atlas.timed.elapsed+=dt
+      if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn((has('ArrowRight')-has('ArrowLeft'))*dt*1.88,(has('ArrowUp')-has('ArrowDown'))*dt*1.31)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
       if(p.drive&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
@@ -472,7 +474,18 @@ export class Controls{
       p.rear=p.drive&&!!has('KeyQ')
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,fast,!!has('Space'),this.sky.weather==='Rain')
+      for(let i=0;i<n;i++){
+        p.tick(dt/n,f,s,fast,!!has('Space'),this.sky.weather==='Rain')
+        // Settle on the first active movement tick inside the finish. The
+        // slower HUD refresh can run during pause or after a second rolls over.
+        if(atlas.timed&&atlas.goal){
+          atlas.timed.elapsed+=dt/n
+          if(atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
+            this.toast('Фініш · '+duration(atlas.timed.elapsed))
+            atlas.goal=undefined;this.last=0
+          }
+        }
+      }
     }
     if(now-this.last<110&&this.last)return
     this.last=now
@@ -500,10 +513,9 @@ export class Controls{
       el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
     if(p.drive)el('speed').textContent=(p.speed<-.1?'R  ':'')+Math.round(Math.abs(p.speed)*3.6)+' км/год'+(p.damage?' · Пошкодження '+p.damage+'%':'')
-    if(atlas.walk&&p.drive!==(atlas.timed?.drive??false))atlas.goal=undefined
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.walk)
-    if(atlas.goal&&distance(pos,atlas.goal)<(atlas.timed?.drive?9:atlas.walk?1.55:5)){
-      this.toast(atlas.timed?'Фініш · '+duration(atlas.timed.elapsed):'Ви на місці')
+    if(!this.paused&&!atlas.timed&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
+      this.toast('Ви на місці')
       atlas.goal=undefined
     }
     el('goal').hidden=!atlas.goal

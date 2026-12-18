@@ -71,3 +71,10 @@ test('a repeated write for the same source commit cannot add a second note', asy
   save([{sha,text:'У дворах з’явилося освітлення.'}],dir)
   assert.deepEqual(readChanges(dir).map(n=>n.text),['У дворах додано ліхтарі.'])
 })
+
+test('parking spaces and the department store stay distinct from geographic names', async () => {
+  const {playerSubject} = await import('./changelogGenerate.mjs')
+  assert.equal(playerSubject("fix(zp): restore Ukraina's rear wing, parking entrance and bay markings"),
+    'restore the rear wing of the «Україна» department store, parking entrance and painted lines for parking spaces')
+  assert.equal(playerSubject('feat(zp): add bay markings near the river'),'add bay markings near the river')
+})
