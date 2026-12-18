@@ -44,7 +44,7 @@ try{
     }
     await page.waitForFunction(n=>sim.stats.frames>=n+4,await page.evaluate(()=>sim.stats.frames),{timeout:60000})
     const stats=await page.evaluate(()=>({draws:sim.stats.draws,triangles:sim.stats.triangles,programs:sim.renderer.info.programs?.length,lost:sim.renderer.getContext().isContextLost()}))
-    await page.screenshot({path:`${out}/${prefix}-${v.id}.png`})
+    await page.screenshot({path:`${out}/${prefix}-${v.id}.png`,timeout:180000})
     results.push({id:v.id,...stats})
     console.log(v.id,stats)
   }
