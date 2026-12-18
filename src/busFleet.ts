@@ -57,7 +57,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       stage(boards.get(ref)!,local,white)
     }
     if(near){
-      drawCabin(pose,service.coach,c.seed,range,view)
+      drawCabin(pose,service.coach,c.seed,range,view,service.passenger)
     }
     const display=near&&!service.outOfService
     if(!service.coach){

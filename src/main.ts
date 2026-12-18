@@ -1,3 +1,4 @@
+import {followService} from './passenger.ts'
 import parkViews from '../qa/parkViews.json'
 import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
@@ -161,7 +162,7 @@ async function start(){
   const draw=optics(renderer,cam,scene,glazing.road)
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car])
-  const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
+  const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   if(walk)ui.atlas.guideWalk(walk)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
@@ -181,7 +182,10 @@ async function start(){
       reference=false
       cam.fov=62;cam.updateProjectionMatrix()
     }
-    district.update(p.x,p.z,p.yaw,sky.quality);district.load(5)
+    const photo=ui.photo
+    if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
+    else district.update(p.x,p.z,p.yaw+(p.trip?p.view:0),sky.quality)
+    district.load(5)
     if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
@@ -190,6 +194,10 @@ async function start(){
         foot.frame(p,dt)
       }
     }else if(seeded){traffic.cars=[];foot.people=[];seeded=false}
+    if(p.trip&&!ui.paused){
+      followService(p)
+      ui.checkExit()
+    }
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     if(world.signals){
@@ -197,10 +205,10 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
-    const obscured=frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference||!!p.trip,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
     grass.frame(cam.position)
-    pedestrian.frame(p,!obscured,dt,p.x-x,p.z-z)
+    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
     garageFleet.frame(p,!obscured,ui.paused?0:dt,tilt)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
@@ -211,6 +219,7 @@ async function start(){
     glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
     shore.frame(cam,sky,now*.001)
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+    photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2)menuReady()
     requestAnimationFrame(render)

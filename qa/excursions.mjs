@@ -1,0 +1,97 @@
+import {chromium} from 'playwright'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {mkdir,readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const [file='dist/Zaporizhzhia.html',out='dist/excursions']=process.argv.slice(2)
+await mkdir(out,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
+  const errors=[]
+  page.setDefaultTimeout(180000)
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
+  const press=key=>page.keyboard.press(key)
+  const shot=name=>page.screenshot({path:out+'/'+name+'.png'})
+  const frames=async n=>page.waitForFunction(end=>sim.stats.frames>=end,await page.evaluate(n=>sim.stats.frames+n,n))
+  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#walk-back')
+  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+  await page.evaluate(()=>{sim.sky.hour=14;sim.sky.set();sim.district.load(Infinity)})
+  await frames(7)
+  await shot('stop')
+  await press('t')
+  await frames(2)
+  assert.ok(await page.evaluate(()=>sim.player.trip?.car.service.line.ref==='17'))
+  await shot('cabin')
+  // The reference flag disables automatic simulation. Advance precisely
+  // twelve seconds to prove that the seat and the traffic body stay coupled.
+  await page.evaluate(()=>{
+    for(let i=0;i<300;i++){
+      sim.traffic.frame(sim.player,.04)
+      sim.foot.frame(sim.player,.04)
+    }
+  })
+  await frames(3)
+  const moved=await page.evaluate(()=>{
+    const p=sim.player,bus=p.trip.car
+    return {metres:bus.metres,distance:Math.hypot(p.x-bus.x,p.z-bus.z)}
+  })
+  console.log('Transit',moved)
+  assert.ok(moved.metres>5&&moved.distance<2)
+  await press('t')
+  assert.ok(await page.evaluate(()=>sim.player.trip.requested))
+  // Some relations run out of linked lanes. The terminal cannot promise
+  // another stop, and return to the original platform must still work.
+  await page.evaluate(()=>{sim.player.trip.car.service.outOfService=true})
+  await press('t')
+  const terminal=await page.locator('#toast').innerText()
+  await press('e')
+  await frames(2)
+  assert.ok(await page.evaluate(()=>!sim.player.trip&&sim.player.free(sim.player.x,sim.player.z)))
+  await press('m')
+  await page.locator('#timedRoute').click()
+  await frames(3)
+  assert.ok(await page.evaluate(()=>sim.ui.atlas.timed.elapsed>0))
+  const state=()=>page.evaluate(()=>[sim.player.x,sim.player.z,sim.sky.hour,sim.sky.weather,sim.cam.fov])
+  const rear=await page.locator('#KeyQ').innerHTML()
+  const before=await state()
+  await press('p')
+  const start=await page.evaluate(()=>[sim.cam.position.y,sim.ui.atlas.timed.elapsed])
+  await page.keyboard.down('e')
+  await frames(4)
+  await page.keyboard.up('e')
+  await page.locator('#forecast').selectOption('Overcast')
+  await page.locator('#lightTime').fill('18:15')
+  await page.locator('#lens').evaluate(e=>{e.value='45';e.dispatchEvent(new Event('input'))})
+  await frames(3)
+  assert.deepEqual(await state(),[...before.slice(0,2),18.25,'Overcast',45])
+  assert.ok(await page.evaluate(([y,t])=>sim.cam.position.y>y&&sim.ui.atlas.timed.elapsed===t,start))
+  await shot('photo')
+  const download=page.waitForEvent('download')
+  await page.locator('#shutter').click()
+  await (await download).saveAs(out+'/export.png')
+  const png=await readFile(out+'/export.png')
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1280,800])
+  assert.ok(png.length>50000)
+  await press('Escape')
+  await frames(3)
+  assert.deepEqual(await state(),before)
+  console.log('Photo',png.length)
+  await press('m')
+  await page.locator('#list button').nth(await page.evaluate(()=>sim.city.places.findIndex(p=>p.id==='damba'))).click()
+  await page.locator('#timedRoute').click()
+  await frames(4)
+  assert.ok(await page.evaluate(()=>sim.player.drive&&sim.ui.atlas.timed?.drive))
+  await shot('descent')
+  await press('p')
+  await press('Escape')
+  const restored=await page.locator('#KeyQ').innerHTML()
+  await press('g')
+  await press('x')
+  await frames(3)
+  assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)&&!sim.ui.atlas.timed))
+  assert.deepEqual(errors,[])
+  assert.deepEqual([terminal,restored],['Кінець маршруту · E — назад до посадки',rear])
+  console.log('Timed routes, recovery and error checks passed')
+}finally{await browser.close()}

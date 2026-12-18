@@ -1,3 +1,4 @@
+import {windowSeat} from './passenger.ts'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -34,7 +35,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
   // Bounds include the backrest, knees, feet and the tallest seated pose.
   // Only the shell casts shadows, so clipped rows need no GPU instances.
   const bounds=new T.Sphere(new T.Vector3(),1.02)
-  return (pose:T.Matrix4,coach:boolean,seed:number,range:number,view:T.Frustum)=>{
+  return (pose:T.Matrix4,coach:boolean,seed:number,range:number,view:T.Frustum,passenger=false)=>{
     // Cull seat rows beyond the range where passengers are legible.
     if(range>=39)return
     const row=coach?coachRows:shuttleRows
@@ -46,6 +47,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       if(!view.intersectsSphere(bounds))return
       local.makeTranslation(x,h,z).premultiply(pose)
       stage(seat,local,cover)
+      if(i===2&&passenger)return
       if(!i){
         stage(occupants.driver,local,driverCoat)
         return
@@ -63,7 +65,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
     place(coach?2.508:1.19,coach?-.59:-.49,0)
     for(let i=0;i<row.length;i++){
       place(row[i],coach?-.735:-.584,i*2+1)
-      if(!coach||i!==row.length-1)place(row[i],coach?.735:.584,i*2+2)
+      if(!coach||i!==row.length-1)place(row[i],windowSeat(coach)[2],i*2+2)
     }
   }
 }

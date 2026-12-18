@@ -10,7 +10,7 @@ import {footPaths,sample,heading,advance,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Player} from './motion.ts'
 
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   pivot?:Pivot
@@ -23,6 +23,7 @@ export type Person=Step & {
 }
 export const pedestrianLimit=18
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
+  if(p.trip)return false
   if(y===undefined?p.belowStreet:p.y!==undefined&&Math.abs(y-p.y)>1.85)return false
   const dx=x-p.x,dz=z-p.z
   if(!p.drive)return dx*dx+dz*dz<(y===undefined ? .96 : .75**2)
