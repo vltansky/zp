@@ -166,3 +166,41 @@ for(const site of shallow){
     }
   })
 }
+
+for(const [x,z] of [[-2535,1106],[-2640.45,999.15],[-2624.8,1018.73]]){
+  test(`Sich interchange keeps both streams moving with bus clearance from ${x}`,()=>{
+    const p=new Player(world),t=new Traffic(world)
+    p.x=x;p.z=z;p.belowStreet=true
+    t.reset(p)
+    const stopped=new Map<number,number>()
+    const flows=new Map([97232881,88536883].map(id=>[id,{seen:new Set<number>(),passed:new Set<number>()}]))
+    let worst=0,coach=false
+    for(let i=0;i<5000;i++){
+      t.frame(p,.04)
+      for(const c of t.cars){
+        const id=c.lane.road.id,dx=c.x+2535,dz=c.z-1106
+        if(Math.hypot(dx,dz)>35&&id!==88536883)continue
+        const ticks=c.speed<.1?(stopped.get(c.seed)??0)+1:0
+        stopped.set(c.seed,ticks)
+        worst=Math.max(worst,ticks)
+        const flow=flows.get(id)
+        if(flow){
+          const along=dx*c.u+dz*c.v
+          if(along<0)flow.seen.add(c.seed)
+          if(along>6&&flow.seen.has(c.seed))flow.passed.add(c.seed)
+        }
+        if(!c.service)continue
+        coach ||= c.service.coach
+        const end=c.service.coach?2.48:1.96
+        for(const d of [-end,-end/2,0,end/2,end]){
+          assert.ok(!t.obstacle(c.x+c.u*d,c.z+c.v*d,c.service.coach?1.17:1.01,c),'bus overlap')
+        }
+      }
+    }
+    assert.ok(worst<400,`stalled for ${worst*.04}s`)
+    assert.ok(coach,'no coach sampled')
+    for(const [id,{seen,passed}] of flows){
+      assert.ok(passed.size>=15&&passed.size>=seen.size*.75,`${id} cleared ${passed.size}/${seen.size}`)
+    }
+  })
+}

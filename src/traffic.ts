@@ -38,6 +38,13 @@ function exit(lane:Lane,seed:number,service?:Service){
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
 function lateral(l:Lane,seed:number,service?:Service,at=0){
+  // At the Sich split, the two arms meet head-on at their inner edges.
+  // Keep through traffic right there and centred on the short three-lane
+  // bends so it cannot cut across a neighbour to reach the fork.
+  if(!service?.line.id){
+    if(l.road.id===88536883||l.road.id===87174612)return l.road.w/4
+    if(l.road.id===854517942||l.road.id===87174608)return 0
+  }
   // Form one queue before lanes converge. Scheduled buses need their
   // mapped kerb offsets for boarding, unlike through coaches.
   if(l.merge&&!service?.line.id)return l.road.oneway?0:l.offset
@@ -338,6 +345,14 @@ export class Traffic {
         const cross=c.u*o.v-c.v*o.u
         if(Math.abs(cross)<.35)continue
         const a=(dx*o.v-dz*o.u)/cross,b=(dx*c.v-dz*c.u)/cross
+        // The two crossings along this bridge share the simulation's
+        // collision plane. Near contact, slowing changes ETA priority, so
+        // let the closer vehicle pass first and wait for the full coach tail.
+        if((c.lane.road.id===97232881||o.lane.road.id===97232881)&&a>0&&a<24&&b> -4-overhang(o)&&b<12){
+          const room=a-5-overhang(c)-overhang(o)
+          if((a>b||a===b&&c.seed>o.seed)&&room<gap){gap=Math.max(0,room);lead=0}
+          continue
+        }
         if(a<3||b< -3||a>35||b>35)continue
         const t=a/Math.max(3,c.speed),s=b/Math.max(3,o.speed)
         if(t-s<1.8&&(t-s>.23||Math.abs(t-s)<=.23&&c.seed>o.seed)&&a-4.8<gap){
