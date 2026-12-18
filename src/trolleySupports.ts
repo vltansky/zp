@@ -1,4 +1,5 @@
 import {distance,isDrive,nearest,type Edge,type World} from './geography.ts'
+import {blockBands} from './blockSidewalk.ts'
 import {obstructsStopExit} from './stopWalks.ts'
 import {underCanopy} from './platforms.ts'
 import type {WireSpan} from './trolley.ts'
@@ -75,7 +76,13 @@ export function planSupports(w:World,edges:Edge[]){
             const offset=r.w/2+extra
             const x=a[0]+dx*d-nx*offset,z=a[1]+dz*d-nz*offset
             if(!lampSite(w,x,z))continue
-            if(station!==platform&&obstructsStopExit(w,x,z)){blocked=true;continue}
+            // A transverse span can put its mast on the next street's walk.
+            // Retry the existing offsets before attaching either contact wire.
+            if(station!==platform&&(obstructsStopExit(w,x,z)||w.near(x,z).roads.some(road=>
+              blockBands(road).some(b=>distance([x,z],nearest(x,z,b.a,b.b))<.6)))){
+              blocked=true
+              continue
+            }
             const pole:Pole={x,z,t:d/len}
             span.poles.push(pole)
             const i=Math.floor(x/40),j=Math.floor(z/40)
