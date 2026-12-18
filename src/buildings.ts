@@ -1,3 +1,5 @@
+import {avenueStack} from './gagarina.ts'
+import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
 import {mayakFront} from './mayak.ts'
 import {mayak} from './mayakPlan.ts'
 import {campusHall} from './polytechnic.ts'
@@ -249,11 +251,25 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const retained=eligible&&!openings?.length?retainedDoors(ring,levels):openings
     const wings=eligible?fitWings(ring,elevation,retained??[],shopfronts.get(building)):undefined
     if(wings)openings=retained
-    const shells:WingSection[]=wings??stepped??[{ring,level:y}]
+    const tiers=riverSteps(building)
+    const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
     // Public buildings of the typical projects have the same flat roof.
     const flat=(parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
-    for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat?pick(bitumen,id+61):roof)
+    if(tiers){
+      for(const {ring,floors,peak,pitch} of tiers){
+        const eaves=y+rise*floors+.66,start=b.plain.positions.length/3
+        if(!pitch){
+          cap(b,ring,eaves,0x8e8982)
+          const face=new Face(ring[0],ring[1],b)
+          face.box(face.length*.56,eaves-.02,4.6,floors===16?2.42:1.38,-3.1,4.3,0xb4aa9a,true)
+          continue
+        }
+        for(const [x,z] of ring)b.plain.vertex(x,eaves,z,tileRed,0,0)
+        b.plain.vertex(peak[0],eaves+pitch,peak[1],tileRed,0,0)
+        for(let i=0;i<ring.length;i++)b.plain.indices.push(start+i,start+(i+1)%ring.length,start+ring.length)
+      }
+    }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat?pick(bitumen,id+61):roof)
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
     const hipped=boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
@@ -270,10 +286,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const centre=centres.get(id)
     const plate=lod===0||home?plateEdge(building):undefined
     let finishWall:(()=>void)|undefined
-    const riseToRoof=top-y,originalRing=ring
+    const riseToRoof=top-y,originalRing=ring,buildingLevels=levels,buildingTint=tint
     for(const shell of shells)for(let edge=0;edge<shell.ring.length;edge++){
       const {ring,level:y,joints}=shell
-      const top=y+riseToRoof
+      const tier=tiers?.find(t=>t.ring===ring)
+      const levels=tier?.floors??buildingLevels,tint=tier?.tone??buildingTint
+      const top=y+(tier?levels*rise+.66:riseToRoof)
       // Several custom facades exit via continue. Finalise their geometry
       // before another wall can add its own openings to the shared batch.
       if(finishWall){finishWall();finishWall=undefined}
@@ -284,6 +302,15 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      const neighbour=tier?.party.get(a)
+      if(neighbour!==undefined){
+        if(neighbour<levels)f.panel(w/2,y+neighbour*rise+.66,w,(levels-neighbour)*rise,0,tint,mat)
+        continue
+      }
+      if(id===gagarinaId&&tier?.floors===16&&(edge===0||edge===1)){
+        avenueStack(f,y,bottom,top,levels,lod,edge===0)
+        continue
+      }
       const adjacent=joints?.get(a)
       if(adjacent!==undefined){
         // Only the high section owns the exposed strip above the lower

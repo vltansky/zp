@@ -20,6 +20,11 @@ const diag=args.includes('--diag')
 const frozen=args.includes('--frozen')
 const html=opt('html')??new URL('../dist/Zaporizhzhia.html',import.meta.url).pathname
 const views=[
+  ...(args.includes('--skyline')?[
+    {id:'dam',x:3307.929,z:2099.18,yaw:-.95,pitch:.061,fov:21,note:'Damba looking uphill'},
+    {id:'shoreWest',x:-1080,z:914,yaw:.82,pitch:.18,fov:36,note:'12 April Street 78 from the waterfront'},
+    {id:'riverTowers',x:-1330,z:1861.75,yaw:.33008325102322467,pitch:.043452433747410764,fov:10,note:'River towers from Khortytsia'}
+  ]:[]),
   {id:'sobornyi',x:2448,z:1407,yaw:-.15,pitch:.17,fov:65,note:'Sobornyi prospekt overview at the forum'},
   {id:'bulvar',x:465.37879,z:-104.86395,yaw:1.04666,pitch:.07888,fov:58,note:'Shevchenko boulevard'},
   {id:'maySquare',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,note:'Mayakovsky square and the Fountain of Life'},
@@ -29,9 +34,12 @@ const views=[
 const sha256=createHash('sha256').update(await readFile(html)).digest('hex').slice(0,12)
 await mkdir(out,{recursive:true})
 if(shots)await mkdir(shots,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-precise-memory-info']})
+// Use Chrome's default backend for parity with the interactive/offline probes
+// on Macs where forcing ANGLE SwiftShader can stall the first frame.
+const backend=args.includes('--default-gl')?[]:['--use-angle=swiftshader']
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader',...backend,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-precise-memory-info']})
 const errors=[]
-const report={label,sha256,frames,date:new Date().toISOString(),views:[]}
+const report={label,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
 try{
   const page=await browser.newPage({deviceScaleFactor:1,viewport:{width:1280,height:800}})
   page.on('pageerror',e=>errors.push(e.message))
