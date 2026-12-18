@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "change": "node changelog.mjs",
     "build": "vite build && node build.mjs",
     "standalone": "node build.mjs",
     "typecheck": "tsc --noEmit",
