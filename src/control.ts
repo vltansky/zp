@@ -2,7 +2,7 @@ import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {honk} from './roadside.ts'
-import {atFinish,descent,duration} from './itinerary.ts'
+import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {citySound} from './citySound.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -518,7 +518,7 @@ export class Controls{
       el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
     if(p.drive)el('speed').textContent=(p.speed<-.1?'R  ':'')+Math.round(Math.abs(p.speed)*3.6)+' км/год'+(p.damage?' · Пошкодження '+p.damage+'%':'')
-    if(atlas.walk)atlas.guide=walkGuide(pos,atlas.walk)
+    if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(!this.paused&&!atlas.timed&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
       this.toast('Ви на місці')
       atlas.goal=undefined

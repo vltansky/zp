@@ -79,10 +79,13 @@ try{
         Object.assign(p,{x,z,y:world.ground(x,z),yaw,speed:0})
         document.getElementById('toast').hidden=true
         ui.last=0;ui.frame(.01,performance.now())
-        return {free:p.free(p.x,p.z),running:!!ui.atlas.timed,toast:document.querySelector('#toast').textContent}
+        const {next,metres}=ui.atlas.guide
+        const ahead=(next[0]-x)*Math.sin(yaw)-(next[1]-z)*Math.cos(yaw)
+        return {free:p.free(p.x,p.z),running:!!ui.atlas.timed,ahead,metres,toast:document.querySelector('#toast').textContent}
       })
       console.log('opposite',state)
       check('no finish across the median',state.free&&state.running)
+      check('arrow points uphill and includes the return drive',state.ahead>0&&state.metres>1500)
       await frames(4)
       await page.screenshot({path:out+'/opposite.png'})
       await start(id)
