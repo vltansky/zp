@@ -116,11 +116,19 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     const hub=pivot?.getWorldPosition(new T.Vector3())
     parts.push({batch,matrix:o.matrixWorld.clone(),hub,paint})
   })
-  return (pose:T.Matrix4,color:T.Color,metres:number)=>{
+  const hubs=parts.flatMap(part=>part.hub?[part.hub.z]:[])
+  const wheelbase=Math.max(...hubs)-Math.min(...hubs)
+  const steer=new T.Matrix4()
+  return (pose:T.Matrix4,color:T.Color,metres:number,curvature=0,sweep=0)=>{
     for(const {batch,matrix,hub,paint} of parts){
       local.copy(matrix)
       if(hub){
-        spin.makeRotationX(-metres/Math.max(.24,hub.y))
+        // Local +X is right. The inside wheel travels a shorter arc and
+        // steers more sharply. Steer around the hub after rolling the tyre.
+        spin.makeRotationX(-(metres-hub.x*sweep)/Math.max(.24,hub.y))
+        if(hub.z<0&&curvature){
+          spin.premultiply(steer.makeRotationY(-Math.atan2(wheelbase*curvature,1-hub.x*curvature)))
+        }
         spin.premultiply(shift.makeTranslation(hub.x,hub.y,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
         local.premultiply(spin)
       }

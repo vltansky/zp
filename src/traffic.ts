@@ -8,6 +8,7 @@ type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
 export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
+  curvature?:number;sweep?:number
   braking:boolean;exit:Lane;committed?:Approach
 }
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
@@ -272,12 +273,19 @@ export class Traffic {
       c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
-      const angle=Math.atan2(c.v,c.u)+Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
+      const delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
+      const angle=Math.atan2(c.v,c.u)+delta
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
       const body={x,z,u,v,service:c.service}
       if(!this.clear(body,p)||this.cars.some(o=>o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&
         anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))){
         c.speed=0;c.braking=true;continue
+      }
+      // Only accepted motion advances wheel travel. Accumulate signed
+      // heading changes here so offscreen cars keep the same wheel phase.
+      if(!c.service){
+        c.curvature=delta/d
+        c.sweep=(c.sweep??0)+delta
       }
       c.x=x;c.z=z;c.u=u;c.v=v;c.metres+=d
       c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
