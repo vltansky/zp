@@ -29,6 +29,9 @@ export function onGardenPath(x:number,z:number,height:number){
   return gardenPaths.some(path=>path.some((p,i)=>
     i&&distance([x,z],nearest(x,z,p,path[i-1]))<.72+height*.47))
 }
+// Keep the painted approach and walking guide outside the road-side shelter post.
+export const polyakShelterApproach:[Point,Point,Point,Point]=[[164,-385.3],[165.9,-384.73],[167.47,-383.49],[167.88,-382.4]]
+
 // Inferred links, kept off the routing graph. The first continues the dead
 // end of 529064373 across soil. The second broadens under the arch at No. 171A.
 export const polyakLinks:Band[]=[
@@ -38,8 +41,8 @@ export const polyakLinks:Band[]=[
   {a:[138,-345],b:[148,-360],width:1.94,ink:'#102286'},
   {a:[148,-360],b:[152,-366],width:2.34,ink:'#0016bf'},
   {a:[152,-366],b:[161,-378],width:2.44,ink:'#0016bf'},
-  {a:[161,-378],b:[164,-385.3],width:2.62,ink:'#0023bd'},
-  {a:[164,-385.3],b:[167.88,-382.4],width:2.62,ink:'#0023bd'}
+  {a:[161,-378],b:polyakShelterApproach[0],width:2.62,ink:'#0023bd'},
+  ...polyakShelterApproach.slice(1).map((b,i)=>({a:polyakShelterApproach[i],b,width:2.62,ink:'#0023bd'}))
 ]
 export const unlined=new Set([courtDrive.id,31960621,36577543])
 // Both the terrain paint and walking routes must follow this offset

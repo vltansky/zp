@@ -239,13 +239,22 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   if(!street)return
   const end=street.length-.39,start=end-55.7,depth=-25.4
   const point=(x:number,d:number):Point=>[street.x+x*street.u-d*street.v,street.z+x*street.v+d*street.u]
-  const high=[point(start,0),point(end,0),point(end,depth),point(start,depth)]
+  // The upper frontage steps in before the rear service wing. Keep its
+  // Zaitseva-facing wall inside the mapped recess along the parking entrance.
+  const serviceNear=end-31.55,serviceFar=start+1.2,serviceDepth=-58.7
+  const high=[point(start,0),point(end,0),point(end,depth),point(serviceNear,depth),
+    point(serviceNear,serviceDepth),point(serviceFar,serviceDepth),point(serviceFar,depth),point(start,depth)]
   cap(b,high,top,roof)
   for(const [i,a] of high.entries()){
     const f=new Face(a,high[(i+1)%high.length],b)
     if(i!==0)jointed(f,f.length*.5,low,f.length,top-low,0,i===0?cladding:limestone,joint,lod)
     if(i===0)front(f,y,top,lod)
     if(i===1)returnWall(f,y,top,lod)
+    if(i===3){
+      podium(f,y,lod,false)
+      f.box(f.length*.55,y+2.18,6.35,.97,.09,.16,navy)
+      f.text('ПАРКІНГ',f.length*.55,y+2.39,.56,.26,0xe3dfd0)
+    }
   }
   const lowerFront=new Face(point(0,0),point(start,0),b)
   podium(lowerFront,y,lod,true)

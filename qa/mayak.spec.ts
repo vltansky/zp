@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {World} from '../src/geography.ts'
-import {walls,shopfronts} from '../src/storefronts.ts'
+import {pavedFronts,walls,shopfronts} from '../src/storefronts.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -31,6 +31,10 @@ test('Mayakovsky cinema has one level landing at three doors, reached from the s
 })
 test('the cinema sits between existing stores on the avenue',()=>{
   const shops=shopfronts.get(house)!.get(wall.a)!
-  assert.equal(shops.length,7)
-  assert.ok(shops.every(s=>Math.abs(s.center-46.8)>s.width/2+11))
+  const frontage=pavedFronts(house)!.get(wall.a)!
+  // Dolce Vita opened after the target period. Its bay stays paved and unsigned.
+  assert.equal(shops.length,6)
+  assert.equal(frontage.length,7)
+  assert.equal(frontage.find(s=>!s.name)?.source.type,'frontage')
+  assert.ok(frontage.every(s=>Math.abs(s.center-46.8)>s.width/2+11))
 })

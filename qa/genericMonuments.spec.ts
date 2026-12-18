@@ -39,8 +39,8 @@ test('Every ingested monument is sculpted, generic or excluded exactly once',()=
 
 test('Monuments installed after summer 2016 stay out of the 2015-2016 city',()=>{
   // Unveiling dates from uk-wiki, zaporizhzhia.city and news reports (docs/monuments.md).
-  for(const node of [7445085831,7529529185,12501041526,13961871568,13961871587,12311685268,9485619043,7446798460,6419959426])
-    assert.ok(excludedMonuments.some(m=>m.node===node)&&!genericMonuments.some(m=>m.node===node),String(node))
+  for(const node of [6514842637,7445085831,7529529185,12501041526,13961871568,13961871587,12311685268,9485619043,7446798460,6419959426])
+    assert.ok(excludedMonuments.some(m=>m.node===node)&&!genericMonuments.some(m=>m.node===node)&&!monuments.some(m=>m.node===node),String(node))
   for(const m of genericMonuments){
     const installed=/^(\d{4})/.exec(m.since)
     if(installed)assert.ok(Number(installed[1])<=2016,m.node+' '+m.since)

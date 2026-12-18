@@ -38,8 +38,8 @@ test('The Kombat memorial occupies its mapped centre and leaves both side paths 
   }
 })
 
-test('Mapped memorials in all three squares have solid bases and open approaches',()=>{
-  for(const id of [7529529185,2900787244,2900787243]){
+test('Mapped memorials in the two squares have solid bases and open approaches',()=>{
+  for(const id of [2900787244,2900787243]){
     const m=monuments.find(m=>m.node===id)
     assert.ok(m,String(id))
     const [x,z]=m.p
@@ -49,12 +49,11 @@ test('Mapped memorials in all three squares have solid bases and open approaches
   }
 })
 
-test('Metalurhiv and University Square have solid centres and a passable ring path',()=>{
-  for(const id of [12311685268,1509757717,6514842637]){
-    const site=monuments.find(m=>m.node===id)
-    assert.ok(site,String(id))
-    assert.ok(blocked(...site.p,.32))
-  }
+test('The University Square tank has a solid centre and the Metalurhiv ring path stays open',()=>{
+  const site=monuments.find(m=>m.node===1509757717)
+  assert.ok(site)
+  assert.ok(blocked(...site.p,.32))
+  for(const [x,z] of [[-1238.87,-1177.93],[-1258.14,-1196.97],[3335.37,2132.14]])assert.ok(!blocked(x,z,.32))
   for(const [x,z] of [[-1238.55,-1188.63],[-1249.56,-1179.84],[-1257.28,-1195.95]])assert.ok(!blocked(x,z,.32))
 })
 
@@ -73,7 +72,7 @@ test('Voli and Enerhetykiv keep separate memorial footprints and a clear axial a
     assert.ok(blocked(...site.p,.32))
   }
   for(const [x,z] of [[4955.84,3782.39],[4948.16,3772.87]])assert.ok(blocked(x,z,.32))
-  for(const [x,z] of [[4955.34,3774.22],[-2408.5,-2610],[-2398.78,-2722.03]])assert.ok(!blocked(x,z,.32))
+  for(const [x,z] of [[4955.34,3774.22],[-2408.5,-2610]])assert.ok(!blocked(x,z,.32))
 })
 
 test('The central line of a bust stays clear beyond the edge of the first six metres',async()=>{

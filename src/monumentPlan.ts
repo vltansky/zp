@@ -1,3 +1,4 @@
+import {excludedMonuments} from './genericMonumentPlan.ts'
 import type {Point} from './types.ts'
 
 type Form='khmelnytsky'|'trio'|'champion'|'mourning'|'winter'|'voliStone'|'eternalBowl'|'memoryFrames'|'metalTree'|'university'|'liquidator'|'paratroop'|'borderGuard'|'kombat'|'friendship'|'nativity'|'industry'|'prince'|'steel'|'aviators'|'ladle'|'holodomor'|'bust'|'obelisk'|'stele'|'cross'|'egg'|'stone'
@@ -5,7 +6,7 @@ interface Monument {node:number|'maps:11f333p1l0';p:Point;form:Form;yaw:number;w
 
 // The OSM node fixes the centre. The estimated lower step sets both the
 // rendered footprint and the collision capsule, independent of streaming.
-export const monuments:Monument[]=[
+const bespokeMonuments:Monument[]=[
   // The weightlifter is a separate Maps marker, absent from the OSM extract.
   {node:'maps:11f333p1l0',p:[576.94,-12.14],form:'champion',yaw:2.37,width:3.66,depth:2.84},
   {node:1013655370,p:[532.38,1.69],form:'trio',yaw:2.45,width:10.4,depth:3.84},
@@ -47,6 +48,11 @@ export const monuments:Monument[]=[
   {node:13267251060,p:[227.97,4120.56],form:'stone',yaw:.5,width:.86,depth:.55},
   {node:13269833232,p:[173.6,4157.77],form:'stone',yaw:-1.3,width:.92,depth:.6},
 ]
+
+// Retain the surveyed models, but share the era exclusions across drawing,
+// barriers and the vegetation sight lines.
+const excludedNodes=new Set<number|string>(excludedMonuments.map(({node})=>node))
+export const monuments=bespokeMonuments.filter(({node})=>!excludedNodes.has(node))
 
 // Tomb nodes are independent of the central obelisk. The wall follows
 // the NW edge of square 1557599487. Split it to follow the sloping grade.

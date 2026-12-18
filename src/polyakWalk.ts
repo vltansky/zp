@@ -1,6 +1,6 @@
 import {distance,nearest} from './geography.ts'
 import {leftApproach} from './blockLayout.ts'
-import {insideWalk} from './paths.ts'
+import {insideWalk,polyakShelterApproach} from './paths.ts'
 import type {Point} from './types.ts'
 
 // Freeze the tested doorstep and apron independently of the generated meshes.
@@ -9,7 +9,7 @@ export const polyakWalk:Point[]=[
   [6.66727,-146.9272],[5.7064,-147.69507],insideWalk[1],...leftApproach.slice().reverse(),
   [-3.75,-187.48],[-24,-203.6],[-27.02,-211.1],[-20.06,-219.93],[-.43,-244.86],
   [16.86,-231.08],[95.21,-339.3],[110,-361],[138,-345],
-  [152,-366],[161,-378],[164,-385.3],[167.88,-382.4]
+  [152,-366],[161,-378],...polyakShelterApproach
 ]
 
 // Project on the nearest segment each frame. Backtracking or rejoining
