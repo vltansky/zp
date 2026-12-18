@@ -1,11 +1,14 @@
 // Player change requests: pure logic shared by the panel and its tests.
 import {wixClient,type Reply} from './wixRequests.ts'
+import type {Shot} from './screenshot.ts'
 export const maxText=2000
 export type InputMethod='text'|'voice'|'mixed'
 export type Spot={x:number,z:number,lat:number,lng:number,heading:number,mode:'foot'|'car',vehicleModel?:string,street?:string,district?:string}
 // A recorded voice note travels as a base64 data URL with its container type, length and raw size.
 export type Audio={dataUrl:string,mime:string,durationSec:number,sizeBytes:number}
-export type Payload={text:string,audio?:Audio,inputMethod:InputMethod,lang:string,playerName?:string,pos:{x:number,z:number,lat:number,lng:number},
+// A still of the view as a JPEG data URL, with its raw size.
+export type Screenshot={dataUrl:string,mime:string,sizeBytes:number}
+export type Payload={text:string,audio?:Audio,screenshot?:Screenshot,inputMethod:InputMethod,lang:string,playerName?:string,pos:{x:number,z:number,lat:number,lng:number},
   heading:number,mode:'foot'|'car',vehicleModel?:string,district?:string,street?:string,userAgent?:string,clientVersion?:string}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 type Send=typeof fetch
@@ -68,11 +71,29 @@ export function compose(text:string,method:InputMethod|undefined,hasAudio:boolea
   return {text:body,method:hasAudio?mergeMethod(body?method:undefined,'voice'):method??'text'}
 }
 
-export function payload(text:string,inputMethod:InputMethod,s:Spot,lang:string,extra:{playerName?:string,userAgent?:string,clientVersion?:string,audio?:Audio}={}):Payload{
-  return {text:text.trim(),...(extra.audio?{audio:extra.audio}:{}),inputMethod,lang,...(extra.playerName?{playerName:extra.playerName}:{}),
+export function payload(text:string,inputMethod:InputMethod,s:Spot,lang:string,
+  extra:{playerName?:string,userAgent?:string,clientVersion?:string,audio?:Audio,screenshot?:Screenshot}={}):Payload{
+  return {text:text.trim(),...(extra.audio?{audio:extra.audio}:{}),...(extra.screenshot?{screenshot:extra.screenshot}:{}),inputMethod,lang,...(extra.playerName?{playerName:extra.playerName}:{}),
     pos:{x:s.x,z:s.z,lat:s.lat,lng:s.lng},heading:s.heading,mode:s.mode,
     ...(s.vehicleModel?{vehicleModel:s.vehicleModel}:{}),...(s.district?{district:s.district}:{}),...(s.street?{street:s.street}:{}),
     ...(extra.userAgent?{userAgent:extra.userAgent.slice(0,300)}:{}),...(extra.clientVersion?{clientVersion:extra.clientVersion}:{})}
+}
+
+// Wix CMS stores a 480 KB item and refuses one of 500 KB. The whole request stays under this,
+// voice note, screenshot, text and context together, measured as the UTF-8 JSON that is sent.
+export const maxRequestBytes=450_000
+const encoder=new TextEncoder()
+export const requestBytes=(body:Payload)=>encoder.encode(JSON.stringify(body)).length
+// The screenshot takes what the rest leaves: `fit` gets the room in data URL characters and may shrink
+// the picture or give none. A request that still crosses the budget goes without it.
+export function attachShot(body:Payload,fit:(room:number)=>Shot|undefined,limit=maxRequestBytes):Payload{
+  const {screenshot:_,...bare}=body
+  // The keys and the other screenshot fields take well under this.
+  const room=limit-requestBytes(bare)-160
+  const shot=room>0?fit(room):undefined
+  if(!shot)return bare
+  const full={...bare,screenshot:{dataUrl:shot.dataUrl,mime:shot.mime,sizeBytes:shot.sizeBytes}}
+  return requestBytes(full)<=limit?full:bare
 }
 
 export type Draft={text:string,method?:InputMethod}
@@ -126,8 +147,12 @@ const transient=(sink:Sink,status:number)=>status===0||status===408||status===42
 export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefined,send:Send):Promise<Result>{
   const queue=()=>{
     const list=outbox(store)
-    list.push(body)
-    if(write(store,keys.outbox,list.slice(-50)))return {state:'queued'} as const
+    if(write(store,keys.outbox,[...list,body].slice(-50)))return {state:'queued'} as const
+    // A full device keeps the words and the voice before the picture.
+    if(body.screenshot){
+      const {screenshot:_,...bare}=body
+      if(write(store,keys.outbox,[...list,bare].slice(-50)))return {state:'queued'} as const
+    }
     // A voice note can exceed the localStorage quota. The form keeps the text and the clip for a retry.
     return {state:'failed',message:body.audio?'Немає зв’язку, а запис завеликий для збереження на пристрої. Спробуйте надіслати пізніше':
       'Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше'} as const

@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {chromium} from 'playwright'
+
+// The built game in Chrome: Tab and gamepad R3 copy the 3D view, record from a fake microphone and send
+// to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
+const file=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+const shots=process.argv[2]
+if(shots)await mkdir(shots,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',headless:true,
+  args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling']})
+try{
+  const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
+  const errors=[],posts=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('https://requests.example/**',async route=>{
+    posts.push(JSON.parse(route.request().postData()))
+    await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
+  })
+  // A standard pad whose buttons the test holds and releases.
+  await page.addInitScript(()=>{
+    const held=new Set()
+    window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
+    navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],
+      buttons:Array.from({length:17},(_,i)=>({pressed:held.has(i),touched:held.has(i),value:held.has(i)?1:0}))}]
+  })
+  await page.goto(file.href+'?qa&requests=https://requests.example')
+  await page.locator('#loading').waitFor({state:'detached',timeout:150000})
+  // ?qa starts in play without the title menu.
+  // Software WebGL may draw well under one frame a second: waits count frames, not milliseconds.
+  await page.waitForFunction(()=>window.sim?.stats.frames>3,null,{timeout:120000})
+  const open=()=>page.evaluate(()=>document.getElementById('changeRequest').open)
+  const recording=()=>page.locator('#changeRequest .take[data-state=recording]').waitFor({timeout:60000})
+  const closed=()=>page.waitForFunction(()=>!document.getElementById('changeRequest').open,null,{timeout:60000})
+  const frames=n=>page.evaluate(n=>{const f=sim.stats.frames;return new Promise(r=>{const t=setInterval(()=>{if(sim.stats.frames>=f+n){clearInterval(t);r(1)}},20)})},n)
+  // The pad is polled once per frame: a press lasts two frames, then lifts for two.
+  const tap=async button=>{await page.evaluate(b=>pad.press(b),button);await frames(2);await page.evaluate(b=>pad.release(b),button);await frames(2)}
+  if(shots)await page.screenshot({path:shots+'/game-before-tab.png'})
+
+  // Keyboard: Tab copies the view, then records; Enter sends everything.
+  const drawsBefore=await page.evaluate(()=>sim.stats.frames)
+  await page.keyboard.press('Tab')
+  assert.equal(await open(),true)
+  await recording()
+  await page.locator('#changeRequest .shot').waitFor({state:'visible'})
+  await page.waitForTimeout(1300)
+  if(shots)await page.screenshot({path:shots+'/game-tab-recording.png'})
+  await page.keyboard.press('Enter')
+  await closed()
+  assert.equal(posts.length,1)
+  const [first]=posts
+  assert.match(first.audio.dataUrl,/^data:audio\/webm;base64,/)
+  assert.match(first.screenshot.dataUrl,/^data:image\/jpeg;base64,\/9j\//)
+  const bytes=Buffer.byteLength(JSON.stringify(first))
+  assert.ok(bytes<450_000,'request '+bytes)
+  // The copy must be the scene, not a discarded black buffer.
+  const look=await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode()
+    const c=new OffscreenCanvas(img.width,img.height),ctx=c.getContext('2d');ctx.drawImage(img,0,0)
+    const d=ctx.getImageData(0,0,img.width,img.height).data
+    let sum=0,dark=0,n=0
+    for(let i=0;i<d.length;i+=4*13){const l=(d[i]+d[i+1]+d[i+2])/3;sum+=l;if(l<8)dark++;n++}
+    return {width:img.width,height:img.height,mean:sum/n,dark:dark/n}
+  },first.screenshot.dataUrl)
+  assert.ok(look.mean>25&&look.dark<.5,'a lit scene: '+JSON.stringify(look))
+  if(shots)await writeFile(shots+'/captured.jpg',Buffer.from(first.screenshot.dataUrl.split(',')[1],'base64'))
+
+  // Gamepad: R3 opens and records, A sends and closes.
+  await tap(11)
+  assert.equal(await open(),true,'R3 opens the change request')
+  await recording()
+  await page.waitForTimeout(1300)
+  if(shots)await page.screenshot({path:shots+'/game-r3-recording.png'})
+  await tap(0)
+  await closed()
+  assert.equal(posts.length,2,'A sent the request')
+  assert.ok(posts[1].audio&&posts[1].screenshot,'R3 request carries voice and picture')
+  assert.equal(await page.evaluate(()=>sim.ui.paused),false,'back in the game')
+  // R3 again, B cancels without sending.
+  await tap(11)
+  assert.equal(await open(),true)
+  await recording()
+  await tap(1)
+  await closed()
+  await page.waitForTimeout(300)
+  assert.equal(posts.length,2,'B sends nothing')
+  // R3 inside the panel sends too.
+  await tap(11)
+  await recording()
+  await page.waitForTimeout(1300)
+  await tap(11)
+  await closed()
+  assert.equal(posts.length,3,'R3 in the panel sends')
+  assert.deepEqual(errors,[])
+  const sizes=posts.map(p=>({audio:p.audio.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
+  console.log(JSON.stringify({look,sizes,frames:drawsBefore}))
+  console.log('PASS game change request: Tab and R3 capture the lit view and record, Enter, A and R3 send, B cancels')
+}finally{await browser.close()}

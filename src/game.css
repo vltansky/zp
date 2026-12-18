@@ -321,3 +321,8 @@ a{color:var(--accent)}
   #cityMenu:has(#inviteCity) .cityTitle{margin-bottom:2vh}
   #cityMenu:has(#inviteCity) .choices button{height:10vh;min-height:30px}
 }
+#changeRequest form>*{min-width:0}
+#changeRequest .where{display:flex;align-items:center;gap:8px;min-width:0}
+#changeRequest .where .spot{flex:1;min-width:0}
+#changeRequest .shot{flex:none;width:56px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
+#changeRequest .shot[hidden]{display:none}

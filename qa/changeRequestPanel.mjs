@@ -19,7 +19,17 @@ const bundle=await build({stdin:{contents:`
   const player={drive:true,model:0,x:74.8,z:-111.18,yaw:Math.PI/2,world}
   window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],{},{})
   cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
-  changeRequestPanel(controls,['Таврія'])
+  // A WebGL canvas like the game's: no preserved drawing buffer, so only a copy right after a draw holds the frame.
+  const game=document.getElementById('game')
+  game.width=1280;game.height=720
+  const gl=game.getContext('webgl',{preserveDrawingBuffer:false})
+  window.draws=0
+  changeRequestPanel(controls,['Таврія'],()=>{
+    window.draws++
+    gl.clearColor(.2,.45,.7,1);gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,1280,240);gl.clearColor(.35,.33,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST)
+    return game
+  })
   menuReady()
 `,resolveDir:process.cwd()},plugins:[assets],bundle:true,write:false})
 // Chrome's fake microphone grants getUserMedia without a prompt and feeds a tone to MediaRecorder.
@@ -73,12 +83,15 @@ try{
   assert.match(await page.locator('#changeRequest .spot').textContent(),/^вулиця Правди · авто Таврія · x 75, z -111 · 47\.85100, 35\.11100$/)
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
   if(shots)await page.screenshot({path:shots+'/desktop-recording.png'})
+  assert.deepEqual(await page.evaluate(()=>{const f=document.querySelector('#changeRequest form'),d=f.parentElement;return [f.scrollWidth<=f.clientWidth,d.scrollLeft]}),[true,0],
+    'nothing in the panel overflows sideways')
   await k.type('mvt')
   assert.deepEqual(await keys(),[],'keys do not drive')
   assert.equal(await page.evaluate(()=>document.querySelector('#places').open),false,'M pressed, map stays shut')
   assert.equal(await page.locator('#cityChat form').isHidden(),true,'T pressed, chat stays shut')
   await k.press('Escape')
   assert.equal(await open(),false)
+  assert.equal(await page.locator('#changeRequest .shot').isVisible(),false,'the cancelled picture is dropped')
   assert.equal(await page.evaluate(()=>controls.paused),false)
   assert.equal(await page.evaluate(()=>document.getElementById('cityMenu').open),false,'Escape did not open the pause menu')
   await page.waitForTimeout(100)
@@ -98,10 +111,24 @@ try{
   assert.deepEqual(await keys(),[],'typing does not drive')
   await page.waitForTimeout(1300)
   if(shots)await page.screenshot({path:shots+'/desktop-recording-text.png'})
+  assert.equal(await page.locator('#changeRequest .shot').isVisible(),true,'a thumbnail shows the attached picture')
   await k.press('Enter')
   await page.waitForFunction(()=>!document.getElementById('changeRequest').open,null,{timeout:5000})
   assert.equal(posts.length,1)
   const [post]=posts
+  // The picture is the drawn frame, copied before the panel opened, within the Wix budget.
+  assert.match(post.screenshot.dataUrl,/^data:image\/jpeg;base64,\/9j\//)
+  assert.deepEqual(Object.keys(post.screenshot),['dataUrl','mime','sizeBytes'])
+  assert.ok(post.screenshot.sizeBytes>500&&post.screenshot.sizeBytes<80_000,String(post.screenshot.sizeBytes))
+  assert.ok(Buffer.byteLength(JSON.stringify(post))<450_000)
+  const colors=await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode()
+    const c=new OffscreenCanvas(img.width,img.height),ctx=c.getContext('2d');ctx.drawImage(img,0,0)
+    return {size:[img.width,img.height],sky:[...ctx.getImageData(10,10,1,1).data],ground:[...ctx.getImageData(10,img.height-10,1,1).data]}
+  },post.screenshot.dataUrl)
+  assert.deepEqual(colors.size,[720,405])
+  assert.ok(Math.abs(colors.sky[2]-179)<12&&Math.abs(colors.ground[0]-89)<12,'sky and ground of the drawn frame: '+JSON.stringify(colors))
+  if(shots)await (await import('node:fs/promises')).writeFile(shots+'/harness-captured.jpg',Buffer.from(post.screenshot.dataUrl.split(',')[1],'base64'))
   assert.deepEqual({text:post.text,inputMethod:post.inputMethod,lang:post.lang,mode:post.mode,vehicleModel:post.vehicleModel,street:post.street,
     pos:post.pos,heading:post.heading},{text:'Тут бракує лавки mvt\nбіля входу',inputMethod:'mixed',lang:'uk-UA',mode:'car',vehicleModel:'Таврія',
     street:'вулиця Правди',pos:{x:74.8,z:-111.18,lat:47.851,lng:35.111},heading:90})
@@ -186,7 +213,7 @@ try{
   if(shots)await d.screenshot({path:shots+'/mobile-denied.png'})
   await d.keyboard.press('Enter')
   await d.waitForFunction(()=>!document.getElementById('changeRequest').open)
-  assert.deepEqual(denied.posts.map(p=>[p.text,p.inputMethod,!!p.audio]),[['Немає світлофора','text',false]])
+  assert.deepEqual(denied.posts.map(p=>[p.text,p.inputMethod,!!p.audio,p.screenshot?.mime]),[['Немає світлофора','text',false,'image/jpeg']])
   assert.deepEqual(denied.errors,[])
 
   if(shots){
@@ -196,5 +223,5 @@ try{
     await mobile.page.waitForTimeout(1200)
     await mobile.page.screenshot({path:shots+'/mobile-recording.png'})
   }
-  console.log('PASS change-request panel: Tab records, Enter sends voice and text, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
+  console.log('PASS change-request panel: Tab captures the frame and records, Enter sends voice, text and picture, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
 }finally{await browser.close()}

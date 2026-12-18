@@ -188,10 +188,12 @@ async function start(){
   scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
-  const draw=optics(renderer,cam,scene,glazing.road)
+  const optic=optics(renderer,cam,scene,glazing.road)
+  const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
-  changeRequestPanel(ui,garageFleet.choices.map(c=>c.name))
+  // A change request draws one extra frame on Tab and copies it before the buffer is discarded.
+  changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
@@ -263,7 +265,7 @@ async function start(){
     if(session)session.group.visible=true
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
-    draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+    draw()
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2){menuReady();telemetry?.ready()}

@@ -1,6 +1,7 @@
 // Real voice notes with MediaRecorder behind a small controller so tests can drive it with fakes.
-// Wix CMS rejects items from 500 KB; a base64 data URL grows by 4/3, so 300 KB of audio stays well inside.
-export const maxAudioSec=60,maxAudioBytes=300_000
+// Wix CMS rejects items from 500 KB; a base64 data URL grows by 4/3, so 255 KB of audio (340 KB encoded)
+// leaves room for the screenshot and the text inside the request budget of changeRequests.ts.
+export const maxAudioSec=60,maxAudioBytes=255_000
 const audioBitrate=24000
 // Recording stops a little early so the last chunk cannot cross the byte cap.
 const softBytes=maxAudioBytes-audioBitrate/8*2

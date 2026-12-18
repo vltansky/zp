@@ -582,11 +582,18 @@ export class Controls{
           chooserInput(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
         }else if(this.photo.active){
           if(nav==='back'||nav==='pause')this.photo.toggle()
+        }else if(top?.id==='changeRequest'){
+          // A sends unless it presses another control the D-pad focused; R3 always sends, B cancels.
+          const focus=document.activeElement
+          const control=focus instanceof HTMLElement&&top.contains(focus)&&focus.matches('button:not(.send),select,input')
+          if(nav==='request'||nav==='confirm'&&!control)top.querySelector('form')?.requestSubmit()
+          else if(nav==='back'||nav==='pause')dismiss(top)
+          else if(nav!=='map'&&nav!=='chooser')padMenu(top,nav)
         }else if(top){
           const own=top===menu||top===places||top===settings
           if(nav==='map'){if(own)open(places)}
           else if(nav==='back'||nav==='pause'){if(top===menu)el('playCity').click();else if(top===settings)resume(false);else if(own)top.close();else dismiss(top)}
-          else if(nav!=='chooser')padMenu(top,nav)
+          else if(nav!=='chooser'&&nav!=='request')padMenu(top,nav)
         }
       }
       for(const action of input.actions){
@@ -596,6 +603,7 @@ export class Controls{
         else if(action==='ride')el('ride').click()
         else if(action==='horn')el('horn').click()
         else if(action==='map')open(places)
+        else if(action==='request')el('requestBtn').click()
         else pause()
       }
       return input

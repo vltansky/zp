@@ -48,7 +48,7 @@ test('POST stores a normalized request and answers 201 with CORS for the site',a
   assert.deepEqual({...row,created_at:undefined},{id:1,created_at:undefined,text:'Тут бракує кіоску біля зупинки',input_method:'voice',lang:'uk-UA',
     x:12.5,z:-34.25,lat:47.8503,lng:35.1102,heading:10,mode:'car',vehicle_model:'Таврія',place_label:'вулиця Правди · Правди, 6',
     player_name:'Гість 3',status:'new',user_agent:'TestBrowser/1',client_version:'zp-1-map1-garage5',
-    audio_mime:null,audio_duration_sec:null,audio_size_bytes:null})
+    audio_mime:null,audio_duration_sec:null,audio_size_bytes:null,screenshot_mime:null,screenshot_size_bytes:null})
 })
 
 test('POST validation rejects empty, oversized and malformed bodies, and defaults bad enums',async()=>{
@@ -160,7 +160,7 @@ test('a voice note is stored with its type, length and size; alone it is a whole
   assert.deepEqual(new Uint8Array(Buffer.from(full.items[1].audio_data_url.split(',')[1],'base64')),bytes,'stored byte for byte')
   assert.equal(full.items[1].audio_data_url.split(',')[0],'data:audio/webm;codecs=opus;base64')
   const sheet=await (await read('?format=csv&audio=1')).text()
-  assert.ok(sheet.split('\r\n')[0].endsWith(',audio_mime,audio_duration_sec,audio_size_bytes'))
+  assert.ok(sheet.split('\r\n')[0].endsWith(',audio_mime,audio_duration_sec,audio_size_bytes,screenshot_mime,screenshot_size_bytes'))
   assert.ok(!sheet.includes('base64'),'CSV keeps only the audio facts')
 })
 
@@ -169,10 +169,35 @@ test('voice notes must be real base64 audio under the cap',async()=>{
   for(const audio of [{dataUrl:'data:text/html;base64,PGI+'},{dataUrl:'data:audio/webm,raw'},{dataUrl:'data:audio/webm;base64,@@@'},'x',
     {dataUrl:7}])
     assert.equal((await post({...sample,text:'',audio})).status,400,JSON.stringify(audio))
-  assert.equal((await post({...sample,audio:voice(new Uint8Array(300_001))})).status,400)
-  assert.deepEqual(normalize({...sample,audio:voice(new Uint8Array(300_000))}).row?.audio_size_bytes,300_000)
+  assert.equal((await post({...sample,audio:voice(new Uint8Array(255_001))})).status,400)
+  assert.deepEqual(normalize({...sample,audio:voice(new Uint8Array(255_000))}).row?.audio_size_bytes,255_000)
   assert.equal(normalize({...sample,text:' ',audio:null}).error,'Порожній запит')
   assert.equal(normalize({...sample,audio:{...voice(new Uint8Array(3)),durationSec:1e9}}).row?.audio_duration_sec,null)
+})
+
+const still=(bytes:Uint8Array,mime='image/jpeg')=>({dataUrl:'data:'+mime+';base64,'+Buffer.from(bytes).toString('base64'),mime,sizeBytes:bytes.length})
+
+test('a screenshot is stored with the voice note and returned only with the media',async()=>{
+  const {post,read}=setup()
+  const audioBytes=Uint8Array.from({length:255_000},(_,i)=>i%253),shotBytes=Uint8Array.from({length:100_000},(_,i)=>i%241)
+  const body=JSON.stringify({...sample,text:'я'.repeat(2000),audio:voice(audioBytes),screenshot:still(shotBytes)})
+  assert.ok(body.length<524288,'the largest allowed request fits the body cap: '+body.length)
+  assert.equal((await post({...sample,text:'я'.repeat(2000),audio:voice(audioBytes),screenshot:still(shotBytes)})).status,201)
+  const plain=(await (await read()).json()).items[0]
+  assert.deepEqual([plain.screenshot_mime,plain.screenshot_size_bytes,'screenshot_data_url' in plain],['image/jpeg',100_000,false])
+  const full=(await (await read('?audio=1')).json()).items[0]
+  assert.deepEqual(new Uint8Array(Buffer.from(full.screenshot_data_url.split(',')[1],'base64')),shotBytes,'stored byte for byte')
+  assert.ok(!(await (await read('?format=csv')).text()).includes('base64'))
+})
+
+test('screenshots must be base64 JPEG, WebP or PNG under the cap',async()=>{
+  const {post}=setup()
+  for(const screenshot of [{dataUrl:'data:image/svg+xml;base64,PHN2Zz4='},{dataUrl:'data:audio/webm;base64,AAAA'},{dataUrl:'data:image/jpeg,raw'},'x',{dataUrl:7}])
+    assert.equal((await post({...sample,screenshot})).status,400,JSON.stringify(screenshot))
+  assert.equal(normalize({...sample,screenshot:still(new Uint8Array(100_001))}).error,'Знімок завеликий')
+  assert.equal(normalize({...sample,screenshot:still(new Uint8Array(5),'image/webp')}).row?.screenshot_mime,'image/webp')
+  assert.equal(normalize({...sample,text:'',screenshot:still(new Uint8Array(5))}).error,'Порожній запит','a picture alone says nothing')
+  assert.equal(normalize({...sample,screenshot:null}).row?.screenshot_mime,undefined)
 })
 
 test('an older requests table gains the audio columns on start',async()=>{
@@ -184,7 +209,7 @@ test('an older requests table gains the audio columns on start',async()=>{
   const requests=new Requests({storage:db})
   new Requests({storage:db})
   const cols=db.sql.exec('PRAGMA table_info(requests)').toArray().map(c=>(c as {name:string}).name)
-  assert.deepEqual(cols.slice(-4),['audio_data_url','audio_mime','audio_duration_sec','audio_size_bytes'])
+  assert.deepEqual(cols.slice(-7),['audio_data_url','audio_mime','audio_duration_sec','audio_size_bytes','screenshot_data_url','screenshot_mime','screenshot_size_bytes'])
   const response=await requests.fetch(new Request('https://requests/insert',{method:'POST',body:JSON.stringify({ip:'1',row:normalize({...sample,audio:voice(new Uint8Array(9))}).row})}))
   assert.equal(response.status,201)
   assert.deepEqual(requests.list(new URLSearchParams('audio=1')).items.map((r:Record<string,unknown>)=>[r.text,r.audio_size_bytes]),[['Тут бракує кіоску біля зупинки',9],['old',null]])

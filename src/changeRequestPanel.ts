@@ -1,13 +1,15 @@
 import type {Controls} from './control.ts'
 import {revision} from './cityWire.ts'
-import {appendDictation,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
+import {appendDictation,attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
 import {dictation,recognitionCtor,type VoiceLang} from './voiceInput.ts'
 import {requestFlow} from './requestFlow.ts'
+import {fitShot,grabFrame,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
 import {clock,dataUrl,kilobytes,maxAudioSec,recorderEnv,type RecState,sharedMicConflict,voiceRecorder} from './voiceRecorder.ts'
 
-// Tab, the menu or settings open a voice-first form for what is missing on the map: it records at once, Enter sends.
-export function changeRequestPanel(ui:Controls,models:string[]){
+// Tab, the menu, settings or R3 open a voice-first form for what is missing on the map: it records at once, Enter sends.
+// `frame` draws the scene once and returns the WebGL canvas, so the request carries a picture of the view.
+export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCanvasElement){
   let store:Storage|undefined
   try{store=localStorage}catch{/* Private mode: the form still sends, nothing persists. */}
   const sink=sinkFor(requestsDestination(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-requests"]')?.content??''))
@@ -16,7 +18,7 @@ export function changeRequestPanel(ui:Controls,models:string[]){
   dlg.setAttribute('aria-labelledby','changeTitle')
   dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p>Скажіть, чого не вистачає на карті</p></div>
     <button type="button" class="close" aria-label="Скасувати (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
-    <p class="spot" title="Місце додається автоматично"></p>
+    <div class="where"><img class="shot" alt="Знімок кадру додано" title="Знімок кадру додається автоматично" hidden><p class="spot" title="Місце додається автоматично"></p></div>
     <div class="take" tabindex="-1" data-state="idle"><span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
     <div><b class="status" aria-live="polite"></b><span class="timer" aria-live="off"></span></div>
     <button type="button" class="rec"><span></span></button></div>
@@ -28,12 +30,15 @@ export function changeRequestPanel(ui:Controls,models:string[]){
       placeholder="Необов’язково: що додати чи поправити. Shift+Enter — новий рядок"></textarea><p class="interim" aria-live="polite"></p>
     <div class="voice"><button type="button" class="mic" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Диктувати</span></button>
     <button type="button" class="lang" title="Мова диктування"></button><span class="count"></span></div></div>
-    <div class="row"><small><kbd>Enter</kbd> надіслати й продовжити · <kbd>Esc</kbd> скасувати</small><button type="button" class="retry" hidden>Повторити</button><button type="submit" class="send">Надіслати ↵</button></div></form>`
+    <div class="row"><small><kbd>Enter</kbd>/<kbd>A</kbd> надіслати · <kbd>Esc</kbd>/<kbd>B</kbd> скасувати</small><button type="button" class="retry" hidden>Повторити</button><button type="submit" class="send">Надіслати ↵</button></div></form>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
   const text=$<HTMLTextAreaElement>('textarea'),interim=$('.interim'),notice=$('output'),count=$('.count'),field=$('.field'),manual=$<HTMLButtonElement>('.manual')
   const take=$('.take'),status=$('.status'),rec=$<HTMLButtonElement>('.rec'),timer=$('.timer'),clipBox=$('.clip'),player=$<HTMLAudioElement>('.clip audio'),clipInfo=$('.clipInfo')
   const mic=$<HTMLButtonElement>('.mic'),langButton=$<HTMLButtonElement>('.lang'),send=$<HTMLButtonElement>('.send'),retry=$<HTMLButtonElement>('.retry')
+  const thumb=$<HTMLImageElement>('.shot'),surface=document.createElement('canvas')
+  const scratch=()=>document.createElement('canvas') as Surface
+  let encode:ReturnType<typeof shotEncoder>|undefined
   const draft=loadDraft(store)
   let method:InputMethod|undefined=draft.method,here:Spot|undefined,wasPaused=false,relock=false
   text.value=draft.text
@@ -102,7 +107,10 @@ export function changeRequestPanel(ui:Controls,models:string[]){
     const clip=request.clip
     let audio:Audio|undefined
     if(clip)audio={dataUrl:await dataUrl(clip.blob,clip.mime),mime:clip.mime,durationSec:clip.durationSec,sizeBytes:clip.sizeBytes}
-    return submit(sink,payload(request.text,request.method,here,voice.lang,{userAgent:navigator.userAgent,clientVersion:revision,audio}),store,fetch.bind(window))
+    const body=payload(request.text,request.method,here,voice.lang,{userAgent:navigator.userAgent,clientVersion:revision,audio})
+    // The picture shrinks to the room the voice note and the text leave.
+    const shot=encode
+    return submit(sink,shot?attachShot(body,room=>fitShot(shot,room)):body,store,fetch.bind(window))
   },{
     text:()=>text.value,
     method:()=>method,
@@ -139,8 +147,22 @@ export function changeRequestPanel(ui:Controls,models:string[]){
     const hud=document.getElementById('name')?.textContent??''
     return spot(p,models[p.model],street,hud==='Запоріжжя'?undefined:hud)
   }
+  // The scene is drawn and copied before the panel opens, so the picture shows the view and not the form.
+  function snap(){
+    forget()
+    if(!frame||!grabFrame(frame,surface as Surface))return
+    encode=shotEncoder(surface as Surface,scratch)
+    // JPEG encoding waits until the panel is on screen.
+    setTimeout(()=>{
+      const shot:Shot|undefined=encode?.(1,shotQuality)
+      if(!shot||!dlg.open)return
+      thumb.src=shot.dataUrl;thumb.hidden=false
+    })
+  }
+  function forget(){encode=undefined;thumb.hidden=true;thumb.removeAttribute('src')}
   function open(){
     if(dlg.open||document.getElementById('loading'))return
+    snap()
     // Capture where the player stands now, not where the car rolls to.
     here=place()
     $('.spot').textContent=placeLine(here)
@@ -168,6 +190,7 @@ export function changeRequestPanel(ui:Controls,models:string[]){
     interim.textContent=''
     keep()
     hideClip()
+    forget()
     dlg.close()
     // A field left focused in the closed form would swallow the game's keys.
     if(dlg.contains(document.activeElement))(document.activeElement as HTMLElement).blur()

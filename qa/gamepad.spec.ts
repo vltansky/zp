@@ -95,22 +95,50 @@ test('without triggers the stick and D-pad throttle, but a steering lean never c
   assert.ok(near(f,(.6-stickDeadzone)/(1-stickDeadzone)),'a 2-axis joystick has analog throttle')
   assert.ok(g.poll(pad({mapping:'',buttons:4,axes:[-1,0]}),dt,'play',true).drive.s<0,'and steers')
 })
-test('handbrake on RB or B, rear view on LB or R3, horn on L3 while driving',()=>{
+test('handbrake on RB or B, rear view on LB, horn on L3 while driving',()=>{
   const g=new GamepadInput()
   for(const b of [5,1]){
     const frame=g.poll(pad({press:[b]}),dt,'play',true)
     assert.ok(frame.brake&&!frame.actions.includes('ride'),'button '+b)
     g.poll(rest,dt,'play',true)
   }
-  for(const b of [4,11]){
-    assert.ok(g.poll(pad({press:[b]}),dt,'play',true).rear,'button '+b)
-    assert.ok(g.poll(pad({press:[b]}),dt,'play',true).rear,'held')
-    assert.equal(g.poll(rest,dt,'play',true).rear,false,'released')
-  }
+  assert.ok(g.poll(pad({press:[4]}),dt,'play',true).rear,'LB')
+  assert.ok(g.poll(pad({press:[4]}),dt,'play',true).rear,'held')
+  assert.equal(g.poll(rest,dt,'play',true).rear,false,'released')
+  assert.equal(g.poll(pad({press:[11]}),dt,'play',true).rear,false,'R3 no longer looks back')
+  g.poll(rest,dt,'play',true)
   assert.deepEqual(g.poll(pad({press:[10]}),dt,'play',true).actions,['horn'])
   assert.deepEqual(g.poll(pad({press:[10]}),dt,'play',true).actions,[],'a held horn button honks once')
   g.poll(rest,dt,'play',false)
   assert.equal(g.poll(pad({press:[4]}),dt,'play',false).rear,false,'no rear view on foot')
+})
+test('R3 asks for a change request once per press, on foot and in the car',()=>{
+  for(const drive of [false,true]){
+    const g=new GamepadInput()
+    const frames=hold(g,pad({press:[11]}),20,'play',drive)
+    assert.deepEqual(frames[0].actions,['request'],drive?'car':'foot')
+    assert.ok(frames.slice(1).every(f=>!f.actions.length),'a held R3 opens it once')
+    assert.ok(frames.every(f=>!f.rear&&!f.brake&&!f.drive.fast),'R3 does nothing else')
+    g.poll(rest,dt,'play',drive)
+    assert.deepEqual(g.poll(pad({press:[11]}),dt,'play',drive).actions,['request'],'released and pressed again')
+  }
+})
+test('the change request: R3 opens it, then A or R3 sends and B cancels without leaking into play',()=>{
+  const g=new GamepadInput()
+  // R3 opens in play; the next frames are the panel, a menu layer, while R3 is still held.
+  assert.deepEqual(g.poll(pad({press:[11]}),dt,'play',false).actions,['request'])
+  assert.ok(hold(g,pad({press:[11]}),5,'menu').every(f=>!f.nav.length),'the held R3 does not send at once')
+  g.poll(rest,dt,'menu',false)
+  assert.deepEqual(g.poll(pad({press:[0]}),dt,'menu',false).nav,['confirm'],'A sends')
+  // A still held when the panel closes: no jump.
+  assert.ok(hold(g,pad({press:[0]}),3,'play').every(f=>!f.brake),'the A that sent is not a jump')
+  g.poll(rest,dt,'play',false)
+  g.poll(pad({press:[11]}),dt,'play',false)
+  g.poll(rest,dt,'menu',false)
+  assert.deepEqual(g.poll(pad({press:[11]}),dt,'menu',false).nav,['request'],'R3 again sends')
+  g.poll(rest,dt,'menu',false)
+  assert.deepEqual(g.poll(pad({press:[1]}),dt,'menu',false).nav,['back'],'B cancels')
+  assert.ok(hold(g,pad({press:[1]}),3,'play').every(f=>!f.actions.length),'the B that cancelled is not a bus call')
 })
 test('on foot the stick walks and strafes, A jumps, L3 runs until the stick rests',()=>{
   const g=new GamepadInput()
@@ -162,7 +190,7 @@ test('menus navigate with a delayed slow repeat and A, B, Start edges',()=>{
   assert.deepEqual(g.poll(pad({axes:[0,-.9,0,0]}),dt,'menu',false).nav,['up'],'the left stick navigates')
   assert.deepEqual(g.poll(pad({axes:[.9,-.2,0,0]}),dt,'menu',false).nav,['right'],'the dominant axis wins')
   assert.deepEqual(g.poll(pad({axes:[.3,.3,0,0]}),dt,'menu',false).nav,[],'a light lean does not navigate')
-  for(const [button,nav] of [[0,'confirm'],[1,'back'],[9,'pause'],[8,'map'],[2,'chooser']] as const){
+  for(const [button,nav] of [[0,'confirm'],[1,'back'],[9,'pause'],[8,'map'],[2,'chooser'],[11,'request']] as const){
     const frames=hold(g,pad({press:[button]}),20,'menu')
     assert.deepEqual(frames[0].nav,[nav]);assert.ok(frames.slice(1).every(f=>!f.nav.length),nav+' held')
     g.poll(rest,dt,'menu',false)

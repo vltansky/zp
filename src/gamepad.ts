@@ -7,17 +7,19 @@ import type {Drive} from './joystick.ts'
 //                       when the triggers rest (2-axis joysticks)
 //   right stick         look around, orbit the car
 //   RT / R2 (7)         throttle        LT / L2 (6)   brake, reverse
-//   RB / R1 (5), B (1)  handbrake       LB / L1 (4), R3 (11)   rear view
+//   RB / R1 (5), B (1)  handbrake       LB / L1 (4)   rear view
 //   A / Cross (0)       jump on foot    B / Circle (1)  bus on foot (Y)
 //   Y / Triangle (3)    car, exit (E)   X / Square (2)  transport (V)
 //   L3 (10)             run on foot, horn in the car (G)
+//   R3 (11)             change request on foot and in the car (Tab)
 //   Back / Share (8)    map (M)         Start / Options (9)  pause menu
 // In menus the D-pad or left stick moves the focus, A confirms, B goes back.
+// In the change request A or R3 sends and B cancels.
 type PadButton={readonly pressed:boolean;readonly value:number}
 export type PadState={readonly axes:readonly number[];readonly buttons:readonly PadButton[];readonly mapping:string;readonly connected:boolean}
 type Navigator={getGamepads?:()=>ArrayLike<PadState|null>}
-type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'
-type PadNav='up'|'down'|'left'|'right'|'confirm'|'back'|'pause'|'map'|'chooser'
+type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'|'request'
+type PadNav='up'|'down'|'left'|'right'|'confirm'|'back'|'pause'|'map'|'chooser'|'request'
 // play moves the player, menu only navigates, off ignores the pad.
 export type PadMode='play'|'menu'|'off'
 export type PadFrame={drive:Drive;brake:boolean;rear:boolean;look:[number,number];actions:PadAction[];nav:PadNav[]}
@@ -102,6 +104,7 @@ export class GamepadInput{
       if(edge(START))nav.push('pause')
       if(edge(BACK))nav.push('map')
       if(edge(X))nav.push('chooser')
+      if(edge(R3))nav.push('request')
       if(nav.length)out={...idle,nav}
     }else if(mode==='play'){
       this.held=undefined
@@ -111,6 +114,7 @@ export class GamepadInput{
       if(edge(X))actions.push('chooser')
       if(edge(START))actions.push('pause')
       if(edge(BACK))actions.push('map')
+      if(edge(R3))actions.push('request')
       let f:number,s:number,fast=false,brake:boolean,rear=false
       if(drive){
         if(edge(L3))actions.push('horn')
@@ -119,7 +123,7 @@ export class GamepadInput{
         f=gas||stop?gas-stop:clamp(dy+lean,-1,1)
         s=clamp(response(lx,steerCurve)+dx,-1,1)
         brake=hold(RB)||hold(B)
-        rear=hold(LB)||hold(R3)
+        rear=hold(LB)
         this.run=false
       }else{
         if(edge(B))actions.push('ride')

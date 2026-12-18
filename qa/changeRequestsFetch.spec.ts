@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {audioPath,decodeDataUrl,describe,extensionFor,flatten,listRequests,parseArgs,queryBody,removeRequest,saveAudio,setStatus,statusPatch,wixSite}
+import {audioPath,decodeDataUrl,describe,extensionFor,flatten,listRequests,parseArgs,queryBody,removeRequest,saveAudio,saveScreenshot,setStatus,statusPatch,wixSite}
   from '../skills/zp-change-requests/fetch.mjs'
 
 const bytes=Uint8Array.from({length:5000},(_,i)=>i*13%256)
@@ -35,13 +35,31 @@ test('audio is saved under the item id with the extension of its type',async()=>
   }finally{await rm(dir,{recursive:true,force:true})}
 })
 
+test('screenshots are saved next to the audio as <id>.jpg and a broken one is reported, not fatal',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'zp-fetch-'))
+  try{
+    const saved=await saveScreenshot({id:'abc-123',screenshotMime:'image/jpeg',screenshotDataUrl:jpeg},dir)
+    assert.deepEqual(saved,{file:join(dir,'abc-123.jpg'),bytes:2048,mime:'image/jpeg'})
+    assert.deepEqual(new Uint8Array(await readFile(saved!.file)),jpegBytes)
+    assert.equal(await saveScreenshot({id:'x'},dir),undefined)
+    assert.deepEqual(['image/jpeg','image/png','image/webp','image/avif'].map(extensionFor),['jpg','png','webp','avif'])
+    await assert.rejects(saveScreenshot({id:'y',screenshotDataUrl:'data:image/jpeg;base64,@@'},dir))
+    const send=(async()=>new Response(JSON.stringify({dataItems:[{id:'b1',data:{text:'',screenshotDataUrl:'data:image/jpeg;base64,A'}}]}))) as typeof fetch
+    const [broken]=await listRequests({limit:1,out:dir,audio:true,screenshot:true},{key:'KEY',send})
+    assert.equal(broken.shot,null)
+    const [skipped]=await listRequests({limit:1,out:dir,audio:true,screenshot:false},{key:'KEY',send})
+    assert.equal(skipped.shot,undefined)
+  }finally{await rm(dir,{recursive:true,force:true})}
+})
+
 test('arguments: new by default, --all, --status, --limit, --out, status updates and delete',()=>{
-  assert.deepEqual(parseArgs([]),{status:'new',limit:50,out:'/tmp/zp-change-requests',json:false,audio:true})
+  assert.deepEqual(parseArgs([]),{status:'new',limit:50,out:'/tmp/zp-change-requests',json:false,audio:true,screenshot:true})
   assert.equal(parseArgs(['--all']).status,undefined)
   assert.equal(parseArgs(['--status','reviewed']).status,'reviewed')
   assert.equal(parseArgs(['--limit','5']).limit,5)
   assert.equal(parseArgs(['--out','/tmp/a/b']).out,'/tmp/a/b')
   assert.equal(parseArgs(['--json','--no-audio']).audio,false)
+  assert.equal(parseArgs(['--no-screenshot']).screenshot,false)
   assert.deepEqual(parseArgs(['--mark-done','id1']).update,{id:'id1',status:'done'})
   assert.deepEqual(parseArgs(['--set-status','id1','archived']).update,{id:'id1',status:'archived'})
   assert.equal(parseArgs(['--delete','id9']).remove,'id9')
@@ -57,22 +75,28 @@ test('queries sort newest first and filter by status unless --all; patches set o
     patch:{dataItemId:'i1',fieldModifications:[{fieldPath:'status',action:'SET_FIELD',setFieldOptions:{value:'done'}}]}})
 })
 
+// A real JPEG header, then filler: the file must come out exactly as stored.
+const jpegBytes=Uint8Array.from({length:2048},(_,i)=>i<4?[0xff,0xd8,0xff,0xe0][i]:i*7%256)
+const jpeg='data:image/jpeg;base64,'+Buffer.from(jpegBytes).toString('base64')
 const item={id:'i1',data:{_id:'i1',_createdDate:{$date:'2026-12-18T19:00:00.000Z'},status:'new',text:'Тут бракує\nлавки',placeLabel:'проспект Соборний',
   x:12.4,z:-30.6,lat:47.85028,lng:35.11017,heading:90,mode:'car',vehicleModel:'Таврія',inputMethod:'mixed',lang:'uk-UA',
-  audioDataUrl:url('audio/webm;codecs=opus'),audioMime:'audio/webm',audioDurationSec:4.2,audioSizeBytes:5000}}
+  audioDataUrl:url('audio/webm;codecs=opus'),audioMime:'audio/webm',audioDurationSec:4.2,audioSizeBytes:5000,
+  screenshotDataUrl:jpeg,screenshotMime:'image/jpeg',screenshotSizeBytes:jpegBytes.length}}
 
 test('the summary shows place, coordinates, mode, status, text and the saved audio file',()=>{
   const r=flatten(item)
   assert.equal(r.createdDate,'2026-12-18T19:00:00.000Z')
-  assert.equal(describe(r,{file:'/tmp/zp-change-requests/i1.webm'}),[
+  assert.equal(describe(r,{file:'/tmp/zp-change-requests/i1.webm'},{file:'/tmp/zp-change-requests/i1.jpg'}),[
     '● i1  2026-12-18T19:00:00.000Z  [new]',
     '  place: проспект Соборний · x 12, z -31 · 47.85028, 35.11017 · car Таврія · mixed uk-UA',
     '  text:  Тут бракує\n         лавки',
-    '  audio 4.2 s, 4.9 KB, audio/webm → /tmp/zp-change-requests/i1.webm'].join('\n'))
+    '  audio 4.2 s, 4.9 KB, audio/webm → /tmp/zp-change-requests/i1.webm',
+    '  screenshot 2.0 KB, image/jpeg → /tmp/zp-change-requests/i1.jpg'].join('\n'))
   const bare=describe(flatten({id:'i2',data:{text:'',mode:'foot'}}),undefined)
   assert.match(bare,/text: {2}\(audio only\)/)
   assert.match(bare,/no coords · foot/)
-  assert.match(bare,/no audio$/)
+  assert.match(bare,/no audio\n {2}no screenshot$/)
+  assert.match(describe(r,undefined,null),/screenshot 2\.0 KB, image\/jpeg \(decode failed\)$/)
 })
 
 test('list, save, mark done and delete talk to Wix Data with the key and site id only in headers',async()=>{
@@ -89,6 +113,8 @@ test('list, save, mark done and delete talk to Wix Data with the key and site id
     const items=await listRequests({status:'new',limit:2,out:dir,audio:true},{key:'KEY',send})
     assert.deepEqual(items.map(r=>r.saved?.file),[join(dir,'i1.webm'),undefined])
     assert.deepEqual(new Uint8Array(await readFile(join(dir,'i1.webm'))),bytes)
+    assert.deepEqual(items.map(r=>r.shot?.file),[join(dir,'i1.jpg'),undefined])
+    assert.deepEqual(new Uint8Array(await readFile(join(dir,'i1.jpg'))),jpegBytes,'screenshot decoded byte for byte')
     assert.equal((await setStatus('i1','done',{key:'KEY',send})).status,'done')
     await removeRequest('i1',{key:'KEY',send})
     assert.deepEqual(calls.map(c=>c.method+' '+c.url.replace(wixSite.api,'')),

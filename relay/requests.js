@@ -2,12 +2,16 @@
 // Submissions are private. Reading needs the REQUESTS_READ_TOKEN secret.
 export const path='/api/change-requests'
 const site=['https://www.vltansky.com','https://vltansky.com']
-// A voice note of up to 300 KB arrives as a base64 data URL of about 400 KB; the body cap leaves room for the rest.
-const maxBody=524288,maxText=2000,maxAudio=300000,maxAudioSec=60,period=600000,perWindow=10
+// A voice note of up to 255 KB arrives as a base64 data URL of about 340 KB and a screenshot of up to 100 KB as
+// about 134 KB; the body cap leaves room for the rest.
+const maxBody=524288,maxText=2000,maxAudio=255000,maxShot=100000,maxAudioSec=60,period=600000,perWindow=10
 const columns=['id','created_at','text','input_method','lang','x','z','lat','lng','heading','mode','vehicle_model','place_label','player_name','status','user_agent','client_version',
-  'audio_mime','audio_duration_sec','audio_size_bytes']
+  'audio_mime','audio_duration_sec','audio_size_bytes','screenshot_mime','screenshot_size_bytes']
+// Base64 media, returned only on request.
+const media=['audio_data_url','screenshot_data_url']
 // Columns added after the first table version, with their SQLite types.
-const added={audio_data_url:'TEXT',audio_mime:'TEXT',audio_duration_sec:'REAL',audio_size_bytes:'INTEGER'}
+const added={audio_data_url:'TEXT',audio_mime:'TEXT',audio_duration_sec:'REAL',audio_size_bytes:'INTEGER',
+  screenshot_data_url:'TEXT',screenshot_mime:'TEXT',screenshot_size_bytes:'INTEGER'}
 
 function json(body,status=200,headers={}){
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8',...headers}})
@@ -29,14 +33,29 @@ function number(value,bound){
   return typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=bound?value:null
 }
 
-// A voice note: base64 audio whose decoded size matches the claim and stays under the cap.
+// Base64 data URL of an allowed type: its MIME and decoded size, or nothing.
+function decoded(value,type){
+  const match=typeof value==='object'&&value!==null&&typeof value.dataUrl==='string'&&
+    /^data:([\w-]+\/[\w.+-]+)(?:;[\w.+-]+=[\w.+-]+)*;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.dataUrl)
+  if(!match||!type.test(match[1]))return
+  const base64=match[2]
+  return {mime:match[1],size:Math.floor(base64.length*3/4)-(base64.endsWith('==')?2:base64.endsWith('=')?1:0)}
+}
+// A voice note: base64 audio under the cap.
 function audio(value){
   if(value===undefined||value===null)return {}
-  const match=typeof value==='object'&&typeof value.dataUrl==='string'&&/^data:(audio\/[\w.+-]+)(?:;[\w.+-]+=[\w.+-]+)*;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.dataUrl)
-  if(!match)return {error:'Некоректний аудіозапис'}
-  const [,mime,base64]=match,size=Math.floor(base64.length*3/4)-(base64.endsWith('==')?2:base64.endsWith('=')?1:0)
-  if(size>maxAudio)return {error:'Запис завеликий'}
-  return {audio:{audio_data_url:value.dataUrl,audio_mime:mime,audio_duration_sec:number(value.durationSec,maxAudioSec+5),audio_size_bytes:size}}
+  const file=decoded(value,/^audio\//)
+  if(!file)return {error:'Некоректний аудіозапис'}
+  if(file.size>maxAudio)return {error:'Запис завеликий'}
+  return {audio:{audio_data_url:value.dataUrl,audio_mime:file.mime,audio_duration_sec:number(value.durationSec,maxAudioSec+5),audio_size_bytes:file.size}}
+}
+// A still of the view: JPEG, WebP or PNG under the cap.
+function screenshot(value){
+  if(value===undefined||value===null)return {}
+  const file=decoded(value,/^image\/(jpeg|webp|png)$/)
+  if(!file)return {error:'Некоректний знімок'}
+  if(file.size>maxShot)return {error:'Знімок завеликий'}
+  return {shot:{screenshot_data_url:value.dataUrl,screenshot_mime:file.mime,screenshot_size_bytes:file.size}}
 }
 
 // Returns a row ready to store, or a Ukrainian error for the player.
@@ -46,6 +65,8 @@ export function normalize(body){
   const text=body.text.replace(/\r\n?/g,'\n').replace(/[\0-\x08\x0b-\x1f\x7f‪-‮⁦-⁩]/g,'').trim()
   const voice=audio(body.audio)
   if(voice.error)return {error:voice.error}
+  const still=screenshot(body.screenshot)
+  if(still.error)return {error:still.error}
   // A voice note alone is a complete request.
   if(!text&&!voice.audio)return {error:'Порожній запит'}
   if([...text].length>maxText)return {error:'Не більше '+maxText+' символів'}
@@ -64,7 +85,8 @@ export function normalize(body){
     player_name:line(body.playerName,60),
     user_agent:line(body.userAgent,300),
     client_version:line(body.clientVersion,60),
-    ...voice.audio
+    ...voice.audio,
+    ...still.shot
   }}
 }
 
@@ -149,12 +171,12 @@ export class Requests{
     const [{count}]=this.sql.exec('SELECT COUNT(*) AS count FROM rate WHERE ip=?',key).toArray()
     if(count>=perWindow)return json({ok:false,error:'Забагато запитів. Спробуйте пізніше'},429)
     this.sql.exec('INSERT INTO rate(ip,at) VALUES(?,?)',key,now)
-    const fields=[...columns.filter(c=>!['id','created_at','status'].includes(c)),'audio_data_url']
+    const fields=[...columns.filter(c=>!['id','created_at','status'].includes(c)),...media]
     const [{id}]=this.sql.exec(`INSERT INTO requests(created_at,${fields.join(',')}) VALUES(?,${fields.map(()=>'?').join(',')}) RETURNING id`,
       new Date(now).toISOString(),...fields.map(f=>row[f]??null)).toArray()
     return json({ok:true,id},201)
   }
-  // ?audio=1 adds the voice notes themselves, at most 20 per page.
+  // ?audio=1 adds the voice notes and screenshots themselves, at most 20 per page.
   list(q){
     const withAudio=q.get('audio')==='1'
     const limit=Math.min(withAudio?20:200,Math.max(1,Math.floor(Number(q.get('limit'))||(withAudio?20:50))))
@@ -163,7 +185,7 @@ export class Requests{
     const where=[],args=[]
     if(before>0){where.push('id<?');args.push(before)}
     if(status){where.push('status=?');args.push(status.slice(0,20))}
-    const items=this.sql.exec(`SELECT ${[...columns,...withAudio?['audio_data_url']:[]].join(',')} FROM requests ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY id DESC LIMIT ?`,
+    const items=this.sql.exec(`SELECT ${[...columns,...withAudio?media:[]].join(',')} FROM requests ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY id DESC LIMIT ?`,
       ...args,limit).toArray()
     return {ok:true,items,next:items.length===limit?items.at(-1).id:null}
   }

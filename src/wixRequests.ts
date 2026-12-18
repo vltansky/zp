@@ -9,13 +9,14 @@ type Send=typeof fetch
 
 const line=(value:string|undefined,max:number)=>value?.trim().slice(0,max)||undefined
 
-// Same columns as the relay's SQLite table, in the collection's camelCase field keys. Audio fields only with a voice note.
+// Same columns as the relay's SQLite table, in the collection's camelCase field keys. Audio and screenshot fields only when attached.
 export function wixItem(body:Payload){
   const data={text:body.text,inputMethod:body.inputMethod,lang:body.lang,x:body.pos.x,z:body.pos.z,lat:body.pos.lat,lng:body.pos.lng,
     heading:body.heading,mode:body.mode,vehicleModel:line(body.vehicleModel,60),
     placeLabel:[line(body.street,120),line(body.district,120)].filter(Boolean).join(' · ')||undefined,
     playerName:line(body.playerName,60),status:'new',userAgent:line(body.userAgent,300),clientVersion:line(body.clientVersion,60),
-    audioDataUrl:body.audio?.dataUrl,audioMime:body.audio?.mime,audioDurationSec:body.audio?.durationSec,audioSizeBytes:body.audio?.sizeBytes}
+    audioDataUrl:body.audio?.dataUrl,audioMime:body.audio?.mime,audioDurationSec:body.audio?.durationSec,audioSizeBytes:body.audio?.sizeBytes,
+    screenshotDataUrl:body.screenshot?.dataUrl,screenshotMime:body.screenshot?.mime,screenshotSizeBytes:body.screenshot?.sizeBytes}
   return Object.fromEntries(Object.entries(data).filter(([,v])=>v!==undefined))
 }
 
