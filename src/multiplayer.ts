@@ -1,0 +1,130 @@
+import type {Controls} from './control.ts'
+import {cityChat} from './cityChat.ts'
+import {cityActors} from './cityActors.ts'
+import {endpoint,revision,type Pose} from './cityWire.ts'
+
+type Peer={name:string,pose?:Pose}
+type Event=
+  |{type:'welcome',name:string,roster:Peer[],chat:boolean}
+  |{type:'chat',name:string,text:string,id:number}
+  |{type:'join'|'leave',name:string}
+  |{type:'reject',id:number}
+  |Pose&{name:string}
+
+export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
+  const address=endpoint(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
+  if(!address)return
+  const url=new URL(address)
+  url.searchParams.set('v',revision)
+  const actors=cityActors(...args)
+  const peers=new Map<string,number>()
+  let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
+  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false
+  try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
+  function send(text:string){
+    if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish('Немає зв’язку')
+    waiting=++request
+    socket.send(JSON.stringify({type:'chat',text,id:waiting}))
+    ack=window.setTimeout(()=>{waiting=0;chat.finish('Доставку не підтверджено')},5000)
+  }
+  function toggle(){
+    solo=!!socket||!!retry
+    try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
+    if(solo)stop('Соло · До міста')
+    else connect()
+  }
+  const chat=cityChat(ui,send,toggle)
+  function stop(label:string){
+    clearTimeout(retry)
+    clearTimeout(ack)
+    retry=waiting=0
+    const old=socket
+    // Invalidate callbacks before closing. A late close must not clear a new roster.
+    socket=undefined
+    old?.close()
+    self=previous=''
+    jump=true
+    actors.clear()
+    peers.clear()
+    chat.status(label)
+  }
+  function connect(){
+    stop('З’єднання · Соло')
+    const ws=socket=new WebSocket(url)
+    lastSeen=Date.now()
+    ws.onmessage=e=>{
+      if(socket!==ws)return
+      lastSeen=Date.now()
+      if(e.data==='pong')return
+      const event:Event=JSON.parse(e.data)
+      if(event.type==='welcome'){
+        self=event.name
+        attempt=0
+        peers.set(self,0)
+        for(const peer of event.roster){
+          peers.set(peer.name,0)
+          if(peer.pose)actors.receive(peer.name,peer.pose)
+        }
+        chat.status('Місто · '+self+' · Соло',event.chat)
+      }else if(event.type==='join')peers.set(event.name,0)
+      else if(event.type==='leave'){
+        peers.delete(event.name)
+        chat.clearLine(event.name)
+        actors.leave(event.name)
+      }else if(event.type==='pose')actors.receive(event.name,event)
+      else if(event.type==='chat'||event.type==='reject'){
+        if(event.id===waiting&&(event.type==='reject'||event.name===self)){
+          clearTimeout(ack)
+          waiting=0
+          chat.finish(event.type==='reject'?'Зачекайте й повторіть':'')
+        }
+        if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
+          peers.set(event.name,event.id)
+          chat.append(event.name,event.text,event.name===self)
+        }
+      }
+    }
+    ws.onclose=e=>{
+      if(socket!==ws)return
+      if(e.code===4001)return stop('Оновіть гру')
+      if(e.code===4002||e.code===4003)return stop('Місто зайняте · Повторити')
+      stop('Відновлення · Соло')
+      retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
+    }
+  }
+  // Clock runs independently of rendering, including when the menu covers the city.
+  setInterval(()=>{
+    if(!socket)return
+    if(Date.now()-lastSeen>30000)socket.close()
+    else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
+  },10000)
+  window.addEventListener('pagehide',()=>stop('Соло · До міста'))
+  window.addEventListener('pageshow',e=>{if(e.persisted&&!solo)connect()})
+  if(solo)stop('Соло · До міста')
+  else connect()
+  return {
+    group:actors.group,
+    jump(){jump=true},
+    frame(dt:number,now:number,visible:boolean){
+      if(!self)return
+      const p=ui.player
+      if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
+      if(socket?.readyState===WebSocket.OPEN&&now-last>=210&&socket.bufferedAmount<8192){
+        const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1}
+        const key=JSON.stringify(state)
+        // Resend a stationary pose occasionally in case the last sample was rate limited.
+        if(jump||key!==previous||now-last>5000){
+          socket.send(JSON.stringify({type:'pose',...state,seq:++seq,jump}))
+          jump=false
+          previous=key
+          last=now
+        }
+      }
+      actors.frame(dt,chat.lines,self,visible?newPosition(p):undefined)
+    }
+  }
+}
+
+function newPosition(p:Controls['player']){
+  return {x:p.x,y:p.y,z:p.z,model:p.drive?p.model:-1}
+}

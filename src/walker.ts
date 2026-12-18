@@ -81,7 +81,7 @@ export async function walker(height:Elevation){
   let motion:Motion='Idle',heading=0,continuous=false
   body.visible=false
   return {
-    body,passers,riders,
+    body,passers,riders,animations,
     get motion(){return motion},
     resetHeading(yaw:number){
       steps.reset()

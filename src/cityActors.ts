@@ -1,0 +1,111 @@
+import * as T from 'three'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import type {Pose} from './cityWire.ts'
+
+function guest(body:T.Object3D,clips:T.AnimationClip[]){
+  const mesh=clone(body)
+  const mixer=new T.AnimationMixer(mesh)
+  const actions=['Idle','Walk','Run'].map(name=>mixer.clipAction(T.AnimationClip.findByName(clips,name)!).play())
+  return {mesh,update(dt:number,speed:number){
+    const motion=speed>2.65?2:speed>.13?1:0
+    actions.forEach((action,index)=>action.setEffectiveWeight(Number(index===motion)))
+    mixer.update(dt)
+  }}
+}
+type Person=ReturnType<typeof guest>
+type Actor={
+  pose:Pose,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D
+}
+
+export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
+  blocked:(x:number,z:number,r:number)=>boolean){
+  const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
+  const group=new T.Group()
+  scene.add(group)
+  function leave(name:string){
+    labels.get(name)?.remove()
+    labels.delete(name)
+    const actor=actors.get(name)
+    if(actor){
+      // Clones own their skeleton textures. Materials and geometry belong to the garage.
+      for(const obj of [actor.person?.mesh,actor.car]){
+        obj?.removeFromParent()
+        obj?.traverse(child=>{if(child instanceof T.SkinnedMesh)child.skeleton.dispose()})
+      }
+      actors.delete(name)
+    }
+  }
+  function receive(name:string,p:Pose){
+    let actor=actors.get(name)
+    if(actor&&p.seq<=actor.pose.seq)return
+    const target=new T.Vector3(p.x,p.y,p.z)
+    if(actor&&(actor.pose.model!==p.model||p.jump||target.distanceTo(actor.position)>24)){
+      leave(name)
+      actor=undefined
+    }
+    if(actor)actor.pose=p
+    else actors.set(name,{pose:p,position:target,yaw:p.yaw})
+  }
+  const point=new T.Vector3()
+  function label(name:string,pos:T.Vector3,model:number,line?:string){
+    let tag=labels.get(name)
+    if(!tag){
+      tag=document.createElement('div')
+      tag.className='cityTag'
+      const bubble=document.createElement('span')
+      bubble.dir='auto'
+      tag.append(bubble,document.createTextNode(name))
+      document.getElementById('ui')!.append(tag)
+      labels.set(name,tag)
+    }
+    const bubble=tag.firstElementChild as HTMLElement
+    if(bubble.textContent!==(line??''))bubble.textContent=line??''
+    point.copy(pos)
+    point.y+=model===-1?1.99:1.78
+    const distance=cam.position.distanceTo(point)
+    if(distance>35)return
+    point.project(cam)
+    if(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))>1)return
+    // Sample the same loaded blockers used by traffic, excluding moving cars and people.
+    for(let step=.4;step<distance-.35;step+=.45){
+      const t=step/distance
+      if(blocked(T.MathUtils.lerp(cam.position.x,pos.x,t),T.MathUtils.lerp(cam.position.z,pos.z,t),.08))return
+    }
+    tag.hidden=false
+    tag.style.left=(1+point.x)*50+'%'
+    tag.style.top=(1-point.y)*50+'%'
+  }
+  function frame(dt:number,lines:Map<string,string>,self:string,body?:{x:number,y:number,z:number,model:number}){
+    cam.updateMatrixWorld()
+    for(const tag of labels.values())tag.hidden=true
+    if(self&&body&&lines.has(self))label(self,new T.Vector3(body.x,body.y,body.z),body.model,lines.get(self))
+    for(const [name,a] of actors){
+      const p=a.pose,blend=1-Math.exp(-dt*16)
+      const distance=Math.hypot(p.x-a.position.x,p.z-a.position.z)*blend
+      a.position.lerp(point.set(p.x,p.y,p.z),blend)
+      a.yaw+=Math.atan2(Math.sin(p.yaw-a.yaw),Math.cos(p.yaw-a.yaw))*blend
+      if(cam.position.distanceToSquared(a.position)>160*160){
+        if(a.car)a.car.visible=false
+        if(a.person)a.person.mesh.visible=false
+        continue
+      }
+      let model:T.Object3D
+      if(p.model<0){
+        a.person??=guest(source,clips)
+        model=a.person.mesh
+        const speed=distance/Math.max(dt,.001)
+        a.person.update(dt,speed)
+      }else model=a.car??=clone(cars[p.model])
+      if(!model.parent)group.add(model)
+      model.visible=true
+      model.position.copy(a.position)
+      model.rotation.set(0,(p.model<0?Math.PI:0)-a.yaw,0)
+      label(name,a.position,p.model,lines.get(name))
+    }
+  }
+  return {group,receive,frame,leave,clear(){
+    for(const key of actors.keys())leave(key)
+    for(const tag of labels.values())tag.remove()
+    labels.clear()
+  }}
+}
