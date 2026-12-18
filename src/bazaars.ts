@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {nearStem} from './stemClearance.ts'
 import {round,dome} from './detailPlay.ts'
 import {bazaarAtlas,type Wall} from './bazaarAtlas.ts'
 import {bazaars,type Bazaar,type Sign,type Trade} from './bazaarGrounds.ts'
@@ -35,7 +36,13 @@ function* plan(w:World,b:Bazaar):Generator<void,BazaarPlan>{
   const details=(w.city.details??[]).filter(d=>d.p.some(([x,z])=>Math.abs(x-b.ground[0][0])<700&&Math.abs(z-b.ground[0][1])<700))
   const near=(x:number,z:number,r:number)=>details.some(d=>d.p.some(([u,v])=>Math.hypot(u-x,v-z)<r+2.4))
   yield
-  const result=yield* planSteps(b,(x,z,r)=>map(x,z,r)||near(x,z,r)||w.wall(x,z,r))
+  // Use the survey across page boundaries before any page renders.
+  // At Krytyi the first offset in crownSites puts the trunk 1.4 m east
+  // of its measured crown peak to clear the hall approach.
+  const shifted=b.id==='kryty'&&nearStem(w,1305.75,116.25,.01)
+  const stems=(x:number,z:number,r:number)=>nearStem(w,x,z,r)||
+    shifted&&Math.hypot(x-1307.15,z-116.25)<r
+  const result=yield* planSteps(b,(x,z,r)=>map(x,z,r)||near(x,z,r)||w.wall(x,z,r),stems)
   cache.set(b,result)
   return result
 }
