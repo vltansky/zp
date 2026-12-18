@@ -233,15 +233,25 @@ export class Traffic {
       const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000
       if(!initial&&(this.wave+id)%28!==0)continue
       const service=this.buses.dispatch(stop,seed,initial)
-      const start=initial?stop:this.buses.upstream(stop,service,222)
-      if(!start)continue
-      const {lane,at}=start
-      const pt=position(lane,at,seed,service)
-      const dx=p.x-pt.x,dz=p.z-pt.z,d=Math.hypot(dx,dz)
-      if(d>(initial?242:325)||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
-      const c={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial?0:8.5,cruise:.81,
-        exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial}
-      if(!this.clear(c,p)||this.cars.some(o=>distance(o,c)<14)||this.cars.length>=capacity)continue
+      if(this.cars.length>=capacity)continue
+      // A car at the preferred upstream point must not cancel an entire
+      // service interval. The alternates stay out of sight on the same route.
+      let c:Motorist|undefined
+      for(const upstream of initial?[0]:[222,242,262]){
+        const start=initial?stop:this.buses.upstream(stop,service,upstream)
+        if(!start)continue
+        const {lane,at}=start
+        const pt=position(lane,at,seed,service)
+        const dx=p.x-pt.x,dz=p.z-pt.z,d=Math.hypot(dx,dz)
+        if(d>(initial?242:325)||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
+        const arrival={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial?0:8.5,cruise:.81,
+          exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial}
+        if(!this.clear(arrival,p)||this.cars.some(o=>distance(o,arrival)<14))continue
+        c=arrival
+        break
+      }
+      if(!c)continue
+      const {lane,at}=c
       this.cars.push(c)
       // Milenko's 2015 Metalurhiv view has two white vans flanking the
       // yellow bus. Keep all three independently blocked and staggered.
