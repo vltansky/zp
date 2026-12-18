@@ -18,7 +18,7 @@ try{
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
   await page.locator('#playCity').tap()
   await page.waitForFunction(()=>window.tracks[0].currentTime>.65)
-  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted])),[[false,false,false]])
+  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,false,false,.2]])
   // In the city the speaker lives in the pause menu's settings tab.
   const toggle=async()=>{
     await page.locator('#menuBtn').tap();await page.locator('#tab-settings').tap()
@@ -28,7 +28,7 @@ try{
   assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
   await page.evaluate(()=>{const t=window.tracks[0];t.currentTime=t.duration-.25})
   await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
-  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.ended,t.muted])),[[true,true],[false,true]])
+  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.ended,t.muted,t.volume])),[[true,true,.2],[false,true,.35]])
   await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),false)
   // The Esc pause menu after entry never reopens the title or replays the theme.

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {menuThemeCue} from '../src/menuTheme.ts'
+import {MENU_THEME_VOLUME,menuThemeCue} from '../src/menuTheme.ts'
 
 test('the title menu starts the theme on first entry and closing it does not stop the pass',()=>{
   const cue=menuThemeCue()
@@ -31,4 +31,10 @@ test('a deep link that skips the title menu never starts the theme from the paus
   const cue=menuThemeCue()
   assert.equal(cue(false),false)
   assert.equal(cue(true),false)
+})
+
+test('the menu theme plays as quiet background, 6-10 dB below the old 0.45 level',()=>{
+  const db=20*Math.log10(MENU_THEME_VOLUME/.45)
+  assert.ok(db<=-6&&db>=-10,`${db.toFixed(1)} dB`)
+  assert.ok(MENU_THEME_VOLUME>0&&MENU_THEME_VOLUME<=1)
 })

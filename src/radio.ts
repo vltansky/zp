@@ -1,5 +1,5 @@
 import themeUrl from '../assets/khorta-menu.mp3'
-import {menuThemeCue} from './menuTheme.ts'
+import {MENU_THEME_VOLUME,menuThemeCue} from './menuTheme.ts'
 
 const stations=[
   ['Хіт FM · Українські хіти','https://online.hitfm.ua/HitFM_Ukr'],
@@ -24,7 +24,7 @@ export function titleMusic(menu:HTMLDialogElement){
     button.dispatchEvent(new Event('introend'))
   }
   theme.onended=theme.onerror=finish
-  theme.volume=.45
+  theme.volume=MENU_THEME_VOLUME
   // Autoplay permission and the player's mute preference are independent.
   const play=()=>{
     if(intro!==theme||!theme.paused)return
