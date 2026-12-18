@@ -5,6 +5,7 @@ import {cityPayload} from '../cityPayload.mjs'
 import evidence from '../data/atlasPois.json' with {type:'json'}
 import {atlasPois, layoutPois} from '../src/atlasPois.ts'
 import {World} from '../src/geography.ts'
+import {bazaars,within} from '../src/bazaarGrounds.ts'
 import type {City, Point} from '../src/types.ts'
 
 const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
@@ -82,4 +83,32 @@ test('the three 2016 wall trades have labels at street zoom',()=>{
     assert.equal(pin.label,label)
     assert.ok(labels(766,720,pin.p,5).some(mark=>mark.poi===pin),id)
   }
+})
+
+test('period bazaars each have one market anchor across the loaded source layers',()=>{
+  const expected=new Map([
+    ['w89948267','Критий ринок'],['w162824582','Вознесенівський ринок'],
+    ['w179278321','Малий ринок'],['w890726461','Ринок Соцміста'],
+    ['w179276459','Центральний ринок'],['w418518344','Речовий ринок «Анголенка»'],
+    ['w355078170','Великий базар'],['w198796034','Привокзальний ринок'],['w513552272','Авторинок «Слов’янський»']
+  ])
+  assert.deepEqual(new Map(pois.filter(p=>p.kind==='market').map(p=>[p.id,p.label])),expected)
+  for(const [id,label] of expected){
+    const matches=pois.filter(p=>p.id===id&&p.label===label)
+    assert.equal(matches.length,1,id)
+    const site=bazaars.find(b=>b.osm===id)!
+    assert.ok(within(...matches[0].p,site.ground),id)
+  }
+  for(const id of ['w235262446','w890726459','w91234925','w1443062235','n7812920880',
+    'n4297237936','n4303458597','n4303458598','n4303458599'])
+    assert.ok(!pois.some(p=>p.id===id),id)
+})
+
+test('a visible bazaar takes precedence for its name and the adjacent stop keeps its marker',()=>{
+  const marks=layoutPois(pois,766,720,[3920,2850],1.14,[],text=>text.length*6.5)
+  assert.deepEqual(marks.filter(x=>x.poi.label==='Малий ринок').map(x=>x.poi.id),['w179278321'])
+  assert.ok(marks.some(x=>x.poi.kind==='stop'&&x.poi.label==='Зупинка'))
+  const stopsOnly=pois.filter(p=>p.kind==='stop')
+  assert.ok(layoutPois(stopsOnly,766,720,[3920,2850],1.14,[],text=>text.length*6.5)
+    .some(x=>x.poi.label==='Малий ринок'))
 })
