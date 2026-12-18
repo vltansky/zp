@@ -1,3 +1,4 @@
+import {isSchool,schoolFinishes} from './schoolSites.ts'
 import {centres} from './centrePlan.ts'
 import {districtPaint,renderZone} from './neighbourhood.ts'
 import {studentHalls} from './entrances.ts'
@@ -31,6 +32,8 @@ const avenueTones=new Map([
 const photographed=new Map<number,[number,number,number]>([
   [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
   [143977979,[4,3.35,0xe5d4ad]],
+  [164367178,[2,3.55,0xcfb899]],[379096451,[3,3.55,0xe1d6bb]],
+  [163553702,[3,3.55,0xb9a78e]],
   // Gymnasium №50 (1936): three storeys over a raised ground floor, 2014 street photos.
   [gymnasiumId,[gymnasiumLevels,gymnasiumRise,gymnasiumPalette.wing]]
 ])
@@ -47,22 +50,24 @@ export function buildingStyle(building:Building){
   const small=!profile&&depots.has(type)
   const survey=building.material?undefined:brickFronts.get(id)
   const academy=studentHalls.has(id)
-  const brick=id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77)
+  const school=isSchool(building)
+  const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
+  const brick=finish?.brick??(id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
   // A shop node in a residential block cannot change its host's roofline.
   const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
-  const estimated=profile||market?undefined:estimatedFloors(building)
+  const estimated=profile||market||school?undefined:estimatedFloors(building)
   const seen=photographed.get(id)
   // Preserve hand-fitted volumes before inferring storeys from plan depth.
-  const mass=profile||seen||market||centres.has(id)?undefined:massing(building)
-  const levels=profile?.[0]??seen?.[0]??mass?.levels??building.levels??(market?1:estimated)??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:type==='school'?3:2)
+  const mass=profile||seen||market||centres.has(id)?undefined:massing(school&&type!=='school'?{...building,type:'school'}:building)
+  const levels=profile?.[0]??seen?.[0]??mass?.levels??building.levels??(market?1:estimated)??(building.height?Math.round(building.height/3.2):small?1:type==='apartments'?5:school?3:2)
   const steel=id===steelId
   const centre=centres.get(id)
   const rise=centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):levels<4?3.44:3.05)
   const tiled=!profile&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
-  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id))
-  const publicHall=publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
+  const tint=academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id))
+  const publicHall=school||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=!profile&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
   return {mass,flat,publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint}

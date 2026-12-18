@@ -1,0 +1,71 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {build} from 'esbuild'
+import {isSchool,schools} from '../src/schoolSites.ts'
+import type {City} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+
+test('unnumbered classroom wings and school 65 use institutional detailing',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  for(const id of [164367178,379096451,194727930,164041904,60905951,103801283,475669939]){
+    const block=city.buildings.find(b=>b.id===id)!
+    assert.equal(buildingStyle(block).publicHall,true,String(id))
+  }
+  assert.equal(schools.get(379096451),65)
+})
+
+test('a school number on the map must not stamp a green shop fascia on every long wall',async()=>{
+  const source=`
+    import {Face} from './src/masonry.ts'
+    import {buildBuildings} from './src/buildings.ts'
+    export function sample(blocks){
+      const signs=[],gable=[]
+      const poly=Face.prototype.poly
+      const original=Face.prototype.text
+      try{
+        for(const block of blocks)for(const lod of [0,1,2]){
+          Face.prototype.poly=function(a,b,c,d,color,shade){
+            if(block.id===273097791&&color===0x993f33)gable.push(...[a,b,c,d].map(point=>point[1]))
+            return poly.call(this,a,b,c,d,color,shade)
+          }
+          Face.prototype.text=function(label){
+            if(String(label).startsWith('ШКОЛА №'))signs.push(block.id)
+          }
+          const group=buildBuildings([block],()=>0,lod)
+          group.traverse(o=>o.geometry?.dispose())
+        }
+      }finally{Face.prototype.text=original;Face.prototype.poly=poly}
+      return {signs:[...new Set(signs)],height:Math.max(...gable)-Math.min(...gable)}
+    }`
+  const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
+    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
+  const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const blocks=city.buildings.filter(isSchool)
+  assert.equal(blocks.length,51)
+  const {signs,height}=sample(blocks)
+  assert.deepEqual(signs,[])
+  assert.ok(height>.3&&height<.8,'school 23 gable below classroom windows, measured '+height)
+})
+
+test('the photographed school porches rise from the local grade on walkable stairs',async()=>{
+  const {World}=await import('../src/geography.ts')
+  const world=new World(city)
+  for(const id of [379096451,103801287,273097791]){
+    const list=world.approaches.filter(a=>a.buildingId===id)
+    assert.equal(list.length,1,String(id))
+    const a=list[0],s=a.steps!
+    assert.ok(a.paved(a.x-a.v*6,a.z+a.u*6),'clear paved apron '+id)
+    let previous=-Infinity
+    for(let j=s.count+1;j>=0;j--){
+      const d=s.landing+(j-.5)*.34
+      const x=a.x-a.v*d,z=a.z+a.u*d
+      assert.ok(!world.wall(x,z,.32),String(id))
+      const level=world.ground(x,z)
+      assert.ok(j===s.count+1||level>=previous-.025&&level-previous<.21,String(id)+' step '+j)
+      previous=level
+    }
+    assert.ok(Math.abs(previous-a.floor)<.01)
+  }
+})

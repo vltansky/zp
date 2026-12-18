@@ -1,4 +1,4 @@
-import {alefFront} from './alefFront.ts'
+import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
 import type {Building, Elevation} from './types.ts'
 
@@ -17,8 +17,20 @@ export const campusStairs=new Map<number,Staircase>([
   [60905952,{edge:11,center:.5,width:11,landing:1.6,count:7,rise:0}],
   [60905920,{edge:6,center:.5,width:9,landing:1.6,count:5,rise:0}]
 ])
+// Landing masks are shared by terrain painting and vegetation placement.
+// The photos show the surface, its outer extent is estimated in metres.
+export const schoolCourts=new Map([
+  [379096451,{width:24,depth:11,ink:'#004752'}],
+  [103801287,{width:10.4,depth:13,ink:'#0014cf'}],
+  [273097791,{width:19,depth:10,ink:'#004456'}]
+])
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
+  // Photographed stairs, estimated bays. The rise is relative to mean
+  // footprint grade, including the half-metre slope away from school 65.
+  [379096451,{edge:7,center:.5,width:4.08,landing:1.62,count:6,rise:.31}],
+  [103801287,{edge:10,center:.5,width:4.2,landing:1.93,count:7,rise:.92}],
+  [273097791,{edge:5,center:.5,width:6.4,landing:2.14,count:5,rise:.75}],
   // The archive shows one deep entrance. Its exact bay is inferred
   // from the street-facing recess of each of the two identical plans.
   [163557381,{edge:10,center:.48,width:5.8,landing:2.15,count:7,rise:1.2}],
@@ -65,6 +77,7 @@ class Approach {
   x:number;z:number;u:number;v:number
   floor:number
   solids:Rect[]=[]
+  alefLength=0
   steps?:Staircase
   constructor(b:Building,edge:number,height:Elevation,door?:Staircase){
     this.buildingId=b.id
@@ -81,6 +94,9 @@ class Approach {
       add(0,.09,s.width,.18)
       for(const dir of [-1,1])add(dir*hallRails.offset,hallRails.depth,hallRails.length,.064)
     }
+    if(s&&b.id===103801287){
+      for(const dir of [-1,1])add(dir*(s.width/2+.27),s.landing/2,.54,s.landing)
+    }
     if(b.id===164372316)add(0,.133,2.3,.266)
     if(b.id===138150860&&door){
       this.floor=height(this.x,this.z)+door.rise
@@ -92,7 +108,12 @@ class Approach {
     if(b.id===118587605&&door&&door.center<.5){
       for(const k of [-1,1])add(k*1.76,1.19,.085,2.38)
     }
-    if(b.id===alefFront.id)add(0,alefFront.depth,w+.106,.106)
+    if(b.id===alefFront.id){
+      this.alefLength=w
+      add(0,alefFront.depth,w+.106,.106)
+      const {end,railEnd}=alefPassage
+      add(w/2+(end+railEnd)/2,alefFront.depth,railEnd-end+.106,.106)
+    }
     if(b.id===475839945){
       const {start,end,depth}=instituteRail
       add((start+end)/2,depth,end-start,.055)
@@ -118,11 +139,18 @@ class Approach {
     }
   }
   paved(x:number,z:number){
+    if(this.alefLength){
+      const u=(x-this.x)*this.u+(z-this.z)*this.v-this.alefLength/2
+      const d=(z-this.z)*this.u-(x-this.x)*this.v
+      return d>=-17&&d<=14&&u>=-68&&u<=6&&onAlefWalk(u,d)
+    }
     const s=this.steps
     if(!s||Math.abs(x-this.x)>28||Math.abs(z-this.z)>28)return false
     const u=Math.abs((x-this.x)*this.u+(z-this.z)*this.v)
     const d=(z-this.z)*this.u-(x-this.x)*this.v
     if(d<0)return false
+    const court=schoolCourts.get(this.buildingId)
+    if(court&&d<=court.depth&&u<=court.width/2)return true
     if(d<s.landing+tread*s.count+.25&&u<(s.width+.14*s.count)*.5+.2)return true
     if(!studentHalls.has(this.buildingId))return false
     return d>=1.8&&d<=walkEnd(this.buildingId)&&u<(d<7.7?4:1.7)

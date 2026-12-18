@@ -1,4 +1,4 @@
-import type {City,Point} from './types.ts'
+import type {Building,City,Point} from './types.ts'
 
 // Building way, school number. Never use addr:housenumber as the school
 // number. The campus polygon and the classroom block often have separate IDs.
@@ -10,7 +10,29 @@ export const schools=new Map<number,number>([
   [478605155,60],[111976387,66],[60905852,25],[117092419,27],
   [1195063276,46],[98977339,49],[161851503,12],[163552838,62],
   // Campus way 154388619 «Гімназія №50» has no building tag; the classroom block is 901653413.
-  [901653413,50]
+  [901653413,50],
+  [60905951,1],[60908526,72],[103801283,78],[112577405,94],[475669939,39],
+  // Match the separate school POI to its host block, never to the site boundary.
+  [353802200,15],[354789990,52],[379096451,65]
+])
+
+// Named schools and attached classroom wings with building=yes in the extract.
+// A second block must not create a second numbered map label.
+const wings=new Set([164367178,164041904,194727930,98977341,98977352,300805624,300805625])
+
+export function isSchool(b:Building){
+  return b.type==='school'||schools.has(b.id)||wings.has(b.id)
+}
+
+// Finishes from the exterior references in docs/schools.md. Colours are
+// estimates under daylight. Preserve explicit material and survey overrides.
+export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolean}>([
+  [379096451,{wall:0xe1d6bb,base:0x225580,brick:true}],
+  [103801287,{wall:0xc9c6b9,base:0x957f82,brick:true}],
+  [273097791,{wall:0xdac6b1,base:0x965136,brick:false}],
+  [163552842,{wall:0xa88969,base:0x746354,brick:true}],
+  [163553702,{wall:0xb9a78e,base:0x767670,brick:true}],
+  [164367178,{wall:0xcfb899,base:0x9b8872,brick:true}]
 ])
 
 export function civicLabels(city:City){

@@ -20,7 +20,8 @@ import {workshopWall} from './workshopWall.ts'
 import {garageFronts,garageDoors} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
-import {schools} from './schoolSites.ts'
+import {isSchool,schoolFinishes} from './schoolSites.ts'
+import {schoolPorch,schoolDoor} from './schoolPorch.ts'
 import {mcDrive} from './mcDrive.ts'
 import {prospectBuilding} from './prospect.ts'
 import {gymnasiumBuilding} from './gymnasium.ts'
@@ -204,8 +205,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     // Both silhouettes replace the generic apartment shell at every distance.
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
+    const schoolBlock=isSchool(building)
+    const finish=schoolBlock?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)
-    b.glass.residential=lod<2&&apartmentWindows(building,!!tower)
+    b.glass.residential=!schoolBlock&&lod<2&&apartmentWindows(building,!!tower)
     if(tower){
       towerStone(group,b,tower,elevation(...tower.center),lod<2,parts=>twin(tower,parts,elevation,lod))
       if(tower.number==='214')continue
@@ -214,7 +217,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const {publicHall,market,profile,small,survey,brick,estimated,levels,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     const academy=studentHalls.has(id)
     const home=id===HOME
-    let openings=building.entrances?.length?building.entrances:plans?.get(building)?.map(d=>d.p)
+    let openings=building.entrances?.length?building.entrances:schoolBlock?undefined:plans?.get(building)?.map(d=>d.p)
     const roof=pick(roofs,id+61)
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
@@ -374,7 +377,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
       }
-      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:survey?.[1]??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
       if(faces&&!section){
         f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
         if(home){
@@ -466,10 +469,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
         continue
       }
-      const col=windowCount(type,levels,w)
+      const col=windowCount(schoolBlock?'school':type,levels,w)
       if(!col)continue
       const pitch=w/col, seed=Math.abs(id+edge*643)
-      const ornate=levels<6&&rise>=3.4&&w>12&&!profile
+      const ornate=!schoolBlock&&levels<6&&rise>=3.4&&w>12&&!profile
       // Only generic residential walls receive these regional construction
       // details. Named landmarks and surveyed blocks own every opening.
       const dwelling=!profile&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
@@ -492,14 +495,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const weather=seed%3
         if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
       }
-      const schoolNumber=schools.get(id)
-      const school=id===47497166||id===475839945||type==='school'||!!schoolNumber
+      const school=schoolBlock||id===475839945
       // The middle row at Alef is the scale reference for standard classroom
       // wings. Keep authored setbacks, doors, universities and short returns.
       const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
-      if(schoolNumber&&w>24&&lod<2){
-        f.box(w/2,y+rise-.36,5.1,.86,.42,.48,0x244838,true)
-        f.text('ШКОЛА №'+schoolNumber,w/2,y+rise-.29,.7,.45,0xffebc4)
+      const porch=schoolBlock&&!openings?.length?schoolPorch(f,id,surveyEdge,y,lod):undefined
+      if(schoolBlock&&faces&&!profile&&w>9){
+        f.patina(w/2,y+.025,w-.12,.57,.033,seed%3)
+        downspout(f,.2,top,elevation,'zinc',false,y+.72)
       }
       if(gate?.front&&tunnel?.lavrov&&w<12)continue
       if(!gate&&faces&&cornices.has(id))classical(f,y,rise,top,shops)
@@ -552,7 +555,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const slot=layout?.[i]
         const bay=slot?.span??pitch,x=slot?.x??(i+.5)*pitch
         const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
-        const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
+        const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):!schoolBlock&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
         const entryX=slot?x:paired??entrances.find(a=>Math.floor(a/pitch)===i)??x
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
@@ -587,6 +590,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue
             if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
           }
+          if(!j&&porch&&Math.abs(x-porch.x)<porch.half+bay*.34)continue
           if(j===0&&shops?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
           if(corner151&&inPortico(x-w/2,j)||bayFace&&inBay(Math.abs(x-w/2),j))continue
           if(stair&&j>0&&lod<2){
@@ -605,7 +609,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             const posts=stair&&plans?.get(building)?.some(d=>d.posts&&
               Math.hypot(d.p[0]-f.x-entryX*f.u,d.p[1]-f.z-entryX*f.v)<.03)
             const form=stair?porchForm(id,levels,!!posts):undefined
-            entry(f,entryX,ground,1.6,idx,form,faces)
+            if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
+            else entry(f,entryX,ground,1.6,idx,form,faces)
             if(faces&&form)porchTrim(f,entryX,ground,idx,form)
             continue
           }
@@ -635,7 +640,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           }
           opening(f,x,sill,width,wh,school?1+3*(idx%4):idx,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
           if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
-          if(faces&&classroom)classroomFrame(f,x,sill,width,wh,!!profile)
+          if(faces&&classroom){
+            classroomFrame(f,x,sill,width,wh,!!profile)
+            if(id===379096451){
+              f.box(x,sill+wh+.025,width+.27,.13,.158,.175,0xd7c9ae)
+              f.box(x,sill-.14,width+.37,.085,.154,.17,0xafa28a)
+            }
+          }
           if(faces&&!j&&entrances.length&&(id===52500958||id===114432041)&&i%3!==2){
             windowBars(f,x,sill,width,wh,id===52500958?0x4e866f:0x544b43)
           }
