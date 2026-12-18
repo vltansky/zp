@@ -54,6 +54,7 @@ const icons=new Map([
 const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+const finalStop='Кінець маршруту · E — назад до посадки'
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 export class Controls{
   keys=new Set<string>()
@@ -273,7 +274,8 @@ export class Controls{
     el('ride').onclick=()=>{
       if(this.paused)return
       if(player.trip){
-        if(player.trip.car.service!.outOfService){this.toast('Кінець маршруту · E — назад до посадки');return}
+        const service=player.trip.car.service!
+        if(service.outOfService||service.noMoreStops){this.toast(finalStop);return}
         player.trip.requested=true
         if(!this.checkExit())this.toast('Вихід на наступній зупинці')
       }else{
@@ -394,7 +396,14 @@ export class Controls{
   }
   checkExit(){
     const p=this.player
-    if(!p.trip?.requested||!leaveService(p))return false
+    if(!p.trip?.requested)return false
+    const service=p.trip.car.service!
+    if(service.noMoreStops||service.outOfService){
+      p.trip.requested=false
+      this.toast(finalStop)
+      return false
+    }
+    if(!leaveService(p))return false
     this.release();this.mode();this.toast('Ви вийшли на зупинці')
     return true
   }
@@ -476,8 +485,8 @@ export class Controls{
       const name=service.coach?'Автобус':'Маршрутка'
       const line=service.line.stops.length?' '+service.line.ref:''
       const action=p.trip?p.trip.requested?'Вихід замовлено':'Вийти':name+line
-      ride.innerHTML=action+' <kbd>Y</kbd>'
-      if(p.trip&&service.outOfService)ride.textContent='Кінець маршруту'
+      ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
+      ride.innerHTML=ride.hidden?'':action+' <kbd>Y</kbd>'
     }
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
@@ -488,7 +497,7 @@ export class Controls{
     if(p.trip){
       const service=p.trip.car.service!
       el('name').textContent=(service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
-      el('addr').textContent=street??'Запоріжжя'
+      el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
     if(p.drive)el('speed').textContent=(p.speed<-.1?'R  ':'')+Math.round(Math.abs(p.speed)*3.6)+' км/год'+(p.damage?' · Пошкодження '+p.damage+'%':'')
     if(atlas.walk&&p.drive!==(atlas.timed?.drive??false))atlas.goal=undefined

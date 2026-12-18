@@ -36,8 +36,8 @@ function exit(lane:Lane,seed:number,service?:Service){
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
-function lateral(l:Lane,seed:number,service?:Service){
-  if(service)return busOffset(l)
+function lateral(l:Lane,seed:number,service?:Service,at=0){
+  if(service)return busOffset(l,at)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
   // a separate through lane get parallel flows, never the home courtyards.
@@ -49,7 +49,7 @@ function lateral(l:Lane,seed:number,service?:Service){
   return side
 }
 function position(l:Lane,at:number,seed:number,service?:Service){
-  const side=lateral(l,seed,service)
+  const side=lateral(l,seed,service,at)
   return {x:l.a[0]+l.u*at-l.v*side,z:l.a[1]+l.v*at+l.u*side}
 }
 // The meeting point of the two shifted lane axes can be several metres
@@ -58,7 +58,7 @@ function position(l:Lane,at:number,seed:number,service?:Service){
 function corner(c:Motorist){
   const l=c.lane,k=c.exit,cos=l.u*k.u+l.v*k.v
   if(cos>.75)return {end:l.len,start:0}
-  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed,c.service)
+  const cross=l.u*k.v-l.v*k.u,side=lateral(l,c.seed,c.service,l.len)
   const back=(cos*side-lateral(k,c.seed,c.service))/cross
   return {end:l.len+Math.max(-l.len*.72,back),start:Math.min(k.len*.72,back*cos+side*cross)}
 }
