@@ -1,23 +1,69 @@
-// Keep the selected preset as the ceiling. Ignore isolated stalls and require
-// longer sustained headroom before paying to reallocate the render targets.
+// Keep the selected preset and device limits as ceilings. Cut shadow and
+// probe cost early, keeping the same shader variants as resolution falls.
+const scales=[1,.92,.82,.70,.60] as const
+
 export class FrameBudget{
-  private slow=0
-  private fast=0
   private step=0
-  get scale(){return [1,.87,.75,.75][this.step]}
-  get reduced(){return this.step===3}
-  reset(){
-    this.step=0
-    this.slow=this.fast=0
+  private frames=0
+  private elapsed=0
+  private misses=0
+  private peak=0
+  private fast=0
+  private resumed=false
+  private trial=0
+  private recovery=9
+  get scale(){return scales[this.step]}
+  get reduced(){return this.step>0}
+
+  private clearWindow(){
+    this.frames=this.elapsed=this.peak=this.misses=0
   }
-  sample(seconds:number){
-    if(seconds<=0||seconds>.25){this.slow=this.fast=0;return false}
-    this.slow=seconds>.027?this.slow+seconds:Math.max(0,this.slow-seconds*2)
-    this.fast=seconds<.020?this.fast+seconds:Math.max(0,this.fast-seconds*4)
-    const next=this.slow>=2?Math.min(3,this.step+1):this.fast>=9?Math.max(0,this.step-1):this.step
-    if(next===this.step)return false
-    this.step=next
-    this.slow=this.fast=0
+  pause(){
+    this.clearWindow()
+    this.fast=0
+    this.resumed=true
+  }
+  reset(){
+    this.step=this.trial=0
+    this.recovery=9
+    this.pause()
+  }
+  sample(seconds:number,active=true){
+    if(!active){this.pause();return false}
+    // A resumed tab can report the entire hidden interval as one frame.
+    if(this.resumed){this.resumed=false;return false}
+    if(!Number.isFinite(seconds)||seconds<=0)return false
+
+    // Ignore the worst frame in each half-second window. Capping each
+    // contribution guarantees at least four samples even at very low FPS.
+    const dt=Math.min(.14,seconds)
+    this.elapsed+=dt
+    this.peak=Math.max(this.peak,dt)
+    if(dt>.029)this.misses++
+    this.frames++
+    if(this.elapsed<.5)return false
+    const mean=(this.elapsed-this.peak)/(this.frames-1),span=this.elapsed
+    const uneven=this.misses*3>=this.frames
+    this.clearWindow()
+
+    // Try one cut for mixed 60/30 Hz. At a stable 30 Hz preserve resolution
+    // unless the device misses that target too.
+    const limit=this.step===0&&uneven?.023:this.step<2?.029:.035
+    this.fast=mean<.019?this.fast+span:0
+    if(mean>limit&&this.step<scales.length-1){
+      this.step++
+      if(this.trial>0)this.recovery=20
+      this.trial=0
+      return true
+    }
+    this.trial=Math.max(0,this.trial-span)
+    if(!this.step||this.fast<this.recovery)return false
+    // Back off when a promotion immediately misses budget. Repeated
+    // reallocations of the same render targets would stall the drive.
+    this.step--
+    this.fast=0
+    this.trial=3
+    this.recovery=9
     return true
   }
 }

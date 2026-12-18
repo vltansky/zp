@@ -43,6 +43,12 @@ try{
   assert.ok(await page.evaluate(()=>sim.car.visible&&!sim.walker.body.visible))
   assert.ok(await cameraOffset()>2.15,'the car is framed on launch')
   await shot('opening')
+  // Changing the light count recompiles receiving materials on the first slow frame.
+  const casters=()=>page.evaluate(()=>sim.sky.scene.children.filter(o=>o.isDirectionalLight&&o.visible&&o.castShadow).length)
+  const full=await casters()
+  await page.evaluate(()=>sim.sky.reduce(true))
+  assert.equal(await casters(),full)
+  await page.evaluate(()=>sim.sky.reduce(false))
   assert.deepEqual(await page.evaluate(()=>[sim.sky.hour,sim.sky.weather,sim.sky.scene.fog.density]),[8,'Clear',0])
   const originalHour=await page.evaluate(()=>sim.sky.hour)
   const beam=()=>page.evaluate(()=>sim.sky.headlights.position.toArray())
@@ -56,6 +62,8 @@ try{
   // Lens materials consume the restored daylight in the next render.
   await frames(3)
   assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Underbody')?.visible))
+  // Only the 2109 uses the separate brake lens material. The opening car is a Tavria.
+  await press('v');await press('3')
   const lens=()=>page.evaluate(()=>sim.car.getObjectByName('Red lenses').material.emissiveIntensity)
   const running=await lens()
   await page.keyboard.down('Space');await frames(3)

@@ -74,6 +74,8 @@ async function start(){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   const budget=new FrameBudget()
+  // A hidden tab may receive no animation callbacks until it resumes.
+  document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   lostContext(canvas)
@@ -197,15 +199,17 @@ async function start(){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars)
+    // Driving can keep the queue busy for the whole trip. Count those
+    // frames, but discard menu time before the early return below.
+    const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
+    if(budget.sample(elapsed,active)){
+      sky.reduce(budget.reduced)
+      resize()
+    }
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
     if(menu.open&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
-    // Fixed reference cameras and streaming spikes are not GPU benchmarks.
-    if(!params.has('qa')&&!reference&&!ui.paused&&!document.hidden&&!district.queue.length&&budget.sample(elapsed)){
-      sky.reduce(budget.reduced)
-      resize()
-    }
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
