@@ -42,6 +42,7 @@ try{
   assert.ok(await page.evaluate(()=>sim.car.visible&&!sim.walker.body.visible))
   assert.ok(await cameraOffset()>2.15,'the car is framed on launch')
   await shot('opening')
+  assert.deepEqual(await page.evaluate(()=>[sim.sky.hour,sim.sky.weather,sim.sky.scene.fog.density]),[8,'Clear',0])
   const originalHour=await page.evaluate(()=>sim.sky.hour)
   const beam=()=>page.evaluate(()=>sim.sky.headlights.position.toArray())
   await page.evaluate(()=>{sim.sky.hour=21.5;sim.sky.set()})
@@ -64,7 +65,7 @@ try{
   const view=await page.evaluate(()=>sim.player.view)
   await page.mouse.move(710,400,{steps:4})
   assert.ok(await page.evaluate(v=>Math.abs(sim.player.view-v)>.2,view),'mouse looks without a button')
-  for(const name of ['ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109']){
+  for(const name of ['Daewoo Nexia','ЗАЗ-968М Запорожець','VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія']){
     await press('v')
     assert.equal(await page.evaluate(()=>sim.car.children[0].name),name)
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))

@@ -11,7 +11,6 @@ import {setWindowLight} from "./buildings.ts"
 import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
-import {clamp} from './geography.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
 const openSky=new T.Color(0xa2b7cc)
 const baseHaze=[.0051,.00337,.00255]
@@ -28,7 +27,7 @@ export class Atmosphere {
   ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)
   scene:T.Scene
   drops:T.LineSegments
-  hour=8.5
+  hour=8
   weather='Clear'
   quality=1
   reduced=false
@@ -90,10 +89,7 @@ export class Atmosphere {
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)
-    // Keep warm side light on the limestone at opening time. At noon the
-    // sun approaches white, while cloud cover removes the amber cast.
-    const warm=new T.Color(0xffad66).lerp(new T.Color(0xfff3e1),cloud?1:clamp(altitude*1.07,0,1))
-    sun.color.copy(warm)
+    sun.color.copy(profile.sunColor)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
     sun.intensity=(cloud?.63:2.98)*day
@@ -111,7 +107,7 @@ export class Atmosphere {
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
     carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)
-    scene.fog=new T.FogExp2(profile.fogColor.clone(),weather==='Mist'?.013:wet?.0063:baseHaze[quality])
+    scene.fog=new T.FogExp2(profile.fogColor.clone(),weather==='Mist'?.013:wet?.0063:baseHaze[quality]*profile.hazeScale)
     this.drops.visible=wet
   }
   // Moving actors are redrawn over cached static shadows every frame.
@@ -132,7 +128,7 @@ export class Atmosphere {
       const lighting=clearLighting(this.profile,squareContrast(haze))
       // Keep the low end of the 171A street front legible against the
       // sunlit 214 wing without erasing the twilight profile every frame.
-      this.scene.fog.density=baseHaze[this.quality]*haze*(1-.827*vista(p.x,p.z))
+      this.scene.fog.density=baseHaze[this.quality]*this.profile.hazeScale*haze*(1-.827*vista(p.x,p.z))
       this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure)
       this.scene.backgroundIntensity=lighting.background
       this.scene.environmentIntensity=lighting.environment

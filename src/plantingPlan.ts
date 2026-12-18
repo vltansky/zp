@@ -43,7 +43,11 @@ export function plants(a:Area){
         if(!inArea(...q,a))continue
         if(rings.some(r=>r.some((v,k)=>distance(q,nearest(...q,v,r[(k+1)%r.length]))<.33)))continue
         const color=hues[(seed+i+row*2+Math.floor(j/12))%hues.length]
-        ps.push({x:q[0],z:q[1],angle:rng()*Math.PI,size:.75+rng()*.45,color})
+        // A single card survives at mid range. Face it across the border
+        // and retain the same random draw so the planting positions stay fixed.
+        const turn=rng()
+        const angle=civic?turn*Math.PI:-Math.atan2(dz,dx)+(turn-.5)*.6
+        ps.push({x:q[0],z:q[1],angle,size:.75+rng()*.45,color})
       }
     }
   }

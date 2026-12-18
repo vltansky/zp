@@ -20,8 +20,16 @@ export function lightingProfile(hour:number,weather:string){
   if(!cloud)groundColor.lerp(new Color(0xd2d6db),day)
   const fogColor=new Color(0x1d2b40).lerp(new Color(cloud?0xb7c3cd:0xd1dce7),day)
   fogColor.lerp(new Color(cloud?0x647287:0x657fa5),twilight*.82)
+  // Fade the warm horizon before blue twilight takes over. Keep the
+  // calibrated noon and overcast palette, including the cool sky in shade.
+  const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
+  const sunColor=new Color(0xffad66).lerp(new Color(0xfff3e1),cloud?1:clamp01(altitude*1.07)*(1-.32*lowSun))
+  fogColor.lerp(new Color(0xffd6ac),.32*lowSun)
+  // Ease visibility at both ends of the clear morning so moving the
+  // clock never switches fog abruptly or overrides an explicit weather preset.
+  const hazeScale=cloud?1:1-smooth(6,7.5,hour)+smooth(9,10.5,hour)
   return {
-    angle,altitude,day,twilight,skyColor,groundColor,fogColor,
+    hazeScale,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
     ambient:(.32+day*(cloud?2.21:1.77)+twilight*(cloud?.25:.36))*(wet?.78:1),
     environment:.04+day*(wet?.35:cloud?.29:.47)+twilight*(cloud?.045:.075),
     background:.045+day*(cloud?.699:1.539)+twilight*(cloud?.13:.24)
