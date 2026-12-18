@@ -22,11 +22,17 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
-  function send(text:string){
+  function send(text:string,retryDraft:boolean){
     if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish('Немає зв’язку')
-    waiting=++request
-    socket.send(JSON.stringify({type:'chat',text,id:waiting}))
-    ack=window.setTimeout(()=>{waiting=0;chat.finish('Доставку не підтверджено')},5000)
+    // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
+    // Disconnect invalidates it because the relay assigns a new guest on reconnect.
+    if(!retryDraft||!waiting)waiting=++request
+    try{socket.send(JSON.stringify({type:'chat',text,id:waiting}))}
+    catch{
+      waiting=0
+      return chat.finish('Немає зв’язку')
+    }
+    ack=window.setTimeout(()=>chat.finish('Доставку не підтверджено',true),5000)
   }
   function toggle(){
     solo=!!socket||!!retry
