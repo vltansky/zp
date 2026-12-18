@@ -42,8 +42,10 @@ try{
    }
  })
  const hit=await p.evaluate(()=>strike())
+ // Allow six simulated seconds for the slowest gait to pivot and return,
+ // matching the recovery window in vehicleContact.spec.ts.
  let last=0
- for(const [label,n,a,d] of [['touch',0,.1,4],['step',13,.1,4],['brace',24,.1,4],['reverse',24,2.86,4],['near',24,0,17.9],['far',24,0,18.1],['rise',48,.1,4],['recover',85,.1,4],['settle',220,.1,4]]){
+ for(const [label,n,a,d] of [['touch',0,.1,4],['step',13,.1,4],['brace',24,.1,4],['reverse',24,2.86,4],['near',24,0,17.9],['far',24,0,18.1],['rise',48,.1,4],['recover',85,.1,4],['settle',360,.1,4]]){
    const states=await p.evaluate(k=>Array.from({length:k},()=>advance()),n-last)
    last=n
    await wait(await p.evaluate(([a,d])=>shot(a,d),[a,d]))
@@ -56,5 +58,7 @@ try{
  assert.ok(samples.some(v=>v[3]))
  assert.ok(samples.some(([x,z])=>Math.hypot(x-34,z+164)>.5))
  assert.equal(samples.at(-1)[3],false)
+ const [x,z]=samples.at(-1)
+ assert.ok(Math.hypot(x-34,z+164)<.001,'walker did not return to the path')
  assert.deepEqual(errors,[])
 }finally{await b.close()}
