@@ -1,5 +1,5 @@
 // Bump when coordinates or the garage ordering change between builds.
-export const revision='zp-1-map1'
+export const revision='zp-1-map1-garage5'
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean}
 type Chat={type:'chat',id:number,text:string}
 export function decode(raw:string):Pose|Chat|null{
