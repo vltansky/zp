@@ -9,6 +9,7 @@ import {key,distance,inArea,nearest,size,type Cell,type World} from './geography
 import {clockAngle,farAlley,promenade,promenadeBeds} from './boulevard.ts'
 import {sidewalkBands} from './pavement.ts'
 import {offset} from './benchPlan.ts'
+import {aristokratForecourt} from './aristokratPlan.ts'
 import {slope} from './parkPlan.ts'
 
 const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
@@ -125,7 +126,7 @@ export function parkWalks(w:World,cell:Cell){
           }
           continue
         }
-        if(insideGardenBed(x,z))continue
+        if(insideGardenBed(x,z)||aristokratForecourt(x,z))continue
         if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||inArea(x,z,alley)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
         if(boulevard&&promenadeBeds.some(p=>distance([x,z],p)<3.3))continue
         if(Math.hypot(x-577.91,z-1846.13)<5.5||Math.hypot(x-19.28,z-454.73)<5.5)continue

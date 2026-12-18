@@ -78,11 +78,12 @@ test('each surveyed outdoor venue has usable seating without blocking a path',()
   // tenants (src/eraShops.ts), so their terraces are absent from 2015–2016.
   // Добра піца is a later tenant (src/cafeCatalogue.ts); Bella Vita keeps its
   // unnamed 2015 terrace. The dated cafe catalogue seats Loft,
-  // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан, Рино and Аристократ; Пинта
-  // seats its guests in the pavilion on the end of 171 (src/pintaPavilion.ts).
+  // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан and Рино; Пинта
+  // seats its guests in the pavilion on the end of 171 (src/pintaPavilion.ts),
+  // Аристократ inside its open colonnade (src/aristokrat.ts).
   const dated=new Set(cafes.map(cafeKey))
   for(const node of served)assert.ok(node<4.6e9||dated.has(node!),String(node))
-  assert.equal(served.size,17)
+  assert.equal(served.size,16)
   for(const {p,outdoor} of tables){
     assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
     const c=w.near(...p)

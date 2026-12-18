@@ -25,11 +25,11 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // later cafés, banks, pharmacies and shops across the map (611 before).
   // Кинотеатр «Байда» signs the detached part 9298377.
   // Пинта's sign belongs to its pavilion model, not to a generated shopfront
-  // (src/pintaPavilion.ts).
+  // (src/pintaPavilion.ts), and «Аристократ»'s name is on its frieze (src/aristokrat.ts).
   // Moving the two named tenants to their actual entrance at 214
   // displaces the generic bank sign on the same bay.
   assert.ok(!front.some(s=>s.name==='Банк'))
-  assert.equal(shops.length,631)
+  assert.equal(shops.length,630)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

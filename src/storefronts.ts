@@ -23,7 +23,8 @@ export function pavedFronts(b:Building){
   for(const [a,list] of vacant)all.set(a,[...all.get(a)??[],...list])
   return all
 }
-const customShops=new Set([5674899,163559970])
+// «Аристократ» 425071345 draws its own name on the pavilion frieze.
+const customShops=new Set([5674899,163559970,425071345])
 const excludedUses = new Set(['school','university','college','temple','church','hospital','train_station','garage','garages','shed','hut','roof','kiosk'])
 
 interface Candidate {building:Building; a:Point; length:number; offset:number; score:number; source:Building|Item;name:string}

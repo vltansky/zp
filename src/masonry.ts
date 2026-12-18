@@ -425,6 +425,12 @@ export class Face {
     this.vertex(buf,[x-w/2,y+h,d],tint,u,v)
     buf.quad()
   }
+  // An arbitrary lit quad, like lightStrip, for curved glazing lit at night.
+  glow(a:Vertex,b:Vertex,c:Vertex,d:Vertex,tint:number){
+    const buf=this.batches.sign,u=1+992/1024,v=(bandRows+chainRows+.5)/rows
+    for(const p of [a,b,c,d])this.vertex(buf,p,tint,u,v)
+    buf.quad()
+  }
   imprint(x:number,y:number,w:number,h:number,d:number,l:number,t:number,du:number,dv:number){
     const buf=this.batches.sign,u=l/1024,v=(bandRows-t/128)/rows
     this.vertex(buf,[x-w/2,y,d],0xffffff,u,v-dv/(128*rows))

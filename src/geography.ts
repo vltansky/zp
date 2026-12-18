@@ -20,6 +20,7 @@ import {planSupports} from './trolleySupports.ts'
 import {gardenRails} from './frontGardens.ts'
 import type {GardenPatch,LowCover,TreeRow} from './treeSurvey.ts'
 import {councilGround,planterBlocked} from './civicPlan.ts'
+import {aristokratBlocked,aristokratId} from './aristokratPlan.ts'
 import {casterMargin} from './groundShade.ts'
 import {talus,type Boulder} from './talus.ts'
 import {riverGrade} from './riverGrade.ts'
@@ -494,6 +495,8 @@ export class World {
     for(let n=0;n<cell.walls.length;n++){
       const w=cell.walls[n]
       if(w.id===palaceId&&palaceDoor(x,z,radius))return true
+      // The pavilion's passage and open colonnade stay walkable.
+      if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
       const arch=courtArches.get(w)
       if(arch){
         if(arch.style==='cafe'&&cafeBlocked(arch,x,z,radius))return true

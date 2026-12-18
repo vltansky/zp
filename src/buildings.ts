@@ -98,6 +98,8 @@ import {clearSill,estimatedFloors,pairedStairs,roofWings} from './residential.ts
 import {civicFront} from "./campus.ts"
 import {circus,festival} from './civic.ts'
 import {culture} from './culture.ts'
+import {aristokrat} from './aristokrat.ts'
+import {aristokratId} from './aristokratPlan.ts'
 import {circusId,festivalId} from './civicPlan.ts'
 import {avenueTower,theatreSection} from './aprilPlan.ts'
 import {towerStone} from './towerLight.ts'
@@ -231,6 +233,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===barykadnaTowerId&&building.height){barykadnaTower(b,p,building.height,elevation,lod,cap);continue}
     if(id===palaceId){palace(b,building,elevation,lod,cap);continue}
     if(culture(b,building,elevation,lod,cap))continue
+    if(id===aristokratId){aristokrat(b,building,elevation,lod);continue}
     // Both silhouettes replace the generic apartment shell at every distance.
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
