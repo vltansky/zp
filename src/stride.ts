@@ -1,4 +1,4 @@
-import {entryRoot,entryTime,floor,stance} from './boarding.ts'
+import {entryTurn,landing,treadDepth,treadHeight,entryRoot,entryTime,floor,stance} from './boarding.ts'
 import {AnimationClip,AnimationMixer,MathUtils,Object3D,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 
 const forward=new Vector3(0,0,1),right=new Vector3(1,0,0),up=new Vector3(0,1,0)
@@ -82,10 +82,11 @@ function walkHeight(phase:number,length:number){
 // shoe within 5 mm of the trouser cuff between samples.
 export const entryFrames=96
 type Entry={t:number;coach:boolean}
+const landingWeight=(t:number,side:number)=>side===1?smooth(t,.609,.86):smooth(t,.805,.978)
 function stepUp({t,coach}:Entry,side:number){
   const {forward,up}=entryRoot(t,coach)
   const start=stance(coach)
-  const tread=coach?.454:.517,depth=start-(coach?1.08:.925)
+  const tread=treadHeight(coach),depth=treadDepth(coach)
   // Lift the toe before crossing the sill. Keep the planted ankle fixed
   // in vehicle space while the body moves through the opening.
   let y=0,z=.012+side*.042
@@ -96,12 +97,15 @@ function stepUp({t,coach}:Entry,side:number){
   }
   if(side===1){
     move(0,.29,tread,depth-z)
-    move(.55,.86,floor(coach)-tread,start-.026-depth)
+    move(.55,.86,floor(coach)-tread,0)
   }else{
     move(.234,.605,floor(coach),start-.62-z)
-    move(.765,.978,0,.51)
+    move(.765,.978,0,0)
   }
-  return new Vector3(side*.126,y+.073-up,z-forward)
+  const target=new Vector3(side*.126,y+.073-up,z-forward)
+  const end=landing(t,coach,side)
+  end.y=target.y
+  return target.lerp(end,landingWeight(t,side))
 }
 
 // Solve the elbow below the shoulder-to-wrist axis. A fixed elbow
@@ -208,6 +212,11 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side,length)
     leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
     rotate(foot,new Quaternion().setFromAxisAngle(right,pitch))
+    if(entry){
+      // Turn the shoe during the swing, then counter the cabin yaw on contact.
+      const yaw=entryTurn(1)*landingWeight(entry.t,side)-entryTurn(entry.t)
+      rotate(foot,new Quaternion().setFromAxisAngle(up,yaw))
+    }
     const arm=joint('upperarm'),elbow=joint('lowerarm'),hand=joint('hand')
     // Elbows lead the change of direction. Offset the forearm and hand
     // reversals so they do not swing as a single rigid pendulum.

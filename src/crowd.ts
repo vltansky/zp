@@ -1,3 +1,4 @@
+import {entryPlacement} from './boarding.ts'
 import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
 import {complexions} from './complexions.ts'
@@ -236,7 +237,8 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       const distant=distance>18
       const f=features(w.seed)
       const breadth=w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1))
-      if(climbing||inside)mat.copy(w.ride!.mount)
+      if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,w.scale,breadth)
+      else if(inside)mat.copy(w.ride!.mount)
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
       mat.scale(axes.set(breadth,w.scale,w.scale))
       const cycle=w.stride.length,offset=strides.indexOf(w.stride)*(frames+1)

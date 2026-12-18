@@ -1,5 +1,5 @@
 import {vehiclePose} from './vehiclePose.ts'
-import {MathUtils,Matrix4} from 'three'
+import {MathUtils,Matrix4,Vector3} from 'three'
 import type {Motorist} from './traffic.ts'
 import type {Person} from './footTraffic.ts'
 import type {World} from './geography.ts'
@@ -23,6 +23,39 @@ export function entryRoot(t:number,coach:boolean){
     forward:(stance(coach)-.08)*smooth(t,.115,.96),
     up:.445*smooth(t,.259,.535)+(floor(coach)-.445)*smooth(t,.56,.86)
   }
+}
+
+export const entryTurn=(t:number)=>-1.25*smooth(t,.82,1)
+export const treadHeight=(coach:boolean)=>coach?.454:.517
+export const treadDepth=(coach:boolean)=>stance(coach)-(coach?1.08:.925)
+const upAxis=new Vector3(0,1,0)
+
+// The final foot lands before the body finishes turning. Express the
+// cabin stance in the rotating frame so it meets the idle clip exactly.
+export function landing(t:number,coach:boolean,side:number,breadth=1,scale=1){
+  const foot=new Vector3(side*.126*breadth,0,(.012+side*.042)*scale).applyAxisAngle(upAxis,entryTurn(1))
+  foot.z+=stance(coach)-.08-entryRoot(t,coach).forward
+  return foot.applyAxisAngle(upAxis,-entryTurn(t))
+}
+
+// Scale Sam around the planted sole, not around the moving pelvis.
+// Transfer support only when both feet are in flight. Keep ride.mount
+// untouched because the vehicle and collision tests use the physical root.
+export function entryPlacement(out:Matrix4,mount:Matrix4,t:number,coach:boolean,scale:number,breadth:number){
+  const {up,forward}=entryRoot(t,coach)
+  const step=smooth(t,.234,.29),deck=smooth(t,.55,.605)
+  const height=MathUtils.lerp(step*treadHeight(coach),floor(coach),deck)
+  const depth=MathUtils.lerp(step*treadDepth(coach),stance(coach)-.62,deck)
+  const delta=new Vector3(0,(height-up)*(1-scale),(depth-forward)*(1-scale))
+  if(t>.765){
+    const end=landing(t,coach,1,breadth,scale)
+    const local=landing(t,coach,1)
+    end.x-=local.x*breadth
+    end.z-=local.z*scale
+    end.y=delta.y
+    delta.lerp(end,smooth(t,.765,.86))
+  }
+  return out.makeTranslation(delta.x,delta.y,delta.z).premultiply(mount)
 }
 
 type Free=(x:number,z:number,w:Person)=>boolean
@@ -115,7 +148,7 @@ export function board(w:Person,world:World,dt:number,free:Free){
   }
   const {forward,up}=entryRoot(ride.t,s.coach)
   const side=stance(s.coach)-forward,along=opening(s.coach)
-  const yaw=Math.PI-smooth(ride.t,.82,1)*1.25
+  const yaw=Math.PI+entryTurn(ride.t)
   const mount=ride.mount.makeRotationY(yaw).setPosition(along,up,side)
   mount.premultiply(vehiclePose(chassis,world,c))
   w.x=mount.elements[12];w.y=mount.elements[13];w.z=mount.elements[14]
