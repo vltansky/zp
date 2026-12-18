@@ -48,6 +48,7 @@ jobs:
         if: steps.check.outputs.missing || inputs.preview
         id: generate
         env:
+          BASE: ${{ github.event.before }}
           MISSING: ${{ steps.check.outputs.missing }}
           PREVIEW: ${{ inputs.preview }}
         run: bash qa/changelogModel.sh
