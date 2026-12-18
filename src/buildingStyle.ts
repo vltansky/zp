@@ -1,5 +1,5 @@
 import {isSchool,schoolFinishes} from './schoolSites.ts'
-import {avenueHeritage} from './avenueHeritage.ts'
+import {avenueHeritage,factoryWings} from './avenueHeritage.ts'
 import {centres} from './centrePlan.ts'
 import {districtPaint,renderZone} from './neighbourhood.ts'
 import {studentHalls} from './entrances.ts'
@@ -102,7 +102,8 @@ export function buildingStyle(building:Building){
   const publicHall=school||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
-  return {mass,flat,type,heritage,publicHall,market,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint}
+  const domesticBalconies=!small&&!publicHall&&(!heritage||heritage[4]==='block')&&!(type==='yes'&&factoryWings.has(id))
+  return {domesticBalconies,mass,flat,type,heritage,publicHall,market,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint}
 }
 
 export function windowCount(type:string,levels:number,width:number){

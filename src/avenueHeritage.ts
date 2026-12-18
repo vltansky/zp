@@ -45,3 +45,7 @@ export const avenueHeritage=new Map<number,Elevation>([
   [162775560,[5,5,3.51,0xb6997e,'block']],
   [163552839,[11,5,3.51,0xb39378,'block']]
 ])
+
+// Unclassified works on industrial plots 198778343 and 198778521.
+// The two overlapping register pins on No. 8 do not identify separate wings.
+export const factoryWings=new Set([354831757,379448271,379448272])
