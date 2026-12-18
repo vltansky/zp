@@ -10,7 +10,8 @@ test('each modelled door has a continuous spur from the exact landing to the cou
   const roads=city.roads.filter(r=>r.id===528866314)
   const walks:Point[][]=[]
   let line:Point[]=[]
-  paths({beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
+  paths({save(){},restore(){},translate(){},rotate(){},fillRect(){},
+    beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
     closePath(){},fill(){},stroke(){walks.push(line)}} as unknown as CanvasRenderingContext2D,world)
   const doors=world.approaches.filter(a=>Math.abs(a.x)<15&&a.z< -120&&a.z> -163)
   assert.equal(doors.length,3)
@@ -23,7 +24,8 @@ test('each modelled door has a continuous spur from the exact landing to the cou
 test('a narrow continuous walk rounds the inside elbow and reaches all porch spurs',()=>{
   const walks:Point[][]=[]
   let line:Point[]=[]
-  paths({beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
+  paths({save(){},restore(){},translate(){},rotate(){},fillRect(){},
+    beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
     closePath(){},fill(){},stroke(){walks.push(line)}} as unknown as CanvasRenderingContext2D,world)
   const walls=city.buildings.find(b=>b.id===138150860)!.p
   const doors=world.approaches.filter(a=>a.buildingId===138150860)

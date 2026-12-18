@@ -40,18 +40,27 @@ export function timber(f:Face,x:number,y:number,upper:boolean){
 export function plaster(f:Face,y:number,short:boolean){
   const w=f.length
   foundation(f,y,short)
+  // Pass above the high ground-floor lights on the shorter return.
+  // The pipe steps down in the last pier before it meets the long wall.
+  const lift=short?.512:0
+  const elbow=short?w-.487:w
   for(let i=0;i<Math.ceil(w/2.66);i++){
     const u=1.1+2.66*i
-    if(u+.31<w)f.box(u,y+3.582,.037,.188,.223,.24,0x58443c)
+    if(u+.31<elbow)f.box(u,y+lift+3.582,.037,.188,.223,.24,0x58443c)
   }
-  f.box(w/2,y+3.64,w,.068,.192,.071,0x87634b)
+  f.box(elbow/2,y+3.64+lift,elbow,.068,.192,.071,0x87634b)
+  if(short){
+    f.box(elbow,y+3.64,.068,lift+.068,.192,.071,0x87634b,true)
+    f.box((elbow+w)/2,y+3.64,w-elbow,.068,.192,.071,0x87634b)
+    for(const h of [0,lift])f.box(elbow,y+3.63+h,.091,.094,.204,.095,0x705748,true)
+  }
   for(let k=0;k<3;k++){
     const n=Math.floor(w/.385)
-    const z=(j:number)=>y+3.535-.069*k-.14*Math.abs(Math.sin(3.14159*3*j/n))+.012*Math.sin(j*.42+2*k)
+    const z=(j:number)=>y+3.535+lift*Math.min(1,(n-j)*.88)-.069*k-(short?.121:.14)*Math.abs(Math.sin(3.14159*3*j/n))+.012*Math.sin(j*.42+2*k)
     for(let j=0;j<n;j++)strip(f,w*j/n,z(j),w*(j+1)/n,z(j+1),.199+.012*k,.016+.004*k,0x352e29)
   }
   if(short){
-    f.box(.106,y+.45,.069,3.234,.166,.068,0x987142,true)
+    f.box(.106,y+.45,.069,3.234+lift,.166,.068,0x987142,true)
     f.box(.106,y+.29,.122,.282,.205,.173,0x4d4339,true)
   }
 }
@@ -90,4 +99,20 @@ export function netCurtain(f:Face,x:number,y:number,width:number,h:number,seed:n
     pleat(i+1,rows[j]);pleat(i,rows[j])
     cloth.quad()
   }
+}
+
+
+// Brown double frame immediately left of the dark entry. The other light
+// left of the trellis has a pale surround in the same 2019 frame.
+export function timberSash(f:Face,x:number,y:number,w:number){
+  const c=0x88644b
+  for(const s of [-1,1]){
+    f.box(x+s*(w/2+.031),y-.041,.091,1.676,.126,.128,c)
+    f.box(x+s*(w/2-.046),y,.068,1.567,.116,.048,0x9b7859)
+    f.box(x,y+(s>0?1.56:0),w+.142,.078,.132,.136,c)
+  }
+  f.box(x,y+.014,.069,1.57,.108,.045,c)
+  f.box(x,y+1.109,w,.063,.119,.049,c)
+  f.box(x,y-.127,w+.257,.129,.243,.251,0x895c49)
+  f.box(x,y-.064,w+.263,.026,.251,.207,0xb58469)
 }

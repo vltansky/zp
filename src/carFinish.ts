@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {windowProbes} from './reflections.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
-type Coat='paint'|'glass'|'tavria'|'aged'
+type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
 
 export function coat(m:T.MeshStandardMaterial,kind:Coat){
@@ -12,7 +12,12 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
     m.color.setHex(0x35414b);m.map=null
     m.normalMap=null;m.roughnessMap=null;m.metalnessMap=null
     m.metalness=.19;m.roughness=.26
-  }else if(kind!=='aged'){
+  }else if(kind==='aged'){
+    m.roughness=.42;m.metalness=.18
+    if(m.map)m.map.anisotropy=8
+  }else if(kind==='glazing'){
+    m.roughness=.16;m.metalness=.26
+  }else{
     m.metalness=.28;m.roughness=.33
   }
 }
@@ -21,8 +26,8 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
 // share the finish and borrow the existing two captures, including at dusk.
 export function reflectCars(probe:Probe){
   for(const [m,kind] of finishes){
-    const classic=m.name==='Windows'
-    m.customProgramCacheKey=()=>kind+(classic?'-zup':'')
+    const classic=m.name==='Windows'||m.name==='CarBody'
+    m.customProgramCacheKey=()=>kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,probe)
       // The 2107 alone retained its Z-up export. Express every pane in
@@ -36,15 +41,15 @@ export function reflectCars(probe:Probe){
         #endif
         bodyPos=position;
         ${classic?`
-          bodyPos=vec3(position.x,position.z,-position.y+.24);
-          carAxes=mat3(carAxes[0],carAxes[2],-carAxes[1]);`:''}
+          bodyPos=vec3(position.x,position.z,position.y-.24);
+          carAxes=mat3(carAxes[0],carAxes[2],carAxes[1]);`:''}
       `)
       s.fragmentShader=varyings+`
         uniform samplerCube streetSky,lastSky;
         uniform float streetReady,streetMix;
       `+s.fragmentShader.replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        float windowMask=${kind==='glass'?'1.':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
+        float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
         if(windowMask>.5){
           vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21,0.):
@@ -55,13 +60,20 @@ export function reflectCars(probe:Probe){
         vec3 eye=normalize(vViewPosition);
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
         float edge=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),3.);
-        float gloss=mix(${kind==='aged'?'.022':'.045'}+.105*edge,.13+.19*edge,windowMask);
+        // A broad sky reflection keeps the body contours readable when
+        // roaming cube captures are disabled on the low quality preset.
+        float horizon=smoothstep(-.16,.42,ray.y);
+        vec3 skyTint=mix(vec3(.64,.57,.49),vec3(.69,.85,1.),horizon);
+        float ambient=clamp(length(outgoingLight)*.55,0.,.46);
+        outgoingLight*=mix(.78,1.06,horizon);
+        outgoingLight+=skyTint*ambient*(.08+.22*edge+.39*windowMask);
+        float gloss=mix(${kind==='aged'?'.054':'.074'}+.16*edge,.19+.24*edge,windowMask);
         if(streetReady>.5){
-          float lod=mix(2.3,1.1,windowMask);
+          float lod=mix(1.85,.94,windowMask);
           vec3 reflected=textureLod(streetSky,ray,lod).rgb;
           if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,lod).rgb,reflected,streetMix);
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
-          reflected=mix(vec3(.85,.95,1.)*luma,reflected,.33);
+          reflected=mix(vec3(.85,.95,1.)*luma,reflected,.54);
           outgoingLight=mix(outgoingLight,reflected,gloss);
         }
         if(windowMask>.5){
@@ -75,14 +87,16 @@ export function reflectCars(probe:Probe){
           }
         }
         ${kind==='paint'||kind==='tavria'?`
-          float dirt=(1.-smoothstep(.19,.72,bodyPos.y))*.36;
+          float dirt=(1.-smoothstep(.19,.72,bodyPos.y))*.17;
           float grain=fract(sin(dot(floor(bodyPos.yz*240.),vec2(12.9898,78.233)))*43758.5453);
-          outgoingLight=mix(outgoingLight,vec3(.41,.34,.26)*length(outgoingLight),dirt*(.55+grain));
+          outgoingLight=mix(outgoingLight,vec3(.41,.34,.26)*length(outgoingLight),dirt*(.83+.34*grain));
         `:''}
         #include <opaque_fragment>
       `)
     }
-    if(kind==='paint'||kind==='tavria')doorFinish(m,kind==='tavria')
+    // Only the three smooth shells lack baked door reveals. Projecting
+    // Samara mouldings onto textured doors doubles their seams.
+    if(m.name==='material_12'||kind==='tavria'||m.name==='.019')doorFinish(m,kind==='tavria')
   }
   finishes.clear()
 }
@@ -123,6 +137,17 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
     function strip(x:number,y:number,w:number,h:number,color:string){
       c.fillStyle=color;c.fillRect(x,y,w,h)
     }
+    if(m.name==='.019'){
+      c.strokeStyle='#261f1dd9';c.lineWidth=.009
+      for(const [x,bottom] of [[-.867,-.827],[.23,.23],[1.026,.683]]){
+        c.beginPath();c.moveTo(x,.883);c.lineTo(x,.71);c.lineTo(bottom,.355);c.stroke()
+      }
+      strip(-.827,.351,1.51,.01,'#312d28')
+      strip(-.965,.298,1.633,.022,'#9f9e94')
+      for(const x of [.082,.87])strip(x,.77,.162,.048,'#3a3331')
+      strip(-1.38,.716,2.786,.013,'#4e4840')
+      return
+    }
     const front=zaz?-.76:-.74,back=zaz?.51:1.11
     const seam=new Path2D()
     seam.moveTo(front,.89);seam.lineTo(front-.04,.38);seam.lineTo(front,.282)
@@ -147,7 +172,7 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
     shader.uniforms.doorTrim={value:decals}
     shader.fragmentShader='uniform sampler2D doorTrim;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      if(abs(bodyPos.x)>.53){
+      if(abs(bodyPos.x)>.53 && abs(normalize(cross(dFdx(bodyPos),dFdy(bodyPos))).x)>.68){
         vec4 trim=texture2D(doorTrim,bodyPos.zy*vec2(490./2048.,490./768.)+vec2(.5,0.));
         diffuseColor.rgb=mix(diffuseColor.rgb,trim.rgb,trim.a);
       }`)

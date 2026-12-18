@@ -11,6 +11,10 @@ test('review retains both sides of the 450 leads, with local evidence and no aut
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)
+  // 171 also owns a distant three-bay arch. Only the physical connector
+  // at the neighbouring wing should account for this candidate.
+  const spans=rows.filter(row=>row[11].includes('covered gap'))
+  assert.deepEqual(spans.map(row=>row[1]),['91461846/92417267'])
   const metal=group('163553678/163553722')
   assert.equal(metal.length,3)
   assert.ok(metal.every(row=>row[11].includes('parallel ends')))

@@ -1,3 +1,4 @@
+import {multiplayer} from './multiplayer.ts'
 import parkViews from '../qa/parkViews.json'
 import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
@@ -88,6 +89,7 @@ async function start(){
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
+  let session:ReturnType<typeof multiplayer>
   let seeded=false
   let reference=false
   function jump(p:Place,view?:{yaw:number;pitch:number;fov:number}){
@@ -104,6 +106,7 @@ async function start(){
     district.load(Infinity,true);player.place(p)
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
+    session?.jump()
     pedestrian.resetHeading(player.yaw)
     reference=!!view
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
@@ -160,6 +163,7 @@ async function start(){
   reflectCars(glazing.road)
   const draw=optics(renderer,cam,scene,glazing.road)
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name))
+  session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   if(walk)ui.atlas.guideWalk(walk)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
@@ -206,7 +210,11 @@ async function start(){
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
+    // Keep transient players out of the cached window reflections.
+    if(session)session.group.visible=false
     glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
+    if(session)session.group.visible=true
+    session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles

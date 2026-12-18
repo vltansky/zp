@@ -101,4 +101,19 @@ function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[]){
 }
 export function paintLanes(g:CanvasRenderingContext2D,cell:Cell){
   for(const road of cell.roads)paintRoad(g,road,cell.edges)
+  if(cell.areas.some(a=>a.parking?.id===115537695)){
+    // Match the two rows of generated spaces at Ukraina including vacant
+    // bays. Use world positions so adjacent ground tiles meet at the seams.
+    g.save()
+    g.lineWidth=.14;g.strokeStyle='#e2ffe2';g.lineCap='butt'
+    for(const [x,z,count] of [[1472.03,853.64,18],[1513.17,794.86,11]]){
+      g.save();g.translate(x,z);g.rotate(-.8808);g.beginPath()
+      for(let i=0;i<=count;i++){
+        const side=(i-.5)*2.84
+        g.moveTo(-2.39,side);g.lineTo(2.39,side)
+      }
+      g.stroke();g.restore()
+    }
+    g.restore()
+  }
 }

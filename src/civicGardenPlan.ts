@@ -1,9 +1,9 @@
 import type {Point} from './types.ts'
 
-// Festival's mapped fountain is a point. Fit its sides to the square's
-// paving axes and leave the outer path clear around the whole rim.
+// Older snapshots retained only the centroid. Keep their square fallback,
+// but align the new rim with the long edge of way 162948379.
 export const festivalHalf=13.8
-export const festivalYaw=-Math.atan2(.629,.777)
+export const festivalYaw=-Math.atan2(18.60,22.72)
 export const isFestivalBasin=(x:number,z:number)=>Math.hypot(x-2128.81,z-1343.76)<1
 export const gardenCenter:Point=[2450,939]
 export const gardenRadius=7

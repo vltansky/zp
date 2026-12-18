@@ -1,0 +1,37 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {revision} from '../src/cityWire.ts'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+  const page=await browser.newPage()
+  page.on('console',m=>console.log(m.text()))
+  await page.goto('http://localhost:5193/zp/src/cityWire.ts')
+  const result=await page.evaluate(async revision=>{
+    function connect(){
+      const socket=new WebSocket('ws://127.0.0.1:8787/?v='+revision)
+      const events=[]
+      socket.onmessage=e=>events.push(JSON.parse(e.data))
+      const wait=async type=>{
+        for(let i=0;i<100;i++){
+          const event=events.find(e=>e.type===type)
+          if(event)return event
+          await new Promise(r=>setTimeout(r,50))
+        }
+        throw Error(type+' missing '+socket.readyState)
+      }
+      return {socket,wait,events}
+    }
+    const a=connect(),first=await a.wait('welcome'),b=connect()
+    await b.wait('welcome')
+    a.socket.send(JSON.stringify({type:'pose',seq:1,x:0,y:1,z:2,model:0,jump:false,yaw:1}))
+    await b.wait('pose')
+    for(let id=1;id<=4;id++)a.socket.send(JSON.stringify({type:'chat',id,name:'fake',text:'Привіт'}))
+    await a.wait('reject')
+    a.socket.close()
+    await b.wait('leave')
+    return {name:first.name,messages:b.events.filter(e=>e.type==='chat')}
+  },revision)
+  assert.equal(result.messages.length,3)
+  assert.ok(result.messages.every(e=>e.name===result.name&&e.text==='Привіт'))
+  console.log('Two sockets passed: pose, chat, rate limit, leave')
+}finally{await browser.close()}

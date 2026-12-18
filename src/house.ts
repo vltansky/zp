@@ -1,3 +1,4 @@
+import {veranda,glazedArch} from './glazedLoggia.ts'
 import {downspout} from './downspout.ts'
 import {chippedRender} from './flaking.ts'
 import {leaders} from './plinthPlan.ts'
@@ -5,106 +6,17 @@ import {sheet} from './cladding.ts'
 import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
-import {timber,plaster,runoff,netCurtain} from './yardWall.ts'
-import {leaf,leafyArch} from './climbers.ts'
+import {timber,plaster,runoff,netCurtain,timberSash} from './yardWall.ts'
+import {lanePlaster,laneRepairs,laneWindows} from './laneWindows.ts'
+import {laneArch} from './laneArch.ts'
 import {centralBay,rose} from './frontage.ts'
-import {enclosure,ladderDetail,repair,rim,slimRail} from './windowDetails.ts'
+import {enclosure,ladderDetail,rim,slimRail} from './windowDetails.ts'
 import {porches} from './entrances.ts'
 import {porch} from './terrace.ts'
 import {planting} from './beds.ts'
 import type {Elevation} from './types.ts'
 import {Face,hash} from './masonry.ts'
 import {opening,strip,balcony,condenser} from './fittings.ts'
-
-// The surviving 2015 street photograph shows a two-level opening with vines above an iron grille.
-function loggia(f:Face,x:number,y:number,seed:number){
-  const r=1.53, top=y+4.62
-  f.panel(x,y,2*r,4.63,.045,0x30362e)
-  f.pane(x,y+.71,2.78,1.77,.055,3)
-  f.panel(x,y-.106,3,.771,.161,0xf4faff)
-  for(let i=-9;i<=9;i++){
-    const lx=x+i*.149
-    f.box(lx,y+.76,.018,1.57,.184,.023,0xf9ffff)
-    for(const h of [1.05,1.53,2.01])f.box(lx,y+h,.069,.019,.173,.028,0xd5dfd7)
-  }
-  for(let i=-2;i<=2;i++)f.box(x+i*.533,y+.75,.051,1.86,.11,.06,0xe3ebee)
-  f.pane(x,y+3.03,2.56,1.48,.055,3)
-  // The lane photo shows a broad shaded reveal behind a narrow lip.
-  for(let j=0;j<24;j++) {
-    const a=Math.PI*j/24,b=Math.PI*(j+1)/24
-    const point=(angle:number,radius:number,d:number):[number,number,number]=>[x+radius*Math.cos(angle),top+radius*Math.sin(angle),d]
-    f.poly([x,top,.044],point(a,r-.13,.046),point(b,r-.13,.046),[x,top,.044],0x39463e)
-    f.poly(point(a,r-.13,.046),point(a,r,.24),point(b,r,.24),point(b,r-.13,.046),0x848267)
-    f.poly(point(a,r,.24),point(a,r+.044,.24),point(b,r+.044,.24),point(b,r,.24),0xa77f69)
-  }
-  for(const sign of [-1,1]){
-    f.box(x+sign*(r+.028),y,.084,4.66,.23,.26,0xcb9679)
-    f.box(x+sign*(r+.014),top-.114,.33,.135,.297,.32,0xe2b697)
-  }
-  f.box(x,y-.174,3.16,.14,.259,.27,0xe6e1d2)
-  f.box(x,y+.678,3.06,.079,.292,.13,0xfffcef)
-  // Arched ironwork extends past the upper rail in the oblique facade photograph.
-  for(let i=0;i<5;i++){
-    const u=x-1.176+i*.588
-    for(const s of [-1,1]){
-      let a=u,b=y+2.22
-      for(let j=0;j<19;j++){
-        const turn=j/18*Math.PI*1.84,rad=.131-j*.0057
-        const e=u+s*(.13-rad*Math.cos(turn)),g=y+2.22+rad*Math.sin(turn)*1.43
-        strip(f,a,b,e,g,.32,.013,0xeeeade)
-        a=e;b=g
-      }
-    }
-  }
-  // The photographed white apron has broad, diamond-shaped folds.
-  // Short triangular caps catch the light beneath each grille post.
-  for(let i=-5;i<=5;i++){
-    const u=x+i*.263,l=u-.13,r=u+.13
-    const bottom=y-.017,top=y+.614
-    f.poly([l,bottom,.19],[u,bottom+.084,.295],[u,top-.086,.295],[l,top,.19],0xe8f1fb)
-    f.poly([u,bottom+.084,.295],[r,bottom,.19],[r,top,.19],[u,top-.086,.295],0xd6e6f0)
-    f.poly([l,bottom,.19],[r,bottom,.19],[u,bottom+.084,.295],[l,bottom,.19],0xf7faff)
-    f.poly([l,top,.19],[u,top-.086,.295],[r,top,.19],[l,top,.19],0xc1d2de)
-    f.box(u,top-.074,.104,.109,.259,.079,0xebf2fa)
-  }
-  for(let i=-7;i<=7;i++)f.box(x+.2*i,y+.68,.022,1.93,.242,.03,0xfaf9f1)
-  for(const h of [.68,.84,1.96,2.08]) f.box(x,y+h,3.03,.051,.257,.05,0xeef2fa)
-  f.box(x,y+2.93,3.06,.16,.27,.27,0x555744)
-  for(let j=0;j<2;j++)strip(f,x+1.05,y+2.44+j*.048,x+2.07,y+2.43+j*.052,.39,.023,0x4a3525)
-  for(let bar=0;bar<5;bar++){
-    for(let i=0;i<14;i++){
-      const p=(j:number,r:number):[number,number,number]=>[x-1.176+bar*.588+r*Math.cos(j*Math.PI/14),y+2.1+r*Math.sin(j*Math.PI/14)*1.37,.315]
-      f.poly(p(i,.28),p(i,.307),p(i+1,.307),p(i+1,.28),0xf4ffff)
-    }
-  }
-  // A few smaller shoots break the upper silhouette under the arch.
-  for(let i=0;i<19;i++){
-    const u=x-.52+hash(660+i)*.884,v=y+3.82+hash(840+i)*.34
-    const b=f.batches.ivy
-    const size=.096+hash(i+87)*.185
-    for(const [dx,dy] of [[0,0],[1,0],[1,1],[0,1]])f.vertex(b,[u+size*(2*dx-1),v+size*(2*dy-1),.389+dx*.092],0xadedb4,dx,dy)
-    b.quad()
-  }
-  leafyArch(f,x,y)
-  let x0=x+.97
-  for(let k=0;k<32;k++){
-    const x1=x+1.27+Math.sin(k*.22-.93)*.22
-    strip(f,x0,y-1.22+k*.139,x1,y-1.22+(k+1)*.139,.43,.044,0x504d2a)
-    x0=x1
-  }
-  for(let j=0;j<279;j++){
-    const sy=Math.pow(hash(seed+j*5),.52)
-    const trail=j>=257
-    const u=trail?1.27+Math.sin((j-257)*.303-.93)*.22:sy<.49?1.14+Math.sin(sy*11)*.22+hash(seed+j*3)*.11:(hash(seed+j*3)-.5)*(2.54-.31*sy)+.056-.38*sy
-    const q=trail?y-1.23+(j-257)*.204:y+.61+sy*3.57-.189*u+.18*Math.cos(u*4.1)+.13*hash(j*71)
-    const l=trail||sy<.49?.024+hash(j+seed)*.069:.13+hash(j+seed)*.19,d=.264+hash(seed+j+82)*.207
-    if(trail||sy<.49){
-      leaf(f,[x+u,q,.472],l*1.67,l*2.05,hash(j+16)*2-1,hash(j*4)-.5,0x61814d,.32)
-    }else if(q>y+2.73){
-      leaf(f,[x+u,q,d],l,l*1.14,hash(j+21)*2-1,hash(j+42)-.5,0x4c6940,.24)
-    }
-  }
-}
 
 // The three narrow windows between successive loggias follow the block 88
 // archive. The glazing and ironwork have since been altered flat by flat.
@@ -123,41 +35,6 @@ function barred(f:Face,x:number,y:number,w:number,seed:number,diamond=false,h=1.
       for(let k=0;k<n;k++)for(const j of [.24,.79,1.37])f.box(x+w*((k+.5)/n-.5),y+j+.126*(k%2),w/n,.018,.157,.022,iron)
     }else for(const j of [.23,.54,1.35,1.67])f.box(x,y+j*h/1.81,w,.022,.157,.024,iron)
   }
-}
-function veranda(f:Face,x:number,y:number,width:number,seed:number,white:boolean){
-  const wood=white?0xf3eee2:0x785a4a
-  f.panel(x,y,width,2.65,.042,0x38332e)
-  f.panel(x,y+.042,width-.06,.78,.077,white?wood:0x976f5a,f.batches.stucco)
-  const n=white?5:4,span=(width-.13)/n
-  for(let j=0;j<n;j++){
-    const xx=x+(j-(n-1)*.5)*span
-    f.pane(xx,y+.79,span,1.76,.085,(seed+j*3)%12,white?0xffffff:0xbeb2a9)
-    f.box(xx-span*.5,y+.81,.041,1.78,.137,.108,wood)
-  }
-  for(const dy of [.05,.81,2.58])f.box(x,y+dy,width,.076,.171,.19,wood)
-  for(const sign of [-1,1])f.box(x+sign*(width/2-.03),y,.082,2.65,.151,.17,wood)
-}
-function glazedArch(f:Face,x:number,y:number,seed:number,white:boolean){
-  const spring=y+5.51,r=1.48,col=white?0xf6efe3:0x926552
-  veranda(f,x,y+.89,r*2,seed,white)
-  f.panel(x,y+3.54,r*2,1.99,.05,0x473d34)
-  for(let j=0;j<24;j++){
-    const a=Math.PI*j/24,b=Math.PI*(j+1)/24
-    const point=(angle:number,radius:number,d:number):[number,number,number]=>[x+radius*Math.cos(angle),spring+radius*Math.sin(angle),d]
-    f.poly([x,spring,.06],point(a,r,.06),point(b,r,.06),[x,spring,.06],white?0x82959c:0x484644)
-    f.poly(point(a,r,.06),point(a,r+.027,.19),point(b,r+.027,.19),point(b,r,.06),0x805d4c)
-    f.poly(point(a,r-.04,.19),point(a,r+.074,.19),point(b,r+.074,.19),point(b,r-.04,.19),col)
-  }
-  for(let i=-2;i<=2;i++){
-    f.pane(x+i*.585,y+4.37,.58,1.14,.076,(seed+i+5)%12)
-    const dx=i*.585+.292
-    f.box(x+dx,spring,.035,Math.sqrt(r*r-dx*dx),.158,.061,col)
-  }
-  f.box(x,y+3.62,r*2,.75,.14,.142,col)
-  f.box(x,spring-.023,r*2,.064,.17,.13,col)
-  for(const a of [-1,1])f.box(x+a*r,y+.87,.087,4.65,.17,.171,col)
-  for(let j=-9;j<=9;j++)f.box(x+j*.16,y+1.61,.019,1.91,.19,.026,white?0xdedbcf:0x2d2826)
-  for(const h of [1.61,2,3.19,3.54])f.box(x,y+h,2*r,.029,.204,.028,col)
 }
 function bow(f:Face,x:number,y:number,small=false){
   const w=small?1.35:2.19,d=small?.51:.78
@@ -253,7 +130,7 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
       }
       if(stair){
         if(!short&&i===1)landingWindow(f,x,sy-.88,j===2)
-        else opening(f,x,sy-.88,1.33,1.64,4,true,'landing')
+        else opening(f,x,sy-(short?.565:.88),1.33,1.64,4,true,'landing')
         continue
       }
       if(!short&&i===0&&j===1){gallery(f,x+.25,floor+.429);continue}
@@ -265,8 +142,11 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
         const slim=!short&&(i===2||i===3)
         const red=short&&(i===3||i===4)||slim
         const iron=short?(i<2?0x765033:i<5?0xf3efe8:0x473532):0x442d2e
-        const width=slim?1.041:short?1.487:1.595
-        const bottom=sy+(short?.18:.253)
+        const wooden=short&&i===1
+        const width=slim?1.041:wooden?1.312:short?1.487:1.595
+        // Mean wall grade is 56 cm below the short-wing threshold.
+        // The TV5 sill and head align with the next light past the entry.
+        const bottom=short?y+2.087:sy+.253
         barred(f,x,bottom,width,slim?2:short?6:5,slim,1.58,iron)
         if(!short&&!slim){
           // Pale curtains, a two-part casement and the narrow rail return
@@ -279,6 +159,7 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
           }
         }
         runoff(f,x,bottom,width,red)
+        if(wooden)timberSash(f,x,bottom,width)
       }
       else{
         opening(f,x,sy,1.58,1.81,idx,true)
@@ -297,29 +178,30 @@ function gardenFace(f:Face,y:number,rise:number,height:Elevation){
   for(const x of [1.03,w-1.03])chippedRender(f,x,y+.967)
 }
 function laneFace(f:Face,y:number,rise:number){
-  // A paler patch of roughcast under the open balcony ends before the
-  // smoother, ivy-covered section photographed in July 2015.
-  f.panel(6.2,y-1.22,12.38,1.997,.028,0xe5d8cb,f.batches.paint,2.96,.82)
-  f.patina(6.2,y-.04,12.38,.805,.03,1)
+  lanePlaster(f,y,rise)
   const bay=(f.length-4.4)/12
   for(let i=0;i<13;i++){
     const x=2.2+i*bay
     if(i%4===0){
-      if(i===4){loggia(f,x,y+.89,100);condenser(f,x-1.55,y+3.17,true)}
-      else glazedArch(f,x,y,i,i===0||i===12)
+      if(i===4){laneArch(f,x,y+.89);condenser(f,x-1.463,y+3.11,true)}
+      else glazedArch(f,x,y,i,i===0?'striped':i===12?'ivory':'timber')
       veranda(f,x,y+7.84,2.99,i,i<8)
       continue
     }
-    if(i===6){
-      for(const dx of [-.74,.74])barred(f,x+dx,y+1.76,.83,6,false,1.52,0xb9b9b3)
+    if(i===5){
+      laneWindows(f,x,y,rise)
+      laneRepairs(f,x,y)
+      condenser(f,x-.92,y+rise+2.625,true)
+    }else if(i===6){
+      for(const dx of [-.74,.74])barred(f,x+dx,y+1.76,.83,2,false,1.52,0x8d8882)
       condenser(f,x-1.73,y+2.57,true)
     }else if(i===3||i===2)barred(f,x,y+1.38,i===3?1.2:1.44,i===3?6:0,true,1.81,0x88786c)
-    else barred(f,x,y+(i===5?.22:0)+1.38,i===5?1.45:1.43,6+i*3,i===5,i===5?1.59:1.81)
-    for(let j=1;j<3;j++){
+    else barred(f,x,y+1.38,1.43,6+i*3)
+    if(i!==5)for(let j=1;j<3;j++){
       const sy=y+rise*j
       const door=i%4===2
       const upper=door&&j===2
-      opening(f,x,sy+(upper?1.08:door?.55:1.38),1.43,upper?2.11:door?2.64:1.81,i===5?6:i*5+j,true)
+      opening(f,x,sy+(upper?1.08:door?.55:1.38),1.43,upper?2.11:door?2.64:1.81,i*5+j,true)
       if(i===6&&j===1){
         enclosure(f,x+.31,sy+.57,true)
       }else if(door){
@@ -327,24 +209,8 @@ function laneFace(f:Face,y:number,rise:number){
         else if(i===2)curvedIron(f,x,sy+.58)
         else bow(f,x,sy+.58)
       }
-      if(!door)rim(f,x,sy+1.38,1.43,1.81,i===5&&j===1?0xf3f7f7:0xc9bfae,i===5?6:i*5+j)
-      if((i===2||i===5||i===10)&&j===1||i===7&&j===2)condenser(f,x-(i===5?.92:1.14),sy+(i===5?2.68:3.08),true)
-    }
-    if(i===5){
-      // Approximate centres from the July 2015 view. Keep the underlying
-      // plaster repairs visible and stay behind the grille and window glass.
-      for(const [dx,h,width,tall] of [[.51,4.58,1.34,2.95],[-.31,4.09,2.45,1.54],[1.01,6.73,.88,3.66],
-        [2.28,3.47,1.29,3.81],[.23,1.42,2.45,1.05],[3.42,1.39,3.85,1.54],[.37,9.04,2.36,1.91]]){
-        f.patina(x+dx,y+h-tall/2,width,tall,.029,3)
-      }
-      const u=x-1.33
-      for(let k=0;k<16;k++){
-        const p=(j:number):[number,number,number]=>[u+.148*Math.cos(j*Math.PI/8),y+6.95+.148*Math.sin(j*Math.PI/8),.08]
-        f.poly([u,y+6.95,.105],p(k),p(k+1),[u,y+6.95,.105],0x666259)
-      }
-      for(const [j,dx,h,width,tall] of [[1,.81,3.99,.69,1.64],[2,.74,5.04,.49,.81],[3,1.73,4.65,.31,.8],[4,-.14,3.49,1.03,.61],[5,.28,1.02,1.31,.26],[6,1.81,3.18,.31,.59],[7,-.08,7.07,.44,.39]]){
-        repair(f,x+dx,y+h,width,tall,j,j%2?0xbabbb6:0xbbada9)
-      }
+      if(!door)rim(f,x,sy+1.38,1.43,1.81,0xc9bfae,i*5+j)
+      if((i===2||i===10)&&j===1||i===7&&j===2)condenser(f,x-1.14,sy+3.08,true)
     }
     for(const j of [0,1,2])if(hash(988*i+j)<.61)f.patina(x,y+rise*j+.05,2.23,1.29,.026,2)
     if(i===3)redBox(f,x,y+1.524)
@@ -357,7 +223,7 @@ function streetFace(f:Face,y:number,rise:number){
   for(let i=-4;i<=4;i++){
     const x=mid+i*3.72
     if(Math.abs(i)===4){
-      glazedArch(f,x,y,i+13,i===-4)
+      glazedArch(f,x,y,i+13,i===4?'red':'ivory')
       veranda(f,x,y+7.85,2.94,13+i,i===4)
       continue
     }
@@ -376,6 +242,11 @@ function streetFace(f:Face,y:number,rise:number){
       if(i===-3&&j===2||i===1&&j===1)condenser(f,x-1.17,sy+1.16,true)
     }
   }
+}
+// Keep the two courtyard wings and the outer lane off the generic plinth.
+// Each of those elevations supplies a wall matched to its own base height.
+export function hasHomePlaster(f:Face){
+  return f.length>15&&(f.v>.6||f.u>.55&&f.v<-.7)
 }
 export function homeFace(f:Face,y:number,rise:number,height:Elevation){
   const w=f.length

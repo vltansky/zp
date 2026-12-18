@@ -91,3 +91,20 @@ test('distant pedestrians retain eyes, brows and the matching edges at both wris
     assert.ok(forearm.has(position.length/3-wrist.length+i),'missing forearm edge '+i)
   }
 })
+
+test('both imported body shapes cover every clothing and forearm vertex at all distances',()=>{
+  const models=JSON.parse(readFileSync('data/crowdShapes.json','utf8'))
+  const data=readFileSync('assets/sam-pedestrian.glb')
+  const gl=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString())
+  for(const part of ['top','bottom','arms']){
+    const bytes=Buffer.from(models[part],'base64')
+    const material=gl.materials.findIndex((m:{name:string})=>m.name.endsWith(part))
+    const mesh=gl.meshes.flatMap((m:{primitives:unknown[]})=>m.primitives).find((p:{material:number})=>p.material===material)
+    const count=part==='arms'?JSON.parse(readFileSync('data/forearms.json','utf8')).position.length/3:
+      gl.accessors[mesh.attributes.POSITION].count
+    assert.equal(bytes.length,count*4)
+    for(const channel of [0,2]){
+      assert.ok(bytes.some((v,i)=>i%4===channel&&Math.abs(v>127?v-256:v)>2),part)
+    }
+  }
+})

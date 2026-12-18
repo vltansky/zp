@@ -4,7 +4,7 @@ import type {Face} from './masonry.ts'
 
 // Sample both sides of each fracture from the same seed so adjoining
 // strips share their endpoints. Keep UVs continuous through the break.
-function flake(f:Face,x:number,y:number,w:number,h:number,d:number,seed:number,tint:number,ceiling=Infinity){
+export function flake(f:Face,x:number,y:number,w:number,h:number,d:number,seed:number,tint:number,ceiling=Infinity){
   const n=Math.ceil(w*34)+3,buf=f.batches.paint
   function edge(i:number,side:number){
     const t=i/n,dx=x+(t-.5)*w

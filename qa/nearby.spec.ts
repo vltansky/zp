@@ -56,7 +56,8 @@ test('cars clear each side of both revised streets, including the turning approa
 test('the two courtyard aprons have walkable spurs from the rendered doors to the service lane',()=>{
   let line:Point[]=[]
   const walks:Point[][]=[]
-  paths({beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
+  paths({save(){},restore(){},translate(){},rotate(){},fillRect(){},
+    beginPath(){line=[]},moveTo(x:number,z:number){line.push([x,z])},lineTo(x:number,z:number){line.push([x,z])},
     stroke(){walks.push(line)},closePath(){},fill(){}} as unknown as CanvasRenderingContext2D,world)
   for(const [id,edge,t] of [[138150858,2,.15],[138150858,2,.65],[138150858,1,2.5/7],[164372326,3,.25],[164372326,3,.75]]){
     const p=ring(id),a=p[(edge+1)%p.length],b=p[edge]

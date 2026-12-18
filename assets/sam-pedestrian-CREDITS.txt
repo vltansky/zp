@@ -25,3 +25,32 @@ Additional pedestrian face tiles from the same MakeHuman system assets archive, 
 Young, young2, middleage and old Caucasian female and male skin diffuse maps.
 data/complexions.mjs packs only the hm08 face UV island into a WebP atlas.
 Characters are fictional and do not depict the people in the street references.
+
+Crowd geometry, 2026-12-18. MakeHuman MPFB2, CC0 (LICENSE.ASSETS.md).
+https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails
+caucasian-{female,male}-young.target.gz and universal-male-young-averagemuscle-{max,min}weight.target.gz
+Use these four files beside the hm08 base.obj above (saved as zpbase.obj).
+data/crowd_shapes.py transfers transverse shape differences to clothing and arms.
+
+Adapted pedestrian steering from https://github.com/Mugen87/yuka/blob/master/src/steering/behaviors/ObstacleAvoidanceBehavior.js
+The MIT License
+
+Copyright © 2023 Yuka authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -10,3 +10,14 @@ for(const row of rows as Crown[]){
   if(!vergeCrowns.has(k))vergeCrowns.set(k,[])
   vergeCrowns.get(k)!.push(row)
 }
+
+// The verge survey is indexed separately from the woodland peaks.
+// A planting near a page edge can compete with a trunk on the other side.
+export function nearVergeTree(x:number,z:number,r:number){
+  for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++){
+    for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++){
+      if(vergeCrowns.get(key(i,j))?.some(([u,v])=>(x-u)**2+(z-v)**2<r*r))return true
+    }
+  }
+  return false
+}

@@ -30,3 +30,4 @@ test('step long slabs without holes in the roof or seams at doors',()=>{
     assert.equal(t.flatMap(s=>[...s.joints]).length,2*(t.length-1))
   }
 })
+

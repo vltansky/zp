@@ -1,5 +1,6 @@
+import {setAvenueTime} from './clockHands.ts'
 import type {Player} from './motion.ts'
-import {sunCascade} from './sunCascade.ts'
+import {sunCascade,districtShadow,squareContrast} from './sunCascade.ts'
 import {streetTime,lampPower} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
@@ -9,6 +10,7 @@ import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clamp} from './geography.ts'
+const openSky=new T.Color(0xa2b7cc),dayMist=new T.Color(0xd1dce7)
 const baseHaze=[.0051,.00337,.00255]
 export class Atmosphere {
   sky=new T.TextureLoader().load(sky)
@@ -72,6 +74,7 @@ export class Atmosphere {
     const day=this.light=clamp(altitude*3,0,1)
     setWindowLight(day)
     streetTime(day)
+    setAvenueTime(hour)
     // Keep warm side light on the limestone at opening time. At noon the
     // sun approaches white, while cloud cover removes the amber cast.
     const warm=new T.Color(0xffad66).lerp(new T.Color(0xfff3e1),cloud?1:clamp(altitude*1.07,0,1))
@@ -81,7 +84,7 @@ export class Atmosphere {
     sun.intensity=(cloud?.63:2.98)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
-    this.cascade.set(sun,shadowSize===4096)
+    this.cascade.set(sun,districtShadow(quality,this.reduced,this.maxShadowMapSize))
     // Diffuse sky and paving bounce in shaded courtyards. Keep the night
     // floor and wet-weather contrast independent of the clear-day exposure.
     this.ambient.groundColor.set(0xc1b199).lerp(new T.Color(0xd2d6db),cloud?0:day)
@@ -106,7 +109,14 @@ export class Atmosphere {
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
-      this.scene.fog.density=baseHaze[this.quality]*aprilHaze(p.x,p.z)*(1-.827*vista(p.x,p.z))
+      const haze=aprilHaze(p.x,p.z),d=this.light,exposure=squareContrast(haze)*d
+      // Keep the low end of the 171A street front legible against the
+      // sunlit 214 wing. Rebuild from daylight, never from the last frame.
+      this.scene.fog.density=baseHaze[this.quality]*haze*(1-.827*vista(p.x,p.z))
+      this.scene.fog.color.set(0x28344b).lerp(dayMist,d).lerp(openSky,exposure)
+      this.scene.backgroundIntensity=.064+1.52*d-.46*exposure
+      this.scene.environmentIntensity=.05+.46*d-.132*exposure
+      this.ambient.intensity=.42+1.67*d-.434*exposure
     }
     // Spotlight follows the bumper. Camera orbit and wall clearance
     // must never move the beam, even when the car becomes hidden.

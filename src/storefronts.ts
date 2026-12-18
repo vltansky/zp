@@ -24,13 +24,22 @@ export function walls(b:Building){
   return ring.map((a,i)=>{
     const end=ring[(i+1)%p.length]
     return {a,end,edge:i,length:distance(a,end)}
-  }).filter(w=>w.length>3.66)
+  // A surveyed portal can occupy a short chord in a curved curtain wall.
+  // Keep the normal minimum width for every unassigned segment.
+  }).filter(w=>w.length>3.66||w.length>=2.5&&centres.get(b.id)?.[0]===p.indexOf(w.a))
 }
 
 function match(item:Item,nearby:Building[],exempt:Set<number>){
   let best:Candidate|undefined
   for(const b of nearby){
     if(exempt.has(b.id)||excludedUses.has(b.type)||b.id>=426020119&&b.id<=426020139)continue
+    // On 214 the 2011 bank steps and the later Laura arch both face the
+    // square. The indoor pins project to the return and yard respectively.
+    if(b.id===87150230&&b.p.length===6&&(item.node===1072820579||item.node===4320217706)){
+      const a=b.p[0],length=distance(a,b.p[5])
+      const offset=item.node===1072820579?length*19/24:2.195
+      return {building:b,a,length,offset,score:0,source:item,name:item.name!}
+    }
     const bound=inside(...item.p,b.p)?8.75:.45
     for(const {a,end,length} of walls(b)){
       const projection=nearest(...item.p,a,end)

@@ -134,6 +134,8 @@ const hair=`
 const skinTone=`
   vec3 p=facePoint;
   float cheek=smoothstep(.056,.116,p.z);
+  float socket=length(vec2(abs(p.x)-.032,(p.y-1.66)*1.45));
+  diffuseColor.rgb*=vec3(1.,.935,.88)*(1.-.29*cheek*(1.-smoothstep(.01,.035,socket)));
   float jawline=smoothstep(1.493,1.543,p.y);
   float temple=smoothstep(.029,.066,abs(p.x));
   float beard=1.-smoothstep(1.56,1.585+.058*temple,p.y);
@@ -189,7 +191,7 @@ export function portraitShader(s:WebGLProgramParametersWithUniforms,part:string,
     float iris=1.-smoothstep(.072,.19,diffuseColor.g);
     float light=dot(diffuseColor.rgb,vec3(.42,.47,.11));
     vec3 tint=mix(vec3(.46,.65,.66),vec3(1.,.58,.32),.5+.5*faceDetail.y);
-    diffuseColor.rgb=mix(diffuseColor.rgb*1.14,tint*light*3.25,iris);
+    diffuseColor.rgb=mix(diffuseColor.rgb*.82,tint*light*1.5,iris);
     vec2 glint=facePoint.xy-vec2(sign(facePoint.x)*.032-.002,1.657);
     diffuseColor.rgb+=vec3(.78,.84,.9)*(1.-smoothstep(.00035,.00142,length(glint)));
   `:part==='brows'?'diffuseColor.rgb+=vec3(.10,.067,.047)*(1.-.3*faceDetail.x)+vec3(.12)*pow(faceDetail.w,3.);':''

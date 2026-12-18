@@ -8,7 +8,8 @@ const housings=[
   [2.04,2.06,.61,.68,.52],
   [1.925,1.94,.612,.62,.44],
   [1.82,1.83,.68,.63,.55],
-  [2.03,2.04,.59,.67,.59]
+  [2.03,2.04,.59,.67,.59],
+  [1.865,1.84,.61,.598,.612]
 ] as const
 function bloom(){
   const canvas=document.createElement('canvas')
@@ -46,8 +47,8 @@ export function driveLights(){
       const s=i?1:-1
       head.pair[i].position.set(s*w,y+p.dive*nose+p.lean*s*w,-nose-.035)
       head.pair[i].rotation.y=Math.PI
-      rear.pair[i].position.set(s*(p.model===1?.49:w),ry-p.dive*tail,tail+.048)
-      reverse.pair[i].position.set(s*(p.model===1?.39:w-.1),ry-.036-p.dive*tail,tail+.055)
+      rear.pair[i].position.set(s*(p.model===1?.49:p.model===4?.489:w),ry-p.dive*tail,tail+.048)
+      reverse.pair[i].position.set(s*(p.model===1?.39:p.model===4?.443:w-.1),ry-.036-p.dive*tail,tail+.055)
       pool.pair[i].position.set(s*.54,.061,tail+.24)
       pool.pair[i].rotation.x=-Math.PI/2
     }

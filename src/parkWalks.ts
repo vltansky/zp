@@ -106,12 +106,25 @@ export function parkWalks(w:World,cell:Cell){
       const kind=publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
       if(!publicWalk&&kind==='lamp'&&(!managed&&!boulevard||boulevard&&v<175))continue
       if(!publicWalk&&!managed&&!ravine&&!boulevard&&(kind!=='seat'||seed%2))continue
-      for(const sign of bank?[bank]:seed%4<2?[1,-1]:[-1,1]){
+      const sides=bank?[bank]:seed%4<2?[1,-1]:[-1,1]
+      const sites=sides.map((sign):[number,number]=>[sign,0])
+      for(const [sign,shift] of sites){
         const side=sign*(r.w/2+(kind==='tree'?2.55:1.03))
-        const x=px-dz*side,z=pz+dx*side,angle=Math.atan2(-dz,dx)+(sign>0?Math.PI:0)
+        const x=px+dx*shift-dz*side,z=pz+dz*shift+dx*side,angle=Math.atan2(-dz,dx)+(sign>0?Math.PI:0)
         // Both alternatives must use the same owning cell. Otherwise
         // opposite banks can each place a copy of the same station.
-        if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)break
+        if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j){
+          if(shift)continue
+          break
+        }
+        // Prefer the opposite verge, then try halfway to the adjacent
+        // stations on this segment. Keep the original page and seed.
+        if(kind==='lamp'&&nearStem(w,x,z,1.35)){
+          if(!shift)for(const delta of [step/2,-step/2]){
+            if(d+delta>0&&d+delta<len&&start+d+delta>4&&start+d+delta<total-4)sites.push([sign,delta])
+          }
+          continue
+        }
         if(insideGardenBed(x,z))continue
         if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
         if(boulevard&&promenadeBeds.some(p=>distance([x,z],p)<3.3))continue

@@ -1,50 +1,57 @@
 import * as T from 'three'
 import {festivalHalf,festivalYaw,gardenCenter,gardenArcs,gardenRadius} from './civicGardenPlan.ts'
 import type {Site} from './landmarks.ts'
-import type {World} from './geography.ts'
+import type {Point} from './types.ts'
+import {distance,type World} from './geography.ts'
 import {bloom} from './flowerbeds.ts'
 
 const drum=new T.CylinderGeometry(.5,.5,1,48)
 const sprig=new T.PlaneGeometry()
 const shrub=new T.IcosahedronGeometry(.5,1)
 
-// Dry, weathered basin from the overhead view. Offset the floor above
+// Fit the working summer fountain to the aerial footprint. Keep water above
 // the highest terrain corner so the sloping plaza cannot break through it.
-export function festivalBasin(b:Site,w:World,x:number,z:number){
-  const h=festivalHalf,c=Math.cos(festivalYaw),s=Math.sin(festivalYaw)
+export function festivalBasin(b:Site,w:World,x:number,z:number,water:T.Material,stone:T.Material,ring?:Point[]){
+  const h=ring?distance(ring[0],ring[1])/2:festivalHalf
+  const depth=ring?distance(ring[1],ring[2])/2:festivalHalf
+  const c=Math.cos(festivalYaw),s=Math.sin(festivalYaw)
   let top=w.height(x,z)
-  for(const u of [-h,0,h])for(const v of [-h,0,h])
+  for(const u of [-h,0,h])for(const v of [-depth,0,depth])
     top=Math.max(top,w.height(x+c*u+s*v,z-s*u+c*v))
   b.at(x,top+.04,z,festivalYaw)
-  b.put(0,-.52,0,2*h,1.04,2*h,0x918981)
-  for(let i=0;i<12;i++)for(let j=0;j<12;j++){
-    const step=(2*h-1.5)/12
-    b.put((i-5.5)*step,.004,(j-5.5)*step,step-.024,.012,step-.024,
-      [0xb1a594,0xb6ab9b,0xbaafa1,0xb4a99e][(i*17+j*11+i*j)%4])
-  }
+  b.put(0,-.52,0,2*h,1.04,2*depth,0x918981)
+  const level=.375
+  b.put(0,level-.015,0,h*2-1.34,.03,depth*2-1.34,0x416c70,undefined,water)
   for(const side of [-1,1]){
-    b.put(side*(h-.35),.235,0,.69,.49,2*h,0x716860)
-    b.put(0,.235,side*(h-.35),2*h-1.4,.49,.69,0x716860)
+    b.put(side*(h-.35),.305,0,.69,.63,2*depth,0x51494a)
+    b.put(0,.305,side*(depth-.35),2*h-1.4,.63,.69,0x51494a)
     for(let i=0;i<20;i++){
-      const t=(i-9.5)*h/10
-      b.put(side*(h-.35),.53,t,.82,.12,h/10-.018,0xc9beb1)
-      b.put(t*.94,.53,side*(h-.35),h*.094-.018,.12,.82,0xc9beb1)
+      const t=(i-9.5)*depth/10,u=(i-9.5)*h/10
+      const shade=[0x736968,0x6f6765,0x776d68,0x7a716d][i%4]
+      b.put(side*h,.29,t,.022,.61,depth/10-.017,shade,undefined,stone)
+      b.put(u*.99,.29,side*depth,h*.099-.017,.61,.022,shade,undefined,stone)
+      b.put(side*(h-.35),.68,t,.82,.12,depth/10-.018,0x998f84)
+      b.put(u*.95,.68,side*(depth-.35),h*.095-.018,.12,.82,0x998f84)
     }
   }
-  // Raised circular islands and the central distributor are visible even
-  // when the old light and music fountain is out of service.
+  // Keep the four island rings just above the operating waterline.
   for(const u of [-7.7,7.7])for(const v of [-7.7,7.7]){
-    b.put(u,.14,v,8.3,.28,8.3,0x837669,drum)
-    b.put(u,.287,v,7.76,.024,7.76,0xa69b8c,drum)
+    b.put(u,.2,v,8.3,.4,8.3,0x625955,drum)
+    b.put(u,.406,v,7.78,.022,7.78,0x71868a,drum,water)
     for(let j=0;j<16;j++){
       const a=j*Math.PI/8
-      b.put(u+3.65*Math.cos(a),.36,v+3.65*Math.sin(a),.09,.15,.09,0x504d43,drum)
+      b.put(u+3.65*Math.cos(a),.406,v+3.65*Math.sin(a),.09,.15,.09,0x504d43,drum)
     }
   }
   b.put(0,.29,0,7.45,.58,7.45,0x74685b,drum)
   b.put(0,.62,0,7.64,.095,7.64,0xc2b5a5,drum)
   b.put(0,.68,0,6.8,.04,6.8,0x625e55,drum)
   b.put(0,.89,0,1.4,.45,1.4,0x464540,drum)
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18
+    b.put(2.94*Math.cos(a),.74,2.94*Math.sin(a),.13,.14,.13,0x967758,drum)
+  }
+  return top+.04+level
 }
 
 export function unionGarden(b:Site,w:World,leaves:T.MeshStandardMaterial){

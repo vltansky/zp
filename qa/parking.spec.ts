@@ -38,3 +38,14 @@ test('a parked classic still has a visible body when the driving model is unavai
   const bounds=new (await import('three')).Box3().setFromObject(group)
   assert.ok(bounds.max.x>2&&bounds.min.x< -2)
 })
+
+test('Ukraina parking leaves the mapped side door and approach clear',()=>{
+  const lot=city.areas.find(a=>a.parking?.id===115537695)!
+  const cars=lot.parking!.cars.filter(([x,z])=>world.near(x,z).parked.some(c=>c.x===x&&c.z===z))
+  assert.ok(cars.length>0)
+  for(const [i,[x,z]] of cars.entries()){
+    assert.ok(cars.slice(i+1).every(([u,v])=>Math.hypot(x-u,z-v)>2.65))
+  }
+  assert.ok(world.wall(1536.44,820.32,.31))
+  for(let d=.6;d<8;d+=.2)assert.ok(!world.wall(1536.44-.775*d,820.32-.631*d,.31))
+})

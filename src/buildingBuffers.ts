@@ -1,3 +1,4 @@
+import {clockHands,type ClockAnchor} from './clockHands.ts'
 import * as T from 'three'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import {buildBuildings} from './buildings.ts'
@@ -20,6 +21,7 @@ type Part={
 }
 type Buildings={
   parts:Part[]
+  clock?:ClockAnchor
   shade?:{data:Uint8Array;width:number;height:number}
   porches:PorchLamp[]
 }
@@ -32,6 +34,10 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
     (x,z,r)=>world.wall(x,z,r))
   group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh))return
+    if(mesh.userData.clock){
+      result.clock=mesh.userData.clock
+      return
+    }
     const g:T.BufferGeometry=mesh.geometry
     const attributes:Part['attributes']=[]
     for(const [key,attr] of Object.entries(g.attributes)){
@@ -55,8 +61,9 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function unpackBuildings({parts,shade}:Buildings){
+export function unpackBuildings({parts,shade,clock}:Buildings){
   const group=new T.Group(),palette=batches()
+  if(clock)clockHands(group,clock)
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
   for(const {material,cast,index,attributes,ranges,bounds,tower} of parts){

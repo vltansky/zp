@@ -214,3 +214,31 @@ test('only open doors at this boarding point draw the waiting crowd, then releas
   for(let i=0;i<45;i++)flow.frame(observer,.04)
   assert.ok(riders.every((w,i)=>Math.abs(w.heading-pose[i])<.03&&w.metres===0))
 })
+
+test('opposing walkers pass on open pavement and return to their route',()=>{
+  for(const dt of [.025,.08]){
+    const flow=new FootTraffic(world)
+    flow.reset(p)
+    const actor=flow.people[0]
+    const edge={...actor.edge,a:[0,0] as [number,number],b:[0,40] as [number,number],len:40,
+      r:{...actor.edge.r,w:2.4},crossing:undefined,access:undefined}
+    const walkers=[1,-1].map(sign=>{
+      const z=20-sign*4
+      return {...actor,edge,sign,at:z,x:0,z,y:0,heading:sign===1?0:Math.PI,seed:sign+2,cruise:1.35,speed:1.35}
+    })
+    // Isolate the encounter from map furniture and road exclusions.
+    const open=Object.create(world)
+    Object.assign(open,{ground:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[]})})
+    const sim=new FootTraffic(open)
+    sim.reset(p)
+    sim.people=walkers
+    const [a,b]=walkers
+    for(let t=0;t<7;t+=dt){
+      sim.frame(p,dt)
+      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=.83)
+      assert.ok(Math.abs(a.x)<.9&&Math.abs(b.x)<.9)
+    }
+    assert.ok(a.z>23&&b.z<17,'walkers reversed instead of passing')
+    assert.ok(Math.abs(a.x)+Math.abs(b.x)<.01)
+  }
+})

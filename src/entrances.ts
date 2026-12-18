@@ -1,3 +1,4 @@
+import {facadeEntry} from './stairBays.ts'
 import {alefFront} from './alefFront.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
 import type {Building, Elevation} from './types.ts'
@@ -8,9 +9,13 @@ export const walkEnd=(id:number)=>id===163557381?24.5:22.6
 export const studentHalls=new Map([[163557381,22],[163557382,19]])
 // Keep all eight shafts on the landing and reserve the central bay as a passage.
 export const maharColumns=(w:number)=>Array.from({length:8},(_,i)=>(i-3.5)*(w-2.28)/7)
+export const znuPosts=[-7.2,-6.25,-.48,.48,6.25,7.2]
+export const znuPostDepth=1.48
 // Width and tread counts fit the local terrain at each entrance. Both
 // collision and the visible stairs use the original map edge orientation.
 export const campusStairs=new Map<number,Staircase>([
+  // Footway 354521241 meets the final edge at this fraction measured from vertex zero.
+  [60905887,{edge:19,center:.61633442,width:16.4,landing:2.52,count:8,rise:.22}],
   [242350182,{edge:37,center:.5,width:25,landing:2,count:13,rise:0}],
   [60905957,{edge:3,center:.5,width:10,landing:1.6,count:4,rise:0}],
   [60905894,{edge:2,center:.5,width:8,landing:1.6,count:4,rise:.82}],
@@ -19,6 +24,12 @@ export const campusStairs=new Map<number,Staircase>([
 ])
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
+  // The uphill chord is 90 cm above mean grade before the four treads.
+  [768655275,{edge:12,center:.5,width:6.7,landing:1.32,count:4,rise:1.5}],
+  // Door sills use the mean building grade. The pavement falls away
+  // by 73 and 46 cm respectively at the foot of these two approaches.
+  [3999289,{edge:4,center:.5,width:5.8,landing:1.28,count:5,rise:0}],
+  [163552853,{edge:5,center:.5,width:13.6,landing:1.44,count:3,rise:0}],
   // The archive shows one deep entrance. Its exact bay is inferred
   // from the street-facing recess of each of the two identical plans.
   [163557381,{edge:10,center:.48,width:5.8,landing:2.15,count:7,rise:1.2}],
@@ -36,10 +47,21 @@ export const stairs=new Map<number,Staircase>([
 // and visible posts share the same offsets from the centre of the door.
 export const instituteRail={start:-28.55,end:-10.54,depth:1.45}
 export const tread=.34,riser=.15
+export const krutLanding=.661,krutCheek=.792,krutStairs=4
+export const krutDepth=krutLanding+tread*(krutStairs-1)
 // The barber occupies the first of ten bays. Keep the threshold attached
 // to this sloping frontage even if the footprint is adjusted.
 export function barberLanding(length:number):Staircase{
   return {edge:0,center:(.73+(length-1.46)/20)/length,width:2.54,landing:1.01,count:1,rise:.31}
+}
+// At the western portal the path surface is the third step down. A flat
+// fourth slab would cut through the sloping path at its downhill edge.
+export const lyceumLastTread=(s:Staircase)=>s.center<.5?s.count-1:s.count
+// Use the outer rail and masonry cheek dimensions for both collisions and rendering.
+// The downhill cheek runs to the last tread, beyond the short landing.
+export function lyceumSides(s:Staircase){
+  return s.center<.5?{offset:1.76,width:.187,depth:s.landing}
+    :{offset:s.width/2+.257,width:.514,depth:s.landing+s.count*tread}
 }
 // Both porches occupy the closing edge. The terrain drops nearly two metres
 // along this wall, so geometry and collision must share distinct landing heights.
@@ -81,6 +103,14 @@ class Approach {
       add(0,.09,s.width,.18)
       for(const dir of [-1,1])add(dir*hallRails.offset,hallRails.depth,hallRails.length,.064)
     }
+    if(b.id===60905887&&s){
+      for(const x of znuPosts)add(x,znuPostDepth,.46,.46)
+      for(const k of [-1,1])add(k*(s.width/2-.14),s.landing+s.count*tread/2,.08,s.count*tread)
+    }
+    if(b.id===118587614&&door){
+      this.floor=height(this.x,this.z)+door.rise
+      for(const side of [-1,1])add(side*krutCheek,krutDepth/2,.16,krutDepth)
+    }
     if(b.id===164372316)add(0,.133,2.3,.266)
     if(b.id===138150860&&door){
       this.floor=height(this.x,this.z)+door.rise
@@ -89,8 +119,9 @@ class Approach {
       add(0,.056,1.46,.112)
       for(const k of [-1,1])add(1.088*k,.084,.733,.168)
     }
-    if(b.id===118587605&&door&&door.center<.5){
-      for(const k of [-1,1])add(k*1.76,1.19,.085,2.38)
+    if(b.id===118587605&&door){
+      const {offset,width,depth}=lyceumSides(door)
+      for(const k of [-1,1])add(k*offset,depth/2,width,depth)
     }
     if(b.id===alefFront.id)add(0,alefFront.depth,w+.106,.106)
     if(b.id===475839945){
@@ -132,7 +163,8 @@ class Approach {
     if(!s||Math.abs(x-this.x)>22||Math.abs(z-this.z)>22)return y
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const d=(z-this.z)*this.u-(x-this.x)*this.v
-    if(d<0||d>s.landing+tread*s.count)return y
+    const last=this.buildingId===118587605?lyceumLastTread(s):s.count
+    if(d<0||d>s.landing+tread*last)return y
     const step=Math.max(0,Math.ceil((d-s.landing)/tread))
     if(Math.abs(a)>(s.width+.14*step)*.5)return y
     return Math.max(y,this.floor-step*riser)
@@ -158,6 +190,19 @@ export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
     const s=stairs.get(b.id)
+    // No surveyed entrance coordinates for No 3. Its two long walls use
+    // the same fallback bays as the renderer and the paved approaches.
+    if(b.id===118587614&&b.p.length===8&&!b.entrances?.length&&!b.material){
+      for(const edge of [6,2]){
+        const [x,z]=b.p[edge],a=b.p[edge+1]
+        const n=Math.floor(Math.hypot(x-a[0],z-a[1])/3.44)
+        for(let i=0;i<n;i++)if(facadeEntry(n,i,b.p.length-edge-2)){
+          list.push(new Approach(b,edge,height,{edge,center:(i+.5)/n,width:1.44,
+            landing:krutLanding,count:krutStairs,rise:riser*krutStairs}))
+        }
+      }
+      continue
+    }
     if(b.id===164372316){
       const [[x,z],[a,c]]=b.p
       list.push(new Approach(b,0,height,barberLanding(Math.hypot(x-a,z-c))))

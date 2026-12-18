@@ -1,21 +1,43 @@
-# Площади, аллеи, скверы и бульвары
+# Площади, парки, сады, аллеи, скверы и бульвары
 
-© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Срез игры, осмотр 17.12.2026. Узел или начало линии для поиска, без остановок и без гарантии полноты. Это список для проверки, а не отчёт о готовности.
+© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Срез игры, осмотр 18.12.2026. Для поиска взят узел или первая точка линии либо внешнего кольца внутри карты, без остановок и без гарантии полноты. Это список для проверки, а не отчёт о готовности.
 
 - [Алея пам'яті полеглим в російсько-українській війні](https://www.openstreetmap.org/way/1531883634) · 544, -132
 - [Алея пам’яті полеглим у російсько-українській війні](https://www.openstreetmap.org/way/1531883635) · 515, -94
 - [Алея іменних дерев полеглим у російсько-українській війні](https://www.openstreetmap.org/way/1531883636) · 1648, 714
 - [Бельфорський бульвар](https://www.openstreetmap.org/way/117330214) · -4105, -2696
+- [Вознесенівський парк](https://www.openstreetmap.org/relation/8332464) · 276, 1817
+- [Дендропарк](https://www.openstreetmap.org/way/723882660) · -2222, 2287
+- [Дубовий гай](https://www.openstreetmap.org/way/248037388) · 4673, 4137
 - [Запорізька площа](https://www.openstreetmap.org/way/29497274) · -1404, -1309
+- [Запорізький міський дитячий ботанічний сад](https://www.openstreetmap.org/way/461296796) · 6126, 1347
+- [Зелений парк](https://www.openstreetmap.org/way/1157031788) · 6490, 596
+- [Зимовий сад](https://www.openstreetmap.org/way/1576983055) · 2609, 2130
 - [Кам'яне коло](https://www.openstreetmap.org/way/1351248471) · -1298, -1256
 - [Майдан Вернадського](https://www.openstreetmap.org/way/162943131) · 3751, 2169
 - [Майдан Волі](https://www.openstreetmap.org/node/7446356329) · 5039, 3830
+- [Майдан Героїв](https://www.openstreetmap.org/relation/2856369) · 2161, 1173
 - [Майдан Університетський](https://www.openstreetmap.org/node/7446356330) · 4921, 3605
 - [Металістів площа](https://www.openstreetmap.org/node/7446356328) · 5537, 5236
+- [Парк Авіаторів](https://www.openstreetmap.org/way/162977720) · 6131, 3483
 - [Парк Алея слави](https://www.openstreetmap.org/way/1254656432) · 718, -279
+- [Парк Енергетиків](https://www.openstreetmap.org/way/163612933) · -2393, -3079
+- [Парк Металургів імені В.А. Сацького](https://www.openstreetmap.org/way/56251428) · -1471, -1282
+- [Парк Олександрівський](https://www.openstreetmap.org/way/117530598) · 4928, 3376
+- [Парк Перемоги](https://www.openstreetmap.org/way/154243282) · 2405, 2684
+- [Парк Сагайдачного](https://www.openstreetmap.org/way/228055326) · -34, -1352
+- [Парк Студентський](https://www.openstreetmap.org/way/162944484) · 4790, 2473
+- [Парк Театральний](https://www.openstreetmap.org/way/167052339) · 5314, 4074
+- [Парк Трудової слави](https://www.openstreetmap.org/way/36928210) · 340, 751
+- [Парк ім. Тараса Шевченка](https://www.openstreetmap.org/way/162977721) · 6836, 2648
+- [Парк ім. Франко](https://www.openstreetmap.org/way/117530593) · 5568, 3719
 - [Площа Енергетиків](https://www.openstreetmap.org/node/11766404594) · -2322, -2668
 - [Площа Фестивальна](https://www.openstreetmap.org/way/162940197) · 2056, 1306
+- [Поле Бабурка](https://www.openstreetmap.org/way/434876762) · -4080, 4059
 - [Привокзальна площа](https://www.openstreetmap.org/way/127578955) · 5692, 6185
+- [Пушка](https://www.openstreetmap.org/way/154788399) · -2402, -2734
+- [Піонерський парк](https://www.openstreetmap.org/way/172655985) · -3744, -2217
+- [Сад "Черешня"](https://www.openstreetmap.org/way/109152504) · -923, 3879
 - [Сквер "Локомотив"](https://www.openstreetmap.org/way/796252288) · 5184, 2881
 - [Сквер Героїв Чорнобиля](https://www.openstreetmap.org/way/1499702474) · 3307, 2095
 - [Сквер Запорізьких стрільців](https://www.openstreetmap.org/way/796252280) · 4314, 2895
@@ -26,6 +48,7 @@
 - [Скіфський стан](https://www.openstreetmap.org/way/109128704) · 184, 4274
 - [Транспорта площа](https://www.openstreetmap.org/node/7445155378) · 5656, 4674
 - [Університетська площа](https://www.openstreetmap.org/way/806956497) · 5031, 3511
+- [Хортицький Лабіринт](https://www.openstreetmap.org/node/8711973116) · -3549, -547
 - [Ярмаркова площа](https://www.openstreetmap.org/way/803669918) · 1846, 460
 - [бульвар Вінтера](https://www.openstreetmap.org/way/56227131) · -2172, -2938
 - [бульвар Марії Примаченко](https://www.openstreetmap.org/way/36537354) · 612, 1516
@@ -34,6 +57,7 @@
 - [бульвар Шевченка](https://www.openstreetmap.org/way/36771912) · -602, 1213
 - [майдан Митців](https://www.openstreetmap.org/way/1490944956) · 1336, 514
 - [майдан Профспілок](https://www.openstreetmap.org/way/1594459090) · 2400, 1074
+- [пирс](https://www.openstreetmap.org/way/1434634373) · -777, 1420
 - [площа Металістів](https://www.openstreetmap.org/way/23566461) · 5511, 5211
 - [площа ім. Поляка](https://www.openstreetmap.org/node/9379008896) · 107, -453
 

@@ -63,3 +63,15 @@ test('A high garden sample can use a pruned avenue trunk without planting a new 
   assert.equal(branchSite(-4018,-2634,12,[],[[-4020,-2634,6,8]]),null)
   assert.deepEqual(branchSite(3,0,9,[[1,0,11,8]],[[5,0,11,8]]),branchSite(3,0,9,[[1,0,11,8]]))
 })
+
+test('tall courtyard foliage needs a live stem and a clear attachment on both sides of a paving edge',async()=>{
+  const {yardBranch}=await import('../src/gardenPeaks.ts')
+  const stem:[number,number,number,number]=[1202.25,1028.75,12,8]
+  const plaza={type:'square',p:[[1202,1027],[1205,1027],[1205,1031],[1202,1031]]} as import('../src/types.ts').Area
+  assert.ok(yardBranch(1210,1030,11,[],[stem],[]))
+  assert.ok(yardBranch(1210,1030,11,[],[],[stem]))
+  assert.equal(yardBranch(1210,1030,11,[],[],[]),null)
+  assert.equal(yardBranch(1210,1030,5,[],[stem],[]),null)
+  assert.equal(yardBranch(1210,1030,11,[plaza],[stem],[]),null)
+  assert.equal(yardBranch(1204,1030,11,[plaza],[[1211,1030,12,8]],[]),null)
+})

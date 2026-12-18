@@ -1,9 +1,10 @@
+import {drumBase,lanternHeight,storeyHeight} from './towerProfile.ts'
 import * as T from 'three'
 import type {Tower} from './aprilPlan.ts'
 import {nightPower} from './lampGlow.ts'
 import {batches,type Batches} from './masonry.ts'
 
-// Only the two landmark towers gets a wash. Reuse both material variants across
+// Only the two landmark towers get a wash. Reuse both material variants across
 // reloads and LOD swaps, leaving glass on its independent occupancy schedule.
 const variants=new WeakMap<T.MeshStandardMaterial,Map<Tower['number'],T.MeshStandardMaterial>>()
 
@@ -13,7 +14,12 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
   const material=source.clone()
   const [x,z]=t.center
   const corners=t.foot.map(([u,v])=>new T.Vector2(u-x,v-z))
+  // The two new lanterns differ in height. Place the blue strip on the
+  // projecting roof edge, keeping the illuminated shafts and spires warm.
+  const lanternRim=drumBase+lanternHeight(t.number==='214')
   material.onBeforeCompile=shader=>{
+    shader.uniforms.lanternRim={value:lanternRim}
+    shader.uniforms.storey={value:storeyHeight(t)}
     shader.uniforms.cornerOffsets={value:corners}
     shader.uniforms.towerBase={value:new T.Vector3(x,y,z)}
     shader.uniforms.nightPower=nightPower
@@ -24,6 +30,8 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
     shader.fragmentShader=`
       uniform vec2 cornerOffsets[4];
       uniform float nightPower;
+      uniform float lanternRim;
+      uniform float storey;
       varying vec3 towerPoint;
     `+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
@@ -35,17 +43,20 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
           vec2 middle=.5*(cornerOffsets[i]+cornerOffsets[(i+1)%4]);
           center=min(center,length(towerPoint.xz-middle));
         }
-        float start=h<21.3?14.2:21.3;
+        float top=storey*8.;
+        float start=h<storey*6.?storey*4.:storey*6.;
         float rise=clamp(h-start,0.,7.2);
-        float width=1.+rise*.24;
-        float beam=exp(-d*d/(width*width))*9./(1.+rise*1.06);
-        float fascia=smoothstep(13.8,14.4,h)*(1.-smoothstep(28.5,29.3,h));
-        float crown=exp(-pow(abs(h-29.36)*.93,2.)-.48*center*center);
-        float rim=smoothstep(37.6,38.2,h)*(1.-smoothstep(38.9,39.7,h));
-        float spire=smoothstep(38.2,39.6,h)*(1.-smoothstep(40.,46.,h));
-        float lantern=smoothstep(31.1,31.8,h)*(1.-smoothstep(36.8,38.3,h))*smoothstep(1.8,2.45,length(towerPoint.xz));
-        vec3 gold=vec3(1.,.32,.051)*((.092+beam)*fascia+10.*crown+1.7*spire);
-        totalEmissiveRadiance+=nightPower*diffuseColor.rgb*(gold+vec3(4.3,3.1,1.63)*lantern+vec3(.18,.38,1.68)*rim);
+        float width=.81+rise*.217;
+        float beam=exp(-d*d/(width*width))*4.1/(1.+rise*1.36);
+        float fascia=smoothstep(-.42,.13,h-storey*4.)*(1.-smoothstep(.02,.82,h-top));
+        float edge=exp(-pow(abs(h-top-.35)*1.67,2.));
+        float crest=exp(-pow(abs(h-top-1.11)*.91,2.)-.39*center*center);
+        float rim=smoothstep(lanternRim-.61,lanternRim-.12,h)*(1.-smoothstep(lanternRim+.87,lanternRim+1.16,h));
+        float spire=smoothstep(lanternRim+.86,40.16,h)*(1.-smoothstep(40.5,45.8,h));
+        float lantern=smoothstep(31.29,32.,h)*(1.-smoothstep(37.61,lanternRim,h))*smoothstep(1.8,2.45,length(towerPoint.xz));
+        vec3 walls=vec3(1.,.41,.077)*(.014+(.055+beam)*fascia+1.3*spire);
+        vec3 crown=vec3(1.,.63,.081)*(1.4*edge+14.*crest)+vec3(2.34,1.38,.51)*lantern;
+        totalEmissiveRadiance+=nightPower*diffuseColor.rgb*(walls+crown+vec3(.063,.274,3.27)*rim);
       }
     `)
   }

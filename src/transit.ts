@@ -8,7 +8,8 @@ import {platform,latticeStop} from './platforms.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
-import {stopFixtures} from './stopFixtures.ts'
+import {marker} from './poliakMarker.ts'
+import {poliakMarker,stopFixtures} from './stopFixtures.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
@@ -109,6 +110,10 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
       shadow(u,v,.9)
     }
     if(kind!=='sign')continue
+    if(poliakMarker(r)){
+      marker(batch,r,height,lod,u,v)
+      continue
+    }
     block([u,dy+1.68,v],.072,3.46,.072,0x767b77,0,round)
     block([u,dy+.22,v],.135,.48,.135,0x434b4c,0,round)
     for(const offset of [2.81,3.35])block([u+.03,dy+offset,v+.023],.091,.059,.112,0x595d5e,.77)

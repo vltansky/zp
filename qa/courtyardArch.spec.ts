@@ -100,7 +100,9 @@ test('Chabanenka ironwork blocks the university passage',()=>{
 
 test('gallery piers and cafe steps keep their approaches clear',()=>{
   assert.ok(player.free(188.6,-423.5,false))
-  for(const z of [-428.85,-418.25])assert.ok(!player.free(188.6,z,false))
+  // The measured portal turns northeast from the square. The former
+  // south pier sat on the tower corner, well outside the passage.
+  for(const [x,z] of [[188.28,-430.2],[191.9,-425.62]])assert.ok(!player.free(x,z,false))
   const a=courtArches.get(city.buildings.find(b=>b.id===164367174)!)!
   const x=a.x-a.u*(a.half+1.24)-a.v,z=a.z-a.v*(a.half+1.24)+a.u
   assert.ok(!player.free(x,z,false))

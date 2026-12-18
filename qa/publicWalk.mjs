@@ -1,7 +1,13 @@
+import narrow from './narrowViews.json' with {type:'json'}
+import frontages from './frontageSurveyViews.json' with {type:'json'}
+import parkPlay from './parkPlayViews.json' with {type:'json'}
+import yards from './yardViews.json' with {type:'json'}
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import college from './collegeViews.json' with {type:'json'}
+import verges from './vergeViews.json' with {type:'json'}
 import views from './prospectViews.json' with {type:'json'}
 
 const [folder,file='dist/Zaporizhzhia.html']=process.argv.slice(2)
@@ -15,6 +21,13 @@ try{
   await page.goto(pathToFileURL(file).href+'?qa&reference')
   await page.waitForFunction(()=>window.sim?.stats.frames>4)
   const routes=['vernLane','bel','belLane','voliWalk','glorySouth','polyWalk'].map(id=>views.find(v=>v.id===id))
+  // Follow the surveyed path under each new canopy. Static walks isolate
+  // permanent obstructions from the moving pedestrians in the drive survey.
+  for(const id of ['v1p797316762','v2p797316762','v1p1436222592','v1p162941904','v2p162941904','v1p162946561']){
+    const view=views.find(v=>v.id===id)
+    assert.ok(view,id)
+    routes.push({...view,staticOnly:true})
+  }
   // The view toward the towers crosses a concrete bollard. Walk the
   // parallel line on the fountain side as a separate clearance check.
   routes.push({...routes.find(v=>v.id==='polyWalk'),id:'polyClear',z:-437})
@@ -22,6 +35,8 @@ try{
   // Walk along the rim, the diagonal through Pioneers and the outer
   // path at the trade union square after nearby blockers have loaded.
   for(const [id,x,z,yaw] of [
+    ['platformClear',5659,5069,-1.32],
+    ['terminalClear',5590,5052,1.83],
     ['memoryNorthClear',558,-115,2.256],
     ['memorySouthClear',523.15,-85,2.224],
     ['festClear',2131.73,1324.26,2.251],
@@ -54,6 +69,35 @@ try{
     routes.push({id:offset?'kombatPath':'kombatBase',yaw,pitch:0,fov:60,hour:14,staticOnly:true,
       x:704.73-12*dx+offset*dz,z:-209.84+12*dz+offset*dx})
   }
+  // Use both banks of the widened approach so a trunk cannot close a side lane.
+  for(const side of [-1,1])routes.push({id:side<0?'tbiliskaNorth':'tbiliskaSouth',
+    x:-693.32,z:1186.34+side*2.2,yaw:Math.atan2(25.21,3.2),pitch:0,fov:68,hour:14,staticOnly:true})
+  // Cross the displaced canopy peaks in both directions with fixed blockers.
+  for(const view of frontages)if(!view.id.endsWith('Side'))routes.push({...view,staticOnly:true})
+  for(const view of parkPlay)if(view.id!=='parkPlaySwing')routes.push({...view,staticOnly:true})
+  for(const view of yards)if(!view.id.endsWith('Side'))routes.push({...view,staticOnly:true})
+  for(const view of verges)routes.push({...view,staticOnly:true})
+  // Follow the sidewalk axes on both banks of Peremohy and across
+  // the frontage. Side views in the photo set point into the road.
+  for(const v of college)if(v.id.startsWith('road-')&&!v.id.endsWith('-side'))routes.push({...v,staticOnly:true})
+  // Check both sides of the wide garden approach and the radial
+  // paths directly after streaming in the additional canopy.
+  for(const [id,x,z,dx,dz] of [
+    ['unionRight',2447.22,956.82,-24.16,29.62],
+    ['unionNorth',2461.82,926.46,19.83,-26.25],
+    ['unionWest',2432.29,940.98,-44.49,-.61],
+    ['unionEast',2468.03,936.30,48.71,-6.18],
+    ['unionVerge',2339.72,999.33,72.77,57.85]
+  ])routes.push({id,x,z,yaw:Math.atan2(dx,-dz),pitch:0,fov:68,hour:14,staticOnly:true})
+  // End against the wall between paired columns, not against the rail or the first tread.
+  for(const offset of [-3.12,3.12]){
+    const u=.63247743,v=.77457879
+    routes.push({id:'znuDoor'+(offset<0?'Left':'Right'),x:5365.92+u*offset-v*12,z:3351.03+v*offset+u*12,
+      yaw:Math.atan2(v,u),pitch:0,fov:68,hour:14,staticOnly:true})
+  }
+  // Use the same sidewalk axis in both directions to catch a trunk
+  // intruding into the walk on either side of the photographed verge.
+  for(const view of narrow)routes.push({...view,staticOnly:true})
   for(const v of routes){
     const start=await page.evaluate(v=>{
       const {jump,city,stats}=sim
@@ -80,7 +124,9 @@ try{
     await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,result.frame)
     await page.screenshot({path:folder+'/'+v.id+'.png'})
     console.log(v.id,result.metres,result.free)
-    const expected=v.id==='kombatBase'
+    const expected=v.id.startsWith('znuDoor')
+      ? result.metres>11&&result.metres<12.1&&result.gain>.65
+      : v.id==='kombatBase'
       ? Math.abs(result.metres-10.4)<.15
       : v.id==='polyWalk'
       ? Math.hypot(result.to[0]-107.06,result.to[1]+434.94)<.35

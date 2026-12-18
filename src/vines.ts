@@ -1,3 +1,4 @@
+import {roundSection} from './roundSection.ts'
 import {leaf} from './climbers.ts'
 import {Face,hash,type Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
@@ -17,42 +18,80 @@ function arbor(f:Face,base:number,ground:(u:number,d:number)=>number){
   }
   for(let j=0;j<8;j++)f.box(3.79,top+.034,5.679,j===7?.052:.016,.34+j*.568,j===7?.054:.017,steel,true)
   for(let j=0;j<10;j++)f.box(1+j*.611,top+.061,.018,.017,depth,depth,0x45392f,true)
-  for(const [u,sign] of [[1.18,1],[6.364,-1]]){
-    const y=ground(u,depth)
-    const branch=(i:number,t:number)=>u+Math.sin(t*9+i*.77)*.071+sign*(t*.22+.065*Math.cos(t*13))
-    for(let j=0;j<25;j++){
-      const a=j/25,b=(j+1)/25
-      for(let k=0;k<3;k++)strip(f,branch(k,a),y+a*(top-y),branch(k,b),y+b*(top-y),depth+.015*k,.044-k*.007,[0x3d3124,0x5a402e,0x725238][k])
-      if(j>5)strip(f,branch(0,a),y+a*(top-y),branch(1,b),y+b*(top-y),depth+.03,.009,0x463227)
+  grapevine(f,top,ground)
+}
+
+// Carry each older cane from the soil, round the supporting steel, then over
+// the grid. Its branches must survive an approach from beneath the trellis.
+function grapevine(f:Face,top:number,ground:(u:number,d:number)=>number){
+  const d=arborDepth
+  const greens=[0x63843e,0x83a955,0x587438,0x7b9c42,0x4e7742,0x42733a,0x6b923f,0x557730]
+  for(const [root,side] of [[1.158,1],[6.364,-1]]){
+    const y=ground(root,d)
+    const stalk=(j:number,k:number):Vertex=>{
+      const t=j/30,a=t*11+k*Math.PI
+      return [root+side*(.015-.131*t+.043*Math.cos(a)+.069*Math.sin(t*12)),
+        y-.064+(top-y+.094)*t,d+.056*Math.sin(a)+.04*Math.cos(t*8)]
+    }
+    for(let i=0;i<2;i++){
+      const p=Array.from({length:31},(_,j)=>stalk(j,i))
+      roundSection(f,p,i?.023:.041,i?0x604128:0x483020,6,i?.017:.028)
+      const arm=(t:number):Vertex=>[p[30][0]+side*(.193*Math.sin(t*7)+2.778*t),
+        top+.051+.034*Math.sin(t*22),d-t*3.861+.077*Math.sin(7*t+i)]
+      const train=[p[30],...Array.from({length:21},(_,j)=>arm((j+1)/21))]
+      roundSection(f,train,.031,0x55381e,6,.012)
+      if(i)continue
+      for(let j=1;j<=9;j++){
+        const [x,h,z]=arm(j/10)
+        const span=(j%2?-1:1)*side
+        const reach=(t:number):Vertex=>[x+span*1.362*t,h+.049*Math.sin(7*t),z+.158*Math.sin(t*6+j)]
+        roundSection(f,[[x,h,z],...Array.from({length:8},(_,j)=>reach((j+1)/8))],.017,0x654325,4,.005)
+      }
+      const tie=stalk(22,0)
+      roundSection(f,[tie,[tie[0]+side*.021,tie[1]+.033,d-.073],
+        [tie[0]-.028*side,tie[1]+.056,d+.076],stalk(23,1)],.007,0x886f53,4)
     }
   }
-  const greens=[0x6f963b,0x81b555,0x5b852e,0x839d44,0x588849,0x42733a,0x6b923f,0x557730]
-  for(let i=0;i<43;i++){
-    const x=1.09+hash(771+i)*5.283,z=.41+hash(551+i)*3.76
-    const hang=i%5===0,length=hang?.312+hash(191+i)*.622:.081
-    const stem=(a:number):Vertex=>[x+Math.sin(1.4*i)*a*.61+Math.sin(8*a)*.071,
-      top+.149-length*a*a+.071*Math.sin(6*a+i),z+.22*Math.sin(i+4*a)]
-    for(let j=0;j<18;j++){
-      const [a,h,d]=stem(j/18),[q,t]=stem((j+1)/18)
-      strip(f,a,h,q,t,d,.013,0x68502e)
-      for(let k=0;k<6;k++){
-        const id=i*533+6*j+k,sz=.121+hash(id+722)*.118,r=k===0?0:.293
-        const yy=h+r*(hash(id+673)-.27)
-        leaf(f,[a+(hash(id+725)-.47)*r*2,yy,d+(hash(id+91)-.5)*r*2],
-          sz,sz*.92,hash(id+442)*3-1.5,hash(id+521)*6.27,greens[id%8],hash(id+131)*1.77-.92)
+  // Every shoot starts at a cross-wire. Alternate leaves on short petioles so
+  // the underside reads as vines, with gaps between the hanging shoots.
+  for(let i=0;i<47;i++){
+    const x=1.056+(i%9)*.611,z=.646+hash(551+i)*3.355
+    const hang=i%5===0,drop=hang?.312+hash(191+i)*.622:.081
+    const point=(t:number):Vertex=>[x+Math.sin(1.4*i)*t*.61+Math.sin(8*t)*.071,
+      top+.073+.118*Math.sin(Math.PI*t)-drop*t*t+.062*Math.sin(7*t),z+.22*Math.sin(i+4*t)]
+    const shoot=Array.from({length:16},(_,j)=>point(j/15))
+    roundSection(f,shoot,.009,0x68502e,4,.003)
+    for(let j=1;j<16;j++){
+      const [u,h,q]=shoot[j]
+      for(const side of [-1,1]){
+        const id=i*533+6*j+side,sz=.137+hash(id+722)*.114
+        const a=hash(id+521)*6.27
+        const foot:Vertex=[u+side*.127*Math.cos(a),h+.093*(hash(id+34)-.45),q+side*.133*Math.sin(a)]
+        roundSection(f,[shoot[j],foot],.004,0x66793d,3,.002)
+        for(let k=0;k<2;k++){
+          const [x,y,z]=foot,tilt=side*(.397+hash(id+k+44)*1.22),size=k?sz*.76:sz
+          leaf(f,[x+Math.sin(tilt)*Math.cos(a)*size*.28,y-.024*k,z+Math.sin(tilt)*Math.sin(a)*size*.28],
+            size,size*.94,tilt,a+k*.87,greens[(id+k)%8],hash(id+k+131)*1.47-.73)
+        }
       }
     }
   }
-  // Cable and runners continue across the first two white frames on the right.
+  // TV5 shows a runner above the short-wing grille. Its precise summer
+  // extension and leafing are estimates. Keep it embedded in the support.
+  const point=(k:number):Vertex=>[4.61+k*.145,top+.49+Math.sin(k*.18)*.057+.37*k/77,.312+.024*Math.sin(k*.37)]
+  const runner=Array.from({length:78},(_,i)=>point(i))
+  roundSection(f,[[3.756,top+.053,.464],[4.37,top+.159,.288],...runner],.027,0x604027,6,.009)
   for(let j=0;j<77;j++){
-    const pos=(k:number)=>top+.49+Math.sin(k*.18)*.057+.37*k/77
-    const x=4.61+j*.145
-    strip(f,x,pos(j),x+.145,pos(j+1),.244,.029,0x604027)
-    if(j%4===0)strip(f,x,pos(j),x+.231,pos(j)+.237,.246,.013,0x5f462b)
-    for(let k=0;k<4;k++)leaf(f,[x+hash(j*19+k)*.19,pos(j)+.232*hash(j+99*k),.26+hash(j+34)*.2],
-      .12,.134,k-1.72,hash(j+k)-.58,greens[(j+k)%8],.43)
+    const [x,h,z]=runner[j]
+    const sign=j%3?1:-1,len=sign*(.061+hash(j+76)*.168)
+    if(j%2===0)roundSection(f,[runner[j],[x+.121,h+len*.66,z+.045],[x+.229,h+len,z+.106]],.008,0x5f462b,4,.003)
+    for(let k=0;k<4;k++){
+      leaf(f,[x+hash(j*19+k)*.19,h+len*hash(j+99*k),z+.084*hash(j+34)],
+        .113,.14,k-1.72,hash(j+k)-.58,greens[(j+k)%8],.43)
+    }
   }
 }
+
 
 // The red loops at 04:01 are viewed from inside the path. A flat strip
 // facing the plants disappears at that angle, so give each line a cross section.

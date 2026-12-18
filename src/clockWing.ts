@@ -1,3 +1,4 @@
+import {wingRoof} from './sobornyiRoof.ts'
 import {type ClockBank,balconyState} from './clockPlan.ts'
 import type {Elevation} from './types.ts'
 import type {Face} from './masonry.ts'
@@ -161,6 +162,7 @@ export function clockWing(f:Face,plan:ClockBank,top:number,grade:Elevation,shops
   const street=(x:number)=>grade(f.x+x*f.u,f.z+x*f.v)
   const low=Math.min(street(0),street(f.length))-1.6
   masonry(f,f.length/2,low,f.length,top-low,.029,plaster)
+  if(!turn&&f.length>36)wingRoof(f,top,lod,'clock')
   for(const [y,d] of [[top-.22,.335],[top-7.38,.362]])ledge(f,f.length/2,y,f.length,d,lod)
   for(let i=0;i<count;i++){
     const x=(i+.5)*span,y=street(x),idx=314+i*43

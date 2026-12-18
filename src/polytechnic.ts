@@ -1,3 +1,4 @@
+import {znuWall} from './znuWall.ts'
 import type {Face,Vertex} from './masonry.ts'
 import {campusStairs} from './entrances.ts'
 import {steps} from './facades.ts'
@@ -70,6 +71,10 @@ export function campusHall(id:number,edge:number,f:Face,y:number,top:number,rise
   if(!plan)return false
   const front=edge===plan.edge
   if(front)steps(f,id,y,0x88847e)
+  if(id===60905887){
+    znuWall(f,y,rise,front,near,plan)
+    return true
+  }
   if(id===242350182){
     if(front)portico(f,y,top,near)
     return front

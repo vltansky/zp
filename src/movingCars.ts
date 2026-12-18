@@ -10,7 +10,11 @@ import {nightPower} from './lampGlow.ts'
 
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
 const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
-  [2.04,2.04,.62,.59],[2,2.02,.68,.58],[1.96,2,.63,.56],[2.15,2.16,.75,.68]] as const
+  [2.04,2.04,.62,.59],[2,2.02,.68,.58],[1.96,2,.63,.56],[2.15,2.16,.75,.68],[1.865,1.84,.61,.612]] as const
+// Front and rear contacts follow each model's actual hub positions in
+// the garage. The collision envelope stays common to all passenger cars.
+const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.69],[1.25,1.12,.716],
+  [1.409,.999,.70],[1.436,1.037,.66],[1.335,1.155,.72],[1.1625,.9975,.614]] as const
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
@@ -73,18 +77,24 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
         continue
       }
-      stage(shade,transform.makeTranslation(0,.039,0).premultiply(pose),white)
       // Identity follows the seeded car, independent of distance and rank.
       const k=car.shape
-      const model=k<.22?0:k<.47?1:k<.61?2:k<.78?3:k<.87?4:k<.95?5:6
+      const model=k<.22?0:k<.47?1:k<.61?2:k<.78?3:k<.87?4:k<.93?5:k<.975?6:7
       fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres)
       const [nose,tail,y,width]=lampsAt[model]
+      stage(shade,transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).setPosition(0,.039,0).premultiply(pose),white)
+      if(range<55){
+        const [front,rear,half]=tracks[model]
+        for(const side of [-1,1])for(const axle of [front,-rear]){
+          stage(shade,transform.makeScale(.125,1,.148).setPosition(axle,.041,side*half).premultiply(pose),white)
+        }
+      }
       for(const sign of [-1,1]){
         if(night>.03){
-          stage(lamps,transform.makeScale(.065,.125,.337).setPosition(nose,y,width*sign).premultiply(pose),tint.copy(warm).multiplyScalar(5*night))
+          stage(lamps,transform.makeScale(.065,.125,model===7?.155:.337).setPosition(nose,y,width*sign).premultiply(pose),tint.copy(warm).multiplyScalar(5*night))
           stage(beams,transform.makeTranslation(7.49,.058,sign*.768).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
         }
-        if(night>.03||car.braking)stage(lamps,transform.makeScale(.034,.123,.325).setPosition(-tail,y,width*sign).premultiply(pose),tint.copy(red).multiplyScalar(car.braking?3.6:night*.78))
+        if(night>.03||car.braking)stage(lamps,transform.makeScale(.034,.123,.325).setPosition(-tail,model===7?.598:y,(model===7?.489:width)*sign).premultiply(pose),tint.copy(red).multiplyScalar(car.braking?3.6:night*.78))
       }
     }
     for(const m of pools.values()){

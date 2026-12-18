@@ -38,3 +38,10 @@ test('edge paint follows railway platforms and skips tram stops',()=>{
   }
   assert.deepEqual(marked,new Set([36901581,209058785,867503044,890133942,1496581351]))
 })
+
+test('the city-side station apron joins the entrance on both sides of the tile seam and spares the tree bed',async()=>{
+  const {paved}=await import('../src/groundGrid.ts')
+  for(const [x,z] of [[5544,3199.9],[5544,3200.1],[5560,3232],[5565,3244],[5573,3258]])assert.ok(paved(x,z),String(x))
+  assert.ok(!paved(5553.75,3208.75))
+  assert.ok(!paved(5554.33,3245.64))
+})

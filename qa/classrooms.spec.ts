@@ -12,7 +12,7 @@ test('regular classroom bays preserve masonry between windows at three distances
     import {buildBuildings} from './src/buildings.ts'
     export function sample(city){
       const world=new World(city),result=[]
-      for(const id of [47497166,49037742,60905820,475839945]){
+      for(const id of [47497166,49037742,60905820,475839945,353802200,103801283,354789990,475669939]){
         const b=world.city.buildings.find(b=>b.id===id)
         for(const lod of [0,1,2]){
           const widths=[],front=new Map()
@@ -20,7 +20,7 @@ test('regular classroom bays preserve masonry between windows at three distances
           try{
             Face.prototype.pane=function(x,y,w,h,d,i,c){
               if(id===47497166&&this.length>60&&h>1.45&&h<2.1&&w>1.2)front.set(y,(front.get(y)??0)+1)
-              if(h>=1.45&&w>1.2&&this.length>25)widths.push(w/(this.length/Math.floor(this.length/(b.type==='school'?2.7:3.44))))
+              if(h>=1.45&&w>1.2&&this.length>25)widths.push(w/(this.length/Math.floor(this.length/(id===475839945?3.44:2.7))))
               return original.call(this,x,y,w,h,d,i,c)
             }
             const group=buildBuildings([b],world.height,lod,world.doors,[],(x,z,r)=>world.wall(x,z,r))
@@ -40,5 +40,56 @@ test('regular classroom bays preserve masonry between windows at three distances
     if(id===47497166)assert.deepEqual(front,[24,24,24],'unbroken classroom rows at LOD '+lod)
     const expected=id===475839945?.689:.65
     assert.ok(Math.abs(share-expected)<.015,`${id} lod ${lod} width ${share}`)
+  }
+})
+
+test('numbered school signs sit above a rendered door and never repeat on blind walls',async()=>{
+  const source=`
+    import {World} from './src/geography.ts'
+    import {Face} from './src/masonry.ts'
+    import {schools} from './src/schoolSites.ts'
+    import {buildBuildings} from './src/buildings.ts'
+    export function inspect(city){
+      const world=new World(city),rows=[]
+      const box=Face.prototype.box,pane=Face.prototype.pane,text=Face.prototype.text
+      try{
+        for(const b of world.city.buildings){
+          if(!schools.has(b.id)||b.id===164367166)continue
+          for(const lod of [0,1]){
+            const doors=[],signs=[],boards=[],windows=[]
+            Face.prototype.box=function(x,y,w,h,d,depth,color,...args){
+              if(color===0x244838)boards.push([this,x,y,w,h])
+              return box.call(this,x,y,w,h,d,depth,color,...args)
+            }
+            Face.prototype.pane=function(x,y,w,h,...args){
+              if(h===2.23)doors.push([this,x])
+              else if(args[0]===.041)windows.push([this,x,y,w,h])
+              return pane.call(this,x,y,w,h,...args)
+            }
+            Face.prototype.text=function(str,x,...args){
+              if(str.startsWith('ШКОЛА'))signs.push([this,x])
+              return text.call(this,str,x,...args)
+            }
+            const group=buildBuildings([b],world.height,lod,world.doors,[],(x,z,r)=>world.wall(x,z,r))
+            const clear=boards.length===signs.length&&boards.every(([wall,x,y,w,h])=>
+              !windows.some(([f,u,v,a,b])=>wall===f&&Math.abs(x-u)<(w+a)/2+.08&&v<y+h&&v+b>y))
+            rows.push([b.id,lod,signs.length,signs.every(([wall,u])=>doors.some(([f,v])=>f===wall&&u===v)),clear])
+            group.traverse(o=>o.geometry?.dispose())
+          }
+        }
+      }finally{Face.prototype.box=box;Face.prototype.pane=pane;Face.prototype.text=text}
+      return rows
+    }`
+  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
+    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
+  const {inspect}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  const rows=inspect(JSON.parse(readFileSync('data/city.json','utf8')))
+  assert.equal(rows.length,62)
+  // The western clip leaves just three metres of school 49. Its map
+  // label survives but there is no full doorway bay in the playable area.
+  for(const [id,lod,n,aligned,clear] of rows){
+    assert.equal(n,id===98977339?0:1,id+' sign count at '+lod)
+    assert.ok(clear,id+' sign overlaps classroom at '+lod)
+    assert.ok(aligned,id+' sign alignment at '+lod)
   }
 })

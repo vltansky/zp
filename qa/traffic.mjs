@@ -42,6 +42,70 @@ try{
   await p.goto(url+'?qa&reference')
   await wait()
   const out=[]
+  // Hold each chassis still while varying distance travelled. A wrong pivot
+  // sends the wheel centre around the car instead of spinning it in place.
+  const checked=await p.evaluate(()=>{
+    const {traffic,fleet,cam}=sim
+    const saved=traffic.cars,models=new Set()
+    try{
+      for(const shape of [.1,.3,.5,.7,.8,.9,.96,.99]){
+        const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
+        traffic.cars=[car]
+        fleet.update(cam)
+        const parts=fleet.group.children.filter(m=>m.count&&m.name)
+        // The 2107 shares vertex buffers across parts. Only indexed
+        // vertices belong to this wheel, so full buffer bounds are misleading.
+        const centers=parts.map(({geometry:g})=>{
+          const vertices=g.index?g.toNonIndexed():g
+          vertices.computeBoundingBox()
+          return vertices.boundingBox.getCenter(cam.position.clone())
+        })
+        const center=(m,i)=>{
+          const matrix=m.matrix.clone()
+          m.getMatrixAt(0,matrix)
+          return centers[i].clone().applyMatrix4(matrix)
+        }
+        // Side view, Warsaw 10 May 2014. Scale the two openings by the
+        // 2.16 m wheelbase. The rear wing covers the top of the tyre.
+        const shell=parts.find(m=>m.material.name==='ZAZ enamel')
+        if(parts[0].name==='ЗАЗ-968М Запорожець'){
+          const pos=shell.geometry.attributes.position
+          for(const side of [-1,1])for(const [z,height] of [[-1.1625,.611],[.9975,.448]]){
+            let lip=Infinity
+            for(let i=0;i<pos.count;i++){
+              if(pos.getX(i)*side>.685&&Math.abs(pos.getZ(i)-z)<.025)lip=Math.min(lip,pos.getY(i))
+            }
+            if(Math.abs(lip-height)>.033)throw new Error('968M arch at '+z+' measured '+lip)
+          }
+        }
+        const rest=parts.map(center)
+        const stationary=parts.map(m=>{
+          const matrix=m.matrix.clone()
+          m.getMatrixAt(0,matrix)
+          return matrix
+        })
+        for(const distance of [.36,.72,4.1]){
+          car.metres=distance
+          fleet.update(cam)
+          let spinning=0
+          parts.forEach((part,i)=>{
+            const matrix=part.matrix.clone()
+            part.getMatrixAt(0,matrix)
+            if(!matrix.equals(stationary[i]))spinning+=part.count
+            models.add(part.name)
+            const drift=rest[i].distanceTo(center(part,i))
+            if(drift>.025)throw new Error(part.name+' part moved '+drift+' m')
+          })
+          if(spinning<4)throw new Error(parts[0].name+' has fewer than four turning wheels')
+        }
+      }
+      return [...models]
+    }finally{
+      traffic.cars=saved
+      fleet.update(cam)
+    }
+  })
+  assert.deepEqual(checked,['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець'])
   for(const id of ['pravda','sobornyi','hall-106','damba','station','night-hall-106','pair']){
     const v=q.find(o=>o.id===id)
     const f=await p.evaluate(c=>{

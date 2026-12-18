@@ -1,7 +1,9 @@
+import {commercialWall} from './centrePlan.ts'
 import type {Face} from './masonry.ts'
 import type {Building,Elevation} from './types.ts'
 import {shopDoor,type Frontage} from './storefronts.ts'
-import {storefront} from './facades.ts'
+import {stairs} from './entrances.ts'
+import {steps,storefront} from './facades.ts'
 import {displayGlass} from './shopGlass.ts'
 import {retailStyle} from './retail.ts'
 
@@ -166,17 +168,68 @@ function varus(f:Face,x:number,y:number,top:number,lod:number){
   letters(f,'VARUS',x,y+2.86,4,.56,.56,white)
 }
 
-export function shoppingCentre(f:Face,b:Building,top:number,bottom:number,lod:number,elevation:Elevation,shops:Frontage[],edge:number){
+// The ring runs from edge 17 towards 12. Keep the glass courses level
+// across all six chords even where the ground slopes towards the west.
+function panorama(f:Face,edge:number,y:number,level:number,top:number,lod:number){
+  const w=f.length,m=w/2
+  if(edge>=12&&edge<=17){
+    const sill=level+4.12
+    curtain(f,m,y-.14,w,sill-y-.72,.1,Math.ceil(w/1.5),lod,0x314452)
+    curtain(f,m,sill,w,top-sill-.09,.14,Math.ceil(w/2.1),lod,0x64889c)
+    f.box(m,sill-1,w+.21,1,.48,.49,0x575862)
+    f.box(m,sill-.08,w+.3,.1,.61,.66,steel)
+    f.box(m,top-.1,w+.08,.1,.21,.25,steel)
+    const word=edge===14?'PA':edge===13?'NORA':edge===12?'MA':''
+    if(word){
+      const x=edge===14?w-.59:edge===12?.59:m
+      letters(f,word,x,sill-1.02,w,1.04,.5,0x4cdfff)
+    }
+  }else if(w>3){
+    f.box(m,level+2.94,w,.36,.39,.42,steel)
+    curtain(f,m,y+.08,w,level-y+2.81,.12,Math.ceil(w/1.56),lod,0x324251)
+    for(const x of [.34,w-.34])f.panel(x,level+3.29,.31,top-level-3.3,.06,0xb0abb1)
+  }
+}
+
+function exhibition(f:Face,y:number,top:number,lod:number){
+  const w=f.length,m=w/2,h=top-y-2.73
+  curtain(f,m,y+.09,w*.6,h,.13,Math.ceil(w*.6/1.6),lod,0x353a40)
+  for(const x of [w*.1,w*.9]){
+    curtain(f,x,y+.15,w*.154,2.84,.13,7,lod,0x363733)
+    curtain(f,x,y+4.48,w*.145,.92,.13,6,lod,0x272b30)
+  }
+  f.box(m,top-.28,w,.21,.92,1,white)
+  f.box(m,y+3.24,13.5,.21,2.14,2.2,steel)
+  letters(f,'КОЗАК-ПАЛАЦ',m,y+3.56,12,1.28,.23,white)
+}
+
+export function shoppingCentre(f:Face,b:Building,mean:number,top:number,bottom:number,lod:number,elevation:Elevation,shops:Frontage[],edge:number){
   const w=f.length,m=w/2,main=shops.find(s=>s.source===b)
   const grade=(x:number)=>elevation(f.x+f.u*x,f.z+f.v*x)
   const y=grade(main?.center??m)
-  const wall=b.id===785827982?0xdcb288:b.id===199519495?0xede9e2:b.id===300598215?0x878b92:0x9ca2a4
+  const expo=b.id===235295090
+  const tower=b.id===768655275
+  const wall=tower?0xddd9d7:expo?0xd6be93:b.id===785827982?0xdcb288:b.id===199519495?0xede9e2:b.id===300598215?0x878b92:0x9ca2a4
   f.panel(m,bottom,w,top-bottom,0,wall)
   f.box(m,top-.13,w,.16,.24,.31,steel)
   if(lod<2){
     const count=Math.round(w/(b.id===112577418?.44:1.64))
     for(let i=1;i<count;i++)f.panel(i*w/count,bottom,.018,top-bottom,.012,0x777576)
     if(b.id!==785827982)for(let k=top-1.74;k>bottom;k-=1.74)f.panel(m,k,w,.021,.022,0x727473)
+  }
+  const landing=stairs.get(b.id)
+  if(tower&&landing){
+    if(edge===landing.edge+1)steps(f,b.id,mean,0x8d8686)
+    panorama(f,edge,y,mean+landing.rise,top,lod)
+  }
+  if(expo&&edge===2)exhibition(f,y,top,lod)
+  // Use the existing tenant positions for the lower level. Narrow curved
+  // segments share a continuous upper ribbon instead of individual balconies.
+  if(commercialWall(b)){
+    const h=Math.min(2.32,top-y-4.35)
+    if(h>.45&&w>.4)curtain(f,m,top-h-.85,w,h,.11,Math.ceil(w/1.72),lod,0x455764)
+    if(lod<2)for(const [i,s] of shops.entries())storefront(f,s,grade(s.center),b.id+i,3.3,lod===0)
+    return
   }
   if(b.id===162939766&&main)amstor(f,y,top,lod)
   if(b.id===199519495&&(main||edge===2))cityMall(f,y,top,lod,!!main)
@@ -193,12 +246,13 @@ export function shoppingCentre(f:Face,b:Building,top:number,bottom:number,lod:nu
   // Preserve the indexed glass centre and walkable threshold. Only the
   // main entrance gives up its generic fascia to the photographed signs.
   for(const [i,s] of shops.entries()){
-    const x=s.center,g=grade(x)
+    const x=s.center,g=tower&&landing&&s===main?mean+landing.rise:grade(x)
     if(s!==main){
       if(lod<2)storefront(f,s,g,b.id+i,3.3,lod===0)
       continue
     }
-    displayGlass(f,x,g+.08,s.width-.16,2.74,retailStyle(b,0).index)
+    if(expo||tower)curtain(f,x,g+.08,s.width-.16,2.74,.27,4,lod,0x27323b)
+    else displayGlass(f,x,g+.08,s.width-.16,2.74,retailStyle(b,0).index)
     const door=shopDoor(s)
     for(const a of [x-s.width/2,door+.69,x+s.width/2])f.box(a,g,.095,2.89,.4,.19,steel)
     f.box(x,g+2.74,s.width,.09,.39,.2,steel)

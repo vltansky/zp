@@ -8,6 +8,12 @@ export const quarterColors = new Map<number,number>([
 
 export const HOME=138150860
 export const profiles = new Map<number, [number,number,number]>([
+  // The A-5 record covers 152. The attached street wing follows the
+  // same bay rhythm in the photograph, with estimated storey height.
+  [60905886,[5,3.62,0xd0c7ba]], [60905879,[5,3.62,0xd0c7ba]],
+  [198779500,[1,7.14,0x93aea6]],
+  [768655275,[3,4.68,0xddd9d7]],
+  [60905887,[4,3.65,0xd7b79f]],
   [242350182,[4,4.5,0xdcd5c4]],
   [60905957,[5,3.15,0xbdb5a7]], [60905894,[5,3.15,0xc7bda9]],
   [60905952,[9,3.05,0xd6d3c8]], [60905920,[9,3.05,0xdad4c5]],

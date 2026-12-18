@@ -1,5 +1,7 @@
-import {arch,curve,flower} from './april.ts'
-import {condenser,opening,strip} from './fittings.ts'
+import type {Group} from 'three'
+import {clockCrest} from './clockCrest.ts'
+import {flower} from './april.ts'
+import {condenser,opening} from './fittings.ts'
 import type {Face} from './masonry.ts'
 import type {Mouth} from './courtyardArch.ts'
 
@@ -31,7 +33,7 @@ function pilaster(f:Face,x:number,y:number,h:number,w:number,lod:Lod){
 
 // The 171 clock sits on the axis of a triple portal. Use the actual
 // projected bay centres for the four piers, including the narrow side aisles.
-export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
+export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod,group:Group){
   const [left,central,right]=cuts,x=central.x,y=central.ceiling-6.94
   const w=12.7
   for(const [a,b] of [[left.x-left.half-.94,left.x-left.half],[left.x+left.half,x-central.half],
@@ -83,85 +85,5 @@ export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
   }
   cornice(f,x,y+9.95,w,lod)
   cornice(f,x,top-.44,w+.64,lod)
-  const t=top+.11
-  f.box(x,t,5.37,.49,.54,2.62,stone,true)
-  f.box(x,t+.44,3.26,.31,.59,2.66,ochre,true)
-  f.box(x,t+.69,2.85,2.4,.43,2.21,stone,true)
-  for(const sign of [-1,1]){
-    strip(f,x,t+3.72,x+sign*1.83,t+3.03,.65,.22,shade)
-    strip(f,x+sign*1.41,t+1.21,x+sign*2.74,t+.47,.55,.18,cream)
-    f.box(x+sign*5.91,t,.48,.58,.46,.94,stone,true)
-    curve(f,x+sign*5.91,t+.82,.19,.42,.29,shade,0,2*Math.PI)
-  }
-  f.poly([x-1.7,t+3,.45],[x+1.7,t+3,.45],[x,t+3.69,.45],[x,t+3.69,.45],ochre)
-  if(!lod){
-    for(const s of [-1,1]){
-      for(const u of [3.25,5.78,9.11,12.32]){
-        const xx=x+u*s,level=t+(u>6?-.35:.45)
-        f.box(xx,level,.36,.36,.316,.71,stone,true)
-        curve(f,xx,level+.506,.146,.331,.279,ochre,0,Math.PI*2)
-      }
-      f.box(x+s*10.51,t+.014,8.49,.046,.15,.065,iron,true)
-      for(let i=0;i<35;i++)f.panel(x+s*(6.57+i*.23),t-.32,.026,.372,.14,iron)
-    }
-  }
-  const cy=t+1.93
-  curve(f,x,cy,.51,.51,1.04,iron,0,2*Math.PI)
-  curve(f,x,cy,1.02,.58,.13,cream,0,2*Math.PI)
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6
-    strip(f,x+.76*Math.cos(a),cy+.76*Math.sin(a),x+.94*Math.cos(a),cy+.94*Math.sin(a),.61,.074,cream)
-  }
-  strip(f,x,cy,x+.32,cy+.42,.66,.087,cream)
-  strip(f,x,cy,x-.72,cy+.09,.66,.056,cream)
-}
-
-// The theatre photo shows two vaulted passages outside a taller central
-// section. The upper wall and shopfronts share a single local baseline.
-export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod){
-  const [left,right]=cuts,x=(left.x+right.x)/2,y=(left.ceiling+right.ceiling)/2-5.08
-  const span=right.x-left.x-6.38
-  f.box(x,top-.7,span,1.82,.13,2.76,stone,true)
-  cornice(f,x,top+.84,span+.1,lod)
-  cornice(f,x,y+10.89,span,lod)
-  for(let i=-4;i<=4;i++){
-    const u=x+i*span/9
-    for(const j of [0,1,2,3]){
-      const sill=y+5.25+j*3.41
-      opening(f,u,sill,1.44,1.91,i+6+j,!lod)
-      if(j>=2&&(i%3===0||j===3&&i%2===0))rail(f,u,sill,1.98,lod)
-    }
-    if(i<4){
-      const v=u+span/18
-      pilaster(f,v,y+11.51,top-y-10.78,.53,lod)
-      flower(f,v,top-.71,.44,.35,lod)
-    }
-  }
-  for(const s of [-1,1]){
-    const bay=s<0?left:right
-    for(let j=0;j<3;j++){
-      const h=y+7.12+3.52*j
-      f.box(bay.x,h-.19,4.95,3.3,.176,.22,0xceaf8b)
-      f.pane(bay.x,h+.27,4.62,2.58,.21,3+j)
-      for(let i=-3;i<=3;i++)f.box(bay.x+i*.61,h+.27,.062,2.58,.27,.074,cream)
-    }
-    f.box(bay.x,y+6.28,5.62,.23,.39,.44,cream)
-    const u=x+s*7.31
-    f.box(u,y-.5,9.31,3.66,.67,.79,0x46322c,true)
-    for(let i=-3;i<=3;i++){
-      const v=u+i*1.29
-      f.pane(v,y+.64,1.18,2.12,.71,5+i)
-      f.box(v-.611,y+.18,.076,2.71,.79,.15,ochre)
-    }
-    f.box(u,y+2.84,9.58,.31,1.16,1.21,0x6c3028,true)
-    f.box(u,y+3.16,9.36,.18,.89,1.01,iron,true)
-    if(!lod)for(let i=-5;i<=5;i++){
-      const v=u+i*.8
-      for(const k of [-1,1])strip(f,v-.4,y+.27+(k+1)*.33,v+.4,y+.27+(1-k)*.33,.85,.041,stone)
-    }
-  }
-  for(let i=-1;i<=1;i++)arch(f,x+i*1.83,y+.19,1.54,2.68,i+6,lod)
-  for(let i=-2;i<=2;i++)pilaster(f,x+i*1.84-.88,y+.14,7.93,.26,lod)
-  f.box(x,y+3.67,5.14,1.12,.68,.73,iron)
-  f.text('ДУМКА',x,y+3.74,.96,.705,cream,true)
+  clockCrest(group,f,x,top+.11,lod)
 }

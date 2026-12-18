@@ -64,3 +64,40 @@ test('shopping centres face their photographed approaches instead of the nearest
     if(id===112577418)assert.ok(Math.abs(main[0].center-distance(b.p[start],b.entrances![0]))<.1)
   }
 })
+
+test('the exhibition entrance faces the forecourt and the hall clears its twelve metre ceiling',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const hall=city.buildings.find(b=>b.id===235295090)!
+  const faces=shopfronts.get(hall)
+  assert.equal(faces?.get(hall.p[2])?.[0].source,hall)
+  assert.equal(faces?.size,1)
+  const {rise,levels}=buildingStyle(hall)
+  assert.ok(rise*levels>=12)
+})
+
+test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
+  const {commercialWall}=await import('../src/centrePlan.ts')
+  const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
+  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059])
+})
+
+test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const hall=city.buildings.find(b=>b.id===768655275)!
+  assert.equal(buildingStyle(hall).levels,3)
+  const faces=shopfronts.get(hall)
+  assert.equal(faces?.get(hall.p[13])?.[0].source,hall)
+  assert.equal(faces?.get(hall.p[21])?.[0].name,'Anabel Arto')
+})
+
+test('Panorama connects the rounded entrance to the paved square over a walkable landing',async()=>{
+  const a=world.approaches.find(a=>a.buildingId===768655275)
+  assert.ok(a?.steps)
+  const {onFrontage}=await import('../src/frontageSurvey.ts')
+  for(let d=.5;d<=8;d+=.25){
+    const x=a.x-a.v*d,z=a.z+a.u*d
+    assert.ok(onFrontage(x,z))
+    assert.ok(!a.blocked(x,z,.32))
+    if(d<=1)assert.equal(a.ground(x,z,0),a.floor)
+  }
+})

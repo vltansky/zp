@@ -1,3 +1,4 @@
+import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
 import {complexions} from './complexions.ts'
 import type {hairCards} from './hairCards.ts'
@@ -22,6 +23,11 @@ const benchStart=rightStart+restFrames+1,riseStart=benchStart+restFrames+1,riseF
 const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
 const stairsStart=vanStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,atlasRows=startRow+strides.length*startFrames
+// One packed displacement per bind vertex, shared by all distance levels.
+// Values are signed half-millimetres to keep the standalone payload small.
+const models=new Map(Object.entries(shapes).map(([part,bytes])=>
+  [part,new T.Int8BufferAttribute(Int8Array.from(atob(bytes),c=>c.charCodeAt(0)),4)]))
+
 const tops=[0x364054,0xbec6c1,0x7e3432,0x376780,0x9d734e,0x242e2c,0x4b575e,0x6a7558,0xd4b886]
 const pants=[0x454752,0x252d37,0x807769,0x272626,0x3d5069]
 const shoes=[0x363334,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
@@ -154,12 +160,12 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
     const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
-    const styles=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
+    const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const batches=skins.flatMap((o,i)=>{
       const part=parts[i]
       if(o.material.name!==part.name||o.geometry.index?.count!==part.count)throw Error('Regenerate pedestrian LODs')
       const profile=portraitPart(part.name),arm=summer&&profile==='skin'
-      const garment=part.name.endsWith('top')?'top':part.name.endsWith('bottom')?'pants':''
+      const garment=arm?'arms':part.name.endsWith('top')?'top':part.name.endsWith('bottom')?'pants':''
       // Split the original hair into its own batch. The new head meshes
       // replace Sam's hair completely, including in the shadow pass.
       if(mode.startsWith('hair')!==(profile==='hair'))return []
@@ -182,7 +188,12 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       const m=o.material.clone(),name=m.name
       if(arm)m.name='Sam | forearms'
       if(garment==='top')knit(m)
-      if(garment)g.setAttribute('style',styles)
+      if(garment){
+        const model=models.get(garment==='pants'?'bottom':garment)!
+        if(model.count!==g.attributes.position.count)throw Error('Regenerate crowd shapes')
+        g.setAttribute('modelDelta',model)
+        g.setAttribute('style',styles)
+      }
       if(summer&&!arm)m.side=T.DoubleSide
       const dye=name.endsWith('top')?tops:name.endsWith('bottom')?pants:name.endsWith('short01')?hair:name.endsWith('shoes01')?shoes:undefined
       if(profile){
@@ -224,7 +235,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       if(distance>15&&!frustum.intersectsSphere(sphere))continue
       const distant=distance>18
       const f=features(w.seed)
-      const breadth=w.scale*(.985+.077*f.frame+.042*((w.seed%19)/9-1))
+      const breadth=w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1))
       if(climbing||inside)mat.copy(w.ride!.mount)
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
       mat.scale(axes.set(breadth,w.scale,w.scale))
@@ -277,7 +288,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
         // the other meshes so the atlas doesn't cost another attribute.
         level.faces.setXYZW(id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile)
         level.expressions.setXYZW(id,lid,sin,cos,f.age)
-        level.styles.setXYZ(id,style,fit,f.frame)
+        level.styles.setXYZW(id,style,fit,f.frame,f.tile<4?1:0)
         level.phases.setXYZ(id,t,blend,r)
         for(const {mesh,colors,jersey} of level.batches){
           mesh.setMatrixAt(id,mat)

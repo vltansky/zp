@@ -1,3 +1,4 @@
+import {hinge} from './courtHardware.ts'
 import {sheet,sidePlane} from './cladding.ts'
 import {Face,hash} from './masonry.ts'
 import {opening,strip} from './fittings.ts'
@@ -83,10 +84,7 @@ export function entranceTwo(f:Face,x:number,y:number){
   }
   f.panel(x,y+.031,1.298,.098,.113,0x49312a,b.steel,.93)
   f.panel(x,y+.047,1.253,.042,.118,0x624436,b.basement,1.32)
-  for(const v of [.19,1.763]){
-    f.box(x+.647,y+v,.063,.169,.155,.072,0x312923,true)
-    for(const end of [0,.111])f.box(x+.647,y+v+end,.069,.014,.16,.077,0x714938)
-  }
+  for(const v of [.19,1.763])hinge(f,x+.318,y+v)
   for(const a of [-1,1]){
     const u=x+a*.627
     f.panel(u,y+.064,.008,2.01,.11,0x261e1b)

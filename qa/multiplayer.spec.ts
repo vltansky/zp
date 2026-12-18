@@ -1,0 +1,21 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {decode,endpoint} from '../src/cityWire.ts'
+import city from '../data/city.json' with {type:'json'}
+
+test('every destination and driving mode can be relayed without copying client identity',()=>{
+  for(const {p:[x,z]} of city.places)for(const model of [-1,0,1,2,3,4]){
+    const pose={type:'pose',x,z,y:80,yaw:0,model,seq:1,jump:false}
+    assert.deepEqual(decode(JSON.stringify({...pose,name:'spoof'})),pose)
+  }
+})
+test('reject malformed movement and control characters, preserve Ukrainian and plain markup',()=>{
+  const message=(text:string)=>JSON.stringify({type:'chat',id:1,text})
+  for(const bad of ['{','null','{}',message(' '),message('x'.repeat(141)),message('a\nb'),message('\u202e'),JSON.stringify({type:'pose',model:55})])assert.equal(decode(bad),null)
+  assert.deepEqual(decode(message(' Привіт <b> ')),{type:'chat',id:1,text:'Привіт <b>'})
+})
+test('isolated routes never dial the public relay',()=>{
+  for(const url of ['file:///game.html','https://site/zp/?qa','https://site/zp/?reference','https://site/zp/?qa&multiplayer=local'])
+    assert.equal(endpoint(new URL(url),'wss://relay.test/'),undefined)
+  assert.equal(endpoint(new URL('http://localhost:5193/zp/?qa&multiplayer=local'),''),'ws://127.0.0.1:8787/')
+})

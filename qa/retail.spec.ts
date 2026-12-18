@@ -11,7 +11,14 @@ const world=new World(city)
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
 test('retail keeps mapped names and categories at existing addresses',()=>{
-  assert.equal(shops.length,633)
+  // Both indoor pins at 214 belong to the square frontage. A nearest-wall
+  // match can shift the bank onto the gallery or Laura into the courtyard.
+  const wing=world.city.buildings.find(b=>b.id===87150230)!
+  const front=shopfronts.get(wing)?.get(wing.p[0])??[]
+  for(const node of [1072820579,4320217706]){
+    assert.equal(front.filter(s=>'node' in s.source&&s.source.node===node).length,1)
+  }
+  assert.equal(shops.length,634)
   for(const [name,kind] of [['Lviv Croissants','bake'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

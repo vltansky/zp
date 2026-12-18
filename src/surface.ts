@@ -155,7 +155,19 @@ uniform float nightPower;
  vec3 sand=texture2D(soil,st*.31).rgb*vec3(3.51,3.84,3.93);
  ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
  float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
- foot=mix(foot,tile*vec3(1.14,1.24,1.31),poliak*.58);
+ // The 2015 view across the 171A shop shows a pale stone strip between
+ // a brick-red band toward the avenue and the neutral granite by the doors.
+ vec2 apronAxis=st-vec2(98.36,-462.125);
+ float sideWalk=abs(dot(apronAxis,vec2(-.632,.775)));
+ float stripEdge=abs(sideWalk-20.84);
+ float outerApron=smoothstep(20.76,20.91,sideWalk);
+ float chalkLine=1.-smoothstep(.145,.18+min(.41,fwidth(stripEdge)),stripEdge);
+ vec3 slab=mix(vec3(1.21,.83,.751),vec3(.98,1.01,1.068),outerApron);
+ slab=mix(slab,vec3(1.7,1.69,1.59),chalkLine);
+ float slabGrain=dot(mix(tile,foot,.17),vec3(.31,.56,.13));
+ float splash=min(length(st-vec2(102.39,-415.94)),length(st-vec2(144.34,-463.78)));
+ float dampEdge=1.-smoothstep(4.34,5.33,splash+(noiseVal.r-.28)*.56);
+ foot=mix(foot,slab*slabGrain*1.23*(1.-.36*dampEdge),poliak*.91);
  vec2 joint=abs(fract(camber/.64)-.5);
  foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
 

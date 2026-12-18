@@ -4,6 +4,10 @@ import {bins,frontages} from './enclosure-data.ts'
 import {random,size,type Cell,type World} from './geography.ts'
 import type {Blocker} from './street.ts'
 
+// Endpoints shared across OSM ways use the starting bay's upright. Only
+// drawing is deduplicated. Collision samples must still cover both pages.
+const starts=new Set(frontages.map(r=>r.p[0].join(',')))
+
 // District.release owns the instance buffers. These templates and material
 // outlive tile eviction and must not be disposed when a page goes away.
 const steel=new T.MeshStandardMaterial({metalness:.19,roughness:.73})
@@ -117,7 +121,7 @@ export function enclosures(world:World,cell:Cell,lod:number,blocks:Blocker[]):T.
         // neighbouring page happened to be streamed first.
         const seed=random(way+Math.round(s*1709+t*873))
         const shade=new T.Color(red?0x762f34:paint).multiplyScalar(.84+seed()*.31)
-        if(local(s,t)&&(i<bays||j===p.length-1)){
+        if(local(s,t)&&(i<bays||j===p.length-1&&!starts.has(p[j].join(',')))){
           const end=i===0||i===bays,pw=end?.144:.097
           part(s,base+h/2,t,pw,h+.18,pw,shade,a)
           part(s,base+.073,t,pw+.074,.235,pw+.074,red?0x742e2f:0x908a7f,a)

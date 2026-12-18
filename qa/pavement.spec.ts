@@ -74,3 +74,40 @@ test('a mapped sidewalk retains its walking width outside the estimated vehicle 
   assert.ok(right+gap>=width-.001)
   assert.ok(left<=width/2)
 })
+
+test('Tbiliska garden approach widens on land without repainting the bridge or overriding measurements',()=>{
+  const r=edge(57035327).r
+  assert.ok(walkWidth(r,false)>=5)
+  assert.equal(walkWidth({...r,widthTagged:true,w:2.7},false),2.7)
+  assert.equal(walkWidth({...r,bridge:true},false),r.w)
+  assert.ok(onPaving(pavement(w,w.near(-684,1187)).walks,-684,1187))
+})
+
+test('a continuous mapped footway on Shevchenko replaces the inferred strip only on its bank',()=>{
+  const p:[number,number]=[332.86,97]
+  const c=w.near(...p)
+  const road=c.edges.find(e=>e.r.id===164433941&&e.a[0]===309.59)!
+  const walk=c.edges.find(e=>e.r.id===1442414653)!
+  const mid=nearest(...p,road.a,road.b)
+  const [left,right]=curbSides(road,mid,[road,walk])
+  assert.deepEqual([left,right],[true,false])
+  assert.ok(!onPaving(pavement(w,c).margins,...p))
+})
+
+test('inferred shoulders survive a short access spur, wide separation, crossings and explicit sidewalks',()=>{
+  const make=(r:Road):Edge=>{
+    const [a,b]=r.p,len=Math.hypot(b[0]-a[0],b[1]-a[1])
+    return {a,b,r,len,start:0,total:len}
+  }
+  const road=make(path({id:2,type:'residential',p:[[0,0],[80,0]],w:6}))
+  const parallel=path({p:[[8,-6],[60,-6]]})
+  const sides=(r:Road,e=road)=>curbSides(e,[30,0],[e,make(r)])
+  assert.deepEqual(sides(parallel),[false,true])
+  assert.deepEqual(sides({...parallel,p:[[60,6],[8,6]]}),[true,false])
+  for(const changes of [{bridge:true},{footway:'crossing'},{type:'path'},{p:[[25,-6],[35,-6]]},
+    {p:[[8,-10],[60,-10]]},{p:[[8,-2],[60,-2]]},{p:[[30,-15],[30,10]]}] as Partial<Road>[]){
+    assert.deepEqual(sides({...parallel,...changes}),[true,true])
+  }
+  assert.deepEqual(sides(parallel,{...road,r:{...road.r,sidewalk:'both'}}),[true,true])
+  assert.deepEqual(curbSides(road,[75,0],[road,make(parallel)]),[true,true])
+})

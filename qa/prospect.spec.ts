@@ -100,3 +100,14 @@ test('open-air sites have a kiosk without duplicating a mapped counter or occupy
     assert.ok(cell.edges.every(e=>distance(p,nearest(...p,e.a,e.b))>e.r.w/2+2))
   }
 })
+
+test('numbered school pins, direct footprints and the two halls at 21 resolve to classroom blocks',()=>{
+  const labels=civicLabels(w.city)
+  for(const [id,n] of [[353802200,15],[354789990,52],[379096451,65],[103801283,78],
+    [112577405,94],[475669939,39],[378530127,70],[60908526,72]]){
+    const b=w.city.buildings.find(b=>b.id===id)!
+    assert.equal(schools.get(b.id),n)
+    assert.equal(labels.filter(([,label])=>label==='№'+n).length,1)
+  }
+  for(const id of [60908546,353798463,718485389,901653413])assert.ok(!schools.has(id))
+})

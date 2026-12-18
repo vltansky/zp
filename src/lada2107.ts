@@ -1,3 +1,4 @@
+import {coat} from './carFinish.ts'
 import {registerLada} from './parkedLada.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -15,6 +16,7 @@ export async function lada2107(){
   car.traverse(object=>{
     if(!(object instanceof T.Mesh))return
     const materials=Array.isArray(object.material)?object.material:[object.material]
+    for(const m of materials)if(m.name==='CarBody')coat(m,'paint')
     object.castShadow=materials.every(material=>!material.transparent)
     object.receiveShadow=true
   })

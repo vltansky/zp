@@ -66,16 +66,15 @@ export const courtSurface=`
      road=mix(road,leafTint,shape*.82);
      foot=mix(foot,leafTint,shape*.82);
    }
-   // Short limestone and fired-clay runs around the square. Desaturate
-   // replacement units and retain the original paving between them.
-   vec2 uv=camber/vec2(.288,.144);
-   uv.x+=.5*mod(floor(uv.y),2.);
+   // Narrow square blocks share a straight grid on both sides of the
+   // pale inlay. The joint contrast drops before the lines alias.
+   vec2 uv=camber/.172;
    vec2 piece=tileShift(floor(uv));
    vec2 bevel=fract(uv)-.5;
    float nearPaver=poliak*(1.-smoothstep(7.,21.,length(cameraPosition.xz-st)));
-   vec2 edgeBand=smoothstep(vec2(.445,.411),vec2(.496),abs(bevel));
+   vec2 edgeBand=smoothstep(vec2(.446,.446),vec2(.496),abs(bevel));
    vec3 brickTint=mix(vec3(.89,.92,.95),vec3(1.12,1.06,1.04),piece.y);
-   vec3 fired=mix(foot,agedPaving,.23)*brickTint;
+   vec3 fired=mix(foot,agedPaving,.12)*brickTint;
    float groutLine=max(edgeBand.x,edgeBand.y);
    foot=mix(foot,fired*(1.-.32*groutLine),nearPaver);
    vec2 slope=sign(bevel)*edgeBand;

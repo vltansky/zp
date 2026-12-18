@@ -1,3 +1,4 @@
+import {paintLyceumWalk} from './lyceumCourt.ts'
 import {neighbourWalks} from './nearby.ts'
 import {apron,kiosk,gateSide,leftApproach} from './blockLayout.ts'
 import {courtDrive,slabWalks,slabPercents,slabPoint} from './courtPlan.ts'
@@ -136,7 +137,7 @@ export function paths(g:CanvasRenderingContext2D,world:World){
   walk(courtPaths[0],1.23)
   walk(courtPaths[1],1.24)
   walk([[6,-14],[4.2,-19.5],[-1,-34.7],[-1,-43.7],[1.49,-46.79]],2.5)
-  walk([[-1,-43.7],[36.6,-13.2],[40.58,-15.26]],3.55)
   walk([[15,-31.4],[8.9,-24.5],[5.1,-16.92]],2.8)
+  paintLyceumWalk(g)
   walk([[10.4,-108.2],[15,-99.8],[9,-88.6]],2.64)
 }

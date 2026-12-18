@@ -13,6 +13,16 @@ const blend=`
     #endif
   #endif`
 
+// A distant cascade is cached while the camera stays in the same 24 m
+// cell. The low tier and the dynamic performance fallback keep one map.
+export function districtShadow(quality:number,reduced:boolean,limit:number){
+  return quality===0||reduced||limit<4096?0:quality===2?2048:1024
+}
+export function squareContrast(haze:number){
+  const t=Math.max(0,Math.min(1,(1-haze)/.48))
+  return t*t*(3-2*t)
+}
+
 export function sunCascade(scene:T.Scene){
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
@@ -30,8 +40,18 @@ export function sunCascade(scene:T.Scene){
   shadow.camera.updateProjectionMatrix()
   let revision=-1
   return {
-    set(sun:T.DirectionalLight,enabled:boolean){
-      far.visible=far.castShadow=enabled&&supported
+    set(sun:T.DirectionalLight,resolution:number){
+      far.visible=far.castShadow=resolution>0&&supported
+      // Changing quality invalidates the physical target. Resizing only
+      // mapSize would leave the old allocation alive until the next jump.
+      if(far.visible&&shadow.mapSize.x!==resolution){
+        shadow.map?.dispose()
+        shadow.map=null
+        shadow.mapSize.set(resolution,resolution)
+        shadow.normalBias=resolution===1024?.194:.125
+        shadow.bias=resolution===1024?-.00044:-.00032
+        shadow.radius=resolution===1024?1.08:1.5
+      }
       far.color.copy(sun.color)
       far.intensity=sun.intensity
       shadow.needsUpdate=far.visible&&(far.intensity>0||!shadow.map)

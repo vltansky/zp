@@ -1,3 +1,5 @@
+import {coachwork} from './coachwork.ts'
+import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
@@ -37,7 +39,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     const size=bounds.getSize(new T.Vector3())
     const wheel=url===samara?Math.abs(center.x)>.49&&center.y<.4&&size.z<.7:
       url===tavria?part.material.name==='Material.002':part.material.name==='Wheel'
-    const mesh=new T.Mesh(g,part.material)
+    const mesh=new T.Mesh(g,part.material.clone())
     mesh.castShadow=!mesh.material.transparent
     mesh.receiveShadow=true
     const m=mesh.material
@@ -55,7 +57,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     }else if(url===tavria){
       if(wheel)m.color.setHex(0x282729)
       else coat(m,'tavria')
-    }else if(m.name==='Glass'&&center.y>.8)coat(m,'glass')
+    }else if(m.name==='Glass'&&bounds.max.y>1)coat(m,'glass')
     else if(m.name==='Body')coat(m,'aged')
     if(!wheel){car.add(mesh);continue}
     const key='Wheel'+(center.z<0?'Front':'Rear')+(center.x<0?'Left':'Right')
@@ -89,15 +91,17 @@ export async function garage(){
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
   })
-  const models=[nine,zaz,daewoo]
+  const compact=zaporozhets()
+  const models=[nine,zaz,daewoo,compact]
   const car=new T.Group()
   let active=0,roll=0,rearRoll=0
-  const choices=[classic.car,nine.car,zaz.car,daewoo.car]
+  const choices=[classic.car,...models.map(model=>model.car)]
+  for(const model of [...choices,...street])coachwork(model)
   const lights=driveLights()
   const shade=contactPatch()
   car.add(classic.car,shade,lights.group)
   let lamps:ReturnType<typeof driverLamps>|undefined
-  return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street],choices,
+  return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
     frame(p:Player,visible:boolean,dt:number,tilt:number){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.
@@ -108,6 +112,7 @@ export async function garage(){
       lamps??=driverLamps(nine.car)
       lamps(p)
       lights.frame(p,tilt)
+      shade.scale.setScalar(active===4?.89:1)
       shade.position.set(p.x,p.y+.055,p.z)
       shade.rotation.set(tilt,-p.yaw,0,'YXZ')
       if(!active){classic.frame(p,visible,dt,tilt);return}

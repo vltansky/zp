@@ -2,9 +2,9 @@ import type {Face,Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
 import {cellarLight,outlet} from './plinthPlan.ts'
 
-type Metal='zinc'|'brown'|'sand'|'grey'
-const enamel={zinc:0x99a4a6,brown:0x816255,sand:0xa99e89,grey:0x94958d}
-const band={zinc:0x686f70,brown:0x533d34,sand:0x605240,grey:0x575956}
+type Metal='ivory'|'zinc'|'brown'|'sand'|'grey'
+const enamel={ivory:0xe1dccb,zinc:0x99a4a6,brown:0x816255,sand:0xa99e89,grey:0x94958d}
+const band={ivory:0xb9b2a1,zinc:0x686f70,brown:0x533d34,sand:0x605240,grey:0x575956}
 const ring=(n:number)=>Array.from({length:n+1},(_,i)=>{
   const a=i*2*Math.PI/n
   return [Math.sin(a),Math.cos(a)] as const

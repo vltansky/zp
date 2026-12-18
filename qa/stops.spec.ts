@@ -6,6 +6,7 @@ import {frontCourt} from '../src/civicPlan.ts'
 import {lampSite} from '../src/trolleySupports.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import {apron,shelterSize} from '../src/platforms.ts'
+import {stopWalks,clearFootway} from '../src/stopWalks.ts'
 import {earthShoulder} from '../src/stopPlan.ts'
 import {stopSign} from '../src/stopSign.ts'
 import {supports} from '../src/platforms.ts'
@@ -185,4 +186,24 @@ test('the river-side lattice has a side bench, clear centre and open path behind
   assert.ok(world.wall(...at(-1.42,.05),.14))
   assert.ok(world.wall(...at(0,-8),.14))
   assert.ok(!world.wall(...at(6,-8),.4))
+})
+
+test('detached shelter aprons connect to nearby paved walks without crossing the carriageway',()=>{
+  const shelters=[...world.cells.values()].flatMap(c=>c.details).filter(s=>s.kind==='shelter')
+  const connected=[]
+  for(const s of shelters){
+    const [p]=s.p
+    const links=stopWalks(world,world.near(...p)).filter(b=>distance(b.a,p)<5)
+    if(!links.length)continue
+    assert.equal(links.length,2,s.id)
+    connected.push(s.id)
+    for(const {a,b} of links){
+      for(let i=0;i<=10;i++){
+        const x=a[0]+(b[0]-a[0])*i/10,z=a[1]+(b[1]-a[1])*i/10
+        assert.ok(clearFootway(world,x,z),s.id)
+        assert.ok(streetLimits(world.near(x,z),world).onWalk(x,z),s.id)
+      }
+    }
+  }
+  assert.deepEqual(connected.sort(),['ts/1080','ts/482','ts/707'])
 })

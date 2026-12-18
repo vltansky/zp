@@ -322,9 +322,9 @@ def walkway_tags(t):
     )
 
 
-def add_road(roads, o, t, kind, coords):
+def add_road(roads, o, t, kind, coords, *, region=REGION):
     line = sh.LineString(coords)
-    if not REGION.intersects(line):
+    if not region.intersects(line):
         return
     one = t.get("oneway") in ("yes", "-1", "1") or t.get("junction") == "roundabout"
     lanes = numeric(t.get("lanes"))
@@ -348,8 +348,8 @@ def add_road(roads, o, t, kind, coords):
             gauge=int(t["gauge"]) if t.get("gauge", "").isdigit() else None,
             tramPower=t.get("electrified"), yard=t.get("service") == "yard",
         ))
-    if not REGION.covers(line):
-        line = line.intersection(REGION)
+    if not region.covers(line):
+        line = line.intersection(region)
     for part in sh.get_parts(line):
         if part.geom_type != "LineString" or part.length < 0.3:
             continue
@@ -474,7 +474,10 @@ def process(path):
                 elif k:
                     area(poly, k, oid)
                 elif t.get("amenity") == "fountain" and REGION.contains(poly.centroid):
-                    items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]]))
+                    # A multipolygon may supply several terraces. Preserve each
+                    # outer ring alongside its original audio and lookup point.
+                    basin = {"way" if o.from_way() else "relation": oid, "ring": points(poly.exterior)}
+                    items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]], basin=basin))
     # The oblast extract clips the reservoir in the far north. Close its outer
     # ring only if the missing segment lies entirely beyond the render bounds.
     for line in sh.get_parts(sh.line_merge(sh.MultiLineString(banks))):

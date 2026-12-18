@@ -1,3 +1,7 @@
+import {gloryBeds} from './gloryPlan.ts'
+import {westTrees,droopingTree} from './poliakCanopy.ts'
+import {hasPoliakSpan,pierSites,spanPoint,spanEast,spanWest,railEdge} from './poliakSpan.ts'
+import {passagePiers,poliakPassages} from './poliakPassagePlan.ts'
 import {isFestivalBasin,festivalYaw,festivalHalf,gardenCenter,gardenArcs,gardenRadius} from './civicGardenPlan.ts'
 import {lifeSquare,lifeBasin,carvings} from './lifePlan.ts'
 import {post,menuEnds,driveAt,bollards} from './restaurantCourt.ts'
@@ -8,13 +12,14 @@ import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
 import {hallBeds} from './culturePlan.ts'
 import {sportsBarriers} from './footballPlan.ts'
-import {aprilGallery,pavedAtPoliak,basinRadius,aprilKiosk} from './aprilPlan.ts'
-import {distance,key,nearest,size} from './geography.ts'
+import {galleryPiers} from './galleryPlan.ts'
+import {pavedAtPoliak,basinRadius,aprilKiosk,plantings,squarePosts,plazaBoards} from './aprilPlan.ts'
+import {mappedPool,pondOutlet,poolPages} from './basinPlan.ts'
+import {distance,inside,key,nearest,size} from './geography.ts'
 import type {City,Point} from './types.ts'
 
 type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
-export const columns:Point[]=[[30,-499],[51,-518],[-30,-550],[-9,-567]]
 export const fountainAngle=-.63
 
 // Landmarks stay resident, independent of the streaming district's lifetime.
@@ -39,7 +44,17 @@ export function buildLandmarkObstacles(city:City){
     line(speaker,speaker,.32)
     for(const p of [post,...bollards])line(p,p,p===post?.21:.1)
   }
-  for(const {type,p} of city.items){
+  for(const {x,z,angle,length} of gloryBeds(city)){
+    const point=local([x,z],angle)
+    for(const sign of [-1,1]){
+      const lamp=point(sign*6.48,0)
+      line(lamp,lamp,.13)
+      line(point(sign*5.1,-length/2),point(sign*5.1,length/2),.24)
+    }
+  }
+  const basins=poolPages(city)
+  for(const item of city.items){
+    const {type,p}=item
     if(type==='clock'){
       const toWorld=local(p,clockAngle)
       line(p,p,1.85)
@@ -47,6 +62,12 @@ export function buildLandmarkObstacles(city:City){
       for(const side of [-1,1])line(toWorld(side*3.75,1.15),toWorld(side*5.65,1.15),1.12)
     }
     if(type==='fountain'){
+      const pool=mappedPool(item)
+      if(pool){
+        pool.forEach((a,i)=>line(a,pool[(i+1)%pool.length],.11))
+        continue
+      }
+      if(pondOutlet(city,item)){line(p,p,.45);continue}
       if(isFestivalBasin(...p)){
         const pos=local(p,festivalYaw),h=festivalHalf-.45
         // Fill the square as well as its rim so a jump cannot spawn in the bowl.
@@ -68,15 +89,27 @@ export function buildLandmarkObstacles(city:City){
       if(park!=='cascade')line(p,p,park==='pond'?.45:pavedAtPoliak(...p)?basinRadius:2.53)
     }
   }
+  const wing=city.buildings.find(b=>b.id===91461846)
+  const link=wing&&poliakPassages.get(wing)
+  if(link)passagePiers(link,line)
   const arcade=city.buildings.find(b=>b.id===arcadeId)
   if(arcade?.p.length===10)for(const p of arcadeColumns(arcade.p))line(p,p,.56)
-  if(city.buildings.some(b=>b.id===312042971)){
-    const {start,end,width,depth}=aprilGallery
-    const len=distance(start,end),u=(end[0]-start[0])/len,v=(end[1]-start[1])/len
-    for(const offset of [width/2,len-width/2]){
-      const pier=(d:number):Point=>[start[0]+offset*u+d*v,start[1]+offset*v-d*u]
-      line(pier(width/2-.24),pier(depth-width/2-.24),width/2)
+  // The square tree rows remain visible beyond foreground street pages.
+  // Keep trunks solid during a page handoff and leave their crowns porous.
+  if(city.items.some(i=>i.type==='fountain'&&pavedAtPoliak(...i.p))){
+    for(const [x,z,h] of [...plantings,...westTrees])line([x,z],[x,z],h*.017)
+    line(droopingTree,droopingTree,.132)
+    for(const {p,yaw} of plazaBoards){
+      const at=local(p,yaw)
+      line(at(-.233,0),at(.233,0),.349)
     }
+  }
+  for(const {p} of squarePosts(city))line(p,p,.266)
+  const gallery=city.buildings.some(b=>b.id===312042971)&&city.buildings.some(b=>b.id===87150230)
+  if(gallery){
+    // Thin edge capsules follow the taper. A single fat capsule protrudes
+    // past the pier and catches walkers in front of the tower.
+    for(const ring of galleryPiers)ring.forEach((a,i)=>line(a,ring[(i+1)%ring.length],.047))
   }
   hallBeds(line)
   line(gardenCenter,gardenCenter,gardenRadius)
@@ -100,9 +133,13 @@ export function buildLandmarkObstacles(city:City){
     const post=basin(-7.7*Math.sin(a),-7.07*Math.cos(a))
     line(post,post,.56)
   }
-  for(const p of columns)line(p,p,1.26)
-  line(columns[0],columns[2],.11)
-  line(columns[1],columns[3],.11)
+  if(hasPoliakSpan(city)){
+    for(const {s,t,sign} of pierSites){
+      line(spanPoint(s-.43,t),spanPoint(s+.43,t),1.325)
+      line(spanPoint(s,t),spanPoint(s+sign*2.12,t),.71)
+    }
+    for(const t of [-railEdge,railEdge])line(spanPoint(spanWest,t),spanPoint(spanEast,t),.14)
+  }
   // The median and rails use the same cross sections as the rendered deck.
   // Probes without a player height leave the lower road available to route scans.
   for(let s=4;s<779;s+=2.5){
@@ -118,7 +155,10 @@ export function buildLandmarkObstacles(city:City){
     const a=Math.max(0,Math.abs(dx*u+dz*v)-width/2)
     const b=Math.max(0,Math.abs(dz*u-dx*v)-depth/2)
     if(a*a+b*b<r*r)return true
-    const c=cells.get(key(Math.floor(x/size),Math.floor(z/size)))
+    const id=key(Math.floor(x/size),Math.floor(z/size))
+    if(gallery&&x>187&&x<196&&z> -435&&z< -425&&galleryPiers.some(p=>inside(x,z,p)))return true
+    if(basins.get(id)?.some(ring=>inside(x,z,ring)))return true
+    const c=cells.get(id)
     return c?.some(([a,b,radius,bridge])=>{
       if(distance([x,z],nearest(x,z,a,b))>=r+radius)return false
       if(!bridge)return true

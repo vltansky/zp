@@ -93,3 +93,7 @@ The [closer review](../docs/courtyard.md) combines dated material with a 250 m q
 ### Standalone building parts, checked 2026-12-17
 
 Added five records to the historical snapshot above, retaining the other layers (14,682 building outlines). © OpenStreetMap contributors, ODbL 1.0. Local oblast extract SHA-256 `de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487`. [Relation 9298375](https://www.openstreetmap.org/relation/9298375), [9298376](https://www.openstreetmap.org/relation/9298376), [9298377](https://www.openstreetmap.org/relation/9298377), [9298378](https://www.openstreetmap.org/relation/9298378), [way 1354163112](https://www.openstreetmap.org/way/1354163112). Original level tags and outlines, inferred building uses. Mixed snapshot SHA-256 `9abde7c8e718478be46bbe956f02faf34971104c062ddc810031700dfeea1d8b`.
+
+## Fountain footprints · 2026-12-18
+
+Same local OSM extract, SHA-256 de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487, © OpenStreetMap contributors, ODbL. Replayed prepare.py and checked all 23 centres and 14 rings. Ways 154566638, 162948379, 214625973, 333039252, 414358447, 425071349, 425091961, 495201201 and six outer rings of relation 8332463. The raw boundary survives even for custom geometry. The clearance along road 1436487783 and the level bed under 154566638 are rendering and collision adjustments. See [view notes](../docs/prospect.md#геометрия-бассейнов).

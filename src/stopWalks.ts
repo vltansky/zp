@@ -1,10 +1,10 @@
 import {distance,isDrive,isRail,nearest,type Cell,type World} from './geography.ts'
 import {boardingPoint,waitingPlaces} from './platformAccess.ts'
-import {apron,platform} from './platforms.ts'
+import {apron,pad,platform} from './platforms.ts'
 import {earthShoulder} from './stopPlan.ts'
-import {footPaths} from './footPaths.ts'
+import {footPaths,publicPath} from './footPaths.ts'
 import {looseRoad} from './roadFinish.ts'
-import type {MapDetail} from './mapDetail.ts'
+import {frame,type MapDetail} from './mapDetail.ts'
 import type {Band} from './pavement.ts'
 
 // Use the same permanent obstacles as passenger movement. Transient
@@ -41,6 +41,36 @@ export function obstructsStopExit(w:World,x:number,z:number){
     }
   }
   return false
+}
+
+// Registered shelters lack passenger slots. Join the back corners
+// to a parallel path, keeping the centre clear of the bench and posts.
+function shelterLinks(w:World,s:MapDetail){
+  const angle=s.angle??0,dx=Math.cos(angle),dz=Math.sin(angle)
+  const {width,depth}=apron(s),at=frame(s)
+  const out:Band[]=[]
+  for(const sign of [-1,1]){
+    const a=at(sign*width/2,-depth/2)
+    let span=Infinity,link:Band|undefined
+    for(const e of w.near(...a).edges){
+      if(!publicPath(e.r)||looseRoad(e.r)||e.len<4)continue
+      if(Math.abs((e.b[0]-e.a[0])*dx+(e.b[1]-e.a[1])*dz)<.93*e.len)continue
+      const b=nearest(...a,e.a,e.b),u=b[0]-a[0],v=b[1]-a[1]
+      const gap=u*dz-v*dx-pad.back-e.r.w/2
+      if(gap<.2||gap>3||Math.abs(u*dx+v*dz)>.9||distance(a,b)>=span)continue
+      const n=Math.ceil(distance(a,b)/.25)
+      let clear=true
+      for(let i=0;i<=n&&clear;i++)for(const d of [-.68,0,.68]){
+        if(!clearFootway(w,a[0]+u*i/n+dx*d,a[1]+v*i/n+dz*d)){clear=false;break}
+      }
+      if(!clear)continue
+      span=distance(a,b)
+      link={a,b,width:1.65,ink:e.r.surface==='asphalt'?'#00c02a':'#0022bf',
+        finish:e.r.surface==='paving_stones'?'#ff0000':'#000000'}
+    }
+    if(link)out.push(link)
+  }
+  return out
 }
 
 const byStop=new WeakMap<MapDetail,Band[]>()
@@ -112,8 +142,8 @@ export function stopWalks(w:World,c:Cell){
   if(!bands){
     bands=[]
     for(const s of c.covers){
-      if(s.kind!=='bus_stop')continue
-      if(!byStop.has(s))byStop.set(s,links(w,s))
+      if(s.kind!=='bus_stop'&&s.kind!=='shelter')continue
+      if(!byStop.has(s))byStop.set(s,s.kind==='shelter'?shelterLinks(w,s):links(w,s))
       bands.push(...byStop.get(s)!)
     }
     byPage.set(c,bands)

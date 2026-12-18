@@ -52,3 +52,22 @@ test('museum service windows rise with the hill instead of sinking below the gra
     assert.ok(base>=grade+.35&&height>.8&&base+height<=58.43)
   }
 })
+
+test('bus and river terminals do not receive residential balconies',()=>{
+  const terminals=w.city.buildings.filter(b=>/^(автовокзал|автостанція|річковий вокзал)/iu.test(b.name??''))
+  assert.ok(terminals.length>=4)
+  for(const b of terminals)assert.equal(buildingStyle(b).publicHall,true,b.name)
+  const station=terminals.find(b=>b.id===198779500)!
+  assert.equal(buildingStyle(station).levels,1)
+  // The canopy is overhead. The full approach must stay walkable.
+  for(const d of [1,2,3,4,5])assert.ok(!w.wall(5612.735-.966*d,5058.11-.256*d,.32))
+})
+
+test('the bus forecourt connects the doors to the pavement without paving the side lawns',async()=>{
+  const {stationApron}=await import('../src/stationApron.ts')
+  for(const d of [1,8,14,23])assert.ok(stationApron(5612.735-.966*d,5058.11-.256*d))
+  assert.ok(stationApron(5635,5063))
+  assert.ok(stationApron(5653.62,5056.8))
+  assert.ok(!stationApron(5590,5073))
+  assert.ok(!stationApron(5618,5058))
+})

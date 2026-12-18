@@ -71,3 +71,4 @@ try{
   assert.deepEqual(errors,[])
   console.log(report.length,'blocks',report.reduce((n,r)=>n+r.surfaces[0].length,0),'roof levels')
 }finally{await browser.close()}
+
