@@ -1,3 +1,4 @@
+import {visitPlace} from './placeMenu.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
@@ -26,7 +27,7 @@ try{
   if(Math.hypot(report.spawn[0]-hx,report.spawn[1]-hz)>4)throw Error('Initial spawn was outside Poliak Square')
   // The longitudinal drive still begins at Pravdy, including both
   // residential turns. Check the new opening independently above.
-  await page.keyboard.press('r')
+  await visitPlace(page)
   await page.waitForFunction(()=>!sim.player.drive&&!sim.district.queue.length)
   await page.keyboard.press('e')
   await page.waitForFunction(()=>sim.player.drive&&Math.hypot(sim.player.x-36,sim.player.z+166.5)<4)

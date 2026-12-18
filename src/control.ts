@@ -17,7 +17,7 @@ import {Atlas} from './map.ts'
 import {Thumb,keyDrive,sprint,steer,touchMode} from './joystick.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
-import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,views,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Player} from './motion.ts'
 import type {Atmosphere} from './light.ts'
@@ -30,16 +30,16 @@ export function arrivalView(p:Place){
   const photo=photos.get(p.id)
   return photo?.arrival&&photo.x===p.p[0]&&photo.z===p.p[1]?photo:undefined
 }
-const homeViews=new Map<string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>>([
-  ['Digit1',photos.get('home')!],
-  ['Digit2',{x:0,z:-105.04,yaw:-.768,pitch:.105,fov:68}],
-  ['Digit3',{x:-24,z:-123.5,yaw:.85,pitch:.105,fov:62}],
-  ['Digit4',{x:-6,z:-194,yaw:2.84,pitch:.025,fov:54}],
-  ['Digit5',{x:-.13,z:-153.11,yaw:-.22,pitch:.053,fov:49}],
-  ['Digit6',{x:-6.225,z:-136.76,yaw:2.237,pitch:-.025,fov:55}],
-  ['Digit7',{x:-58.92,z:-154.76,yaw:2.25,pitch:.36,fov:51}],
-  ['Digit0',damArrival],['Digit8',second],['Digit9',square]
-])
+const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
+  ['Арка з плющем',photos.get('home')!],
+  ['Ворота',{x:0,z:-105.04,yaw:-.768,pitch:.105,fov:68}],
+  ['Подвір’я',{x:-24,z:-123.5,yaw:.85,pitch:.105,fov:62}],
+  ['Кіоск',{x:-6,z:-194,yaw:2.84,pitch:.025,fov:54}],
+  ['Лоза',{x:-.13,z:-153.11,yaw:-.22,pitch:.053,fov:49}],
+  ['Бордові двері',{x:-6.225,z:-136.76,yaw:2.237,pitch:-.025,fov:55}],
+  ['Подвір’я будинку 4А',{x:-58.92,z:-154.76,yaw:2.25,pitch:.36,fov:51}],
+  ['Під’їзд № 2',second],['Вежі',square],['Дамба',damArrival]
+]
 const icons=new Map([
  ['camera','M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
  ['map','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15'],
@@ -135,9 +135,9 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>M</kbd></button><button id="goHome">${icon('walk')}Додому<kbd>R</kbd></button></div>
+    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>M</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
     <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
-    <h4>Швидкі ракурси</h4><div class="grid" id="views">${views.map(([code,name])=>'<button data-view="'+code+'">'+name+'<kbd>'+code.slice(5)+'</kbd></button>').join('')}</div></section>
+    <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
     <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}Змінити транспорт<kbd>V</kbd></button><button id="photo">${icon('camera')}Фоторежим<kbd>P</kbd></button></div>
     <h4>Авто</h4>
@@ -453,18 +453,19 @@ export class Controls{
       this.mode()
     }
     this.mode()
-    const quickView=(code:string)=>{
-      const view=homeViews.get(code)
-      if(!view)return false
-      const {x,z,yaw}=view,home=view===damArrival?atlas.city.places.find(p=>p.id==='damba')!:view===square?atlas.city.places.find(p=>p.id==='april')!:atlas.city.places[0]
-      select(home)
-      jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
-      this.release();this.mode();atlas.goal=undefined
-      return true
+    for(const [name,view] of homeViews){
+      const b=document.createElement('button')
+      b.textContent=name
+      b.onclick=()=>{
+        const {x,z,yaw}=view
+        const home=view===damArrival?atlas.city.places.find(p=>p.id==='damba')!:view===square?atlas.city.places.find(p=>p.id==='april')!:atlas.city.places[0]
+        select(home)
+        jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
+        this.release();this.mode();atlas.goal=undefined
+      }
+      el('views').append(b)
     }
-    const home=()=>{select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
-    for(const b of el('views').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>quickView(b.dataset.view!)
-    el('goHome').onclick=home
+    el('goHome').onclick=()=>{select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     el('photo').onclick=()=>{resume(false);this.photo.toggle()}
     window.addEventListener('keydown',e=>{
@@ -508,7 +509,6 @@ export class Controls{
       if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
       if(!e.repeat){
-        if(quickView(e.code))return
         if(e.code==='KeyP'){this.photo.toggle();return}
         if(e.code==='KeyY'){el('ride').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
@@ -516,7 +516,6 @@ export class Controls{
         if(e.code==='KeyV'){choose();return}
         if(e.code==='KeyE')el('mode').click()
         if(e.code==='KeyF')el('full').click()
-        if(e.code==='KeyR')home()
         if(e.code==='KeyH')document.body.classList.toggle('clean')
       }
       this.keyDown(e)
