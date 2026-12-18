@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import type {City,Road} from '../src/types.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
-import {Traffic} from '../src/traffic.ts'
+import {Traffic,hits} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -119,3 +119,50 @@ test('ZAZ wheels follow the grade break on way 799673467',()=>{
     assert.ok(Math.abs(p.y-world.ground(p.x,p.z))<.022)
   }
 })
+
+const shallow=graph.filter(l=>l.road.oneway&&l.next.some(k=>!k.road.oneway&&
+  l.u*k.u+l.v*k.v>.75&&l.u*k.v-l.v*k.u<-.1))
+test('shallow left merges cover all three imported sites',()=>{
+  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[34228952,351113755,87174610])
+})
+for(const site of shallow){
+  const [x,z]=site.b
+  const entries=graph.filter(l=>l.b[0]===x&&l.b[1]===z)
+  const views=[site.b]
+  if(site.road.id===87174610)views.push([-2640.45,999.15])
+  for(const [px,pz] of views)test(`traffic clears every approach at ${site.road.id} from ${px}`,()=>{
+    const p=new Player(world),t=new Traffic(world)
+    p.x=px;p.z=pz;p.belowStreet=true
+    t.reset(p)
+    const stopped=new Map<number,number>()
+    // Count a departure only after the centre clears the common node.
+    const approaches=entries.map(l=>({l,seen:new Set<number>(),passed:new Set<number>()}))
+    let worst=0,feeder=0
+    const dt=.04
+    for(let i=0;i<90/dt;i++){
+      t.frame(p,dt)
+      const local=t.cars.filter(c=>Math.hypot(c.x-x,c.z-z)<55)
+      for(const c of local){
+        const ticks=c.speed<.1?(stopped.get(c.seed)??0)+1:0
+        stopped.set(c.seed,ticks)
+        worst=Math.max(worst,ticks)
+        if(c.lane.road.id===site.road.id)feeder=Math.max(feeder,ticks)
+        for(const {l,seen,passed} of approaches){
+          if(c.lane.road.id===l.road.id&&c.lane.sign===l.sign)seen.add(c.seed)
+          if(seen.has(c.seed)&&l.next.some(k=>k.road.id===c.lane.road.id&&k.sign===c.lane.sign)&&c.at>4)passed.add(c.seed)
+        }
+        for(const o of local){
+          if(c===o||c.u*o.u+c.v*o.v>=0||Math.hypot(c.x-o.x,c.z-o.z)>8)continue
+          const r=c.service?.coach?1.17:c.service?1.01:.97
+          const end=c.service?.coach?2.48:c.service?1.96:1.24
+          for(const a of c.service?[-end,-end/2,0,end/2,end]:[-end,0,end])assert.ok(!hits(o,c.x+a*c.u,c.z+a*c.v,r),'oncoming overlap')
+        }
+      }
+    }
+    assert.ok(feeder*dt<16,`feeder stalled ${feeder*dt}s`)
+    assert.ok(worst*dt<20,`approach stalled ${worst*dt}s`)
+    for(const {l,seen,passed} of approaches){
+      assert.ok(passed.size>=3&&passed.size>=seen.size/2,`${l.road.id} cleared ${passed.size}/${seen.size}`)
+    }
+  })
+}

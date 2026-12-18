@@ -1,7 +1,7 @@
 import {BusNetwork,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {key,random,size,type World} from './geography.ts'
-import {lanesFor,type Lane} from './trafficLanes.ts'
+import {lanesFor,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 
@@ -38,6 +38,9 @@ function exit(lane:Lane,seed:number,service?:Service){
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
 function lateral(l:Lane,seed:number,service?:Service,at=0){
+  // Form one queue before lanes converge. Scheduled buses need their
+  // mapped kerb offsets for boarding, unlike through coaches.
+  if(l.merge&&!service?.line.id)return l.road.oneway?0:l.offset
   if(service)return busOffset(l,at)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
@@ -97,6 +100,41 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
     }
     d+=lane.len
     lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service)
+  }
+  return Infinity
+}
+
+function mergeDistance(c:Motorist,m:Merge){
+  return Math.hypot(m.x-c.x,m.z-c.z)
+}
+// The feeder crosses the diverging track well upstream of the vertex.
+// Keep its queue outside the 22 m conflict area, including a coach length.
+function mergeLine(l:Lane){
+  return l.road===l.merge?.feeder?30:10
+}
+function approaching(c:Motorist,m:Merge){
+  return (m.x-c.x)*c.lane.u+(m.z-c.z)*c.lane.v>0
+}
+// Grant the crossing in batches so a continuous stream cannot starve
+// the feeder. Opposite through movements can run together unless they
+// turn into the same exit, in which case the side road gets its own slot.
+function mergeGap(c:Motorist,cars:Motorist[],time:number){
+  const m=c.lane.merge
+  if(!m||!approaching(c,m))return Infinity
+  const gap=mergeDistance(c,m)-mergeLine(c.lane)
+  if(gap<0||gap>30)return Infinity
+  const feeder=c.lane.road===m.feeder
+  const phase=time%18
+  const reserved=feeder?phase<7:phase>=7&&(!m.sharedExit||(c.lane.road===m.opposing)===(phase<15))
+  // An empty approach gives up its slot. Wait for the previous batch
+  // to clear the diverging carriageway as well as the common vertex.
+  for(const o of cars){
+    if(o.lane.merge!==m||o===c)continue
+    if(approaching(o,m)){
+      if(o.lane.road===c.lane.road||!feeder&&!m.sharedExit&&o.lane.road!==m.feeder)continue
+      const remaining=mergeDistance(o,m)-mergeLine(o.lane)
+      if(remaining<0||!reserved&&remaining<25)return gap
+    }else if(mergeDistance(o,m)<(feeder&&o.lane.road!==m.opposing?22:6))return gap
   }
   return Infinity
 }
@@ -176,6 +214,8 @@ export class Traffic {
         if(r>275||r<(initial?12:202))continue
         if(!initial&&(dx*l.u+dz*l.v<r*.38||this.wave%Math.round((l.limit>=12?58:92)/l.limit)!==s.seed%Math.round((l.limit>=12?58:92)/l.limit)))continue
         const rnd=random(seed),cruise=.76+.24*rnd()
+        // New arrivals must not bypass a closed approach.
+        if(l.merge&&Math.hypot(pt.x-l.merge.x,pt.z-l.merge.z)<mergeLine(l))continue
         candidates.push({...s,seed,...pt,u:l.u,v:l.v,cruise,speed:l.limit*cruise,exit:exit(l,seed),
           paint:rnd(),shape:rnd(),metres:0,braking:false})
       }
@@ -269,7 +309,7 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*1.8))
       if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
       const brake=wet?3.8:5.2
-      const line=lights?signalGap(lights,c,brake):Infinity
+      const line=Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))

@@ -2,7 +2,7 @@ import type {Point,Road} from './types.ts'
 
 export type Lane={
   road:Road;a:Point;b:Point;u:number;v:number;len:number
-  sign:number;offset:number;limit:number;next:Lane[]
+  sign:number;offset:number;limit:number;next:Lane[];merge?:Merge
 }
 const classes=new Map([
   ['primary',13.4],['secondary',11.8],['tertiary',10.6],['residential',7.7],
@@ -60,5 +60,30 @@ export function lanesFor(roads:Road[]){
     count.set(k,count.get(k)!-1)
     if(!count.get(k))sources.push(k)
   }
-  return live.filter(l=>count.get(l))
+  const active=live.filter(l=>count.get(l))
+  markMerges(active)
+  return active
+}
+
+export type Merge={x:number;z:number;feeder:Road;opposing:Road;sharedExit:boolean}
+
+// A shallow left feeder crosses the opposing carriageway before reaching
+// the mapped node. Only surviving approaches can compete for the crossing.
+function markMerges(lanes:Lane[]){
+  for(const feeder of lanes){
+    const k=feeder.next[0]
+    if(!feeder.road.oneway||k.road.oneway||feeder.u*k.u+feeder.v*k.v<=.75||
+      feeder.u*k.v-feeder.v*k.u>=-.1)continue
+    const [x,z]=feeder.b
+    const entries=lanes.filter(l=>l.b[0]===x&&l.b[1]===z)
+    const reverse=entries.find(l=>l.road===k.road&&l.sign!==k.sign)
+    if(!reverse)continue
+    const sharedExit=entries.some(l=>l!==reverse&&l!==feeder&&l.next[0]===reverse.next[0])
+    const merge={x,z,feeder:feeder.road,opposing:k.road,sharedExit}
+    const roads=new Set(entries.flatMap(l=>[l.road,...l.next.map(n=>n.road)]))
+    // Include short adjacent edges on both sides so a lane switch at the
+    // node cannot release the reservation while the tail is still crossing.
+    for(const l of lanes)if(roads.has(l.road)&&
+      Math.min(Math.hypot(x-l.a[0],z-l.a[1]),Math.hypot(x-l.b[0],z-l.b[1]))<46)l.merge=merge
+  }
 }
