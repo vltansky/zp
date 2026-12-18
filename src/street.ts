@@ -199,7 +199,7 @@ function sign(text:string){
   }
   return signs.get(text)!
 }
-export type Blocker=[number,number,number]
+export type Blocker=[x:number,z:number,r:number,mass?:number]
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
   const batch=new Batch(w.height),near=lod===0
   const x0=c.i*size,z0=c.j*size
@@ -630,7 +630,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const ay=w.height(cx,cz)
           const facing=side<0&&!r.oneway?-1:1
           parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
-          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92])
+          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
           batch.shadow(cx,ay,cz,6,3.15,ang)
         }
       }

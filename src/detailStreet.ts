@@ -18,7 +18,10 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
       const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)
       if(approach)drawSignal(batch,r.p[0],w.height,lod,approach)
       else drawProp(batch,r,w.height,lod)
-      blocks.push(...propBlocks(r))
+      for(const [x,z,radius] of propBlocks(r)){
+        const mass=r.kind==='waste_basket'?.08:r.kind==='waste_disposal'?.35:undefined
+        blocks.push(mass?[x,z,radius,mass]:[x,z,radius])
+      }
     }
   }
 }

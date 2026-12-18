@@ -126,7 +126,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
       bin.block([0,.141,0],.402,.027,.03,patina)
       bin.shadow(0,0,.73)
     }else drawProp(batch,{id:'seat/'+seed,kind:'waste_basket',angle:-a,p:[spot]},w.ground,lod)
-    blocks.push([u,v,.24])
+    blocks.push([u,v,.24,.08])
     break
   }
 }
