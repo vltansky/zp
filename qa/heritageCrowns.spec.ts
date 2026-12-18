@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {build} from 'esbuild'
+import city from '../data/city.json' with {type:'json'}
+import {avenueRoof} from '../src/avenueRoofPlan.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import type {Building} from '../src/types.ts'
+
+const buildings=city.buildings as Building[]
+const bundle=await build({stdin:{contents:`
+  export {raisedSection} from './src/avenueRoof.ts'
+  export {batches} from './src/masonry.ts'`,resolveDir:process.cwd()},
+  bundle:true,write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
+const {raisedSection,batches}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+
+// The two masonry parapets, the arched lookout and the ribbon attic are
+// separate observations. Nearby flat roofs must not inherit these details.
+const roofs=new Set([127596107,163557387,163553688,163552835,163553744,163552843,162775557])
+test('all surveyed additions have their own host',()=>{
+  assert.deepEqual(new Set(buildings.filter(b=>avenueRoof(b)).map(b=>b.id)),roofs)
+})
+for(const lod of [0,1,2])for(const id of roofs)test('roof '+id+' at LOD '+lod,()=>{
+  const b=buildings.find(row=>row.id===id)!,{rise,tint}=buildingStyle(b)
+  const {rows}=avenueRoof(b)!,mesh=batches()
+  const top=rows*(id===163553744?2.78:rise)
+  assert.ok(raisedSection(mesh,b,0,rise,tint,lod,()=>{}))
+  const vertices:number[]=mesh.plain.positions
+  assert.ok(vertices.every(Number.isFinite))
+  const peak=Math.max(...vertices.filter((_,i)=>i%3===1))
+  if(id===163552843||id===162775557)assert.ok(peak>top+.55)
+  else if(id===163553744)assert.ok(peak>top+.27)
+  else assert.ok(peak<top+.1)
+  if(id===163553688){
+    // The five circular vents are above the glazing, below the cornice.
+    const vents=new Set<number>()
+    for(let i=0;i<vertices.length;i+=3){
+      if(Math.abs(vertices[i+1]-(top-.87))<.002)vents.add(Math.round(vertices[i]*100))
+    }
+    assert.ok(vents.size>=5)
+  }
+  if(id===127596107){
+    const glass:number[]=mesh.glass.positions
+    const heights=new Set(glass.filter((v,i)=>i%3===1&&v>rise+1.6).map(y=>Math.round(y*100)))
+    assert.ok(heights.size>=4,'arched heads visible at every distance')
+  }
+})
+
+// Independent map points, including the duplicated pin and the inter-building gap.
+test('factory pins resolve against polygons, never the nearest residential address',async()=>{
+  const {inside}=await import('../src/geography.ts')
+  for(const [x,z,expected] of [[5556.79,5794.85,476045795],[5716.5,5755.59,0],
+    [5501.42,5497.58,379448272],[5514.01,5848.27,354831757]]){
+    const hits=buildings.filter(b=>inside(x,z,b.p)).map(b=>b.id)
+    assert.deepEqual(hits,expected?[expected]:[])
+  }
+})
+test('works on both industrial plots keep their levels without apartment balconies',()=>{
+  for(const [id,levels] of [[354831757,2],[379448271,4],[379448272,2],[476045795,1]]){
+    const b=buildings.find(row=>row.id===id)!
+    const style=buildingStyle(b)
+    assert.equal(style.levels,levels)
+    assert.equal(style.domesticBalconies,false,String(id))
+    assert.equal(buildingStyle({...b,type:'apartments'}).domesticBalconies,true)
+  }
+  assert.equal(buildingStyle(buildings.find(b=>b.id===476061706)!).domesticBalconies,true)
+})

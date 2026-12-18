@@ -241,7 +241,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
-    const {type,heritage,publicHall,market,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
+    const {type,heritage,publicHall,domesticBalconies,market,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
     // At 189 and 224 the five-storey tag includes the raised section.
     // Subtract it only here, so the skyline still uses the full height.
     const levels=(id===163552835||id===163553688)&&rowsAtPeak===5?4:rowsAtPeak
@@ -658,7 +658,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&(!heritage||heritage[4]==='block')&&!publicHall&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
+        const hasBalcony=(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
