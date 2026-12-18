@@ -32,7 +32,8 @@ export function meter(send:Send){
 }
 
 function connect(){
-  if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp\/?$/.test(location.origin+location.pathname)
+  // Wix resolves both public links to /zp/index.html before the game starts.
+  if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
     ||new URLSearchParams(location.search).has('qa')||navigator.doNotTrack==='1'
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const probe=new URLSearchParams(location.search).get('telemetry')==='probe'?'yes':'no'
