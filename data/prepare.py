@@ -318,7 +318,12 @@ TENANTS = ("cafe", "pharmacy", "restaurant", "fast_food", "bank", "bar", "pub", 
 UNNAMED_TENANTS = ("cafe", "pharmacy", "restaurant", "fast_food", "bank", "bar", "pub", "post_office", "dentist")
 
 
-def item_type(t):
+# Only 2016 pins on a single unambiguous wall. A shop tag alone can
+# also describe a kiosk or a tenant first surveyed after the cutoff.
+WALL_TRADES = {r["node"]: r["shop"] for r in json.loads(Path(__file__).with_name("wallTrades.json").read_text())}
+
+
+def item_type(t, node=None):
     if t.get("natural") == "tree":
         return "tree"
     if t.get("highway") in ("bus_stop", "crossing", "street_lamp"):
@@ -331,7 +336,7 @@ def item_type(t):
         return "clock"
     if t.get("name") and (t.get("shop") or t.get("amenity") in TENANTS or t.get("tourism") == "hotel"):
         return "shop"
-    if t.get("amenity") in UNNAMED_TENANTS:
+    if t.get("amenity") in UNNAMED_TENANTS or (node in WALL_TRADES and t.get("shop") == WALL_TRADES[node]):
         return "shop"
     if t.get("tourism") == "attraction" and t.get("name"):
         return "attraction"
@@ -461,7 +466,7 @@ def process(path):
             t = o.tags
             if t.get("entrance") and t["entrance"] != "no":
                 doors.add(o.id)
-            k = item_type(t)
+            k = item_type(t, o.id)
             if k:
                 extra = {}
                 if k == "crossing":

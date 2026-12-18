@@ -108,7 +108,7 @@ export function compare(source,game){
       if(atlas.roads.has(String(num)))map.push('road')
     }
     if(campus.has(row.id))indexed.push('campus:'+campus.get(row.id).type)
-    const expected=itemType({...tags,name:row.name})
+    const expected=itemType({...tags,name:row.name},prefix==='n'?num:undefined)
     const colocated=prefix==='n'&&row.p?coordinates.get(expected+':'+row.p.join(','))??[]:[]
     const compatible=colocated.filter(item=>normalize(item.name)===normalize(row.name??undefined))
     const spatial=compatible.length===1&&!items.has(row.id)?compatible:[]

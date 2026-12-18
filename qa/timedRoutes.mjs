@@ -64,7 +64,7 @@ try{
       const initial=await page.evaluate(()=>sim.ui.atlas.timed.elapsed)
       await frames(4)
       check(id+' freeze '+mode,await page.evaluate(t=>sim.ui.paused&&sim.ui.atlas.timed?.elapsed===t,initial))
-      if(mode==='Escape')await page.locator('#playCity').evaluate(b=>b.click())
+      if(mode==='Escape')await page.locator('#resume').evaluate(b=>b.click())
       else await key(mode)
       await page.waitForFunction(()=>!sim.ui.paused)
       await frames(2)

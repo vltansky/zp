@@ -169,13 +169,13 @@ try{
   // The menu is localized. Graphics levels are indexed in the same
   // order as Atmosphere. Weather options have explicit string values.
   await page.selectOption('#quality',{index:2})
-  await page.selectOption('#weather','Rain')
+  await page.click('#tab-world');await page.click('[data-weather=Rain]')
   await page.locator('#hour').fill('23:59')
   assert.equal(await page.locator('#weatherClock').textContent(),'23:59')
   await page.locator('#time').fill('21')
   await press('Escape');await settle();await shot('rain')
   assert.ok(await page.evaluate(()=>sim.sky.drops.visible&&sim.sky.hour===21&&sim.sky.quality===2))
-  await press('c');await page.selectOption('#quality',{index:1});await page.selectOption('#weather','Clear')
+  await press('c');await page.selectOption('#quality',{index:1});await page.click('#tab-world');await page.click('[data-weather=Clear]')
   await page.locator('#time').fill('9.5');await press('Escape')
   assert.ok(await page.evaluate(()=>sim.sky.quality===1&&sim.sky.weather==='Clear'&&sim.sky.hour===9.5))
   await press('r')

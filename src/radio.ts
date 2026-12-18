@@ -47,7 +47,7 @@ export function titleMusic(menu:HTMLDialogElement){
         theme.src=themeUrl
       }
     }else{
-      document.getElementById('tools')?.append(button)
+      document.getElementById('soundSlot')?.append(button)
     }
     play()
   }
@@ -67,7 +67,7 @@ export function titleMusic(menu:HTMLDialogElement){
 
 export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   const button=document.getElementById('theme')!
-  if(!menu.open)document.getElementById('tools')!.append(button)
+  if(!menu.open)document.getElementById('soundSlot')!.append(button)
   button.hidden=false
   button.addEventListener('soundchange',()=>{if(stream)stream.muted=sound.muted})
   const select=document.querySelector<HTMLSelectElement>('#station')!

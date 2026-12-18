@@ -3,7 +3,9 @@ import {wixClient,type Reply} from './wixRequests.ts'
 export const maxText=2000
 export type InputMethod='text'|'voice'|'mixed'
 export type Spot={x:number,z:number,lat:number,lng:number,heading:number,mode:'foot'|'car',vehicleModel?:string,street?:string,district?:string}
-export type Payload={text:string,inputMethod:InputMethod,lang:string,playerName?:string,pos:{x:number,z:number,lat:number,lng:number},
+// A recorded voice note travels as a base64 data URL with its container type, length and raw size.
+export type Audio={dataUrl:string,mime:string,durationSec:number,sizeBytes:number}
+export type Payload={text:string,audio?:Audio,inputMethod:InputMethod,lang:string,playerName?:string,pos:{x:number,z:number,lat:number,lng:number},
   heading:number,mode:'foot'|'car',vehicleModel?:string,district?:string,street?:string,userAgent?:string,clientVersion?:string}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 type Send=typeof fetch
@@ -58,8 +60,16 @@ export function appendDictation(current:string,phrase:string){
   return current+(/\s$/.test(current)?'':' ')+add
 }
 
-export function payload(text:string,inputMethod:InputMethod,s:Spot,lang:string,extra:{playerName?:string,userAgent?:string,clientVersion?:string}={}):Payload{
-  return {text:text.trim(),inputMethod,lang,...(extra.playerName?{playerName:extra.playerName}:{}),
+// What the form sends: text, a voice note or both. A recording counts as voice input.
+export function compose(text:string,method:InputMethod|undefined,hasAudio:boolean):{error:string}|{text:string,method:InputMethod}{
+  const body=text.trim()
+  if(!body&&!hasAudio)return {error:'Опишіть або запишіть голосом, що додати чи виправити'}
+  if([...body].length>maxText)return {error:'Не більше '+maxText+' символів'}
+  return {text:body,method:hasAudio?mergeMethod(body?method:undefined,'voice'):method??'text'}
+}
+
+export function payload(text:string,inputMethod:InputMethod,s:Spot,lang:string,extra:{playerName?:string,userAgent?:string,clientVersion?:string,audio?:Audio}={}):Payload{
+  return {text:text.trim(),...(extra.audio?{audio:extra.audio}:{}),inputMethod,lang,...(extra.playerName?{playerName:extra.playerName}:{}),
     pos:{x:s.x,z:s.z,lat:s.lat,lng:s.lng},heading:s.heading,mode:s.mode,
     ...(s.vehicleModel?{vehicleModel:s.vehicleModel}:{}),...(s.district?{district:s.district}:{}),...(s.street?{street:s.street}:{}),
     ...(extra.userAgent?{userAgent:extra.userAgent.slice(0,300)}:{}),...(extra.clientVersion?{clientVersion:extra.clientVersion}:{})}
@@ -117,7 +127,10 @@ export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefi
   const queue=()=>{
     const list=outbox(store)
     list.push(body)
-    return write(store,keys.outbox,list.slice(-50))?{state:'queued'} as const:{state:'failed',message:'Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше'} as const
+    if(write(store,keys.outbox,list.slice(-50)))return {state:'queued'} as const
+    // A voice note can exceed the localStorage quota. The form keeps the text and the clip for a retry.
+    return {state:'failed',message:body.audio?'Немає зв’язку, а запис завеликий для збереження на пристрої. Спробуйте надіслати пізніше':
+      'Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше'} as const
   }
   if(!sink)return queue()
   const reply=await sink.post(body,send)

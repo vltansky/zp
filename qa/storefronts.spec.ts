@@ -154,3 +154,20 @@ test('Panorama connects the rounded entrance to the paved square over a walkable
     if(d<=1)assert.equal(a.ground(x,z,0),a.floor)
   }
 })
+
+test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
+  const expected=new Map<number,[number,string]>([
+    [4045571651,[167771403,'Ломбард']],
+    [4233401991,[164033423,'Продукти']],
+    [4239175363,[112577419,'Перукарня']]
+  ])
+  const seen=new Set<number>()
+  for(const b of world.city.buildings)for(const list of shopfronts.get(b)?.values()??[])for(const f of list){
+    if(!('node' in f.source)||!f.source.node||!expected.has(f.source.node))continue
+    const node=f.source.node
+    assert.ok(!seen.has(node))
+    assert.deepEqual([b.id,f.name],expected.get(node))
+    seen.add(node)
+  }
+  assert.deepEqual(seen,new Set(expected.keys()))
+})

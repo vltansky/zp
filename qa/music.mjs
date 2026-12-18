@@ -19,21 +19,28 @@ try{
   await page.locator('#playCity').tap()
   await page.waitForFunction(()=>window.tracks[0].currentTime>.65)
   assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted])),[[false,false,false]])
-  await mute.tap()
+  // In the city the speaker lives in the pause menu's settings tab.
+  const toggle=async()=>{
+    await page.locator('#menuBtn').tap();await page.locator('#tab-settings').tap()
+    await mute.tap();await page.locator('#resume').tap()
+  }
+  await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
   await page.evaluate(()=>{const t=window.tracks[0];t.currentTime=t.duration-.25})
   await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
   assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.ended,t.muted])),[[true,true],[false,true]])
-  await mute.tap()
+  await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),false)
-  // The pause menu after entry pauses the radio but never replays the theme.
+  // The Esc pause menu after entry never reopens the title or replays the theme.
+  const count=await page.evaluate(()=>window.tracks.length)
   for(let i=0;i<2;i++){
     await page.keyboard.press('Escape')
-    await page.locator('#cityMenu[open]').waitFor()
+    await page.locator('#settings[open]').waitFor()
     await page.waitForTimeout(500)
-    assert.equal(await page.evaluate(()=>window.tracks[0].ended&&window.tracks.every(t=>t.paused)),true)
+    assert.equal(await page.locator('#cityMenu[open]').count(),0)
+    assert.equal(await page.evaluate(n=>window.tracks.length===n&&window.tracks[0].ended&&window.tracks[0].paused,count),true)
     await page.keyboard.press('Escape')
-    await page.waitForFunction(n=>window.tracks[n]?.currentTime>0,2+i)
+    await page.locator('#settings').waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>window.tracks[0].ended),true)
   }
 }finally{

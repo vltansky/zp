@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,views} from '../src/pauseMenu.ts'
+
+const closed={sub:false,pause:false,title:false,clean:false}
+test('escape closes the topmost layer before opening the pause menu',()=>{
+  assert.equal(escapeAction(closed),'pause')
+  assert.equal(escapeAction({...closed,pause:true}),'resume')
+  // A map opened from the pause menu closes natively and reveals the menu.
+  assert.equal(escapeAction({...closed,pause:true,sub:true}),'native')
+  assert.equal(escapeAction({...closed,sub:true}),'native')
+  assert.equal(escapeAction({...closed,title:true}),'play')
+  assert.equal(escapeAction({...closed,title:true,pause:true}),'resume')
+  assert.equal(escapeAction({...closed,clean:true}),'show')
+})
+
+test('world, places and transport are top-level tabs, not settings',()=>{
+  assert.deepEqual(tabs.map(t=>t.id),['world','places','transport','controls','settings'])
+  assert.equal(new Set(tabs.map(t=>t.label)).size,tabs.length)
+})
+
+test('tab keys wrap and jump to the ends',()=>{
+  assert.equal(stepTab(0,'ArrowUp',5),4)
+  assert.equal(stepTab(4,'ArrowDown',5),0)
+  assert.equal(stepTab(2,'ArrowDown',5),3)
+  assert.equal(stepTab(3,'Home',5),0)
+  assert.equal(stepTab(1,'End',5),4)
+  assert.equal(stepTab(1,'Enter',5),undefined)
+})
+
+test('time presets and forecasts stay within what the sky accepts',()=>{
+  for(const [,hour] of presets)assert.ok(hour>=0&&hour<24)
+  assert.deepEqual(forecasts.map(f=>f[0]),['Clear','Overcast','Rain','Mist'])
+})
+
+test('every number key has a named quick view',()=>{
+  assert.deepEqual(views.map(v=>v[0]).sort(),Array.from({length:10},(_,i)=>'Digit'+i).sort())
+})
+
+test('the key reference lists the menu, transport and map keys',()=>{
+  const keys=bindings.flatMap(([,rows])=>rows.map(([k])=>k))
+  for(const k of ['Esc','V','M','E','W A S D','↑ ↓ ← →','Tab','P','Back · Start'])assert.ok(keys.includes(k),k)
+})
+
+test('mouse sensitivity clamps to the slider range',()=>{
+  assert.equal(lookScale(9),sensitivity.max)
+  assert.equal(lookScale(.1),sensitivity.min)
+  assert.equal(lookScale(1.3),1.3)
+  assert.equal(lookScale(Number.NaN),sensitivity.initial)
+})
