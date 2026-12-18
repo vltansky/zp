@@ -25,8 +25,9 @@ function contacts(){
 window.measure=async()=>{
   const rig=await garage()
   let sample=contacts()
-  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,g=>({geometry:g}),
-    (batch,m)=>sample.visit(batch.geometry,m),new T.BoxGeometry(.1,.1,.1)))
+  // The shadow-only proxy hull is not a contact surface.
+  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,g=>({geometry:g,layers:new T.Layers()}),
+    (batch,m)=>{if(batch.layers.isEnabled(0))sample.visit(batch.geometry,m)},new T.BoxGeometry(.1,.1,.1)))
   const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false}
   const rows=[]
   for(const mode of ['traffic','player']){
@@ -71,7 +72,7 @@ window.measure=async()=>{
         }
         parts.push(m.clone())
       }}
-      draw(level,new T.Color(),.37,curvature,sweep)
+      draw(level,new T.Color(),.37,0,curvature,sweep)
       return parts
     }
     const straight=snapshot(0,0)
