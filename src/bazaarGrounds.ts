@@ -88,6 +88,9 @@ export function bazaarAt(x:number,z:number){
 
 const area=(p:Point[])=>Math.abs(p.reduce((s,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return s+x*v-z*u},0)/2)
 
+// Halls over 300 m² stand taller than a row of lock-ups.
+export const pavilionRise=(b:Building)=>area(b.p)>300?4.4:3.1
+
 // Mapped trading rows and lock-ups inside a market ground. Housing, named
 // blocks and anything with a storey count keep their own massing.
 export function marketPavilion(b:Building){

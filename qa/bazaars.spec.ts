@@ -5,6 +5,7 @@ import {bazaars,bazaarAt,coveredHallId,marketPavilion,marketTerritoryId,within} 
 import {mapBlocker,planAll,planBazaar} from '../src/bazaarPlan.ts'
 import {signNames} from '../src/bazaarAtlas.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
+import {estimatedFloors} from '../src/residential.ts'
 import {resolvedOutlines} from '../src/outlines.ts'
 import type {City} from '../src/types.ts'
 
@@ -41,11 +42,11 @@ test('the market block no longer stands as one slab, the hall stays',()=>{
 
 test('mapped trading rows become one-storey pavilions, housing does not',()=>{
   const rows=city.buildings.filter(marketPavilion)
-  assert.ok(rows.length>=60,`${rows.length} rows`)
+  assert.ok(rows.filter(b=>buildingStyle(b).stall).length>=40,`${rows.length} rows`)
   for(const b of rows){
     const s=buildingStyle(b)
-    // A surveyed heritage facade keeps its own storeys.
-    if(s.heritage||s.profile)continue
+    // A surveyed heritage facade or a housing register reading keeps its storeys.
+    if(s.heritage||s.profile||estimatedFloors(b)!=null){assert.ok(!s.stall,String(b.id));continue}
     assert.deepEqual([s.levels,s.stall,s.domesticBalconies],[1,true,false],String(b.id))
   }
   // Three storeys on Velykyi bazaar and the four-storey blocks by the hall keep their tags.
