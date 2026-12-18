@@ -11,7 +11,6 @@ import {setWindowLight} from "./buildings.ts"
 import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
-import {clamp} from './geography.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
 const openSky=new T.Color(0xa2b7cc)
 const baseHaze=[.0051,.00337,.00255]
@@ -90,10 +89,7 @@ export class Atmosphere {
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)
-    // Keep warm side light on the limestone at opening time. At noon the
-    // sun approaches white, while cloud cover removes the amber cast.
-    const warm=new T.Color(0xffad66).lerp(new T.Color(0xfff3e1),cloud?1:clamp(altitude*1.07,0,1))
-    sun.color.copy(warm)
+    sun.color.copy(profile.sunColor)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
     sun.intensity=(cloud?.63:2.98)*day

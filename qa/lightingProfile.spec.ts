@@ -60,3 +60,27 @@ test('clear landmark contrast preserves night and does not accumulate',()=>{
     assert.deepEqual(clearLighting(p,1),local)
   }
 })
+
+test('low clear sun warms direct light and distant haze without tinting shade',()=>{
+  const noon=lightingProfile(12.5,'Clear')
+  assert.equal(noon.sunColor.getHex(),0xfff3e1)
+  for(const hour of [8.25,17]){
+    const p=lightingProfile(hour,'Clear')
+    assert.ok(p.sunColor.b<.55)
+    assert.ok(p.fogColor.r>noon.fogColor.r)
+    assert.deepEqual(p.skyColor,noon.skyColor)
+    close(p.ambient,noon.ambient)
+  }
+  for(const weather of weathers){
+    let prev=lightingProfile(0,weather)
+    for(let minute=1;minute<=1440;minute++){
+      const p=lightingProfile(minute/60,weather)
+      if(weather!=='Clear')assert.equal(p.sunColor.getHex(),0xfff3e1)
+      for(const channel of ['r','g','b'] as const){
+        assert.ok(Math.abs(p.sunColor[channel]-prev.sunColor[channel])<.02)
+        assert.ok(Math.abs(p.fogColor[channel]-prev.fogColor[channel])<.025)
+      }
+      prev=p
+    }
+  }
+})
