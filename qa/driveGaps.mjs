@@ -4,7 +4,7 @@ export async function sampleDrive(duration){
   const rows=[]
   let hiddenDuring=false,pausedDuring=false
   function sample(){
-    rows.push({ms:performance.now(),frame:sim.stats.frames,hidden:document.hidden,paused:sim.ui.paused,hiddenDuring,pausedDuring})
+    rows.push({ms:performance.now(),frame:sim.stats.frames,hidden:document.hidden,paused:sim.ui.paused,hiddenDuring,pausedDuring,...window.driveReplay?.metrics()})
     hiddenDuring=pausedDuring=false
   }
   // A background tab may stop callbacks entirely. Record transitions so a
@@ -16,12 +16,14 @@ export async function sampleDrive(duration){
   try{
     await new Promise(requestAnimationFrame)
     sample()
+    window.driveReplay?.start()
     do{
       await new Promise(requestAnimationFrame)
       sample()
-    }while(rows.at(-1).ms-rows[0].ms<duration)
+    }while(window.driveReplay?rows.at(-1).metres<window.driveReplay.length:rows.at(-1).ms-rows[0].ms<duration)
     return rows
   }finally{
+    window.driveReplay?.stop()
     dialogs.disconnect()
     document.removeEventListener('visibilitychange',visibility)
   }
@@ -44,6 +46,7 @@ export function driveGaps(rows){
   const frames=intervals.length
   const rank=p=>intervals[Math.ceil(p*frames)-1]??null
   return {frames,ms,fps:ms>0?frames*1000/ms:null,p95:rank(.95),p99:rank(.99),peakMs:rank(1),
+    medianFps:rank(.5)>0?1000/rank(.5):null,over50:intervals.filter(dt=>dt>50).length,
     over100:intervals.filter(dt=>dt>100).length,over2000:intervals.filter(dt=>dt>2000).length,
     hiddenMs,pausedMs}
 }

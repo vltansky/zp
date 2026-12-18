@@ -9,7 +9,7 @@ test('counts strict thresholds on whole rendered intervals including multi-secon
   rows.splice(4,0,sample(3000,3))
   assert.deepEqual(driveGaps(rows),{
     frames:4,ms:4202,fps:4000/4202,p95:2001,p99:2001,peakMs:2001,
-    over100:3,over2000:1,hiddenMs:0,pausedMs:0
+    medianFps:1000/101,over50:4,over100:3,over2000:1,hiddenMs:0,pausedMs:0
   })
 })
 
@@ -41,4 +41,12 @@ test('a complete interruption between two renders invalidates that gap only',()=
   assert.equal(result.hiddenMs,2300)
   assert.equal(result.pausedMs,3500)
   assert.equal(result.peakMs,16)
+})
+
+test('low-end report keeps stalls, median frame rate and strict 50ms threshold',()=>{
+  const rows=[0,16,66,117,2118].map((ms,i)=>sample(ms,i))
+  const result=driveGaps(rows)
+  assert.equal(result.over50,2)
+  assert.equal(result.over2000,1)
+  assert.equal(result.medianFps,20)
 })
