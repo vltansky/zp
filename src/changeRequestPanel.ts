@@ -1,6 +1,6 @@
 import type {Controls} from './control.ts'
 import {revision} from './cityWire.ts'
-import {appendDictation,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsEndpoint,saveDraft,spot,submit,
+import {appendDictation,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
 import {dictation,recognitionCtor,type VoiceLang} from './voiceInput.ts'
 
@@ -8,7 +8,7 @@ import {dictation,recognitionCtor,type VoiceLang} from './voiceInput.ts'
 export function changeRequestPanel(ui:Controls,models:string[]){
   let store:Storage|undefined
   try{store=localStorage}catch{/* Private mode: the form still sends, nothing persists. */}
-  const endpoint=requestsEndpoint(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-requests"]')?.content??'')
+  const sink=sinkFor(requestsDestination(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-requests"]')?.content??''))
   const dlg=document.createElement('dialog')
   dlg.id='changeRequest'
   dlg.setAttribute('aria-labelledby','changeTitle')
@@ -71,7 +71,7 @@ export function changeRequestPanel(ui:Controls,models:string[]){
     if(relock)document.exitPointerLock()
     wasPaused=ui.paused;ui.paused=true
     document.body.classList.remove('clean')
-    if(!busy){say(endpoint?'':'Сервер ще не підключено: запит збережеться на цьому пристрої');retry.hidden=true}
+    if(!busy){say(sink?'':'Надсилання вимкнено: запит збережеться на цьому пристрої');retry.hidden=true}
     counter()
     dlg.showModal()
     text.focus()
@@ -97,7 +97,7 @@ export function changeRequestPanel(ui:Controls,models:string[]){
   let flushing:Promise<void>|undefined
   // One pass at a time so a queued request is never sent twice.
   function deliver(){
-    return flushing??=flush(endpoint,store,fetch.bind(window)).then(sent=>{
+    return flushing??=flush(sink,store,fetch.bind(window)).then(sent=>{
       if(sent)ui.toast('Надіслано збережених запитів: '+sent)
     }).finally(()=>{flushing=undefined})
   }
@@ -112,7 +112,7 @@ export function changeRequestPanel(ui:Controls,models:string[]){
     here??=place()
     busy=true;send.disabled=true;retry.hidden=true;dlg.classList.add('busy');say('Надсилання…')
     keep()
-    const result=await submit(endpoint,payload(body,method??'text',here,voice.lang,{userAgent:navigator.userAgent,clientVersion:revision}),store,fetch.bind(window))
+    const result=await submit(sink,payload(body,method??'text',here,voice.lang,{userAgent:navigator.userAgent,clientVersion:revision}),store,fetch.bind(window))
     busy=false;send.disabled=false;dlg.classList.remove('busy')
     if(result.state==='failed'){say(result.message,'error');retry.hidden=false;return}
     text.value='';method=undefined;keep();counter()

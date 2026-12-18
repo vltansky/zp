@@ -1,4 +1,5 @@
 // Player change requests: pure logic shared by the panel and its tests.
+import {wixClient,type Reply} from './wixRequests.ts'
 export const maxText=2000
 export type InputMethod='text'|'voice'|'mixed'
 export type Spot={x:number,z:number,lat:number,lng:number,heading:number,mode:'foot'|'car',vehicleModel?:string,street?:string,district?:string}
@@ -27,15 +28,22 @@ export function placeLine(s:Spot){
   return where+' · '+mode+' · x '+Math.round(s.x)+', z '+Math.round(s.z)+' · '+s.lat.toFixed(5)+', '+s.lng.toFixed(5)
 }
 
-// The page's meta tag names the server. ?requests= overrides it for testing.
-export function requestsEndpoint(url:URL,meta:string){
-  for(const candidate of [url.searchParams.get('requests'),meta]){
-    if(!candidate)continue
+// ?requests=<url> or the page's meta tag names a relay; ?requests=off, QA, reference views and the
+// standalone file send nothing; everything else goes to the Wix CMS of the site.
+export type Destination={kind:'relay',endpoint:string}|{kind:'wix'}
+export function requestsDestination(url:URL,meta:string):Destination|undefined{
+  const q=url.searchParams,override=q.get('requests')
+  const relay=(candidate:string|null)=>{
+    if(!candidate)return
     try{
       const address=new URL(candidate)
-      if(address.protocol==='https:'||address.protocol==='http:')return address.origin+'/api/change-requests'
+      if(address.protocol==='https:'||address.protocol==='http:')return {kind:'relay',endpoint:address.origin+'/api/change-requests'} as const
     }catch{/* Not a URL, try the next source. */}
   }
+  const explicit=relay(override)
+  if(explicit)return explicit
+  if(override==='off'||q.has('qa')||q.has('reference')||url.protocol==='file:')return
+  return relay(meta)??{kind:'wix'}
 }
 
 export function mergeMethod(current:InputMethod|undefined,next:'text'|'voice'):InputMethod{
@@ -79,45 +87,55 @@ export const outbox=(store?:Store)=>{
 }
 
 export type Result=
-  |{state:'sent',id?:number}
+  |{state:'sent',id?:number|string}
   |{state:'queued'}
   |{state:'failed',message:string}
 
-async function post(endpoint:string,body:Payload,send:Send){
-  try{
-    const response=await send(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
-    const data=await response.json().catch(()=>({})) as {id?:number,error?:string}
-    return {status:response.status,id:data.id,error:data.error}
-  }catch{return {status:0}}
+// A destination ready to send: the relay endpoint or a Wix client with its cached token.
+export type Sink={kind:'relay'|'wix',post:(body:Payload,send:Send)=>Promise<Reply>}
+export function relaySink(endpoint:string):Sink{
+  return {kind:'relay',async post(body,send){
+    try{
+      const response=await send(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+      const data=await response.json().catch(()=>({})) as {id?:number,error?:string}
+      return {status:response.status,id:data.id,error:data.error}
+    }catch{return {status:0}}
+  }}
 }
-// Only these replies can succeed later unchanged.
-const transient=(status:number)=>status===0||status===403||status===408||status===429||status>=500
+export function sinkFor(destination:Destination|undefined,client=wixClient()):Sink|undefined{
+  if(!destination)return
+  return destination.kind==='relay'?relaySink(destination.endpoint):{kind:'wix',post:client.post}
+}
+const success=(sink:Sink,status:number)=>status===(sink.kind==='relay'?201:200)
+// Only these replies can succeed later unchanged. Wix also answers 401 when the visitor token cannot be renewed.
+const transient=(sink:Sink,status:number)=>status===0||status===408||status===429||status>=500||
+  (sink.kind==='relay'?status===403:status===401)
 
-// No server or no network: keep the request on this device for a later send.
+// No destination or no network: keep the request on this device for a later send.
 // A rejected request stays in the form so the player can change it.
-export async function submit(endpoint:string|undefined,body:Payload,store:Store|undefined,send:Send):Promise<Result>{
+export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefined,send:Send):Promise<Result>{
   const queue=()=>{
     const list=outbox(store)
     list.push(body)
     return write(store,keys.outbox,list.slice(-50))?{state:'queued'} as const:{state:'failed',message:'Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше'} as const
   }
-  if(!endpoint)return queue()
-  const reply=await post(endpoint,body,send)
-  if(reply.status===201)return {state:'sent',id:reply.id}
-  if(reply.status===0||reply.status>=500)return queue()
+  if(!sink)return queue()
+  const reply=await sink.post(body,send)
+  if(success(sink,reply.status))return {state:'sent',id:reply.id}
+  if(sink.kind==='wix'?transient(sink,reply.status):reply.status===0||reply.status>=500)return queue()
   if(reply.status===429)return {state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'}
   return {state:'failed',message:reply.error||'Сервер не прийняв запит ('+reply.status+')'}
 }
 
 // Sends queued requests in order. Permanent rejections are dropped; the rest wait.
-export async function flush(endpoint:string|undefined,store:Store|undefined,send:Send){
-  if(!endpoint)return 0
+export async function flush(sink:Sink|undefined,store:Store|undefined,send:Send){
+  if(!sink)return 0
   const list=outbox(store),left:Payload[]=[]
   let sent=0
   for(const [i,body] of list.entries()){
-    const {status}=await post(endpoint,body,send)
-    if(status===201)sent++
-    else if(transient(status)){
+    const {status}=await sink.post(body,send)
+    if(success(sink,status))sent++
+    else if(transient(sink,status)){
       left.push(...list.slice(i))
       break
     }

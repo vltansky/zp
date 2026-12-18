@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {appendDictation,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,requestKey,requestsEndpoint,saveDraft,spot,submit,
+import {appendDictation,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,relaySink,requestKey,requestsDestination,saveDraft,spot,submit,
   type Payload} from '../src/changeRequests.ts'
 
 function memory(){
@@ -87,13 +87,20 @@ test('typing and dictation combine into one input method',()=>{
   assert.equal(appendDictation('Додайте','  '),'Додайте')
 })
 
-test('the endpoint comes from the meta tag or a ?requests= override, http(s) only',()=>{
-  const page=(q='')=>new URL('https://www.vltansky.com/zp/'+q)
-  assert.equal(requestsEndpoint(page(),''),undefined)
-  assert.equal(requestsEndpoint(page(),'https://zp-city.example.workers.dev'),'https://zp-city.example.workers.dev/api/change-requests')
-  assert.equal(requestsEndpoint(page('?requests=http://127.0.0.1:8787'),'https://a.example'),'http://127.0.0.1:8787/api/change-requests')
-  assert.equal(requestsEndpoint(page('?requests=javascript:alert(1)'),''),undefined)
-  assert.equal(requestsEndpoint(page('?requests=wss://a.example'),'not a url'),undefined)
+test('a relay from ?requests= or the meta tag wins, otherwise the Wix CMS, never from QA or the file',()=>{
+  const page=(q='',base='https://www.vltansky.com/zp/')=>new URL(base+q)
+  const relay=(endpoint:string)=>({kind:'relay',endpoint})
+  assert.deepEqual(requestsDestination(page(),''),{kind:'wix'})
+  assert.deepEqual(requestsDestination(page('','http://localhost:5193/zp/'),''),{kind:'wix'},'local dev may post')
+  assert.deepEqual(requestsDestination(page(),'https://zp-city.example.workers.dev'),relay('https://zp-city.example.workers.dev/api/change-requests'))
+  assert.deepEqual(requestsDestination(page('?requests=http://127.0.0.1:8787'),'https://a.example'),relay('http://127.0.0.1:8787/api/change-requests'))
+  assert.deepEqual(requestsDestination(page('?qa&requests=https://requests.example'),''),relay('https://requests.example/api/change-requests'),
+    'browser QA names its mock relay')
+  assert.deepEqual(requestsDestination(page('?requests=javascript:alert(1)'),''),{kind:'wix'})
+  assert.deepEqual(requestsDestination(page('?requests=wss://a.example'),'not a url'),{kind:'wix'})
+  for(const q of ['?requests=off','?qa','?qa&reference','?reference'])
+    assert.equal(requestsDestination(page(q),'https://a.example'),undefined,q)
+  assert.equal(requestsDestination(page('','file:///tmp/zp/index.html'),''),undefined,'standalone file')
 })
 
 test('drafts survive reloads and broken storage',()=>{
@@ -113,7 +120,7 @@ test('drafts survive reloads and broken storage',()=>{
 const body=payload('Додайте зупинку','text',spot({x:1,z:2,yaw:0,drive:false}),'uk-UA')
 test('submission posts JSON and reports success',async()=>{
   const store=memory(),{calls,send}=server(201)
-  assert.deepEqual(await submit('https://r.example/api/change-requests',body,store,send),{state:'sent',id:1})
+  assert.deepEqual(await submit(relaySink('https://r.example/api/change-requests'),body,store,send),{state:'sent',id:1})
   assert.equal(calls[0].url,'https://r.example/api/change-requests')
   assert.deepEqual(calls[0].body,body)
   assert.deepEqual(outbox(store),[])
@@ -122,8 +129,8 @@ test('submission posts JSON and reports success',async()=>{
 test('without a server or network the request waits on this device',async()=>{
   const store=memory()
   assert.deepEqual(await submit(undefined,body,store,server(201).send),{state:'queued'})
-  assert.deepEqual(await submit('https://r.example',body,store,server(0).send),{state:'queued'})
-  assert.deepEqual(await submit('https://r.example',body,store,server(503).send),{state:'queued'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(0).send),{state:'queued'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(503).send),{state:'queued'})
   assert.equal(outbox(store).length,3)
   const full=memory()
   for(let i=0;i<60;i++)await submit(undefined,{...body,text:String(i)},full,server(201).send)
@@ -133,9 +140,9 @@ test('without a server or network the request waits on this device',async()=>{
 
 test('rejections keep the text in the form with a reason',async()=>{
   const store=memory()
-  assert.deepEqual(await submit('https://r.example',body,store,server(429).send),{state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'})
-  assert.deepEqual(await submit('https://r.example',body,store,server(400).send),{state:'failed',message:'Порожній запит'})
-  assert.deepEqual(await submit('https://r.example',body,store,server(403).send),{state:'failed',message:'Сервер не прийняв запит (403)'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(429).send),{state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(400).send),{state:'failed',message:'Порожній запит'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(403).send),{state:'failed',message:'Сервер не прийняв запит (403)'})
   assert.deepEqual(outbox(store),[])
   const broken={getItem:()=>null,setItem(){throw Error('quota')},removeItem(){}}
   assert.equal((await submit(undefined,body,broken,server(201).send)).state,'failed')
@@ -148,11 +155,11 @@ test('the outbox flushes in order and keeps what can still succeed',async()=>{
   assert.equal(outbox(store).length,4)
   // a sent, b permanently rejected, c hits the rate limit: c and d wait.
   const first=server(201,400,429)
-  assert.equal(await flush('https://r.example',store,first.send),1)
+  assert.equal(await flush(relaySink('https://r.example'),store,first.send),1)
   assert.deepEqual(first.calls.map(c=>c.body.text),['a','b','c'])
   assert.deepEqual(outbox(store).map(p=>p.text),['c','d'])
   const second=server(201)
-  assert.equal(await flush('https://r.example',store,second.send),2)
+  assert.equal(await flush(relaySink('https://r.example'),store,second.send),2)
   assert.deepEqual(outbox(store),[])
   assert.equal(store.data.has('zp-change-outbox'),false)
 })
