@@ -1,4 +1,4 @@
-import {rows} from '../src/passageRows.ts'
+import {pinnedWays,rows} from '../src/passageRows.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -137,5 +137,29 @@ test('the diagonal pedestrian gap beside the green fascia is clear',()=>{
   for(let i=0;i<=100;i++){
     const z=-371+i*.13
     assert.ok(player.free(152-(z+367)*.44,z,false))
+  }
+})
+
+test('footway tunnels missing from the ground network open on foot only',()=>{
+  // Heroiv polku Azov 24, Tsentralnyi 3, Tbiliska 27, Avtozavodska 4 and 8-B, Ukraintsia 1.
+  const ids=[164372352,115330952,164372355,113194808,311769697,311769691]
+  assert.deepEqual(pinnedWays.toSorted(),[1196456659,1414614033,763042126,763042135,997997848].toSorted())
+  for(const id of ids){
+    const group=rows.get(city.buildings.find(b=>b.id===id)!)!
+    assert.equal(group?.length,1,id+' indexed')
+    const [a]=group
+    assert.ok(a.walkOnly&&a.length>11&&a.length<15&&a.clearance>3,id+' profile')
+    assert.equal(!!a.paved,id!==311769691,id+' floor only where no mapped footway')
+    for(let i=0;i<=80;i++){
+      const d=(a.length+1)*i/80-.5
+      assert.ok(player.free(a.x+a.v*d,a.z-a.u*d,false),id+' walk '+i)
+    }
+    const x=a.x+a.v*a.length/2,z=a.z-a.u*a.length/2
+    assert.ok(!player.free(x,z,true,Math.atan2(a.v,a.u)),id+' no car')
+    for(const sign of [-1,1])assert.ok(world.wall(x+sign*a.u*(a.half+.1),z+sign*a.v*(a.half+.1),.32),id+' jamb')
+    // The camera may enter but must stay below the soffit.
+    const y=archBase(a,world.height)
+    assert.ok(world.wall(x,z,.2,y+a.clearance))
+    assert.ok(!world.wall(x,z,.2,y+1.6))
   }
 })

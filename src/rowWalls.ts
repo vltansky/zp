@@ -158,6 +158,8 @@ export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod)
     if(!hospital&&!clock)for(const d of [.32,-len+.12]){
       f.box(r,y+h,2*r+.62,.19,d,.46,stone,true)
       f.box(r,y+h+.17,2*r+.81,.097,d+.04,.54,light,true)
+      // Keystone proud of both bands, so no face shares their planes.
+      if(a.paved)f.box(r,y+h-.21,.34,.58,d+.07,.6,light,true)
     }
   }
   if(lod!==2){
@@ -168,5 +170,5 @@ export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod)
       b.plain.porches.push(ceilingStrip(f,r,y+h-.19,-d-.13))
     }
   }
-  if(cinema||clock)passageFloor(f,a,grade,lod)
+  if(cinema||clock||a.paved)passageFloor(f,a,grade,lod)
 }

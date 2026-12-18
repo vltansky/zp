@@ -27,7 +27,9 @@ def survey(source):
             elevated.add(way.id)
         highway = way.tags.get("highway")
         tunnel = way.tags.get("tunnel")
-        if not highway:
+        # A passage without highway still opens the wall, e.g. 1196456659
+        # at Tsentralnyi 3. Rail spurs into sheds are rejected by review.
+        if not highway and tunnel != "building_passage":
             continue
         if not tunnel and way.tags.get("covered") != "yes":
             if way.id in roads and way.tags.get("layer", "0") == "0" and not way.tags.get("bridge"):
@@ -50,7 +52,7 @@ def survey(source):
         hits = sorted(buildings[i]["id"] for i in tree.query(line)
                       if line.intersection(walls[i]).length > 1)
         if hits or tag == "building_passage":
-            print(way.id, tag, highway, "surface" if way.id in roads else "absent", hits)
+            print(way.id, tag, highway or way.tags.get("railway"), "surface" if way.id in roads else "absent", hits)
     # Ways are not ordered by feature class. Resolve after reading all
     # building tags and check the exact polylines retained by the game.
     raised = [i for i, b in enumerate(buildings) if b["id"] in elevated]

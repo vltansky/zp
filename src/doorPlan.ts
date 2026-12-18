@@ -3,6 +3,7 @@ import {schools} from './schoolSites.ts'
 import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
 import {facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
+import {rows} from './passageRows.ts'
 import {distance,inArea,inside,nearest,type World} from './geography.ts'
 import {precast} from './bond.ts'
 import {steps} from './islandCourt.ts'
@@ -37,9 +38,16 @@ const along=({a,end,length}:Wall,p:Point)=>((end[0]-a[0])*p[0]+(end[1]-a[1])*p[1
 function gap(f:Wall,p:Point,q:Point){
   return ((f.a[1]-f.end[1])*(q[0]-p[0])+(f.end[0]-f.a[0])*(q[1]-p[1]))/f.length
 }
+// Pinned footway tunnels leave the stair rows of a slab intact. Other
+// passages replace the surveyed ground floor, so their doors stay manual.
+function sealed(b:Building){
+  return courtArches.has(b)&&!rows.get(b)?.every(a=>a.paved)
+}
+
 function blocked(b:Building,f:Wall,p:Point){
   const offset=distance(p,f.a)
-  return offset<2||f.length-offset<2||shopfronts.get(b)?.get(f.a)?.some(s=>Math.abs(s.center-offset)<s.width/2+1.8)
+  return offset<2||f.length-offset<2||shopfronts.get(b)?.get(f.a)?.some(s=>Math.abs(s.center-offset)<s.width/2+1.8)||
+    !!rows.get(b)?.some(a=>[0,a.length].some(d=>distance(p,[a.x+a.v*d,a.z-a.u*d])<a.half+2))
 }
 
 function projection(world:World,f:Wall,p:Point,lane:boolean){
@@ -112,7 +120,7 @@ function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
     }
     return
   }
-  if(courtArches.has(b)||shopfronts.has(b))return
+  if(sealed(b)||shopfronts.has(b))return
   if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
   for(const d of doors){
     if(!d.to||distance(d.p,d.to)<5.4)continue
@@ -151,7 +159,7 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
       row.push({p,to,source:'lane'})
     }
     if(row.length===count)candidates.push(row)
-    else if(!split&&b.type==='apartments'&&!precast(b)&&!courtArches.has(b)){
+    else if(!split&&b.type==='apartments'&&!precast(b)&&!sealed(b)){
       const alt=setback(world,f,count,b)
       if(alt)extended.push(alt)
     }
@@ -163,7 +171,7 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
 // A bent footprint can have several independent stair rows. Only accept
 // whole rows on the inhabited depth of a wing, never its blank end wall.
 function wingDoors(world:World,b:Building,faces:Wall[]):Door[]{
-  if(!b.number||b.type!=='apartments'||b.p.length<5||b.party||courtArches.has(b))return []
+  if(!b.number||b.type!=='apartments'||b.p.length<5||b.party||sealed(b))return []
   const rows:{ux:number;uz:number;doors:Door[]}[]=[]
   for(const f of faces){
     if(f.length<16)continue
@@ -237,7 +245,7 @@ function stairFrontage(world:World,b:Building,faces:Wall[]):Door[]{
 // Feeding these links back into the facade would erase doors on other wings.
 function facadeWalks(world:World,b:Building,faces:Wall[]){
   const links:Door[]=[]
-  if(b.type!=='apartments'||!b.number||b.party||courtArches.has(b)||shopfronts.has(b))return links
+  if(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b))return links
   const levels=b.levels??estimatedFloors(b)??(b.height?Math.round(b.height/3.2):5)
   if(levels<2)return links
   for(const f of faces){

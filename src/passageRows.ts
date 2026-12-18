@@ -14,10 +14,24 @@ const ways=new Map<number,Survey[]>([
   [404695901,[[886132700,1.61,3.52]]],
   [353989962,[[763136195,1.72,2.94]]],
   [532082992,[[763037597,1.22,2.82]]],
-  [532082993,[[763037599,1.16,2.76]]]
+  [532082993,[[763037599,1.16,2.76]]],
+  [311769691,[[763042129,1.6,3.3]]]
 ])
+// Footway tunnels that the ground network drops. The mapped line is
+// clipped to both walls here, because city.json keeps no copy of it.
+// At Tbiliska 27 the line runs 0.4 m from the gable; keep a 1 m pier.
+// See docs/arch-survey.md for sources and the rejected candidates.
+type Pin=readonly [way:number,front:Point,back:Point,half:number,rise:number]
+const pins=new Map<number,Pin>([
+  [164372352,[997997848,[-832.89,586.31],[-822.64,594.73],1.52,3.1]],
+  [115330952,[1196456659,[2170.48,1537.51],[2179.69,1544.25],1.55,3.3]],
+  [164372355,[1414614033,[-226.19,1525.79],[-217.11,1516.14],1.4,3.1]],
+  [113194808,[763042126,[5153.21,7034.07],[5140.57,7034.57],1.6,3.3]],
+  [311769697,[763042135,[5271.49,7099.07],[5257.48,7098.87],1.6,3.3]]
+])
+export const pinnedWays=[...pins.values()].map(([way])=>way)
 
-export type RowArch=CourtArch & {clearance:number}
+export type RowArch=CourtArch & {clearance:number;paved?:boolean}
 export const rows=new WeakMap<Building,RowArch[]>()
 
 function axis(p:Point,q:Point,half:number,clearance:number,walkOnly=false):RowArch{
@@ -37,8 +51,8 @@ function intersect(p:Point,q:Point,b:Building,i:number):Point{
 export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
   const roads=new Map(city.roads.map(r=>[r.id,r.p]))
   for(const b of city.buildings){
-    const list=ways.get(b.id)
-    if(!list&&b.id!==680080215&&b.id!==92417267&&b.id!==113560155)continue
+    const list=ways.get(b.id),pin=pins.get(b.id)
+    if(!list&&!pin&&b.id!==680080215&&b.id!==92417267&&b.id!==113560155)continue
     // The legacy index rebuilds the primary path at 51 and 171 before
     // this pass. Discard old row-only entries if the source ways changed.
     rows.delete(b)
@@ -63,12 +77,15 @@ export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
         const p=path.at(-2)!,q=path.at(-1)!
         group.push(axis(intersect(p,q,b,25),intersect(p,q,b,31),2.99,3.72))
       }
+    }else if(pin){
+      const [,p,q,half,rise]=pin
+      group.push({...axis(p,q,half,rise,true),paved:true})
     }else if(list){
       if(b.id===115537723&&main)group.push({...main,clearance:4.46})
       for(const [id,half,rise] of list){
         const path=roads.get(id)
         if(path?.length!==2)continue
-        group.push(axis(path[0],path[1],half,rise,b.id===532082992||b.id===532082993))
+        group.push(axis(path[0],path[1],half,rise,b.id===532082992||b.id===532082993||b.id===311769691))
       }
     }
     if(!group.length||group.some(a=>!(a.length>4&&a.length<19)))continue

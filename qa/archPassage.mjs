@@ -21,7 +21,7 @@ for(const b of city.buildings){
   }
 }
 // The shared arch at 192 is probed in both building tiles.
-assert.equal(passages.length,39)
+assert.equal(passages.length,45)
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{

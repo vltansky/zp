@@ -270,11 +270,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       continue
     }
     const tunnel=courtArches.get(building),grouped=rows.get(building)
-    // Yatsenko is the surveyed exception with two passage mouths.
+    // Yatsenko is the surveyed exception with two passage mouths. Pinned
+    // footway tunnels keep the terraces; seams avoid both of their mouths.
     // Keep the established slab layout ahead of the multi-wing solver.
     const stepped=type==='apartments'&&levels>=5&&!profile&&!building.roof&&!building.party&&
       !tower&&!shopfronts.get(building)?.size&&!quarterColors.has(id)&&(!survey||id===164033357)&&
-      ((p.length===4&&!tunnel)||id===164033357)&&Math.max(...heights)-Math.min(...heights)>3.7
+      ((p.length===4&&(!tunnel||!!grouped?.every(g=>g.paved)))||id===164033357)&&Math.max(...heights)-Math.min(...heights)>3.7
       ?terraces(ring,elevation,[...(openings??[]),...(grouped?.flatMap(g=>[g.front,g.back])??[])]):undefined
     // Only subdivide ordinary flat-roof housing. A split without
     // door and shop ownership would detach them from their approaches.
