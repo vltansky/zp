@@ -28,7 +28,8 @@ test('all reviewed services and registry kiosks resolve once to loaded geometry'
   for(const [id,host,name] of evidence.services)
     assert.ok(ids.has(id==='photo'?'photo/'+host+'/'+name:id),id)
   const details=new Map([...world.cells.values()].flatMap(c=>c.details.map(d=>[d.id,d] as const)))
-  const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928'])
+  assert.equal(pois.find(p=>p.id==='osm/n442092766')?.label,'Шаурма')
+  const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928','osm/n442092766'])
   for(const [id,d] of details){
     if(d.kind==='kiosk')assert.equal(ids.has(id),id.startsWith('ts/')||datedKiosks.has(id),id)
   }

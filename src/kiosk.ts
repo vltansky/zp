@@ -2,7 +2,7 @@ import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -170,6 +170,16 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   const {block,shadow,rod,face}=f
   const {width:w,depth:d}=kioskSize(r),v=d/2,h=kioskHash(r.id)
   const L=look(type,h,r.area??8),H=L.height,top=H-L.fascia,glassTop=top-.1
+  const university=r.id===universityShawarma
+  // The historical pin identifies the trade. Keep the public approach
+  // clear of inferred tables, parasols and freestanding canopy posts.
+  if(university){
+    L.sign='shawarma'
+    L.display=['menu','kitchen','menu']
+    L.extra=undefined
+    L.canopy=false
+    L.awning=undefined
+  }
   // These registry entries document a structure only. Keep the fitted
   // gaps and the boarding lane free of assumed outdoor merchandise.
   if(r.pavilion||r.id==='osm/n4287997928'){
@@ -192,6 +202,13 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if(L.hip)block([0,H+.08+L.hip/2,0],w+.34,L.hip,d+.34,0xa8261f,0,hip)
   const span=w-2*c-.16,glazed=glassTop-L.sill
   block([0,(L.sill+glassTop)/2,v+.006],span,glazed,.02,L.display[0]==='shutter'?0xb9bcb8:0x6a6660)
+  if(university){
+    // Keep the blue brow below the lettering even from a car. The same
+    // projected counter and canopy silhouette survive page transitions.
+    block([0,top-.1,v+.45],w+.18,.13,.96,0x18538d)
+    block([0,1.02,v+.18],1.14,.075,.4,0xbec5c7)
+    if(lod>1)face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,kioskAtlas().material,0xffffff,0,kioskAtlas().sign.get('shawarma')!)
+  }
   if(lod>1)return
   shadow(0,0,w*1.5,d*1.5)
   coat.map??=weathering()
@@ -242,6 +259,20 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     block([hu,hy+.24,v+.08],Math.min(.5,bay*.62),.5,.016,L.frame)
     block([hu,hy+.24,v+.088],Math.min(.42,bay*.54),.42,.012,dark)
     block([hu,hy-.02,v+.13],Math.min(.62,bay*.8),.04,.26,steel)
+  }
+  if(university){
+    // A shallow rotisserie case in the right bay uses the existing
+    // cylinder and steel batches, without a light or a new material.
+    const u=span/2-bay/2
+    block([u,1.49,v+.096],bay-.1,.99,.032,0x3e312c)
+    for(const side of [-1,1])block([u+side*.32,1.5,v+.13],.07,.81,.04,0xe85a20)
+    block([u,1.49,v+.235],.036,.99,.036,steel)
+    block([u,1.04,v+.235],.59,.045,.36,steel)
+    const slices=lod?3:7
+    for(let i=0;i<slices;i++){
+      const width=.26+.21*i/slices
+      block([u,1.12+.74*(i+.5)/slices,v+.235],width,.74/slices+.01,.23,i%2?0x93461e:0xc97a31,0,round)
+    }
   }
   // Fridges, chests, tables and parasols get their own blockers and stay
   // out of walls, roads and the neighbouring booth.
