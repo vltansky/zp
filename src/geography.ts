@@ -12,6 +12,7 @@ import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelG
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
+import {planFuelForecourt} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs} from './lampField.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
@@ -110,7 +111,13 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
+    const forecourt=planFuelForecourt(city.buildings)
     const buildings=resolvedOutlines(city.buildings)
+    if(forecourt){
+      const index=buildings.findIndex(b=>b.id===forecourt.building.id)
+      buildings[index]=forecourt.building
+      city={...city,areas:[...city.areas,forecourt.paving]}
+    }
     city={...city,buildings,roads:courtRoads(city),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
@@ -155,9 +162,11 @@ export class World {
       if(['kiosk','playground','pitch','shelter','bus_stop','signal','gate','waste_disposal'].includes(d.kind))
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
+      if(d.fuel)visit([...d.p,...d.fuel.fixtures.map(f=>f.p)],c=>c.solids.push(d))
       if(d.play||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
+    if(forecourt)indexDetail(forecourt.detail)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(const a of city.areas){

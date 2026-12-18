@@ -1,6 +1,7 @@
 import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
+import {fuelFixtureBlocked,type FuelCanopy} from './fuelForecourtPlan.ts'
 import type {Point,StopFeatures} from './types.ts'
 
 export type PlayUnit={
@@ -10,6 +11,7 @@ export type PlayUnit={
 }
 
 export interface MapDetail {
+  fuel?:FuelCanopy
   play?:PlayUnit[]
   estimated?:boolean
   id:string
@@ -40,6 +42,7 @@ export function frame(r:MapDetail){
 export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
 
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
+  if(r.fuel)return fuelFixtureBlocked(r.fuel,x,z,radius)
   const [a,b]=r.p[0]
   if(r.play)return r.play.some(p=>{
     const dx=x-p.x,dz=z-p.z,c=Math.cos(p.angle),s=Math.sin(p.angle)
