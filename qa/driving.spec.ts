@@ -152,3 +152,17 @@ test('a small opposite thumb correction settles without swinging past the reques
   }
   assert.ok(p.steer<0&&minimum>=p.steer-1e-6)
 })
+
+test('matching the current wheel angle cancels residual velocity before the next thumb movement',()=>{
+  for(const hz of [30,60,120,144]){
+    const p=track(),rest=track()
+    p.speed=rest.speed=0
+    p.tick(.05,0,1,false,false,false)
+    rest.steer=p.steer
+    const hold=p.steer/.57
+    for(const s of [hold,hold-.02,0]){
+      for(const car of [p,rest])car.tick(1/hz,0,s,false,false,false)
+      assert.ok(Math.abs(p.steer-rest.steer)<1e-10,JSON.stringify({hz,s,actual:p.steer,expected:rest.steer}))
+    }
+  }
+})
