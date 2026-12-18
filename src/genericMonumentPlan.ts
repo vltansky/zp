@@ -44,7 +44,6 @@ export const genericMonuments:GenericMonument[]=[
 // `late` marks the ones installed after summer 2016.
 export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=[
   {node:12501154301,p:[-1132.85,-1067.92],reason:'second Khmelnytskyi point mapped 2025; the 1995 statue is node 14076500539'},
-  {node:6514842637,p:[-1258.14,-1196.97],reason:'ATO memorial on the Alley of Defenders; no evidence it stood by summer 2016'},
   {node:7446798460,p:[5448.26,3454.35],reason:'students killed in the Russo-Ukrainian war, after 2022',late:true},
   {node:12311685268,p:[-1238.87,-1177.93],reason:'Tree of Memory, start_date 2024-10-18',late:true},
   {node:13961871565,p:[5079.45,3891.51],reason:'spontaneous memorial, after 2022',late:true},
