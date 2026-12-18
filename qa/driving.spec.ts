@@ -93,3 +93,19 @@ test('the foot brake leaves rubber on asphalt and coasting clears it',()=>{
   p.tick(.02,-1,0,false,false,false)
   assert.equal(p.skid,0)
 })
+
+test('every playable car stops on uphill and downhill grades without sinking or reversing',()=>{
+  for(const model of [0,1,2,3,4])for(const slope of [-.12,.12])for(const handbrake of [false,true]){
+    const p=track()
+    p.model=model
+    p.world.ground=(x,z)=>.1*x-slope*z
+    for(let i=0;i<180&&p.speed>0;i++){
+      const previous=p.speed
+      p.tick(1/60,handbrake?0:-1,0,false,handbrake,false)
+      assert.ok(p.braking&&p.speed<previous&&p.speed>=0)
+      assert.equal(p.y,p.world.ground(p.x,p.z))
+    }
+    assert.equal(p.speed,0)
+    assert.equal(p.damage,0)
+  }
+})

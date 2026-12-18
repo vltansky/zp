@@ -34,11 +34,11 @@ export function driveLights(){
   const head=flare(0xffe1af,.99,.57),rear=flare(0xff2d0e,.91,.51)
   const pool=flare(0xff240a,1.56,2.7)
   const reverse=flare(0xfff7e3,.37,.25)
-  function frame(p:Player,tilt:number){
+  function frame(p:Player,tilt:number,bank:number){
     const [nose,tail,y,ry,w]=housings[p.model]
     const night=nightPower.value
     group.position.set(p.x,p.y,p.z)
-    group.rotation.set(tilt,-p.yaw,0,'YXZ')
+    group.rotation.set(tilt,-p.yaw,bank,'YXZ')
     head.mat.opacity=night*.39
     rear.mat.opacity=night*.35+(p.braking?.45:0)
     pool.mat.opacity=night*(p.braking?.2:.055)

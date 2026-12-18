@@ -1,4 +1,4 @@
-import {entryRoot} from '../src/boarding.ts'
+import {entryPlacement,entryRoot} from '../src/boarding.ts'
 import {footContact} from '../src/footContact.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -498,4 +498,53 @@ test('relaxed fingers follow the palm down through each swing instead of curling
     }
     mixer.stopAllAction()
   }
+})
+
+test('scaled passengers keep their planted shoe on the vehicle step and floor through the final turn',async()=>{
+  const {scene,animations}=await rigSource()
+  const clips=naturalStride(scene,animations),mixer=new AnimationMixer(scene)
+  const errors=new Map<string,number>()
+  for(const coach of [true,false]){
+    const name=coach?'BoardCoach':'BoardVan'
+    const clip=clips.find(c=>c.name===name)!
+    const action=mixer.clipAction(clip).play()
+    for(const scale of coach?[.91,.95,1,1.03,1.058]:[.91,.95,.994]){
+      const check=(key:string,d:number)=>errors.set(key,Math.max(errors.get(key)??0,Math.abs(d)))
+      for(let frame=0;frame<192;frame++){
+        const t=frame/192
+        mixer.setTime(t*clip.duration)
+        const {up,forward}=entryRoot(t,coach)
+        const u=Math.max(0,Math.min(1,(t-.82)/.18))
+        const yaw=-1.25*u*u*(3-2*u)
+        const mount=new Matrix4().makeRotationY(yaw).setPosition(0,up,forward)
+        const breadth=scale*(scale<1?.84:1.11)
+        const matrix=entryPlacement(new Matrix4(),mount,t,coach,scale,breadth).scale(new Vector3(breadth,scale,scale))
+        const sole=(side:string)=>scene.getObjectByName('foot_'+side)!.getWorldPosition(new Vector3())
+          .sub(new Vector3(0,.073,0)).applyMatrix4(matrix)
+        if(t<.225)check('pavement',sole('r').y)
+        if(t>.3&&t<.54){
+          const p=sole('l')
+          check('tread height',p.y-(coach?.454:.517))
+          check('tread slide',p.z-(coach?.42:.415))
+        }
+        if(t>.62&&t<.755){
+          const p=sole('r')
+          check('floor height',p.y-(coach?.692:.61))
+          check('floor slide',p.z-(coach?.88:.72))
+        }
+        if(t>.87){
+          const end=new Vector3(.126*breadth,0,.054*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
+          end.add(new Vector3(0,coach?.692:.61,coach?1.42:1.26))
+          check('turn to idle',sole('l').distanceTo(end))
+          if(t>.978){
+            const offset=new Vector3(-.252*breadth,0,-.084*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
+            check('trailing foot',sole('r').distanceTo(end.add(offset)))
+          }
+        }
+      }
+    }
+    action.stop()
+  }
+  console.log('Maximum boarding errors in metres',Object.fromEntries(errors))
+  for(const [key,d] of errors)assert.ok(d<.005,key+' drifted '+d+' m')
 })

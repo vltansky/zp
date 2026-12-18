@@ -25,11 +25,11 @@ export async function lada2107(){
   let roll=0,rearRoll=0
   return {
     car,
-    frame(p:Player,visible:boolean,dt:number,tilt:number){
+    frame(p:Player,visible:boolean,dt:number,tilt:number,bank:number){
       car.visible=visible&&p.drive
       if(!p.drive){roll=rearRoll=0;return}
       car.position.set(p.x,p.y,p.z)
-      car.rotation.set(tilt+p.dive,-p.yaw,p.lean,'YXZ')
+      car.rotation.set(tilt+p.dive,-p.yaw,bank+p.lean,'YXZ')
       roll=(roll+p.speed*dt/.3114)%(Math.PI*2)
       if(!p.handbrake)rearRoll=(rearRoll+p.speed*dt/.3114)%(Math.PI*2)
       // Wheel pivots are expressed in the source model's Z-up frame.

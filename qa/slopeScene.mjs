@@ -1,0 +1,72 @@
+import * as T from 'three'
+import {garage} from '../src/garage.ts'
+import {trafficModel} from '../src/streetFleet.ts'
+import {vehiclePose} from '../src/vehiclePose.ts'
+
+let grade=0,bank=0,yaw=0
+const world={ground:(x,z)=>grade*(x*Math.sin(yaw)-z*Math.cos(yaw))+bank*(x*Math.cos(yaw)+z*Math.sin(yaw))}
+const point=new T.Vector3()
+function contacts(){
+  const lowest=[Infinity,Infinity,Infinity,Infinity]
+  function visit(g,m){
+    const pos=g.attributes.position
+    // The Lada shares vertex buffers between wheels. Only referenced
+    // vertices count, otherwise each hub appears to carry all four tyres.
+    for(let i=0;i<(g.index?.count??pos.count);i++){
+      const {x,y,z}=point.fromBufferAttribute(pos,g.index?g.index.getX(i):i).applyMatrix4(m)
+      const right=x*Math.cos(yaw)+z*Math.sin(yaw),ahead=x*Math.sin(yaw)-z*Math.cos(yaw)
+      const corner=(right>0?1:0)+(ahead>0?2:0)
+      lowest[corner]=Math.min(lowest[corner],y-world.ground(x,z))
+    }
+  }
+  return {visit,error:()=>Math.max(...lowest.map(Math.abs))}
+}
+
+window.measure=async()=>{
+  const rig=await garage()
+  let sample=contacts()
+  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,g=>({geometry:g}),
+    (batch,m)=>sample.visit(batch.geometry,m),new T.BoxGeometry(.1,.1,.1)))
+  const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false}
+  const rows=[]
+  for(const mode of ['traffic','player']){
+    const models=mode==='traffic'?[rig.classic,...rig.models]:rig.choices
+    for(const [index,car] of models.entries()){
+      let worst=0
+      for(const [slope,cross,heading] of [[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]){
+        grade=slope;bank=cross;yaw=heading
+        for(const braking of [false,true]){
+          sample=contacts()
+          if(mode==='traffic'){
+            const pose=vehiclePose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)})
+            fleet[index](pose,new T.Color(),braking?.92:.37)
+          }else{
+            Object.assign(player,{model:index,yaw,braking,handbrake:braking,dive:braking?-.035:0,lean:braking?.04:0,steer:braking?.19:0})
+            rig.frame(player,true,.04,grade)
+            car.updateMatrixWorld(true)
+            car.traverse(o=>{if(o instanceof T.Mesh)sample.visit(o.geometry,o.matrixWorld)})
+          }
+          worst=Math.max(worst,sample.error())
+        }
+      }
+      rows.push({mode,name:car.name,mm:Math.round(worst*1000)})
+    }
+  }
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,800/420,.1,100)
+  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+  renderer.setSize(800,420);document.body.append(renderer.domElement)
+  scene.background=new T.Color(0xb3c9df)
+  const ground=new T.Mesh(new T.PlaneGeometry(40,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x65686c}))
+  const sun=new T.DirectionalLight(0xfff4df,2)
+  sun.position.set(-3,6,-4)
+  scene.add(ground,sun,new T.HemisphereLight(0xffffff,0x999999,2),rig.car)
+  yaw=grade=0;bank=.12
+  ground.rotation.z=Math.atan(bank)
+  Object.assign(player,{model:4,yaw,speed:0,braking:false,handbrake:false,dive:0,lean:0,steer:0})
+  rig.frame(player,true,0,0)
+  window.showCar=(side)=>{
+    camera.position.set(-3.6,.64,side*4.35);camera.lookAt(0,.62,0)
+    renderer.render(scene,camera)
+  }
+  return rows
+}

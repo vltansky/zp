@@ -115,14 +115,21 @@ export async function garage(){
       if(!car.visible)return
       lamps??=driverLamps(nine.car)
       lamps(p)
-      lights.frame(p,tilt)
+      // Sample across the track on the player's current deck. Cap steps
+      // at bridge edges like the forward grade. Suspension cancels only
+      // steering lean, never the road's bank.
+      const dx=.7*Math.cos(p.yaw),dz=.7*Math.sin(p.yaw)
+      const rise=p.world.ground(p.x+dx,p.z+dz,p.y)-p.world.ground(p.x-dx,p.z-dz,p.y)
+      const pitch=Math.atan(tilt)
+      const bank=Math.atan(T.MathUtils.clamp(rise*Math.cos(pitch)/1.4,-.21,.21))
+      lights.frame(p,pitch,bank)
       shade.scale.setScalar(active===4?.89:1)
       shade.position.set(p.x,p.y+.055,p.z)
-      shade.rotation.set(tilt,-p.yaw,0,'YXZ')
-      if(!active){classic.frame(p,visible,dt,tilt);return}
+      shade.rotation.set(pitch,-p.yaw,bank,'YXZ')
+      if(!active){classic.frame(p,visible,dt,pitch,bank);return}
       const {car:body,radius}=models[active-1]
       body.position.set(p.x,p.y,p.z)
-      body.rotation.set(tilt+p.dive,-p.yaw,p.lean,'YXZ')
+      body.rotation.set(pitch+p.dive,-p.yaw,bank+p.lean,'YXZ')
       roll=(roll-p.speed*dt/radius)%(2*Math.PI)
       if(!p.handbrake)rearRoll=(rearRoll-p.speed*dt/radius)%(2*Math.PI)
       // Keep tyre contact while the sprung body pitches and rolls.
