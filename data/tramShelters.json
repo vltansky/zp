@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "shelter",
+    "id": "tram-platform/628637947",
+    "name": "Парк Перемоги",
+    "p": [
+      [
+        2926.63,
+        2120.23
+      ]
+    ],
+    "angle": -2.529,
+    "estimated": true
+  }
+]

@@ -20,3 +20,7 @@
 python3 data/rail_crossings.py /path/to/region.osm.pbf data/railCrossings.json
 node --test qa/railCrossings.spec.ts
 ```
+
+## Парк Перемоги
+
+Площадка трамвайной остановки в сторону вокзала открылась в мае 2015 года напротив центрального входа в парк. Решение исполкома предусматривало навес. Ось площадки взята из OSM 628637947 рядом с остановкой вагона 4788872122. Автобусная остановка 4788872121 с таким же названием находится отдельно, в 35 м. Навес смещён от линии площадки для прохода и зазора до путей. Каркас, скамья, размеры и материалы оценочные. Подпись к архивному фото от 7 мая относит снимок к новой остановке. Файл снимка недоступен. [Решение о площадке с навесом](https://vesti.zp.ua/news/view/834-v_zaporoje_tramvai_budut_ostanavlivatsya__vozle_parka_pobedyi) · [Открытие](https://zp.vgorode.ua/amp/news/dosuh_y_eda/258269-maevka-v-zaporozhe-hde-otmetyt-pervomai-v-horode) · [Архивная подпись](https://forum.zabor.zp.ua/viewtopic.php?f=4&start=450&t=58529).

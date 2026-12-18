@@ -63,7 +63,8 @@ export function cityPayload(resolveCrowns=true){
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
   const {plans,sites}=read('playgrounds')
-  city.details=read('details').concat(sites)
+  // Period tram shelters share scene placement without entering the bus inventory.
+  city.details=read('details').concat(sites,read('tramShelters'))
   // Equipment is attached to a single site. Never draw the generic
   // fallback over an independently mapped set of play structures.
   for(const item of city.details)if(item.kind==='playground'){
