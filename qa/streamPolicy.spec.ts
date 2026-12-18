@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {World,key,size} from '../src/geography.ts'
+import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import type {City} from '../src/types.ts'
+
+const detail=168
+
+test('a new page takes the plain distance bands',()=>{
+  assert.equal(lodAt(detail-1,detail),0)
+  assert.equal(lodAt(detail,detail),1)
+  assert.equal(lodAt(317,detail),1)
+  assert.equal(lodAt(318,detail),2)
+})
+
+test('promotion keeps the original boundary, demotion waits for the margin',()=>{
+  // Approaching: detail arrives exactly where it did without hysteresis.
+  assert.equal(lodAt(detail-1,detail,1),0)
+  assert.equal(lodAt(317,detail,2),1)
+  // Receding: a loaded page holds its LOD inside the margin.
+  assert.equal(lodAt(detail+hold-1,detail,0),0)
+  assert.equal(lodAt(detail+hold,detail,0),1)
+  assert.equal(lodAt(318+hold-1,detail,1),1)
+  assert.equal(lodAt(318+hold,detail,1),2)
+  // A fast recession may skip a band, but never past the relaxed one.
+  assert.equal(lodAt(318+hold-1,detail,0),1)
+  assert.equal(lodAt(400,detail,0),2)
+})
+
+// Sweep a viewer back and forth across each LOD boundary and count rebuilds.
+// Without hysteresis every crossing rebuilds. With it, only the first crossing
+// toward detail and a single retreat past the margin do.
+test('oscillating across a boundary rebuilds a page at most once each way',()=>{
+  for(const boundary of [detail,318]){
+    let lod:Lod|undefined,changes=0
+    for(let n=0;n<200;n++){
+      const d=boundary+Math.sin(n*.7)*(hold*.9)
+      const next=lodAt(d,detail,lod)
+      if(lod!==undefined&&next!==lod)changes++
+      lod=next
+    }
+    assert.ok(changes<=1,`${boundary}: ${changes} rebuilds`)
+  }
+})
+
+test('a page is evicted only past the widened limits',()=>{
+  const radius=475,reach=radius
+  // Distance limit.
+  assert.ok(!wanted(radius+53,1,0,radius,reach,false))
+  assert.ok(wanted(radius+53,1,0,radius,reach,true))
+  assert.ok(!wanted(radius+52+hold+1,1,0,radius,reach,true))
+  // Behind the viewer beyond 253 m.
+  assert.ok(!wanted(260,-.4,0,radius,reach,false))
+  assert.ok(wanted(260,-.4,0,radius,reach,true))
+  assert.ok(!wanted(253+hold+1,-.7,0,radius,reach,true))
+  // Narrow vista strip and the side-facing limit.
+  assert.ok(!wanted(radius+60,.3,0,radius,radius+400,false))
+  assert.ok(wanted(radius+60,.3,0,radius,radius+400,true))
+  assert.ok(!wanted(radius+60,.9,300,radius,radius+400,false))
+  assert.ok(wanted(radius+60,.9,300,radius,radius+400,true))
+})
+
+test('the view cone includes cells that only overlap it at the edge',()=>{
+  const yaw=0
+  // Forward is -z. A cell directly ahead and the cell under the viewer.
+  assert.ok(inView(0,-300,yaw))
+  assert.ok(inView(40,40,yaw))
+  // Directly behind at 300 m is outside, at 100 m its corner reaches round.
+  assert.ok(!inView(0,300,yaw))
+  assert.ok(!inView(300,0,yaw))
+  assert.ok(inView(300,-300,yaw))
+  // A wide camera at 62° vertical and 21:9 spans 55°: the cone must cover it.
+  const a=55*Math.PI/180
+  assert.ok(inView(Math.sin(a)*600,-Math.cos(a)*600,yaw))
+})
+
+test('collision cells around the player are always urgent, wherever we look',()=>{
+  const x=1000.5,z=1000.5
+  for(const yaw of [0,1,2,3,4,5,6]){
+    for(let i=Math.floor((x-anchor)/size);i<=Math.floor((x+anchor)/size);i++){
+      for(let j=Math.floor((z-anchor)/size);j<=Math.floor((z+anchor)/size);j++){
+        if(rectDistance(x,z,i,j)>=anchor)continue
+        assert.ok(priority(x,z,i,j,yaw,false,true)<=urgent,`${i},${j} at ${yaw}`)
+      }
+    }
+  }
+  assert.equal(rectDistance(x,z,Math.floor(x/size),Math.floor(z/size)),0)
+})
+
+test('visible cells queue before offscreen ones at the same distance',()=>{
+  const x=64,z=64,yaw=0
+  // Two cells 384 m away, one ahead (-z) and one behind (+z).
+  const ahead=priority(x,z,0,-3,yaw,false,false),behind=priority(x,z,0,3,yaw,false,false)
+  assert.ok(ahead<behind)
+  assert.ok(behind-ahead>=offscreen)
+  // Offscreen tiles never block an arrival unless they carry collision.
+  assert.ok(priority(x,z,0,2,yaw,false,false)>urgent)
+})
+
+const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+
+// Replay a viewer through select(), committing every request at once. With
+// fresh=true each step forgets the loaded pages, which is the selection
+// without hysteresis. Thrash counts a page returning to a state it held
+// within the last 16 steps, including being released and loaded again.
+// Pages that the walk approaches and later leaves behind are not thrash.
+function replay(path:[number,number,number][],quality:number,fresh:boolean){
+  const pages=new Map<number,{lod:Lod;architecture:Lod}>(),seen=new Map<number,Map<string,number>>()
+  let thrash=0,changes=0,step=0
+  const enter=(k:number,state:string)=>{
+    const past=seen.get(k)??new Map()
+    if(step-(past.get(state)??-Infinity)<=16)thrash++
+    past.set(state,step);seen.set(k,past);changes++
+  }
+  for(const [x,z,yaw] of path){
+    step++
+    for(const [k,page] of pages)seen.get(k)?.set(page.lod+'/'+page.architecture,step)
+    const before=new Map(pages)
+    const {keep,queue}=select(world,fresh?new Map():pages,x,z,yaw,quality)
+    for(const k of before.keys())if(!keep.has(k)){pages.delete(k);enter(k,'gone')}
+    for(const r of queue){
+      const k=key(r.i,r.j),old=before.get(k),next={lod:r.lod,architecture:r.architecture??r.lod}
+      if(old&&old.lod===next.lod&&old.architecture===next.architecture)continue
+      pages.set(k,next)
+      enter(k,next.lod+'/'+next.architecture)
+    }
+  }
+  return {thrash,changes}
+}
+
+test('walking a zigzag along a 128 m boundary while looking around never rebuilds a page twice',()=>{
+  const line=19*size,path:[number,number,number][]=[]
+  for(let n=0;n<=120;n++){
+    // Cross the cell boundary and the 20 m stride lines every few steps,
+    // and the 0.25 rad yaw key while walking 240 m along the boundary.
+    path.push([line+Math.sin(n*.9)*14,1250+n*2,-.15+Math.sin(n*.6)*.15])
+  }
+  for(const quality of [0,1,2]){
+    const before=replay(path,quality,true),after=replay(path,quality,false)
+    assert.ok(before.thrash>0,`quality ${quality}: the path must cross a limit`)
+    assert.equal(after.thrash,0,`quality ${quality}: ${JSON.stringify(after)}, without hysteresis ${JSON.stringify(before)}`)
+  }
+})
+
+test('looking around on the spot at an arrival keeps the loaded neighbourhood',()=>{
+  const [x,z]=world.city.places[0].p,path:[number,number,number][]=[]
+  for(let n=0;n<64;n++)path.push([x,z,Math.sin(n*.35)*.15])
+  for(const quality of [0,1,2]){
+    const after=replay(path,quality,false)
+    assert.equal(after.thrash,0,`quality ${quality}: ${JSON.stringify(after)}`)
+  }
+})

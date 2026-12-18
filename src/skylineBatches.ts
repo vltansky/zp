@@ -8,6 +8,9 @@ const identity=new T.Matrix4()
 export class SkylineBatches{
   private clusters=new Map<string,Cluster>()
   private dirty=new Set<Cluster>()
+  // The cluster being rebuilt and its remaining material bins. It stays in
+  // dirty until the last bin is batched, so a streaming idle test still waits.
+  private work?:{cluster:Cluster;bins:T.Mesh[][]}
   private scene:T.Scene
   constructor(scene:T.Scene){this.scene=scene}
   join(i:number,j:number,buildings:T.Group){
@@ -18,38 +21,43 @@ export class SkylineBatches{
       this.clusters.set(id,cluster)
     }
     cluster.members.add(buildings)
-    this.dirty.add(cluster)
+    this.restart(cluster)
     return ()=>{
       // Unhide survivors before any page disposes its source geometry.
       this.clear(cluster)
       cluster.members.delete(buildings)
-      if(cluster.members.size)this.dirty.add(cluster)
-      else{this.clusters.delete(id);this.dirty.delete(cluster)}
+      this.restart(cluster)
+      if(!cluster.members.size){this.clusters.delete(id);this.dirty.delete(cluster)}
     }
+  }
+  // Membership changed: any partial rebuild of this cluster is stale.
+  private restart(cluster:Cluster){
+    if(this.work?.cluster===cluster)this.work=undefined
+    this.dirty.add(cluster)
   }
   private clear(cluster:Cluster){
     for(const mesh of cluster.hidden)mesh.visible=true
     for(const batch of cluster.batches){batch.removeFromParent();batch.dispose()}
     cluster.batches.length=cluster.hidden.length=0
   }
-  flush(){
-    const cluster=this.dirty.values().next().value
-    if(!cluster)return
-    this.dirty.delete(cluster)
-    this.clear(cluster)
-    const bins=new Map<T.Material,T.Mesh[]>()
-    for(const group of cluster.members)for(const mesh of group.children){
-      if(!(mesh instanceof T.Mesh)||mesh instanceof T.InstancedMesh||!mesh.visible||
-        mesh.castShadow||!mesh.receiveShadow||Array.isArray(mesh.material)||mesh.material.transparent||
-        !mesh.geometry.index||mesh.geometry.groups.length)continue
-      mesh.updateMatrix()
-      if(!mesh.matrix.equals(identity))continue
-      const bin=bins.get(mesh.material)??[]
-      bin.push(mesh)
-      bins.set(mesh.material,bin)
-    }
-    for(const [material,meshes] of bins){
-      if(meshes.length<2)continue
+  // Rebuild dirty clusters one material bin at a time within the budget.
+  // A bin not yet batched keeps drawing its original meshes meanwhile.
+  flush(budget=Infinity){
+    const stop=performance.now()+budget
+    do{
+      if(!this.work){
+        const cluster=this.dirty.values().next().value
+        if(!cluster)return
+        this.clear(cluster)
+        this.work={cluster,bins:this.bins(cluster)}
+      }
+      const {cluster,bins}=this.work,meshes=bins.pop()
+      if(!meshes){
+        this.dirty.delete(cluster)
+        this.work=undefined
+        continue
+      }
+      const material=meshes[0].material as T.Material
       const vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0)
       const indices=meshes.reduce((n,m)=>n+m.geometry.index!.count,0)
       const batch=new T.BatchedMesh(meshes.length,vertices,indices,material)
@@ -63,6 +71,20 @@ export class SkylineBatches{
       }
       cluster.batches.push(batch)
       this.scene.add(batch)
+    }while(performance.now()<stop)
+  }
+  private bins(cluster:Cluster){
+    const bins=new Map<T.Material,T.Mesh[]>()
+    for(const group of cluster.members)for(const mesh of group.children){
+      if(!(mesh instanceof T.Mesh)||mesh instanceof T.InstancedMesh||!mesh.visible||
+        mesh.castShadow||!mesh.receiveShadow||Array.isArray(mesh.material)||mesh.material.transparent||
+        !mesh.geometry.index||mesh.geometry.groups.length)continue
+      mesh.updateMatrix()
+      if(!mesh.matrix.equals(identity))continue
+      const bin=bins.get(mesh.material)??[]
+      bin.push(mesh)
+      bins.set(mesh.material,bin)
     }
+    return [...bins.values()].filter(b=>b.length>1)
   }
 }

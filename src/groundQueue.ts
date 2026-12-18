@@ -2,15 +2,23 @@ import GroundWorker from './groundWorker.ts?worker&inline'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
-const address=({i,j,lod,architecture=lod}:Tile)=>i+','+j+','+lod+','+architecture
-export const urgent=147
+type Job={id:number;tile:Tile;result?:GroundData;start?:number}
+const address=({i,j,lod,architecture=lod}:Omit<Tile,'priority'>)=>i+','+j+','+lod+','+architecture
+// Like Godot's WorkerThreadPool low-priority queue, admit only a few jobs at
+// once. A reordered plan then reaches the worker within one job instead of
+// waiting behind a dozen stale tiles, and the main thread can build any tile
+// that has not been posted yet without duplicating work.
+const depth=2
 
 export class GroundQueue{
   private worker?:Worker
   private started=performance.now()
   private ready=false
   private serial=0
-  private jobs=new Map<string,{id:number;result?:GroundData;start:number}>()
+  private wanted:Tile[]=[]
+  private flight=new Set<number>()
+  private jobs=new Map<string,Job>()
+  private wake?:()=>void
   stats={used:0,failed:false}
   constructor(bytes:Uint8Array){
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
@@ -19,11 +27,16 @@ export class GroundQueue{
       worker.onerror=event=>{event.preventDefault();this.stop(event.message)}
       worker.onmessageerror=()=>this.stop('Invalid terrain response')
       worker.onmessage=({data})=>{
-        if(data==='ready'){this.ready=true;return}
+        this.wake?.()
+        if(data==='ready'){this.ready=true;this.pump();return}
         if(data.error){this.stop(data.error);return}
+        this.flight.delete(data.id)
         // A teleport or promotion can retire a job while its bitmap is in flight.
-        for(const job of this.jobs.values())if(job.id===data.id){job.result=data.result;return}
-        data.result.mask.close()
+        let job:Job|undefined
+        for(const j of this.jobs.values())if(j.id===data.id)job=j
+        if(job)job.result=data.result
+        else data.result.mask.close()
+        this.pump()
       }
       worker.postMessage(bytes,[bytes.buffer])
     }catch(error){this.stop(error)}
@@ -35,12 +48,28 @@ export class GroundQueue{
     console.warn('Using synchronous terrain',error)
     for(const job of this.jobs.values())job.result?.mask.close()
     this.jobs.clear()
+    this.flight.clear()
+    this.wake?.()
+  }
+  // Post the most urgent planned tiles while fewer than depth are in flight.
+  private pump(){
+    if(!this.worker||!this.ready)return
+    for(const tile of this.wanted){
+      if(this.flight.size>=depth)break
+      const job=this.jobs.get(address(tile))
+      if(!job||job.start!==undefined)continue
+      job.start=performance.now()
+      this.flight.add(job.id)
+      this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id:job.id})
+    }
   }
   plan(queue:Tile[]){
-    if(!this.worker||!this.ready)return
+    if(!this.worker)return
     // Bound outstanding masks and retain useful results across small yaw changes.
     // Small far masks can cover a full frame of uploads. Cap the larger
     // 1040px foreground masks separately to bound transient bitmap memory.
+    // Before the worker is ready the plan is only recorded, so a boot
+    // request can start as soon as the city has been parsed.
     const next:Tile[]=[]
     let large=0
     for(const tile of queue){
@@ -55,11 +84,32 @@ export class GroundQueue{
     }
     for(const tile of next){
       const key=address(tile)
-      if(this.jobs.has(key))continue
-      const id=++this.serial
-      this.jobs.set(key,{id,start:performance.now()})
-      this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id})
+      if(!this.jobs.has(key))this.jobs.set(key,{id:++this.serial,tile})
     }
+    this.wanted=next
+    this.pump()
+  }
+  // A finished result, without the timeouts of take. Used while the main
+  // thread builds the arrival in parallel with the worker.
+  claim(tile:Omit<Tile,'priority'>){
+    const key=address(tile),job=this.jobs.get(key)
+    if(!job?.result)return
+    this.jobs.delete(key)
+    this.stats.used++
+    return job.result
+  }
+  // Whether the worker owns the tile, so the main thread should wait for it.
+  posted(tile:Omit<Tile,'priority'>){
+    return !!this.worker&&this.jobs.get(address(tile))?.start!==undefined
+  }
+  // Resolve on the next worker message, or after the given delay. A zero
+  // delay yields to the event loop so finished results can arrive.
+  settle(ms:number){
+    return new Promise<void>(resolve=>{
+      const timer=setTimeout(done,ms)
+      function done(){clearTimeout(timer);resolve()}
+      this.wake=done
+    })
   }
   take(tile:Tile){
     if(!this.worker)return
@@ -72,7 +122,7 @@ export class GroundQueue{
     if(!job)return null
     if(!job.result){
       // A stalled worker must never leave the district permanently unsettled.
-      if(performance.now()-job.start<4000)return null
+      if(job.start===undefined||performance.now()-job.start<4000)return null
       this.stop('Terrain worker timeout')
       return
     }
