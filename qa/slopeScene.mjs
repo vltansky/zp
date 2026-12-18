@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {garage} from '../src/garage.ts'
 import {trafficModel} from '../src/streetFleet.ts'
-import {vehiclePose} from '../src/vehiclePose.ts'
+import {trafficCarPose} from '../src/vehiclePose.ts'
 
-let grade=0,bank=0,yaw=0
-const world={ground:(x,z)=>grade*(x*Math.sin(yaw)-z*Math.cos(yaw))+bank*(x*Math.cos(yaw)+z*Math.sin(yaw))}
+let bend=0,grade=0,bank=0,yaw=0
+const world={ground:(x,z)=>bend*Math.abs(x*Math.sin(yaw)-z*Math.cos(yaw))+grade*(x*Math.sin(yaw)-z*Math.cos(yaw))+bank*(x*Math.cos(yaw)+z*Math.sin(yaw))}
 const point=new T.Vector3()
 function contacts(){
   const lowest=[Infinity,Infinity,Infinity,Infinity]
@@ -33,12 +33,15 @@ window.measure=async()=>{
     const models=mode==='traffic'?[rig.classic,...rig.models]:rig.choices
     for(const [index,car] of models.entries()){
       let worst=0
-      for(const [slope,cross,heading] of [[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]){
+      const planes=[[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]
+      if(mode==='traffic')planes.push([0,0,0,.08],[0,0,-1.1,-.08])
+      for(const [slope,cross,heading,transition=0] of planes){
+        bend=transition
         grade=slope;bank=cross;yaw=heading
         for(const braking of [false,true]){
           sample=contacts()
           if(mode==='traffic'){
-            const pose=vehiclePose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)})
+            const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},index)
             fleet[index](pose,new T.Color(),braking?.92:.37)
           }else{
             Object.assign(player,{model:index,yaw,braking,handbrake:braking,dive:braking?-.035:0,lean:braking?.04:0,steer:braking?.19:0})
@@ -50,6 +53,42 @@ window.measure=async()=>{
         }
       }
       rows.push({mode,name:car.name,mm:Math.round(worst*1000)})
+    }
+  }
+  // At zero yaw the model faces -Z. Compare each part with its straight
+  // pose so exporters' local wheel axes cannot hide a reversed turn.
+  yaw=grade=bank=bend=0
+  const level=new T.Matrix4().makeRotationY(Math.PI/2)
+  for(const [index,draw] of fleet.entries()){
+    const centers=[]
+    const snapshot=(curvature,sweep)=>{
+      const parts=[]
+      sample={visit:(g,m)=>{
+        if(!curvature&&!sweep){
+          const vertices=g.index?g.toNonIndexed():g
+          vertices.computeBoundingBox()
+          centers.push(vertices.boundingBox.getCenter(new T.Vector3()).applyMatrix4(m))
+        }
+        parts.push(m.clone())
+      }}
+      draw(level,new T.Color(),.37,curvature,sweep)
+      return parts
+    }
+    const straight=snapshot(0,0)
+    for(const sign of [-1,1]){
+      const steered=snapshot(sign*.1,0),rolled=snapshot(0,sign*.1)
+      const corners=new Set()
+      straight.forEach((m,i)=>{
+        const inverse=m.clone().invert()
+        const turn=steered[i].multiply(inverse).elements
+        const spin=rolled[i].multiply(inverse).elements
+        if(Math.abs(spin[6])<.01&&Math.abs(turn[8])<.01)return
+        const {x,z}=centers[i]
+        if(spin[6]*sign*x<=0)return
+        if(z<0?turn[8]*sign<-.1:Math.abs(turn[8])<1e-6)corners.add(Math.sign(z)+':'+Math.sign(x))
+      })
+      rows[index].steers=corners.size===4
+      if(!rows[index].steers)break
     }
   }
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,800/420,.1,100)
@@ -64,7 +103,24 @@ window.measure=async()=>{
   ground.rotation.z=Math.atan(bank)
   Object.assign(player,{model:4,yaw,speed:0,braking:false,handbrake:false,dive:0,lean:0,steer:0})
   rig.frame(player,true,0,0)
-  window.showCar=(side)=>{
+  const ramp=ground.clone(),body=new T.Group()
+  ramp.rotation.z=0
+  ramp.geometry=new T.PlaneGeometry(40,40,1,2).rotateX(-Math.PI/2)
+  const pos=ramp.geometry.attributes.position
+  bend=.08;bank=0
+  for(let i=0;i<pos.count;i++)pos.setY(i,world.ground(pos.getX(i),pos.getZ(i)))
+  ramp.geometry.computeVertexNormals()
+  scene.add(ramp,body)
+  const draw=trafficModel(rig.models.at(-1),(g,m)=>new T.Mesh(g,m.clone()),(mesh,m,color)=>{
+    mesh.matrixAutoUpdate=false
+    mesh.matrix.copy(m)
+    mesh.material.color.multiply(color)
+    body.add(mesh)
+  },new T.BoxGeometry(.1,.1,.1))
+  draw(trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:0,v:-1},7),new T.Color(0xd39b50),.37)
+  window.showCar=(side,traffic)=>{
+    ramp.visible=body.visible=traffic
+    ground.visible=rig.car.visible=!traffic
     camera.position.set(-3.6,.64,side*4.35);camera.lookAt(0,.62,0)
     renderer.render(scene,camera)
   }

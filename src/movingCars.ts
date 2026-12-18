@@ -1,4 +1,4 @@
-import {vehiclePose} from './vehiclePose.ts'
+import {tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contact} from './contact.ts'
@@ -11,10 +11,6 @@ import {nightPower} from './lampGlow.ts'
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
 const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
   [2.04,2.04,.62,.59],[2,2.02,.68,.58],[1.96,2,.63,.56],[2.15,2.16,.75,.68],[1.865,1.84,.61,.612]] as const
-// Front and rear contacts follow each model's actual hub positions in
-// the garage. The collision envelope stays common to all passenger cars.
-const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.69],[1.25,1.12,.716],
-  [1.409,.999,.70],[1.436,1.037,.66],[1.335,1.155,.72],[1.1625,.9975,.614]] as const
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
@@ -60,7 +56,11 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       const dx=x-camera.position.x,dz=z-camera.position.z,range=Math.hypot(dx,dz)
       // Cull distant traffic while retaining nearby off-camera shadows.
       if(range>55&&dx*direction.x+dz*direction.z<range*cosine)continue
-      vehiclePose(pose,w,car)
+      // Identity follows the seeded car, independent of distance and rank.
+      const k=car.shape
+      const model=k<.22?0:k<.47?1:k<.61?2:k<.78?3:k<.87?4:k<.93?5:k<.975?6:7
+      if(car.service)vehiclePose(pose,w,car)
+      else trafficCarPose(pose,w,car,model)
       if(range>18){
         bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=car.service?5:3
         if(!view.intersectsSphere(bounds))continue
@@ -77,10 +77,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
         continue
       }
-      // Identity follows the seeded car, independent of distance and rank.
-      const k=car.shape
-      const model=k<.22?0:k<.47?1:k<.61?2:k<.78?3:k<.87?4:k<.93?5:k<.975?6:7
-      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres)
+      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,car.curvature,car.sweep)
       const [nose,tail,y,width]=lampsAt[model]
       stage(shade,transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).setPosition(0,.039,0).premultiply(pose),white)
       if(range<55){
