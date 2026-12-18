@@ -1,0 +1,43 @@
+import {rearDriven} from './handling.ts'
+
+// Entries for the V chooser. Walking comes first, then the garage in
+// model order, so card n + 2 always drives model n. The bus is listed
+// for discovery but only works beside the open doors at a stop.
+export type Transport={kind:'foot'|'car'|'bus';name:string;note:string;icon:string;model?:number}
+export const carLabel=(name:string)=>name.replace(/^VAZ-/,'ВАЗ-')
+export function transports(models:string[]):Transport[]{
+  return [
+    {kind:'foot',name:'Пішки',note:'Біг — Shift',icon:'walk'},
+    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?'Задній привід':'Передній привід',icon:'car',model})),
+    {kind:'bus',name:'Автобус · маршрутка',note:'Біля дверей на зупинці',icon:'bus'}
+  ]
+}
+export function activeTransport(list:Transport[],p:{drive:boolean;model:number;trip?:unknown}){
+  const i=list.findIndex(t=>p.trip?t.kind==='bus':p.drive?t.model===p.model:t.kind==='foot')
+  return Math.max(0,i)
+}
+// Keyboard inside the open chooser. Arrows move the focus and skip
+// unavailable cards, digits and Enter pick, Escape or V closes.
+type Choice={focus?:number;pick?:number;close?:true}
+export function chooserKey(code:string,focus:number,enabled:boolean[]):Choice|undefined{
+  const n=enabled.length
+  if(code==='Escape'||code==='KeyV')return {close:true}
+  if(code==='Enter'||code==='NumpadEnter'||code==='Space')return enabled[focus]?{pick:focus}:undefined
+  const digit=/^(?:Digit|Numpad)([1-9])$/.exec(code)
+  if(digit){
+    const i=+digit[1]-1
+    return i<n&&enabled[i]?{pick:i}:undefined
+  }
+  const step=code==='ArrowRight'||code==='ArrowDown'||code==='Tab'?1:code==='ArrowLeft'||code==='ArrowUp'?-1:0
+  if(!step)return
+  for(let k=1;k<=n;k++){
+    const i=((focus+step*k)%n+n)%n
+    if(enabled[i])return {focus:i}
+  }
+}
+// The dial spans the arcade top speed of 36 m/s with some headroom.
+export const dialTop=140
+export function speedReadout(speed:number,gear:number){
+  const kmh=Math.round(Math.abs(speed)*3.6)
+  return {kmh,gear:speed<-.1?'R':kmh?String(gear):'N',dial:Math.min(1,kmh/dialTop)}
+}

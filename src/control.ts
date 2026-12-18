@@ -1,6 +1,7 @@
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
+import {activeTransport,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {citySound} from './citySound.ts'
@@ -47,6 +48,7 @@ const icons=new Map([
  ['close','M5 5l14 14M5 19 19 5'],
  ['minus','M5 12h14'],['plus','M5 12h14M12 5v14'],
  ['car','M3 17v-5l2-2 2-5h10l2 5 2 2v5H3ZM5 10h14M6 13.5h2m8 0h2M5 17v2M19 17v2'],
+ ['bus','M5 4h14v13H5zM5 11h14M8 17v3m8-3v3M8 14h.01m8 0h.01'],['swap','M7 4 3 8l4 4M3 8h14m0 12 4-4-4-4m4 4H7'],
  ['walk','M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 15 4ZM6 13l1.5-4 5-1.5L16 12h3M13 8l-2 6 4 3 1.3 5M11 14l-2 5-4 2'],
  ['down','M12 4V20m-7-7 7 7 7-7'],['up','M12 20V4m-7 7 7-7 7 7'],['jump','M12 16V4m-6 6 6-6 6 6M5 20h14'],
  ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3']
@@ -99,10 +101,12 @@ export class Controls{
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <nav id="tools"><button id="weatherClock" title="Час і погода"></button>${button('photo','camera','Фоторежим (P)')}${button('map','map','Мапа (M)')}${button('settingsBtn','settings','Налаштування та керування (C)')}${button('full','full','На весь екран (F)')}</nav>
-    <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><span id="speed" hidden></span><button id="mode"></button></div>
+    <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
+    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="damage" hidden></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Авто <kbd>M</kbd> Мапа <kbd>H</kbd> Сховати</div>
+    <div id="hint"><kbd>W A S D</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>H</kbd> Сховати</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
+    <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('Space','jump','Стрибок')}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
@@ -119,7 +123,7 @@ export class Controls{
     <label>Звук двигуна<input type="checkbox" id="sound"></label>
     <label>Звуки міста<input type="checkbox" id="citySound"></label>
     <button id="recover">Повернути авто на дорогу <kbd>X</kbd></button>
-    <dl><dt>Фоторежим · Сигнал</dt><dd>P · G</dd><dt>Сісти в автобус · Вийти</dt><dd>Y</dd><dt>Рух і керування</dt><dd>W A S D</dd><dt>Огляд</dt><dd>Миша або стрілки</dd><dt>Біг · Стрибок або ручник</dt><dd>Shift · Пробіл</dd><dt>Вид назад · Змінити авто</dt><dd>Q · V</dd><dt>Сісти в авто або вийти</dt><dd>E</dd><dt>Мапа · Налаштування · Сховати</dt><dd>M · C · H</dd><dt>Арка з плющем · Ворота</dt><dd>1 · 2</dd><dt>Подвір’я · Кіоск</dt><dd>3 · 4</dd><dt>Лоза · Бордові двері</dt><dd>5 · 6</dd><dt>Подвір’я будинку 4А</dt><dd>7</dd><dt>Під’їзд № 2 · Вежі</dt><dd>8 · 9</dd><dt>Дамба</dt><dd>0</dd><dt>Додому</dt><dd>R</dd><dt>На весь екран</dt><dd>F</dd></dl>
+    <dl><dt>Фоторежим · Сигнал</dt><dd>P · G</dd><dt>Сісти в автобус · Вийти</dt><dd>Y</dd><dt>Рух і керування</dt><dd>W A S D</dd><dt>Огляд</dt><dd>Миша або стрілки</dd><dt>Біг · Стрибок або ручник</dt><dd>Shift · Пробіл</dd><dt>Вид назад · Вибір транспорту</dt><dd>Q · V</dd><dt>Сісти в авто або вийти</dt><dd>E</dd><dt>Мапа · Налаштування · Сховати</dt><dd>M · C · H</dd><dt>Арка з плющем · Ворота</dt><dd>1 · 2</dd><dt>Подвір’я · Кіоск</dt><dd>3 · 4</dd><dt>Лоза · Бордові двері</dt><dd>5 · 6</dd><dt>Подвір’я будинку 4А</dt><dd>7</dd><dt>Під’їзд № 2 · Вежі</dt><dd>8 · 9</dd><dt>Дамба</dt><dd>0</dd><dt>Додому</dt><dd>R</dd><dt>На весь екран</dt><dd>F</dd></dl>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></div></dialog>`
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
@@ -228,6 +232,47 @@ export class Controls{
     for(const name of models)model.add(new Option(name))
     model.selectedIndex=player.model
     model.onchange=()=>{player.model=model.selectedIndex}
+    // V chooser. The world keeps running behind it; held keys are
+    // released so the car coasts, and the cards take the pointer.
+    const list=transports(models),chooser=el('chooser'),cards=chooser.querySelector('.cards')!
+    const card=(i:number)=>cards.children[i] as HTMLButtonElement
+    let focus=0,enabled:boolean[]=[]
+    list.forEach((t,i)=>{
+      const b=document.createElement('button')
+      b.innerHTML='<kbd>'+(i+1)+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
+      b.querySelector('b')!.textContent=t.name;b.querySelector('small')!.textContent=t.note
+      b.onfocus=()=>{focus=i}
+      b.onpointerenter=()=>{if(!b.disabled)b.focus()}
+      b.onclick=()=>pick(i)
+      cards.append(b)
+    })
+    const hide=()=>{chooser.hidden=true;this.last=0;if(!this.paused)capture()}
+    const choose=()=>{
+      if(this.paused||this.photo.active)return
+      if(player.trip){this.toast('Спершу вийдіть: Y або E');return}
+      if(document.pointerLockElement)document.exitPointerLock()
+      this.release();document.body.classList.remove('clean')
+      const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
+      enabled=list.map(t=>t.kind!=='bus'||bus)
+      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
+      chooser.hidden=false;card(active).focus()
+    }
+    const pick=(i:number)=>{
+      const t=list[i]
+      hide()
+      if(i===activeTransport(list,player))return
+      if(t.kind==='bus'){el('ride').click();return}
+      if(t.kind==='foot'){el('mode').click();return}
+      // Every model shares one collision footprint, so a swap on the road
+      // keeps position, heading and speed. From foot, E finds a free lane.
+      const was=player.model
+      player.model=model.selectedIndex=t.model!
+      if(!player.drive)el('mode').click()
+      if(player.drive)this.toast(t.name)
+      else player.model=model.selectedIndex=was
+    }
+    chooser.onclick=e=>{if(e.target===chooser)hide()}
+    el('transport').onclick=choose
     const music=radio(menu,message=>this.toast(message))
     el('music').onclick=music
     const time=el<HTMLInputElement>('time'),hour=el<HTMLInputElement>('hour')
@@ -318,6 +363,15 @@ export class Controls{
     this.mode()
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||document.getElementById('loading'))return
+      if(!chooser.hidden){
+        if(e.code==='Tab')return
+        e.preventDefault()
+        const c=e.repeat&&!e.code.startsWith('Arrow')?undefined:chooserKey(e.code,focus,enabled)
+        if(c?.focus!==undefined)card(c.focus).focus()
+        if(c?.pick!==undefined)pick(c.pick)
+        else if(c?.close)hide()
+        return
+      }
       if(this.photo.active){
         if(e.code==='Escape'||e.code==='KeyP'){
           e.preventDefault()
@@ -360,10 +414,7 @@ export class Controls{
         if(e.code==='KeyY'){el('ride').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
-        if(e.code==='KeyV'&&!player.trip){
-          model.selectedIndex=player.model=(player.model+1)%models.length
-          this.toast(models[player.model])
-        }
+        if(e.code==='KeyV'){choose();return}
         if(e.code==='KeyE')el('mode').click()
         if(e.code==='KeyF')el('full').click()
         if(e.code==='KeyR'){select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
@@ -432,6 +483,7 @@ export class Controls{
     if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>E</kbd>'
     el('horn').hidden=el('recover').hidden=!this.player.drive
     el('speed').hidden=!this.player.drive;this.last=0
+    document.body.classList.toggle('driving',this.player.drive)
     const drive=this.player.drive,photo=this.photo.active
     const action=(id:string,symbol:string,label:string)=>{
       const key=el(id)
@@ -535,8 +587,14 @@ export class Controls{
       el('name').textContent=(service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
       el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
-    if(p.drive)el('speed').textContent=(p.speed<-.1?'R  ':'')+Math.round(Math.abs(p.speed)*3.6)+' км/год'+(p.damage?' · Пошкодження '+p.damage+'%':'')
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
+    if(p.drive){
+      const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
+      el('kmh').textContent=String(kmh);el('gear').textContent=gear
+      el('gear').classList.toggle('reverse',gear==='R')
+      el('dial').style.strokeDasharray=dial*100+' 100'
+      el('damage').hidden=!p.damage;el('damage').textContent='Пошкодження '+p.damage+'%'
+    }
     if(!this.paused&&!atlas.timed&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
       this.toast('Ви на місці')
       atlas.goal=undefined
