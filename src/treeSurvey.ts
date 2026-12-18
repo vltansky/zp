@@ -18,6 +18,8 @@ export function treeForm(form:string,seed:number){
   // Unknown genera get a stable broadleaf silhouette, not an inventory label.
   if(form==='needleleaved'||form==='Picea')return 4
   if(form==='Quercus')return 0
+  // The mapped catalpa uses the broad rounded linden as a visual proxy.
+  if(form==='Catalpa')return 2
   return (seed>>>0)%4
 }
 
@@ -42,4 +44,12 @@ export function streetCrown(h:number,d:number,form:number,row:boolean,recovered=
   if(recovered&&!row)return {clearance:Math.min(3,h*.235),width:Math.min(d,h*.61)}
   const clearance=Math.min(row?1.75:1.4,h*(form===1?.083:.192))
   return {clearance,width:Math.min(d,h*(row?.72:.83))}
+}
+
+// Keep both main axes fixed through every LOD. Only a shorter, oblique
+// spray disappears at the foreground boundary. Order matches canopyCards.
+const crossed=[0,Math.PI/2] as const
+const detailed=[.69,.88,.79,.63,.78].map(angle=>[...crossed,angle] as const)
+export function crownPlanes(species:number,near:boolean){
+  return near?detailed[species]:crossed
 }

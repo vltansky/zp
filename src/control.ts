@@ -462,6 +462,8 @@ export class Controls{
       this.ambience?.frame(p,[],this.sky.hour,false,false)
       this.photo.frame(p,dt,f,s,fast);return
     }
+    const audible=!this.paused&&!sound.muted&&!p.drive
+    const startX=p.x,startZ=p.z
     if(!this.paused){
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn((has('ArrowRight')-has('ArrowLeft'))*dt*1.88,(has('ArrowUp')-has('ArrowDown'))*dt*1.31)
@@ -487,10 +489,13 @@ export class Controls{
         }
       }
     }
+    // The HUD runs at 9 Hz. Sample movement before its throttle so short
+    // runs, blocked steps and stair landings keep their actual timing.
+    this.ambience?.walk(p,audible?Math.hypot(p.x-startX,p.z-startZ):0,dt)
     if(now-this.last<110&&this.last)return
     this.last=now
     this.ambience?.frame(p,this.traffic?cars:[],this.sky.hour,this.sky.weather==='Rain',
-      !this.paused&&!sound.muted&&!p.drive&&!p.belowStreet)
+      audible)
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars)
     ride.hidden=!car
     if(car){

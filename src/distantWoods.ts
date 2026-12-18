@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Survey} from './treeSurvey.ts'
 import {leaves} from './foliage.ts'
-import {summits} from './woodland.ts'
+import {layeredSummits,summits} from './woodland.ts'
 import {project,sampling} from './horizonShader.ts'
 import {riverWater} from './riverWater.ts'
 
@@ -23,7 +23,10 @@ void main(){
   float v=fract((seed.x+seed.y)*seed.z);
   float h=summit.z;
   float base=texture2D(field,coord).r*127.5;
-  float w=clamp(h*1.31,7.,19.)*(.73+.56*v)*mix(.86,1.13,summit.w);
+  // Finish thinning before the page switches, including the 91 m
+  // half-diagonal and 36 m of movement between visibility updates.
+  if(summit.w>=2.)fade*=1.-smoothstep(4.5*edge,5.5*edge-130.,d);
+  float w=clamp(h*1.31,7.,19.)*(.73+.56*v)*mix(.86,1.13,mod(summit.w,2.));
   w*=1.+.32*smoothstep(4.9*edge,6.2*edge,d);
   vec2 p=root+position.x*right*w;
   location=vec3(p.x,base+mix(-1.7,h*(.85+.15*v),uv.y),p.y);
@@ -90,9 +93,8 @@ export function distantWoods(data:Survey['woodland'],shared:Record<string,T.IUni
     visible.sort((a,b)=>b.range-a.range)
     let k=0
     for(const t of visible){
-      const a=t.range>edge*5.5
-        ?t.coarse??=summits(t.i,t.j,t.page,32)
-        :t.peaks??=summits(t.i,t.j,t.page)
+      const coarse=t.coarse??=summits(t.i,t.j,t.page,32)
+      const a=t.range>edge*5.5?coarse:t.peaks??=layeredSummits(t.i,t.j,t.page,coarse)
       positions.array.set(a,k)
       k+=a.length
     }

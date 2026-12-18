@@ -55,11 +55,11 @@ export class District{
     this.groundQueue=queue
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
-  update(x:number,z:number,yaw:number,quality:number){
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),quality].join(',')
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw){
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
     if(this.last===id)return
     this.last=id
-    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality)
+    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality,travel)
     this.queue=queue
     this.ahead=ahead
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}

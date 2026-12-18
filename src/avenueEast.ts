@@ -1,3 +1,5 @@
+import type {Frontage} from './storefronts.ts'
+import {cafeFor} from './cafes.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
 import {roundPane} from './fanlight.ts'
@@ -89,7 +91,7 @@ function residential(f:Face,x:number,i:number,n:number,top:number,lod:Lod,stair:
 
 // Only the frontage and a short return of No. 210 are visible behind
 // the stair. Its rear walls keep the ordinary apartment generator.
-export function easternBlock(f:Face,id:number,edge:number,top:number,height:Elevation,lod:Lod){
+export function easternBlock(f:Face,id:number,edge:number,top:number,height:Elevation,lod:Lod,shops?:Frontage[]){
   const back=id===87150243
   if(!back&&id!==49046997)return false
   if(edge!==0&&edge!==1&&(back||edge!==7))return false
@@ -121,6 +123,15 @@ export function easternBlock(f:Face,id:number,edge:number,top:number,height:Elev
     const x=w-unit*3.29,y=Math.max(grade(x)+3.536,bottom)
     f.text('ДОБРОБУТ',x,y-.459,.458,.191,0xede9d7)
     if(lod<2){
+      // This bespoke arch row replaces the shop renderer. Restore only
+      // the dated sign, leaving the original door and stonework intact.
+      for(const shop of shops??[]){
+        const venue=cafeFor(shop.source)
+        if(venue?.id!=='kinto')continue
+        const at=shop.center,lintel=Math.max(grade(at)+3.536,bottom)
+        f.box(at,lintel-.48,shop.width,.46,.293,.191,venue.fascia??light)
+        f.text(venue.name,at,lintel-.45,.4,.315,venue.ink??red,true)
+      }
       for(let i=12;i<n;i++)f.box((i+.5)*unit,grade((i+.5)*unit)+.224,unit,.097,.154,.169,red)
       const u=unit*3.491
       f.box(u,grade(u)+2.742,2.563,.147,.475,.517,iron,true)

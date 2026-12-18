@@ -48,3 +48,18 @@ export function summits(i:number,j:number,encoded:string,step:16|32=16){
   }
   return peaks.slice(0,length)
 }
+
+// Encode disappearing neighbours in bit 1 of the existing natural flag.
+// Both grids select maxima in source order, so every coarse winner is
+// present in the fine grid even when several trees share a height.
+export function layeredSummits(i:number,j:number,page:string,coarse:Float32Array){
+  const fine=summits(i,j,page)
+  const cell=(x:number,z:number)=>((x&127)>>5)+4*((z&127)>>5)
+  const winners=new Uint8Array(16)
+  for(let k=0;k<coarse.length;k+=4)winners[cell(coarse[k],coarse[k+1])]=k
+  for(let k=0;k<fine.length;k+=4){
+    const x=fine[k],z=fine[k+1],n=winners[cell(x,z)]
+    if(coarse[n]!==x||coarse[n+1]!==z)fine[k+3]+=2
+  }
+  return fine
+}

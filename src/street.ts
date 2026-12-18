@@ -57,7 +57,7 @@ import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
 import {pedestrianSign,signSites} from './crossingSigns.ts'
-import {decodeCrowns,streetCrown,treeForm} from './treeSurvey.ts'
+import {crownPlanes,decodeCrowns,streetCrown,treeForm} from './treeSurvey.ts'
 import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
@@ -240,9 +240,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       // Subpixel stems in distant pages share the existing street furniture batch.
       batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,0x48382a,a)
     }
-    for(let i=0;i<(near?3:2);i++){
-      const q=new T.Quaternion().setFromAxisAngle(up,a+i*Math.PI/(near?3:2))
-      batch.stamp(canopyCards[species],leaves[species],x,y+clearance+crown*.48,z,i?width*spread:width,crown,1,q,tint)
+    const planes=crownPlanes(species,near)
+    for(let i=0;i<planes.length;i++){
+      const q=new T.Quaternion().setFromAxisAngle(up,a+planes[i])
+      // The measured leader fixes the top. Stagger secondary broadleaf tips
+      // without moving the fork or changing the envelope of conifers.
+      const span=i===0||species===4||column?crown:crown*(1-(1-spread)*(i===1?.4:.85))
+      batch.stamp(canopyCards[species],leaves[species],x,y+clearance+span*.48,z,i?width*spread:width,span,1,q,tint)
     }
     if(lod<2)batch.shadow(x,y,z,width*.96)
   }

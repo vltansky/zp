@@ -202,7 +202,7 @@ async function start(){
     // streams around its own free camera.
     const photo=ui.photo
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
-    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality)
+    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     district.load(1.2)
     if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}

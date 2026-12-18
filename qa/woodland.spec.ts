@@ -75,3 +75,24 @@ test('tall courtyard foliage needs a live stem and a clear attachment on both si
   assert.equal(yardBranch(1210,1030,11,[plaza],[stem],[]),null)
   assert.equal(yardBranch(1204,1030,11,[plaza],[[1211,1030,12,8]],[]),null)
 })
+
+test('only secondary peaks fade away before the 32 m woodland switch across the whole survey',async()=>{
+  const {layeredSummits}=await import('../src/woodland.ts')
+  const pages:[number,number,string][]=JSON.parse(readFileSync('data/woodland.json','utf8'))
+  let secondary=0
+  for(const [i,j,page] of pages){
+    const fine=summits(i,j,page),coarse=summits(i,j,page,32)
+    const packed=layeredSummits(i,j,page,coarse)
+    assert.equal(packed.length,fine.length)
+    let kept=0
+    for(let k=0;k<packed.length;k+=4){
+      assert.ok(packed[k]===fine[k]&&packed[k+1]===fine[k+1]&&packed[k+2]===fine[k+2])
+      assert.equal(packed[k+3]%2,fine[k+3])
+      if(packed[k+3]>=2){secondary++;continue}
+      kept++
+      assert.ok(coarse.some((x,n)=>n%4===0&&x===packed[k]&&coarse[n+1]===packed[k+1]&&coarse[n+2]===packed[k+2]))
+    }
+    assert.equal(kept,coarse.length/4)
+  }
+  assert.ok(secondary>0)
+})

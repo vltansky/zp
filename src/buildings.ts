@@ -416,7 +416,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const cuts=grouped?rowCuts(f,grouped,elevation):undefined
       const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
       const clock=tower&&clockBanks(building,a,end)
-      if(!gate&&(id===49046997||id===87150243)&&easternBlock(f,id,p.indexOf(a),top,elevation,lod))continue
+      if(!gate&&(id===49046997||id===87150243)&&easternBlock(f,id,p.indexOf(a),top,elevation,lod,shopfronts.get(building)?.get(a)))continue
       if(clock&&!gate){
         clockWing(f,clock,top,elevation,lod===2?[]:shopfronts.get(building)?.get(a)??[],lod)
         continue
