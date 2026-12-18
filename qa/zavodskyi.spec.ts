@@ -39,3 +39,24 @@ test('the Lassalia courtyard and the mapped roads on both sides of the old bound
     assert.ok(!world.wall(...p,1)&&!world.wet(...p),p.join())
   }
 })
+
+test('a car can enter the reconstructed yard and both door walks approach the courtyard face',()=>{
+  const world=new World(city)
+  const drive=world.city.roads.find(r=>r.id===-311086361)!
+  assert.ok(drive&&isDrive(drive))
+  assert.ok(world.city.roads.find(r=>r.id===83903327)?.p.includes(drive.p[0]))
+  for(const [i,b] of drive.p.slice(1).entries()){
+    const a=drive.p[i]
+    const n=Math.ceil(distance(a,b))
+    for(let j=0;j<=n;j++){
+      const p:Point=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]
+      assert.ok(!world.wall(...p,1.1)&&!world.wet(...p),p.join())
+    }
+  }
+  for(const id of [-311086362,-311086363]){
+    const walk=world.city.roads.find(r=>r.id===id)!
+    assert.equal(walk.type,'footway')
+    assert.ok(!world.wall(...walk.p[0],.4))
+    assert.ok(world.wall(walk.p[0][0]+1,walk.p[0][1],.4))
+  }
+})

@@ -54,6 +54,7 @@ import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
+import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
@@ -173,7 +174,7 @@ export class World {
     if(buildings.some(b=>b.id===alefFront.id)){
       city={...city,areas:[...city.areas,...alefYardAreas]}
     }
-    city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    city={...city,buildings,roads:lassaliaRoads(city,courtRoads(city)).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
