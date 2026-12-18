@@ -1,0 +1,41 @@
+import {Color} from 'three'
+
+const clamp01=(value:number)=>Math.max(0,Math.min(1,value))
+function smooth(min:number,max:number,value:number){
+  const t=clamp01((value-min)/(max-min))
+  return t*t*(3-2*t)
+}
+
+// Keep the established summer daylight and artificial-light schedule. Civil
+// twilight adds residual skylight below the horizon, independently of the sun.
+export function lightingProfile(hour:number,weather:string){
+  const angle=(hour-5.35)*Math.PI/14.55
+  const altitude=Math.sin(angle)
+  const day=clamp01(altitude*3)
+  const wet=weather==='Rain',cloud=weather!=='Clear'
+  const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
+  const skyColor=new Color(0x9aadd0).lerp(new Color(cloud?0xc5d3e4:0xcbdfff),day)
+  skyColor.lerp(new Color(0xaebfef),twilight*(cloud?.25:.65))
+  const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
+  if(!cloud)groundColor.lerp(new Color(0xd2d6db),day)
+  const fogColor=new Color(0x1d2b40).lerp(new Color(cloud?0xb7c3cd:0xd1dce7),day)
+  fogColor.lerp(new Color(cloud?0x647287:0x657fa5),twilight*.82)
+  return {
+    angle,altitude,day,twilight,skyColor,groundColor,fogColor,
+    ambient:(.32+day*(cloud?2.21:1.77)+twilight*(cloud?.25:.36))*(wet?.78:1),
+    environment:.04+day*(wet?.35:cloud?.29:.47)+twilight*(cloud?.045:.075),
+    background:.045+day*(cloud?.699:1.539)+twilight*(cloud?.13:.24)
+  }
+}
+
+// The landmark contrast correction is local to clear weather. Apply it to
+// the immutable time/weather profile, not the previous frame's values.
+export function clearLighting(profile:ReturnType<typeof lightingProfile>,contrast:number){
+  const exposure=clamp01(contrast)*profile.day
+  return {
+    ambient:profile.ambient-.434*exposure,
+    environment:profile.environment-.132*exposure,
+    background:profile.background-.46*exposure,
+    exposure
+  }
+}

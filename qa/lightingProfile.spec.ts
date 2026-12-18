@@ -1,0 +1,62 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {lightingProfile,clearLighting} from '../src/lightingProfile.ts'
+
+const weathers=['Clear','Overcast','Rain','Mist']
+const close=(actual:number,expected:number)=>assert.ok(Math.abs(actual-expected)<1e-8)
+
+test('daytime exposure remains calibrated for every weather',()=>{
+  for(const weather of weathers){
+    const p=lightingProfile(14,weather)
+    const cloud=weather!=='Clear',wet=weather==='Rain'
+    assert.equal(p.day,1)
+    assert.equal(p.twilight,0)
+    close(p.ambient,(.42+(cloud?2.11:1.67))*(wet?.78:1))
+    close(p.environment,.05+(wet?.34:cloud?.28:.46))
+    close(p.background,.064+(cloud?.68:1.52))
+    assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xd1dce7)
+    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xcbdfff)
+    assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xd2d6db)
+  }
+})
+test('dawn and dusk retain skylight without switching off street lamps',()=>{
+  for(const weather of weathers){
+    const night=lightingProfile(0,weather)
+    for(const hour of [5.15,20.1]){
+      const p=lightingProfile(hour,weather)
+      assert.equal(p.day,0)
+      assert.ok(p.twilight>0)
+      assert.ok(p.ambient>night.ambient)
+      assert.ok(p.environment>night.environment)
+      assert.ok(p.background>night.background)
+    }
+  }
+})
+test('all minute steps have bounded and continuous light levels',()=>{
+  for(const weather of weathers){
+    let previous=lightingProfile(0,weather)
+    for(let minute=1;minute<=1440;minute++){
+      const p=lightingProfile(minute/60,weather)
+      for(const key of ['ambient','environment','background'] as const){
+        assert.ok(Number.isFinite(p[key])&&p[key]>0)
+        assert.ok(Math.abs(p[key]-previous[key])<.05,weather+' '+minute+' '+key)
+      }
+      assert.ok(p.day>=0&&p.day<=1&&p.twilight>=0&&p.twilight<=1)
+      previous=p
+    }
+    close(previous.ambient,lightingProfile(0,weather).ambient)
+  }
+})
+test('clear landmark contrast preserves night and does not accumulate',()=>{
+  for(const hour of [0,5.15,5.8,14,19.8,20.1]){
+    const p=lightingProfile(hour,'Clear')
+    const neutral=clearLighting(p,0),local=clearLighting(p,1)
+    close(neutral.ambient,p.ambient)
+    close(neutral.environment,p.environment)
+    close(neutral.background,p.background)
+    close(local.ambient,p.ambient-.434*p.day)
+    close(local.environment,p.environment-.132*p.day)
+    close(local.background,p.background-.46*p.day)
+    assert.deepEqual(clearLighting(p,1),local)
+  }
+})

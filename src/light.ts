@@ -11,7 +11,8 @@ import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clamp} from './geography.ts'
-const openSky=new T.Color(0xa2b7cc),dayMist=new T.Color(0xd1dce7)
+import {clearLighting,lightingProfile} from './lightingProfile.ts'
+const openSky=new T.Color(0xa2b7cc)
 const baseHaze=[.0051,.00337,.00255]
 export class Atmosphere {
   sky=new T.TextureLoader().load(sky)
@@ -31,6 +32,7 @@ export class Atmosphere {
   }
   dir=new T.Vector3()
   light=1
+  private profile=lightingProfile(this.hour,this.weather)
   private shadowRevision=-1
   private actorsShown=false
   private shadowCache=new ShadowCache()
@@ -73,9 +75,10 @@ export class Atmosphere {
     }
     const wet=weather==='Rain',cloud=weather!=='Clear'
     damp.value=wet?1:0
-    const a=(hour-5.35)*Math.PI/14.55,altitude=Math.sin(a)
+    const profile=this.profile=lightingProfile(hour,weather)
+    const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
-    const day=this.light=clamp(altitude*3,0,1)
+    this.light=day
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)
@@ -90,18 +93,17 @@ export class Atmosphere {
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.shadowCache.dirty=true
     this.cascade.set(sun,districtShadow(quality,this.reduced,this.maxShadowMapSize))
-    // Diffuse sky and paving bounce in shaded courtyards. Keep the night
-    // floor and wet-weather contrast independent of the clear-day exposure.
-    this.ambient.groundColor.set(0xc1b199).lerp(new T.Color(0xd2d6db),cloud?0:day)
-    this.ambient.intensity=(.42+day*(cloud?2.11:1.67))*(wet?.78:1)
-    this.ambient.color.set(cloud?0xc5d3e4:0xcbdfff)
-    scene.environmentIntensity=.05+day*(wet?.34:cloud?.28:.46)
-    scene.backgroundIntensity=.064+day*(cloud?.68:1.52)
+    // Sky bounce, ground bounce and haze share a time/weather profile.
+    // Artificial lights retain their existing schedule as daylight fades.
+    this.ambient.groundColor.copy(profile.groundColor)
+    this.ambient.color.copy(profile.skyColor)
+    this.ambient.intensity=profile.ambient
+    scene.environmentIntensity=profile.environment
+    scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
     carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)
-    const fog=new T.Color(0x28344b).lerp(cloud?new T.Color(0xb7c3cd):new T.Color(0xd1dce7),day)
-    scene.fog=new T.FogExp2(fog,weather==='Mist'?.013:wet?.0063:baseHaze[quality])
+    scene.fog=new T.FogExp2(profile.fogColor.clone(),weather==='Mist'?.013:wet?.0063:baseHaze[quality])
     this.drops.visible=wet
   }
   // Moving actors are redrawn over cached static shadows every frame.
@@ -118,14 +120,15 @@ export class Atmosphere {
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
-      const haze=aprilHaze(p.x,p.z),d=this.light,exposure=squareContrast(haze)*d
+      const haze=aprilHaze(p.x,p.z)
+      const lighting=clearLighting(this.profile,squareContrast(haze))
       // Keep the low end of the 171A street front legible against the
-      // sunlit 214 wing. Rebuild from daylight, never from the last frame.
+      // sunlit 214 wing without erasing the twilight profile every frame.
       this.scene.fog.density=baseHaze[this.quality]*haze*(1-.827*vista(p.x,p.z))
-      this.scene.fog.color.set(0x28344b).lerp(dayMist,d).lerp(openSky,exposure)
-      this.scene.backgroundIntensity=.064+1.52*d-.46*exposure
-      this.scene.environmentIntensity=.05+.46*d-.132*exposure
-      this.ambient.intensity=.42+1.67*d-.434*exposure
+      this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure)
+      this.scene.backgroundIntensity=lighting.background
+      this.scene.environmentIntensity=lighting.environment
+      this.ambient.intensity=lighting.ambient
     }
     // Spotlight follows the bumper. Camera orbit and wall clearance
     // must never move the beam, even when the car becomes hidden.

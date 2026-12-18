@@ -11,7 +11,9 @@ const shots=[
   ['home',9.5,'Clear',1],['second',10,'Overcast',2],['corner',12,'Clear',1],
   ['from-entrance',17,'Clear',1],['slab-entry',13,'Clear',1],['april',16,'Clear',1],
   ['diagonal',11,'Clear',0],['five-porch',21,'Clear',1],['station',14,'Mist',1],
-  ['second',14,'Clear',1]
+  ['second',14,'Clear',1],
+  ['april',19.9,'Clear',1],['april',22,'Clear',1],
+  ['second',5.15,'Clear',1],['second',22,'Rain',1]
 ]
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
