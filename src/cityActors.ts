@@ -22,9 +22,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   const group=new T.Group()
   scene.add(group)
-  function leave(name:string){
+  function removeLabel(name:string){
     labels.get(name)?.remove()
     labels.delete(name)
+  }
+  function leave(name:string){
+    removeLabel(name)
     const actor=actors.get(name)
     if(actor){
       // Clones own their skeleton textures. Materials and geometry belong to the garage.
@@ -79,6 +82,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
     if(self&&body&&lines.has(self))label(self,new T.Vector3(body.x,body.y,body.z),body.model,lines.get(self))
+    else if(self)removeLabel(self)
     for(const [name,a] of actors){
       const p=a.pose,blend=1-Math.exp(-dt*16)
       const distance=Math.hypot(p.x-a.position.x,p.z-a.position.z)*blend

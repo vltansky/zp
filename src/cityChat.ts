@@ -120,7 +120,12 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
   }
   return {lines,append,finish,clearLine,get writing(){return !form.hidden},
+    resetHistory(){
+      log.replaceChildren()
+      muted.clear()
+    },
     status(title:string,online=false){
+      log.hidden=!online||silent
       available=online
       button('connection').textContent=title
       button('speak').hidden=button('silence').hidden=!online
@@ -128,8 +133,6 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
         close(false)
         finish('Доставку не підтверджено')
         for(const name of lines.keys())clearLine(name)
-        log.replaceChildren()
-        muted.clear()
       }
     }}
 }

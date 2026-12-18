@@ -53,7 +53,7 @@ test('The University Square tank has a solid centre and the Metalurhiv ring path
   const site=monuments.find(m=>m.node===1509757717)
   assert.ok(site)
   assert.ok(blocked(...site.p,.32))
-  for(const [x,z] of [[-1238.87,-1177.93],[-1258.14,-1196.97],[3335.37,2132.14]])assert.ok(!blocked(x,z,.32))
+  for(const [x,z] of [[-1238.87,-1177.93],[3335.37,2132.14]])assert.ok(!blocked(x,z,.32))
   for(const [x,z] of [[-1238.55,-1188.63],[-1249.56,-1179.84],[-1257.28,-1195.95]])assert.ok(!blocked(x,z,.32))
 })
 
@@ -101,4 +101,25 @@ test('Both swan bodies read separately from the promenade',async()=>{
   const {p:[x,z],yaw}=labourBeds[1]
   const bearing=Math.atan2(x-559.5,-10.5-z)
   assert.ok(1.84*Math.abs(Math.cos(bearing+yaw))>1.32)
+})
+
+test('The 2014 Defenders Alley frames occupy the verge and keep the mapped bend walkable',()=>{
+  const frames=monuments.find(m=>m.node===6514842637)
+  assert.ok(frames)
+  assert.equal(frames.form,'memoryFrames')
+  const [x,z]=frames.p
+  for(const u of [-1.08,0,1.08]){
+    for(const radius of [.32,.95])assert.ok(blocked(x+u*Math.cos(frames.yaw),z-u*Math.sin(frames.yaw),radius))
+  }
+  const world=new World(city)
+  const path=world.city.roads.find(r=>r.type==='footway'&&r.p.some(([a,b])=>a===-1257.28&&b===-1195.95))
+  assert.ok(path)
+  for(let i=1;i<path.p.length;i++){
+    const [a,b]=path.p[i-1],[c,d]=path.p[i]
+    const steps=Math.ceil(Math.hypot(c-a,d-b)/.25)
+    for(let j=0;j<=steps;j++){
+      const px=a+(c-a)*j/steps,pz=b+(d-b)*j/steps
+      if(Math.hypot(px-x,pz-z)<8)assert.ok(!blocked(px,pz,.32),String([px,pz]))
+    }
+  }
 })

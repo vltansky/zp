@@ -13,6 +13,8 @@ export class City {
   peers=new Map()
   joins=new Map()
   room=[]
+  // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
+  roomId=crypto.randomUUID()
   serial=0
   constructor(_state,env){this.chat=env.CHAT==='on'}
   fetch(request){
@@ -29,7 +31,7 @@ export class City {
       this.joins.set(source,entry)
       const name='Гість '+(++this.serial),peer={name,last:now,seq:0,id:0,chats:[],frames:[],moves:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
-      socket.send(JSON.stringify({type:'welcome',name,roster,chat:this.chat}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
