@@ -47,7 +47,8 @@ test('POST stores a normalized request and answers 201 with CORS for the site',a
   assert.match(row.created_at,/^\d{4}-\d\d-\d\dT/)
   assert.deepEqual({...row,created_at:undefined},{id:1,created_at:undefined,text:'Тут бракує кіоску біля зупинки',input_method:'voice',lang:'uk-UA',
     x:12.5,z:-34.25,lat:47.8503,lng:35.1102,heading:10,mode:'car',vehicle_model:'Таврія',place_label:'вулиця Правди · Правди, 6',
-    player_name:'Гість 3',status:'new',user_agent:'TestBrowser/1',client_version:'zp-1-map1-garage5'})
+    player_name:'Гість 3',status:'new',user_agent:'TestBrowser/1',client_version:'zp-1-map1-garage5',
+    audio_mime:null,audio_duration_sec:null,audio_size_bytes:null})
 })
 
 test('POST validation rejects empty, oversized and malformed bodies, and defaults bad enums',async()=>{
@@ -58,7 +59,7 @@ test('POST validation rejects empty, oversized and malformed bodies, and default
   assert.equal((await post({...sample,text:'я'.repeat(2000)})).status,201)
   assert.equal((await post('{not json')).status,400)
   assert.equal((await post([1,2])).status,400)
-  assert.equal((await post('x'.repeat(20000))).status,413)
+  assert.equal((await post('x'.repeat(600000))).status,413)
   const odd=await post({text:'ok',inputMethod:'telepathy',lang:'<script>',mode:'plane',heading:'north',
     pos:{x:Infinity,z:1e9,lat:200,lng:'35'},playerName:'a‮b\n'.repeat(40),district:42})
   assert.equal(odd.status,201)
@@ -141,4 +142,50 @@ test('the WebSocket relay keeps its exact origin rule',async()=>{
   assert.equal((await call('/?v=1',{headers:{Origin:local}})).status,426)
   assert.equal(await (await call('/?v=1',{headers:{...upgrade,Origin:local}})).text(),'city')
   assert.equal(sockets.length,1)
+})
+
+const voice=(bytes:Uint8Array,mime='audio/webm;codecs=opus')=>({dataUrl:'data:'+mime+';base64,'+Buffer.from(bytes).toString('base64'),
+  mime:'audio/webm',durationSec:4.2,sizeBytes:bytes.length})
+
+test('a voice note is stored with its type, length and size; alone it is a whole request',async()=>{
+  const {post,read}=setup()
+  const bytes=Uint8Array.from({length:180_000},(_,i)=>i%251)
+  assert.equal((await post({...sample,text:'',audio:voice(bytes)})).status,201)
+  assert.equal((await post({...sample,text:'Ось голосове',audio:voice(bytes.subarray(0,1000),'audio/mp4')})).status,201)
+  const list=(await (await read()).json()).items
+  assert.deepEqual(list.map((r:Record<string,unknown>)=>[r.text,r.audio_mime,r.audio_duration_sec,r.audio_size_bytes,'audio_data_url' in r]),
+    [['Ось голосове','audio/mp4',4.2,1000,false],['','audio/webm',4.2,180_000,false]],'plain listing leaves the audio out')
+  const full=(await (await read('?audio=1&limit=100')).json())
+  assert.equal(full.items.length,2)
+  assert.deepEqual(new Uint8Array(Buffer.from(full.items[1].audio_data_url.split(',')[1],'base64')),bytes,'stored byte for byte')
+  assert.equal(full.items[1].audio_data_url.split(',')[0],'data:audio/webm;codecs=opus;base64')
+  const sheet=await (await read('?format=csv&audio=1')).text()
+  assert.ok(sheet.split('\r\n')[0].endsWith(',audio_mime,audio_duration_sec,audio_size_bytes'))
+  assert.ok(!sheet.includes('base64'),'CSV keeps only the audio facts')
+})
+
+test('voice notes must be real base64 audio under the cap',async()=>{
+  const {post}=setup()
+  for(const audio of [{dataUrl:'data:text/html;base64,PGI+'},{dataUrl:'data:audio/webm,raw'},{dataUrl:'data:audio/webm;base64,@@@'},'x',
+    {dataUrl:7}])
+    assert.equal((await post({...sample,text:'',audio})).status,400,JSON.stringify(audio))
+  assert.equal((await post({...sample,audio:voice(new Uint8Array(300_001))})).status,400)
+  assert.deepEqual(normalize({...sample,audio:voice(new Uint8Array(300_000))}).row?.audio_size_bytes,300_000)
+  assert.equal(normalize({...sample,text:' ',audio:null}).error,'Порожній запит')
+  assert.equal(normalize({...sample,audio:{...voice(new Uint8Array(3)),durationSec:1e9}}).row?.audio_duration_sec,null)
+})
+
+test('an older requests table gains the audio columns on start',async()=>{
+  const db=storage()
+  db.sql.exec(`CREATE TABLE requests(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,text TEXT NOT NULL,input_method TEXT NOT NULL,
+    lang TEXT NOT NULL,x REAL,z REAL,lat REAL,lng REAL,heading REAL,mode TEXT NOT NULL,vehicle_model TEXT,place_label TEXT,player_name TEXT,
+    status TEXT NOT NULL DEFAULT 'new',user_agent TEXT,client_version TEXT)`)
+  db.sql.exec(`INSERT INTO requests(created_at,text,input_method,lang,mode) VALUES('2026-12-18T00:00:00Z','old','text','uk','foot')`)
+  const requests=new Requests({storage:db})
+  new Requests({storage:db})
+  const cols=db.sql.exec('PRAGMA table_info(requests)').toArray().map(c=>(c as {name:string}).name)
+  assert.deepEqual(cols.slice(-4),['audio_data_url','audio_mime','audio_duration_sec','audio_size_bytes'])
+  const response=await requests.fetch(new Request('https://requests/insert',{method:'POST',body:JSON.stringify({ip:'1',row:normalize({...sample,audio:voice(new Uint8Array(9))}).row})}))
+  assert.equal(response.status,201)
+  assert.deepEqual(requests.list(new URLSearchParams('audio=1')).items.map((r:Record<string,unknown>)=>[r.text,r.audio_size_bytes]),[['Тут бракує кіоску біля зупинки',9],['old',null]])
 })

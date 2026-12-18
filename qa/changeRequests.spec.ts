@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {appendDictation,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,relaySink,requestKey,requestsDestination,saveDraft,spot,submit,
+import {appendDictation,compose,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,relaySink,requestKey,requestsDestination,saveDraft,spot,submit,
   type Payload} from '../src/changeRequests.ts'
 
 function memory(){
@@ -162,4 +162,53 @@ test('the outbox flushes in order and keeps what can still succeed',async()=>{
   assert.equal(await flush(relaySink('https://r.example'),store,second.send),2)
   assert.deepEqual(outbox(store),[])
   assert.equal(store.data.has('zp-change-outbox'),false)
+})
+
+const clip={dataUrl:'data:audio/webm;base64,'+Buffer.from(Uint8Array.from({length:3000},(_,i)=>i%256)).toString('base64'),
+  mime:'audio/webm',durationSec:3.4,sizeBytes:3000}
+const standing=spot({x:1,z:2,yaw:0,drive:false})
+
+test('a request is text, a voice note or both',()=>{
+  assert.deepEqual(compose('  ','text',false),{error:'Опишіть або запишіть голосом, що додати чи виправити'})
+  assert.deepEqual(compose('','text',true),{text:'',method:'voice'},'audio alone is enough')
+  assert.deepEqual(compose(' Лавка ','text',false),{text:'Лавка',method:'text'})
+  assert.deepEqual(compose('Лавка',undefined,false),{text:'Лавка',method:'text'})
+  assert.deepEqual(compose('Лавка','text',true),{text:'Лавка',method:'mixed'})
+  assert.deepEqual(compose('Лавка','voice',true),{text:'Лавка',method:'voice'})
+  assert.deepEqual(compose('я'.repeat(2001),'text',true),{error:'Не більше 2000 символів'})
+})
+
+test('the voice note rides in the payload only when recorded, for both destinations',async()=>{
+  const plain=payload('Лавка','text',standing,'uk-UA')
+  assert.equal('audio' in plain,false)
+  const both=payload('Лавка','mixed',standing,'uk-UA',{audio:clip})
+  assert.deepEqual(both.audio,clip)
+  const only=payload('','voice',standing,'uk-UA',{audio:clip})
+  assert.equal(only.text,'')
+  const relay=server(201)
+  assert.deepEqual(await submit(relaySink('https://relay.example/api/change-requests'),only,memory(),relay.send),{state:'sent',id:1})
+  assert.deepEqual(relay.calls[0].body.audio,clip,'relay gets the same audio object')
+})
+
+// localStorage that holds at most `limit` characters in total, like a browser quota.
+function quota(limit:number){
+  const m=memory()
+  return {...m,setItem(k:string,v:string){
+    let used=v.length
+    for(const [key,value] of m.data)if(key!==k)used+=value.length
+    if(used>limit)throw new DOMException('The quota has been exceeded.','QuotaExceededError')
+    m.setItem(k,v)
+  }}
+}
+
+test('a voice note too large for localStorage stays in the form instead of crashing',async()=>{
+  const store=quota(3000),offline=server(0)
+  assert.deepEqual(await submit(relaySink('https://relay.example/api/change-requests'),payload('Лавка','mixed',standing,'uk-UA',{audio:clip}),store,offline.send),
+    {state:'failed',message:'Немає зв’язку, а запис завеликий для збереження на пристрої. Спробуйте надіслати пізніше'})
+  assert.deepEqual(outbox(store),[],'the outbox is untouched')
+  assert.deepEqual(await submit(undefined,payload('Лавка','text',standing,'uk-UA'),store,offline.send),{state:'queued'},'text still queues')
+  const small={...clip,dataUrl:'data:audio/webm;base64,AAAA',sizeBytes:3}
+  assert.deepEqual(await submit(undefined,payload('','voice',standing,'uk-UA',{audio:small}),store,offline.send),{state:'queued'})
+  assert.deepEqual(outbox(store).map(p=>p.audio?.sizeBytes),[undefined,3],'a small clip waits in the outbox with its audio')
+  assert.equal(saveDraft(quota(5),{text:'довгий текст'}),false,'a draft that does not fit is skipped quietly')
 })

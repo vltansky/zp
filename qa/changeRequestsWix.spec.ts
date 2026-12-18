@@ -107,3 +107,22 @@ test('a relay override still posts to the relay, and QA modes post nowhere',asyn
   assert.equal(await flush(qa,store,server.send),0)
   assert.equal(server.calls.length,0)
 })
+
+test('a voice note becomes the audio fields of the item; audio alone has empty text',async()=>{
+  const audio={dataUrl:'data:audio/mp4;base64,AAAAGGZ0eXBtcDQy',mime:'audio/mp4',durationSec:12.3,sizeBytes:12}
+  const item=wixItem(payload('','voice',here,'uk-UA',{audio}))
+  assert.deepEqual({text:item.text,audioDataUrl:item.audioDataUrl,audioMime:item.audioMime,audioDurationSec:item.audioDurationSec,audioSizeBytes:item.audioSizeBytes},
+    {text:'',audioDataUrl:audio.dataUrl,audioMime:'audio/mp4',audioDurationSec:12.3,audioSizeBytes:12})
+  assert.equal(Object.keys(wixItem(body)).some(k=>k.startsWith('audio')),false,'no audio fields without a recording')
+  const server=wixServer()
+  await submit(sink(),payload('Лавка','mixed',here,'uk-UA',{audio}),memory(),server.send)
+  assert.equal(server.calls[1].body.dataItem.data.audioDataUrl,audio.dataUrl)
+})
+
+test('the 500 KB document limit reads as a too-large request, not a generic rejection',async()=>{
+  const send=(async(url:string)=>url===wix.token?new Response(JSON.stringify({access_token:'t',expires_in:3600})):
+    new Response(JSON.stringify({message:'WDE0009: Document is too large.'}),{status:400})) as typeof fetch
+  const store=memory()
+  assert.deepEqual(await submit(sink(),body,store,send),{state:'failed',message:'Запит завеликий. Скоротіть голосове повідомлення'})
+  assert.deepEqual(outbox(store),[])
+})

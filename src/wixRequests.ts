@@ -9,12 +9,13 @@ type Send=typeof fetch
 
 const line=(value:string|undefined,max:number)=>value?.trim().slice(0,max)||undefined
 
-// Same columns as the relay's SQLite table, in the collection's camelCase field keys.
+// Same columns as the relay's SQLite table, in the collection's camelCase field keys. Audio fields only with a voice note.
 export function wixItem(body:Payload){
   const data={text:body.text,inputMethod:body.inputMethod,lang:body.lang,x:body.pos.x,z:body.pos.z,lat:body.pos.lat,lng:body.pos.lng,
     heading:body.heading,mode:body.mode,vehicleModel:line(body.vehicleModel,60),
     placeLabel:[line(body.street,120),line(body.district,120)].filter(Boolean).join(' · ')||undefined,
-    playerName:line(body.playerName,60),status:'new',userAgent:line(body.userAgent,300),clientVersion:line(body.clientVersion,60)}
+    playerName:line(body.playerName,60),status:'new',userAgent:line(body.userAgent,300),clientVersion:line(body.clientVersion,60),
+    audioDataUrl:body.audio?.dataUrl,audioMime:body.audio?.mime,audioDurationSec:body.audio?.durationSec,audioSizeBytes:body.audio?.sizeBytes}
   return Object.fromEntries(Object.entries(data).filter(([,v])=>v!==undefined))
 }
 
@@ -42,7 +43,9 @@ export function wixClient(now=()=>Date.now()){
       const data=await response.json().catch(()=>({})) as {dataItem?:{id?:string,_id?:string},message?:string}
       const id=data.dataItem?.id??data.dataItem?._id
       // A 200 without an id is not a stored item.
-      return response.status===200&&id?{status:200,id}:{status:response.status===200?502:response.status}
+      if(response.status===200&&id)return {status:200,id}
+      // WDE0009: the item crosses the 500 KB document limit.
+      return {status:response.status===200?502:response.status,...(/WDE0009|too large/i.test(data.message??'')?{error:'Запит завеликий. Скоротіть голосове повідомлення'}:{})}
     }catch{return {status:0}}
   }
   return {
