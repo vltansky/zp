@@ -3,13 +3,95 @@ name: Request site build
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview a changelog for a game commit SHA without writing or deploying
+        type: string
+        required: false
 
 permissions: {}
 
 jobs:
+  changelog:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      notes: ${{ steps.generate.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: node --test qa/changelog.spec.ts qa/changelogPolicy.spec.ts
+      - name: Check each incoming gameplay commit
+        id: check
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          AUTO: ${{ vars.ZP_AUTO_CHANGELOG }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$AUTO" == true ]]; then
+            node qa/changelogPolicy.mjs "$BASE" "$HEAD_SHA" --collect
+          else
+            node qa/changelogPolicy.mjs "$BASE" "$HEAD_SHA"
+          fi
+      - name: Draft missing entries on the runner
+        if: steps.check.outputs.missing || inputs.preview
+        id: generate
+        env:
+          MISSING: ${{ steps.check.outputs.missing }}
+          PREVIEW: ${{ inputs.preview }}
+        run: bash qa/changelogModel.sh
+
+  record:
+    needs: changelog
+    if: github.event_name == 'push' && needs.changelog.outputs.notes
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Append validated fragments without overwriting concurrent pushes
+        env:
+          NOTES: ${{ needs.changelog.outputs.notes }}
+          TZ: Europe/Kyiv
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node qa/changelogGenerate.mjs --save
+          git add -- changes
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "docs(zp): add missing player updates"
+          for _ in 1 2 3; do
+            git pull --rebase origin main
+            node --test qa/changelog.spec.ts
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
+
   request:
-    if: github.ref == 'refs/heads/main'
+    needs: [changelog, record]
+    # A GITHUB_TOKEN push does not start another run. Dispatch once after optional writeback.
+    if: >-
+      always() && github.ref == 'refs/heads/main' && !inputs.preview &&
+      needs.changelog.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
