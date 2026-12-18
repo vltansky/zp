@@ -68,3 +68,13 @@ test('tree placement receives the paved block walks, including both sides of eac
     })
   }
 })
+
+test('secondary roadside crowns leave room for the player and the rendered trunk',()=>{
+  const trees:[number,number,number,number,number][]=read('vergeCrowns')
+  const hits:Point[]=[]
+  for(const [x,z,h] of trees)for(const {path} of paths){
+    // avenueStreet draws these directly, bypassing the ordinary canopy mask.
+    if(path.some((q,i)=>i>0&&distance([x,z],nearest(x,z,path[i-1],q))<.32+.014*h))hits.push([x,z])
+  }
+  assert.deepEqual(hits,[])
+})
