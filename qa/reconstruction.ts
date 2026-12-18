@@ -1,3 +1,5 @@
+import {size} from '../src/grid.ts'
+import type {PeriodPhoto} from './fieldPack.ts'
 import {districtOf} from '../src/neighbourhood.ts'
 import {createHash} from 'node:crypto'
 import {avenueTower} from '../src/aprilPlan.ts'
@@ -115,7 +117,10 @@ export function survey(buildings:Building[],raw=buildings,entries:Observation[]=
       Math.min(s.levels,12)*5+Math.round(150/(1+distance/150))
     const styleSource=tower?'src/april.ts':b.id===HOME?'docs/home-entry.md':yardIds.has(b.id)?'docs/polyak-yards.md':
       s.profile?'src/profiles.ts':'src/buildingStyle.ts'
-    return {key,sourceKey,id:b.id,centre,number:b.number,name:b.name,district,family,action,score,evidence,
+    // An edge patch is tied to the ordered vertices, even though the stable
+    // shell key intentionally survives a rotation or reversal of the ring.
+    const tile=Math.floor(centre[0]/size)+','+Math.floor(centre[1]/size)
+    return {key,sourceKey,id:b.id,centre,tile,outline:b.p,photos:[] as PeriodPhoto[],number:b.number,name:b.name,district,family,action,score,evidence,
       baseLevels:s.levels,towerLevels:avenueTower(b)?.storeys,taggedLevels:b.levels,styleSource}
   })
   if(added.size)throw Error('Evidence needs a current shell key: '+[...added.keys()].join(', '))
@@ -128,8 +133,8 @@ export type RecordRow=ReturnType<typeof survey>[number]
 // Invert the same local projection as data/prepare.py. GeoJSON uses lon,lat.
 export function coverageMap(rows:RecordRow[]){
   return {type:'FeatureCollection',attribution:'© OpenStreetMap contributors, ODbL. See data/SOURCES.md',
-    features:rows.map(({centre:[x,z],key,id,number,name,score,district,family,action,sourceKey})=>({
-      type:'Feature',id:key,properties:{id,number,name,score,district,family,action,sourceKey},
+    features:rows.map(({centre:[x,z],key,id,number,name,score,district,family,action,sourceKey,tile,photos})=>({
+      type:'Feature',id:key,properties:{id,number,name,score,district,family,action,sourceKey,tile,periodPhotos:photos.length},
       geometry:{type:'Point',coordinates:[+(35.11+x/74800).toFixed(7),+(47.85-z/111180).toFixed(7)]}
     }))}
 }

@@ -9,3 +9,7 @@ dist/
 .ruff_cache/
 .DS_Store
 *.log
+
+# Also ignore links to shared read-only inputs in isolated worktrees.
+/references
+/node_modules
