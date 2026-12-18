@@ -1,3 +1,4 @@
+import {blockBands} from './blockSidewalk.ts'
 import {kerbGap} from './stopPlan.ts'
 import {onShopPlot,shopPlots} from './shopPaving.ts'
 import {vergeStones} from './vergeStones.ts'
@@ -76,5 +77,8 @@ export function streetPlan(w:World,c:Cell,lod:number){
     const {onWalk,onPlatform}=streetLimits(c,w)
     return lowCover(w,c,(x,z)=>onWalk(x,z)||onPlatform(x,z))
   }
-  return {walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
+  // GroundGrid paints these independently of pavement(). Include them in
+  // the stem placement mask without modifying the shared terrain plan.
+  const block=c.roads.flatMap(blockBands)
+  return {walks:block.length?walks.concat(block):walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
 }

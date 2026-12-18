@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inArea,key,isDrive,isRail} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
+import {blockBands} from '../src/blockSidewalk.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {paved} from '../src/groundGrid.ts'
@@ -52,6 +53,9 @@ function plant([x,z,h,d]:Stem,source:string){
   if(onWalk(x,z)||onPlatform(x,z))return false
   // Only this surveyed frontage supports a well in the widened paving.
   // The mapped path and entrance corridors still take priority.
+  // Secondary crowns skip the runtime canopy filter. Try the next
+  // surveyed offset if player and trunk radii overlap a block walk.
+  if(c.roads.some(r=>blockBands(r).some(b=>distance(p,nearest(x,z,b.a,b.b))<.32+.014*h)))return false
   const walk=onPaving(pavement(world,c).walks,x,z)
   if(walk&&source!=='roses218')return false
   reserve(p)
