@@ -1,3 +1,4 @@
+import {canInvite} from './cityInvite.ts'
 import {titleMusic} from './radio.ts'
 
 // Show the artwork while the city decodes. Controls take ownership once the
@@ -19,6 +20,7 @@ menu.innerHTML=`
       <button id="playCity" disabled>Грати</button>
       <button id="cityMap" disabled>Мапа</button>
       <button id="citySettings" disabled>Налаштування</button>
+      ${canInvite?'<button id="inviteCity" disabled>Грати вдвох</button>':''}
       <button id="cityRequest" class="minor" disabled>Запросити зміни</button>
     </div>
   </div>
@@ -39,7 +41,7 @@ titleMusic(menu)
 export function menuReady(){
   document.getElementById('loading')?.remove()
   choices.hidden=false
-  if(menu.open)document.getElementById('playCity')!.focus()
+  if(menu.open&&!document.querySelector('#friendCity[open]'))document.getElementById('playCity')!.focus()
 }
 
 export function connectMenu(play:()=>void,map:()=>void,settings:()=>void){

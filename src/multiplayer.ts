@@ -1,3 +1,5 @@
+import {invitePanel} from './cityInvite.ts'
+import {cityPeer} from './cityPeer.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
@@ -18,6 +20,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   const address=endpoint(page,host)
   if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined
+  let friend=false
   const actors=cityActors(...args)
   const peers=new Map<string,number>()
   let roomId:string|undefined
@@ -26,7 +29,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
   function send(text:string,retryDraft:boolean){
     if(tabs){
-      if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
+      if(!tabs.chat(++request,text))return chat.finish(friend?'Немає зв’язку':'Немає інших вкладок')
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
       chat.finish()
       chat.append(self,text,true)
@@ -59,6 +62,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     socket=undefined
     old?.close()
     tabs?.close()
+    friend=false
     tabs=undefined
     self=previous=''
     jump=true
@@ -142,6 +146,23 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo)connect()})
   if(solo)stop('Соло · До міста')
   else connect()
+  if(!address)invitePanel((code,joining,share,play,failed)=>
+    cityPeer(code,joining,share,peer=>{
+      // A private room replaces the local tab channel. Never forward its messages into other tabs.
+      stop('З’єднання')
+      tabs=peer
+      friend=true
+      solo=false
+      self=peer.name
+      peers.set(joining?'Водій':'Гість',0)
+      chat.status('Вдвох · Соло',true)
+      play()
+      ui.toast('Друг у місті. Рушайте, щоб побачити одне одного.')
+    },receive,connected=>{
+      if(!connected)return failed()
+      stop('Друг вийшов · До міста')
+      ui.toast('З’єднання з другом завершено')
+    }))
   return {
     group:actors.group,
     jump(){jump=true},

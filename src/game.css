@@ -295,3 +295,13 @@ a{color:var(--accent)}
 }
 #requestBtn kbd{margin-left:auto}
 .rail #requestBtn{display:flex;align-items:center;gap:8px;margin-top:auto;padding:0 12px;min-height:42px}
+#friendCity{width:min(400px,92vw);padding:24px;line-height:1.45}
+#friendCity h2{margin:0}
+#friendCity p{color:var(--muted)}
+#friendCity :is(output,input,button){display:block;width:100%;margin-top:12px}
+#friendCity input{border:1px solid var(--line);padding:10px;border-radius:6px;user-select:text}
+#friendAction{background:#ffb13f;color:#081420;font-weight:700;border-radius:6px}
+@media(max-height:600px) and (min-aspect-ratio:6/5){
+  #cityMenu:has(#inviteCity) .cityTitle{margin-bottom:2vh}
+  #cityMenu:has(#inviteCity) .choices button{height:10vh;min-height:30px}
+}
