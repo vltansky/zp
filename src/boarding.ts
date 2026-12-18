@@ -12,7 +12,7 @@ export type Ride={
 }
 const smooth=MathUtils.smoothstep
 export const entryTime=1.94
-const opening=(coach:boolean)=>coach?doorOpenings[0][0]:shuttleDoor+.04
+export const opening=(coach:boolean)=>coach?doorOpenings[0][0]:shuttleDoor+.04
 export const stance=(coach:boolean)=>coach?1.50:1.34
 export const floor=(coach:boolean)=>coach?.692:.61
 

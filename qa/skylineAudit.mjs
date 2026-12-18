@@ -1,3 +1,4 @@
+import {riverSteps} from '../src/riverSteps.ts'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -42,7 +43,7 @@ for(const b of buildings){
   }
   shots.sort((a,b)=>b.pixels-a.pixels)
   candidates.push({id:b.id,number:b.number,name:b.name,type:b.type,source,levels,material:b.material,colour:b.colour,
-    custom:b.id===palaceId,shots,score:shots[0]?.pixels??0})
+    custom:b.id===palaceId||!!riverSteps(b),shots,score:shots[0]?.pixels??0})
 }
 assert.equal(triangles,skylineWalls(buildings,()=>0).indices.length/3)
 assert.ok(triangles<14000)

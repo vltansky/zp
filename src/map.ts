@@ -17,11 +17,13 @@ export class Atlas{
   selection:Place
   private pin?:Point
   walk?:Point[]
+  timed?:{drive:boolean;elapsed:number}
   guide?:ReturnType<typeof walkGuide>
   get goal(){return this.pin}
   set goal(point:Point|undefined){
     // A new map pin, teleport or cancellation retires the previous itinerary.
     this.pin=point
+    this.timed=undefined
     this.walk=this.guide=undefined
   }
   guideWalk(path:Point[]){

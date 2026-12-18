@@ -34,6 +34,15 @@ See the [data guide](../docs/data.md) and [camera references](../qa/cameras.json
 
 [Copernicus WorldDEM-30 licence, article 6](https://dataspace.copernicus.eu/sites/default/files/media/files/2025-06/copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf). Neither the licensor nor bodies administering Copernicus or delivering the data are liable for any aspect of this dataset. Preserve these obligations in downstream distribution. The model has no endorsement from Copernicus.
 
+## Height and terrain cross-check, 18 December 2026
+
+The [city-wide audit](../docs/heights.md#сопоставление-с-картой-18-декабря-2026-года) compares both products to the packaged OSM footprints. The local GeoParquet slices and individual estimates stay outside the game.
+
+- Zhu, X. X. et al. (2025), [GlobalBuildingAtlas](https://doi.org/10.5194/essd-17-6647-2025). [LoD1 estimates under CC BY-NC 4.0](https://github.com/zhu-xlab/GlobalBuildingAtlas#license-notice), footprints include ODbL sources. [Taylor Geospatial mirror](https://source.coop/tge-labs/globalbuildingatlas-lod1/e035_n50_e040_n45.parquet), object modified 6 September 2025.
+- Oostwegel, L. J. N., Schorlemmer, D., Lingner, L., Evaz Zadeh, T. (2025), [OpenBuildingMap](https://doi.org/10.5880/GFZ.LKUT.2025.002), [ODbL 1.0](https://www.openbuildingmap.org/). [Taylor Geospatial mirror](https://source.coop/tge-labs/openbuildingmap/building.120330.parquet), object modified 3 November 2025. Neither mirror date establishes when a building was observed.
+
+No open bare-earth grid finer than 25 m covering this rectangle was verified in these sources. The [municipal geoportal](https://datamzp.gov.ua/geoportal) lists no downloadable DTM in its public layer index. [Copernicus EEA-10](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) restricts 10 m downloads. [ASF ALOS PALSAR RTC](https://docs.asf.alaska.edu/datasets/using_ASF_data/) uses a resampled elevation model for its 12.5 m radar product. [GEDTM30](https://doi.org/10.5069/G9BV7DT1) estimates bare ground at 30 m. None establishes kerb heights or separates the two road surfaces at Damba. The game retains GLO-30, locally modelled kerbs and the separate deck profile.
+
 ## Rebuild and inspect
 
 The packaged game already contains the data. To regenerate it, download the two source files above and run the commands below from the project root in an isolated Python environment.

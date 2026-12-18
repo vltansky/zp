@@ -1,3 +1,5 @@
+import {recoveryLane} from './roadside.ts'
+import {releaseSeat,type Trip} from './passenger.ts'
 import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance} from './geography.ts'
@@ -5,7 +7,9 @@ import type {Place,Point} from './types.ts'
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
+  damage=0
   world:World
+  trip?:Trip
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
@@ -31,6 +35,8 @@ export class Player extends Handling {
     return true
   }
   place(p:Place) {
+    releaseSeat(this)
+    this.damage=0
     this.resetHandling()
     this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
@@ -46,7 +52,7 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle(start?:'opening') {
-    if(this.passage)return false
+    if(this.passage||this.trip)return false
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
@@ -74,8 +80,18 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z,this.y);this.pitch=-.035
     return true
   }
+  recover(){
+    if(!this.drive)return false
+    const lane=recoveryLane(this)
+    if(!lane)return false
+    this.resetHandling()
+    this.x=lane.x;this.z=lane.z;this.y=lane.y;this.yaw=lane.yaw
+    this.pitch=-.035;this.rear=false
+    this.damage=this.speed=this.side=this.steer=this.vertical=this.view=0
+    return true
+  }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
-    if(dt<=0)return
+    if(dt<=0||this.trip)return
     const w=this.world
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)
@@ -103,7 +119,11 @@ export class Player extends Handling {
     const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
     if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
       this.x+=dx;this.z+=dz
-    }else if(this.drive)this.speed=this.side=this.slip=this.skid=0
+    }else if(this.drive){
+      const impact=Math.hypot(this.speed,this.side)
+      if(impact>3)this.damage=Math.min(100,this.damage+Math.ceil((impact-3)*1.4))
+      this.speed=this.side=this.slip=this.skid=0
+    }
     else if(dx||dz){
       if(this.free(this.x+dx,this.z))this.x+=dx
       else if(this.free(this.x,this.z+dz))this.z+=dz

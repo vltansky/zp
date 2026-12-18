@@ -11,7 +11,7 @@ type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
   shuttle?:'Sprinter'|'Ruta'
-  entering?:number;onboard?:number
+  entering?:number;onboard?:number;passenger?:boolean
   door:number;remaining:number;outOfService:boolean
 }
 // Through traffic has no invented stop or route number. Only mapped

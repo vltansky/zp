@@ -10,7 +10,7 @@ export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
   braking:boolean;exit:Lane;committed?:Approach
 }
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export const capacity=48
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
@@ -128,7 +128,9 @@ export class Traffic {
     this.seed(p,true)
   }
   private clear(c:Body,p:Observer){
-    if(!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return false
+    // The host vehicle already occupies the seat. Counting it again as
+    // a pedestrian would stop its own departure.
+    if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return false
     if(p.drive)for(const d of [-1.17,1.17]){
       if(hits(c,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return false
     }
@@ -239,7 +241,7 @@ export class Traffic {
         const available=along-(r+1.38+overhang(c))
         if(available<gap){gap=available;lead=speed}
       }
-      if(!p.belowStreet)yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
+      if(!p.trip&&!p.belowStreet)yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
       if(p.drive)for(const d of [-1.17,1.17])yieldTo(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,2,0)
       for(const o of this.cars){
         const dx=o.x-c.x,dz=o.z-c.z

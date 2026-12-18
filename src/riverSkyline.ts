@@ -1,3 +1,4 @@
+import {riverSteps,tileRed} from './riverSteps.ts'
 import {delegated} from './profiles.ts'
 import {buildingStyle,windowCount} from './buildingStyle.ts'
 import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
@@ -37,6 +38,21 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
           const mode=kind==='tower'&&w<19?8:kind==='wing'&&wingEnd(i,ring)?9:modes[kind]
           strip(a,c,base,y+high,(base-y-low)*floors/(high-low),floors,mode===9?1:Math.max(1,Math.round(w/1.65)),
             mode===9?.27:.85,floors,tint,mode*16+i%12,apex)
+        }
+      }
+      continue
+    }
+    const tiers=riverSteps(b)
+    if(tiers){
+      for(const {ring,floors,tone,party,pitch,peak} of tiers){
+        const eaves=y+floors*rise+.66
+        for(const [i,a] of ring.entries()){
+          const c=ring[(i+1)%ring.length],w=Math.hypot(c[0]-a[0],c[1]-a[1])
+          const other=party.get(a)
+          if(other===undefined)strip(a,c,bottom,eaves,(bottom-y)/rise,floors+.66/rise,
+            Math.max(1,Math.round(w/3.2)),.52,floors,tone,16+i)
+          else if(other<floors)strip(a,c,y+other*rise+.66,eaves,0,1,1,0,0,tone,0)
+          strip(a,c,eaves,eaves+pitch,0,1,1,0,0,pitch?tileRed:0x8e8982,0,peak)
         }
       }
       continue

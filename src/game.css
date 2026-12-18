@@ -143,3 +143,17 @@ a{color:var(--accent)}
 #walkRoute{width:100%;margin-top:7px;color:var(--accent);font-size:.91rem;border:1px solid var(--line);border-radius:8px}
 #walkRoute svg{width:18px}
 @media(max-height:740px){#places aside{overflow:auto}#walkRoute{min-height:35px}#list{min-height:85px}}
+#ride,#timedRoute,#shutter{color:var(--accent)}
+#timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+#ride,#horn{border-right:1px solid var(--line)}
+.passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
+.photograph :is(#tools,#place,#hint,#action,#radar,#goal){display:none}
+#photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
+#photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
+#photoPanel select,#lightTime{border:1px solid var(--line);background:var(--bg);border-radius:6px}
+#photoPanel label{padding:0;gap:4px}
+#lens{width:115px}
+#degrees{min-width:3ch}
+.photograph #KeyQ svg{color:var(--ink)}
+@media(max-width:960px){#hint{display:none}}
+@media(max-width:790px){#tools button{padding:0 7px}#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button,#speed{font-size:.82rem;padding:0 7px}#speed{max-width:110px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}

@@ -51,12 +51,24 @@ def is_number(value):
     return type(value) in (float, int) and math.isfinite(value)
 
 
-def make_source(paths, field, bounds):
+def city_rectangle(bounds):
     x1, z1, x2, z2 = bounds
-    wgs84 = box(
+    return box(
         35.11 + x1 / 74800, 47.85 - z2 / 111180,
         35.11 + x2 / 74800, 47.85 - z1 / 111180,
     )
+
+
+def metric_footprint(footprint):
+    # Both the local importer and the comparative audit must use prepare.py's frame.
+    return transform(
+        footprint, lambda x, y: ((x - 35.11) * 74800, (47.85 - y) * 111180),
+        interleaved=False,
+    )
+
+
+def make_source(paths, field, bounds):
+    wgs84 = city_rectangle(bounds)
     geometries, heights = [], []
     stats = Counter()
     for path in paths:
@@ -71,11 +83,7 @@ def make_source(paths, field, bounds):
             height = (feature.get("properties") or {}).get(field)
             if not is_number(height) or not 1.8 <= height <= 150 or not footprint.is_valid:
                 continue
-            # Match in the same local metric frame as prepare.py.
-            metric = transform(
-                footprint, lambda x, y: ((x - 35.11) * 74800, (47.85 - y) * 111180),
-                interleaved=False,
-            )
+            metric = metric_footprint(footprint)
             if metric.area > 0:
                 geometries.append(metric)
                 heights.append(height)
