@@ -170,6 +170,12 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   const {block,shadow,rod,face}=f
   const {width:w,depth:d}=kioskSize(r),v=d/2,h=kioskHash(r.id)
   const L=look(type,h,r.area??8),H=L.height,top=H-L.fascia,glassTop=top-.1
+  // These registry entries document a structure only. Keep the fitted
+  // gaps and the boarding lane free of assumed outdoor merchandise.
+  if(r.pavilion||r.id==='osm/n4287997928'){
+    L.extra=undefined
+    L.sign='blue'
+  }
   // About one booth in eight is shut behind its full-height roller shutters.
   if((type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
     Object.assign(L,{body:0xcfd1cc,display:['shutter'],hatch:false,door:false,sill:.3,extra:undefined,awning:undefined})

@@ -11,6 +11,7 @@ export type PlayUnit={
 
 export interface MapDetail {
   play?:PlayUnit[]
+  pavilion?:boolean
   estimated?:boolean
   id:string
   kind:string

@@ -1,4 +1,5 @@
 import {roadBlocks} from './streetFittings.ts'
+import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {civicLabels} from './schoolSites.ts'
 import summer from '../assets/satellite.jpg'
@@ -16,6 +17,7 @@ export class Atlas{
   mini:HTMLCanvasElement
   player:Player
   selection:Place
+  private readonly stalls:Point[][]
   private pin?:Point
   walk?:Point[]
   timed?:{drive:boolean;elapsed:number}
@@ -36,6 +38,7 @@ export class Atlas{
   zoom=1
   cx=0;cz=0
   constructor(city:City,player:Player){
+    this.stalls=[...kioskPlans(player.world.cells.values()).values()]
     this.labels=civicLabels(city)
     this.image.src=summer
     this.city=city;this.player=player
@@ -101,6 +104,13 @@ export class Atlas{
       g.lineWidth=Math.max((car?.72:.45)/k,r.w*.87);g.stroke()
     }
     g.globalAlpha=1
+    if(k>.4){
+      g.beginPath()
+      for(const p of this.stalls){
+        if(Math.abs(p[0][0]-cx)<=radius+8&&Math.abs(p[0][1]-cz)<=radius+8)draw(g,p,true)
+      }
+      g.fillStyle='#d6aa72';g.fill()
+    }
     if(this.goal){
       g.beginPath()
       if(this.guide)draw(g,[[x,z],...this.guide.path])
