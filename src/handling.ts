@@ -10,9 +10,11 @@ const cars=[
   {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true}
 ] as const
 const shiftAt=[0,9,17,26,Infinity]
+// The player starts in the ЗАЗ-1102 Таврія, third in garage order.
+export const defaultModel=2
 
 export class Handling{
-  speed=0;model=1;steer=0;side=0
+  speed=0;model=defaultModel;steer=0;side=0
   gear=1
   shiftTime=0
   shiftDelay=0
