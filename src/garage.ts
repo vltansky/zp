@@ -1,3 +1,4 @@
+import {WheelSupport,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
 import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
@@ -102,11 +103,12 @@ export async function garage(){
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street])coachwork(model)
   const lights=driveLights()
+  const support=new WheelSupport()
   const shade=contactPatch()
   car.add(classic.car,shade,lights.group)
   let lamps:ReturnType<typeof driverLamps>|undefined
   return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
-    frame(p:Player,visible:boolean,dt:number,tilt:number){
+    frame(p:Player,visible:boolean,dt:number,road:Surface){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.
         car.remove(choices[active],shade,lights.group);active=p.model;car.add(choices[active],shade,lights.group);roll=rearRoll=0
@@ -115,27 +117,30 @@ export async function garage(){
       if(!car.visible)return
       lamps??=driverLamps(nine.car)
       lamps(p)
-      // Sample across the track on the player's current deck. Cap steps
-      // at bridge edges like the forward grade. Suspension cancels only
-      // steering lean, never the road's bank.
-      const dx=.7*Math.cos(p.yaw),dz=.7*Math.sin(p.yaw)
-      const rise=p.world.ground(p.x+dx,p.z+dz,p.y)-p.world.ground(p.x-dx,p.z-dz,p.y)
-      const pitch=Math.atan(tilt)
-      const bank=Math.atan(T.MathUtils.clamp(rise*Math.cos(pitch)/1.4,-.21,.21))
+      const {x,y,z,yaw}=p
+      support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),active===4?7:active)
+      // Keep the existing grade limit at deck edges. A wheel on another
+      // level must not pull the player model away from its collision floor.
+      const limit=Math.atan(.21)
+      const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)
+      const bank=T.MathUtils.clamp(support.bank,-limit,limit)
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)
+      const {twist}=support
       lights.frame(p,pitch,bank)
+      lights.group.position.y=height
       shade.scale.setScalar(active===4?.89:1)
-      shade.position.set(p.x,p.y+.055,p.z)
+      shade.position.set(p.x,height+.055,p.z)
       shade.rotation.set(pitch,-p.yaw,bank,'YXZ')
-      if(!active){classic.frame(p,visible,dt,pitch,bank);return}
+      if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);return}
       const {car:body,radius}=models[active-1]
-      body.position.set(p.x,p.y,p.z)
+      body.position.set(p.x,height,p.z)
       body.rotation.set(pitch+p.dive,-p.yaw,bank+p.lean,'YXZ')
       roll=(roll-p.speed*dt/radius)%(2*Math.PI)
       if(!p.handbrake)rearRoll=(rearRoll-p.speed*dt/radius)%(2*Math.PI)
       // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
         wheel.userData.restY??=wheel.position.y
-        wheel.position.y=wheel.userData.restY+p.dive*wheel.position.z-p.lean*wheel.position.x
+        wheel.position.y=wheel.userData.restY+p.dive*wheel.position.z-p.lean*wheel.position.x+Math.sign(wheel.position.x*wheel.position.z)*twist
         const front=wheel.name.startsWith('WheelFront')
         wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean,'ZYX')
       }

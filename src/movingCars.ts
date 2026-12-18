@@ -1,4 +1,4 @@
-import {tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
+import {WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contact} from './contact.ts'
@@ -15,7 +15,8 @@ const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
 const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
-export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group){
+export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface){
+  const support=new WheelSupport()
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
   // Render meshes that keep receiving shadows may hand casting to a proxy.
@@ -63,7 +64,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       const k=car.shape
       const model=k<.22?0:k<.47?1:k<.61?2:k<.78?3:k<.87?4:k<.93?5:k<.975?6:7
       if(car.service)vehiclePose(pose,w,car)
-      else trafficCarPose(pose,w,car,model)
+      else trafficCarPose(pose,w,car,model,road,support)
       if(range>18){
         bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=car.service?5:3
         if(!view.intersectsSphere(bounds))continue
@@ -82,13 +83,13 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
         continue
       }
-      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,tier,car.curvature,car.sweep)
+      fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,tier,car.curvature,car.sweep,support.twist)
       const [nose,tail,y,width]=lampsAt[model]
       stage(shade,transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).setPosition(0,.039,0).premultiply(pose),white)
       if(range<55){
         const [front,rear,half]=tracks[model]
         for(const side of [-1,1])for(const axle of [front,-rear]){
-          stage(shade,transform.makeScale(.125,1,.148).setPosition(axle,.041,side*half).premultiply(pose),white)
+          stage(shade,transform.makeScale(.125,1,.148).setPosition(axle,.041-Math.sign(axle)*side*support.twist,side*half).premultiply(pose),white)
         }
       }
       for(const sign of [-1,1]){
