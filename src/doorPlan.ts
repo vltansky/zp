@@ -7,6 +7,7 @@ import {rows} from './passageRows.ts'
 import {distance,inArea,inside,nearest,type World} from './geography.ts'
 import {precast} from './bond.ts'
 import {steps} from './islandCourt.ts'
+import {lassaliaBlock,lassaliaDoors} from './lassaliaCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
 import {estimatedFloors,pairedStairs} from './residential.ts'
 import {shopfronts,walls} from './storefronts.ts'
@@ -336,7 +337,7 @@ export function planDoors(world:World){
       if(links.length)walkPlans.set(b,links)
       continue
     }
-    const known=b.entrances?.length?b.entrances:steps.get(b.id)
+    const known=b.entrances?.length?b.entrances:b.id===lassaliaBlock?lassaliaDoors:steps.get(b.id)
     const doors:Door[]=[]
     if(known){
       for(const point of known){

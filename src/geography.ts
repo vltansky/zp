@@ -28,6 +28,7 @@ import {riverGrade} from './riverGrade.ts'
 import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
+import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
@@ -131,7 +132,7 @@ export class World {
       buildings[index]=forecourt.building
       city={...city,areas:[...city.areas,forecourt.paving]}
     }
-    city={...city,buildings,roads:courtRoads(city),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    city={...city,buildings,roads:lassaliaRoads(city,courtRoads(city)),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
