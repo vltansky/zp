@@ -1,3 +1,4 @@
+import {unlined} from './blockSidewalk.ts'
 import type {World} from './geography.ts'
 import type {Point} from './types.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -55,9 +56,12 @@ function candidates(signals:SignalNode[],lanes:Lane[]){
 
 function verge(w:World,e:Approach,occupied:Point[]){
   const {lane:l,at}=e
+  // On the narrow block walks the ordinary .92 m setback lands in the
+  // pedestrian lane. Only generated poles can move toward the kerb.
+  const setback=unlined.has(l.road.id)&&l.road.w>5 ? .44 : .92
   for(const side of [1,-1])for(const shift of [2,3.5,1,5,0,-1,7]){
     if(side<0&&!l.road.oneway)continue
-    const p=locate(l,at+shift,side*(l.road.w/2+.92))
+    const p=locate(l,at+shift,side*(l.road.w/2+setback))
     if(w.wall(...p,.56)||w.wet(...p)||occupied.some(q=>range(p,q)<2.1))continue
     const c=w.near(...p)
     if(c.covers.some(d=>range(d.p[0],p)<2.2)||c.walks.some(d=>range(d.p,p)<2.4))continue

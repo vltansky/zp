@@ -1,10 +1,12 @@
 import {paintLyceumWalk} from './lyceumCourt.ts'
 import {neighbourWalks} from './nearby.ts'
 import {apron,kiosk,gateSide,leftApproach} from './blockLayout.ts'
-import {courtDrive,slabWalks,slabPercents,slabPoint} from './courtPlan.ts'
+import {slabWalks,slabPercents,slabPoint} from './courtPlan.ts'
 import {distance,nearest,type World} from './geography.ts'
 import type {Band} from './pavement.ts'
-import type {Point,Road} from './types.ts'
+import type {Point} from './types.ts'
+import {unlined} from './blockSidewalk.ts'
+export {unlined,blockSidewalk} from './blockSidewalk.ts'
 
 // These spurs fill the gaps between mapped roads and visible entrances. Their
 // widths and curves are inferred, particularly beyond the brick opening.
@@ -45,16 +47,6 @@ export const polyakLinks:Band[]=[
   {a:[161,-378],b:polyakShelterApproach[0],width:2.62,ink:'#0023bd'},
   ...polyakShelterApproach.slice(1).map((b,i)=>({a:polyakShelterApproach[i],b,width:2.62,ink:'#0023bd'}))
 ]
-export const unlined=new Set([courtDrive.id,31960621,36577543])
-// Both the terrain paint and walking routes must follow this offset
-// through corners. Offsetting individual edges leaves gaps at the joins.
-export function blockSidewalk(r:Road,dir:number){
-  return r.p.map(([ax,az],j):Point=>{
-    const [bx,bz]=r.p[Math.min(j+1,r.p.length-1)],[cx,cz]=r.p[Math.max(0,j-1)]
-    const k=dir*(r.w/2+1.12)/(Math.hypot(bx-cx,bz-cz)||1)
-    return [ax+(bz-cz)*k,az-(bx-cx)*k]
-  })
-}
 export const closeRoads=new Set([...unlined,1451573413,528866314,528866315])
 
 // Keep the first section perpendicular to the portal before joining the lane.
