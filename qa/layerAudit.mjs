@@ -6,21 +6,30 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 import {World} from '../src/geography.ts'
+import {spans} from '../src/mapDetail.ts'
+import {shelterRoofs} from '../src/shelterRoofPlan.ts'
+import {planFuelForecourt} from '../src/fuelForecourtPlan.ts'
 import {cityPayload} from '../cityPayload.mjs'
 import {gunzipSync} from 'node:zlib'
 
 // Rebuild these estimates outside the browser. A prefix allowlist alone
 // could hide absent, duplicated or displaced objects in the shipped game.
 function expectedEstimates(){
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+  const forecourt=planFuelForecourt(city.buildings)
+  assert.ok(forecourt)
+  const w=new World(city)
   const details=[...w.cells.values()].flatMap(c=>c.details)
   const rails=details.filter(r=>r.id.startsWith('return/'))
   const terraces=details.filter(r=>r.id.startsWith('terrace/'))
   assert.ok(rails.length>100&&rails.every(r=>r.kind==='fence'&&r.fenceType==='garden'))
   assert.ok(terraces.length&&terraces.every(r=>r.kind==='kiosk'&&r.estimated))
-  const rows=[...rails,...terraces].map(r=>[r.id,r])
-  assert.equal(new Map(rows).size,rows.length)
-  return rows
+  const plans=[...rails,...terraces,...shelterRoofs,forecourt.detail,...w.campus.fences]
+  assert.equal(new Set(plans.map(r=>r.id)).size,plans.length)
+  // A campus fence has one plan ID but several independently streamed spans.
+  // Derive those spans from the plan before comparing the browser's cell owners.
+  const rows=plans.flatMap(r=>[...spans(r)])
+  return [...Map.groupBy(rows,r=>r.id)]
 }
 const estimates=expectedEstimates()
 const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
@@ -102,14 +111,15 @@ try{
           if([-.65,0,.65].every(u=>solid(u,.66)))failed.push(r.id+' blocked approach')
           continue
         }
-        const expected=predicted.get(r.id)
-        if(expected){
-          if(extra.has(r.id))failed.push(r.id+' duplicate')
-          if(r.kind!==expected.kind||r.p.length!==expected.p.length||
-            r.p.some(([x,z],i)=>Math.hypot(x-expected.p[i][0],z-expected.p[i][1])>.001)||
-            Math.abs((r.angle??0)-(expected.angle??0))>.0001||r.area!==expected.area||
-            r.height!==expected.height||r.material!==expected.material||r.fenceType!==expected.fenceType)
-            failed.push(r.id+' mismatched')
+        const parts=predicted.get(r.id)
+        if(parts){
+          // Cell order need not follow the way. Consume each expected span only once.
+          const index=parts.findIndex(d=>d.kind===r.kind&&d.p.length===r.p.length&&
+            r.p.every(([x,z],i)=>Math.hypot(x-d.p[i][0],z-d.p[i][1])<=.001)&&
+            Math.abs((r.angle??0)-(d.angle??0))<=.0001&&r.area===d.area&&
+            r.height===d.height&&r.material===d.material&&r.fenceType===d.fenceType)
+          if(index<0)failed.push(r.id+(parts.length?' mismatched':' duplicate'))
+          else parts.splice(index,1)
         }
         if(registry.has(r.id))seen.add(r.id)
         else if(additions.has(r.id))extra.add(r.id)
@@ -126,6 +136,7 @@ try{
     const cost=cells.map(c=>c.ms).sort((a,b)=>a-b)
     for(const d of city.details)if(!seen.has(d.id))failed.push(d.id+' missing')
     for(const id of additions)if(!extra.has(id))failed.push(id+' missing')
+    for(const [id,parts] of predicted)if(extra.has(id)&&parts.length)failed.push(id+' missing spans '+parts.length)
     return {records:city.details.length,loaded:seen.size,added:extra.size,estimates:predicted.size,checkedFixtures,tiles:cells.length,failed,
       vehicles,platforms,placed:platforms-stops.size,unplaced:[...stops].sort(),
       lost:renderer.getContext().isContextLost(),medianMs:cost[Math.floor(cost.length*.5)],
