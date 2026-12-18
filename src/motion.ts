@@ -136,10 +136,10 @@ export class Player extends Handling {
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
     }else{
-      // Advance roughly two treads per second. Smooth the speed change at
-      // the landing instead of playing a pavement stride through the steps.
+      // Keep the walking cadence within the stair animation range. Scaling
+      // by tread depth keeps the pace consistent on differently sized steps.
       const run=this.passage?.run(this.x,this.z)
-      const pace=run?run.f.tread*(fast?3.72:2.34):fast?4.6:1.86
+      const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
       const factor=pace/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
       if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
