@@ -1,0 +1,16 @@
+name = "zp-multiplayer"
+main = "public.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = false
+[vars]
+ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+CHAT = "on"
+[[durable_objects.bindings]]
+name = "CITY"
+class_name = "City"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["City"]

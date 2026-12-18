@@ -5,6 +5,13 @@ const errors=[]
 const output=process.env.TMPDIR||'/tmp'
 const base=new URL(process.argv[2]??'http://localhost:5193')
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
+async function leave(page){
+  // Closing chat restores pointer lock to the canvas. Open it again so
+  // the Solo click follows the same cursor-release path as a player.
+  await page.keyboard.press('t')
+  await page.waitForFunction(()=>!document.pointerLockElement)
+  await page.locator('#connection').click({timeout:10000})
+}
 async function reconnect(page){
   const previous=await page.locator('#connection').innerText()
   await page.evaluate(()=>window.citySocket.close())
@@ -104,11 +111,11 @@ try{
   await b.waitForFunction(()=>document.querySelector('.cityTag span:not(:empty)')?.textContent==='До зустрічі',null,{timeout:10000})
   assert.deepEqual(await b.locator('#cityLog bdi').allTextContents(),['До зустрічі'])
   await a.bringToFront()
-  await a.locator('#connection').click({timeout:10000})
+  await leave(a)
   await b.waitForFunction(()=>!document.querySelector('.cityTag'),null,{timeout:15000})
   await b.screenshot({path:output+'/after-leave.png'})
   await b.bringToFront()
-  await b.locator('#connection').click({timeout:10000})
+  await leave(b)
   assert.equal(await b.locator('#cityLog div').count(),0)
   assert.deepEqual(errors,[])
   console.log('mute and leave passed')
