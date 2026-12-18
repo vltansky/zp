@@ -23,6 +23,7 @@ try{
   const paused=await snap()
   await wait(paused.f)
   assert.deepEqual(paused.cars,(await snap()).cars)
+  await p.locator('#tab-transport').click()
   await p.locator('#traffic').uncheck()
   await p.waitForFunction(()=>!sim.traffic.cars.length&&!sim.fleet.group.visible)
   await p.locator('#traffic').check()
