@@ -1,6 +1,6 @@
 import type {World} from './geography.ts'
 import {Batch} from './street.ts'
-import {corners,mastHeight,mastSpread,riverMastSites} from './riverMastPlan.ts'
+import {corners,mastHeight,mastSpread,riverCrossingPaths,riverMastSites} from './riverMastPlan.ts'
 
 const tiers=[0,11,24,37,50,62,mastHeight]
 const red=0x7e4139,pale=0xbfb6a2
@@ -8,7 +8,7 @@ const red=0x7e4139,pale=0xbfb6a2
 export function riverMasts(w:World){
   // One beam batch per shore keeps independent frustum bounds and the same
   // silhouette when the streaming district exchanges its ground pages.
-  return riverMastSites.map(triple=>{
+  const shores=riverMastSites.map(triple=>{
     const batch=new Batch()
     for(const {p,point,feet} of triple){
       const base=w.height(...p)
@@ -49,4 +49,13 @@ export function riverMasts(w:World){
     group.name='river-masts'
     return group
   })
+  // Draw the open-water arcs in one separate batch. Keeping the same
+  // chords at every quality prevents movement from changing the silhouette.
+  const crossing=new Batch()
+  for(const path of riverCrossingPaths(w.height))for(let i=1;i<path.length;i++){
+    crossing.rod(...path[i-1],...path[i],.24,0x716f69)
+  }
+  const span=crossing.finish(false)
+  span.name='river-crossing'
+  return [...shores,span]
 }

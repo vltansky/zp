@@ -20,3 +20,17 @@ export const riverMastSites=triples.map(triple=>{
     return {p:point(0,0),point,feet}
   })
 })
+
+// These three arcs reproduce the distant silhouette in the 2016 river view.
+// The fixed dip is visual and independent of source network attributes.
+export function riverCrossingPaths(elevation:(x:number,z:number)=>number){
+  const [island,bank]=riverMastSites
+  return island.map(({p:[x,z]},i)=>{
+    const [u,v]=bank[i].p
+    const start=elevation(x,z)+mastHeight-1.3,end=elevation(u,v)+mastHeight-1.3
+    return Array.from({length:25},(_,sample):[number,number,number]=>{
+      const t=sample/24
+      return [x+(u-x)*t,start+(end-start)*t-48*t*(1-t),z+(v-z)*t]
+    })
+  })
+}
