@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {stick,steer} from '../src/joystick.ts'
 import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
 
@@ -108,4 +109,46 @@ test('every playable car stops on uphill and downhill grades without sinking or 
     assert.equal(p.speed,0)
     assert.equal(p.damage,0)
   }
+})
+
+test('every car unwinds on release and changes direction promptly in a slalom',()=>{
+  for(const model of [0,1,2,3,4])for(const hz of [30,60,120,144])for(const touch of [false,true]){
+    const p=track()
+    p.model=model;p.speed=10
+    // Match Controls.frame substeps so a slow render cannot hide steering lag.
+    const steps=hz*Math.ceil(100/hz)
+    const run=(seconds:number,f:number,s:number)=>{
+      const input=steer({f:touch?0:f,s:touch?0:s,fast:false},stick(touch?s*.75:0,touch?-f:0,1))
+      let lag=0
+      for(let i=0;i<Math.round(seconds*steps);i++){
+        p.tick(1/steps,input.f,input.s,false,false,false)
+        if(input.s*p.steer<0)lag+=1/steps
+      }
+      return lag
+    }
+    const label=JSON.stringify({model,hz,touch})
+    run(.5,0,1)
+    const bend=p.yaw
+    assert.ok(bend>.30&&bend<.52,label)
+    run(.5,0,0)
+    assert.ok(p.yaw-bend<.070,label)
+    run(.5,0,-1)
+    for(const s of [1,-1,1])assert.ok(run(.5,0,s)<.065,label)
+    run(.6,-1,0)
+    assert.equal(p.speed,0,label)
+    run(.5,-1,0)
+    assert.ok(p.speed<0,label)
+  }
+})
+
+test('a small opposite thumb correction settles without swinging past the requested angle',()=>{
+  const p=track()
+  p.speed=0
+  for(let i=0;i<60;i++)p.tick(1/120,0,1,false,false,false)
+  let minimum=0
+  for(let i=0;i<120;i++){
+    p.tick(1/120,0,-.05,false,false,false)
+    minimum=Math.min(minimum,p.steer)
+  }
+  assert.ok(p.steer<0&&minimum>=p.steer-1e-6)
 })
