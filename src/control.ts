@@ -15,6 +15,8 @@ import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
 import {Thumb,keyDrive,sprint,steer,touchMode} from './joystick.ts'
+import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
+import {dismiss,padMenu} from './padMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Player} from './motion.ts'
 import type {Atmosphere} from './light.ts'
@@ -89,6 +91,8 @@ export class Controls{
   thumb=new Thumb()
   look?:{id:number;at:Point}
   lookDelay=0
+  private pad=new GamepadInput()
+  private gamepad!:(dt:number)=>PadFrame
   last=0;clearToast=0
   ambience?:ReturnType<typeof citySound>
   audio?:AudioContext
@@ -125,6 +129,7 @@ export class Controls{
     <button id="recover">Повернути авто на дорогу <kbd>X</kbd></button>
     <button id="requestBtn">Запросити зміни на карті <kbd>Tab</kbd></button>
     <dl><dt>Фоторежим · Сигнал</dt><dd>P · G</dd><dt>Сісти в автобус · Вийти</dt><dd>Y</dd><dt>Рух і керування</dt><dd>W A S D / ↑ ↓ ← →</dd><dt>Огляд</dt><dd>Миша</dd><dt>Біг · Стрибок або ручник</dt><dd>Shift · Пробіл</dd><dt>Вид назад · Вибір транспорту</dt><dd>Q · V</dd><dt>Сісти в авто або вийти</dt><dd>E</dd><dt>Мапа · Налаштування · Сховати</dt><dd>M · C · H</dd><dt>Запросити зміни</dt><dd>Tab</dd><dt>Арка з плющем · Ворота</dt><dd>1 · 2</dd><dt>Подвір’я · Кіоск</dt><dd>3 · 4</dd><dt>Лоза · Бордові двері</dt><dd>5 · 6</dd><dt>Подвір’я будинку 4А</dt><dd>7</dd><dt>Під’їзд № 2 · Вежі</dt><dd>8 · 9</dd><dt>Дамба</dt><dd>0</dd><dt>Додому</dt><dd>R</dd><dt>На весь екран</dt><dd>F</dd></dl>
+    <dl id="padKeys" aria-label="Геймпад"><dt>Геймпад: рух · огляд</dt><dd>Лівий · правий стік</dd><dt>Газ · гальмо й задній хід</dt><dd>RT · LT</dd><dt>Ручник · вид назад</dt><dd>RB або B · LB</dd><dt>Стрибок · біг</dt><dd>A · L3</dd><dt>Сигнал в авто · автобус пішки</dt><dd>L3 · B</dd><dt>Сісти в авто або вийти · транспорт</dt><dd>Y · X</dd><dt>Мапа · пауза</dt><dd>Back · Start</dd><dt>Меню</dt><dd>Хрестовина · A · B</dd></dl>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></div></dialog>`
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
@@ -272,6 +277,12 @@ export class Controls{
       if(player.drive)this.toast(t.name)
       else player.model=model.selectedIndex=was
     }
+    const chooserInput=(code:string)=>{
+      const c=chooserKey(code,focus,enabled)
+      if(c?.focus!==undefined)card(c.focus).focus()
+      if(c?.pick!==undefined)pick(c.pick)
+      else if(c?.close)hide()
+    }
     chooser.onclick=e=>{if(e.target===chooser)hide()}
     el('transport').onclick=choose
     const music=radio(menu,message=>this.toast(message))
@@ -362,15 +373,16 @@ export class Controls{
       this.mode()
     }
     this.mode()
+    const pause=()=>{
+      el('playCity').textContent='Продовжити'
+      open(menu)
+    }
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||document.getElementById('loading'))return
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()
-        const c=e.repeat&&!e.code.startsWith('Arrow')?undefined:chooserKey(e.code,focus,enabled)
-        if(c?.focus!==undefined)card(c.focus).focus()
-        if(c?.pick!==undefined)pick(c.pick)
-        else if(c?.close)hide()
+        if(!e.repeat||e.code.startsWith('Arrow'))chooserInput(e.code)
         return
       }
       if(this.photo.active){
@@ -391,10 +403,7 @@ export class Controls{
         e.preventDefault()
         if(!e.repeat){
           if(menu.open)el('playCity').click()
-          else{
-            el('playCity').textContent='Продовжити'
-            open(menu)
-          }
+          else pause()
         }
         return
       }
@@ -468,6 +477,44 @@ export class Controls{
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
     }
     window.addEventListener('resize',()=>{if(places.open)atlas.render();this.last=0})
+    // Browsers expose a pad after its first button press. Until then the
+    // frame never touches the API, so play without one is unchanged.
+    let pads=!!connectedPad(navigator)
+    window.addEventListener('gamepadconnected',()=>{pads=true;this.toast('Геймпад підключено')})
+    window.addEventListener('gamepaddisconnected',()=>{this.pad.reset();this.toast('Геймпад відключено')})
+    this.gamepad=dt=>{
+      const pad=pads?connectedPad(navigator):undefined
+      if(!pad)return this.pad.poll(undefined,dt,'off',false)
+      const top=topLayer([...document.querySelectorAll<HTMLDialogElement>('dialog[open]')],[settings,places,menu])
+      const chat=document.querySelector<HTMLButtonElement>('#cityChat form:not([hidden]) #cancelChat')
+      const mode=padMode({hidden:document.hidden,focused:document.hasFocus(),loading:!!document.getElementById('loading'),
+        layer:!!top||!!chat||!chooser.hidden||this.photo.active,paused:this.paused})
+      const input=this.pad.poll(pad,dt,mode,player.drive)
+      for(const nav of input.nav){
+        if(chat){
+          if(nav==='back'||nav==='pause')chat.click()
+        }else if(!chooser.hidden){
+          chooserInput(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
+        }else if(this.photo.active){
+          if(nav==='back'||nav==='pause')this.photo.toggle()
+        }else if(top){
+          const own=top===menu||top===places||top===settings
+          if(nav==='map'){if(own&&!settings.open)open(places)}
+          else if(nav==='back'||nav==='pause'){if(top===menu)el('playCity').click();else if(own)top.close();else dismiss(top)}
+          else if(nav!=='chooser')padMenu(top,nav)
+        }
+      }
+      for(const action of input.actions){
+        if(this.paused||!chooser.hidden)break
+        if(action==='mode')el('mode').click()
+        else if(action==='chooser')choose()
+        else if(action==='ride')el('ride').click()
+        else if(action==='horn')el('horn').click()
+        else if(action==='map')open(places)
+        else pause()
+      }
+      return input
+    }
   }
   checkExit(){
     const p=this.player
@@ -525,7 +572,8 @@ export class Controls{
     const p=this.player,atlas=this.atlas
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
-    const {f,s,fast}=steer(keyDrive(this.keys,!this.photo.active),this.thumb.value)
+    const pad=this.gamepad(dt)
+    const {f,s,fast}=withPad(steer(keyDrive(this.keys,!this.photo.active),this.thumb.value),pad.drive)
     if(this.volume&&this.audio&&this.motor){
       this.volume.gain.setTargetAtTime(p.drive&&!this.paused&&!sound.muted?.048:0,this.audio.currentTime,.15)
       const speed=Math.abs(p.speed)
@@ -540,17 +588,18 @@ export class Controls{
     const startX=p.x,startZ=p.z
     if(!this.paused){
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
+      this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
       if(p.drive&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
         const follow=1-Math.exp(-dt*4)
         p.view*=1-follow
         p.pitch+=(-.035-p.pitch)*follow
       }
-      p.rear=p.drive&&!!has('KeyQ')
+      p.rear=p.drive&&(!!has('KeyQ')||pad.rear)
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
-        p.tick(dt/n,f,s,fast,!!has('Space'),this.sky.weather==='Rain')
+        p.tick(dt/n,f,s,fast,!!has('Space')||pad.brake,this.sky.weather==='Rain')
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){
