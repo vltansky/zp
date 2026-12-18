@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import type {Building,City,Road} from '../src/types.ts'
-import {World,nearest,distance} from '../src/geography.ts'
+import {World,nearest,distance,inside,inArea} from '../src/geography.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const world=new World(city)
@@ -55,16 +55,34 @@ test('all inferred door links reach their target across streaming boundaries',()
   assert.ok(total>100)
 })
 
-test('a water index keeps exact ray crossings on bucket edges, holes and reversed rings',async()=>{
-  const {shoreline}=await import('../src/shoreline.ts')
-  const {inArea}=await import('../src/geography.ts')
-  const trial={type:'water',p:[[0,-16],[8,-8],[12,0],[9,16],[0,16],[0,-16]],holes:[[[3,-4],[6,1],[3,4]]]} as City['areas'][number]
-  for(const area of [trial,{...trial,p:[...trial.p].reverse()},...city.areas.filter(a=>a.type==='water'&&a.p.length>300)]){
-    const hit=shoreline(area)
-    for(const [x,z] of area.p.filter((_,i)=>i%Math.ceil(area.p.length/95)===0)){
-      for(const dz of [0,-.001,.001])assert.equal(hit(x,z+dz),inArea(x,z+dz,area))
+test('placement reuses the world water index without scanning the source ring',()=>{
+  let reads=0
+  const ring:City['areas'][number]['p']=[[0,0],[12,0],[12,16],[0,16]]
+  const water={type:'water',get p(){reads++;return ring}}
+  new World({...city,buildings:[],roads:[],items:[],details:[],areas:[water],places:[]})
+  reads=0
+  assert.ok(inArea(2,3,water))
+  assert.equal(inArea(12,3,water),false)
+  assert.equal(reads,0)
+})
+
+test('indexed placement agrees with raw ring crossings on banks, holes and strip boundaries',()=>{
+  const trial:City['areas'][number]={type:'water',p:[[0,-16],[8,-8],[12,0],[9,16],[0,16],[0,-16]],holes:[[[3,-4],[6,1],[3,4]]]}
+  const trials=[trial,{...trial,p:[...trial.p].reverse()}]
+  new World({...city,buildings:[],roads:[],items:[],details:[],areas:trials,places:[]})
+  for(const area of [...trials,...city.areas.filter(a=>a.type==='water')]){
+    // The oracle must bypass the strip index used by both placement and collision.
+    const check=(x:number,z:number)=>{
+      const expected=inside(x,z,area.p)&&!area.holes?.some(h=>inside(x,z,h))
+      assert.equal(inArea(x,z,area),expected,`${area.id} at ${x},${z}`)
     }
-    for(const z of [-32,-16,-8,0,1,16,32])for(const x of [0,1,4,5,9,12])assert.equal(hit(x,z),inArea(x,z,area))
+    for(const ring of [area.p,...area.holes??[]]){
+      for(let i=0;i<ring.length;i+=Math.ceil(ring.length/96)){
+        const [x,z]=ring[i]
+        for(const delta of [0,-.001,.001]){check(x,z+delta);check(x+delta,z)}
+      }
+    }
+    for(const z of [-32,-16,-8,0,1,16,32])for(const x of [0,1,4,5,9,12])check(x,z)
   }
 })
 

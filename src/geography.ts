@@ -75,7 +75,14 @@ function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){
   const side=(px:number,pz:number,qx:number,qz:number,rx:number,rz:number)=>Math.sign((qx-px)*(rz-pz)-(qz-pz)*(rx-px))
   return side(ax,az,bx,bz,cx,cz)!==side(ax,az,bx,bz,dx,dz)&&side(cx,cz,dx,dz,ax,az)!==side(cx,cz,dx,dz,bx,bz)
 }
+// Each World indexes immutable water rings for collisions. Reuse that exact
+// predicate for placement without applying the bridge exceptions in wet().
+const waterRings=new WeakMap<Area,ReturnType<typeof shoreline>>()
 export function inArea(x:number,z:number,a:Area) {
+  if(a.type==='water'){
+    const hit=waterRings.get(a)
+    if(hit)return hit(x,z)
+  }
   return inside(x,z,a.p)&&!a.holes?.some(h=>inside(x,z,h))
 }
 const isPath=(r:Road)=>['footway','pedestrian','path','cycleway','steps','track','bridleway'].includes(r.type)
@@ -175,6 +182,7 @@ export class World {
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(const a of city.areas){
       const water=a.type==='water'?shoreline(a):undefined
+      if(water)waterRings.set(a,water)
       visit(a.p,c=>{
         c.areas.push(a)
         if(water)c.water.push(water)
