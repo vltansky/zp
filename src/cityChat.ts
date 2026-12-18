@@ -1,6 +1,6 @@
 import type {Controls} from './control.ts'
 
-export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -15,17 +15,19 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
   const button=(id:string)=>panel.querySelector<HTMLButtonElement>('#'+id)!
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
-  let pending='',available=false,silent=false,relock=false
+  let pending=false,uncertain=false,available=false,silent=false,relock=false
   function clearLine(name:string){
     clearTimeout(expires.get(name))
     expires.delete(name)
     lines.delete(name)
   }
+  // A late confirmation can clear only the original draft, never a subsequent edit.
+  input.oninput=()=>{uncertain=false;notice.value=''}
   function close(discard=true){
     if(form.hidden)return
     form.hidden=true
     panel.classList.remove('writing')
-    if(discard){input.value='';notice.value=''}
+    if(discard){uncertain=false;input.value='';notice.value=''}
     input.blur()
     if(relock&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
     relock=false
@@ -50,13 +52,14 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
   button('cancelChat').onclick=()=>close()
   button('silence').onclick=()=>{
     silent=!silent
-    close()
+    close(false)
     log.hidden=silent
     button('silence').textContent=silent?'Показати':'Сховати'
     for(const key of lines.keys())clearLine(key)
   }
   form.onsubmit=e=>{
     e.preventDefault()
+    if(form.hidden||pending)return
     const text=input.value.trim()
     if(!text)return close()
     if([...text].length>140||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text)){
@@ -64,10 +67,11 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
       return
     }
     if(!available){notice.value='Немає зв’язку';return}
-    pending=text
-    close()
+    // Keep the exact input until the relay confirms the trimmed wire text.
+    pending=true
+    close(false)
     notice.value='Надсилання…'
-    send(text)
+    send(text,uncertain)
   }
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{
@@ -90,10 +94,11 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
     },{capture:true,passive:false})
   }
   window.addEventListener('blur',()=>{relock=false;close(false)})
-  function finish(failure=''){
-    if(!pending)return
-    if(failure)input.value=pending
-    pending=''
+  function finish(failure='',unknown=false){
+    if(!pending&&!uncertain)return
+    pending=false
+    uncertain=unknown
+    if(!failure)input.value=''
     notice.value=failure
   }
   function append(name:string,text:string,self:boolean){
@@ -131,7 +136,7 @@ export function cityChat(ui:Controls,send:(text:string)=>void,toggle:()=>void){
       button('speak').hidden=button('silence').hidden=!online
       if(!online){
         close(false)
-        finish('Доставку не підтверджено')
+        if(pending)finish('Доставку не підтверджено',true)
         for(const name of lines.keys())clearLine(name)
       }
     }}
