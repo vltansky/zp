@@ -1,3 +1,4 @@
+import {rowSize} from './bazaarPlan.ts'
 import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
@@ -11,6 +12,7 @@ export type PlayUnit={
 }
 
 export interface MapDetail {
+  bazaar?:{produce:boolean,seed:number,entryEnd:number,quiet:boolean}
   fuel?:FuelCanopy
   play?:PlayUnit[]
   pavilion?:boolean
@@ -64,8 +66,8 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
     if(p.kind==='swing'&&u<p.length*.5-.4)return v<radius+.15
     return Math.hypot(Math.max(0,u-p.length*.5),Math.max(0,v-p.width*.5))<radius
   })
-  if(r.kind==='kiosk'||r.portal){
-    const {width,depth}=r.portal?{width:r.portal.length,depth:r.portal.depth}:kioskSize(r)
+  if(r.kind==='kiosk'||r.portal||r.bazaar){
+    const {width,depth}=r.bazaar?rowSize:r.portal?{width:r.portal.length,depth:r.portal.depth}:kioskSize(r)
     const angle=r.angle??0,c=Math.cos(angle),s=Math.sin(angle)
     const u=Math.max(0,Math.abs((x-a)*c+(z-b)*s)-width/2)
     const v=Math.max(0,Math.abs((z-b)*c-(x-a)*s)-depth/2)

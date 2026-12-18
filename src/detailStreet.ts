@@ -1,3 +1,4 @@
+import {drawBazaar} from './bazaar.ts'
 import {drawSignal} from './signalHeads.ts'
 import {arcade} from './arcades.ts'
 import {drawStop} from './transit.ts'
@@ -12,7 +13,8 @@ import type {Cell,World} from './geography.ts'
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[],lamps:T.Vector3[]){
   for(const r of c.details){
-    if(r.shelterRoof)drawShelterRoof(batch,r,r.shelterRoof,w.height,lod)
+    if(r.bazaar)drawBazaar(batch,r,w.height,lod)
+    else if(r.shelterRoof)drawShelterRoof(batch,r,r.shelterRoof,w.height,lod)
     else if(r.fuel)drawFuelForecourt(batch,r.fuel,w.height,lod)
     else if(r.portal)arcade(batch,r,w.height,lod)
     else if(r.kind==='kiosk')drawKiosk(batch,r,w,c,lod,blocks)

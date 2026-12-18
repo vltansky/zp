@@ -36,6 +36,7 @@ import {passages,platform,latticeStop} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
 import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
+import {bazaarRows} from './bazaarPlan.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
 import {grounds} from './footballPlan.ts'
@@ -157,6 +158,12 @@ export class World {
       const [l,t,r,b]=bounds(d.p)
       this.near((l+r)/2,(t+b)/2).details.push(d)
       // Include the full gallery and its paved apron on neighbouring pages.
+      if(d.bazaar){
+        // One owner draws a twelve metre run. The collision and planting
+        // masks must also cover its ends across streaming seams.
+        visit(d.p,c=>{c.covers.push(d);c.solids.push(d)},9)
+        return
+      }
       if(d.portal||platform(d.id)){
         visit(d.p,c=>{c.covers.push(d);c.solids.push(d)},22)
         return
@@ -305,6 +312,7 @@ export class World {
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)
     // Counters have last choice of space after every fixed street obstacle.
     terraceCounters(this,indexDetail)
+    for(const row of bazaarRows(city))indexDetail(row)
     // Only rendering pages see the external strip. Keep clipped collision
     // walls, door indexes, destinations and traffic on the playable side.
     if(city.scenery){
