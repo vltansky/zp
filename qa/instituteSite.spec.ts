@@ -49,3 +49,19 @@ test('the institute label resolves to 16-Б inside its campus',()=>{
   assert.equal(building.number,'16-Б')
   assert.ok(label&&inside(...label[0],campus.p))
 })
+
+test('courtyard trees leave the central and cross paths clear',async()=>{
+  const {courtPoint,instituteTrees}=await import('../src/institutePlan.ts')
+  for(const [start,end] of [
+    [courtPoint(0,3.6),courtPoint(0,24.7)],
+    [courtPoint(-27,5.55),courtPoint(0,5.55)],
+    [courtPoint(-11,5.55),courtPoint(-11,18.75)],
+  ] as const){
+    const dx=end[0]-start[0],dz=end[1]-start[1]
+    for(const [x,z,height] of instituteTrees){
+      const t=Math.max(0,Math.min(1,((x-start[0])*dx+(z-start[1])*dz)/(dx*dx+dz*dz)))
+      assert.ok(Math.hypot(x-start[0]-t*dx,z-start[1]-t*dz)>.29+height*.014,
+        'courtyard tree obstructs a clear walking line')
+    }
+  }
+})
