@@ -1,4 +1,4 @@
-import {WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
+import {markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contact} from './contact.ts'
@@ -85,11 +85,15 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       }
       fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,tier,car.curvature,car.sweep,support.twist)
       const [nose,tail,y,width]=lampsAt[model]
-      stage(shade,transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).setPosition(0,.039,0).premultiply(pose),white)
+      transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
+      transform.setPosition(x,road(x,z,support.height)+markLift,z)
+      stage(shade,transform,white)
       if(range<55){
         const [front,rear,half]=tracks[model]
         for(const side of [-1,1])for(const axle of [front,-rear]){
-          stage(shade,transform.makeScale(.125,1,.148).setPosition(axle,.041-Math.sign(axle)*side*support.twist,side*half).premultiply(pose),white)
+          transform.makeScale(.125,1,.148).premultiply(pose)
+          transform.setPosition(x+car.u*axle-car.v*side*half,support.contact(axle,side),z+car.v*axle+car.u*side*half)
+          stage(shade,transform,white)
         }
       }
       for(const sign of [-1,1]){

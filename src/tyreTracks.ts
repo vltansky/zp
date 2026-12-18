@@ -1,11 +1,11 @@
 import * as T from 'three'
+import {markLift,playerFleet,tracks,type Surface} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 
 // The two rear contact patches share one fixed-size ring. Each entry
 // owns its endpoints so an interrupted slide never bridges a teleport.
 const capacity=256
-const axles=[[.966,.716],[1.28,.66],[1.15,.69],[1.12,.72],[.9975,.614]] as const
-export function tyreTracks(){
+export function tyreTracks(road:Surface){
   const geometry=new T.BufferGeometry()
   const positions=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)
   const stamps=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)
@@ -51,6 +51,7 @@ export function tyreTracks(){
   mesh.frustumCulled=false;mesh.visible=false;mesh.name='Tyre tracks'
   let cursor=0,count=0,previous=-1,x=0,z=0,last=0,metres=0
   const ends=Array.from({length:4},()=>new T.Vector3())
+  const targets=Array.from({length:4},()=>new T.Vector3())
   function update(p:Player,dt:number){
     age.value+=dt
     if(age.value-last>17&&count){count=cursor=0;mesh.visible=false;geometry.setDrawRange(0,0)}
@@ -59,25 +60,38 @@ export function tyreTracks(){
     if(previous===p.model&&travel<.16)return
     const join=previous===p.model&&travel<4.5
     if(!join)metres=0
-    const [rear,track]=axles[p.model]
+    const [,rear,track]=tracks[playerFleet[p.model]]
     const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
+    let steps=1
     for(let i=0;i<4;i++){
-      const edge=i%2?1:-1,lateral=(i<2?-track:track)+edge*.103
+      const lateral=(i<2?-track:track)+(i%2?.103:-.103)
       const px=p.x-rear*sin+cos*lateral,pz=p.z+rear*cos+sin*lateral
-      const end=ends[i],start=cursor*8+(i<2?0:4)+i%2
-      if(join)positions.setXYZ(start,end.x,end.y,end.z)
-      end.set(px,p.world.ground(px,pz,p.y)+.04,pz)
-      if(join){
-        positions.setXYZ(start+2,end.x,end.y,end.z)
-        lengths.setX(start,metres);lengths.setX(start+2,metres+travel)
-        stamps.setXYZ(start,edge,p.skid,age.value)
-        stamps.setXYZ(start+2,edge,p.skid,age.value)
+      const start=ends[i],target=targets[i].set(px,road(px,pz,p.y)+markLift,pz)
+      if(!join)start.copy(target)
+      // Keep one segment on flat roads. A chord over a crest can disappear
+      // below the surface even when both ends touch it.
+      else if(steps===1&&travel>.2){
+        const mid=road((px+start.x)/2,(pz+start.z)/2,p.y)+markLift
+        if(Math.abs(mid-(start.y+target.y)/2)>.005)steps=Math.ceil(travel/.2)
       }
     }
     previous=p.model;x=p.x;z=p.z
     if(!join)return
-    metres+=travel
-    cursor=(cursor+1)%capacity;count=Math.min(count+1,capacity)
+    const length=travel/steps
+    for(let step=steps;step>0;step--){
+      for(let i=0;i<4;i++){
+        const edge=i%2?1:-1,start=cursor*8+(i<2?0:4)+i%2,end=ends[i]
+        positions.setXYZ(start,end.x,end.y,end.z)
+        end.lerp(targets[i],1/step)
+        if(step>1)end.y=road(end.x,end.z,p.y)+markLift
+        positions.setXYZ(start+2,end.x,end.y,end.z)
+        lengths.setX(start,metres);lengths.setX(start+2,metres+length)
+        stamps.setXYZ(start,edge,p.skid,age.value)
+        stamps.setXYZ(start+2,edge,p.skid,age.value)
+      }
+      metres+=length
+      cursor=(cursor+1)%capacity;count=Math.min(count+1,capacity)
+    }
     last=age.value;mesh.visible=true
     geometry.setDrawRange(0,count*12)
     lengths.needsUpdate=positions.needsUpdate=stamps.needsUpdate=true

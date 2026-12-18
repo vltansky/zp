@@ -30,3 +30,18 @@ test('way 539949004 uses the visible road at each tyre and releases the old page
   pages.clear()
   assert.equal(road(x,z,y),y)
 })
+
+test('all traffic tyre shadows use the four road samples, even beyond suspension travel',()=>{
+  const support=new WheelSupport()
+  let calls=0
+  const road=(x:number,z:number)=>{calls++;return 32+.09*Math.abs(x+z)+.08*z}
+  for(const [model,[front,rear,half]] of tracks.entries()){
+    calls=0
+    support.fit(road,0,32,0,1,0,model,.012)
+    for(const axle of [front,-rear])for(const side of [-1,1]){
+      const gap=support.contact(axle,side)-road(axle,side*half)
+      assert.ok(gap>0&&gap<.012)
+    }
+    assert.equal(calls,8)
+  }
+})

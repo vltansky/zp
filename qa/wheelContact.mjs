@@ -23,5 +23,5 @@ try{
   assert.equal(rows.filter(r=>r.mode==='player').length,5)
   assert.equal(rows.filter(r=>r.mode==='traffic').length,8)
   // Include tyre tessellation and the traffic renderer's 12 mm road offset.
-  for(const row of rows)assert.ok(row.mm<=22&&row.steers!==false,JSON.stringify(row))
+  for(const row of rows)assert.ok(row.mm<=22&&row.shadow<=12&&row.steers!==false,JSON.stringify(row))
 }finally{await browser.close()}

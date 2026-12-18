@@ -32,18 +32,31 @@ export function tyreSurface({pages,world}:{pages:RoadPages;world:World}){
   }
 }
 
+// The playable 968M follows the Nexia. Traffic has three extra models in between.
+export const playerFleet=[0,1,2,3,7] as const
+export const markLift=.007
+
 export type Surface=ReturnType<typeof tyreSurface>
 export class WheelSupport{
   pitch=0
   bank=0
   height=0
   twist=0
+  private fl=0
+  private fr=0
+  private rl=0
+  private rr=0
+  contact(axle:number,side:number){
+    return (axle>0?(side<0?this.fl:this.fr):(side<0?this.rl:this.rr))+markLift
+  }
   fit(ground:Surface,x:number,y:number,z:number,u:number,v:number,model:number,clearance=0){
     const [front,rear,half]=tracks[model],base=front+rear
     const fl=ground(x+u*front+v*half,z+v*front-u*half,y)
     const fr=ground(x+u*front-v*half,z+v*front+u*half,y)
     const rl=ground(x-u*rear+v*half,z-v*rear-u*half,y)
     const rr=ground(x-u*rear-v*half,z-v*rear+u*half,y)
+    // Shadows follow the road even when the suspension hits its travel limit.
+    this.fl=fl;this.fr=fr;this.rl=rl;this.rr=rr
     // A rigid chassis spans the two axles. On a crest the centre of the
     // road is above that chord, and the origin is rarely midway between hubs.
     const nose=(fl+fr)/2,tail=(rl+rr)/2

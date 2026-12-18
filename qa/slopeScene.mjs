@@ -2,7 +2,7 @@ import * as T from 'three'
 import {terrainY} from '../src/lawnField.ts'
 import {garage} from '../src/garage.ts'
 import {trafficModel} from '../src/streetFleet.ts'
-import {trafficCarPose,WheelSupport} from '../src/vehiclePose.ts'
+import {trafficCarPose,WheelSupport,tracks} from '../src/vehiclePose.ts'
 
 let diagonal=false,bend=0,grade=0,bank=0,yaw=0
 // Way 539949004 near (-2730.719,3423.360). The four-metre grid
@@ -38,7 +38,7 @@ window.measure=async()=>{
   for(const mode of ['traffic','player']){
     const models=mode==='traffic'?[rig.classic,...rig.models]:rig.choices
     for(const [index,car] of models.entries()){
-      let worst=0
+      let worst=0,shadow=0
       const planes=[[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]
       planes.push([0,0,0,.08],[0,0,-1.1,-.08])
       planes.push([0,0,-1.568599,0,true])
@@ -51,17 +51,37 @@ window.measure=async()=>{
           sample=contacts()
           if(mode==='traffic'){
             const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},index,world.ground,support)
+            const [front,rear,half]=tracks[index]
+            for(const side of [-1,1])for(const axle of [front,-rear]){
+              const x=axle*Math.sin(yaw)+side*half*Math.cos(yaw),z=-axle*Math.cos(yaw)+side*half*Math.sin(yaw)
+              const gap=support.contact(axle,side)-world.ground(x,z)
+              shadow=Math.max(shadow,gap>0?gap:Infinity)
+            }
             fleet[index](pose,new T.Color(),braking?.92:.37,0,0,0,support.twist)
           }else{
             Object.assign(player,{model:index,yaw,braking,handbrake:braking,dive:braking?-.035:0,lean:braking?.04:0,steer:braking?.19:0})
             rig.frame(player,true,.04,world.ground)
-            car.updateMatrixWorld(true)
+            rig.car.updateMatrixWorld(true)
+            const shade=rig.car.getObjectByName('Underbody')
+            const {position,uv}=shade.geometry.attributes
+            // Match the four contact peaks painted into the canvas.
+            const [front,rear,half]=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.69],[1.25,1.12,.716],[1.1625,.9975,.614]][index]
+            for(const side of [-1,1])for(const axle of [front,-rear]){
+              let error=Infinity
+              for(let i=0;i<uv.count;i++){
+                if(Math.abs(uv.getX(i)-.5-side*63/256)>.001||Math.abs(uv.getY(i)-.5-Math.sign(axle)*113/512)>.001)continue
+                const {x,y,z}=point.fromBufferAttribute(position,i).applyMatrix4(shade.matrixWorld)
+                const gap=y-world.ground(x,z)
+                if(gap>0)error=Math.min(error,Math.max(gap,Math.abs(x*Math.cos(yaw)+z*Math.sin(yaw)-side*half),Math.abs(x*Math.sin(yaw)-z*Math.cos(yaw)-axle)))
+              }
+              shadow=Math.max(shadow,error)
+            }
             car.traverse(o=>{if(o instanceof T.Mesh)sample.visit(o.geometry,o.matrixWorld)})
           }
           worst=Math.max(worst,sample.error())
         }
       }
-      rows.push({mode,name:car.name,mm:Math.round(worst*1000)})
+      rows.push({mode,name:car.name,mm:Math.round(worst*1000),shadow:Math.round(shadow*1000)})
     }
   }
   // At zero yaw the model faces -Z. Compare each part with its straight

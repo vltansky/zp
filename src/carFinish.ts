@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
 
@@ -126,10 +127,32 @@ export function contactPatch(){
       shadow(x,y,38,88,.57);shadow(x,y,17,29,.94)
     }
   })
-  const mesh=new T.Mesh(new T.PlaneGeometry(2.8,5.6).rotateX(-Math.PI/2),
+  const mesh=new T.Mesh(new T.PlaneGeometry(2.8,5.6,4,4).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
   mesh.name='Underbody'
-  return mesh
+  const {position,uv}=mesh.geometry.attributes
+  if(position instanceof T.BufferAttribute)position.setUsage(T.DynamicDrawUsage)
+  // Pin the four painted peaks to the hubs for every wheelbase.
+  const across=[0,65,128,191,256],along=[0,143,256,369,512]
+  for(let i=0;i<25;i++)uv.setXY(i,across[i%5]/256,1-along[Math.floor(i/5)]/512)
+  function update(x:number,y:number,z:number,yaw:number,model:number,support:WheelSupport,road:Surface){
+    const [front,rear,half]=tracks[model],scale=model===7?.89:1
+    const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    mesh.position.set(x,y,z)
+    mesh.rotation.y=-yaw
+    for(let row=0;row<5;row++){
+      const axle=row===1?front:row===3?-rear:(2-row)*1.4*scale
+      for(let col=0;col<5;col++){
+        const side=col%2?(col-2)*half:(col-2)*.7*scale
+        const h=row%2&&col%2?support.contact(axle,side):
+          road(x+axle*sin+side*cos,z-axle*cos+side*sin,y)+markLift
+        // Avoid a curtain of shadow down the edge of a bridge.
+        position.setXYZ(row*5+col,side,T.MathUtils.clamp(h-y,-.85,.85),-axle)
+      }
+    }
+    position.needsUpdate=true
+  }
+  return {mesh,update}
 }
 
 function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){

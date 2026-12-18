@@ -180,7 +180,7 @@ async function start(){
   jump(boot,view)
   if(!walk&&!view&&opening)player.toggle('opening')
   const frameCamera=followCamera(cam)
-  const tracks=tyreTracks()
+  const tracks=tyreTracks(road)
   scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)

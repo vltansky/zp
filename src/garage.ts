@@ -1,4 +1,4 @@
-import {WheelSupport,type Surface} from './vehiclePose.ts'
+import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
 import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
@@ -104,7 +104,7 @@ export async function garage(){
   for(const model of [...choices,...street])coachwork(model)
   const lights=driveLights()
   const support=new WheelSupport()
-  const shade=contactPatch()
+  const {mesh:shade,update:placeShade}=contactPatch()
   car.add(classic.car,shade,lights.group)
   let lamps:ReturnType<typeof driverLamps>|undefined
   return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
@@ -118,7 +118,7 @@ export async function garage(){
       lamps??=driverLamps(nine.car)
       lamps(p)
       const {x,y,z,yaw}=p
-      support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),active===4?7:active)
+      support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),playerFleet[active])
       // Keep the existing grade limit at deck edges. A wheel on another
       // level must not pull the player model away from its collision floor.
       const limit=Math.atan(.21)
@@ -128,9 +128,7 @@ export async function garage(){
       const {twist}=support
       lights.frame(p,pitch,bank)
       lights.group.position.y=height
-      shade.scale.setScalar(active===4?.89:1)
-      shade.position.set(p.x,height+.055,p.z)
-      shade.rotation.set(pitch,-p.yaw,bank,'YXZ')
+      placeShade(x,y,z,yaw,playerFleet[active],support,road)
       if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);return}
       const {car:body,radius}=models[active-1]
       body.position.set(p.x,height,p.z)
