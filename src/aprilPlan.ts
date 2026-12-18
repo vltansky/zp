@@ -1,3 +1,4 @@
+import {blockSidewalk,unlined} from './blockSidewalk.ts'
 import {galleryPaving} from './galleryPlan.ts'
 import {inside,nearest} from './geography.ts'
 import type {Building,City,Point} from './types.ts'
@@ -111,6 +112,15 @@ export function squarePosts(city:City){
     [488555843,1,0,-1,8.85,42.1],[32591156,0,1,1,8.9,42.2]
   ] as const
   const openings=city.items.filter(i=>i.type==='crossing'||i.type==='bus_stop').map(i=>i.p)
+  // A row can end exactly on the continuation of the cross-street pavement,
+  // even when the nearest marked crossing is several metres away.
+  const ends:Point[]=[]
+  for(const road of city.roads)if(unlined.has(road.id)&&road.w>5){
+    for(const side of [-1,1]){
+      const path=blockSidewalk(road,side)
+      ends.push(path[0],path.at(-1)!)
+    }
+  }
   for(const [road,from,to,sign,start,end] of rows){
     const r=city.roads.find(r=>r.id===road)
     if(!r)continue
@@ -125,6 +135,7 @@ export function squarePosts(city:City){
       const v=start+(Math.min(end,len-.12)-start)*i/n
       const p:Point=[a[0]+v*dx-offset*dz,a[1]+v*dz+offset*dx]
       if(openings.some(([x,z])=>Math.hypot(p[0]-x,p[1]-z)<3.25))continue
+      if(ends.some(([x,z])=>Math.hypot(p[0]-x,p[1]-z)<1.05))continue
       if(squareBeds.some(bed=>inside(...p,bed)))continue
       // The ends of the two rows meet at the corner. Do not merge away
       // the pedestrian gap if either approach is replaced in a new survey.
