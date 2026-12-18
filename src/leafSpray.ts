@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {random} from './geography.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 // A repeatable fan of small shoots replaces miniatures of whole trees on
 // low branches. Bake it once so crossed layers still use one instanced draw.
@@ -59,7 +60,7 @@ export function leafSpray(){
   g.clip()
   g.fillStyle=edge
   g.fillRect(-384,-768,768,682)
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   return map

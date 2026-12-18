@@ -72,6 +72,8 @@ import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
 import {pintaGarden} from './pintaGrounds.ts'
+import {uploadOnce} from './uploadOnce.ts'
+import {device} from './deviceProfile.ts'
 const groves=[
   ...collegeTrees,
   [-3163,-2459,9,1],[-3155.3,-2438.8,12,1],[-3160.44,-2432.4,8.8,1],
@@ -186,15 +188,19 @@ export class Batch {
     return this.group
   }
 }
+// One sign per street name stays for the session, up to 588 names. A
+// handheld draws them at half size: 87 KB of GPU memory each instead of 350.
 const signs=new Map<string,T.Material>()
+const signScale=device.mobile?.5:1
 function sign(text:string){
   if(!signs.has(text)){
-    const c=document.createElement('canvas');c.width=512;c.height=128
+    const c=document.createElement('canvas');c.width=512*signScale;c.height=128*signScale
     const g=c.getContext('2d')!
+    g.scale(signScale,signScale)
     g.fillStyle='#f4f1dd';g.fillRect(0,0,512,128);g.fillStyle='#16466c';g.fillRect(6,6,500,116)
     g.fillStyle='white';g.font='bold 54px Arial';g.textAlign='center'
     g.fillText(text.replace('вулиця ','вул. '),256,82,474)
-    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+    const t=uploadOnce(new T.CanvasTexture(c));t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
     signs.set(text,new T.MeshStandardMaterial({map:t,side:T.DoubleSide}))
   }
   return signs.get(text)!

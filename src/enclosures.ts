@@ -3,6 +3,7 @@ import * as T from 'three'
 import {bins,frontages} from './enclosure-data.ts'
 import {random,size,type Cell,type World} from './geography.ts'
 import type {Blocker} from './street.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 // Endpoints shared across OSM ways use the starting bay's upright. Only
 // drawing is deduplicated. Collision samples must still cover both pages.
@@ -79,7 +80,7 @@ function crossingNotice(){
     }
     g.stroke()
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   face=new T.MeshStandardMaterial({map,roughness:.68,alphaTest:.45})
   return face

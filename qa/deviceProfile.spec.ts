@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {districtShadow,sunShadow} from '../src/sunCascade.ts'
+import {deviceBudget,mobileDevice,pixelRatio} from '../src/deviceProfile.ts'
+import {fitSize} from '../src/models.ts'
+import {uploadOnce} from '../src/uploadOnce.ts'
+import * as T from 'three'
+
+const iphone='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+const ipad='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
+const android='Mozilla/5.0 (Linux; Android 14; SM-T870) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+const windows='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+
+test('phones and tablets use the handheld budget, desktops and touch laptops do not',()=>{
+  assert.equal(mobileDevice('',iphone,5,true,false),true)
+  assert.equal(mobileDevice('',ipad,5,true,false),true,'iPadOS reports a Mac user agent')
+  assert.equal(mobileDevice('',android,5,true,false),true,'Android tablets omit "Mobile"')
+  assert.equal(mobileDevice('',ipad,0,false,true),false,'a Mac without touch points')
+  assert.equal(mobileDevice('',windows,10,false,true),false,'a touch laptop with a mouse')
+  assert.equal(mobileDevice('',windows,0,true,false),true,'coarse primary pointer without hover')
+  assert.equal(mobileDevice('?mobile=0',iphone,5,true,false),false)
+  assert.equal(mobileDevice('?qa&mobile=1',windows,0,false,true),true)
+})
+
+test('the desktop budget keeps the original renderer limits',()=>{
+  const desktop=deviceBudget(false)
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity})
+  // The previous inline formula in main.ts.
+  for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
+    assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
+  }
+})
+
+test('a handheld drawing buffer stays near 1.2 megapixels at every preset',()=>{
+  const phone=deviceBudget(true)
+  for(const [w,h] of [[390,844],[844,390],[430,932],[1024,1366],[1366,1024]])for(const q of [0,1,2]){
+    const r=pixelRatio(phone,3,q,w,h)
+    assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h} q${q}`)
+    assert.ok(r<=[.78,1.13,1.65][q])
+  }
+  // An iPhone portrait view keeps the medium preset's 1.13 ratio.
+  assert.equal(pixelRatio(phone,3,1,390,844),1.13)
+  assert.ok(pixelRatio(phone,2,1,1024,1366)<1)
+})
+
+test('handheld shadows use one 1024 map and drop the far cascade',()=>{
+  const limit=Math.min(16384,deviceBudget(true).shadowMapSize)
+  for(const quality of [1,2]){
+    assert.equal(sunShadow(quality,false,limit),1024)
+    assert.equal(districtShadow(quality,false,limit),0)
+  }
+  // Desktop medium and high keep the 2048 and 4096 suns and the far cascade.
+  const desktop=Math.min(16384,deviceBudget(false).shadowMapSize)
+  assert.deepEqual([0,1,2].map(q=>sunShadow(q,false,desktop)),[2048,2048,4096])
+  assert.deepEqual([0,1,2].map(q=>districtShadow(q,false,desktop)),[0,1024,2048])
+  assert.equal(sunShadow(2,true,desktop),1024,'the frame-budget fallback')
+  assert.equal(sunShadow(2,false,2048),2048,'a 2048 GPU limit')
+})
+
+test('model textures scale down to the budget and keep their aspect',()=>{
+  assert.deepEqual(fitSize(2048,2048,512),[512,512])
+  assert.deepEqual(fitSize(512,256,256),[256,128])
+  assert.deepEqual(fitSize(1024,4,512),[512,2])
+  assert.equal(fitSize(512,512,512),undefined)
+  assert.equal(fitSize(2048,2048,Infinity),undefined)
+  assert.equal(fitSize(0,0,512),undefined)
+})
+
+test('a handheld empties drawn-once canvases after their first upload, a desktop keeps them',()=>{
+  const canvas=()=>({width:512,height:128})
+  const phone=uploadOnce(new T.Texture(canvas() as never),true)
+  phone.onUpdate!(phone)
+  assert.deepEqual({width:phone.image.width,height:phone.image.height},{width:0,height:0})
+  assert.equal(phone.onUpdate,null,'later uploads keep the GPU copy')
+  const desktop=uploadOnce(new T.Texture(canvas() as never),false)
+  assert.equal(desktop.onUpdate,null)
+  assert.deepEqual({width:desktop.image.width,height:desktop.image.height},{width:512,height:128})
+})

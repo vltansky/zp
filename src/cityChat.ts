@@ -38,8 +38,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!available){ui.toast('Чат недоступний');return}
     if(pending){ui.toast('Очікуємо підтвердження');return}
     if(silent)button('silence').click()
-    ui.keys.clear()
-    ui.dragging=false
+    ui.release()
     relock=!!document.pointerLockElement
     if(relock)document.exitPointerLock()
     panel.classList.add('writing')

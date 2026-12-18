@@ -90,9 +90,11 @@ export function institutionKind(b:Building,campus?:Campus):Kind|undefined{
 
 // Plaque wording as on 2015–2016 boards. Post-2017 reform names in today's
 // OSM (ЗДО, ліцей, КНП) are rolled back to the terms then in use.
+// Safari before 16.4 rejects lookbehind, so the abbreviations keep the
+// preceding non-letter in the match and put it back.
 const period:[RegExp,string][]=[
-  [/заклад дошкільної освіти/gi,'дошкільний навчальний заклад'],[/(?<!\p{L})ЗДО(?!\p{L})/gu,'ДНЗ'],
-  [/заклад загальної середньої освіти/gi,'загальноосвітній навчальний заклад'],[/(?<!\p{L})КНП(?!\p{L})/gu,'КУ'],
+  [/заклад дошкільної освіти/gi,'дошкільний навчальний заклад'],[/(^|\P{L})ЗДО(?!\p{L})/gu,'$1ДНЗ'],
+  [/заклад загальної середньої освіти/gi,'загальноосвітній навчальний заклад'],[/(^|\P{L})КНП(?!\p{L})/gu,'$1КУ'],
   [/комунальне некомерційне підприємство/gi,'комунальна установа']]
 const fallback:Record<Kind,string>={school:'Загальноосвітня школа',kindergarten:'Дошкільний навчальний заклад',hospital:'Міська лікарня',
   clinic:'Поліклініка',university:'Університет',college:'Коледж',culture:'Будинок культури',library:'Бібліотека',civic:'Адміністрація'}

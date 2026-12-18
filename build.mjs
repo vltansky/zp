@@ -1,6 +1,7 @@
 import {build} from 'esbuild'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {cityPayload} from './cityPayload.mjs'
+import {browserTarget} from './browserTarget.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
 const profile=process.env.ZP_PROFILE==='1'
@@ -8,14 +9,14 @@ const profile=process.env.ZP_PROFILE==='1'
 const inlineWorker={name:'inline-worker',setup(builder){
   builder.onResolve({filter:/\?worker&inline$/},()=>({path:'src/groundWorker.ts',namespace:'worker'}))
   builder.onLoad({filter:/.*/,namespace:'worker'},async({path})=>{
-    const worker=await build({entryPoints:[path],loader:{'.webp':'empty','.png':'empty','.jpg':'empty'},bundle:true,minify:true,write:false,target:'es2022'})
+    const worker=await build({entryPoints:[path],loader:{'.webp':'empty','.png':'empty','.jpg':'empty'},bundle:true,minify:true,write:false,target:browserTarget})
     return {contents:`export default function InlineWorker(){
         const url=URL.createObjectURL(new Blob([${JSON.stringify(worker.outputFiles[0].text)}],{type:'text/javascript'}))
         try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
     }`}
   })
 }}
-const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:'es2022',loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
+const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
 const data=cityPayload()
 const poster=await readFile('assets/april-menu.webp','base64')
 const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)

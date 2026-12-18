@@ -7,7 +7,7 @@ import {driveLights} from './driveLights.ts'
 import {coat,contactPatch,steelWheel} from './carFinish.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadModel} from './models.ts'
 import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import nexia from '../assets/nexia.glb'
@@ -15,7 +15,7 @@ import {lada2107} from './lada2107.ts'
 import type {Player} from './motion.ts'
 
 async function importCar(name:string,url:string,length:number,reversed:boolean){
-  const {scene}=await new GLTFLoader().loadAsync(url)
+  const {scene}=await loadModel(url)
   const car=new T.Group()
   car.name=name
   scene.rotation.y+=reversed?Math.PI:0
@@ -91,7 +91,7 @@ export async function garage(){
   const [classic,nine,zaz,daewoo,street,transit]=await Promise.all([
     lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
     importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
-    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),new GLTFLoader().loadAsync(buses)
+    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses)
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')

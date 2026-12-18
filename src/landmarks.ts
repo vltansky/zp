@@ -33,6 +33,7 @@ import {texture} from './surface.ts'
 import hedge from '../assets/hedge_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
+import {uploadOnce} from './uploadOnce.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
@@ -134,7 +135,7 @@ function dial(){
     g.save();g.rotate(a);g.fillRect(-d/2,-len,d,len+26);g.restore()
   }
   g.beginPath();g.arc(0,0,14,0,tau);g.fill()
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
   return new T.MeshStandardMaterial({map,roughness:.45})
 }
@@ -505,7 +506,7 @@ function concrete(){
     ctx.fillStyle=i%2?'#312f234f':'#c9c7af30'
     ctx.fillRect(rnd()*1536,rnd()*256,2,1)
   }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,side:T.DoubleSide,bumpMap:map,bumpScale:.13,roughness:.95})
 }
 

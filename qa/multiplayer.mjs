@@ -55,6 +55,7 @@ try{
       group!==sim.car&&group.visible&&group.children.some(car=>car.visible&&car.name===name)
     ),name,{timeout:15000})
     await a.keyboard.press('v')
+    await a.keyboard.press(String((start+step+1)%models.length+2))
   }
   assert.equal(await a.evaluate(()=>sim.player.model),start)
   console.log('remote cars visible',models)

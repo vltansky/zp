@@ -15,19 +15,29 @@ export interface Fitting {
 const blocks:readonly [number,number,number][]=[
   [1351251736,-266.03,-905.46],[1782518473,4896.08,2630.13],[4244201256,-201.17,1315.26]
 ]
+// Map and scene share the road match, even when the owning page is unloaded.
+// The road network is immutable after World construction.
+const byWorld=new WeakMap<World,readonly Fitting[]>()
+export function roadBlocks(w:World){
+  const existing=byWorld.get(w)
+  if(existing)return existing
+  const list:Fitting[]=[]
+  for(const [seed,x,z] of blocks){
+    const {edge:e,d}=w.street(x,z,false,true)
+    if(e&&d<1)list.push({kind:'block',x,z,seed,angle:Math.atan2(e.b[1]-e.a[1],e.b[0]-e.a[0])+Math.PI/2})
+  }
+  byWorld.set(w,list)
+  return list
+}
+
 const streets=new Set(['primary','secondary','tertiary','residential','unclassified'])
 const excluded=new Set(['parking','pitch','playground','pedestrian','sand','water','flowerbed'])
 const cache=new WeakMap<Cell,Fitting[]>()
 export function streetFittings(w:World,c:Cell){
   const cached=cache.get(c)
   if(cached)return cached
-  const list:Fitting[]=[]
   const owns=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
-  for(const [seed,x,z] of blocks){
-    if(!owns(x,z))continue
-    const {edge:e,d}=w.street(x,z,false,true)
-    if(e&&d<1)list.push({kind:'block',x,z,seed,angle:Math.atan2(e.b[1]-e.a[1],e.b[0]-e.a[0])+Math.PI/2})
-  }
+  const list=roadBlocks(w).filter(f=>owns(f.x,f.z))
   const clear=(x:number,z:number,r:number)=>owns(x,z)&&!w.wall(x,z,r)&&!w.wet(x,z)&&
     !list.some(p=>Math.hypot(x-p.x,z-p.z)<r+1.55)
   function iron(kind:'lid'|'grate',x:number,z:number,angle:number,seed:number,road:number){

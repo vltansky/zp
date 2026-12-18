@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Cell,World} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import {remembrance} from './remembrance.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const plane=new T.PlaneGeometry()
 let enamel:T.MeshStandardMaterial|undefined
@@ -31,7 +32,7 @@ function panelMaterial(){
     g.fillRect(x-28,y+39,56,4)
     g.fillRect(x-15,y+47,30,3)
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   enamel=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:.4})

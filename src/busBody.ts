@@ -2,6 +2,7 @@ import * as T from 'three'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
+import {fleetPlates} from './regPlates.ts'
 import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 
@@ -38,7 +39,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   }
   const proxy=shadowProxy(pool,shadowHull(hull,10))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
-  const tag=plate(coach?'AP  0642  AA':gaz?'AP  3521  BE':'AP  7315  BT')
+  const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)
   return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0)=>{
     stage(proxy,pose,white)

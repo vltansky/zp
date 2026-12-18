@@ -1,7 +1,8 @@
 import {saloonWheels} from './saloonWheels.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
+import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
@@ -10,7 +11,7 @@ import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
 
 async function load(url:string,length:number,name:string){
-  const {scene}=await new GLTFLoader().loadAsync(url)
+  const {scene}=await loadModel(url)
   if(url!==saloon)scene.rotation.y+=Math.PI
   const box=new T.Box3().setFromObject(scene,true)
   const scale=length/(box.max.z-box.min.z)
@@ -57,7 +58,7 @@ async function load(url:string,length:number,name:string){
     car.add(part)
   })
   if(url===saloon||url===octavia){
-    const tag=plate(url===saloon?'AP  1983  AK':'AP  5284  CE')
+    const tag=plate(fleetPlates[url===saloon?'VAZ-2101':'Skoda Octavia'])
     tag.position.set(0,url===saloon?.34:.4,url===saloon?-2.045:-2.25)
     car.add(tag)
   }
@@ -83,7 +84,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     car.add(seated)
   }
   if(car.name==='VAZ-2107'){
-    const tag=plate('AP  7621  BA')
+    const tag=plate(fleetPlates['VAZ-2107'])
     tag.position.set(0,.654,2.016)
     car=car.clone()
     car.add(tag)

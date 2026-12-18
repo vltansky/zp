@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {coat,plate} from './carFinish.ts'
+import {fleetPlates} from './regPlates.ts'
 
 type Point=[number,number,number]
 const {PI,sin,cos}=Math
@@ -300,7 +301,7 @@ export function zaporozhets(){
       if(s<0)for(const child of pivot.children)child.rotation.y=PI
       car.add(pivot)
     }
-    const tag=plate('AP  1968  ZA')
+    const tag=plate(fleetPlates['ЗАЗ-968М Запорожець'])
     tag.position.set(0,s<0?.338:.599,s<0?-1.847:1.838)
     if(s<0)tag.rotation.y=PI
     car.add(tag)

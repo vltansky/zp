@@ -77,7 +77,8 @@ type Loaded={lod:Lod;architecture:Lod}
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw){
+// nearLimit caps the full-detail band, as on handheld devices.
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const radius=[315,475,640][quality]
@@ -87,7 +88,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
   const close=closeFacades(world,x,z)
   // A promoted frontage keeps full architecture until we are clearly past it.
   const wide=closeFacades(world,x,z,hold)
-  const detail=[130,168,194][quality],edge=reach+hold
+  const detail=Math.min([130,168,194][quality],nearLimit),edge=reach+hold
   for(let i=Math.floor((x-edge)/size);i<=(x+edge)/size;i++)for(let j=Math.floor((z-edge)/size);j<=(z+edge)/size;j++){
     const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
     const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)

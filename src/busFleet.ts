@@ -5,6 +5,7 @@ import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean,receive?:boolean)=>T.InstancedMesh
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
@@ -25,7 +26,7 @@ function numberBoard(ref:string){
     g.font='900 53px Arial';g.fillText('МАРШРУТНЕ',192,46,362)
     g.font='900 77px Arial';g.fillText('ТАКСІ',192,117,362)
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,roughness:.73})
 }

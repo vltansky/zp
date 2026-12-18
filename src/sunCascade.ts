@@ -14,6 +14,10 @@ const blend=`
     #endif
   #endif`
 
+// The close sun. The dynamic fallback and handheld limits keep 1024.
+export function sunShadow(quality:number,reduced:boolean,limit:number){
+  return reduced||limit<2048?1024:quality===2&&limit>=4096?4096:2048
+}
 // A distant cascade is cached while the camera stays in the same 24 m
 // cell. The low tier and the dynamic performance fallback keep one map.
 export function districtShadow(quality:number,reduced:boolean,limit:number){

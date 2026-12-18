@@ -20,6 +20,7 @@ import plaster from '../assets/plaster_wall_diffuse.png'
 import {masonryMaterial} from './facadeMaterials.ts'
 
 import {hash} from './buildingStyle.ts'
+import {uploadOnce} from './uploadOnce.ts'
 export {hash} from './buildingStyle.ts'
 
 // Combine differently sized layers of periodic noise to avoid visible seams across bays.
@@ -45,7 +46,7 @@ function weathered() {
     pixels.data[idx+3]=255
   }
   ctx.putImageData(pixels,0,0)
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.anisotropy=8
@@ -161,7 +162,7 @@ function atlas() {
     }
     c.restore()
   }
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
   const lights=document.createElement('canvas')
@@ -188,7 +189,7 @@ function atlas() {
     ctx.restore()
   }
   glassMaterial.map=map
-  glassMaterial.emissiveMap=new T.CanvasTexture(lights)
+  glassMaterial.emissiveMap=uploadOnce(new T.CanvasTexture(lights))
   glassMaterial.emissiveMap.colorSpace=T.SRGBColorSpace
   return glassMaterial
 }
@@ -216,7 +217,7 @@ function vineMaterial(){
     ctx.fill();ctx.restore()
   }
   map.repeat.set(.34,.34)
-  return new T.MeshStandardMaterial({map,alphaMap:new T.CanvasTexture(mask),vertexColors:true,alphaTest:.48,side:T.DoubleSide,roughness:.94})
+  return new T.MeshStandardMaterial({map,alphaMap:uploadOnce(new T.CanvasTexture(mask)),vertexColors:true,alphaTest:.48,side:T.DoubleSide,roughness:.94})
 }
 const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯЁЭЫЪ.-/!&+,ʼ’"«»№—–|”‥\''
 const rows=4+chainRows+bandRows+Math.ceil(glyphs.length/16)
@@ -241,7 +242,7 @@ function signAtlas(){
   ctx.fillRect(976,(rows-bandRows-chainRows)*128-96,32,64)
   chainAtlas(ctx,(rows-bandRows)*128)
   districtHeaders(ctx,(rows-bandRows)*128)
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   // A repeat above U=1 designates lit fascia letters. Civic signage and

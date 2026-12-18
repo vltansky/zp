@@ -1,0 +1,19 @@
+{
+ "clean":{
+  "assets/nexia.glb":"Body, glass and wheel atlases reviewed 2026-12-18: no registration plate",
+  "assets/samara.glb":"No embedded images",
+  "assets/vaz2101.glb":"No embedded images",
+  "assets/minibuses.glb":"No embedded images; data/prepareMinibuses.mjs drops donor liveries"
+ },
+ "plates":[
+  {"asset":"assets/lada2107.glb","image":8,"model":"VAZ-2107","rect":[10,155,70,520],"right":[0,-1],"down":[-1,0],"note":"rear, mirrored UVs; source showed К 611 ХХ 97 RUS"},
+  {"asset":"assets/lada2107.glb","image":8,"model":"VAZ-2107","rect":[569,5,632,389],"right":[0,-1],"down":[1,0],"note":"front; source showed К 611 ХХ 97 RUS"},
+  {"asset":"assets/lada2107.glb","image":11,"model":"VAZ-2107","rect":[10,155,70,520],"right":[0,-1],"down":[-1,0],"note":"Details_Transparent copy of the rear atlas, unmapped"},
+  {"asset":"assets/lada2107.glb","image":11,"model":"VAZ-2107","rect":[569,5,632,389],"right":[0,-1],"down":[1,0],"note":"Details_Transparent copy of the front atlas, unmapped"},
+  {"asset":"assets/tavria.glb","image":0,"model":"ЗАЗ-1102 Таврія","rect":[166,429,485,546],"right":[1,0],"down":[0,-1],"note":"rear; source showed Polish PL PA 55678"},
+  {"asset":"assets/vaz2104.glb","image":9,"model":"VAZ-2104","rect":[169,501,204,672],"right":[0,-1],"down":[-1,0],"note":"source showed Kyiv AA 0047 AO"},
+  {"asset":"assets/vaz2104.glb","image":9,"model":"VAZ-2104","rect":[467,489,506,664],"right":[0,-1],"down":[-1,0],"note":"rear; source showed Kyiv AA 0047 AO"},
+  {"asset":"assets/octavia.glb","image":0,"model":"Skoda Octavia","rect":[0,904,492,1020],"right":[1,0],"down":[0,-1],"note":"unmapped atlas area; source showed Russian А 835 РУ 152 RUS"},
+  {"asset":"assets/octavia.glb","image":1,"model":"Skoda Octavia","rect":[0,904,492,1020],"right":[1,0],"down":[0,-1],"note":"unmapped atlas area; source showed Slovak BB plate"}
+ ]
+}

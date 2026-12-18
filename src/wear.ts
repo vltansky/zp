@@ -8,6 +8,7 @@ import * as T from 'three'
 import {random,isDrive,isRail,size,type World,type Cell} from './geography.ts'
 import {finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 // Offsets are sampled at the same vertices as the lane dividers. Use the
 // full polyline so paths meet at bends and across neighbouring tile edges.
@@ -132,7 +133,7 @@ export function workerWear(cell:Cell,lod:number,bitmap?:ImageBitmap){
   return wearTexture(canvas)
 }
 function wearTexture(canvas:HTMLCanvasElement){
-  const texture=new T.CanvasTexture(canvas)
+  const texture=uploadOnce(new T.CanvasTexture(canvas))
   texture.anisotropy=2
   return texture
 }

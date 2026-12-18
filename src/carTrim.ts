@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {plate} from './carFinish.ts'
+import {fleetPlates} from './regPlates.ts'
 import {nightPower} from './lampGlow.ts'
 import type {Player} from './motion.ts'
 
@@ -39,7 +40,7 @@ export function fittings(car:T.Group,zaz:boolean){
     pieces.push(new RoundedBoxGeometry(.169,.106,.083,2,.027).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z))
   }
   if(!zaz){
-    const rear=plate(),front=rear.clone()
+    const rear=plate(fleetPlates['ВАЗ-2109']),front=rear.clone()
     front.position.set(0,.38,-2.011);front.rotation.y=Math.PI
     car.add(rear,front)
     bar(.01,.618,1.924,.65,.165,.006)

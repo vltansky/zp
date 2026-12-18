@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Artwork} from './avenueLayout.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented wall in avenueLayout. Its texture
@@ -87,7 +88,7 @@ function print(kind:Print){
     oval(634,133,43,43,'#052247');oval(662,109,19,19,'#eafaff')
     for(const [i,line] of ['НАМ','ДОВЕРЯЮТ','КАК СВОИМ','ГЛАЗАМ'].entries())label(line,143,53+i*50,33,'#fff',260)
   }
-  const map=new T.CanvasTexture(c)
+  const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const material=new T.MeshStandardMaterial({map,roughness:.8})
   stock.set(kind,material)

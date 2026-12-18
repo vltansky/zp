@@ -1,0 +1,48 @@
+// Phones and tablets share one memory pool between the page and the GPU.
+// iOS Safari reloads a tab that outgrows it ("A problem repeatedly
+// occurred"), so touch devices get a smaller budget for decoded textures,
+// shadow depth and the drawing buffer. Desktop keeps the original limits.
+export type DeviceBudget={
+  mobile:boolean
+  // The scene renders into the multisampled optics target. The default
+  // framebuffer only shows that image, except on the low preset.
+  antialias:boolean
+  // Drawing-buffer pixels before the preset and frame-budget scales.
+  pixels:number
+  // Upload limit for every image texture. Three downsamples larger ones.
+  textureSize:number
+  // Decoded GLB images. Vehicles and people rarely cover 512 screen pixels.
+  modelTexture:number
+  // Layer size of the packed ground scans.
+  groundTexture:number
+  // The sun and its static cache share this size. Below 4096 the far
+  // cascade stays off, as in the frame-budget fallback.
+  shadowMapSize:number
+  // Radius of full-detail pages. Each holds a 1040 px ground mask, 4.3 MB
+  // in its canvas and 5.8 MB with mipmaps on the GPU, plus its architecture.
+  nearPages:number
+}
+
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024,nearPages:130}
+
+// ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
+// user agent, so a Mac with touch points is a tablet. A touch laptop with
+// a mouse keeps the desktop budget.
+export function mobileDevice(search:string,agent:string,points:number,coarse:boolean,hover:boolean){
+  const forced=new URLSearchParams(search).get('mobile')
+  if(forced==='1'||forced==='0')return forced==='1'
+  return /iPhone|iPad|iPod|Android|Mobile/i.test(agent)||/Macintosh/.test(agent)&&points>1||coarse&&!hover
+}
+
+export function deviceBudget(mobile:boolean):DeviceBudget{
+  return mobile?handheld:desktop
+}
+
+export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:number,height:number,scale=1){
+  return Math.min(dpr,[.78,1.13,1.65][quality],Math.sqrt(budget.pixels/(width*height)))*scale
+}
+
+const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
+export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
+  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))

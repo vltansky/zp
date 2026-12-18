@@ -10,6 +10,7 @@ button:active{color:var(--accent)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #game{display:block;width:100vw;height:100dvh;cursor:crosshair;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:24px;background:var(--bg);z-index:5}
+#lost{position:fixed;inset:0;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;font-size:20px;background:var(--bg);z-index:6}#lost button{padding:0 20px;background:var(--accent);color:#000}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}
 [hidden],.clean #ui,.touch{display:none!important}
@@ -24,7 +25,33 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #weatherClock{font-variant-numeric:tabular-nums}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
 #action button{padding:0 13px;font-weight:530;min-height:45px}
-#speed{padding:0 13px;border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
+#transport{display:flex;align-items:center;gap:7px;border-right:1px solid var(--line)}
+#speed{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:96px auto;grid-template-rows:auto auto;column-gap:12px;align-items:end;padding:7px 14px 8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #0005;font-variant-numeric:tabular-nums;line-height:1;pointer-events:none}
+#speed svg{grid-area:1/1/3/2;width:96px;height:52px;fill:none;stroke-width:5;stroke-linecap:round}
+#speed path{stroke:oklch(1 0 0/.16)}#speed #dial{stroke:var(--accent);stroke-dasharray:0 100;transition:stroke-dasharray .12s linear}
+#kmh{grid-area:1/1;justify-self:center;font-size:1.72rem;font-weight:680;letter-spacing:-.02em}
+#speed small{grid-area:2/1;justify-self:center;color:var(--muted);font-size:.66rem;margin-top:3px}
+#gear{grid-area:1/2/3/3;align-self:center;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;font-size:1.12rem;font-weight:700;color:var(--accent)}
+#gear.reverse{color:oklch(.84 .14 70)}
+#damage{grid-area:3/1/4/3;justify-self:center;margin-top:5px;font-size:.7rem;color:oklch(.78 .13 35)}
+.driving #hint{display:none}.driving #toast{bottom:calc(var(--pad) + 86px)}
+#chooser{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 var(--pad) calc(var(--pad) + 104px);background:linear-gradient(0deg,oklch(.08 0 0/.55),transparent 62%);animation:rise .14s ease-out}
+#chooser .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #0007}
+#chooser button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:118px;min-height:104px;padding:12px 8px 10px;border:1px solid transparent;border-radius:11px;text-align:center;transition:background .1s,border-color .1s}
+#chooser button svg{width:30px;height:30px;margin-bottom:3px}
+#chooser button b{font-size:.84rem;font-weight:600;line-height:1.2}
+#chooser button small{color:var(--muted);font-size:.7rem;line-height:1.2}
+#chooser button kbd{position:absolute;top:6px;left:7px;font-size:.66rem;padding:0 4px;color:var(--muted)}
+#chooser button:focus{outline:none;background:oklch(1 0 0/.08);border-color:oklch(1 0 0/.28)}
+#chooser button[aria-current=true]{background:oklch(.34 .038 160);border-color:var(--accent);color:var(--accent)}
+#chooser button:disabled{opacity:.42}
+#chooser p{margin:0;padding:6px 11px;background:var(--panel);border-radius:8px;font-size:.78rem;color:var(--ink);white-space:nowrap}
+#chooser p kbd+kbd{margin-left:3px}
+.touchUi #chooser p{display:none}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){#chooser{animation:none}#speed #dial{transition:none}}
+@media(max-width:960px){#transport span{display:none}#chooser button{width:100px;min-height:92px}}
+@media(max-width:560px){#speed{bottom:calc(var(--pad) + 54px);grid-template-columns:78px auto;padding:5px 11px 6px}#speed svg{width:78px;height:42px}#kmh{font-size:1.4rem}#gear{width:28px;height:28px;font-size:.98rem}.driving #toast{bottom:calc(var(--pad) + 124px)}#chooser{padding-bottom:calc(var(--pad) + 130px)}#chooser button{width:calc(33.3vw - 22px);min-height:84px;padding:10px 4px 8px}#chooser p{display:none}}
 #radar{position:absolute;bottom:var(--pad);left:var(--pad);width:140px;height:140px;border-radius:50%;overflow:hidden;border:2px solid oklch(1 0 0/.84);box-shadow:0 2px 8px #0006}
 #radar:hover{border-color:var(--accent)}
 #mini{width:100%;height:100%;display:block}
@@ -147,7 +174,7 @@ a{color:var(--accent)}
 #timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 #ride,#horn{border-right:1px solid var(--line)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
-.photograph :is(#cityChat,.cityTag,#tools,#place,#hint,#action,#radar,#goal){display:none}
+.photograph :is(#cityChat,.cityTag,#tools,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
 #photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
 #photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
 #photoPanel select,#lightTime{border:1px solid var(--line);background:var(--bg);border-radius:6px}
@@ -156,7 +183,7 @@ a{color:var(--accent)}
 #degrees{min-width:3ch}
 .photograph #KeyQ svg{color:var(--ink)}
 @media(max-width:960px){#hint{display:none}}
-@media(max-width:790px){#tools button{padding:0 7px}#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button,#speed{font-size:.82rem;padding:0 7px}#speed{max-width:110px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
+@media(max-width:790px){#tools button{padding:0 7px}#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
 
 #cityChat{position:absolute;top:calc(var(--pad) + 64px);left:var(--pad);width:min(380px,100vw - 2 * var(--pad));font-size:14px}
 .cityBar,#cityChat form{display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:9px;background:var(--panel);overflow:hidden}

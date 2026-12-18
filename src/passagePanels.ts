@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Point} from './types.ts'
+import {uploadOnce} from './uploadOnce.ts'
 
 const paper=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 const finishes=new Map<string,T.MeshStandardMaterial>()
@@ -84,7 +85,7 @@ function finish(style:string){
     for(let i=0;i<12;i++)rect(51+i*64,0,3,H,'#2520171f')
     for(let i=0;i<220;i++)rect(W*rnd(),H*rnd(),1+9*rnd(),2,'#d8d2bd66')
   }
-  const map=new T.CanvasTexture(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const material=new T.MeshStandardMaterial({map,roughness:.55,alphaTest:.3,emissiveMap:map,emissive:0x59554e})
   finishes.set(style,material)
