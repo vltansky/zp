@@ -52,7 +52,8 @@ try{
         const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
-        const parts=fleet.group.children.filter(m=>m.count&&m.name)
+        // Shadow-only hulls share the pool but carry no visible wheel parts.
+        const parts=fleet.group.children.filter(m=>m.count&&m.name&&m.layers.isEnabled(0))
         // The 2107 shares vertex buffers across parts. Only indexed
         // vertices belong to this wheel, so full buffer bounds are misleading.
         const centers=parts.map(({geometry:g})=>{

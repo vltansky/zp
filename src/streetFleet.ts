@@ -135,7 +135,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
     }
   },e=>console.error('Vehicle LOD',e))
-  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0)=>{
+  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0)=>{
     stage(proxy,pose,white)
     for(const {tiers,matrix,hub,paint} of parts){
       local.copy(matrix)
@@ -146,7 +146,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
         if(hub.z<0&&curvature){
           spin.premultiply(steer.makeRotationY(-Math.atan2(wheelbase*curvature,1-hub.x*curvature)))
         }
-        spin.premultiply(shift.makeTranslation(hub.x,hub.y,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
+        spin.premultiply(shift.makeTranslation(hub.x,hub.y+Math.sign(hub.x*hub.z)*twist,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
         local.premultiply(spin)
       }
       stage(tiers[tier],local.premultiply(align).premultiply(pose),paint?color:white)
