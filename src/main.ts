@@ -1,3 +1,4 @@
+import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import parkViews from '../qa/parkViews.json'
@@ -94,17 +95,21 @@ async function start(){
   let session:ReturnType<typeof multiplayer>
   let seeded=false
   let reference=false
-  function jump(p:Place,view?:{yaw:number;pitch:number;fov:number}){
-    if(p.id==='damba'&&(!view||view===damArrival)){
-      const {x,z,yaw}=damArrival
-      p={...p,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]}
-      view=damArrival
-    }
+  type View={yaw:number;pitch:number;fov:number}
+  function arrive(p:Place,view?:View):[Place,View?]{
+    if(p.id!=='damba'||view&&view!==damArrival)return [p,view]
+    const {x,z,yaw}=damArrival
+    return [{...p,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},damArrival]
+  }
+  const heading=(p:Place)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
+  function jump(place:Place,pose?:View){
+    const [p,arrival]=arrive(place,pose)
+    let view=arrival
     // Populate the destination before resolving its street furniture collisions.
     // Clear the old region before finding a free arrival. Seed again
     // only after the player has settled, including the initial car toggle.
     traffic.cars=[];foot.people=[];seeded=false
-    district.update(...p.p,Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1]),sky.quality)
+    district.update(...p.p,heading(p),sky.quality)
     district.load(Infinity,true);player.place(p)
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
@@ -113,10 +118,6 @@ async function start(){
     reference=!!view
     cam.fov=view?.fov??62;cam.updateProjectionMatrix()
   }
-  scene.add(landmarks(world),shore.mesh)
-  const showSpans=riverSpans(world,scene)
-  player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
-  player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
   // Load the arrival cell only after the static and streamed collision queries are live.
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
@@ -146,18 +147,25 @@ async function start(){
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?'april':nearby))??city.places[0]
-  if(walk){
-    jump({...arrival,p:walk[0],target:walk[1]})
-  }else if(view){
-    const {x,z,yaw}=view
+  const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
+    view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival
+  // Start the arrival on the worker while the main thread builds the
+  // landmarks. Behind the camera only the collision cells load before the
+  // first frame. The rest streams in with the regular queue.
+  const [first]=arrive(boot,view)
+  const prepared=district.prepare(...first.p,heading(first),sky.quality)
+  scene.add(landmarks(world),shore.mesh)
+  const showSpans=riverSpans(world,scene)
+  player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
+  player.obstacle=(x,z,r)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)
+  await prepared
+  if(view){
     sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
-    jump({...arrival,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
-  }else{
-    jump(arrival)
-    if(opening)player.toggle('opening')
   }
+  jump(boot,view)
+  if(!walk&&!view&&opening)player.toggle('opening')
   const frameCamera=followCamera(cam)
   const tracks=tyreTracks()
   scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
@@ -175,8 +183,10 @@ async function start(){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars)
-    // Keep the first frames for loading, then skip GPU work behind the opaque menu.
-    if(menu.open&&frames>=2){requestAnimationFrame(render);return}
+    // Keep the first frames for loading, then skip GPU work behind the opaque
+    // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
+    // the neighbourhood: play then starts on a complete view.
+    if(menu.open&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
     // Fixed reference cameras and streaming spikes are not GPU benchmarks.
     if(!params.has('qa')&&!reference&&!ui.paused&&!document.hidden&&!district.queue.length&&budget.sample(elapsed)){
       sky.reduce(budget.reduced)
@@ -187,10 +197,13 @@ async function start(){
       reference=false
       cam.fov=62;cam.updateProjectionMatrix()
     }
+    // Stream for the camera's heading, which differs from the body when
+    // looking around, riding transit or looking behind the car. Photo mode
+    // streams around its own free camera.
     const photo=ui.photo
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
-    else district.update(p.x,p.z,p.yaw+(p.trip?p.view:0),sky.quality)
-    district.load(5)
+    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality)
+    district.load(1.2)
     if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
@@ -203,6 +216,8 @@ async function start(){
       followService(p)
       ui.checkExit()
     }
+    telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
+      Math.hypot(p.x-x,p.z-z),p.trip?'ride':p.drive?'drive':'walk')
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     if(world.signals){
@@ -230,10 +245,10 @@ async function start(){
     draw(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
-    if(frames===2)menuReady()
+    if(frames===2){menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
-start().catch(err=>{const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})
+start().catch(err=>{telemetry?.fault('startup',err);const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})

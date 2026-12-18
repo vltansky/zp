@@ -2,21 +2,19 @@ import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
 import {SkylineBatches} from './skylineBatches.ts'
-import {type GroundQueue,urgent} from './groundQueue.ts'
+import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
-import {closeFacades,stride} from './frontageLod.ts'
+import {stride} from './frontageLod.ts'
+import {select,urgent,type Lod,type Request} from './streamPolicy.ts'
 import type {PorchLamp} from './porchLights.ts'
-import {vista,across} from './damba.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
 import * as T from 'three'
-import {World,key,size} from './geography.ts'
+import {World,key} from './geography.ts'
 import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
-type Lod=0|1|2
 interface Page {leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];porches:PorchLamp[]}
-interface Request {i:number;j:number;lod:Lod;architecture?:Lod;priority:number}
 function release({group,leave}:Page){
   leave?.()
   group.removeFromParent()
@@ -61,34 +59,9 @@ export class District{
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),quality].join(',')
     if(this.last===id)return
     this.last=id
-    const keep=new Set<number>(),radius=[315,475,640][quality]
-    // Keep the opposite skyline visible through a narrow strip. Loading a
-    // full 1 km disc would needlessly stream the entire valley behind us.
-    const reach=radius+vista(x,z)*(quality===0?680:852)
-    const close=closeFacades(this.world,x,z)
-    this.queue=[]
-    this.ahead=[]
-    for(let i=Math.floor((x-reach)/size);i<=(x+reach)/size;i++)for(let j=Math.floor((z-reach)/size);j<=(z+reach)/size;j++){
-      const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
-      const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
-      const k=key(i,j),near=close.has(k)
-      if(!near&&(d>radius+52&&(d>reach||facing<.35||Math.abs(across(x+dx,z+dz))>292)||d>253&&facing<-.35))continue
-      const prev=this.pages.get(k)
-      const detail=[130,168,194][quality]
-      const lod:Lod=d<detail?0:d<318?1:2
-      // Start the next foreground strip in the direction of travel. It
-      // remains worker-only until the normal LOD boundary is crossed.
-      if(lod===1&&facing>.45&&d-detail<stride*1.5*facing){
-        this.ahead.push({i,j,lod:0,architecture:0,priority:d})
-      }
-      keep.add(k)
-      // Promote only the architecture. Road surfaces, vegetation and
-      // street furniture keep the original budget on remote owner tiles.
-      const architecture=near?0:lod
-      if(!prev||prev.lod!==lod||prev.architecture!==architecture){
-        this.queue.push({i,j,lod,architecture,priority:near?Math.min(100,d):d*(1-.36*facing)+(prev?125:0)})
-      }
-    }
+    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality)
+    this.queue=queue
+    this.ahead=ahead
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
@@ -97,7 +70,7 @@ export class District{
       const {i,j,lod,architecture}=this.pending.request
       const n=this.queue.findIndex(r=>r.i===i&&r.j===j&&r.lod===lod&&r.architecture===architecture)
       if(n<0){
-        this.pending.data?.mask.close()
+        if(this.pending.data)discard(this.pending.data)
         this.pending=undefined
       }else this.queue[n].priority=-1
     }
@@ -114,7 +87,11 @@ export class District{
     const porches=data?.buildings.porches??[]
     const furniture=yield* street(this.world,cell,lod,blocks,lamps,data?.street)
     yield
+    // Each phase below is indivisible, so yield between them and let the
+    // frame budget split a page across frames. An abandoned page was never
+    // drawn and owns no GPU resources yet.
     const fences=enclosures(this.world,cell,lod,blocks)
+    yield
     const court=courtyard(this.world,cell,lod,blocks)
     yield
     const buildings=data?unpackBuildings(data.buildings):
@@ -122,12 +99,16 @@ export class District{
     yield
     // Worker pages already carry their bounds. Immediate arrivals build
     // the same ranges locally. Distant geometry belongs to SkylineBatches.
-    if(!data&&architecture<2)buildings.traverse(mesh=>{
-      if(!(mesh instanceof T.Mesh))return
-      const ranges=facadeBounds(mesh.geometry)
-      if(ranges)clipFacade(mesh,ranges)
-    })
+    if(!data&&architecture<2){
+      buildings.traverse(mesh=>{
+        if(!(mesh instanceof T.Mesh))return
+        const ranges=facadeBounds(mesh.geometry)
+        if(ranges)clipFacade(mesh,ranges)
+      })
+      yield
+    }
     const ground=terrain(this.world,cell,lod,data)
+    yield
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
     // A page never moves after assembly. Bake its world matrices once so
     // every render skips the subtree instead of recomposing ~1000 objects.
@@ -137,32 +118,38 @@ export class District{
     const leave=architecture===2?this.skyline?.join(i,j,buildings):undefined
     return {leave,group,ground,lod,architecture,blocks,lamps,porches}
   }
-  load(budget=7,arrival=false){
+  private commit(request:Request,page:Page){
+    const k=key(request.i,request.j),old=this.pages.get(k)
+    if(old)release(old)
+    this.pages.set(k,page)
+    this.scene.add(page.group)
+    this.shadowRevision++
+    this.queue.splice(this.queue.indexOf(request),1)
+  }
+  // Start steps for up to budget ms. A frame keeps it small to leave room
+  // for the last indivisible step, eviction and buffer uploads.
+  load(budget=1.2,arrival=false){
     const drain=budget===Infinity
-    // Reserve time for the last indivisible step, eviction and buffer uploads.
-    const stop=performance.now()+Math.min(budget,1.2)
-    if(!this.queue.length){this.skyline?.flush();return}
+    const stop=performance.now()+budget
+    if(!this.queue.length){this.skyline?.flush(budget);return}
     // Arrival collision queries and synchronous survey scripts must finish
     // before yielding. Gameplay can keep the previous page until commit.
+    // An arrival still uses any tile the worker has already finished.
+    // The next regular frame replans whatever the arrival leaves behind.
     const waiting=this.pending?this.queue.slice(1):this.queue
-    this.groundQueue.plan(drain||arrival?[]:waiting.concat(this.ahead))
+    if(!arrival)this.groundQueue.plan(drain?[]:waiting.concat(this.ahead))
     let changed=false
     while(this.queue.length){
       const request=this.queue[0]
       if(!this.pending){
         if(arrival&&request.priority>urgent)break
-        const data=drain||arrival?undefined:this.groundQueue.take(request)
+        const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request)
         if(data===null)break
         this.pending={request,data,steps:this.assemble(request,data)}
       }
       const step=this.pending.steps.next()
       if(step.done){
-        const k=key(request.i,request.j),old=this.pages.get(k)
-        if(old)release(old)
-        this.pages.set(k,step.value)
-        this.scene.add(step.value.group)
-        this.shadowRevision++
-        this.queue.shift()
+        this.commit(request,step.value)
         this.pending=undefined
         changed=true
         // Let Three submit the new foreground buffers before adding another
@@ -172,6 +159,30 @@ export class District{
       if(!arrival&&!drain&&performance.now()>=stop)break
     }
     if(changed)this.refreshLights()
+    // A synchronous drain leaves the steady state, distant batches included.
+    if(drain&&!this.queue.length)this.skyline?.flush()
+  }
+  // Build the urgent part of an arrival before the first frame, sharing it
+  // with the worker. The worker takes tiles from the front of the queue in
+  // priority order. The main thread builds tiles from the back, unposted ones
+  // first, and yields between them so finished worker pages can be committed.
+  // It never waits for the worker, so the worst case is the synchronous arrival.
+  async prepare(x:number,z:number,yaw:number,quality:number){
+    this.update(x,z,yaw,quality)
+    for(;;){
+      const list=this.queue.filter(r=>r.priority<=urgent)
+      if(!list.length)break
+      this.groundQueue.plan(list)
+      let request:Request|undefined,data:GroundData|undefined
+      for(const r of list)if((data=this.groundQueue.claim(r))){request=r;break}
+      request??=list.filter(r=>!this.groundQueue.posted(r)).at(-1)??list.at(-1)!
+      const steps=this.assemble(request,data)
+      let step
+      while(!(step=steps.next()).done);
+      this.commit(request,step.value)
+      await this.groundQueue.settle(0)
+    }
+    this.refreshLights()
   }
   obstacle=(x:number,z:number,r:number)=>overlapsBlock(this.pages,x,z,r)
 }

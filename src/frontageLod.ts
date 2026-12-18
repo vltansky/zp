@@ -3,9 +3,9 @@ import {key,nearest,size,type World} from './geography.ts'
 // The streaming key changes once per 20 m square. Query from its centre
 // with a half-diagonal margin so even a corner retains 24 m of facade.
 export const stride=20
-const radius=24+stride*Math.SQRT1_2
-export function closeFacades(world:World,x:number,z:number){
-  const cx=(Math.floor(x/stride)+.5)*stride,cz=(Math.floor(z/stride)+.5)*stride
+const near=24+stride*Math.SQRT1_2
+export function closeFacades(world:World,x:number,z:number,extra=0){
+  const radius=near+extra,cx=(Math.floor(x/stride)+.5)*stride,cz=(Math.floor(z/stride)+.5)*stride
   const result=new Set<number>()
   for(let i=Math.floor((cx-radius)/size);i<=(cx+radius)/size;i++){
     for(let j=Math.floor((cz-radius)/size);j<=(cz+radius)/size;j++){

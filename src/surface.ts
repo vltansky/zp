@@ -11,7 +11,7 @@ export {paved} from './groundGrid.ts'
 import {porchShader} from './porchShader.ts'
 import {nightPower} from './lampGlow.ts'
 import {festivalPaving} from './festivalPaving.ts'
-import {blankWear,roadWear} from './wear.ts'
+import {blankWear,roadWear,workerWear} from './wear.ts'
 import {roadShader,roadNormals,scanSampling} from './roadShader.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import * as T from 'three'
@@ -67,7 +67,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   m.userData.page=true
   // The stream releases the page material and its base mask on eviction.
   // Generated wear masks follow their page. The blank and scans stay shared.
-  const wear=roadWear(w,cell,lod,data?.street.walks)
+  const wear=data?workerWear(cell,lod,data.wear):roadWear(w,cell,lod)
   if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
   // Cache each combination separately. Texture arrays keep the variant
   // with the home override and wear within WebGL2's 16 sampler minimum.

@@ -1,0 +1,111 @@
+import {key,size} from './grid.ts'
+import {closeFacades,stride} from './frontageLod.ts'
+import {vista,across} from './damba.ts'
+import type {World} from './geography.ts'
+
+// Pure streaming decisions, shared by District and its tests.
+export type Lod=0|1|2
+// Godot's visibility ranges keep a state bit per instance: a shown range
+// hides only past end + margin, a hidden one appears only inside end - margin
+// (renderer_scene_cull.cpp, _visibility_range_check). A page that already
+// exists here is the state bit. Promotion keeps the original boundary, so
+// detail never arrives later than before. Demotion and eviction wait for the
+// margin, which a walk along a 128 m boundary or a 20 m stride cannot cross back and forth.
+export const hold=32
+// Requests at or below this priority are built before an arrival's first frame.
+export const urgent=147
+// Cells whose rectangle lies this close to the player carry collision for
+// Player.place: its spiral search reaches 27.6 m, plus the 2.8 m block margin.
+export const anchor=32
+// Half the horizontal view cone. 62° vertical at 16:10 spans 44° either side,
+// 21:9 spans 55°. The rest covers the follow camera's offset and turns
+// within one 0.25 rad yaw step of the streaming key.
+const cone=1.15
+// Cells outside the view cone queue after every visible cell within this
+// distance, so the forward view completes first, as in Godot's cull-then-load order.
+export const offscreen=180
+
+export function lodAt(d:number,detail:number,prev?:Lod,margin=hold):Lod{
+  const lod:Lod=d<detail?0:d<318?1:2
+  if(prev===undefined||lod<=prev)return lod
+  const relaxed=d-margin<detail?0:d-margin<318?1:2
+  return Math.max(prev,relaxed) as Lod
+}
+
+// Distance from (x, z) to the nearest point of cell (i, j).
+export function rectDistance(x:number,z:number,i:number,j:number){
+  const dx=Math.max(i*size-x,0,x-(i+1)*size),dz=Math.max(j*size-z,0,z-(j+1)*size)
+  return Math.hypot(dx,dz)
+}
+
+// Whether the bounding circle of a cell at offset (dx, dz) from the viewer
+// touches a horizontal cone around yaw (forward is +sin, -cos).
+export function inView(dx:number,dz:number,yaw:number,half=cone){
+  const d=Math.hypot(dx,dz),r=size*Math.SQRT1_2
+  if(d<=r)return true
+  const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/d
+  return Math.acos(Math.max(-1,Math.min(1,facing)))-Math.asin(r/d)<half
+}
+
+// Lower runs first. Collision anchors precede everything, then the view
+// cone by forward-weighted distance, then offscreen cells.
+export function priority(x:number,z:number,i:number,j:number,yaw:number,near:boolean,replacing:boolean){
+  const touch=rectDistance(x,z,i,j)
+  if(touch<anchor)return touch
+  const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
+  const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
+  const base=near?Math.min(100,d):d*(1-.36*facing)+(replacing?125:0)
+  return base+(inView(dx,dz,yaw)?0:offscreen)
+}
+
+// Angular margin for loaded pages at the side and rear limits. The key
+// changes every 0.25 rad, so looking around by ±0.15 rad can cross a step
+// both ways. Facing is a cosine, so the margin must be an angle: at the
+// side limit a 0.2 rad turn alone moves it by 0.37.
+const turn=.4
+const side=[.35,Math.cos(Math.acos(.35)+turn)],rear=[-.35,Math.cos(Math.acos(-.35)+turn)]
+// The neighbourhood test of District.update. A loaded page is judged with
+// every limit widened by the hold margins, so a stride or a turn back
+// across a limit keeps it instead of releasing and rebuilding it.
+export function wanted(d:number,facing:number,across:number,radius:number,reach:number,loaded:boolean){
+  const m=loaded?hold:0,n=loaded?1:0
+  return !(d>radius+52+m&&(d>reach+m||facing<side[n]||Math.abs(across)>292+m)||d>253+m&&facing<rear[n])
+}
+
+export interface Request {i:number;j:number;lod:Lod;architecture?:Lod;priority:number}
+type Loaded={lod:Lod;architecture:Lod}
+
+// Which pages the viewer needs, and which of them must be (re)built. Pages
+// missing from keep are released. Ahead holds worker-only prefetches.
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number){
+  const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
+  const radius=[315,475,640][quality]
+  // Keep the opposite skyline visible through a narrow strip. Loading a
+  // full 1 km disc would needlessly stream the entire valley behind us.
+  const reach=radius+vista(x,z)*(quality===0?680:852)
+  const close=closeFacades(world,x,z)
+  // A promoted frontage keeps full architecture until we are clearly past it.
+  const wide=closeFacades(world,x,z,hold)
+  const detail=[130,168,194][quality],edge=reach+hold
+  for(let i=Math.floor((x-edge)/size);i<=(x+edge)/size;i++)for(let j=Math.floor((z-edge)/size);j<=(z+edge)/size;j++){
+    const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
+    const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
+    const k=key(i,j),prev=pages.get(k)
+    const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
+    if(!near&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
+    const lod=lodAt(d,detail,prev?.lod)
+    // Start the next foreground strip in the direction of travel. It
+    // remains worker-only until the normal LOD boundary is crossed.
+    if(lod===1&&facing>.45&&d-detail<stride*1.5*facing){
+      ahead.push({i,j,lod:0,architecture:0,priority:d})
+    }
+    keep.add(k)
+    // Promote only the architecture. Road surfaces, vegetation and
+    // street furniture keep the original budget on remote owner tiles.
+    const architecture=near?0:lod
+    if(!prev||prev.lod!==lod||prev.architecture!==architecture){
+      queue.push({i,j,lod,architecture,priority:priority(x,z,i,j,yaw,near,!!prev)})
+    }
+  }
+  return {keep,queue,ahead}
+}

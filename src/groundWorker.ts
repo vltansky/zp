@@ -2,6 +2,7 @@ import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
 import {World} from './geography.ts'
 import {groundGrid,paint} from './groundGrid.ts'
+import {paintWear,wearKind} from './wear.ts'
 import type {City} from './types.ts'
 import type {TypedArray} from 'three'
 
@@ -9,6 +10,8 @@ export type GroundData={
   buildings:ReturnType<typeof packBuildings>
   street:ReturnType<typeof streetPlan>
   mask:ImageBitmap
+  // Wheel wear and finish map for near pages with roads, painted here too.
+  wear?:ImageBitmap
   index:TypedArray
   position:TypedArray
   normal:TypedArray
@@ -37,7 +40,14 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     const {position,normal,uv,pool}=geo.attributes
     const transfer:Transferable[]=[]
     const buildings=packBuildings(world,cell,data.architecture??lod,transfer)
-    const result:GroundData={buildings,street:streetPlan(world,cell,lod),mask:canvas.transferToImageBitmap(),index:geo.index!.array,
+    const street=streetPlan(world,cell,lod)
+    let wear:ImageBitmap|undefined
+    if(wearKind(cell,lod)==='paint'){
+      const surface=new OffscreenCanvas(1,1)
+      paintWear(world,cell,lod,surface,street.walks)
+      transfer.push(wear=surface.transferToImageBitmap())
+    }
+    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,index:geo.index!.array,
       position:position.array,normal:normal.array,uv:uv.array,pool:pool.array}
     self.postMessage({id,result},{transfer:[...transfer,result.mask,geo.index!.array.buffer,
       position.array.buffer,normal.array.buffer,uv.array.buffer,pool.array.buffer]})
