@@ -24,7 +24,7 @@ function annuals(){
     const x=30+452*rnd(),f=Math.abs(x-256)/237
     const y=25+80*f*f+109*rnd()
     const root=(x-256)*.72+256
-    const tone=['#304120','#657134','#49622a','#879344'][j%4]
+    const tone=['#304100','#657100','#496200','#879300'][j%4]
     g.strokeStyle=tone;g.lineWidth=2.6
     g.beginPath();g.moveTo(root,256);g.lineTo(x,y);g.stroke()
     for(let k=0;k<11;k++){
@@ -35,18 +35,20 @@ function annuals(){
     const d=5+5*rnd()
     for(let k=0;k<8;k++){
       const a=k*.785+rnd()*.2
-      oval(x+Math.cos(a)*d*.77,y+Math.sin(a)*d*.62,d,d*.61,a,k%3?'#faf0e5':'#c9c1be')
+      oval(x+Math.cos(a)*d*.77,y+Math.sin(a)*d*.62,d,d*.61,a,k%3?'#0000fa':'#0000c9')
     }
-    oval(x,y,d*.54,d*.39,0,'#efab35')
+    oval(x,y,d*.54,d*.39,0,'#efab00')
   }
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   const m=new T.MeshLambertMaterial({map,alphaTest:.31,side:T.DoubleSide,alphaToCoverage:true})
-  // Keep foliage green and vary only the off-white petals per instance.
+  // Blue stores petal intensity alone. Mipmaps average it linearly with
+  // the foliage, so small blooms retain their tint along the road.
+  // The original leaf palette has about 20% as much linear blue as green.
   m.onBeforeCompile=(s,r)=>{
     upright(s,r)
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
-      diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,smoothstep(.24,.47,diffuseColor.b));
+      diffuseColor.rgb=vec3(diffuseColor.rg,.2*diffuseColor.g)+diffuseColor.b*vColor.rgb;
     `)
   }
   return m

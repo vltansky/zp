@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import type {Area,City} from '../src/types.ts'
-import {inArea,World} from '../src/geography.ts'
+import {distance,inArea,nearest,World} from '../src/geography.ts'
 import {gardenType,plants,festivalXY,blocksTufts} from '../src/plantingPlan.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -35,5 +35,21 @@ test('roadside tufts cannot grow through station paving or other sealed areas',(
     assert.ok(blocksTufts([area],2,2),type)
     assert.ok(!blocksTufts([area],5,5),type)
     assert.ok(!blocksTufts([{...area,type:'grass'}],2,2))
+  }
+})
+
+test('single middle-distance patches keep their broad side along the planted border',()=>{
+  for(const a of beds){
+    const edges=[a.p,...a.holes??[]].flatMap(r=>r.map((v,i)=>[v,r[(i+1)%r.length]] as const))
+    for(const [i,{x,z,angle}] of plants(a).entries()){
+      if(i%2)continue
+      // Offset and jitter put the source edge within 77 cm. At a corner
+      // either adjoining edge can have supplied this patch.
+      assert.ok(edges.some(([u,v])=>{
+        if(distance([x,z],nearest(x,z,u,v))>.77)return false
+        const along=-Math.atan2(v[1]-u[1],v[0]-u[0])
+        return Math.abs(Math.cos(along-angle))>.95
+      }),String(a.id))
+    }
   }
 })
