@@ -1,3 +1,4 @@
+import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {memorialPaving} from './memorySites.ts'
@@ -16,7 +17,7 @@ import {campusPaving,onCampusPaving} from './institutionPlan.ts'
 import {pintaPaved,walkPolygons as pintaWalks} from './pintaPlan.ts'
 import {drivePaving,walkIn,beds as restaurantBeds} from './restaurantCourt.ts'
 import {earthShoulder,kerbGap} from './stopPlan.ts'
-import {studentHalls,walkEnd} from './entrances.ts'
+import {schoolCourts,studentHalls,walkEnd} from './entrances.ts'
 import {apron as palaceCourt} from './palacePlan.ts'
 import {apron,pad} from './platforms.ts'
 import {avenuePaving} from './sobornyiPlan.ts'
@@ -342,6 +343,26 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.clip('evenodd')
     g.beginPath();pointPath(g,promenade,true);g.fillStyle='#0000ed';g.fill()
     g.restore()
+  }
+  for(const a of w.approaches){
+    const court=schoolCourts.get(a.buildingId)
+    if(!court||a.x<x-18||a.x>x+size+18||a.z<z-18||a.z>z+size+18)continue
+    g.save();g.translate(a.x,a.z);g.rotate(Math.atan2(a.v,a.u))
+    g.fillStyle='#00354b';g.fillRect(-court.width/2,0,court.width,court.depth)
+    g.fillStyle=court.ink;g.fillRect(-court.width/2+.16,0,court.width-.32,court.depth-.16)
+    g.restore()
+  }
+  // Paint the same path used to keep vegetation clear around the Alef corner.
+  if(x<1000&&x+size>910&&z<1050&&z+size>970){
+    for(const a of w.approaches)if(a.buildingId===alefFront.id){
+      g.save();g.translate(a.x,a.z);g.rotate(Math.atan2(a.v,a.u))
+      g.beginPath()
+      for(const path of alefWalk)path.forEach(([u,d],i)=>i?g.lineTo(u+a.alefLength/2,d):g.moveTo(u+a.alefLength/2,d))
+      g.lineCap='butt';g.lineJoin='round'
+      line(alefPassage.halfWidth*2,'#490010')
+      line(alefPassage.halfWidth*2-.15,'#001acb')
+      g.restore()
+    }
   }
   // The far alley crosses two side streets. The vehicle pass below repaints them.
   if(alleyBox[0]<x+size&&alleyBox[2]>x&&alleyBox[1]<z+size&&alleyBox[3]>z){

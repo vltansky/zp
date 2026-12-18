@@ -133,3 +133,16 @@ test('The №9 barber door meets a solid landing and a walkable lower tread',()=
   for(let i=0;i<145;i++)p.tick(1/60,-1,0,false,false,false)
   assert.ok(Math.abs(p.y-world.height(p.x,p.z))<.02)
 })
+
+test('Alef has a narrow passage beyond the boulevard fence and around the corner',()=>{
+  const b=world.city.buildings.find(b=>b.id===47497166)!
+  const length=Math.hypot(b.p[4][0]-b.p[5][0],b.p[4][1]-b.p[5][1])
+  const at=approach(b.id,4,1)
+  for(const d of [12,9,6,2,-3])assert.equal(world.wall(...at(1.2,d),.32),false,'clear passage '+d)
+  assert.equal(world.wall(...at(3.6,9),.32),true,'continued rail')
+  assert.equal(world.wall(...at(-1,9),.32),true,'original rail')
+  assert.equal(world.wall(...at(1.2,9),.93),true,'vehicles cannot fit')
+  const entry=world.approaches.find(a=>a.buildingId===b.id)!
+  for(const d of [11,9,6,2,-3])assert.ok(entry.paved(...at(1.2,d)),'paving '+d)
+  assert.ok(length>60)
+})

@@ -1,34 +1,52 @@
 import type {Face} from './masonry.ts'
 import type {Elevation} from './types.ts'
 
-// Only the uninterrupted run facing the boulevard is reconstructed.
-// The footprint sets its extent. Depth and panel count are estimates.
+// The boulevard fence stays intact. The passage is beyond its end.
+// Depth, passage width and panel count are estimates.
 export const alefFront={id:47497166,edge:4,depth:9}
+
+export const alefPassage={end:1.8,railEnd:6.1,halfWidth:.85}
+// The longitudinal path and the bend are visible in the ORT aerial.
+// End the outer leg on footway 1497281194. The inner end is an estimate.
+export const alefWalk:[number,number][][]=[
+  [[.9,11.8],[.9,3],[1.5,-2],[1.65,-14]],
+  [[-65,1.6],[1.15,1.6]]
+]
+export function onAlefWalk(u:number,d:number){
+  for(const line of alefWalk)for(let i=1;i<line.length;i++){
+    const [ax,ay]=line[i-1],[bx,by]=line[i],dx=bx-ax,dy=by-ay
+    const t=Math.max(0,Math.min(1,((u-ax)*dx+(d-ay)*dy)/(dx*dx+dy*dy)))
+    if(Math.hypot(u-ax-t*dx,d-ay-t*dy)<alefPassage.halfWidth)return true
+  }
+  return false
+}
 
 export function schoolRailing(f:Face,height:Elevation,lod:number){
   const d=alefFront.depth
   const n=Math.round(f.length/2.6),bay=f.length/n
   const grade=(u:number)=>height(f.x+f.u*u-f.v*d,f.z+f.v*u+f.u*d)
   const post=0x164b3e
-  for(let i=0;i<=n;i++){
-    const x=i*bay,y=grade(x)
+  // Two shorter spans beyond the opening use the same rails and sheet.
+  for(let i=0;i<=n+3;i++){
+    const span=i<=n?bay:(alefPassage.railEnd-alefPassage.end)/2
+    const x=i<=n?i*bay:f.length+alefPassage.end+(i-n-1)*span,y=grade(x)
     f.box(x,y-.12,.106,1.93,d+.053,.106,post,true)
     if(!lod)f.box(x,y+1.81,.117,.024,d+.058,.117,0x41745a,true)
-    if(i===n)continue
+    if(i===n||i===n+3)continue
     // Short stepped sections follow the sloping lawn. The rolled sheet at
     // the foot is visible in both standing sections of the damaged fence.
-    const u=x+bay*.5,base=grade(u)+.075
+    const u=x+span*.5,base=grade(u)+.075
     const green=[0x225849,0x205142,0x205648,0x245546][i%4]
-    f.box(u,base,bay-.08,.52,d+.018,.036,green,true)
-    for(const h of [.5,1.6])f.box(u,base+h,bay-.07,.051,d+.037,.066,post,true)
+    f.box(u,base,span-.08,.52,d+.018,.036,green,true)
+    for(const h of [.5,1.6])f.box(u,base+h,span-.07,.051,d+.037,.066,post,true)
     if(lod===2)continue
     const bars=lod?9:15
     for(let j=1;j<=bars;j++){
-      const at=x+j*bay/(bars+1)
+      const at=x+j*span/(bars+1)
       f.box(at,base+.53,lod?.038:.027,1.07,d+.016,.032,post,true)
       if(!lod)f.panel(at,base+.02,.019,.465,d+.021,0x173f36)
     }
-    if(!lod)f.box(u,base-.021,bay-.07,.046,d+.039,.078,0x284c41,true)
+    if(!lod)f.box(u,base-.021,span-.07,.046,d+.039,.078,0x284c41,true)
   }
 }
 
