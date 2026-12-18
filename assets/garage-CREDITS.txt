@@ -56,3 +56,7 @@ The Ruta approximation uses the GAZ donor, with a raised roof, changed
 wheelbase and yellow livery. The A092 approximation uses the Bus Bogdan
 mesh by fubarfanat2 credited above, with revised axle positions and two doors.
 Neither donor is claimed to be an exact match for these variants.
+
+Registration plates baked into the VAZ-2107, Tavria, VAZ-2104 and Octavia
+textures were repainted 2026-12-18 with fictional Zaporizhzhia plates by
+data/repaintPlates.mjs. The rest of those images is only re-encoded.

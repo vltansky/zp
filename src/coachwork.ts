@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {plate} from './carFinish.ts'
+import {fleetPlates} from './regPlates.ts'
 
 // Fit details in garage coordinates before the traffic snapshot. All the
 // fixed trim on one body shares one draw, including both mirror housings.
@@ -18,8 +19,8 @@ export function coachwork(car:T.Group){
   function box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,a=0){
     add(new T.BoxGeometry(w,h,d).rotateX(a).translate(x,y,z),c)
   }
-  function tag(text:string,y:number,z:number){
-    const label=plate(text)
+  function tag(y:number,z:number){
+    const label=plate(fleetPlates[car.name as keyof typeof fleetPlates])
     label.position.set(0,y,z)
     if(z<0)label.rotation.y=Math.PI
     car.add(label)
@@ -42,7 +43,7 @@ export function coachwork(car:T.Group){
   switch(car.name){
     case 'VAZ-2101':
       mirrors(.812,.937,-.674,alloy)
-      tag('AP  1983  AK',.552,2.036)
+      tag(.552,2.036)
       wipers(-.971,.943,.83)
       box(black,0,.622,-1.978,1.07,.218,.024)
       for(let i=0;i<7;i++)box(alloy,0,.529+i*.031,-1.995,1.07,.011,.016)
@@ -59,7 +60,7 @@ export function coachwork(car:T.Group){
       }
       break
     case 'VAZ-2107':
-      tag('AP  7621  BA',.42,-2.096)
+      tag(.42,-2.096)
       for(const s of [-1,1]){
         box(0x9f9b8c,s*.533,.684,-2.019,.264,.143,.025)
         box(amber,s*.706,.684,-2.007,.058,.146,.026)
@@ -67,19 +68,19 @@ export function coachwork(car:T.Group){
       }
       break
     case 'VAZ-2104':
-      tag('AP  4204  EK',.446,-2.069)
+      tag(.446,-2.069)
       mirrors(.864,1.007,-.737,black)
       break
     case 'Daewoo Nexia':
-      tag('AP  7215  CO',.637,2.108)
-      tag('AP  7215  CO',.411,-2.127)
+      tag(.637,2.108)
+      tag(.411,-2.127)
       wipers(-.858,.921,.92)
       break
     case 'Skoda Octavia':
-      tag('AP  5284  CE',.698,2.155)
+      tag(.698,2.155)
       break
     case 'ЗАЗ-1102 Таврія':
-      tag('AP  1102  AT',.453,-1.858)
+      tag(.453,-1.858)
       box(black,0,.678,-1.831,.622,.104,.021)
       for(let i=0;i<3;i++)box(0x535457,0,.643+.033*i,-1.845,.595,.009,.009)
       box(alloy,0,.675,-1.855,.071,.043,.013)

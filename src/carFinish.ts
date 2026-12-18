@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
@@ -179,15 +180,8 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
   }
 }
 
-export function plate(number='AP  2109  BT'){
-  const map=texture(512,112,c=>{
-    c.fillStyle='#151717';c.fillRect(0,0,512,112)
-    c.fillStyle='#dddcd1';c.fillRect(6,6,500,100)
-    c.fillStyle='#1e5294';c.fillRect(7,7,43,48)
-    c.fillStyle='#ffce38';c.fillRect(7,55,43,50)
-    c.fillStyle='#151717';c.font='bold 24px Arial';c.fillText('UA',11,86)
-    c.font='bold 88px Arial';c.fillText(number,59,88,434)
-  })
+export function plate(number:string,kind:PlateKind='private'){
+  const map=texture(512,112,c=>drawPlate(c,number,kind,512,112))
   const mesh=new T.Mesh(new T.BoxGeometry(.48,.104,.012),new T.MeshStandardMaterial({map,roughness:.44}))
   mesh.position.set(.009,.62,1.935)
   return mesh
