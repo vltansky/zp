@@ -1,47 +1,49 @@
 import type {Site} from './landmarks.ts'
 import {carvings,lifeBasin} from './lifePlan.ts'
-import {BoxGeometry,type BufferGeometry,CylinderGeometry,Euler,ExtrudeGeometry,IcosahedronGeometry,Quaternion,Shape,SphereGeometry,Vector2,type Material} from 'three'
+import {lifeJets} from './sprayPlan.ts'
+import {curtain,film,polishedGranite,rollingGranite,roughGranite,sheet} from './fountainWater.ts'
+import {BoxGeometry,type BufferGeometry,CylinderGeometry,Euler,ExtrudeGeometry,IcosahedronGeometry,LatheGeometry,Quaternion,Shape,SphereGeometry,Vector2,type Material} from 'three'
 
-const stone=new IcosahedronGeometry(.5,0),boulder=new IcosahedronGeometry(.5,1),block=new BoxGeometry()
-const ball=new SphereGeometry(.5,28,20)
-const ring=new CylinderGeometry(.5,.5,1,64)
-// Unit outline of a carved slab: a broad foot rising to an off-centre crest,
+const boulder=new IcosahedronGeometry(.5,1),block=new BoxGeometry()
+const ball=new SphereGeometry(.5,40,28)
+const ring=new CylinderGeometry(.5,.5,1,64),nozzle=new CylinderGeometry(.5,.5,1,8)
+// Crest of the slab outline: a broad foot rising to an off-centre crest,
 // extruded through its thickness and centred on the local z axis.
 const crest=[[-.5,0],[.5,0],[.49,.16],[.46,.3],[.4,.42],[.34,.56],[.27,.66],[.16,.84],[.1,.9],[.04,1],[-.04,.97],
   [-.1,.94],[-.19,.84],[-.27,.72],[-.34,.6],[-.43,.46],[-.47,.33],[-.5,.2]]
 // Split faces and chipped edges: a fixed jitter keeps every load identical.
 const outline=new Shape(crest.map(([x,y],i)=>new Vector2(x+(y>0?.025*Math.sin(i*2.7):0),y>0?y+.02*Math.cos(i*1.9):0)))
 const slab=new ExtrudeGeometry(outline,{depth:1,bevelEnabled:true,bevelSize:.05,bevelThickness:.09,bevelSegments:2}).translate(0,0,-.5)
+// Polished coping in metres: vertical outer face, a rounded nosing and an
+// inner chamfer down to the waterline.
+const coping=new LatheGeometry([[0,0],[0,.25],[.016,.29],[.001,.335],[-.05,.362],[-.14,.37],[-.36,.37],[-.42,.355],[-.46,.325],[-.47,.24]]
+  .map(([r,y])=>new Vector2(lifeBasin+r,y)),128)
+// Water plane above the site base. lifeJets() is relative to it.
+export const lifeLevel=.33
+
 export function lifeFountain(s:Site,water:Material){
   const d=lifeBasin*2
-  s.put(0,-.34,0,d,1.18,d,0x9b9792,ring)
-  s.put(0,.24,0,d-.22,.18,d-.22,0xaaa6a0,ring)
-  s.put(0,.34,0,d-.96,.04,d-.96,0x47767c,ring,water)
-  s.put(0,.86,0,3.26,1.08,3.26,0x8a5a50,ring)
-  s.put(0,1.49,0,2.73,.19,2.73,0x3b3735,ring)
-  // Polished granite sphere, 1.3 m across (plaque), on a short square pedestal.
-  s.put(0,1.63,0,.9,.1,.9,0x4a3f3b)
-  s.put(0,2.33,0,1.3,1.3,1.3,0x5a3530,ball,water)
-  for(let i=0;i<40;i++){
-    const a=i*Math.PI/20,u=Math.sin(a),v=Math.cos(a)
-    const at=(t:number):[number,number,number]=>{
-      const r=5.86-t*4.02
-      return [u*r,.36+t*(1-t)*(i%2?5.4:8.7),v*r]
-    }
-    for(let j=0;j<10;j++)s.bar(...at(j/10),...at((j+1)/10),.039,0xcbe8ee)
-    s.put(1.94*u,.37,1.94*v,.49,.21,.52,0xe6f5f8,stone)
-  }
-  // The central column and the ring of upright jets on the 2013 and 2023
-  // Commons photographs. Heights are estimates and the programme varies.
-  for(let i=0;i<16;i++){
-    const a=i*Math.PI/8,r=.18+.1*(i%2),h=5.6+1.3*((i*5)%3)/2
-    s.bar(Math.sin(a)*r,3,Math.cos(a)*r,Math.sin(a)*(r+.75),h,Math.cos(a)*(r+.75),.04,0xd3e6eb)
-  }
-  for(let i=0;i<10;i++){
-    const a=(i+.5)*Math.PI/5,r=lifeBasin-1.35
-    s.bar(Math.sin(a)*r,.36,Math.cos(a)*r,Math.sin(a)*r,2.2+.7*(i%2),Math.cos(a)*r,.05,0xd8e9ee)
-  }
-  // Eight compositions of rough grey granite on low polished plinths: split
+  // Light grey bowl wall and coping (Commons 2010–2015), honed basin bed.
+  s.put(0,-.34,0,d,1.18,d,0xa29e98,ring,polishedGranite)
+  s.put(0,0,0,1,1,1,0xb4b0aa,coping,polishedGranite)
+  s.put(0,lifeLevel-.02,0,d-.92,.04,d-.92,0x3d6c72,ring,water)
+  // Rose-red drum with a black granite cap holding a shallow dish of
+  // water. The cushion under the sphere spills over the cap edge.
+  s.put(0,.86,0,3.26,1.08,3.26,0x9a6458,ring,polishedGranite)
+  s.put(0,1.49,0,2.73,.19,2.73,0x34302e,ring,polishedGranite)
+  s.put(0,1.575,0,2.5,.03,2.5,0x3d6c72,ring,water)
+  s.put(0,1.49,0,2.78,.2,2.78,0xffffff,curtain,sheet)
+  // Polished sphere, 1.3 m across (plaque), turning on its water cushion
+  // under a thin film fed by the crown jets.
+  s.put(0,1.63,0,.9,.1,.9,0x3f3633,block,polishedGranite)
+  s.put(0,2.33,0,1.3,1.3,1.3,0x5e3631,ball,rollingGranite)
+  s.put(0,2.33,0,1.33,1.33,1.33,0x6a6a6a,film,sheet)
+  // Bronze nozzles for the rim arcs and uprights. The crown issues from
+  // the sphere's own cushion and has no visible fitting.
+  for(const j of lifeJets())if(j.height<1)s.put(j.x,lifeLevel+j.height-.04,j.z,.075,.09,.075,0x6e5238,nozzle,polishedGranite)
+  // Eight compositions on the plaque's themes: Chornobyl (the main one),
+  // Cossack Mamai, the chumaks, Berehynia, the Scythians, the hunter,
+  // Kamiana Mohyla and the steppe. Rough grey granite on low polished plinths: split
   // Chornobyl slabs with an inlaid atom, a broad "mountain" with a carved boss,
   // meander and loose boulders, a pillar capped by a boulder, a reclining
   // stone and paired uprights. Smalt bands in red, blue and gold (photos
@@ -51,13 +53,13 @@ export function lifeFountain(s:Site,water:Material){
     const c=Math.cos(a),n=Math.sin(a),tone=[0x88847d,0x7c7872,0x918d86][i%3]
     // Local frame: u along the plinth, t towards the bowl.
     const at=(u:number,t=0):[number,number]=>[x+u*c-n*t,z-u*n-c*t]
-    const put=(u:number,t:number,y:number,sx:number,sy:number,sz:number,tint:number,geo:BufferGeometry=boulder,turn=0)=>{
+    const put=(u:number,t:number,y:number,sx:number,sy:number,sz:number,tint:number,geo:BufferGeometry=boulder,turn=0,m:Material|null=roughGranite)=>{
       const [px,pz]=at(u,t)
-      s.put(px,y,pz,sx,sy,sz,tint,geo,undefined,a+turn)
+      s.put(px,y,pz,sx,sy,sz,tint,geo,m??undefined,a+turn)
     }
-    put(0,0,-.03,3.6,.56,1.6,0x6d6b68,block)
+    put(0,0,-.03,3.6,.56,1.6,0x5f5c59,block,0,polishedGranite)
     // Smalt bands run round the stone; both faces carry them.
-    const band=(u:number,y:number,w:number,k:number,t=.36)=>{for(const f of [t,-t])put(u,f,y,w,.16,.03,smalt[k%3],block)}
+    const band=(u:number,y:number,w:number,k:number,t=.36)=>{for(const f of [t,-t])put(u,f,y,w,.16,.03,smalt[k%3],block,0,null)}
     const top=.25
     switch(i%4){
       case 0:{
@@ -74,8 +76,8 @@ export function lifeFountain(s:Site,water:Material){
         for(const u of [-1.35,-.2,1.25])put(u,.6,.42,.9,.66,.8,0x9e9a93,boulder,u)
         const tilt=new Quaternion().setFromEuler(new Euler(Math.PI/2,a,0,'YXZ'))
         const [ex,ez]=at(-w*.08,.33)
-        s.put(ex,top+h*.58,ez,.7,.08,.7,0x77736d,ring,undefined,0,tilt)
-        s.put(ex,top+h*.58,ez,.26,.12,.26,0x6b6863,ring,undefined,0,tilt)
+        s.put(ex,top+h*.58,ez,.7,.08,.7,0x77736d,ring,polishedGranite,0,tilt)
+        s.put(ex,top+h*.58,ez,.26,.12,.26,0x6b6863,ring,polishedGranite,0,tilt)
         band(-w*.22,top+h*.22,w*.3,i)
         break
       }

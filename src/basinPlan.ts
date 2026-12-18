@@ -2,6 +2,9 @@ import {inside,nearest,key,size,distance} from './geography.ts'
 import type {City,Elevation,Item,Point} from './types.ts'
 import {lifeSquare} from './lifePlan.ts'
 import {parkFountain} from './parkPlan.ts'
+import {pintaFountain} from './pintaPlan.ts'
+import {isFestivalBasin} from './civicGardenPlan.ts'
+import {pavedAtPoliak} from './aprilPlan.ts'
 
 export function mappedPool(item:Item):Point[]|undefined{
   if(!item.basin||lifeSquare(...item.p)||parkFountain(...item.p))return
@@ -14,6 +17,21 @@ export function mappedPool(item:Item):Point[]|undefined{
     const shift=Math.max(0,3.32-d)
     return [x+.783*shift,z+.622*shift]
   })
+}
+
+// The builder for each mapped fountain, checked in this order. Every
+// kind except the dry fallback renders moving water.
+export function fountainKind(city:City,item:Item){
+  const [x,z]=item.p
+  if(isFestivalBasin(x,z))return 'festival'
+  if(lifeSquare(x,z))return 'life'
+  if(pintaFountain(x,z))return 'pinta'
+  const park=parkFountain(x,z)
+  if(park)return park
+  if(mappedPool(item))return 'mapped'
+  if(pondOutlet(city,item))return 'outlet'
+  if(pavedAtPoliak(x,z))return 'poliak'
+  return 'bowl'
 }
 
 export function pondOutlet(city:City,item:Item){

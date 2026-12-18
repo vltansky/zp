@@ -1,26 +1,25 @@
 import {gloryBeds} from './gloryPlan.ts'
 import {miTwo} from './miTwo.ts'
 import {labourGarden} from './labourGarden.ts'
-import {bowlJets,festivalJets,poliakJets,upright} from './sprayPlan.ts'
+import {bowlJets,domeJets,festivalJets,lifeJets,poliakJets,pondJets,upright} from './sprayPlan.ts'
 import {mappedBasin} from './mappedBasin.ts'
-import {mappedPool,pondOutlet} from './basinPlan.ts'
-import {isFestivalBasin,festivalYaw} from './civicGardenPlan.ts'
+import {fountainKind,mappedPool} from './basinPlan.ts'
+import {festivalYaw} from './civicGardenPlan.ts'
 import {festivalBasin,unionGarden} from './civicGardens.ts'
-import {lifeSquare} from './lifePlan.ts'
-import {lifeFountain} from './lifeFountain.ts'
+import {lifeFountain,lifeLevel} from './lifeFountain.ts'
 import {drawMonuments} from './monuments.ts'
 import {drawGenericMonuments} from './genericMonuments.ts'
 import {rows} from './passageRows.ts'
 import {timberGate} from './sichGates.ts'
-import {lakeside,pondSpray,rainbow} from './parkDetails.ts'
-import {parkFountain} from './parkPlan.ts'
+import {lakeside,rainbow} from './parkDetails.ts'
 import {fountainSpray,poolSurface} from './fountainSpray.ts'
+import {bell,film,polishedGranite,sheet} from './fountainWater.ts'
 import {bloom} from './flowerbeds.ts'
 import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {pintaRailings} from './pintaGrounds.ts'
-import {pintaFountain,fountainRadius} from './pintaPlan.ts'
+import {fountainRadius} from './pintaPlan.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -96,7 +95,7 @@ export class Site {
       for(const part of parts.values()){
         const mesh=new T.InstancedMesh(g,m,part.length)
         part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-        mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface
+        mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface&&!m.userData.noShadow
         mesh.receiveShadow=true
         mesh.computeBoundingSphere()
         // Drop small parts once they shrink below about two pixels. The
@@ -302,12 +301,12 @@ function fountains(w:World,out:T.Group){
       s.put(0,.145,.36,.94,.63,.94,0x936450,ball,water)
       out.add(fountainSpray(u+.36*Math.sin(clockAngle),y+.14,v+.36*Math.cos(clockAngle)))
     }else{
-      s.put(0,.13,0,1.7,.39,1.7,0x645345,ball)
-      s.put(0,.8,0,1.18,1.17,1.18,0x6e5a4b,ball,water)
-      for(let i=0;i<18;i++){
-        const d=i*tau/18
-        s.bar(0,1.44,0,Math.cos(d)*.76,.09,Math.sin(d)*.76,.032,0xdcebee)
-      }
+      // Water welling from the crown runs down the ball as a film and
+      // sheds a low bell into the pool.
+      s.put(0,.13,0,1.7,.39,1.7,0x645345,ball,polishedGranite)
+      s.put(0,.8,0,1.18,1.17,1.18,0x6e5a4b,ball,polishedGranite)
+      s.put(0,.8,0,1.21,1.2,1.21,0x6a6a6a,film,sheet)
+      out.add(fountainSpray(u,y,v,domeJets(1.42,.76)))
     }
     s.at(0,0,0)
   }
@@ -315,46 +314,35 @@ function fountains(w:World,out:T.Group){
   for(const f of w.city.items)if(f.type==='fountain'){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
-    const contour=mappedPool(f)
-    if(isFestivalBasin(x,z)){
-      const level=festivalBasin(b,w,x,z,poolSurface,stone,contour)
-      out.add(fountainSpray(x,level,z,festivalJets(),festivalYaw))
-      b.finish(out)
-      continue
-    }
-    if(lifeSquare(x,z)){lifeFountain(b,water);b.finish(out);continue}
-    if(pintaFountain(x,z)){
+    const kind=fountainKind(w.city,f)
+    if(kind==='cascade')continue
+    if(kind==='festival'){
+      const level=festivalBasin(b,w,x,z,poolSurface,polishedGranite,mappedPool(f))
+      out.add(fountainSpray(x,level,z,festivalJets(),festivalYaw,false,true))
+    }else if(kind==='life'){
+      lifeFountain(b,poolSurface)
+      out.add(fountainSpray(x,w.height(x,z)+lifeLevel,z,lifeJets(),0,false,true))
+    }else if(kind==='pinta'){
       // Пинта's garden: a low round concrete basin with a bowl on a stem.
       // Seat the rim on the lowest point so the downhill side never floats.
       const r=fountainRadius,low=Math.min(...[0,1,2,3].map(i=>w.height(x+r*Math.cos(i*tau/4),z+r*Math.sin(i*tau/4))))
       b.at(x,low,z)
       b.put(0,.1,0,2*r,.6,2*r,0x9d958b,basinDrum,stone)
       b.put(0,.41,0,2*r+.12,.06,2*r+.12,0xb3aa9e,basinDrum,stone)
-      b.put(0,.37,0,2*r-.3,.04,2*r-.3,0x4b7c85,basinDrum,water)
+      b.put(0,.37,0,2*r-.3,.04,2*r-.3,0x4b7c85,basinDrum,poolSurface)
       b.put(0,.78,0,.24,.8,.24,0x8f877c,rod)
       b.put(0,1.2,0,1.1,.14,1.1,0xa39a8e,basinDrum,stone)
       b.put(0,1.28,0,.94,.03,.94,0x4b7c85,basinDrum,water)
-      b.finish(out)
+      // The bowl overflows all round into the basin.
+      b.put(0,.83,0,1.92,.88,1.92,0xffffff,bell,sheet)
       out.add(fountainSpray(x,low+1.05,z))
-      continue
-    }
-    const park=parkFountain(x,z)
-    if(park==='cascade')continue
-    if(park==='pond'){
-      pondSpray(b)
-      b.finish(out)
-      continue
-    }
-    if(contour){
-      out.add(mappedBasin(b,w,f.p,contour,stone,f.basin?.way))
-      b.finish(out)
-      continue
-    }
-    if(pondOutlet(w.city,f)){
+    }else if(kind==='pond'){
+      out.add(fountainSpray(x,w.height(x,z),z,pondJets(),0,false,true))
+    }else if(kind==='mapped'){
+      out.add(mappedBasin(b,w,f.p,mappedPool(f)!,stone,f.basin?.way))
+    }else if(kind==='outlet'){
       out.add(fountainSpray(x,w.height(x,z),z,[upright(0,0,.06,3.1,2400)]))
-      continue
-    }
-    if(pavedAtPoliak(x,z)){
+    }else if(kind==='poliak'){
       // The near-side pavement rises 19 cm across the basin. Lift the
       // rim over the uphill edge while keeping the foot embedded below.
       b.at(x,w.height(x,z)+.14,z)
@@ -381,15 +369,16 @@ function fountains(w:World,out:T.Group){
         b.bar(dx*.16,.806,dz*.16,dx*.225,.929,dz*.225,.044,0x938875,beam)
       }
       out.add(fountainSpray(x,w.height(x,z)+.394,z,jets,0,true))
-      b.finish(out)
-      continue
+    }else{
+      b.put(0,.13,0,5.1,.43,5.1,0xaa9886,rod,wall)
+      b.put(0,.35,0,4.66,.09,4.66,0x598582,rod,poolSurface)
+      b.put(0,.86,0,.42,1.09,.42,0x867d69,rod)
+      b.put(0,1.34,0,1.48,.19,1.48,0xb0a08d,rod)
+      b.put(0,1.44,0,1.42,.012,1.42,0x527a80,rod,water)
+      // Overflow from the upper dish, widening as it falls.
+      b.put(0,.87,0,2.6,.95,2.6,0xffffff,bell,sheet)
+      out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     }
-    b.put(0,.13,0,5.1,.43,5.1,0xaa9886,rod,wall)
-    b.put(0,.35,0,4.66,.09,4.66,0x598582,rod,poolSurface)
-    b.put(0,.86,0,.42,1.09,.42,0x867d69,rod)
-    b.put(0,1.34,0,1.48,.19,1.48,0xb0a08d,rod)
-    b.put(0,1.44,0,1.42,.012,1.42,0x527a80,rod,water)
-    out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     b.finish(out)
   }
 }
@@ -458,7 +447,7 @@ export function landmarks(w:World):T.Group {
   poliakBridge(w,new Site(),group)
   for(const draw of [balka,sich,rainbow,lakeside]){
     const s=new Site()
-    draw(w,s)
+    draw(w,s,group)
     s.finish(group)
   }
   return group

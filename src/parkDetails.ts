@@ -3,6 +3,9 @@ import {bloom} from './flowerbeds.ts'
 import type {Site} from './landmarks.ts'
 import {random,type World} from './geography.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
+import {poolSurface} from './fountainSpray.ts'
+import {sheet,splashRings} from './fountainWater.ts'
+import {upright} from './sprayPlan.ts'
 import {leaves} from './foliage.ts'
 import {texture} from './surface.ts'
 import paving from '../assets/pavement_diffuse.png'
@@ -13,14 +16,13 @@ const stone=0xcac6b6,granite=0x747275,steel=0x425054
 const drum=new T.CylinderGeometry(.5,.5,1,24)
 const bead=new T.IcosahedronGeometry(.5)
 const slabs=new T.MeshStandardMaterial({map:texture(paving)})
-const blue=new T.MeshStandardMaterial({roughness:.22,metalness:.14})
 const block=new T.BoxGeometry(),flowers=new T.PlaneGeometry()
 const globe=new T.SphereGeometry(.5,10,8)
-const rings=new T.TorusGeometry(1,.025,4,40)
-const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2)
+const fall=new T.PlaneGeometry()
 
-export function rainbow(w:World,s:Site){
+export function rainbow(w:World,s:Site,out:T.Group){
   const rnd=random(582)
+  const foot:ReturnType<typeof upright>[]=[]
   s.at(517.68,0,1606.5,slope)
   const height=(u:number,v:number)=>w.height(...terrace(u,v))
   const head=height(0,-bay/2)
@@ -44,7 +46,7 @@ export function rainbow(w:World,s:Site){
   for(let j=0;j<6;j++){
     const v=bay*j,h=height(0,v-bay/2)+.32
     s.put(0,h-1.52,v,17.9,3,bay,granite)
-    s.put(0,h,v,16.8,.06,bay-.07,0x438993,block,blue)
+    s.put(0,h,v,16.8,.06,bay-.07,0x438993,block,poolSurface)
     for(const side of [-1,1]){
       s.put(side*8.65,h+.08,v,.63,.28,bay,stone)
       s.put(side*7.3,h+.09,v+bay/2-.5,2.5,.21,1,stone)
@@ -53,14 +55,17 @@ export function rainbow(w:World,s:Site){
     const drop=j===5?1.88:h-height(0,v+bay/2)-.32
     if(j===5){
       s.put(0,h-2.42,v+bay/2+1.18,17.9,1.04,2.38,granite)
-      s.put(0,h-1.9,v+bay/2+1.18,16.8,.06,2.19,0x438993,block,blue)
+      s.put(0,h-1.9,v+bay/2+1.18,16.8,.06,2.19,0x438993,block,poolSurface)
       s.put(0,h-1.83,v+bay/2+2.33,17.9,.28,.28,stone)
     }
-    for(let k=0;k<96;k++){
-      const x=(k-47.5)*.125,dz=v+bay/2+.18
-      s.bar(x,h+.02,dz-.14,x,h-drop,dz+.28,.144,k%3?0x88c0ca:0xa8cfd2,block)
-      s.put(x,h-drop+.09*rnd(),dz+.32,.27,.12+rnd()*.13,.39,0xe1eef1,bead)
-    }
+    // One 12 m sheet over each weir lip, leaning out as it falls, and a
+    // row of churning rings where it lands.
+    const dz=v+bay/2+.18,lean=-Math.atan2(.42,drop+.02)
+    s.put(0,h+.01-drop/2,dz+.07,12,Math.hypot(drop+.02,.42),1,0xffffff,fall,sheet,0,
+      new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),lean))
+    for(let k=0;k<12;k++)foot.push({...upright((k-5.5),dz+.3,0,.05,0),floor:h-drop+.04,spread:.9})
+    // The old bead row drew two numbers per strand. Keep the trees below in place.
+    for(let k=0;k<192;k++)rnd()
   }
   for(const side of [-1,1]){
     for(let j=0;j<72;j++){
@@ -93,21 +98,11 @@ export function rainbow(w:World,s:Site){
       }
     }
   }
-}
-
-export function pondSpray(s:Site){
-  const rnd=random(2446)
-  for(let i=0;i<18;i++){
-    const a=tau*i/18,r=3.5+rnd()*1.28
-    const jet=(t:number):[number,number,number]=>[Math.cos(a)*r*t,.12+t*(1-t)*8,Math.sin(a)*r*t]
-    for(let j=0;j<10;j++){
-      s.bar(...jet(j*.1),...jet((j+1)*.1),.041,0xdfeff2)
-      const [x,y,z]=jet((j+rnd())*.1)
-      s.put(x+.09*rnd(),y,z,.063,.128,.063,0xe8f3f4,bead)
-    }
-    s.bar(0,.05,0,Math.cos(a)*.35,3.8+rnd(),Math.sin(a)*.35,.078,0xd1e4ea)
-  }
-  for(let r=3;r<6;r++)s.put(0,.097,r*.01,r,r,.22,0x9ec9cc,rings,undefined,0,flat)
+  // Splash rings in the cascade's own frame, one instanced draw.
+  const rings=splashRings(foot)
+  rings.position.set(517.68,0,1606.5)
+  rings.rotation.y=slope
+  out.add(rings)
 }
 
 export function lakeside(w:World,s:Site){

@@ -19,34 +19,34 @@ export function festivalBasin(b:Site,w:World,x:number,z:number,water:T.Material,
   for(const u of [-h,0,h])for(const v of [-depth,0,depth])
     top=Math.max(top,w.height(x+c*u+s*v,z-s*u+c*v))
   b.at(x,top+.04,z,festivalYaw)
-  b.put(0,-.52,0,2*h,1.04,2*depth,0x918981)
+  b.put(0,-.52,0,2*h,1.04,2*depth,0x918981,undefined,stone)
   const level=.375
   b.put(0,level-.015,0,h*2-1.34,.03,depth*2-1.34,0x416c70,undefined,water)
   for(const side of [-1,1]){
-    b.put(side*(h-.35),.305,0,.69,.63,2*depth,0x51494a)
-    b.put(0,.305,side*(depth-.35),2*h-1.4,.63,.69,0x51494a)
+    b.put(side*(h-.35),.305,0,.69,.63,2*depth,0x51494a,undefined,stone)
+    b.put(0,.305,side*(depth-.35),2*h-1.4,.63,.69,0x51494a,undefined,stone)
     for(let i=0;i<20;i++){
       const t=(i-9.5)*depth/10,u=(i-9.5)*h/10
       const shade=[0x736968,0x6f6765,0x776d68,0x7a716d][i%4]
       b.put(side*h,.29,t,.022,.61,depth/10-.017,shade,undefined,stone)
       b.put(u*.99,.29,side*depth,h*.099-.017,.61,.022,shade,undefined,stone)
-      b.put(side*(h-.35),.68,t,.82,.12,depth/10-.018,0x998f84)
-      b.put(u*.95,.68,side*(depth-.35),h*.095-.018,.12,.82,0x998f84)
+      b.put(side*(h-.35),.68,t,.82,.12,depth/10-.018,0x998f84,undefined,stone)
+      b.put(u*.95,.68,side*(depth-.35),h*.095-.018,.12,.82,0x998f84,undefined,stone)
     }
   }
   // Keep the four island rings just above the operating waterline.
   for(const u of [-7.7,7.7])for(const v of [-7.7,7.7]){
-    b.put(u,.2,v,8.3,.4,8.3,0x625955,drum)
+    b.put(u,.2,v,8.3,.4,8.3,0x625955,drum,stone)
     b.put(u,.406,v,7.78,.022,7.78,0x71868a,drum,water)
     for(let j=0;j<16;j++){
       const a=j*Math.PI/8
       b.put(u+3.65*Math.cos(a),.406,v+3.65*Math.sin(a),.09,.15,.09,0x504d43,drum)
     }
   }
-  b.put(0,.29,0,7.45,.58,7.45,0x74685b,drum)
-  b.put(0,.62,0,7.64,.095,7.64,0xc2b5a5,drum)
-  b.put(0,.68,0,6.8,.04,6.8,0x625e55,drum)
-  b.put(0,.89,0,1.4,.45,1.4,0x464540,drum)
+  b.put(0,.29,0,7.45,.58,7.45,0x74685b,drum,stone)
+  b.put(0,.62,0,7.64,.095,7.64,0xc2b5a5,drum,stone)
+  b.put(0,.68,0,6.8,.04,6.8,0x625e55,drum,stone)
+  b.put(0,.89,0,1.4,.45,1.4,0x464540,drum,stone)
   for(let i=0;i<36;i++){
     const a=i*Math.PI/18
     b.put(2.94*Math.cos(a),.74,2.94*Math.sin(a),.13,.14,.13,0x967758,drum)
