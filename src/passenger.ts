@@ -15,6 +15,18 @@ function kerb(c:Motorist,d:number,shift=0):Point{
   return [c.x+c.u*along-c.v*d,c.z+c.v*along+c.u*d]
 }
 
+// A clear landing beyond a rail or a waiting passenger is unreachable.
+// Include the actual doorstep in both directions, even for a very short step.
+function clearPath(p:Player,c:Motorist,x:number,z:number){
+  const [u,v]=kerb(c,stance(c.service!.coach))
+  const steps=Math.max(1,Math.ceil(Math.hypot(x-u,z-v)/.15))
+  for(let i=0;i<=steps;i++){
+    const a=u+(x-u)*i/steps,b=v+(z-v)*i/steps
+    if(!p.free(a,b,false)||Math.abs(p.y-p.world.ground(a,b))>.85)return false
+  }
+  return true
+}
+
 export function boardable(p:Player,cars:Motorist[]){
   if(p.drive||p.passage||p.trip||Math.abs(p.vertical)>.1)return
   let best=6.35,bus:Motorist|undefined
@@ -22,15 +34,8 @@ export function boardable(p:Player,cars:Motorist[]){
     if(!open(c))continue
     const [x,z]=kerb(c,stance(c.service!.coach)),dx=p.x-x,dz=p.z-z
     const d=Math.hypot(dx,dz)
-    if(d>=best||dz*c.u-dx*c.v<-.1||Math.abs(p.y-p.world.ground(x,z))>.85)continue
-    // The platform can sit behind the shelter. Don't board through its
-    // back wall, a building or a different road level.
-    let clear=true
-    for(let i=.25;i<d;i+=.25){
-      const u=x+dx*i/d,v=z+dz*i/d
-      if(!p.free(u,v,false)||Math.abs(p.y-p.world.ground(u,v))>.85){clear=false;break}
-    }
-    if(clear){best=d;bus=c}
+    if(d>=best||dz*c.u-dx*c.v<-.1||!clearPath(p,c,p.x,p.z))continue
+    best=d;bus=c
   }
   return bus
 }
@@ -64,7 +69,7 @@ export function leaveService(p:Player){
   if(!open(c))return false
   for(const side of [2.3,2.8,3.3,3.8])for(const delta of [0,.65,-.65]){
     const [x,z]=kerb(c,side,delta),y=p.world.ground(x,z)
-    if(Math.abs(y-p.y)>.85||!p.free(x,z,false))continue
+    if(!clearPath(p,c,x,z))continue
     releaseSeat(p)
     p.x=x;p.z=z;p.y=y;p.view=0;p.pitch=.04
     return true
