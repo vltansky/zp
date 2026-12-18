@@ -29,7 +29,6 @@ export async function riverHorizon(world:World){
     sunVector:{value:new T.Vector3()},
     field:{value:field},aerial:{value:aerial},
     region:{value:new T.Vector4(left,top,width*10,height*10)},
-    extent:{value:new T.Vector2(right-left,bottom-top)},
     strength:{value:0},haze:{value:new T.Color()},daylight:{value:1},rain:{value:0},
     bearing:{value:0},arc:{value:1},seconds:{value:0},edge:{value:475}
   }

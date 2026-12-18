@@ -1,4 +1,5 @@
 import {riverWater} from './riverWater.ts'
+import {aerialSampling} from './aerial.ts'
 
 export const sampling=`
 uniform sampler2D field;
@@ -52,9 +53,8 @@ void main(){
   gl_Position.z=mix(gl_Position.z,gl_Position.w*.999997,damWindow.x*damWindow.y);
 }`
 
-export const distantFragment=sampling+riverWater+`
+export const distantFragment=sampling+riverWater+aerialSampling+`
 uniform sampler2D aerial;
-uniform vec2 extent;
 uniform float seconds;
 void main(){
   vec2 p=location.xz;
@@ -62,8 +62,8 @@ void main(){
   vec2 margin=min(uv,1.-uv)*region.zw;
   float d=length(cameraPosition.xz-p);
   float visibility=strength*smoothstep(0.,185.,min(margin.x,margin.y))*(1.-smoothstep(3460.,4390.,d));
-  vec2 photo=(p-region.xy)/extent;
-  vec4 base=texture2D(aerial,vec2(photo.x,1.-photo.y));
+  vec2 photo=aerialUV(p);
+  vec3 base=mix(vec3(.092,.095,.058),texture2D(aerial,photo).rgb,aerialWeight(photo));
   vec3 data=texture2D(field,uv).rgb;
   // Do not project water up the face of a sloping triangle. The vertex
   // coverage follows the same interpolation as the terrain itself.
@@ -72,7 +72,7 @@ void main(){
   vec3 n=normalize(cross(dFdx(location),dFdy(location)));
   float slope=clamp(.9+.4*n.x-.23*n.z,.55,1.15);
   float woods=mix(smoothstep(.08,.85,crown),crowns,.57);
-  vec3 land=mix(base.rgb*1.17+vec3(.033,.037,.02),base.rgb*.64+vec3(.016,.045,.013),woods);
+  vec3 land=mix(base*1.17+vec3(.033,.037,.02),base*.64+vec3(.016,.045,.013),woods);
   land*=mix(.86,slope,.43)*(.78+.51*crowns);
   land*=mix(.83,1.,smoothstep(.0,.51,1.-wet));
   vec3 lake=riverWater(p,d,seconds);

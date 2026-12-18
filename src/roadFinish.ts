@@ -5,8 +5,8 @@ import type {Road} from './types.ts'
 
 const mapped=new Map<string,string>([
   ['asphalt','asphalt'],['ground','earth'],['dirt','earth'],['unpaved','earth'],
-  ['compacted','compacted'],['sand','sand'],['gravel','gravel'],
-  ['paving_stones','pavers'],['pavement_stones','pavers'],['concrete','concrete'],
+  ['compacted','compacted'],['sand','sand'],['gravel','gravel'],['rock','gravel'],
+  ['paving_stones','pavers'],['pavement_stones','pavers'],['sett','pavers'],['concrete','concrete'],
   ['concrete:plates','plates']
 ])
 

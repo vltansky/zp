@@ -122,7 +122,9 @@ export function yardEdges(w:World,c:Cell,excluded:(x:number,z:number)=>boolean){
           (o.r===e.r?radius+.08:isDrive(o.r)?o.r.w/2+.48:walkWidth(o.r,false)/2+.44)))return true
         if(cell.areas.some(o=>['parking','water','pitch','pedestrian','playground'].includes(o.type)&&inArea(u,v,o)))return true
         return excluded(u,v)||w.wall(u,v,.45)
-      }).filter(([p,q])=>w.near((p[0]+q[0])/2,(p[1]+q[1])/2)===c)
+      // A clear centre can still leave a cut end inside an oblique wall.
+      }).filter(([p,q])=>w.near((p[0]+q[0])/2,(p[1]+q[1])/2)===c&&
+        !w.wall(...p,.2)&&!w.wall(...q,.2))
       if(stones.length)out.push({stones,yaw:angle,yard:e.r.id})
     }
   }

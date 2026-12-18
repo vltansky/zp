@@ -23,7 +23,7 @@ import normal from '../assets/asphalt_normal.png'
 import stone from '../assets/pavement_diffuse.png'
 import dirt from '../assets/dirt_road_diffuse.png'
 import pavers from '../assets/herringbone_diffuse.png'
-import {aerial} from './aerial.ts'
+import {aerial,aerialSampling} from './aerial.ts'
 import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
@@ -141,6 +141,7 @@ ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
 uniform float nightPower;
 ${groundNoise}
+${aerialSampling}
 `+shader.fragmentShader.replace('#include <map_fragment>',`
  vec4 groundMask=texture2D(map,vMapUv);
  vec3 m=groundMask.rgb;
@@ -156,10 +157,10 @@ ${groundNoise}
  vec3 foot=texture2D(paver,st*.26).rgb*.88;
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
  vec3 tile=texture2D(stonePath,camber/4.).rgb;
- vec2 address=(st-vec2(-4114.,-3336.))/vec2(11445.,10563.);
- vec4 sceneColor=texture2D(aerial,vec2(address.x,1.-address.y));
- vec3 base=sceneColor.rgb;
- ground=mix(ground,base*.9,.36);
+ vec2 address=aerialUV(st);
+ vec4 sceneColor=texture2D(aerial,address);
+ float photoWeight=aerialWeight(address);
+ ground=mix(ground,sceneColor.rgb*.9,.36*photoWeight);
  float plaza=1.-smoothstep(26.,32.,length(st-vec2(474.,-111.)));
 
  vec2 islandOffset=st-vec2(-501.31,-831.66);
