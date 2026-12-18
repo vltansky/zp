@@ -1,3 +1,4 @@
+import {walkGrade} from './walkGrade.ts'
 import {entryPlacement} from './boarding.ts'
 import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
@@ -105,6 +106,7 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
       attribute vec4 skinIndex;
       attribute vec4 skinWeight;
       attribute vec3 stepPhase;
+      attribute vec2 walkSlope;
       uniform highp sampler2D poses;
       const mat4 bindMatrix=mat4(1.);
       const mat4 bindMatrixInverse=mat4(1.);
@@ -125,6 +127,12 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
         return mat4(joint(x),joint(x+1),joint(x+2),joint(x+3));
       }
     `+s.vertexShader.replace('#include <skinning_pars_vertex>','')
+    // Both distance levels and the depth pass fit the sole after skinning.
+    // Fade up the shin to keep the hips and attached accessories upright.
+    s.vertexShader=s.vertexShader.replace('#include <skinning_vertex>',`
+      #include <skinning_vertex>
+      transformed.y+=dot(walkSlope,transformed.xz)*(1.-smoothstep(.18,.62,transformed.y));
+    `)
     // All dyed instances share one compiled program. Keep material-specific
     // exposure in a uniform so draw order cannot recolour other garments.
     if(garment)tailor(s,garment)
@@ -160,6 +168,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
     const far=mode==='distant'||mode.endsWith('Far')
     const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
+    const slopes=new T.InstancedBufferAttribute(new Float32Array(2*pedestrianLimit),2)
     const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
     const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
     const batches=skins.flatMap((o,i)=>{
@@ -186,6 +195,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
         g.setIndex(indices??o.geometry.index)
       }
       g.setAttribute('stepPhase',phases)
+      g.setAttribute('walkSlope',slopes)
       const m=o.material.clone(),name=m.name
       if(arm)m.name='Sam | forearms'
       if(garment==='top')knit(m)
@@ -218,8 +228,9 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       group.add(mesh)
       return [{mesh,colors:dye&&palette(dye),jersey:dye===tops}]
     })
-    return {batches,phases,styles,faces,expressions,n:0}
+    return {batches,slopes,phases,styles,faces,expressions,n:0}
   })
+  const grade=new T.Vector2(),support=new T.Matrix4()
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
@@ -241,6 +252,14 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       else if(inside)mat.copy(w.ride!.mount)
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
       mat.scale(axes.set(breadth,w.scale,w.scale))
+      grade.set(0,0)
+      // Stairs, seats and vehicles already have authored support heights.
+      if(!w.edge.crossing&&!w.ride&&!w.seated){
+        walkGrade(grade,mat,flow.ground,height)
+      }
+      support.copy(mat)
+      support.elements[1]+=grade.x*w.scale
+      support.elements[9]+=grade.y*w.scale
       const cycle=w.stride.length,offset=strides.indexOf(w.stride)*(frames+1)
       let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
       let r=restStart+w.rest*restFrames
@@ -277,7 +296,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       const yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
       const lid=blink(w.seed,flow.seconds),sin=Math.sin(yaw),cos=Math.cos(yaw)
       const original=!cuts.loaded.has(f.cut)
-      effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head)
+      effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head,support)
       if(!original)cuts.place(f.cut,distant,head,tint[(w.seed>>>3)%tint.length])
       // Keep outfit, build and colour stable across waiting, boarding and LOD.
       const style=(Math.imul(w.seed^(w.seed>>>13),1597334677)>>>0)%8,fit=((w.seed>>>11)%101)/50-1
@@ -291,6 +310,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
         level.faces.setXYZW(id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile)
         level.expressions.setXYZW(id,lid,sin,cos,f.age)
         level.styles.setXYZW(id,style,fit,f.frame,f.tile<4?1:0)
+        level.slopes.setXY(id,grade.x,grade.y)
         level.phases.setXYZ(id,t,blend,r)
         for(const {mesh,colors,jersey} of level.batches){
           mesh.setMatrixAt(id,mat)
@@ -303,8 +323,8 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
     }
     effects.finish()
     cuts.finish()
-    for(const {batches,phases,styles,faces,expressions,n} of levels){
-      faces.needsUpdate=expressions.needsUpdate=true
+    for(const {batches,slopes,phases,styles,faces,expressions,n} of levels){
+      slopes.needsUpdate=faces.needsUpdate=expressions.needsUpdate=true
       styles.needsUpdate=true
       phases.needsUpdate=true
       for(const {mesh} of batches){
