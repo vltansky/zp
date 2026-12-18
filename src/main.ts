@@ -227,7 +227,7 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y)-p.y)/2,-.21,.21):0
-    const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference||!!p.trip,ui.paused?0:dt)
+    const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
     grass.frame(cam.position)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)

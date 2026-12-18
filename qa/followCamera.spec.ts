@@ -57,15 +57,21 @@ test('rear-view edges, a teleport, walking and framed cameras discard a shortene
     wall(Infinity)
     if(action==='rear'||action==='release')p.rear=!p.rear
     if(action==='teleport'){p.x=20;p.yaw=Math.PI}
-    if(action==='walk')p.drive=false
+    // Walking is always first person. Getting back in starts a full boom.
+    if(action==='walk'){
+      p.drive=false
+      assert.ok(follow(p,false))
+      assert.equal(cam.position.y,1.64)
+      p.drive=true
+    }
     if(action==='frame'){
       assert.ok(follow(p,true))
       assert.equal(cam.position.y,1.64)
     }
     assert.ok(!follow(p,false))
-    if(action==='walk')assert.ok(cam.position.z>3)
-    else assert.ok(boom(cam,p)>6.6)
-    if(action!=='walk'&&action!=='frame')assert.ok(cam.position.z< -6)
+    assert.ok(boom(cam,p)>6.6)
+    if(action==='walk')assert.ok(cam.position.z>6)
+    else if(action!=='frame')assert.ok(cam.position.z< -6)
   }
 })
 
