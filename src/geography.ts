@@ -1,3 +1,4 @@
+import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
@@ -87,7 +88,7 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
@@ -207,7 +208,12 @@ export class World {
       const last=r.p[r.p.length-1]
       // Bridge grades were surveyed on the original approaches. Dropping a
       // single anchor to water level changes the entire span over the channel.
-      if(r.bridge)this.bridges.set(r,[this.originalHeight(...r.p[0]),this.originalHeight(...last)])
+      if(r.bridge){
+        // The two short island links ride on the corrected bank of the first
+        // Preobrazhensky span. Subtract the deck lift added by both samplers.
+        const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:this.originalHeight
+        this.bridges.set(r,[height(...r.p[0]),height(...last)])
+      }
       let sum=0
       const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
       const touched=new Set<Cell>()
@@ -227,7 +233,10 @@ export class World {
         if(r.trolley||r.w>=5.5&&isDrive(r))lit.push(edge)
         if(r.trolley)wired.push(edge)
         if(r.type==='tram')tracks.push(edge)
-        visit([a,b],c=>{c.edges.push(edge);touched.add(c)},Math.max(20,r.w*.6+8));sum+=len
+        visit([a,b],c=>{
+          c.edges.push(edge);touched.add(c)
+          if(r.bridge&&isDrive(r))(c.guardEdges??=[]).push(edge)
+        },Math.max(20,r.w*.6+8));sum+=len
       }
       touched.forEach(c=>c.roads.push(r))
     }
@@ -481,12 +490,15 @@ export class World {
     this.wallBoxes.set(cell,boxes)
     return boxes
   }
-  wall(x:number,z:number,radius:number,cameraY?:number) {
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false) {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
     if(planterBlocked(x,z,radius))return true
     for(const a of this.approaches)if(a.blocked(x,z,radius))return true
     const cell=this.near(x,z)
+    // Only moving bodies and camera rays use deck rails. Ground placement
+    // buffers for trees and scenery can safely overlap an elevated shoulder.
+    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,cameraY))return true
     if(cell.boulders?.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r*.76+radius)**2&&
       (cameraY??s.y)<s.y+s.height+.1))return true
     if(cell.beach?.some(s=>beachObstacle(s,x,z,radius)))return true

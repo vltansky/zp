@@ -57,7 +57,7 @@ export class Player extends Handling {
       // A ground obstacle remains solid below a deck. Only the actor
       // sampling the upper surface gets to clear a boulder beneath it.
       const span=this.world.crossingAt(px,pz)
-      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz))||this.obstacle(px,pz,r,moving)||
+      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz),true)||this.obstacle(px,pz,r,moving)||
         (this.world.wet(px,pz)&&(driving||!this.world.pierStep(px,pz))))return false
     }
     return true

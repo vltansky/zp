@@ -100,7 +100,10 @@ export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
     const last=r.p.length-1
     return [0,last].map(i=>{
       const [x,z]=r.p[i],[a,b]=r.p[i===0?1:last-1],d=Math.hypot(a-x,b-z)
-      return {x,z,u:(a-x)/d,v:(b-z)/d,y:ground(x,z)+.087,half:p.half}
+      const u=(a-x)/d,v=(b-z)/d
+      // Estimate a ramp to the dry bank eight 4 m terrain cells inland.
+      // Fading directly to the steep DEM doubles the local slope at the seam.
+      return {x,z,u,v,y:ground(x,z)+.087,bank:ground(x-u*32,z-v*32),half:p.half}
     })
   })
   return (x,z)=>{
@@ -108,12 +111,14 @@ export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
     if(x> -1500)return base
     for(const e of patches){
       const dx=x-e.x,dz=z-e.z
-      if(Math.abs(dx)>26||Math.abs(dz)>26)continue
+      if(Math.abs(dx)>48||Math.abs(dz)>48)continue
       const along=dx*e.u+dz*e.v,across=Math.abs(dx*e.v-dz*e.u)
-      const a=Math.max(0,Math.abs(along)-4,across-e.half-3)
+      const a=Math.max(0,along-4,across-e.half-3,-along-32)
       if(a>=10)continue
       const t=a/10
-      return e.y+(base-e.y)*t*t*(3-2*t)
+      const ramp=Math.min(1,Math.max(0,(-along-3)/29))
+      const y=e.y+(e.bank-e.y)*ramp
+      return y+(base-y)*t*t*(3-2*t)
     }
     return base
   }
