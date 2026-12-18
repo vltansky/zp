@@ -58,6 +58,24 @@ const finalStop='Кінець маршруту · E — назад до поса
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 export class Controls{
   keys=new Set<string>()
+  // A key and several fingers can hold the same action. A stale release
+  // must only affect its own press, including after a focus change.
+  private held=new Map<string|number,string>()
+  private press(source:string|number,code:string){
+    this.held.set(source,code)
+    this.keys.add(code)
+  }
+  private keyDown(e:KeyboardEvent){
+    // A repeat after focus loss or a chat edit must not start movement.
+    if(!e.repeat)this.press(e.code,e.code)
+  }
+  private lift(source:string|number){
+    const code=this.held.get(source)
+    if(!code)return
+    this.held.delete(source)
+    for(const active of this.held.values())if(active===code)return
+    this.keys.delete(code)
+  }
   atlas:Atlas
   photo:Photo
   player:Player
@@ -309,7 +327,7 @@ export class Controls{
         if(e.code==='Enter'&&e.target===document.body){el('shutter').click();return}
         if(e.code.startsWith('Arrow')&&(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return
         if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
-        this.keys.add(e.code)
+        this.keyDown(e)
         return
       }
       if(e.code==='KeyM'&&!settings.open&&!e.repeat){open(places);return}
@@ -335,7 +353,7 @@ export class Controls{
           const {x,z,yaw}=view,home=view===damArrival?atlas.city.places.find(p=>p.id==='damba')!:view===square?atlas.city.places.find(p=>p.id==='april')!:atlas.city.places[0]
           select(home)
           jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
-          this.keys.clear();this.mode();atlas.goal=undefined
+          this.release();this.mode();atlas.goal=undefined
           return
         }
         if(e.code==='KeyP'){this.photo.toggle();return}
@@ -351,9 +369,9 @@ export class Controls{
         if(e.code==='KeyR'){select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
         if(e.code==='KeyH'||e.code==='Escape'&&document.body.classList.contains('clean'))document.body.classList.toggle('clean')
       }
-      this.keys.add(e.code)
+      this.keyDown(e)
     })
-    window.addEventListener('keyup',e=>this.keys.delete(e.code))
+    window.addEventListener('keyup',e=>this.lift(e.code))
     // Lifting a finger outside the page, a system gesture or a hidden tab
     // must not leave the player walking or the camera held.
     window.addEventListener('blur',()=>this.release())
@@ -391,8 +409,8 @@ export class Controls{
     zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
     for(const b of el('pad').querySelectorAll('button')){
-      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.keys.add(b.id)}
-      b.onlostpointercapture=()=>this.keys.delete(b.id)
+      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)}
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
     }
     window.addEventListener('resize',()=>{if(places.open)atlas.render();this.last=0})
   }
@@ -431,7 +449,7 @@ export class Controls{
     if(!held)base.style.left=base.style.bottom=''
   }
   release(){
-    this.keys.clear();this.dragging=false;this.look=undefined
+    this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }
   turn(a:number,b:number){
