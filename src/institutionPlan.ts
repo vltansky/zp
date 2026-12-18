@@ -1,3 +1,4 @@
+import {eduBespoke} from './edu/index.ts'
 import {gymnasiumId} from './gymnasiumPlan.ts'
 import type {MapDetail} from './mapDetail.ts'
 import {decodeCrowns} from './treeSurvey.ts'
@@ -35,7 +36,7 @@ const porch:Record<Kind,number>={school:9,kindergarten:5.6,hospital:8,clinic:7,u
 // gymnasium, palaces, the electrotechnical college and others). qa/campus
 // tests fail if a building claimed here is named anywhere else in src.
 export const bespoke=new Set([103801287,163553702,273097791,901653413,47497166,52501583,52501586,60905932,112599984,113560155,115537719,118587605,
-  162775557,162775560,162775568,162825890,164367166,2852676,5390583,5674898,5674899,475839945])
+  162775557,162775560,162775568,162825890,164367166,2852676,5390583,5674898,5674899,475839945,...eduBespoke])
 
 // Filled by planCampuses; buildingStyle, the facade and the audit read it.
 export const institutions=new WeakMap<Building,Institution>()

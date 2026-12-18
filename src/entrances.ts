@@ -1,6 +1,7 @@
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
+import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 
 export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number}
@@ -53,7 +54,8 @@ export const stairs=new Map<number,Staircase>([
   [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
   [475839945,{edge:3,center:.5,width:20,landing:2.64,count:6,rise:1.11}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
-  [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}]
+  [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
+  ...eduStairs
 ])
 // The photographed railing ends on the left of the portico. Collision
 // and visible posts share the same offsets from the centre of the door.
