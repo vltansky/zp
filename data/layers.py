@@ -253,6 +253,13 @@ def main():
     if not osm or not ts:
         ap.error('Empty source for this area or date, leaving the snapshot untouched')
     records = ts + osm
+    # This period fast_food node has no shop=kiosk tag. Let the normal
+    # clearance checks and earlier registry footprints keep priority.
+    if not any(r['id'] == 'osm/n442092766' for r in records):
+        for item in city['items']:
+            if item.get('node') == 442092766 and item.get('retail') == 'fast_food':
+                records.append(dict(id='osm/n442092766', kind='kiosk', p=[item['p']], area=9))
+                break
     output, decisions = merge(city, records)
     if not output or len({o['id'] for o in output}) != len(output):
         raise ValueError('Empty or duplicate detail layer')

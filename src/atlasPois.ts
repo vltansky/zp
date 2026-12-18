@@ -1,4 +1,5 @@
 import {atlasMarkets} from './atlasMarkets.ts'
+import {universityShawarma} from './kioskTypes.ts'
 import evidence from '../data/atlasPois.json' with {type:'json'}
 import {aprilKiosk} from './aprilPlan.ts'
 import {kiosk} from './blockLayout.ts'
@@ -26,8 +27,8 @@ const memorials=new Map([
   [14076500539,'Богдан Хмельницький'],[2995675353,'Андрій Первозванний'],[12090441814,'Тарас Шевченко'],
   [6514842637,'Алея захисників'],[6534024185,'Святилище доби бронзи'],[3937095062,'Паротяг Кп4-456']
 ])
-// The original versions of these two restored kiosks predate 2017.
-const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928'])
+// The original versions of these restored kiosks predate 2017.
+const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928',universityShawarma])
 const handBuiltKiosks=new Set(['ts/1848','ts/1890'])
 const stopNames=new Map(evidence.stops as [number,string][])
 const knownServices=new Map((evidence.services as [string,number,string,string][]).map(
@@ -97,7 +98,7 @@ export function atlasPois(world:World){
     if(d.kind==='shelter'&&registered&&!stopDetails.some(s=>distance(d.p[0],s.p[0])<32))
       add(d.id,'stop',d.p[0],'Зупинка')
     if(d.kind==='kiosk'&&!handBuiltKiosks.has(d.id)&&(registered||datedKiosks.has(d.id)))
-      add(d.id,'kiosk',d.p[0],'Кіоск')
+      add(d.id,'kiosk',d.p[0],d.id===universityShawarma?'Шаурма':'Кіоск')
   }
   // Both hand-built booths replace registry records at their approaches.
   if(city.buildings.some(b=>b.id===138150860))add('ts/1890','kiosk',kiosk,'Кіоск')

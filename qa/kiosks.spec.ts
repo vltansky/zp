@@ -1,3 +1,5 @@
+import {kioskAtlas} from '../src/kioskAtlas.ts'
+import {round} from '../src/detailPlay.ts'
 import {kioskPlans} from '../src/kioskPlans.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -92,5 +94,42 @@ test('the map and mini-map share one footprint per booth including the two autho
     assert.equal(p.length,4)
     assert.ok(Math.abs(distance(p[0],p[1])*distance(p[1],p[2])-(d.area??8))<1e-6)
     for(const corner of p)assert.ok(w.wall(...corner,.03),d.id)
+  }
+})
+
+test('the dated shawarma pin owns one counter clear of the University Square routes',()=>{
+  const source=JSON.parse(readFileSync(new URL('gapAuditOsm.json',import.meta.url),'utf8')).features
+  const pins=source.filter((r:{tags:{name?:string}})=>r.tags.name==='Шаурма')
+  assert.equal(pins.length,1)
+  for(const {id,x,z} of pins){
+    const nearby=booths.filter(({d})=>distance(d.p[0],[x,z])<10)
+    assert.equal(nearby.length,1,id)
+    const [{c,d}]=nearby
+    assert.equal(d.id,'osm/'+id)
+    assert.equal(kioskType(d,kioskSetting(w,c,d)),'shawarma')
+    const plan=kioskPlans(w.cells.values()).get(d.id)!
+    assert.ok(w.wall(x,z,.32))
+    for(const p of plan)for(const {a,b,r} of w.near(...p).edges)
+      assert.ok(distance(p,nearest(...p,a,b))>r.w/2+.36,String(r.id))
+    const angle=d.angle!
+    for(const step of [1.8,2.4,3,3.5])assert.ok(!w.wall(x-step*Math.sin(angle),z+step*Math.cos(angle),.32))
+    const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+    Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+    for(const lod of [0,1,2]){
+      let parts=0,letters=0,slices=0
+      const batch={
+        block(...args:Parameters<Batch['block']>){parts++;if(args[8]===round)slices++},
+        stamp(geo:unknown){parts++;if(geo===kioskAtlas().sign.get('shawarma'))letters++},
+        shadow(){parts++},rod(){parts++}
+      }
+      const blocks:Blocker[]=[]
+      drawKiosk(batch as unknown as Batch,d,w,c,lod,blocks)
+      assert.deepEqual(blocks,[])
+      assert.equal(letters,lod===2?1:3)
+      assert.equal(slices,[7,3,0][lod])
+      assert.ok(parts<=[55,40,8][lod],lod+' emitted '+parts)
+    }
+    const neighbour=booths.find(({d})=>d.id==='ts/495')!
+    assert.equal(kioskType(neighbour.d,kioskSetting(w,neighbour.c,neighbour.d)),'grocery')
   }
 })

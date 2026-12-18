@@ -4,6 +4,7 @@ import type {MapDetail} from './mapDetail.ts'
 // only a point, an area and a kind, so the trade is inferred from the area,
 // the setting and a stable hash of the record. See docs/kiosks.md.
 export type KioskType='press'|'tobacco'|'grocery'|'pavilion'|'shawarma'|'flowers'|'coffee'|'legacy'
+export const universityShawarma='osm/n442092766'
 export type KioskSetting={stop:boolean,row:number}
 
 export function kioskHash(id:string){
@@ -20,6 +21,7 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  if(r.id===universityShawarma)return 'shawarma'
   if(r.pavilion)return 'pavilion'
   if(r.id==='osm/n1515188502')return 'press'
   const area=r.area??8,h=kioskHash(r.id)
