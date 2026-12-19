@@ -8,12 +8,22 @@ export const ring:Point=[-2904.13,-1218.96],pole:Point=[-2913.21,-1215.48]
 export const ringYaw=-.33
 export const summit:Point=[-2903,-1221]
 export const deckRadius=13.3
-export const displays=[
-  {node:13347434968,p:[-2850.46,-1161.28],yaw:2.89},
-  {node:13347434969,p:[-2832.54,-1167.16],yaw:1.30},
-  {node:13347434970,p:[-2842.53,-1184.68],yaw:-.25},
-  {node:13347434971,p:[-2858.89,-1177.11],yaw:-1.85},
-] satisfies {node:number;p:Point;yaw:number}[]
+// OSM 13347434968-71 (historic=cannon) are the four corners of redoubt
+// way 1455401976. Each muzzle faces outward along its corner's capital,
+// away from the redoubt centre, so no two guns cover each other.
+const corners:[number,Point][]=[
+  [13347434968,[-2850.46,-1161.28]],
+  [13347434969,[-2832.54,-1167.16]],
+  [13347434970,[-2842.53,-1184.68]],
+  [13347434971,[-2858.89,-1177.11]],
+]
+export const redoubtCentre:Point=[
+  corners.reduce((s,[,p])=>s+p[0],0)/corners.length,
+  corners.reduce((s,[,p])=>s+p[1],0)/corners.length,
+]
+// Local +z is the muzzle: a frame with this yaw sends it to (sin yaw, cos yaw).
+export const displays=corners.map(([node,p])=>({node,p,
+  yaw:Math.atan2(p[0]-redoubtCentre[0],p[1]-redoubtCentre[1])}))
 
 type Ground=(x:number,z:number)=>number
 // Sample the same four-metre triangles as the ground mesh. A smooth

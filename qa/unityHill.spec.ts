@@ -1,12 +1,13 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
-import {Group,type BufferGeometry} from 'three'
+import {Group,Matrix4,Vector3,type BufferGeometry} from 'three'
 import {unityHill,updateUnityFlag} from '../src/unityHill.ts'
 import type {Site} from '../src/landmarks.ts'
 import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {monuments} from '../src/monumentPlan.ts'
+import {displays,redoubtCentre} from '../src/unityPlan.ts'
 
 const city=JSON.parse(readFileSync('data/city.json','utf8'))
 const world=new World(city)
@@ -72,5 +73,37 @@ test('both flag stripes ripple together without leaving the mast',()=>{
     const blueHem=6*37+i
     assert.equal(position[0].getY(blueHem),position[1].getY(i))
     assert.equal(position[0].getZ(blueHem),position[1].getZ(i))
+  }
+})
+
+test('every redoubt cannon aims outward and none aims at another gun',()=>{
+  const muzzles:{at:[number,number],tip:[number,number]}[]=[]
+  let frame=new Matrix4()
+  const site={
+    at(x:number,y:number,z:number,yaw=0){frame=new Matrix4().makeRotationY(yaw).setPosition(x,y,z)},
+    put(...args:Parameters<Site['put']>){
+      // The bore disc sits at the muzzle end of the barrel.
+      if(args[2]===1.075){
+        const tip=new Vector3(args[0],args[1],args[2]).applyMatrix4(frame)
+        const at=new Vector3().setFromMatrixPosition(frame)
+        muzzles.push({at:[at.x,at.z],tip:[tip.x,tip.z]})
+      }
+    },
+    bar(){},
+    finish(){},
+  } as unknown as Site
+  unityHill(world,site,new Group())
+  assert.equal(muzzles.length,displays.length)
+  assert.equal(displays.length,4)
+  for(const {at,tip} of muzzles){
+    const aim=[tip[0]-at[0],tip[1]-at[1]],out=[at[0]-redoubtCentre[0],at[1]-redoubtCentre[1]]
+    const cos=(aim[0]*out[0]+aim[1]*out[1])/Math.hypot(...aim)/Math.hypot(...out)
+    assert.ok(cos>Math.cos(5*Math.PI/180),'muzzle must face away from the redoubt centre '+cos)
+    for(const other of muzzles){
+      const to=[other.at[0]-at[0],other.at[1]-at[1]],d=Math.hypot(...to)
+      if(!d)continue
+      const towards=(aim[0]*to[0]+aim[1]*to[1])/Math.hypot(...aim)/d
+      assert.ok(towards<.5,'a gun aims within 60 degrees of another gun')
+    }
   }
 })

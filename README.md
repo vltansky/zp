@@ -152,6 +152,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Дальние окна и лестничные клетки](docs/places/far-windows-stairs.md)
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
+- [Пушки на редуте у музея на Хортице, 19.12.2026](docs/places/khortytsia-redoubt-cannons.md)
 - [Киоски](docs/places/kiosks.md)
 - [Крепость, ресторан и Ил-18 в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
 - [Павло-Кичкас и Лассаля, 63](docs/places/lassalia.md)
