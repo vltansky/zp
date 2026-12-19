@@ -5,6 +5,11 @@ import type {MapDetail} from './mapDetail.ts'
 // the setting and a stable hash of the record. See docs/kiosks.md.
 export type KioskType='press'|'tobacco'|'grocery'|'pavilion'|'shawarma'|'flowers'|'coffee'|'legacy'
 export const universityShawarma='osm/n442092766'
+// Booths under a dated pre-2017 OSM fast-food pin sold shawarma: the named
+// University Square pin, and three anonymous 2010 pins over the registry row
+// at the 6-та міська лікарня stop (622289887, 622289888, 622289896).
+// Values are the source nodes; qa/kiosks.spec.ts keeps the list complete.
+export const shawarmaKiosks=new Map([[universityShawarma,442092766],['ts/1301',622289887],['ts/1346',622289888],['ts/1259',622289896]])
 export type KioskSetting={stop:boolean,row:number}
 
 export function kioskHash(id:string){
@@ -21,7 +26,7 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
-  if(r.id===universityShawarma)return 'shawarma'
+  if(shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'
   if(r.id==='osm/n1515188502')return 'press'
   const area=r.area??8,h=kioskHash(r.id)

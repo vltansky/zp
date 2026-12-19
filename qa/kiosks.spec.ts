@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,isDrive,nearest} from '../src/geography.ts'
 import {drawKiosk,kioskSetting} from '../src/kiosk.ts'
-import {kioskType,type KioskType} from '../src/kioskTypes.ts'
+import {kioskType,shawarmaKiosks,type KioskType} from '../src/kioskTypes.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -132,4 +132,22 @@ test('the dated shawarma pin owns one counter clear of the University Square rou
     const neighbour=booths.find(({d})=>d.id==='ts/495')!
     assert.equal(kioskType(neighbour.d,kioskSetting(w,neighbour.c,neighbour.d)),'grocery')
   }
+})
+
+test('every booth under a dated fast-food pin sells shawarma',()=>{
+  // Найкращий гриль (6423522086) was mapped in 2019 as Best Grill: a later
+  // tenant of the press booth ts/1284, not a 2015-2016 counter.
+  const later=new Set([6423522086])
+  const pins=w.city.items.filter(i=>i.type==='shop'&&i.retail==='fast_food'&&i.node!==undefined)
+  let matched=0
+  for(const i of pins){
+    const near=booths.filter(({d})=>distance(d.p[0],i.p)<9)
+    if(!near.length)continue
+    const [{c,d}]=near.sort((a,b)=>distance(a.d.p[0],i.p)-distance(b.d.p[0],i.p))
+    if(later.has(i.node!)){assert.ok(!shawarmaKiosks.has(d.id),d.id);continue}
+    assert.equal(shawarmaKiosks.get(d.id),i.node,`${d.id} under fast food ${i.node}`)
+    assert.equal(kioskType(d,kioskSetting(w,c,d)),'shawarma',d.id)
+    matched++
+  }
+  assert.equal(matched,shawarmaKiosks.size)
 })

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -180,6 +180,8 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     L.canopy=false
     L.awning=undefined
   }
+  // A dated pin names the trade, so the fascia reads ШАУРМА, not a variant.
+  else if(shawarmaKiosks.has(r.id))L.sign='shawarma'
   // These registry entries document a structure only. Keep the fitted
   // gaps and the boarding lane free of assumed outdoor merchandise.
   if(r.pavilion||r.id==='osm/n4287997928'){
