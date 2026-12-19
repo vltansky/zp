@@ -1,5 +1,7 @@
+import type {MapDetail} from './mapDetail.ts'
 import type {Building,City,Point,Road} from './types.ts'
 
+export const sobornyi155=164362728
 export const lyceum79=164362734
 export const lyceum79Campus='w164362735'
 export const lyceum79Gate:Point=[784.17,427.155]
@@ -47,10 +49,38 @@ export const sobornyi155Crowns:[x:number,z:number,height:number,diameter:number]
   [860,345.6,8.7,6.7],[870.2,357.3,8.9,7.2],[876.7,367.8,9.1,7.1]
 ]
 
+// The 2016 frame gives a straight drive and a low railing on its
+// northeast side. Fit both to the photo axis and the perpendicular wing.
+const honcharenkaDrive:Road={id:-1643627290,type:'service',yard:true,surface:'asphalt',w:3.14,
+  p:[[954.76,320.83],[921.26,293.8]]}
+const archGarden:MapDetail={id:'quarter20/sobornyi155-railing',kind:'fence',fenceType:'railing',height:.34,
+  p:[[943.18,307.56],[947.73,311.23],[955.36,301.77],[950.65,297.98]]}
+
 export function addQuarter20(city:City):City{
+  const has155=city.buildings.some(b=>b.id===sobornyi155),details=city.details??[]
   return {...city,
     buildings:city.buildings.some(b=>b.id===lyceum79)&&!city.buildings.some(b=>b.id===lyceum79Annexes[0])
       ?[...city.buildings,...annexes]:city.buildings,
-    roads:city.buildings.some(b=>b.id===164362728)&&!city.roads.some(r=>r.id===firstWalk)
-      ?[...city.roads,...walks]:city.roads}
+    roads:[...city.roads,...(has155&&!city.roads.some(r=>r.id===firstWalk)?walks:[]),
+      ...(has155&&!city.roads.some(r=>r.id===honcharenkaDrive.id)?[honcharenkaDrive]:[])],
+    details:has155&&!details.some(d=>d.id===archGarden.id)?[...details,archGarden]:city.details}
+}
+
+
+// Both 2016 street views show three-storey side wings. Join them to
+// the higher avenue bar on the line between the two inner corners.
+export function sobornyi155Wings({id,p,levels}:Building){
+  if(id!==sobornyi155||p.length!==12||levels!==5)return
+  const [west,left,right,east]=p,innerEast=p[7],innerWest=p[8]
+  const seam=(a:Point,b:Point,c:Point):Point=>{
+    const u=b[0]-a[0],v=b[1]-a[1],x=innerEast[0]-innerWest[0],z=innerEast[1]-innerWest[1]
+    const t=((c[0]-a[0])*z-(c[1]-a[1])*x)/(u*z-v*x)
+    return [a[0]+u*t,a[1]+v*t]
+  }
+  const l=seam(left,west,innerWest),r=seam(right,east,innerEast)
+  return [
+    {ring:[innerWest,innerEast,r,right,left,l],floors:5,tone:0xeadbcc,party:new Map([[innerEast,3],[l,3]])},
+    {ring:[east,r,innerEast,p[6],p[5],p[4]],floors:3,tone:0xc6b398,party:new Map([[r,5]])},
+    {ring:[p[11],p[10],p[9],innerWest,l,west],floors:3,tone:0xc6b398,party:new Map([[innerWest,5]])},
+  ]
 }

@@ -202,9 +202,13 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
     }
     let start=-1
     const flush=(end:number)=>{
+      // The 2016 Honcharenka panorama shows the lower green mesh at
+      // the east edge. It closes the campus without adding another gate.
+      const lyceumSide=c.id===lyceum79Campus&&k===2
       const historicFront=c.id===lyceum79Campus&&k===3
+      const historicMesh=historicFront||lyceumSide
       if(start>=0&&(end-start)*len/n>=1.5)out.push({id:`campus/${c.id}/${run++}`,kind:'fence',
-        fenceType:historicFront?'wire_mesh':'metal_bars',material:historicFront?'green':undefined,height:historicFront?1.46:1.6,
+        fenceType:historicMesh?'wire_mesh':'metal_bars',material:historicMesh?'green':undefined,height:lyceumSide?1.05:historicFront?1.46:1.6,
         p:[[a[0]+(b[0]-a[0])*start/n,a[1]+(b[1]-a[1])*start/n],[a[0]+(b[0]-a[0])*end/n,a[1]+(b[1]-a[1])*end/n]]})
       start=-1
     }

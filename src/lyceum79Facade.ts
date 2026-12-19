@@ -61,3 +61,25 @@ export function lyceum79Tower(b:Batches,p:Point[],top:number,lod:number){
   const f=new Face(corners[0],corners[1],b)
   f.box(f.length/2,top+3.18,f.length+.27,.12,.12,3.53,0x655851,true)
 }
+
+// The dated yard photo identifies the three barred openings and the blind
+// semicircle of the low annex. The roof and footprint retain their survey.
+export function lyceum79AnnexFace(f:Face,bottom:number,top:number,grade:Elevation,lod:number){
+  const m=f.length*.5,base=grade(f.x+m*f.u,f.z+m*f.v),tone=0xaab7bf
+  f.panel(m,bottom,f.length,top-bottom,0,tone,f.batches.stucco,2.8,.76)
+  f.box(m,bottom,f.length,base+.49-bottom,.076,.09,0x8c979f)
+  for(const y of [base+.53,base+.65,top-.26])f.box(m,y,f.length,.064,.142,.16,0xa4abb1)
+  const sill=base+1.12,h=1.77
+  for(const x of [m-2.47,m,m+2.47]){
+    f.panel(x,sill-.08,1.51,h+.16,.027,0x767f86)
+    f.pane(x,sill,1.36,h,.058,5)
+    f.box(x,sill-.095,1.57,.088,.16,.19,0xb7bebe)
+    if(lod<2){
+      for(let i=-3;i<=3;i++)f.box(x+i*.185,sill,.021,h,.096,.022,0xd2d6d5)
+      for(let i=1;i<=3;i++)f.box(x,sill+i*h*.25,1.36,.024,.106,.038,0xd2d6d5)
+    }
+  }
+  f.box(m,sill+h+.36,6.5,.14,.145,.17,0x8d999f)
+  halfArch(f,m,sill+h+.48,.88,.7,.036,0x87969d)
+  halfArch(f,m,sill+h+.48,.81,.63,.046,0xa5b2b9)
+}

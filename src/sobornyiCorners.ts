@@ -50,3 +50,17 @@ export function sobornyiCorner(id:number,edge:number,f:Face,top:number,rise:numb
   for(let j=1;j<=(pink?3:2);j++)wrap(f,start,top-.66-j*rise,lod,pink?0xb16050:0xb8936f)
   return start?9:-9
 }
+
+// The 2016 street frame shows a boxed timber bay above the courtyard arch.
+export function sobornyi155Loggia(f:Face,x:number,ceiling:number,lod:number){
+  const y=ceiling+2.01,front=.94,w=3.18
+  f.box(x,y-.10,w+.25,.17,front+.09,front+.13,0x7e796f)
+  f.box(x,y,w,.92,front,front,0xadaba3)
+  f.box(x,y+2.08,w+.12,.12,front+.09,front+.13,0x817a71)
+  f.pane(x,y+.96,w-.11,1.15,front+.041,5)
+  for(const side of [-1,1]){
+    f.box(x+side*(w/2-.04),y,.08,2.08,front+.013,front,0x96958f)
+    f.box(x+side*.59,y+.95,.055,1.16,front+.053,.067,0xd1cec6)
+  }
+  if(lod===0)for(let i=1;i<9;i++)f.box(x,y+i*.096,w,.022,front+.016,.029,0x929187)
+}
