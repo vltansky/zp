@@ -18,6 +18,7 @@ import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards05Roofs,damYards19Finish,damYards232Rear} from './damYardsPlan.ts'
+import {quarter03Plinth} from './quarter03.ts'
 import {damYards12RoofTints} from './damYards12Plan.ts'
 import {damYards27Roofs} from './damYards27Plan.ts'
 import {damYards17Roofs} from './damYards17Plan.ts'
@@ -529,7 +530,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
       }
-      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
       if(faces&&!section){
         f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
         if(home){

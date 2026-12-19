@@ -30,6 +30,7 @@ export interface MapDetail {
   fenceType?:string
   material?:string
   height?:number
+  plinth?:number
 }
 
 export function kioskSize(r:MapDetail){

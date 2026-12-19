@@ -5,6 +5,7 @@ import {addQuarter08} from './quarter08.ts'
 import {addQuarter24} from './quarter24.ts'
 import {addMetalYardsCorners} from './metalYardsCorners.ts'
 import {addQuarter18} from './quarter18.ts'
+import {addQuarter03} from './quarter03.ts'
 import {addMetalYards26sw} from './metalYards26sw.ts'
 import {addMetalYards16sw} from './metalYards16sw.ts'
 import {addQuarter21} from './quarter21.ts'
@@ -166,7 +167,7 @@ export class World {
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter08(addQuarter20(city))
     city=addQuarter24(city)
-    city=addQuarter18(city)
+    city=addQuarter03(addQuarter18(city))
     city=addGagarina129(addQuarter21(city))
     city={...city,areas:[...city.areas,...lobanovPaving(city)]}
     this.city=city

@@ -96,7 +96,8 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const iron=style.wood?0x76583b:greenMesh?0x45674f:0x56615d
   for(let i=0;i<n;i++){
     const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
-    const y=height(ax,az),end=height(bx,bz),base=(y+end)*.5
+    const plinth=r.plinth??0
+    const y=height(ax,az)+plinth,end=height(bx,bz)+plinth,base=(y+end)*.5
     const cx=(ax+bx)/2,cz=(az+bz)/2
     if(r.fenceType==='corrugated'){
       batch.block(cx,base+h*.49,cz,span+.015,h+.04,.053,i%3?0x365850:0x425b51,angle)
@@ -180,6 +181,11 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       if(!lod&&!isBrick)for(let dy=.33;dy<h-.15;dy+=.46)
         batch.block(cx,low+dy,cz,span,.021,.28,0x77776b,angle)
       continue
+    }
+    if(plinth){
+      // The stone base and its cap share the same wall span at both LODs.
+      batch.block(cx,base-plinth*.55,cz,span+.016,plinth*1.1+Math.abs(y-end),.34,0x77746b,angle)
+      batch.block(cx,base-.029,cz,span+.018,.057,.36,0x918b7e,angle)
     }
     if(greenMesh)batch.block(cx,base+.108,cz,span,.216,.235,0x8e8b7d,angle)
     batch.block(ax,y+h/2,az,.087,h,.087,iron,angle)
