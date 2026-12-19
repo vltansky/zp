@@ -66,6 +66,24 @@ const clumpCode=`
 `
 const clumpSeedCode=`
   clumpSeed=fract(dot(instanceMatrix[3].xz,vec2(.1371,.0713)))*31.;`
+// Wind: survey crowns lean and recover about a fixed breeze, each with its
+// own phase; the stem and fork stay put because the sway grows with height
+// above the crown foot. Colour and shadow passes share this code and clock.
+// ?reference captures keep the shader without sway so frames stay comparable.
+const windTime={value:0}
+const still=new URLSearchParams(globalThis.location?.search).has('reference')
+const windCode=still?'':`
+  if(crownFoot!=0.){
+    vec3 c0=instanceMatrix[0].xyz,c1=instanceMatrix[1].xyz,c2=instanceMatrix[2].xyz;
+    float phase=dot(instanceMatrix[3].xz,vec2(.071,.053));
+    float lift=clamp(position.y+.5,0.,1.);
+    float gust=.6*sin(windTime*.83+phase)+.4*sin(windTime*2.1+phase*1.7);
+    float flutter=sin(windTime*3.7+phase*2.3+position.x*5.);
+    vec3 drift=(vec3(.8,0.,.6)*gust+vec3(-.6,.25,.8)*.35*flutter)*.012*length(c1)*lift*lift;
+    // Back to card space: instance columns are orthogonal (rotation x scale).
+    transformed+=vec3(dot(drift,c0)/dot(c0,c0),dot(drift,c1)/dot(c1,c1),dot(drift,c2)/dot(c2,c2));
+  }`
+const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
 // Same gaps for the sun's shadow map. Default depth material would cast
 // the solid card outline.
 const shadows=new WeakMap<T.Material,T.Material>()
@@ -82,7 +100,8 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
     depth.onBeforeCompile=s=>{
       s.uniforms.crownNormal={value:volume}
-      s.vertexShader='varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+clumpSeedCode)
+      windUniforms(s)
+      s.vertexShader='attribute float crownFoot; uniform float windTime; varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode+clumpSeedCode)
       s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
         diffuseColor.a*=1.-clumpGap(clump(vMapUv),diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
         #include <alphatest_fragment>`)
@@ -92,14 +111,17 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
   // Every leaf material shares the onBeforeCompile source, Three's default
   // program key. Keep the conifer variant apart from the lobed one.
   m.customProgramCacheKey=()=>lobed?'leaf-lobed':'leaf-dense'
+  // Every leaf draw advances the shared clock; a frame without leaves has no sway to show.
+  if(!still)m.onBeforeRender=()=>{windTime.value=performance.now()/1000}
   m.onBeforeCompile=s=>{
     // The same two fields work on full trees and cropped branches. Use a
     // common upward bias so intersecting cards do not alternate lit/dark faces.
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
-    s.vertexShader='attribute float crownFoot; varying float rimFade,crownHue; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    windUniforms(s)
+    s.vertexShader='attribute float crownFoot; uniform float windTime; varying float rimFade,crownHue; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
-      rimFade=crownFoot;
+      rimFade=crownFoot;${windCode}
       crownHue=.5;
       #ifdef USE_INSTANCING
         crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
