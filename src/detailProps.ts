@@ -1,4 +1,4 @@
-import {drawEcoBoom,ecoBoom} from './gagarinYardsSector27.ts'
+import {drawLiftGate,liftGates} from './liftGates.ts'
 import {detailFrame,drawPlay,dome,round,wornSteel} from './detailPlay.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
@@ -142,10 +142,12 @@ export function drawProp(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
   switch(record.kind){
     case 'signal':signal(frame,lod);break
     case 'bollard':bollard(frame,lod,vary);break
-    case 'gate':
-      if(record.id===ecoBoom)drawEcoBoom(frame,lod)
+    case 'gate':{
+      const lift=liftGates.get(record.id)
+      if(lift)drawLiftGate(frame,lod,lift)
       else gate(frame,lod)
       break
+    }
     case 'bicycle_parking':bicycleParking(frame,lod);break
     case 'waste_basket':basket(frame,lod,vary);break
     case 'waste_disposal':disposal(frame,lod,vary);break

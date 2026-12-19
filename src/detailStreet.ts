@@ -1,4 +1,4 @@
-import {ecoBoom} from './gagarinYardsSector27.ts'
+import {liftGates} from './liftGates.ts'
 import {drawSignal} from './signalHeads.ts'
 import {arcade} from './arcades.ts'
 import {drawStop} from './transit.ts'
@@ -19,7 +19,7 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
     else if(r.kind==='kiosk')drawKiosk(batch,r,w,c,lod,blocks)
     else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod,lamps)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
-    else if(lod<2||r.id===ecoBoom){
+    else if(lod<2||liftGates.has(r.id)){
       const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)
       if(approach)drawSignal(batch,r.p[0],w.height,lod,approach)
       else drawProp(batch,r,w.height,lod)

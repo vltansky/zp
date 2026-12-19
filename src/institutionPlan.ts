@@ -1,7 +1,7 @@
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
 import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
-import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikWalk} from './gorobchikPlan.ts'
+import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikShelterApron,gorobchikWalk} from './gorobchikPlan.ts'
 import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {eduBespoke} from './edu/index.ts'
 import {gymnasiumId} from './gymnasiumPlan.ts'
@@ -297,7 +297,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
         const at=(s:number,o:number):Point=>[f.door[0]+u[0]/l*s+f.normal[0]*o,f.door[1]+u[1]/l*s+f.normal[1]*o]
         plan.courts.push([at(-half,0),at(half,0),at(half,f.out+5.5),at(-half,f.out+5.5)])
         if(host.id===gorobchikBuilding&&c.id===gorobchikCampus){
-          plan.courts.push(gorobchikCourt)
+          plan.courts.push(gorobchikCourt,gorobchikShelterApron)
           for(let j=1;j<gorobchikWalk.length;j++)
             plan.walks.push({a:gorobchikWalk[j-1],b:gorobchikWalk[j],width:1.85})
         }

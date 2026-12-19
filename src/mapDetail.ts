@@ -1,4 +1,4 @@
-import {ecoBoom,ecoBoomPost} from './gagarinYardsSector27.ts'
+import {liftGates} from './liftGates.ts'
 import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
@@ -51,8 +51,9 @@ export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
 
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   if(r.fuel)return fuelFixtureBlocked(r.fuel,x,z,radius)
-  if(r.id===ecoBoom){
-    const [px,pz]=frame(r)(ecoBoomPost,0)
+  const lift=r.kind==='gate'?liftGates.get(r.id):undefined
+  if(lift){
+    const [px,pz]=frame(r)(lift.post,0)
     return Math.hypot(x-px,z-pz)<radius+.21
   }
   const [a,b]=r.p[0]

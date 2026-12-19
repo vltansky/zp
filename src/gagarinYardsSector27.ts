@@ -1,10 +1,7 @@
-import type {detailFrame} from './detailPlay.ts'
 import type {Batches} from './masonry.ts'
 import type {Point} from './types.ts'
 
 export const ecoServiceRoof=414152309
-export const ecoBoom='osm/n3881938165'
-export const ecoBoomPost=2.48
 
 // Trace the visible strip in both archival images. The crown cover on the
 // inner edge leaves its exact outline and surface material uncertain.
@@ -29,15 +26,5 @@ export function drawEcoServiceRoof({plain}:Batches,ring:Point[],ground:number,bo
     plain.vertex(u,top[j],v,0x97968e,0,0)
     plain.vertex(x,top[i],z,0x97968e,0,0)
     plain.quad()
-  }
-}
-
-export function drawEcoBoom({block,rod,ground}:ReturnType<typeof detailFrame>,lod:number){
-  const u=ecoBoomPost,y=ground(u,0)
-  const arm=(t:number):[number,number,number]=>[u-.35*t,y+.91+3.95*t,0]
-  block([u,y+.47,0],.31,.94,.28,0x676862)
-  rod(arm(0),arm(1),.072,0xc5c1b3,.095)
-  if(lod===0){
-    for(const t of [.13,.36,.59,.82])rod(arm(t),arm(t+.085),.079,0x9b493b,.103)
   }
 }

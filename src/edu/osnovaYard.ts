@@ -1,16 +1,78 @@
 import {CylinderGeometry} from 'three'
+import {detailFrame} from '../detailPlay.ts'
 import {annualPatch} from '../flowerbeds.ts'
 import {size,type Cell,type World} from '../geography.ts'
 import type {Batch,Blocker} from '../street.ts'
-import {osnovaBars,osnovaCurbs,osnovaHoop,osnovaId,osnovaPlanter,osnovaPoint,osnovaTrees} from './osnovaPlan.ts'
+import {osnovaBars,osnovaBeam,osnovaCurbs,osnovaGoal,osnovaHoop,osnovaId,osnovaPlanter,osnovaPoint,osnovaTrees,osnovaWallBars} from './osnovaPlan.ts'
 
 const green=0x3c7854
 const whitewash=new CylinderGeometry(.44,.6,1,8)
 const basket=new CylinderGeometry(.5,.5,1,12,1,true)
 
+function sportsFrame(batch:Batch,w:World,{p,yaw}:typeof osnovaGoal,blocks:Blocker[]){
+  const reserve=(u:number,v:number,r:number)=>{
+    blocks.push([p[0]+u*Math.cos(yaw)-v*Math.sin(yaw),p[1]+u*Math.sin(yaw)+v*Math.cos(yaw),r])
+  }
+  return {...detailFrame(batch,p,yaw,w.height),reserve}
+}
+
+function footballGoal(batch:Batch,w:World,lod:number,blocks:Blocker[]){
+  const {width,height}=osnovaGoal,half=width/2
+  const {rod,ground,reserve}=sportsFrame(batch,w,osnovaGoal,blocks)
+  const mustard=0xbda160,red=0x8d5144,net=0x55594e
+  const cross=lod===2?1:11,post=lod===2?1:7
+  for(let i=0;i<cross;i++){
+    rod([-half+width*i/cross,height,0],[-half+width*(i+1)/cross,height,0],.075,i%2?red:mustard)
+  }
+  for(const u of [-half,half]){
+    const foot=ground(u,0),back=ground(u,.84)
+    reserve(u,0,.09)
+    for(let i=0;i<post;i++){
+      rod([u,foot+(height-foot)*i/post,0],[u,foot+(height-foot)*(i+1)/post,0],.075,i%2?red:mustard)
+    }
+    if(lod<2)rod([u,height,0],[u,back,.84],.053,net)
+  }
+  if(lod===0){
+    for(let i=1;i<14;i++){
+      const u=-half+width*i/14
+      rod([u,height,0],[u,ground(u,.84)+.02,.84],.013,net)
+    }
+    for(let i=1;i<9;i++){
+      const t=i/9,y=height*(1-t),v=.84*t
+      rod([-half,y,v],[half,y,v],.012,net)
+    }
+  }
+}
+
+function wallBars(batch:Batch,w:World,lod:number,blocks:Blocker[]){
+  const {width,height}=osnovaWallBars,half=width/2
+  const {rod,ground,reserve}=sportsFrame(batch,w,osnovaWallBars,blocks)
+  for(const u of [-half,half]){
+    rod([u,ground(u,0),0],[u,height,0],.086,green)
+    reserve(u,0,.11)
+  }
+  const rungs=lod===2?5:9
+  for(let i=0;i<rungs;i++){
+    const y=.36+1.68*i/(rungs-1)
+    rod([-half,y,0],[half,y,0],.038,0x718271)
+  }
+}
+
+function balanceBeam(batch:Batch,w:World,blocks:Blocker[]){
+  const {width,height}=osnovaBeam,half=width/2,end=half+1.12
+  const {rod,ground,reserve}=sportsFrame(batch,w,osnovaBeam,blocks)
+  for(const u of [-half,half])rod([u,ground(u,0),0],[u,height,0],.078,green)
+  rod([-half-.12,height,0],[half,height,0],.11,green,.146)
+  rod([half,height,0],[end,ground(end,0)+.075,0],.11,green,.146)
+  for(const u of [-half,-.42,0,.42,half,1.26,1.68])reserve(u,0,.11)
+}
+
 export function osnovaYard(batch:Batch,w:World,c:Cell,lod:number,blocks:Blocker[]){
   if(c.i<13||c.i>14||c.j!==8)return
   const inside=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
+  if(inside(...osnovaGoal.p))footballGoal(batch,w,lod,blocks)
+  if(inside(...osnovaWallBars.p))wallBars(batch,w,lod,blocks)
+  if(inside(...osnovaBeam.p))balanceBeam(batch,w,blocks)
   if(lod<2){
     for(const [[x,z],[u,v]] of osnovaCurbs){
       const d=Math.hypot(u-x,v-z),n=Math.ceil(d/.96)

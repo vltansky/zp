@@ -40,14 +40,17 @@ export const osnovaCurbs:[Point,Point][]=[
   [sport[2],sport[3]]
 ]
 export const osnovaHoop={p:[1801.55,1081.75] as Point,yaw:.876}
-export const osnovaBars:[number,number,number][]=[[1820.7,1101.55,.85],[1822.65,1099.9,.65]]
+export const osnovaGoal={p:[1782.2,1119.7] as Point,yaw:.716,width:3.04,height:1.96}
+export const osnovaWallBars={p:[1823.9,1097.2] as Point,yaw:.716,width:1.32,height:2.16}
+export const osnovaBars:[number,number,number][]=[[1820.7,1101.55,.85]]
+export const osnovaBeam={p:[1822.65,1099.9] as Point,yaw:.178,width:1.68,height:.76}
 export const osnovaTrees:[number,number,number,number,number][]=[
   [...osnovaPoint(7.15,21.8),12.3,1,4.4],[...osnovaPoint(14.7,19.3),9.2,1,3.7],
   [...osnovaPoint(-10.6,21.15),12.7,1,4.9],[...osnovaPoint(-15.3,19.2),10.8,0,4.18],
   [1748.4,1074.8,11.3,0,3.7],[1756.1,1078.25,9.1,1,3.4],
   [1780.3,1042.1,11.8,0,4],[1773.4,1047.4,10.9,1,4.7],
   [1817.5,1070.65,10.9,1,4.15],[1832.1,1086.55,10.2,0,3.8],
-  [1820.6,1101.7,11.5,1,4],[1804.8,1122.9,12.3,0,4.1],[1796.8,1130.65,10.6,1,3.7],
+  [1820.6,1101.7,11.5,1,4],[1804.8,1122.9,12.3,0,4.1],[1796.8,1130.65,10.6,1,3.7],[1790.7,1137,11.2,0,4.05],
 ]
 
 

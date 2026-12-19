@@ -123,7 +123,7 @@ function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
 
 export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number){
   plantedVerge(w,c,batch,lod)
-  gorobchikYard(w,c,batch,lod)
+  gorobchikYard(w,c,batch,blocks,lod)
   sonechkoYard(w,c,batch,blocks,lod)
   addDovzhenkoBasin(w,c,batch,blocks,lod)
   drawFishBasin(w,c,batch,blocks,lod)
