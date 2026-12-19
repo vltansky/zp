@@ -164,3 +164,28 @@ const southWest07Trees=[
 export function damYards07Trees({i,j}:{i:number,j:number}){
   return i===-7&&j===-8?southWest07Trees:[]
 }
+
+// The summer frames show a flared pale shoulder where the rear lane bends
+// and a partly worn edge to the central lawn. The textures imply no new lane.
+export const damYards09Apron:Point[]=[
+  [-469,-979],[-466,-979],[-458.3,-973.2],[-452.8,-966.9],[-450.9,-961.8],
+  [-454.1,-959.8],[-457.2,-966.5],[-462.3,-970.3],[-466.2,-975.9],
+]
+export const damYards09Wear:Point[]=[
+  [-484,-1085],[-480,-1087],[-473,-1084],[-465,-1079],[-461,-1073],
+  [-452,-1070],[-449,-1066],[-455,-1061],[-465,-1063],[-473,-1071],[-481,-1076],
+]
+
+// The archive locates canopy groups. Stem positions and forms are estimated
+// within those groups and stay clear of the existing courtyard approaches.
+const damYards09Crowns=[
+  [-538,-1090,12,10,2],[-524,-1104,11,9,0],[-514,-1115,13,10,2],
+  [-482,-1095,12,10,2],[-471,-1095,12,10,0],[-400,-1080,11,9,2],
+  [-468,-1183,13,10,0],[-458,-1179,12,10,2],[-427,-1158,11,9,2],
+  [-436,-985,11,9,2],
+] as const
+
+export function damYards09Trees({i,j}:{i:number,j:number}){
+  if(i< -5||i> -4||j< -10||j> -8)return []
+  return damYards09Crowns.filter(([x,z])=>Math.floor(x/128)===i&&Math.floor(z/128)===j)
+}

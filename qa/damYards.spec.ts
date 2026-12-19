@@ -142,3 +142,8 @@ test('the archival Glinka apron is behind the hall and does not fill the residen
     assert.ok(!paved(...pt),'the residential lawn remains open '+pt)
   }
 })
+
+test('the 09 northeast rear apron widens the historic lane without paving the inner lawn',()=>{
+  for(const point of [[-461,-971],[-455,-965]] as Point[])assert.ok(paved(...point))
+  for(const point of [[-451,-976],[-440,-1061],[-429,-996]] as Point[])assert.ok(!paved(...point))
+})
