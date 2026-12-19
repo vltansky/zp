@@ -1,3 +1,6 @@
+import type {Elevation} from './types.ts'
+import {lyceum79} from './quarter20.ts'
+import {lyceum79Porch} from './lyceum79Facade.ts'
 import {stairs,tread,riser} from './entrances.ts'
 import {pediment,steps} from './facades.ts'
 import type {Face} from './masonry.ts'
@@ -19,9 +22,10 @@ export function schoolDoor(f:Face,x:number,y:number,w:number,paint:number,leaves
 
 // Reuse the same edge, centre and rise as the walking surface. Distant
 // shells keep the opening and the landing when the fittings disappear.
-export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:number){
+export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:number,grade:Elevation){
   const s=stairs.get(id)
   if(!s||s.edge!==edge)return
+  if(id===lyceum79)return lyceum79Porch(f,grade,lod)
   const x=f.length*s.center,h=y+s.rise
   const teal=id===379096451,gable=id===273097791
   const paint=teal?0x5db8ba:0xebe9de

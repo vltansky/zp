@@ -1,3 +1,5 @@
+import {lyceum79} from './quarter20.ts'
+import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
@@ -341,6 +343,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(!hipped&&!flat&&!homeRoof&&!raised&&id!==430218954&&(home||building.roof||!small&&levels<5)){
       roofline(b,building,ring,top,id===198796571?0x893f37:roof)
     }
+    if(id===lyceum79)lyceum79Tower(b,p,top,lod)
     if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)
     if(id===alefFront.id){
       const edge=alefFront.edge
@@ -650,7 +653,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       // The middle row at Alef is the scale reference for standard classroom
       // wings. Keep authored setbacks, doors, universities and short returns.
       const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
-      const porch=schoolBlock&&!openings?.length?schoolPorch(f,id,surveyEdge,y,lod):civicPorch
+      const porch=schoolBlock&&!openings?.length?schoolPorch(f,id,surveyEdge,y,lod,elevation):civicPorch
       if(schoolBlock&&faces&&!profile&&w>9){
         f.patina(w/2,y+.025,w-.12,.57,.033,seed%3)
         downspout(f,.2,top,elevation,'zinc',false,y+.72)

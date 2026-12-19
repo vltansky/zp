@@ -8,6 +8,7 @@ import {paved} from '../src/groundGrid.ts'
 import {osnovaCampus,osnovaId} from '../src/edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus} from '../src/sonechkoPlan.ts'
 import {gorobchikBuilding,gorobchikCampus} from '../src/gorobchikPlan.ts'
+import {lyceum79,lyceum79Campus} from '../src/quarter20.ts'
 import {gymnasiumId} from '../src/gymnasiumPlan.ts'
 import {institutionFront} from '../src/institution.ts'
 import {fascia,institutionKind,institutions,periodName,plaque,typology,walkRing,type Institution} from '../src/institutionPlan.ts'
@@ -82,12 +83,16 @@ test('the archetype never claims a bespoke landmark', () => {
     if(f.endsWith('.ts')&&!REGISTRIES.has(f)&&f!=='institutionPlan.ts')
       for(const m of readFileSync(new URL('../src/'+f,import.meta.url),'utf8').matchAll(/\b\d{6,11}\b/g))literals.add(Number(m[0]))
   const ways=new Set(world.city.places.map(p=>p.way))
-  // These two schools retain the institutional shell with a custom front.
+  // These schools retain the institutional shell with a custom front.
   // Verify the campus and door before checking every other landmark for overlap.
-  for(const [id,campus] of [[gorobchikBuilding,gorobchikCampus],[sonechkoBuilding,sonechkoCampus]] as const){
-    const kindergarten=institutions.get(byId.get(id)!)
-    assert.equal(kindergarten?.campus?.id,campus)
-    assert.ok(kindergarten?.front)
+  for(const [id,campus] of [[gorobchikBuilding,gorobchikCampus],[sonechkoBuilding,sonechkoCampus],[lyceum79,lyceum79Campus]] as const){
+    const school=institutions.get(byId.get(id)!)
+    assert.equal(school?.campus?.id,campus)
+    if(id===lyceum79){
+      // The lyceum has a physical stair and its own porch instead of an automatic front.
+      assert.ok(!school?.front)
+      assert.ok(world.approaches.some(a=>a.buildingId===id&&a.steps))
+    }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
   const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
@@ -125,6 +130,7 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
   assert.equal(new Set(fences.map(f=>f.id)).size,fences.length)
   const rings=new Map(city.campuses!.map(c=>[c.id,c.p]))
   const drives=world.city.roads.filter(r=>!['footway','pedestrian','path','cycleway','steps','track','bridleway','tram','rail'].includes(r.type))
+  let meshRuns=0
   for(const f of fences){
     const ring=rings.get(f.id.split('/')[1])!
     assert.equal(f.p.length,2)
@@ -132,13 +138,20 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
     if(f.kind!=='fence')continue
     // Osnova uses short green sections in place of the generic brick gate piers.
     const pier=f.id.startsWith(`campus/${osnovaCampus}/pier`)
-    assert.equal(f.fenceType,pier?'garden':'metal_bars',f.id)
-    if(pier)assert.equal(f.material,'green')
+    // Only the street boundary of the lyceum uses the photographed green mesh.
+    const mesh=f.id.split('/')[1]===lyceum79Campus&&f.p.every(p=>segment(p,ring[3],ring[4%ring.length])<.02)
+    assert.equal(f.fenceType,pier?'garden':mesh?'wire_mesh':'metal_bars',f.id)
+    if(pier||mesh)assert.equal(f.material,'green')
+    if(mesh){
+      assert.equal(f.height,1.46)
+      meshRuns++
+    }
     const mid:Point=[(f.p[0][0]+f.p[1][0])/2,(f.p[0][1]+f.p[1][1])/2]
     for(const b of world.near(...mid).walls)assert.ok(!inside(mid[0],mid[1],b.p),f.id+' inside '+b.id)
     for(const r of drives)for(let k=1;k<r.p.length;k++)
       if(segment(mid,r.p[k-1],r.p[k])<r.w/2+.5)assert.fail(f.id+' on road '+r.id)
   }
+  assert.ok(meshRuns>0)
   assert.ok(walks.length>=50)
   for(const w of walks){
     // The gate end sits on a boundary with no fence across the walk.

@@ -1,3 +1,4 @@
+import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
 import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
 import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikWalk} from './gorobchikPlan.ts'
@@ -199,7 +200,9 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
     }
     let start=-1
     const flush=(end:number)=>{
-      if(start>=0&&(end-start)*len/n>=1.5)out.push({id:`campus/${c.id}/${run++}`,kind:'fence',fenceType:'metal_bars',height:1.6,
+      const historicFront=c.id===lyceum79Campus&&k===3
+      if(start>=0&&(end-start)*len/n>=1.5)out.push({id:`campus/${c.id}/${run++}`,kind:'fence',
+        fenceType:historicFront?'wire_mesh':'metal_bars',material:historicFront?'green':undefined,height:historicFront?1.46:1.6,
         p:[[a[0]+(b[0]-a[0])*start/n,a[1]+(b[1]-a[1])*start/n],[a[0]+(b[0]-a[0])*end/n,a[1]+(b[1]-a[1])*end/n]]})
       start=-1
     }
@@ -218,7 +221,7 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
           const p:Point[]=[[x-u[0]*.24,z-u[1]*.24],[x+u[0]*.24,z+u[1]*.24]]
           const id=`campus/${c.id}/pier${k}${side}`
           if(c.id===osnovaCampus)out.push({id,p,kind:'fence',fenceType:'garden',material:'green',height:1.87})
-          else out.push({id,p,kind:'wall',material:'brick',height:2.05})
+          else out.push({id,p,kind:'wall',material:'brick',height:c.id===lyceum79Campus?1.56:2.05})
         }
       }
     }
@@ -275,7 +278,12 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
     // Gymnasium №50 and landmark places (the institute, the college, the station) have hand-built grounds.
     if(list.some(m=>m.b.id===gymnasiumId||ways.has(m.b.id))||own(c))continue
     const host=list.find(m=>institutions.get(m.b)===main)?.b
-    if(main&&host){
+    if(c.id===lyceum79Campus&&host?.id===lyceum79){
+      gates.push(lyceum79Gate)
+      plan.courts.push(lyceum79Court,lyceum79RearPad)
+      for(const [points,width] of [[lyceum79FrontWalk,3.0],[lyceum79YardWalk,2.45]] as const)
+        for(let j=1;j<points.length;j++)plan.walks.push({a:points[j-1],b:points[j],width})
+    }else if(main&&host){
       main.front=orient(host,main,roads)
       const f=main.front
       if(f){

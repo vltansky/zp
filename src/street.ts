@@ -1,3 +1,4 @@
+import {lyceum79Spruces,sobornyi155Crowns} from './quarter20.ts'
 import {fishCourt} from './sobornyiYard.ts'
 import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
@@ -385,6 +386,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<4.1)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<4.1))continue
+      addTree(x,z,h,1,width,true)
+    }
+  }
+  if(c.i>=5&&c.i<=7&&c.j>=1&&c.j<=3){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    // The street photo identifies these as spruces. Keep their crowns
+    // even where the broadleaf recovery pass skips the school grounds.
+    for(const [x,z,h,width] of lyceum79Spruces)
+      if(inside(x,z)&&!paved(x,z)&&!w.wall(x,z,1.2))tree(x,z,h,4,0,width)
+    for(const [x,z,h,width] of sobornyi155Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.2))continue
       addTree(x,z,h,1,width,true)
     }
   }
