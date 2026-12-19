@@ -21,7 +21,7 @@
   "cityInvite": {"manual":"writes to the live Wix signaling collection; run with --wix by hand"},
   "cityRelay": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityRound": {"args":["{out}"]},
-  "citySound": {"known":"TimeoutError"},
+  "citySound": {},
   "citySpawn": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityTabs": {},
   "clockCrossing": {},
