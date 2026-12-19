@@ -1,3 +1,4 @@
+import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
@@ -66,6 +67,7 @@ export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
+  if(px>897&&px<937&&pz>966&&pz<999&&alefYardAreas.some(a=>a.type==='pedestrian'&&inside(px,pz,a.p)))return true
   if(px< -2820&&px> -2920&&pz< -1150&&pz> -1240){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true

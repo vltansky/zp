@@ -1,5 +1,6 @@
 import {labourParkSouth} from './labourParkPlan.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
+import {alefGarden} from './alefGarden.ts'
 import {collegeGarden} from './collegeGarden.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
@@ -92,6 +93,8 @@ const groves=[
   [952.34,189.16,10.4,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   ...collegePlanters.map(({p,tree:h})=>[...p,h,0,h*.28]),
   ...collegeYardTrees,
+  // The rear court canopy sits beside the walks, outside the field.
+  [895.3,981.5,8.9,1,3.2],[904.8,985.1,8.2,1,3],[926,963.8,9.2,1,3.7],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
 const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 const lampGlobe=new T.SphereGeometry(.5,9,6)
@@ -725,6 +728,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   if(parked.length)batch.group.add(cars(parked,false,near))
   collegeGarden(batch,w,c,lod)
+  alefGarden(batch,w,c,lod,blocks)
   flowerbeds(batch,c,w,lod,tree,blocks)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)

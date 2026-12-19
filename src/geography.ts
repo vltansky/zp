@@ -1,4 +1,6 @@
 import {labourParkRoad} from './labourParkPlan.ts'
+import {alefYardAreas} from './alefGrounds.ts'
+import {alefFront} from './alefFront.ts'
 import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
 import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
@@ -135,6 +137,9 @@ export class World {
     }
     if(buildings.some(b=>b.id===5674898)){
       city={...city,areas:[...city.areas,...collegeRearBeds.map(p=>({p,type:'flowerbed'}))]}
+    }
+    if(buildings.some(b=>b.id===alefFront.id)){
+      city={...city,areas:[...city.areas,...alefYardAreas]}
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
