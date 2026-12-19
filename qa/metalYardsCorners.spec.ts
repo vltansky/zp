@@ -66,3 +66,23 @@ test('the flower pavilion keeps a low arched roof at all three detail levels',()
     assert.ok([...heights].filter(h=>h>270&&h<=440).length>=3,`curved roof at LOD ${lod}`)
   }
 })
+
+test('the Praktik has a low roof and two corner caps without changing its footprint',()=>{
+  const pavilion=world.city.buildings.find(b=>b.id===92417269)!
+  assert.deepEqual(pavilion.p,city.buildings.find(b=>b.id===pavilion.id)?.p)
+  for(const lod of [0,1,2] as const){
+    const peaks:Set<string>=new Set()
+    let top=0
+    const mesh=buildBuildings([pavilion],()=>0,lod)
+    mesh.traverse(o=>{
+      const p='geometry' in o&&o.geometry.getAttribute('position')
+      if(p)for(let i=0;i<p.count;i++){
+        const height=p.getY(i)
+        top=Math.max(top,height)
+        if(height>5.02)peaks.add(p.getX(i)>20?'east':'north')
+      }
+    })
+    assert.ok(top>5.02&&top<5.55,`low roof with pavilion caps at LOD ${lod}`)
+    assert.deepEqual(peaks,new Set(['east','north']))
+  }
+})

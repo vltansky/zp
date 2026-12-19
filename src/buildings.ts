@@ -77,6 +77,8 @@ import {schools,schoolEntry,isSchool,schoolFinishes} from './schoolSites.ts'
 import {schoolPorch,schoolDoor} from './schoolPorch.ts'
 import {mcDrive} from './mcDrive.ts'
 import {drawMetalurhivFlowerPavilion,metalurhivFlowerPavilion} from './metalurhivFlowerPavilion.ts'
+import {praktikPavilion} from './metalYardsCorners.ts'
+import {drawPraktikPavilion} from './praktikPavilion.ts'
 import {intourist} from './intourist.ts'
 import {sobornyiCorner} from './sobornyiCorners.ts'
 import {prospectBuilding} from './prospect.ts'
@@ -287,6 +289,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
     if(id===metalurhivFlowerPavilion&&p.length===4){drawMetalurhivFlowerPavilion(building,b,elevation,lod);continue}
+    if(id===praktikPavilion&&p.length===4){
+      drawPraktikPavilion(building,[p[3],p[2],p[1],p[0]],b,elevation,lod,cap)
+      continue
+    }
     const schoolBlock=isSchool(building)
     const finish=schoolBlock||id===gorobchikBuilding||id===sonechkoBuilding?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)
