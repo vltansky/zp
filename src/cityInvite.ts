@@ -4,6 +4,7 @@ import {invitation,invitePage,newInvite} from './citySignals.ts'
 // Keep the private key out of storage, referrers and any copied gallery links.
 const page=new URL(location.href)
 const incoming=invitation(page)
+export const invited=!!incoming
 if(incoming)history.replaceState(history.state,'',page.pathname+page.search)
 export const canInvite=invitePage(page)&&(!page.hash||!!incoming)&&typeof RTCPeerConnection!=='undefined'&&
   !!crypto.subtle&&typeof AbortSignal.any==='function'

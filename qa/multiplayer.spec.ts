@@ -30,3 +30,10 @@ test('a configured city connects from Play without a room and ignores benchmark 
     }
   }
 })
+
+test('the automatic city preview permits plain sockets only on loopback',()=>{
+  const local='ws://127.0.0.1:8787/'
+  assert.equal(endpoint(new URL('http://127.0.0.1:5193/zp/'),local),local)
+  assert.equal(endpoint(new URL('https://site.test/zp/'),local),undefined)
+  assert.equal(endpoint(new URL('http://localhost:5193/zp/?qa'),local),undefined)
+})

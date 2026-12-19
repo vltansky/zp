@@ -1,4 +1,4 @@
-import {invitePanel} from './cityInvite.ts'
+import {invitePanel,invited} from './cityInvite.ts'
 import {cityPeer} from './cityPeer.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
@@ -17,8 +17,9 @@ type Event=
 
 export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   const page=new URL(location.href),host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
-  const address=endpoint(page,host)
-  if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
+  // The invitation fragment has already been removed. Never announce an invited guest to the public city.
+  const address=invited?undefined:endpoint(page,host)
+  if(!invited&&!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined
   let friend=false
   const actors=cityActors(...args)
@@ -144,9 +145,9 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   },10000)
   window.addEventListener('pagehide',()=>stop('Соло · До міста'))
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo)connect()})
-  if(solo)stop('Соло · До міста')
+  if(solo||invited)stop('Соло · До міста')
   else connect()
-  if(!address)invitePanel((code,joining,share,play,failed)=>
+  invitePanel((code,joining,share,play,failed)=>
     cityPeer(code,joining,share,peer=>{
       // A private room replaces the local tab channel. Never forward its messages into other tabs.
       stop('З’єднання')

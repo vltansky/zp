@@ -24,6 +24,6 @@ export function endpoint(url:URL,host:string){
   const q=url.searchParams
   // Fixed views and performance replays must not exchange poses with real players.
   if(url.protocol==='file:'||url.hash||q.has('reference')||q.has('benchmark'))return
-  if(['localhost','127.0.0.1'].includes(url.hostname)&&q.get('multiplayer')==='local')return 'ws://127.0.0.1:8787/'
+  if(['localhost','127.0.0.1'].includes(url.hostname)&&(q.get('multiplayer')==='local'||!q.has('qa')&&host==='ws://127.0.0.1:8787/'))return 'ws://127.0.0.1:8787/'
   if(!q.has('qa')&&host.startsWith('wss://'))return host
 }
