@@ -56,7 +56,8 @@ import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
-import {bridgeApproaches,indexBridges,joinCableBridgeDeck,type RiverBridge} from './bridgePlan.ts'
+import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
+import {liftRoadOverpasses,profileHeight,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
@@ -121,6 +122,9 @@ export function inArea(x:number,z:number,a:Area) {
 const isPath=(r:Road)=>['footway','pedestrian','path','cycleway','steps','track','bridleway'].includes(r.type)
 export const isRail=(r:Road)=>r.type==='tram'||r.type==='rail'
 export const isDrive=(r:Road)=>!isRail(r)&&!isPath(r)
+// Below this gap a deck is the actor's own floor, so a car on a ramp or a
+// walker on its kerb keeps riding it. A street under a raised deck sits lower.
+const underDeck=2.5
 function bounds(ps:Point[]) {
   let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity
   for(const [x,z] of ps){l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);b=Math.max(b,z)}
@@ -132,6 +136,9 @@ export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
   private railApproaches=new Map<Road,RailApproach>()
+  // Road bridges raised over the streets they cross (issue #20). A way
+  // without a profile keeps the straight deck between its abutments.
+  deckProfiles=new Map<Road,DeckProfile>()
   private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
   damCrossings:ReturnType<typeof indexDamCrossings>
@@ -308,6 +315,9 @@ export class World {
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
     joinCableBridgeDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
+    // River, dam and the three modern spans own their decks and floors.
+    this.deckProfiles=liftRoadOverpasses(city.roads,this.bridges,this.height,r=>
+      this.riverBridges.has(r.id)||this.damCrossings.has(r.id)||modernBridgeIds.has(r.id)||onPoliakSpan(r)||r.name===damName)
     this.railApproaches=liftRailOverpasses(city.roads,this.bridges,this.height,this.ground)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
     if(spillway&&forebay){
@@ -465,6 +475,8 @@ export class World {
     }
   }
   deck(e:Edge,t:number){
+    const profile=this.deckProfiles.get(e.r)
+    if(profile)return profileHeight(profile,e.start+e.len*t)
     const [a,b]=this.bridges.get(e.r)!
     return a+(b-a)*(e.start+e.len*t)/e.total
   }
@@ -508,6 +520,9 @@ export class World {
       }
       const t=outside/2.5,weight=1-t*t*(3-2*t)
       const deck=this.deck(e,clamp(along/e.len,0,1))+.15
+      // An actor moving below a raised deck keeps the street level. Without
+      // a previous height (placement, probes) the top surface still wins.
+      if(previous!==undefined&&previous<deck-underDeck)continue
       y=Math.max(y,base+(deck-base)*weight)
     }
     const pier=this.pierAt(x,z)
@@ -578,7 +593,9 @@ export class World {
     this.wallBoxes.set(cell,boxes)
     return boxes
   }
-  wall(x:number,z:number,radius:number,cameraY?:number,actor=false) {
+  // `level` is the moving body's own height for deck rails, so a street
+  // under a raised deck stays open. Camera rays pass it as cameraY.
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY) {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
@@ -590,7 +607,7 @@ export class World {
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
-    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,cameraY))return true
+    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,level))return true
     if(cell.boulders?.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r*.76+radius)**2&&
       (cameraY??s.y)<s.y+s.height+.1))return true
     if(cell.beach?.some(s=>beachObstacle(s,x,z,radius)))return true

@@ -26,6 +26,8 @@ test('ordinary rendered road rails stop walkers and car hulls on both sides',()=
       const t=(j+.5)/n,x=a[0]+u*len*t,z=a[1]+v*len*t
       if(!bridgeShoulder(w,e,x,z,sign).guard)continue
       const off=(r.w*.5+1.59-.22)*sign,px=x-v*off,pz=z+u*off
+      // Rails test the actor's own level: stand on the deck beside them.
+      p.y=w.ground(x,z,undefined,true)
       if(p.free(px,pz,true,Math.atan2(u,-v)))drive++
       if(p.free(px,pz,false))walk++
       sections++
@@ -42,6 +44,7 @@ test('the entire mapped road network over bridges stays open in both directions'
     const n=Math.ceil(len),u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
     for(let j=0;j<=n;j++)for(const dir of [-1,1]){
       const x=a[0]+u*len*j/n,z=a[1]+v*len*j/n
+      p.y=w.ground(x,z,undefined,true)
       if(!p.free(x,z,true,Math.atan2(dir*u,-dir*v))||!p.free(x,z,false))blocked.add(r.id)
     }
   }
@@ -55,6 +58,7 @@ test('rails leave both merging carriageways open near the cable-stayed bridge',(
     const yaw=Math.atan2(b[0]-a[0],a[1]-b[1])
     for(let i=0;i<=100;i++){
       const x=a[0]+(b[0]-a[0])*i/100,z=a[1]+(b[1]-a[1])*i/100
+      p.y=w.ground(x,z,undefined,true)
       for(const side of [-1,1]){
         assert.ok(p.free(x+side*Math.cos(yaw),z+side*Math.sin(yaw),true,yaw),id+' at '+i)
       }

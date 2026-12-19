@@ -86,6 +86,7 @@
   "riverAccess": {},
   "riverWalk": {},
   "roadBlocks": {},
+  "roadOverpasses": {"args":["{out}"]},
   "roads": {"smoke":true},
   "roadsideTrees": {},
   "rooms": {},

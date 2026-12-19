@@ -5,12 +5,17 @@ import type {World} from './geography.ts'
 import type {Motorist} from './traffic.ts'
 
 const angles=new Euler()
+type Placed=Pick<Motorist,'x'|'z'|'u'|'v'>&{lane?:Pick<Motorist['lane'],'road'>}
+// A car on a street keeps its own level under a raised road deck. On a
+// bridge lane, or without a lane, the top surface carries it.
+const level=(w:World,{x,z,lane}:Placed)=>lane&&!lane.road.bridge?w.height(x,z):undefined
 // Both the cabin and people on its steps need the same axle heights.
 // Sampling the ground under each passenger leaves them floating on slopes.
-export function vehiclePose(out:Matrix4,w:World,{x,z,u,v}:Motorist){
-  const pitch=Math.atan2(w.ground(x+u*1.4,z+v*1.4,undefined,true)-w.ground(x-u*1.4,z-v*1.4,undefined,true),2.8)
-  const roll=Math.atan2(w.ground(x+v*.85,z-u*.85,undefined,true)-w.ground(x-v*.85,z+u*.85,undefined,true),1.7)
-  return out.makeRotationFromEuler(angles.set(roll,-Math.atan2(v,u),pitch,'YZX')).setPosition(x,w.ground(x,z,undefined,true)+.012,z)
+export function vehiclePose(out:Matrix4,w:World,car:Motorist){
+  const {x,z,u,v}=car,y=level(w,car)
+  const pitch=Math.atan2(w.ground(x+u*1.4,z+v*1.4,y,true)-w.ground(x-u*1.4,z-v*1.4,y,true),2.8)
+  const roll=Math.atan2(w.ground(x+v*.85,z-u*.85,y,true)-w.ground(x-v*.85,z+u*.85,y,true),1.7)
+  return out.makeRotationFromEuler(angles.set(roll,-Math.atan2(v,u),pitch,'YZX')).setPosition(x,w.ground(x,z,y,true)+.012,z)
 }
 
 // Front and rear contacts follow each model's actual hub positions in
@@ -71,7 +76,8 @@ export class WheelSupport{
   }
 }
 
-export function trafficCarPose(out:Matrix4,w:World,{x,z,u,v}:Pick<Motorist,'x'|'z'|'u'|'v'>,model:number,road:Surface=(x,z,y)=>w.ground(x,z,y,true),support=new WheelSupport()){
-  support.fit(road,x,w.ground(x,z,undefined,true),z,u,v,model,.012)
+export function trafficCarPose(out:Matrix4,w:World,car:Placed,model:number,road:Surface=(x,z,y)=>w.ground(x,z,y,true),support=new WheelSupport()){
+  const {x,z,u,v}=car
+  support.fit(road,x,w.ground(x,z,level(w,car),true),z,u,v,model,.012)
   return out.makeRotationFromEuler(angles.set(-support.bank,-Math.atan2(v,u),support.pitch,'YZX')).setPosition(x,support.height,z)
 }

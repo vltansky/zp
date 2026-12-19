@@ -15,11 +15,13 @@ export type Motorist=Start&Body&{
   // break, or a body it would hit (bumped), or else a leader it follows.
   waiting?:Motorist;courtesy?:boolean;bumped?:boolean
 }
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
 export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
 export const capacity=48
+// Height between a deck carriageway and the street it crosses, at the least.
+const levelGap=3
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,0,1.24,2.48]
@@ -290,25 +292,34 @@ export class Traffic {
     if(this.near.length<cars.length){this.near=new Int32Array(cars.length*2);this.hit=new Int32Array(cars.length*2)}
   }
   // `hits` never reaches beyond r + 2.25 m plus the longest coach overhang.
-  obstacle=(x:number,z:number,r:number,except?:Motorist)=>{
+  // With `y`, a car on a road deck and one on the street below it stop
+  // blocking each other: overpasses clear crossed streets by 5.2 m (issue #20).
+  obstacle=(x:number,z:number,r:number,except?:Motorist,y?:number)=>{
     this.index()
     const reach=r+3.68,cars=this.cars,out=this.hit
     const n=this.grid.query(x-reach,z-reach,x+reach,z+reach,out)
     for(let k=0;k<n;k++){
       const c=cars[out[k]]
-      if(c!==except&&hits(c,x,z,r))return true
+      if(c!==except&&hits(c,x,z,r)&&!this.apart(c,y))return true
     }
     return false
+  }
+  private apart(c:Pick<Motorist,'x'|'z'|'lane'>,y:number|undefined){
+    if(y===undefined)return false
+    const at=c.lane.road.bridge?this.world.ground(c.x,c.z,undefined,true):this.world.height(c.x,c.z)
+    return Math.abs(at-y)>levelGap
   }
   reset(p:Observer){
     this.cars=[];this.clock=0;this.wave=0
     this.seed(p,true)
   }
-  private clear(c:Body,p:Observer){
+  private clear(c:Body&Pick<Motorist,'lane'>,p:Observer){
     // The host vehicle already occupies the seat. Counting it again as
-    // a pedestrian would stop its own departure.
-    if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return false
-    if(p.drive)for(const d of [-1.17,1.17]){
+    // a pedestrian would stop its own departure. A player on the other
+    // level of an overpass never holds a car back.
+    const near=!this.apart(c,p.y)
+    if(near&&!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return false
+    if(near&&p.drive)for(const d of [-1.17,1.17]){
       if(hits(c,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return false
     }
     for(const d of anchors(c)){
@@ -514,7 +525,7 @@ export class Traffic {
       const delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
       const angle=Math.atan2(c.v,c.u)+delta
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
-      const body={x,z,u,v,service:c.service}
+      const body={x,z,u,v,service:c.service,lane:c.lane}
       let obstruction=this.bumps(c,x,z,u,v)
       for(let k=0;k<4&&obstruction&&locked(c,obstruction);k++){
         this.ghosts.push(obstruction);obstruction=this.bumps(c,x,z,u,v)

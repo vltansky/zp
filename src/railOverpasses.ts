@@ -11,7 +11,7 @@ const slabUnderDeck=.65
 const trolleyMin=6.2,roadMin=4.5,trackMin=3.8
 const trolleyClear=6.5,roadClear=5.2,trackClear=4.3
 
-function segCross(a:Point,b:Point,c:Point,d:Point){
+export function segCross(a:Point,b:Point,c:Point,d:Point){
   const rx=b[0]-a[0],rz=b[1]-a[1],sx=d[0]-c[0],sz=d[1]-c[1]
   const den=rx*sz-rz*sx
   if(Math.abs(den)<1e-9)return
