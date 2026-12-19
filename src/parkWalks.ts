@@ -1,3 +1,4 @@
+import {labourAxis,labourParkSouth} from './labourParkPlan.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
@@ -82,6 +83,7 @@ export function parkWalks(w:World,cell:Cell){
       const t=(px-517.68)*Math.sin(slope)+(pz-1606.5)*Math.cos(slope)
       if(Math.abs(u)<26&&t> -12&&t<91||Math.hypot(px-376,pz-923)<12)continue
       const seed=r.id+n
+      const labour=managed&&labourParkSouth(px,pz)
       if((publicWalk||lawnWalk)&&n%2){
         for(const sign of bank?[bank]:[1,-1]){
           const side=sign*(r.w/2+2.9)
@@ -104,7 +106,10 @@ export function parkWalks(w:World,cell:Cell){
         continue
       }
       if(lawnWalk)continue
-      const kind=publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
+      // Keep benches and lamps on the historical spine. The lower links
+      // are shortcuts, with loose ground and no invented lamp circuit.
+      const kind=labour?(r.id!==labourAxis||n%6===1?'tree':n%4===1?'seat':'lamp'):
+        publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
       if(!publicWalk&&kind==='lamp'&&(!managed&&!boulevard||boulevard&&v<175))continue
       if(!publicWalk&&!managed&&!ravine&&!boulevard&&(kind!=='seat'||seed%2))continue
       const sides=bank?[bank]:seed%4<2?[1,-1]:[-1,1]
@@ -148,7 +153,7 @@ export function parkWalks(w:World,cell:Cell){
             const front: [number,number]=[u+Math.sin(angle)*1.03,v+Math.cos(angle)*1.03]
             return !w.wall(...front,.25)&&!w.wet(...front)
           })
-        result.push({kind,x,z,a:angle,seed,landing})
+        result.push({kind,x,z,a:angle,seed,landing,shade:labour&&kind==='tree'})
         break
       }
     }

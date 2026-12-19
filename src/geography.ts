@@ -1,3 +1,4 @@
+import {labourParkRoad} from './labourParkPlan.ts'
 import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
@@ -131,7 +132,7 @@ export class World {
       buildings[index]=forecourt.building
       city={...city,areas:[...city.areas,forecourt.paving]}
     }
-    city={...city,buildings,roads:courtRoads(city),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    city={...city,buildings,roads:courtRoads(city).map(labourParkRoad),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).

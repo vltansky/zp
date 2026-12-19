@@ -1,3 +1,4 @@
+import {labourParkSouth} from './labourParkPlan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -170,7 +171,10 @@ export class Batch {
     this.stamp(box,metal,(x+x2)/2,(y+y2)/2,(z+z2)/2,width,v.length(),d,new T.Quaternion().setFromUnitVectors(up,v.normalize()),color)
   }
   shadow(x:number,y:number,z:number,d:number,b=d,a=0){
-    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,a,0,'YXZ')),0xffffff)
+    // On the unlit park tracks a warm unlit decal is brighter than the
+    // terrain. Black instance tint keeps contact shading purely darkening.
+    const tint=labourParkSouth(x,z)?0x000000:0xffffff
+    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,a,0,'YXZ')),tint)
     if(this.ground){
       const [dx,dz]=slope(this.ground,x,z,a,d,b)
       matrix.elements[1]=dx
