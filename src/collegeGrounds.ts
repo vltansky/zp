@@ -1,3 +1,4 @@
+import {Species} from './treeSurvey.ts'
 import type {Point} from './types.ts'
 
 type Planter = {p:Point; radius:number; height:number; tree:number}
@@ -19,13 +20,15 @@ export const collegeWalks:Point[][]=[
 ]
 
 // Canopy groups are traced from the aerial view. The spring photographs
-// establish the presence of birches, not the identity of each crown.
+// establish the presence of birches, not the identity of each crown: the
+// narrow crowns draw as birch, the broad ones as oak.
+const {birch}=Species
 export const collegeYardTrees:[number,number,number,number,number][]=[
-  [984.6,135.1,9,1,3.1],[993.3,125.3,9.7,1,3.8],[1000,117.1,10.6,1,3.4],
-  [1006.7,108.4,8.5,1,3],[1015.7,97.1,10.1,1,3.7],[1022.9,88.2,9.2,1,3.3],
-  [1030.35,79,10.6,1,3.6],[1040.3,67.25,8.1,1,2.8],[1046.4,60,7.8,1,3],
-  [1013.9,137.8,10.9,0,4],[1021.35,140,11.9,0,4.25],[1033,130.6,9.5,1,3.7],
-  [1043.7,120.6,9.4,1,3.75],[1054.95,110.6,11.7,0,4.1],
+  [984.6,135.1,9,birch,3.1],[993.3,125.3,9.7,birch,3.8],[1000,117.1,10.6,birch,3.4],
+  [1006.7,108.4,8.5,birch,3],[1015.7,97.1,10.1,birch,3.7],[1022.9,88.2,9.2,birch,3.3],
+  [1030.35,79,10.6,birch,3.6],[1040.3,67.25,8.1,birch,2.8],[1046.4,60,7.8,birch,3],
+  [1013.9,137.8,10.9,0,4],[1021.35,140,11.9,0,4.25],[1033,130.6,9.5,birch,3.7],
+  [1043.7,120.6,9.4,birch,3.75],[1054.95,110.6,11.7,0,4.1],
   [1023.9,158.8,10.1,0,3.4],[1032.3,167.25,12.8,0,4.1],
 ]
 

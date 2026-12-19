@@ -102,6 +102,30 @@ function leafSprig(kind,seed){
       stem(x,y,px,py,4,'#6e6c44')
       blade(px,py,a+Math.PI,l,l*.42,t=>t<.35?Math.pow(t/.35,.6):Math.pow((1-t)/.65,1.1),green,10)
     }
+  }else if(kind==='birch'){
+    // Hanging twigs of small triangular-ovate, double-toothed leaves.
+    const green=[98,132,60]
+    for(const [x0,x1,len] of [[512,470,1],[512,600,.8],[512,420,.7]]){
+      const y1=1010-760*len
+      stem(x0,1010,x1,y1,5,'#6a5a40')
+      for(let k=0;k<9;k++){
+        const t=(k+1)/10,x=x0+(x1-x0)*t,y=1010-(1010-y1)*t
+        const side=k%2?1:-1,l=(105+r()*30)*(1-.3*t)*len**.3
+        blade(x,y,up+side*(.8+r()*.3)+Math.PI,l,l*.4,t=>t<.3?Math.pow(t/.3,.5):Math.pow((1-t)/.7,1.2),green,14)
+      }
+    }
+  }else if(kind==='mulberry'){
+    // Alternate broad cordate leaves, a few with deep side lobes.
+    const green=[80,120,50]
+    stem(512,1010,505,160,7,'#635c3c')
+    for(let k=0;k<8;k++){
+      const t=k/8,y=960-t*760,x=510-t*6
+      const side=k%2?1:-1,l=(250+r()*50)*(1-.3*t)
+      const a=up+side*(.75+r()*.3)
+      const px=x+Math.cos(a)*l*.2,py=y+Math.sin(a)*l*.2
+      stem(x,y,px,py,4,'#6a6640')
+      blade(px,py,a+Math.PI,l,l*.4,t=>Math.pow(Math.sin(Math.PI*Math.pow(t,.75)),.8),green,12,k%3===1?1.5:0)
+    }
   }
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace

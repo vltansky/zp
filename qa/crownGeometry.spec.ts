@@ -1,12 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {canopyCards,forkedStem} from '../src/crownGeometry.ts'
+import {Species} from '../src/treeSurvey.ts'
 
 test('the street canopy meets the real trunk and the measured top without a second painted stem',()=>{
   // UV limits of the exposed lower stem and transparent top in the five
-  // Streets GL maps and the five local species from data/crowns/bands.json.
-  const cuts=[.036,.215,.092,.05,.099,.209,.172,.143,.1,.182],tips=[.7,.995,.855,.79,.94,.922,.93,.801,.691,.963]
+  // Streets GL maps and the seven local species from data/crowns/bands.json.
+  const cuts=[.036,.215,.092,.05,.099,.209,.172,.143,.1,.182,.158,.119],tips=[.7,.995,.855,.79,.94,.922,.93,.801,.691,.963,.945,.91]
   assert.equal(canopyCards.length,cuts.length)
+  assert.equal(canopyCards.length,Object.keys(Species).length)
   for(const [i,g] of canopyCards.entries()){
     const pos=g.getAttribute('position'),uv=g.getAttribute('uv')
     const vs=Array.from({length:uv.count},(_,j)=>uv.getY(j))
@@ -61,7 +63,7 @@ test('only the lower rim of each survey crown fades into the separate trunk',()=
 test('the baked crown bands are the outlines in data/crowns/bands.json',async()=>{
   const {readFile}=await import('node:fs/promises')
   const bands=JSON.parse(await readFile(new URL('../data/crowns/bands.json',import.meta.url),'utf8'))
-  for(const [k,id] of ['chestnut','acacia','maple','elm','poplar'].entries()){
+  for(const [k,id] of ['chestnut','acacia','maple','elm','poplar','birch','mulberry'].entries()){
     const g=canopyCards[5+k],uv=g.getAttribute('uv'),rows=bands[id]
     assert.equal(uv.count,rows.length*2)
     // PlaneGeometry rows run top to bottom.

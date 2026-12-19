@@ -235,7 +235,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     const solid=near&&!scenery&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
-    const birch=c.i===19&&c.j===12&&gagarinaBirches.some(([u,v])=>u===x&&v===z)
+    const birch=species===Species.birch
     if(solid){
       // Columnar poplars keep one straight stem inside the narrow crown.
       const q=new T.Quaternion().setFromAxisAngle(up,a)
@@ -385,7 +385,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   if(c.i===19&&c.j===12)for(const [x,z,h,width] of gagarinaBirches){
     // The 2016 trunks stand in the grass, apart from the recovered crowns.
-    if(!w.wall(x,z,.9)&&!blocks.some(([u,v])=>Math.hypot(x-u,z-v)<2))tree(x,z,h,1,3.35,width)
+    if(!w.wall(x,z,.9)&&!blocks.some(([u,v])=>Math.hypot(x-u,z-v)<2))tree(x,z,h,Species.birch,3.35,width)
   }
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)

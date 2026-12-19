@@ -9,9 +9,9 @@ Mapped trees and barriers © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
 Tree diffuse, foliage and volume normals from Streets GL, StrandedKitty (MIT).
 https://github.com/StrandedKitty/streets-gl/tree/2412c8ea85ea221356f0fe103e7a412743224120/src/resources/models/tree
-Chestnut, acacia, maple, elm and poplar crowns (assets/<species>_diffuse.png and
+Chestnut, acacia, maple, elm, poplar, birch and mulberry crowns (assets/<species>_diffuse.png and
 _normal.png) are baked in this repository by data/crowns/bake.mjs with EZ-Tree
 1.1.0, Daniel Greenheck (MIT), https://github.com/dgreenheck/ez-tree.
-The acacia sprig and the bark use leaf and bark textures shipped in that MIT
-package; their upstream photo source is not stated there. Chestnut, maple, elm
-and poplar sprigs are drawn procedurally in data/crowns/page.mjs.
+The acacia sprig and the bark (birch bark for the birch) use leaf and bark textures shipped in that MIT
+package; their upstream photo source is not stated there. Chestnut, maple, elm,
+poplar, birch and mulberry sprigs are drawn procedurally in data/crowns/page.mjs.

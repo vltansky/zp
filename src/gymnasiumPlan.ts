@@ -1,3 +1,4 @@
+import {Species} from './treeSurvey.ts'
 import type {Point} from './types.ts'
 
 // Запорізька гімназія №50, вул. Богдана Хмельницького, 22, at the corner of
@@ -91,8 +92,8 @@ export const yardSurfaces:Point[][]=[
 // parapet. [x,z,height,species,clearance,width]
 type Planting=[x:number,z:number,height:number,species:number,clearance:number,width?:number]
 export const schoolTrees:Planting[]=[
-  ...[5,19,31,57,70,83].map((s):Planting=>[...at(s,17.4),19,1,1.4,5]),
-  ...[13,64].map((s):Planting=>[...at(s,11),11.5,2,3.1]),
+  ...[5,19,31,57,70,83].map((s):Planting=>[...at(s,17.4),19,Species.poplar,1.4,5]),
+  ...[13,64].map((s):Planting=>[...at(s,11),11.5,Species.birch,3.1]),
   ...[[30,-19.5,11.5,0],[63,-19.5,10,1],[70,-20.5,9,1]].map(([s,o,h,k]):Planting=>[...at(s,o),h,k,2.8]),
 ]
 
