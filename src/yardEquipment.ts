@@ -8,6 +8,7 @@ import {plantGeometry} from './petals.ts'
 import {courtyardBeds,polyakBorder} from './polyakBorder.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {yardGames} from './yardGames.ts'
+import {addDovzhenkoBasin} from './gagarinYardsFountain.ts'
 import type {World,Cell} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 
@@ -123,6 +124,7 @@ export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:nu
   plantedVerge(w,c,batch,lod)
   gorobchikYard(w,c,batch,lod)
   sonechkoYard(w,c,batch,blocks,lod)
+  addDovzhenkoBasin(w,c,batch,blocks,lod)
   for(const {p,kind,seed,angle} of yardGames(w,c)){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     // Furniture and blockers share a transform at every detail level.
