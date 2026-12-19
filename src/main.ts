@@ -178,7 +178,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   if(view){
     sky.hour=view.hour??14

@@ -1,0 +1,83 @@
+import {distance,isDrive} from './geography.ts'
+import {segCross} from './railOverpasses.ts'
+import type {Road} from './types.ts'
+
+// The drive slab in bridgeDeck.ts ends 1.30 m below deckTop, and deckTop is
+// World.deck() + 0.14, so the underside of a road bridge is deck - 1.16 m.
+export const roadSlab=1.16
+// Headroom under a road bridge: 5.2 m target clears buses and trucks with
+// margin. Short spans whose abutments the DEM puts at street level keep less:
+// a partial crest is kept only when a car still fits under it.
+export const roadClear=5.2
+const partialClear=3
+// Ramp grades either side of a lifted crossing. Ends stay at the surveyed
+// abutment heights, so the lift is limited where the span is too short.
+const minGrade=.04,maxGrade=.08
+// Extra flat deck either side of the crossed carriageway, along the bridge.
+const margin=2
+
+type Crest={s:number;half:number;top:number;grade:number}
+export type DeckProfile={ends:[number,number];total:number;crests:Crest[]}
+
+export function profileHeight({ends:[a,b],total,crests}:DeckProfile,s:number){
+  let y=a+(b-a)*Math.min(1,Math.max(0,s/total))
+  for(const c of crests)y=Math.max(y,c.top-c.grade*Math.max(0,Math.abs(s-c.s)-c.half))
+  return y
+}
+
+// Stations along each drive bridge where it crosses a street at grade level.
+// A crossing within 3 m of the street's own end, or at one of its nodes, is
+// a junction on the deck, not a street underneath, and is left alone.
+export function roadCrossings(roads:Road[],bridge:Road){
+  const out:{s:number;x:number;z:number;under:Road;sin:number}[]=[]
+  const lower=roads.filter(r=>r!==bridge&&!r.bridge&&isDrive(r))
+  let sum=0
+  for(let i=1;i<bridge.p.length;i++){
+    const a=bridge.p[i-1],b=bridge.p[i],len=distance(a,b)
+    if(len<.01)continue
+    const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
+    for(const r of lower)for(let j=1;j<r.p.length;j++){
+      const c=r.p[j-1],d=r.p[j],h=segCross(a,b,c,d)
+      if(!h)continue
+      if(Math.min(distance([h.x,h.z],r.p[0]),distance([h.x,h.z],r.p[r.p.length-1]))<3||
+        r.p.some(q=>distance(q,[h.x,h.z])<1))continue
+      const dl=distance(c,d)||1,sin=Math.abs(u*(d[1]-c[1])-v*(d[0]-c[0]))/dl
+      out.push({s:sum+len*h.t,x:h.x,z:h.z,under:r,sin})
+    }
+    sum+=len
+  }
+  return out
+}
+
+// Raise drive bridges whose straight abutment-to-abutment deck runs too low
+// over a street: a flat crest over the street at roadClear + slab, falling
+// back to the straight deck at a ramp grade. Returns one profile per lifted way.
+export function liftRoadOverpasses(
+  roads:Road[],
+  bridges:Map<Road,[number,number]>,
+  height:(x:number,z:number)=>number,
+  skip:(r:Road)=>boolean
+){
+  const profiles=new Map<Road,DeckProfile>()
+  for(const br of roads){
+    if(!br.bridge||!isDrive(br)||skip(br))continue
+    const ends=bridges.get(br)
+    if(!ends)continue
+    const total=br.p.reduce((s,p,i)=>i?s+distance(p,br.p[i-1]):0,0)
+    const profile:DeckProfile={ends:[...ends],total,crests:[]}
+    for(const c of roadCrossings(roads,br)){
+      const half=(c.under.w/2+margin)/Math.max(.3,c.sin)
+      const road=height(c.x,c.z),want=road+roadClear+roadSlab
+      if(profileHeight(profile,c.s)>=want)continue
+      // The ramp may not lift the abutments: cap the crest at what the
+      // steepest grade reaches from each end before the crossed street.
+      const room0=Math.max(0,c.s-half),room1=Math.max(0,total-c.s-half)
+      const top=Math.min(want,ends[0]+maxGrade*room0,ends[1]+maxGrade*room1)
+      if(top<=profileHeight(profile,c.s)||top-roadSlab-road<partialClear)continue
+      const grade=Math.max(minGrade,room0?(top-ends[0])/room0:0,room1?(top-ends[1])/room1:0)
+      profile.crests.push({s:c.s,half,top,grade})
+    }
+    if(profile.crests.length)profiles.set(br,profile)
+  }
+  return profiles
+}

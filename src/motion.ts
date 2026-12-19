@@ -56,8 +56,10 @@ export class Player extends Handling {
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
       // A ground obstacle remains solid below a deck. Only the actor
       // sampling the upper surface gets to clear a boulder beneath it.
-      const span=this.world.crossingAt(px,pz)
-      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,span?.floor(px,pz),true)||this.obstacle(px,pz,r,moving)||
+      // Deck rails test the actor's own level: the street under a raised
+      // road deck stays open, the kerb beside its carriageway does not.
+      const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz)
+      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving))||this.obstacle(px,pz,r,moving)||
         (this.world.wet(px,pz)&&(driving||!this.world.pierStep(px,pz))))return false
     }
     return true
