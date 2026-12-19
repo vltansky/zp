@@ -88,10 +88,9 @@ try{
         if(!page||page.lod!==lod||!page.group.children.length)failed.push({i,j,lod})
         if(!cars.length)continue
         const visible=[]
+        // Parked rows are drawn by the traffic pools from this marker.
         page.group.traverse(o=>{
-          if(o.name!=='parked-body')return
-          const m=o.instanceMatrix.array
-          for(let k=0;k<o.count*16;k+=16)visible.push([m[k+12],m[k+14]])
+          if(o.name==='parked-cars')for(const [x,,z] of o.userData.parked)visible.push([x,z])
         })
         for(const car of cars){
           if(!world.wall(car.x,car.z,.2)||!visible.some(([u,v])=>Math.hypot(u-car.x,v-car.z)<.75))

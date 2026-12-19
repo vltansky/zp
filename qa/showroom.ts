@@ -13,7 +13,7 @@ import type {World} from '../src/geography.ts'
 // A plain lot with the game's own sun, sky, tone mapping and car finishes.
 // Each view frames one car (or a row) so shape and material changes can be
 // compared quickly without streaming the city. See qa/showroom.mjs.
-//   ?mode=traffic|parked|player&model=0&view=front|rear|side|top|wheel
+//   ?mode=traffic|parked|player&model=0&variant=.5&view=front|rear|side|top|wheel
 //   &hour=14&dist=6.2&row=1
 const q=new URLSearchParams(location.search)
 const mode=q.get('mode')??'traffic',model=+(q.get('model')??0)
@@ -66,18 +66,22 @@ if(mode==='traffic'){
   const list=row?shapes.map((_,i)=>i):[model]
   traffic.cars=list.map((k,i)=>({x:row?(i-3.5)*5.4:0,z:row?(i%2?-1.8:1.8):0,u:1,v:0,shape:shapes[k],paint:(k*.137+.05)%1,
     metres:0,speed:0,braking:q.has('brake'),curvature:0,sweep:0}) as unknown as Motorist)
-  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat)
-  scene.add(moving.group)
-  // Distance tiers follow the camera as in the game: dist>35 and >86.
-  addEventListener('frame',()=>moving.update(camera))
 }else if(mode==='parked'){
+  // Rows draw through the traffic pools, as on a city page.
   const n=row?8:1,list:Parked[]=[]
   for(let i=0;i<n;i++)list.push([row?(i-3.5)*2.6:0,0,0,row?Math.PI/2:0,0,(i*.137+model*.11)%1,0,row?i/n:+(q.get('variant')??.5)])
-  scene.add(cars(list,q.has('detail'),!q.has('far')))
+  scene.add(cars(list))
 }else{
   const car=fleet.choices[model]
   car.rotation.y=-Math.PI/2
   scene.add(car)
+}
+
+if(mode!=='player'){
+  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat)
+  scene.add(moving.group)
+  // Distance tiers follow the camera as in the game: dist>35 and >86.
+  addEventListener('frame',()=>moving.update(camera))
 }
 
 sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)

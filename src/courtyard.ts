@@ -228,7 +228,7 @@ export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
     const grade=(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))*.5
     parked.push([x,w.height(x,z)+.017,z,a,grade,n])
   }
-  if(parked.length)out.add(cars(parked,true))
+  if(parked.length)out.add(cars(parked))
   out.add(shade.finish(false))
   for(const layer of Object.values(b))layer.add(out,layer!==b.tags)
   return out

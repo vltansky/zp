@@ -15,13 +15,11 @@ shots.push(['traffic-row-far','mode=traffic&row&view=front&dist=100&fov=18'])
 shots.push(['traffic-row-night','mode=traffic&row&view=front&dist=20&hour=21.5'])
 shots.push(['traffic-row-brake','mode=traffic&row&view=rear&dist=20&hour=19&brake'])
 for(let k=0;k<5;k++)for(const view of ['front','rear'])shots.push([`player${k}-${view}`,`mode=player&model=${k}&view=${view}`])
-for(const [name,variant] of [['sedan',.5],['estate',.2],['compact',.9]])for(const view of ['front','rear','side']){
+// One variant inside each model's share in vehicle.ts.
+for(const [name,variant] of [['2107',.1],['2109',.3],['tavria',.44],['nexia',.55],['2104',.68],['2101',.82],['zaz968',.96]])for(const view of ['front','rear'])
   shots.push([`parked-${name}-${view}`,`mode=parked&variant=${variant}&view=${view}`])
-  shots.push([`parked-${name}-detail-${view}`,`mode=parked&variant=${variant}&view=${view}&detail`])
-  shots.push([`parked-${name}-far-${view}`,`mode=parked&variant=${variant}&view=${view}&far`])
-}
 shots.push(['parked-row','mode=parked&row&view=front&dist=12'])
-shots.push(['parked-row-far','mode=parked&row&far&view=front&dist=40&fov=24'])
+shots.push(['parked-row-far','mode=parked&row&view=front&dist=40&fov=24'])
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 const report={}
 try{

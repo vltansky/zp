@@ -790,7 +790,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
   }
   yield
-  if(parked.length)batch.group.add(cars(parked,false,near))
+  if(parked.length)batch.group.add(cars(parked))
   collegeGarden(batch,w,c,lod)
   osnovaYard(batch,w,c,lod,blocks)
   alefGarden(batch,w,c,lod,blocks)
