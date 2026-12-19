@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {gorobchikYard} from './gorobchikYard.ts'
 import {leaves} from './foliage.ts'
 import {undergrowth} from './canopy.ts'
 import {annualPatch} from './flowerbeds.ts'
@@ -119,6 +120,7 @@ function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
 
 export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number){
   plantedVerge(w,c,batch,lod)
+  gorobchikYard(w,c,batch,lod)
   for(const {p,kind,seed,angle} of yardGames(w,c)){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     // Furniture and blockers share a transform at every detail level.

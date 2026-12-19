@@ -48,6 +48,7 @@ import {institutionFront} from './institution.ts'
 import {institutions} from './institutionPlan.ts'
 import {osnovaId} from './edu/osnovaPlan.ts'
 import {osnovaFacade} from './edu/osnovaFacade.ts'
+import {gorobchikBuilding} from './gorobchikPlan.ts'
 import {eduFacade} from './edu/index.ts'
 import {pintaPavilion} from './pintaPavilion.ts'
 import {palace} from './palace.ts'
@@ -247,7 +248,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
     const schoolBlock=isSchool(building)
-    const finish=schoolBlock?schoolFinishes.get(id):undefined
+    const finish=schoolBlock||id===gorobchikBuilding?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)
     b.glass.residential=!schoolBlock&&lod<2&&apartmentWindows(building,!!tower)
     const sections=krutSections(building,elevation)
@@ -491,7 +492,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           f.box(w/2,top-.136,w+.16,.048,.65,.082,0x56504c,true)
           f.patina(w/2,top-1.61,w,1.43,.026,0)
         }
-        if(!gate&&!insideHome&&!rear)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
+        if(!gate&&!insideHome&&!rear&&id!==gorobchikBuilding)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
         if(levels<=5) f.box(w/2,top-.37,w,.19,.19,.22,home?0x504845:0xd8cdbb)
       }
       // Custom jambs and panes already occupy these survey edges. Generated
@@ -686,7 +687,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const bay=slot?.span??pitch,x=slot?.x??(i+.5)*pitch
         if(porch&&Math.abs(x-porch.x)<porch.half+1.25)continue
         const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
-        const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):!schoolBlock&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
+        const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):!schoolBlock&&id!==gorobchikBuilding&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
         const entryX=slot?x:paired??entrances.find(a=>Math.floor(a/pitch)===i)??x
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
