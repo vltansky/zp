@@ -1,3 +1,5 @@
+import {sonechkoEntrance} from './sonechko.ts'
+import {sonechkoCampus} from './sonechkoPlan.ts'
 import {gorobchikEntrance} from './gorobchik.ts'
 import {gorobchikCampus} from './gorobchikPlan.ts'
 import type {Face} from './masonry.ts'
@@ -28,6 +30,7 @@ function block(f:Face,x:number,y:number,w:number,h:number,out:number,col:number)
 export function institutionFront(f:Face,i:Institution,y:number,rise:number,levels:number,top:number,bottom:number,elevation:Elevation,lod:Lod){
   const front=i.front!,x=front.at,w=front.width,out=front.out
   if(i.campus?.id===gorobchikCampus)return gorobchikEntrance(f,x,elevation(...front.door),top,lod)
+  if(i.campus?.id===sonechkoCampus)return sonechkoEntrance(f,x,y,top,lod)
   const crown=top+.7,columns=i.kind==='culture'||i.kind==='university',cw=Math.min(w-.4,columns?w-1:6)
   block(f,x,bottom,w,crown-bottom,out,trim)
   f.box(x,bottom,w+.1,y+.45-bottom,out+.05,out+.05,plinth)
