@@ -1,5 +1,6 @@
 import {romashkaEntrance} from './gagarina129Front.ts'
 import {dontsova6,romashkaFrontage,romashkaStair} from './gagarina129Plan.ts'
+import {zlataBay,zlataPortal} from './zlataPortal.ts'
 import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
 import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
@@ -704,6 +705,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(corner151)cornerPortico(f,y,rise,top,lod)
       // 186-А repeats the columned loggia and niche on the square, without a passage.
       if(bayFace)exedra(f,{x:w/2,half:0,ceiling:y+2*rise+.2,front:true,grand:false,spans:[[w/2,w]]},y,rise,top,lod)
+      const hotelBay=zlataBay(f,id)
+      if(hotelBay!==undefined)zlataPortal(f,hotelBay,elevation,lod)
       const surveyedPipe=id===114432041||id===52500958||id===60908502
       // The stair wall owns the pipe. Never bridge a shopfront or a passage.
       if(metalurhiv22Rear)metalurhiv22RearFittings(f,top,elevation,lod)
@@ -765,6 +768,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           landingFinish(f,entryX,y,rise,levels,tiled,id)
         }
         for(let j=0;j<levels;j++){
+          if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
           if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
           if(j===0&&romashka&&x<romashkaFrontage+.2)continue

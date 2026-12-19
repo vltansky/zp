@@ -1,3 +1,4 @@
+import {ownsZlataYard,zlataBarriers} from './zlataYardPlan.ts'
 import {gloryBeds} from './gloryPlan.ts'
 import {westTrees,droopingTree} from './poliakCanopy.ts'
 import {hasPoliakSpan,pierSites,spanPoint,spanEast,spanWest,railEdge} from './poliakSpan.ts'
@@ -133,6 +134,7 @@ export function buildLandmarkObstacles(city:City){
   sportsBarriers(line)
   gymnasiumBarriers(line)
   pintaBarriers(line)
+  if(ownsZlataYard(city))zlataBarriers(line)
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){

@@ -1,4 +1,5 @@
 import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
+import {drawZlataYard} from './zlataYard.ts'
 import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {quarter08Crowns} from './quarter08.ts'
@@ -596,6 +597,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   pintaGarden(batch,w,lod,inside,bench,tree)
+  drawZlataYard(batch,w,lod,inside,bench,tree)
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }

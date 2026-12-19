@@ -1,4 +1,5 @@
 import {addGagarina129} from './gagarina129Plan.ts'
+import {addZlataYard} from './zlataYardPlan.ts'
 import {addQuarter08} from './quarter08.ts'
 import {addQuarter24} from './quarter24.ts'
 import {addMetalYardsCorners} from './metalYardsCorners.ts'
@@ -161,7 +162,7 @@ export class World {
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
-    city=addMetalYards26sw(addMetalYards16sw(city))
+    city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter08(addQuarter20(city))
     city=addQuarter24(city)
     city=addQuarter18(city)
