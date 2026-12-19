@@ -1,5 +1,5 @@
 {
   "ignoreBinaries": ["ffmpeg", "cwebp"],
-  "entry": ["qa/*.spec.ts","qa/*.mjs","qa/stopGround.ts","qa/coverageRuntime.ts"],
+  "entry": ["qa/*.spec.ts","qa/*.mjs","qa/stopGround.ts","qa/coverageRuntime.ts","qa/showroom.ts"],
   "project": ["src/**/*.ts","qa/**/*.ts","qa/**/*.mjs"]
 }

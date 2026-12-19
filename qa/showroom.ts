@@ -1,0 +1,92 @@
+import * as T from 'three'
+import {garage} from '../src/garage.ts'
+import {walker} from '../src/walker.ts'
+import {movingCars} from '../src/movingCars.ts'
+import {fitDriver} from '../src/driverSeat.ts'
+import {reflectCars} from '../src/carFinish.ts'
+import {cars,type Parked} from '../src/vehicle.ts'
+import {Atmosphere,skyReady} from '../src/light.ts'
+import {lodReady} from '../src/vehicleLod.ts'
+import type {Motorist,Traffic} from '../src/traffic.ts'
+import type {World} from '../src/geography.ts'
+
+// A plain lot with the game's own sun, sky, tone mapping and car finishes.
+// Each view frames one car (or a row) so shape and material changes can be
+// compared quickly without streaming the city. See qa/showroom.mjs.
+//   ?mode=traffic|parked|player&model=0&view=front|rear|side|top|wheel
+//   &hour=14&dist=6.2&row=1
+const q=new URLSearchParams(location.search)
+const mode=q.get('mode')??'traffic',model=+(q.get('model')??0)
+const view=q.get('view')??'front',hour=+(q.get('hour')??14),row=q.has('row')
+const dist=+(q.get('dist')??(row?14:view==='wheel'?2.1:6.2))
+// Middle of each `shape` band in movingCars.ts, one per traffic model.
+const shapes=[.11,.345,.54,.695,.825,.9,.95,.99]
+
+const canvas=document.querySelector('canvas')!
+const renderer=new T.WebGLRenderer({canvas,antialias:true})
+renderer.setSize(innerWidth,innerHeight,false)
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
+const scene=new T.Scene()
+await skyReady
+const sky=new Atmosphere(scene,4096)
+sky.hour=hour;sky.set()
+const asphalt=new T.Mesh(new T.PlaneGeometry(220,220).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x5d5a55,roughness:.93}))
+asphalt.receiveShadow=true
+scene.add(asphalt)
+const kerb=new T.Mesh(new T.BoxGeometry(220,.15,.3),new T.MeshStandardMaterial({color:0xb4b0a6,roughness:.85}))
+kerb.position.set(0,.075,-4.6);kerb.receiveShadow=kerb.castShadow=true
+scene.add(kerb)
+for(let i=-10;i<=10;i++){
+  const dash=new T.Mesh(new T.PlaneGeometry(3,.12).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0xd9d6cc,roughness:.8}))
+  dash.position.set(i*6,.004,2.4);scene.add(dash)
+}
+
+const flat=()=>0
+const world={ground:flat,height:flat} as unknown as World
+const [fleet,people]=await Promise.all([garage(),walker(flat)])
+fitDriver(fleet.choices,people.riders.driver)
+await lodReady
+
+// Reflection probe: the sky panorama converted to a cube, as if captured.
+const cube=new T.WebGLCubeRenderTarget(256).fromEquirectangularTexture(renderer,sky.sky)
+reflectCars({streetSky:{value:cube.texture},lastSky:{value:cube.texture},streetReady:{value:1},streetMix:{value:1}} as never)
+
+const camera=new T.PerspectiveCamera(+(q.get('fov')??50),innerWidth/innerHeight,.1,600)
+const target=new T.Vector3(0,.7,0)
+const angles:Record<string,[number,number]>={front:[.62,.16],rear:[2.55,.16],side:[Math.PI/2,.05],top:[.85,.75],wheel:[1.45,.03],nose:[0,.08],tail:[Math.PI,.08]}
+const [az,el]=angles[view]??angles.front
+camera.position.set(Math.cos(az)*dist*Math.cos(el),.7+Math.sin(el)*dist+.6,Math.sin(az)*dist*Math.cos(el)).add(target)
+if(view==='wheel'){target.set(1.34,.32,.85);camera.position.set(1.34+Math.cos(az)*.2,.45,.85+dist)}
+camera.lookAt(target)
+
+// Forward is +X in car poses, so a heading of 0 faces the front views.
+const traffic={cars:[] as Motorist[]} as unknown as Traffic
+if(mode==='traffic'){
+  const list=row?shapes.map((_,i)=>i):[model]
+  traffic.cars=list.map((k,i)=>({x:row?(i-3.5)*5.4:0,z:row?(i%2?-1.8:1.8):0,u:1,v:0,shape:shapes[k],paint:(k*.137+.05)%1,
+    metres:0,speed:0,braking:q.has('brake'),curvature:0,sweep:0}) as unknown as Motorist)
+  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat)
+  scene.add(moving.group)
+  // Distance tiers follow the camera as in the game: dist>35 and >86.
+  addEventListener('frame',()=>moving.update(camera))
+}else if(mode==='parked'){
+  const n=row?8:1,list:Parked[]=[]
+  for(let i=0;i<n;i++)list.push([row?(i-3.5)*2.6:0,0,0,row?Math.PI/2:0,0,(i*.137+model*.11)%1,0,row?i/n:+(q.get('variant')??.5)])
+  scene.add(cars(list,q.has('detail'),!q.has('far')))
+}else{
+  const car=fleet.choices[model]
+  car.rotation.y=-Math.PI/2
+  scene.add(car)
+}
+
+sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
+let frames=0
+function loop(){
+  dispatchEvent(new Event('frame'))
+  sky.sun.shadow.needsUpdate=true
+  renderer.render(scene,camera)
+  if(++frames===6)Object.assign(window,{showroomReady:true,showroomInfo:renderer.info.render})
+  requestAnimationFrame(loop)
+}
+loop()
