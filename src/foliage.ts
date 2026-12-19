@@ -142,6 +142,16 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         forward*dot(forward,normalize(vViewPosition))*(.24+.2*shape.z));
     `).replace('#include <lights_fragment_end>',`
       #include <lights_fragment_end>
+      // Survey crowns only: the upper and outer leaves hide the sky from the
+      // lower and inner ones, so a crown is darker below and in its core.
+      // Without it the whole card takes the same ambient and reads flat.
+      if(rimFade!=0.){
+        float rise=smoothstep(.12,.8,vMapUv.y);
+        float inner=clamp(shape.z,0.,1.)*(1.-smoothstep(.2,.55,leafClump.z));
+        float crownAO=(.56+.44*rise)*(1.-.26*inner);
+        reflectedLight.indirectDiffuse*=crownAO;
+        reflectedLight.directDiffuse*=mix(1.,crownAO,.5);
+      }
       #if NUM_DIR_LIGHTS > 0
         // A leaf card represents several layers. Scatter some illumination
         // through shaded leaves, with a stronger lobe when looking into the sun.
