@@ -40,7 +40,7 @@ shasum -a 256 "$tmp/region.osm.pbf" "$tmp/dem.tif"
 # Вернуть выгрузку к снимку 13.12.2026, из которого собран city.json (около 6 минут запросов к API OSM)
 "$py" data/rewind.py "$tmp/region.osm.pbf" 2026-12-13T02:34:29Z "$tmp/pinned.osm.pbf"
 mv "$tmp/pinned.osm.pbf" "$tmp/region.osm.pbf"
-cp data/prepare.py "$tmp/prepare.py"
+cp data/prepare.py data/wallTrades.json data/ruins.json "$tmp/"
 "$py" "$tmp/prepare.py" "$tmp/region.osm.pbf" "$tmp/dem.tif"
 "$py" data/parking.py "$tmp/region.osm.pbf" "$tmp/city.json" "$tmp/full.json"
 mv "$tmp/full.json" "$tmp/city.json"
@@ -71,6 +71,7 @@ JS
 
 - Локальные оси в метрах направлены на восток и юг. Для долготы и широты в градусах `x = (lon − 35.11) × 74800`, `z = (47.85 − lat) × 111180`. Сотые доли метра в записи отражают округление. Точность источника ниже.
 - Обработчик упрощает контуры. У зданий остаётся внешнее кольцо, у площадных объектов возможны отверстия. Числовой ID сам по себе не различает OSM way и relation. При изменении контура проверяйте и тип объекта, и соседние ориентиры.
+- Руины и заброшенные контуры (`building=ruins`, `ruins=yes`, `historic=ruins`, `abandoned:building`, `disused:building`) попадают в карту только по решению из [`data/ruins.json`](../data/ruins.json). Новый кандидат останавливает импорт с его номером: проверьте, стоял ли он в 2014–2016, и запишите источник ([руины 2014–2016](places/ruins-2016.md)).
 - Не отключайте проверки Python. Они проверяют валидность и ориентацию контуров зданий и воды, наличие верхней части реки и зазор 1,3 м от стартовых точек до этих полигонов. Столкновения с добавленными вручную объектами проверяйте отдельно.
 - Проверьте локальные привязки в `src/courtPlan.ts`, `src/blockLayout.ts`, `src/enclosure-data.ts`, `src/entrances.ts`, `src/aprilPlan.ts`, `src/facades.ts` и `src/campus.ts`. Для Дамбы проверьте высоты в `src/geography.ts` и `src/damba.ts` и проезд на обоих уровнях. Эти детали автоматически не перемещаются.
 

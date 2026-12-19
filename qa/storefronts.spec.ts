@@ -44,7 +44,8 @@ test('Storefronts use mapped names once per building and respect non-commercial 
 
 test('named retail footprints keep one entrance even without a shop tag',()=>{
   const named=city.buildings.filter(b=>b.type==='retail'&&b.name&&!b.shop)
-  assert.equal(named.length,16)
+  // Епіцентр К (199519505) is the 17th, restored from building=ruins.
+  assert.equal(named.length,17)
   for(const b of named){
     const fronts=shopfronts.get(b)
     const signs=[...fronts?.values()??[]].flat()

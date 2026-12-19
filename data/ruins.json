@@ -1,0 +1,28 @@
+{
+  "about": "Every OSM outline in the prepare.py building window tagged building=ruins, ruins=yes, historic=ruins, abandoned:building or disused:building, reviewed for 2014–2016. stood: drawn with its period type; gone: no building drawn. abandoned: empty in 2014–2016, drawn without shop, cinema or name signs. signs:false strips signs where the period use is unconfirmed. Sources and uncertainty: docs/places/ruins-2016.md. Reviewed 19.12.2026 on the extract rewound to 2026-12-13T02:34:29Z.",
+  "ruins": [
+    {"id": 60905875, "decision": "stood", "type": "yes", "what": "Олександрівська 114 корпус 1, former dormitory (Wikimapia 17224864); building=yes in OSM from 2010, ruin after eviction and fire (OSM changeset 161351254, 2025-01-14)", "uncertainty": "eviction and fire undated; storeys unknown"},
+    {"id": 99009369, "decision": "stood", "what": "Амстор, Інженера Преображенського 13; ruins=yes for war damage, trading in 2014–2016", "uncertainty": "low"},
+    {"id": 154384918, "decision": "gone", "what": "landuse=industrial ruins=yes: grounds, not a building outline; the area layer is unchanged"},
+    {"id": 162939766, "decision": "stood", "what": "Амстор, Перемоги 64; ruins=yes for war damage, trading in 2014–2016", "uncertainty": "low"},
+    {"id": 199519505, "decision": "stood", "type": "retail", "what": "Епіцентр К, Запорізька 1-В; building=retail named Эпицентр in OSM edits of 2015-02-26, 2015-06-20 and 2016-06-09; building=ruins from 2026-10-29 (survey, changeset 191196697)", "uncertainty": "low"},
+    {"id": 214217198, "decision": "stood", "type": "retail", "abandoned": true, "what": "Бывший «Универсам», будинок 23; named as a former store in OSM from 2013-07-24, building=yes through 2016-05-29, ruins from 2020-11-13", "uncertainty": "storeys unknown; condition in 2014–2016 from OSM name only"},
+    {"id": 309261931, "decision": "stood", "type": "commercial", "signs": false, "what": "кінотеатр «Космос», Балка Попівка 79-А (Wikimapia 1703235); building=commercial in OSM from 2014-10-23, abandoned:building from 2025-03-12", "uncertainty": "closing date unknown, so no cinema sign"},
+    {"id": 354029978, "decision": "stood", "type": "yes", "levels": 1, "what": "building=yes mapped 2015-06-16 from Bing (changeset 32002825), historic=ruins from 2025-12-15", "uncertainty": "use unknown, imagery date unknown, one storey estimated"},
+    {"id": 354837095, "decision": "gone", "what": "Пивзавод №1 grounds, historic=ruins area; landuse=construction in OSM 2015-06-19; demolition of the works began 2010 (ZaBor, 27.02.2020)"},
+    {"id": 469896875, "decision": "stood", "type": "commercial", "abandoned": true, "what": "ресторан «Россия», Парк Трудової слави; closed 1992, empty since (inform.zp.ua 24.07.2025 and 11.03.2026, Wikimapia 3307405); building=yes abandoned=yes in OSM 2017-01-29", "uncertainty": "low"},
+    {"id": 803669914, "decision": "gone", "what": "remains of the «Строитель» shooting range (Wikimapia 25992003), mapped as ruins 2020-05-14"},
+    {"id": 803669915, "decision": "gone", "what": "former «Строитель» handball court (Wikimapia 25991981), not a building"},
+    {"id": 803669916, "decision": "gone", "what": "«Строитель» grounds ruin, mapped as ruins 2020-05-14; no source for walls or roof in 2014–2016"},
+    {"id": 803669917, "decision": "gone", "what": "«Строитель» grounds ruin, mapped as ruins 2020-05-14; no source for walls or roof in 2014–2016"},
+    {"id": 881569348, "decision": "gone", "what": "ruin in балка Капустянка, mapped as ruins 2020-12-06; no dated source"},
+    {"id": 881569349, "decision": "gone", "what": "ruin in балка Капустянка, mapped as ruins 2020-12-06; no dated source"},
+    {"id": 1243760471, "decision": "gone", "what": "former «Строитель» changing room, called former about 2009 (Wikimapia 11803394)"},
+    {"id": 1243760472, "decision": "gone", "what": "«Строитель» grounds ruin between former courts, mapped as ruins 2024-01-28"},
+    {"id": 1350643077, "decision": "stood", "type": "retail", "what": "Будинок одягу, later ТЦ Intrade, Соборний 57, built 1970 (Wikimapia 181131); struck September 2026, building=ruins from 2026-10-29", "uncertainty": "date of the annex unknown"},
+    {"id": 1351216795, "decision": "gone", "what": "historic=ruins area on Вознесенська гірка, 58 m²; no building and no dated source"},
+    {"id": 1351216796, "decision": "gone", "what": "historic=ruins area on Вознесенська гірка, 119 m²; no building and no dated source"},
+    {"id": 1351244812, "decision": "gone", "what": "Пивзавод №1 ruin; production stopped 10.2008, demolition from 2010, brewing halls gone by 27.02.2020 (ZaBor); state in 2014–2016 unconfirmed"},
+    {"id": 1351247878, "decision": "gone", "what": "«Тарілка», abandoned dance floor in Парк Металургів (Wikimapia 5983817), called ruins about 2011"}
+  ]
+}

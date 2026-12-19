@@ -56,7 +56,7 @@ function match(item:Item,nearby:Building[],exempt:Set<number>,crossesRoad:Crossi
   let best:Candidate|undefined
   const indoor=nearby.some(b=>inside(...item.p,b.p))
   for(const b of nearby){
-    if(exempt.has(b.id)||excludedUses.has(b.type)||b.id>=426020119&&b.id<=426020139)continue
+    if(exempt.has(b.id)||excludedUses.has(b.type)||b.abandoned||b.id>=426020119&&b.id<=426020139)continue
     // On 214 the 2011 bank steps and the later Laura arch both face the
     // square. The indoor pins project to the return and yard respectively.
     if(b.id===87150230&&b.p.length===6&&(item.node===1072820579||item.node===4320217706)){
@@ -144,7 +144,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   // Tenants tagged on the outline itself (shop, cafe, bar, post office, hotel).
   const vacant:Candidate[]=[]
   for(const b of city.buildings){
-    if(exempt.has(b.id)||excludedUses.has(b.type))continue
+    if(exempt.has(b.id)||excludedUses.has(b.type)||b.abandoned)continue
     let name=buildingTenant(b)
     if(name===undefined){
       // A named retail footprint without a shop tag keeps one entrance.

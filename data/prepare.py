@@ -183,6 +183,33 @@ DETACHED_PARTS = {
 }
 
 
+# Ruined and abandoned outlines. OSM records their present state; the game
+# shows 2014–2016. Every candidate in the building window has a reviewed
+# entry in ruins.json (docs/places/ruins-2016.md): "stood" keeps the outline
+# with its period use, "gone" drops it with the reason. Storeys and an
+# outline alone do not prove a 2016 building (several ruins are war damage to
+# later builds), so a new candidate stops the import until it is reviewed.
+RUINS = {r["id"]: r for r in json.loads(Path(__file__).with_name("ruins.json").read_text(encoding="utf-8"))["ruins"]}
+RUIN_LIFECYCLE = ("abandoned:building", "disused:building")
+
+
+def ruin_candidate(t):
+    return (t.get("building") == "ruins" or t.get("ruins") == "yes" or t.get("historic") == "ruins"
+            or any(k in t for k in RUIN_LIFECYCLE))
+
+
+def ruin_building(oid, t):
+    """Period building type for a ruin candidate, or None when it is not drawn."""
+    review = RUINS.get(oid)
+    if review is None or review["decision"] == "gone":
+        return None
+    assert review["decision"] == "stood", review
+    b = t.get("building")
+    if b in (None, "ruins"):
+        b = next((t[k] for k in RUIN_LIFECYCLE if k in t), None)
+    return review.get("type") or b or "yes"
+
+
 def xy(n):
     return round((n.lon - 35.11) * EAST, 2), round((47.85 - n.lat) * SOUTH, 2)
 
@@ -447,6 +474,7 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
 def process(path):
     roads, items, buildings, areas, campuses = [], [], [], [], []
     doors, outer, inners, banks, islands = set(), set(), set(), [], []
+    ruins_seen = set()
     for r in osm.FileProcessor(path, osm.osm.RELATION):
         # 21217234 replaced the reservoir in August 2026; a December 2026 revert restored 49303.
         if r.id in (21217234, 49303):
@@ -487,6 +515,9 @@ def process(path):
                 "building:part",
                 "man_made",
                 "historic",
+                "ruins",
+                "abandoned:building",
+                "disused:building",
                 "shop",
                 "name",
                 "tourism",
@@ -536,6 +567,14 @@ def process(path):
             t = o.tags
             oid = o.orig_id()
             b = BUILDING_IDS.get(oid, t.get("building"))
+            ruin = ruin_candidate(t)
+            if ruin:
+                b = ruin_building(oid, t)
+                first = next((r[0] for r in o.outer_rings() if len(r) >= 4 and r[0].location.valid()), None)
+                if first is not None:
+                    x, z = xy(first)
+                    if -4500 < x < 7800 and -3800 < z < 7700:
+                        ruins_seen.add(oid)
             if not b and t.get("building:part") == "yes":
                 b = DETACHED_PARTS.get(oid)
             k = area_type(t)
@@ -550,10 +589,11 @@ def process(path):
                     continue
                 poly = sh.Polygon([xy(n) for n in ring], [[xy(n) for n in h] for h in o.inner_rings(ring)])
                 if b and b not in ("no", "roof", "construction", "ruins", "greenhouse"):
+                    review = RUINS.get(oid, {}) if ruin else {}
                     for g in clipped(poly, 0.075):
                         attrs = optional(
                             number=t.get("addr:housenumber"),
-                            levels=numeric(t.get("building:levels")),
+                            levels=numeric(t.get("building:levels")) or review.get("levels"),
                             # Archive proportions fill the missing height only for this reviewed way.
                             height=numeric(t.get("height")) or (17.5 if oid == 1331463300 else None),
                             name=t.get("name"),
@@ -565,6 +605,13 @@ def process(path):
                             **purpose_tags(t),
                         )
                         attrs.update(BUILDING_FORM.get(oid, {}))
+                        if review.get("abandoned") or review.get("signs") is False:
+                            # Empty in 2014–2016, or the period use is unconfirmed:
+                            # no tenant, cinema or name sign.
+                            for k in ("shop", "amenity", "tourism", "name"):
+                                attrs.pop(k, None)
+                        if review.get("abandoned"):
+                            attrs["abandoned"] = True
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
                     continue
                 if site:
@@ -578,6 +625,10 @@ def process(path):
                     # outer ring alongside its original audio and lookup point.
                     basin = {"way" if o.from_way() else "relation": oid, "ring": points(poly.exterior)}
                     items.append(dict(type="fountain", p=[round(v, 2) for v in poly.centroid.coords[0]], basin=basin))
+    unreviewed = sorted(ruins_seen - RUINS.keys())
+    assert not unreviewed, f"review these ruins in ruins.json: {unreviewed}"
+    stale = sorted(RUINS.keys() - ruins_seen)
+    assert not stale, f"ruins.json lists outlines missing from the extract: {stale}"
     # The oblast extract clips the reservoir in the far north. Close its outer
     # ring only if the missing segment lies entirely beyond the render bounds.
     for line in sh.get_parts(sh.line_merge(sh.MultiLineString(banks))):
