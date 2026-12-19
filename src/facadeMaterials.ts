@@ -55,7 +55,7 @@ type Program=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0]
 // Fine streaks converge to their mean once a pixel spans several of them.
 const weatherNoise=`
   varying vec3 facadeSite;
-  float facadeHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float facadeHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float facadeNoise(vec2 p){
     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(facadeHash(i),facadeHash(i+vec2(1.,0.)),f.x),mix(facadeHash(i+vec2(0.,1.)),facadeHash(i+1.),f.x),f.y);

@@ -47,6 +47,13 @@ function unpack(data:GroundData){
   return geo
 }
 const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
+// Smooth value noise for metre-scale variation that no texture repeat shares.
+const groundNoise=`
+float groundHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float groundNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(groundHash(i),groundHash(i+vec2(1.,0.)),f.x),mix(groundHash(i+vec2(0.,1.)),groundHash(i+1.),f.x),f.y);
+}`
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   const rock=!!cell.stone
@@ -131,6 +138,7 @@ uniform float damp;
 ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
 uniform float nightPower;
+${groundNoise}
 `+shader.fragmentShader.replace('#include <map_fragment>',`
  vec4 groundMask=texture2D(map,vMapUv);
  vec3 m=groundMask.rgb;
@@ -253,6 +261,13 @@ uniform float nightPower;
  ${lawnTone}
  ${wear?lawnDetail:''}
  ${festival?festivalPaving:''}
+ // Tens of metres of uneven ageing on every page and at any distance, so
+ // asphalt, paving and sod stop repeating once the close-up wear fades out.
+ float macro=groundNoise(st*.047)*.6+groundNoise(st*.13+7.)*.4;
+ float macroWide=groundNoise(st*.0113+3.);
+ road*=mix(.8,1.13,macro)*mix(.9,1.08,macroWide);
+ foot*=mix(.87,1.08,macro);
+ ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
  ${bank?`
@@ -284,7 +299,7 @@ uniform float nightPower;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  float film=damp*${beach?'(1.-beachWeight)*':''}smoothstep(.35,.9,m.g)*(1.-marking)*(1.-water);
- roughnessFactor=mix(.91-damp*.57-film*.16,.12,water);`)
+ roughnessFactor=mix(.91-damp*.57-film*.16+.1*(macro-.5)*m.g,.12,water);`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
