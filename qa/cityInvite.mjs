@@ -28,7 +28,7 @@ try{
       if(new URL(res.url()).hostname==='www.wixapis.com')requests.push([res.request().method(),res.status()])
     })
     await page.route('https://www.vltansky.com/**',r=>r.fulfill({contentType:'text/html',body:'<div id="loading"></div><div id="ui"></div>'}))
-    await page.route('https://eu.i.posthog.com/**',r=>r.abort())
+    await page.route('https://us.i.posthog.com/**',r=>r.abort())
     await page.goto(url)
     await page.addStyleTag({content:await readFile('src/game.css','utf8')})
     await page.addScriptTag({content:bundle.outputFiles[0].text})

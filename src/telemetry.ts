@@ -49,10 +49,10 @@ function connect(){
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
   const send:Send=(event,data)=>{
     try{
-      const body=JSON.stringify({api_key:'phc_sfkS72G9ijqAdZux6tVoYQEtFTJPAiwxG7Wih2EAqddL',event,properties:{
+      const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
         distinct_id,run,build,probe,$process_person_profile:false,$geoip_disable:true,...data}})
       // POST survives navigation without cookies, page links or a preflight.
-      void fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
+      void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
