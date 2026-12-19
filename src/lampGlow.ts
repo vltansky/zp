@@ -12,13 +12,21 @@ export function localLamp(x:number,y:number,z:number){
 const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
 
 export const nightPower={value:0}
+// optics.ts reads the HDR alpha channel as a surface mask for rain and
+// water. Add light to RGB only, even when multiple beams cover one pixel.
+export const lightBlend={
+  blending:T.CustomBlending,
+  blendSrc:T.SrcAlphaFactor,blendDst:T.OneFactor,
+  blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor
+} as const
+
 const quad=new T.PlaneGeometry()
 const facing=new T.Quaternion()
 
 // Small camera-facing halos stay depth tested. Their apparent diameter has
 // a pixel floor so a distant lens does not blink out between samples.
 export const glow=new T.ShaderMaterial({
-  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  transparent:true,depthWrite:false,...lightBlend,
   uniforms:{nightPower},
   vertexShader:`
     varying vec2 disk;
