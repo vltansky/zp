@@ -123,7 +123,7 @@ export {setWindowLight} from './masonry.ts'
 import {marketFronts} from './hardscape.ts'
 import {shopfronts} from './storefronts.ts'
 import {instituteId,instituteStair} from './institutePlan.ts'
-import {landmark,classical,storefront} from './facades.ts'
+import {landmark,classical,storefront,steps} from './facades.ts'
 import * as T from 'three'
 import {eastPowerhouseId} from './dniproHesPlan.ts'
 import type {Building,Elevation,Point} from './types.ts'
@@ -510,6 +510,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       if(profile&&civicFront(id,ring===p?edge:p.indexOf(end)))continue
       const civicPorch=!schoolBlock&&front&&Math.hypot(a[0]-front.a[0],a[1]-front.a[1])<.01&&Math.hypot(end[0]-front.b[0],end[1]-front.b[1])<.01?institutionFront(f,civic!,y,rise,levels,top,bottom,elevation,lod):undefined
+      // Keep the full facade renderer outside the school planning import graph.
+      if(civicPorch&&id===sonechkoBuilding)steps(f,id,y,0xa29280)
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
       if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
