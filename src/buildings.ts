@@ -10,6 +10,7 @@ import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards05Roofs,damYards19Finish,damYards232Rear} from './damYardsPlan.ts'
+import {damYards12RoofTints} from './damYards12Plan.ts'
 import {damYards17Roofs} from './damYards17Plan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
@@ -285,7 +286,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
     const courtRoof=damYards17Roofs.get(id)
-    const roof=courtRoof??damYards05Roofs.get(id)??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
+    const roofTint=courtRoof??damYards12RoofTints.get(id)
+    const roof=roofTint??damYards05Roofs.get(id)??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
@@ -338,7 +340,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         b.plain.vertex(peak[0],eaves+pitch,peak[1],tileRed,0,0)
         for(let i=0;i<ring.length;i++)b.plain.indices.push(start+i,start+(i+1)%ring.length,start+ring.length)
       }
-    }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat&&courtRoof===undefined?pick(bitumen,id+61):roof)
+    }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat&&roofTint===undefined?pick(bitumen,id+61):roof)
     if(id===1489174938){intourist(b,ring,top,bottom,lod);continue}
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(id===osnovaId){osnovaFacade(b,building,ring,bottom,top,elevation,lod);continue}
