@@ -69,7 +69,7 @@ await withBrowser(async browser=>{
           }
           if(r.period||r.owned){
             if(match)overlaps.push({lod,...r})
-          }else if(!match||match.cell!==r.cell)missing.push({lod,...r})
+          }else if(!r.surveyed&&(!match||match.cell!==r.cell))missing.push({lod,...r})
         }
       }
     }

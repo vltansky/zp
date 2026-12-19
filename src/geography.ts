@@ -72,7 +72,7 @@ import {grounds} from './footballPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
 import {schoolAlignment,courtDrive,alignNeighbour} from './courtPlan.ts'
-import {indexShops} from './storefronts.ts'
+import {indexShops,transferFronts} from './storefronts.ts'
 import {eraItems} from './eraShops.ts'
 import {cafeItems} from './cafes.ts'
 import {entrances} from './entrances.ts'
@@ -405,7 +405,9 @@ export class World {
         const [l,t,r,h]=bounds(b.p)
         const owner=this.near((l+r)/2,(t+h)/2)
         const index=owner.buildings.indexOf(b)
-        if(index>=0)owner.buildings[index]={...b,p}
+        if(index<0)continue
+        owner.buildings[index]={...b,p}
+        transferFronts(b,owner.buildings[index])
       }
       for(const b of city.scenery.buildings){
         const [l,t,r,h]=bounds(b.p)

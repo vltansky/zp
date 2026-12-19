@@ -52,10 +52,22 @@ export function walls(b:Building){
 // track and never from inside another footprint (a pavilion or kiosk).
 export const snapReach=8
 type Crossing=(a:Point,b:Point)=>boolean
-function match(item:Item,nearby:Building[],exempt:Set<number>,crossesRoad:Crossing){
+type Nearby=(p:Point)=>Building[]
+// A party wall has no street side: a step 1 m out from the frontage lands in
+// the neighbour, so no door, pavement or approach fits. Without this, a
+// footprint that abuts its neighbour can sign the shared wall (МЕБЛІЙОН 300567272).
+// An outline nested in a larger one (Корчма 431675257 in the horse theatre)
+// keeps its walls: the container is the ground around it, not a neighbour.
+export function partyWall(b:Building,a:Point,end:Point,offset:number,nearby:Nearby){
+  const length=distance(a,end),u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
+  const probe:Point=[a[0]+u*offset-v,a[1]+v*offset+u]
+  return nearby(probe).some(o=>o!==b&&o.id!==b.id&&inside(...probe,o.p)&&!b.p.every(q=>inside(...q,o.p)))
+}
+function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
+  const around=nearby(item.p)
   let best:Candidate|undefined
-  const indoor=nearby.some(b=>inside(...item.p,b.p))
-  for(const b of nearby){
+  const indoor=around.some(b=>inside(...item.p,b.p))
+  for(const b of around){
     if(exempt.has(b.id)||excludedUses.has(b.type)||b.abandoned||b.id>=426020119&&b.id<=426020139)continue
     // On 214 the 2011 bank steps and the later Laura arch both face the
     // square. The indoor pins project to the return and yard respectively.
@@ -80,14 +92,17 @@ function match(item:Item,nearby:Building[],exempt:Set<number>,crossesRoad:Crossi
       // Keep the grocery bay clear of the stair door at Profspilok 3.
       const offset=distance(projection,a)-(b.id===164033423&&item.node===4233401991?2.1:0)
       const score=d+Math.max(0,1.58-Math.min(offset,length-offset))
-      if(best&&score>=best.score)continue
+      // add() clamps the sign off the corners; test where the glass will stand.
+      const width=Math.min(length-.47,Math.max(3.3,Math.min(item.name!.length*.39+1.12,6.95)))
+      const center=Math.max(width/2+.19,Math.min(length-width/2-.19,offset))
+      if(best&&score>=best.score||partyWall(b,a,end,center,nearby))continue
       best={building:b,a,length,offset,score,source:item,name:item.name!}
     }
   }
   return best
 }
 
-function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string) {
+function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string,nearby:Nearby) {
   let best:Candidate|undefined
   // An era name differs from the outline's current one; sign and source agree.
   const source=name===b.name?b:{...b,name}
@@ -102,14 +117,15 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string) {
       return {building:b,a,length,offset,score:0,source,name}
     }
     const score=roadDistance(center)-.22*Math.min(length,25)
-    if(!best||score<best.score)best={building:b,a,length,offset:length/2,score,source,name}
+    if(best&&score>=best.score||partyWall(b,a,end,length/2,nearby))continue
+    best={building:b,a,length,offset:length/2,score,source,name}
   }
   return best
 }
 
 // Resolve once across tile boundaries. Prefer POIs on the actual wall, then interior points.
 // Never repeat a building's own shop name around the block or infer a sign on an unrelated address.
-export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(p:Point)=>number,crossesRoad:Crossing) {
+export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>number,crossesRoad:Crossing) {
   // Landmark models own their own signage. Build the exclusions per city
   // so adding a point on the map also removes its generated storefronts.
   const exempt=new Set(customShops)
@@ -136,7 +152,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   }
   for(const item of city.items){
     if(item.type!=='shop'||!item.name)continue
-    const found=match(item,nearby(item.p),exempt,crossesRoad)
+    const found=match(item,nearby,exempt,crossesRoad)
     if(found)candidates.push(found)
   }
   candidates.sort((a,b)=>a.score-b.score)
@@ -155,7 +171,7 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
       if(b.p.some(([x,z])=>x===west||x===east||z===north||z===south))continue
       name=b.name
     }
-    const found=bestWall(b,roadDistance,name||b.name||'')
+    const found=bestWall(b,roadDistance,name||b.name||'',nearby)
     if(found&&name)add(found)
     else if(found)vacant.push(found)
   }
@@ -170,8 +186,29 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
   }
   for(const item of city.items){
     if(item.type!=='frontage')continue
-    const found=match({...item,name:''},nearby(item.p),exempt,crossesRoad)
+    const found=match({...item,name:''},nearby,exempt,crossesRoad)
     if(found)pave(found,item)
   }
   for(const found of vacant)pave(found,found.building)
+}
+
+// Edge scenery swaps a bounds-clipped outline for its full copy on render
+// pages only. Fronts are keyed by the clipped object and wall start point, so
+// carry each to the full wall that contains it, or the page draws no glass.
+// A front with no matching wall stays behind; qa/storefrontPages.spec.ts checks none do.
+export function transferFronts(from:Building,to:Building){
+  for(const map of [shopfronts,vacantFronts]){
+    const fronts=map.get(from)
+    if(!fronts)continue
+    const moved:FaceShops=new Map()
+    for(const [a,list] of fronts){
+      const end=walls(from).find(w=>w.a===a)?.end
+      const wall=end&&walls(to).find(w=>distance(nearest(...a,w.a,w.end),a)<.01&&distance(nearest(...end,w.a,w.end),end)<.01&&
+        (w.end[0]-w.a[0])*(end[0]-a[0])+(w.end[1]-w.a[1])*(end[1]-a[1])>0)
+      if(!wall)continue
+      const shift=distance(wall.a,a)
+      moved.set(wall.a,[...moved.get(wall.a)??[],...list.map(f=>({...f,center:f.center+shift}))])
+    }
+    map.set(to,moved)
+  }
 }
