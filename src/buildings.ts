@@ -72,6 +72,7 @@ import {ukraina,ukrainaId} from './ukraina.ts'
 import {mcdonalds} from './mcdonalds.ts'
 import {ecoTower} from './ecoTower.ts'
 import {retailWall,hasRetailWall} from './sobornyiPlan.ts'
+import {avenueOddFront} from './avenueOdd.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
 import {arcade} from './sobornyi186.ts'
@@ -515,6 +516,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         avenueFront(f,id,y,top,levels,lod,elevation,shopfronts.get(building)?.get(a)??[])
         continue
       }
+      avenueOddFront(f,id,surveyEdge,lod,elevation)
       const measured=(shell.shops??shopfronts.get(building))?.get(a)
       const univers=(id===60905879||id===60905886)&&a===p[0]
       const shops=lod<2||id===47497952||univers?measured??(!gate?marketFronts(id,a,end):undefined):undefined

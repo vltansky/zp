@@ -9,6 +9,10 @@ function apron(x:number,z:number,endX:number,endZ:number,depth:number){
   return [(x+endX-depth*Math.sin(a))/2,(z+endZ+depth*Math.cos(a))/2,Math.hypot(endX-x,endZ-z),depth,a]
 }
 export const avenuePaving=[
+  // Narrow paved entrances on the 2015–16 views of 175 and 181.
+  apron(-260.9,-715.1,-285.1,-734.9,5.4),
+  apron(-241.73,-698.49,-247.48,-703.85,8.3),
+  apron(-591.5,-988.8,-620.8,-1013,2.6),
   // The shop walk at 153 is visible in the 2015 view. Its depth is estimated.
   apron(1103.73,403.11,1026.62,340.82,8),
   // Estimated paved strip opposite the Baburka stop. Its extent beyond frame 190 is unknown.
