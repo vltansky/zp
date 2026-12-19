@@ -11,8 +11,8 @@ test('daytime exposure remains calibrated for every weather',()=>{
     const cloud=weather!=='Clear',wet=weather==='Rain'
     assert.equal(p.day,1)
     assert.equal(p.twilight,0)
-    close(p.ambient,(.42+(cloud?2.11:1.67))*(wet?.78:1))
-    close(p.environment,.05+(wet?.34:cloud?.28:.46))
+    close(p.ambient,(.32+(cloud?2.21:1.1))*(wet?.78:1))
+    close(p.environment,.04+(wet?.35:cloud?.29:.4))
     close(p.background,.064+(cloud?.68:1.52))
     assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xe9d8bb)
     assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xdedfe6)
@@ -54,8 +54,8 @@ test('clear landmark contrast preserves night and does not accumulate',()=>{
     close(neutral.ambient,p.ambient)
     close(neutral.environment,p.environment)
     close(neutral.background,p.background)
-    close(local.ambient,p.ambient-.434*p.day)
-    close(local.environment,p.environment-.132*p.day)
+    close(local.ambient,p.ambient*(1-.208*p.day))
+    close(local.environment,p.environment*(1-.259*p.day))
     close(local.background,p.background-.46*p.day)
     assert.deepEqual(clearLighting(p,1),local)
   }

@@ -32,10 +32,14 @@ export function lightingProfile(hour:number,weather:string){
   const hazeScale=cloud?1:1-smooth(6,7.5,hour)+smooth(9,10.5,hour)
   // Low clear sun lights up the horizon on its side of the sky.
   const glow=cloud?0:smooth(-.14,.04,altitude)*(1-smooth(.18,.5,altitude))
+  // Clear sky fill is about a third of direct sun on open ground, so cast
+  // shadows read at roughly 3:1 after tone mapping. A brighter fill washed
+  // out portico, crown and kerb shadows; a weaker one turned the warm summer
+  // palette's shaded plaster muddy. Overcast keeps its soft fill.
   return {
     glow,hazeScale,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
-    ambient:(.32+day*(cloud?2.21:1.77)+twilight*(cloud?.25:.36))*(wet?.78:1),
-    environment:.04+day*(wet?.35:cloud?.29:.47)+twilight*(cloud?.045:.075),
+    ambient:(.32+day*(cloud?2.21:1.1)+twilight*(cloud?.25:.36))*(wet?.78:1),
+    environment:.04+day*(wet?.35:cloud?.29:.4)+twilight*(cloud?.045:.075),
     background:.045+day*(cloud?.699:1.539)+twilight*(cloud?.13:.24)
   }
 }
@@ -43,10 +47,12 @@ export function lightingProfile(hour:number,weather:string){
 // The landmark contrast correction is local to clear weather. Apply it to
 // the immutable time/weather profile, not the previous frame's values.
 export function clearLighting(profile:ReturnType<typeof lightingProfile>,contrast:number){
+  // Scale with the fill rather than subtracting a fixed amount, so the
+  // weaker clear-day fill keeps the same relative square contrast.
   const exposure=clamp01(contrast)*profile.day
   return {
-    ambient:profile.ambient-.434*exposure,
-    environment:profile.environment-.132*exposure,
+    ambient:profile.ambient*(1-.208*exposure),
+    environment:profile.environment*(1-.259*exposure),
     background:profile.background-.46*exposure,
     exposure
   }

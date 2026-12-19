@@ -122,7 +122,7 @@ export class Atmosphere {
     sun.color.copy(profile.sunColor)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
-    sun.intensity=(cloud?.63:2.98)*day
+    sun.intensity=(cloud?.63:3.9)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.shadowCache.dirty=true
