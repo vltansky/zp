@@ -1,3 +1,4 @@
+import {zelinskoho5} from './damYards17Plan.ts'
 import {dobrolubova19} from './quarter08.ts'
 import {clinic7} from './quarter22ClinicPlan.ts'
 import {eduExcluded,eduProfiles} from './edu/index.ts'
@@ -23,6 +24,7 @@ export const profiles = new Map<number, [number,number,number]>([
   [242350182,[4,4.5,0xdcd5c4]],
   [60905957,[5,3.15,0xbdb5a7]], [60905894,[5,3.15,0xc7bda9]],
   [60905952,[9,3.05,0xd6d3c8]], [60905920,[9,3.05,0xdad4c5]],
+  [zelinskoho5,[1,4.67,0xb9a98e]],
   [2090338,[1,4.55,0xbcb5a6]],
   [199547954,[1,5.8,0xbd7853]], [199547956,[2,4.18,0xdcd9cb]],
   [60905925,[6,3.83,0xd5c8b1]], [127596501,[3,4.78,0xe5d6bc]], [127570682,[1,12.8,0xf5ead5]],

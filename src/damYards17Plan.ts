@@ -29,3 +29,23 @@ export function damYards17Trees({i,j}:{i:number,j:number}){
   if(i<5||i>6||j< -2||j> -1)return []
   return crowns.filter(([x,z])=>Math.floor(x/128)===i&&Math.floor(z/128)===j)
 }
+
+export const zelinskoho5=117691342
+export const zelinskohoPierRadius=.32
+
+const streetFences=new Set(['osm/w117691349#0','osm/w117691350#2'])
+
+// The 2016 panorama shows stone piers in the two street-facing spans.
+// Keep the existing fence centrelines and leave other branches as mapped.
+export function zelinskohoFence(id:string,[a,b]:Point[]){
+  if(!streetFences.has(id))return
+  const count=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3.9)
+  return Array.from({length:count+1},(_,i):Point=>[
+    a[0]+(b[0]-a[0])*i/count,a[1]+(b[1]-a[1])*i/count,
+  ])
+}
+
+export function zelinskohoOwnsPier(id:string,index:number,count:number){
+  // Both OSM spans meet at one pier. Only the southern span starts there.
+  return id!=='osm/w117691350#2'||index<count-1
+}

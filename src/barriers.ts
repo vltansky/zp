@@ -1,3 +1,4 @@
+import {zelinskohoFence,zelinskohoOwnsPier} from './damYards17Plan.ts'
 import {lyceum79Campus} from './quarter20.ts'
 import {railPattern} from './entryYards.ts'
 import * as T from 'three'
@@ -85,7 +86,46 @@ function bars(){
   return barMaterial
 }
 
+const pierCap=new T.ConeGeometry(Math.SQRT1_2,1,4)
+const pierFinial=new T.OctahedronGeometry(.5)
+pierCap.name='zelinskoho-pier-cap'
+
+function zelinskohoRail(batch:Batch,r:MapDetail,posts:MapDetail['p'],height:Elevation,lod:number){
+  const [a,b]=r.p,angle=-Math.atan2(b[1]-a[1],b[0]-a[0])
+  const stone=0xc4c0b2,iron=0x333930
+  for(const [i,[x,z]] of posts.entries()){
+    const y=height(x,z)
+    if(zelinskohoOwnsPier(r.id,i,posts.length)){
+      batch.block(x,y+.088,z,.50,.176,.50,stone,angle)
+      batch.block(x,y+.893,z,.42,1.52,.42,stone,angle)
+      batch.block(x,y+1.66,z,.56,.09,.56,0xd4d0c4,angle)
+      batch.block(x,y+1.78,z,.62,.17,.62,0xd9d5c9,angle+Math.PI/4,pierCap)
+      batch.block(x,y+1.885,z,.10,.17,.10,stone,angle,pierFinial)
+      if(lod===0)for(const h of [.43,.76,1.08,1.40])batch.block(x,y+h,z,.433,.027,.433,0x999788,angle)
+    }
+    const next=posts[i+1]
+    if(!next)continue
+    const [u,v]=next,end=height(u,v),len=Math.hypot(u-x,v-z)
+    const span=len-.43,cx=(x+u)*.5,cz=(z+v)*.5,base=(y+end)*.5
+    batch.block(cx,base+.045,cz,len,.09,.19,0x8d887a,angle)
+    for(const h of [.18,1.43])batch.rod(x,y+h,z,u,end+h,v,.036,iron)
+    if(lod===0){
+      const count=Math.round(span/.136)
+      for(let j=0;j<count;j++){
+        const t=(.215+span*(j+.5)/count)/len
+        batch.block(x+(u-x)*t,y+(end-y)*t+.80,z+(v-z)*t,.024,1.28,.024,iron,angle)
+      }
+    }else{
+      const q=new T.Quaternion().setFromAxisAngle(up,angle)
+      const slope=new T.Quaternion().setFromEuler(new T.Euler(0,0,Math.atan2(end-y,len)))
+      batch.stamp(panel,bars(),cx,base+.805,cz,span,1.25,1,q.multiply(slope),0x91938a)
+    }
+  }
+}
+
 export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
+  const posts=zelinskohoFence(r.id,r.p)
+  if(posts){zelinskohoRail(batch,r,posts,height,lod);return}
   if(lod>1)return
   const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
   const length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)

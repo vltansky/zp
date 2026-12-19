@@ -1,3 +1,4 @@
+import {zelinskohoFence,zelinskohoOwnsPier,zelinskohoPierRadius} from './damYards17Plan.ts'
 import {academy226,academyStreetFixtures} from './academy226Plan.ts'
 import {metalYards10swAnchor,metalYards10swTrees} from './metalYards10swTrees.ts'
 import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
@@ -55,6 +56,14 @@ export function buildLandmarkObstacles(city:City){
   if(city.buildings.some(b=>b.id===metalYards15svBuilding)){
     const {p,height}=metalYards15svShade
     line(p,p,height*.014)
+  }
+  // The mapped fence still blocks its axis. The much thicker masonry
+  // piers also need resident collision, even between streamed pages.
+  for(const detail of city.details??[]){
+    const posts=zelinskohoFence(detail.id,detail.p)
+    if(posts)posts.forEach((p,i)=>{
+      if(zelinskohoOwnsPier(detail.id,i,posts.length))line(p,p,zelinskohoPierRadius)
+    })
   }
   const local=([x,z]:Point,angle:number)=>(u:number,v:number):Point=>[
     x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]

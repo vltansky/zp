@@ -33,7 +33,8 @@ import {metal15a,metal17a,sobornyi175} from './quarter12.ts'
 import {metal15aFront,metal17aFront} from './quarter12Frontages.ts'
 import {sobornyi175Rear} from './sobornyi175Rear.ts'
 import {damYards27Roofs} from './damYards27Plan.ts'
-import {damYards17Roofs} from './damYards17Plan.ts'
+import {damYards17Roofs,zelinskoho5} from './damYards17Plan.ts'
+import {zelinskohoEnd} from './zelinskohoFacade.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
@@ -373,7 +374,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring:shellRing,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
     // Public buildings of the typical projects have the same flat roof.
-    const flat=(parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
+    const flat=(id===zelinskoho5||parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
     if(tiers){
       for(const {ring,floors,peak,pitch} of tiers){
         const eaves=y+rise*floors+.66,start=b.plain.positions.length/3
@@ -443,6 +444,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const surveyEdge=ring===p?edge:p.indexOf(end)
       if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
         damYards13Wall(f,y,bottom,top,rise,levels,elevation,lod,tread,riser)
+        continue
+      }
+      if(id===zelinskoho5&&surveyEdge===0){
+        zelinskohoEnd(f,y,bottom,top,lod)
         continue
       }
       const archiveYard=damYardsWall(id,surveyEdge)
