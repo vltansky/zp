@@ -1,3 +1,4 @@
+import {academy226,academyCampus} from '../src/academy226Plan.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -88,9 +89,9 @@ test('the archetype never claims a bespoke landmark', () => {
         literals.add(Number(m[0]))
       }
   const ways=new Set(world.city.places.map(p=>p.way))
-  // These schools retain the institutional shell with a custom front.
+  // These campuses retain the institutional shell while measured entries override individual faces.
   // Verify the campus and door before checking every other landmark for overlap.
-  for(const [id,campus] of [[gorobchikBuilding,gorobchikCampus],[sonechkoBuilding,sonechkoCampus],[lyceum79,lyceum79Campus]] as const){
+  for(const [id,campus] of [[gorobchikBuilding,gorobchikCampus],[sonechkoBuilding,sonechkoCampus],[lyceum79,lyceum79Campus],[academy226,academyCampus]] as const){
     const school=institutions.get(byId.get(id)!)
     assert.equal(school?.campus?.id,campus)
     if(id===lyceum79){

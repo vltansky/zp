@@ -1,3 +1,4 @@
+import {academyRack} from './academy226Plan.ts'
 import {drawLiftGate,liftGates} from './liftGates.ts'
 import {detailFrame,drawPlay,dome,round,wornSteel} from './detailPlay.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -67,9 +68,10 @@ function gate({block,rod,ground,shadow}:Frame,lod:number){
   }
 }
 
-function bicycleParking({block,rod,ground,shadow}:Frame,lod:number){
-  if(lod>1)return
-  for(const x of [-.8,0,.8]){
+function bicycleParking({block,rod,ground,shadow}:Frame,lod:number,count:number){
+  if(lod>1&&count===3)return
+  for(let i=0;i<count;i++){
+    const x=(i-(count-1)/2)*.8
     const y=ground(x,0)
     for(const side of [-1,1]){
       const z=side*.355
@@ -79,7 +81,7 @@ function bicycleParking({block,rod,ground,shadow}:Frame,lod:number){
     }
     rod([x,y+.805,-.24],[x,y+.805,.24],.051,galvanised)
   }
-  if(lod===0)shadow(0,0,2.18,1.14)
+  if(lod===0)shadow(0,0,.58+.8*(count-1),1.14)
 }
 
 function basket({block,rod,shadow}:Frame,lod:number,vary:number){
@@ -148,7 +150,7 @@ export function drawProp(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
       else gate(frame,lod)
       break
     }
-    case 'bicycle_parking':bicycleParking(frame,lod);break
+    case 'bicycle_parking':bicycleParking(frame,lod,record.id===academyRack?5:3);break
     case 'waste_basket':basket(frame,lod,vary);break
     case 'waste_disposal':disposal(frame,lod,vary);break
   }

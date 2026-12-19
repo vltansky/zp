@@ -1,3 +1,4 @@
+import {academy226,academyApronExcludesCar,addAcademyPaving} from './academy226Plan.ts'
 import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
 import {addGagarina129} from './gagarina129Plan.ts'
 import {addZlataYard} from './zlataYardPlan.ts'
@@ -169,7 +170,7 @@ export class World {
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
     city=addGagarina129(addQuarter21(city))
-    city={...city,areas:[...city.areas,...lobanovPaving(city)]}
+    city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
@@ -342,7 +343,11 @@ export class World {
     // planning so their posts cannot relocate existing signs or aprons.
     for(const roof of shelterRoofs)indexDetail(roof)
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
-    for(const car of parkingCandidates(this))visit([[car.x,car.z]],c=>c.parked.push(car),5)
+    const academy=buildings.find(b=>b.id===academy226)
+    const plaza=academy&&academyApronExcludesCar(academy)
+    for(const car of parkingCandidates(this)){
+      if(!plaza?.(car.x,car.z))visit([[car.x,car.z]],c=>c.parked.push(car),5)
+    }
     indexShops(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
     // Shop spans and parked car collisions must already be known. A drawn
     // approach belongs to every page it crosses, even without its building.

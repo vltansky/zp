@@ -1,3 +1,4 @@
+import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
 import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
@@ -169,7 +170,7 @@ function orient(b:Building,i:Institution,roads:Segments<Road>){
 // Fence runs along the campus edge, with gaps for the gate, every road or
 // path that crosses the line, building walls on the line and fences
 // already mapped in OSM. Sampled every half metre, kept runs ≥ 1.5 m.
-function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Building>,mapped:Segments<MapDetail>,trunks:Segments<null>){
+function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Building>,mapped:Segments<MapDetail>,trunks:Segments<null>,entrances?:(x:number,z:number)=>boolean){
   const out:MapDetail[]=[],step=.5,gap=2.3
   let run=0
   for(const [k,a] of c.p.entries()){
@@ -186,7 +187,7 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
       const lanes=near.filter(([,,r])=>drive(r)),ways=near.filter(([p,q,r])=>!drive(r)&&cross(a,b,p,q))
       const edges=[...walls.near(m[0],m[1],reach)],blocks=[...new Set(edges.map(e=>e[2]))]
       const lines=[...mapped.near(m[0],m[1],reach)],doors=gates.filter(g=>dist(g,m)<reach+gap),stems=[...trunks.near(m[0],m[1],reach)]
-      hit=(x:number,z:number)=>doors.some(g=>dist([x,z],g)<gap)||
+      hit=(x:number,z:number)=>!!entrances?.(x,z)||doors.some(g=>dist([x,z],g)<gap)||
         lanes.some(([p,q,r])=>dist([x,z],nearest(x,z,p,q))<r.w/2+1.2)||
         ways.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<1.4)||
         edges.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<.8)||blocks.some(w=>inside(x,z,w.p))||
@@ -316,7 +317,8 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
   }
   // Neighbouring grounds share edges: fence each line once, gates of either side stay open.
   for(const c of open){
-    const runs=fence(c,gates,roads,walls,mapped,trunks)
+    const academy=c.id===academyCampus?members.get(c)?.find(({b})=>b.id===academy226)?.b:undefined
+    const runs=fence(c,gates,roads,walls,mapped,trunks,academy&&academyAccess(academy))
     for(const r of runs)mapped.add(r.p[0],r.p[1],r)
     plan.fences.push(...runs)
   }

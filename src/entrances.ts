@@ -1,3 +1,4 @@
+import {academy226,academyStair} from './academy226Plan.ts'
 import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
 import {honcharenka11,honcharenkaShop} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
@@ -43,6 +44,7 @@ export const schoolCourts=new Map([
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
   [lyceum79,lyceum79Stair],
+  [academy226,academyStair],
   [fanatska21,fanatska21Stair],
   [honcharenka11,honcharenkaShop],
   [dontsova6,romashkaStair],
@@ -135,8 +137,9 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if((b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11||b.id===dontsova6)&&this.steps)
+    if((b.id===academy226||b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11||b.id===dontsova6)&&this.steps)
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
+    if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise
       const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)

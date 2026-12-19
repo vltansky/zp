@@ -1,3 +1,5 @@
+import {academy226} from './academy226Plan.ts'
+import {academyPortals} from './academy226Entrances.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
@@ -569,6 +571,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       // Keep the full facade renderer outside the school planning import graph.
       if(civicPorch&&id===sonechkoBuilding)steps(f,id,y,0xa29280)
       if(ryabaCourtyardFace(f,id,elevation))continue
+      const academyPortal=id===academy226?academyPortals(f,building,elevation,lod):undefined
       const sportyBay=sportyPortal(f,id,elevation)
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
@@ -719,7 +722,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       if(faces&&(school||college)&&w>9){
         f.box(w/2,top-.35,w,.18,.4,.45,0xe7e1d4)
-        f.box(w/2,y+rise+.19,w,.09,.145,.17,id===alefFront.id?0xac977f:0xece4d8)
+        if(academyPortal?.kind!=='trehub')f.box(w/2,y+rise+.19,w,.09,.145,.17,id===alefFront.id?0xac977f:0xece4d8)
         if(id===instituteId)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
       }
       if(corner151)cornerPortico(f,y,rise,top,lod)
@@ -746,7 +749,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       if(!gate&&ornate&&faces) {
         f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
-        if(!apartment)f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
+        if(!apartment&&academyPortal?.kind!=='trehub')f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
       }
       const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
       if(family)yardFinish(f,family,y,top,elevation,lod)
@@ -765,7 +768,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
         const plannedEntry=entrances.find(a=>Math.floor(a/pitch)===i)
         const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:openings?.length?plannedEntry!==undefined:
-          !schoolBlock&&id!==gorobchikBuilding&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
+          !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
         const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
@@ -792,6 +795,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(let j=0;j<levels;j++){
           if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
           if(j===0&&sportyBay!==undefined&&Math.abs(x-sportyBay)<1.25)continue
+          if(j===0&&academyPortal&&Math.abs(x-academyPortal.x)<academyPortal.width/2+.85)continue
           if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
           if(j===0&&romashka&&x<romashkaFrontage+.2)continue

@@ -1,3 +1,4 @@
+import {academy226,academyStreetFixtures} from './academy226Plan.ts'
 import {lobanovBarriers} from './lobanovCourtyardPlan.ts'
 import {ownsZlataYard,zlataBarriers} from './zlataYardPlan.ts'
 import {gloryBeds} from './gloryPlan.ts'
@@ -137,6 +138,10 @@ export function buildLandmarkObstacles(city:City){
   pintaBarriers(line)
   if(ownsZlataYard(city))zlataBarriers(line)
   lobanovBarriers(city,line)
+  const academy=city.buildings.find(b=>b.id===academy226)
+  if(academy){
+    for(const p of academyStreetFixtures(academy).pots)line(p,p,.47)
+  }
   parkBarriers(line)
   const basin=local([376,923],fountainAngle)
   for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){

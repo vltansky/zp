@@ -1,3 +1,4 @@
+import {academyFurniture} from './academy226Furniture.ts'
 import {drawLobanovCourtyards} from './lobanovCourtyard.ts'
 import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
 import {drawZlataYard} from './zlataYard.ts'
@@ -606,6 +607,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   pintaGarden(batch,w,lod,inside,bench,tree)
   drawZlataYard(batch,w,lod,inside,bench,tree)
   drawLobanovCourtyards(batch,w,lod,inside)
+  academyFurniture(batch,w,lod,inside,bench)
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
