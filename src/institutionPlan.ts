@@ -1,3 +1,4 @@
+import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikWalk} from './gorobchikPlan.ts'
 import {eduBespoke} from './edu/index.ts'
 import {gymnasiumId} from './gymnasiumPlan.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -280,6 +281,11 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
         const u=[f.b[0]-f.a[0],f.b[1]-f.a[1]],l=Math.hypot(u[0],u[1]),half=f.width/2+2
         const at=(s:number,o:number):Point=>[f.door[0]+u[0]/l*s+f.normal[0]*o,f.door[1]+u[1]/l*s+f.normal[1]*o]
         plan.courts.push([at(-half,0),at(half,0),at(half,f.out+5.5),at(-half,f.out+5.5)])
+        if(host.id===gorobchikBuilding&&c.id===gorobchikCampus){
+          plan.courts.push(gorobchikCourt)
+          for(let j=1;j<gorobchikWalk.length;j++)
+            plan.walks.push({a:gorobchikWalk[j-1],b:gorobchikWalk[j],width:1.85})
+        }
       }
     }
     if(fenced.has(c.type))open.push(c)

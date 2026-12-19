@@ -1,3 +1,4 @@
+import {gorobchikBuilding} from './gorobchikPlan.ts'
 import {eduFinishes,eduLabels,eduSchoolNumbers,eduWings} from './edu/index.ts'
 import type {Building,City,Point} from './types.ts'
 
@@ -30,6 +31,7 @@ export function isSchool(b:Building){
 // Finishes from the exterior references in docs/schools.md. Colours are
 // estimates under daylight. Preserve explicit material and survey overrides.
 export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolean}>([
+  [gorobchikBuilding,{wall:0xc8b593,base:0x42745d,brick:true}],
   [379096451,{wall:0xe1d6bb,base:0x225580,brick:true}],
   [103801287,{wall:0xc9c6b9,base:0x957f82,brick:true}],
   [273097791,{wall:0xdac6b1,base:0x965136,brick:false}],
