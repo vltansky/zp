@@ -12,14 +12,26 @@ export default {
   }
 }
 
+// One room for the whole city. Each socket gets one pose batch per tick with
+// only the players near it, so outbound traffic grows with local density, not
+// with the square of the roster.
+const seats=100,tick=100
+// Near players arrive every tick. Farther ones refresh every 2 s so a player
+// approaching from across the city already has a pose. Followers keep a host
+// out to 220 m, so traffic snapshots reach a little farther.
+const near=300,farTicks=20,crowdReach=260
+const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
+
 // One in-memory roster. A worker restart reconnects everyone with new identities.
 export class City {
   peers=new Map()
   joins=new Map()
-  room=[]
+  // Fixed one-second window. A shifting array would cost O(n) per frame at 100 seats.
+  room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
   roomId=crypto.randomUUID()
   serial=0
+  ticks=0
   constructor(_state,env){this.chat=env.CHAT==='on'}
   fetch(request){
     const [client,socket]=Object.values(new WebSocketPair())
@@ -29,20 +41,18 @@ export class City {
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
     if(new URL(request.url).searchParams.get('v')!==revision)socket.close(4001,'version')
-    else if(this.peers.size>=12)socket.close(4002,'full')
+    else if(this.peers.size>=seats)socket.close(4002,'full')
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
       const name='Гість '+(++this.serial),peer={name,last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
       // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
-      this.timer??=setInterval(()=>{
-        for(const [s,p] of this.peers)if(Date.now()-p.last>30000)this.drop(s)
-      },5000)
+      this.timer??=setInterval(()=>this.flush(),tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
       socket.addEventListener('close',()=>this.drop(socket))
       socket.addEventListener('error',()=>this.drop(socket))
@@ -57,10 +67,31 @@ export class City {
     this.broadcast({type:'leave',name:peer.name})
     if(!this.peers.size){clearInterval(this.timer);this.timer=undefined}
   }
+  send(socket,raw){
+    try{socket.send(raw)}catch{this.drop(socket)}
+  }
   broadcast(event,except){
     const raw=JSON.stringify(event)
-    for(const socket of this.peers.keys())if(socket!==except){
-      try{socket.send(raw)}catch{this.drop(socket)}
+    for(const socket of [...this.peers.keys()])if(socket!==except)this.send(socket,raw)
+  }
+  // Poses that changed since the last tick, each serialised once and shared by every recipient.
+  flush(){
+    const now=Date.now(),wide=++this.ticks%farTicks===0
+    for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s)
+    const moved=[]
+    for(const p of this.peers.values()){
+      if(p.fresh)moved.push(p)
+      p.fresh=false
+    }
+    if(!moved.length&&!wide)return
+    const far=wide?[...this.peers.values()].filter(p=>p.stale):[]
+    for(const p of far)p.stale=false
+    for(const [socket,me] of [...this.peers]){
+      const list=[]
+      for(const p of moved)if(p!==me&&close(p.pose,me.pose,near))list.push(p.raw)
+      // A recipient without a pose yet has the roster from its welcome and gets the rest on the wide tick.
+      for(const p of far)if(p!==me&&!close(p.pose,me.pose,near))list.push(p.raw)
+      if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
     }
   }
   receive(socket,raw){
@@ -74,26 +105,32 @@ export class City {
       times.push(now)
       return true
     }
-    // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the 12-seat cap.
-    if(!allow(p.frames,24)||!allow(this.room,288))return this.drop(socket)
-    if(raw==='ping')return socket.send('pong')
+    const room=this.room
+    if(now-room.start>=1000){room.start=now;room.count=0}
+    // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the seats.
+    if(!allow(p.frames,24)||++room.count>seats*24)return this.drop(socket)
+    if(raw==='ping')return this.send(socket,'pong')
     const event=decode(raw)
     if(!event)return this.drop(socket)
     if(event.type==='pose'){
       if(event.seq<=p.seq||!allow(p.moves,12))return
+      // A jump overwritten before the tick must still make receivers snap.
+      const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      p.pose=event
-      this.broadcast({...event,name:p.name},socket)
+      p.pose={...event,jump}
+      p.raw=JSON.stringify({...p.pose,name:p.name})
+      p.fresh=p.stale=true
     }else if(event.type==='npc'){
       // Only the host's followers use these. Drop excess rather than the socket.
       if(event.seq<=p.npc||!allow(p.crowds,6))return
       p.npc=event.seq
-      this.broadcast({...event,name:p.name},socket)
+      const raw=JSON.stringify({...event,name:p.name})
+      for(const [s,q] of [...this.peers])if(s!==socket&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
       // Only the sender needs a repeated confirmation. Keep one receipt per live socket.
-      socket.send(JSON.stringify({...event,name:p.name}))
+      this.send(socket,JSON.stringify({...event,name:p.name}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
-      socket.send(JSON.stringify({type:'reject',id:event.id}))
+      this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else{
       p.id=event.id
       p.lastText=event.text

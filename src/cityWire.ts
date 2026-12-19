@@ -1,6 +1,6 @@
 // Bump when coordinates or the garage ordering change between builds.
-// Also bump when the NPC row layout in npcSync.ts changes.
-export const revision='zp-1-map1-garage5-npc1'
+// Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
+export const revision='zp-1-map1-garage5-npc1-room100'
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean}
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the

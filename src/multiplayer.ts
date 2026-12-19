@@ -17,6 +17,8 @@ type Event=
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number}
   |Pose&{name:string}
+  // The public relay batches nearby poses once per tick.
+  |{type:'poses',list:(Pose&{name:string})[]}
   |Npc&{name:string}
 
 export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args:Parameters<typeof cityActors>){
@@ -169,6 +171,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       chat.clearLine(event.name)
       actors.leave(event.name)
       if(socket)show()
+    }else if(event.type==='poses'){
+      for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
       actors.receive(event.name,event)
       bodies.set(event.name,event)

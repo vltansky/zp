@@ -239,74 +239,78 @@ a{color:var(--accent)}
   #cityChat:not(.writing) #cityLog>:nth-last-child(n+3){display:none}
 }
 /* Change requests: I, the HUD chip, the menu or settings. */
-#changeRequest{width:min(480px,94vw);max-height:92dvh}
-/* A column that fits the dialog: only the explanation shrinks and scrolls, so the recorder, the field and Send stay on screen. */
+#changeRequest{width:min(460px,94vw);max-height:92dvh}
+/* A column that fits the dialog: only the details shrink and scroll, so the recorder, the field and Send stay on screen. */
 #changeRequest[open]{display:flex;flex-direction:column}
-#changeRequest form{display:flex;flex-direction:column;gap:10px;flex:0 1 auto;min-height:0;padding:14px 18px 16px}
+#changeRequest form{display:flex;flex-direction:column;gap:12px;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
 #changeRequest form>*{flex:none}
+#changeRequest [hidden]{display:none!important}
 #changeRequest header{padding:0;align-items:flex-start;gap:8px}
 #changeRequest h2{margin:0;font-size:1.15rem}
-#changeRequest header p{margin:3px 0 0}
-#changeRequest .lead{font-size:.86rem;line-height:1.4;color:var(--muted)}
-#changeRequest .about{flex:0 1 auto;min-height:3.2em;overflow:auto;overscroll-behavior:contain;display:grid;gap:7px;padding:10px 12px;border-radius:10px;background:oklch(1 0 0/.05);border-left:3px solid var(--accent)}
-#changeRequest .ask{margin:0;font-size:.88rem;line-height:1.42}
-#changeRequest .ask b{display:block;margin-bottom:2px;color:var(--accent);font-weight:650}
-#changeRequest .how{margin:0;padding:0 0 0 1.05em;display:grid;gap:3px;color:var(--muted);font-size:.78rem;line-height:1.38}
-#changeRequest .how li::marker{color:var(--accent)}
-#changeRequest .spot{margin:0;padding:6px 9px;border-radius:7px;background:oklch(1 0 0/.06);font-size:.78rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#changeRequest .take{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border:1px solid var(--line);border-radius:12px;background:oklch(.13 .01 160);outline:0}
+#changeRequest .lead{margin:3px 0 0;font-size:.9rem;color:var(--accent);font-weight:560}
+#changeRequest .modes{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:10px;background:oklch(.13 .01 160);border:1px solid var(--line)}
+#changeRequest .modes button{min-height:34px;border-radius:7px;color:var(--muted);font-weight:600}
+#changeRequest .modes [aria-pressed=true]{color:var(--ink);background:oklch(.3 .02 160)}
+#changeRequest .modes button:disabled{opacity:.45;cursor:default}
+#changeRequest .voicePane{display:grid;gap:10px}
+#changeRequest .take{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:oklch(.13 .01 160);outline:0}
 #changeRequest .take>div{flex:1;display:grid;gap:2px;min-width:0}
-#changeRequest .status{font-weight:620;font-size:1rem}
-#changeRequest .take .timer{font-size:.84rem}
-#changeRequest .dot{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:oklch(.3 .015 160);color:var(--muted)}
-#changeRequest .dot svg{width:22px;height:22px}
-#changeRequest .take[data-state=starting] .dot{color:var(--ink);opacity:.75}
-#changeRequest .take[data-state=recording]{border-color:oklch(.68 .19 25/.6)}
-#changeRequest .take[data-state=recording] .dot{color:var(--bg);background:oklch(.68 .19 25);animation:recording 1.1s ease-in-out infinite alternate}
-#changeRequest .take[data-state=ready] .dot{color:var(--bg);background:var(--accent)}
-#changeRequest .rec{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px}
-#changeRequest .rec[hidden]{display:none}
-#changeRequest .manual{align-self:flex-start;min-height:30px;padding:0 4px;color:var(--muted);font-size:.84rem;text-decoration:underline dotted;text-underline-offset:3px}
-#changeRequest .manual[aria-expanded=true]{color:var(--ink)}
-#changeRequest .field{display:grid;gap:6px}
-#changeRequest .field[hidden]{display:none}
-#changeRequest textarea{display:block;width:100%;min-height:84px;resize:vertical;padding:9px 11px;font:inherit;color:inherit;background:oklch(.13 .01 160);border:1px solid var(--line);border-radius:8px;user-select:text;-webkit-user-select:text;touch-action:auto}
-#changeRequest textarea:focus{outline:2px solid var(--accent);outline-offset:0}
-#changeRequest .interim{margin:0 2px;min-height:1.2em;font-style:italic}
-#changeRequest .interim:empty{display:none}
-#changeRequest .voice{display:flex;align-items:center;gap:8px}
-#changeRequest .voice button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px}
-#changeRequest .mic.recording{color:var(--bg);background:oklch(.68 .19 25);border-color:transparent;animation:recording 1.1s ease-in-out infinite alternate}
-#changeRequest .mic:disabled,#changeRequest .rec:disabled{opacity:.45;cursor:default}
-#changeRequest .lang{width:46px;font-weight:650;font-size:.82rem}
-#changeRequest .timer,#changeRequest .clipInfo{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
-#changeRequest .clipInfo{flex:1}
+#changeRequest .status{font-weight:640;font-size:1.02rem}
+#changeRequest .hint,#changeRequest .timer{color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+#changeRequest .timer:empty{display:none}
+#changeRequest .rec{position:relative;flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;color:var(--bg);background:var(--accent)}
+#changeRequest .rec svg{width:26px;height:26px}
+#changeRequest .rec i{display:none;width:20px;height:20px;border-radius:4px;background:currentColor}
+#changeRequest .take:is([data-state=recording],[data-state=starting]) .rec svg{display:none}
+#changeRequest .take:is([data-state=recording],[data-state=starting]) .rec i{display:block}
+#changeRequest .take[data-state=starting] .rec{opacity:.7}
+#changeRequest .take[data-state=recording]{border-color:oklch(.87 .11 160/.5)}
+#changeRequest .take[data-state=recording] .rec{animation:recording 1.2s ease-out infinite}
+#changeRequest .take[data-state=recording] .hint{display:none}
 #changeRequest .clip{display:grid;gap:6px}
-#changeRequest .clip[hidden]{display:none}
 #changeRequest .clip audio{width:100%;height:36px}
-#changeRequest .count{margin-left:auto;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+#changeRequest .voice{display:flex;gap:14px}
+#changeRequest .voice button{min-height:30px;padding:0 2px;color:var(--muted);font-size:.84rem;text-decoration:underline dotted;text-underline-offset:3px}
+#changeRequest .field{position:relative}
+#changeRequest textarea{display:block;width:100%;min-height:110px;resize:vertical;padding:10px 12px;font:inherit;color:inherit;background:oklch(.13 .01 160);border:1px solid var(--line);border-radius:10px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#changeRequest textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+#changeRequest .count{position:absolute;right:10px;bottom:8px;color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums;pointer-events:none}
+#changeRequest .chips{display:flex;flex-wrap:wrap;gap:6px}
+#changeRequest .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:0 4px 0 9px;border-radius:15px;background:oklch(1 0 0/.07);font-size:.78rem;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeRequest .chip.spot,#changeRequest .textChip{display:block;padding:0 10px;line-height:30px;min-width:0;flex:0 1 auto}
+#changeRequest .textChip{font-style:italic;color:var(--muted)}
+#changeRequest .chip svg{flex:none;width:14px;height:14px}
+#changeRequest .chip img{width:34px;height:20px;margin-left:-5px;border-radius:4px;object-fit:cover}
+#changeRequest .chip .x{display:grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;color:var(--muted)}
+#changeRequest .chip .x:hover{color:var(--ink);background:oklch(1 0 0/.1)}
+#changeRequest .public{margin:0;padding:9px 11px;border-radius:9px;background:oklch(.85 .12 85/.1);border:1px solid oklch(.85 .12 85/.3);color:oklch(.9 .05 85);font-size:.8rem;line-height:1.42}
+#changeRequest .public b{color:oklch(.9 .12 85)}
+#changeRequest .more{font-size:.8rem;color:var(--muted)}
+#changeRequest .more summary{cursor:pointer;width:max-content;min-height:24px}
+#changeRequest .more ul{margin:4px 0 0;padding:0 0 0 1.1em;display:grid;gap:2px;line-height:1.38}
 #changeRequest output{font-size:.86rem;color:var(--muted)}
 #changeRequest output:empty{display:none}
 #changeRequest output.error{color:oklch(.78 .14 40)}
 #changeRequest output.done{color:var(--accent)}
-#changeRequest .row small{flex:1;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#changeRequest .row button{flex:none;padding:0 16px}
+#changeRequest .row{gap:10px}
+#changeRequest .row small{flex:1;font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeRequest .row button{flex:none;padding:0 18px}
 #changeRequest .send{color:var(--bg);background:var(--accent);font-weight:600}
 #changeRequest.busy .send{opacity:.6}
-/* Typing on a phone: the keyboard takes half the screen, so the details step aside for the field and Send. */
-.touchUi #changeRequest:has(textarea:focus) :is(.about,.where){display:none}
+/* Typing on a phone: the keyboard takes half the screen, so the extras step aside for the field and Send. */
+.touchUi #changeRequest:has(textarea:focus) :is(.more,.chips){display:none}
 @media(max-height:600px){
   #changeRequest form{gap:8px;padding:10px 14px 12px}
-  #changeRequest .take{padding:8px 10px}
-  #changeRequest .dot{width:36px;height:36px}
-  #changeRequest .about{padding:8px 10px;gap:5px}
+  #changeRequest .take{padding:9px 10px}
+  #changeRequest .rec{width:48px;height:48px}
+  #changeRequest textarea{min-height:72px}
 }
 @media(max-height:480px){
   #changeRequest textarea{min-height:56px;height:64px}
-  .touchUi #changeRequest:has(textarea:focus) .lead{display:none}
+  .touchUi #changeRequest:has(textarea:focus) :is(.lead,.public){display:none}
 }
-@keyframes recording{from{box-shadow:0 0 0 0 oklch(.68 .19 25/.55)}to{box-shadow:0 0 0 9px oklch(.68 .19 25/0)}}
-@media(prefers-reduced-motion:reduce){#changeRequest .mic.recording,#changeRequest .take[data-state=recording] .dot{animation:none}}
+@keyframes recording{from{box-shadow:0 0 0 0 oklch(.87 .11 160/.5)}to{box-shadow:0 0 0 12px oklch(.87 .11 160/0)}}
+@media(prefers-reduced-motion:reduce){#changeRequest .take[data-state=recording] .rec{animation:none}}
 #requestBtn{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent)}
 .choices button.minor{height:clamp(34px,5vh,50px);font-size:min(1.3vw,2.2vh,20px);color:#fff7dfcc}
 @media(max-aspect-ratio:6/5){.choices button.minor{height:clamp(34px,5vh,46px);font-size:min(3.6vw,2vh)}}

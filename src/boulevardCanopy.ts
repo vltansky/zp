@@ -1,3 +1,4 @@
+import {treeForm} from './treeSurvey.ts'
 import {nearPool} from './basinPlan.ts'
 import {stationApron} from './stationApron.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
@@ -107,7 +108,7 @@ export function boulevardCanopy(w:World,c:Cell){
   for(const [x,z] of grove){
     if(!open(x,z))continue
     const h=7+Math.abs(x+z)%6
-    trees.push({x,z,h,species:Math.abs(x)%3,diameter:h*.87})
+    trees.push({x,z,h,species:treeForm('unknown',Math.round(x*917+z*311),'wood'),diameter:h*.87})
   }
   for(const {r,a,b,len} of avenue){
     const stations=parkovyiRows.get(r.p.indexOf(b))
@@ -118,7 +119,7 @@ export function boulevardCanopy(w:World,c:Cell){
       const offset=t<65?8.75:8.14
       const x=b[0]+dx*t+dz*offset,z=b[1]+dz*t-dx*offset
       if(Math.floor(x/size)!==c.i||Math.floor(z/size)!==c.j||!open(x,z))continue
-      trees.push({x,z,h:6.7+t%5*.39,species:0,diameter:4.5+t%3*.49})
+      trees.push({x,z,h:6.7+t%5*.39,species:treeForm('unknown',Math.round(x*917+z*311),'street'),diameter:4.5+t%3*.49})
     }
   }
   for(const {r,a,b,start,len,total} of roads){
@@ -137,7 +138,7 @@ export function boulevardCanopy(w:World,c:Cell){
           if(Math.floor(x/size)!==c.i||Math.floor(z/size)!==c.j)break
           if(!open(x,z))continue
           const h=(dual?11:8.5)+rnd()*4.5
-          trees.push({x,z,h,species:Math.floor(rnd()*3),diameter:h*(.7+.18*rnd())})
+          trees.push({x,z,h,species:treeForm('unknown',Math.floor(rnd()*1e6),'street'),diameter:h*(.7+.18*rnd())})
           break
         }
       }
@@ -149,7 +150,7 @@ export function boulevardCanopy(w:World,c:Cell){
     const [left,top,right,bottom]=w.city.bounds
     if(x<left||x>right||z<top||z>bottom||!open(x,z))continue
     const h=8+Math.abs(x+z)%5
-    trees.push({x,z,h,species:Math.abs(x)%3,diameter:6+Math.abs(z)%3})
+    trees.push({x,z,h,species:treeForm('unknown',Math.round(x*917+z*311),'yard'),diameter:6+Math.abs(z)%3})
   }
   // Existing mapped and procedural planting takes precedence. Keep
   // small crowns on the downhill bank so the view to the spans stays open.
@@ -157,7 +158,7 @@ export function boulevardCanopy(w:World,c:Cell){
     if(!open(x,z,inPlantingIsland(x,z))||onFrontage(x,z)||stationApron(x,z)||onMemorialCourt(x,z))continue
     if(streetFittings(w,c).some(f=>Math.hypot(f.x-x,f.z-z)<2.6))continue
     const h=(bank?6:8)+Math.abs(11*x+7*z)%5
-    trees.push({x,z,h,species:Math.abs(x+z)%3,diameter:Math.min(8,h*.86)})
+    trees.push({x,z,h,species:treeForm('unknown',Math.round(x*917+z*311),'street'),diameter:Math.min(8,h*.86)})
   }
   return trees
 }

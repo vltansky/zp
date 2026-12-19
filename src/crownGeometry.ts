@@ -25,14 +25,21 @@ function card(base:number,bands:Band[]){
   return g
 }
 
-// Match the order of foliage.leaves. The mesh starts inside a separate stem,
+// Match the order of foliage.leaves and Species in treeSurvey.ts. The mesh starts inside a separate stem,
 // even in distant tiles. Every tip uses the same survey height convention.
 export const canopyCards=[
   card(.135,[[.048,.13,.39],[.19,.49,.5],[.43,.5,.48],[.71,.28,.16]]),
   card(.259,[[.255,.11,.29],[.44,.45,.39],[.76,.39,.41],[1,.06,.06]]),
   card(.171,[[.109,.27,.48],[.24,.45,.49],[.48,.5,.5],[.865,.13,.085]]),
   card(.14,[[.056,.38,.3],[.166,.5,.5],[.27,.49,.5],[.799,.13,.18]]),
-  card(.125,[[.116,.14,.14],[.33,.31,.3],[.72,.25,.23],[.95,.07,.1]])
+  card(.125,[[.116,.14,.14],[.33,.31,.3],[.72,.25,.23],[.95,.07,.1]]),
+  // Local species baked by data/crowns/bake.mjs; bands from its bands.json.
+  // Horse chestnut, white acacia, maple, Siberian elm, pyramidal poplar.
+  card(.2,[[.21,.3,.34],[.424,.36,.43],[.652,.36,.46],[.923,.19,.19]]),
+  card(.2,[[.173,.35,.45],[.4,.39,.49],[.643,.39,.49],[.931,.25,.25]]),
+  card(.17,[[.144,.43,.42],[.341,.47,.43],[.552,.47,.43],[.802,.12,.12]]),
+  card(.16,[[.101,.24,.31],[.278,.3,.48],[.467,.3,.48],[.692,.16,.16]]),
+  card(.12,[[.183,.06,.08],[.417,.08,.09],[.667,.08,.09],[.964,.05,.05]])
 ]
 
 // Bake each fork into the shared stem. A separate instance batch for the

@@ -10,7 +10,7 @@ type Mic=Pick<VoiceRecorder,'supported'|'state'|'clip'|'seconds'|'start'|'stop'|
 export type FlowView={
   text():string
   method():InputMethod|undefined
-  // Unfold and focus the optional text field.
+  // Switch to the text mode and focus the field; the player did not choose it, so it is not remembered.
   manual():void
   say(message:string,kind?:''|'error'|'done'):void
   busy(on:boolean):void
@@ -26,9 +26,11 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
     get active(){return active},
     get sending(){return sending},
     // Called inside the I or tap handler so the permission prompt counts as a user gesture.
-    open(){
+    // The text mode opens without the microphone.
+    open(record=true){
       if(active)return
       active=true
+      if(!record)return
       if(!mic.supported){view.say(unsupportedNote,'error');view.manual();return}
       void mic.start()
     },

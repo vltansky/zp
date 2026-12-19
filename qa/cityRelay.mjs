@@ -25,8 +25,10 @@ try{await withBrowser(async browser=>{
     }
     const a=connect(),first=await a.wait('welcome'),b=connect()
     await b.wait('welcome')
+    b.socket.send(JSON.stringify({type:'pose',seq:1,x:5,y:1,z:2,model:0,jump:false,yaw:1}))
     a.socket.send(JSON.stringify({type:'pose',seq:1,x:0,y:1,z:2,model:0,jump:false,yaw:1}))
-    await b.wait('pose')
+    const batch=await b.wait('poses')
+    if(batch.list.length!==1||batch.list[0].name!==first.name)throw Error('pose batch '+JSON.stringify(batch))
     const npc={type:'npc',seq:1,time:3,cars:[Array(13).fill(1)],people:[Array(16).fill(2)]}
     a.socket.send(JSON.stringify(npc))
     a.socket.send(JSON.stringify(npc))
