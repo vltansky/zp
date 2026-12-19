@@ -33,6 +33,10 @@ FENCE_TYPES = {
     "metal", "metal_bars", "pole", "railing", "split_rail", "stone", "wall",
     "wire", "wire_mesh", "wood",
 }
+# A gate closes the way it sits on. Gate nodes outside every highway or barrier
+# way are stale pins (2010-2016 lift_gate edits left behind when the road was
+# redrawn) and would stand on open asphalt. Keep only individually surveyed ones.
+SURVEYED_STRAY_GATES = {3881938165}  # ECO yard boom beside w384838892, see docs/gagarinYards-sector27.md
 MATERIALS = {
     "brick", "concrete", "iron", "metal", "reinforced_concrete", "steel",
     "stone", "wire", "wood",
@@ -190,7 +194,18 @@ def records(obj, kind):
         yield dict(id=id_with_part, kind=kind, p=geometry, **attributes(tags))
 
 
+def stray_gate(obj_id, kind, vertices):
+    """True for a gate node that no way passes through and no survey confirms."""
+    return kind == "gate" and obj_id not in vertices and obj_id not in SURVEYED_STRAY_GATES
+
+
+def way_vertices(path):
+    source = osm.FileProcessor(path, osm.osm.WAY).with_filter(osm.filter.KeyFilter("highway", "barrier"))
+    return {node.ref for way in source for node in way.nodes}
+
+
 def extract(path):
+    vertices = way_vertices(path)
     source = (
         osm.FileProcessor(path)
         .with_areas()
@@ -199,6 +214,8 @@ def extract(path):
     output = {}
     for obj in source:
         kind = classify(obj.tags)
+        if kind and obj.is_node() and stray_gate(obj.id, kind, vertices):
+            continue
         if kind:
             for record in records(obj, kind):
                 if kind in LINE_KINDS:

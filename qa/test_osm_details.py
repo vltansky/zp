@@ -7,7 +7,7 @@ from pathlib import Path
 import shapely as sh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
-from osm_details import REGION, barrier_attributes, classify, polygons, lines, point_record
+from osm_details import REGION, barrier_attributes, classify, polygons, lines, point_record, stray_gate
 
 
 class ExtractionTests(unittest.TestCase):
@@ -17,6 +17,12 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(classify({"shop": "kiosk"}), "kiosk")
         self.assertIsNone(classify({"barrier": "fence", "military": "base"}))
         self.assertIsNone(classify({"barrier": "gate", "access": "private"}))
+
+    def test_drops_gate_nodes_off_every_way(self):
+        self.assertTrue(stray_gate(1305028846, "gate", {1, 2}))
+        self.assertFalse(stray_gate(1305028846, "gate", {1305028846}))
+        self.assertFalse(stray_gate(3881938165, "gate", set()))
+        self.assertFalse(stray_gate(7, "bollard", set()))
 
     def test_clips_border_crossing_line_with_outside_endpoints(self):
         x, z, east, _ = REGION.bounds

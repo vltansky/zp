@@ -45,3 +45,10 @@ test('every accepted mapped play area emits equipment in a near tile',async()=>{
   }
   assert.deepEqual(missing,[])
 })
+// OSM 2025: these lift_gate nodes belong to no highway or barrier way
+// (data/osm_details.py stray_gate), so they stood on open asphalt (issue #32).
+test('stray gate pins off every way stay out of the layer',()=>{
+  for(const id of ['osm/n1029536459','osm/n1305028846','osm/n4253323126'])
+    assert.equal(details.some(r=>r.id===id),false,id)
+  assert.ok(details.some(r=>r.id==='osm/n3881938165'),'surveyed ECO boom stays')
+})
