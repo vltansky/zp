@@ -1,4 +1,5 @@
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
+import {medvedevaCheek,medvedevaDepth,medvedevaPorchId,medvedevaStair} from './metalYardsMedvedeva.ts'
 import {damYardsEntryEdge,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
@@ -8,7 +9,7 @@ import {osnovaId,osnovaPlanter} from './edu/osnovaPlan.ts'
 import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 
-export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number}
+export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number}
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
 export const walkEnd=(id:number)=>id===163557381?24.5:22.6
 export const studentHalls=new Map([[163557381,22],[163557382,19]])
@@ -115,6 +116,11 @@ class Approach {
     this.z=z+(bz-z)*(this.steps?.center??.5)
     this.floor=b.p.reduce((h,p)=>h+height(...p),0)/b.p.length+(this.steps?.rise??0)
     const add=(...r:Rect)=>this.solids.push(r)
+    if(b.id===medvedevaPorchId&&door){
+      this.floor=height(this.x,this.z)+door.rise
+      const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)
+      for(const side of [-1,1])add(side*offset,depth/2,width,depth)
+    }
     if(b.id===damYardsWing&&door){
       // Page eviction must not open a route through the two visible annexes.
       this.floor=height(this.x,this.z)+door.rise
@@ -196,7 +202,7 @@ class Approach {
     if(d<0)return false
     const court=schoolCourts.get(this.buildingId)
     if(court&&d<=court.depth&&u<=court.width/2)return true
-    if(d<s.landing+tread*s.count+.25&&u<(s.width+.14*s.count)*.5+.2)return true
+    if(d<s.landing+tread*s.count+.25&&u<(s.width+(s.flare??.14)*s.count)*.5+.2)return true
     if(!studentHalls.has(this.buildingId))return false
     return d>=1.8&&d<=walkEnd(this.buildingId)&&u<(d<7.7?4:1.7)
   }
@@ -208,7 +214,7 @@ class Approach {
     const last=this.buildingId===118587605?lyceumLastTread(s):s.count
     if(d<0||d>s.landing+tread*last)return y
     const step=Math.max(0,Math.ceil((d-s.landing)/tread))
-    if(Math.abs(a)>(s.width+.14*step)*.5)return y
+    if(Math.abs(a)>(s.width+(s.flare??.14)*step)*.5)return y
     return Math.max(y,this.floor-step*riser)
   }
   blocked(x:number,z:number,r:number) {
@@ -223,7 +229,7 @@ class Approach {
     }
     // Larger collision hulls belong to vehicles. Keep them below the first stair.
     const s=this.steps
-    return !!s&&r>.65&&Math.abs(a)<(s.width+.14*s.count)*.5+r&&d>-r&&d<s.landing+tread*s.count+r
+    return !!s&&r>.65&&Math.abs(a)<(s.width+(s.flare??.14)*s.count)*.5+r&&d>-r&&d<s.landing+tread*s.count+r
   }
 }
 
@@ -232,6 +238,11 @@ export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
     const s=stairs.get(b.id)
+    const medvedeva=medvedevaStair(b)
+    if(medvedeva){
+      list.push(new Approach(b,medvedeva.edge,height,medvedeva))
+      continue
+    }
     // No surveyed entrance coordinates for No 3. Its two long walls use
     // the same fallback bays as the renderer and the paved approaches.
     if(b.id===118587614&&b.p.length===8&&!b.entrances?.length&&!b.material){

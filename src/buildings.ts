@@ -3,6 +3,7 @@ import {damYards232Rear} from './damYardsPlan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
+import {medvedevaFront,medvedevaStair} from './metalYardsMedvedeva.ts'
 import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
 import {avenueStack} from './gagarina.ts'
 import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
@@ -100,7 +101,7 @@ import type {DoorPlan} from './doorPlan.ts'
 import {baida} from './baida.ts'
 import {HOME,delegated,cornices,quarterColors} from './profiles.ts'
 import {residenceWall} from './residenceWall.ts'
-import {studentHalls,stairs as schoolStairs} from './entrances.ts'
+import {studentHalls,stairs as schoolStairs,tread,riser} from './entrances.ts'
 import {apartmentBalcony} from './balcony.ts'
 import {servicePipe,windowBars} from './porchRoof.ts'
 import {porchForm} from './porchPlan.ts'
@@ -268,6 +269,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const levels=(id===163552835||id===163553688)&&rowsAtPeak===5?4:rowsAtPeak
     const academy=studentHalls.has(id)
     const home=id===HOME
+    const medvedeva=medvedevaStair(building)
     const civic=institutions.get(building),front=civic?.front
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
@@ -371,6 +373,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      if(medvedeva&&a===p[medvedeva.edge+1]&&end===p[medvedeva.edge]){
+        medvedevaFront(f,medvedeva,bottom,top,elevation,lod,tread,riser)
+        continue
+      }
       const neighbour=tier?.party.get(a)
       if(neighbour!==undefined){
         if(neighbour<levels)f.panel(w/2,y+neighbour*rise+.66,w,(levels-neighbour)*rise,0,tint,mat)

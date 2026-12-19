@@ -92,11 +92,13 @@ test('the archetype never claims a bespoke landmark', () => {
   const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
   assert.deepEqual(clash,[])
   assert.ok(!institutions.has(byId.get(gymnasiumId)!))
-  const school=byId.get(osnovaId)
-  assert.ok(school&&!institutions.has(school))
-  // Osnova moved from the generic pool to its photo-backed campus without
-  // reducing the minimum number of covered institutions in this snapshot.
-  assert.ok(claimed.length+1>=250,String(claimed.length+1))
+  const reconstructed=[osnovaId,163553721]
+  for(const id of reconstructed){
+    const building=byId.get(id)
+    assert.ok(building&&!institutions.has(building),String(id))
+  }
+  // Both surveyed buildings retain coverage through their own renderers.
+  assert.ok(claimed.length+reconstructed.length>=250,String(claimed.length+reconstructed.length))
   assert.ok(claimed.filter(b=>institutions.get(b)!.front).length>=150)
   // Gymnasium №50 keeps its own fence; no generic run on its campus.
   assert.ok(!world.campus.fences.some(f=>f.id.startsWith('campus/w154388619/')))
