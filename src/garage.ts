@@ -6,6 +6,7 @@ import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish,steelWheel} from './carFinish.ts'
+import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -104,6 +105,7 @@ export async function garage(){
   let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
+  occludeCars([...choices,...street])
   const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
