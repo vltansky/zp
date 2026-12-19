@@ -1,3 +1,4 @@
+import {parkovyi11,parkovyiPlinth} from './damYards02Garden.ts'
 import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
 import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
@@ -653,6 +654,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
       })
+      if(id===parkovyi11&&lod<2&&w>20)parkovyiPlinth(f,y+h,top,rise,entrances)
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.

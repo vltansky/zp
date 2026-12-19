@@ -32,5 +32,6 @@ export const brickFronts=new Map<number,[wall:number,base:number]>([
   [117092414,[0xb8836c,0xa36958]],
   [164033357,[0xd4b896,0x744e3c]],
   [164356378,[0xcbbfa9,0x955950]],
-  [60908502,[0xc6ab7e,0x89745e]]
+  [60908502,[0xc6ab7e,0x89745e]],
+  [163552846,[0xc1b5a0,0x514e4a]]
 ])

@@ -1,3 +1,4 @@
+import {damYards02Planting} from './damYards02Garden.ts'
 import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {quarter08Crowns} from './quarter08.ts'
@@ -407,6 +408,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
+  for(const [x,z,h,d,form] of damYards02Planting(c.i,c.j)?.crowns??[])addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards09Trees(c))addTree(x,z,h,form,d,true)
   for(const {p:[x,z],height,width} of metalurhiv22FarTrees(c)){
     if(!nearStem(w,x,z,3.4))addTree(x,z,height,0,width,true)
