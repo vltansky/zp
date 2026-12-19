@@ -18,6 +18,7 @@ import {collegeGarden} from './collegeGarden.ts'
 import {damYardsFlowers} from './damYards.ts'
 import {damYards02Trees,damYards05Trees,damYards07Trees,damYards09Trees} from './damYardsPlan.ts'
 import {damYards12Trees} from './damYards12Plan.ts'
+import {damYards27Trees} from './damYards27Plan.ts'
 import {damYards17Trees} from './damYards17Plan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
@@ -412,6 +413,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(!nearStem(w,x,z,3.4))addTree(x,z,height,0,width,true)
   }
   for(const [x,z,h,d,form] of damYards12Trees(c))addTree(x,z,h,form,d,true)
+  for(const [x,z,h,d,form] of damYards27Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards17Trees(c))addTree(x,z,h,form,d,true)
   if(quarter22Cell(c.i*size,c.j*size,size)){
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
