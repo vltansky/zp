@@ -1,4 +1,5 @@
 import type {City,Point,Road} from './types.ts'
+import type {LowCover} from './treeSurvey.ts'
 
 // The August 2017 and March 2020 images anchor the exposed parts of both
 // tracks. Fit their grass-covered joins to the existing service lines.
@@ -47,3 +48,25 @@ export function paintMetalYards15sv(g:CanvasRenderingContext2D,x:number,z:number
   g.fillStyle='#0013c6';g.fill('evenodd')
   g.restore()
 }
+
+
+// The bare courts remain separate in the July 2013 and August 2017 images.
+// A 2021 inventory identifies existing lilac as a divider. The individual
+// shoots, sizes and offsets within the visible gap are estimated.
+const courtDivider:LowCover[]=[
+  [381.4,-364.3,15,19],
+  [383.5,-366.2,24,31],
+  [385.5,-367.1,20,25],
+]
+
+export function metalYards15svDivider({i,j}:{i:number;j:number}){
+  if(j!==-3)return []
+  if(i===2)return courtDivider.slice(0,2)
+  return i===3?courtDivider.slice(2):[]
+}
+
+// Both summer canopy and the later leaf-off shadow place a stem east of the
+// 2011 play site. The stem offset, crown dimensions and species are estimates.
+export const metalYards15svShade={p:[478.8,-329.1] as Point,height:12.7,diameter:8.1}
+
+export const metalYards15svBuilding=117691343

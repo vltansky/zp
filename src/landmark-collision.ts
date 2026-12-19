@@ -1,5 +1,6 @@
 import {academy226,academyStreetFixtures} from './academy226Plan.ts'
 import {metalYards10swAnchor,metalYards10swTrees} from './metalYards10swTrees.ts'
+import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
 import {lobanovBarriers} from './lobanovCourtyardPlan.ts'
 import {ownsZlataYard,zlataBarriers} from './zlataYardPlan.ts'
 import {gloryBeds} from './gloryPlan.ts'
@@ -49,6 +50,11 @@ export function buildLandmarkObstacles(city:City){
   // during the swap, including for a vehicle straddling two pages.
   if(city.buildings.some(b=>b.id===metalYards10swAnchor)){
     for(const {p,height} of metalYards10swTrees)line(p,p,height*.014)
+  }
+  // The play-yard trunk must stay solid while street pages change LOD.
+  if(city.buildings.some(b=>b.id===metalYards15svBuilding)){
+    const {p,height}=metalYards15svShade
+    line(p,p,height*.014)
   }
   const local=([x,z]:Point,angle:number)=>(u:number,v:number):Point=>[
     x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]

@@ -1,5 +1,6 @@
 import {surveyedTyreRim,tyreBed} from './tyreBed.ts'
 import {court179Shrubs,metalurhiv22Apron,metalurhiv22Beds} from './gagarinYardsSector10Plan.ts'
+import {metalYards15svDivider} from './metalYards15sv.ts'
 import {tyreSite} from './entryYards.ts'
 import * as T from 'three'
 import {inArea,key,size,random,type Cell,type World} from './geography.ts'
@@ -48,6 +49,7 @@ function crowded(w:World,x:number,z:number){
 }
 
 export function frontPlants(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
+  for(const patch of metalYards15svDivider(c))undergrowth(batch,w,leaves,patch,!lod)
   for(const patch of court179Shrubs){
     const [x,z]=patch
     if(Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j)undergrowth(batch,w,leaves,patch,!lod)

@@ -4,6 +4,7 @@ import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
 import {drawZlataYard} from './zlataYard.ts'
 import {damYards02Planting} from './damYards02Garden.ts'
 import {nearStem} from './stemClearance.ts'
+import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {metalYards10swAnchor,metalYards10swTreesAt} from './metalYards10swTrees.ts'
 import {quarter03Trees} from './quarter03.ts'
@@ -459,6 +460,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       const crown=streetCrown(height,diameter,form,true,false)
       tree(x,z,height,form,crown.clearance,crown.width)
     }
+  }
+  if(c.i===3&&c.j===-3&&w.city.buildings.some(b=>b.id===metalYards15svBuilding)){
+    const {p:[x,z],height,diameter}=metalYards15svShade
+    const crown=streetCrown(height,diameter,0,true)
+    tree(x,z,height,0,crown.clearance,crown.width)
   }
   for(const [x,z,h,d,form] of damYards12Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards27Trees(c))addTree(x,z,h,form,d,true)

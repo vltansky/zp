@@ -3,7 +3,11 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
-import {distance,inArea,isDrive,nearest,World} from '../src/geography.ts'
+import {distance,inside,inArea,isDrive,nearest,World} from '../src/geography.ts'
+import {metalYards15svDivider,metalYards15svShade} from '../src/metalYards15sv.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {nearStem} from '../src/stemClearance.ts'
+import {onPaving,pavement} from '../src/pavement.ts'
 import {Player} from '../src/motion.ts'
 import type {City,Point,Road} from '../src/types.ts'
 
@@ -60,5 +64,28 @@ test('courtyard changes keep all mapped service lines and both directions passab
     sample(road,(p,yaw)=>{
       for(const heading of [yaw,yaw+Math.PI]) assert.ok(player.free(...p,true,heading,true),id+' '+p.join(', '))
     })
+  }
+})
+
+
+test('the play-yard shade avoids the equipment and the courtyard divider stays clear on both pages',()=>{
+  const {p:tree}=metalYards15svShade
+  const playground=world.city.details!.find(d=>d.id==='osm/n1296167632')!
+  assert.ok(!inside(...tree,playground.p))
+  assert.ok(!nearStem(world,...tree,4.5))
+  const obstacle=buildLandmarkObstacles(world.city)
+  assert.ok(obstacle(...tree,.32))
+  const path=world.city.roads.find(r=>r.id===-1296167632)!
+  sample(path,point=>assert.ok(!obstacle(...point,.32)))
+  const divider=[...metalYards15svDivider({i:2,j:-3}),...metalYards15svDivider({i:3,j:-3})]
+  assert.equal(divider.length,3)
+  for(const patch of divider){
+    const [x,z]=patch
+    const cell=world.near(x,z)
+    const {walks,margins}=pavement(world,cell)
+    assert.ok(metalYards15svDivider(cell).includes(patch))
+    assert.ok(!onPaving(walks,x,z)&&!onPaving(margins,x,z))
+    assert.ok(player.free(x,z,false))
+    assert.ok(distance([x,z],[389,-361.5])>4.5)
   }
 })
