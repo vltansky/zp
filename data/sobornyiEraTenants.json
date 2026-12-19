@@ -1,0 +1,13 @@
+{
+  "later": [
+    {"node":8944300601,"name":"Dnipro-M"},
+    {"node":9079560914,"name":"Rozetka"},
+    {"node":8374416629,"name":"Sister's Aroma"},
+    {"node":12105418264,"name":"Dnipro-M"},
+    {"node":11169813219,"name":"Галя Балувана"}
+  ],
+  "renamed": [
+    {"node":442085026,"current":"Thrash! Траш!","name":"Сільпо","retail":"supermarket"},
+    {"node":1211691781,"current":"Панібулка","name":"Пицца Челентано","retail":"restaurant"}
+  ]
+}

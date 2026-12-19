@@ -29,8 +29,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Moving the two named tenants to their actual entrance at 214
   // displaces the generic bank sign on the same bay.
   assert.ok(!front.some(s=>s.name==='Банк'))
-  assert.equal(shops.length,630)
-  for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
+  assert.equal(shops.length,626)
+  for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
   }
