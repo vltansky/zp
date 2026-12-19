@@ -1,0 +1,32 @@
+[
+  {
+    "id": "damYards-232-rear",
+    "x": -927.8,
+    "z": -1382.9,
+    "yaw": -2.459735380480841,
+    "pitch": 0.34,
+    "fov": 50,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  },
+  {
+    "id": "damYards-232-oblique",
+    "x": -919.8,
+    "z": -1371.5,
+    "yaw": -1.903331326866278,
+    "pitch": 0.31,
+    "fov": 48,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  },
+  {
+    "id": "damYards-232-front-control",
+    "x": -968.1,
+    "z": -1333.9,
+    "yaw": 0.6895390162874363,
+    "pitch": 0.24,
+    "fov": 53,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  }
+]

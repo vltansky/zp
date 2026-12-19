@@ -1,3 +1,5 @@
+import {damYards232Crown} from './damYards232.ts'
+import {damYards232Id} from './damYardsPlan.ts'
 import type {Face,Vertex} from './masonry.ts'
 import {pediment,steps} from './facades.ts'
 import {strip} from './fittings.ts'
@@ -37,7 +39,8 @@ export function streetCrown(f:Face,id:number,y:number,rise:number,top:number,nea
     f.box(c,top-.65,w,.09,.27,.29,sandstone)
     for(let x=.42;x<w-.2;x+=.74)f.box(x,top-.81,.17,.18,.22,.24,limestone)
   }
-  if(id===279454652||id===47497952||id===163552839){
+  if(id===damYards232Id)damYards232Crown(f,top,near)
+  if(id===279454652||id===47497952){
     const trim=id===279454652?0xa35342:0xbaa083
     f.box(c,top-.33,w,.35,.51,.56,trim)
     f.box(c,top,6.2,.51,.27,.39,trim,true)
