@@ -1,5 +1,7 @@
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
+import {damYards05Mass} from './damYards05Plan.ts'
+import {damYards05Walls} from './damYards05Buildings.ts'
 import {romashkaEntrance} from './gagarina129Front.ts'
 import {dontsova6,romashkaFrontage,romashkaStair} from './gagarina129Plan.ts'
 import {zlataBay,zlataPortal} from './zlataPortal.ts'
@@ -296,13 +298,19 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
     const courtRoof=damYards17Roofs.get(id)??damYards27Roofs.get(id)
-    const roofTint=courtRoof??damYards12RoofTints.get(id)
-    const roof=roofTint??damYards05Roofs.get(id)??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
+    const roofTint=courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
+    const roof=roofTint??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
     const mat=home?b.paint:brick?b.brick:b.stucco
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
+    if(damYards05Mass.has(id)){
+      cap(b,ring,top,roof)
+      b.glass.residential=false
+      damYards05Walls(b,id,ring,y,bottom,top,tint,lod)
+      continue
+    }
     if(id===ecoServiceRoof&&building.roof==='skillion'&&building.height&&ring.length===4){
       drawEcoServiceRoof(b,ring,y,bottom,building.height)
       continue

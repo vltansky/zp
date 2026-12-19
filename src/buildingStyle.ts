@@ -1,4 +1,5 @@
 import {parkovyi11} from './damYards02Garden.ts'
+import {damYards05Mass} from './damYards05Plan.ts'
 import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {isSchool,schoolFinishes} from './schoolSites.ts'
 import {avenueHeritage,factoryWings} from './avenueHeritage.ts'
@@ -85,7 +86,7 @@ export function buildingStyle(building:Building){
   // A shop node in a residential block cannot change its host's roofline.
   const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
-  const seen=photographed.get(id)
+  const seen=damYards05Mass.get(id)??photographed.get(id)
   // Mapped trading rows and lock-ups on market grounds are one storey.
   // A housing register reading means flats, never a trading row.
   const stall=!profile&&!heritage&&!seen&&marketPavilion(building)&&estimatedFloors(building)==null
