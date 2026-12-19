@@ -15,6 +15,7 @@
   "browser": {},
   "buses": {},
   "canopyAudit": {},
+  "carOcclusion": {},
   "changeRequestGame": {},
   "changeRequestPanel": {},
   "chatDelivery": {},

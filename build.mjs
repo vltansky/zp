@@ -1,5 +1,6 @@
 import {build} from 'esbuild'
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {cityPayload} from './cityPayload.mjs'
 import {browserTarget} from './browserTarget.mjs'
 const read=path=>readFile(path,'utf8')
@@ -7,7 +8,7 @@ const read=path=>readFile(path,'utf8')
 const profile=process.env.ZP_PROFILE==='1'
 // Match Vite's inline worker for file://, where a separate script cannot load.
 const inlineWorker={name:'inline-worker',setup(builder){
-  builder.onResolve({filter:/\?worker&inline$/},()=>({path:'src/groundWorker.ts',namespace:'worker'}))
+  builder.onResolve({filter:/\?worker&inline$/},({path,resolveDir})=>({path:join(resolveDir,path.replace(/\?worker&inline$/,'')),namespace:'worker'}))
   builder.onLoad({filter:/.*/,namespace:'worker'},async({path})=>{
     const worker=await build({entryPoints:[path],loader:{'.webp':'empty','.png':'empty','.jpg':'empty'},bundle:true,minify:true,write:false,target:browserTarget})
     return {contents:`export default function InlineWorker(){

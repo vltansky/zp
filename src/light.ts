@@ -1,3 +1,4 @@
+import {carQuality} from './carFinish.ts'
 import {setAvenueTime} from './clockHands.ts'
 import type {Player} from './motion.ts'
 import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.ts'
@@ -70,6 +71,7 @@ export class Atmosphere {
   }
   set(){
     const {scene,sun,hour,weather,quality}=this
+    carQuality(quality)
     const shadowSize=sunShadow(quality,this.reduced,this.maxShadowMapSize)
     const shadowExtent=shadowSize===4096?88:49
     if(sun.shadow.mapSize.x!==shadowSize){
