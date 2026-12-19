@@ -1,3 +1,4 @@
+import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
 import {addGagarina129} from './gagarina129Plan.ts'
 import {addZlataYard} from './zlataYardPlan.ts'
 import {addQuarter08} from './quarter08.ts'
@@ -145,7 +146,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourt=planFuelForecourt(city.buildings)
-    const buildings=resolvedOutlines(city.buildings)
+    const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     if(forecourt){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building
@@ -167,6 +168,7 @@ export class World {
     city=addQuarter24(city)
     city=addQuarter18(city)
     city=addGagarina129(addQuarter21(city))
+    city={...city,areas:[...city.areas,...lobanovPaving(city)]}
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).

@@ -1,3 +1,5 @@
+import {ryabaId} from './lobanovCourtyardPlan.ts'
+import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
 import {romashkaEntrance} from './gagarina129Front.ts'
 import {dontsova6,romashkaFrontage,romashkaStair} from './gagarina129Plan.ts'
 import {zlataBay,zlataPortal} from './zlataPortal.ts'
@@ -353,7 +355,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===osnovaId){osnovaFacade(b,building,ring,bottom,top,elevation,lod);continue}
     if(eduFacade(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
-    const hipped=id===instituteId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
+    const hipped=id===instituteId||id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
       :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)
     if(compact&&!openings?.length&&!shopfronts.has(building)){
@@ -553,6 +555,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const civicPorch=!schoolBlock&&front&&Math.hypot(a[0]-front.a[0],a[1]-front.a[1])<.01&&Math.hypot(end[0]-front.b[0],end[1]-front.b[1])<.01?institutionFront(f,civic!,y,rise,levels,top,bottom,elevation,lod):undefined
       // Keep the full facade renderer outside the school planning import graph.
       if(civicPorch&&id===sonechkoBuilding)steps(f,id,y,0xa29280)
+      if(ryabaCourtyardFace(f,id,elevation))continue
+      const sportyBay=sportyPortal(f,id,elevation)
       if(home){homeFace(f,y,rise,elevation);continue}
       if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
       if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
@@ -771,6 +775,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         }
         for(let j=0;j<levels;j++){
           if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
+          if(j===0&&sportyBay!==undefined&&Math.abs(x-sportyBay)<1.25)continue
           if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
           if(j===0&&romashka&&x<romashkaFrontage+.2)continue
