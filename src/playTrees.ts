@@ -1,4 +1,4 @@
-import {distance,inArea,nearest,type Cell,type World} from './geography.ts'
+import {distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
 import {onPaving,pavement} from './pavement.ts'
 import {decodeCrowns} from './treeSurvey.ts'
 import {parkWalks} from './parkWalks.ts'
@@ -32,4 +32,18 @@ export function playTrees(w:World,c:Cell){
     sites.push(p)
   }
   return sites
+}
+
+// The 2009, 2013 and 2017 aerial frames show overlapping crowns in this court.
+// Trunk positions and dimensions are estimates. Keep them in their streaming
+// cells so both detail levels share one placement and collision owner.
+const trehubenkaTrees=[
+  [-701,-1272,11,9,2],
+  [-705,-1279,12,10,0],
+  [-690,-1289,11,9,2],
+] as const
+export function trehubenkaCourtCanopy(c:Cell){
+  return c.i===-6&&(c.j===-10||c.j===-11)
+    ?trehubenkaTrees.filter(([,z])=>Math.floor(z/size)===c.j)
+    :[]
 }
