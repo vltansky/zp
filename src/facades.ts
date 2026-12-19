@@ -1,3 +1,4 @@
+import {leshchynskyiFront} from './avenueEvenLeshchynskyiFront.ts'
 import {bookFront} from './avenueEvenBookFront.ts'
 import {bookshop} from './avenueEvenPlan.ts'
 import {chainFront,windowTrim} from './chainFront.ts'
@@ -157,6 +158,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=style
+  if(leshchynskyiFront(f,front,y,index,near))return
   if(isFlagman(front.source))return anglerFront(f,front,y,index,near)
   const film=kind==='bank'&&!chain&&w>3.6
   const office=film&&'node' in front.source&&front.source.node===6635909072

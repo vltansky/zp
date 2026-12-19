@@ -29,8 +29,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Moving the two named tenants to their actual entrance at 214
   // displaces the generic bank sign on the same bay.
   assert.ok(!front.some(s=>s.name==='Банк'))
-  // The 2014 photo adds the missing Алло frontage at 220.
-  assert.equal(shops.length,631)
+  // The 2014 photos add three missing shops at 52 and Алло at 220.
+  assert.equal(shops.length,634)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

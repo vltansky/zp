@@ -1,4 +1,4 @@
-import {bookshop,pliatskyBays,pliatskyDoor,pliatskyNode,towerRetail} from './avenueEvenPlan.ts'
+import {bookshop,leshchynskyiBuilding,leshchynskyiShops,pliatskyBays,pliatskyDoor,pliatskyNode,towerRetail} from './avenueEvenPlan.ts'
 import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
@@ -14,6 +14,8 @@ export function shopDoor(shop:Frontage):number {
   if('node' in shop.source&&shop.source.node===pliatskyNode)return pliatskyDoor(shop.center,shop.width)
   if('node' in shop.source&&shop.source.node===towerRetail.allo.node)return towerRetail.allo.door
   if('node' in shop.source&&shop.source.node===towerRetail.gold.node)return towerRetail.gold.door
+  const leshchynskyi='node' in shop.source&&leshchynskyiShops.get(shop.source.node!)
+  if(leshchynskyi)return leshchynskyi.door
   return isFlagman(shop.source)?shop.center+1.42:shop.center-shop.width/2+.816
 }
 
@@ -123,9 +125,10 @@ export function indexShops(city:City,nearby:(p:Point)=>Building[],roadDistance:(
     const {first,end,total}=pliatskyBays
     const tower=b.id===towerRetail.building&&'node' in source
       ?[towerRetail.allo,towerRetail.gold].find(plan=>plan.node===source.node&&b.p[plan.from]===a):undefined
-    const surveyed=tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
+    const leshchynskyi=b.id===leshchynskyiBuilding&&'node' in source?leshchynskyiShops.get(source.node!):undefined
+    const surveyed=leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
     const width=bakery?length*(end-first)/total:Math.min(length-.47,surveyed??Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
-    const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,tower?.center??offset))
+    const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,leshchynskyi?.center??tower?.center??offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return
     face.push({center,width,name,source})
     fronts.set(a,face)
