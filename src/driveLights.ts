@@ -1,16 +1,14 @@
 import * as T from 'three'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import type {Player} from './motion.ts'
+import {lampFits} from './trafficLamps.ts'
 
-// Per-car widths and bumper offsets follow the fitted GLBs. A soft pool
-// rides on the same ground plane as the shadow without adding scene lights.
-const housings=[
-  [2.04,2.06,.61,.68,.52],
-  [1.925,1.94,.612,.62,.44],
-  [1.82,1.83,.68,.63,.55],
-  [2.03,2.04,.59,.67,.59],
-  [1.865,1.84,.61,.598,.612]
-] as const
+// Flares sit on the lenses fitted for traffic, so both stay on the same
+// housings: 2107, 2109, Tavria, Nexia and ZAZ-968. A soft pool rides on the
+// same ground plane as the shadow without adding scene lights.
+const housings=[0,1,2,3,7].map(k=>lampFits[k])
+// Reversing lamp centre (height, half-track) inside each rear cluster.
+const reversing=[[.636,.41],[.582,.4],[.742,.425],[.775,.47],[.57,.44]] as const
 function bloom(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96
@@ -35,7 +33,7 @@ export function driveLights(){
   const pool=flare(0xff240a,1.56,2.7)
   const reverse=flare(0xfff7e3,.37,.25)
   function frame(p:Player,tilt:number,bank:number){
-    const [nose,tail,y,ry,w]=housings[p.model]
+    const {head:[nose,y,w],tail:[[tail,ry,rw]]}=housings[p.model],[vy,vw]=reversing[p.model]
     const night=nightPower.value
     group.position.set(p.x,p.y,p.z)
     group.rotation.set(tilt,-p.yaw,bank,'YXZ')
@@ -47,9 +45,9 @@ export function driveLights(){
       const s=i?1:-1
       head.pair[i].position.set(s*w,y+p.dive*nose+p.lean*s*w,-nose-.035)
       head.pair[i].rotation.y=Math.PI
-      rear.pair[i].position.set(s*(p.model===1?.49:p.model===4?.489:w),ry-p.dive*tail,tail+.048)
-      reverse.pair[i].position.set(s*(p.model===1?.39:p.model===4?.443:w-.1),ry-.036-p.dive*tail,tail+.055)
-      pool.pair[i].position.set(s*.54,.061,tail+.24)
+      rear.pair[i].position.set(s*rw,ry+p.dive*tail,.048-tail)
+      reverse.pair[i].position.set(s*vw,vy+p.dive*tail,.055-tail)
+      pool.pair[i].position.set(s*.54,.061,.24-tail)
       pool.pair[i].rotation.x=-Math.PI/2
     }
   }

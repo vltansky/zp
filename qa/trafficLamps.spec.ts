@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Matrix4} from 'three'
+import {flashing,indicator,lampFits} from '../src/trafficLamps.ts'
+import type {Motorist} from '../src/traffic.ts'
+
+// Half body widths without mirrors and body lengths from the fitted models.
+const half=[.85,.88,.82,.95,.88,.89,.945,.75],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77]
+
+test('every traffic model has lenses on its own bumpers and wings', ()=>{
+  assert.equal(lampFits.length,8)
+  lampFits.forEach(({head,front,tail,back,stop},k)=>{
+    for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[]]){
+      assert.ok(Math.abs(x)<=length[k]/2+.02,`model ${k} lens ahead of the body at ${x}`)
+      // Wrapped corner lenses sit back. High stop lamps sit under the rear
+      // glass or in the roof lip.
+      assert.ok(Math.abs(x)>length[k]/2-(y>.95?1.2:.35),`model ${k} lens sunk into the body at ${x}`)
+      assert.ok(z+w/2<=half[k]+.01,`model ${k} lens beyond the wing at ${z}`)
+      assert.ok(y-h/2>.3&&y+h/2<1.4&&round>=2,`model ${k} lens at ${y}`)
+    }
+    assert.ok(head[0]>0&&front[0]>0&&back[0]<0&&tail.every(l=>l[0]<0),`model ${k} faces`)
+    // Lamps of one side do not overlap the indicator or cross the centre.
+    assert.ok(head[2]-head[3]/2>.05&&tail[0][2]-tail[0][3]/2>.05,`model ${k} centre`)
+    assert.ok(Math.abs(front[2]-head[2])>=(front[3]+head[3])/2-.005||Math.abs(front[1]-head[1])>=(front[4]+head[4])/2,`model ${k} front indicator`)
+  })
+})
+
+const lane=(u:number,v:number)=>({u,v,len:40})
+const car=(exit:{u:number;v:number;len:number},at=30,curvature=0)=>({lane:lane(1,0),exit,at,u:1,v:0,curvature,seed:3} as unknown as Motorist)
+// The traffic pose rotates about Y by the negative heading, as in vehiclePose.
+const pose=new Matrix4().makeRotationY(0)
+
+test('indicators follow the committed exit and the remaining curvature', ()=>{
+  const left=indicator(car(lane(0,1)),pose),right=indicator(car(lane(0,-1)),pose)
+  assert.notEqual(left,0);assert.equal(right,-left)
+  assert.equal(indicator(car(lane(1,0)),pose),0,'straight on')
+  assert.equal(indicator(car(lane(0,1),2),pose),0,'turn still far ahead')
+  assert.equal(indicator(car(lane(1,0),2,.12),pose),left,'inside the corner')
+  assert.equal(indicator(car(lane(1,0),2,.02),pose),0,'gentle bend')
+})
+
+test('indicators blink near 1.5 Hz with half duty', ()=>{
+  const c=car(lane(0,1))
+  let on=0,edges=0,last=flashing(c,0)
+  for(let i=1;i<=6000;i++){
+    const now=flashing(c,i/1000)
+    on+=+now;if(now!==last)edges++
+    last=now
+  }
+  assert.ok(Math.abs(on/6000-.5)<.02)
+  assert.ok(edges>=17&&edges<=19,`${edges} edges in 6 s`)
+})
