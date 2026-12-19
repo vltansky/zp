@@ -71,6 +71,7 @@ import {clockWing} from './clockWing.ts'
 import {schools,schoolEntry,isSchool,schoolFinishes} from './schoolSites.ts'
 import {schoolPorch,schoolDoor} from './schoolPorch.ts'
 import {mcDrive} from './mcDrive.ts'
+import {drawMetalurhivFlowerPavilion,metalurhivFlowerPavilion} from './metalurhivFlowerPavilion.ts'
 import {intourist} from './intourist.ts'
 import {sobornyiCorner} from './sobornyiCorners.ts'
 import {prospectBuilding} from './prospect.ts'
@@ -280,6 +281,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     // Both silhouettes replace the generic apartment shell at every distance.
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
+    if(id===metalurhivFlowerPavilion&&p.length===4){drawMetalurhivFlowerPavilion(building,b,elevation,lod);continue}
     const schoolBlock=isSchool(building)
     const finish=schoolBlock||id===gorobchikBuilding||id===sonechkoBuilding?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)

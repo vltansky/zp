@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
+import {buildBuildings} from './passageGeometry.mjs'
 import {cityPayload} from '../cityPayload.mjs'
 import {inArea,isDrive,World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -44,5 +45,24 @@ test('the park paths and independent restaurant and flower-market approaches rem
         }
       }
     }
+  }
+})
+
+
+test('the flower pavilion keeps a low arched roof at all three detail levels',()=>{
+  const pavilion=world.city.buildings.find(b=>b.id===420159663)!
+  const original=city.buildings.find(b=>b.id===pavilion.id)!
+  assert.deepEqual(pavilion.p,original.p)
+  assert.equal(pavilion.shop,'florist')
+  assert.ok(!world.approaches.some(a=>a.buildingId===pavilion.id))
+  for(const lod of [0,1,2] as const){
+    const heights=new Set<number>()
+    const mesh=buildBuildings([pavilion],()=>0,lod)
+    mesh.traverse(o=>{
+      const position='geometry' in o&&o.geometry.getAttribute('position')
+      if(position)for(let i=0;i<position.count;i++)heights.add(Math.round(position.getY(i)*100))
+    })
+    assert.ok(Math.max(...heights)>390&&Math.max(...heights)<470,`single-storey roof at LOD ${lod}`)
+    assert.ok([...heights].filter(h=>h>270&&h<=440).length>=3,`curved roof at LOD ${lod}`)
   }
 })
