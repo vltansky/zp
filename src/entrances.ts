@@ -1,3 +1,4 @@
+import {honcharenka11,honcharenkaShop} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
 import {lyceum79,lyceum79Stair} from './quarter20.ts'
 import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
@@ -42,6 +43,7 @@ export const stairs=new Map<number,Staircase>([
   ...campusStairs,
   [lyceum79,lyceum79Stair],
   [fanatska21,fanatska21Stair],
+  [honcharenka11,honcharenkaShop],
   [clinic7,clinic7Stair],
   [sonechkoBuilding,sonechkoStair],
   // Photographed stairs, estimated bays. The rise is relative to mean
@@ -131,7 +133,7 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if((b.id===lyceum79||b.id===fanatska21)&&this.steps)
+    if((b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11)&&this.steps)
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise

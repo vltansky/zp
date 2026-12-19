@@ -108,10 +108,11 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       continue
     }
     if(r.fenceType==='arched_railing'){
-      const dark=0x343b35,pieces=lod?4:10
+      const dark=r.material==='orange'?0xa54d28:0x343b35,pieces=lod?4:10
+      const post=r.material==='orange'?0xbf542a:dark
       const top=(t:number)=>y+(end-y)*t+h*(.73+.27*4*t*(1-t))
-      batch.block(ax,y+h*.38,az,.047,h*.78,.047,dark,angle)
-      if(i===n-1)batch.block(bx,end+h*.38,bz,.047,h*.78,.047,dark,angle)
+      batch.block(ax,y+h*.38,az,.047,h*.78,.047,post,angle)
+      if(i===n-1)batch.block(bx,end+h*.38,bz,.047,h*.78,.047,post,angle)
       for(let k=0;k<pieces;k++){
         const a=k/pieces,b=(k+1)/pieces
         const px=ax+(bx-ax)*a,pz=az+(bz-az)*a

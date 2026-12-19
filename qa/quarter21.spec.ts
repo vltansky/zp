@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {inside,World} from '../src/geography.ts'
+import {courtArches} from '../src/courtyardArchPlan.ts'
+import type {MapDetail,PlayUnit} from '../src/mapDetail.ts'
+import type {City,Point} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const {sites,plans}:{sites:MapDetail[];plans:Record<string,PlayUnit[]>}=JSON.parse(readFileSync('data/playgrounds.json','utf8'))
+const park=sites.find(d=>d.id==='mtm/151')!
+const world=new World({...city,details:[{...park,play:plans[park.id]}]})
+const yardRoads=[514247215,514247218,514247221,514247224,514247226,514247231,514247234,
+  514247236,514247241,514247243,664585092,873417538,1163378294,1163378295,1353938030]
+
+test('the archival paths on both sides of Stalevariv clear the walls and the playground',()=>{
+  const paths=world.city.roads.filter(r=>r.id<=-210600&&r.id>=-210611)
+  assert.equal(paths.length,12)
+  const indexed=world.near(1210,530).covers.find(d=>d.id===park.id)
+  assert.deepEqual(indexed?.play?.map(p=>p.kind),['bridge','swing','ladder'])
+  for(const {p,w,id} of paths)for(let i=1;i<p.length;i++){
+    const [x,z]=p[i-1],[u,v]=p[i],length=Math.hypot(u-x,v-z),n=Math.ceil(length*4)
+    for(let j=0;j<=n;j++)for(const side of [-w*.33,0,w*.33]){
+      const a=x+(u-x)*j/n-side*(v-z)/length,b=z+(v-z)*j/n+side*(u-x)/length
+      assert.ok(!world.wall(a,b,.38)&&!inside(a,b,park.p),`clear walk ${id}/${i}/${j}/${side}`)
+    }
+  }
+  for(const id of yardRoads)
+    assert.deepEqual(world.city.roads.find(r=>r.id===id),city.roads.find(r=>r.id===id))
+})
+
+test('three shop treads and the planted edges use the documented Honcharenka frontage',()=>{
+  const door=world.approaches.find(a=>a.buildingId===1446986838)
+  assert.equal(door?.steps?.count,3)
+  assert.ok(door)
+  const at=(s:number):Point=>[door.x-door.v*s,door.z+door.u*s]
+  assert.ok(!world.wall(...at(1.2),.35)&&world.wall(...at(1.2),.82))
+  for(let s=.36;s<=2.9;s+=.06)assert.ok(Math.abs(world.ground(...at(s))-world.ground(...at(s+.06)))<.20)
+  assert.ok(world.city.details?.some(d=>d.id==='quarter21/honcharenka-rail'))
+  assert.ok(world.city.areas.some(a=>a.id===-210620&&a.type==='flowerbed'))
+  const arch=courtArches.get(world.city.buildings.find(b=>b.id===164367174)!)!
+  const carArch=courtArches.get(world.city.buildings.find(b=>b.id===60908481)!)!
+  for(const a of [arch,carArch])for(const d of [-1,0,2,a.length,a.length+1]){
+    assert.ok(!world.wall(a.x+a.v*d,a.z-a.u*d,.38))
+  }
+})
+
+test('the pre-2016 fast-food point stays independent of the residential building number',()=>{
+  const fastFood=world.city.items.find(i=>i.node===622289923)
+  const home=world.city.buildings.find(b=>b.id===60908481)!
+  assert.equal(fastFood?.retail,'fast_food')
+  assert.ok(fastFood&&!fastFood.name&&!inside(...fastFood.p,home.p))
+  assert.ok(!world.city.buildings.some(b=>b.number==='151-Б'))
+})
