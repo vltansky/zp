@@ -1,5 +1,6 @@
 import {academy226,academyStair} from './academy226Plan.ts'
 import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
+import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
 import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
 import {honcharenka11,honcharenkaShop} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
@@ -50,6 +51,7 @@ export const stairs=new Map<number,Staircase>([
   [fanatskaLibrary,fanatskaLibraryStair],
   [fanatska21,fanatska21Stair],
   [fanatska14a,fanatska14aStair],
+  [metal17a,metal17aStair],
   [honcharenka11,honcharenkaShop],
   [dontsova6,romashkaStair],
   [clinic7,clinic7Stair],
@@ -80,6 +82,11 @@ export const stairs=new Map<number,Staircase>([
   ...eduStairs
 ])
 export const tread=.34,riser=.15
+// Only measured approaches use the local pavement. Other doors retain their shared building datum.
+const toeAlignedEntrances=new Set([
+  academy226,lyceum79,fanatska21,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
+])
+
 // Mean building grade can leave a drop where the last step meets the yard.
 // Set both the visible treads and the contact heights from the local toe.
 export function floorAboveStairToe(x:number,z:number,u:number,v:number,height:Elevation,stairs:Staircase){
@@ -141,9 +148,19 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if((b.id===academy226||b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11||b.id===dontsova6||b.id===fanatska14a||b.id===fanatskaLibrary)&&this.steps)
+    if(this.steps&&toeAlignedEntrances.has(b.id))
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
+    if(b.id===metal17a&&this.steps){
+      const s=this.steps
+      // The landing rails flank the flight. Keep the open stair axis
+      // walkable and reserve the rail spans even at the distant LOD.
+      for(const side of [-1,1]){
+        const end=side>0?w*(1-s.center)-.5:w*s.center-.5
+        const start=s.width/2+.06
+        add(side*(end+start)*.5,s.landing,end-start,.095)
+      }
+    }
     if(b.id===fanatska14a&&this.steps){
       const {offset,length}=fanatska14aRail
       add(offset,length/2,.076,length)
@@ -337,6 +354,9 @@ export function entrances(buildings:Building[],height:Elevation){
       continue
     }
     if(b.id===glinkaId)list.push(new Approach(b,glinkaRearEdge,height))
+    if(b.id===sobornyi175){
+      for(const door of sobornyi175Doors)list.push(new Approach(b,door.edge,height,door))
+    }
     if(!s)continue
     for(const edge of b.id===156580012?[19,21,23]:[s.edge]){
       if(b.p[edge]&&b.p.length>1)list.push(new Approach(b,edge,height))

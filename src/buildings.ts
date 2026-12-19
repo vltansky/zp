@@ -26,6 +26,9 @@ import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards05Roofs,damYards19Finish,damYards232Rear,damYardsMainDoors,damYardsMainRearEdge,damYardsMainWing,damYardsSideStair,damYardsStair} from './damYardsPlan.ts'
 import {quarter03Plinth} from './quarter03.ts'
 import {damYards12RoofTints} from './damYards12Plan.ts'
+import {metal15a,metal17a,sobornyi175} from './quarter12.ts'
+import {metal15aFront,metal17aFront} from './quarter12Frontages.ts'
+import {sobornyi175Rear} from './sobornyi175Rear.ts'
 import {damYards27Roofs} from './damYards27Plan.ts'
 import {damYards17Roofs} from './damYards17Plan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
@@ -467,6 +470,18 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         // Roof planes are drawn before the wall. Reserve the projection of
         // the continuous eave even when its narrow trim drops out at distance.
         if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
+      }
+      if(id===metal17a&&surveyEdge===0){
+        metal17aFront(f,bottom,top,elevation,lod)
+        continue
+      }
+      if(id===metal15a&&surveyEdge===0){
+        metal15aFront(f,y,bottom,top,lod)
+        continue
+      }
+      if(id===sobornyi175&&surveyEdge>=11&&surveyEdge<=13){
+        sobornyi175Rear(f,surveyEdge,bottom,y,top,rise,elevation,lod)
+        continue
       }
       if(id===198779500){
         busTerminal(f,ring===p?edge:p.indexOf(end),bottom,top,lod,elevation)

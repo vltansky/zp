@@ -1,0 +1,61 @@
+import {floorAboveStairToe,riser,tread} from './entrances.ts'
+import type {Face} from './masonry.ts'
+import {metal17aStair as stair} from './quarter12.ts'
+import type {Elevation} from './types.ts'
+
+export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lod:number){
+  const w=f.length,x=w*stair.center
+  const floor=floorAboveStairToe(f.x+x*f.u,f.z+x*f.v,f.u,f.v,grade,stair)
+  const wGlass=w-2.46,ribbon=floor+(top-floor)*.63,blue=0x244478
+  f.panel(w/2,bottom,w,top-bottom,0,0xc3bdad,f.batches.stucco,3,.8)
+  f.panel(w/2,floor+.055,wGlass,top-floor-.61,.022,0x435a62)
+  const cols=6,bay=wGlass/cols,split=(top-floor-3.15)/4
+  for(let i=0;i<cols;i++){
+    const u=(w-wGlass)/2+(i+.5)*bay
+    if(Math.abs(u-x)>1.22)f.pane(u,floor+.22,bay-.059,2.34,.044,i%12,0x91a5aa)
+    for(let j=0;j<4;j++){
+      f.pane(u,floor+2.73+j*split,bay-.059,split-.058,.046,(i+j+4)%12,0x91b3c0)
+    }
+  }
+  f.box(w/2,ribbon,wGlass,.67,.068,.068,blue)
+  f.box(w/2,floor+2.62,wGlass+.48,.22,.59,.62,0x264b7a,true)
+  if(lod<2)f.text('O V A L',w*.52,ribbon+.02,.61,.083,0xf2efdf)
+  f.box(x,floor+.052,2.45,2.42,.079,.112,0xb8b9ac,true)
+  for(const side of [-1,1]){
+    f.pane(x+side*.57,floor+.188,1.01,2.12,.088,6,0x9eb2b1)
+    f.box(x+side*.18,floor+.84,.036,.24,.136,.062,0xb8b8b0,true)
+    const end=side>0?w-.5:.5,begin=x+side*(stair.width/2+.06)
+    const length=Math.abs(end-begin),mid=(end+begin)/2,depth=stair.landing
+    f.box(mid,floor-.37,length,.37,depth,depth,0x8c7770,true)
+    for(const h of [.43,.81])f.box(mid,floor+h,length,.038,depth+.044,.041,0xb6b8b0,true)
+    for(const position of [0,.5,1])f.box(begin+(end-begin)*position,floor,.042,.86,depth+.042,.045,0xb6b8b0,true)
+  }
+  for(let i=0;i<stair.count;i++){
+    const depth=stair.landing+i*tread,h=floor-i*riser
+    f.box(x,h-.19,stair.width,.19,depth,depth,0x786357,true)
+    f.box(x,h-.037,stair.width+.036,.037,depth+.016,.09,0xb1907d,true)
+  }
+}
+
+export function metal15aFront(f:Face,y:number,bottom:number,top:number,lod:number){
+  const w=f.length,storey=(top-y)/2,x=w/2
+  const header=top-.82
+  f.panel(x,bottom,w,top-bottom,0,0xb5aea0,f.batches.brick,2.61,.73)
+  f.box(x,bottom,w,.57,.05,.07,0x817366)
+  f.box(x,header,w+.1,.83,.135,.18,0x883836,true)
+  if(lod<2)f.text('АВТОШКОЛА «СТАРТ АВТО»',x,header+.065,.64,.16,0xeee5d5)
+  f.panel(x,y+.23,w*.255,storey*.79,.056,0xa8a99b)
+  f.panel(x,y+storey,w*.235,storey*.68,.07,0x677a71)
+  for(const side of [-1,1]){
+    const u=x+side*w*.31
+    f.pane(u,y+.93,w*.193,storey*.45,.055,4)
+    f.pane(u,header-.86,w*.184,.65,.055,8)
+    f.panel(u,y+storey-.13,w*.238,storey*.79,.063,0xa19884)
+    if(lod<2){
+      f.text('VIBE',u,y+storey+.74,.57,.083,0x393b39)
+      for(let i=-2;i<=2;i++)f.box(u+i*.26,y+.93,.022,storey*.45,.081,.049,0x6f7269)
+    }
+  }
+  const cols=3
+  for(let i=0;i<cols;i++)f.pane(x+(i-1)*w*.071,y+storey+.1,w*.062,storey*.57,.081,i+4,0x8e9d91)
+}
