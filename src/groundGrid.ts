@@ -1,3 +1,4 @@
+import {damYards13Walk} from './damYards13Court.ts'
 import {damYards05Aprons} from './damYards05Plan.ts'
 import {gagarinCourtPaving,onGagarinCourt} from './gagarinYardsSector27Courts.ts'
 import {forumRearPaving} from './gagarinYardsSector27.ts'
@@ -77,6 +78,7 @@ const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,2
   [471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
+  if(px>=-103&&px<=-85&&pz>=-875&&pz<=-855&&inside(px,pz,damYards13Walk))return true
   if(px>=-613&&px<=-531&&pz>=-1272&&pz<=-1182){
     const {north,south,band}=damYards226Courts
     if(inside(px,pz,north)||inside(px,pz,south)||inside(px,pz,band))return true
@@ -276,6 +278,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     for(const p of damYards05Aprons){
       g.beginPath();pointPath(g,p,true);g.fill()
     }
+  }
+  if(cell.i===-1&&cell.j===-7){
+    g.beginPath();pointPath(g,damYards13Walk,true)
+    g.fillStyle='#18258d';g.fill()
   }
   paintFrontages(g,cell)
   paintStationApron(g,cell)

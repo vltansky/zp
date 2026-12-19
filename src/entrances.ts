@@ -1,3 +1,4 @@
+import {damYards13Bay,damYards13Stair,medvedieva7} from './damYards13Court.ts'
 import {academy226,academyStair} from './academy226Plan.ts'
 import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
 import {honcharenka11,honcharenkaShop} from './quarter21.ts'
@@ -152,6 +153,11 @@ class Approach {
       add(landing.x-w/2,landing.d*.5,landing.w,landing.d)
       add((flight.low+flight.high-w)*.5,flight.d,flight.low-flight.high,flight.width)
     }
+    if(b.id===medvedieva7&&door){
+      this.floor=height(this.x,this.z)+door.rise
+      const {offset,width,depth}=damYards13Bay
+      add(offset*w,depth/2,width,depth)
+    }
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise
       const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)
@@ -279,6 +285,10 @@ export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
     const s=stairs.get(b.id)
+    if(b.id===medvedieva7){
+      list.push(new Approach(b,damYards13Stair.edge,height,damYards13Stair))
+      continue
+    }
     const medvedeva=medvedevaStair(b)
     if(medvedeva){
       list.push(new Approach(b,medvedeva.edge,height,medvedeva))
