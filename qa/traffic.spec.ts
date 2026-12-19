@@ -7,8 +7,8 @@ import {availableParallelism} from 'node:os'
 import {Worker} from 'node:worker_threads'
 import {World} from '../src/geography.ts'
 import type {City,Road} from '../src/types.ts'
-import {lanesFor} from '../src/trafficLanes.ts'
-import {Traffic,hits} from '../src/traffic.ts'
+import {lanesFor,type Lane} from '../src/trafficLanes.ts'
+import {Traffic,hits,lateral} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -126,6 +126,35 @@ const shallow=graph.filter(l=>l.road.oneway&&l.next.some(k=>!k.road.oneway&&
   l.u*k.u+l.v*k.v>.75&&l.u*k.v-l.v*k.u<-.1))
 test('shallow left merges cover all four imported sites',()=>{
   assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1280519797,34228952,351113755,87174610])
+})
+test('every one-way joining or forking from a two-way road reaches the node clear of the oncoming lane',()=>{
+  const point=(l:Lane,at:number,seed:number)=>{
+    const side=lateral(l,seed,undefined,at)
+    return [l.a[0]+l.u*at-l.v*side,l.a[1]+l.v*at+l.u*side]
+  }
+  const before=(l:Lane)=>graph.filter(o=>o.next.includes(l))
+  const seams=[],crossing=new Set<number>()
+  for(const l of graph){
+    if(!l.road.oneway)continue
+    for(const [joins,links] of [[true,l.next],[false,before(l)]] as const)for(const k of links){
+      if(k.road.oneway||k.u*l.u+k.v*l.v<=.75)continue
+      const node=(joins?l.b:l.a).join()
+      // The two-way lane running the other way through the same node.
+      const oncoming=graph.find(o=>o.road===k.road&&o.sign!==k.sign&&(joins?o.b:o.a).join()===node)
+      if(!oncoming)continue
+      // Shallow left feeders cross the oncoming lanes under a merge slot.
+      if(joins&&l.u*k.v-l.v*k.u<-.1){crossing.add(l.road.id);continue}
+      seams.push(`${l.road.id} ${joins?'into':'from'} ${k.road.id}`)
+      for(let seed=0;seed<20;seed++){
+        const [x,z]=point(l,joins?l.len:0,seed),[ox,oz]=point(oncoming,joins?oncoming.len:0,seed+1)
+        assert.ok(Math.hypot(x-ox,z-oz)>=2.6,`${seams.at(-1)} at ${node}, seed ${seed}`)
+      }
+    }
+  }
+  assert.ok(seams.length>80,`${seams.length} seams`)
+  // Every skipped feeder is a known shallow merge site with its own tests.
+  const merges=new Set(shallow.map(l=>l.road.id))
+  assert.ok(crossing.size>0&&[...crossing].every(id=>merges.has(id)),`${[...crossing]}`)
 })
 for(const site of shallow){
   const [x,z]=site.b

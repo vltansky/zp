@@ -1,7 +1,7 @@
 import {BusNetwork,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {key,random,size,type World} from './geography.ts'
-import {lanesFor,type Lane,type Merge} from './trafficLanes.ts'
+import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 
@@ -42,7 +42,15 @@ function exit(lane:Lane,seed:number,service?:Service){
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
 }
-function lateral(l:Lane,seed:number,service?:Service,at=0){
+// Cosine weight: 1 at a two-way seam node, 0 from `seam` metres away.
+const ease=(d:number)=>d>=seam?0:.5+.5*Math.cos(Math.PI*Math.max(0,d)/seam)
+export function lateral(l:Lane,seed:number,service?:Service,at=0){
+  let side=laneSide(l,seed,service,at)
+  if(l.tail)side+=(l.tail.side-side)*ease(l.tail.dist+l.len-at)
+  if(l.head)side+=(l.head.side-side)*ease(l.head.dist+at)
+  return side
+}
+function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // At the Sich split, the two arms meet head-on at their inner edges.
   // Keep through traffic right there and centred on the short three-lane
   // bends so it cannot cut across a neighbour to reach the fork.
@@ -220,6 +228,10 @@ function tovaryskaDistance(c:Motorist){
   if(lane.b[0]===tovaryskaJunction[0]&&lane.b[1]===tovaryskaJunction[1])return lane.len-at
   if(exit.len<12&&exit.b[0]===tovaryskaJunction[0]&&exit.b[1]===tovaryskaJunction[1])return lane.len-at+exit.len
   return Infinity
+}
+function tovaryskaCommitted(c:Motorist){
+  const d=tovaryskaDistance(c)
+  return d>=0&&d<5+overhang(c)-.25
 }
 function tovaryskaGap(c:Motorist,cars:Motorist[]){
   const d=tovaryskaDistance(c),stop=5+overhang(c)
@@ -473,6 +485,10 @@ export class Traffic {
         }
         // Compare arrival where the two planned paths cross. Ties are
         // broken by the stable seed, so both drivers never claim priority.
+        // A car already inside the gated Tovaryska turn must clear it. The
+        // gate holds every other approach until it does, so yielding to one
+        // of them here would lock the junction for good.
+        if(tovaryskaCommitted(c)&&tovaryskaDistance(o)<28)continue
         const meet=crossing(paths,i,near[k])
         if(!meet)continue
         const {a,b}=meet

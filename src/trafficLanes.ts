@@ -3,7 +3,20 @@ import type {Point,Road} from './types.ts'
 export type Lane={
   road:Road;a:Point;b:Point;u:number;v:number;len:number
   sign:number;offset:number;limit:number;next:Lane[];merge?:Merge
+  // Two-way kerb offset a one-way lane eases into before joining that road
+  // (tail) or out of after forking from it (head), and the distance in
+  // metres from this lane's end (tail) or start (head) to that node.
+  tail?:Seam;head?:Seam
 }
+type Seam={side:number;dist:number}
+// A one-way centreline meets a two-way road on its centreline, so a car
+// kept there reaches the node inside the oncoming lane. Shift across over
+// this many metres before a join or after a fork.
+export const seam=26
+const straight=(a:Lane,b:Lane)=>a.u*b.u+a.v*b.v>.75
+// A shallow left feeder must cross the oncoming lanes. It queues on its
+// own axis and waits for its slot in markMerges instead of easing over.
+const leftFeeder=(a:Lane,b:Lane)=>a.u*b.v-a.v*b.u<-.1
 const classes=new Map([
   ['primary',13.4],['secondary',11.8],['tertiary',10.6],['residential',7.7],
   ['unclassified',8.2],['primary_link',8.9],['secondary_link',8.4],['tertiary_link',8.1]
@@ -62,7 +75,41 @@ export function lanesFor(roads:Road[]){
   }
   const active=live.filter(l=>count.get(l))
   markMerges(active)
+  markSeams(active)
   return active
+}
+
+// Tag each one-way lane within `seam` metres of a node where its road
+// continues straight from or into a two-way road. Walk along the same
+// way so a short final OSM segment still gets the whole transition.
+function markSeams(lanes:Lane[]){
+  const before=new Map<Lane,Lane[]>()
+  for(const l of lanes)for(const k of l.next){
+    if(!before.has(k))before.set(k,[])
+    before.get(k)!.push(l)
+  }
+  for(const l of lanes){
+    if(!l.road.oneway)continue
+    const exit=l.next[0]
+    if(!exit.road.oneway&&straight(l,exit)&&!leftFeeder(l,exit)){
+      let k:Lane|undefined=l,dist=0
+      while(k&&dist<seam&&!k.tail){
+        k.tail={side:exit.offset,dist}
+        dist+=k.len
+        k=before.get(k)?.find(o=>o.road===l.road)
+      }
+    }
+    const fork=(before.get(l)??[]).filter(o=>!o.road.oneway&&straight(o,l))
+      .sort((a,b)=>b.u*l.u+b.v*l.v-(a.u*l.u+a.v*l.v))[0]
+    if(fork){
+      let k:Lane|undefined=l,dist=0
+      while(k&&dist<seam&&!k.head){
+        k.head={side:fork.offset,dist}
+        dist+=k.len
+        k=k.next.find(o=>o.road===l.road)
+      }
+    }
+  }
 }
 
 export type Merge={x:number;z:number;feeder:Road;opposing:Road;sharedExit:boolean}
