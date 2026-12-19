@@ -77,6 +77,8 @@ for(const b of blocks)for(const lod of [0,1,2])test('street elevation '+b.number
       assert.ok(has(edge,'plain',(_,y,d)=>d< -5&&d> -10&&y>top+2.29),'roof of wing '+edge)
     }
     assert.ok(has(14,'sign',(_,y,d)=>d>.82&&y>base+3),'Dumka sign in front of the portal stonework')
+    assert.ok(has(14,'plain',(_,y,d)=>d>3.65&&d<4.15&&y>base+2.1&&y<base+3.4),'continuous terrace canopy')
+    assert.ok(has(14,'plain',(_,y,d)=>d>3.65&&d<4.15&&y>base+.3&&y<base+1.3),'terrace frontage below canopy')
     assert.ok(has(1,'sign',(_,y,d)=>d>.2&&y>base+5),'Timberland on the gabled end')
   }
   if(b.number==='208'){

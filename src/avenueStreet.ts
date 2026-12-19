@@ -1,6 +1,7 @@
 import {nearStem} from './stemClearance.ts'
 import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
+import {dumkaVenue} from './dumkaTerraces.ts'
 import {menu,poster} from './avenuePosters.ts'
 import * as T from 'three'
 import {detailFrame,round,dome} from './detailPlay.ts'
@@ -111,11 +112,13 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
         shadow(0,0,1.3,.8)
         for(let i=-1;i<2;i++)block([i*.27,.52,(i%2)*.04],.36,.3+(i===0?.12:0),.32,i?0x4d6b2c:0x3c5a25,0,dome)
       }
+    }else if(kind==='terrace-rail'){
+      blocks.push([x,z,.28])
     }else if(kind==='table'){
       terrace(batch,p,angle,world.height,lod,seed)
-      if(outdoor){
+      if(outdoor&&outdoor!==dumkaVenue){
         const {block}=detailFrame(batch,p,angle,world.height)
-        const tone=outdoor===4178423391?0x882e21:seed%2?0x265449:0x965131
+        const tone=seed%2?0x265449:0x965131
         // Hang the name from both sides of the canopy. Collision-only
         // sweeps run without a DOM and never allocate text textures.
         if(!lod&&venue&&typeof document!=='undefined')for(const side of [-1,1]){

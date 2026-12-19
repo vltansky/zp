@@ -5,19 +5,20 @@ import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopDoor,shopfronts,walls} from './storefronts.ts'
 import {retailStyle} from './retail.ts'
 import {terraceKeys} from './cafes.ts'
+import {dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
 type Shape=readonly [height:number,form:number,clearance:number,width:number]
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
   {kind:'tree';shape:Shape;bed:boolean}|
-  {kind:'table'|'board'|'planter'|Artwork}
+  {kind:'table'|'board'|'planter'|'terrace-rail'|Artwork}
 )
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
 // Sobornyi 169 is absent: outdoor seating at node 442489297 was added in 2026.
 const outdoor=new Set([
-  622290164,2431416232,4178423391,4258505969,4549720558,
+  622290164,2431416232,dumkaVenue,4258505969,4549720558,
   4809992724,4965892940,5518738829,5518743827,10115600317,10814902879,
   10814993885,11387291447,12855449784,13201059084,13201059110,13890784202,
   13890809901,14163628998,14182662055,14202160074,14276822880,14384443725,
@@ -107,7 +108,7 @@ function plan(world:World){
     if(clear(p,1.05))add({p,angle:Math.atan2(a.v,a.u),kind:'tree',seed:along<0?191:193,shape:[h,0,2.69,width],bed:false})
   }
   const served=new Set<number>()
-  const names=new Map<number,string>([[4178423391,'Думка']])
+  const names=new Map<number,string>([[dumkaVenue,'Думка']])
   for(const i of world.city.items)if(i.node&&i.name&&outdoor.has(i.node)&&!names.has(i.node))names.set(i.node,i.name)
   function seat(p:Point,angle:number,node:number,seed:number){
     const cell=world.near(...p)
@@ -143,7 +144,13 @@ function plan(world:World){
       const place=(u:number,v:number,node:number)=>u>=1.25&&u<=length-1.25&&seat(at(u,v),angle,node,node+Math.round(u))
       if(b.id===680080215){
         // Both arches and the centre doors have independent through routes.
-        if(a===b.p[14])for(const side of [-1,1])for(const u of [4.8,7.7,10.6])place(length/2+side*u,2.65,4178423391)
+        if(a===b.p[14])for(const {offset,width} of dumkaTerraces){
+          const middle=length/2+offset,count=Math.ceil(width/.56)
+          for(const u of [-2.85,0,2.85])place(middle+u,2.38,dumkaVenue)
+          for(let i=0;i<=count;i++)add({
+            p:at(middle+width*(i/count-.5),dumkaRailDepth),angle,kind:'terrace-rail',seed:i
+          })
+        }
         continue
       }
       for(const shop of venues?.get(a)??[]){

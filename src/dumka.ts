@@ -4,6 +4,7 @@ import {condenser,strip} from './fittings.ts'
 import {downspout} from './downspout.ts'
 import type {Elevation} from './types.ts'
 import {balcony,opening,ring,type Lod} from './poliakStone.ts'
+import {dumkaRailDepth,dumkaTerraces} from './dumkaTerraces.ts'
 
 const buff=0xe3b886,cream=0xf3cf94,edge=0xa17246,shade=0x855e39
 const gold=0xd29c58,light=0xffdda9,iron=0x41322b,granite=0x645954
@@ -64,56 +65,133 @@ function attic(f:Face,x:number,belt:number,top:number,w:number,lod:Lod){
   if(lod===0)for(let i=0;i<84;i++)f.box(x+w*((i+.5)/84-.5),top-.791,.126,.213,.712,.634,cream)
 }
 
-function sign(f:Face,x:number,y:number,lod:Lod){
-  const p=(a:number,b:number,d:number):Vertex=>[x+a,y+b,d]
-  f.poly(p(0,-.747,.971),p(.771,0,.971),p(0,.747,.971),p(-.771,0,.971),0x231c18)
-  for(const s of [-1,1]){
-    strip(f,x+s*.771,y,x,y+.747,.992,.039,gold)
-    strip(f,x+s*.771,y,x,y-.747,.992,.039,gold)
-    ring(f,x+s*.43,y,.112,.991,.211,cream)
+function chessSign(f:Face,x:number,y:number){
+  // The September 2015 close-up shows a queen over a tilted checkerboard.
+  const d=1.005,step=.226
+  const tile=(u:number,v:number):Vertex=>[x+(u-v)*step,y+(u+v)*step,d]
+  for(let row=-1.5;row<2;row++)for(let col=-1.5;col<2;col++){
+    f.poly(tile(col-.5,row+.5),tile(col-.5,row-.5),tile(col+.5,row-.5),tile(col+.5,row+.5),
+      (row+col)%2===0?0xdadeca:0x222926)
   }
-  f.box(x,y-.563,.456,1.118,1.016,.207,0xd3ad71,true)
-  if(lod===2){f.text('ДУМКА',x,y-.126,.231,1.035,iron);return}
-  for(const [i,c] of [...'ДУМКА'].entries())f.text(c,x,y+.354-i*.222,.209,1.031,0x75432c)
+  for(const side of [-1,1])for(const slope of [-1,1]){
+    strip(f,x+side*step*4,y,x,y+slope*step*4,d+.018,.036,0xe4d9a7)
+  }
+  const profile=[[-1.03,.64],[-.82,.61],[-.69,.44],[-.46,.34],[.50,.30],[.66,.43],[1.03,.40]]
+  for(let i=1;i<profile.length;i++){
+    const [bottom,a]=profile[i-1],[top,b]=profile[i]
+    f.poly([x-a*.64,y+bottom*.64,d+.035],[x+a*.64,y+bottom*.64,d+.035],[x+b*.64,y+top*.64,d+.035],[x-b*.64,y+top*.64,d+.035],0xe4d9a7)
+    f.poly([x-a*.64+.034,y+bottom*.64+(i===1?.024:0),d+.04],[x+a*.64-.034,y+bottom*.64+(i===1?.024:0),d+.04],
+      [x+b*.64-.034,y+top*.64-(i===profile.length-1?.024:0),d+.04],[x-b*.64+.034,y+top*.64-(i===profile.length-1?.024:0),d+.04],0x9daca5)
+  }
+  for(const [i,letter] of [...'ДУМКА'].entries())f.text(letter,x,y+.41-i*.244,.225,d+.049,0x59432f)
 }
 
-function cafe(f:Face,x:number,y:number,w:number,lod:Lod){
-  const unit=w/10
-  f.box(x,y-1.132,w,4.391,.357,.427,granite)
-  for(const s of [-1,1]){
-    const door=x+s*unit*.5
-    f.box(door,y+.091,1.736,2.887,.493,.716,iron,true)
-    f.pane(door,y+.176,1.421,2.466,.526,13)
-    f.box(door,y-.16,2.231,.341,.843,.861,0x605649,true)
-    f.box(door,y-.186,2.419,.275,1.087,1.158,granite,true)
-    if(s<0)sign(f,door,y+3.222,lod)
-    else{
-      f.box(door,y+2.973,1.931,.625,.761,.581,0x522f25)
-      f.text('ДУМКА',door,y+3.042,.432,.831,0xf8bc61,true)
-    }
-    const m=x+s*unit*3.019,span=unit*3.84
-    f.box(m,y-.511,span,3.256,.68,.737,iron,true)
-    for(let i=-3;i<=3;i++){
-      const u=m+i*span/7
-      f.pane(u,y+.618,span/7-.104,1.889,.731,7+i)
-      f.box(u-span/14,y+.253,.096,2.448,.814,.193,0x695445)
-    }
-    // Canvas awnings in the 2012 view slope down away from the shop.
-    const a=m-span*.5-.125,b=m+span*.5+.125
-    const left:Vertex=[a,y+2.681,1.345],right:Vertex=[b,y+2.681,1.345]
-    f.poly(left,right,[b,y+3.338,.267],[a,y+3.338,.267],0xb29a79)
-    f.poly(right,left,[a,y+3.338,.267],[b,y+3.338,.267],0x69564a)
-    f.box(m,y+2.59,b-a,.125,1.369,.118,0xe7d8b8,true)
+function cafeSign(f:Face,x:number,y:number,lod:Lod){
+  const d=1.011
+  const arch=(r:number,u:number)=>r*Math.sqrt(Math.max(0,1-u*u))
+  // The right door carries the café's illustrated cream sign in the 2012
+  // wide shot. The dark and red artwork is drawn from the visible shapes.
+  for(let i=0;i<12;i++){
+    const a=i/6-1,b=(i+1)/6-1
+    f.poly([x+.91*a,y-.38,d],[x+.91*b,y-.38,d],[x+.91*b,y+arch(.82,b),d],[x+.91*a,y+arch(.82,a),d],0xdad0b7)
+  }
+  f.box(x,y-.43,2.04,.36,d+.017,.1,0xc1b197)
+  f.box(x,y-.49,1.62,.065,d+.034,.084,0x5e4732)
+  f.poly([x-.65,y-.13,d+.019],[x+.69,y-.13,d+.019],[x+.49,y+.06,d+.019],[x-.5,y+.06,d+.019],0x99805c)
+  f.poly([x-.63,y+.02,d+.02],[x-.21,y-.015,d+.02],[x-.15,y+.36,d+.02],[x-.43,y+.44,d+.02],0x795e42)
+  f.poly([x+.17,y-.055,d+.02],[x+.68,y-.016,d+.02],[x+.50,y+.38,d+.02],[x+.29,y+.51,d+.02],0x84372a)
+  if(lod<2){
+    f.box(x-.29,y+.33,.13,.19,d+.027,.033,0xe6ca97)
+    f.box(x-.29,y+.466,.17,.047,d+.031,.037,0x635540)
+    f.poly([x-.59,y+.02,d+.031],[x-.36,y+.018,d+.031],[x-.38,y+.16,d+.031],[x-.53,y+.20,d+.031],0x4e4639)
+    f.poly([x+.16,y-.01,d+.031],[x+.57,y+.042,d+.031],[x+.48,y+.24,d+.031],[x+.23,y+.31,d+.031],0x6b2922)
+    strip(f,x+.42,y+.27,x+.19,y+.075,d+.037,.074,0xada07f)
+    f.box(x+.32,y+.46,.12,.13,d+.027,.033,0xe5c0a0)
+    strip(f,x-.45,y+.12,x-.12,y+.3,d+.03,.048,0x544338)
+  }
+  for(const [i,letter] of [...'ДУМКА'].entries()){
+    f.text(letter,x+(i-2)*.32,y-.36+Math.abs(i-2)*.041,.37,d+.039,0x63412d,true)
+  }
+}
+
+function threshold(f:Face,x:number,y:number,lod:Lod){
+  f.box(x,y,1.74,2.73,.46,.57,0x39322b,true)
+  f.box(x,y+.105,1.45,2.46,.51,.07,0x65503b)
+  for(const side of [-1,1]){
+    const u=x+side*.356
+    f.pane(u,y+.83,.61,1.48,.535,12,0x8c8176)
+    f.box(u,y+.12,.62,.63,.55,.05,0x6b533c)
+    f.panel(u,y+2.21,.62,.10,.55,0x847057)
+    if(lod<2)f.box(x+side*.095,y+.884,.035,.185,.587,.039,0x9d8a68)
+  }
+  f.box(x,y-.13,1.84,.13,.84,.41,0x736960,true)
+  f.box(x,y-.26,2.03,.13,1.11,.63,granite,true)
+  if(lod===0)f.panel(x+.39,y+1.475,.18,.27,.55,0xc6bda6)
+}
+
+function canopy(f:Face,x:number,y:number,w:number,lod:Lod,ground:(x:number,d:number)=>number){
+  const a=x-w/2,b=x+w/2,d=dumkaRailDepth+.18,outer=y-.42
+  const cloth=0xafa18b
+  f.poly([a,outer,d],[b,outer,d],[b,y,.42],[a,y,.42],cloth)
+  f.poly([b,outer-.018,d],[a,outer-.018,d],[a,y-.018,.42],[b,y-.018,.42],0x716253)
+  f.box(x,outer-.156,w,.156,d+.012,.062,0xe6dcc8,true)
+  const rail=dumkaRailDepth
+  const foot=(u:number)=>ground(u,rail)
+  const left=foot(a),right=foot(b)
+  f.poly([a,left-.04,rail],[b,right-.04,rail],[b,right+.36,rail],[a,left+.36,rail],granite)
+  f.poly([b,right-.04,rail-.22],[a,left-.04,rail-.22],[a,left+.36,rail-.22],[b,right+.36,rail-.22],granite)
+  f.poly([a,left+.36,rail],[b,right+.36,rail],[b,right+.36,rail-.22],[a,left+.36,rail-.22],0x847569)
+  const bays=4
+  for(let i=0;i<=bays;i++){
+    const u=a+w*i/bays,base=foot(u)
+    f.box(u,base+.36,.064,outer-base-.37,rail-.04,.064,0xe6dcc8)
+    if(i===bays)continue
+    const v=a+w*(i+1)/bays,top=base+.71,next=foot(v)+.71
+    f.poly([u,base+.36,rail-.025],[v,foot(v)+.36,rail-.025],[v,next,rail-.025],[u,top,rail-.025],0x302d27)
+    f.poly([v,foot(v)+.36,rail-.24],[u,base+.36,rail-.24],[u,top,rail-.24],[v,next,rail-.24],0x3e382d)
+    f.poly([u,top,rail+.03],[v,next,rail+.03],[v,next,rail-.27],[u,top,rail-.27],0xd0b592)
+    strip(f,u,top,v,next,rail+.018,.11,0xc7ad86)
     if(lod===2)continue
-    f.box(m,y+.439,span,.117,.877,.34,0xbfa786)
-    for(let j=0;j<9;j++){
-      const u=m+span*((j+.5)/9-.5)
-      for(const k of [-1,1])strip(f,u-span/18,y+.312+k*.271,u+span/18,y+.312-k*.271,.88,.04,cream)
+    strip(f,u+w/bays*.16,top-.12,v-w/bays*.16,next-.12,rail+.047,.21,0x50603a)
+    if(lod!==0)continue
+    for(let j=0;j<8;j++){
+      const t=(j+.55)/8,k=u+(v-u)*t,h=top+(next-top)*t
+      strip(f,k-.06,h-.063,k+.075,h+.09+(j%3)*.027,rail+.074,.042,0x626f40)
     }
-    if(!lod)for(let i=0;i<14;i++){
-      const u=a+(b-a)*(i+.5)/14
-      f.poly([u,y+2.692,1.348],[u+.036,y+2.692,1.348],[u+.036,y+3.349,.269],[u,y+3.349,.269],0x92775c)
+  }
+}
+
+function cafe(f:Face,x:number,y:number,w:number,lod:Lod,height:Elevation){
+  const centre=f.length/2,unit=w/10,ground=(u:number,d:number)=>height(f.x+f.u*u-f.v*d,f.z+f.v*u+f.u*d)
+  f.box(x,y-1.132,w,4.391,.275,.345,granite)
+  for(const side of [-1,1]){
+    const u=x+side*unit*.5,landing=ground(u,.96)+.227
+    threshold(f,u,landing,lod)
+    if(side<0)chessSign(f,u,landing+3.03)
+    else cafeSign(f,u,landing+3.08,lod)
+  }
+  for(const {offset,width} of dumkaTerraces){
+    const m=centre+offset,wallY=y+.04
+    f.box(m,wallY-.32,width,2.96,.35,.16,0x3a3027,true)
+    for(let i=0;i<4;i++){
+      const u=m+width*((i+.5)/4-.5)
+      f.pane(u,wallY+.52,width/4-.28,1.82,.424,7+i,0xb3a28d)
+      f.box(u,wallY+.43,width/4-.2,.082,.48,.2,0x71604d)
+      if(lod<2)f.panel(u,wallY+.52,.048,1.81,.435,0x76634f)
     }
+    canopy(f,m,wallY+3.05,width,lod,ground)
+  }
+}
+
+function archLabel(f:Face,x:number,y:number,label:string){
+  for(let i=0;i<12;i++){
+    const a=i/6-1,b=(i+1)/6-1
+    const top=(u:number)=>y+.3*(1-u*u)
+    f.poly([x+a*.94,top(a)-.27,.45],[x+b*.94,top(b)-.27,.45],[x+b*.94,top(b),.45],[x+a*.94,top(a),.45],0xdad2bd)
+  }
+  for(const [i,letter] of [...label].entries()){
+    const u=(i-(label.length-1)/2)*.2
+    f.text(letter,x+u,y+.059-.29*u*u,.208,.462,0x42362d)
   }
 }
 
@@ -132,6 +210,7 @@ function portico(f:Face,x:number,y:number,belt:number,unit:number,lod:Lod){
     f.pane(m,y+3.295,1.491,1.644,.106,i+6)
     ring(f,m,spring,.406,.118,.807,0x5d5248,Math.PI,16)
     ring(f,m,spring,.838,.253,.136,cream,Math.PI,16)
+    if(i>=0)archLabel(f,m,spring+.77,i===0?'ШИНОК':'КАФЕ')
     f.box(m,spring-.081,1.714,.12,.33,.31,iron)
     opening(f,m,belt-6.371,1.372,1.92,i+2,lod)
     opening(f,m,belt-3.127,1.582,2.147,i+7,lod)
@@ -171,7 +250,7 @@ export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod,height:Elevat
   attic(f,x,belt,crest,span,lod)
   band(f,x,belt,span+.427,.537,lod)
   portico(f,x,y,belt,unit,lod)
-  cafe(f,x,y,span,lod)
+  cafe(f,x,y,span,lod,height)
   for(const bay of [left,right])returns(f,bay,5.723,top-.261,lod)
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){

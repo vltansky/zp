@@ -68,7 +68,7 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
 })
 
 test('the photographed ad placements stay on the street wall at 133',()=>{
-  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter'].includes(f.kind))
+  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail'].includes(f.kind))
   assert.deepEqual(media.map(f=>f.kind).sort(),['optics','travel','ukrtelecom'])
   for(const {p:[x,z]} of media){
     assert.ok(x>=2327&&x<=2455)
