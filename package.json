@@ -34,6 +34,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
     "knip": "6.50.0",

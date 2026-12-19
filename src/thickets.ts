@@ -4,6 +4,7 @@ import {parkWalks} from './parkWalks.ts'
 import {distance,nearest,random,type Cell,type World} from './geography.ts'
 import {canopyCards} from './crownGeometry.ts'
 import {leaves} from './foliage.ts'
+import {treeForm} from './treeSurvey.ts'
 import {gardenPeak,yardBranch} from './gardenPeaks.ts'
 import {patches,branchSite,type Stem} from './woodland.ts'
 
@@ -27,7 +28,8 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
     if(!natural&&h<=5&&(c.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+3)||
       c.items.some(item=>distance(item.p,[x,z])<3)||parkWalks(w,c).some(f=>Math.hypot(x-f.x,z-f.z)<3)))continue
     const r=random(Math.imul(u,73856093)^Math.imul(v,19349663))
-    const a=r()*Math.PI,form=r()<.55?0:2
+    // Woods and gullies take the woodland mix, gardens the yard mix.
+    const a=r()*Math.PI,form=treeForm('unknown',Math.floor(r()*1e6),natural?'wood':'yard')
     const width=Math.min(10,3.6+h*.56)*(.76+.32*r())
     const top=h*(.82+.18*r())
     const thickness=h<=5?top*1.2:top*(.63+.21*r())

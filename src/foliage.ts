@@ -11,9 +11,19 @@ import lindenAltNormal from '../assets/linden0_normal.png'
 import beechNormal from '../assets/beech_normal.png'
 import firNormal from '../assets/fir_normal.png'
 import shape from '../assets/tree_volume_normal.png'
+import chestnut from '../assets/chestnut_diffuse.png'
+import acacia from '../assets/acacia_diffuse.png'
+import maple from '../assets/maple_diffuse.png'
+import elm from '../assets/elm_diffuse.png'
+import poplar from '../assets/poplar_diffuse.png'
+import chestnutNormal from '../assets/chestnut_normal.png'
+import acaciaNormal from '../assets/acacia_normal.png'
+import mapleNormal from '../assets/maple_normal.png'
+import elmNormal from '../assets/elm_normal.png'
+import poplarNormal from '../assets/poplar_normal.png'
 
 const volume=texture(shape,false)
-const maps=[oakNormal,lindenNormal,lindenAltNormal,beechNormal,firNormal]
+const maps=[oakNormal,lindenNormal,lindenAltNormal,beechNormal,firNormal,chestnutNormal,acaciaNormal,mapleNormal,elmNormal,poplarNormal]
 
 // Rooted grass has no crown. Its lighting remains independent of the canopy.
 export const upright:T.Material['onBeforeCompile']=s=>{
@@ -57,11 +67,13 @@ const clumpSeedCode=`
 const shadows=new WeakMap<T.Material,T.Material>()
 export const leafShadow=(m:T.Material)=>shadows.get(m)
 
-export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
+// Order matches Species in treeSurvey.ts and canopyCards.
+export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar].map((src,i)=>{
   const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true})
   const detail=texture(maps[i],false)
-  // Conifers keep their dense, layered card.
-  const lobed=i<4
+  // Conifers keep their dense, layered card; the narrow poplar column is
+  // too thin for lobes across its card.
+  const lobed=i!==4&&i!==9
   if(lobed){
     const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
     depth.onBeforeCompile=s=>{

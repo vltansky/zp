@@ -12,6 +12,9 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
     devDependencies:
+      '@dgreenheck/ez-tree':
+        specifier: 1.1.0
+        version: 1.1.0(three@0.187.0)
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
@@ -32,6 +35,11 @@ importers:
         version: 6.3.3(jiti@2.7.0)(yaml@2.9.1)
 
 packages:
+
+  '@dgreenheck/ez-tree@1.1.0':
+    resolution: {integrity: sha512-6pvS6hD6B6h00dm0SnkgYeT4ABU5Y1Z9M44p1tXiV5C0eKrQy2sKECXshoaUv0qAOqYVL68w/PwadUxDFDiHUg==}
+    peerDependencies:
+      three: '>=0.167'
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -1071,6 +1079,10 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@dgreenheck/ez-tree@1.1.0(three@0.187.0)':
+    dependencies:
+      three: 0.187.0
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 

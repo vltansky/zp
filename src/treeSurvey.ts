@@ -14,13 +14,37 @@ export interface Survey {
   nodes:[x:number,z:number,form:string,id:number,height:number|null][]
 }
 
-export function treeForm(form:string,seed:number){
-  // Unknown genera get a stable broadleaf silhouette, not an inventory label.
-  if(form==='needleleaved'||form==='Picea')return 4
-  if(form==='Quercus')return 0
+// Crown cards, in the order of foliage.leaves and canopyCards. Beech stays
+// for authored scenes only: it is not a street tree of steppe Zaporizhzhia.
+export const Species={oak:0,linden:1,lindenAlt:2,beech:3,fir:4,chestnut:5,acacia:6,maple:7,elm:8,poplar:9} as const
+export type Setting='street'|'yard'|'wood'
+const {oak,linden,lindenAlt,fir,chestnut,acacia,maple,elm,poplar}=Species
+// Mix by setting, in percent. Not an inventory: the city has no open count
+// by species. The species and the settings they favour follow the sources
+// in docs/crown-rendering.md (city greening programme 2019, horse chestnut
+// plantings across the city, the poplar replacement programme, Robinia,
+// elm and maple dominating self-sown yards, shelterbelts and gullies).
+const mixes:Record<Setting,[number,number][]>={
+  street:[[chestnut,28],[linden,15],[lindenAlt,13],[maple,18],[acacia,14],[elm,12]],
+  yard:[[acacia,26],[maple,22],[elm,20],[chestnut,10],[linden,8],[lindenAlt,6],[oak,8]],
+  wood:[[acacia,34],[elm,20],[maple,14],[oak,16],[linden,8],[lindenAlt,8]]
+}
+const genera:Record<string,number>={Picea:fir,needleleaved:fir,Pinus:fir,Quercus:oak,Aesculus:chestnut,
+  Robinia:acacia,Acer:maple,Ulmus:elm,Populus:poplar,Tilia:linden,
   // The mapped catalpa uses the broad rounded linden as a visual proxy.
-  if(form==='Catalpa')return 2
-  return (seed>>>0)%4
+  Catalpa:lindenAlt}
+// A mapped genus wins; street.ts picks the setting from roadways, woods and
+// parks, or else courtyards. Otherwise a tall crown much narrower than its height
+// in the canopy survey is a pyramidal poplar; the rest draws from the mix.
+export function treeForm(form:string,seed:number,setting:Setting='yard',height=0,diameter=0){
+  if(form in genera)return genera[form]
+  if(height>=12&&diameter>0&&diameter<height*.38)return poplar
+  let pick=(seed>>>0)%100
+  for(const [species,share] of mixes[setting]){
+    if(pick<share)return species
+    pick-=share
+  }
+  return linden
 }
 
 export function* decodeCrowns(i:number,j:number,encoded:string):Generator<[number,number,number,number]>{
@@ -42,14 +66,14 @@ export function streetCrown(h:number,d:number,form:number,row:boolean,recovered=
   // Near hard surfaces adjacent peaks can merge into one broad blob.
   // Retain its measured height, lifting only the estimated lower branches.
   if(recovered&&!row)return {clearance:Math.min(3,h*.235),width:Math.min(d,h*.61)}
-  const clearance=Math.min(row?1.75:1.4,h*(form===1?.083:.192))
+  const clearance=Math.min(row?1.75:1.4,h*(form===1||form===Species.poplar?.083:.192))
   return {clearance,width:Math.min(d,h*(row?.72:.83))}
 }
 
 // Keep both main axes fixed through every LOD. Only a shorter, oblique
 // spray disappears at the foreground boundary. Order matches canopyCards.
 const crossed=[0,Math.PI/2] as const
-const detailed=[.69,.88,.79,.63,.78].map(angle=>[...crossed,angle] as const)
+const detailed=[.69,.88,.79,.63,.78,.74,.61,.83,.67,.52].map(angle=>[...crossed,angle] as const)
 export function crownPlanes(species:number,near:boolean){
   return near?detailed[species]:crossed
 }
