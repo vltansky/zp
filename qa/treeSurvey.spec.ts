@@ -35,6 +35,8 @@ test('only recorded conifers use fir silhouettes, no fabricated species in sourc
   assert.equal(treeForm('unknown',3,'street',18,4),Species.poplar)
   assert.equal(treeForm('Aesculus',3),Species.chestnut)
   assert.equal(treeForm('Robinia',3),Species.acacia)
+  assert.equal(treeForm('Betula',3),Species.birch)
+  assert.equal(treeForm('Morus',3),Species.mulberry)
   assert.throws(()=>[...decodeCrowns(0,0,'AA==')])
 })
 
@@ -73,6 +75,8 @@ test('each setting mixes several local species, chestnut leads the streets',()=>
     const counts=new Map<number,number>()
     for(let seed=0;seed<100;seed++){const s=treeForm('unknown',seed,setting,9,6);counts.set(s,(counts.get(s)??0)+1)}
     assert.ok(counts.size>=5,setting)
+    // Birch and mulberry are common in yards, belts and gullies.
+    assert.ok(counts.has(Species.birch)&&counts.has(Species.mulberry),setting)
     assert.ok(Math.max(...counts.values())<=34,setting)
   }
   const street=new Map<number,number>()

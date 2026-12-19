@@ -34,12 +34,15 @@ export const canopyCards=[
   card(.14,[[.056,.38,.3],[.166,.5,.5],[.27,.49,.5],[.799,.13,.18]]),
   card(.125,[[.116,.14,.14],[.33,.31,.3],[.72,.25,.23],[.95,.07,.1]]),
   // Local species baked by data/crowns/bake.mjs; bands from its bands.json.
-  // Horse chestnut, white acacia, maple, Siberian elm, pyramidal poplar.
+  // Horse chestnut, white acacia, maple, Siberian elm, pyramidal poplar,
+  // silver birch, white mulberry.
   card(.2,[[.21,.3,.34],[.424,.36,.43],[.652,.36,.46],[.923,.19,.19]]),
   card(.2,[[.173,.35,.45],[.4,.39,.49],[.643,.39,.49],[.931,.25,.25]]),
   card(.17,[[.144,.43,.42],[.341,.47,.43],[.552,.47,.43],[.802,.12,.12]]),
   card(.16,[[.101,.24,.31],[.278,.3,.48],[.467,.3,.48],[.692,.16,.16]]),
-  card(.12,[[.183,.06,.08],[.417,.08,.09],[.667,.08,.09],[.964,.05,.05]])
+  card(.12,[[.183,.06,.08],[.417,.08,.09],[.667,.08,.09],[.964,.05,.05]]),
+  card(.17,[[.159,.17,.39],[.395,.33,.39],[.647,.33,.46],[.946,.39,.39]]),
+  card(.14,[[.12,.44,.44],[.357,.47,.45],[.611,.47,.45],[.911,.2,.2]])
 ]
 
 // Bake each fork into the shared stem. A separate instance batch for the

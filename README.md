@@ -165,6 +165,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Остановки и контактная сеть](docs/places/stops-overhead.md)
 - [Этажность и фасады жилых домов](docs/places/storeys-facades.md)
 - [Покрытие улиц и разрывы разметки](docs/places/street-surface.md)
+- [Краеведческий музей, Троицкая, 29, 20.12.2026](docs/places/trinity-museum.md)
 - [Подъезды по типу дома у Соборного](docs/places/type-doors.md)
 - [Контроль растительности и оград](docs/places/vegetation-fences.md)
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)

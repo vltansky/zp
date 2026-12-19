@@ -16,21 +16,21 @@ export interface Survey {
 
 // Crown cards, in the order of foliage.leaves and canopyCards. Beech stays
 // for authored scenes only: it is not a street tree of steppe Zaporizhzhia.
-export const Species={oak:0,linden:1,lindenAlt:2,beech:3,fir:4,chestnut:5,acacia:6,maple:7,elm:8,poplar:9} as const
+export const Species={oak:0,linden:1,lindenAlt:2,beech:3,fir:4,chestnut:5,acacia:6,maple:7,elm:8,poplar:9,birch:10,mulberry:11} as const
 export type Setting='street'|'yard'|'wood'
-const {oak,linden,lindenAlt,fir,chestnut,acacia,maple,elm,poplar}=Species
+const {oak,linden,lindenAlt,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry}=Species
 // Mix by setting, in percent. Not an inventory: the city has no open count
 // by species. The species and the settings they favour follow the sources
 // in docs/crown-rendering.md (city greening programme 2019, horse chestnut
 // plantings across the city, the poplar replacement programme, Robinia,
 // elm and maple dominating self-sown yards, shelterbelts and gullies).
 const mixes:Record<Setting,[number,number][]>={
-  street:[[chestnut,28],[linden,15],[lindenAlt,13],[maple,18],[acacia,14],[elm,12]],
-  yard:[[acacia,26],[maple,22],[elm,20],[chestnut,10],[linden,8],[lindenAlt,6],[oak,8]],
-  wood:[[acacia,34],[elm,20],[maple,14],[oak,16],[linden,8],[lindenAlt,8]]
+  street:[[chestnut,26],[linden,14],[lindenAlt,12],[maple,17],[acacia,13],[elm,10],[birch,4],[mulberry,4]],
+  yard:[[acacia,22],[maple,18],[elm,16],[mulberry,12],[chestnut,9],[birch,8],[linden,6],[lindenAlt,4],[oak,5]],
+  wood:[[acacia,30],[elm,18],[mulberry,14],[maple,12],[oak,12],[birch,6],[linden,4],[lindenAlt,4]]
 }
 const genera:Record<string,number>={Picea:fir,needleleaved:fir,Pinus:fir,Quercus:oak,Aesculus:chestnut,
-  Robinia:acacia,Acer:maple,Ulmus:elm,Populus:poplar,Tilia:linden,
+  Robinia:acacia,Acer:maple,Ulmus:elm,Populus:poplar,Tilia:linden,Betula:birch,Morus:mulberry,
   // The mapped catalpa uses the broad rounded linden as a visual proxy.
   Catalpa:lindenAlt}
 // A mapped genus wins; street.ts picks the setting from roadways, woods and
@@ -73,7 +73,7 @@ export function streetCrown(h:number,d:number,form:number,row:boolean,recovered=
 // Keep both main axes fixed through every LOD. Only a shorter, oblique
 // spray disappears at the foreground boundary. Order matches canopyCards.
 const crossed=[0,Math.PI/2] as const
-const detailed=[.69,.88,.79,.63,.78,.74,.61,.83,.67,.52].map(angle=>[...crossed,angle] as const)
+const detailed=[.69,.88,.79,.63,.78,.74,.61,.83,.67,.52,.71,.58].map(angle=>[...crossed,angle] as const)
 export function crownPlanes(species:number,near:boolean){
   return near?detailed[species]:crossed
 }
