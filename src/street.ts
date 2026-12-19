@@ -7,6 +7,7 @@ import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
 import {collegeGarden} from './collegeGarden.ts'
 import {damYardsFlowers} from './damYards.ts'
+import {damYards02Trees} from './damYardsPlan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -374,6 +375,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       tree(x,z,h,1,2.5,width)
     }
   }
+  for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of trehubenkaCourtCanopy(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
   metalYardTerraces(w,c,batch,lod)

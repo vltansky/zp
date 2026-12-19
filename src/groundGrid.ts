@@ -4,7 +4,7 @@ import {quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
-import {damYardsAsphalt} from './damYardsPlan.ts'
+import {damYardsAsphalt,damYardsSchoolCourt} from './damYardsPlan.ts'
 import {towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -73,6 +73,7 @@ export function paved(px:number,pz:number){
   if(dovzhenkoWalk(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
+  if(px>=-1190&&px<=-1156&&pz>=-1307&&pz<=-1252&&inside(px,pz,damYardsSchoolCourt))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
   if(px>897&&px<937&&pz>966&&pz<999&&alefYardAreas.some(a=>a.type==='pedestrian'&&inside(px,pz,a.p)))return true
@@ -132,6 +133,17 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   if(cell.i===-9&&cell.j===-12){
     g.beginPath();pointPath(g,damYardsAsphalt,true)
     g.fillStyle='#00cf0d';g.fill()
+  }
+  // The court crosses the tile border. Paint the same outline, including
+  // its worn edge, into both texture gutters before the mapped walks.
+  if(cell.i===-10&&(cell.j===-10||cell.j===-11)){
+    g.save()
+    g.beginPath();pointPath(g,damYardsSchoolCourt,true)
+    g.lineJoin='round'
+    g.strokeStyle='#24650064';g.lineWidth=2.8;g.stroke()
+    g.strokeStyle='#17670099';g.lineWidth=1.4;g.stroke()
+    g.fillStyle='#176700';g.fill()
+    g.restore()
   }
   paintFrontages(g,cell)
   paintStationApron(g,cell)
