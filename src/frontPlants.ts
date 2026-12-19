@@ -1,8 +1,9 @@
-import {tyreBed} from './tyreBed.ts'
+import {surveyedTyreRim,tyreBed} from './tyreBed.ts'
+import {court179Shrubs,metalurhiv22Apron,metalurhiv22Beds} from './gagarinYardsSector10Plan.ts'
 import {tyreSite} from './entryYards.ts'
 import * as T from 'three'
 import {inArea,key,size,random,type Cell,type World} from './geography.ts'
-import type {Batch} from './street.ts'
+import type {Batch,Blocker} from './street.ts'
 import {leaves} from './foliage.ts'
 import {undergrowth} from './canopy.ts'
 import {annualPatch} from './flowerbeds.ts'
@@ -46,10 +47,26 @@ function crowded(w:World,x:number,z:number){
   return false
 }
 
-export function frontPlants(batch:Batch,c:Cell,w:World,lod:number){
+export function frontPlants(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
+  for(const patch of court179Shrubs){
+    const [x,z]=patch
+    if(Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j)undergrowth(batch,w,leaves,patch,!lod)
+  }
+  for(const {p:[x,z],r,paint} of metalurhiv22Beds){
+    if(Math.floor(x/size)!==c.i||Math.floor(z/size)!==c.j)continue
+    const y=w.height(x,z)
+    surveyedTyreRim(batch,x,y,z,r,paint)
+    if(lod<2){
+      for(const [u,v,h] of [[0,0,.66],[.14,-.045,.44],[-.12,.11,.37]].slice(0,lod?1:3)){
+        batch.stamp(blades,mat,x+u,y+.16,z+v,.48,h,.48,new T.Quaternion(),0x8a975e)
+      }
+    }
+    if(!lod)batch.shadow(x,y,z,r*2.32)
+    blocks.push([x,z,r])
+  }
   if(lod>1||!c.gardens)return
   for(const [x,z,kind] of c.gardens){
-    if(kind<0||w.near(x,z)!==c)continue
+    if(kind<0||w.near(x,z)!==c||metalurhiv22Apron(x,z))continue
     // Existing surveyed clumps take priority. Their foliage already
     // covers the soil, even when the original peak lies on a tile seam.
     if(crowded(w,x,z)||c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))continue

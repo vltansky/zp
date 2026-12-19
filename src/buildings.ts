@@ -1,5 +1,7 @@
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21Porch} from './fanatska21Porch.ts'
+import {metalurhiv22,metalurhiv22Door} from './gagarinYardsSector10Plan.ts'
+import {metalurhiv22Entry} from './gagarinYardsSector10.ts'
 import {lyceum79} from './quarter20.ts'
 import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
@@ -381,6 +383,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
       const surveyEdge=ring===p?edge:p.indexOf(end)
+      const metalurhiv22Rear=id===metalurhiv22&&surveyEdge===0
       const lobanovskohoRear=damYards19Finish(id,surveyEdge)
       if(medvedeva&&a===p[medvedeva.edge+1]&&end===p[medvedeva.edge]){
         medvedevaFront(f,medvedeva,bottom,top,elevation,lod,tread,riser)
@@ -497,7 +500,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section){
         const start=rear?bottom:y+h
-        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:lobanovskohoRear?.wall??tint,
+        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
           labWall?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
       }
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
@@ -638,7 +641,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(fanatskaPorch===undefined&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(!metalurhiv22Rear&&fanatskaPorch===undefined&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -681,7 +684,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(corner151)cornerPortico(f,y,rise,top,lod)
       // 186-А repeats the columned loggia and niche on the square, without a passage.
       if(bayFace)exedra(f,{x:w/2,half:0,ceiling:y+2*rise+.2,front:true,grand:false,spans:[[w/2,w]]},y,rise,top,lod)
-      const surveyedPipe=id===114432041||id===52500958||id===60908502
+      const surveyedPipe=id===114432041||id===52500958||id===60908502||metalurhiv22Rear
       // The stair wall owns the pipe. Never bridge a shopfront or a passage.
       const utilities=lod<2&&entrances.length&&w>4&&(surveyedPipe||(
         apartment&&levels<=9&&!gate&&!cuts?.length&&!shops?.length&&!measured?.length&&id%4!==0
@@ -784,6 +787,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           }
           // A measured door survives the window-grid transition. At the
           // last LOD retain only its tinted atlas cell and reveal.
+          if(door&&j===0&&metalurhiv22Rear&&Math.hypot(f.x+f.u*entryX-metalurhiv22Door[0],f.z+f.v*entryX-metalurhiv22Door[1])<.07){
+            metalurhiv22Entry(f,entryX,elevation(...metalurhiv22Door),lod)
+            continue
+          }
           if(door&&j===0&&mapped&&lod===2){
             const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
             f.panel(entryX,ground+.08,1.81,2.37,.137,0x817761)

@@ -10,7 +10,14 @@ const lip=new T.TorusGeometry(.198,.012,5,24).rotateX(-Math.PI/2)
 const band=new T.CylinderGeometry(.329,.329,.042,24,1,true)
 const soil=new T.CylinderGeometry(.185,.185,.116,20)
 const rubber=new T.MeshLambertMaterial({side:T.DoubleSide})
+casing.name='garden-tyre'
 const q=new T.Quaternion()
+export function surveyedTyreRim(batch:Batch,x:number,y:number,z:number,r:number,paint:number){
+  const scale=r/.327
+  batch.stamp(casing,rubber,x,y,z,scale,1.13,scale,q,paint)
+  batch.stamp(soil,rubber,x,y+.094,z,scale,1,scale,q,0x594131)
+  batch.stamp(band,rubber,x,y+.048,z,scale,1,scale,q,0x77756a)
+}
 export function tyreBed(batch:Batch,x:number,y:number,z:number,axis:number,tint:number,near:boolean){
   const green=axis<1.6,paint=green?0x478974:0xc9a653
   batch.stamp(casing,rubber,x,y,z,1,1,1,q,paint)

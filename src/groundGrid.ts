@@ -1,3 +1,4 @@
+import {paintGagarinSector10} from './gagarinYardsSector10Plan.ts'
 import {paintQuarter22,quarter22Cell,quarter22Paved} from './quarter22.ts'
 import {paintMetalYards15sv} from './metalYards15sv.ts'
 import {dovzhenkoWalk,paintDovzhenkoWalk} from './gagarinYardsCourtPlan.ts'
@@ -121,6 +122,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   paintLandings(g,w,cell)
   paintYardTrails(g,w,cell)
   paintMetalYards15sv(g,x,z,size)
+  paintGagarinSector10(g,x,z)
   if(cell.i===12&&cell.j===7)paintDovzhenkoWalk(g)
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.

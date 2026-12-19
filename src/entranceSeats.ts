@@ -1,3 +1,4 @@
+import {metalurhiv22,metalurhiv22Door} from './gagarinYardsSector10Plan.ts'
 import {distance,inArea,nearest,type Cell,type World} from './geography.ts'
 import {yardPlan} from './yardPlan.ts'
 import {nearStem} from './stemClearance.ts'
@@ -62,6 +63,8 @@ export function entranceSeats(w:World,c:Cell){
     const faces=walls(b)
     for(const {p,to,source} of doors){
       if(!home&&(!to||source==='plan'))continue
+      // The dated entrance view shows planters in this space, with a clear apron.
+      if(b.id===metalurhiv22&&distance(p,metalurhiv22Door)<.05)continue
       const face=faces.find(f=>distance(nearest(...p,f.a,f.end),p)<.05)
       if(!face||furnished(w,p))continue
       const u=(face.end[0]-face.a[0])/face.length,v=(face.end[1]-face.a[1])/face.length

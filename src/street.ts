@@ -423,7 +423,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(onWalk(x,z)||onPlatform(x,z))continue
     tree(x,z,h,species,3.25,diameter)
   }
-  frontPlants(batch,c,w,lod)
+  frontPlants(batch,c,w,lod,blocks)
   for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   yield
