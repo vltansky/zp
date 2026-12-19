@@ -1,3 +1,5 @@
+import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
+import {mayakYardHall} from './quarter16Facades.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
@@ -362,8 +364,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const retained=eligible&&!openings?.length?retainedDoors(ring,levels):openings
     const wings=eligible?fitWings(ring,elevation,retained??[],shopfronts.get(building)):undefined
     if(wings)openings=retained
+    const cinemaYard=id===mayak.id&&p.length===8
+    // The 1998 plan separates the two-storey hall from the five-storey
+    // housing above the foyer. Use the short ring for the housing roof.
+    const shellRing=cinemaYard?ring.filter(node=>node!==p[5]&&node!==p[6]):ring
+    if(cinemaYard)mayakYardHall(b,p,y,bottom,elevation,lod,quarter16Entries.get(id)![2])
     const tiers=riverSteps(building)
-    const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring,level:y}]
+    const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring:shellRing,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
     // Public buildings of the typical projects have the same flat roof.
     const flat=(parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
@@ -525,7 +532,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const insideHome=home&&hasHomePlaster(f)
       // A fixed horizontal base cut across the windows nearest the passage.
       // Wrap the backing to grade here and let the stepped courses cover it.
-      const rear=id===91461846&&p.indexOf(a)>=3||id===92417267&&end===p[14]
+      const rear=id===sobornyi173&&(p.indexOf(a)>=3||a===p[0]&&end===p[5])||id===92417267&&end===p[14]
       const faceStart=mat.positions.length/3
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
       // Ochre ashlar of the Vegman ensemble, not the panel joints of a later block.
@@ -679,7 +686,15 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           // at the return so no windows or bars open into the vault.
           poliakPassage(link,f.batches,top,elevation,lod)
           rearWing(new Face(a,link.rear[0],f.batches),top,elevation,id,lod)
-        }else rearWing(f,top,elevation,id,lod)
+        }else{
+          const exact=id===sobornyi173?quarter16Entries.get(id)?.filter(d=>p[d.edge]===end):undefined
+          rearWing(f,top,elevation,id,lod,exact)
+        }
+        continue
+      }
+      if(cinemaYard&&(a===p[4]||a===p[7]&&end===p[4])||id===sobornyi169&&a===p[0]&&end===p[3]){
+        const exact=quarter16Entries.get(id)!.filter(d=>p[d.edge]===end)
+        rearWing(f,top,elevation,id,lod,exact)
         continue
       }
       if(small){

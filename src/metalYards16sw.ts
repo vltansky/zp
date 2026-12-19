@@ -1,3 +1,4 @@
+import type {MapDetail} from './mapDetail.ts'
 import type {Area,City} from './types.ts'
 
 // Hard surfaces persist on the 2013, 2017 and 2020 imagery. Fit the shaded
@@ -12,8 +13,22 @@ const aprons:(Area&{id:number})[]=[
       [421.6,-135.1],[416.3,-138.25],[412.4,-135.9],[406.3,-130.4],[402.7,-132.9]]}
 ]
 
+// In the 2016 ground view the capped stone edge encloses planting beside
+// the Pravdy lane mouth. Follow the photographed side of the drive and
+// keep both the sidewalk and vehicle line outside the walls.
+const pravdyBed:MapDetail[]=[
+  {id:'quarter16/pravdy-bed',kind:'wall',material:'stone',height:.53,
+    p:[[-6.9,-230.7],[-9.25,-227.8],[-.6,-221]]},
+  {id:'quarter16/pravdy-bed-end',kind:'wall',material:'stone',height:.75,
+    p:[[-9.56,-228.05],[-9.13,-227.7]]},
+  {id:'quarter16/pravdy-bed-shrubs',kind:'fence',fenceType:'hedge',height:.71,
+    p:[[-7.77,-228.19],[-4.8,-226.13]]},
+]
+
 export function addMetalYards16sw(city:City){
   const newAreas=aprons.filter(a=>
     city.buildings.some(b=>b.id===-a.id)&&!city.areas.some(existing=>existing.id===a.id))
-  return newAreas.length?{...city,areas:[...city.areas,...newAreas]}:city
+  const details=city.details??[]
+  const beds=city.buildings.some(b=>b.id===118587612)&&!details.some(d=>d.id===pravdyBed[0].id)?pravdyBed:[]
+  return newAreas.length||beds.length?{...city,areas:[...city.areas,...newAreas],details:[...details,...beds]}:city
 }

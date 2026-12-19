@@ -1,4 +1,5 @@
 import {damYards13Bay,damYards13Stair,medvedieva7} from './damYards13Court.ts'
+import {quarter16Entries} from './quarter16Entries.ts'
 import {academy226,academyStair} from './academy226Plan.ts'
 import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
 import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
@@ -149,8 +150,13 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if(this.steps&&toeAlignedEntrances.has(b.id))
+    if(this.steps&&(toeAlignedEntrances.has(b.id)||quarter16Entries.has(b.id)))
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
+    const yard=quarter16Entries.get(b.id)?.find(entry=>entry===door)
+    if(yard?.cheek){
+      const depth=yard.landing+yard.count*tread
+      for(const side of [-1,1])add(side*(yard.width+yard.cheek)/2,depth/2,yard.cheek,depth)
+    }
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===metal17a&&this.steps){
       const s=this.steps
@@ -303,6 +309,7 @@ class Approach {
 export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
+    for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
     if(b.id===medvedieva7){
       list.push(new Approach(b,damYards13Stair.edge,height,damYards13Stair))
