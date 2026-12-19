@@ -1,3 +1,6 @@
+import {quarter16Porch} from './quarter16Facades.ts'
+import {sobornyi169,type Quarter16Entry} from './quarter16Entries.ts'
+import {mayak} from './mayakPlan.ts'
 import type {Elevation} from './types.ts'
 import {Face,hash} from './masonry.ts'
 import {entry,condenser,strip} from './fittings.ts'
@@ -94,20 +97,40 @@ export function rearLintel(f:Face,y:number,top:number,lod:Lod,height:Elevation){
 
 // The level cornice crosses both rear wings but the ground falls away
 // towards 171. Divide the height above grade locally, leaving the roof fixed.
-export function rearWing(f:Face,top:number,height:Elevation,id:number,lod:Lod){
+export function rearWing(f:Face,top:number,height:Elevation,id:number,lod:Lod,doors?:Quarter16Entry[]){
   const w=f.length,span=w/Math.max(3,Math.round(w/3.48)),n=Math.round(w/span)
   const long=w>22
   const band=top-7.61
   f.box(w/2,band-.32,w+.053,.29,.284,.321,0xb39a80)
   f.box(w/2,band-.038,w+.075,.162,.468,.5,cream)
   f.box(w/2,top-.347,w+.13,.211,.422,.44,cream)
+  for(const door of doors??[])quarter16Porch(f,door,height,lod)
   for(let i=0;i<n;i++){
     const x=span*(i+.5),seed=id+i*123
     const floor=Math.max(...[-1,0,1].map(a=>grade(f,x+a*1.02,height)))
     const low=band-floor-.47,rise=low/3,sill=floor+Math.min(1.19,rise*.345)
     const cap=sill-.18
-    stone(f,x,floor-1.52,span,cap,lod)
-    const pilaster=i%3===0
+    const door=doors?.find(d=>Math.abs(d.center*w-x)<(span+d.width)/2)
+    if(!door)stone(f,x,floor-1.52,span,cap,lod)
+    else{
+      // Split the cap at the jambs so it never crosses a door leaf.
+      const mid=door.center*w,gap=door.width*.5+.12
+      for(const [a,b] of [[i*span,Math.min((i+1)*span,mid-gap)],[Math.max(i*span,mid+gap),(i+1)*span]]){
+        if(b-a>.03)stone(f,(a+b)/2,floor-1.52,b-a,cap,lod)
+      }
+    }
+    const rusticated=id===mayak.id||id===sobornyi169
+    if(rusticated){
+      for(let row=0;row<7;row++){
+        const course=band-5.01+row*.55
+        const at=door?door.center*w:0,gap=door?door.width*.5+.18:0
+        for(const [a,b] of [[i*span,door?Math.min((i+1)*span,at-gap):(i+1)*span],
+          [door?Math.max(i*span,at+gap):(i+1)*span,(i+1)*span]]){
+          if(b-a>.033)f.box((a+b)/2,course,b-a-.024,.521,.038,.051,row%3===0?0xa09685:0xb3a590)
+        }
+      }
+    }
+    const pilaster=!rusticated&&i%3===0
     if(lod<2&&pilaster){
       const u=i*span+.275
       f.box(u,cap,.48,band-.33-cap,.211,.22,0xdec9a8)
@@ -116,6 +139,7 @@ export function rearWing(f:Face,top:number,height:Elevation,id:number,lod:Lod){
     }
     if(!lod&&i%6===4&&long)downspout(f,i*span,band-.36,height,'brown',true,cap)
     for(let j=0;j<5;j++){
+      if((j===0||j===1&&id===mayak.id)&&doors?.some(d=>Math.abs(d.center*w-x)<(1.86+d.width)/2))continue
       const upper=j>=3,level=upper?band+(j-3)*3.74+.23:floor+j*rise
       const key=seed+53*j
       if(long&&j>0&&i%4===2&&j!==1&&hash(key+17)>.19){
