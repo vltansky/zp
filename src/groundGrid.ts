@@ -1,5 +1,6 @@
 import {dovzhenkoWalk,paintDovzhenkoWalk} from './gagarinYardsCourtPlan.ts'
 import {sonechkoCourt} from './sonechkoPlan.ts'
+import {quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
@@ -70,6 +71,7 @@ const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,2
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
   if(dovzhenkoWalk(px,pz))return true
+  if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
@@ -115,6 +117,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Paint first so mapped paving, platform strips and roads own the joins.
   if(cell.i>=0&&cell.i<=1&&cell.j>=-4&&cell.j<=-3)paintBands(g,polyakLinks)
   paintBands(g,stopWalks(w,cell))
+  if(cell.i>=5&&cell.i<=6&&cell.j>=0&&cell.j<=1){
+    paintBands(g,quarter19Aprons)
+    paintBands(g,quarter19Links)
+  }
   for(const a of cell.areas){
     const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#00ffff'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)
     if(!col||a.use)continue

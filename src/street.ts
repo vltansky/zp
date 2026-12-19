@@ -1,4 +1,5 @@
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
+import {quarter19Crowns} from './quarter19.ts'
 import {labourParkSouth} from './labourParkPlan.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
 import {alefGarden} from './alefGarden.ts'
@@ -364,6 +365,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const [x,z,h,width] of krutVerge(w,c)){
     if(shifted.some(q=>distance([x,z],q)<3.3))continue
     addTree(x,z,h,1,width,true,width)
+  }
+  if(c.i>=5&&c.i<=6&&c.j>=0&&c.j<=1){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of quarter19Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||paved(x,z)||w.wall(x,z,1.2)||
+        roadway(x,z,1.1)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
+      tree(x,z,h,1,2.5,width)
+    }
   }
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
   metalYardTerraces(w,c,batch,lod)
