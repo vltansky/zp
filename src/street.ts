@@ -12,6 +12,7 @@ import {nearPool} from './basinPlan.ts'
 import {playTrees} from './playTrees.ts'
 import {unionTrees} from './unionTrees.ts'
 import {parkPockets} from './parkPaving.ts'
+import {metalYardTerraces} from './metalYards.ts'
 import {collegeTrees} from './collegeVerge.ts'
 import {columnWidth,crownSites} from './crownPlacement.ts'
 import {fieldMemorials} from './fieldMemorials.ts'
@@ -359,6 +360,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     addTree(x,z,h,1,width,true,width)
   }
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
+  metalYardTerraces(w,c,batch,lod)
   fieldMemorials(batch,w,c,near,blocks)
   stoneSites(batch,w,c,near,blocks)
   remembrancePanels(batch,w,c,near,blocks)

@@ -43,6 +43,7 @@ import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
+import {metalYardBlocked,metalYardGround} from './metalYards.ts'
 import {grounds} from './footballPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
@@ -426,6 +427,7 @@ export class World {
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)
     y=mayakGround(x,z,y,this.height)
+    y=metalYardGround(x,z,y,this.height)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
     for(const a of this.approaches)y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
@@ -526,7 +528,7 @@ export class World {
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false) {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
-    if(planterBlocked(x,z,radius))return true
+    if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
     if(actor||cameraY!==undefined){
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(...bed.p)+bed.height))return true
