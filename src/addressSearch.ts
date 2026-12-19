@@ -64,7 +64,7 @@ function numberKey(value:string){
 const expand=(text:string)=>text.replace(/(^|[\s.,])б-р(?=[\s.,]|$)/giu,'$1бульвар').replace(/(^|[\s.,])пр-к?т(?=[\s.,]|$)/giu,'$1проспект')
 
 interface Key {tokens:string[];kind?:string}
-function nameKey(name:string):Key{
+export function nameKey(name:string):Key{
   let kind:string|undefined
   const tokens:string[]=[]
   for(const t of fold(expand(name)).split(' ')){

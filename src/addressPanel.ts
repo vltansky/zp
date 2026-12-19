@@ -1,6 +1,8 @@
 import data from '../data/addresses.json' with {type:'json'}
+import outside from '../data/outsideStreets.json' with {type:'json'}
 import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
 import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
+import {outsideStreets,type OutsideRow} from './outsideStreets.ts'
 import type {Player} from './motion.ts'
 import type {Place,Point} from './types.ts'
 
@@ -35,10 +37,12 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     <div id="searchBar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21"/></svg>
     <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd></div>
     <ul id="searchList" role="listbox" aria-label="Результати"></ul>
+    <p id="searchBeyond" role="status" hidden></p>
     <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рос · lat</span></footer></dialog>`)
   const dialog=ui.querySelector<HTMLDialogElement>('#search')!
   const input=dialog.querySelector<HTMLInputElement>('#searchInput')!
   const list=dialog.querySelector<HTMLUListElement>('#searchList')!
+  const beyond=dialog.querySelector<HTMLParagraphElement>('#searchBeyond')!
   let index:AddressIndex|undefined,hits:Hit[]=[],selected=0
   const option=(id:string,html:string,onclick:()=>void)=>{
     const li=document.createElement('li')
@@ -57,6 +61,9 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     index??=new AddressIndex(data as unknown as AddressData,places)
     const query=input.value.trim()
     list.replaceChildren()
+    beyond.replaceChildren()
+    beyond.hidden=true
+    list.hidden=false
     selected=0
     if(!query){
       hits=[]
@@ -65,7 +72,17 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
       mark();return
     }
     hits=index.search(query,from())
+    // A street past the map edge that matches better than anything
+    // reachable is named with its side, instead of a silent near-miss.
+    const far=outsideStreets(outside as OutsideRow[],query).filter(o=>!hits.length||o.score>hits[0].score)
+    for(const o of far){
+      const line=document.createElement('span')
+      line.textContent=`${o.name} — за межею мапи, ${formatDistance(o.metres)} на ${o.side} від краю`
+      beyond.append(line)
+    }
+    beyond.hidden=!far.length
     list.dataset.state=hits.length?'hits':'empty'
+    if(!hits.length&&far.length){list.hidden=true;return}
     if(!hits.length){
       const li=document.createElement('li');li.className='none';li.textContent='Нічого не знайдено. Спробуйте іншу назву або номер будинку.'
       list.append(li);return

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {AddressIndex,fold,formatDistance,matchKey,parseQuery,type AddressData} from '../src/addressSearch.ts'
+import {AddressIndex,fold,formatDistance,matchKey,nameKey,parseQuery,type AddressData} from '../src/addressSearch.ts'
 import {streetAliases} from '../src/addressAliases.ts'
+import {outsideStreets,type OutsideRow} from '../src/outsideStreets.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 
@@ -204,4 +205,35 @@ test('distances read in metres, then kilometres',()=>{
   assert.equal(formatDistance(237),'240 м')
   assert.equal(formatDistance(1234),'1,2 км')
   assert.equal(formatDistance(12500),'13 км')
+})
+
+const outside:OutsideRow[]=JSON.parse(readFileSync('data/outsideStreets.json','utf8'))
+
+test('streets past the map edge are named with their side instead of a near-miss',()=>{
+  for(const q of ['вахтенная','Вахтенна','вул. Вахтенна 5']){
+    const [far]=outsideStreets(outside,q)
+    assert.deepEqual([far?.name,far?.side],['вулиця Вахтенна','схід'],q)
+    assert.ok(far.metres>=300&&far.metres<=500,String(far.metres))
+    assert.ok(!index.search(q).some(h=>h.score>=far.score),q)
+  }
+  const [vahtova]=outsideStreets(outside,'Вахтова')
+  assert.equal(vahtova.name,'вулиця Вахтова')
+  assert.ok(vahtova.score>top('Вахтова').score)
+  // Streets the player can reach never come back as outside the map.
+  for(const q of ['Соборний','Сталеварів','Південноукраїнська','Металургів'])
+    assert.ok(outsideStreets(outside,q).every(o=>o.score<=top(q).score),q)
+})
+
+test('every outside row is a distinct city street missing from the reachable index',()=>{
+  const reachable=new Set(data.streets.flatMap(([name,,,alts])=>[name,...alts]))
+  assert.ok(outside.length>500,String(outside.length))
+  for(const [name,metres,side] of outside){
+    assert.ok(!reachable.has(name),name)
+    assert.ok(metres>0&&metres<15000,name)
+    assert.ok(['північ','північний схід','схід','південний схід','південь','південний захід','захід','північний захід'].includes(side),side)
+  }
+  assert.equal(new Set(outside.map(r=>r[0])).size,outside.length)
+  // Each one is found by its own name, unless the name is only type words
+  // (Набережна вулиця), which the reachable index cannot match either.
+  for(const [name] of outside)if(nameKey(name).tokens.length)assert.ok(outsideStreets(outside,name,8).some(o=>o.name===name),name)
 })

@@ -1,0 +1,88 @@
+"""List the city's named streets that lie wholly outside the playable map.
+
+Usage: python data/outside_streets.py data/addresses.json data/outsideStreets.json
+
+Queries Overpass for every named highway inside the Запорізька міська громада
+boundary (relation 12152861). A name is kept when none of its ways reaches
+the movement rectangle and the address index has no street of that name, so
+the search can say the street exists but lies beyond the map. Each row is
+[name, metres, direction, alternates]: the gap from the map edge to the
+nearest point of the street, rounded up to 10 m, and the compass side.
+"""
+
+import json
+import math
+import sys
+import urllib.parse
+import urllib.request
+
+EAST, SOUTH = 74800, 111180
+BOUNDS = [-4114, -3336, 7331, 7227]
+ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+             "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+QUERY = "[out:json][timeout:180];area(3612152861)->.c;way(area.c)[highway][name];out tags geom;"
+NAMES = ("name:uk", "name:ru", "old_name", "old_name:uk", "old_name:ru", "alt_name")
+
+
+def xy(lon, lat):
+    return (lon - 35.11) * EAST, (47.85 - lat) * SOUTH
+
+
+def gap(x, z):
+    dx = max(BOUNDS[0] - x, 0, x - BOUNDS[2])
+    dz = max(BOUNDS[1] - z, 0, z - BOUNDS[3])
+    return (dx * dx + dz * dz) ** .5
+
+
+SIDES = ["північ", "північний схід", "схід", "південний схід", "південь", "південний захід", "захід", "північний захід"]
+
+
+def side(x, z):
+    dx = x - min(max(x, BOUNDS[0]), BOUNDS[2])
+    dz = z - min(max(z, BOUNDS[1]), BOUNDS[3])
+    # Z grows to the south; 0 degrees is north, clockwise.
+    return SIDES[round(math.degrees(math.atan2(dx, -dz)) / 45) % 8]
+
+
+def fetch():
+    body = urllib.parse.urlencode({"data": QUERY}).encode()
+    for url in ENDPOINTS:
+        try:
+            request = urllib.request.Request(url, body, {"User-Agent": "zp-data/1.0"})
+            with urllib.request.urlopen(request, timeout=240) as r:
+                return json.load(r)["elements"]
+        except Exception as error:  # noqa: BLE001  the next mirror may answer
+            print(url, error, file=sys.stderr)
+    sys.exit("No Overpass endpoint answered; retry later.")
+
+
+def main(addresses, output):
+    known = set()
+    for name, _x, _z, alts in json.load(open(addresses, encoding="utf-8"))["streets"]:
+        known.update([name, *alts])
+    best, alternates, reached = {}, {}, set()
+    for way in fetch():
+        name = way["tags"]["name"]
+        points = [xy(p["lon"], p["lat"]) for p in way.get("geometry") or []]
+        if not points:
+            continue
+        near = min(points, key=lambda p: gap(*p))
+        if gap(*near) == 0:
+            reached.add(name)
+        if name not in best or gap(*near) < gap(*best[name]):
+            best[name] = near
+        for key in NAMES:
+            for value in (way["tags"].get(key) or "").split(";"):
+                if value.strip() and value.strip() != name:
+                    alternates.setdefault(name, set()).add(value.strip())
+    rows = [[name, math.ceil(gap(x, z) / 10) * 10, side(x, z), sorted(alternates.get(name, ()))]
+            for name, (x, z) in sorted(best.items())
+            if name not in reached and name not in known]
+    with open(output, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    print(len(rows), "streets outside the map")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])
