@@ -598,7 +598,7 @@ export function facadeWalls(s:WallScope){
       const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
       const plannedEntry=entrances.find(a=>Math.floor(a/pitch)===i)
       const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:openings?.length?plannedEntry!==undefined:
-        !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)&&
+        !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge,ring)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)&&
         clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked))
       const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
       const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&

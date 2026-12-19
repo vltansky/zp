@@ -1,8 +1,31 @@
 import type {Point} from './types.ts'
 
+const parities=new WeakMap<readonly Point[],number>()
+// Five window bays of a walk-up (3.44 m pitch): the shortest wall that can hold a fallback door.
+const doorWall=5*3.44
+// OSM starts a ring on any vertex. With even edges only, a slab whose long
+// walls fall on odd edges got no stair door at all. Keep even edges wherever
+// one can hold a door, so no drawn door moves. Otherwise use the parity of
+// the longest wall. Cached per ring because the renderer asks per bay.
+export function entryParity(ring:readonly Point[]){
+  let parity=parities.get(ring)
+  if(parity===undefined){
+    let even=0,longest=0
+    parity=0
+    for(const [i,[x,z]] of ring.entries()){
+      const [u,v]=ring[(i+1)%ring.length],length=Math.hypot(u-x,v-z)
+      if(i%2===0)even=Math.max(even,length)
+      if(length>longest){longest=length;parity=i%2}
+    }
+    if(even>=doorWall)parity=0
+    parities.set(ring,parity)
+  }
+  return parity
+}
 // Unplanned facades and their approach masks must agree on the same bay.
-// The edge index refers to the original clockwise ring, including short edges.
-export const facadeEntry=(count:number,index:number,edge:number)=>count>=5&&index%7===2&&edge%2===0
+// The edge index refers to `ring`, the clockwise ring including short edges.
+export const facadeEntry=(count:number,index:number,edge:number,ring:readonly Point[])=>
+  count>=5&&index%7===2&&edge%2===entryParity(ring)
 
 // Only unpinned openings can be discarded. The broad circle encloses the
 // walking strip and saves repeated wall queries on an unobstructed facade.

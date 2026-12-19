@@ -329,7 +329,7 @@ export function entrances(buildings:Building[],height:Elevation){
       for(const edge of [6,2]){
         const [x,z]=b.p[edge],a=b.p[edge+1]
         const n=Math.floor(Math.hypot(x-a[0],z-a[1])/3.44)
-        for(let i=0;i<n;i++)if(facadeEntry(n,i,b.p.length-edge-2)){
+        for(let i=0;i<n;i++)if(facadeEntry(n,i,b.p.length-edge-2,b.p.slice().reverse())){
           list.push(new Approach(b,edge,height,{edge,center:(i+.5)/n,width:1.44,
             landing:krutLanding,count:krutStairs,rise:riser*krutStairs}))
         }

@@ -1,6 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {clearThreshold,entryOffsets,stairBays} from '../src/stairBays.ts'
+import {readFileSync} from 'node:fs'
+import {clearThreshold,entryOffsets,entryParity,facadeEntry,stairBays} from '../src/stairBays.ts'
+import {windowCount} from '../src/buildingStyle.ts'
+import {clockwise} from '../src/storefronts.ts'
+import {World} from '../src/geography.ts'
+import type {City,Point} from '../src/types.ts'
 
 test('a centred stair on an even grid keeps windows, balcony slabs and belts clear on both sides',()=>{
   for(const width of [16.98,22.9,24.38]){
@@ -48,4 +53,36 @@ test('an opening on a shared corner belongs to the start of the next wall',()=>{
   const f={x:3,z:4,u:0,v:1,length:6}
   assert.deepEqual(entryOffsets(f,[[3,4],[3.28,7],[3.3,8],[3,10]]),[0,3])
   assert.deepEqual(entryOffsets({...f,z:10},[[3,10]]),[0])
+})
+
+test('fallback stair doors follow the long walls, whichever vertex the ring starts on',()=>{
+  const slab:Point[]=[[0,0],[60,0],[60,12],[0,12]]
+  const turned:Point[]=[slab[1],slab[2],slab[3],slab[0]]
+  assert.equal(entryParity(slab),0)
+  assert.equal(entryParity(turned),1)
+  // An even wall that already holds a door keeps it, so no drawn door moves.
+  assert.equal(entryParity([[0,0],[18,0],[18,40],[0,40]]),0)
+  const count=windowCount('apartments',5,60)
+  assert.ok(Array.from({length:count},(_,i)=>i).some(i=>facadeEntry(count,i,1,turned)))
+})
+
+// Issue #25: Zhabotynskoho 27 and 16 drew no stair door on any wall because
+// their long walls sit on odd OSM edges. Every unplanned numbered slab with a
+// wall long enough for a door now gets one in the renderer's fallback bays.
+test('every unplanned numbered apartment slab with a door-length wall draws a fallback door',()=>{
+  const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+  const world=new World(city)
+  const missing:number[]=[]
+  let checked=0
+  for(const b of city.buildings){
+    if(b.type!=='apartments'||!b.number||(b.levels??5)<3||world.doors.get(b)?.length)continue
+    const ring=clockwise(b.p),levels=b.levels??5
+    const counts=ring.map((a,i)=>{const e=ring[(i+1)%ring.length];return windowCount('apartments',levels,Math.hypot(e[0]-a[0],e[1]-a[1]))})
+    if(Math.max(...counts)<5)continue
+    checked++
+    if(!counts.some((n,edge)=>Array.from({length:n},(_,i)=>i).some(i=>facadeEntry(n,i,edge,ring))))missing.push(b.id)
+  }
+  assert.ok(checked>200,`checked ${checked}`)
+  assert.deepEqual(missing,[])
+  for(const id of [164362733,164356382])assert.ok(!world.doors.get(city.buildings.find(b=>b.id===id)!)?.length)
 })

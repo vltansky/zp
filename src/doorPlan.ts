@@ -10,7 +10,7 @@ import {steps} from './islandCourt.ts'
 import {lassaliaBlock,lassaliaDoors} from './lassaliaCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
 import {estimatedFloors,pairedStairs} from './residential.ts'
-import {shopfronts,walls} from './storefronts.ts'
+import {clockwise,shopfronts,walls} from './storefronts.ts'
 import {paved} from './groundGrid.ts'
 import type {Building,Point} from './types.ts'
 
@@ -250,10 +250,11 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
   if(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b))return links
   const levels=b.levels??estimatedFloors(b)??(b.height?Math.round(b.height/3.2):5)
   if(levels<2)return links
+  const ring=clockwise(b.p)
   for(const f of faces){
     const count=Math.floor(f.length/(levels>5?3.17:3.44))
     for(let i=0;i<count;i++){
-      if(!facadeEntry(count,i,f.edge))continue
+      if(!facadeEntry(count,i,f.edge,ring))continue
       const t=(i+.5)/count
       const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
       if(Math.hypot(p[0],p[1]+144)<120||blocked(b,f,p))continue

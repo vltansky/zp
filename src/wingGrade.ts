@@ -122,7 +122,7 @@ export function retainedDoors(ring:Point[],levels:number){
   for(const [edge,a] of ring.entries()){
     const b=next(ring,edge),count=windowCount('apartments',levels,span(a,b))
     for(let i=0;i<count;i++){
-      if(!facadeEntry(count,i,edge))continue
+      if(!facadeEntry(count,i,edge,ring))continue
       const t=(i+.5)/count
       result.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])
     }
