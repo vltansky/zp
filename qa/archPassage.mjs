@@ -1,7 +1,5 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
 import {rows} from '../src/passageRows.ts'
 import {courtArches,indexCourtArches} from '../src/courtyardArchPlan.ts'
@@ -23,13 +21,8 @@ for(const b of city.buildings){
 // The shared arch at 192 is probed in both building tiles.
 assert.equal(passages.length,45)
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage()
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html')).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],frames:4})
   const checks=await page.evaluate(paths=>{
     const {district,world,player}=sim,report=[]
     for(const {id,line,walkOnly} of paths){
@@ -76,6 +69,4 @@ try{
   console.table(checks)
   assert.deepEqual(errors,[])
   assert.ok(checks.every(r=>r.walls>0&&!r.blocked&&!r.crossings))
-}finally{
-  await browser.close()
-}
+})

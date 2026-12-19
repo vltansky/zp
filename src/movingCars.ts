@@ -8,11 +8,17 @@ import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
+import {eachParked,parkedModel,parkedPose,type Parked} from './vehicle.ts'
+import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 
-const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
-const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
-  [2.04,2.04,.62,.59],[2,2.02,.68,.58],[1.96,2,.63,.56],[2.15,2.16,.75,.68],[1.865,1.84,.61,.612]] as const
-const red=new T.Color(.95,.012,.003),warm=new T.Color(1,.81,.47)
+// Zaporizhzhia street mix around 2015: white and silver dominate, then dark
+// and faded Soviet enamels. Repeats weight the common shades.
+// Parked cars drawn at once and their reach; pages farther out keep only
+// their contact shadows.
+const parkedLimit=120,parkedRange=220
+const colors=[0xe9e7df,0xe9e7df,0xa9adb0,0xa9adb0,0x4a4d52,0x1d1e21,0x3b2437,0x6e1a22,
+  0x8a2a28,0x1f2f4a,0x2b5a63,0xc9b991,0x3d4a32,0x5d84a3,0xb2451f,0xd8c88a].map(n=>new T.Color(n))
+const warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color()
 export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface){
@@ -23,7 +29,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true,receive=shadow){
     let batch=pools.get(g)
     if(!batch){
-      batch=new T.InstancedMesh(g,m,capacity*parts)
+      batch=new T.InstancedMesh(g,m,(capacity+parkedLimit)*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
       batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
       // The local pool follows the player. A sphere computed at the
@@ -34,7 +40,6 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     return batch
   }
   const shade=pool(new T.PlaneGeometry(6.45,3.46).rotateX(-Math.PI/2),contact(),5,false)
-  const lamps=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   // Two overlapping soft footprints approximate low beams. Depth testing
   // keeps the light behind bodies and raised kerbs, without point lights.
   const beamMaterial=contact()
@@ -43,18 +48,20 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
     batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)
   }
+  const lamps=trafficLamps(pool,stage)
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass,buses)
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const bounds=new T.Sphere()
-  const tiers=new TierMemory<Motorist>()
+  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>()
+  const nearby:[range:number,car:Parked][]=[]
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const cosine=Math.cos(Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.hypot(camera.aspect,1))+.12)
     for(const batch of pools.values())batch.count=0
-    const night=nightPower.value
+    const night=nightPower.value,clock=performance.now()/1000
     for(const car of traffic.cars){
       const {x,z}=car
       const dx=x-camera.position.x,dz=z-camera.position.z,range=Math.hypot(dx,dz)
@@ -84,7 +91,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         continue
       }
       fleet[model](pose,colors[Math.floor(car.paint*colors.length)],car.metres,tier,car.curvature,car.sweep,support.twist)
-      const [nose,tail,y,width]=lampsAt[model]
+      const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
       transform.setPosition(x,road(x,z,support.height)+markLift,z)
       stage(shade,transform,white)
@@ -96,13 +103,29 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
           stage(shade,transform,white)
         }
       }
-      for(const sign of [-1,1]){
-        if(night>.03){
-          stage(lamps,transform.makeScale(.065,.125,model===7?.155:.337).setPosition(nose,y,width*sign).premultiply(pose),tint.copy(warm).multiplyScalar(5*night))
-          stage(beams,transform.makeTranslation(7.49,.058,sign*.768).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
-        }
-        if(night>.03||car.braking)stage(lamps,transform.makeScale(.034,.123,.325).setPosition(-tail,model===7?.598:y,(model===7?.489:width)*sign).premultiply(pose),tint.copy(red).multiplyScalar(car.braking?3.6:night*.78))
+      // The footprint starts just ahead of the bumper, centred a little
+      // outside each lamp as dipped beams spread toward the kerb.
+      if(night>.03)for(const sign of [-1,1])stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+      const turn=indicator(car,pose)
+      lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock))
+    }
+    // Parked rows share the traffic pools. Draw the nearest ones in view;
+    // their pages keep the contact shadows and collision blocks. Static cars
+    // step down to the simplified meshes a little sooner than moving ones.
+    nearby.length=0
+    eachParked(car=>{
+      const dx=car[0]-camera.position.x,dz=car[2]-camera.position.z,range=Math.hypot(dx,dz)
+      if(range>parkedRange||range>55&&dx*direction.x+dz*direction.z<range*cosine)return
+      if(range>18){
+        bounds.center.set(car[0],car[1]+1,car[2]);bounds.radius=3
+        if(!view.intersectsSphere(bounds))return
       }
+      nearby.push([range,car])
+    })
+    if(nearby.length>parkedLimit)nearby.sort((a,b)=>a[0]-b[0]).length=parkedLimit
+    for(const [range,car] of nearby){
+      const tier=parkedTiers.pick(car,screenRange(range*1.4,camera.fov))
+      fleet[parkedModel(car)](parkedPose(pose,car),colors[Math.floor(car[5]*colors.length)%colors.length],0,tier)
     }
     for(const m of pools.values()){
       m.visible=m.count>0
@@ -111,7 +134,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         m.instanceColor!.needsUpdate=true
       }
     }
-    group.visible=traffic.cars.length>0
+    group.visible=traffic.cars.length+nearby.length>0
   }
   return {group,update,glass}
 }

@@ -1,14 +1,14 @@
 import {visitPlace} from './placeMenu.mjs'
 import {driveGaps,sampleDrive} from './driveGaps.mjs'
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {launch} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 const sha256=createHash('sha256').update(await readFile(new URL('../dist/Zaporizhzhia.html',import.meta.url))).digest('hex')
 const dir=fileURLToPath(new URL('../dist/'+(process.argv[2]||'checks')+'/',import.meta.url))
 await mkdir(dir,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await launch({throttle:true})
 const page=await browser.newPage({viewport:{width:1280,height:800}})
 const events=[],errors=[]
 // Hold the bounded set of PNGs until Chrome releases its temporary

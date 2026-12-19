@@ -1,17 +1,15 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {withBrowser,watchErrors} from './harness.mjs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {readFile} from 'node:fs/promises'
 
 const root=resolve(process.argv[2]??'dist/facades')
 const summary=JSON.parse(await readFile(resolve(root,'summary.json'),'utf8'))
-const browser=await chromium.launch({channel:'chrome'})
-try{
+// withBrowser closes the Chrome owned by this check even after a failed decode.
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1380,height:900}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  const errors=watchErrors(page,{console:true})
   await page.goto(pathToFileURL(resolve(root,'index.html')).href)
   const menu=page.getByLabel('Набор фотографий')
   const ids=await menu.locator('option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean))
@@ -48,7 +46,4 @@ try{
   }
   assert.deepEqual(errors,[])
   console.log('Verified',ids.length,'photo pairs and',summary.groups,'group options')
-}finally{
-  // Close the Chrome owned by this check even after a failed decode.
-  await browser.close()
-}
+})

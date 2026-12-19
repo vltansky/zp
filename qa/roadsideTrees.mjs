@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import {cityPayload} from '../cityPayload.mjs'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {distance,World,size} from '../src/geography.ts'
@@ -39,13 +37,9 @@ if(import.meta.main){
     const ij=p.slice(0,2).map(n=>Math.floor(n/size))
     owners.set(ij.join(','),ij)
   }
-  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-  try{
-    const page=await browser.newPage({offline:true})
-    const errors=[]
-    page.on('pageerror',error=>errors.push(error.message))
-    await page.goto(pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html')).href+'?qa&reference&traffic=off#home')
-    await page.waitForFunction(()=>window.sim?.stats.frames>4&&!sim.district.queue.length)
+  await withBrowser(async browser=>{
+    const {page,errors}=await openGame(browser,{file:process.argv[2],query:'qa&reference&traffic=off',hash:'home',offline:true,frames:4})
+    await settle(page,{frames:0,glazing:false})
     const stems=await page.evaluate(({owners,size})=>{
       const {district,ui}=window.sim
       ui.paused=true
@@ -63,5 +57,5 @@ if(import.meta.main){
     },{owners:[...owners.values()],size})
     assert.deepEqual(errors,[])
     checkStems(stems)
-  }finally{await browser.close()}
+  })
 }

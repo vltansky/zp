@@ -33,11 +33,17 @@ test('collisions live on both sides of a tile boundary with only one draw owner'
   assert.ok(seams>10)
 })
 
-test('a parked classic still has a visible body when the driving model is unavailable',async()=>{
-  const {cars}=await import('../src/vehicle.ts')
-  const group=cars([[0,0,0,0,0,.5,0,.74]],false,true)
-  const bounds=new (await import('three')).Box3().setFromObject(group)
-  assert.ok(bounds.max.x>2&&bounds.min.x< -2)
+test('parked cars use the traffic models in every share',async()=>{
+  const {parkedModel}=await import('../src/vehicle.ts')
+  const seen=new Set<number>()
+  for(let i=0;i<200;i++){
+    const model=parkedModel([0,0,0,0,0,(i*.618)%1,0,i/200])
+    assert.ok(model>=0&&model<=7&&model!==6)
+    seen.add(model)
+  }
+  assert.equal(seen.size,7)
+  // A row without a variant (street kerbs, courtyards) still picks a model.
+  assert.ok(parkedModel([0,0,0,0,0,.5]) >=0)
 })
 
 test('Ukraina parking leaves the mapped side door and approach clear',()=>{

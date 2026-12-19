@@ -55,14 +55,6 @@ export function mergeMethod(current:InputMethod|undefined,next:'text'|'voice'):I
   return !current||current===next?next:'mixed'
 }
 
-// Dictated phrases join the typed text with exactly one separator.
-export function appendDictation(current:string,phrase:string){
-  const add=phrase.trim()
-  if(!add)return current
-  if(!current)return add
-  return current+(/\s$/.test(current)?'':' ')+add
-}
-
 // What the form sends: text, a voice note or both. A recording counts as voice input.
 export function compose(text:string,method:InputMethod|undefined,hasAudio:boolean):{error:string}|{text:string,method:InputMethod}{
   const body=text.trim()

@@ -1,20 +1,12 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
 const out=process.argv[2]??'dist/glazing'
 const views=JSON.parse(await readFile('qa/housingViews.json','utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))})
+await withBrowser(async browser=>{
   await mkdir(out,{recursive:true})
-  await page.goto(pathToFileURL(resolve('dist/Zaporizhzhia.html')).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+  const {page,errors}=await openGame(browser,{viewport:{width:1120,height:680},console:true,frames:4})
   await page.evaluate(()=>{
     const {renderer,glazing,stats}=sim
     const render=renderer.render.bind(renderer)
@@ -72,4 +64,4 @@ try{
   const dark=report.find(row=>row.name==='near44-20-Rain-1')
   assert.ok(dark.events.every(e=>e.programs===0),'sunset must not compile new material variants')
   assert.ok(report.every(row=>row.events.every(e=>!e.drops)),'falling rain must not freeze on the glass')
-}finally{await browser.close()}
+})

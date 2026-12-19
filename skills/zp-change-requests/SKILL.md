@@ -1,17 +1,37 @@
 ---
 name: zp-change-requests
-description: Fetch player change requests (I key form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, claim one for your agent so parallel agents never take the same note, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
+description: Work on player change requests as GitHub issues labelled player-request (no key needed), or fetch them (I key form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, claim one for your agent so parallel agents never take the same note, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
 ---
 
 # ZP change requests
 
-Players press `I` (R3 on a gamepad, or «Запросити зміни» in the HUD, the menu and settings) and describe what is missing on the map by text, by dictation, by a recorded voice note, or any mix. Each request carries the spot where the player stood and, when the browser could copy it, a JPEG of the 3D view taken just before the panel opened. By default the game stores it in the Wix CMS of vltansky.com. If a relay is configured (`<meta name="zp-requests">` or `?requests=<url>`), requests go to `relay/requests.js` instead. See `relay/README.md`.
+Players press `I` (R3 on a gamepad, or «Запросити зміни» in the HUD, the menu and settings) and describe what is missing on the map by text, by a recorded voice note, or both. The form remembers the last chosen mode, «Голос» (records on open) or «Текст». Each request carries the spot where the player stood and, when the browser could copy it, a JPEG of the 3D view taken just before the panel opened. By default the game stores it in the Wix CMS of vltansky.com. If a relay is configured (`<meta name="zp-requests">` or `?requests=<url>`), requests go to `relay/requests.js` instead. See `relay/README.md`.
 
 Use this skill to:
 - list new (or all) requests, newest first;
 - save the attached voice notes to files you can play or transcribe, and the screenshots to images you can look at;
 - claim a request before working on it, so other agents skip it;
 - set `status` and a resolution once a request is handled.
+
+## GitHub issues (default, no key)
+
+Every 30 minutes `.github/workflows/change-requests.yml` runs `sync.mjs`: each `new` CMS item becomes a public issue labelled `player-request`, its voice note and screenshot are uploaded to the Wix Media Manager (folder `/zp-change-requests`) and linked by public URL, and the CMS item turns `reviewed` with the issue URL as `resolution`. The player name and user agent are never published; the player text is fenced so it cannot render markdown or ping anyone. A hidden `<!-- zp-request:<id> -->` marker in each body stops a request from being filed twice. Browser voice notes (webm/Opus) are converted to mp3 with ffmpeg, since the Media Manager refuses webm audio; an issue that says "Voice note not uploaded" or "Screenshot not uploaded" is retried on every run until the upload works, reusing media that already uploaded. Only that job holds `WIX_API_KEY` (repository secret, Wix Data and Media Manager permissions).
+
+```bash
+gh issue list -l player-request --state open --search 'no:assignee'   # unclaimed
+gh issue view <n>                                                     # text, place, screenshot, voice note URL
+gh issue edit <n> --add-assignee @me && gh issue view <n> --json assignees   # claim, then re-check: if someone else is also assigned, back off
+# Fix in a PR whose description says "Fixes #<n>"; merging closes the issue
+gh issue close <n> --reason "not planned" -c "duplicate of #<m>"      # out of scope or duplicate
+```
+
+A voice note links an mp3 until someone transcribes it: `skills/zp-transcribe-voice/SKILL.md` puts the transcript in the issue and removes the link.
+
+Run the sync by hand: `gh workflow run change-requests.yml` (add `-f dry_run=true` to only print), or locally `WIX_API_KEY=... node skills/zp-change-requests/sync.mjs --dry-run --repo vltansky/zp`. Tests: `node --test qa/changeRequestsSync.spec.ts`.
+
+## CMS workflow (admin, needs WIX_API_KEY)
+
+The rest of this file covers the raw CMS: requests the sync has not filed yet, failed media uploads, and admin triage.
 
 ## Agent workflow
 
@@ -53,7 +73,7 @@ Fields (camelCase; the relay uses the same names in snake_case):
 |---|---|---|
 | `text` | TEXT | Request text, up to 2000 characters; `''` for a voice note alone |
 | `inputMethod` | TEXT | `text`, `voice` (dictation or recording) or `mixed` |
-| `lang` | TEXT | Dictation language, `uk-UA` or `ru-RU` |
+| `lang` | TEXT | Interface language (`uk`); older requests carry the dictation language `uk-UA` or `ru-RU` |
 | `x`, `z` | NUMBER | Game coordinates (metres) |
 | `lat`, `lng` | NUMBER | WGS84 from `x/z` (inverse of `data/prepare.py`) |
 | `heading` | NUMBER | Bearing in degrees, clockwise from north |

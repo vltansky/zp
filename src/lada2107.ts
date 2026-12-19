@@ -1,5 +1,4 @@
 import {coat} from './carFinish.ts'
-import {registerLada} from './parkedLada.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/lada2107.glb'
@@ -20,7 +19,6 @@ export async function lada2107(){
     object.castShadow=materials.every(material=>!material.transparent)
     object.receiveShadow=true
   })
-  registerLada(car)
   const axles=wheels.map(wheel=>wheel.getWorldPosition(new T.Vector3()))
   let roll=0,rearRoll=0
   return {

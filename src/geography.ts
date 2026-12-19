@@ -25,6 +25,7 @@ import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
 import {unityGrade} from './unityPlan.ts'
+import {fortressGrade,withFortress} from './labourFortressPlan.ts'
 import {barrowGrade} from './barrows.ts'
 import {terraceCounters} from './avenueLayout.ts'
 import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
@@ -53,6 +54,7 @@ import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,type RiverBridge} from './bridgePlan.ts'
+import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
@@ -126,6 +128,7 @@ export type Cell={guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outer
 export class World {
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
+  private railApproaches=new Map<Road,RailApproach>()
   private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
   damCrossings:ReturnType<typeof indexDamCrossings>
@@ -173,7 +176,7 @@ export class World {
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
-    city=addGagarina129(addQuarter21(city))
+    city=withFortress(addGagarina129(addQuarter21(city)))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
@@ -185,7 +188,8 @@ export class World {
     const banks=bridgeApproaches(city.roads,this.originalHeight)
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
-    const hill=unityGrade(surface,city.roads)
+    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface)
+    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
     // Doors, parking and movement must all see the same through routes.
@@ -300,6 +304,7 @@ export class World {
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
     joinCableBridgeDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
+    this.railApproaches=liftRailOverpasses(city.roads,this.bridges,this.height,this.ground)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
     if(spillway&&forebay){
       const triangles=[-1,1].flatMap(side=>{
@@ -456,6 +461,11 @@ export class World {
   deck(e:Edge,t:number){
     const [a,b]=this.bridges.get(e.r)!
     return a+(b-a)*(e.start+e.len*t)/e.total
+  }
+  railHeight(e:Edge,t:number){
+    const x=e.a[0]+(e.b[0]-e.a[0])*t,z=e.a[1]+(e.b[1]-e.a[1])*t
+    if(e.r.bridge)return Math.max(this.height(x,z),this.deck(e,t)+.14)
+    return railElevation(this.railApproaches.get(e.r),this.height,e,t)
   }
   ground=(x:number,z:number,previous?:number,driving=false)=>{
     let y=stairGrade(x,z,this.height(x,z),this.height)

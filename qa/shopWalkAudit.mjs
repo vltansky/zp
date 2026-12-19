@@ -1,23 +1,16 @@
-import {chromium} from 'playwright'
 import {gunzipSync} from 'node:zlib'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
 import {shopPaving} from '../src/shopPaving.ts'
 
-const [out='dist/shop-walks.json',game='dist/Zaporizhzhia.html',mode]=process.argv.slice(2)
+const [out='dist/shop-walks.json',game,mode]=process.argv.slice(2)
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const links=w.city.buildings.flatMap(b=>shopPaving(w,b).flatMap(p=>p.link?[p.link]:[]))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))})
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:640,height:390},frames:4,console:true})
   const report=await page.evaluate(({links,base})=>{
     const {world,district,renderer}=sim
     const cells=new Map(),blocked=[],cuts=[],gaps=[]
@@ -66,4 +59,4 @@ try{
     assert.equal(blocked.length,0)
     assert.equal(gaps.length,0)
   }
-}finally{await browser.close()}
+})

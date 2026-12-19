@@ -1,26 +1,25 @@
 import {visitPlace} from './placeMenu.mjs'
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {launch,watchErrors,loadGame,freshStandalone} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+// Rebuild before hashing: the bundle must stay unchanged through the replay.
+const game=await freshStandalone()
 const dir=new URL('../dist/traversal/',import.meta.url)
 await mkdir(dir,{recursive:true})
 const hash=async()=>createHash('sha256').update(await readFile(game)).digest('hex')
 const sha256=await hash()
-const errors=[]
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
+const browser=await launch()
 const page=await browser.newPage({viewport:{width:1100,height:720}})
-page.on('pageerror',e=>errors.push(e.message))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+const errors=watchErrors(page,{console:true})
 const report={sha256,browser:browser.version(),errors}
 try{
   // This centreline replay advances only the player while UI time is
   // paused. Keep static clearance independent of frozen traffic. The live
   // driving and shared-clock collision sweep run in qa/traffic.mjs.
-  await page.goto(game.href+'?qa&traffic=off')
-  await page.waitForFunction(()=>window.sim?.stats.frames>3&&sim.district.queue.length===0)
+  await loadGame(page,{file:game,query:'qa&traffic=off',frames:3})
+  await page.waitForFunction(()=>sim.district.queue.length===0)
   assert.equal(await page.evaluate(()=>sim.ui.traffic),false)
   report.spawn=await page.evaluate(()=>[sim.player.x,sim.player.z])
   const [hx,hz]=await page.evaluate(()=>sim.city.places.find(p=>p.id==='april').p)

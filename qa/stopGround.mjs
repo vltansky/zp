@@ -1,17 +1,16 @@
 // Exercise the ground painter in real Chromium at each tile resolution.
 // Isolate the static route from traffic, scenery streaming and boarding.
-import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
+import {bundle} from './mount.mjs'
 import {gunzipSync} from 'node:zlib'
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {cityPayload} from '../cityPayload.mjs'
 
-const result=await build({entryPoints:['qa/stopGround.ts'],write:false,bundle:true,format:'iife',globalName:'groundCheck'})
-const browser=await chromium.launch({channel:'chrome'})
-try{
+const script=await bundle(`export * from './qa/stopGround.ts'`,{globalName:'groundCheck'})
+await withBrowser(async browser=>{
   const page=await browser.newPage()
-  await page.addScriptTag({content:result.outputFiles[0].text})
+  await page.addScriptTag({content:script})
   const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
   delete city.green2016
   const report=await page.evaluate(c=>groundCheck.inspect(c),city)
@@ -23,4 +22,4 @@ try{
     assert.equal(approaches,6)
     assert.deepEqual(gaps,[])
   }
-}finally{await browser.close()}
+})

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {appendDictation,compose,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,relaySink,requestKey,requestsDestination,saveDraft,spot,submit,
+import {compose,flush,geo,loadDraft,mergeMethod,outbox,payload,placeLine,relaySink,requestKey,requestsDestination,saveDraft,spot,submit,
   type Payload} from '../src/changeRequests.ts'
 
 function memory(){
@@ -84,15 +84,11 @@ test('payload carries the text, method, position and mode the panel captured',()
     vehicleModel:'Самара',street:'вулиця Правди',userAgent:'UA',clientVersion:'v1'})
 })
 
-test('typing and dictation combine into one input method',()=>{
+test('typing and a voice note combine into one input method',()=>{
   assert.equal(mergeMethod(undefined,'text'),'text')
   assert.equal(mergeMethod('voice','voice'),'voice')
   assert.equal(mergeMethod('text','voice'),'mixed')
   assert.equal(mergeMethod('mixed','text'),'mixed')
-  assert.equal(appendDictation('','  лавка '),'лавка')
-  assert.equal(appendDictation('Додайте','лавку'),'Додайте лавку')
-  assert.equal(appendDictation('Додайте\n','лавку'),'Додайте\nлавку')
-  assert.equal(appendDictation('Додайте','  '),'Додайте')
 })
 
 test('a relay from ?requests= or the meta tag wins, otherwise the Wix CMS, never from QA or the file',()=>{

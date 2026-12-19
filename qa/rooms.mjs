@@ -1,31 +1,23 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
 const out=process.argv[2]??'dist/rooms'
 const poses=JSON.parse(await readFile('qa/quarterViews.json','utf8'))
 const origin=poses.find(p=>p.id==='second')
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],rows=[]
-try{
+const rows=[]
+await withBrowser(async browser=>{
   await mkdir(out,{recursive:true})
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  await page.goto(pathToFileURL(resolve('dist/Zaporizhzhia.html')).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+  const {page,errors}=await openGame(browser,{viewport:{width:1120,height:680},frames:4,console:true})
   async function view(pose){
-    const start=await page.evaluate(p=>{
-      const {sky,jump,stats,city}=sim
+    await page.evaluate(p=>{
+      const {sky,jump,city}=sim
       document.body.classList.add('clean')
       Object.assign(sky,{hour:22,weather:'Clear',quality:1})
       sky.set()
       jump({...city.places[0],p:[p.x,p.z],target:[p.x+Math.sin(p.yaw),p.z-Math.cos(p.yaw)]},p)
-      return stats.frames
     },pose)
-    await page.waitForFunction(n=>sim.stats.frames>=n+12&&!sim.district.queue.length&&!sim.glazing.busy,start)
+    await settle(page,{frames:12})
   }
   await view(origin)
   // Select a real lit opening from the mesh, so the checks follow facade edits.
@@ -124,4 +116,4 @@ try{
   assert.ok(motion>2)
   assert.deepEqual(errors,[])
   await writeFile(out+'/report.json',JSON.stringify({...result,rows:rows.map(({delta,...row})=>row),motion},null,2))
-}finally{await browser.close()}
+})

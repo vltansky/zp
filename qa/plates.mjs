@@ -1,19 +1,13 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {withBrowser,openGame} from './harness.mjs'
 
 const out=process.argv[2]??'dist/plates'
 const records=JSON.parse(await readFile('data/plates.json','utf8'))
 const candidates=new Map(records.map(row=>[row[0],row]))
 assert.equal(candidates.size,records.length)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const errors=[]
-  const page=await browser.newPage({viewport:{width:840,height:560}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{viewport:{width:840,height:560},console:true,frames:4})
   // Stream one near page at a time so checking every address does not
   // leave all of the city's meshes resident in GPU memory.
   const report=await page.evaluate(ids=>{
@@ -54,4 +48,4 @@ try{
   assert(six&&six.n==='6'&&six.x>26.5&&six.x<26.8)
   assert(post&&post.n==='186'&&post.style==='voz-sob'&&post.x>1547&&post.x<1548)
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

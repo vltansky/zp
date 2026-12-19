@@ -1,25 +1,18 @@
 import {visitPlace} from './placeMenu.mjs'
-import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,watchErrors,loadGame,settle} from './harness.mjs'
 import {polyakWalk} from '../src/polyakWalk.ts'
 
-const [game='dist/Zaporizhzhia.html',folder='dist/guide']=process.argv.slice(2)
+const [game,folder='dist/guide']=process.argv.slice(2)
 await mkdir(folder,{recursive:true})
-const url=pathToFileURL(resolve(game)).href
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
   page.setDefaultTimeout(120000)
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  const ready=()=>page.waitForFunction(()=>window.sim?.stats.frames>4&&!sim.district.queue.length)
+  const errors=watchErrors(page,{console:true})
   for(const [index,hash] of ['walk','walk-back'].entries()){
-    await page.goto(url+'?qa&traffic=off&run='+index+'#'+hash)
-    await ready()
+    await loadGame(page,{file:game,query:'qa&traffic=off&run='+index,hash,frames:4,timeout:120000})
+    await settle(page,{frames:0,glazing:false,timeout:120000})
     const points=index?polyakWalk.toReversed():polyakWalk
     const inspect=()=>page.evaluate(()=>{
       const {player:p,ui}=sim
@@ -63,4 +56,4 @@ try{
     console.log(hash,state)
   }
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

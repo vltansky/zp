@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
 import {readFile,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {launch,openGame,freshStandalone} from './harness.mjs'
 
-const [file='dist/Zaporizhzhia.html',out='dist/walk-performance.json',note='',preset='1']=process.argv.slice(2)
+const [fileArg,out='dist/walk-performance.json',note='',preset='1']=process.argv.slice(2)
 assert.ok(preset==='0'||preset==='1','Expected quality 0 or 1 after the report note')
 const quality=Number(preset)
+// Resolve (and rebuild if stale) before hashing, so the sha names the file under test.
+const file=fileArg??await freshStandalone()
 const hash=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
 const sha=await hash()
 const views=JSON.parse(await readFile('qa/herbaceousViews.json','utf8'))
 const poses=[{id:'from-entrance',x:6.3,z:-147.24,yaw:-1.32,pitch:.105,fov:70,hour:14},
   ...views.filter(c=>c.id==='april-verge'||c.id==='stop')]
 const errors=[],rows=[],viewport={width:1280,height:800}
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await launch({throttle:true})
 // Run on the empty page before navigation. A stalled control does not
 // turn an unavailable cadence sample into a fabricated refresh rate.
 function idleCadence(){
@@ -56,14 +56,17 @@ try{
   for(const pose of poses){
     // Start each run in the same distant district. This evicts the walk's
     // pages without measuring browser startup as if it were GPU workload.
-    const page=await browser.newPage({viewport,deviceScaleFactor:1})
-    page.setDefaultTimeout(180000)
-    page.on('pageerror',e=>errors.push(e.message))
-    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,320))})
-    const idle=await page.evaluate(idleCadence)
-    await page.addInitScript(timeRender)
-    await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#damba',{timeout:180000})
-    await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length&&!sim.glazing.busy)
+    // Own handlers, not openGame's console:true: errors span all poses and the
+    // report keeps them truncated to 320 characters.
+    let idle
+    const {page}=await openGame(browser,{file,hash:'damba',viewport,deviceScaleFactor:1,init:timeRender,frames:6,timeout:180000,
+      setup:async page=>{
+        page.setDefaultTimeout(180000)
+        page.on('pageerror',e=>errors.push(e.message))
+        page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,320))})
+        idle=await page.evaluate(idleCadence)
+      }})
+    await page.waitForFunction(()=>!sim.district.queue.length&&!sim.glazing.busy)
     const row=await page.evaluate(async({pose,quality,idle})=>{
       const {sky,stats,district,glazing,player,renderer,city,jump,resize}=sim
       const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')

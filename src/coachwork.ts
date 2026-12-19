@@ -40,8 +40,26 @@ export function coachwork(car:T.Group){
       add(new T.BoxGeometry(.243,.015,.014).rotateZ(.34).rotateX(slope).translate(x-.036,y-.026,z-.039),black)
     }
   }
+  // Rubber mud flaps hang behind the rear arches of the Soviet cars, leaning
+  // back at the hem. Sizes are typical, not measured on these bodies.
+  function flaps(x:number,z:number,w=.19,h=.25){
+    for(const s of [-1,1])box(0x17181a,s*x,.065+h/2,z,w,h,.012,-.1)
+  }
+  // Whip aerial on a small base, raked backwards.
+  function aerial(x:number,y:number,z:number,length:number){
+    box(black,x,y+.006,z,.026,.018,.026)
+    add(new T.CylinderGeometry(.0028,.0045,length,4,1,true).translate(0,length/2,0).rotateX(.3).translate(x,y,z),0x2b2c2e)
+  }
+  // Tailpipe with a sooted mouth under the rear valance.
+  function exhaust(x:number,y:number,z:number){
+    add(new T.CylinderGeometry(.024,.024,.14,8,1,true).rotateX(Math.PI/2).translate(x,y,z),0x403c38)
+    add(new T.CircleGeometry(.022,8).translate(x,y,z+.05),0x0d0c0c)
+  }
   switch(car.name){
     case 'VAZ-2101':
+      flaps(.63,1.39,.17,.22)
+      aerial(.62,.85,-1.02,.72)
+      exhaust(.42,.2,1.85)
       mirrors(.812,.937,-.674,alloy)
       tag(.552,2.036)
       wipers(-.971,.943,.83)
@@ -69,6 +87,7 @@ export function coachwork(car:T.Group){
       break
     case 'VAZ-2104':
       tag(.446,-2.069)
+      flaps(.68,1.36)
       mirrors(.864,1.007,-.737,black)
       break
     case 'Daewoo Nexia':
@@ -81,6 +100,9 @@ export function coachwork(car:T.Group){
       break
     case 'ЗАЗ-1102 Таврія':
       tag(.453,-1.858)
+      flaps(.69,1.48,.16,.2)
+      exhaust(-.4,.2,1.69)
+      box(alloy,.36,.735,1.812,.15,.022,.01,-.35)
       box(black,0,.678,-1.831,.622,.104,.021)
       for(let i=0;i<3;i++)box(0x535457,0,.643+.033*i,-1.845,.595,.009,.009)
       box(alloy,0,.675,-1.855,.071,.043,.013)
@@ -88,6 +110,10 @@ export function coachwork(car:T.Group){
       add(new T.BoxGeometry(.453,.022,.023).rotateZ(-.13).rotateX(-.74).translate(-.144,.953,1.734),black)
       break
     case 'ВАЗ-2109':
+      flaps(.6,1.64)
+      aerial(-.42,1.272,-.12,.5)
+      exhaust(.45,.21,1.87)
+      box(alloy,-.42,.79,1.912,.13,.022,.01)
       wipers(-.711,.894,.857)
       for(const s of [-1,1]){
         box(0xb7aba0,s*.467,.347,-1.999,.201,.061,.021)

@@ -1,13 +1,30 @@
 // Bump when coordinates or the garage ordering change between builds.
-export const revision='zp-1-map1-garage5'
+// Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
+export const revision='zp-1-map1-garage5-npc1-room100'
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean}
 type Chat={type:'chat',id:number,text:string}
-export function decode(raw:string):Pose|Chat|null{
-  if(typeof raw!=='string'||raw.length>2048||new TextEncoder().encode(raw).length>2048)return null
+// A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
+// column order and clamps every value before it reaches the renderers.
+export type Npc={type:'npc',seq:number,time:number,cars:number[][],people:number[][]}
+export const carColumns=13,personColumns=16,npcBytes=16384
+// Seeds are uint32, so the bound must admit 2**32.
+const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
+  list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
+const size=(raw:string)=>new TextEncoder().encode(raw).length
+export function decode(raw:string):Pose|Chat|Npc|null{
+  if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
   if(!data)return null
   const {type,id,seq,x,y,z,yaw,model,jump}=data
+  if(type==='npc'){
+    const {time,cars,people}=data
+    if(Number.isSafeInteger(seq)&&seq>0&&Number.isFinite(time)&&time>=0&&time<1e5&&
+      rows(cars,64,carColumns)&&rows(people,32,personColumns)&&size(raw)<=npcBytes)
+      return {type,seq,time,cars,people}
+    return null
+  }
+  if(raw.length>2048||size(raw)>2048)return null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()
     if(text&&[...text].length<=140&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(data.text))

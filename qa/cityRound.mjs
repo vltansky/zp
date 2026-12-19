@@ -1,18 +1,13 @@
-import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 
-const [folder,source='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [folder,source]=process.argv.slice(2)
 assert.ok(folder,'Pass an output directory for the map and LOD report')
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  const errors=[]
-  page.on('pageerror',error=>errors.push(error.message))
-  await page.goto(pathToFileURL(source).href+'?qa#alef')
-  await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:source,query:'qa',hash:'alef',viewport:{width:1280,height:800},frames:6})
+  await page.waitForFunction(()=>!sim.district.queue.length)
   await page.keyboard.press('m')
   await page.locator('#places').waitFor()
   await page.evaluate(()=>{
@@ -54,6 +49,4 @@ try{
     assert.deepEqual(row[1],row[3])
   }
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

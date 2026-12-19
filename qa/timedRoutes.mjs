@@ -1,28 +1,22 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [file='dist/Zaporizhzhia.html',out='dist/timed']=process.argv.slice(2)
+const [file,out='dist/timed']=process.argv.slice(2)
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],failures=[]
+const failures=[]
 function check(name,value){
   console.log(name,JSON.stringify(value))
   if(!value)failures.push(name)
 }
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
-  page.setDefaultTimeout(120000)
-  page.on('pageerror',e=>errors.push(e.message))
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},frames:4,timeout:120000,
+    setup:page=>page.setDefaultTimeout(120000)})
   const key=k=>page.keyboard.press(k)
   const frames=n=>page.evaluate(n=>new Promise(done=>{
     function more(){if(--n===0)done();else requestAnimationFrame(more)}
     requestAnimationFrame(more)
   }),n)
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#walk-back')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
   await page.evaluate(()=>{sim.sky.hour=14;sim.sky.weather='Clear';sim.sky.set()})
   const choose=async id=>{
     await key('m')
@@ -150,4 +144,4 @@ try{
   }
   assert.deepEqual(errors,[])
   assert.deepEqual(failures,[])
-}finally{await browser.close()}
+})

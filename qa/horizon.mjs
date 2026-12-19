@@ -1,18 +1,10 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
-const source=pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',error=>errors.push(error.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))})
-  await page.goto(source.href+'?qa&reference#river-waterfront')
-  await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],hash:'river-waterfront',viewport:{width:1120,height:680},console:true,frames:6})
+  await settle(page,{frames:0,glazing:false})
   const view=views.find(v=>v.id==='waterfront')
   const position=await page.evaluate(()=>[sim.player.x,sim.player.z])
   assert.ok(Math.hypot(position[0]-view.x,position[1]-view.z)<.01)
@@ -47,4 +39,4 @@ try{
     console.log(weather,q,end)
   }
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

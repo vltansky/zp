@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {withBrowser,watchErrors} from './harness.mjs'
+import {serverFor} from './servers.mjs'
 import views from './layerViews.json' with {type:'json'}
 
-const base=new URL(process.argv[2]??'http://127.0.0.1:4196')
+// Without a URL argument the check starts its own vite preview of dist/.
+const server=await serverFor(process.argv[2],'preview')
+const base=new URL(server.url)
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
 await mkdir('dist/layer-links',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
+  const errors=watchErrors(page)
   for(const v of views){
     // A separate document is required because the arrival hash is read on startup.
     await page.goto(new URL('/zp/?qa='+v.id+'#'+v.id,base).href)
@@ -25,6 +26,4 @@ try{
     console.log(v.id,v.ref)
   }
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

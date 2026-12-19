@@ -1,20 +1,15 @@
 import {World} from '../src/geography.ts'
 import {gateWalk,doorWalks,insideWalk} from '../src/paths.ts'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+const game=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
-const errors=[]
 await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
-try{
-const p=await browser.newPage({viewport:{width:1024,height:600}})
-p.on('pageerror',e=>errors.push(e.message))
-p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,800))})
-await p.goto(game.href+'?qa')
-await p.waitForFunction(()=>window.sim?.stats.frames>3&&sim.district.queue.length===0)
+await withBrowser(async browser=>{
+const {page:p,errors}=await openGame(browser,{file:game,query:'qa',viewport:{width:1024,height:600},console:true,frames:3})
+await p.waitForFunction(()=>sim.district.queue.length===0)
 const model=new World(JSON.parse(await readFile(new URL('../data/city.json',import.meta.url),'utf8')))
 const result=await p.evaluate(({walk,spurs,inside})=>{
  const {player,world,sky,district,ui}=sim
@@ -95,4 +90,4 @@ assert.equal(result.route[0][1],1451573413)
 assert.equal(result.route.at(-1)[1],528866314)
 for(const row of result.reports.filter(r=>Math.abs(r.off)<=.5))assert.equal(row.contacts,0)
 console.log(result.reports[0],result.replay,result.reverse)
-}finally{await browser.close()}
+})

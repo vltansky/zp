@@ -1,19 +1,17 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {launch,openGame} from './harness.mjs'
 import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {spawn,spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 
-const [dir='dist/stride',label='walk',file='dist/Zaporizhzhia.html',movie]=process.argv.slice(2)
+const [dir='dist/stride',label='walk',file,movie]=process.argv.slice(2)
 const poses=JSON.parse(readFileSync('qa/trafficViews.json'))
 if(movie){
   assert.ok(!existsSync(movie),'Choose a new MP4 path, existing recordings are preserved')
   assert.equal(spawnSync('ffmpeg',['-version']).status,0,'Video requires ffmpeg on PATH. Omit the last argument for stills.')
 }
 mkdirSync(dir,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
+const browser=await launch({throttle:true})
 const fps=25
 // Stream frames directly so review videos never require a directory
 // of hundreds of uncompressed intermediate images.
@@ -24,10 +22,7 @@ const done=encoder&&once(encoder,'close')
 let encoderError
 if(encoder)encoder.stdin.on('error',error=>{encoderError=error})
 try{
-  const page=await browser.newPage({viewport:{width:464,height:510}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-  await page.goto(pathToFileURL(file).href+'?qa&reference')
+  const {page,errors}=await openGame(browser,{file,viewport:{width:464,height:510},console:true,frames:false})
   const wait=n=>page.waitForFunction(n=>window.sim?.stats.frames>n+5&&!sim.district.queue.length&&!sim.glazing.busy,n)
   await wait(1)
   for(const key of ['pravda','sobornyi']){

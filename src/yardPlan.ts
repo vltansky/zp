@@ -4,7 +4,7 @@ import {streetFittings} from './streetFittings.ts'
 import {finishFor} from './roadFinish.ts'
 import type {Point} from './types.ts'
 
-type YardSite={x:number;z:number;angle:number;seed:number;kind:'line'|'bins'}
+type YardSite={x:number;z:number;angle:number;seed:number;kind:'line'|'bins'|'rack'}
 
 // Yard furniture and each nearby entrance query the same immutable page.
 // Reuse its occupied footprints until the world releases the cell.
@@ -16,20 +16,25 @@ export function yardPlan(w:World,c:Cell){
   const saved=cache.get(c)
   if(saved)return saved
   const result:YardSite[]=[]
-  for(const door of c.walks){
+  // Racks take the entrances that never get a line or bins, after both,
+  // so adding them cannot move any older yard site.
+  for(const rack of [false,true])for(const door of c.walks){
     if(!door.to||door.source==='plan')continue
     const [a,b]=door.p,[x,z]=door.to,len=distance(door.p,door.to)
     const seed=Math.abs(Math.round(a*271+b*157))
-    if(len<5||seed%4===0)continue
+    if(len<5||(seed%4===0)!==rack)continue
     const {edge,d}=w.street(x,z,false,true)
     if(!edge||edge.r.type!=='service'||edge.r.w>=5.4||d>.5||finishFor(edge.r)!=='asphalt')continue
     const u=(x-a)/len,v=(z-b)/len
-    const kind=seed%3===0?'bins':'line'
-    const r=kind==='bins'?1.98:2.46
-    for(const side of [1,-1]){
-      const offset=kind==='bins'?len-edge.r.w/2-r-.48:len*.53
+    const kind=rack?'rack':seed%3===0?'bins':'line'
+    const r=kind==='bins'?1.98:kind==='rack'?1.86:2.46
+    // Racks are narrow across the walk, so they may also try a deeper or
+    // shifted spot on the same lawn; older kinds keep their single spot.
+    const spots=rack?[[.53,1.55],[.35,1.55],[.72,1.55],[.53,3.1]]:[[.53,1.55]]
+    search:for(const [along,reach] of spots)for(const side of [1,-1]){
+      const offset=kind==='bins'?len-edge.r.w/2-r-.48:len*along
       if(offset<r+.8)continue
-      const px=a+offset*u-side*v*(r+1.55),pz=b+offset*v+side*u*(r+1.55)
+      const px=a+offset*u-side*v*(r+reach),pz=b+offset*v+side*u*(r+reach)
       const p:Point=[px,pz]
       if(Math.abs(px-(c.i+.5)*size)>size/2-r||Math.abs(pz-(c.j+.5)*size)>size/2-r)continue
       if(w.wall(px,pz,r)||w.wet(px,pz)||nearStem(w,px,pz,r+.25))continue
@@ -42,7 +47,7 @@ export function yardPlan(w:World,c:Cell){
       const angle=Math.atan2(v,u)-(kind==='bins'?Math.PI/2:0)
       if(Math.abs(w.height(px+r,pz)-w.height(px-r,pz))+Math.abs(w.height(px,pz+r)-w.height(px,pz-r))>.25)continue
       result.push({kind,x:px,z:pz,angle,seed})
-      break
+      break search
     }
   }
   cache.set(c,result)

@@ -1,11 +1,10 @@
-import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {strict as assert} from 'node:assert'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 const run=process.argv.slice(2).find(arg=>!arg.startsWith("--"))??'repeat'
 assert.ok(/^[a-z0-9-]+$/.test(run)&&!['before','after'].includes(run),'Use a fresh run name')
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const load=async file=>JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'))
 const local=new Set(['second','left','view2019','four-yard','patriot-close','patriot-yard','slab-east','slab-entry','corner-up','front',
   'four-back','school','route-kiosk','route-approach','spire-fit','april','both'])
@@ -20,19 +19,16 @@ const views=process.argv.includes('--pravdy')
   : process.argv.includes('--monuments')
   ? await load('./monumentViews.json')
   : await load('./avenue.json')
+// Rebuild before hashing so angles.json names the bundle that was photographed.
+const game=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 const dir=new URL('../dist/'+run+'/',import.meta.url)
 await mkdir(dir,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
 // Stable photo-fit and street-view poses stay separate from the reviewed game camera.
 
-const records=[],errors=[]
-try{
- const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1})
- page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))})
- await page.goto(game.href+'?qa&reference')
- await page.waitForFunction(()=>window.sim?.stats.frames>2)
+const records=[]
+await withBrowser(async browser=>{
+ const {page,errors}=await openGame(browser,{file:game,viewport:{width:1280,height:800},deviceScaleFactor:1,console:true})
  // Only freeze the wave shader for repeatable stills. In particular
  // small amounts of the water mask reach the edge of the fountain apron.
  await page.evaluate(()=>{
@@ -70,4 +66,4 @@ try{
  }
  await writeFile(new URL('angles.json',dir),JSON.stringify({sha256,records,errors},null,2)+'\n')
  assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

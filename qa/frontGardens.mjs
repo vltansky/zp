@@ -1,19 +1,10 @@
-import {chromium} from 'playwright'
 import {writeFile,mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 
 const dir=process.argv[2]??'dist/gardens'
-const game=pathToFileURL(process.argv[3]??'dist/Zaporizhzhia.html')
-game.search='?qa&reference'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  await page.goto(game.href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},console:true,frames:4})
   const report=await page.evaluate(()=>{
     const {district,world,renderer}=sim
     const failed=[],hard=[],rails=[0,0],roots=[0,0]
@@ -77,4 +68,4 @@ try{
   assert.deepEqual(failed,[])
   assert.deepEqual(hard,[])
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

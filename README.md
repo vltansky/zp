@@ -89,6 +89,10 @@ P останавливает игру для съёмки. WASD двигает �
 | `pnpm typecheck && pnpm lint && pnpm test` | TypeScript, Knip, тесты геометрии и карты |
 | `pnpm build` | Локальная сборка Vite и автономный файл `dist/Zaporizhzhia.html` |
 | `qa/harness.mjs`, `qa/mount.mjs` | Общая основа проверок в Chrome: запуск, открытие игры с `?qa`, ожидание подгрузки, снимки, пересборка устаревшего автономного файла. `mount` запускает часть `src/` без рендера в Chrome, `importSource` — в Node |
+| `pnpm qa`, `pnpm qa --affected`, `pnpm qa --all`, `pnpm qa --failed` | Список проверок в Chrome из `qa/scripts.json` и их запуск после одной сборки. `--affected` выбирает скрипты по изменённым файлам относительно origin/main. Известные падения помечены `known` с причиной, итог в `dist/qa/summary.json` |
+| `pnpm qa:live start`, затем `eval`, `jump`, `shot`, `run`, `reload`, `stop` | Открытая игра между командами: проба занимает секунды вместо нового запуска Chrome. `run probe.mjs` выполняет свой модуль на открытой странице |
+| `pnpm qa:baseline <скрипт>` | Тот же скрипт на origin/main (`--base` для другой ветки) и в рабочей копии. Разница вывода и файлов, регрессия или старое падение. `--clean` удаляет копию в `dist/qa/baseline-tree` |
+| `qa/servers.mjs` | Vite, предпросмотр и локальный relay на свободных портах для каждого рабочего дерева. Скрипты без адреса запускают свой сервер сами |
 | `node qa/streaming.mjs` и `node qa/streaming.mjs --traffic` | p99 подгрузки при движении от дома и через Дамбу. Запускайте по очереди без других сеансов рендеринга |
 | `node qa/renderBudget.mjs` | Одна сборка с Web Worker и группировкой дальних зданий и без них. Сравнение у дома, на Дамбе и при возвращении |
 | `pnpm standalone` | Обновление только автономного файла для проверок |
@@ -138,12 +142,14 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
 - [Пешеходные переходы](docs/places/crossings.md)
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
+- [Тропинки напрямик через газоны дворов у Соборного, 19.12.2026](docs/places/desire-paths.md)
 - [Днепр и Хортица](docs/places/dnipro-khortytsia.md)
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дальние окна и лестничные клетки](docs/places/far-windows-stairs.md)
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
 - [Киоски](docs/places/kiosks.md)
+- [Кирпичная крепость в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
 - [Парковки и аллея фонтанов](docs/places/parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](docs/places/pavements-shopfronts.md)
 - [Двор Правды, 5А и 7А и подходы к подъездам](docs/places/pravdy-5a-7a.md)
@@ -164,4 +170,5 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
 - [Свет во дворах](docs/places/yard-light.md)
 - [Побелённые стволы во дворах у Соборного](docs/places/yard-lime.md)
+- [Выбивалки для ковров во дворах](docs/places/yard-racks.md)
 - [Жердевые бордюры клумб во дворах у Соборного](docs/places/yard-sticks.md)

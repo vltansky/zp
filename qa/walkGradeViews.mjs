@@ -1,16 +1,11 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const [dir='dist/walk-grade',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [dir='dist/walk-grade',file]=process.argv.slice(2)
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
- const p=await b.newPage({viewport:{width:900,height:600}}),errors=[],views=[]
- p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))})
+await withBrowser(async b=>{
+ const {page:p,errors}=await openGame(b,{file,viewport:{width:900,height:600},console:true,frames:false}),views=[]
  const wait=n=>p.waitForFunction(n=>window.sim?.stats.frames>n+5&&!sim.district.queue.length&&!sim.glazing.busy,n)
- await p.goto(pathToFileURL(file).href+'?qa&reference')
  p.setDefaultTimeout(120000)
  await wait(0)
  for(const [location,x,z,u,v] of [['hill',449.38091549,-145.78246479,.77511008,.63182621],['cut',322.85166667,60.14583333,-.77397696,-.63321376]]){
@@ -55,4 +50,4 @@ try{
  }
  await writeFile(dir+'/views.json',JSON.stringify(views))
  assert.deepEqual(errors,[])
-}finally{await b.close()}
+})

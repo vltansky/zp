@@ -2,20 +2,22 @@ import {visitPlace} from './placeMenu.mjs'
 import {dialClearance} from './speedometer.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {launch} from './harness.mjs'
+import {serverFor} from './servers.mjs'
 
-// Touch controls on a served build: `pnpm build && pnpm exec vite preview
-// --port 4390`, then `pnpm mobile http://127.0.0.1:4390/zp/ [dir]`.
+// Touch controls on a served build: `pnpm build && pnpm mobile [url] [dir]`.
+// Without a URL it starts its own vite preview of dist/ on a free port.
 // One browser runs the phone viewports and a desktop check in turn. A
 // third argument picks phases, e.g. `portrait,drag`, for a slow machine.
 // `landscape:car`, `:move` and `:multi` split one viewport into short runs.
-const root=process.argv[2]||'http://127.0.0.1:4390/zp/'
+const server=await serverFor(process.argv[2],'preview')
+const root=process.argv[2]||server.game
 const dir=process.argv[3]||'dist/mobile'
 const only=(process.argv[4]||'portrait,landscape,drag,desktop').split(',')
 await mkdir(dir,{recursive:true})
 const result={url:root,phases:only,viewports:{},errors:[]}
 const phones=[['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]].filter(([name])=>only.some(o=>o.split(':')[0]===name))
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await launch()
 const open=async(viewport,touch,query='?qa')=>{
   const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:1})
   const page=await context.newPage()

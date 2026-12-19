@@ -1,18 +1,12 @@
-import {chromium} from 'playwright'
 import {writeFile} from 'node:fs/promises'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {bandRows} from '../src/plateAtlas.ts'
 import {interiors} from '../src/retail.ts'
 import {targets,custom,periodTowers} from './shopTargets.mjs'
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage()
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{frames:4,console:true})
   const report=await page.evaluate(({targets,bandRows})=>{
     const {district,world}=sim
     const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
@@ -96,6 +90,4 @@ try{
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)
   assert.equal(report.missing.length,0)
-}finally{
-  await browser.close()
-}
+})

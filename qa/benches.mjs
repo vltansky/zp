@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import {writeFile} from 'node:fs/promises'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
-const [file='dist/Zaporizhzhia.html',out='dist/benches.json']=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:900,height:580}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4&&!sim.district.queue.length)
+const [file,out='dist/benches.json']=process.argv.slice(2)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:900,height:580},console:true,frames:4})
+  await settle(page,{frames:0,glazing:false})
   const result=await page.evaluate(()=>{
     const {district,city,renderer,world}=sim
     const rows=[],tiles=new Map()
@@ -77,4 +70,4 @@ try{
   assert.deepEqual(visible.filter(r=>!r.middle||!r.blocked||r.boards!==r.expected||Math.abs(r.length-r.expectedLength)>.001),[])
   assert.equal(rows.filter(r=>r.basket).length,15)
   assert.deepEqual(walk,[])
-}finally{await browser.close()}
+})

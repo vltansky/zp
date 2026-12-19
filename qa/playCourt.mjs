@@ -1,20 +1,11 @@
-import {chromium} from 'playwright'
 import {writeFile,mkdir,readFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const dir=process.argv[2]??'dist/playgrounds'
-const game=pathToFileURL(process.argv[3]??'dist/Zaporizhzhia.html')
-game.search='?qa&reference'
 const {plans}=JSON.parse(await readFile('data/playgrounds.json','utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:650,height:400}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-  await page.goto(game.href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>5)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:650,height:400},frames:5,console:true})
   const report=await page.evaluate(plans=>{
     const {world,district,renderer,player}=sim
     const failures=[],counts=[0,0],owners=new Set(),rows=[]
@@ -86,4 +77,4 @@ try{
   assert.ok(report.roots>0&&!report.lost)
   assert.deepEqual(failures,[])
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

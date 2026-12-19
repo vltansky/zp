@@ -1,19 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 
 const views=JSON.parse(await readFile('qa/roadViews.json','utf8'))
-const url=pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',err=>errors.push(err.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))})
-  await page.goto(url.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],viewport:{width:1120,height:680},console:true,frames:4})
   const travel=async(id,quality)=>{
     const pose=views.find(v=>v.id===id)
     const frame=await page.evaluate(({pose,quality})=>{
@@ -62,6 +53,4 @@ try{
     assert.ok(result.free&&!result.lost&&result.counts[0]>0&&result.counts[1]>0)
   }
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

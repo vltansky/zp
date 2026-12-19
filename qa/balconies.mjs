@@ -1,19 +1,11 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {readings} from '../src/housingReadings.ts'
 
 const out=process.argv[2]??'dist/balconies'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const errors=[]
-  const page=await browser.newPage({viewport:{width:800,height:540}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,450))})
-  const url=process.argv[3]?pathToFileURL(process.argv[3]):new URL('../dist/Zaporizhzhia.html',import.meta.url)
-  await page.goto(url.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:800,height:540},frames:4,console:true})
   const report=await page.evaluate(ids=>{
     const {world,district,renderer}=sim
     const estimates=new Set(ids),owners=new Map(),kinds=new Map()
@@ -134,4 +126,4 @@ try{
   assert(!new Map(report.owners).has(138150860))
   assert(!new Map(report.owners).has(164372305))
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

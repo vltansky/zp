@@ -86,21 +86,22 @@ jobs:
           done
           exit 1
 
-  # Run full lint, typecheck, test and web build on this public repo (free minutes)
-  # and cancel superseded runs during push bursts before dispatching the private site.
-  verify:
+  # Run lint, typecheck, benchmark, web build and sharded unit tests on this public
+  # repo (free minutes), cancelling superseded runs during push bursts before
+  # dispatching the private site.
+  check:
     needs: [changelog, record]
     if: >-
       always() && !inputs.preview &&
       needs.changelog.result == 'success' &&
       (needs.record.result == 'success' || needs.record.result == 'skipped')
     concurrency:
-      group: zp-verify-${{ github.ref }}
+      group: zp-check-${{ github.ref }}
       cancel-in-progress: true
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,17 +115,51 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Keep the 5 s offline audit isolated from parallel spec CPU contention.
+      - run: node --test qa/gapAudit.bench.ts
       - run: pnpm exec vite build
 
+  test:
+    needs: [changelog, record]
+    if: >-
+      always() && !inputs.preview &&
+      needs.changelog.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    # Per-shard group lets all shards of one run execute in parallel while
+    # cancelling older shards on the same branch/PR.
+    concurrency:
+      group: zp-test-${{ github.ref }}-${{ matrix.shard }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && '' || 'main' }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --test --test-shard=${{ matrix.shard }}/6 --test-concurrency=4 qa/*.spec.ts
+
   request:
-    needs: [changelog, record, verify]
+    needs: [changelog, record, check, test]
     # A GITHUB_TOKEN push does not start another run. Dispatch once after verification passes.
     if: >-
       always() && github.ref == 'refs/heads/main' && !inputs.preview &&
       needs.changelog.result == 'success' &&
       (needs.record.result == 'success' || needs.record.result == 'skipped') &&
-      needs.verify.result == 'success'
+      needs.check.result == 'success' &&
+      needs.test.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

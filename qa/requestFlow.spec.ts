@@ -55,6 +55,18 @@ test('opening starts the recording in the same gesture, without a click',async()
   assert.equal(h.asked.length,1,'a second open does not ask again')
 })
 
+test('the text mode opens without the microphone and sends typed text',async()=>{
+  const h=harness()
+  h.flow.open(false)
+  assert.equal(h.asked.length,0,'no permission prompt in the text mode')
+  assert.equal(h.mic.state,'idle')
+  assert.equal(h.view.manual,0)
+  h.view.text='Немає лавки'
+  await h.flow.submit()
+  assert.deepEqual(h.sent.map(r=>[r.text,r.method,!!r.clip]),[['Немає лавки','text',false]])
+  assert.deepEqual(h.view.closed,['sent'])
+})
+
 test('Enter while recording stops, waits for the clip, sends it and closes',async()=>{
   const h=harness()
   h.flow.open();await h.settle()

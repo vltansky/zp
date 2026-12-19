@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
@@ -10,8 +10,7 @@ await mkdir(out,{recursive:true})
 const bundle=await build({entryPoints:['qa/slopeScene.mjs'],bundle:true,write:false,loader:{'.glb':'dataurl'}})
 const html=resolve(out,'slope.html')
 await writeFile(html,'<style>body{margin:0}</style><script>'+bundle.outputFiles[0].text+'</script>')
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:800,height:420}})
   await page.goto(pathToFileURL(html).href)
   const rows=await page.evaluate(()=>window.measure())
@@ -24,4 +23,4 @@ try{
   assert.equal(rows.filter(r=>r.mode==='traffic').length,8)
   // Include tyre tessellation and the traffic renderer's 12 mm road offset.
   for(const row of rows)assert.ok(row.mm<=22&&row.shadow<=12&&row.steers!==false,JSON.stringify(row))
-}finally{await browser.close()}
+})

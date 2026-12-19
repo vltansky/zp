@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [output,html='dist/Zaporizhzhia.html',phase='after']=process.argv.slice(2)
+const [output,html,phase='after']=process.argv.slice(2)
 assert.ok(output,'Pass a directory for the Atlas screenshots')
 await mkdir(output,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
-try{
+await withBrowser(async browser=>{
   for(const mobile of [false,true]){
-    const page=await browser.newPage({
+    const {page,errors:pageErrors}=await openGame(browser,{file:html,query:'qa',timeout:90000,
       viewport:mobile?{width:390,height:844}:{width:1280,height:800},
-      deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,offline:true
+      deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,offline:true,
+      setup:page=>page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
     })
-    page.on('pageerror',e=>errors.push(e.message))
-    page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
-    await page.goto(pathToFileURL(resolve(html)).href+'?qa')
-    await page.waitForFunction(()=>window.sim?.stats.frames>2,null,{timeout:90000})
     if(mobile)await page.locator('#radar').tap()
     else await page.keyboard.press('m')
     await page.locator('#places').waitFor()
@@ -90,9 +85,8 @@ try{
     }
     assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)&&!sim.renderer.getContext().isContextLost()))
     await page.close()
+    errors.push(...pageErrors)
   }
   assert.deepEqual(errors,[])
   console.log(phase,'Atlas, zoom, satellite, destination selection, pointer drag, keyboard and offline touch')
-}finally{
-  await browser.close()
-}
+})

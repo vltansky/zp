@@ -171,11 +171,11 @@ function headers(key){
   if(!key)throw new Error('Set WIX_API_KEY in the environment (an API key with Wix Data permissions for the vltansky.com site)')
   return {authorization:key,'wix-site-id':wixSite.siteId,'content-type':'application/json'}
 }
-async function call(send,key,method,path,body){
-  const response=await send(wixSite.api+path,{method,headers:headers(key),...(body?{body:JSON.stringify(body)}:{})})
+export async function call(send,key,method,path,body,base=wixSite.api){
+  const response=await send(base+path,{method,headers:headers(key),...(body?{body:JSON.stringify(body)}:{})})
   const data=await response.json().catch(()=>({}))
   // Only the status and Wix's message: never the request headers.
-  if(!response.ok)throw new Error(method+' '+path+' → '+response.status+' '+(data.message??''))
+  if(!response.ok)throw new Error(method+' '+path+' → '+response.status+' '+(data.message||data.details?.applicationError?.code||''))
   return data
 }
 

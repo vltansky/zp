@@ -4,7 +4,6 @@ import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.t
 import {ShadowCache} from './shadowCache.ts'
 import {castsProxyShadows} from './shadowProxy.ts'
 import {streetTime,updateLamps} from './lampGlow.ts'
-import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
 import {setWindowLight} from "./buildings.ts"
@@ -115,7 +114,6 @@ export class Atmosphere {
     scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
-    carReflections(this.sky,scene.backgroundIntensity,scene.backgroundRotation.y)
     scene.fog=new T.FogExp2(profile.fogColor.clone(),weather==='Mist'?.013:wet?.0063:baseHaze[quality]*profile.hazeScale)
     this.drops.visible=wet
   }

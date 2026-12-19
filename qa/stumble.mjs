@@ -1,16 +1,12 @@
-import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const [dir='dist/stumble',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+import {withBrowser,openGame} from './harness.mjs'
+const [dir='dist/stumble',file]=process.argv.slice(2)
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
- const p=await b.newPage({offline:true,viewport:{width:900,height:600}}),errors=[],views=[]
- p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))})
+await withBrowser(async browser=>{
+ const {page:p,errors}=await openGame(browser,{file,offline:true,viewport:{width:900,height:600},console:true,frames:5,timeout:120000})
+ const views=[]
  const wait=n=>p.waitForFunction(n=>window.sim?.stats.frames>n+5&&!sim.district.queue.length&&!sim.glazing.busy,n)
- await p.goto(pathToFileURL(file).href+'?qa&reference')
  p.setDefaultTimeout(120000)
  await wait(0)
  await wait(await p.evaluate(()=>{
@@ -61,4 +57,4 @@ try{
  const [x,z]=samples.at(-1)
  assert.ok(Math.hypot(x-34,z+164)<.001,'walker did not return to the path')
  assert.deepEqual(errors,[])
-}finally{await b.close()}
+})

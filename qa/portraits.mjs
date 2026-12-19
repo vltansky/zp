@@ -1,17 +1,12 @@
-import {chromium} from 'playwright'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const [dir='dist/portraits',file='dist/Zaporizhzhia.html']=process.argv.slice(2),errors=[],views=[]
+import {withBrowser,openGame} from './harness.mjs'
+const [dir='dist/portraits',file]=process.argv.slice(2),views=[]
 const poses=JSON.parse(await readFile('qa/trafficViews.json','utf8'))
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const p=await b.newPage({viewport:{width:800,height:522}})
-  p.on('pageerror',e=>errors.push(e.message))
-  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))})
+await withBrowser(async browser=>{
+  const {page:p,errors}=await openGame(browser,{file,viewport:{width:800,height:522},console:true,frames:6})
   const wait=n=>p.waitForFunction(n=>window.sim?.stats.frames>n+6&&!sim.district.queue.length&&!sim.glazing.busy,n)
-  await p.goto(pathToFileURL(file).href+'?qa&reference')
   await wait(0)
   const shots=[['pravda'],['from-entrance'],['metalurhiv',4126457164,-486.11253,-832.19822],['stal',622289924,1204.66,446.62],['mac',13432089245,-397,-937]]
   for(const [id,stop,x,z] of shots){
@@ -70,4 +65,4 @@ try{
   await writeFile(dir+'/stats.json',JSON.stringify({views,errors}))
   assert.deepEqual(errors,[])
   console.log(views.length,'portraits, no browser errors')
-}finally{await b.close()}
+})

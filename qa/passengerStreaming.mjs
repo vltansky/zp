@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  const game=pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html'))
-  await page.goto(game.href+'?qa&reference#home')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+await withBrowser(async browser=>{
+  const {page}=await openGame(browser,{file:process.argv[2],hash:'home',viewport:{width:1280,height:800}})
   const result=await page.evaluate(()=>{
     const {district,city}=sim
     let cases=0,turns=0,previews=0
@@ -32,4 +26,4 @@ try{
   })
   assert.ok(result.cases>0&&result.turns>0&&result.previews>0)
   console.log(result)
-}finally{await browser.close()}
+})
