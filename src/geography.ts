@@ -26,6 +26,7 @@ import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
 import {unityGrade} from './unityPlan.ts'
 import {fortressGrade,withFortress} from './labourFortressPlan.ts'
+import {withLabourParkMemory} from './labourParkMemory.ts'
 import {barrowGrade} from './barrows.ts'
 import {terraceCounters} from './avenueLayout.ts'
 import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
@@ -176,7 +177,7 @@ export class World {
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
-    city=withFortress(addGagarina129(addQuarter21(city)))
+    city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the

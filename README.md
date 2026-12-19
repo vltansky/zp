@@ -151,7 +151,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
 - [Киоски](docs/places/kiosks.md)
-- [Кирпичная крепость в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
+- [Крепость, ресторан и Ил-18 в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
 - [Дом с башней, Металлургов, 1, 20.12.2026](docs/places/metalurhiv-tower.md)
 - [Парковки и аллея фонтанов](docs/places/parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](docs/places/pavements-shopfronts.md)
