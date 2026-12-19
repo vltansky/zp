@@ -43,3 +43,19 @@ export function damYardsServices(length:number){
     ladder:{u:length-.62,width:.54}
   }
 }
+
+export const damYards232Id=163552839
+
+// The recessed long rear wall is source edge 5. The sculptural group on
+// the opposite street edge is shared geometry seen from both sides.
+export function damYards232Rear(id:number,edge:number,length:number){
+  if(id!==damYards232Id||edge!==5)return
+  const center=length/2,pitch=length/Math.floor(length/3.44)
+  return {
+    center,pitch,
+    oculi:[center-pitch*1.91,center+pitch*1.91],
+    windows:[center-pitch*.5,center+pitch*.5],
+    base:(top:number,rise:number)=>top-rise,
+    replaces:(u:number)=>Math.abs(u-center)<pitch*2.63
+  }
+}
