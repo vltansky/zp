@@ -173,3 +173,25 @@ test('the low courtyard block keeps its raised terracotta roof at each building 
     assert.ok(roof,`the terracotta ridge must survive LOD ${lod}`)
   }
 })
+
+test('the Tilizhenka surfaces reach the residential approaches and stop before the court of No. 175',()=>{
+  for(const point of [[-468,-715],[-429,-698],[-395,-682]] as Point[])assert.ok(paved(...point))
+  for(const point of [[-475,-727],[-416,-690],[-322,-704]] as Point[])assert.ok(!paved(...point))
+})
+
+test('the red courtyard roof near Sobornyi 177 keeps its colour without adding a ridge',()=>{
+  const block=buildings.find(b=>b.id===163559953)!
+  const {rise,levels,small}=buildingStyle(block)
+  const eaves=50+rise*levels+(small?.14:.66)
+  for(const lod of [0,1,2] as const){
+    const group=buildBuildings([block],()=>50,lod)
+    assert.ok(group.children.some(mesh=>{
+      if(!mesh.isMesh||mesh.material.name!=='plain')return false
+      const {position,color}=mesh.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        if(Math.abs(position.getY(i)-eaves)<.02&&color.getX(i)>.18&&color.getX(i)>2*color.getY(i))return true
+      }
+      return false
+    }),`the red roof must be visible at LOD ${lod}`)
+  }
+})
