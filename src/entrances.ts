@@ -1,3 +1,4 @@
+import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 import {medvedevaCheek,medvedevaDepth,medvedevaPorchId,medvedevaStair} from './metalYardsMedvedeva.ts'
 import {damYardsEntryEdge,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
@@ -37,6 +38,7 @@ export const schoolCourts=new Map([
 ])
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
+  [clinic7,clinic7Stair],
   [sonechkoBuilding,sonechkoStair],
   // Photographed stairs, estimated bays. The rise is relative to mean
   // footprint grade, including the half-metre slope away from school 65.
@@ -116,6 +118,9 @@ class Approach {
     this.z=z+(bz-z)*(this.steps?.center??.5)
     this.floor=b.p.reduce((h,p)=>h+height(...p),0)/b.p.length+(this.steps?.rise??0)
     const add=(...r:Rect)=>this.solids.push(r)
+    if(b.id===clinic7&&this.steps){
+      for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
+    }
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise
       const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)
