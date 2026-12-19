@@ -1,13 +1,9 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await b.newPage({viewport:{width:980,height:680}}),errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
+import {withBrowser,openGame,settle} from './harness.mjs'
+await withBrowser(async browser=>{
   for(const current of [false,true]){
-    await page.goto(pathToFileURL(process.argv[2]??'dist/Zaporizhzhia.html').href+'?qa&reference'+(current?'&mcd=2019':'')+'#sobornyi-mac-drive')
-    await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+    const {page,errors}=await openGame(browser,{file:process.argv[2],query:'qa&reference'+(current?'&mcd=2019':''),hash:'sobornyi-mac-drive',viewport:{width:980,height:680}})
+    await settle(page,{glazing:false})
     assert.ok(await page.evaluate(()=>Math.hypot(sim.player.x+443,sim.player.z+920)<.01),'drive terrace link did not place camera')
     const report=await page.evaluate(()=>{
       const {district,world,city,renderer}=sim
@@ -40,6 +36,7 @@ try{
       assert.ok(report.upper>=24&&report.lower>=20,'missing glazing above or beside collection windows')
       assert.equal(report.seams,7,'six panes must span one display instead of repeating the room six times')
     }
+    assert.deepEqual(errors,[])
+    await page.close()
   }
-  assert.deepEqual(errors,[])
-}finally{await b.close()}
+})

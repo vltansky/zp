@@ -1,33 +1,19 @@
-import {build} from 'esbuild'
-import {chromium} from 'playwright'
-import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
+import {mount} from './mount.mjs'
 
 // Mount the game controls without the renderer or a live relay.
-// Imported scenery decodes images on startup, even without a WebGL scene.
-const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
-const assets={name:'assets',setup(b){
-  b.onLoad({filter:/\.(jpg|png|webp|mp3|glb)$/},()=>({contents:pixel,loader:'text'}))
-}}
-const bundle=await build({stdin:{contents:`
-  import {Controls} from './src/control.ts'
-  import {cityChat} from './src/cityChat.ts'
-  import {menuReady} from './src/menu.ts'
-  const place={id:'test',name:'Запоріжжя',p:[0,0]}
-  const player={drive:true,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
-  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['car'],{},{})
-  cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
-  menuReady()
-`,resolveDir:process.cwd()},plugins:[assets],bundle:true,write:false})
-const browser=await chromium.launch({channel:'chrome'})
-try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<canvas id="game"></canvas><div id="ui"></div>'}))
-  await page.goto('http://localhost/zp/?qa&touch=1')
-  await page.addStyleTag({content:await readFile('src/game.css','utf8')})
-  await page.addScriptTag({content:bundle.outputFiles[0].text})
+await withBrowser(async browser=>{
+  const {page,errors}=await mount(browser,`
+    import {Controls} from './src/control.ts'
+    import {cityChat} from './src/cityChat.ts'
+    import {menuReady} from './src/menu.ts'
+    const place={id:'test',name:'Запоріжжя',p:[0,0]}
+    const player={drive:true,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
+    window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['car'],{},{})
+    cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
+    menuReady()
+  `,{viewport:{width:844,height:390},hasTouch:true,query:'qa&touch=1'})
   assert.deepEqual(errors,[])
   const session=await page.context().newCDPSession(page)
   const touch=(type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -148,4 +134,4 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual(failures,[])
   console.log('PASS driving input interruptions')
-}finally{await browser.close()}
+})
