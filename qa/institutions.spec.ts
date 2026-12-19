@@ -6,6 +6,7 @@ import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
 import {osnovaCampus,osnovaId} from '../src/edu/osnovaPlan.ts'
+import {gorobchikBuilding,gorobchikCampus} from '../src/gorobchikPlan.ts'
 import {gymnasiumId} from '../src/gymnasiumPlan.ts'
 import {institutionFront} from '../src/institution.ts'
 import {fascia,institutionKind,institutions,periodName,plaque,typology,walkRing,type Institution} from '../src/institutionPlan.ts'
@@ -79,6 +80,12 @@ test('the archetype never claims a bespoke landmark', () => {
     if(f.endsWith('.ts')&&!REGISTRIES.has(f)&&f!=='institutionPlan.ts')
       for(const m of readFileSync(new URL('../src/'+f,import.meta.url),'utf8').matchAll(/\b\d{6,11}\b/g))literals.add(Number(m[0]))
   const ways=new Set(world.city.places.map(p=>p.way))
+  // Gorobchik retains the institutional shell and substitutes just the entrance.
+  // Its footprint must still be owned by this campus and never by a place model.
+  const kindergarten=institutions.get(byId.get(gorobchikBuilding)!)
+  assert.equal(kindergarten?.campus?.id,gorobchikCampus)
+  assert.ok(kindergarten?.front)
+  assert.ok(literals.delete(gorobchikBuilding))
   const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
   assert.deepEqual(clash,[])
   assert.ok(!institutions.has(byId.get(gymnasiumId)!))
