@@ -26,10 +26,10 @@ import pavers from '../assets/herringbone_diffuse.png'
 import {aerial} from './aerial.ts'
 import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
-import {uploadOnce} from './uploadOnce.ts'
+import {trackTexture,uploadOnce} from './uploadOnce.ts'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
-  const map=loader.load(path)
+  const map=trackTexture(loader.load(path))
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
   if(srgb)map.colorSpace=T.SRGBColorSpace
   return map
@@ -53,17 +53,17 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   const canvas=document.createElement('canvas')
   if(data){
-    // Grass reads the original mask in canvas coordinates, including its border.
+    // Grass reads the worker-computed mask when present, allowing near pages
+    // to use zero-copy ImageBitmap transfer and drop the canvas after upload.
     canvas.width=data.mask.width;canvas.height=data.mask.height
-    const bitmap=lod>0&&canvas.getContext('bitmaprenderer')
+    const bitmap=(lod>0||data.lawn)&&canvas.getContext('bitmaprenderer')
     if(bitmap)bitmap.transferFromImageBitmap(data.mask)
     else{
       try{canvas.getContext('2d')!.drawImage(data.mask,0,0)}
       finally{data.mask.close()}
     }
   }else paint(w,cell,lod,canvas)
-  // Grass samples only the near mask, which keeps its pixels.
-  const map=lod?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
+  const map=lod||data?.lawn?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
   map.anisotropy=4
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true
@@ -71,34 +71,33 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   // Generated wear masks follow their page. The blank and scans stay shared.
   const wear=data?workerWear(cell,lod,data.wear):roadWear(w,cell,lod)
   if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
-  // Cache each combination separately. Texture arrays keep the variant
-  // with the home override and wear within WebGL2's 16 sampler minimum.
-  const pads=wear?landingRows(w,cell):[]
-  // Share one compiled variant across ordinary stop tiles. Denser future
-  // imports receive larger arrays instead of silently dropping platforms.
-  const slots=18*Math.ceil(pads.length/18)
+  // Cache each geographic variant separately so normal city tiles keep a lean,
+  // low-register fragment shader. Unify stop pads, stairwell cuts and river bank
+  // silt via uniforms to eliminate mid-drive compiles without hurting fill rate.
+  const hasWear=!!wear
+  const pads=hasWear?landingRows(w,cell):[]
+  const slots=hasWear?Math.max(18,18*Math.ceil(pads.length/18)):0
   const near=cell.i>=-2&&cell.i<=1&&cell.j>=-3&&cell.j<=0
   const festival=cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9
   // Cut both sides of page seams from the same survey frame. Keep the
   // road above the tunnel opaque. Only the covered stair wells are open.
-  // The wells are uniforms, so every stairwell page shares one program.
   const wells=cell.covers.filter(d=>d.portal)
-  const cutSlots=4*Math.ceil(wells.length/4)
+  const cutSlots=Math.max(4,4*Math.ceil(wells.length/4))
   const cutRows=wells.flatMap(d=>{
     const [x,z]=d.p[0],a=d.angle!
     return [x,z,Math.cos(a),Math.sin(a),d.portal!.length/2-.06,d.portal!.depth/2-.135,0,0]
   })
-  const cuts=cutSlots?`
+  const cuts=`
     for(int k=0;k<${cutSlots};k++){
       if(k>=cutCount)break;
       vec4 well=cutRows[2*k],extent=cutRows[2*k+1];
       vec2 relative=st-well.xy;
       vec2 local=mat2(well.z,-well.w,well.w,well.z)*relative;
       if(abs(local.x)<extent.x && abs(local.y)<extent.y) discard;
-    }`:''
+    }`
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
-  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}`
+  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+near}-${+hasWear}-${+festival}-${cutSlots}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     if(slots){
@@ -107,12 +106,11 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
       shader.uniforms.padCount={value:pads.length}
       shader.uniforms.padRows={value:data}
     }
-    if(cutSlots){
-      const data=new Float32Array(cutSlots*8)
-      data.set(cutRows)
-      shader.uniforms.cutCount={value:wells.length}
-      shader.uniforms.cutRows={value:data}
-    }
+    const cutData=new Float32Array(cutSlots*8)
+    cutData.set(cutRows)
+    shader.uniforms.cutCount={value:wells.length}
+    shader.uniforms.cutRows={value:cutData}
+    if(river)shader.uniforms.hasBank={value:bank?1:0}
     if(wear)shader.uniforms.streetWear={value:wear}
     if(near||wear||beach||rock){
       shader.uniforms.scans={value:localColor.map}
@@ -126,9 +124,9 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.fragmentShader=rockVarying+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${wear||beach?scanSampling:near||rock?'uniform highp sampler2DArray scans, normals;':''}
 ${slots?`uniform int padCount; uniform vec4 padRows[${slots}];`:''}
-${cutSlots?`uniform int cutCount; uniform vec4 cutRows[${2*cutSlots}];`:''}
+uniform int cutCount; uniform vec4 cutRows[${2*cutSlots}];
 uniform float damp;
-${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
+${river?'uniform float hasBank; float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
 uniform float nightPower;
 `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -248,14 +246,16 @@ uniform float nightPower;
  `:''}
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3170.,-2391.)));
  ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
- ${wear?roadShader+courtSurface:''}
- ${slots?platformColor:''}
+ ${hasWear?roadShader+courtSurface:''}
+ vec2 gPadRelief=vec2(0.);
+ ${slots?`if(padCount>0){${platformColor} gPadRelief=padRelief;}`:''}
  ${lawnTone}
- ${wear?lawnDetail:''}
+ ${hasWear?lawnDetail:''}
  ${festival?festivalPaving:''}
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
- ${bank?`
+ ${river?`
+ if(hasBank>.5){
  // Sample the same banks as the collision mask. Restrict the silt band to
  // unpaved land so hard quays and paths retain their surveyed boundaries.
  vec2 stepUV=vec2(1./${size+2}.);
@@ -268,6 +268,7 @@ uniform float nightPower;
  float grains=texture2D(soil,st*.54).r;
  float bank=wash*smoothstep(.018,.21,grains*.64+noiseVal.r);
  surf=mix(surf,vec3(.139,.111,.082)*(.48+grains*3.2+noiseVal.g*1.6),bank);
+ }
  `:''}
  ${rock?bedrockColor:''}
  ${beach?beachTint:''}
@@ -283,27 +284,51 @@ uniform float nightPower;
  reflectedLight.indirectDiffuse*=exposure;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- float film=damp*${beach?'(1.-beachWeight)*':''}smoothstep(.35,.9,m.g)*(1.-marking)*(1.-water);
- roughnessFactor=mix(.91-damp*.57-film*.16,.12,water);`)
+ float hardMask=clamp(m.g+m.b,0.,1.)*(1.-water);
+ float puddleNoise=noiseVal.r*.58+noiseVal.g*.42;
+ float puddle=damp*hardMask*smoothstep(.46,.67,puddleNoise)*${beach?'(1.-beachWeight)*':''}(1.-marking*.7);
+ float film=damp*${beach?'(1.-beachWeight)*':''}smoothstep(.25,.85,m.g+m.b*.55)*(1.-marking*.75)*(1.-water);
+ // Separate dry material sheen: worn stone pavers and bitumen aggregate catch
+ // grazing sunlight while soil, grass and tile grout stay naturally matte.
+ float paverLuma=clamp(dot(foot,vec3(.3,.59,.11))*2.2,0.,1.);
+ float roadLuma=clamp(dot(road,vec3(.3,.59,.11))*3.1,0.,1.);
+ float dryFootRough=mix(.86,.48,smoothstep(.28,.78,paverLuma)*(1.-.5*smoothstep(.46,.5,max(joint.x,joint.y))));
+ float dryRoadRough=mix(.89,.58,smoothstep(.25,.75,roadLuma));
+ float dryRough=m.r*.95+m.g*dryRoadRough+m.b*dryFootRough+(1.-clamp(m.r+m.g+m.b,0.,1.))*.96;
+ dryRough=mix(dryRough,.72,marking*.9);
+ float wetRough=mix(dryRough-damp*.42-film*.22,.028,puddle);
+ roughnessFactor=mix(clamp(wetRough,.025,.98),.085,water);`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
- // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
- // shader would exceed the 16-sampler WebGL2 limit on high quality.
+ // Carry wet film + puddle mirror mask in unused opaque alpha. Sampling probes
+ // in this shader would exceed the 16-sampler WebGL2 limit on high quality.
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
- gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
+ gl_FragColor.a=${river?'water>.92?2.:':''}1.-max(film*.78,puddle);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,vec2(dot(st,vec2(.094,.114)),dot(st,vec2(-.114,.094)))-clockSec*.014).rg)-1.;
- vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
+ vec2 grain=(texture2D(grit,st*.21).rg-.5)*.46;
  ${near?`
  vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;
  vec2 nPath=texture(normals,vec3(camber/3.94,1.)).rg-.5;
- grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
+ grain=mix(grain,mix(nTar*.26,nPath*1.48,m.b),block);
  `:''}
- ${wear?roadNormals+lawnRelief+'grain+=courtRelief;':''}
- ${slots?'grain+=padRelief;':''}
+ ${hasWear?roadNormals+lawnRelief+'grain+=courtRelief;':''}
+ ${slots?'grain+=gPadRelief;':''}
  ${beach?beachRelief:''}
- // Shallow films smooth asphalt grain at grazing angles. Keep the
- // reflected sky and point lights broken by the existing rain ripples.
- vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),ripple*.29,water);
+ // Procedural expanding raindrop rings inside wet puddles (zero extra textures).
+ vec2 dropWave=vec2(0.);
+ if(puddle>.02){
+   vec2 pCell=floor(st*2.4);
+   vec2 pFrac=fract(st*2.4)-.5;
+   float pHash=fract(sin(dot(pCell,vec2(127.1,311.7)))*43758.5453);
+   float pAge=fract(clockSec*1.35+pHash);
+   vec2 pDelta=pFrac-(vec2(fract(pHash*13.7),fract(pHash*29.3))-.5)*.55;
+   float pDist=length(pDelta);
+   float pRing=sin((pDist-pAge*.52)*52.)*exp(-abs(pDist-pAge*.52)*16.)*(1.-pAge);
+   dropWave=normalize(pDelta+vec2(.0001))*pRing*.18;
+ }
+ // Shallow films smooth asphalt grain; puddles level out into mirrors broken only by ripples.
+ vec2 wetBump=mix(grain*.28+ripple*.047,ripple*.022+dropWave,puddle);
+ vec2 bump=mix(mix(grain,wetBump,max(film,puddle)),ripple*.29,water);
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
  ${rock?bedrockNormal:''}`)
     if(river){
@@ -318,5 +343,6 @@ uniform float nightPower;
     porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
+  if(data?.lawn)mesh.userData.lawn=data.lawn
   return mesh
 }

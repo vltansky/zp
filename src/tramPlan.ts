@@ -1,4 +1,5 @@
 import {distance,isDrive,isRail,nearest,type Cell,type Edge,type World} from './geography.ts'
+import {preobWestStubs} from './bridgePlan.ts'
 import type {Road} from './types.ts'
 
 export const headWidth=.068
@@ -41,6 +42,7 @@ export function trackBed(w:World,e:Edge,x:number,z:number){
 }
 
 export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
+  if(preobWestStubs.has(e.r.id))return {guard:false,width:0}
   const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
   // Shared decks have a single outer edge. A guard between neighbouring
   // tracks or between an adjacent lane and the track can cut across a rail.

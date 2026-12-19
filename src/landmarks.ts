@@ -1,3 +1,5 @@
+import {khortytsiaTrail} from './khortytsiaTrail.ts'
+import {sichStockade} from './sichStockade.ts'
 import {gloryBeds} from './gloryPlan.ts'
 import {miTwo} from './miTwo.ts'
 import {labourGarden} from './labourGarden.ts'
@@ -436,11 +438,15 @@ export function landmarks(w:World):T.Group {
   school.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height),...riverMasts(w))
   poliakBridge(w,new Site(),group)
-  for(const draw of [balka,sich,rainbow,lakeside]){
+  for(const draw of [balka,sich,khortytsiaTrail,rainbow,lakeside]){
     const s=new Site()
     draw(w,s,group)
     s.finish(group)
   }
+  // Landmarks never move after boot. Bake world matrices once so
+  // scene.updateMatrixWorld skips ~1500 static nodes on every pass.
+  group.updateMatrixWorld(true)
+  group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
   return group
 }
 
@@ -567,26 +573,14 @@ function sich(w:World,s:Site){
   const oak=()=>[0x9c876f,0x998874,0x907f69,0x93836e,0x998875][Math.floor(rnd()*5)]
   church(w,s)
   const towers=w.city.buildings.filter(b=>b.id===532082992||b.id===532082993)
-  const gates=towers.flatMap(b=>rows.get(b)??[])
   for(const b of towers)for(const gate of rows.get(b)??[])timberGate(s,gate,b.id===532082993,w.height)
-  const fence=w.city.areas.find(a=>a.type==='palisade')!.p
   const palisadeGates=sichGateSites(w.city)
   for(const gate of palisadeGates)palisadeGate(s,gate,w.height)
   s.at(0,0,0)
-  for(let i=0;i<fence.length;i++){
-    const [x,z]=fence[i],[a,b]=fence[(i+1)%fence.length]
-    const n=Math.ceil(Math.hypot(a-x,b-z)/.29)
-    for(let j=0;j<n;j++){
-      const u=x+(a-x)*j/n,v=z+(b-z)*j/n
-      // The palisade is a separate continuous ring in the survey.
-      if(gates.some(g=>Math.abs((u-g.x)*g.u+(v-g.z)*g.v)<g.half+.21&&Math.hypot(u-g.x,v-g.z)<10))continue
-      const height=3.14+rnd()*.29,wood=oak(),tip=oak()
-      // Sample the timber before cutting openings so the remaining boards keep their finish.
-      if(palisadeGates.some(({anchor:[x,z],half})=>Math.hypot(u-x,v-z)<half+.12))continue
-      const y=w.height(u,v)
-      s.put(u,y+height/2-.1,v,.315,height+.25,.315,wood,beam,wall)
-      s.put(u,y+height+.21,v,.307,.46,.307,tip,needle)
-    }
+  for(const [x,z] of sichStockade(w.city).posts){
+    const y=w.height(x,z),height=3.03+rnd()*.52
+    s.put(x,y+height/2-.1,z,.315,height+.25,.315,oak(),beam)
+    s.put(x,y+height+.15,z,.304,.36+rnd()*.23,.304,oak(),needle)
   }
   const towerRoof=new T.CylinderGeometry(.15,.76,1,4,1,false,Math.PI/4)
   for(const [x,z,width,angle] of [[-2603.96,-848.17,5.4,.51]]){

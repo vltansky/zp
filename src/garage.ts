@@ -4,7 +4,8 @@ import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
-import {coat,contactPatch,steelWheel} from './carFinish.ts'
+import {coat,contactPatch} from './carFinish.ts'
+import {fitWheel} from './carWheels.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -81,7 +82,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     radius+=(b.max.y-b.min.y)/8
     pivot.position.copy(c)
     for(const child of pivot.children)child.position.copy(c).negate()
-    if(url!==nexia)steelWheel(pivot,url===tavria)
+    if(url!==nexia)fitWheel(pivot,url===tavria?'tavria':'samara',b)
   }
   if(url!==nexia)fittings(car,url===tavria)
   return {car,radius}

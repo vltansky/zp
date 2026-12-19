@@ -1,0 +1,105 @@
+import * as T from 'three'
+import {Fittings,fittingMaterial,type FinishName} from './carFittings.ts'
+
+export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'van'|'coach'
+type Spec={radius:number;width:number;rim:number;disc:FinishName;holes:number;hole:[number,number];ring:number;dish:number;nuts:number;nutRing:number}
+const specs:Record<WheelStyle,Spec>={
+  classic:{radius:.3,width:.172,rim:.18,disc:'silver',holes:12,hole:[.0135,.019],ring:.127,dish:.022,nuts:4,nutRing:.052},
+  dome:{radius:.29,width:.165,rim:.18,disc:'silver',holes:12,hole:[.012,.017],ring:.138,dish:.02,nuts:0,nutRing:0},
+  samara:{radius:.28,width:.17,rim:.178,disc:'silver',holes:8,hole:[.021,.014],ring:.124,dish:.024,nuts:4,nutRing:.05},
+  tavria:{radius:.265,width:.155,rim:.17,disc:'silver',holes:10,hole:[.012,.012],ring:.122,dish:.02,nuts:3,nutRing:.06},
+  zaz:{radius:.287,width:.168,rim:.17,disc:'silver',holes:8,hole:[.013,.018],ring:.128,dish:.02,nuts:0,nutRing:0},
+  van:{radius:.355,width:.215,rim:.205,disc:'silver',holes:10,hole:[.017,.022],ring:.145,dish:.036,nuts:6,nutRing:.084},
+  coach:{radius:.43,width:.255,rim:.232,disc:'silver',holes:10,hole:[.022,.028],ring:.168,dish:-.03,nuts:10,nutRing:.108}
+}
+
+const cache=new Map<string,T.BufferGeometry>()
+// The axle is X and the outer face looks along +X. One buffer serves every
+// corner of every car with the same tyre.
+export function wheelGeometry(style:WheelStyle,radius=specs[style].radius,width=specs[style].width){
+  const key=style+':'+radius.toFixed(3)+':'+width.toFixed(3)
+  let g=cache.get(key)
+  if(!g)cache.set(key,g=build(style,radius,width))
+  return g
+}
+
+function build(style:WheelStyle,R:number,W:number){
+  const s=specs[style],k=R/s.radius,rim=s.rim*k,h=W/2
+  const parts=new Fittings(),id=new T.Matrix4()
+  // Work with depth along Z, then turn the finished wheel onto its axle.
+  const wall=R-rim
+  parts.turn('tyre',[
+    [rim-.004,h*.70],[rim+wall*.07,h*.84],[rim+wall*.2,h*.955],[rim+wall*.24,h*.985],[rim+wall*.29,h*.97],
+    [rim+wall*.48,h],[rim+wall*.66,h*.975],[rim+wall*.69,h*.99],[rim+wall*.72,h*.965],
+    [R-.016*k,h*.865],[R-.006*k,h*.77],[R-.0015*k,h*.66]
+  ].reverse() as [number,number][],id,48)
+  parts.turn('tyre',[[rim-.004,-h*.7],[rim+wall*.3,-h*.96],[rim+wall*.6,-h],[R-.012*k,-h*.86],[R-.0015*k,-h*.66]],id,32)
+  // Four circumferential grooves with black floors.
+  const tread:[number,number][]=[[R-.0015*k,-h*.66]]
+  for(const c of [-.45,-.15,.15,.45])tread.push([R,h*(c-.045)],[R-.007*k,h*(c-.04)],[R-.007*k,h*(c+.04)],[R,h*(c+.045)])
+  tread.push([R-.0015*k,h*.66])
+  parts.turn('tread',tread,id,48)
+  // Shoulder blocks break the outline of the tyre at close range.
+  for(let i=0;i<48;i++){
+    const a=(i+.5)*Math.PI/24
+    parts.add(new T.BoxGeometry(.0035,.02*k,h*.16).translate(R-.0055*k,0,h*.8).rotateZ(a),'void')
+  }
+  const face=h*.62
+  parts.turn(s.disc,[[rim*.93,face-.055],[rim*.945,face-.012],[rim*.965,face+.012],[rim*1.0,face+.021],[rim*1.035,face+.02],[rim*1.045,face+.008],[rim*1.02,face-.004]].reverse() as [number,number][],id,48)
+  const depth=(r:number)=>{
+    const t=r/(rim*.94),hub=T.MathUtils.smoothstep(t,.34,.52),edge=T.MathUtils.smoothstep(t,.8,1)
+    return face-.034+s.dish*(1-hub)*.55+.013*k*Math.exp(-(((t-.6)/.13)**2))-.02*edge
+  }
+  const disc:[number,number][]=[]
+  for(let i=0;i<=17;i++){const r=rim*.94*i/17;disc.push([r,depth(r)])}
+  // Close the back, or daylight shows through the wheel from the kerb side.
+  parts.turn('void',[[0,-h*.5],[rim,-h*.68]],id,24)
+  parts.turn('steel',[[rim*.98,-h*.66],[rim*.98,face-.03]],id,32)
+  parts.turn(s.disc,disc.reverse(),id,48)
+  const ring=s.ring*k
+  for(let i=0;i<s.holes;i++){
+    const a=i*2*Math.PI/s.holes,x=Math.cos(a)*ring,y=Math.sin(a)*ring
+    const slope=Math.atan2(depth(ring+.004)-depth(ring-.004),.008)
+    const place=(g:T.BufferGeometry,lift:number)=>g.scale(s.hole[0]*k,s.hole[1]*k,1).rotateY(-slope).rotateZ(a).translate(x,y,depth(ring)+lift)
+    parts.add(place(new T.CircleGeometry(1,14),.0016),'void')
+    parts.add(place(new T.RingGeometry(1,1.17,14),.0012),'steel')
+  }
+  for(let i=0;i<s.nuts;i++){
+    const a=(i+.5)*2*Math.PI/s.nuts,r=s.nutRing*k,n=style==='coach'||style==='van'?.0125:.0095
+    parts.add(new T.CylinderGeometry(n*.86,n,.016,6).rotateX(Math.PI/2).translate(Math.cos(a)*r,Math.sin(a)*r,depth(r)+.007),'steel')
+  }
+  const turn=(look:FinishName,p:[number,number][])=>parts.turn(look,p.map(([r,d])=>[r*k,d*k+depth(0)] as const).reverse(),id,36)
+  if(style==='dome'||style==='zaz')
+    turn('chrome',[[0,.034],[.03,.033],[.055,.028],[.076,.017],[.088,.006],[.094,.004],[.099,.001],[.1,-.012]])
+  else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
+  else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
+  else if(style==='tavria')turn('plastic',[[0,.021],[.02,.02],[.028,.013],[.03,-.004]])
+  else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
+  else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])
+  const g=parts.geometry().rotateY(Math.PI/2)
+  g.computeBoundingBox();g.computeBoundingSphere()
+  return g
+}
+
+// The space a source tyre fills. Exporters share one vertex buffer between
+// wheels, so only the indexed vertices count.
+export function tyreBox(g:T.BufferGeometry,matrix=new T.Matrix4(),box=new T.Box3()){
+  const at=g.attributes.position,point=new T.Vector3()
+  for(let i=0,n=g.index?.count??at.count;i<n;i++)box.expandByPoint(point.fromBufferAttribute(at,g.index?g.index.getX(i):i).applyMatrix4(matrix))
+  return box
+}
+
+// Replace everything on a hub with one wheel of the same size. The car must
+// stand at the origin. The pivot keeps its frame, so suspension and traffic
+// go on turning it as before.
+export function fitWheel(pivot:T.Object3D,style:WheelStyle,box:T.Box3){
+  pivot.updateWorldMatrix(true,true)
+  const hub=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
+  const wheel=new T.Mesh(wheelGeometry(style,Math.round(size.y*500)/1000,Math.round(size.x*200)/200),fittingMaterial())
+  wheel.name='Tyre and rim'
+  wheel.castShadow=wheel.receiveShadow=true
+  pivot.clear()
+  const place=new T.Matrix4().makeRotationY(hub.x<0?Math.PI:0).setPosition(hub)
+  place.premultiply(pivot.matrixWorld.clone().invert()).decompose(wheel.position,wheel.quaternion,wheel.scale)
+  pivot.add(wheel)
+}

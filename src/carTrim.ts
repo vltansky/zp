@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {Fittings} from './carFittings.ts'
 import {plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
 import {nightPower} from './lampGlow.ts'
 import type {Player} from './motion.ts'
 
-const rubber=new T.MeshStandardMaterial({color:0x222224,roughness:.63})
 function lenses(){
   const canvas=document.createElement('canvas')
   canvas.width=256;canvas.height=128
@@ -26,18 +26,19 @@ function lenses(){
   c.fillStyle='black';c.fillRect(115,63,141,65)
   const mask=new T.CanvasTexture(canvas)
   // Keep the reverse lens unlit when the red tail filaments are powered.
-  return new T.MeshStandardMaterial({map,emissiveMap:mask,roughness:.28,emissive:0xff1111,emissiveIntensity:0})
+  return new T.MeshStandardMaterial({map,emissiveMap:mask,roughness:.1,emissive:0xff1111,emissiveIntensity:0})
 }
 
 export function fittings(car:T.Group,zaz:boolean){
-  const pieces:T.BufferGeometry[]=[]
+  const trim=new Fittings()
   function bar(x:number,y:number,z:number,w:number,h:number,d:number,angle=0){
-    pieces.push(new T.BoxGeometry(w,h,d).toNonIndexed().rotateZ(angle).translate(x,y,z))
+    trim.add(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.3).rotateZ(angle).translate(x,y,z),'plastic')
   }
   for(const sign of [-1,1]){
     const x=zaz?.83:.706,y=zaz?.97:.879,z=zaz?-.64:-.58
     bar(sign*x,y,z,.208,.04,.054,sign*.28)
-    pieces.push(new RoundedBoxGeometry(.169,.106,.083,2,.027).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z))
+    trim.add(new RoundedBoxGeometry(.169,.106,.083,4,.034).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z),'plastic')
+    trim.add(new RoundedBoxGeometry(.142,.08,.006,2,.003).translate(0,0,.0415).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z),'mirror')
   }
   if(!zaz){
     const rear=plate(fleetPlates['ВАЗ-2109']),front=rear.clone()
@@ -47,7 +48,7 @@ export function fittings(car:T.Group,zaz:boolean){
     bar(.005,.729,1.902,1.32,.018,.04)
     // Both wiper parts sit on the sloping hatch plane.
     const arm=(x:number,h:number,w:number,a:number)=>{
-      pieces.push(new T.BoxGeometry(w,.021,.024).toNonIndexed().rotateZ(a).rotateX(-1.024).translate(x,.875+h,1.85-h*1.646))
+      trim.add(new T.BoxGeometry(w,.021,.024).rotateZ(a).rotateX(-1.024).translate(x,.875+h,1.85-h*1.646),'plastic')
     }
     bar(0,.865,1.856,.063,.048,.055)
     arm(-.115,.032,.26,-.55);arm(-.273,.065,.436,-.11)
@@ -57,9 +58,7 @@ export function fittings(car:T.Group,zaz:boolean){
     lights.name='Red lenses'
     car.add(lights)
   }
-  const trim=new T.Mesh(mergeGeometries(pieces),rubber)
-  trim.castShadow=true
-  car.add(trim)
+  car.add(trim.mesh())
 }
 
 // Split the driver material after the fleet has cloned the shared meshes.

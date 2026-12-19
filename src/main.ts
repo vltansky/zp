@@ -59,6 +59,8 @@ import {Atmosphere,skyReady} from './light.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
+import {warmTextures} from './uploadOnce.ts'
+import {cacheArrayUniforms} from './uniformCache.ts'
 import type {City,Place} from './types.ts'
 async function start(){
   const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
@@ -71,16 +73,22 @@ async function start(){
   // The sky joins them so lit materials compile once, with the environment.
   const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016),skyReady])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
+  const params=new URLSearchParams(location.search)
   const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
+  // Skip synchronous gl.getProgramInfoLog() stalls on first use unless debugging shaders.
+  renderer.debug.checkShaderErrors=params.has('shaderCheck')
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
+  renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=1.14
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
-  const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize),renderer),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   const budget=new FrameBudget()
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
+  const taps=Math.min(renderer.capabilities.getMaxAnisotropy(),device.anisotropy)
+  renderer.capabilities.getMaxAnisotropy=()=>taps
+  cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   lostContext(canvas)
   let preset=sky.quality
   function resize(){
@@ -94,7 +102,6 @@ async function start(){
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
-  const params=new URLSearchParams(location.search)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const scenery=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
   // Both simulations are constructed before either seeds traffic. Their
@@ -191,7 +198,44 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
-  const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+  const fogFallback=new T.Color(0xd1dce7)
+  const opticsEnv={sunDir:sky.dir,sunColor:sky.sun.color,fogColor:fogFallback,sunStrength:1,overcast:0}
+  const draw=(movingFast=false)=>{
+    const cloud=sky.weather!=='Clear'
+    opticsEnv.fogColor=scene.fog instanceof T.FogExp2?scene.fog.color:fogFallback
+    opticsEnv.sunStrength=sky.light*(cloud?.18:1)
+    opticsEnv.overcast=cloud?1:0
+    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',movingFast,opticsEnv)
+  }
+  // Pre-warm hidden vehicle and pedestrian instance pools behind the start menu
+  // or on idle frames so encountering a new car or clothing variant mid-drive
+  // never compiles a fresh shader on the critical path. Deduplicate by material
+  // and re-scan so asynchronously added LOD pools are also covered.
+  let warmed=new WeakSet<T.Material>()
+  let warmedQuality=-1
+  function warmStep(limit:number){
+    if(warmedQuality!==sky.quality){warmedQuality=sky.quality;warmed=new WeakSet()}
+    const stop=performance.now()+limit
+    warmTextures(renderer,Math.max(0,stop-performance.now()))
+    if(performance.now()>=stop)return
+    for(const root of [fleet.group,pedestrian.passers.group]){
+      const queue:[T.Mesh,T.Material][]=[]
+      root.traverse(o=>{
+        if(!(o instanceof T.Mesh))return
+        const mat=Array.isArray(o.material)?o.material[0]:o.material
+        if(!mat||warmed.has(mat))return
+        if(o.visible){warmed.add(mat);return}
+        queue.push([o,mat])
+      })
+      for(const [o,mat] of queue){
+        if(warmed.has(mat))continue
+        warmed.add(mat)
+        o.visible=true
+        try{optic.warm(sky.quality,o)}finally{o.visible=false}
+        if(performance.now()>=stop)return
+      }
+    }
+  }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on Tab and copies it before the buffer is discarded.
@@ -215,7 +259,7 @@ async function start(){
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
-    if(menu.open&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
+    if(menu.open&&frames>=2){telemetry?.flush();district.load(12);if(!district.queue.length)warmStep(12);requestAnimationFrame(render);return}
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
@@ -225,8 +269,10 @@ async function start(){
     // looking around, riding transit or looking behind the car. Photo mode
     // streams around its own free camera.
     const photo=ui.photo
+    const speed=p.drive?Math.abs(p.speed):0
+    const drivingFast=!referenceCapture&&!photo.active&&p.drive&&speed>12
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
-    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
+    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined,speed)
     district.load(1.2)
     if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
@@ -252,30 +298,40 @@ async function start(){
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    grass.frame(cam.position)
+    grass.frame(cam.position,drivingFast)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
     garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
-    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.nearShadowRevision,
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,district.farShadowRevision,drivingFast)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
-    glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
+    glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced,drivingFast)
     if(session)session.group.visible=true
+    // Upload any late-decoding shared HTMLImageElement textures one at a time
+    // instead of letting first visibility trigger a 20-34 ms texSubImage2D stall.
+    if(!referenceCapture)warmTextures(renderer,.5)
+    // Warm remaining hidden fleet/pedestrian materials even while glazing runs
+    // (skip only during reference captures or active streaming) so vehicles and
+    // pedestrians encountered later never compile a shader mid-drive.
+    if(!referenceCapture&&!district.queue.length)warmStep(drivingFast?1:4)
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
-    draw()
+    draw(drivingFast)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2){menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
+  // Upload already-decoded shared textures before first drive frame so lazy
+  // HTMLImageElement decodes never stall texSubImage2D mid-route.
+  warmTextures(renderer,Infinity)
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }

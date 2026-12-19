@@ -73,6 +73,8 @@ export async function riverHorizon(world:World){
   towers.renderOrder=-199
   const woods=distantWoods(world.city.trees?.woodland,uniforms)
   mesh.add(towers,woods.mesh)
+  mesh.updateMatrixWorld(true)
+  mesh.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
   const direction=new T.Vector3()
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number){
     const {x,z}=camera.position

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
+import {cabinTrace,carVaryings,carVertex,fittingLayer,glassLayer,glint,paintLayer,sunlight,surroundings} from './carSurface.ts'
 import type {windowProbes} from './reflections.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
-type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
+type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'|'fitting'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
 
 export function coat(m:T.MeshStandardMaterial,kind:Coat){
@@ -15,12 +16,12 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
     m.normalMap=null;m.roughnessMap=null;m.metalnessMap=null
     m.metalness=.19;m.roughness=.26
   }else if(kind==='aged'){
-    m.roughness=.42;m.metalness=.18
+    m.roughness=.52;m.metalness=.08
     if(m.map)m.map.anisotropy=8
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
-  }else{
-    m.metalness=.28;m.roughness=.33
+  }else if(kind!=='fitting'){
+    m.metalness=.08;m.roughness=.46
   }
 }
 
@@ -29,70 +30,36 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
 export function reflectCars(probe:Probe){
   for(const [m,kind] of finishes){
     const classic=m.name==='Windows'||m.name==='CarBody'
-    m.customProgramCacheKey=()=>kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
+    const fitted=kind==='fitting'
+    m.customProgramCacheKey=()=>'car-'+kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,probe)
       // The 2107 alone retained its Z-up export. Express every pane in
       // car coordinates, including instanced copies in parked rows.
-      const varyings='varying vec3 bodyPos; varying mat3 carAxes;\n'
-      s.vertexShader=varyings+s.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        carAxes=mat3(modelViewMatrix);
-        #ifdef USE_INSTANCING
-          carAxes=carAxes*mat3(instanceMatrix);
-        #endif
-        bodyPos=position;
-        ${classic?`
-          bodyPos=vec3(position.x,position.z,position.y-.24);
-          carAxes=mat3(carAxes[0],carAxes[2],carAxes[1]);`:''}
-      `)
-      s.fragmentShader=varyings+`
-        uniform samplerCube streetSky,lastSky;
-        uniform float streetReady,streetMix;
-      `+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+      const varyings=carVaryings+(fitted?'varying vec4 carFinish;\n':'')
+      s.vertexShader=varyings+(fitted?'attribute vec4 finish;\n':'')+s.vertexShader.replace('#include <begin_vertex>',
+        carVertex(classic)+(fitted?'carFinish=finish;':''))
+      if(fitted)s.fragmentShader=s.fragmentShader.replace('#include <metalnessmap_fragment>',
+        'float metalnessFactor=carFinish.y;roughnessFactor=carFinish.x;')
+      const mask=kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':
+        kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'
+      s.fragmentShader=varyings+s.fragmentShader.replace('void main() {',`
+        ${surroundings}${cabinTrace}${glint}
+        void main() {`).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
+        float windowMask=${mask};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
         if(windowMask>.5){
-          vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21,0.):
-            vec3(0.,bodyPos.z>0.?1.39:1.07,sign(bodyPos.z));
+          // Rolled glass bows slightly both ways. The export's own normals
+          // are broken along its triangles.
+          vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21+.5*(bodyPos.y-1.05),.10*bodyPos.z):
+            vec3(.22*bodyPos.x,(bodyPos.z>0.?1.39:1.07)+.4*(bodyPos.y-1.05),sign(bodyPos.z));
           normal=normalize(carAxes*plane);
         }
       `).replace('#include <opaque_fragment>',`
-        vec3 eye=normalize(vViewPosition);
-        vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-        float edge=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),3.);
-        // A broad sky reflection keeps the body contours readable when
-        // roaming cube captures are disabled on the low quality preset.
-        float horizon=smoothstep(-.16,.42,ray.y);
-        vec3 skyTint=mix(vec3(.64,.57,.49),vec3(.69,.85,1.),horizon);
-        float ambient=clamp(length(outgoingLight)*.55,0.,.46);
-        outgoingLight*=mix(.78,1.06,horizon);
-        outgoingLight+=skyTint*ambient*(.08+.22*edge+.39*windowMask);
-        float gloss=mix(${kind==='aged'?'.054':'.074'}+.16*edge,.19+.24*edge,windowMask);
-        if(streetReady>.5){
-          float lod=mix(1.85,.94,windowMask);
-          vec3 reflected=textureLod(streetSky,ray,lod).rgb;
-          if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,lod).rgb,reflected,streetMix);
-          float luma=dot(reflected,vec3(.2126,.7152,.0722));
-          reflected=mix(vec3(.85,.95,1.)*luma,reflected,.54);
-          outgoingLight=mix(outgoingLight,reflected,gloss);
-        }
-        if(windowMask>.5){
-          #ifndef OPAQUE
-            diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);
-          #endif
-          outgoingLight+=vec3(.009,.013,.018)*smoothstep(.83,1.26,bodyPos.y);
-          if(bodyPos.z>.9&&abs(face.x)<.65){
-            float line=abs(fract(bodyPos.y*24.)-.5);
-            outgoingLight*=1.-.22*(1.-smoothstep(.01,.04+fwidth(bodyPos.y)*9.,line));
-          }
-        }
-        ${kind==='paint'||kind==='tavria'?`
-          float dirt=(1.-smoothstep(.19,.72,bodyPos.y))*.17;
-          float grain=fract(sin(dot(floor(bodyPos.yz*240.),vec2(12.9898,78.233)))*43758.5453);
-          outgoingLight=mix(outgoingLight,vec3(.41,.34,.26)*length(outgoingLight),dirt*(.83+.34*grain));
-        `:''}
+        ${sunlight}
+        ${fitted?fittingLayer:`if(windowMask>.5){${glassLayer}}
+        ${kind==='glass'||kind==='glazing'?'':`else{${paintLayer(kind==='aged'?.75:1)}}`}`}
         #include <opaque_fragment>
       `)
     }
@@ -208,29 +175,4 @@ export function plate(number:string,kind:PlateKind='private'){
   const mesh=new T.Mesh(new T.BoxGeometry(.48,.104,.012),new T.MeshStandardMaterial({map,roughness:.44}))
   mesh.position.set(.009,.62,1.935)
   return mesh
-}
-
-const rim=new T.MeshStandardMaterial({
-  metalness:.57,roughness:.43,
-  map:texture(256,256,c=>{
-    const ring=(x:number,y:number,r:number,color:string)=>{
-      c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
-    }
-    for(const [r,color] of [[128,'#605d56'],[123,'#c4c0b6'],[118,'#4a4741'],[108,'#898782'],[98,'#a8a49b'],[72,'#c6c3be'],[59,'#767570'],[35,'#28292a'],[29,'#44474a']] as const)
-      ring(128,128,r,color)
-    for(const n of [12,4])for(let i=0;i<n;i++){
-      const a=i*Math.PI*2/n,r=n===12?89:47
-      const x=128+Math.sin(a)*r,y=128+Math.cos(a)*r
-      ring(x,y+2,13,'#d0cbbc');ring(x,y,12,'#1a191a')
-      if(n===4)ring(x,y,7,'#a7a59f')
-    }
-  })
-})
-
-export function steelWheel(pivot:T.Group,zaz:boolean){
-  const dir=Math.sign(pivot.position.x)
-  const hub=new T.Mesh(new T.CircleGeometry(zaz?.157:.183,36),rim)
-  hub.rotation.y=dir*Math.PI/2
-  hub.position.x=dir*(zaz?.105:.118)
-  pivot.add(hub)
 }

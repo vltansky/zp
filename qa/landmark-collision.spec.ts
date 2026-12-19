@@ -62,3 +62,20 @@ test('the median blocks deck traffic without closing the road below',async()=>{
   assert.ok(blocked(...p,.32,roadLevel(258)))
   assert.ok(!blocked(...p,.32,roadLevel(258)-8))
 })
+
+// Reference values recorded from the allocating version of the same check.
+test('barriers answer the same at every probed point of the city',()=>{
+  let hits=0,hash=0
+  const probe=(x:number,z:number,r:number,height?:number)=>{
+    const hit=blocked(x,z,r,height)
+    if(hit)hits++
+    hash=Math.imul(hash,31)+(hit?1:2)|0
+  }
+  const spots=[...city.places.map(p=>p.p),...city.items.filter(i=>i.type==='fountain').map(i=>i.p),
+    [14.23,-336.79],[191,-430],[3227,2024],[474,-111]] as [number,number][]
+  for(const [px,pz] of spots)for(let i=-30;i<=30;i++)for(let j=-30;j<=30;j++){
+    const x=px+i*.83,z=pz+j*.79
+    probe(x,z,.32);probe(x,z,1.1,0);probe(x,z,.9,40)
+  }
+  assert.deepEqual([hits,hash],[52395,-1715250493])
+})

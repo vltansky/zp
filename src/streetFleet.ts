@@ -1,4 +1,4 @@
-import {saloonWheels} from './saloonWheels.ts'
+import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
@@ -19,6 +19,27 @@ async function load(url:string,length:number,name:string){
   center.y=box.min.y
   const car=new T.Group()
   car.name=name
+  function hang(box:T.Box3){
+    const pivot=new T.Group()
+    pivot.name='Wheel'
+    box.getCenter(pivot.position)
+    car.add(pivot)
+    fitWheel(pivot,url===saloon?'dome':'classic',box)
+  }
+  // The 2101 export joins all four tyres in one primitive.
+  function joined(g:T.BufferGeometry){
+    const at=g.attributes.position,index=g.index!
+    const corners=[[],[],[],[]] as number[][]
+    for(let i=0;i<index.count;i++){
+      const a=index.getX(i)
+      corners[(at.getZ(a)>0?2:0)+(at.getX(a)>0?1:0)].push(a)
+    }
+    for(const ids of corners){
+      const tyre=new T.BufferGeometry()
+      tyre.setAttribute('position',at);tyre.setIndex(ids)
+      hang(tyreBox(tyre))
+    }
+  }
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     // Lamps and windows can share a source material. Tinting the glass
@@ -32,24 +53,26 @@ async function load(url:string,length:number,name:string){
       if(m.name==='Lamp.003'){
         m.emissive.setHex(0x1f1c13);m.color.setHex(0xc9c6b7);m.metalness=.32
       }
-      if(m.name==='.020')m.color.setHex(0x979490)
       if(m.name==='.019')coat(m,'paint')
       if(m.name==='.018')coat(m,'glass')
-      if(m.name==='.021')m.color.setHex(0x232324)
-      if(m.name==='.020'||m.name==='.021'){
-        saloonWheels(car,g,m)
-        return
-      }
+      // Joined rims. The tyres below give each new wheel its place.
+      if(m.name==='.020')return
+      if(m.name==='.021'){joined(g);return}
     }
     if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
     if(url===estate&&m.name==='Glass'&&c.y<.8){
       m.color.setHex(0xc3c1b6);m.opacity=.68;m.roughness=.24
     }
-    if(url===estate&&m.name==='Wheel')g.scale(1.17,1,1).translate(-.17*c.x,0,0)
+    if(url===estate&&m.name==='material')return
+    if(url===estate&&m.name==='Wheel'){
+      const box=g.boundingBox!,half=(box.max.x-box.min.x)*.585
+      box.min.x=c.x-half;box.max.x=c.x+half
+      hang(box);return
+    }
     if(url===estate&&m.name==='Body')coat(m,'aged')
     if(url===octavia&&m.name==='glass.002')coat(m,'glazing')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
-    if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'){
+    if(url===octavia&&c.y<.4&&Math.abs(c.z)>1){
       part.name='Wheel'
       part.position.copy(c)
       g.translate(-c.x,-c.y,-c.z)

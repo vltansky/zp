@@ -35,7 +35,7 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     <div id="searchBar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21"/></svg>
     <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd></div>
     <ul id="searchList" role="listbox" aria-label="Результати"></ul>
-    <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рус · lat</span></footer></dialog>`)
+    <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рос · lat</span></footer></dialog>`)
   const dialog=ui.querySelector<HTMLDialogElement>('#search')!
   const input=dialog.querySelector<HTMLInputElement>('#searchInput')!
   const list=dialog.querySelector<HTMLUListElement>('#searchList')!

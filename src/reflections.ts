@@ -101,14 +101,14 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       sky.sun.shadow.needsUpdate=pendingShadow
     }
   }
-  function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean){
+  function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean,fast=false){
     ready.value=streetReady.value=0
     if(!sky.quality){roaming.reset();return}
     const key=sky.weather+':'+Math.round(sky.hour*4)
     const radius=Math.hypot(eye.x,eye.z+145)
     if(radius<77){
       const probe=probes.find(q=>q.key!==key)
-      if(probe&&settled){
+      if(probe&&settled&&!fast){
         capture(sky,()=>probe.camera.update(renderer,scene))
         probe.key=key
       }
@@ -136,7 +136,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
         streetSky.value=active.texture
         streetCenter.value.copy(camera.position)
       }
-    })
+    },fast)
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }

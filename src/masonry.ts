@@ -20,7 +20,7 @@ import plaster from '../assets/plaster_wall_diffuse.png'
 import {masonryMaterial} from './facadeMaterials.ts'
 
 import {hash} from './buildingStyle.ts'
-import {uploadOnce} from './uploadOnce.ts'
+import {trackTexture,uploadOnce} from './uploadOnce.ts'
 export {hash} from './buildingStyle.ts'
 
 // Combine differently sized layers of periodic noise to avoid visible seams across bays.
@@ -54,7 +54,7 @@ function weathered() {
 }
 
 const CELL=256
-export const glassMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:.226,metalness:.153,envMapIntensity:.65,emissive:0xffb564,emissiveIntensity:0})
+export const glassMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:.085,metalness:.18,envMapIntensity:1.1,emissive:0xffb564,emissiveIntensity:0})
 const signLight={value:0}
 export function setWindowLight(day:number){
   signLight.value=Math.pow(1-day,1.5)*.68
@@ -195,7 +195,7 @@ function atlas() {
 }
 
 function vineMaterial(){
-  const map=new T.TextureLoader().load(ivy)
+  const map=trackTexture(new T.TextureLoader().load(ivy))
   map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   // The source is an opaque hedge swatch. Taper the silhouette with overlapping leaf clusters.

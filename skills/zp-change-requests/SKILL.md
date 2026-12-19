@@ -115,7 +115,18 @@ node skills/zp-change-requests/fetch.mjs --delete <id>
 
 File extensions follow `audioMime` and `screenshotMime`: `.webm` (Chrome, Firefox, Android), `.m4a` (Safari, iOS), `.ogg`, `.mp3`, `.wav`; `.jpg`, `.png`, `.webp` for screenshots. Other `audio/*` and `image/*` subtypes keep their own name, and anything else is saved as `.bin`.
 
-Tests: `node --test qa/changeRequestsFetch.spec.ts`.
+Tests: `node --test qa/changeRequestsFetch.spec.ts qa/changeRequestsBoard.spec.ts`.
+
+## Local checklist board
+
+`skills/zp-change-requests/board.mjs` serves a local browser UI on `http://127.0.0.1:4399/` to review requests, play voice notes, inspect screenshots, and check off completed items directly against Wix CMS (`ZpChangeRequests`):
+
+```bash
+WIX_API_KEY=... node skills/zp-change-requests/board.mjs
+# Optional: custom port, limit, actor name, or offline JSON snapshot
+node skills/zp-change-requests/board.mjs --port 4399 --limit 100 --by vlad
+node skills/zp-change-requests/board.mjs --file /tmp/requests.json
+```
 
 ## Raw API
 

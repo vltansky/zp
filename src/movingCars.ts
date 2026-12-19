@@ -8,6 +8,7 @@ import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
+import {recolor,uploadFrom0} from './instanceTint.ts'
 
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
 const lampsAt=[[2.026,2.048,.68,.54],[1.94,1.94,.62,.46],[1.83,1.83,.66,.55],
@@ -25,6 +26,8 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     if(!batch){
       batch=new T.InstancedMesh(g,m,capacity*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      // Pre-allocate instanceColor so shader warm-up compiles USE_INSTANCING_COLOR upfront.
+      batch.setColorAt(0,white)
       batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
       // The local pool follows the player. A sphere computed at the
       // previous teleport would hide vehicles on the other side of town.
@@ -40,8 +43,13 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   const beamMaterial=contact()
   beamMaterial.setValues({...lightBlend,opacity:.68})
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
+  // A car has about thirty parts and all but the paint stay white. Only
+  // changed colours go to the GPU, which halves the uploads per frame.
+  const tinted=new Set<T.InstancedMesh>()
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
-    batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)
+    const i=batch.count++
+    batch.setMatrixAt(i,m)
+    if(recolor(batch.instanceColor!,i,color))tinted.add(batch)
   }
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass,buses)
@@ -107,10 +115,13 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     for(const m of pools.values()){
       m.visible=m.count>0
       if(m.count){
+        m.instanceMatrix.clearUpdateRanges()
+        m.instanceMatrix.addUpdateRange(0,m.count*16)
         m.instanceMatrix.needsUpdate=true
-        m.instanceColor!.needsUpdate=true
+        if(tinted.has(m))uploadFrom0(m.instanceColor!,m.count*3)
       }
     }
+    tinted.clear()
     group.visible=traffic.cars.length>0
   }
   return {group,update,glass}

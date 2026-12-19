@@ -5,6 +5,7 @@ import short03 from '../assets/short03.webp'
 import short04 from '../assets/short04.webp'
 import ponytail01 from '../assets/ponytail01.webp'
 import {pedestrianLimit} from './footTraffic.ts'
+import {trackTexture} from './uploadOnce.ts'
 
 // The diffuse maps have different exposure. Convert each to relative
 // reflectance before applying the person's colour in the instance pass.
@@ -20,9 +21,9 @@ export function hairCards(){
     const [url,middle]=textures.get(cut.name)!
     // Decoding a hairstyle must never hold the start screen open. Until
     // this texture is ready, draw the original rig's hair at both distances.
-    const map=loader.load(url,()=>loaded.add(cut.name),undefined,()=>{
+    const map=trackTexture(loader.load(url,()=>loaded.add(cut.name),undefined,()=>{
       console.warn('Using the original hairstyle in place of '+cut.name)
-    })
+    }))
     const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:.31,roughness:.77})
     material.name='Hair | '+cut.name
     material.onBeforeCompile=s=>{
@@ -42,6 +43,7 @@ export function hairCards(){
       g.setIndex(index)
       g.computeVertexNormals()
       const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
+      mesh.setColorAt(0,new T.Color())
       mesh.castShadow=mesh.receiveShadow=true
       mesh.frustumCulled=false
       return mesh
@@ -61,7 +63,11 @@ export function hairCards(){
       for(const mesh of all){
         mesh.visible=mesh.count>0
         if(!mesh.visible)continue
+        mesh.instanceMatrix.clearUpdateRanges()
+        mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
         mesh.instanceMatrix.needsUpdate=true
+        mesh.instanceColor!.clearUpdateRanges()
+        mesh.instanceColor!.addUpdateRange(0,mesh.count*3)
         mesh.instanceColor!.needsUpdate=true
       }
     },

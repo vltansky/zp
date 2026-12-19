@@ -16,14 +16,14 @@ test('way 539949004 uses the visible road at each tyre and releases the old page
   const geometry=new BufferGeometry().setAttribute('position',position)
   const pages=new Map([[key(i,j),{ground:{geometry}}]])
   const road=tyreSurface({world,pages})
-  // The shared ramp reduced the diagonal mesh error from 160 to 68 mm.
+  // The C1 approach curve further reduced the diagonal mesh error from 68 to 61 mm.
   // A raw DEM sample still misses the surface by more than wheel travel.
-  assert.ok(Math.abs(road(x,z,y)-y-.06836)<.001)
+  assert.ok(Math.abs(road(x,z,y)-y-.06080)<.001)
   const support=new WheelSupport()
   for(const model of tracks.keys()){
     support.fit(road,x,y,z,-.999997585,-.002197797,model)
-    assert.ok(support.twist>.025&&support.twist<=.04)
-    assert.ok(support.height>y+.05&&support.height<y+.062)
+    assert.ok(support.twist>.014&&support.twist<=.04)
+    assert.ok(support.height>y+.05&&support.height<y+.066)
   }
   const floor=world.ground
   world.ground=()=>y+6

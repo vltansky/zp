@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {churchVolumes, peakHeight} from '../src/sich.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 
@@ -21,4 +22,19 @@ test('three log chambers follow the mapped church and the central cross reaches 
   assert.equal(peakHeight(main),22)
   assert.equal(peakHeight(left),peakHeight(right))
   assert.ok(peakHeight(left)<19)
+})
+
+test('the stockade stops a walker without sealing the mapped gate approaches',()=>{
+  const blocked=buildLandmarkObstacles(city)
+  const wall=city.areas.find(a=>a.type==='palisade')!
+  const [a,b]=[wall.p[7],wall.p[8]]
+  assert.ok(blocked((a[0]+b[0])/2,(a[1]+b[1])/2,.3),'solid wall')
+  const towerRoads=city.roads.filter(r=>r.id===763037597||r.id===763037599)
+  assert.equal(towerRoads.length,2)
+  for(const {p:[a,b]} of towerRoads)for(let t=0;t<=1;t+=.1){
+    assert.equal(blocked(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.3),false,'tower passage')
+  }
+  for(const [x,z] of [[-2609.23,-748.29],[-2710.36,-874.68],[-2668.04,-862.18]])
+    assert.equal(blocked(x,z,.3),false,'open gate')
+  assert.equal(blocked(-2692.32,-892.18,.3),true,'closed northern gate')
 })

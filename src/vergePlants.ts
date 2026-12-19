@@ -91,7 +91,11 @@ export function vergePlants(w:World){
     for(const mesh of groups){
       mesh.visible=mesh.count>0
       if(!mesh.visible)continue
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
       mesh.instanceMatrix.needsUpdate=true
+      mesh.instanceColor!.clearUpdateRanges()
+      mesh.instanceColor!.addUpdateRange(0,mesh.count*3)
       mesh.instanceColor!.needsUpdate=true
       mesh.computeBoundingSphere()
     }

@@ -65,37 +65,51 @@ export const windowLight=`
     totalEmissiveRadiance*=mix(vec3(1.),lamp,weight);
     outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;
   }
-  float rangeFade=1.-smoothstep(38.,64.,length(viewDelta));
+  float rangeFade=1.-smoothstep(48.,92.,length(viewDelta));
   float laneDist=distance(sitePos.xz,vec2(0.,-145.));
   float fixedWeight=ready*(1.-smoothstep(29.,53.,laneDist));
   float coverage=max(fixedWeight,streetReady)*rangeFade*pane;
-  if(coverage>.01){
+  if(pane>.01){
     vec3 N=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+    // Real glass panes are never perfectly coplanar. Per-pane micro-tilt breaks
+    // flat uniform reflections across adjacent bays and upper stories.
+    vec2 paneCell=floor(vMapUv*4.)+floor(sitePos.xz*.45+sitePos.y*.33);
+    vec2 paneSeed=fract(sin(vec2(dot(paneCell,vec2(127.1,311.7)),dot(paneCell,vec2(269.5,183.3))))*43758.5453)-.5;
+    vec3 paneUp=vec3(0.,1.,0.);
+    vec3 paneRight=normalize(cross(paneUp,N+vec3(0.,0.,.0001)));
+    vec3 tiltedN=normalize(N+paneRight*(paneSeed.x*.052)+paneUp*(paneSeed.y*.042));
     vec3 toEye=normalize(viewDelta);
-    vec3 ray=reflect(-toEye,N);
-    float edge=1.-clamp(dot(toEye,N),0.,1.);
-    vec3 local=vec3(0.);
-    if(fixedWeight>0.){
-      local=N.x>.72?textureLod(laneSky,ray,1.35).rgb:
-        N.z<-.68?textureLod(frontSky,ray,1.35).rgb:textureLod(yardSky,ray,1.35).rgb;
-    }
-    if(streetReady>0. && fixedWeight<1.){
-      float mip=vMapUv.x>2.?.12:.78;
-      vec3 street=textureLod(streetSky,streetRay(sitePos-streetCenter,ray),mip).rgb;
-      if(streetMix<1.){
-        vec3 previous=textureLod(lastSky,streetRay(sitePos-lastCenter,ray),mip).rgb;
-        street=mix(previous,street,streetMix);
+    vec3 ray=reflect(-toEye,tiltedN);
+    float edge=1.-clamp(dot(toEye,tiltedN),0.,1.);
+    float fresnel=vMapUv.x>2.?mix(frontReflectance,.96,pow(edge,3.8)):.24+.68*pow(edge,3.1);
+    if(coverage>.01){
+      vec3 local=vec3(0.);
+      if(fixedWeight>0.){
+        local=N.x>.72?textureLod(laneSky,ray,1.05).rgb:
+          N.z<-.68?textureLod(frontSky,ray,1.05).rgb:textureLod(yardSky,ray,1.05).rgb;
       }
-      local=mix(street,local,fixedWeight);
+      if(streetReady>0. && fixedWeight<1.){
+        float mip=vMapUv.x>2.?.08:.52;
+        vec3 street=textureLod(streetSky,streetRay(sitePos-streetCenter,ray),mip).rgb;
+        if(streetMix<1.){
+          vec3 previous=textureLod(lastSky,streetRay(sitePos-lastCenter,ray),mip).rgb;
+          street=mix(previous,street,streetMix);
+        }
+        local=mix(street,local,fixedWeight);
+      }
+      // The probe already includes weather and sky. Only displace unlit
+      // colour, with a stronger reflection at grazing incidence.
+      float sky=smoothstep(.04,.46,ray.y);
+      vec3 reflected=mix(local,vec3(dot(local,vec3(.2126,.7152,.0722))),.18+.14*sky);
+      reflected*=vec3(.9,.97,1.05)*(1.+sky*.52);
+      float reflection=coverage*fresnel;
+      outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
+    }else{
+      // Distant panes outside probe radius still catch sky-gradient Fresnel sheen.
+      float skyGrad=smoothstep(-.05,.55,ray.y);
+      vec3 farSky=mix(vec3(.12,.15,.19),vec3(.46,.62,.84),skyGrad)*(1.-smoothstep(.02,1.,emissive.r));
+      outgoingLight=mix(outgoingLight,farSky+totalEmissiveRadiance,pane*fresnel*.36);
     }
-    // The probe already includes weather and sky. Only displace unlit
-    // colour, with a stronger reflection at grazing incidence.
-    float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,pow(edge,4.)):.27+.55*pow(edge,3.);
-    float sky=smoothstep(.09,.49,ray.y);
-    vec3 reflected=mix(local,vec3(dot(local,vec3(.2126,.7152,.0722))),.29+.18*sky);
-    reflected*=vec3(.88,.96,1.02)*(1.+sky*.39);
-    float reflection=coverage*fresnel;
-    outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
   #include <opaque_fragment>`
 

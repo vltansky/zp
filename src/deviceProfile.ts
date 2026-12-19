@@ -9,22 +9,30 @@ export type DeviceBudget={
   antialias:boolean
   // Drawing-buffer pixels before the preset and frame-budget scales.
   pixels:number
+  // Drawing-buffer pixels per CSS pixel for the low, medium and high presets.
+  // A phone shows 2.6-3.5 screen pixels per CSS pixel at arm's length, so the
+  // desktop ratios would stretch every rendered pixel almost three times.
+  ratios:readonly [number,number,number]
+  // Texture filtering taps along the view. Mobile GPUs pay for each one in
+  // memory bandwidth, and small screens show little beyond four.
+  anisotropy:number
   // Upload limit for every image texture. Three downsamples larger ones.
   textureSize:number
   // Decoded GLB images. Vehicles and people rarely cover 512 screen pixels.
   modelTexture:number
   // Layer size of the packed ground scans.
   groundTexture:number
-  // The sun and its static cache share this size. Below 4096 the far
-  // cascade stays off, as in the frame-budget fallback.
+  // The sun and its static cache share this size. A handheld still gets a
+  // 1024 far cascade on the medium and high presets: without it, everything
+  // past the near map is unshaded. It is redrawn once per 24 m cell.
   shadowMapSize:number
   // Radius of full-detail pages. Each holds a 1040 px ground mask, 4.3 MB
   // in its canvas and 5.8 MB with mipmaps on the GPU, plus its architecture.
   nearPages:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024,nearPages:130}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],anisotropy:Infinity,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],anisotropy:4,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024,nearPages:130}
 
 // ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
 // user agent, so a Mac with touch points is a tablet. A touch laptop with
@@ -40,7 +48,7 @@ export function deviceBudget(mobile:boolean):DeviceBudget{
 }
 
 export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:number,height:number,scale=1){
-  return Math.min(dpr,[.78,1.13,1.65][quality],Math.sqrt(budget.pixels/(width*height)))*scale
+  return Math.min(dpr,budget.ratios[quality],Math.sqrt(budget.pixels/(width*height)))*scale
 }
 
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'

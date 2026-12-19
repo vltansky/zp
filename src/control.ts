@@ -1,7 +1,7 @@
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
-import {activeTransport,chooserKey,speedReadout,transports} from './transport.ts'
+import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {citySound} from './citySound.ts'
@@ -331,7 +331,7 @@ export class Controls{
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:'Вибрана точка. Погляд на північ.'})
     }
     const model=el<HTMLSelectElement>('model')
-    for(const name of models)model.add(new Option(name))
+    for(const name of models)model.add(new Option(carLabel(name)))
     model.selectedIndex=player.model
     model.onchange=()=>{player.model=model.selectedIndex}
     // V chooser. The world keeps running behind it; held keys are

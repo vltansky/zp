@@ -1,17 +1,34 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
-import {damMastInset,damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
+import {damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
-import type {Point} from './types.ts'
 import type {World} from './geography.ts'
-import {lens} from './lampGlow.ts'
 import {Batch} from './street.ts'
+import {
+  createDamConcreteMaterial,
+  createIndustrialGlassMaterial,
+  createLampGlassMaterial,
+  createRoadMaterial,
+  createSidewalkMaterial,
+  createSpillwayWaterMaterial,
+  createTuffMaterial,
+} from './dniprohesMaterials.ts'
+import {
+  addEastIntakeTerrace,
+  addEntrancePylons,
+  addGantryCrane,
+  addLampMast,
+  addLockCanalStructures,
+  addPowerhouse,
+  stampBeam,
+  stampBox,
+  type HesMaterials,
+} from './dniproHesDetails.ts'
 
-const concrete=0xada69b,wetConcrete=0x7b766d,rail=0x4f5e61
-const asphalt=0x555553,pavement=0x99968c
-const masonry=new T.MeshStandardMaterial({roughness:.92,vertexColors:true,side:T.DoubleSide})
+const concrete=0xada69b,wetConcrete=0x7b766d,railCol=0x374347
 type Strip=[station:number,offset:number,height:number]
-class Shell {
+
+class ConcreteShell {
   vertices:number[]=[]
   colors:number[]=[]
   triangle(a:XYZ,b:XYZ,c:XYZ,tint:number){
@@ -25,207 +42,433 @@ class Shell {
     this.triangle(a,b,c,tint)
     this.triangle(a,c,d,tint)
   }
-  // Cross-sections share their endpoints. Separate boxes would reveal
-  // daylight at the outside of every bend in the crest.
+  // Cross-sections share their endpoints so bends never show cracks or daylight.
   strip(run:DamCrossing,a:Strip,b:Strip,c:Strip,d:Strip,tint:number){
     this.quad(run.pos(...a),run.pos(...b),run.pos(...d),run.pos(...c),tint)
   }
-  finish(){
+  finish(mat:T.Material){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.vertices,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     g.computeVertexNormals()
-    const mesh=new T.Mesh(g,masonry)
+    const mesh=new T.Mesh(g,mat)
     mesh.receiveShadow=true
+    mesh.castShadow=true
     return mesh
   }
 }
 
-const detailLength=88
-function deck(run:DamCrossing,shell:Shell,fixtures:Batch,details:Batch[]){
-  const {curb,half}=run.profile
+// Build a continuous textured ribbon along a DamCrossing with exact (s, t) UVs
+// in metres and guaranteed +Y upward normals.
+function buildDeckRibbon(
+  run:DamCrossing,
+  cuts:number[],
+  height:(s:number,t:number)=>number,
+  mat:T.Material
+){
+  const stations:number[]=[0]
   for(const e of run.segments){
-    const divisions=Math.ceil(e.len/9)
+    const n=Math.max(1,Math.ceil(e.len/6))
+    for(let k=1;k<=n;k++)stations.push(e.start+e.len*k/n)
+  }
+  const cols=cuts.length
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[]
+  for(let j=0;j<stations.length;j++){
+    const s=stations[j]
+    for(let k=0;k<cols;k++){
+      const t=cuts[k]
+      const [x,,z]=run.pos(s,t,0)
+      pos.push(x,height(s,t),z)
+      uv.push(s,t)
+      if(j>0&&k>0){
+        const q=j*cols+k
+        idx.push(q-cols-1,q-cols,q,q-cols-1,q,q-1)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,mat)
+  mesh.receiveShadow=true
+  return mesh
+}
+
+// Active animated foaming whitewater cascade draped down an open spillway bay.
+function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tailwater:number,mat:T.Material){
+  const profile:[t:number,y:number,v:number][]=[
+    [2.6,45.8,0],
+    [-2.5,41.2,.16],
+    [-7.4,37.8,.30],
+    [toe*.77-.4,24.4,.58],
+    [toe-.6,tailwater+1.4,.78],
+    [toe-16,tailwater+.13,1.0],
+  ]
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[]
+  const cols=4
+  for(let j=0;j<profile.length;j++){
+    const [t,y,vc]=profile[j]
+    for(let k=0;k<cols;k++){
+      const uf=k/(cols-1),s=sCenter+(uf-.5)*width
+      const [x,,z]=run.pos(s,t,0)
+      pos.push(x,y,z)
+      uv.push(uf,vc)
+      if(j>0&&k>0){
+        const q=j*cols+k
+        idx.push(q-cols-1,q-cols,q,q-cols-1,q,q-1)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,mat)
+  mesh.renderOrder=2
+  return mesh
+}
+
+const detailLength=88
+function buildDeck(
+  run:DamCrossing,
+  group:T.Group,
+  shell:ConcreteShell,
+  fixtures:Batch,
+  details:Batch[],
+  mats:HesMaterials,
+  roadMat:T.Material,
+  walkMat:T.Material
+){
+  const {curb,half}=run.profile
+  // 1. Photorealistic asphalt roadway ribbon with continuous (s, t) UVs.
+  group.add(buildDeckRibbon(run,[-curb,-curb*.5,0,curb*.5,curb],s=>run.top(s)+.004,roadMat))
+  // 2. Weathered concrete raised sidewalks on both sides.
+  for(const side of [-1,1]){
+    const cuts=side>0?[curb,curb+.2,half]:[-half,-curb-.2,-curb]
+    group.add(buildDeckRibbon(run,cuts,s=>run.top(s)+damWalkRise+.004,walkMat))
+  }
+  // 3. Structural concrete fascia, beveled granite curbstone face, galvanized
+  // curb-edge crash barrier, storm grates and Constructivist balustrade.
+  for(const e of run.segments){
+    const divisions=Math.max(1,Math.ceil(e.len/8.08))
+    const ds=e.len/divisions
     for(let i=0;i<divisions;i++){
-      const s=e.start+i*e.len/divisions,u=e.start+(i+1)*e.len/divisions
-      const detail=details[Math.floor(s/detailLength)]
+      const s=e.start+i*ds,u=s+ds
+      const detail=details[Math.min(details.length-1,Math.floor(s/detailLength))]
       const face=(a:number,h:number,b:number,k:number,color:number)=>
         shell.strip(run,[s,a,h],[u,a,h],[s,b,k],[u,b,k],color)
-      face(-curb,0,curb,0,i%7===3?0x515150:asphalt)
-      const paint=(a:number,b:number)=>face(a,.008,b,.008,0xc6c3ab)
-      paint(-.062,.062)
-      for(const side of [-1,1])paint(side*(curb-.22),side*(curb-.31))
+      const p0=run.pos(s,0),p1=run.pos(u,0)
+      const yaw=-Math.atan2(p1[2]-p0[2],p1[0]-p0[0])
       for(const side of [-1,1]){
         const a=side*curb,b=side*half,edge=b-side*damRailInset
-        face(a,0,a,damWalkRise,0x9d9d93)
-        face(a,damWalkRise,b,damWalkRise,i%5===0?0xa19d94:pavement)
-        face(b,damWalkRise,b,-.21,concrete)
-        face(b,-.21,b-side*.38,-1.14,0x969083)
+        // Granite curb riser + sculpted concrete fascia cornice & soffit underside.
+        face(a,0,a,damWalkRise,0x948e84)
+        face(b,damWalkRise,b,-.22,0xbbb3a4)
+        face(b,-.22,b-side*.38,-1.14,0x969083)
         face(b-side*.38,-1.14,0,-1.14,wetConcrete)
-        const picket=(station:number)=>{
-          const [x,y,z]=run.pos(station,edge,.66)
-          detail.block(x,y,z,.055,1.02,.055,rail)
+        // Slim weathered galvanized highway crash rail hugging the curb edge (keeps sidewalk wide open).
+        const guardT=side*(curb+.075)
+        stampBeam(fixtures,mats.galv,run.pos(s,guardT,.56),run.pos(u,guardT,.56),.19,.062,0x8b9296)
+        for(let p=0;p<2;p++){
+          const ps=s+(p+.5)*ds*.5
+          const [gx,gy,gz]=run.pos(ps,guardT,.36)
+          stampBox(detail,mats.galv,gx,gy,gz,.07,.44,.07,yaw,0x6e757a)
         }
-        for(let n=0;n<8;n++)picket(s+(u-s)*n/8)
-        for(const h of [.32,.68,1.18]){
-          const [x,y,z]=run.pos(s,edge,h),[q,v,w]=run.pos(u,edge,h)
-          fixtures.rod(x,y,z,q,v,w,.075,rail,.075)
+        // Subtle roadside reflector tab on guardrail every ~16 m.
+        if(i%2===0){
+          const [rx,ry,rz]=run.pos(s,side*(curb+.03),.58)
+          stampBox(detail,mats.lampGlass,rx,ry,rz,.08,.07,.04,yaw,side>0?0xffd28a:0xff6644)
+        }
+        // Recessed cast-iron storm drain grate in the asphalt curb gutter every ~16 m.
+        if(i%2===0){
+          const [dx,dy,dz]=run.pos(s+ds*.5,side*(curb-.22),.012)
+          stampBox(detail,mats.darkSteel,dx,dy,dz,.72,.024,.34,yaw,0x2a2e30)
+        }
+        // Outer Constructivist balustrade: concrete base plinth + cast-iron rails.
+        stampBeam(fixtures,mats.concrete,run.pos(s,edge,.24),run.pos(u,edge,.24),.21,.22,0xb3aba0)
+        for(const [h,thick,col] of [[.40,.048,0x3c474a],[.98,.048,0x3c474a],[1.18,.082,railCol]] as const){
+          stampBeam(fixtures,mats.iron,run.pos(s,edge,h),run.pos(u,edge,h),thick,thick*1.3,col)
+        }
+        // Intermediate concrete balustrade post every ~8 m; heavier Constructivist pier
+        // pedestal every ~16 m aligned with structural bays.
+        const heavy=i%2===0
+        const [px,py,pz]=run.pos(s,edge,heavy?.78:.70)
+        stampBox(fixtures,mats.concrete,px,py,pz,heavy?.64:.24,heavy?1.26:1.08,heavy?.38:.24,yaw,heavy?0xc6beb0:0xb9b1a3)
+        if(heavy){
+          const [cx,cy,cz]=run.pos(s,edge,1.43)
+          stampBox(fixtures,mats.concrete,cx,cy,cz,.74,.10,.44,yaw,0xd4ccbe)
+        }
+        // Fine cast-iron vertical pickets & geometric Constructivist medallions (distance-culled).
+        const pickets=Math.max(8,Math.round(ds/.42))
+        for(let n=1;n<pickets;n++){
+          const ps=s+n*ds/pickets
+          const [kx,ky,kz]=run.pos(ps,edge,.69)
+          stampBox(detail,mats.iron,kx,ky,kz,.028,.56,.028,yaw,0x3c474a)
+          if(n%4===2){
+            const [mx,my,mz]=run.pos(ps,edge,1.08)
+            stampBox(detail,mats.iron,mx,my,mz,.11,.13,.042,yaw,0x49565a)
+          }
         }
       }
     }
   }
-  for(const s of run.masts()){
-    const t=-(half-damMastInset)
-    const [x,y,z]=run.pos(s,t,damWalkRise)
-    const [a,b,c]=run.bulb(s)
-    fixtures.block(x,y+.42,z,.24,.84,.24,0xa5a296)
-    fixtures.block(x,y+3.35,z,.145,6.7,.145,0x6e736f)
-    fixtures.rod(x,y+6.16,z,a,b+.11,c,.094,0x7d807b,.094)
-    fixtures.block(a,b+.11,c,.25,.16,.58,0x737875)
-    lens(fixtures,a,b,c)
-  }
+  for(const s of run.masts())addLampMast(fixtures,run,s,mats)
 }
 
-function forebayJoint(shell:Shell,fixtures:Batch,spillway:DamCrossing,forebay:DamCrossing){
+// Seamless photorealistic transition where the curved spillway deck meets the wider forebay bridge.
+function buildForebayJoint(
+  group:T.Group,
+  shell:ConcreteShell,
+  fixtures:Batch,
+  spillway:DamCrossing,
+  forebay:DamCrossing,
+  mats:HesMaterials,
+  roadMat:T.Material,
+  walkMat:T.Material
+){
   const s=spillway.length
-  // Join the outside slab face and railing as well as the exposed pavement.
+  const roadPos:number[]=[],roadUv:number[]=[],roadIdx:number[]=[]
+  const walkPos:number[]=[],walkUv:number[]=[],walkIdx:number[]=[]
+  const addTri=(pos:number[],uv:number[],idx:number[],p:XYZ,up:Point,q:XYZ,uq:Point,r:XYZ,ur:Point)=>{
+    const i=pos.length/3
+    pos.push(...p,...q,...r)
+    uv.push(...up,...uq,...ur)
+    // Guarantee upward +Y winding.
+    const ax=q[0]-p[0],az=q[2]-p[2],bx=r[0]-p[0],bz=r[2]-p[2]
+    if(az*bx-ax*bz>=0)idx.push(i,i+1,i+2)
+    else idx.push(i,i+2,i+1)
+  }
   for(const side of [-1,1]){
     const a=side*spillway.profile.curb,b=side*forebay.profile.curb
     const outA=side*spillway.profile.half,outB=side*forebay.profile.half
-    shell.triangle(spillway.pos(s,0),spillway.pos(s,a),forebay.pos(0,b),asphalt)
-    shell.quad(...forebayPavement(spillway,forebay,side),pavement)
+    // Keep the road miter UV in the gap phase of the 9 m lane-dash cycle so no
+    // stray dashed marking smears diagonally across the angled transition wedge.
+    const sGap=Math.floor(s/9)*9+6.0
+    const p0=spillway.pos(s,0,.005),pA=spillway.pos(s,a,.005),pB=forebay.pos(0,b,.005)
+    addTri(roadPos,roadUv,roadIdx,p0,[sGap,0],pA,[sGap,a],pB,[sGap+1.6,a])
+    const [w0,w1,w2,w3]=forebayPavement(spillway,forebay,side).map(([x,y,z]):XYZ=>[x,y+.005,z])
+    addTri(walkPos,walkUv,walkIdx,w0,[s,a],w1,[s+2,b],w2,[s+2,outB])
+    addTri(walkPos,walkUv,walkIdx,w0,[s,a],w2,[s+2,outB],w3,[s,outA])
     shell.quad(spillway.pos(s,outA,damWalkRise),forebay.pos(0,outB,damWalkRise),
       forebay.pos(0,outB-side*.38,-1.14),spillway.pos(s,outA-side*.38,-1.14),concrete)
-    for(const h of [.32,.68,1.18])fixtures.rod(
-      ...spillway.pos(s,outA-side*damRailInset,h),...forebay.pos(0,outB-side*damRailInset,h),.075,rail)
-  }
-}
-
-function approachSpans(run:DamCrossing,shell:Shell,fixtures:Batch,w:World){
-  const {half}=run.profile
-  // The period aerial shows a thinner girder deck outside the spillway.
-  // Space the supports by span length and sink the feet through water.
-  const forebay=run.road.id===forebayWay
-  const spans=forebay?5:9
-  for(const e of run.segments)for(const side of [-1,1]){
-    const t=side*(half-1.34),edge=t-side*.36
-    shell.strip(run,[e.start,t,-1.14],[e.end,t,-1.14],[e.start,t,-2.28],[e.end,t,-2.28],0x7d7b74)
-    shell.strip(run,[e.start,t,-2.28],[e.end,t,-2.28],[e.start,edge,-2.28],[e.end,edge,-2.28],wetConcrete)
-    shell.strip(run,[e.start,edge,-2.28],[e.end,edge,-2.28],[e.start,edge,-1.14],[e.end,edge,-1.14],0x88837a)
-  }
-  for(let i=0;i<=spans;i++){
-    const s=2+(run.length-4)*i/spans
-    const [x,y,z]=run.pos(s,0,-2.28)
-    const a=run.pos(s-1,0),b=run.pos(s+1,0)
-    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
-    const abutment=i===0||i===spans
-    fixtures.block(x,y+.16,z,abutment?3.9:2.8,.85,half*1.86,concrete,yaw)
-    for(const t of abutment?[0]:[-half*.49,half*.49]){
-      const [u,,v]=run.pos(s,t)
-      const floor=Math.min(y-1,w.height(u,v)-(forebay?3:1))
-      fixtures.block(u,(y+floor)/2,v,abutment?3.5:1.85,y-floor,abutment?half*1.77:2.3,0x928a7e,yaw)
+    stampBeam(fixtures,mats.galv,spillway.pos(s,side*(spillway.profile.curb+.075),.56),
+      forebay.pos(0,side*(forebay.profile.curb+.075),.56),.19,.062,0x8b9296)
+    stampBeam(fixtures,mats.concrete,spillway.pos(s,outA-side*damRailInset,.24),
+      forebay.pos(0,outB-side*damRailInset,.24),.21,.22,0xb3aba0)
+    for(const h of [.40,.98,1.18]){
+      stampBeam(fixtures,mats.iron,spillway.pos(s,outA-side*damRailInset,h),
+        forebay.pos(0,outB-side*damRailInset,h),h>1?.082:.048,h>1?.11:.065,railCol)
     }
   }
+  for(const [pos,uv,idx,mat] of [[roadPos,roadUv,roadIdx,roadMat],[walkPos,walkUv,walkIdx,walkMat]] as const){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    const mesh=new T.Mesh(geo,mat)
+    mesh.receiveShadow=true
+    group.add(mesh)
+  }
 }
 
-function spillway(run:DamCrossing,shell:Shell,fixtures:Batch,w:World){
+type Point=[number,number]
+
+function buildApproachSpans(run:DamCrossing,shell:ConcreteShell,fixtures:Batch,w:World,mats:HesMaterials){
+  const {half}=run.profile
+  const forebay=run.road.id===forebayWay
+  const spans=forebay?7:10
+  for(const e of run.segments)for(const side of [-1,1]){
+    const t=side*(half-1.34),edge=t-side*.36
+    shell.strip(run,[e.start,t,-1.14],[e.end,t,-1.14],[e.start,t,-2.28],[e.end,t,-2.28],0x848078)
+    shell.strip(run,[e.start,t,-2.28],[e.end,t,-2.28],[e.start,edge,-2.28],[e.end,edge,-2.28],wetConcrete)
+    shell.strip(run,[e.start,edge,-2.28],[e.end,edge,-2.28],[e.start,edge,-1.14],[e.end,edge,-1.14],0x908a80)
+  }
+  const spanLen=(run.length-4)/spans
+  for(let i=0;i<=spans;i++){
+    const s=2+spanLen*i
+    const [x,y,z]=run.pos(s,0,-2.28)
+    const a=run.pos(Math.max(0,s-1),0),b=run.pos(Math.min(run.length,s+1),0)
+    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
+    const abutment=i===0||i===spans
+    stampBox(fixtures,mats.concrete,x,y+.22,z,abutment?4.2:3.1,1.1,half*1.92,yaw,0xb5ada0)
+    for(const t of abutment?[0]:[-half*.52,half*.52]){
+      const [u,,v]=run.pos(s,t)
+      const floor=Math.min(y-1,w.height(u,v)-(forebay?4.5:1.5))
+      stampBox(fixtures,mats.concrete,u,(y+floor)/2,v,abutment?3.8:2.4,y-floor,abutment?half*1.82:2.8,yaw,0x999184)
+      // Rounded concrete icebreaker cutwater piers in the forebay reservoir.
+      if(forebay&&!abutment){
+        const [ix,,iz]=run.pos(s,t+Math.sign(t)*1.8)
+        stampBox(fixtures,mats.concrete,ix,(y-2+floor)/2,iz,2.6,y-floor-1.5,2.6,yaw,0x8b8478)
+      }
+    }
+    // Segmental concrete arch ribs spanning between viaduct piers.
+    if(i<spans){
+      const segs=6
+      for(let k=0;k<segs;k++){
+        const f0=k/segs,f1=(k+1)/segs
+        const sa=s+1.2+(spanLen-2.4)*f0,sb=s+1.2+(spanLen-2.4)*f1
+        const ha=-1.1-2.8*(2*f0-1)**2,hb=-1.1-2.8*(2*f1-1)**2
+        for(const side of [-1,1]){
+          stampBeam(fixtures,mats.concrete,run.pos(sa,side*(half-1.5),ha),run.pos(sb,side*(half-1.5),hb),1.25,1.8,0xb4ac9e,.18)
+        }
+      }
+    }
+  }
+  if(run.road.id===lockWay){
+    addLockCanalStructures(fixtures,run,mats)
+    addEntrancePylons(fixtures,run,run.length-3,mats)
+  }else if(forebay){
+    addEntrancePylons(fixtures,run,run.length-3,mats)
+  }
+}
+
+function buildSpillway(
+  run:DamCrossing,
+  group:T.Group,
+  shell:ConcreteShell,
+  fixtures:Batch,
+  w:World,
+  mats:HesMaterials
+){
   const sections=spillwaySections(run)
   const tailwater=w.city.river?.levels[0]??14.5
   const headwater=w.city.river?.levels[1]??48.5
   const crestHeight=42.25
   const profile=(section:typeof sections[number])=>{
     const {s,toe,head}=section,deck=run.top(s)
-    return [[s,toe,tailwater-deck-1],[s,toe*.77,24-deck],[s,-7,38-deck],
-      [s,1,crestHeight-deck],[s,head*.58,crestHeight-deck],[s,head,tailwater-deck-1]] satisfies Strip[]
+    return [[s,toe,tailwater-deck-1.2],[s,toe*.77,24-deck],[s,-7,38-deck],
+      [s,1,crestHeight-deck],[s,head*.58,crestHeight-deck],[s,head,tailwater-deck-1.2]] satisfies Strip[]
   }
+  const foamPos:number[]=[],foamUv:number[]=[],foamIdx:number[]=[]
   for(let i=1;i<sections.length;i++){
     const left=sections[i-1],right=sections[i]
     const a=profile(left),b=profile(right)
     for(let j=1;j<a.length;j++){
-      const color=j===1||j===5?wetConcrete:i%3===0?0xa0988a:0xa79f91
+      const color=j===1||j===5?wetConcrete:i%3===0?0xa69e90:0xb0a89a
       shell.strip(run,a[j-1],b[j-1],a[j],b[j],color)
     }
-    // OSM ends the upper pool at the outside of the dam body; the
-    // DEM fills the strip between that edge and the road. Face it with
-    // concrete at the local surface so it reads as the service apron.
+    // Weathered concrete upstream service apron & crane track deck.
     const apron=({s,head}:typeof left,k:number):Strip=>{
       const t=run.profile.half-.4+(head-run.profile.half+.4)*k/5
       const [x,y,z]=run.pos(s,t)
-      return [s,t,Math.max(headwater+.06,w.height(x,z)+.1)-y]
+      return [s,t,Math.max(headwater+.12,w.height(x,z)+.12)-y]
     }
     for(let k=0;k<5;k++)shell.strip(run,apron(left,k),apron(right,k),
-      apron(left,k+1),apron(right,k+1),k===4?0x817b70:i%5===0?0x8f887a:0x958e81)
+      apron(left,k+1),apron(right,k+1),k===4?0x847e73:i%5===0?0x999284:0xa19a8c)
+
+    // Twin steel gantry crane rails + sleeper pads running continuously along the
+    // upstream service apron (clearly visible from the pedestrian walkway).
+    for(const railOff of [1.2,5.6]){
+      const tRail=run.profile.half+railOff
+      const [lx,,lz]=run.pos(left.s,tRail), [rx,,rz]=run.pos(right.s,tRail)
+      const ly=Math.max(headwater+.24,w.height(lx,lz)+.24)
+      const ry=Math.max(headwater+.24,w.height(rx,rz)+.24)
+      stampBeam(fixtures,mats.darkSteel,[lx,ly,lz],[rx,ry,rz],.22,.20,0x3c4347)
+    }
+    // Reservoir-edge steel safety rail & service bollards along the outer crane apron.
+    const edgeT=Math.max(run.profile.half+6.8,Math.min(left.head-.6,right.head-.6))
+    const [elx,,elz]=run.pos(left.s,edgeT), [erx,,erz]=run.pos(right.s,edgeT)
+    const ely=Math.max(headwater+.18,w.height(elx,elz)+.18),ery=Math.max(headwater+.18,w.height(erx,erz)+.18)
+    stampBeam(fixtures,mats.iron,[elx,ely+.92,elz],[erx,ery+.92,erz],.07,.07,0x454f52)
+    stampBeam(fixtures,mats.iron,[elx,ely+.48,elz],[erx,ery+.48,erz],.05,.05,0x454f52)
+    stampBox(fixtures,mats.iron,elx,ely+.46,elz,.10,.96,.10,0,0x3c4548)
+
     const s=(left.s+right.s)/2
-    const gateTop=Math.min(crestHeight+8,run.top(s)-1.16)
-    const [x,y,z]=run.pos(s,2,(crestHeight+gateTop)/2-run.top(s))
-    const yaw=-Math.atan2(run.pos(s+1,0)[2]-run.pos(s-1,0)[2],run.pos(s+1,0)[0]-run.pos(s-1,0)[0])
-    fixtures.block(x,y,z,13,gateTop-crestHeight,.36,0x5a6563,yaw)
-    for(const h of [-1.6,0,1.6])fixtures.block(x,y+h,z,13.05,.16,.58,0x6b7370,yaw)
+    const bayWidth=right.s-left.s
+    // Open water cascades on 7 central river spillway bays (past East Powerhouse at s > 395).
+    const openGate=i>=25&&i<=31
+    const gateLift=openGate?2.1:0
+    const gateTop=Math.min(crestHeight+8.2,run.top(s)-1.16)
+    const [x,y,z]=run.pos(s,2,(crestHeight+gateLift+gateTop)/2-run.top(s))
+    const pA=run.pos(s-1,0),pB=run.pos(s+1,0)
+    const yaw=-Math.atan2(pB[2]-pA[2],pB[0]-pA[0])
+    // Massive dark riveted steel sluice gate + horizontal stiffening girders + hoist rods.
+    stampBox(fixtures,mats.darkSteel,x,y,z,bayWidth-2.4,gateTop-(crestHeight+gateLift)+1.0,.62,yaw,0x333c40)
+    // Concrete spandrel wall behind the far-west abutment arch bays so no DEM slope peeks through.
+    if(i>=42){
+      const [bx,,bz]=run.pos(s,-4.6,0)
+      stampBox(fixtures,mats.concrete,bx,(38+run.top(s)-1.1)*.5,bz,bayWidth+.6,run.top(s)-39.0,5.2,yaw,0x8f887b)
+    }
+    for(const h of [-2.4,-.8,.8,2.4]){
+      if(y+h>crestHeight+gateLift+.3&&y+h<gateTop-.2)
+        stampBox(fixtures,mats.darkSteel,x,y+h,z,bayWidth-2.9,.22,.68,yaw,0x465156)
+    }
+    for(const off of [-3.6,3.6]){
+      const [hx,,hz]=run.pos(s+off,2,0)
+      stampBox(fixtures,mats.iron,hx,(gateTop+run.top(s)-1.0)*.5,hz,.16,run.top(s)-1.0-gateTop,.16,yaw,0x444b4e)
+    }
+
+    // Iconic Constructivist segmental concrete bridge arches spanning between every pair of piers.
+    const archSegs=6
+    for(let k=0;k<archSegs;k++){
+      const f0=k/archSegs,f1=(k+1)/archSegs
+      const sa=left.s+1.6+(bayWidth-3.2)*f0,sb=left.s+1.6+(bayWidth-3.2)*f1
+      const ha=-1.05-2.9*(2*f0-1)**2,hb=-1.05-2.9*(2*f1-1)**2
+      stampBeam(fixtures,mats.concrete,run.pos(sa,-(run.profile.half-.9),ha),run.pos(sb,-(run.profile.half-.9),hb),1.25,2.2,0xb9b1a2,.18)
+      stampBeam(fixtures,mats.concrete,run.pos(sa,run.profile.half-.9,ha),run.pos(sb,run.profile.half-.9,hb),1.25,2.0,0xa8a092,.18)
+    }
+
+    // Active foaming whitewater cascade pouring down the open central river bays.
+    if(openGate){
+      group.add(buildCascade(run,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.water))
+    }
+
+    // Continuous churning tailrace foam strip along the open river spillway toe (s > 395).
+    if(left.s>390){
+      const baseIdx=foamPos.length/3
+      const l0=run.pos(left.s,left.toe-.5,0),r0=run.pos(right.s,right.toe-.5,0)
+      const l1=run.pos(left.s,left.toe-19,0),r1=run.pos(right.s,right.toe-19,0)
+      foamPos.push(l0[0],tailwater+.11,l0[2], r0[0],tailwater+.11,r0[2], r1[0],tailwater+.08,r1[2], l1[0],tailwater+.08,l1[2])
+      foamUv.push(0,0, 1,0, 1,1, 0,1)
+      foamIdx.push(baseIdx,baseIdx+1,baseIdx+2, baseIdx,baseIdx+2,baseIdx+3)
+    }
   }
+  if(foamPos.length){
+    const fg=new T.BufferGeometry()
+    fg.setAttribute('position',new T.Float32BufferAttribute(foamPos,3))
+    fg.setAttribute('uv',new T.Float32BufferAttribute(foamUv,2))
+    fg.setIndex(foamIdx)
+    fg.computeVertexNormals()
+    const fm=new T.Mesh(fg,mats.water)
+    fm.renderOrder=2
+    group.add(fm)
+  }
+
   for(const {s,toe,head} of sections){
     const top=run.top(s)
-    // Keep the rib proud of the same profile used by the spillway face.
-    // Matching the breakpoints avoids disappearing halfway down the slope.
-    const lip:[number,number][]=[[toe-.45,tailwater-1],[toe*.77-.65,24],[-7.65,38],
-      [-2.8,crestHeight],[-4.1,top-1.14]]
+    // Tapered spillway piers proud of the curved concrete face + cantilevered deck corbels.
+    const lip:[number,number][]=[[toe-.55,tailwater-1.2],[toe*.77-.75,24],[-7.75,38],
+      [-2.8,crestHeight],[-4.2,top-1.14]]
     for(let i=1;i<lip.length;i++){
       const [a,h]=lip[i-1],[b,k]=lip[i]
-      shell.strip(run,[s-1.62,a,h-top],[s+1.62,a,h-top],
-        [s-1.62,b,k-top],[s+1.62,b,k-top],i===1?wetConcrete:concrete)
-      for(const station of [s-1.62,s+1.62])shell.strip(run,[station,a,h-top],[station,b,k-top],
-        [station,a+4.2,h-top],[station,b+4.2,k-top],0x8e877d)
+      shell.strip(run,[s-1.68,a,h-top],[s+1.68,a,h-top],
+        [s-1.68,b,k-top],[s+1.68,b,k-top],i===1?wetConcrete:0xb8b0a2)
+      for(const station of [s-1.68,s+1.68])shell.strip(run,[station,a,h-top],[station,b,k-top],
+        [station,a+4.4,h-top],[station,b+4.4,k-top],0x928b7f)
     }
-    const [x,y,z]=run.pos(s,Math.min(head-1,run.profile.half+.84))
-    const a=run.pos(s-1,0),b=run.pos(s+1,0),yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
-    const bottom=headwater-.5,cap=y-1.14
-    fixtures.block(x,(bottom+cap)/2,z,3.24,cap-bottom,2.25,concrete,yaw)
+    const pA=run.pos(s-1,0),pB=run.pos(s+1,0),yaw=-Math.atan2(pB[2]-pA[2],pB[0]-pA[0])
+    // Cantilevered Constructivist architectural corbel under the downstream sidewalk.
+    const [cx,,cz]=run.pos(s,-(run.profile.half-.2),0)
+    stampBox(fixtures,mats.concrete,cx,top-2.3,cz,3.36,2.4,2.6,yaw,0xc0b8aa)
+    // Upstream icebreaker concrete pier projecting into the reservoir.
+    const [ux,uy,uz]=run.pos(s,Math.min(head-1,run.profile.half+.9))
+    const bottom=headwater-.8,cap=uy-1.14
+    stampBox(fixtures,mats.concrete,ux,(bottom+cap)/2,uz,3.32,cap-bottom,2.6,yaw,0xaba395)
   }
-  // The auxiliary rail runs beside the roadway. Two open frames are visible
-  // in both period views. Keep their legs and diagonal bracing off the pavement.
+
+  // Two richly detailed industrial portal gantry cranes straddling the upstream crane rails.
   for(const s of [233,754]){
-    const [x,y,z]=run.pos(s,run.profile.half+3.15)
-    const p=run.pos(s-1,0),q=run.pos(s+1,0),yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
-    const at=(u:number,t:number,h:number):XYZ=>
-      [x+Math.cos(yaw)*u+Math.sin(yaw)*t,y+h,z-Math.sin(yaw)*u+Math.cos(yaw)*t]
-    for(const t of [-1.25,1.25]){
-      for(const u of [-3.1,3.1])fixtures.rod(...at(u,t,0),...at(u*.76,t,12.5),.26,0x9c9277,.26)
-      fixtures.rod(...at(-3.1,t,.6),...at(2.35,t,12.25),.18,0x9c9277,.18)
-      fixtures.rod(...at(3.1,t,.6),...at(-2.35,t,12.25),.18,0x9c9277,.18)
-    }
-    fixtures.block(x,y+12.45,z,5.1,.6,3.1,0xa99a77,yaw)
+    addGantryCrane(fixtures,run,s,run.profile.half+3.4,mats)
   }
+  // Monumental concrete dam abutment monoliths framing the curved spillway ends.
   for(const s of [sections[0].s-4,sections.at(-1)!.s+4]){
     const [x,y,z]=run.pos(s,0)
     const a=run.pos(s-1,0),b=run.pos(s+1,0),yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
-    fixtures.block(x,(tailwater+y)/2-1,z,10,y-tailwater,18,concrete,yaw)
-  }
-}
-
-function machineHall(shell:Shell,ring:Point[],tailwater:number,roof:number,upperColor:number){
-  const at=([x,z]:Point,y:number):XYZ=>[x,y,z]
-  const windowTop=roof-6.3,windowFloor=windowTop-2.1
-  for(let i=0;i<ring.length;i++){
-    const a=ring[i],b=ring[(i+1)%ring.length]
-    for(const [lo,hi,color] of [[tailwater-1,windowFloor,0x918477],
-      [windowFloor,windowTop,upperColor],[windowTop,roof-.36,upperColor],[roof-.36,roof,0x8c8479]]){
-      shell.quad(at(a,lo),at(b,lo),at(b,hi),at(a,hi),color)
-    }
-    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
-    if(length<4)continue
-    const divisions=Math.round(length/5.8)
-    const window=(t:number,y:number,side:number):XYZ=>
-      [a[0]+dx*t+side*dz/length*.035,y,a[1]+dz*t-side*dx/length*.035]
-    // The ring may wind either way in the source. The exterior glazing
-    // must survive on both halls without imposing a winding on the roof.
-    for(const side of [-1,1])for(let j=0;j<divisions;j++){
-      const l=(j+.12)/divisions,r=(j+.88)/divisions
-      shell.quad(window(l,windowFloor,side),window(r,windowFloor,side),
-        window(r,windowTop,side),window(l,windowTop,side),j%4===0?0x555c5a:0x656d6a)
-    }
-  }
-  const points=ring.map(([x,z])=>new T.Vector2(x,z))
-  for(const [a,b,c] of T.ShapeUtils.triangulateShape(points,[])){
-    shell.triangle(at(ring[a],roof),at(ring[b],roof),at(ring[c],roof),0x756f66)
+    stampBox(fixtures,mats.concrete,x,(tailwater+y)/2-1,z,11,y-tailwater+1.5,20,yaw,0xb2aa9c)
   }
 }
 
@@ -241,30 +484,57 @@ export function dniproHes(w:World,scene:T.Scene){
     if(!landmark&&distance<2200){
       landmark=new T.Group()
       landmark.name='DniproHES'
+      const tailwater=w.city.river?.levels[0]??14.5
+      const headwater=w.city.river?.levels[1]??48.5
+      const shellConc=createDamConcreteMaterial(tailwater,headwater,true)
+      const mats:HesMaterials={
+        concrete:createDamConcreteMaterial(tailwater,headwater,false),
+        tuff:createTuffMaterial(),
+        iron:new T.MeshStandardMaterial({roughness:.62,metalness:.38}),
+        galv:new T.MeshStandardMaterial({roughness:.54,metalness:.46}),
+        darkSteel:new T.MeshStandardMaterial({roughness:.66,metalness:.42}),
+        crane:new T.MeshStandardMaterial({roughness:.56,metalness:.34}),
+        glass:createIndustrialGlassMaterial(),
+        lampGlass:createLampGlassMaterial(),
+        water:createSpillwayWaterMaterial(),
+      }
+      const roadCache=new Map<number,T.Material>()
+      const walkCache=new Map<number,T.Material>()
+      const roadFor=(curb:number)=>{
+        if(!roadCache.has(curb))roadCache.set(curb,createRoadMaterial(curb,curb>6?24:16.17))
+        return roadCache.get(curb)!
+      }
+      const walkFor=(curb:number,half:number)=>{
+        if(!walkCache.has(curb))walkCache.set(curb,createSidewalkMaterial(curb,half))
+        return walkCache.get(curb)!
+      }
+
       for(const run of runs){
-        const shell=new Shell(),fixtures=new Batch()
+        const shell=new ConcreteShell(),fixtures=new Batch()
         const details=Array.from({length:Math.ceil(run.length/detailLength)},()=>new Batch())
-        deck(run,shell,fixtures,details)
+        const roadMat=roadFor(run.profile.curb),walkMat=walkFor(run.profile.curb,run.profile.half)
+        buildDeck(run,landmark,shell,fixtures,details,mats,roadMat,walkMat)
         if(run.road.id===spillwayWay){
-          spillway(run,shell,fixtures,w)
+          buildSpillway(run,landmark,shell,fixtures,w,mats)
+          addEastIntakeTerrace(fixtures,run,tailwater,mats)
           const forebay=w.damCrossings.get(forebayWay)
-          if(forebay)forebayJoint(shell,fixtures,run,forebay)
-          const tailwater=w.city.river?.levels[0]??14.5
-          // The west hall is the rectangular branch of the plant outline.
-          // The newer east hall has its own surveyed building footprint.
-          machineHall(shell,damFootprint.slice(44,50),tailwater,36.8,0x986f5d)
+          if(forebay)buildForebayJoint(landmark,shell,fixtures,run,forebay,mats,roadMat,walkMat)
+          // West hall: Viktor Vesnin's 1932 pink Armenian tuff Constructivist DniproHES-1.
+          addPowerhouse(fixtures,landmark,damFootprint.slice(44,50),tailwater,'west',mats)
+          // East hall: 1970s concrete & glass DniproHES-2 on surveyed OSM building 475603736.
           const east=w.city.buildings.find(b=>b.id===eastPowerhouseId)
-          if(east)machineHall(shell,east.p,tailwater,29.4,0xbcb4a0)
-        }else approachSpans(run,shell,fixtures,w)
+          if(east)addPowerhouse(fixtures,landmark,east.p,tailwater,'east',mats)
+        }else buildApproachSpans(run,shell,fixtures,w,mats)
         const fine=details.map(batch=>batch.finish(false))
         pickets.push(fine)
-        landmark.add(shell.finish(),fixtures.finish(false),...fine)
+        landmark.add(shell.finish(shellConc),fixtures.finish(true),...fine)
       }
+      landmark.updateMatrixWorld(true)
+      landmark.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
       scene.add(landmark)
     }
     if(!landmark)return
     landmark.visible=distance<2200
-    // Cull pickets along the crest independently of the concrete silhouette.
     pickets.forEach((groups,i)=>{
       const {s,t}=spots[i]
       groups.forEach((group,j)=>{

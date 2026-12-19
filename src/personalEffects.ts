@@ -18,6 +18,7 @@ function batch(parts:Piece[]){
   })
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
   const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,pedestrianLimit)
+  mesh.setColorAt(0,new T.Color())
   mesh.castShadow=mesh.receiveShadow=true
   mesh.frustumCulled=false
   return mesh
@@ -174,8 +175,15 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     shade.finish()
     for(const mesh of [capMesh,packMesh,frames]){
       mesh.visible=mesh.count>0
+      if(!mesh.count)continue
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+      if(mesh.instanceColor){
+        mesh.instanceColor.clearUpdateRanges()
+        mesh.instanceColor.addUpdateRange(0,mesh.count*3)
+        mesh.instanceColor.needsUpdate=true
+      }
     }
   }
   return {start(){shade.start();capMesh.count=packMesh.count=frames.count=0},fit,finish}

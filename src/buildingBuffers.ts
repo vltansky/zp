@@ -61,11 +61,19 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function unpackBuildings({parts,shade,clock}:Buildings){
+export function unpackBuildings(data:Buildings){
+  const gen=unpackBuildingsSteps(data)
+  let step=gen.next()
+  while(!step.done)step=gen.next()
+  return step.value
+}
+
+export function* unpackBuildingsSteps({parts,shade,clock}:Buildings):Generator<void,T.Group>{
   const group=new T.Group(),palette=batches()
   if(clock)clockHands(group,clock)
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
+  let built=0
   for(const {material,cast,index,attributes,ranges,bounds,tower} of parts){
     const g=new T.BufferGeometry()
     g.setIndex(new T.BufferAttribute(index,1))
@@ -89,6 +97,7 @@ export function unpackBuildings({parts,shade,clock}:Buildings){
     mesh.receiveShadow=true
     if(ranges)clipFacade(mesh,ranges)
     parent.add(mesh)
+    if(++built%3===0)yield
   }
   return group
 }

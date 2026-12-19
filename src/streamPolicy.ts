@@ -78,7 +78,7 @@ type Loaded={lod:Lod;architecture:Lod}
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the full-detail band, as on handheld devices.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,speed=0){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const radius=[315,475,640][quality]
@@ -89,6 +89,9 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
   // A promoted frontage keeps full architecture until we are clearly past it.
   const wide=closeFacades(world,x,z,hold)
   const detail=Math.min([130,168,194][quality],nearLimit),edge=reach+hold
+  // Extend LOD0 prefetch along travel velocity when driving fast so workers
+  // finish upcoming tiles well before entering them.
+  const lookahead=stride*1.5+Math.min(180,Math.max(0,speed)*2.5)
   for(let i=Math.floor((x-edge)/size);i<=(x+edge)/size;i++)for(let j=Math.floor((z-edge)/size);j<=(z+edge)/size;j++){
     const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
     const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
@@ -99,7 +102,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     // A passenger looking sideways still needs the next strip along
     // the bus route. Only worker prefetch uses the travel direction.
     const forward=(dx*east-dz*north)/(d||1)
-    if(lod===1&&forward>.45&&d-detail<stride*1.5*forward){
+    if(lod===1&&forward>.45&&d-detail<lookahead*forward){
       ahead.push({i,j,lod:0,architecture:0,priority:d})
     }
     keep.add(k)

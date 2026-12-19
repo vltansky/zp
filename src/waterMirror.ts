@@ -2,7 +2,6 @@
 // the reflection in the existing optics pass, never in the window probes.
 // The original water remains visible at screen edges and off-screen misses.
 export const mirroredWater=`
-uniform mat4 waterProjection;
 uniform sampler2D waves;
 uniform float waterTime;
 vec3 waterMirror(vec3 p,vec3 color){

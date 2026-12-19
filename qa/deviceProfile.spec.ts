@@ -24,7 +24,7 @@ test('phones and tablets use the handheld budget, desktops and touch laptops do 
 
 test('the desktop budget keeps the original renderer limits',()=>{
   const desktop=deviceBudget(false)
-  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity})
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],anisotropy:Infinity,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity})
   // The previous inline formula in main.ts.
   for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
     assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
@@ -36,19 +36,23 @@ test('a handheld drawing buffer stays near 1.2 megapixels at every preset',()=>{
   for(const [w,h] of [[390,844],[844,390],[430,932],[1024,1366],[1366,1024]])for(const q of [0,1,2]){
     const r=pixelRatio(phone,3,q,w,h)
     assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h} q${q}`)
-    assert.ok(r<=[.78,1.13,1.65][q])
+    assert.ok(r<=phone.ratios[q])
   }
-  // An iPhone portrait view keeps the medium preset's 1.13 ratio.
-  assert.equal(pixelRatio(phone,3,1,390,844),1.13)
+  // A phone never stretches a rendered pixel over more than a CSS pixel,
+  // and its medium preset draws at least half of the 3x screen's rows.
+  assert.equal(pixelRatio(phone,3,0,390,844),1)
+  assert.equal(pixelRatio(phone,3,1,390,844),1.5)
+  assert.ok(pixelRatio(phone,3,2,390,844)>pixelRatio(phone,3,1,390,844))
   assert.ok(pixelRatio(phone,2,1,1024,1366)<1)
 })
 
-test('handheld shadows use one 1024 map and drop the far cascade',()=>{
+test('handheld medium and high shadows use a 1024 near map and a 1024 far cascade',()=>{
   const limit=Math.min(16384,deviceBudget(true).shadowMapSize)
   for(const quality of [1,2]){
     assert.equal(sunShadow(quality,false,limit),1024)
-    assert.equal(districtShadow(quality,false,limit),0)
+    assert.equal(districtShadow(quality,false,limit,true),1024)
   }
+  assert.equal(districtShadow(0,false,limit,true),0,'the low preset has no far map')
   // Desktop medium and high keep the 2048 and 4096 suns and the far cascade.
   const desktop=Math.min(16384,deviceBudget(false).shadowMapSize)
   assert.deepEqual([0,1,2].map(q=>sunShadow(q,false,desktop)),[2048,2048,4096])

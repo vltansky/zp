@@ -3,10 +3,10 @@ import aged from '../assets/red_plaster_weathered.webp'
 import textureNormal from '../assets/red_plaster_weathered_n.webp'
 import aggregate from '../assets/grey_plaster_02.webp'
 import {hash} from './masonry.ts'
-import {uploadOnce} from './uploadOnce.ts'
+import {trackTexture,uploadOnce} from './uploadOnce.ts'
 
 function plasterMap(src:string,albedo=true){
-  const t=new T.TextureLoader().load(src)
+  const t=trackTexture(new T.TextureLoader().load(src))
   t.wrapS=t.wrapT=T.RepeatWrapping
   if(albedo)t.colorSpace=T.SRGBColorSpace
   t.anisotropy=8

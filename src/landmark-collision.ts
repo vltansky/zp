@@ -1,3 +1,5 @@
+import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
+import {sichStockade} from './sichStockade.ts'
 import {academy226,academyStreetFixtures} from './academy226Plan.ts'
 import {metalYards10swAnchor,metalYards10swTrees} from './metalYards10swTrees.ts'
 import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
@@ -25,12 +27,20 @@ import {pintaBarriers,pintaFountain} from './pintaPlan.ts'
 import {galleryPiers} from './galleryPlan.ts'
 import {pavedAtPoliak,basinRadius,aprilKiosk,plantings,squarePosts,plazaBoards} from './aprilPlan.ts'
 import {mappedPool,pondOutlet,poolPages} from './basinPlan.ts'
-import {distance,inside,key,nearest,size} from './geography.ts'
+import {inside,key,size} from './geography.ts'
 import type {City,Point} from './types.ts'
 
 type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
 export const fountainAngle=-.63
+
+function touches(x:number,z:number,a:Point,b:Point,reach:number){
+  if(!(reach>0))return false
+  const ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az
+  const u=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)))
+  const ox=x-ax-dx*u,oz=z-az-dz*u
+  return ox*ox+oz*oz<reach*reach
+}
 
 // Landmarks stay resident, independent of the streaming district's lifetime.
 // Include adjacent cells at the boundary so a vehicle cannot straddle a barrier.
@@ -139,6 +149,8 @@ export function buildLandmarkObstacles(city:City){
   for(const arc of gardenArcs)for(let i=1;i<arc.length;i++)line(arc[i-1],arc[i],.92)
   monumentBarriers(line)
   unityBarriers(city.roads,line)
+  for(const [a,b] of sichStockade(city).spans)line(a,b,.158)
+  for(const board of trailBoards)for(const p of boardFeet(board))line(p,p,.074)
   for(const gate of sichGateSites(city)){
     for(const p of gate.posts)line(p,p,gatePostRadius)
     for(const [a,b] of gate.leaves)line(a,b,gateLeafRadius)
@@ -185,22 +197,28 @@ export function buildLandmarkObstacles(city:City){
     line(axis(s,midline(s)),axis(t,midline(t)),.39,bridge)
   }
   const underpasses=city.roads.filter(r=>r.id===351112601||r.id===529062062)
+  // Use the rendered shell axes so the roof lip and apron leave the footway open.
+  const {center:[kx,kz],along:[ku,kv]}=aprilKiosk,kw=aprilKiosk.width/2,kd=aprilKiosk.depth/2
+  // Traffic, walkers and the camera ask this thousands of times a second.
+  // Nothing here allocates, so phones do not pay for it in collector pauses.
   return (x:number,z:number,r:number,height?:number)=>{
-    // Use the rendered shell axes so the roof lip and apron leave the footway open.
-    const {center:[kx,kz],along:[u,v],width,depth}=aprilKiosk
     const dx=x-kx,dz=z-kz
-    const a=Math.max(0,Math.abs(dx*u+dz*v)-width/2)
-    const b=Math.max(0,Math.abs(dz*u-dx*v)-depth/2)
+    const a=Math.max(0,Math.abs(dx*ku+dz*kv)-kw)
+    const b=Math.max(0,Math.abs(dz*ku-dx*kv)-kd)
     if(a*a+b*b<r*r)return true
     const id=key(Math.floor(x/size),Math.floor(z/size))
     if(gallery&&x>187&&x<196&&z> -435&&z< -425&&galleryPiers.some(p=>inside(x,z,p)))return true
     if(basins.get(id)?.some(ring=>inside(x,z,ring)))return true
     const c=cells.get(id)
-    return c?.some(([a,b,radius,bridge])=>{
-      if(distance([x,z],nearest(x,z,a,b))>=r+radius)return false
-      if(!bridge)return true
-      if(height!==undefined)return height>=roadLevel(along(x,z))-2
-      return !underpasses.some(({p,w})=>p.some((v,i)=>i>0&&distance([x,z],nearest(x,z,v,p[i-1]))<w/2+r))
-    })??false
+    if(!c)return false
+    for(let i=0;i<c.length;i++){
+      const wall=c[i],reach=r+wall[2]
+      if(!touches(x,z,wall[0],wall[1],reach))continue
+      if(!wall[3])return true
+      if(height!==undefined){
+        if(height>=roadLevel(along(x,z))-2)return true
+      }else if(!underpasses.some(({p,w})=>p.some((v,i)=>i>0&&touches(x,z,v,p[i-1],w/2+r))))return true
+    }
+    return false
   }
 }

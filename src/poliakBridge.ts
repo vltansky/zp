@@ -7,7 +7,7 @@ import {glow,nightPower} from './lampGlow.ts'
 import asphalt from '../assets/asphalt_diffuse.png'
 import paving from '../assets/pavement_diffuse.png'
 
-const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,16,12)
+const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,10,7)
 const cylinder=new T.CylinderGeometry(.5,.5,1,18),rod=new T.CylinderGeometry(.5,.5,1,6)
 const lathe=(p:number[][],sides=18)=>new T.LatheGeometry(p.map(([r,h])=>new T.Vector2(r,h)),sides)
 const white=0xe9e6db,shadow=0xb1a997,steel=0x2a292c

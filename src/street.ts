@@ -69,6 +69,8 @@ import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
+import {modernBridgeIds,preobWestStubs} from './bridgePlan.ts'
+import {bridgePalette} from './bridgeMaterials.ts'
 import {railCrossingCut} from './railCrossings.ts'
 import {outcrops} from './outcrops.ts'
 import {docks} from './docks.ts'
@@ -183,34 +185,39 @@ function verge(){
 const tufts=verge()
 const ao=contact()
 type Stamp=[T.Matrix4,T.Color]
+const scratchPos=new T.Vector3(),scratchScale=new T.Vector3(),scratchVec=new T.Vector3()
+const scratchQuat=new T.Quaternion(),scratchQuat2=new T.Quaternion(),scratchEuler=new T.Euler()
 export class Batch {
   constructor(private ground?:World['height']){}
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   group=new T.Group()
   stamp(geo:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,q:T.Quaternion,color:T.ColorRepresentation){
-    if(!this.bins.has(m))this.bins.set(m,new Map())
-    const bin=this.bins.get(m)!
-    if(!bin.has(geo))bin.set(geo,[])
-    const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
-    bin.get(geo)!.push([matrix,new T.Color(color)])
+    let bin=this.bins.get(m)
+    if(!bin){bin=new Map();this.bins.set(m,bin)}
+    let list=bin.get(geo)
+    if(!list){list=[];bin.set(geo,list)}
+    const matrix=new T.Matrix4().compose(scratchPos.set(x,y,z),q,scratchScale.set(sx,sy,sz))
+    list.push([matrix,color instanceof T.Color?color.clone():new T.Color(color)])
     return matrix
   }
   block(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,a=0,geo:T.BufferGeometry=box){
-    return this.stamp(geo,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,a),color)
+    return this.stamp(geo,metal,x,y,z,sx,sy,sz,scratchQuat.setFromAxisAngle(up,a),color)
   }
   // A box turned to `yaw`, then leaned about its own depth axis.
   lean(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,yaw:number,roll:number){
-    this.stamp(box,metal,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,yaw).multiply(new T.Quaternion().setFromAxisAngle(depth,roll)),color)
+    scratchQuat.setFromAxisAngle(up,yaw).multiply(scratchQuat2.setFromAxisAngle(depth,roll))
+    this.stamp(box,metal,x,y,z,sx,sy,sz,scratchQuat,color)
   }
   rod(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,width=d){
-    const v=new T.Vector3(x2-x,y2-y,z2-z)
-    this.stamp(box,metal,(x+x2)/2,(y+y2)/2,(z+z2)/2,width,v.length(),d,new T.Quaternion().setFromUnitVectors(up,v.normalize()),color)
+    scratchVec.set(x2-x,y2-y,z2-z)
+    const len=scratchVec.length()
+    this.stamp(box,metal,(x+x2)/2,(y+y2)/2,(z+z2)/2,width,len,d,scratchQuat.setFromUnitVectors(up,scratchVec.multiplyScalar(1/(len||1))),color)
   }
   shadow(x:number,y:number,z:number,d:number,b=d,a=0){
     // On the unlit park tracks a warm unlit decal is brighter than the
     // terrain. Black instance tint keeps contact shading purely darkening.
     const tint=labourParkSouth(x,z)?0x000000:0xffffff
-    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,a,0,'YXZ')),tint)
+    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,scratchQuat.setFromEuler(scratchEuler.set(-Math.PI/2,a,0,'YXZ')),tint)
     if(this.ground){
       const [dx,dz]=slope(this.ground,x,z,a,d,b)
       matrix.elements[1]=dx
@@ -219,14 +226,31 @@ export class Batch {
   }
   // Page furniture is culled by sub-cell and visibility range. Other batches
   // keep one draw per material and geometry.
+  private addPart(m:T.Material,geo:T.BufferGeometry,stamps:Stamp[],near:boolean,cull:boolean){
+    const mesh=new T.InstancedMesh(geo,m,stamps.length)
+    for(let i=0;i<stamps.length;i++){
+      const [matrix,c]=stamps[i]
+      mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)
+    }
+    // A graded soil fringe must never cast an opaque disk onto the lawn.
+    mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
+    mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
+    this.group.add(cull?visibilityRange(mesh,stamps):mesh)
+  }
   finish(near:boolean,cull=false){
     for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
-      const mesh=new T.InstancedMesh(geo,m,stamps.length)
-      stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
-      // A graded soil fringe must never cast an opaque disk onto the lawn.
-      mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
-      mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
-      this.group.add(cull?visibilityRange(mesh,stamps):mesh)
+      this.addPart(m,geo,stamps,near,cull)
+    }
+    return this.group
+  }
+  // Yield between heavy bins during streamed street assembly so large pages
+  // stay inside the 1.2 ms main-thread frame budget.
+  *finishSteps(near:boolean,cull=false){
+    let work=0
+    for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
+      this.addPart(m,geo,stamps,near,cull)
+      work+=stamps.length+16
+      if(work>=96){work=0;yield}
     }
     return this.group
   }
@@ -365,16 +389,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   // The outside strip has no gameplay or collision ownership, even when
   // the camera is close enough to request foreground geometry.
+  let trees=0
   if(c.outerCrowns)for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.outerCrowns)){
+    if(++trees%8===0)yield
     if(onPaving(plan.walks,x,z)||onPaving(plan.margins,x,z))continue
     tree(x,z,h,treeForm('unknown',Math.round(x*917+z*311)),2.6,d,0,true)
   }
   const shifted:Point[]=[]
   const narrow:[Point,number,number][]=[]
-  let trees=0
   if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
     const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
-    if(++trees%24===0)yield
+    if(++trees%6===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const species=treeForm(row?.form??'unknown',Math.round(x*917+z*311))
     // Keep mapped rows and previously corrected stems fixed. Only a
@@ -521,12 +546,16 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(onWalk(x,z)||onPlatform(x,z))continue
     tree(x,z,h,species,3.25,diameter)
   }
+  yield
   frontPlants(batch,c,w,lod,blocks)
+  yield
   for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   yield
+  let stripWork=0
   for(const {yaw,stones,yard,paint} of plan.strips){
     for(const [p,q] of stones){
+      if(++stripWork%24===0)yield
       const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
       const h=w.height(...p),k=w.height(...q)
       const rot=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,Math.atan2(k-h,len),'YXZ'))
@@ -568,7 +597,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield* canopy(w,c,lod,batch,blocks,leaves,tufts)
   yield
   avenueStreet(w,c,batch,blocks,lod,tree)
+  yield
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
+  yield
   yield* drawBazaars(w,c,batch,blocks,lod)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{
     if(!lampSite(w,x,z))return
@@ -722,7 +753,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
   }
   for(const o of c.items){
-    if(++trees%24===0)yield
+    if(++trees%8===0)yield
     const [x,z]=o.p
     if(o.type==='tree'){
       const [form,id,height]=w.treeNodes.get(x+','+z)??['unknown',0,null]
@@ -749,8 +780,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     batch.stamp(plane,pedestrianSign(),x+.084*dx,y+2.62,z+.084*dz,.78,.78,1,new T.Quaternion().setFromAxisAngle(up,yaw),0xffffff)
     blocks.push([x,z,.085])
   }
+  yield
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
+  yield
   streetFurniture(w,c,batch,blocks,lod,castStone,roadway)
+  yield
   if(lod<2)drawHumps(w,c,batch,kerbConcrete)
   const parked:Parked[]=[]
   for(const e of c.edges){
@@ -758,7 +792,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const {a,b,len,r,start}=e
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
-    if(w.riverBridges.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
+    if(w.riverBridges.has(r.id)||modernBridgeIds.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
     // Trolley spans keep their existing wire network. The dam owns the
     // road and rails only along its three dedicated deck models.
@@ -836,34 +870,98 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
     if(isRail(r)||r.bridge){
+      const pal=bridgePalette()
+      const yawQ=new T.Quaternion().setFromAxisAngle(up,ang)
+      const upright=(x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number,mat:T.Material)=>
+        batch.stamp(box,mat,x,y,z,sx,sy,sz,yawQ,col)
       const n=Math.ceil(len/6)
       for(let j=0;j<n;j++){
-        if(!inside(...at((j+.5)*len/n,0)))continue
+        if(j>0&&j%6===0)yield
+        const mid=at((j+.5)*len/n,0)
+        if(!inside(...mid))continue
         const pos=(side:number,i:number)=>{
           const [x,z]=at(i*len/n,side)
           const y=r.bridge?Math.max(w.height(x,z),w.deck(e,i/n)+.14):w.height(x,z)
           return new T.Vector3(x,y,z)
         }
-        const bar=(offset:number,h:number,d:number,col:number,width=d)=>{
+        const bar=(offset:number,h:number,d:number,col:number,width=d,mat:T.Material=metal)=>{
           const l=pos(offset,j),t=pos(offset,j+1)
           const v=t.clone().sub(l)
-          const q=new T.Quaternion().setFromEuler(new T.Euler(0,ang,Math.asin(v.y/v.length()),'YXZ'))
-          batch.stamp(box,metal,(l.x+t.x)/2,(l.y+t.y)/2+h,(l.z+t.z)/2,v.length()+.04,d,width,q,col)
+          const q=new T.Quaternion().setFromEuler(new T.Euler(0,ang,Math.asin(Math.max(-1,Math.min(1,v.y/v.length()))),'YXZ'))
+          batch.stamp(box,mat,(l.x+t.x)/2,(l.y+t.y)/2+h,(l.z+t.z)/2,v.length()+.04,d,width,q,col)
         }
         if(r.bridge){
-          const mid=at((j+.5)*len/n,0)
+          if(preobWestStubs.has(r.id)){
+            // Ground-level junction apron stubs at Preobrazhensky I Khortytsia fork:
+            // keep flush textured asphalt with no elevated box or protruding rails.
+            bar(0,-.04,.12,0xb4b4b0,r.w+.4,pal.asphalt)
+            continue
+          }
           const left=bridgeShoulder(w,e,...mid,-1),right=bridgeShoulder(w,e,...mid,1)
           const lo=left.width,hi=right.width
-          bar((hi-lo)*.5,-.38,.75,0x575657,r.w+lo+hi)
+          const totalW=r.w+lo+hi,shift=(hi-lo)*.5
+          const drive=isDrive(r)
+          // Concrete structural deck slab & underside beam
+          bar(shift,-.42,.74,0x969188,totalW,pal.concrete)
+          if(drive){
+            bar(0,-.04,.11,0xb6b6b2,r.w,pal.asphalt)
+            bar(0,-.96,.68,0x7d7972,Math.max(2.6,r.w*.72),pal.concrete)
+            // Raised concrete sidewalks & kerbs on each side that carries a shoulder
+            for(const sign of [-1,1]){
+              const sw=sign<0?lo:hi
+              if(sw>.45){
+                bar(sign*(r.w*.5+sw*.5),.04,.22,0xc2bdb4,sw,pal.sidewalk)
+                bar(sign*(r.w*.5+.11),.08,.18,0xa39e94,.22,pal.concrete)
+              }
+            }
+            // Crisp white traffic markings
+            bar(0,.016,.014,0xe0dcd0,.12,pal.paint)
+            for(const sign of [-1,1])bar(sign*(r.w*.5-.18),.016,.014,0xd8d4c8,.10,pal.paint)
+          }else if(r.type==='rail'){
+            bar(0,-.03,.18,0x857c70,r.w+.5,pal.ballast)
+          }else{
+            bar(0,-.03,.12,0xc2bdb4,totalW,pal.sidewalk)
+          }
           for(const sign of [-1,1]){
             if(!(sign<0?left:right).guard)continue
             const o=sign*(r.w*.5+1.59),p=pos(o,j)
-            bar(o,.91,.095,0x536377);bar(o,.36,.065,0x536377)
-            batch.block(p.x,p.y+.43,p.z,.11,1,.11,0x536377,ang)
+            bar(o,.96,.085,0x6e7880,.085,pal.galvanized)
+            bar(o,.54,.052,0x7c868e,.052,pal.galvanized)
+            bar(o,.24,.052,0x7c868e,.052,pal.galvanized)
+            upright(p.x,p.y+.48,p.z,.10,1.02,.10,0x626c74,pal.galvanized)
+            if(near&&drive){
+              // Highway W-beam curb guardrail on drivable overpasses & viaducts
+              bar(sign*(r.w*.5+.22),.58,.24,0xbcc3c9,.065,pal.galvanized)
+              const q=pos(sign*(r.w*.5+.22),j)
+              upright(q.x,q.y+.34,q.z,.08,.68,.08,0x7d858c,pal.galvanized)
+            }
           }
-          if(isDrive(r))bar(0,.01,.025,0xede8d7,.12)
+          // Concrete viaduct/overpass support piers wherever the deck rises well above
+          // terrain and no lower road or railway passes directly underneath.
+          const station=start+(j+.5)*len/n
+          if(drive&&j%5===2){
+            const [px,pz]=mid
+            const deckY=Math.max(w.height(px,pz),w.deck(e,(j+.5)/n)+.14)
+            const terrY=w.height(px,pz),clear=deckY-terrY
+            const roadBelow=c.edges.some(o=>o.r!==r&&(isDrive(o.r)||isRail(o.r))&&!o.r.bridge&&
+              distance(nearest(px,pz,o.a,o.b),[px,pz])<o.r.w*.5+2.4)
+            if(clear>2.6&&!roadBelow&&station>6&&station<e.total-6){
+              const colH=clear+.8
+              const spread=r.w>7.5?r.w*.34:0
+              // Pier cap beam
+              upright(px,deckY-1.45,pz,1.55,.88,Math.max(2.6,r.w*.82),0xbab5ab,pal.concrete)
+              if(spread>0){
+                for(const sign of [-1,1]){
+                  const [cx,cz]=at((j+.5)*len/n,sign*spread)
+                  upright(cx,terrY+colH*.5-.9,cz,1.25,colH,1.25,0xc0bbb1,pal.concrete)
+                }
+              }else{
+                upright(px,terrY+colH*.5-.9,pz,1.35,colH,1.85,0xc0bbb1,pal.concrete)
+              }
+            }
+          }
         }
-        if(r.type==='rail')for(const o of [-.76,.76])bar(o,.085,.12,0x665950,.093)
+        if(r.type==='rail')for(const o of [-.76,.76])bar(o,.085,.12,0x787c80,.09,pal.galvanized)
         if(r.type==='tram'&&r.tramPower==='contact_line')bar(0,6.2,.022,0x34332e)
       }
     }
@@ -881,10 +979,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
   }
   yield
-  if(parked.length)batch.group.add(cars(parked,false,near))
+  if(parked.length){batch.group.add(cars(parked,false,near));yield}
   collegeGarden(batch,w,c,lod)
   osnovaYard(batch,w,c,lod,blocks)
   alefGarden(batch,w,c,lod,blocks)
+  yield
   flowerbeds(batch,c,w,lod,tree,blocks)
   damYardsFlowers(batch,c,w,lod)
   yield
@@ -893,5 +992,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   docks(w,c,batch,lod,lamps)
   if(c.rocks)outcrops(w,c,batch,lod)
   beach(w,c,batch,lod)
-  return batch.finish(near,true)
+  yield
+  return yield* batch.finishSteps(near,true)
 }

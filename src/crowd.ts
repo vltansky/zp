@@ -225,12 +225,14 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
         animated(depth,texture,false,profile,garment)
         shadows.set(key,depth)
       }
+      const colors=dye&&palette(dye)
       const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
+      if(colors)mesh.setColorAt(0,colors[0])
       mesh.customDepthMaterial=shadows.get(key)
       mesh.frustumCulled=false
       mesh.castShadow=mesh.receiveShadow=true
       group.add(mesh)
-      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops}]
+      return [{mesh,colors,jersey:dye===tops}]
     })
     return {batches,slopes,phases,styles,faces,expressions,n:0}
   })
@@ -329,14 +331,25 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
     effects.finish()
     cuts.finish()
     for(const {batches,slopes,phases,styles,faces,expressions,n} of levels){
-      slopes.needsUpdate=faces.needsUpdate=expressions.needsUpdate=true
-      styles.needsUpdate=true
-      phases.needsUpdate=true
+      if(n){
+        for(const attr of [slopes,phases,styles,faces,expressions]){
+          attr.clearUpdateRanges()
+          attr.addUpdateRange(0,n*attr.itemSize)
+          attr.needsUpdate=true
+        }
+      }
       for(const {mesh} of batches){
         mesh.count=n
         mesh.visible=n>0
+        if(!n)continue
+        mesh.instanceMatrix.clearUpdateRanges()
+        mesh.instanceMatrix.addUpdateRange(0,n*16)
         mesh.instanceMatrix.needsUpdate=true
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+        if(mesh.instanceColor){
+          mesh.instanceColor.clearUpdateRanges()
+          mesh.instanceColor.addUpdateRange(0,n*3)
+          mesh.instanceColor.needsUpdate=true
+        }
       }
     }
   }

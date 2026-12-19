@@ -36,6 +36,9 @@ export function footContact(limit:number,material:T.MeshBasicMaterial){
   function body(root:T.Matrix4){add(root,0,0,1.14,1.45,.046)}
   function finish(){
     shadows.visible=shadows.count>0
+    if(!shadows.count)return
+    shadows.instanceMatrix.clearUpdateRanges()
+    shadows.instanceMatrix.addUpdateRange(0,shadows.count*16)
     shadows.instanceMatrix.needsUpdate=true
   }
   return {shadows,start,body,foot,finish}

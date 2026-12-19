@@ -57,3 +57,22 @@ test('leaving mid-rebuild restores the survivors and restarts the cluster',()=>{
   // The departed page's meshes were never hidden by the new batches.
   assert.ok(meshes(b).every(m=>m.visible))
 })
+
+test('leaving a completed multi-page cluster hides departed instances without unhiding survivors',()=>{
+  const scene=new T.Scene(),sky=new SkylineBatches(scene)
+  const a=page(),b=page(),c=page()
+  sky.join(0,0,a)
+  sky.join(1,0,b)
+  const leaveC=sky.join(2,0,c)
+  sky.flush()
+  assert.equal(batches(scene).length,3)
+  assert.ok([...meshes(a),...meshes(b),...meshes(c)].every(m=>!m.visible))
+  leaveC()
+  // Survivors remain hidden inside the live BatchedMeshes instead of re-uploading GPU buffers.
+  assert.equal(batches(scene).length,3)
+  assert.ok([...meshes(a),...meshes(b)].every(m=>!m.visible))
+  assert.ok(meshes(c).every(m=>m.visible))
+  sky.flush()
+  assert.equal(batches(scene).length,3)
+  assert.ok([...meshes(a),...meshes(b)].every(m=>!m.visible))
+})

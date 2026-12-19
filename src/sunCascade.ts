@@ -3,6 +3,8 @@ import {castsProxyShadows} from './shadowProxy.ts'
 
 // This scene owns exactly one sun. Use its two nested shadow cameras only in
 // the two-shadow variant, preserving custom façade and road shader hooks.
+// Also modulate direct sunlight by a subtle macro cumulus cloud-dapple layer
+// projected along the sun vector for natural block-scale depth across the city.
 const anchor='getDirectionalLightInfo( directionalLight, directLight );'
 const blend=`
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
@@ -12,7 +14,17 @@ const blend=`
     #else
       directLight.color *= smoothstep( 62.0, 80.0, length( geometryPosition ) );
     #endif
-  #endif`
+  #endif
+  {
+    vec3 wSunPos = cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition;
+    vec2 cloudUV = ( wSunPos.xz - directionalLight.direction.xz * ( wSunPos.y * 0.65 ) ) * 0.0068;
+    float c1 = sin( cloudUV.x * 1.3 + cos( cloudUV.y * 1.1 ) ) * cos( cloudUV.y * 1.4 - sin( cloudUV.x * 0.9 ) );
+    float c2 = sin( cloudUV.x * 2.9 - cloudUV.y * 2.3 + 1.4 ) * 0.45;
+    float cloudShade = smoothstep( 0.22, 0.92, c1 * 0.74 + c2 * 0.36 );
+    // Keep overcast/dim sun uniform; dapple bright clear sunlight across avenues and roofs.
+    float clearSun = smoothstep( 1.2, 2.8, max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) );
+    directLight.color *= 1.0 - cloudShade * 0.34 * clearSun;
+  }`
 
 // The close sun. The dynamic fallback and handheld limits keep 1024.
 export function sunShadow(quality:number,reduced:boolean,limit:number){
@@ -20,8 +32,10 @@ export function sunShadow(quality:number,reduced:boolean,limit:number){
 }
 // A distant cascade is cached while the camera stays in the same 24 m
 // cell. The low tier and the dynamic performance fallback keep one map.
-export function districtShadow(quality:number,reduced:boolean,limit:number){
-  return quality===0||reduced||limit<4096?0:quality===2?2048:1024
+// A handheld's limit is a memory budget, not a weak GPU: it affords 1024.
+export function districtShadow(quality:number,reduced:boolean,limit:number,handheld=false){
+  if(quality===0||reduced)return 0
+  return handheld?1024:limit<4096?0:quality===2?2048:1024
 }
 export function squareContrast(haze:number){
   const t=Math.max(0,Math.min(1,(1-haze)/.48))

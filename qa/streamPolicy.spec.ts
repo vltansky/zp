@@ -169,3 +169,12 @@ test('the handheld near band holds fewer full-detail pages and leaves desktop se
   }
   assert.ok(handheld<desktop*.8,`${handheld} of ${desktop}`)
 })
+
+test('fast driving extends ahead prefetch without changing loaded page selection',()=>{
+  const [x,z]=world.city.places[0].p
+  const stopped=select(world,new Map(),x,z,0,1,0,Infinity,0)
+  const fast=select(world,new Map(),x,z,0,1,0,Infinity,32)
+  assert.deepEqual([...fast.keep].sort(),[...stopped.keep].sort())
+  assert.deepEqual(fast.queue,stopped.queue)
+  assert.ok(fast.ahead.length>stopped.ahead.length,`expected more prefetch ahead at 32 m/s (${fast.ahead.length} vs ${stopped.ahead.length})`)
+})
