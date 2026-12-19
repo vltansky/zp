@@ -1,3 +1,4 @@
+import {gagarinCourtPaving,onGagarinCourt} from './gagarinYardsSector27Courts.ts'
 import {forumRearPaving} from './gagarinYardsSector27.ts'
 import {paintGagarinSector10} from './gagarinYardsSector10Plan.ts'
 import {paintQuarter22,quarter22Cell,quarter22Paved} from './quarter22.ts'
@@ -71,9 +72,7 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
 // rectangle with the vegetation test so the landing stays clear.
 const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
-  // The administration basin has an open paved surround between three
-  // mapped walks. The footprint of the fourth approach is estimated.
-  [2337.91,1074.49,54,24,-.833],[471,-108,17,27,.68]]
+  [471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
   if(px>=-613&&px<=-531&&pz>=-1272&&pz<=-1182){
@@ -84,7 +83,7 @@ export function paved(px:number,pz:number){
   if(px>=756&&px<=792&&pz>=-157&&pz<=-116&&inside(px,pz,damYards58Court))return true
   if(px>2429&&px<2481&&pz>1331&&pz<1388&&inside(px,pz,forumRearPaving))return true
   if(px>=-488&&px<=-388&&pz>=-749&&pz<=-664&&damYards12Aprons.some(p=>inside(px,pz,p)))return true
-  if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
+  if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz)||onGagarinCourt(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(px>=-972&&px<=-937&&pz>=-1224&&pz<=-1183&&inside(px,pz,damYardsLobanovskohoCourt.wallWalk))return true
@@ -136,6 +135,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.fillStyle='#00d01b';g.fill()
   }
   if(cell.i===12&&cell.j===7)paintDovzhenkoWalk(g)
+  // Sample both gutters at a tile seam before the mapped lanes and walks.
+  for(const court of gagarinCourtPaving(x-1,z-1,x+size+1,z+size+1)){
+    g.beginPath();pointPath(g,court.ring,true)
+    if(court.bed)pointPath(g,court.bed,true)
+    g.fillStyle=court.fill;g.fill('evenodd')
+  }
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.
   // Paint first so mapped paving, platform strips and roads own the joins.
