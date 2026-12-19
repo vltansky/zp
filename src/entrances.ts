@@ -5,7 +5,7 @@ import {lyceum79,lyceum79Stair} from './quarter20.ts'
 import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 import {medvedevaCheek,medvedevaDepth,medvedevaPorchId,medvedevaStair} from './metalYardsMedvedeva.ts'
-import {damYardsEntryEdge,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
+import {damYardsEntryEdge,damYardsSideCanopy,damYardsSideStair,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
@@ -145,7 +145,12 @@ class Approach {
     if(b.id===damYardsWing&&door){
       // Page eviction must not open a route through the two visible annexes.
       this.floor=height(this.x,this.z)+door.rise
-      for(const wing of damYardsWings(w,door.center*w))add((wing.a+wing.b)*.5-door.center*w,wing.depth*.5,wing.b-wing.a,wing.depth)
+      if(door.center===damYardsStair(w).center){
+        for(const wing of damYardsWings(w,door.center*w))add((wing.a+wing.b)*.5-door.center*w,wing.depth*.5,wing.b-wing.a,wing.depth)
+      }else{
+        const {posts,depth,foot}=damYardsSideCanopy
+        for(const u of posts)add(u,depth,foot,foot)
+      }
     }
     if(studentHalls.has(b.id)&&s){
       for(const dir of [-1,1])add(dir*2.76,s.landing*.5,.28,s.landing)
@@ -280,7 +285,9 @@ export function entrances(buildings:Building[],height:Elevation){
     if(b.id===damYardsWing){
       const [a,b2]=b.p.slice(damYardsEntryEdge,damYardsEntryEdge+2)
       const length=Math.hypot(b2[0]-a[0],b2[1]-a[1])
-      list.push(new Approach(b,damYardsEntryEdge,height,damYardsStair(length)))
+      for(const door of [damYardsStair(length),damYardsSideStair(length)]){
+        list.push(new Approach(b,damYardsEntryEdge,height,door))
+      }
       continue
     }
     if(b.id===164372316){

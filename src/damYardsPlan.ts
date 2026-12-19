@@ -30,6 +30,14 @@ export function damYards02Trees({i,j}:{i:number,j:number}){
   return southWestTrees.filter(([x,z])=>Math.floor(x/size)===i&&Math.floor(z/size)===j)
 }
 
+export const damYardsMainWing=162775557
+export const damYardsMainRearEdge=3
+// The 1:42 wide view places two arched openings to the left of the
+// courtyard corner tower. Fit them to separate bays on the same wall.
+export function damYardsMainDoors(length:number,bays:number){
+  return [.52,.73].map(fraction=>(Math.floor(fraction*bays)+.5)*length/bays)
+}
+
 export const damYardsWing=162960849
 export const damYardsEntryEdge=8
 
@@ -39,12 +47,20 @@ export function damYardsStair(length:number){
   return {edge:damYardsEntryEdge,center:2.5/Math.floor(length/3.44),width:2.18,landing:.74,count:2,rise:.42}
 }
 
+// At 1:12 and 1:48 the second door and the original portal are visible
+// in the same facade. Estimate their separation on that one mapped edge.
+export const damYardsSideCanopy={posts:[-1.32,3.08],depth:2.68,foot:.36}
+export function damYardsSideStair(length:number){
+  const center=damYardsStair(length).center+7.56/length
+  return {edge:damYardsEntryEdge,center,width:1.93,landing:1.06,count:3,rise:.45}
+}
+
 // The reference shows the fronts and eaves but gives no reliable depth.
 // Use shallow bodies with overhangs, leaving the central approach open.
 export function damYardsWings(length:number,door:number){
   return [
     {a:Math.max(.24,door-8.05),b:door-1.47,depth:.98},
-    {a:door+1.47,b:Math.min(length-.29,door+7.38),depth:1.16}
+    {a:door+1.47,b:Math.min(length-.29,door+5.93),depth:1.16}
   ].filter(({a,b})=>b-a>1)
 }
 

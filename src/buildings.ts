@@ -17,7 +17,7 @@ import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
-import {damYards05Roofs,damYards19Finish,damYards232Rear} from './damYardsPlan.ts'
+import {damYards05Roofs,damYards19Finish,damYards232Rear,damYardsMainDoors,damYardsMainRearEdge,damYardsMainWing,damYardsSideStair,damYardsStair} from './damYardsPlan.ts'
 import {quarter03Plinth} from './quarter03.ts'
 import {damYards12RoofTints} from './damYards12Plan.ts'
 import {damYards27Roofs} from './damYards27Plan.ts'
@@ -26,7 +26,7 @@ import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
 import {medvedevaFront,medvedevaStair} from './metalYardsMedvedeva.ts'
-import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
+import {damYardsCourtyardTrim,damYardsMainPorch,damYardsPlinth,damYardsPorch,damYardsSidePorch,damYardsWall} from './damYardsPorch.ts'
 import {avenueStack} from './gagarina.ts'
 import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
 import {easternBlock} from './avenueEast.ts'
@@ -403,6 +403,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
       const surveyEdge=ring===p?edge:p.indexOf(end)
+      const archiveYard=damYardsWall(id,surveyEdge)
+      const wingDoors=archiveYard&&surveyEdge===8
+      const mainYardDoors=id===damYardsMainWing&&surveyEdge===damYardsMainRearEdge
+      const archiveDoors=wingDoors||mainYardDoors
       const metalurhiv22Rear=id===metalurhiv22&&surveyEdge===0
       const lobanovskohoRear=damYards19Finish(id,surveyEdge)
       if(medvedeva&&a===p[medvedeva.edge+1]&&end===p[medvedeva.edge]){
@@ -521,8 +525,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section){
         const start=rear?bottom:y+h
-        f.panel(w/2,start,w,top-start,0,archiveRear?0xb7a28e:labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
-          labWall||archiveRear?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
+        f.panel(w/2,start,w,top-start,0,archiveYard?0xcbb798:archiveRear?0xb7a28e:labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
+          labWall||archiveRear||archiveYard?b.brick:mat,home?5.8:brick||labWall||archiveYard?2.56:3.64,archiveYard?.81:tiled?.89:.67)
       }
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
       if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
@@ -661,7 +665,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const dwelling=(!profile||archiveRear)&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
       const housing=faces&&dwelling
       const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
-      const entrances=(openings??[]).flatMap(([x,z])=>{
+      const entrances=wingDoors?[damYardsStair(w).center*w,damYardsSideStair(w).center*w]:
+        mainYardDoors?damYardsMainDoors(w,col):(openings??[]).flatMap(([x,z])=>{
         const u=(x-f.x)*f.u+(z-f.z)*f.v
         return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
       })
@@ -737,21 +742,23 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
       if(family)yardFinish(f,family,y,top,elevation,lod)
-      const archiveYard=damYardsWall(id,surveyEdge)
-      if(archiveYard&&lod<2){
+      if(archiveYard){
         damYardsPlinth(f,elevation)
-        if(surveyEdge===8)drawDamYardsServices(f,top,elevation,lod)
+        damYardsCourtyardTrim(f,y,rise,top,lod)
+        if(wingDoors)drawDamYardsServices(f,top,elevation,lod)
       }
       const plinthDoors:number[]|undefined=raisedCellar&&family?[]:undefined
       const residentialBay=apartment||type==='dormitory'
-      const layout=apartment&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
+      const layout=apartment&&!archiveDoors&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
       for(let i=0;i<(layout?.length??col);i++){
         const slot=layout?.[i]
         const bay=slot?.span??pitch,x=slot?.x??(i+.5)*pitch
         if(porch&&Math.abs(x-porch.x)<porch.half+1.25)continue
         const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
-        const door=slot?.entry??(stairs?paired!==undefined:openings?.length?entrances.some(a=>Math.floor(a/pitch)===i):!schoolBlock&&id!==gorobchikBuilding&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
-        const entryX=slot?x:paired??entrances.find(a=>Math.floor(a/pitch)===i)??x
+        const plannedEntry=entrances.find(a=>Math.floor(a/pitch)===i)
+        const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:openings?.length?plannedEntry!==undefined:
+          !schoolBlock&&id!==gorobchikBuilding&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
+        const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
@@ -830,6 +837,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             metalurhiv22Entry(f,entryX,elevation(...metalurhiv22Door),lod)
             continue
           }
+          if(door&&j===0&&archiveDoors){
+            const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
+            if(mainYardDoors)damYardsMainPorch(f,entryX,ground,lod)
+            else if(entryX===entrances[0])damYardsPorch(f,entryX,ground,elevation,lod)
+            else damYardsSidePorch(f,entryX,ground,elevation,lod)
+            continue
+          }
           if(door&&j===0&&mapped&&lod===2&&!archiveRear){
             const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
             f.panel(entryX,ground+.08,1.81,2.37,.137,0x817761)
@@ -843,7 +857,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             const form=stair?porchForm(id,levels,!!posts):undefined
             if(archiveRear&&id===sobornyi186a)mayakovskyYardDoor(f,entryX,ground,lod)
             else if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
-            else if(archiveYard&&surveyEdge===8)damYardsPorch(f,entryX,ground,elevation,lod)
             else entry(f,entryX,ground,1.6,idx,form,faces)
             if(schoolNumber&&!signed){
               f.box(entryX,ground+2.73,2.88,.62,.42,.48,0x244838,true)

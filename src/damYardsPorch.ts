@@ -1,9 +1,9 @@
-import {damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
+import {damYardsSideCanopy,damYardsSideStair,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {riser,tread} from './entrances.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
 
-export const damYardsWall=(id:number,edge:number)=>id===damYardsWing&&(edge===7||edge===8)
+export const damYardsWall=(id:number,edge:number)=>id===damYardsWing&&edge>=6&&edge<=9
 
 // The weathered base follows the ground around the recess. Keep its trim
 // behind the existing doors and window reveals, including on the slope.
@@ -18,7 +18,23 @@ export function damYardsPlinth(f:Face,elevation:Elevation){
   }
 }
 
-function annex(f:Face,a:number,b:number,depth:number,y:number,elevation:Elevation,lod:number){
+// The stepped course and mid-storey belt wrap the photographed returns.
+// The shallow dentils survive distance paging as a continuous inset band.
+export function damYardsCourtyardTrim(f:Face,y:number,rise:number,top:number,lod:number){
+  const w=f.length,ledge=y+2.16*rise
+  f.box(w/2,ledge,w,.15,.075,.13,0x8d7866)
+  f.box(w/2,ledge+.15,w,.075,.13,.18,0xa18c76)
+  f.box(w/2,top-.84,w,.18,.075,.12,0xbba38a)
+  f.box(w/2,top-.66,w,.25,.109,.16,0x786453)
+  f.box(w/2,top-.41,w,.17,.23,.29,0xb29a7f)
+  f.box(w/2,top-.24,w,.08,.26,.31,0x6c705d)
+  if(lod<2){
+    const count=Math.ceil(w/.37)
+    for(let i=0;i<count;i++)f.box(w*(i+.5)/count,top-.646,.177,.222,.137,.064,0xc4ab90)
+  }
+}
+
+function annex(f:Face,a:number,b:number,depth:number,y:number,elevation:Elevation,lod:number,besideSecondDoor:boolean){
   const grade=(u:number,d:number)=>elevation(f.x+u*f.u-d*f.v,f.z+u*f.v+d*f.u)
   const base=Math.min(grade(a,depth),grade(b,depth),grade((a+b)/2,depth))-.19
   const lip=depth+.16,inner=y+.27
@@ -27,7 +43,16 @@ function annex(f:Face,a:number,b:number,depth:number,y:number,elevation:Elevatio
   f.box((a+b)/2,base,b-a+.02,.52,depth+.033,.045,0x8e7971)
   f.poly([a,endY,depth],[a,endY,.04],[a,inner,.04],[a,endY,depth],wall,.83)
   f.poly([b,endY,.04],[b,endY,depth],[b,endY,depth],[b,inner,.04],wall,.83)
-  const nOpenings=Math.max(1,Math.floor((b-a)/2.35))
+  if(besideSecondDoor){
+    // The short annex between the two porches has a boarded window and
+    // a sheet door. Both are visible in the 1:12 close view.
+    const door=b-.66,opening=a+(b-a)*.40
+    const sill=grade(opening,depth)+.79
+    f.panel(door,grade(door,depth)+.05,1.02,1.81,depth+.051,0xc2bca8)
+    f.panel(opening,sill,1.16,1.09,depth+.055,0x948675)
+    if(lod===0)for(let i=0;i<7;i++)f.panel(opening+(i-3)*.151,sill+.023,.013,1.04,depth+.064,0x756c60)
+  }
+  const nOpenings=besideSecondDoor?0:Math.max(1,Math.floor((b-a)/2.35))
   for(let i=0;i<nOpenings;i++){
     const u=a+(i+.56)*(b-a)/nOpenings,h=grade(u,depth)+1.32
     const width=i%2?.61:.76
@@ -83,5 +108,63 @@ export function damYardsPorch(f:Face,u:number,grade:number,elevation:Elevation,l
     f.box(u+side*1.10,ground+.13,.24,2.50,.31,.29,0xab8170)
     f.box(u+side*.91,ground+.13,.075,2.51,.35,.09,0xcdb6a1)
   }
-  for(const {a,b,depth} of damYardsWings(f.length,u))annex(f,a,b,depth,grade+2.47,elevation,lod)
+  for(const {a,b,depth} of damYardsWings(f.length,u))annex(f,a,b,depth,grade+2.47,elevation,lod,a>u)
+}
+
+
+// The report shows two separate covers: a small curved hood fixed to the
+// wall and a longer sheet canopy on posts alongside the steps.
+export function damYardsSidePorch(f:Face,u:number,grade:number,elevation:Elevation,lod:number){
+  const {width,landing,count,rise}=damYardsSideStair(f.length)
+  const floor=grade+rise
+  for(let i=0;i<=count;i++){
+    const depth=landing+i*tread
+    f.box(u,grade-.24,width+.14*i,floor-i*riser-grade+.24,depth,depth+.025,0x93887a)
+  }
+  f.box(u,floor,1.96,2.25,.118,.14,0xb3a68a)
+  f.box(u,floor+.055,1.69,2.08,.153,.087,0x777f80)
+  f.box(u+.03,floor+.072,.035,2.03,.161,.035,0x55595b)
+  if(lod===0)f.box(u+.086,floor+1.03,.095,.041,.21,.053,0x4e5352)
+  const hood=(i:number,d:number):Vertex=>{
+    const k=i/10*2-1
+    return [u+k*1.24,floor+2.26+.36*Math.sqrt(1-k*k)-d*.13,d]
+  }
+  for(let i=0;i<10;i++){
+    f.poly(hood(i,.15),hood(i,1.05),hood(i+1,1.05),hood(i+1,.15),0x6f706a)
+    f.poly(hood(i+1,.15),hood(i+1,1.05),hood(i,1.05),hood(i,.15),0x65645e)
+  }
+  const {posts,depth,foot}=damYardsSideCanopy
+  const [left,right]=posts.map(p=>u+p),outer=depth+.19
+  const roof=floor+2.92,inner=roof+.11
+  for(const x of [left,right]){
+    const base=elevation(f.x+f.u*x-f.v*depth,f.z+f.v*x+f.u*depth)-.03
+    f.box(x,base,foot,.49,depth+foot/2,foot,0xae9c7c)
+    f.box(x,base+.48,.079,roof-base-.45,depth+.041,.082,0x634e42)
+  }
+  for(const x of [left,right])f.box(x,roof-.059,.082,.088,outer,outer-.14,0x745b45)
+  f.poly([left-.15,roof,outer],[right+.15,roof,outer],[right+.15,inner,.14],[left-.15,inner,.14],0x999283)
+  f.poly([left-.15,inner-.045,.14],[right+.15,inner-.045,.14],[right+.15,roof-.045,outer],[left-.15,roof-.045,outer],0xad9d83)
+  f.box((left+right)/2,roof-.064,right-left+.29,.092,outer+.035,.071,0x76685a)
+  if(lod<2){
+    for(let i=1;i<6;i++){
+      const x=left+(right-left)*i/6
+      f.box(x,roof-.071,.054,.079,outer-.12,outer-.22,0x786350)
+    }
+  }
+}
+
+export function damYardsMainPorch(f:Face,u:number,grade:number,lod:number){
+  const pier=0xa58d75,sill=grade+.06,spring=sill+2.20
+  f.box(u,sill,2.32,2.27,.193,.21,pier)
+  f.pane(u,sill+.046,1.55,2.15,.228,12,0x867965)
+  f.box(u,spring+.64,2.46,.135,.31,.34,0x9c8672)
+  const span=lod===2?6:12
+  const at=(i:number,rx:number,ry:number,d:number):Vertex=>{
+    const a=Math.PI*i/span
+    return [u+rx*Math.cos(a),spring+ry*Math.sin(a),d]
+  }
+  for(let i=0;i<span;i++){
+    f.poly([u,spring,.222],at(i,.78,.54,.222),at(i+1,.78,.54,.222),[u,spring,.222],0x645e53)
+    f.poly(at(i,1.12,.73,.278),at(i+1,1.12,.73,.278),at(i+1,.78,.54,.278),at(i,.78,.54,.278),pier)
+  }
 }

@@ -233,3 +233,56 @@ test('Parkovyi 11 keeps its photographed brick and dark plinth at residential sc
   assert.ok((style.survey[0]&255)>(style.survey[1]&255)+40)
   assert.equal(buildingStyle(buildings.find(b=>b.id===163552837)!).survey,undefined)
 })
+
+test('the second filmed courtyard door has independent stairs and supports',()=>{
+  const [main,side]=entrances(buildings.filter(b=>b.id===162960849),()=>50)
+  assert.ok(main?.steps&&side?.steps)
+  assert.equal(side.steps.count,3)
+  const at=(u:number,d:number):Point=>[side.x+side.u*u-side.v*d,side.z+side.v*u+side.u*d]
+  assert.ok(Math.hypot(side.x-main.x,side.z-main.z)>7)
+  for(const d of [.4,1.2,1.5,1.85,2.4])assert.equal(side.blocked(...at(0,d),.32),false)
+  assert.ok(side.ground(...at(0,.5),50)>side.ground(...at(0,1.2),50))
+  assert.ok(side.ground(...at(0,1.2),50)>side.ground(...at(0,1.55),50))
+  for(const u of [-1.32,3.08])assert.ok(side.blocked(...at(u,2.68),.25))
+})
+
+for(const lod of [0,1,2] as const)test('the second entrance canopy extends into its court at LOD '+lod,()=>{
+  const building=buildings.find(b=>b.id===damYards.damYardsWing)!
+  const [,side]=entrances([building],()=>0)
+  const group=buildBuildings([building],()=>0,lod)
+  let count=0
+  group.traverse((m:{isMesh?:boolean;geometry?:{attributes:{position:{array:Float32Array}}}})=>{
+    if(!m.isMesh||!m.geometry)return
+    const p=m.geometry.attributes.position.array
+    for(let i=0;i<p.length;i+=3){
+      const dx=p[i]-side.x,dz=p[i+2]-side.z
+      const distance=dz*side.u-dx*side.v
+      const along=dx*side.u+dz*side.v
+      if(distance>2.78&&distance<3.03&&along>-1.51&&along<3.27&&p[i+1]>3.22&&p[i+1]<3.49)count++
+    }
+  })
+  assert.ok(count>=4,'outer roof edge should appear above the second stair')
+})
+
+test('the opposed wing has two arches on its own rear edge at each LOD',()=>{
+  const building=buildings.find(b=>b.id===damYards.damYardsMainWing)!
+  const edge=damYards.damYardsMainRearEdge,[a,b]=[building.p[edge+1],building.p[edge]]
+  const width=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/width,v=(b[1]-a[1])/width
+  const expected=damYards.damYardsMainDoors(width,Math.round(width/3.44))
+  assert.ok(expected[0]>width*.48&&expected[1]<width*.79)
+  for(const lod of [0,1,2] as const){
+    const model=buildBuildings([building],()=>0,lod)
+    const arches=new Set<number>()
+    model.traverse((m:{isMesh?:boolean;geometry?:{attributes:{position:{array:Float32Array}}}})=>{
+      if(!m.isMesh||!m.geometry)return
+      const p=m.geometry.attributes.position.array
+      for(let i=0;i<p.length;i+=3){
+        const dx=p[i]-a[0],dz=p[i+2]-a[1],d=dz*u-dx*v
+        if(Math.abs(d-.278)>.006||p[i+1]<2.52||p[i+1]>3.01)continue
+        const x=dx*u+dz*v
+        arches.add(x<width*.625?0:1)
+      }
+    })
+    assert.deepEqual(arches,new Set([0,1]),'both arch surrounds must remain visible')
+  }
+})
