@@ -164,4 +164,5 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
 - [Свет во дворах](docs/places/yard-light.md)
 - [Побелённые стволы во дворах у Соборного](docs/places/yard-lime.md)
+- [Выбивалки для ковров во дворах](docs/places/yard-racks.md)
 - [Жердевые бордюры клумб во дворах у Соборного](docs/places/yard-sticks.md)

@@ -35,6 +35,10 @@ export function yardLife(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number)
       }
       continue
     }
+    if(kind==='rack'){
+      rack(detailFrame(batch,[x,z],angle,w.height),obstacle,lod,seed)
+      continue
+    }
     const paint=seed%2?0x45756e:0x586873
     for(const u of [-2,2]){
       const y=ground(u,0)
@@ -71,4 +75,42 @@ export function yardLife(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number)
       }
     }
   }
+}
+
+// Welded pipe carpet rack (docs/places/yard-racks.md): two posts, an
+// overhanging top bar and a lower bar. Only the posts block walking.
+const racks:[number,number][]=[[0x3f6b52,0x3f6b52],[0x4a6f8c,0x4a6f8c],[0x3f6b52,0xb89a3c],[0x6b6f68,0x6b6f68]]
+const rugs=[[0x7a2e2a,0x2f3e5c,0x94463a],[0x5b2a3e,0x8a6a3a,0x6e3a4c],[0x3c4a3a,0x9a3a2e,0x56634f]]
+function rack({block,rod,ground,shadow}:ReturnType<typeof detailFrame>,obstacle:(u:number,v:number,r:number)=>void,lod:number,seed:number){
+  // Racks only take entrances with seed%4===0 (yardPlan), so vary by the
+  // higher digits or every rack would share one paint and one rug.
+  const k=Math.floor(seed/4),[post,bar]=racks[k%racks.length]
+  const top=(u:number)=>2.04+ground(-1.3,0)*(1.3-u)/2.6+ground(1.3,0)*(1.3+u)/2.6
+  for(const u of [-1.3,1.3]){
+    const y=ground(u,0)
+    obstacle(u,0,.1)
+    block([u,y+1.02,0],.058,2.08,.058,post,0,round)
+    if(!lod){
+      block([u,y+.04,0],.1,.08,.1,0x6e4a33,0,round)
+      block([u,y+1.86,0],.062,.14,.062,0x7a5234,0,round)
+    }
+  }
+  rod([-1.42,top(-1.42),0],[1.42,top(1.42),0],.054,bar)
+  if(lod===2)return
+  rod([-1.3,top(-1.3)-.9,0],[1.3,top(1.3)-.9,0],.046,bar)
+  if(!lod)shadow(0,0,3,.5)
+  // About one rack in three carries a rug folded over the top bar.
+  if(k%3)return
+  const [field,border,motif]=rugs[Math.floor(k/3)%rugs.length]
+  const u0=-.2+k%5*.08,width=1.3+k%7%3*.15,drop=.95+k%11%4*.08,h=top(u0)
+  for(const side of [-1,1]){
+    const v=side*.045
+    block([u0,h-drop/2,v],width,drop,.018,field)
+    if(lod)continue
+    block([u0,h-drop+.05,v+side*.003],width+.005,.1,.02,border)
+    block([u0,h-.05,v+side*.003],width+.005,.07,.02,border)
+    for(const d of [-1,1])block([u0+d*(width/2-.05),h-drop/2,v+side*.003],.1,drop,.02,border)
+    block([u0,h-drop/2,v+side*.006],width*.62,drop*.6,.02,motif)
+  }
+  if(!lod)block([u0,h+.02,0],width,.04,.11,field)
 }

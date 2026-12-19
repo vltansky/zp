@@ -5,6 +5,7 @@ import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,nearest} from '../src/geography.ts'
 import {yardPlan} from '../src/yardPlan.ts'
 import {garageFronts} from '../src/garageFronts.ts'
+import {yardTree} from '../src/doorPlan.ts'
 
 test('garden fixtures keep walks and service lanes open after page rebuilds',()=>{
   const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -22,11 +23,13 @@ test('garden fixtures keep walks and service lanes open after page rebuilds',()=
       sites.push(s)
     }
   }
-  for(const kind of ['line','bins']){
+  for(const kind of ['line','bins','rack']){
     const count=sites.filter(s=>s.kind===kind).length
     console.log(kind,count)
     assert.ok(count>30)
   }
+  // Carpet racks reach the avenue-home yards near Sobornyi, not only the outskirts.
+  assert.ok(sites.filter(s=>s.kind==='rack'&&yardTree(w,s.x,s.z)).length>40)
 })
 test('one shallow garage row has one facade, deep rows can open both ways',()=>{
   const row=d=>[[0,0],[0,d],[21,d],[21,0]]
