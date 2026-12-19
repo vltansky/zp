@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {archBase,courtArches,inCourtArch,type CourtArch} from '../src/courtyardArchPlan.ts'
+import {avenueLayout} from '../src/avenueLayout.ts'
 import {rows} from '../src/passageRows.ts'
 import {Player} from '../src/motion.ts'
 import {defaultModel} from '../src/handling.ts'
@@ -93,5 +94,17 @@ test('open passages keep solid flanks and roof clearance over the car',()=>{
     // The tallest garage car is under 1.5 m. Keep a metre over its roof.
     const roof=archBase(a,world.height)+2.5
     assert.ok(inCourtArch(a,x,z,.1,world.height,roof),id+' headroom')
+  }
+})
+
+test('Dumka terrace rails clear the full width in front of both arches',()=>{
+  const rails=[...avenueLayout(world).values()].flat().filter(item=>item.kind==='terrace-rail')
+  assert.ok(rails.length)
+  for(const {a} of arches.filter(({id})=>id===680080215)){
+    for(const {p:[x,z]} of rails){
+      const across=Math.abs((x-a.x)*a.u+(z-a.z)*a.v)
+      // Reserve the rail's 28 cm collider plus clearance outside the jamb.
+      assert.ok(across>=a.half+.34,'terrace rail encroaches on the drive at '+x+', '+z)
+    }
   }
 })
