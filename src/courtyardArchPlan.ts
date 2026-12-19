@@ -49,7 +49,7 @@ export function indexCourtArches(city:City){
     for(const b of pair){
       const left=b.id===769123812
       courtArches.set(b,{style:'joint',front:b.p[left?10:0],back:b.p[left?8:2],x,z,
-        u:(z-c)/length,v:(a-x)/length,length,half:2.27,walkOnly:true,grand:false,lavrov:false})
+        u:(z-c)/length,v:(a-x)/length,length,half:2.27,walkOnly:false,grand:false,lavrov:false})
     }
   }
   for(const b of city.buildings){
@@ -103,7 +103,9 @@ export function cafeBlocked(a:CourtArch,x:number,z:number,r:number){
 export function inCourtArch(arch:CourtArch,x:number,z:number,r:number,height:Elevation,y?:number){
   const dx=x-arch.x,dz=z-arch.z,depth=dx*arch.v-dz*arch.u
   const side=Math.abs(dx*arch.u+dz*arch.v)+r
-  if(depth< -r-.05||depth>arch.length+r+.05||side>=arch.half)return false
+  // A facade a few degrees off square still crosses the opening beyond
+  // the axis depth. Keep the window open until a car body is fully clear.
+  if(depth< -r-.3||depth>arch.length+r+.3||side>=arch.half)return false
   if(arch.style==='university'&&Math.abs(depth-.65)<r+.065)return false
   if(y===undefined)return !arch.walkOnly||r<.9
   // Only the chase camera can rise above the lintel. Leave room for

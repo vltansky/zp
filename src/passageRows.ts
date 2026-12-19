@@ -15,19 +15,21 @@ const ways=new Map<number,Survey[]>([
   [353989962,[[763136195,1.72,2.94]]],
   [532082992,[[763037597,1.22,2.82]]],
   [532082993,[[763037599,1.16,2.76]]],
-  [311769691,[[763042129,1.6,3.3]]]
+  [311769691,[[763042129,1.9,3.3]]]
 ])
 // Footway tunnels that the ground network drops. The mapped line is
 // clipped to both walls here, because city.json keeps no copy of it.
+// These slabs have no photographed passage. Use the 3.8 m opening of a
+// typical courtyard drive, wide enough for a car with clear jambs.
 // At Tbiliska 27 the line runs 0.4 m from the gable; keep a 1 m pier.
 // See docs/arch-survey.md for sources and the rejected candidates.
 type Pin=readonly [way:number,front:Point,back:Point,half:number,rise:number]
 const pins=new Map<number,Pin>([
-  [164372352,[997997848,[-832.89,586.31],[-822.64,594.73],1.52,3.1]],
-  [115330952,[1196456659,[2170.48,1537.51],[2179.69,1544.25],1.55,3.3]],
-  [164372355,[1414614033,[-226.19,1525.79],[-217.11,1516.14],1.4,3.1]],
-  [113194808,[763042126,[5153.21,7034.07],[5140.57,7034.57],1.6,3.3]],
-  [311769697,[763042135,[5271.49,7099.07],[5257.48,7098.87],1.6,3.3]]
+  [164372352,[997997848,[-832.89,586.31],[-822.64,594.73],1.9,3.1]],
+  [115330952,[1196456659,[2170.48,1537.51],[2179.69,1544.25],1.9,3.3]],
+  [164372355,[1414614033,[-225.72,1526.17],[-216.64,1516.51],1.9,3.1]],
+  [113194808,[763042126,[5153.21,7034.07],[5140.57,7034.57],1.9,3.3]],
+  [311769697,[763042135,[5271.49,7099.07],[5257.48,7098.87],1.9,3.3]]
 ])
 export const pinnedWays=[...pins.values()].map(([way])=>way)
 
@@ -61,10 +63,11 @@ export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
     if(b.id===680080215&&b.p.length===16){
       // The former cinema has no mapped path. Project each short return
       // beside the auditorium back to the recessed street frontage.
+      // Both level 4.2 m vaults take a car, like the drives at 149-190.
       for(const i of [4,8]){
         const [x,z]=b.p[i],[u,v]=b.p[i-1],q:Point=[(x+u)/2,(z+v)/2]
         const p=intersect(q,[q[0]+v-z,q[1]+x-u],b,14)
-        group.push(axis(p,q,2.08,5.08,true))
+        group.push(axis(p,q,2.08,5.08))
       }
     }else if(b.id===92417267&&main){
       // The clock section has a carriageway flanked by two pedestrian bays.
@@ -79,13 +82,13 @@ export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
       }
     }else if(pin){
       const [,p,q,half,rise]=pin
-      group.push({...axis(p,q,half,rise,true),paved:true})
+      group.push({...axis(p,q,half,rise),paved:true})
     }else if(list){
       if(b.id===115537723&&main)group.push({...main,clearance:4.46})
       for(const [id,half,rise] of list){
         const path=roads.get(id)
         if(path?.length!==2)continue
-        group.push(axis(path[0],path[1],half,rise,b.id===532082992||b.id===532082993||b.id===311769691))
+        group.push(axis(path[0],path[1],half,rise,b.id===532082992||b.id===532082993))
       }
     }
     if(!group.length||group.some(a=>!(a.length>4&&a.length<19)))continue
