@@ -1,4 +1,5 @@
 import {visitPlace} from './placeMenu.mjs'
+import {dialClearance} from './speedometer.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -57,6 +58,11 @@ const fingers=async(page,session,plan,steps=8,hold=0)=>{
     if(hold)await frames(page,hold)
   }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
 }
+// 1-3 digit speeds and the unit stay inside the gauge arc with room to spare.
+const dialFits=async(page,report)=>{
+  report.dial=await dialClearance(page)
+  for(const [kmh,c] of Object.entries(report.dial))assert.ok(c.digits>=3&&c.label>=3&&c.gap>=2,'speed '+kmh+' clears the gauge arc')
+}
 const centre=async page=>{const b=await page.locator('#base').boundingBox();return [b.x+b.width/2,b.y+b.height/2]}
 try{
   for(const [name,viewport] of phones){
@@ -73,6 +79,7 @@ try{
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
         assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Space'],'stick, rear view and handbrake are visible in the car')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
+        await dialFits(page,report)
         // A fresh launch sits in the car: the stick is throttle and wheel.
         const car=await state(page)
         await fingers(page,session,[[1,await centre(page),[40,-52]]],8,10)
@@ -141,6 +148,7 @@ try{
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
       if(!expect)assert.equal(ui.hint,1,'desktop keeps the key hint')
+      if(!touch)await dialFits(page,result.viewports['desktop'+query])
     }finally{await context.close()}
   }
   assert.deepEqual(result.errors,[])
