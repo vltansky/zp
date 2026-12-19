@@ -129,11 +129,17 @@ export const CAMPUS={amenity:['school','kindergarten','hospital','clinic','unive
 export function campusType(t){
   for(const [k,values] of Object.entries(CAMPUS))if(values.includes(t[k]))return t[k]
 }
+// Use the generator's reviewed exceptions so the audit can detect when one
+// is missing from the committed building layer.
+const buildingIds=readFileSync(new URL('data/prepare.py',root),'utf8')
+  .match(/^BUILDING_IDS = \{\n([\s\S]*?)^\}/m)[1]
+const buildingOverrides=new Map([...buildingIds.matchAll(/^\s*(\d+): "([^"]+)",/gm)].map(([,id,type])=>[Number(id),type]))
 export function ingested(row){
   const t=row.tags
   if(row.id[0]==='n'){const k=itemType(t,Number(row.id.slice(1)));return k?'item:'+k:undefined}
-  if(t.building&&!DROPPED_BUILDINGS.has(t.building))return 'building'
-  if(!t.building&&campusType(t))return 'campus'
+  const building=buildingOverrides.get(Number(row.id.slice(1)))??t.building
+  if(building&&!DROPPED_BUILDINGS.has(building))return 'building'
+  if(!building&&campusType(t))return 'campus'
   const k=areaType(t)
   if(k)return 'area:'+k
   if(t.amenity==='fountain')return 'item:fountain'
@@ -428,8 +434,8 @@ export function audit(game,snapshot,{top=15}={}){
     droppedNamedNonShop:dropped.filter(r=>r.id[0]==='n'&&r.tags.name).length,
     droppedSitePolygons:dropped.filter(r=>r.id[0]!=='n').length,
     // data/prepare.py keeps amenity and tourism on building outlines.
-    amenityOnBuilding:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building').length,
-    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.building&&r.tags.amenity&&ingested(r)==='building'&&game.rawById.get(Number(r.id.slice(1)))?.amenity!==r.tags.amenity).length,
+    amenityOnBuilding:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.amenity&&ingested(r)==='building').length,
+    amenityOnBuildingLost:snapshot.filter(r=>r.id[0]!=='n'&&r.tags.amenity&&ingested(r)==='building'&&game.rawById.get(Number(r.id.slice(1)))?.amenity!==r.tags.amenity).length,
     campusesKept:game.city.campuses?.length??0,
     amenityBuildings:game.city.buildings.filter(b=>b.amenity).length,
     archetypes:game.buildings.filter(h=>h.civic).length,

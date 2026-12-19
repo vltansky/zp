@@ -94,7 +94,12 @@ test('audit of the bundled snapshot is consistent', async () => {
   assert.equal(gym.building,901653413)
   assert.equal(gym.ingest,'campus','prepare.py keeps amenity=school campuses')
   assert.equal(report.pipeline.amenityOnBuildingLost,0,'buildings keep amenity')
-  assert.ok(report.pipeline.campusesKept>=95&&report.pipeline.archetypes>=200)
+  assert.ok(report.pipeline.campusesKept>=94&&report.pipeline.archetypes>=200)
+  for(const id of [60905839,60905885,112577446,353744512,354840752]){
+    const feature=report.features.find(r=>r.id===`w${id}`)!
+    assert.equal(feature.ingest,'building',String(id))
+    assert.equal(feature.building,id)
+  }
   // Typology storeys are a rule, never a survey; they do not count as flattened.
   const kindergartens=report.categories.find(c=>c.cat==='kindergarten')!
   assert.ok(kindergartens.typed>kindergartens.flattened)

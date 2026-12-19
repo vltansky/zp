@@ -154,10 +154,24 @@ BUILDING_IDS = {
     5674899: "college",
     156580012: "train_station",
     426011451: "temple",
-    # OSM v1 and archive imagery place this ring on the roof of 4-A.
+    # These roof outlines lost building=yes when the institution was tagged.
+    # History and archive imagery distinguish the buildings from campus grounds.
+    60905839: "college",
+    60905885: "college",
     112577446: "kindergarten",
+    353744512: "college",
+    354840752: "school",
     # The archival brick tower is a closed man_made way with no building key.
     1331463300: "water_tower",
+}
+
+# Visible roof forms and documented storeys for the recovered footprints.
+BUILDING_FORM = {
+    60905839: dict(roof="flat"),
+    60905885: dict(roof="flat"),
+    112577446: dict(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»"),
+    353744512: dict(levels=3, roof="flat"),
+    354840752: dict(levels=2, roof="hipped"),
 }
 
 
@@ -550,8 +564,7 @@ def process(path):
                             entrances=[xy(n) for n in ring if n.ref in doors],
                             **purpose_tags(t),
                         )
-                        if oid == 112577446:
-                            attrs.update(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»")
+                        attrs.update(BUILDING_FORM.get(oid, {}))
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
                     continue
                 if site:

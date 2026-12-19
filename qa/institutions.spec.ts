@@ -31,7 +31,8 @@ const onRing=(p:Point,ring:Point[])=>ring.some((a,k)=>segment(p,a,ring[(k+1)%rin
 
 test('city.json keeps campus grounds and building purpose tags', () => {
   const campuses=city.campuses!
-  assert.ok(campuses.length>=95,String(campuses.length))
+  // Five reviewed roof outlines are building volumes in the current slice.
+  assert.ok(campuses.length>=94,String(campuses.length))
   for(const c of campuses){
     assert.match(c.id,/^[wr]\d+$/)
     assert.ok(c.p.length>=3)
