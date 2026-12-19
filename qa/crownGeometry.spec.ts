@@ -6,7 +6,7 @@ import {Species} from '../src/treeSurvey.ts'
 test('the street canopy meets the real trunk and the measured top without a second painted stem',()=>{
   // UV limits of the exposed lower stem and transparent top in the five
   // Streets GL maps and the seven local species from data/crowns/bands.json.
-  const cuts=[.036,.215,.092,.05,.099,.209,.172,.143,.1,.182,.158,.119],tips=[.7,.995,.855,.79,.94,.922,.93,.801,.691,.963,.945,.91]
+  const cuts=[.036,.215,.092,.05,.099,.236,.184,.129,.039,.18,.172,.15],tips=[.7,.995,.855,.79,.94,.955,.971,.807,.748,.967,.953,.963]
   assert.equal(canopyCards.length,cuts.length)
   assert.equal(canopyCards.length,Object.keys(Species).length)
   for(const [i,g] of canopyCards.entries()){

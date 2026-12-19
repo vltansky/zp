@@ -84,10 +84,10 @@ function leafSprig(kind,seed){
     // A zigzag twig with two ranks of small, toothed, asymmetric leaves.
     const green=[90,126,56]
     stem(512,1010,500,120,7,'#5e5a3a')
-    for(let k=0;k<16;k++){
-      const t=k/16,y=990-t*840,x=512-t*12+(k%2?8:-8)
+    for(let k=0;k<10;k++){
+      const t=k/10,y=980-t*800,x=512-t*12+(k%2?8:-8)
       const side=k%2?1:-1
-      const l=(120+r()*40)*(1-.35*t)
+      const l=(200+r()*50)*(1-.3*t)
       blade(x,y,up+side*(.95+r()*.25)+Math.PI,l,l*.32,ovate,green,8)
     }
   }else if(kind==='poplar'){
@@ -162,6 +162,26 @@ function dilate(data){
   }
 }
 
+// Box-blurred alpha coverage, 0–1, radius r texels (two passes).
+function blur(data,r){
+  let a=new Float32Array(size*size)
+  for(let i=0;i<a.length;i++)a[i]=data.data[i*4+3]/255
+  for(const [dx,dy] of [[1,0],[0,1]]){
+    const b=new Float32Array(a.length)
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      let s=0,n=0
+      for(let k=-r;k<=r;k+=2){
+        const u=x+dx*k,v=y+dy*k
+        if(u<0||v<0||u>=size||v>=size){n++;continue}
+        s+=a[v*size+u];n++
+      }
+      b[y*size+x]=s/n
+    }
+    a=b
+  }
+  return a
+}
+
 function read(){
   const c=document.createElement('canvas');c.width=c.height=size
   const g=c.getContext('2d')
@@ -191,8 +211,16 @@ window.bake=async function(){
     tree.options.bark.tint=s.barkTint
     tree.options.bark.textureScale={x:.5,y:4}
     Object.assign(tree.options.branch,s.branch)
-    Object.assign(tree.options.leaves,s.leaves,{type:['ash','aspen','oak','pine'].includes(s.leaf)?s.leaf:'oak',billboard:'double',tint:s.leafTint,alphaTest:.5})
+    // Twice the sprigs at seven tenths the size: a closed crown of fine
+    // leaves rather than a few large blobs with sky between them.
+    Object.assign(tree.options.leaves,s.leaves,{count:Math.round(s.leaves.count*2.1),size:s.leaves.size*.7,type:['ash','aspen','oak','pine'].includes(s.leaf)?s.leaf:'oak',billboard:'double',tint:s.leafTint,alphaTest:.5})
     tree.generate()
+    // EZ-Tree 1.1.0 writes 16-bit indices; past 65 535 vertices the dense
+    // crowns wrap and drop whole limbs of leaves. Rebuild them at 32 bits.
+    // Leaf normals were computed from the wrapped index, so redo them.
+    tree.leavesMesh.geometry.setIndex(new T.BufferAttribute(new Uint32Array(tree.leaves.indices),1))
+    tree.leavesMesh.geometry.computeVertexNormals()
+    tree.branchesMesh.geometry.setIndex(new T.BufferAttribute(new Uint32Array(tree.branches.indices),1))
     if(!['ash','aspen','oak','pine'].includes(s.leaf))tree.leavesMesh.material.map=leafSprig(s.leaf,s.seed)
     // Textures from data URLs decode asynchronously.
     await new Promise(r=>setTimeout(r,300))
@@ -229,10 +257,19 @@ window.bake=async function(){
       sum+=.2126*color.data[i]+.7152*color.data[i+1]+.0722*color.data[i+2];n++
     }
     const gain=s.luma/(sum/n)
-    // A slight desaturation matches the softer Streets GL renders.
+    // Crown volume: texels deep inside the silhouette and on its underside
+    // sit in the shade of the outer leaves. Blur the coverage, darken where
+    // it stays dense, and fade the lower crown. Summer foliage in the
+    // steppe city is dusty olive, so pull a third of the way to grey.
+    const occ=blur(color,22),lift=hull.find(r=>r[1]+r[2]>0)?.[0]??0
     for(let i=0;i<color.data.length;i+=4){
       const d=color.data,y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]
-      for(let k=0;k<3;k++)d[i+k]=Math.min(255,(d[i+k]*.88+y*.12)*gain)
+      const p=i>>2,v=1-((p/size|0)+.5)/size
+      const deep=Math.min(1,Math.max(0,(occ[p]-.5)/.42))
+      const under=.86+.14*Math.min(1,Math.max(0,(v-lift)/.45))
+      const shade=(1-.3*deep*deep*(3-2*deep))*under
+      const tint=[1.02,1,.9]
+      for(let k=0;k<3;k++)d[i+k]=Math.min(255,(d[i+k]*.68+y*.32)*tint[k]*gain*shade)
     }
     dilate(color)
     // View-space normals; leaves keep their cutout.

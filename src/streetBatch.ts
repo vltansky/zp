@@ -6,7 +6,6 @@ import {lensMaterial} from './signalHeads.ts'
 import {glow} from './lampGlow.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
-import {leafShadow} from './foliage.ts'
 
 export type Blocker=[x:number,z:number,r:number,mass?:number]
 export const up=new T.Vector3(0,1,0)
@@ -65,8 +64,6 @@ export class Batch {
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
-      const leafDepth=leafShadow(m)
-      if(leafDepth)mesh.customDepthMaterial=leafDepth
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
     return this.group

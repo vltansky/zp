@@ -235,11 +235,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     const solid=near&&!scenery&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
-    const birch=species===Species.birch
+    const birch=species===Species.birch,girth=(birch?.021:.03)*h
     if(solid){
-      // Columnar poplars keep one straight stem inside the narrow crown.
       const q=new T.Quaternion().setFromAxisAngle(up,a)
-      batch.stamp(column||species===4||narrow?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+      // Poplars and slim white birches keep one straight stem in the crown.
+      batch.stamp(column||species===4||narrow||birch?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,girth,trunk,girth,
         q,birch?0xffffff:0xd4c8ae)
       if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
       blocks.push([x,z,h*.014])

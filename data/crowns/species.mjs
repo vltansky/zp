@@ -30,9 +30,9 @@ export const species=[
     leaves:{count:12,start:.05,size:5,sizeVariance:.5,angle:38}},
   // Ulmus pumila. Spreading, twiggy, irregular crown of many small leaves.
   {id:'elm',luma:88,seed:6301,bark:'oak',barkTint:0x948778,leaf:'elm',leafTint:0xd4e0b8,
-    branch:branch(3,{1:50,2:52,3:46},{0:8,1:5,2:4},{0:34,1:25,2:13,3:5},{0:2.4,1:.55,2:.62,3:.9},
-      {1:.46,2:.12,3:0},{0:.74,1:.5,2:.7,3:.7},{0:.04,1:.24,2:.2,3:.1},-.016),
-    leaves:{count:16,start:.04,size:4.6,sizeVariance:.5,angle:40}},
+    branch:branch(3,{1:50,2:50,3:46},{0:10,1:6,2:5},{0:30,1:22,2:12,3:5},{0:2.4,1:.55,2:.62,3:.9},
+      {1:.36,2:.08,3:0},{0:.74,1:.5,2:.7,3:.7},{0:.04,1:.2,2:.18,3:.1},-.012),
+    leaves:{count:16,start:0,size:5.6,sizeVariance:.45,angle:40}},
   // Populus nigra 'Italica', the pyramidal poplar of Soviet streets:
   // a tall narrow column, limbs pressed to the trunk.
   {id:'poplar',luma:86,seed:1531,bark:'willow',barkTint:0x9fa093,leaf:'poplar',leafTint:0xe2ead0,
@@ -42,9 +42,9 @@ export const species=[
   // Betula pendula. White trunk, ascending limbs, fine twigs that hang;
   // a light oval crown of small toothed leaves.
   {id:'birch',luma:94,seed:7717,bark:'birch',barkTint:0xf2f0ea,leaf:'birch',leafTint:0xe4edc8,
-    branch:branch(3,{1:34,2:50,3:60},{0:9,1:5,2:4},{0:52,1:20,2:14,3:6},{0:1.8,1:.5,2:.6,3:.9},
-      {1:.32,2:.1,3:0},{0:.8,1:.55,2:.7,3:.7},{0:.04,1:.16,2:.14,3:.1},-.03),
-    leaves:{count:15,start:.1,size:3.4,sizeVariance:.5,angle:30}},
+    branch:branch(3,{1:36,2:46,3:58},{0:14,1:6,2:4},{0:52,1:17,2:11,3:6},{0:1.8,1:.5,2:.6,3:.9},
+      {1:.3,2:.06,3:0},{0:.8,1:.55,2:.7,3:.7},{0:.03,1:.1,2:.1,3:.08},-.022),
+    leaves:{count:16,start:0,size:3.8,sizeVariance:.45,angle:34}},
   // Morus alba in yards and shelterbelts. Short forked trunk, broad, dense,
   // low dome of glossy heart-shaped leaves, some lobed.
   {id:'mulberry',luma:86,seed:5821,bark:'oak',barkTint:0x9a8a74,leaf:'mulberry',leafTint:0xd6e2bc,

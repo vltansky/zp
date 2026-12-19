@@ -35,87 +35,31 @@ export const upright:T.Material['onBeforeCompile']=s=>{
     '#include <normal_fragment_begin>\nnormal=mat3(viewMatrix)*vec3(0.,1.,0.);')
 }
 
-// Leaf clumps: jittered cells in the crown's UV space. Real broadleaf crowns
-// are lobed, with sky between the lobes. Colour and shadow passes share the
-// cells, so the light that passes a gap also reaches the ground as a fleck.
-const clumpCode=`
-  varying float clumpSeed;
-  vec2 clumpHash(vec2 p){
-    p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));
-    return fract(sin(p)*43758.5453);
-  }
-  // xy: offset from this fragment to the nearest clump centre, z: distance.
-  vec3 clump(vec2 uv){
-    vec2 q=uv*vec2(7.4,8.6)+clumpSeed;
-    vec2 cell=floor(q),f=fract(q);
-    vec3 best=vec3(0.,0.,9.);
-    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-      vec2 o=vec2(float(i),float(j)),h=clumpHash(cell+o);
-      vec2 r=o+.15+.7*h-f;
-      float d=length(r)*(.78+.44*fract(h.x*7.13+h.y));
-      if(d<best.z)best=vec3(r,d);
-    }
-    return best;
-  }
-  // Gaps open between clumps, more often toward the rim of the crown than
-  // in its dense core. Dark texels at a clump edge go first, so the hole
-  // outline follows leaves instead of a circle.
-  float clumpGap(vec3 c,vec3 texel,float core){
-    return smoothstep(0.,.07,c.z+(.34-texel.g)*.75-mix(.5,.72,clamp(core*2.-1.,0.,1.)));
-  }
-`
-const clumpSeedCode=`
-  clumpSeed=fract(dot(instanceMatrix[3].xz,vec2(.1371,.0713)))*31.;`
-// Same gaps for the sun's shadow map. Default depth material would cast
-// the solid card outline.
-const shadows=new WeakMap<T.Material,T.Material>()
-export const leafShadow=(m:T.Material)=>shadows.get(m)
-
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry].map((src,i)=>{
   const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true})
   const detail=texture(maps[i],false)
-  // Conifers keep their dense, layered card; the narrow poplar column is
-  // too thin for lobes across its card.
-  const lobed=i!==4&&i!==9
-  if(lobed){
-    const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
-    depth.onBeforeCompile=s=>{
-      s.uniforms.crownNormal={value:volume}
-      s.vertexShader='varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+clumpSeedCode)
-      s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
-        diffuseColor.a*=1.-clumpGap(clump(vMapUv),diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
-        #include <alphatest_fragment>`)
-    }
-    shadows.set(m,depth)
-  }
-  // Every leaf material shares the onBeforeCompile source, Three's default
-  // program key. Keep the conifer variant apart from the lobed one.
-  m.customProgramCacheKey=()=>lobed?'leaf-lobed':'leaf-dense'
+  // The Streets GL maps are greener than the dusty olive of the steppe
+  // summer that the baked local crowns use: drop a quarter of their
+  // saturation. Every leaf material shares the onBeforeCompile source,
+  // Three's default program key, so keep that variant apart.
+  const dusty=i<5
+  m.customProgramCacheKey=()=>dusty?'leaf-dusty':'leaf'
   m.onBeforeCompile=s=>{
     // The same two fields work on full trees and cropped branches. Use a
     // common upward bias so intersecting cards do not alternate lit/dark faces.
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
-    s.vertexShader='attribute float crownFoot; varying float rimFade; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot; varying float rimFade; varying vec3 crownRight;\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;
-      crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${lobed?clumpSeedCode:''}`)
+      crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);`)
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
       varying float rimFade;
-      ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
-      vec3 leafClump=vec3(0.,0.,.3);
-      #ifdef LEAF_CLUMPS
-        // Gaps fade out with distance, where they would only shimmer.
-        leafClump=clump(vMapUv);
-        float sharp=1.-smoothstep(45.,110.,length(vViewPosition));
-        diffuseColor.a*=1.-clumpGap(leafClump,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b)*sharp;
-        // Hollows between lobes are shaded by the leaves around them.
-        diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
-      #endif
+      ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -136,8 +80,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       vec3 branch=texture2D(leafNormal,vMapUv).rgb*2.-1.;
       vec3 shape=texture2D(crownNormal,vMapUv).rgb*2.-1.;
       vec3 forward=normalize(cross(crownRight,up));
-      // Each lobe bulges out of the crown: its sunward side brightens.
-      vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
+      vec2 tilt=shape.xy*.78+branch.xy*.48;
       normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
         forward*dot(forward,normalize(vViewPosition))*(.24+.2*shape.z));
     `).replace('#include <lights_fragment_end>',`
@@ -149,8 +92,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         vec3 viewRay=-normalize(vViewPosition);
         float through=max(0.,dot(viewRay,sunDir));
         float warm=through*through*through*through;
-        // The rim of every lobe is thin, like the rim of the crown.
-        float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
+        float crownEdge=clamp(1.-shape.z,.05,1.);
         float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
         float thin=smoothstep(.025,.19,diffuseColor.g);
         // Backlit crown edges glow most: thin outer leaves pass the most sun.
