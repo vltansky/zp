@@ -5,19 +5,21 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
-import {configuredCity,endpoint,revision,type Pose} from './cityWire.ts'
+import {configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
+import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
-  |{type:'welcome',name:string,roomId?:string,roster:Peer[],chat:boolean}
+  |{type:'welcome',name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number}
   |Pose&{name:string}
+  |Npc&{name:string}
 
-export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
+export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args:Parameters<typeof cityActors>){
   const page=new URL(location.href)
   const host=configuredCity(page,document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
   // The invitation fragment has already been removed. Never announce an invited guest to the public city.
@@ -29,7 +31,10 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
-  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo'
+  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
+  // A relay without `rate` still caps poses at 5/s. Tabs and private peers have no cap.
+  const legacy=210,fast=100
+  let interval=legacy
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
   // Public players share one opening spawn. A later guest still parked there
   // takes the next free bay. Solo play and QA keep the surveyed spawn.
@@ -37,8 +42,32 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   let origin=sharedSpawn(page,address)&&p0.drive?
     {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
   let parked=origin
-  const bodies=new Map<string,{x:number,z:number}>()
+  const bodies=new Map<string,Pose>()
   const serial=(name:string)=>Number(/^Гість (\d+)$/.exec(name)?.[1]??NaN)
+  // Guest numbers order relay players. Tabs and private peers have no number
+  // but distinct names, which both sides sort the same way.
+  const before=(a:string,b:string)=>{
+    const x=serial(a),y=serial(b)
+    return Number.isNaN(x)||Number.isNaN(y)?a<b:x<y
+  }
+  // Last snapshot time per broadcasting player, on the performance clock.
+  const hosts=new Map<string,number>()
+  let hosting=false,npcSeq=0,lastNpc=0
+  // The earliest nearby player who is already broadcasting leads. Anyone with
+  // a later player nearby and no leader broadcasts. A bus ride keeps its own
+  // simulation because the trip follows a local vehicle.
+  function role(now:number){
+    const p=ui.player
+    const reach=(name:string,keep:boolean)=>{
+      const b=bodies.get(name)
+      return !!b&&Math.hypot(b.x-p.x,b.z-p.z)<(keep?220:150)
+    }
+    let leader:string|undefined
+    if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
+      if(now-at<1500&&before(name,self)&&reach(name,name===crowd.host)&&(!leader||before(name,leader)))leader=name
+    crowd.follow(leader)
+    hosting=!leader&&ui.traffic&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
+  }
   function settled(){
     const p=ui.player
     if(origin&&parked&&(!p.drive||p.speed||p.side||p.yaw!==origin.yaw||Math.hypot(p.x-parked.x,p.z-parked.z)>.01))origin=undefined
@@ -106,6 +135,10 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     actors.clear()
     peers.clear()
     bodies.clear()
+    hosts.clear()
+    hosting=false
+    crowd.follow(undefined)
+    crowd.guests([])
     if(!reconnecting)chat.resetHistory()
     show(next)
   }
@@ -122,6 +155,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
         bodies.set(peer.name,peer.pose)
       }
       chatOn=event.chat
+      interval=typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
       show('online')
       settle()
     }else if(event.type==='join'){
@@ -130,6 +164,8 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     }else if(event.type==='leave'){
       roster(peers,event,self)
       bodies.delete(event.name)
+      hosts.delete(event.name)
+      crowd.forget(event.name)
       chat.clearLine(event.name)
       actors.leave(event.name)
       if(socket)show()
@@ -137,6 +173,10 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       actors.receive(event.name,event)
       bodies.set(event.name,event)
       if(origin)settle()
+    }else if(event.type==='npc'){
+      const now=performance.now()
+      hosts.set(event.name,now)
+      crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
       if(event.id===waiting&&(event.type==='reject'||event.name===self)){
@@ -161,6 +201,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
           if(before!==peers.size)show('tabs')
         })
         self=tabs.name
+        interval=fast
         peers.set(self,0)
         show('tabs')
       }catch{stop('noTabs')}
@@ -211,6 +252,7 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       friend=true
       solo=false
       self=peer.name
+      interval=fast
       peers.set(joining?'Водій':'Гість',0)
       show('friend')
       play()
@@ -231,11 +273,13 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       settled()
       const p=ui.player
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
-      if(now-last>=210&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
+      if(now-last>=interval&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
         const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.
-        if(jump||key!==previous||now-last>5000){
+        // One repeat after stopping lets receivers zero their extrapolated velocity.
+        still=key===previous?still+1:0
+        if(jump||still<2||now-last>5000){
           const pose:Pose={type:'pose',...state,seq:++seq,jump}
           if(tabs)tabs.pose(pose)
           else socket?.send(JSON.stringify(pose))
@@ -243,6 +287,14 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
           previous=key
           last=now
         }
+      }
+      role(now)
+      crowd.guests([...bodies.values()].map(b=>({x:b.x,y:b.y,z:b.z,yaw:b.yaw,drive:b.model>=0})))
+      if(hosting&&now-lastNpc>=200){
+        lastNpc=now
+        const npc=crowd.snapshot(++npcSeq)
+        if(tabs)tabs.npc(npc)
+        else if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)socket.send(JSON.stringify(npc))
       }
       actors.frame(dt,chat.lines,self,visible?newPosition(p):undefined)
     }

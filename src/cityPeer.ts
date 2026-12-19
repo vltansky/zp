@@ -1,4 +1,4 @@
-import {decode,revision,type Pose} from './cityWire.ts'
+import {decode,revision,type Npc,type Pose} from './cityWire.ts'
 import {mailbox} from './citySignals.ts'
 import type {cityTabs} from './cityTabs.ts'
 
@@ -55,8 +55,10 @@ export function cityPeer(code:string,joining:boolean,share:()=>void,ready:(peer:
       }
       receive({...packet,name:other})
     }
-    function send(packet:Pose|{type:'chat',id:number,text:string}){
-      if(data.readyState!=='open'||data.bufferedAmount>8192)return false
+    // Traffic snapshots are the largest and most replaceable packets. Send one
+    // only into a near-empty buffer so poses and chat are never queued behind it.
+    function send(packet:Pose|Npc|{type:'chat',id:number,text:string}){
+      if(data.readyState!=='open'||data.bufferedAmount>(packet.type==='npc'?8192:32768))return false
       try{data.send(JSON.stringify(packet));return true}catch{return false}
     }
     data.onopen=()=>{
@@ -64,7 +66,7 @@ export function cityPeer(code:string,joining:boolean,share:()=>void,ready:(peer:
       clearTimeout(timer)
       clearTimeout(timeout)
       connected=true
-      ready({name,pose:send,chat:(id,text)=>send({type:'chat',id,text}),close})
+      ready({name,pose:send,npc:send,chat:(id,text)=>send({type:'chat',id,text}),close})
     }
   }
   async function exchange(){

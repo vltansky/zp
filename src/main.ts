@@ -22,6 +22,7 @@ import {FootTraffic} from './footTraffic.ts'
 import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
+import {npcSync} from './npcSync.ts'
 import {movingCars} from './movingCars.ts'
 import beachViews from '../qa/beachViews.json'
 import reveals from '../qa/revealViews.json'
@@ -101,6 +102,7 @@ async function start(){
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
+  const crowd=npcSync(world,traffic,foot)
   const road=tyreSurface(district)
   const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
@@ -191,9 +193,13 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
-  const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+  const sun={dir:sky.dir,color:sky.sun.color,rays:0}
+  const draw=()=>{
+    sun.rays=sky.rays
+    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun)
+  }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
-  session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
+  session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   // Everything else in the scene is static between streaming updates.
@@ -228,7 +234,11 @@ async function start(){
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     district.load(1.2)
-    if(ui.traffic){
+    // A follower mirrors the host's traffic. It reseeds its own when the host goes.
+    if(ui.traffic&&crowd.following){
+      if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
+      seeded=false
+    }else if(ui.traffic){
       if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)

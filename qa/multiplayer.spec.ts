@@ -161,3 +161,17 @@ test('solo, tabs, viewpoints and plain QA keep the deterministic spawn',async()=
   // Tabs and private invitations have no relay address.
   assert.equal(sharedSpawn(new URL('https://site.test/zp/'),undefined),false)
 })
+
+test('remote players are extrapolated between samples and stop when the repeat arrives',async()=>{
+  const {track,predict}=await import('../src/sampleMotion.ts')
+  const pose=(x:number,seq:number)=>({type:'pose' as const,seq,x,y:0,z:0,yaw:0,model:0,jump:false})
+  const m={at:0,gap:0,vx:0,vy:0,vz:0,spin:0}
+  track(m,pose(0,1),pose(2,2),100)
+  assert.equal(m.vx,20)
+  // Halfway to the next sample the car is shown 1 m ahead of the last report.
+  assert.ok(Math.abs(predict(m,pose(2,2),150).x-3)<1e-9)
+  // A lost sample never pushes the car further than one gap ahead.
+  assert.ok(Math.abs(predict(m,pose(2,2),900).x-4)<1e-9)
+  track(m,pose(2,2),pose(2,3),200)
+  assert.equal(predict(m,pose(2,3),250).x,2)
+})

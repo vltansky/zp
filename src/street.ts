@@ -775,7 +775,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
-    if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside)
+    if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside,blocks)
   }
   if(lod<2)for(const {x,z,yaw,dx,dz,seed} of c.parked){
     if(!inside(x,z))continue

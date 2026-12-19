@@ -4,7 +4,7 @@ import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,type Ride} from './boarding.ts'
 import {boardingPoint,doors,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
-import type {Motorist} from './traffic.ts'
+import type {Guest,Motorist} from './traffic.ts'
 import {strides} from './stride.ts'
 import {clearFootway} from './stopWalks.ts'
 import {random,type World} from './geography.ts'
@@ -36,6 +36,7 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
 export class FootTraffic{
   seconds=0
   people:Person[]=[]
+  guests:readonly Guest[]=[]
   private world:World
   private blocked:Blocked
   private platforms=new Map<number,BoardingPoint>()
@@ -172,7 +173,10 @@ export class FootTraffic{
     }
     // During impact the pedestrian begins inside the car's clearance.
     // Only the return and the normal boarding approach require a free gap.
-    const occupied=(x:number,z:number)=>nearPlayer(p,x,z)
+    // Remote players block walkers like the local one, on foot or driving.
+    const near=(x:number,z:number,y?:number)=>nearPlayer(p,x,z,y)||
+      this.guests.some(g=>nearPlayer(g,x,z,y))
+    const occupied=(x:number,z:number)=>near(x,z)
     const landing=(x:number,z:number,w:Person)=>!this.blocked(x,z,.31)&&
       !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&
       !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
@@ -234,7 +238,7 @@ export class FootTraffic{
           z-=steer.offset*steer.fx
         }
         const level=crossing?.sample(x,z)
-        if(step&&!nearPlayer(p,x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
+        if(step&&!near(x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
           const y=level?.y??this.world.ground(x,z)
           if(Math.abs(y-w.y)<.19){
             // The right ankle rests 3 cm behind the origin. Match that

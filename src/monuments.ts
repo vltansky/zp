@@ -5,6 +5,7 @@ import {metalTree,memoryFrames} from './metalTree.ts'
 import {universityMemorial} from './universityMemorial.ts'
 import {liquidator,paratroop,borderGuard} from './squareMemorials.ts'
 import {kombat} from './kombat.ts'
+import {drawFortress} from './labourFortress.ts'
 import * as T from 'three'
 import type {Site} from './landmarks.ts'
 import type {World} from './geography.ts'
@@ -299,6 +300,9 @@ export function drawMonuments(w:World,site:()=>Site,group:T.Group){
   // don't force the entire city's instances into every reflection pass.
   // Share the wall's batches so individual panels do not multiply draw calls.
   unityHill(w,site(),group)
+  const fortress=site()
+  drawFortress(w,fortress)
+  fortress.finish(group)
   const court=site()
   for(const m of secondarySites){
     court.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)

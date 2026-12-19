@@ -25,6 +25,12 @@ try{
     await b.wait('welcome')
     a.socket.send(JSON.stringify({type:'pose',seq:1,x:0,y:1,z:2,model:0,jump:false,yaw:1}))
     await b.wait('pose')
+    const npc={type:'npc',seq:1,time:3,cars:[Array(13).fill(1)],people:[Array(16).fill(2)]}
+    a.socket.send(JSON.stringify(npc))
+    a.socket.send(JSON.stringify(npc))
+    const crowd=await b.wait('npc')
+    await new Promise(r=>setTimeout(r,200))
+    if(b.events.filter(e=>e.type==='npc').length!==1||crowd.cars[0].length!==13)throw Error('npc relay '+JSON.stringify(crowd))
     for(let id=1;id<=4;id++)a.socket.send(JSON.stringify({type:'chat',id,name:'fake',text:'Привіт'}))
     await a.wait('reject')
     a.socket.close()
@@ -33,5 +39,5 @@ try{
   },revision)
   assert.equal(result.messages.length,3)
   assert.ok(result.messages.every(e=>e.name===result.name&&e.text==='Привіт'))
-  console.log('Two sockets passed: pose, chat, rate limit, leave')
+  console.log('Two sockets passed: pose, npc, chat, rate limit, leave')
 }finally{await browser.close()}

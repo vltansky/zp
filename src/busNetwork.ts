@@ -17,6 +17,10 @@ export type Service={
 // Through traffic has no invented stop or route number. Only mapped
 // departures participate in boarding and operate their doors.
 const transfer:Line={id:0,ref:'',ways:[],stops:[],roads:new Set(),nodes:new Set()}
+// Shared NPC snapshots name a route by its OSM id. Unknown ids show no number.
+export function busLine(id:number):Line{
+  return lines.find(l=>l.id===id)??transfer
+}
 export function throughCoach():Service{
   return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
 }

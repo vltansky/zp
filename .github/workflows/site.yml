@@ -86,13 +86,45 @@ jobs:
           done
           exit 1
 
-  request:
+  # Run full lint, typecheck, test and web build on this public repo (free minutes)
+  # and cancel superseded runs during push bursts before dispatching the private site.
+  verify:
     needs: [changelog, record]
-    # A GITHUB_TOKEN push does not start another run. Dispatch once after optional writeback.
+    if: >-
+      always() && !inputs.preview &&
+      needs.changelog.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    concurrency:
+      group: zp-verify-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && '' || 'main' }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm exec vite build
+
+  request:
+    needs: [changelog, record, verify]
+    # A GITHUB_TOKEN push does not start another run. Dispatch once after verification passes.
     if: >-
       always() && github.ref == 'refs/heads/main' && !inputs.preview &&
       needs.changelog.result == 'success' &&
-      (needs.record.result == 'success' || needs.record.result == 'skipped')
+      (needs.record.result == 'success' || needs.record.result == 'skipped') &&
+      needs.verify.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

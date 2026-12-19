@@ -1,0 +1,183 @@
+import {busLine,type Service} from './busNetwork.ts'
+import type {Npc} from './cityWire.ts'
+import type {FootTraffic,Person} from './footTraffic.ts'
+import type {FootEdge} from './footPaths.ts'
+import type {World} from './geography.ts'
+import {predict,track,type Motion} from './sampleMotion.ts'
+import {period} from './signalPlan.ts'
+import {strides} from './stride.ts'
+import type {Guest,Motorist,Traffic} from './traffic.ts'
+import type {Lane} from './trafficLanes.ts'
+
+// One host simulates traffic for nearby players; the others mirror its
+// snapshots. Column order is part of the wire revision in cityWire.ts.
+//   car:    seed x z yaw speed shape paint kind line door flags curvature sweep
+//   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stop
+// kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta. Car flags: 1 braking, 2 out of service.
+// Person flags: 1 seated, 2 starting, 4 waiting.
+const round=(v:number,k=100)=>Math.round(v*k)/k
+const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v))
+const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+const shuttles=[undefined,'Sprinter','Ruta'] as const
+
+function carRow(c:Motorist):number[]{
+  const s=c.service
+  const kind=!s?0:s.coach?1:2+shuttles.indexOf(s.shuttle)
+  return [c.seed,round(c.x),round(c.z),round(Math.atan2(c.v,c.u),1000),round(c.speed),round(c.shape,1000),round(c.paint,1000),
+    kind,s?.line.id??0,round(s?.door??0),(c.braking?1:0)|(s?.outOfService?2:0),round(c.curvature??0,1e4),round(c.sweep??0,1000)]
+}
+
+function personRow(w:Person):number[]{
+  return [w.seed,round(w.x),round(w.y),round(w.z),round(wrap(w.heading),1000),round(w.speed),Math.max(0,strides.indexOf(w.stride)),
+    round(w.phase,1000),round(w.blend),round(w.rest,1000),round(w.scale,1000),w.jersey??-1,
+    (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0),round(w.waiting??0),round(w.lead??0,1000),w.stop??-1]
+}
+
+// Riders inside a bus belong to that vehicle's local seating and are not sent.
+export function snapshot(traffic:Pick<Traffic,'cars'>,foot:Pick<FootTraffic,'people'>,time:number,seq:number):Npc{
+  return {type:'npc',seq,time:round(time,1000),cars:traffic.cars.slice(0,64).map(carRow),
+    people:foot.people.filter(w=>w.ride?.phase!=='aboard'&&w.ride?.phase!=='climb').slice(0,32).map(personRow)}
+}
+
+type Sample={x:number,y:number,z:number,yaw:number}
+type Track<T>={item:T,motion:Motion,sample:Sample}
+// Mirrors have no lane or path. Only the simulation reads those, and it
+// does not run while following. Renderers read edge.crossing alone.
+const nowhere={} as FootEdge
+const noLane=undefined as unknown as Lane
+
+function service(kind:number,line:number,door:number,flags:number,old?:Service):Service|undefined{
+  if(kind<1)return
+  // No stop is ever recorded, so a mirrored bus is never boardable.
+  const s=old??{coach:false,line:busLine(line),door:0,remaining:0,outOfService:false}
+  s.coach=kind<2
+  s.shuttle=kind<2?undefined:shuttles[clamp(Math.round(kind)-2,0,2)]
+  if(s.line.id!==line)s.line=busLine(line)
+  s.door=clamp(door,0,1)
+  s.outOfService=!!(flags&2)
+  return s
+}
+
+// Keys stay stable while the same vehicle or walker is in view. Duplicate
+// seeds within one snapshot are told apart by their order.
+function keyed(rows:number[][]){
+  const seen=new Map<number,number>()
+  return rows.map(r=>{
+    const n=seen.get(r[0])??0
+    seen.set(r[0],n+1)
+    return [r[0]+':'+n,r] as const
+  })
+}
+
+export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
+  const cars=new Map<string,Track<Motorist>>()
+  const people=new Map<string,Track<Person>>()
+  const latest=new Map<string,{packet:Npc,at:number}>()
+  let host:string|undefined,seq=0,time=0,received=0
+  function apply(packet:Npc,now:number){
+    if(packet.seq<=seq)return
+    seq=packet.seq;time=packet.time;received=now
+    const carKeys=new Set<string>()
+    for(const [key,r] of keyed(packet.cars)){
+      carKeys.add(key)
+      const [seed,x,z,yaw,speed,shape,paint,kind,line,door,flags,curvature,sweep]=r
+      const sample={x,y:0,z,yaw}
+      let t=cars.get(key)
+      if(!t){
+        const item:Motorist={lane:noLane,exit:noLane,at:0,seed,x,z,u:Math.cos(yaw),v:Math.sin(yaw),speed:0,cruise:1,
+          paint:0,shape:0,metres:0,braking:false}
+        t={item,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},sample}
+        cars.set(key,t)
+      }else track(t.motion,t.sample,sample,now)
+      t.sample=sample
+      const c=t.item
+      c.speed=Math.max(0,speed);c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
+      c.braking=!!(flags&1);c.curvature=curvature;c.sweep=sweep
+      c.service=service(kind,line,door,flags,c.service)
+    }
+    for(const key of cars.keys())if(!carKeys.has(key))cars.delete(key)
+    const personKeys=new Set<string>()
+    for(const [key,r] of keyed(packet.people)){
+      personKeys.add(key)
+      const [seed,x,y,z,heading,speed,stride,phase,blend,rest,scale,jersey,flags,waiting,lead,stop]=r
+      const sample={x,y,z,yaw:heading}
+      let t=people.get(key)
+      if(!t){
+        const item:Person={edge:nowhere,sign:1,at:0,seed,x,y,z,heading,speed:0,stride:strides[0],rest:0,phase,metres:0,
+          pause:0,scale:1,blend:0,cruise:0}
+        t={item,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},sample}
+        people.set(key,t)
+      }else track(t.motion,t.sample,sample,now)
+      t.sample=sample
+      const w=t.item
+      w.speed=Math.max(0,speed);w.stride=strides[clamp(Math.round(stride),0,strides.length-1)]
+      w.blend=clamp(blend,0,1);w.rest=clamp(rest,0,.999);w.scale=clamp(scale,.5,1.5)
+      w.jersey=jersey>=0?Math.round(jersey):undefined
+      w.seated=!!(flags&1);w.starting=!!(flags&2)
+      w.waiting=flags&4?Math.max(0,waiting):undefined
+      w.lead=lead;w.stop=stop>=0?stop:undefined
+    }
+    for(const key of people.keys())if(!personKeys.has(key))people.delete(key)
+  }
+  function clear(){
+    cars.clear();people.clear()
+    seq=0
+  }
+  return {
+    get host(){return host},
+    get following(){return host!==undefined},
+    snapshot:(seq:number)=>snapshot(traffic,foot,world.signals?.time??0,seq),
+    receive(name:string,packet:Npc,now:number){
+      latest.set(name,{packet,at:now})
+      if(name===host)apply(packet,now)
+    },
+    forget(name:string){
+      latest.delete(name)
+      if(name===host)this.follow(undefined)
+    },
+    // Changing hosts restarts the mirror. Leaving one hands control back to
+    // the local simulation, which reseeds on its next frame.
+    follow(name:string|undefined){
+      if(name===host)return
+      host=name
+      clear()
+      if(name===undefined){traffic.cars=[];foot.people=[];return}
+      const last=latest.get(name)
+      if(last)apply(last.packet,last.at)
+    },
+    guests(list:readonly Guest[]){
+      traffic.guests=list
+      foot.guests=list
+    },
+    frame(dt:number,now:number){
+      const k=1-Math.exp(-dt*12)
+      for(const {item:c,motion,sample} of cars.values()){
+        const p=predict(motion,sample,now)
+        const far=Math.hypot(p.x-c.x,p.z-c.z)>8
+        c.x=far?p.x:c.x+(p.x-c.x)*k
+        c.z=far?p.z:c.z+(p.z-c.z)*k
+        const yaw=Math.atan2(c.v,c.u),turn=far?wrap(p.yaw-yaw):wrap(p.yaw-yaw)*k
+        c.u=Math.cos(yaw+turn);c.v=Math.sin(yaw+turn)
+        c.metres+=c.speed*dt
+      }
+      for(const {item:w,motion,sample} of people.values()){
+        const p=predict(motion,sample,now)
+        const far=Math.hypot(p.x-w.x,p.z-w.z)>3
+        w.x=far?p.x:w.x+(p.x-w.x)*k
+        w.y=far?p.y:w.y+(p.y-w.y)*k
+        w.z=far?p.z:w.z+(p.z-w.z)*k
+        w.heading+=far?wrap(p.yaw-w.heading):wrap(p.yaw-w.heading)*k
+        w.phase+=w.speed*dt/w.scale
+        w.metres+=w.speed*dt
+        if(w.waiting)w.waiting=Math.max(0,w.waiting-dt)
+        // A local bump plays out here; the host never hears about it.
+        if(w.reaction&&(w.reaction.age+=dt)>=w.reaction.duration)w.reaction=undefined
+      }
+      // Fresh arrays let the obstacle grid see moved mirrors.
+      traffic.cars=[...cars.values()].map(t=>t.item)
+      foot.people=[...people.values()].map(t=>t.item)
+      foot.seconds+=dt
+      if(world.signals)world.signals.time=((time+(now-received)/1000)%period+period)%period
+    }
+  }
+}

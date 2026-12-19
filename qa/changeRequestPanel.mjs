@@ -1,15 +1,10 @@
-import {build} from 'esbuild'
-import {chromium} from 'playwright'
-import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {launch} from './harness.mjs'
+import {mount as mountSource} from './mount.mjs'
 
 // Mount the controls, chat and change-request panel in Chrome without the renderer.
 // Usage: node qa/changeRequestPanel.mjs [screenshot folder]
-const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
-const assets={name:'assets',setup(b){
-  b.onLoad({filter:/\.(jpg|png|webp|mp3|glb)$/},()=>({contents:pixel,loader:'text'}))
-}}
-const bundle=await build({stdin:{contents:`
+const source=`
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
@@ -31,34 +26,27 @@ const bundle=await build({stdin:{contents:`
     return game
   })
   menuReady()
-`,resolveDir:process.cwd()},plugins:[assets],bundle:true,write:false})
+`
 // Chrome's fake microphone grants getUserMedia without a prompt and feeds a tone to MediaRecorder.
-const browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+const browser=await launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
 const shots=process.argv[2]
 async function mount(viewport,init){
-  const page=await browser.newPage({viewport})
-  const errors=[],posts=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',async route=>{
-    const request=route.request()
-    if(request.url().startsWith('https://requests.example/')){
+  const posts=[]
+  const {page,errors}=await mountSource(browser,source,{viewport,
+    query:'qa&requests=https://requests.example'+(viewport.width<600?'&touch=1':''),
+    route(request){
+      if(!request.url().startsWith('https://requests.example/'))return
       posts.push(JSON.parse(request.postData()))
-      return route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":7}'})
-    }
-    route.fulfill({contentType:'text/html',body:'<canvas id="game"></canvas><div id="ui"></div>'})
-  })
-  // A scripted recognizer stands in for the browser's speech service.
-  await page.addInitScript(()=>{
-    window.SpeechRecognition=window.webkitSpeechRecognition=class{
-      start(){window.recognizer=this}
-      stop(){setTimeout(()=>this.onend?.())}
-      abort(){}
-    }
-  })
-  if(init)await page.addInitScript(init)
-  await page.goto('http://localhost/zp/?qa&requests=https://requests.example'+(viewport.width<600?'&touch=1':''))
-  await page.addStyleTag({content:await readFile('src/game.css','utf8')})
-  await page.addScriptTag({content:bundle.outputFiles[0].text})
+      return {status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":7}'}
+    },
+    // A scripted recognizer stands in for the browser's speech service.
+    init:[()=>{
+      window.SpeechRecognition=window.webkitSpeechRecognition=class{
+        start(){window.recognizer=this}
+        stop(){setTimeout(()=>this.onend?.())}
+        abort(){}
+      }
+    },init]})
   assert.deepEqual(errors,[])
   return {page,errors,posts}
 }
@@ -104,7 +92,7 @@ try{
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
   // The panel says what it is for, what to report and what travels with the request, without pushing the controls away.
   const about=await page.locator('#changeRequest').evaluate(d=>d.querySelector('header').textContent+' '+d.querySelector('.about').textContent)
-  for(const phrase of [/Запоріжжя 2015–2016 років/,/двори/,/вивіски/,/баги/,/переглядаємо кожен запит/,/Голос записується одразу/,/координати/,/знімок кадру/,/надішлеться/])
+  for(const phrase of [/Запоріжжя 2015–2016 років/,/двори/,/вивіски/,/баги/,/переглядаємо кожен запит/,/Голос записується одразу/,/координати/,/знімок кадру/,/GitHub/,/без вашого імені/,/надішлеться/])
     assert.match(about,phrase)
   assert.equal(await page.getAttribute('#changeRequest','aria-describedby'),'changeAbout')
   await inView(page,'desktop')
