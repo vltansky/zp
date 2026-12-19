@@ -77,6 +77,8 @@ import {profiles} from './profiles.ts'
 import type {Area,Building,City,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
+// street.ts reaches the lime rule here, under its import ceiling.
+export {limed} from './doorPlan.ts'
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 export const distance=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1])
 export function random(seed:number) {

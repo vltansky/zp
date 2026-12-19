@@ -84,7 +84,7 @@ import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {canopyCards,forkedStem} from './crownGeometry.ts'
-import {flaredTrunk} from './rootFlare.ts'
+import {flaredTrunk,lime,limeBand,limeColor} from './rootFlare.ts'
 import {courtLights,islandSeats,island,vergeTrees,yard} from './islandCourt.ts'
 import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
@@ -99,7 +99,7 @@ import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended,wood} from './canopy.ts'
 import {cars,type Parked} from './vehicle.ts'
 import * as T from 'three'
-import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
+import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
 import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
@@ -235,8 +235,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const birch=c.i===19&&c.j===12&&gagarinaBirches.some(([u,v])=>u===x&&v===z)
     if(solid){
       // Columnar poplars keep one straight stem inside the narrow crown.
+      const q=new T.Quaternion().setFromAxisAngle(up,a)
       batch.stamp(column||species===4?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
-        new T.Quaternion().setFromAxisAngle(up,a),birch?0xffffff:0xd4c8ae)
+        q,birch?0xffffff:0xd4c8ae)
+      if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
       blocks.push([x,z,h*.014])
       rootSoil(batch,w.height,x,z,h*.03,a)
       batch.shadow(x,y,z,h*.19)

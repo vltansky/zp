@@ -161,3 +161,4 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Контроль растительности и оград](docs/places/vegetation-fences.md)
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
 - [Свет во дворах](docs/places/yard-light.md)
+- [Побелённые стволы во дворах у Соборного](docs/places/yard-lime.md)

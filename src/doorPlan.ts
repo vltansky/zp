@@ -439,3 +439,20 @@ export function planDoors(world:World){
   }
   return {plans,walkPlans}
 }
+
+const homes=new WeakMap<World,{c:Point,p:Point[]}[]>()
+const limeReach=30
+// Yard trees within 30 m of a typed avenue home get lime-washed trunks
+// (docs/places/yard-lime.md). Four in five are limed; the rest stand for
+// trees skipped at the spring clean-up.
+export function limed(world:World,x:number,z:number){
+  let list=homes.get(world)
+  if(!list){
+    list=world.city.buildings.filter(b=>typed(world,b)).map(b=>({p:b.p,
+      c:[b.p.reduce((s,q)=>s+q[0],0)/b.p.length,b.p.reduce((s,q)=>s+q[1],0)/b.p.length] as Point}))
+    homes.set(world,list)
+  }
+  if(((Math.round(x*7919+z*104729)>>>0)%5)===0)return false
+  return list.some(({c,p})=>Math.hypot(c[0]-x,c[1]-z)<limeReach+90&&
+    p.some((a,i)=>distance([x,z],nearest(x,z,a,p[(i+1)%p.length]))<limeReach))
+}
