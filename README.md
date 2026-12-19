@@ -159,6 +159,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Правды, 6 · свет со стороны школы](docs/places/pravdy-6-school-light.md)
 - [Район Правды, 6](docs/places/pravdy-6.md)
 - [Проспект, школы и дворы](docs/places/prospect-schools-yards.md)
+- [Театр кукол, Университетская, 60, 20.12.2026](docs/places/puppet-theatre.md)
 - [Круглый дом, Независимой Украины, 31, 20.12.2026](docs/places/round-house.md)
 - [Бульвар Шевченко и площадь Маяковского, 17.12.2026](docs/places/shevchenka-maiakovskoho.md)
 - [Витрины и Соборный, 196](docs/places/sobornyi-196-shopfronts.md)
