@@ -6,7 +6,7 @@ import * as T from 'three'
 import {trafficModel} from './streetFleet.ts'
 import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
-import {nightPower} from './lampGlow.ts'
+import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
 
 const colors=[0xb8b5af,0xeee8dd,0x314857,0x8c3732,0x36373b,0x939ba5,0x253936,0xc6cfd7,0x504942].map(n=>new T.Color(n))
@@ -38,7 +38,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   // Two overlapping soft footprints approximate low beams. Depth testing
   // keeps the light behind bodies and raised kerbs, without point lights.
   const beamMaterial=contact()
-  beamMaterial.blending=T.AdditiveBlending;beamMaterial.opacity=.68
+  beamMaterial.setValues({...lightBlend,opacity:.68})
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
     batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)

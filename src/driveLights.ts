@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {nightPower} from './lampGlow.ts'
+import {lightBlend,nightPower} from './lampGlow.ts'
 import type {Player} from './motion.ts'
 
 // Per-car widths and bumper offsets follow the fitted GLBs. A soft pool
@@ -25,7 +25,7 @@ export function driveLights(){
   const map=bloom(),group=new T.Group()
   group.name='Driver lights'
   function flare(color:number,width:number,height:number){
-    const mat=new T.MeshBasicMaterial({color,map,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+    const mat=new T.MeshBasicMaterial({color,map,transparent:true,depthWrite:false,...lightBlend})
     const quad=new T.PlaneGeometry(width,height)
     const pair=[new T.Mesh(quad,mat),new T.Mesh(quad,mat)] as const
     group.add(...pair)
