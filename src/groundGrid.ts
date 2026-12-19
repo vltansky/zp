@@ -1,4 +1,5 @@
 import {paintQuarter22,quarter22Cell,quarter22Paved} from './quarter22.ts'
+import {paintMetalYards15sv} from './metalYards15sv.ts'
 import {dovzhenkoWalk,paintDovzhenkoWalk} from './gagarinYardsCourtPlan.ts'
 import {sonechkoCourt} from './sonechkoPlan.ts'
 import {quarter19Aprons,quarter19Links} from './quarter19.ts'
@@ -113,6 +114,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Let the original paving win wherever a bench bay meets a square.
   paintLandings(g,w,cell)
   paintYardTrails(g,w,cell)
+  paintMetalYards15sv(g,x,z,size)
   if(cell.i===12&&cell.j===7)paintDovzhenkoWalk(g)
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.
