@@ -1,3 +1,4 @@
+import {sonechkoBuilding} from './sonechkoPlan.ts'
 import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
 import {avenueStack} from './gagarina.ts'
 import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
@@ -244,7 +245,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
     const schoolBlock=isSchool(building)
-    const finish=schoolBlock||id===gorobchikBuilding?schoolFinishes.get(id):undefined
+    const finish=schoolBlock||id===gorobchikBuilding||id===sonechkoBuilding?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)
     b.glass.residential=!schoolBlock&&lod<2&&apartmentWindows(building,!!tower)
     const sections=krutSections(building,elevation)

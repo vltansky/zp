@@ -1,3 +1,4 @@
+import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
 import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikWalk} from './gorobchikPlan.ts'
 import {eduBespoke} from './edu/index.ts'
 import {gymnasiumId} from './gymnasiumPlan.ts'
@@ -285,6 +286,11 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
           plan.courts.push(gorobchikCourt)
           for(let j=1;j<gorobchikWalk.length;j++)
             plan.walks.push({a:gorobchikWalk[j-1],b:gorobchikWalk[j],width:1.85})
+        }
+        if(host.id===sonechkoBuilding&&c.id===sonechkoCampus){
+          plan.courts.push(sonechkoCourt,sonechkoTurn)
+          for(let j=1;j<sonechkoWalk.length;j++)
+            plan.walks.push({a:sonechkoWalk[j-1],b:sonechkoWalk[j],width:2.15})
         }
       }
     }

@@ -1,3 +1,4 @@
+import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 import {damYardsEntryEdge,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
@@ -34,6 +35,7 @@ export const schoolCourts=new Map([
 ])
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
+  [sonechkoBuilding,sonechkoStair],
   // Photographed stairs, estimated bays. The rise is relative to mean
   // footprint grade, including the half-metre slope away from school 65.
   [379096451,{edge:7,center:.5,width:4.08,landing:1.62,count:6,rise:.31}],
@@ -128,6 +130,10 @@ class Approach {
     if(b.id===60905887&&s){
       for(const x of znuPosts)add(x,znuPostDepth,.46,.46)
       for(const k of [-1,1])add(k*(s.width/2-.14),s.landing+s.count*tread/2,.08,s.count*tread)
+    }
+    if(b.id===sonechkoBuilding&&this.steps){
+      const end=sonechkoStair.landing+tread*(sonechkoStair.count-1)
+      for(const side of [-1,1])add(side*sonechkoRail,(end+.24)/2,.06,end-.24)
     }
     if(b.id===118587614&&door){
       this.floor=height(this.x,this.z)+door.rise
