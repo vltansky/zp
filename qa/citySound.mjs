@@ -3,12 +3,10 @@ import assert from 'node:assert/strict'
 
 const [file,picture='dist/city-sound.png']=process.argv.slice(2)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
+  const {page,errors}=await openGame(browser,{file:file||undefined,hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
   await page.waitForFunction(()=>!sim.district.queue.length)
-  await page.keyboard.press('c')
-  await page.locator('#settings').waitFor()
-  await page.screenshot({path:picture})
-  assert.equal(await page.locator('#citySound').isChecked(),false)
+  // Browsers only let audio start from a gesture, so city sound is on by
+  // default but must not exist before the first key or pointer press.
   assert.equal(await page.evaluate(()=>!!sim.ui.ambience),false)
   // Monitor only the generated audio inside this isolated page, without
   // opening a microphone or changing system, radio or engine volume.
@@ -24,27 +22,37 @@ await withBrowser(async browser=>{
     window.peak=()=>{
       const values=new Float32Array(meter.fftSize)
       meter.getFloatTimeDomainData(values)
-      return Math.max(...values)
+      return Math.max(...values.map(Math.abs))
     }
   })
-  await page.locator('#citySound').check()
-  await page.waitForFunction(()=>sim.ui.ambience?.audio.state==='running')
-  assert.equal(await page.evaluate(()=>peak()),0)
   await page.keyboard.press('c')
+  await page.locator('#settings').waitFor()
+  assert.equal(await page.locator('#citySound').isChecked(),true)
+  await page.waitForFunction(()=>sim.ui.ambience?.audio.state==='running')
+  await page.screenshot({path:picture})
   const level=async audible=>{
     await page.waitForFunction(a=>a?peak()>.0002:peak()<.000001,audible)
     console.log(audible?'active':'quiet',await page.evaluate(()=>peak()))
   }
-  await level(true)
-  await page.locator('#theme').click()
   await level(false)
-  await page.locator('#theme').click()
+  await page.keyboard.press('c')
   await level(true)
+  const loud=await page.evaluate(async()=>{
+    let top=0
+    for(let i=0;i<40;i++){top=Math.max(top,peak());await new Promise(r=>setTimeout(r,50))}
+    return top
+  })
+  console.log('peak over 2 s',loud)
+  assert.ok(loud<.9,'the mix stays under the soft clip')
   await page.keyboard.press('c')
   await level(false)
   await page.evaluate(()=>{window.previous=sim.ui.ambience.audio})
   await page.locator('#citySound').uncheck()
   await page.waitForFunction(()=>!sim.ui.ambience&&window.previous.state==='closed')
+  await page.locator('#citySound').check()
+  await page.waitForFunction(()=>sim.ui.ambience?.audio.state==='running')
+  await page.keyboard.press('c')
+  await level(true)
   assert.equal(await page.locator('#sound').isChecked(),false)
   assert.deepEqual(errors,[])
 })

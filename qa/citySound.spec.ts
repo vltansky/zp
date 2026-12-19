@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ambientMix} from '../src/citySound.ts'
+import {ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
+import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 
 const listener={x:0,z:0,yaw:0}
 const city=[{type:'fountain',p:[-7,4]},{type:'tree',p:[2,-6]},{type:'bus_stop',p:[3,4]}] as const
@@ -25,7 +26,7 @@ test('daylight bird calls follow trees, quiet in rain, at night and after leavin
 })
 
 test('all roads and destinations resolve to a footfall, benches and stops carry voices, and water crosses a tile seam',async()=>{
-  const {soundSources}=await import('../src/citySound.ts')
+  const {soundSources}=await import('../src/soundScene.ts')
   const {World}=await import('../src/geography.ts')
   const {cityPayload}=await import('../cityPayload.mjs')
   const {gunzipSync}=await import('node:zlib')
@@ -80,4 +81,122 @@ test('cadence follows real distance, including stair treads, and resets on inter
     assert.equal(step(.1,.1),false)
     assert.ok(step(.3,.1,.3))
   }
+})
+
+const city0={hour:14,rain:false,open:.5,traffic:.5,height:0,inside:false,roof:false,gust:.5} satisfies Scene
+
+test('every continuous source class maps to a bounded voice, and beds follow weather, openness, height and traffic',()=>{
+  const items=[...city,{type:'yard',p:[-3,4]},{type:'tree',p:[1,1]}] as const
+  const cars=[{x:5,z:0,speed:11,u:1,v:0},{x:-9,z:3,speed:4,u:0,v:1,service:{coach:true}}]
+  const layers=(scene:Scene)=>new Set(soundVoices(listener,items,cars as never,scene).map(v=>v.layer))
+  assert.deepEqual([...layers(city0)].sort(),['leaves','rumble','transit','tyres','water','wind'])
+  assert.ok(layers({...city0,hour:23}).has('crickets'))
+  assert.ok(!layers({...city0,hour:23,rain:true}).has('crickets'))
+  assert.ok(layers({...city0,rain:true}).has('rain'))
+  assert.ok(!layers({...city0,rain:true}).has('roof'))
+  assert.ok(layers({...city0,rain:true,inside:true,roof:true}).has('roof'))
+  const level=(scene:Scene,layer:string)=>soundVoices(listener,items,[],scene).find(v=>v.layer===layer)!.row.level!
+  assert.ok(level({...city0,open:1},'wind')>level({...city0,open:0},'wind'))
+  assert.ok(level({...city0,height:1},'wind')>level(city0,'wind'))
+  assert.ok(level({...city0,traffic:1},'rumble')>level({...city0,traffic:0},'rumble'))
+  // Parked private cars are silent; a waiting bus idles.
+  const parked=soundVoices(listener,items,[{x:5,z:0,speed:0},{x:6,z:0,speed:0,service:{coach:true}}] as never,city0)
+  assert.deepEqual(parked.filter(v=>v.layer==='tyres'||v.layer==='transit').map(v=>v.layer),['transit'])
+  const moving=soundVoices(listener,[],[cars[0]] as never,city0).find(v=>v.layer==='tyres')!
+  assert.equal(moving.row.vx,11)
+  for(const v of soundVoices(listener,items,cars as never,{...city0,rain:true,hour:23,inside:true,roof:true,open:1,height:1,traffic:1,gust:1}))
+    for(const [name,value] of Object.entries(v.row))assert.ok(Number.isFinite(value)&&(name==='x'||name==='z'||name==='vx'||name==='vz'||value>=0),v.layer+' '+name)
+})
+
+test('the seat pool keeps a source on its seat and silences a dropped seat for one post before reuse',()=>{
+  const pool=seatPool(2,seatStride)
+  const voice=(key:string,priority:number)=>({key,layer:key,priority,row:{level:priority,mode:mode.world,colour:colour.pink}})
+  const id=(rows:Float32Array,i:number)=>rows[i*seatStride+seat.id]
+  let rows=pool([voice('a',1),voice('b',.5)])
+  const [a,b]=[id(rows,0),id(rows,1)]
+  assert.ok(a&&b&&a!==b)
+  rows=pool([voice('c',2),voice('a',1),voice('b',.1)])
+  assert.equal(id(rows,0),a)
+  assert.equal(id(rows,1),b,'b keeps its id while fading')
+  assert.equal(rows[seatStride+seat.level],0)
+  rows=pool([voice('c',2),voice('a',1)])
+  assert.ok(id(rows,1)!==b&&id(rows,1)>0,'c takes the released seat')
+  assert.equal(rows[seatStride+seat.level],2)
+  assert.equal(seatPool(seats,seatStride)(Array.from({length:80},(_,i)=>voice('v'+i,i))).filter((_,i)=>i%seatStride===seat.id&&_>0).length,seats)
+})
+
+test('every shot class is finite, audible and short',()=>{
+  let n=1
+  const random=()=>(n=n*16807%2147483647)/2147483647
+  const car={x:3,z:4,speed:8},bus={...car,service:{coach:true}}
+  const all=[...Array.from({length:30},()=>birdCall(2,3,random)),distantCall(1,1,true,random),distantCall(1,1,false,random),
+    horn(car as never,random),horn(bus as never,random),brakeHiss(bus as never),footfall(.05,600,.03,.1,1,true,random)]
+  for(const rows of all){
+    assert.ok(rows.length&&rows.length%shotStride===0)
+    for(let o=0;o<rows.length;o+=shotStride){
+      assert.ok(rows.subarray(o,o+shotStride).every(Number.isFinite))
+      assert.ok(rows[o+shot.kind]===1||rows[o+shot.kind]===2)
+      assert.ok(rows[o+shot.level]>0&&rows[o+shot.level]<=.6)
+      assert.ok(rows[o+shot.length]>0&&rows[o+shot.length]<2&&rows[o+shot.delay]>=0&&rows[o+shot.delay]<2)
+      for(const f of [shot.f0,shot.f1,shot.f2])assert.ok(rows[o+f]>30&&rows[o+f]<12000)
+    }
+  }
+  const steps=footfall(.05,600,.03,.1,1,false,random)
+  for(let o=0;o<steps.length;o+=shotStride){
+    assert.equal(steps[o+shot.mode],mode.head)
+    assert.equal(steps[o+shot.street],0,'footfalls stay audible underground')
+  }
+})
+
+// Runs the worklet processor in Node with the AudioWorkletGlobalScope names
+// stubbed, so the two-ear model is checked on real rendered samples.
+function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,blocks=60){
+  const scope=globalThis as Record<string,unknown>
+  let Field:new(o:unknown)=>{port:{onmessage:(e:{data:unknown})=>void};process(i:unknown,o:Float32Array[][]):boolean}=undefined!
+  scope.sampleRate=48000;scope.currentTime=0
+  scope.AudioWorkletProcessor=class{port={onmessage:()=>{}}}
+  scope.registerProcessor=(_:string,c:typeof Field)=>{Field=c}
+  processor()
+  const field=new Field({processorOptions:{seats,shots,seat,seatStride,shot,shotStride}})
+  setup(field)
+  const left:number[]=[],right:number[]=[]
+  for(let b=0;b<blocks;b++){
+    const out=[new Float32Array(128),new Float32Array(128)]
+    field.process([],[out])
+    left.push(...out[0]);right.push(...out[1])
+    scope.currentTime=(b+1)*128/48000
+  }
+  return {left,right}
+}
+const energy=(a:number[])=>Math.sqrt(a.slice(a.length/2).reduce((s,x)=>s+x*x,0)/(a.length/2))
+function heard(x:number,z:number,yaw=0){
+  return render(field=>{
+    const rows=new Float32Array(seats*seatStride)
+    Object.assign(rows,{[seat.id]:1,[seat.x]:x,[seat.z]:z,[seat.level]:.5,[seat.colour]:colour.pink,[seat.freq]:900,[seat.q]:.7,[seat.noise]:1})
+    field.port.onmessage({data:{pose:[0,0,yaw,1,0],seats:rows}})
+  })
+}
+
+test('the ears place a source by level, delay and brightness, and turn with the head',()=>{
+  const right=heard(10,0),left=heard(-10,0),front=heard(0,-10),back=heard(0,10)
+  assert.ok(energy(right.right)>energy(right.left)*1.3)
+  assert.ok(energy(left.left)>energy(left.right)*1.3)
+  assert.ok(Math.abs(energy(front.left)-energy(front.right))<energy(front.left)*.05)
+  assert.ok(energy(back.left)<energy(front.left)*.9,'a source behind is quieter')
+  const turned=heard(10,0,Math.PI)
+  assert.ok(energy(turned.left)>energy(turned.right)*1.3,'turning around swaps the ears')
+  assert.ok(energy(heard(40,0).right)<energy(right.right)*.5,'distance attenuates')
+  for(const out of [right,left,front,back])assert.ok([...out.left,...out.right].every(x=>Number.isFinite(x)&&Math.abs(x)<1))
+})
+
+test('underground mutes street seats and shots but not footfalls',()=>{
+  const steps=footfall(.2,600,.2,.1,1,false,Math.random)
+  const out=render(field=>{
+    const rows=new Float32Array(seats*seatStride)
+    Object.assign(rows,{[seat.id]:1,[seat.x]:3,[seat.z]:0,[seat.level]:.5,[seat.colour]:colour.white,[seat.freq]:900,[seat.q]:.7,[seat.noise]:1})
+    field.port.onmessage({data:{pose:[0,0,0,0,0],seats:rows,shots:horn({x:3,z:0,speed:5} as never,Math.random)}})
+  },20)
+  assert.ok(energy([...out.left,...out.right])<1e-6)
+  const walk=render(field=>field.port.onmessage({data:{pose:[0,0,0,0,0],shots:steps}}),10)
+  assert.ok(Math.max(...walk.left.map(Math.abs))>1e-3)
 })
