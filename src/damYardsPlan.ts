@@ -24,3 +24,22 @@ export function damYardsWings(length:number,door:number){
     {a:door+1.47,b:Math.min(length-.29,door+7.38),depth:1.16}
   ].filter(({a,b})=>b-a>1)
 }
+
+// Both photographs place attachments on the solid piers. Lay them out
+// between the same window bays the facade generator uses on this wing.
+export function damYardsServices(length:number){
+  const span=length/Math.floor(length/3.44)
+  const door=damYardsStair(length).center*length
+  return {
+    duct:{u:door-1.86,width:.81},
+    drains:[{u:4*span+.09,width:.26},{u:6*span+.10,width:.26}],
+    condensers:[
+      {u:span-.44,width:.81,height:3.14},
+      {u:span-.44,width:.81,height:3.93},
+      {u:3*span+.04,width:.81,height:3.31},
+      {u:3*span+.04,width:.81,height:4.12},
+      {u:5*span-.15,width:.81,height:6.91}
+    ],
+    ladder:{u:length-.62,width:.54}
+  }
+}

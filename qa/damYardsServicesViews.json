@@ -1,0 +1,42 @@
+[
+  {
+    "id": "damYards-234-services-archive",
+    "x": -1034.1,
+    "z": -1477.2,
+    "yaw": -1.146377728781673,
+    "pitch": 0.061,
+    "fov": 42,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  },
+  {
+    "id": "damYards-234-services-annex-side",
+    "x": -1048.8,
+    "z": -1488.9,
+    "yaw": -2.0344439357957103,
+    "pitch": 0.035,
+    "fov": 50,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  },
+  {
+    "id": "damYards-234-flowers",
+    "x": -1029.6,
+    "z": -1479.8,
+    "yaw": -1.8509043020929323,
+    "pitch": -0.19,
+    "fov": 47,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  },
+  {
+    "id": "damYards-234-services-full",
+    "x": -1031,
+    "z": -1485,
+    "yaw": -1.373400766945016,
+    "pitch": 0.242,
+    "fov": 54,
+    "viewportWidth": 960,
+    "viewportHeight": 720
+  }
+]

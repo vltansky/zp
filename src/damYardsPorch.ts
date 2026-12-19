@@ -1,6 +1,5 @@
 import {damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {riser,tread} from './entrances.ts'
-import {downspout} from './downspout.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
 
@@ -8,7 +7,7 @@ export const damYardsWall=(id:number,edge:number)=>id===damYardsWing&&(edge===7|
 
 // The weathered base follows the ground around the recess. Keep its trim
 // behind the existing doors and window reveals, including on the slope.
-export function damYardsPlinth(f:Face,elevation:Elevation,top:number,lod:number){
+export function damYardsPlinth(f:Face,elevation:Elevation){
   const grade=(u:number)=>elevation(f.x+f.u*u,f.z+f.v*u)
   const n=Math.ceil(f.length/2)
   for(let i=0;i<n;i++){
@@ -17,7 +16,6 @@ export function damYardsPlinth(f:Face,elevation:Elevation,top:number,lod:number)
     f.poly([a,h+1.02,.095],[b,k+1.02,.095],[b,k+1.14,.095],[a,h+1.14,.095],0xb59a87)
     f.poly([a,h+1.14,.095],[b,k+1.14,.095],[b,k+1.14,.02],[a,h+1.14,.02],0xc1a899)
   }
-  downspout(f,f.length-.47,top,elevation,'brown',lod===0)
 }
 
 function annex(f:Face,a:number,b:number,depth:number,y:number,elevation:Elevation,lod:number){
