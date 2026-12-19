@@ -132,6 +132,11 @@ def layout(polygon, ident, obstacles):
     if ident == 'osm/n4387467190':
         place('rope', 0, 0)
         return gear
+    if ident == 'mtm/151':
+        place('bridge', -3, -1.25)
+        place('swing', 4, 1.5)
+        place('ladder', 4.6, -2.5)
+        return gear
     if ident == 'mtm/170':
         place('roundabout', -2.4, 0)
         place('swing', 2.45, 0)
@@ -239,6 +244,14 @@ def build(source):
             raise ValueError('No clear area for mtm/170-sport')
         plots['mtm/170-sport'] = sport
         sites.append(dict(id='mtm/170-sport', kind='playground', p=outline(sport), estimated=True, surface='sand'))
+    if any(b['id'] == 60908481 for b in city['buildings']):
+        # The opening was filmed in 2016. Keep the assumed footprint in
+        # the strip between the two lanes, clear of the door approaches.
+        box = new_plot(Point(1210, 530), .66, obstacles, [(16, 10)])
+        if box is None:
+            raise ValueError('No clear area for mtm/151')
+        plots['mtm/151'] = box
+        sites.append(dict(id='mtm/151', kind='playground', p=outline(box), estimated=True, surface='sand'))
     sites.extend(courtyards(city, buildings, obstacles, plots))
     for ident, poly in plots.items():
         angle = axes(poly)[0]

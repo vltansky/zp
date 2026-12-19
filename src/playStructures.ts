@@ -20,10 +20,14 @@ const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa5413
 export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number,site:string){
   const {block,ground,shadow}=frame
   const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
+  const court151=site==='mtm/151'
   const sport170=site==='mtm/170-sport'
   const slide170=site==='mtm/170'&&p.kind==='slide'
   const swing170=site==='mtm/170'&&p.kind==='swing'
-  const [post,edge,trim]=slide170?[0xe4b62e,0x437c49,0xe4b62e]:
+  const [post,edge,trim]=court151?
+    p.kind==='bridge'?[0xe8bb31,0x437a9c,0xe5bb89]:
+      p.kind==='swing'?[0x235994,0x235994,0xbe4533]:[0x44804a,0xd6ad49,0xc54d35]:
+    slide170?[0xe4b62e,0x437c49,0xe4b62e]:
     swing170?[0xe4b62e,0x265a92,0xc34b32]:p.kind==='bridge'?[style%2?0xbf9240:0x997551,style%2?0x345986:0x365771,style%2?0xb34832:0x9d3a2e]:palettes[style%palettes.length]
   const beam=([a,h,b]:V,[u,k,v]:V,d:number,color:number,width?:number)=>{
     const vec=new Vector3(u-a,k-h,v-b),mid=(u+a)/2,side=(v+b)/2
@@ -86,12 +90,12 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     if(near)for(let i=-3;i<=3;i++)block([x+i*.154,h,0],.148,.031,1.04,0xac8659)
     if(p.kind!=='platform')for(const v of [-.53,.53]){
       tube([x-.54,h+.7,v],[x+.54,h+.7,v],.05,trim)
-      for(let i=-2;i<=2;i++)block([x+i*.184,h+.332,v],.14,.56,.037,i%2?edge:post)
+      for(let i=-2;i<=2;i++)block([x+i*.184,h+.332,v],.14,.56,.037,(court151?slats[(i+2)%slats.length]:i%2?edge:post))
     }
     shadow(x,0,2.41,2.05)
   }
   const roof=(x:number,h:number)=>{
-    if(p.kind==='bridge'){
+    if(p.kind==='bridge'&&!court151){
       const y=h-.53
       batch.stamp(cap,painted,p.x+c*x,base+y+.45,p.z+s*x,1,.9,1,
         new Quaternion().setFromAxisAngle(up,-p.angle),trim)
@@ -115,6 +119,13 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       if(near)for(let i=-4;i<=4;i++)tube([x+i*.17,h+.024,0],[x+i*.17,h-.49,.817*side],.018,0x873e31)
     }
     tube([x-.83,h+.025,0],[x+.83,h+.025,0],.068,post)
+    if(court151)for(const end of [-.81,.81]){
+      for(const side of [-1,1])tube([x+end,h,0],[x+end,h-.52,side*.81],.075,0x44804a)
+      for(let i=1;i<=5;i++){
+        const z=.81*i/5
+        block([x+end,h-.52*i/5+.046,0],.052,.099,2*z,0x44804a)
+      }
+    }
   }
   const l=p.length/2,w=p.width/2
   switch(p.kind){
