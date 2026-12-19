@@ -6,7 +6,7 @@ import {quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
-import {damYards226Courts,damYardsAsphalt,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
+import {damYards183aClearing,damYards226Courts,damYardsAsphalt,damYardsGlinkaApron,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
 import {fishCourt,towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -81,6 +81,7 @@ export function paved(px:number,pz:number){
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(px>=-972&&px<=-937&&pz>=-1224&&pz<=-1183&&inside(px,pz,damYardsLobanovskohoCourt.wallWalk))return true
   if(px>=-1190&&px<=-1156&&pz>=-1307&&pz<=-1252&&inside(px,pz,damYardsSchoolCourt))return true
+  if(px>=-765&&px<=-726&&pz>=-1048&&pz<=-1016&&inside(px,pz,damYardsGlinkaApron))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
   if(px>897&&px<937&&pz>966&&pz<999&&alefYardAreas.some(a=>a.type==='pedestrian'&&inside(px,pz,a.p)))return true
@@ -179,6 +180,19 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.lineJoin='round';g.lineWidth=1.25;g.strokeStyle='#284b2759';g.stroke()
     g.fillStyle='#1d621e';g.fill()
     g.beginPath();pointPath(g,band,true);g.fillStyle='#0c135f';g.fill()
+    g.restore()
+  }
+  // The apron spans two rows of tiles. Use one continuous mask, with
+  // existing roads and mapped paths still painted above it.
+  if(cell.i===-6&&(cell.j===-9||cell.j===-8)){
+    g.beginPath();pointPath(g,damYardsGlinkaApron,true)
+    g.fillStyle='#071497';g.fill()
+  }
+  if(cell.i===-7&&cell.j===-8){
+    g.save()
+    g.beginPath();pointPath(g,damYards183aClearing,true)
+    g.lineJoin='round';g.lineWidth=2.6;g.strokeStyle='#67240553';g.stroke()
+    g.fillStyle='#532413';g.fill()
     g.restore()
   }
   paintFrontages(g,cell)
