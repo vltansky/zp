@@ -9,16 +9,21 @@ import {Atmosphere,skyReady} from '../src/light.ts'
 import {lodReady} from '../src/vehicleLod.ts'
 import type {Motorist,Traffic} from '../src/traffic.ts'
 import type {World} from '../src/geography.ts'
+import {Batch} from '../src/streetBatch.ts'
+import type {Player} from '../src/motion.ts'
 
 // A plain lot with the game's own sun, sky, tone mapping and car finishes.
 // Each view frames one car (or a row) so shape and material changes can be
 // compared quickly without streaming the city. See qa/showroom.mjs.
 //   ?mode=traffic|parked|player&model=0&variant=.5&view=front|rear|side|top|wheel
 //   &hour=14&dist=6.2&row=1
+//   &speed=60 rolls the cars in place at that many km/h (traffic and player)
+//   &page adds the street page's own contact decals under parked rows
 const q=new URLSearchParams(location.search)
 const mode=q.get('mode')??'traffic',model=+(q.get('model')??0)
 const view=q.get('view')??'front',hour=+(q.get('hour')??14),row=q.has('row')
 const dist=+(q.get('dist')??(row?14:view==='wheel'?2.1:6.2))
+const speed=+(q.get('speed')??0)/3.6
 // Middle of each `shape` band in movingCars.ts, one per traffic model.
 const shapes=[.11,.345,.54,.695,.825,.9,.95,.99]
 
@@ -65,16 +70,41 @@ const traffic={cars:[] as Motorist[]} as unknown as Traffic
 if(mode==='traffic'){
   const list=row?shapes.map((_,i)=>i):[model]
   traffic.cars=list.map((k,i)=>({x:row?(i-3.5)*5.4:0,z:row?(i%2?-1.8:1.8):0,u:1,v:0,shape:shapes[k],paint:(k*.137+.05)%1,
-    metres:0,speed:0,braking:q.has('brake'),curvature:0,sweep:0}) as unknown as Motorist)
+    metres:0,speed,braking:q.has('brake'),curvature:0,sweep:0}) as unknown as Motorist)
 }else if(mode==='parked'){
   // Rows draw through the traffic pools, as on a city page.
   const n=row?8:1,list:Parked[]=[]
   for(let i=0;i<n;i++)list.push([row?(i-3.5)*2.6:0,0,0,row?Math.PI/2:0,0,(i*.137+model*.11)%1,0,row?i/n:+(q.get('variant')??.5)])
   scene.add(cars(list))
+  if(q.has('page')){
+    // The same decals street.ts stamps for a courtyard row (c.parked).
+    const page=new Batch(flat)
+    for(const [x,y,z,yaw] of list){
+      page.shadow(x,y-.02,z,5.92,3.23,yaw)
+      for(const offset of [-1.37,1.37])page.shadow(x+Math.cos(yaw)*offset,y-.02,z-Math.sin(yaw)*offset,2.26,2.94,yaw)
+    }
+    scene.add(page.finish(true))
+  }
+}else if(speed){
+  // Drive the garage frame in place so the wheels roll as in the game.
+  const p={model,x:0,y:0,z:0,yaw:Math.PI/2,drive:true,speed,handbrake:false,braking:false,dive:0,lean:0,steer:0,tank:{boost:0}} as unknown as Player
+  scene.add(fleet.car)
+  let last=performance.now()
+  addEventListener('frame',()=>{
+    const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
+    p.model=model;fleet.frame(p,true,dt,flat)
+  })
 }else{
   const car=fleet.choices[model]
   car.rotation.y=-Math.PI/2
   scene.add(car)
+}
+if(speed&&mode==='traffic'){
+  let last=performance.now()
+  addEventListener('frame',()=>{
+    const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
+    for(const car of traffic.cars)car.metres+=speed*dt
+  })
 }
 
 if(mode!=='player'){
@@ -90,7 +120,7 @@ function loop(){
   dispatchEvent(new Event('frame'))
   sky.sun.shadow.needsUpdate=true
   renderer.render(scene,camera)
-  if(++frames===6)Object.assign(window,{showroomReady:true,showroomInfo:renderer.info.render})
+  if(++frames===6)Object.assign(window,{showroomReady:true,showroomInfo:renderer.info.render,showroomScene:scene})
   requestAnimationFrame(loop)
 }
 loop()
