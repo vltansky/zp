@@ -1,3 +1,4 @@
+import {bookshop} from './avenueEvenPlan.ts'
 import trades from '../data/wallTrades.json' with {type:'json'}
 import type {Building,Item,Point} from './types.ts'
 import {cafeFor} from './cafes.ts'
@@ -86,6 +87,11 @@ const near=(b:Building,[x,z]:Point,r:number)=>b.p.some(([u,v],i)=>{
 })
 
 export function eraItems(items:Item[],buildings:Building[]):Item[]{
+  const bookBuilding=buildings.find(b=>b.id===bookshop.building&&b.p.length===14)
+  const bookPoint:Item|undefined=bookBuilding?{
+    type:'shop',node:bookshop.node,name:'Книжковий клуб',retail:'books',
+    p:wallPoint(bookBuilding.p,0,13,bookshop.center)
+  }:undefined
   const scope=buildings.filter(b=>eraBuildings.has(b.id))
   const counted=(i:Item)=>tenantAmenities.has(i.retail??'')||eraTrades.has(i.retail??'')||scope.some(b=>near(b,i.p,9))
   const added=photographed.flatMap(s=>{
@@ -96,6 +102,9 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    // The August 2016 photo still shows RD Bank in the corner later
+    // occupied by DRINK хата. Preserve the existing approach without that sign.
+    if(i.node===bookshop.laterNode)return {type:'frontage',p:i.p} as Item
     const key='n'+i.node
     if(i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
@@ -103,5 +112,6 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     const name=label(renamed.get(key)??i.name,i.retail)??(trade&&trade.shop===i.retail?trade.label:undefined)
     return name===i.name||!name?i:{...i,name}
   }
+  if(bookPoint)added.push(bookPoint)
   return [...items.map(era),...added]
 }

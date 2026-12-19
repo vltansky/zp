@@ -1,3 +1,5 @@
+import {bookFront} from './avenueEvenBookFront.ts'
+import {bookshop} from './avenueEvenPlan.ts'
 import {chainFront,windowTrim} from './chainFront.ts'
 import {cafeAwning,cafeBlade,cafeWindow,cloth} from './cafeFront.ts'
 import {cafeFor} from './cafes.ts'
@@ -152,6 +154,7 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
 
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
+  if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=style
   if(isFlagman(front.source))return anglerFront(f,front,y,index,near)
