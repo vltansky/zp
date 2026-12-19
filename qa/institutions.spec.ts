@@ -81,7 +81,12 @@ test('the archetype never claims a bespoke landmark', () => {
   const literals=new Set<number>()
   for(const f of readdirSync(new URL('../src/',import.meta.url)))
     if(f.endsWith('.ts')&&!REGISTRIES.has(f)&&f!=='institutionPlan.ts')
-      for(const m of readFileSync(new URL('../src/'+f,import.meta.url),'utf8').matchAll(/\b\d{6,11}\b/g))literals.add(Number(m[0]))
+      // A paved forecourt uses the negative host ID for its ground polygon.
+      // Keep scanning the same file for actual building overrides.
+      for(const m of readFileSync(new URL('../src/'+f,import.meta.url),'utf8').matchAll(/\b\d{6,11}\b/g)){
+        if(m.input.slice(0,m.index).endsWith('id:-')&&m.input.slice(m.index+m[0].length).startsWith(",type:'pedestrian',use:'forecourt'"))continue
+        literals.add(Number(m[0]))
+      }
   const ways=new Set(world.city.places.map(p=>p.way))
   // These schools retain the institutional shell with a custom front.
   // Verify the campus and door before checking every other landmark for overlap.
