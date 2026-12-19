@@ -5,6 +5,7 @@ import {inside} from '../src/geography.ts'
 import {buildBuildings} from './passageGeometry.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
+import {damYards27Bed,damYards27Shrubs} from '../src/damYards27Plan.ts'
 import {entrances} from '../src/entrances.ts'
 import * as damYards from '../src/damYardsPlan.ts'
 import type {Building,Point} from '../src/types.ts'
@@ -171,5 +172,32 @@ test('the low courtyard block keeps its raised terracotta roof at each building 
       return false
     })
     assert.ok(roof,`the terracotta ridge must survive LOD ${lod}`)
+  }
+})
+
+test('the 27 northeast garden and rear aprons preserve the documented courts of 170-A and 170-B',()=>{
+  for(const point of [[1932,859],[2128,977],[2142,1019]] as Point[])assert.ok(paved(...point))
+  for(const point of [[1932,850],[2017,975],[2030,984]] as Point[])assert.ok(!paved(...point))
+})
+
+
+test('the documented shrubs sit inside the planted court and the red roof survives every building LOD',()=>{
+  for(const [x,z] of damYards27Shrubs){
+    assert.ok(inside(x,z,damYards27Bed))
+    assert.ok(!paved(x,z))
+  }
+  const block=buildings.find(b=>b.id===431631595)!
+  const {rise,levels,small}=buildingStyle(block)
+  const eaves=50+rise*levels+(small?.14:.66)
+  for(const lod of [0,1,2] as const){
+    const group=buildBuildings([block],()=>50,lod)
+    assert.ok(group.children.some(mesh=>{
+      if(!mesh.isMesh||mesh.material.name!=='plain')return false
+      const {position,color}=mesh.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        if(position.getY(i)>eaves+.6&&color.getX(i)>.18&&color.getX(i)>2*color.getY(i))return true
+      }
+      return false
+    }),`the red roof must keep its sloped profile at LOD ${lod}`)
   }
 })

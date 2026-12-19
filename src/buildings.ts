@@ -10,6 +10,7 @@ import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards05Roofs,damYards19Finish,damYards232Rear} from './damYardsPlan.ts'
+import {damYards27Roofs} from './damYards27Plan.ts'
 import {damYards17Roofs} from './damYards17Plan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
@@ -284,7 +285,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const civic=institutions.get(building),front=civic?.front
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
-    const courtRoof=damYards17Roofs.get(id)
+    const courtRoof=damYards17Roofs.get(id)??damYards27Roofs.get(id)
     const roof=courtRoof??damYards05Roofs.get(id)??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length

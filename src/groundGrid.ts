@@ -10,6 +10,7 @@ import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
 import {damYards09Apron,damYards09Wear,damYards183aClearing,damYards226Courts,damYardsAsphalt,damYardsGlinkaApron,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
 import {damYards202Soil,damYards58Court} from './damYards17Plan.ts'
+import {damYards27Aprons,damYards27Bed} from './damYards27Plan.ts'
 import {fishCourt,towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -82,6 +83,7 @@ export function paved(px:number,pz:number){
   if(px>=-469&&px<=-450&&pz>=-979&&pz<=-959&&inside(px,pz,damYards09Apron))return true
   if(px>=756&&px<=792&&pz>=-157&&pz<=-116&&inside(px,pz,damYards58Court))return true
   if(px>2429&&px<2481&&pz>1331&&pz<1388&&inside(px,pz,forumRearPaving))return true
+  if(px>=1914&&px<=2148&&pz>=844&&pz<=1025&&damYards27Aprons.some(p=>inside(px,pz,p)))return true
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
@@ -235,6 +237,19 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       g.lineWidth=2.5;g.strokeStyle='#7a572d7a';g.stroke()
       g.fillStyle='#531c16';g.fill()
     }
+    g.restore()
+  }
+  // The western walk crosses X=1920 and the eastern approach crosses
+  // Z=1024. Let the same masks meet at both page borders below mapped paths.
+  if(((cell.i===14||cell.i===15)&&cell.j===6)||(cell.i===16&&(cell.j===7||cell.j===8))){
+    g.save()
+    g.lineJoin='round';g.lineWidth=1.1;g.strokeStyle='#4f6d4472'
+    g.fillStyle='#122d94'
+    for(const p of damYards27Aprons){
+      g.beginPath();pointPath(g,p,true);g.stroke();g.fill()
+    }
+    g.beginPath();pointPath(g,damYards27Bed,true)
+    g.fillStyle='#9c1508';g.fill()
     g.restore()
   }
   paintFrontages(g,cell)
