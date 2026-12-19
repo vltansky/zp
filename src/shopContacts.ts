@@ -21,6 +21,8 @@ function contacts(w:World,c:Cell){
   }
   for(const f of streetFittings(w,c))if(f.kind==='seat')obstacles.push(...seatBlocks([f.x,f.z],-f.angle,2))
   for(const e of c.edges){
+    // Wired streets carry trolley poles instead of roadside lamps.
+    for(const span of e.wires??[])for(const p of span.poles)if(w.near(p.x,p.z)===c)obstacles.push([p.x,p.z,.13])
     if(e.wires||e.r.bridge||e.r.w<5.5)continue
     for(const light of roadsideLights(e))if(w.near(light.x,light.z)===c)obstacles.push([light.x,light.z,.13])
   }

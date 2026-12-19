@@ -4,6 +4,7 @@ import {distance,nearest,inArea,isDrive,isRail,size,type Cell,type World} from '
 import {inCrossing} from './crossings.ts'
 import {finishFor} from './roadFinish.ts'
 import {tramAt} from './tramPlan.ts'
+import {exitSegments} from './subwayExits.ts'
 
 export interface Fitting {
   kind:'grate'|'lid'|'seat'|'block'
@@ -92,6 +93,7 @@ export function streetFittings(w:World,c:Cell){
   }
   // A path may span several pages. Sample from its original start and
   // reserve the whole seat outside the effective walking width.
+  const exitWalks=exitSegments(w)
   for(const {a,b,r,len,total,start} of c.edges){
     if(!['footway','pedestrian'].includes(r.type)||r.bridge||r.footway==='crossing'||len<2||total<35)continue
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
@@ -108,6 +110,7 @@ export function streetFittings(w:World,c:Cell){
         if(nearStem(w,x,z,1.68)||!clear(x,z,1.58)||c.items.some(o=>distance([x,z],o.p)<5)||
           c.walks.some(o=>o.to&&distance([x,z],nearest(x,z,o.p,o.to))<2.4)||
           c.areas.some(o=>(excluded.has(o.type)||o.type==='park'||o.type==='wood')&&inArea(x,z,o))||
+          exitWalks.some(([a,b])=>distance([x,z],nearest(x,z,a,b))<2.4)||
           c.covers.some(o=>distance([x,z],o.p[0])<5)||c.gardens?.some(([a,b])=>Math.hypot(x-a,z-b)<1.9)||
           c.edges.some(e=>e.r!==r&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+2.1)||
           Math.abs(w.height(x+u,z+v)-w.height(x-u,z-v))>.14)continue

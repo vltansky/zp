@@ -5,6 +5,7 @@ import {monuments} from '../src/monumentPlan.ts'
 import {genericMonuments,excludedMonuments,classify,formOf,footprint,genericBarriers} from '../src/genericMonumentPlan.ts'
 import {World,nearest,distance} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {sites} from '../src/memorySites.ts'
 import type {Point} from '../src/types.ts'
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -79,4 +80,9 @@ test('Plinths sit on dry ground clear of walls and carriageways',()=>{
     const {edge,d:gap}=world.street(...m.p,false,true)
     if(edge)assert.ok(gap-edge.r.w/2>Math.max(w,d)/2,'road '+m.node)
   }
+})
+
+test('no generic monument stands inside a rebuilt memory site',()=>{
+  const rebuilt=new Set(sites.map(s=>s.node))
+  assert.deepEqual(genericMonuments.filter(m=>rebuilt.has(m.node)).map(m=>m.node),[])
 })

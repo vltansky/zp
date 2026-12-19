@@ -11,6 +11,18 @@ const exits=new Map<number,[number,number,number]>([
   [163288112,[689067085,0,17]]
 ])
 
+// Mapped footway segments the exit walks reuse above ground. Street seats
+// keep off them; a bench there stops the subway crowd at the surface.
+export function exitSegments(world:World){
+  const list:[Point,Point][]=[]
+  for(const [id,index] of exits.values()){
+    const road=world.city.roads.find(r=>r.id===id)
+    if(!road)continue
+    for(const i of id===89948272?[index,5]:[index])list.push([road.p[i],road.p[i+1]])
+  }
+  return list
+}
+
 export function continueOutside(world:World,f:Flight,lane:number){
   const [id,index,limit]=exits.get(Number(f.r.id.split('/').at(-1)))!
   const road=world.city.roads.find(r=>r.id===id)!

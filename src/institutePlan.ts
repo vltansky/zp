@@ -28,7 +28,7 @@ export const instituteTrees:[number,number,number,number,number?][]=[
   [...courtPoint(-16,15),9,1],
   [...courtPoint(-16.8,8.6),12,1],
   [...courtPoint(-9.5,11.5),7.8,1],
-  [...courtPoint(-7.9,5.9),6.9,2,1.45],
+  [...courtPoint(-7.9,7.1),6.9,2,1.45],
   [...courtPoint(5.8,8.7),11.5,1,3.17],
   [...courtPoint(-22.8,16),11.4,1],
   [...courtPoint(-32,10),12.9,2],

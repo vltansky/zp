@@ -28,7 +28,6 @@ export const genericMonuments:GenericMonument[]=[
   {node:13724209198,p:[5553.8,-1226],yaw:.61,memorial:'plaque',form:'wallPlaque',plaque:'Михайло Якович Билкін, 4 січня 1950 року',since:'Soviet street plaque'},
   {node:13961871567,p:[5450.52,5306.97],yaw:2.24,name:'Пам\'ятна табличка Сосюра',memorial:'plaque',form:'wallPlaque',plaque:'Володимир Сосюра',since:'date unknown'},
   {node:13269833201,p:[171.54,4222.25],yaw:1.29,name:'Половецька баба',since:'medieval stone figure'},
-  {node:13269833202,p:[158.04,4246.78],yaw:2.28,name:'Бекет',since:'stone, date unknown'},
   {node:6534024185,p:[-3723.57,1678.64],yaw:-2.94,name:'Святилище доби бронзи',since:'re-erected early 2000s'},
   {node:1672652107,p:[-2398.78,-2722.03],yaw:-.5,name:'МЛ-20',plaque:'152-мм гаубиця-гармата МЛ-20',since:'1975, removed 2022'},
   {node:7052315575,p:[4325.97,-1251.65],yaw:-2.75,name:'Т-34-76 (башта)',since:'Soviet display, date unknown'},
@@ -43,6 +42,7 @@ export const genericMonuments:GenericMonument[]=[
 // and are not in OSM, so the summer-2016 city shows neither.
 // `late` marks the ones installed after summer 2016.
 export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=[
+  {node:13269833202,p:[158.04,4246.78],reason:'rebuilt as the open iron beacon in memorySites.ts'},
   {node:12501154301,p:[-1132.85,-1067.92],reason:'second Khmelnytskyi point mapped 2025; the 1995 statue is node 14076500539'},
   {node:7446798460,p:[5448.26,3454.35],reason:'students killed in the Russo-Ukrainian war, after 2022',late:true},
   {node:12311685268,p:[-1238.87,-1177.93],reason:'Tree of Memory, start_date 2024-10-18',late:true},
