@@ -1,9 +1,12 @@
+import {cloth} from './cafeFront.ts'
+import {cafeFor} from './cafes.ts'
 import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import type {Face} from './masonry.ts'
 import {metal17aStair as stair} from './quarter12.ts'
+import type {Frontage} from './storefronts.ts'
 import type {Elevation} from './types.ts'
 
-export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lod:number){
+export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lod:number,shops:readonly Frontage[]){
   const w=f.length,x=w*stair.center
   const floor=floorAboveStairToe(f.x+x*f.u,f.z+x*f.v,f.u,f.v,grade,stair)
   const wGlass=w-2.46,ribbon=floor+(top-floor)*.63,blue=0x244478
@@ -20,6 +23,15 @@ export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lo
   f.box(w/2,ribbon,wGlass,.67,.068,.068,blue)
   f.box(w/2,floor+2.62,wGlass+.48,.22,.59,.62,0x264b7a,true)
   if(lod<2)f.text('O V A L',w*.52,ribbon+.02,.61,.083,0xf2efdf)
+  // The OVAL glass wall owns the avenue facade and the generic storefront
+  // never runs here, so a tenant mapped on it (Вірний, catalogue) gets a
+  // flat board above the canopy; without it the venue has no sign at all.
+  if(lod<2)for(const shop of shops){
+    const [board,ink]=cloth(shop.name.length,cafeFor(shop.source)?.awning)
+    const size=.36,width=Math.min(bay*1.6,shop.name.length*size*.62+.5)
+    f.box(shop.center,floor+2.92,width,.56,.11,.11,board,true)
+    f.text(shop.name,shop.center,floor+2.92+(.56-size)/2,size,.13,ink,true)
+  }
   f.box(x,floor+.052,2.45,2.42,.079,.112,0xb8b9ac,true)
   for(const side of [-1,1]){
     f.pane(x+side*.57,floor+.188,1.01,2.12,.088,6,0x9eb2b1)

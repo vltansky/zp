@@ -83,6 +83,38 @@ test('every catalogue cafe resolves to a named frontage on a street-facing wall'
   }
 })
 
+// A venue with an OSM pin must sign the side facing the street of its
+// address. Venues without a pin were placed from a panorama or the house
+// number. Reviewed exceptions: Тырло is in the 186-А block, Сім собак (2016
+// panorama) signs the curved facade, Rosso Nero the Zhabotynskoho corner;
+// nothing places the entrance of Хуторок or of Чай & Кофе (no house number).
+const unverifiedSide=new Set(['tyrlo','sim-sobak','rosso-nero','khutorok','chai-kava'])
+const generic=new Set(['вулиця','проспект','бульвар','площа','провулок','проїзд'])
+
+test('a venue with an OSM pin faces the street of its address',()=>{
+  let checked=0
+  for(const c of cafes){
+    const hit=fronts.get(cafeKey(c))
+    if(!hit||c.node===undefined||unverifiedSide.has(c.id))continue
+    const b=world.city.buildings.find(o=>o.id===hit.b)!
+    const wall=walls(b).find(w=>w.a===hit.a)!
+    const t=hit.front.center/wall.length
+    const mid:Point=[wall.a[0]+(wall.end[0]-wall.a[0])*t,wall.a[1]+(wall.end[1]-wall.a[1])*t]
+    const n:Point=[-(wall.end[1]-wall.a[1])/wall.length,(wall.end[0]-wall.a[0])/wall.length]
+    let q:Point|undefined,d=45
+    for(const e of world.near(...mid).edges){
+      if(!e.r.name?.split(' ').some(w=>!generic.has(w)&&c.address.includes(w)))continue
+      const p=nearest(...mid,e.a,e.b)
+      if(distance(p,mid)<d){d=distance(p,mid);q=p}
+    }
+    if(!q)continue
+    checked++
+    const facing=(n[0]*(q[0]-mid[0])+n[1]*(q[1]-mid[1]))/d
+    assert.ok(facing>.5,`${c.id} (${c.address}) turns ${facing.toFixed(2)} towards its street`)
+  }
+  assert.ok(checked>=8,`${checked} fronts checked`)
+})
+
 test('terraces, menu boards and planters stand on the footway clear of roads, walls and crossings',()=>{
   const props=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='board'||f.kind==='planter'||f.kind==='table')
   const keys=new Set(terraceKeys)

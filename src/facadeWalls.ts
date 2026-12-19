@@ -261,7 +261,7 @@ export function facadeWalls(s:WallScope){
     }
     if(sobornyiSurveyedWall(f,building,surveyEdge,bottom,y,top,rise,elevation,lod))continue
     if(id===metal17a&&surveyEdge===0){
-      metal17aFront(f,bottom,top,elevation,lod)
+      metal17aFront(f,bottom,top,elevation,lod,shopfronts.get(building)?.get(a)??[])
       continue
     }
     if(id===metal15a&&surveyEdge===0){
