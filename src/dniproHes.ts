@@ -180,25 +180,120 @@ function spillway(run:DamCrossing,shell:Shell,fixtures:Batch,w:World){
     const bottom=headwater-.5,cap=y-1.14
     fixtures.block(x,(bottom+cap)/2,z,3.24,cap-bottom,2.25,concrete,yaw)
   }
-  // The auxiliary rail runs beside the roadway. Two open frames are visible
-  // in both period views. Keep their legs and diagonal bracing off the pavement.
-  for(const s of [233,754]){
-    const [x,y,z]=run.pos(s,run.profile.half+3.15)
-    const p=run.pos(s-1,0),q=run.pos(s+1,0),yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
-    const at=(u:number,t:number,h:number):XYZ=>
-      [x+Math.cos(yaw)*u+Math.sin(yaw)*t,y+h,z-Math.sin(yaw)*u+Math.cos(yaw)*t]
-    for(const t of [-1.25,1.25]){
-      for(const u of [-3.1,3.1])fixtures.rod(...at(u,t,0),...at(u*.76,t,12.5),.26,0x9c9277,.26)
-      fixtures.rod(...at(-3.1,t,.6),...at(2.35,t,12.25),.18,0x9c9277,.18)
-      fixtures.rod(...at(3.1,t,.6),...at(-2.35,t,12.25),.18,0x9c9277,.18)
-    }
-    fixtures.block(x,y+12.45,z,5.1,.6,3.1,0xa99a77,yaw)
-  }
   for(const s of [sections[0].s-4,sections.at(-1)!.s+4]){
     const [x,y,z]=run.pos(s,0)
     const a=run.pos(s-1,0),b=run.pos(s+1,0),yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
     fixtures.block(x,(tailwater+y)/2-1,z,10,y-tailwater,18,concrete,yaw)
   }
+}
+
+function serviceBridge(run:DamCrossing){
+  const group=new T.Group(),shell=new Shell(),steel=new Batch()
+  group.name='DniproHES service bridge'
+  const pearl=0xbfc0b6,flange=0x9a9e97,oxide=0x83796c
+  const inside=run.profile.half+.48,outside=inside+5.8
+  const deck=5.65,soffit=4.04
+  const tracks=[inside+1.02,outside-1.02]
+  const supports=spillwaySections(run).map(p=>p.s)
+  const [first,last]=[supports[0],supports.at(-1)!]
+  const stations=[...supports,...run.segments.map(e=>e.end).filter(s=>s>first&&s<last)].sort((a,b)=>a-b)
+  const line=(s:number,a:number,h:number,u:number,b:number,k:number,d:number,c=pearl)=>
+    steel.rod(...run.pos(s,a,h),...run.pos(u,b,k),d,c)
+  const plate=(s:number,u:number,a:number,h:number,b:number,k:number,c:number)=>
+    shell.strip(run,[s,a,h],[u,a,h],[s,b,k],[u,b,k],c)
+  // Break the girders at the carriageway vertices and spillway bays so
+  // both edges follow the curve while the crane rails share every joint.
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i]
+    plate(a,b,inside,deck,outside,deck,0x99978a)
+    plate(a,b,inside,soffit,outside,soffit,0x787870)
+    for(const t of [inside,outside]){
+      plate(a,b,t,soffit,t,deck,pearl)
+      for(const h of [soffit+.08,deck-.07])line(a,t,h,b,t,h,.158,flange)
+      for(const h of [deck+.14,deck+1.08])line(a,t,h,b,t,h,.072,pearl)
+    }
+    for(const t of tracks)line(a,t,deck+.12,b,t,deck+.12,.105,0x666963)
+  }
+  for(let s=first;s<=last;s+=1.48)for(const side of [-1,1]){
+    const t=side<0?inside:outside
+    line(s,t+side*.053,soffit+.1,s,t+side*.053,deck-.08,.085,flange)
+    line(s,t,deck+.09,s,t,deck+1.08,.058,pearl)
+    for(const u of [s+.36,s+.74,s+1.12])if(u<last)line(u,t,deck+.14,u,t,deck+1.08,.034,pearl)
+  }
+  for(const s of [first,last]){
+    shell.quad(run.pos(s,inside,soffit),run.pos(s,outside,soffit),
+      run.pos(s,outside,deck),run.pos(s,inside,deck),flange)
+    for(const h of [deck+.14,deck+1.08])line(s,inside,h,s,outside,h,.072)
+  }
+  for(const s of supports){
+    for(const t of [inside+1.1,outside-1.1]){
+      const a=run.pos(s-1.36,t),b=run.pos(s+1.36,t)
+      const angle=-Math.atan2(b[2]-a[2],b[0]-a[0])
+      const [x,y,z]=run.pos(s,t)
+      steel.block(x,y+1.22,z,2.9,5.62,2.06,0x9a958a,angle)
+      steel.block(x,y+soffit-.12,z,3.04,.4,2.29,0x87857a,angle)
+      steel.block(x,y+soffit+.13,z,1.15,.22,1.48,oxide,angle)
+    }
+  }
+  for(const s of [233,754])crane(run,steel,s,tracks,deck+.16)
+  group.add(shell.finish(),steel.finish(false))
+  return group
+}
+
+function crane(run:DamCrossing,steel:Batch,s:number,tracks:number[],base:number){
+  const [inner,outer]=tracks,c=(inner+outer)/2
+  const ivory=0xc4c4b2,shadow=0x858980,cabin=0xa5aa9f
+  const p=run.pos(s-1,0),q=run.pos(s+1,0),yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
+  const at=(u:number,t:number,h:number)=>run.pos(s+u,t,base+h)
+  const beam=(a:XYZ,b:XYZ,width=.2,color=ivory)=>steel.rod(...a,...b,width,color)
+  const box=(u:number,t:number,h:number,x:number,y:number,z:number,color:number)=>
+    steel.block(...at(u,t,h),x,y,z,color,yaw)
+  const ends=[-3.55,3.55]
+  for(const t of tracks){
+    for(const u of ends){
+      beam(at(u,t,.46),at(u,t,15.4),.32)
+      box(u,t,.23,1.48,.46,.76,shadow)
+    }
+    for(const [lo,hi] of [[.54,4.8],[4.8,9.1],[9.1,12.65],[12.65,15.4]]){
+      beam(at(ends[0],t,lo),at(ends[1],t,hi),.18)
+      beam(at(ends[1],t,lo),at(ends[0],t,hi),.18)
+      beam(at(ends[0],t,hi),at(ends[1],t,hi),.25)
+    }
+  }
+  for(const u of ends)for(const [lo,hi] of [[.65,4.8],[4.8,9.1],[12.65,15.4]]){
+    beam(at(u,inner,lo),at(u,outer,hi),.19)
+    beam(at(u,outer,lo),at(u,inner,hi),.19)
+    beam(at(u,inner,hi),at(u,outer,hi),.26)
+  }
+  box(0,c,9.14,7.54,1.14,4.16,ivory)
+  box(.9,c,13.04,5.05,.44,3.92,ivory)
+  box(1.12,c,14.02,3.6,1.66,2.43,cabin)
+  box(1.12,c,14.92,3.83,.2,2.55,shadow)
+  for(const t of [c-1.225,c+1.225])for(const u of [1.56,2.23])
+    box(u,t,14.23,.5,.65,.07,0x475354)
+  for(const h of [5.2,9.82]){
+    const t=inner-.4
+    box(0,t,h-.09,7.45,.18,.65,shadow)
+    beam(at(-3.65,t-.29,h+.89),at(3.65,t-.29,h+.89),.062)
+    for(const u of [-3.5,-1.75,0,1.75,3.5])beam(at(u,t-.29,h),at(u,t-.29,h+.9),.055)
+  }
+  const ladder=inner-.29
+  for(const u of [2.51,2.96])beam(at(u,ladder,.35),at(u,ladder,13.82),.054)
+  for(let h=.65;h<13.8;h+=.34)beam(at(2.51,ladder,h),at(2.96,ladder,h),.041)
+  // The lattice jib and suspended line use the service-side clearance.
+  // Keep the hooked load above the upper tier and outside the road.
+  for(const t of [inner+.19,inner+.91]){
+    for(let i=0;i<7;i++){
+      const u=1.9-i*1.17,h=5.3+i*1.69
+      beam(at(u,t,h),at(u-1.17,t,h+1.69),.15)
+      beam(at(u+.42,t,h+.34),at(u-.87,t,h+1.9),.11)
+      beam(at(u,t,h),at(u-.87,t,h+1.9),.082)
+    }
+  }
+  beam(at(-6.29,inner+.19,17.13),at(-6.29,inner+.91,17.13),.15)
+  beam(at(-6.29,inner+.55,17.13),at(.45,c,15.14),.045,shadow)
+  beam(at(-6.29,inner+.55,17.13),at(-6.29,inner+.55,4.1),.038,shadow)
+  box(-6.29,inner+.55,4.04,.28,.52,.3,0x8e8871)
 }
 
 function machineHall(shell:Shell,ring:Point[],tailwater:number,roof:number,upperColor:number){
@@ -247,6 +342,7 @@ export function dniproHes(w:World,scene:T.Scene){
         deck(run,shell,fixtures,details)
         if(run.road.id===spillwayWay){
           spillway(run,shell,fixtures,w)
+          landmark.add(serviceBridge(run))
           const forebay=w.damCrossings.get(forebayWay)
           if(forebay)forebayJoint(shell,fixtures,run,forebay)
           const tailwater=w.city.river?.levels[0]??14.5
