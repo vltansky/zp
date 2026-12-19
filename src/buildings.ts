@@ -1,3 +1,4 @@
+import {quarter24Rear,sobornyi186a} from './quarter24.ts'
 import {lyceum79} from './quarter20.ts'
 import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
@@ -89,7 +90,7 @@ import {bookshop,leshchynskyiBuilding} from './avenueEvenPlan.ts'
 import {retailWall,hasRetailWall} from './sobornyiPlan.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
-import {arcade} from './sobornyi186.ts'
+import {arcade,mayakovskyYardDoor} from './sobornyi186.ts'
 import {cornerPortico,ensembleFront,exedra} from './sobornyi151.ts'
 import {shevchenka24Tower} from './shevchenka24.ts'
 import {hipRoof} from './hipRoof.ts'
@@ -453,7 +454,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const faceStart=mat.positions.length/3
       const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
       // Ochre ashlar of the Vegman ensemble, not the panel joints of a later block.
-      const ashlar=ensemble.has(id)
+      const archiveRear=quarter24Rear(building,a,end)
+      const ashlar=ensemble.has(id)&&!archiveRear
       const corner151=ashlar&&endPortico(id,p,a,end),bayFace=ashlar&&squareBay(id,p,a,end)
       const cuts=grouped?rowCuts(f,grouped,elevation):undefined
       const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
@@ -471,9 +473,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(gate&&tunnel){
         // Leave a true opening in both skins, including the distant mesh.
         // Continuous base trim would otherwise float across the driveway.
-        const base=steel?-.04:blocks?.37:h,skin=blocks||steel?b.paint:mat
+        const base=steel?-.04:blocks?.37:h,skin=blocks||steel?b.paint:archiveRear?b.brick:mat
         const clockFace=id===92417267&&gate.front&&cuts?.length===3
-        const tone=clockFace?0xdfc19e:blocks?0xd3b493:tint
+        const tone=clockFace?0xdfc19e:blocks?0xd3b493:archiveRear?0xb7a28e:tint
         for(const [x,span] of gate.spans){
           const first=skin.positions.length/3
           f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
@@ -495,8 +497,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section){
         const start=rear?bottom:y+h
-        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:lobanovskohoRear?.wall??tint,
-          labWall?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
+        f.panel(w/2,start,w,top-start,0,archiveRear?0xb7a28e:labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:lobanovskohoRear?.wall??tint,
+          labWall||archiveRear?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
       }
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
       if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
@@ -624,7 +626,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const ornate=!heritage&&!schoolBlock&&levels<6&&rise>=3.4&&w>12&&!profile
       // Only generic residential walls receive these regional construction
       // details. Named landmarks and surveyed blocks own every opening.
-      const dwelling=!profile&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
+      const dwelling=(!profile||archiveRear)&&!section&&(!!estimated||['apartments','residential','house','detached'].includes(type))
       const housing=faces&&dwelling
       const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
       const entrances=(openings??[]).flatMap(([x,z])=>{
@@ -634,7 +636,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -717,7 +719,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
+        const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
@@ -779,18 +781,19 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           }
           // A measured door survives the window-grid transition. At the
           // last LOD retain only its tinted atlas cell and reveal.
-          if(door&&j===0&&mapped&&lod===2){
+          if(door&&j===0&&mapped&&lod===2&&!archiveRear){
             const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
             f.panel(entryX,ground+.08,1.81,2.37,.137,0x817761)
             f.pane(entryX,ground+.14,1.6,2.23,.19,idx%2+12)
             continue
           }
-          if(door&&j===0&&lod<2&&(mapped||faces||stair||residentialBay||schoolNumber)){
+          if(door&&j===0&&(lod<2||archiveRear&&mapped)&&(mapped||faces||stair||residentialBay||schoolNumber)){
             const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
             const posts=stair&&plans?.get(building)?.some(d=>d.posts&&
               Math.hypot(d.p[0]-f.x-entryX*f.u,d.p[1]-f.z-entryX*f.v)<.03)
             const form=stair?porchForm(id,levels,!!posts):undefined
-            if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
+            if(archiveRear&&id===sobornyi186a)mayakovskyYardDoor(f,entryX,ground,lod)
+            else if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
             else if(archiveYard&&surveyEdge===8)damYardsPorch(f,entryX,ground,elevation,lod)
             else entry(f,entryX,ground,1.6,idx,form,faces)
             if(schoolNumber&&!signed){
@@ -834,6 +837,11 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           }
           // The balcony owns its opening. A regular wall window behind
           // it used to poke through the door frame and cast a second sill.
+          if(archiveRear&&clearBalcony&&j&&floor>grade+.28){
+            apartmentBalcony(f,x,floor+.18,Math.min(3.1,bay-.22),rise,idx,faces,false,
+              {enclosed:idx%5!==1,skirt:idx%4===0?0x766056:0xb0aaa2,frame:0xd3cfbf})
+            continue
+          }
           if((residentialBay||family==='low')&&clearBalcony&&j&&lod<2&&floor>grade+.28){
             apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
             continue
