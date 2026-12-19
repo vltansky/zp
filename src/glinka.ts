@@ -1,5 +1,6 @@
 import {Face,type Batches,type Vertex} from './masonry.ts'
-import type {Point} from './types.ts'
+import {glinkaRearService} from './quarter07Facades.ts'
+import type {Elevation,Point} from './types.ts'
 
 const limestone=0xd6bda0,trim=0xe5d1b7,shadow=0x977960,bronze=0x392e29
 
@@ -90,7 +91,7 @@ function crown(f:Face,c:number,y:number,depth:number,lod:number){
   if(lod<2)for(let i=-3;i<=3;i++)f.box(c+i*.21,y+.61,.052,2.18,-.73,.1,0x957c56)
 }
 
-export function glinka(b:Batches,ring:Point[],y:number,bottom:number,lod:number){
+export function glinka(b:Batches,ring:Point[],y:number,bottom:number,lod:number,grade:Elevation){
   // The north-east short wall faces Sobornyi. Use orientation, independent
   // of the ring's starting vertex. The forecourt slopes below the rear.
   const sides=ring.map((p,i)=>new Face(p,ring[(i+1)%ring.length],b))
@@ -130,11 +131,13 @@ export function glinka(b:Batches,ring:Point[],y:number,bottom:number,lod:number)
   crown(f,c,y+17.27,depth,lod)
   for(const side of sides){
     if(side===f)continue
-    const w=side.length
+    const w=side.length,rear=side.u>0&&side.v>0
+    if(rear)glinkaRearService(side,grade,lod)
     for(const h of [1.9,5.65,15.46])side.box(w/2,y+h,w,.18,.19,.21,trim)
     if(lod===2)continue
     for(let i=0;i<9;i++){
       const x=(i+.5)*w/9
+      if(rear&&x>w*.47)continue
       side.box(x,y+2.24,2.73,10.8,.1,.15,shadow)
       for(let j=0;j<3;j++)side.pane(x,y+2.46+j*3.53,2.47,3.1,.12,j+4)
       side.box(x,y+1.99,3.07,.26,.36,.41,trim)
