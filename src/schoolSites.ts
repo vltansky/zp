@@ -1,3 +1,4 @@
+import {lyceum79,lyceum79Annexes} from './quarter20.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
 import {gorobchikBuilding} from './gorobchikPlan.ts'
 import {eduFinishes,eduLabels,eduSchoolNumbers,eduWings} from './edu/index.ts'
@@ -23,7 +24,7 @@ export const schools=new Map<number,number>([
 
 // Named schools and attached classroom wings with building=yes in the extract.
 // A second block must not create a second numbered map label.
-const wings=new Set([164367178,164041904,194727930,98977341,98977352,300805624,300805625,...eduWings])
+const wings=new Set([164367178,164041904,194727930,98977341,98977352,300805624,300805625,...lyceum79Annexes,...eduWings])
 
 export function isSchool(b:Building){
   return b.type==='school'||schools.has(b.id)||wings.has(b.id)
@@ -40,6 +41,9 @@ export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolea
   [163552842,{wall:0xa88969,base:0x746354,brick:true}],
   [163553702,{wall:0xb9a78e,base:0x767670,brick:true}],
   [164367178,{wall:0xcfb899,base:0x9b8872,brick:true}],
+  [lyceum79,{wall:0xc5b598,base:0x8a624c,brick:true}],
+  [lyceum79Annexes[0],{wall:0xb9bfc3,base:0x8f979d,brick:false}],
+  [lyceum79Annexes[1],{wall:0xbca88c,base:0x897362,brick:true}],
   ...eduFinishes
 ])
 

@@ -1,3 +1,4 @@
+import {lyceum79,lyceum79Stair} from './quarter20.ts'
 import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 import {medvedevaCheek,medvedevaDepth,medvedevaPorchId,medvedevaStair} from './metalYardsMedvedeva.ts'
@@ -38,6 +39,7 @@ export const schoolCourts=new Map([
 ])
 export const stairs=new Map<number,Staircase>([
   ...campusStairs,
+  [lyceum79,lyceum79Stair],
   [clinic7,clinic7Stair],
   [sonechkoBuilding,sonechkoStair],
   // Photographed stairs, estimated bays. The rise is relative to mean
@@ -66,6 +68,12 @@ export const stairs=new Map<number,Staircase>([
   ...eduStairs
 ])
 export const tread=.34,riser=.15
+// The northwest end of the school sits below the mean grade of the long
+// block. Set both meshes and collision from the toe of the local flight.
+export function lyceum79Floor(x:number,z:number,u:number,v:number,height:Elevation){
+  const toe=lyceum79Stair.landing+lyceum79Stair.count*tread
+  return height(x-v*toe,z+u*toe)+lyceum79Stair.count*riser
+}
 export const krutLanding=.661,krutCheek=.792,krutStairs=4
 export const krutDepth=krutLanding+tread*(krutStairs-1)
 // The barber occupies the first of ten bays. Keep the threshold attached
@@ -121,6 +129,7 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
+    if(b.id===lyceum79&&this.steps)this.floor=lyceum79Floor(this.x,this.z,this.u,this.v,height)
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise
       const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)

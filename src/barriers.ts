@@ -1,3 +1,4 @@
+import {lyceum79Campus} from './quarter20.ts'
 import {railPattern} from './entryYards.ts'
 import * as T from 'three'
 import {barrierStyle} from './barrierStyle.ts'
@@ -22,6 +23,9 @@ concrete.onBeforeCompile=s=>{
   `)
 }
 const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
+const urn=new T.LatheGeometry([[.16,0],[.16,.055],[.08,.09],[.08,.14],[.15,.18],
+  [.21,.29],[.225,.36],[.225,.39],[.183,.39],[.16,.36]].map(([x,y])=>new T.Vector2(x,y)),10)
+const urnFinish=new T.MeshLambertMaterial()
 
 // A single alpha-tested diamond lattice replaces hundreds of individual wires.
 // Alpha coverage also drives the depth pass for the matching perforated shadow.
@@ -88,7 +92,8 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const q=new T.Quaternion().setFromAxisAngle(up,angle)
   const style=barrierStyle(r),h=style.height
   const n=Math.ceil(length/(style.hedge?.54:2.65)),span=length/n
-  const iron=style.wood?0x76583b:0x56615d
+  const greenMesh=style.mesh&&r.material==='green'
+  const iron=style.wood?0x76583b:greenMesh?0x45674f:0x56615d
   for(let i=0;i<n;i++){
     const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
     const y=height(ax,az),end=height(bx,bz),base=(y+end)*.5
@@ -154,10 +159,13 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
         isBrick?0xab7154:i%3===0?0xc9c8bb:0xd4d2cb)
       batch.block(cx,low+rise-.054,cz,span+.022,.108,.33,0x787870,angle)
       batch.block(ax,low+rise/2,az,.34,rise+.11,.34,0x868479,angle)
+      if(r.id.startsWith(`campus/${lyceum79Campus}/pier`))
+        batch.stamp(urn,urnFinish,cx,low+rise,cz,1,1,1,q,0x387650)
       if(!lod&&!isBrick)for(let dy=.33;dy<h-.15;dy+=.46)
         batch.block(cx,low+dy,cz,span,.021,.28,0x77776b,angle)
       continue
     }
+    if(greenMesh)batch.block(cx,base+.108,cz,span,.216,.235,0x8e8b7d,angle)
     batch.block(ax,y+h/2,az,.087,h,.087,iron,angle)
     if(i===n-1)batch.block(bx,end+h/2,bz,.087,h,.087,iron,angle)
     for(const dh of [Math.min(style.railing?.52:.28,h*.29),h-.09])
@@ -174,7 +182,7 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     }
     if(style.mesh){
       const slope=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(end-y,span))
-      batch.stamp(panel,mesh,cx,base+h*.5,cz,Math.hypot(span,end-y),h-.16,1,q.clone().multiply(slope),0xc6ccc3)
+      batch.stamp(panel,mesh,cx,base+h*.5,cz,Math.hypot(span,end-y),h-.16,1,q.clone().multiply(slope),greenMesh?0x83bd8a:0xc6ccc3)
       continue
     }
     const count=Math.ceil(span/(style.wood?.132:.197))
