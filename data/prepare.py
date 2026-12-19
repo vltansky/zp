@@ -370,6 +370,12 @@ def walkway_tags(t):
 
 
 def yard_bend(way, points):
+    # The single unshared corner controls the clearance at both 148-А and
+    # Українська 57-Б. Keep the straight approach between surveyed junctions.
+    if way == 206321485 and points[-3:] == [
+        [3876.58, 2163.18], [3837.87, 2195.10], [3947.61, 2332.22],
+    ]:
+        return points[:-2] + [[3835.92, 2196.66], points[-1]]
     # At 175 the mapped centreline runs 66 cm from the wall. Ease the bend
     # into the paved court without moving either junction or widening the lane.
     if way == 379542220 and points[2:] == [
