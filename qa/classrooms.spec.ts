@@ -56,8 +56,10 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
         for(const b of world.city.buildings){
           if(!schools.has(b.id)||b.id===164367166)continue
           for(const lod of [0,1]){
-            const doors=[],signs=[],boards=[],windows=[]
+            const doors=[],signs=[],boards=[],windows=[],portals=[],plaques=[]
             Face.prototype.box=function(x,y,w,h,d,depth,color,...args){
+              if(color===0x71b7a1&&w===3.35&&h===3.76)portals.push([this,x])
+              if(color===0x344a50&&w===.48&&h===.26)plaques.push([this,x])
               if(color===0x244838)boards.push([this,x,y,w,h])
               // schoolDoor draws a recessed frame around two off-centre
               // leaves. Measure its centre, not a residential glass pane.
@@ -75,6 +77,13 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
             const group=buildBuildings([b],world.height,lod,world.doors,[],(x,z,r)=>world.wall(x,z,r))
             const clear=boards.length===signs.length&&boards.every(([wall,x,y,w,h])=>
               !windows.some(([f,u,v,a,b])=>wall===f&&Math.abs(x-u)<(w+a)/2+.08&&v<y+h&&v+b>y))
+            // The lyceum uses a mint portal with matching plaques on either jamb.
+            // Verify both sides even though no generic school board is expected.
+            if(b.id===164362734){
+              const ok=portals.length===1&&plaques.length===2&&[-1,1].every(side=>
+                plaques.some(([f,u])=>f===portals[0][0]&&Math.abs(u-portals[0][1]-side*1.23)<.001))
+              if(!ok)throw Error('Lyceum portal or plaques missing at LOD '+lod)
+            }
             rows.push([b.id,lod,signs.length,signs.every(([wall,u])=>doors.some(([f,v])=>f===wall&&u===v)),clear])
             group.traverse(o=>o.geometry?.dispose())
           }
@@ -93,9 +102,9 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
   // The western clip leaves just three metres of school 49. Its map
   // label survives but there is no full doorway bay in the playable area.
   for(const [id,lod,n,aligned,clear] of rows){
-    // The three photographed school porches and gymnasium have their
+    // The photographed school porches and gymnasium have their
     // own plaques. Never add a generic board to a second facade there.
-    if([379096451,103801287,273097791,901653413].includes(id))assert.equal(n,0,'custom porch '+id)
+    if([379096451,103801287,273097791,901653413,164362734].includes(id))assert.equal(n,0,'custom porch '+id)
     else assert.equal(n,id===98977339?0:1,id+' sign count at '+lod)
     assert.ok(clear,id+' sign overlaps classroom at '+lod)
     assert.ok(aligned,id+' sign alignment at '+lod)
