@@ -12,7 +12,7 @@ import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
 import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
-import {fanatska21Porch} from './fanatska21Porch.ts'
+import {fanatska21CornerPipe,fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
 import {metalurhiv22Entry,metalurhiv22RearFittings} from './gagarinYardsSector10.ts'
 import {quarter24Rear,sobornyi186a} from './quarter24.ts'
@@ -412,6 +412,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
       const surveyEdge=ring===p?edge:p.indexOf(end)
       const archiveYard=damYardsWall(id,surveyEdge)
       const wingDoors=archiveYard&&surveyEdge===8

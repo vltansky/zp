@@ -1,8 +1,21 @@
-import type {City,Point,Road} from './types.ts'
+import type {MapDetail} from './mapDetail.ts'
+import type {Building,City,Point,Road} from './types.ts'
 
 export const dobrolubova19=529064384
 export const fanatska21=163557389
 export const fanatska21Stair={edge:2,center:.3,width:1.47,landing:.66,count:3,rise:0,flare:0}
+
+const clinicGates=new Set(['osm/n12663216155','osm/n12663216157'])
+
+function gardenRail({p}:Building):MapDetail{
+  // The double number plate in the 2017 footage anchors the short rail at
+  // the end of the street wall. Its unseen continuation stays open.
+  const [x,z]=p[1],[endX,endZ]=p[0],length=Math.hypot(endX-x,endZ-z)
+  const u=(endX-x)/length,v=(endZ-z)/length
+  const at=(d:number):Point=>[x+u*d-v*.8,z+v*d+u*.8]
+  return {id:'fanatska21/corner-rail',kind:'fence',fenceType:'railing',material:'metal',
+    height:.86,p:[at(1.05),at(4.55)]}
+}
 
 const firstWalk=-80500
 const walk=(n:number,w:number,p:Point[]):Road=>({id:firstWalk-n,type:'footway',w,p,surface:'asphalt'})
@@ -41,5 +54,10 @@ export function addQuarter08(city:City):City{
     return b
   })
   const roads=city.roads.some(r=>r.id===firstWalk)?city.roads:[...city.roads,...walks]
-  return {...city,buildings,roads}
+  // The two gates and the two-metre enclosure were mapped with the
+  // clinic grounds in 2025. Drop them before mesh and collision indexing.
+  const details=(city.details??[]).filter(d=>!clinicGates.has(d.id)&&!d.id.startsWith('osm/w1367383863#'))
+  const fanatska=buildings.find(b=>b.id===fanatska21)
+  if(fanatska&&!details.some(d=>d.id==='fanatska21/corner-rail'))details.push(gardenRail(fanatska))
+  return {...city,buildings,roads,details}
 }

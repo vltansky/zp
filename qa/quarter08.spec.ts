@@ -46,3 +46,32 @@ test('the fitted six footway runs avoid all buildings and stop at the shared ser
     assert.deepEqual(world.city.roads.find(r=>r.id===id),city.roads.find(r=>r.id===id))
   }
 })
+
+test('the later clinic perimeter is absent from the period scene and its gates leave the approach open',()=>{
+  const details:NonNullable<City['details']>=JSON.parse(readFileSync('data/details.json','utf8'))
+  const source=details.filter(d=>d.id.startsWith('osm/w1367383863#')||
+    d.id==='osm/n12663216155'||d.id==='osm/n12663216157')
+  assert.equal(source.length,5)
+  const period=new World({...city,details})
+  for(const {id} of source)assert.ok(!period.city.details?.some(d=>d.id===id),id)
+  for(const id of [529064377,529064385]){
+    const route=city.roads.find(r=>r.id===id)!
+    for(let i=1;i<route.p.length;i++)for(let j=0;j<=12;j++){
+      const [x,z]=route.p[i-1],[u,v]=route.p[i]
+      assert.ok(!period.wall(x+(u-x)*j/12,z+(v-z)*j/12,.72),`clear drive ${id}/${i}/${j}`)
+    }
+  }
+})
+
+test('the corner railing has continuous collision and leaves an open route alongside',()=>{
+  const rail=world.city.details?.find(d=>d.id==='fanatska21/corner-rail')
+  assert.ok(rail)
+  assert.equal(rail.fenceType,'railing')
+  const [[x,z],[u,v]]=rail.p,length=distance([x,z],[u,v])
+  const dx=(u-x)/length,dz=(v-z)/length
+  for(let i=0;i<=12;i++){
+    const a=x+dx*length*i/12,b=z+dz*length*i/12
+    assert.ok(world.wall(a,b,.12))
+    assert.ok(!world.wall(a-dz*1.25,b+dx*1.25,.35))
+  }
+})

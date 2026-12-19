@@ -21,3 +21,13 @@ export function fanatska21Porch(f:Face,grade:Elevation,lod:number){
   }
   return {x,floor:h}
 }
+
+// The numbered end in the 2017 report has a yellow riser outside the
+// brickwork. Keep its silhouette when the small mounting straps drop out.
+export function fanatska21CornerPipe(f:Face,grade:Elevation,lod:number){
+  const x=.34,y=grade(f.x+f.u*x,f.z+f.v*x),paint=0xb29b51
+  f.box(x,y+.05,.059,2.93,.227,.059,paint,true)
+  f.box(x+.22,y+2.92,.5,.059,.227,.059,paint,true)
+  if(lod===0)for(const h of [.67,1.64,2.61])
+    f.box(x,y+h,.08,.036,.245,.09,0x685842,true)
+}
