@@ -8,6 +8,8 @@ import type {Batch,Blocker} from './street.ts'
 import {leaves} from './foliage.ts'
 import {undergrowth} from './canopy.ts'
 import {annualPatch} from './flowerbeds.ts'
+import {paved} from './groundGrid.ts'
+import {onShopPlot,shopPlots} from './shopPaving.ts'
 
 // A clump of narrow recurved leaves. The crease along each midrib
 // catches sunlight even when looking lengthwise down the verge.
@@ -48,6 +50,14 @@ function crowded(w:World,x:number,z:number){
   return false
 }
 
+// Baked garden patches predate later aprons and shop paving. Those painters
+// run after paintGardens and cover the soil, so a root there would stand on
+// slabs. Re-check every patch against the current hard-ground plan.
+const hardAreas=new Set(['parking','pedestrian','square'])
+function hardGround(w:World,c:Cell,x:number,z:number){
+  return paved(x,z)||onShopPlot(shopPlots(w,c),x,z)||c.areas.some(a=>hardAreas.has(a.type)&&inArea(x,z,a))
+}
+
 export function frontPlants(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
   for(const patch of metalYards15svDivider(c))undergrowth(batch,w,leaves,patch,!lod)
   for(const patch of court179Shrubs){
@@ -68,7 +78,7 @@ export function frontPlants(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
   }
   if(lod>1||!c.gardens)return
   for(const [x,z,kind] of c.gardens){
-    if(kind<0||w.near(x,z)!==c||metalurhiv22Apron(x,z))continue
+    if(kind<0||w.near(x,z)!==c||metalurhiv22Apron(x,z)||hardGround(w,c,x,z))continue
     // Existing surveyed clumps take priority. Their foliage already
     // covers the soil, even when the original peak lies on a tile seam.
     if(crowded(w,x,z)||c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))continue
