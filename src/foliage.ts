@@ -57,11 +57,20 @@ const clumpCode=`
     }
     return best;
   }
+  // Leaf-scale value noise, about 40 sprays across the card.
+  float sprayNoise(vec2 uv){
+    vec2 q=uv*vec2(37.,43.)+clumpSeed,i=floor(q),f=fract(q);
+    f=f*f*(3.-2.*f);
+    return mix(mix(clumpHash(i).x,clumpHash(i+vec2(1.,0.)).x,f.x),
+      mix(clumpHash(i+vec2(0.,1.)).x,clumpHash(i+1.).x,f.x),f.y);
+  }
   // Gaps open between clumps, more often toward the rim of the crown than
-  // in its dense core. Dark texels at a clump edge go first, so the hole
-  // outline follows leaves instead of a circle.
-  float clumpGap(vec3 c,vec3 texel,float core){
-    return smoothstep(0.,.07,c.z+(.34-texel.g)*.75-mix(.5,.72,clamp(core*2.-1.,0.,1.)));
+  // in its dense core. Dark texels at a clump edge go first and leaf-scale
+  // noise frays the rest, so a hole outline follows sprays instead of the
+  // round cell; without the noise the gaps read as cut-out bubbles.
+  float clumpGap(vec3 c,vec2 uv,vec3 texel,float core){
+    float fray=(sprayNoise(uv)-.5)*.42;
+    return smoothstep(0.,.05,c.z+(.34-texel.g)*.75+fray-mix(.56,.76,clamp(core*2.-1.,0.,1.)));
   }
 `
 const clumpSeedCode=`
@@ -103,7 +112,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       windUniforms(s)
       s.vertexShader='attribute float crownFoot; uniform float windTime; varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode+clumpSeedCode)
       s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
-        diffuseColor.a*=1.-clumpGap(clump(vMapUv),diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
+        diffuseColor.a*=1.-clumpGap(clump(vMapUv),vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
         #include <alphatest_fragment>`)
     }
     shadows.set(m,depth)
@@ -138,7 +147,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         // Gaps fade out with distance, where they would only shimmer.
         leafClump=clump(vMapUv);
         float sharp=1.-smoothstep(45.,110.,length(vViewPosition));
-        diffuseColor.a*=1.-clumpGap(leafClump,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b)*sharp;
+        diffuseColor.a*=1.-clumpGap(leafClump,vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b)*sharp;
         // Hollows between lobes are shaded by the leaves around them.
         diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
       #endif
