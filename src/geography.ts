@@ -1,4 +1,5 @@
 import {addQuarter08} from './quarter08.ts'
+import {addQuarter18} from './quarter18.ts'
 import {addMetalYards15sv} from './metalYards15sv.ts'
 import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
@@ -153,7 +154,7 @@ export class World {
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYards15sv(addYard149(city))
-    city=addQuarter08(addQuarter20(city))
+    city=addQuarter18(addQuarter08(addQuarter20(city)))
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
