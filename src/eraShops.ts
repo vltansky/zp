@@ -1,4 +1,4 @@
-import {bookshop} from './avenueEvenPlan.ts'
+import {bookshop,towerRetail} from './avenueEvenPlan.ts'
 import trades from '../data/wallTrades.json' with {type:'json'}
 import type {Building,Item,Point} from './types.ts'
 import {cafeFor} from './cafes.ts'
@@ -105,6 +105,7 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     // The August 2016 photo still shows RD Bank in the corner later
     // occupied by DRINK хата. Preserve the existing approach without that sign.
     if(i.node===bookshop.laterNode)return {type:'frontage',p:i.p} as Item
+    if(i.node===towerRetail.gold.node)return {...i,name:'Золотий Вік'}
     const key='n'+i.node
     if(i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
@@ -113,5 +114,11 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     return name===i.name||!name?i:{...i,name}
   }
   if(bookPoint)added.push(bookPoint)
+  const tower=buildings.find(b=>b.id===towerRetail.building&&b.p.length===4)
+  if(tower){
+    const {allo}=towerRetail
+    added.push({type:'shop',node:allo.node,name:'Алло',retail:'mobile_phone',
+      p:wallPoint(tower.p,allo.from,allo.to,allo.center)})
+  }
   return [...items.map(era),...added]
 }

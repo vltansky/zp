@@ -1,3 +1,4 @@
+import {towerShopFront} from './avenueEvenTowerFront.ts'
 import {steps,storefront} from './facades.ts'
 import {stairs} from './entrances.ts'
 import {shopfronts} from './storefronts.ts'
@@ -212,7 +213,7 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
     if(id===163553722){
       const row=shopfronts.get(building)?.get(a)??[]
       tower(f,top-.66-7*3.74,top,lod,row.length>0)
-      for(const shop of row)storefront(f,shop,y,id,4,lod===0)
+      for(const shop of row)if(!towerShopFront(f,shop,y,lod===0))storefront(f,shop,y,id,4,lod===0)
     }else if(id===52501586){
       if(a===building.p[1]){
         const floor=ring.reduce((sum,p)=>sum+elevation(...p),0)/ring.length

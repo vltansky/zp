@@ -13,3 +13,11 @@ export const bookshop={
   building:1317965994,node:-58001,center:61.26,width:7.65,door:1.22,
   laterNode:6846944493
 }
+
+// The 2014 corner photo fixes which shop faces each avenue. The offsets
+// are derived from the proportions of the storefronts against the tower.
+export const towerRetail={
+  building:163553722,
+  allo:{node:-22001,from:0,to:3,center:7.65,width:11.52,door:6.7},
+  gold:{node:13256133917,from:3,to:2,center:7.6,width:10.1,door:7.02}
+}
