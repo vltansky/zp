@@ -142,7 +142,7 @@ export function rearWing(f:Face,top:number,height:Elevation,id:number,lod:Lod,do
       if((j===0||j===1&&id===mayak.id)&&doors?.some(d=>Math.abs(d.center*w-x)<(1.86+d.width)/2))continue
       const upper=j>=3,level=upper?band+(j-3)*3.74+.23:floor+j*rise
       const key=seed+53*j
-      if(long&&j>0&&i%4===2&&j!==1&&hash(key+17)>.19){
+      if(long&&j>0&&lod<2&&i%4===2&&j!==1&&hash(key+17)>.19){
         apartmentBalcony(f,x,level+.23,Math.min(2.77,span-.58),upper?3.74:rise,key,lod===0,true)
         continue
       }

@@ -120,3 +120,12 @@ test('the clock anchor and the hour material survive worker transfer',()=>{
   assert.ok(Math.hypot(x-240,z+293)<2)
   assert.ok(y-height(x,z)>19)
 })
+
+test('worker pages keep the clock hands in the main-thread child order',()=>{
+  const tower=blocks.find(b=>b.number==='171')!
+  const names=(group:{traverse:(f:(m:Mesh)=>void)=>void})=>{const list:string[]=[];group.traverse((m:Mesh)=>{if(m.isMesh)list.push(m.material.name)});return list}
+  const local=buildBuildings([tower],world.height,1,world.doors,[],(x:number,z:number,r:number)=>world.wall(x,z,r))
+  const transfer:Transferable[]=[]
+  const packed=packBuildings(world,{buildings:[tower]},1,transfer)
+  assert.deepEqual(names(unpackBuildings(structuredClone(packed,{transfer}))),names(local))
+})

@@ -28,12 +28,17 @@ function furnished(w:World,p:Point){
 
 // The painted home paths are outside the OSM edge index. Protect the
 // full bench length here, including the crosswalk between entrances.
-const paths=[insideWalk,gateWalk,leftApproach,...courtPaths]
-const points=paths.flat()
-const west=Math.min(...points.map(p=>p[0]))-2,east=Math.max(...points.map(p=>p[0]))+2
-const north=Math.min(...points.map(p=>p[1]))-2,south=Math.max(...points.map(p=>p[1]))+2
+// Built on first use: paths.ts reaches this module through an import cycle,
+// so reading its exports at load time throws when paths.ts is imported first.
+let homePaths:{paths:Point[][];west:number;east:number;north:number;south:number}|undefined
+function home(){
+  if(homePaths)return homePaths
+  const paths=[insideWalk,gateWalk,leftApproach,...courtPaths],points=paths.flat()
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+  return homePaths={paths,west:Math.min(...xs)-2,east:Math.max(...xs)+2,north:Math.min(...zs)-2,south:Math.max(...zs)+2}
+}
 function clear(w:World,p:Point,angle:number){
-  const h=w.ground(...p)
+  const h=w.ground(...p),{paths,west,east,north,south}=home()
   for(const along of [-.75,0,.75]){
     const [x,z]=offset(p,angle,along),c=w.near(x,z)
     if(x>west&&x<east&&z>north&&z<south){

@@ -745,7 +745,7 @@ export function facadeWalls(s:WallScope){
         }
         // The balcony owns its opening. A regular wall window behind
         // it used to poke through the door frame and cast a second sill.
-        if(archiveRear&&clearBalcony&&j&&floor>grade+.28){
+        if(archiveRear&&clearBalcony&&j&&lod<2&&floor>grade+.28){
           apartmentBalcony(f,x,floor+.18,Math.min(3.1,bay-.22),rise,idx,faces,false,
             {enclosed:idx%5!==1,skirt:idx%4===0?0x766056:0xb0aaa2,frame:0xd3cfbf})
           continue
@@ -754,7 +754,7 @@ export function facadeWalls(s:WallScope){
           apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
           continue
         }
-        const courtyardBalcony=dovzhenkoRear&&!door&&dovzhenkoBalcony(x/w,j)
+        const courtyardBalcony=dovzhenkoRear&&!door&&lod<2&&dovzhenkoBalcony(x/w,j)
         if(courtyardBalcony){
           apartmentBalcony(f,x,floor+.14,Math.min(3.25,bay-.15),rise,idx,faces,false,courtyardBalcony)
           continue

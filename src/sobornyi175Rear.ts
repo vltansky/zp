@@ -91,7 +91,7 @@ export function sobornyi175Rear(f:Face,edge:number,bottom:number,y:number,top:nu
       if(!j&&door)continue
       const low=j?y+j*rise+.77:ground(x)+1.27,win=j?1.32:1.24
       const seed=113+i*739+j*71+edge*137
-      if(j&&stackBays.has(i)){
+      if(j&&stackBays.has(i)&&lod<2){
         const trim=colours[(i+2*j)%colours.length]
         apartmentBalcony(f,x,y+j*rise+.18,Math.min(2.85,pitch-.19),rise,seed,lod===0,false,
           {enclosed:(i+j)%5!==1,skirt:trim,frame:(i+j)%3?0xb9b9ae:trim})

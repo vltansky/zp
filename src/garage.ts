@@ -116,7 +116,7 @@ export async function garage(){
     frame(p:Player,visible:boolean,dt:number,road:Surface){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.
-        car.remove(choices[active],shade,lights.group);active=p.model;car.add(choices[active],shade,lights.group);roll=rearRoll=0
+        car.remove(choices[active],shade,lights.group,flame.group);active=p.model;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0
       }
       car.visible=visible&&p.drive
       if(!car.visible)return

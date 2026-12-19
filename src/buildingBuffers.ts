@@ -22,6 +22,9 @@ type Part={
 type Buildings={
   parts:Part[]
   clock?:ClockAnchor
+  // Parts before the clock hands. Unpack restores the main-thread child order
+  // so worker and fallback pages traverse, draw and fingerprint alike.
+  clockAt?:number
   shade?:{data:Uint8Array;width:number;height:number}
   porches:PorchLamp[]
 }
@@ -36,6 +39,7 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
     if(!(mesh instanceof T.Mesh))return
     if(mesh.userData.clock){
       result.clock=mesh.userData.clock
+      result.clockAt=result.parts.length
       return
     }
     const g:T.BufferGeometry=mesh.geometry
@@ -61,12 +65,12 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function unpackBuildings({parts,shade,clock}:Buildings){
+export function unpackBuildings({parts,shade,clock,clockAt}:Buildings){
   const group=new T.Group(),palette=batches()
-  if(clock)clockHands(group,clock)
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
-  for(const {material,cast,index,attributes,ranges,bounds,tower} of parts){
+  for(const [i,{material,cast,index,attributes,ranges,bounds,tower}] of parts.entries()){
+    if(clock&&i===clockAt)clockHands(group,clock)
     const g=new T.BufferGeometry()
     g.setIndex(new T.BufferAttribute(index,1))
     for(const [key,array,size,normalized] of attributes)g.setAttribute(key,new T.BufferAttribute(array,size,normalized))
@@ -90,5 +94,6 @@ export function unpackBuildings({parts,shade,clock}:Buildings){
     if(ranges)clipFacade(mesh,ranges)
     parent.add(mesh)
   }
+  if(clock&&(clockAt??parts.length)>=parts.length)clockHands(group,clock)
   return group
 }
