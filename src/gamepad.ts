@@ -8,7 +8,7 @@ import type {Drive} from './joystick.ts'
 //   right stick         look around, orbit the car
 //   RT / R2 (7)         throttle        LT / L2 (6)   brake, reverse
 //   RB / R1 (5), B (1)  handbrake       LB / L1 (4)   rear view
-//   A / Cross (0)       jump on foot, nitro in the car (Shift)
+//   A / Cross (0)       jump on foot (again in the air), nitro in the car (Shift)
 //   B / Circle (1)      bus on foot (Y)
 //   Y / Triangle (3)    car, exit (E)   X / Square (2)  transport (V)
 //   L3 (10)             run on foot, horn in the car (G)

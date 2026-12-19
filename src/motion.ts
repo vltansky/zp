@@ -5,9 +5,16 @@ import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea} from './geography.ts'
 import type {Place,Point} from './types.ts'
+// Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s². The air
+// jump repeats it, so a double jump from the apex reaches about 1.36 m.
+export const jumpSpeed=3.65
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
+  // One extra jump per airtime. A new press is required, so holding the
+  // key still hops on the ground but never spends the air jump by itself.
+  airJump=true
+  private jumpHeld=false
   impactDelay=0
   touching=false
   vehicleTarget?:(x:number,z:number,r:number)=>Target|undefined
@@ -117,7 +124,10 @@ export class Player extends Handling {
     return true
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
-    if(dt<=0||this.trip)return
+    if(dt<=0)return
+    const press=brake&&!this.jumpHeld
+    this.jumpHeld=brake
+    if(this.trip)return
     const w=this.world
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)
@@ -141,7 +151,10 @@ export class Player extends Handling {
       const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
       const factor=pace/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
-      if(brake&&this.y<=w.ground(this.x,this.z,this.y)+.002)this.vertical=3.65
+      const grounded=this.y<=w.ground(this.x,this.z,this.y)+.002
+      if(grounded)this.airJump=true
+      if(brake&&grounded)this.vertical=jumpSpeed
+      else if(press&&this.airJump&&!this.passage){this.vertical=jumpSpeed;this.airJump=false}
     }
     if(this.drive)advance(this,dt)
     else{
@@ -157,7 +170,7 @@ export class Player extends Handling {
       if(next)this.passage=new Walkway(next,w.height)
       const step=this.passage?.sample(this.x,this.z)
       if(step){
-        this.y=step.y;this.vertical=0
+        this.y=step.y;this.vertical=0;this.airJump=true
         this.belowStreet=this.y<w.height(this.x,this.z)-1.95
         return
       }
