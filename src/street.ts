@@ -1,3 +1,4 @@
+import {damYardsFlowers} from './damYards.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -717,6 +718,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   if(parked.length)batch.group.add(cars(parked,false,near))
   flowerbeds(batch,c,w,lod,tree,blocks)
+  damYardsFlowers(batch,c,w,lod)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
   yield
