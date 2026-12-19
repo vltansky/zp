@@ -46,6 +46,8 @@ import {prospectBuilding} from './prospect.ts'
 import {gymnasiumBuilding} from './gymnasium.ts'
 import {institutionFront} from './institution.ts'
 import {institutions} from './institutionPlan.ts'
+import {osnovaId} from './edu/osnovaPlan.ts'
+import {osnovaFacade} from './edu/osnovaFacade.ts'
 import {eduFacade} from './edu/index.ts'
 import {pintaPavilion} from './pintaPavilion.ts'
 import {palace} from './palace.ts'
@@ -316,6 +318,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat?pick(bitumen,id+61):roof)
     if(id===1489174938){intourist(b,ring,top,bottom,lod);continue}
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
+    if(id===osnovaId){osnovaFacade(b,building,ring,bottom,top,elevation,lod);continue}
     if(eduFacade(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
     const hipped=id===instituteId?hipRoof(b,ring,top,id,roof,lod,false)

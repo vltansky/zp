@@ -31,6 +31,7 @@ import {talus,type Boulder} from './talus.ts'
 import {riverGrade} from './riverGrade.ts'
 import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
+import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
@@ -138,6 +139,9 @@ export class World {
     }
     if(buildings.some(b=>b.id===5674898)){
       city={...city,areas:[...city.areas,...collegeRearBeds.map(p=>({p,type:'flowerbed'}))]}
+    }
+    if(buildings.some(b=>b.id===osnovaId)){
+      city={...city,areas:[...city.areas,...osnovaAreas]}
     }
     if(buildings.some(b=>b.id===alefFront.id)){
       city={...city,areas:[...city.areas,...alefYardAreas]}

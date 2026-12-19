@@ -1,6 +1,8 @@
 import {labourParkSouth} from './labourParkPlan.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
 import {alefGarden} from './alefGarden.ts'
+import {osnovaTrees} from './edu/osnovaPlan.ts'
+import {osnovaYard} from './edu/osnovaYard.ts'
 import {collegeGarden} from './collegeGarden.ts'
 import {damYardsFlowers} from './damYards.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
@@ -95,6 +97,7 @@ const groves=[
   [952.34,189.16,10.4,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
   ...collegePlanters.map(({p,tree:h})=>[...p,h,0,h*.28]),
   ...collegeYardTrees,
+  ...osnovaTrees,
   // The rear court canopy sits beside the walks, outside the field.
   [895.3,981.5,8.9,1,3.2],[904.8,985.1,8.2,1,3],[926,963.8,9.2,1,3.7],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
@@ -731,6 +734,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   if(parked.length)batch.group.add(cars(parked,false,near))
   collegeGarden(batch,w,c,lod)
+  osnovaYard(batch,w,c,lod,blocks)
   alefGarden(batch,w,c,lod,blocks)
   flowerbeds(batch,c,w,lod,tree,blocks)
   damYardsFlowers(batch,c,w,lod)
