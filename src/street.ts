@@ -5,6 +5,7 @@ import {drawZlataYard} from './zlataYard.ts'
 import {damYards02Planting} from './damYards02Garden.ts'
 import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
+import {metalYards10swAnchor,metalYards10swTreesAt} from './metalYards10swTrees.ts'
 import {quarter03Trees} from './quarter03.ts'
 import {quarter08Crowns} from './quarter08.ts'
 import {quarter24Crowns} from './quarter24.ts'
@@ -451,6 +452,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const [x,z,h,d,form] of damYards09Trees(c))addTree(x,z,h,form,d,true)
   for(const {p:[x,z],height,width} of metalurhiv22FarTrees(c)){
     if(!nearStem(w,x,z,3.4))addTree(x,z,height,0,width,true)
+  }
+  const sector10Trees=metalYards10swTreesAt(c)
+  if(sector10Trees.length&&w.city.buildings.some(b=>b.id===metalYards10swAnchor)){
+    for(const {p:[x,z],height,diameter,form} of sector10Trees){
+      const crown=streetCrown(height,diameter,form,true,false)
+      tree(x,z,height,form,crown.clearance,crown.width)
+    }
   }
   for(const [x,z,h,d,form] of damYards12Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards27Trees(c))addTree(x,z,h,form,d,true)
