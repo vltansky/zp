@@ -68,8 +68,20 @@ await withBrowser(async browser=>{
             if(!mode)continue
             const matches=(p,n)=>Math.hypot(p[0]-position.getX(n),p[1]-position.getZ(n))<.01
             const split=mode===3&&spans.some(([a,b])=>matches(a,v)&&matches(b,v+1))
-            const owner=split?buildings.find(b=>b.id===112577435):buildings.find(({p})=>p.some((a,k)=>matches(a,v)&&
-              (matches(p[(k+1)%p.length],v+1)||matches(p[(k+p.length-1)%p.length],v+1))))
+            // terraces() and fitWings() (src/buildings.ts, ca370a5) cut long
+            // slab edges into sections, so a strip may span part of one edge.
+            // Stone courses also project: steelFront (sobornyi190.ts, 99cb86c)
+            // at .224 m and clockWing masonry (c55116a) up to .364 m.
+            const reach=mode===3?.37:.015
+            const on=(a,c,n)=>{
+              const u=c[0]-a[0],w=c[1]-a[1],l=Math.hypot(u,w),x=position.getX(n)-a[0],z=position.getZ(n)-a[1]
+              const along=(x*u+z*w)/l
+              return along>-reach&&along<l+reach&&Math.abs(x*w-z*u)/l<reach
+            }
+            const owner=split?buildings.find(b=>b.id===112577435):buildings.find(({p})=>p.some((a,k)=>{
+              const c=p[(k+1)%p.length]
+              return matches(a,v)&&(matches(c,v+1)||matches(p[(k+p.length-1)%p.length],v+1))||on(a,c,v)&&on(a,c,v+1)
+            }))
             if(!owner||![0,1,2,3].every(d=>bond.getZ(v+d)===mode))throw Error('Unmatched edge '+[key,v])
             const row=[owner.id,mode,position.getX(v),position.getZ(v),bond.getW(v),bond.getY(v+2)]
             if(!row.every(Number.isFinite))throw Error('Invalid coordinate')
@@ -99,9 +111,19 @@ await withBrowser(async browser=>{
   assert(report.stairLights.includes(143258374))
   assert(report.stairLights.includes(154244039))
   assert(report.stairLights.includes(164164444))
-  assert.deepEqual(ids(3),new Set([112577435]))
-  assert.equal(report.near.filter(r=>r[1]===3).length,4)
+  // Stone owners: the arcade blocks (90ab11e), the Stalevariv steel front
+  // (99cb86c), the clock wing (c55116a) and the Vegman ensemble (26757e7).
+  assert.deepEqual(ids(3),new Set([112577435,112577440,92417267,60908481,60908477,1383635459]))
+  // Four arcade courses plus 186a's ensemble wall on the edge it shares
+  // with the arcade (p[1]-p[2]); the first matching building takes it.
+  assert.equal(report.near.filter(r=>r[0]===112577435&&r[1]===3).length,5)
   assert(!report.near.some(r=>r[0]===138150860))
-  assert(report.near.length===report.middle.length)
-  assert(report.near.every((row,i)=>row.every((x,j)=>x===report.middle[i][j])))
+  // clockWing draws the pilaster masonry only at LOD 0 (src/clockWing.ts,
+  // `if(!lod)`, c55116a); LOD 1 keeps the plain limestone box.
+  const middle=new Set(report.middle.map(r=>JSON.stringify(r)))
+  const pilaster=r=>r[0]===92417267&&r[1]===3&&!middle.has(JSON.stringify(r))
+  assert(report.near.some(pilaster))
+  const near=report.near.filter(r=>!pilaster(r))
+  assert(near.length===report.middle.length)
+  assert(near.every((row,i)=>row.every((x,j)=>x===report.middle[i][j])))
 })

@@ -23,8 +23,9 @@ await withBrowser(async browser=>{
     assert.ok(view,id)
     routes.push({...view,staticOnly:true})
   }
-  // The view toward the towers crosses a concrete bollard. Walk the
-  // parallel line on the fountain side as a separate clearance check.
+  // a5c4ad8 moved the concrete posts onto the mapped kerbs (squarePosts in
+  // src/aprilPlan.ts), so the view toward the towers is now an open walk.
+  // Keep the parallel line on the fountain side as a second clearance check.
   routes.push({...routes.find(v=>v.id==='polyWalk'),id:'polyClear',z:-437})
   routes.push({id:'festival',x:2056,z:1306,yaw:1.15,pitch:0,fov:68,hour:14})
   // Walk along the rim, the diagonal through Pioneers and the outer
@@ -123,8 +124,6 @@ await withBrowser(async browser=>{
       ? result.metres>11&&result.metres<12.1&&result.gain>.65
       : v.id==='kombatBase'
       ? Math.abs(result.metres-10.4)<.15
-      : v.id==='polyWalk'
-      ? Math.hypot(result.to[0]-107.06,result.to[1]+434.94)<.35
       : v.id==='barrowFigure'
         ? result.gain>1.9&&Math.abs(result.to[1]-4222.93)<.15
         : result.metres>=17&&(v.id!=='barrowSide'||result.gain>1.6)
@@ -135,7 +134,7 @@ await withBrowser(async browser=>{
     // Reference frames freeze pedestrians. Only a verified contact may
     // enqueue a second pass. It must meet the same distance with all
     // permanent blockers present, and cannot itself trigger another retry.
-    const crowdStop=!expected&&!v.staticOnly&&v.id!=='polyWalk'&&occupied
+    const crowdStop=!expected&&!v.staticOnly&&occupied
     if(crowdStop)routes.push({...v,id:v.id+'Static',staticOnly:true})
     report.push({id:v.id,...result,crowdStop})
     if(!result.walking||!result.free||(!expected&&!crowdStop))errors.push(v.id)

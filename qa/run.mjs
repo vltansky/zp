@@ -3,6 +3,7 @@
 //   pnpm qa gate roads            run these (extra args after -- replace manifest args)
 //   pnpm qa --affected [base]     scripts touched by changes since base (default origin/main)
 //   pnpm qa --all | --failed      everything runnable | what failed in the last run
+//   pnpm qa --known               the recorded known failures, to see which still fail and why
 //   --jobs N  parallel Chrome runs (timing scripts always run alone, last)   --dry  only print the plan
 // Logs go to dist/qa/<name>.log, the summary to dist/qa/summary.json. Exit 1 on an unexpected failure.
 import {execFileSync,spawn} from 'node:child_process'
@@ -112,6 +113,7 @@ async function pool(names,size){
 
 let plan
 if(flags.includes('--all'))plan=new Map([...scripts].filter(([,e])=>!e.manual).map(([n])=>[n,'all']))
+else if(flags.includes('--known'))plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map(([n,e])=>[n,'known: '+e.known]))
 else if(flags.includes('--failed')){
   const last=JSON.parse(await readFile(join(logs,'summary.json'),'utf8').catch(()=>'{"results":[]}'))
   plan=new Map(last.results.filter(r=>r.status==='FAIL').map(r=>[r.name,'failed last run']))

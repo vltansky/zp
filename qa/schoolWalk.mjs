@@ -13,7 +13,9 @@ await withBrowser(async browser=>{
   // fail instead of replaying doors from the current checkout.
   const routes=await page.evaluate(()=>[...sim.world.doors].flatMap(([building,doors])=>
     doors.filter(d=>d.source==='school').map(d=>({id:building.id,step:d.p,path:d.to}))))
-  assert.deepEqual(routes.map(r=>schools.get(r.id)).sort((a,b)=>a-b),[15,23,25,31,44,78,94])
+  // 2d110a2: authored porch steps own the entrance, so #23 keeps its edge-5
+  // steps instead of a lane shortcut and #1 gains one. Matches qa/schoolWalk.spec.ts.
+  assert.deepEqual(routes.map(r=>schools.get(r.id)).sort((a,b)=>a-b),[1,15,25,31,44,78,94])
   for(const {id,step,path} of routes){
     const length=Math.hypot(path[0]-step[0],path[1]-step[1])
     const landing=step.map((v,i)=>v+(path[i]-v)*.85/length)

@@ -1,8 +1,12 @@
 import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import {withBrowser,openGame} from './harness.mjs'
 
-const [paths='dist/shop-walks.json',game,out='dist/shop-movement.json']=process.argv.slice(2)
+const [given,game,out='dist/shop-movement.json']=process.argv.slice(2)
+// Without a paths file, write a fresh one so the walks match the current build.
+const paths=given||'dist/shop-walks.json'
+if(!given)execFileSync(process.execPath,['qa/shopWalkAudit.mjs',paths],{stdio:'inherit'})
 const {links}=JSON.parse(await readFile(paths,'utf8'))
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:game,viewport:{width:720,height:450},frames:4})

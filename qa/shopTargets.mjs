@@ -3,6 +3,8 @@ import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell} from '../src/chains.ts'
 import {readFile} from 'node:fs/promises'
 import {retailStyle} from '../src/retail.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {bookshop,leshchynskyiShops,pliatskyNode,towerRetail} from '../src/avenueEvenPlan.ts'
 
 const city=new World(JSON.parse(await readFile('data/city.json','utf8'))).city
 // OSM has three newer tenants on the two custom towers at Poliak Square.
@@ -13,16 +15,29 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // cinemaFront owns the glazing between the two pedestrian routes.
 // Ukraina has its own continuous podium. The bakery at 186 retains only
 // its lettering above the arcade. Neither should acquire a second glass pane.
-const custom=new Map([[7760307619,680080215],[4921777522,60908531],[9430357523,60908531],
-  [442087027,60908531],[14250024151,112577435]])
+// Monobank 7760307619 and Джобс 4921777522 opened after 2016 and are dropped
+// by the eraItems tenant filter in src/eraShops.ts (2f61e40).
+const custom=new Map([[9430357523,60908531],[442087027,60908531]])
+// Photographed fronts draw their own panes at surveyed bays and crop their
+// wordmarks, so the generic centre pane and 500 px mark do not apply. Their
+// own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220
+// 9ae7e0f (avenueEvenTower.spec), bookstore 9b12bbb (avenueEvenBookshop.spec),
+// Sobornyi 52 1869d73 (avenueEvenLeshchynskyi.spec).
+// Market pavilions draw period stall rows instead of shop glass (8cf160a),
+// and Baida keeps its photographed glazed lobby (src/baida.ts, ca370a5).
+const surveyed=new Set([pliatskyNode,towerRetail.allo.node,towerRetail.gold.node,bookshop.node,...leshchynskyiShops.keys()])
+const ownFront=b=>b.id===9298377||buildingStyle(b).stall
 // Bespoke fronts draw these tenants themselves, so the shop glass is absent or
 // off its pin by design. Keyed like custom; the value is the building.
 //   KINTO, Нова Пошта №11: avenueEast easternBlock arch row replaces the shop renderer.
 //   McDonald's: places/mcdonalds.ts shell. Khortitsa Palace: places/palace.ts replace.
 //   Козак-палац: shoppingCentre exhibition() front. Кафе: sobornyi avenueFront
 //   clips the last unit to the wall end. Банк: the joint court arch at 192 opens that wall.
-const surveyed=new Map([[-12,49046997],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
-  [235295090,235295090],[622286970,60908461],[1111758542,769123812]])
+//   Готель Театральний: places/teatralnyHotel.ts arched ground floor (c0fb826).
+//   Економ клас: places/metalurhivTower.ts colonnade storey (c2458a4).
+const bespoke=new Map([[-12,49046997],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+  [235295090,235295090],[622286970,60908461],[1111758542,769123812],
+  [129558894,129558894],[4695440090,163559971]])
 const targets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
@@ -33,10 +48,10 @@ for(const b of city.buildings){
       const {center:c,source}=shop
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
-      const known=surveyed.get(source.node??source.id)===b.id
+      const own=surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
       const room=source.id===60908531?2:index
-      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,owned,mark:chain&&!owned?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room,surveyed:known})
+      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
     }
   }
 }

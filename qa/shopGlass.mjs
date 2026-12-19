@@ -10,7 +10,9 @@ await withBrowser(async browser=>{
     document.body.classList.add('clean')
     jump({...city.places[0],p:[p.x,p.z],target:[p.x+Math.sin(p.yaw),p.z-Math.cos(p.yaw)]},p)
     return stats.frames
-  },views.find(p=>p.id==='shop55'))
+  // shop55 framed Аптека АНЦ (node 13890822901), an unsigned frontage since
+  // the 2016 era filter in src/eraShops.ts (2f61e40). shop0 is a period tenant.
+  },views.find(p=>p.id==='shop0'))
   await page.waitForFunction(f=>sim.stats.frames>f+14&&!sim.district.queue.length&&!sim.glazing.busy,frame)
   // This browser is disposable. Recolour only the display atlas to check the
   // real projection through the transom and glazing, after GPU upload and tone mapping.

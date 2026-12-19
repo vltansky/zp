@@ -30,18 +30,20 @@ await withBrowser(async browser=>{
           boards.push({x:mat[t+12],z:mat[t+14],dx:mat[t],dz:mat[t+2]})
         }
       })
-      for(const {p:[x,z],node,seat} of seats){
+      for(const item of seats){
+        const {p:[x,z],node,seat}=item
         const planks=boards.filter(b=>Math.hypot(b.x-x,b.z-z)<.31)
         const center=planks.find(b=>Math.hypot(b.x-x,b.z-z)<.002)
         const length=center?1.98*Math.hypot(center.dx,center.dz):0
         const blocked=center&&[-.92,0,.92].every(f=>district.obstacle(x+center.dx*f,z+center.dz*f,.14))
         const basket=seat?.bin&&cell.blocks.some(([a,b,r])=>r===.24&&Math.hypot(x-a,z-b)<2.2)
-        rows.push({node,boards:planks.length,expected:seat?.backrest===false?5:8,blocked,basket,
+        rows.push({item,node,boards:planks.length,expected:seat?.backrest===false?5:8,blocked,basket,
           length,expectedLength:seat?.seats?seat.seats*.5:1.98})
       }
       const middle=load(1)
-      for(const {node,p:[x,z]} of seats){
-        const r=rows.find(q=>q.node===node)
+      // Key by item, not node: yard149 benches (dee3624) carry no OSM node.
+      for(const item of seats){
+        const {p:[x,z]}=item,r=rows.find(q=>q.item===item)
         r.middle=middle.blocks.some(([a,b,d])=>d===.285&&Math.hypot(a-x,b-z)<.25)
       }
     }
@@ -56,6 +58,7 @@ await withBrowser(async browser=>{
     for(let d=21;d>=3;d-=.1)probe(0,d)
     for(let d=18.7;d>=5.55;d-=.1)probe(-11,d)
     for(let u=-11;u<=0;u+=.1)probe(u,5.55)
+    for(const r of rows)delete r.item
     return {tiles:tiles.size,rows,walk,lost:renderer.getContext().isContextLost()}
   })
   await writeFile(out,JSON.stringify({...result,errors},null,2))
@@ -64,10 +67,12 @@ await withBrowser(async browser=>{
   console.log({tiles,total:rows.length,visible:visible.length,baskets:rows.filter(r=>r.basket).length,walk:walk.length})
   assert.deepEqual(errors,[])
   assert.ok(!lost)
-  assert.equal(rows.length,164)
+  // dee3624 adds two node-less courtyard benches in src/yard149Plan.ts.
+  assert.equal(rows.length,166)
   // Two existing way widths cover mapped points. Keep both out of traffic.
   assert.deepEqual(rows.filter(r=>!r.boards).map(r=>r.node).sort(),[13227454672,13344971858])
   assert.deepEqual(visible.filter(r=>!r.middle||!r.blocked||r.boards!==r.expected||Math.abs(r.length-r.expectedLength)>.001),[])
-  assert.equal(rows.filter(r=>r.basket).length,15)
+  // One of the dee3624 yard149 benches has a bin (src/yard149Plan.ts).
+  assert.equal(rows.filter(r=>r.basket).length,16)
   assert.deepEqual(walk,[])
 })

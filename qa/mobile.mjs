@@ -84,7 +84,9 @@ try{
         await dialFits(page,report)
         // A fresh launch sits in the car: the stick is throttle and wheel.
         const car=await state(page)
-        await fingers(page,session,[[1,await centre(page),[40,-52]]],8,10)
+        // Driving integrates time, not frames. Hold long enough for a fast
+        // renderer to cover the distance as well.
+        await fingers(page,session,[[1,await centre(page),[40,-52]]],8,30)
         const drove=await state(page)
         report.drive={moved:Math.hypot(drove.x-car.x,drove.z-car.z),yaw:drove.yaw-car.yaw,drive:drove.drive}
         assert.ok(drove.drive&&report.drive.moved>.3&&report.drive.yaw>.005,'the stick drives and steers the car')
@@ -149,8 +151,13 @@ try{
       result.viewports['desktop'+query]={touchUi:ui.touchUi,controls:ui.mine.length,hint:ui.hint}
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
-      if(!expect)assert.equal(ui.hint,1,'desktop keeps the key hint')
       if(!touch)await dialFits(page,result.viewports['desktop'+query])
+      // The opening spawns in a car, where the speedometer replaces the
+      // key hint. On foot the hint returns.
+      if(!expect){
+        if(await page.evaluate(()=>sim.player.drive))await page.keyboard.press('KeyE');await frames(page,2)
+        assert.equal((await layout(page)).hint,1,'desktop keeps the key hint on foot')
+      }
     }finally{await context.close()}
   }
   assert.deepEqual(result.errors,[])

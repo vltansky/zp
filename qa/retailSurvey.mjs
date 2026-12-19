@@ -6,7 +6,7 @@ import {targets} from './shopTargets.mjs'
 
 const [out='dist/displays',game,...layouts]=process.argv.slice(2)
 const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
-const rows=targets.filter(t=>!t.owned&&!t.period&&requested.has(interiors[t.cell]))
+const rows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell]))
 assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
 await withBrowser(async browser=>{
   await mkdir(out,{recursive:true})

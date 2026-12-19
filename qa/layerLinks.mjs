@@ -20,7 +20,7 @@ await withBrowser(async browser=>{
       const {player:p,city,renderer}=sim
       return {found:city.details?.some(d=>d.id===ref),x:p.x,z:p.z,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     },v.ref)
-    assert.ok(Math.hypot(result.x-v.x,result.z-v.z)<.01,v.id+' missed arrival')
+    assert.ok(Math.hypot(result.x-v.x,result.z-v.z)<.01,v.id+' missed arrival '+JSON.stringify([result.x,result.z]))
     assert.ok(result.found&&result.free&&!result.lost,v.id)
     await page.screenshot({path:'dist/layer-links/'+v.id+'.png'})
     console.log(v.id,v.ref)

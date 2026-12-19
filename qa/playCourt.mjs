@@ -43,7 +43,7 @@ await withBrowser(async browser=>{
             if(owners.has(r.id))failures.push({duplicate:r.id})
             owners.add(r.id)
           }
-          for(const p of plans[r.id]){
+          for(const p of r.play??plans[r.id]){
             const offset=p.kind==='rope'?4.3:0
             const x=p.x+offset*Math.cos(p.angle),z=p.z+offset*Math.sin(p.angle)
             if(!world.wall(x,z,.16)||player.free(x,z,false))failures.push({collision:r.id,p,lod})
@@ -61,7 +61,7 @@ await withBrowser(async browser=>{
             }else if(closest>Math.hypot(p.width,p.length)*.52+.14)failures.push({mesh:r.id,p,lod,closest})
             counts[lod]++
           }
-          rows.push({id:r.id,lod,pipes:pipes.length,units:plans[r.id].length})
+          rows.push({id:r.id,lod,pipes:pipes.length,units:(r.play??plans[r.id]).length})
         }
       }
     }
@@ -71,8 +71,14 @@ await withBrowser(async browser=>{
   await writeFile(dir+'/play-audit.json',JSON.stringify({...report,errors},null,2))
   const {rows,failures,...summary}=report
   console.log({...summary,failed:failures.length},failures.slice(0,3))
-  assert.equal(report.sites,Object.keys(plans).length)
-  const expected=Object.values(plans).flat().length
+  // The 2015 hilltop playground gave way to the 2014 brick fortress (src/labourFortressPlan.ts).
+  const removed=new Set(['osm/w1158144378'])
+  // Sites placed in code carry their own units instead of a data/playgrounds.json plan.
+  const built=rows.filter(r=>!r.lod&&!plans[r.id])
+  const kept=Object.entries(plans).filter(([id])=>!removed.has(id))
+  assert.deepEqual(built.map(r=>r.id),['yard/sobornyi149'])
+  assert.equal(report.sites,kept.length+built.length)
+  const expected=kept.flatMap(([,units])=>units).length+built.reduce((n,r)=>n+r.units,0)
   assert.deepEqual(report.counts,[expected,expected])
   assert.ok(report.roots>0&&!report.lost)
   assert.deepEqual(failures,[])

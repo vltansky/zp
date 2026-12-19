@@ -28,7 +28,7 @@ await withBrowser(async browser=>{
           if(o.geometry?.attributes.sheetProfile){
             const p=o.geometry.attributes.position
             for(const r of list){
-              if(r.owned||r.period)continue
+              if(r.owned||r.period||r.surveyed)continue
               const offset=r.doorOffset
               const x=r.x+offset*r.u,z=r.z+offset*r.v
               const grade=world.height(r.x+.268*r.v,r.z-.268*r.u)
@@ -62,6 +62,7 @@ await withBrowser(async browser=>{
           }
         })
         for(const r of list){
+          if(r.surveyed)continue
           const tolerance=r.id===47497952?1.52:.04
           const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
           if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.l===r.mark.l&&m.t===r.mark.t)){
@@ -85,7 +86,8 @@ await withBrowser(async browser=>{
   assert.ok(!report.lost)
   assert.equal(report.period,periodTowers.size)
   assert.equal(report.owned,custom.size)
-  assert.equal(report.brands,128)
+  // 2f61e40 unsigned post-2016 chain tenants (124 to 80); surveyed fronts and stalls draw their own marks.
+  assert.equal(report.brands,78)
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)

@@ -6,12 +6,52 @@ import {readings} from '../src/housingReadings.ts'
 
 const city=JSON.parse(await readFile('data/city.json','utf8'))
 const targets=city.buildings.filter(b=>estimatedFloors(b)).map(b=>[b.id,estimatedFloors(b)])
-assert.equal(targets.length,readings.size)
+// Central 25 (117092395) is estimated from listings without a reading (ca370a5, src/residential.ts).
+const unread=targets.filter(([id])=>!readings.has(id)).map(([id])=>id)
+assert.deepEqual(unread,[117092395])
+assert.equal(targets.length,readings.size+unread.length)
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{viewport:{width:900,height:600},frames:3,console:true})
   const report=await page.evaluate(async targets=>{
     const {world,district,renderer}=sim
     const expected=new Map(targets),rows=[],failed=[]
+    function onRing(p,[x,z]){
+      let inside=false
+      for(const [k,[a,c]] of p.entries()){
+        const [u,v]=p[(k+1)%p.length],l=Math.hypot(u-a,v-c)
+        const t=((x-a)*(u-a)+(z-c)*(v-c))/(l*l)
+        if(t>=-1e-3&&t<=1+1e-3&&Math.abs((x-a)*(v-c)-(z-c)*(u-a))/l<.01)return true
+        if((z>c)!==(z>v)&&x<a+(u-a)*(z-c)/(v-c))inside=!inside
+      }
+      return inside
+    }
+    // Candidate section levels for each roof cap whose rise above grade
+    // could equal offset: wings take the cap ring midrange, terraces the
+    // grade on the long axis at the section centre (src/terraces.ts).
+    function splitLevels(p,flats,offset){
+      const heights=p.map(([x,z])=>world.height(x,z)),lo=Math.min(...heights)+offset-.01,hi=Math.max(...heights)+offset+.01
+      const caps=new Map()
+      for(const {y,v} of flats){
+        if(y<lo||y>hi||!v.every(q=>onRing(p,q)))continue
+        const key=y.toFixed(4)
+        if(!caps.has(key))caps.set(key,new Map())
+        for(const q of v)caps.get(key).set(q[0].toFixed(3)+','+q[1].toFixed(3),q)
+      }
+      let u=0,w=0,length=0
+      for(const [i,[x,z]] of p.entries()){
+        const [a,b]=p[(i+1)%p.length],d=Math.hypot(a-x,b-z)
+        if(d>length){length=d;u=(a-x)/d;w=(b-z)/d}
+      }
+      const across=p.map(([x,z])=>z*u-x*w),middle=(Math.min(...across)+Math.max(...across))/2
+      const levels=[]
+      for(const ring of caps.values()){
+        const q=[...ring.values()],y=q.map(([x,z])=>world.height(x,z))
+        levels.push((Math.min(...y)+Math.max(...y))/2)
+        const marks=q.map(([x,z])=>x*u+z*w),s=(Math.min(...marks)+Math.max(...marks))/2
+        levels.push(world.height(s*u-middle*w,s*w+middle*u))
+      }
+      return levels
+    }
     // Visit every owner cell exactly once per LOD. Read mesh vertices, not a
     // second copy of the height field, to catch ignored or overwritten estimates.
     for(const [key,cell] of world.cells){
@@ -25,6 +65,7 @@ await withBrowser(async browser=>{
         const tile=district.pages.get(key)
         const coordinates=new Map()
         for(const b of buildings)for(const [x,z] of b.p)coordinates.set(x.toFixed(2)+','+z.toFixed(2),[])
+        const flats=[]
         tile.group.traverse(o=>{
           if(!o.isMesh||o.isInstancedMesh)return
           const positions=o.geometry.getAttribute('position')
@@ -32,13 +73,24 @@ await withBrowser(async browser=>{
             const x=positions.getX(k),z=positions.getZ(k)
             coordinates.get(x.toFixed(2)+','+z.toFixed(2))?.push(positions.getY(k))
           }
+          // Horizontal triangles, to recover split roof caps below.
+          const index=o.geometry.index,n=index?index.count:positions.count
+          for(let t=0;t+2<n;t+=3){
+            const v=[0,1,2].map(q=>index?index.getX(t+q):t+q),y=positions.getY(v[0])
+            if(v.every(q=>Math.abs(positions.getY(q)-y)<1e-4))flats.push({y,v:v.map(q=>[positions.getX(q),positions.getZ(q)])})
+          }
         })
         for(const {id,p} of buildings){
-          const levels=expected.get(id)
+          const levels=expected.get(id),offset=levels*(levels<4?3.44:3.05)+.66
           const mean=p.reduce((sum,[x,z])=>sum+world.height(x,z),0)/p.length
-          const roof=mean+levels*(levels<4?3.44:3.05)+.66
-          const matches=p.filter(([x,z])=>coordinates.get(x.toFixed(2)+','+z.toFixed(2)).some(y=>Math.abs(y-roof)<.004))
-          const row={id,lod,levels,vertices:p.length,matching:matches.length}
+          const levelsAt=new Set([mean])
+          // ca370a5 splits sloped slabs into stepped shells (src/terraces.ts,
+          // src/wingGrade.ts). Each cap keeps the full offset above its own
+          // section level, so rebuild sections from the caps and test both rules.
+          const heights=p.map(([x,z])=>world.height(x,z))
+          if(Math.max(...heights)-Math.min(...heights)>3.7)for(const level of splitLevels(p,flats,offset))levelsAt.add(level)
+          const matches=p.filter(([x,z])=>coordinates.get(x.toFixed(2)+','+z.toFixed(2)).some(y=>[...levelsAt].some(l=>Math.abs(y-l-offset)<.004)))
+          const row={id,lod,levels,vertices:p.length,matching:matches.length,split:levelsAt.size>1}
           rows.push(row)
           if(tile.lod!==lod||matches.length!==p.length)failed.push(row)
         }

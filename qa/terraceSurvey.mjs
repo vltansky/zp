@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 
 // Control set from the 25 m terrain grid. Count horizontal roof planes
 // in the live mesh independently of the planner and material naming.
-const ids=[60905862,60905882,60905888,60905894,107948439,110242836,115330956,
+const grid=[60905862,60905882,60905888,60905894,107948439,110242836,115330956,
   117530597,120833312,162885704,164033357,164041933,164356383,164372329,
   164372335,164372343,164372352,164372355,167623489,199425731,213852812,
   300579341,312042891,312042937,450878355,1327359810,
@@ -15,6 +15,11 @@ const ids=[60905862,60905882,60905888,60905894,107948439,110242836,115330956,
   122620116,164041920,164041922,164372279,164372354,194525690,195056895,
   300579338,300579342,300805623,335994356,428167453,428987215,514250550,
   722316048,1157152335]
+// src/buildings.ts never steps these since ca370a5, which added them here:
+// ЗНТУ dormitory №3 has a surveyed profile (src/profiles.ts), and
+// Будинок взуття with Flagman owns shopfronts on the slope.
+const excluded=new Set([60905894,115330952])
+const ids=grid.filter(id=>!excluded.has(id))
 const out=process.argv[2]??'dist/terraces'
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4})

@@ -23,7 +23,8 @@ function expectedEstimates(){
   const rails=details.filter(r=>r.id.startsWith('return/'))
   const terraces=details.filter(r=>r.id.startsWith('terrace/'))
   assert.ok(rails.length>100&&rails.every(r=>r.kind==='fence'&&r.fenceType==='garden'))
-  assert.ok(terraces.length&&terraces.every(r=>r.kind==='kiosk'&&r.estimated))
+  // 2480402 drops Bella Vita (442489297), the only terrace counter, from src/avenueLayout.ts.
+  assert.ok(terraces.every(r=>r.kind==='kiosk'&&r.estimated))
   const plans=[...rails,...terraces,...shelterRoofs,forecourt.detail,...w.campus.fences]
   assert.equal(new Set(plans.map(r=>r.id)).size,plans.length)
   // A campus fence has one plan ID but several independently streamed spans.

@@ -33,6 +33,8 @@ await withBrowser(async b=>{
   const [frame,paused]=await snapshot()
   await wait(frame)
   assert.deepEqual((await snapshot())[1],paused)
+  // 623f18f moved the traffic toggle to the Transport tab of the pause menu.
+  await p.locator('#tab-transport').click()
   await p.locator('#traffic').uncheck()
   await p.waitForFunction(()=>!sim.foot.people.length&&!sim.passers.group.children.some(m=>m.visible))
   await p.locator('#traffic').check()

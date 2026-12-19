@@ -125,9 +125,11 @@ try{
     log('Home view '+name,place)
   }
   await visitPlace(page);await settle()
-  await page.mouse.move(507,304);await page.mouse.down();await page.mouse.move(585,352,{steps:4});await page.mouse.up()
+  // Any mouse move turns, so measure from the drag start, not the menu button.
+  await page.mouse.move(507,304);const grab=await status()
+  await page.mouse.down();await page.mouse.move(585,352,{steps:4});await page.mouse.up()
   const turned=await status()
-  assert.ok(Math.abs(turned.heading-start.heading)>.1)
+  assert.ok(Math.abs(turned.heading-grab.heading)>.1)
   await visitPlace(page)
   await page.keyboard.down('w')
   await page.waitForFunction(()=>sim.walker.motion==='Walk'&&!sim.walker.body.visible)
