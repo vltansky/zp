@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Motorist} from './traffic.ts'
 import type {Pool,Stage} from './busFleet.ts'
+import {headBeam,nightPower} from './lampGlow.ts'
 
 // Lens centre x (bumper face), height y, half-track z, width, height and
 // corner exponent (2 round, 8 nearly square). Read from orthographic
@@ -31,38 +32,69 @@ export const lampFits:readonly Fit[]=[
     tail:[[-1.855,.598,.44,.26,.115,8]],back:[-1.849,.598,.618,.09,.115,8]}
 ]
 
-// One draw for every lens and halo of every car. Two otherwise unused
-// matrix entries carry the corner exponent and whether the quad faces the
-// camera, so bodies, halos and model shapes need no extra pools. A lens
-// covers most of the painted lamp beneath, so a lit stop lamp stays red in
-// sunlight instead of washing pink. Halos only add. Alpha is kept for the
-// rain and water mask read in optics.ts.
+// One draw for every lens and halo of every car. Three otherwise unused
+// matrix entries carry the corner exponent, whether the quad faces the
+// camera and the lamp kind, so bodies, halos and model shapes need no extra
+// pools. Unlit lenses stay as glass: ribs or prisms, section seams and a
+// Fresnel catch-light that slides along the ribs as the view swings, the
+// way moulded lamp glass sparkles from the side. A lit lens covers most of
+// the painted lamp beneath, so a stop lamp stays red in sunlight instead of
+// washing pink. Halos only add. Alpha is kept for the rain and water mask
+// read in optics.ts.
+export const Kind={head:0,tail:1,amber:2,stop:3} as const
+type Kind=typeof Kind[keyof typeof Kind]
 const material=new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+  uniforms:{night:nightPower,beamOrigin:headBeam.origin,beamAim:headBeam.aim,beamPower:headBeam.power},
   vertexShader:`
-    varying vec2 disk;
-    varying float shape,energy;
+    uniform vec3 beamOrigin,beamAim;
+    uniform float beamPower;
+    varying vec2 disk,span;
+    varying float shape,energy,kind,facing,glint,retro;
     varying vec3 tint;
     void main(){
       mat4 m=instanceMatrix;
       shape=m[0].w;
       float halo=m[1].w;
-      m[0].w=0.;m[1].w=0.;
+      kind=m[2].w;
+      m[0].w=0.;m[1].w=0.;m[2].w=0.;
       disk=uv*2.-1.;
       tint=instanceColor;
-      energy=1.;
+      vec3 centre=(modelMatrix*m[3]).xyz,eye=cameraPosition-centre;
+      float reach=length(eye);
+      eye/=reach;
+      vec3 out_=normalize((modelMatrix*vec4(m[0].xyz,0.)).xyz);
+      float face=dot(out_,eye);
+      // Rear reflectors return the player's beam toward its source, so
+      // they flare only while the eye sits close to that beam.
+      retro=0.;
+      if(abs(kind-1.)<.5&&beamPower>0.){
+        vec3 to=beamOrigin-centre;
+        float d=length(to);
+        to/=d;
+        retro=beamPower*smoothstep(.15,.6,dot(out_,to))*smoothstep(.88,.97,dot(beamAim,-to))
+          *smoothstep(.975,.998,dot(to,eye))*900./(900.+d*d);
+      }
       if(halo<.5){
+        span=vec2(length(m[2].xyz),length(m[1].xyz));
+        facing=abs(face);
+        glint=dot(normalize((modelMatrix*vec4(m[2].xyz,0.)).xyz),eye);
+        // Glass detail fades out by 45 m. Unlit lenses beyond it cost no
+        // fragments: the quad is moved behind the far plane.
+        energy=1.-smoothstep(30.,45.,reach);
+        if(energy<=0.&&retro<=0.&&dot(tint,tint)<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
         gl_Position=projectionMatrix*modelViewMatrix*m*vec4(0.,position.y,position.x,1.);
         return;
       }
       vec4 p=modelViewMatrix*m[3];
-      float reach=length(p.xyz),extent=length(m[2].xyz),size=extent+reach*.0045;
-      // Seen from behind the housing the lamp is dark. Pull the sprite
-      // toward the eye so the body does not clip half of it.
-      vec3 eye=normalize(cameraPosition-(modelMatrix*m[3]).xyz);
-      energy=smoothstep(-.05,.55,dot(normalize((modelMatrix*vec4(m[0].xyz,0.)).xyz),eye))*extent/size*(1.-smoothstep(160.,420.,reach));
+      float extent=length(m[2].xyz),size=extent+reach*.0045;
+      // Halos bloom head-on and fade by 70 degrees off the lamp axis; from
+      // behind the housing the lamp is dark. Pull the sprite toward the
+      // eye so the body does not clip half of it.
+      facing=smoothstep(.3,.95,face);
+      energy=smoothstep(-.05,.55,face)*(.35+.65*facing)*(1.+4.*retro)*extent/size*(1.-smoothstep(160.,420.,reach));
       // Slide along the view ray: the sprite keeps its place on screen.
       float near=min(min(.35,size*.5),reach*.5);
       p.xyz*=1.-near/reach;
@@ -70,61 +102,104 @@ const material=new T.ShaderMaterial({
       gl_Position=projectionMatrix*p;
     }`,
   fragmentShader:`
-    varying vec2 disk;
-    varying float shape,energy;
+    uniform float night;
+    varying vec2 disk,span;
+    varying float shape,energy,kind,facing,glint,retro;
     varying vec3 tint;
+    // ACES mixes about 8% of red into green before its curve, so a bright
+    // stop lamp turns salmon and amber turns pale yellow. Coloured light
+    // undoes that input cross-talk; a slightly negative channel is fine for
+    // the HDR target and the curve alike.
+    const mat3 hue=mat3(1.054,-.088,-.022,-.614,1.054,-.148,-.075,-.011,1.004);
     void main(){
-      float glow,cover=0.;
+      vec3 light;
+      float cover=0.;
       if(shape>.5){
         float r=pow(abs(disk.x),shape)+pow(abs(disk.y),shape);
-        cover=smoothstep(1.,.45,r);
-        glow=cover*(.8+.2*(1.-r));
-        cover*=.85;
+        float edge=smoothstep(1.,.45,r);
+        vec2 p=disk*span*.5;
+        // Rib phase in cycles: prisms on headlamps, fine horizontal flutes
+        // on red glass, vertical ribs on indicators. Sections split red
+        // clusters every 8-9 cm, as on the multi-chamber Lada lamps.
+        float q=kind<.5?p.x/.018:kind>1.5&&kind<2.5?p.x/.011:p.y/.009;
+        float ribs=.5+.5*cos(6.283*q);
+        if(kind<.5)ribs*=.6+.4*cos(6.283*p.y/.024);
+        float aa=1.-smoothstep(.15,.45,fwidth(q));
+        float n=kind>.5&&kind<1.5?max(1.,floor(span.x/.085+.5)):1.;
+        float t=fract((disk.x*.5+.5)*n),wide=fwidth(t);
+        float seam=n>1.?mix(1.,smoothstep(0.,.05,t)*smoothstep(1.,.95,t),1.-smoothstep(.04,.12,wide)):1.;
+        float lit=max(tint.r,max(tint.g,tint.b));
+        // Lit filament behind the glass: hot centre, ribbed, seams dark.
+        vec3 glow=tint*edge*(.8+.2*(1.-r))*mix(1.,.82+.18*ribs,aa)*mix(.55,1.,seam);
+        // Corner cubes of the reflector glitter in the player's beam.
+        float cube=pow(abs(sin(p.x*620.)*sin(p.y*620.)),3.);
+        glow+=vec3(1.,.02,.01)*retro*edge*seam*(1.6+mix(.5,3.5*cube,aa));
+        // Unlit glass: a little tinted body light, a darker rim where the
+        // housing deepens, and a sky catch-light that grows toward grazing
+        // angles and gathers on the ribs.
+        float day=1.-night,on=clamp(lit*.8+retro,0.,1.);
+        vec3 sky=mix(vec3(.012,.016,.024),vec3(.7,.76,.86),day);
+        vec3 glass=kind<.5?vec3(.42,.43,.42):kind>1.5&&kind<2.5?vec3(.55,.2,.02):vec3(.3,.012,.01);
+        float fres=.04+.96*pow(1.-facing,5.);
+        float spark=pow(.5+.5*cos(6.283*(q+glint*7.)),20.)*aa;
+        vec3 shine=sky*(fres*(.25+1.5*spark)+.15*spark)*(1.-.7*on);
+        if(kind>.5)glow=hue*glow;
+        light=glow+(glass*sky*.05*seam+shine)*edge*energy;
+        // Unlit glass darkens the painted lamp toward its rim and seams;
+        // a lit lens hides it so red stays red.
+        cover=edge*mix((.1+.3*smoothstep(.2,1.,r)+.4*(1.-seam))*energy,.92,on);
       }else{
         float r=dot(disk,disk);
         if(r>1.)discard;
-        glow=.08*exp(-5.*r)+.6*exp(-30.*r);
+        float glow=.08*exp(-5.*r)+.6*exp(-30.*r);
+        // A faint horizontal streak, as moulded headlamp glass spreads
+        // light sideways. Only near the beam axis.
+        if(kind<.5)glow+=facing*facing*.16*exp(-abs(disk.y)*26.)*(1.-abs(disk.x));
+        light=tint*glow*energy;
+        if(kind>.5)light=hue*light;
       }
-      gl_FragColor=vec4(tint*glow*energy,cover);
+      gl_FragColor=vec4(light,cover);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
 })
 
-const head=new T.Color(1,.87,.66),red=new T.Color(1,.014,.005),amber=new T.Color(1,.36,.02)
+const head=new T.Color(1,.87,.66),red=new T.Color(1,.014,.005),amber=new T.Color(1,.16,0),dark=new T.Color(0,0,0)
 const local=new T.Matrix4(),tint=new T.Color()
 // Indicators blink at the 1.5 Hz of the regulations. The phase follows the
 // car seed so a queue at a junction does not flash in step.
 const blink=1.5
+// Unlit glass is staged too, at most 11 lenses and 9 halos per car.
+export const lampSlots=24
 export function trafficLamps(pool:Pool,stage:Stage){
-  const lamps=pool(new T.PlaneGeometry(),material,24,false)
+  const lamps=pool(new T.PlaneGeometry(),material,lampSlots,false)
   lamps.name='Traffic lamps'
-  function put(pose:T.Matrix4,[x,y,z,w,h,round]:Lens,side:number,color:T.Color,power:number,halo:number){
-    if(power<=0)return
+  // A beam not refreshed this frame belongs to a parked or left car.
+  lamps.onBeforeRender=()=>{if(performance.now()-headBeam.stamp>250)headBeam.power.value=0}
+  function put(pose:T.Matrix4,[x,y,z,w,h,round]:Lens,side:number,kind:Kind,color:T.Color,power:number,halo:number){
     const back=x<0?-1:1,out=back*.012
     // Mirrored rear quads keep their outward axis in column 0 for the halo.
     local.makeScale(back,h,w).setPosition(x+out,y,z*side)
     local.premultiply(pose)
-    local.elements[3]=round;local.elements[7]=0
-    stage(lamps,local,tint.copy(color).multiplyScalar(power))
-    if(halo<=0)return
+    local.elements[3]=round;local.elements[7]=0;local.elements[11]=kind
+    stage(lamps,local,power>0?tint.copy(color).multiplyScalar(power):dark)
+    if(halo<=0||power<=0)return
     local.makeScale(back,halo,halo).setPosition(x+out*2,y,z*side).premultiply(pose)
-    local.elements[3]=0;local.elements[7]=1
+    local.elements[3]=0;local.elements[7]=1;local.elements[11]=kind
     stage(lamps,local,tint.copy(color).multiplyScalar(power))
   }
   return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean)=>{
     const fit=lampFits[model]
     for(const side of [-1,1]){
-      if(night>.03)put(pose,fit.head,side,head,1.4+2*night,.45+.45*night)
+      put(pose,fit.head,side,Kind.head,head,night>.03?1.4+2*night:0,.45+.45*night)
       // Brake lamps outshine the night tail lamps in either light.
-      const rear=braking?1.5+1.1*night:.75*night
-      for(const lens of fit.tail)put(pose,lens,side,red,rear,braking?.32+.38*night:.28*night)
-      if(on&&turn===side){
-        put(pose,fit.front,side,amber,2.4+1.2*night,.3+.3*night)
-        put(pose,fit.back,side,amber,2.4+1.2*night,.3+.3*night)
-      }
+      const rear=braking?1.5+1.1*night:.95*night
+      for(const lens of fit.tail)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)
+      const flash=on&&turn===side?2.4+1.2*night:0
+      put(pose,fit.front,side,Kind.amber,amber,flash,.3+.3*night)
+      put(pose,fit.back,side,Kind.amber,amber,flash,.3+.3*night)
     }
-    if(braking&&fit.stop)put(pose,fit.stop,1,red,1.8+1.2*night,.2+.25*night)
+    if(fit.stop)put(pose,fit.stop,1,Kind.stop,red,braking?1.8+1.2*night:0,.3+.25*night)
   }
 }
 
