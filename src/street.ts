@@ -2,6 +2,7 @@ import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {quarter08Crowns} from './quarter08.ts'
 import {quarter24Crowns} from './quarter24.ts'
+import {quarter18Crowns} from './quarter18.ts'
 import {lyceum79Spruces,sobornyi155Crowns} from './quarter20.ts'
 import {fishCourt} from './sobornyiYard.ts'
 import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
@@ -381,6 +382,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||paved(x,z)||w.wall(x,z,1.2)||
         roadway(x,z,1.1)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
       tree(x,z,h,1,2.5,width)
+    }
+  }
+  if(c.i>=6&&c.i<=7&&c.j>=-1&&c.j<=0){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of quarter18Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||
+        surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8)||
+        shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
+      addTree(x,z,h,1,width,true)
     }
   }
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)

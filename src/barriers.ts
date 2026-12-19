@@ -107,6 +107,21 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
       continue
     }
+    if(r.fenceType==='arched_railing'){
+      const dark=0x343b35,pieces=lod?4:10
+      const top=(t:number)=>y+(end-y)*t+h*(.73+.27*4*t*(1-t))
+      batch.block(ax,y+h*.38,az,.047,h*.78,.047,dark,angle)
+      if(i===n-1)batch.block(bx,end+h*.38,bz,.047,h*.78,.047,dark,angle)
+      for(let k=0;k<pieces;k++){
+        const a=k/pieces,b=(k+1)/pieces
+        const px=ax+(bx-ax)*a,pz=az+(bz-az)*a
+        batch.rod(px,top(a),pz,ax+(bx-ax)*b,top(b),az+(bz-az)*b,.019,dark)
+        if(lod||!k)continue
+        const bottom=y+(end-y)*a+.025
+        batch.block(px,(bottom+top(a))*.5,pz,.019,top(a)-bottom,.019,dark,angle)
+      }
+      continue
+    }
     if(r.fenceType==='garden'){
       const wear=Math.sin(x*71+z*47+i*19)
       const paint=r.material==='green'?(wear>0?0x40574b:0x364839):(wear>0?0x694736:0x573e31)
