@@ -301,7 +301,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
     }
     if(c.id===osnovaCampus){
       gates.push(osnovaGate)
-      plan.walks.push({a:osnovaGate,b:[1748.8,1068.1],width:3.15})
+      plan.walks.push({a:[1748.8,1068.1],b:osnovaGate,width:3.15})
     }
     if(fenced.has(c.type))open.push(c)
   }

@@ -1,12 +1,10 @@
-import {steps} from './facades.ts'
 import {riser,tread} from './entrances.ts'
 import type {Face} from './masonry.ts'
-import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
+import {sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 
 const slate=0x4b5660,rail=0x898b81
 export function sonechkoEntrance(f:Face,x:number,mean:number,top:number,lod:number){
   const stair=sonechkoStair,y=mean+stair.rise
-  steps(f,sonechkoBuilding,mean,0xa29280)
   f.box(x,y,1.83,2.35,.1,.13,0x625348)
   f.box(x,y+.065,1.62,2.19,.149,.08,slate)
   f.pane(x,y+1.25,1.36,.82,.155,3,0xb7b6a5)
