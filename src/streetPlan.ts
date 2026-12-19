@@ -1,3 +1,4 @@
+import {towerBands} from './sobornyiYard.ts'
 import {blockBands} from './blockSidewalk.ts'
 import {kerbGap} from './stopPlan.ts'
 import {onShopPlot,shopPlots} from './shopPaving.ts'
@@ -79,7 +80,7 @@ export function streetPlan(w:World,c:Cell,lod:number){
   }
   // GroundGrid paints these independently of pavement(). Include them in
   // the stem placement mask without modifying the shared terrain plan.
-  const block=c.roads.flatMap(blockBands)
+  const block=c.roads.flatMap(blockBands).concat(c.roads.flatMap(towerBands))
   // The terrain worker already computed these aprons for the ground mask.
   // Even an empty result avoids a second neighbourhood scan during rendering.
   return {shops:shopPlots(w,c),walks:block.length?walks.concat(block):walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}

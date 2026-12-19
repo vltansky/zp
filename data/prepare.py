@@ -369,6 +369,20 @@ def walkway_tags(t):
     )
 
 
+def yard_bend(way, points):
+    # At 175 the mapped centreline runs 66 cm from the wall. Ease the bend
+    # into the paved court without moving either junction or widening the lane.
+    if way == 379542220 and points[2:] == [
+        [-268.97, -693.94], [-267.83, -695.84], [-267.13, -698.81],
+        [-267.39, -701.08], [-268.28, -702.78], [-323.17, -745.66],
+    ]:
+        return points[:3] + [
+            [-268.14, -695.32], [-268.05, -697.63],
+            [-268.60, -699.55], [-269.51, -701.20], points[-1],
+        ]
+    return points
+
+
 def add_road(roads, o, t, kind, coords, *, region=REGION):
     line = sh.LineString(coords)
     if not region.intersects(line):
@@ -403,7 +417,7 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
         p = [[round(x, 2), round(z, 2)] for x, z in part.simplify(0.18).coords]
         if t.get("oneway") == "-1":
             p.reverse()
-        roads.append(dict(id=o.id, p=p, type=kind, w=round(min(width, 40), 2), **extra))
+        roads.append(dict(id=o.id, p=yard_bend(o.id, p), type=kind, w=round(min(width, 40), 2), **extra))
 
 
 def process(path):

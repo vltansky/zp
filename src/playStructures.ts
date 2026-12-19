@@ -1,5 +1,5 @@
 import {painted,sand,sandMaterial} from './playMaterials.ts'
-import {BoxGeometry,ConeGeometry,CylinderGeometry,Quaternion,Vector3} from 'three'
+import {BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,Quaternion,Vector3} from 'three'
 import type {detailFrame} from './detailPlay.ts'
 import type {PlayUnit} from './mapDetail.ts'
 import type {Batch} from './street.ts'
@@ -8,6 +8,11 @@ import type {Elevation} from './types.ts'
 const pipe=new CylinderGeometry(.5,.5,1,10),plank=new BoxGeometry()
 const cap=new ConeGeometry(.81*Math.SQRT2,1,4,1,false,Math.PI/4)
 pipe.name='play-pipe'
+plank.name='play-board'
+// Bury the open ends below the sampled grade. One instanced arc serves
+// both the painted border and the individual wheels beside its entrance.
+const tyre=new TorusGeometry(.257,.074,8,16,Math.PI+.32).rotateZ(-.16)
+tyre.name='play-tyre'
 const up=new Vector3(0,1,0)
 type V=[number,number,number]
 type Frame=ReturnType<typeof detailFrame>
@@ -20,11 +25,14 @@ const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa5413
 export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number,site:string){
   const {block,ground,shadow}=frame
   const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
+  const soc=site==='soc/175'
   const court151=site==='mtm/151'
   const sport170=site==='mtm/170-sport'
   const slide170=site==='mtm/170'&&p.kind==='slide'
   const swing170=site==='mtm/170'&&p.kind==='swing'
-  const [post,edge,trim]=court151?
+  const [post,edge,trim]=soc?
+    p.kind==='swing'?[0x254d83,0x254d83,yellow]:[0x248a71,yellow,red]:
+    court151?
     p.kind==='bridge'?[0xe8bb31,0x437a9c,0xe5bb89]:
       p.kind==='swing'?[0x235994,0x235994,0xbe4533]:[0x44804a,0xd6ad49,0xc54d35]:
     slide170?[0xe4b62e,0x437c49,0xe4b62e]:
@@ -129,6 +137,39 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
   }
   const l=p.length/2,w=p.width/2
   switch(p.kind){
+    case 'rocket':{
+      const at=(i:number,h:number,r=.57):V=>[r*Math.cos(i*Math.PI/3),h,r*Math.sin(i*Math.PI/3)]
+      for(let i=0;i<6;i++){
+        const [u,,v]=at(i,0)
+        tube(at(i,ground(u,v)-.1),at(i,1.52),.048,i%2?yellow:green)
+        tube(at(i,1.52),at(i,3.08),.046,0xd8622b)
+        tube(at(i,3.08),at(i,4.07,.064),.041,blue)
+        for(let j=1;j<=7;j++){
+          if(j<4&&i%2===0)continue
+          const h=j*.44
+          tube(at(i,h),at(i+1,h),.035,j<4?green:0xce6c32)
+        }
+        if(near)shadow(u,v,.36)
+      }
+      tube([0,3.98,0],[0,4.15,0],.14,blue)
+      tube([0,4.1,0],[0,4.77,0],.047,0x2766a2)
+      shadow(0,0,1.64)
+      break
+    }
+    case 'tyres':{
+      const count=Math.max(1,Math.round(p.length/.73))
+      const paint=[0x67aca9,0xd6a34a,0x388675,0xba563b]
+      const rot=new Quaternion().setFromAxisAngle(up,-p.angle)
+      for(let i=0;i<count;i++){
+        const u=count===1?0:(i/(count-1)-.5)*(p.length-.66)
+        const x=p.x+c*u,z=p.z+s*u
+        // The two loose wheels flank the green bench at x = -317.57.
+        const color=count===1?(p.x>-317.57?paint[3]:yellow):paint[i%paint.length]
+        batch.stamp(tyre,painted,x,height(x,z)-.02,z,1,1,1.26,rot,color)
+        if(near)shadow(u,0,.85,.42)
+      }
+      break
+    }
     case 'bridge':{
       const deck=1.13,n=near?14:8
       for(const x of [-1.54,1.54]){
@@ -199,7 +240,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         }
         block([x,y,0],.49,.065,.32,trim)
         if(near)for(const a of [-.17,.17])block([x+a,y+.036,0],.024,.01,.274,steel)
-        if(near&&l>1.12&&x<0){
+        if(near&&l>1.12&&(soc||x<0)){
           for(const v of [-.21,.21]){
             tube([x+v,y,.13],[x+v,y+.36,.155],.028,edge)
             tube([x+v,y+.24,.15],[x+v,y+.24,-.13],.026,edge)
@@ -285,7 +326,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         block([0,y+.055,side*w],l*2-.18,.057,.214,trim)
         if(near)for(const k of [-1,1])tube([side*l,y+.078,k*w],[side*l,y+.097,k*w],.042,iron)
       }
-      if(near){
+      if(near&&!soc){
         const a=l*.52,b=w*.41
         tube([a,y-.034,b],[a,y+.163,b],.192,red)
         tube([a,y+.164,b],[a,y+.185,b],.21,yellow)
@@ -343,6 +384,18 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     case 'steps':steps(-l,l,.91,false);break
     case 'pole':leg(0,0,2.08,.06,red);break
     case 'bench':
+      if(soc){
+        for(const a of [-.77,.77]){
+          const y=ground(a,0)
+          beam([a,y-.06,-.24],[a,.47,-.09],.088,post,.1)
+          beam([a,y-.06,.24],[a,.91,.17],.088,post,.1)
+          block([a,.42,0],.093,.072,.54,post)
+        }
+        for(const v of [-.15,0,.15])block([0,.48,v],1.78,.063,.14,post)
+        for(const h of [.64,.86])block([0,h,.18],1.78,.137,.056,post)
+        shadow(0,0,2.22,1.1)
+        break
+      }
       for(const x of [-.6,.6]){
         leg(x,0,.48)
         if(!p.ref){
@@ -375,6 +428,15 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         for(const y of rails)tube([-l,y,0],[l,y,0],.055,0xbe4533)
         break
       }
+      if(soc&&p.kind==='bar'){
+        for(const v of [-.21,.21]){
+          for(const u of [-l,l])tube([u,ground(u,v)-.09,v],[u,1.17,v],.038,yellow)
+          tube([-l,1.17,v],[l,1.17,v],.043,v>0?red:green)
+          if(near)tube([-l,.37,v],[l,.37,v],.032,yellow)
+        }
+        break
+      }
+
       const h=p.kind==='horizontal'?2.18:p.kind==='bar'?1.21:1.69
       for(const x of [-l,l])leg(x,0,h)
       tube([-l,h,0],[l,h,0],.063,edge)

@@ -111,11 +111,29 @@ def new_plot(p, axis, obstacles, dimensions):
                 return box
 
 
+# Local +u points to the swings in the May 2013 view. Keep that direction
+# independent of GEOS's arbitrary starting corner for the enclosing rectangle.
+SOC_AXIS = -.89
+SOC_GEAR = [
+    ('rocket', -2.82, .64, 0, (1.22, 1.22)),
+    ('bar', -.64, 1.65, math.pi/2, (1.78, .47)),
+    ('bench', .51, 4, 0, (1.78, .54)),
+    ('swing', 4.1, .83, 0, (3.18, 1.85)),
+    ('slide', 1.1, -2.55, .21, (4.1, 1.02)),
+    ('sandpit', -3.23, -2.77, 0, (2.4, 2.35)),
+    ('tyres', -5.66, 0, math.pi/2, (8.4, .21)),
+    ('tyres', -2.03, 4.18, 0, (.66, .21)),
+    ('tyres', 2.85, 4.18, 0, (.66, .21)),
+]
+
+
 def layout(polygon, ident, obstacles):
     angle, length, width = axes(polygon)
     point = polygon.centroid
     if not polygon.contains(point):
         point = polygon.representative_point()
+    if ident == 'soc/175':
+        angle = SOC_AXIS
     gear, used = [], []
     c, s = math.cos(angle), math.sin(angle)
 
@@ -129,6 +147,12 @@ def layout(polygon, ident, obstacles):
         gear.append(unit(kind, x, z, angle+turn, size=size))
         used.append(shape)
 
+    if ident == 'soc/175':
+        for piece in SOC_GEAR:
+            place(*piece)
+        if len(gear) != len(SOC_GEAR):
+            raise ValueError('Review the photo layout at Sobornyi 175')
+        return gear
     if ident == 'osm/n4387467190':
         place('rope', 0, 0)
         return gear
@@ -194,8 +218,11 @@ def courtyards(city, buildings, obstacles, plots):
     reserved = STRtree(extra)
     # A listed building is evidence of a courtyard, never of a centroid.
     # Reject stale review data if the map now covers or obstructs the site.
-    for row in read('municipalPlay'):
-        ident = 'gov/w' + str(row['ways'][0])
+    # The two 2013 photo sets identify the same playground, outside the
+    # municipal list. Apply the same clearance and duplicate checks to both.
+    photo = dict(ways=[163559970], x=-321, z=-690.5, angle=SOC_AXIS, length=12.8, width=10)
+    for row in [*read('municipalPlay'), photo]:
+        ident = 'soc/175' if row is photo else 'gov/w' + str(row['ways'][0])
         box = rectangle(row['x'], row['z'], row['angle'], row['length'], row['width'])
         if (not REGION.contains(box) or ident in plots
                 or any(k not in houses or not 2 <= houses[k].distance(box) <= 35 for k in row['ways'])

@@ -377,7 +377,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   yield
-  for(const {yaw,stones,yard} of plan.strips){
+  for(const {yaw,stones,yard,paint} of plan.strips){
     for(const [p,q] of stones){
       const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
       const h=w.height(...p),k=w.height(...q)
@@ -385,7 +385,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       const color=[0x837e76,0x7a766c,0x726d66,0x817d70][Math.floor(x*11+z*3)&3]
       if(yard){
         const mix=Math.sin(71*x+233*z),tone=1.22+.23*mix+.31*Math.cos(x+z*.7)
-        const tint=new T.Color(tone*.83,tone,tone*1.39)
+        const tint=paint===undefined?new T.Color(tone*.83,tone,tone*1.39):new T.Color(paint).multiplyScalar(1.85)
         batch.stamp(box,castStone,x,(h+k)*.5,z,Math.hypot(len,k-h)-.012,.157+mix*.018,.154,rot,tint)
         if(near)batch.shadow(x,(h+k)*.5,z,len*1.65,.46,yaw)
       }else batch.stamp(box,metal,x,(h+k)*.5,z,len-.022,.098,.118,rot,color)

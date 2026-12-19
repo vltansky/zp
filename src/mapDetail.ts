@@ -5,7 +5,7 @@ import {fuelFixtureBlocked,type FuelCanopy} from './fuelForecourtPlan.ts'
 import type {Point,StopFeatures} from './types.ts'
 
 export type PlayUnit={
-  kind:'bridge'|'tower'|'swing'|'sandpit'|'roundabout'|'seesaw'|'slide'|'steps'|'platform'|'ladder'|
+  kind:'rocket'|'tyres'|'bridge'|'tower'|'swing'|'sandpit'|'roundabout'|'seesaw'|'slide'|'steps'|'platform'|'ladder'|
     'pole'|'bench'|'bar'|'monkey'|'horizontal'|'rope'|'house'
   x:number;z:number;angle:number;length:number;width:number;ref?:string
 }
@@ -58,7 +58,7 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
   }
   if(r.play)return r.play.some(p=>{
     const dx=x-p.x,dz=z-p.z,c=Math.cos(p.angle),s=Math.sin(p.angle)
-    if(p.kind==='roundabout')return Math.hypot(dx,dz)<p.width*.5+radius
+    if(p.kind==='roundabout'||p.kind==='rocket')return Math.hypot(dx,dz)<p.width*.5+radius
     const u=Math.abs(dx*c+dz*s),v=Math.abs(dz*c-dx*s)
     if(p.kind==='rope')return Math.hypot(Math.abs(u-4.3),v)<.73+radius
     if(p.kind==='swing'&&u<p.length*.5-.4)return v<radius+.15

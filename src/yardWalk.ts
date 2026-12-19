@@ -1,3 +1,4 @@
+import {towerLane,towerKerbs} from './sobornyiYard.ts'
 import {size,random,distance,nearest,inArea,isDrive,type World,type Cell} from './geography.ts'
 import {kerbStones} from './kerbRun.ts'
 import {vergeStones} from './vergeStones.ts'
@@ -93,11 +94,16 @@ export function paintApproach(g:CanvasRenderingContext2D,w:World,d:Door,lod:numb
   return true
 }
 
-export interface Strip {yaw:number;stones:[Point,Point][];yard?:number}
+export interface Strip {yaw:number;stones:[Point,Point][];yard?:number;paint?:number}
 
 export function yardEdges(w:World,c:Cell,excluded:(x:number,z:number)=>boolean){
   const lanes=approaches(w),out:Strip[]=[]
   for(const e of c.edges){
+    // A future mapped entrance must not add a second procedural kerb.
+    if(e.r.id===towerLane&&e.a===e.r.p[1]){
+      out.push(...towerKerbs(w,c,e.r))
+      continue
+    }
     const list=lanes.get(e.r)
     if(!list)continue
     const radius=e.r.w/2

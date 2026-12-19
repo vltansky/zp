@@ -70,7 +70,7 @@ export function playSoil(g:CanvasRenderingContext2D,plot:MapDetail,w:World){
   }
   const sand=plot.surface==='sand'
   for(const p of plot.play){
-    if(p.kind==='rope')continue
+    if(p.kind==='rope'||p.kind==='tyres')continue
     const rnd=random(Math.floor(p.x*391+p.z*153))
     g.save()
     g.translate(p.x,p.z)

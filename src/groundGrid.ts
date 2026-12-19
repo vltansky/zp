@@ -2,6 +2,7 @@ import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
 import {damYardsAsphalt} from './damYardsPlan.ts'
+import {towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
 import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
@@ -272,6 +273,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     }
   }
   const plan=pavement(w,cell)
+  for(const road of cell.roads)if(road.id===towerLane)paintBands(g,towerBands(road))
   paintBands(g,plan.margins)
   paintBands(g,plan.walks)
   for(const d of cell.walks){

@@ -29,17 +29,19 @@ try{
       for(const lod of [1,0]){
         district.queue=[{i,j,lod,priority:0,architecture:lod}]
         district.load(Infinity)
-        const tile=district.pages.get(key),pipes=[],sand=[]
+        const tile=district.pages.get(key),pipes=[],sand=[],tyres=[],boards=[]
         if(tile?.lod!==lod){failures.push({key,lod});continue}
         tile.group.children[2].traverse(mesh=>{
           const name=mesh.geometry?.name
-          if(!mesh.isInstancedMesh||!['play-pipe','play-sand'].includes(name))return
+          if(!mesh.isInstancedMesh||!['play-pipe','play-sand','play-tyre','play-board'].includes(name))return
           const a=mesh.instanceMatrix.array
           for(let k=0;k<mesh.count;k++){
             const t=k*16
             const x=a[t+12],y=a[t+13],z=a[t+14]
             if(!Number.isFinite(x+y+z))failures.push({key,lod,name})
             if(name==='play-sand'){sand.push([x,z]);continue}
+            if(name==='play-tyre'){tyres.push([x,z]);continue}
+            if(name==='play-board'){boards.push([x,z]);continue}
             pipes.push([x,z])
             // Every post extends into the surveyed terrain by a few cm.
             if(a[t+5]>.42&&Math.abs(y-a[t+5]/2-world.height(x,z))<.15)roots++
@@ -54,9 +56,17 @@ try{
             const offset=p.kind==='rope'?4.3:0
             const x=p.x+offset*Math.cos(p.angle),z=p.z+offset*Math.sin(p.angle)
             if(!world.wall(x,z,.16)||player.free(x,z,false))failures.push({collision:r.id,p,lod})
-            const closest=Math.min(...pipes.map(([u,v])=>Math.hypot(x-u,z-v)))
+            const closest=Math.min(...(p.kind==='tyres'?tyres:pipes).map(([u,v])=>Math.hypot(x-u,z-v)))
             if(p.kind==='sandpit'){
               if(!lod&&!sand.some(([u,v])=>Math.hypot(x-u,z-v)<.002))failures.push({sand:r.id,p})
+            }else if(p.kind==='bench'&&r.id==='soc/175'){
+              // Each end of the timber bench has two sloping supports.
+              // A nearby pipe from the climbing frame cannot stand in for one.
+              for(const side of [-1,1]){
+                const a=x+side*.77*Math.cos(p.angle),b=z+side*.77*Math.sin(p.angle)
+                if(boards.filter(([u,v])=>Math.hypot(a-u,b-v)<.25).length!==2)
+                  failures.push({supports:r.id,p,lod,side})
+              }
             }else if(closest>Math.hypot(p.width,p.length)*.52+.14)failures.push({mesh:r.id,p,lod,closest})
             counts[lod]++
           }

@@ -89,3 +89,24 @@ test('worker street plans preserve shop exclusions across the city, including em
   }
   assert.ok(occupied&&empty)
 })
+
+test('both painted banks stop at the bend below the Sobornyi 175 tower',()=>{
+  const c=w.near(-300,-678),road=city.roads.find(r=>r.id===379542220)!
+  const [a,b]=road.p.slice(1,3)
+  const banks=[0,0],paint=new Set<number>()
+  for(const strip of streetPlan(w,c,1).strips){
+    if(strip.yard!==road.id)continue
+    assert.ok(strip.paint)
+    paint.add(strip.paint)
+    for(const [p,q] of strip.stones){
+      const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2
+      const foot=nearest(x,z,a,b)
+      const side=(x-foot[0])*(b[1]-a[1])-(z-foot[1])*(b[0]-a[0])
+      assert.ok(distance(foot,[x,z])>=road.w/2&&distance(foot,[x,z])<4.7)
+      assert.ok(distance(foot,b)>2)
+      banks[side>0?0:1]++
+    }
+  }
+  assert.ok(banks.every(n=>n>=24),String(banks))
+  assert.equal(paint.size,2)
+})
