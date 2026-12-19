@@ -41,9 +41,9 @@ Tab, кнопка «Запросити зміни» в меню або в нал
 
 Wix відхиляє елемент від 500 КБ (`WDE0009: Document is too large`). Запис до 300 КБ у base64 займає близько 400 КБ, тому вміщується. Якщо запис не вміщується в localStorage без мережі, форма зберігає текст і запис у пам’яті та пропонує повторити.
 
-Права колекції: додавати може будь-хто, читати, змінювати й видаляти лише адміністратор. Анонімний запит читання отримує 403.
+Права колекції: додавати може будь-хто, читати, змінювати й видаляти лише адміністратор. Анонімний запит читання отримує 403. Агенти позначають взятий запит: status `in_progress`, claimedBy (хто взяв) і claimedAt (час ISO-8601), а після завершення resolution (коміт чи коротка примітка). Статуси: `new` → `in_progress` → `done`, `reviewed` або `archived`; `--release` повертає `new`. Гра завжди надсилає лише `new`.
 
-Читання: панель Wix → сайт Vltansky Com → CMS → «ZP change requests». Там же змінюйте `status` (наприклад, `done`) і видаляйте тестові записи. Для агентів: `node skills/zp-change-requests/fetch.mjs` з `$WIX_API_KEY` показує нові запити, зберігає голосові записи у файли та змінює статус (див. `skills/zp-change-requests/SKILL.md`).
+Читання: панель Wix → сайт Vltansky Com → CMS → «ZP change requests». Там же змінюйте `status` (наприклад, `done`) і видаляйте тестові записи. Для агентів: `node skills/zp-change-requests/fetch.mjs` з `$WIX_API_KEY` показує нові (ще не взяті) запити, зберігає голосові записи у файли, бере запит (`--claim <id> --by <agent>`), повертає його (`--release <id>`) і закриває (`--mark-done <id> --note "<коміт>"`), див. `skills/zp-change-requests/SKILL.md`.
 
 Мережева помилка, 5xx, 429 або повторний 401 лишають запит у localStorage. Гра повторює надсилання при завантаженні та при відкритті форми. Інші відмови (400, 403) лишають текст у формі з причиною.
 
@@ -51,12 +51,13 @@ Wix відхиляє елемент від 500 КБ (`WDE0009: Document is too l
 
 ### Relay (не розгорнуто)
 
-Worker приймає `POST /api/change-requests` лише з https://www.vltansky.com, https://vltansky.com і локальних адрес з ORIGINS, з CORS і preflight. Правило Origin для WebSocket не змінилося. Записи зберігає Durable Object `Requests` у SQLite (міграція v2): id, created_at, text, input_method, lang, x, z, lat, lng, heading, mode, vehicle_model, place_label, player_name, status, user_agent, client_version, audio_data_url, audio_mime, audio_duration_sec, audio_size_bytes, screenshot_data_url, screenshot_mime, screenshot_size_bytes (наявна таблиця отримує нові стовпці під час запуску). Текст до 2000 символів або порожній з голосовим записом, запис до 255 КБ, знімок JPEG, WebP або PNG до 100 КБ, тіло до 512 КБ, до 10 запитів з однієї IP за 10 хв (зберігається лише хеш IP).
+Worker приймає `POST /api/change-requests` лише з https://www.vltansky.com, https://vltansky.com і локальних адрес з ORIGINS, з CORS і preflight. Правило Origin для WebSocket не змінилося. Записи зберігає Durable Object `Requests` у SQLite (міграція v2): id, created_at, text, input_method, lang, x, z, lat, lng, heading, mode, vehicle_model, place_label, player_name, status, user_agent, client_version, audio_data_url, audio_mime, audio_duration_sec, audio_size_bytes, screenshot_data_url, screenshot_mime, screenshot_size_bytes, claimed_by, claimed_at, resolution (наявна таблиця отримує нові стовпці під час запуску). Статуси: new, in_progress, reviewed, done, archived. Гравець не може задати статус чи поля взяття: POST завжди зберігає `new`. Текст до 2000 символів або порожній з голосовим записом, запис до 255 КБ, знімок JPEG, WebP або PNG до 100 КБ, тіло до 512 КБ, до 10 запитів з однієї IP за 10 хв (зберігається лише хеш IP).
 
 Запуск після окремого дозволу оператора:
 
     npx wrangler deploy --config relay/wrangler.toml
     npx wrangler secret put REQUESTS_READ_TOKEN --config relay/wrangler.toml
+    npx wrangler secret put REQUESTS_ADMIN_TOKEN --config relay/wrangler.toml
 
 Перед deploy увімкніть `workers_dev = true` або додайте route у wrangler.toml. Без секрету читання повертає 503. Записи ніколи не доступні без токена:
 
@@ -64,6 +65,12 @@ Worker приймає `POST /api/change-requests` лише з https://www.vltans
     curl -H "Authorization: Bearer $TOKEN" "https://HOST/api/change-requests?status=new&before=120"
     curl -H "Authorization: Bearer $TOKEN" -o requests.csv "https://HOST/api/change-requests?format=csv&limit=200"
 
-Відповідь JSON містить `items` від найновіших і `next` для параметра `before`. Сам запис і знімок (`audio_data_url`, `screenshot_data_url`) повертаються лише з `?audio=1`, до 20 на сторінку. CSV містить тільки тип, тривалість і розмір запису та тип і розмір знімка.
+Зміна статусу та взяття: `PATCH /api/change-requests` з окремим секретом `REQUESTS_ADMIN_TOKEN` (токен читання не змінює записи; без секрету 503). Тіло: `id` і будь-які з `status`, `claimed_by`, `claimed_at` (ISO-8601), `resolution`; `""` або `null` очищає поле. Необов’язковий `expect` (`status`, `claimed_by`, `null` означає «не взято») робить зміну умовною одним SQL-запитом, тому двоє агентів не візьмуть той самий запит: інакше 409 з поточними status і claimed_by. Відповідь містить оновлений запис без медіа.
+
+    curl -X PATCH -H "Authorization: Bearer $ADMIN" https://HOST/api/change-requests -d '{"id":12,"status":"in_progress","claimed_by":"claude-ws2","claimed_at":"2026-12-19T10:00:00Z","expect":{"status":"new"}}'
+    curl -X PATCH -H "Authorization: Bearer $ADMIN" https://HOST/api/change-requests -d '{"id":12,"status":"new","claimed_by":"","claimed_at":"","expect":{"claimed_by":"claude-ws2"}}'
+    curl -X PATCH -H "Authorization: Bearer $ADMIN" https://HOST/api/change-requests -d '{"id":12,"status":"done","resolution":"452dac3"}'
+
+Відповідь JSON містить `items` від найновіших і `next` для параметра `before`. Сам запис і знімок (`audio_data_url`, `screenshot_data_url`) повертаються лише з `?audio=1`, до 20 на сторінку. CSV містить тільки тип, тривалість і розмір запису, тип і розмір знімка та claimed_by, claimed_at і resolution.
 
 Якщо relay розгорнуто, вкажіть його в тезі `<meta name="zp-requests" content="https://HOST">` в index.html: тоді гра надсилає туди замість Wix. Порожній тег лишає Wix CMS. Для перевірки додайте `?requests=http://127.0.0.1:8787` до адреси гри. Без мережі запит лишається в localStorage цього пристрою, а гра надсилає його, коли сервер стане доступним. Чернетка теж зберігається. Автоматична перевірка: `node --test qa/changeRequests*.spec.ts qa/voiceInput.spec.ts qa/voiceRecorder.spec.ts` (Wix з підставним fetch: `qa/changeRequestsWix.spec.ts`) і `node qa/changeRequestPanel.mjs` (потрібен Chrome). Зібрана гра зі знімком і геймпадом: `pnpm build && node qa/changeRequestGame.mjs [тека для знімків]`.

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Requests} from '../relay/city.js'
-import {csv,normalize} from '../relay/requests.js'
+import {csv,normalize,normalizeUpdate,statuses} from '../relay/requests.js'
 
 const site='https://www.vltansky.com'
 const local='http://localhost:5193'
@@ -14,11 +14,11 @@ function storage(){
     return {toArray:()=>rows}
   }}}
 }
-function setup(token='secret'){
+function setup(token='secret',admin='admin-secret'){
   const requests=new Requests({storage:storage()})
   const sockets:Request[]=[]
   const env={
-    ORIGINS:'http://localhost:5193,http://127.0.0.1:5193',CHAT:'on',REQUESTS_READ_TOKEN:token,
+    ORIGINS:'http://localhost:5193,http://127.0.0.1:5193',CHAT:'on',REQUESTS_READ_TOKEN:token,REQUESTS_ADMIN_TOKEN:admin,
     REQUESTS:{idFromName:(n:string)=>n,get:()=>({fetch:(input:string,init?:RequestInit)=>requests.fetch(new Request(input,init))})},
     CITY:{idFromName:(n:string)=>n,get:()=>({fetch:(r:Request)=>{sockets.push(r);return new Response('city')}})}
   }
@@ -27,7 +27,9 @@ function setup(token='secret'){
   const post=(body:unknown,headers:Record<string,string>={},ip='1.1.1.1')=>call('/api/change-requests',{method:'POST',
     body:typeof body==='string'?body:JSON.stringify(body),headers:{Origin:site,'content-type':'application/json','CF-Connecting-IP':ip,...headers}})
   const read=(query='',headers:Record<string,string>={Authorization:'Bearer secret'})=>call('/api/change-requests'+query,{headers})
-  return {env,call,post,read,sockets}
+  const update=(body:unknown,headers:Record<string,string>={Authorization:'Bearer admin-secret'})=>call('/api/change-requests',{method:'PATCH',
+    body:typeof body==='string'?body:JSON.stringify(body),headers:{'content-type':'application/json',...headers}})
+  return {env,call,post,read,update,sockets}
 }
 const sample={text:'  Тут бракує кіоску біля зупинки  ',inputMethod:'voice',lang:'uk-UA',playerName:'Гість 3',
   pos:{x:12.5,z:-34.25,lat:47.8503,lng:35.1102},heading:370,mode:'car',vehicleModel:'Таврія',district:'Правди, 6',street:'вулиця Правди',
@@ -48,7 +50,8 @@ test('POST stores a normalized request and answers 201 with CORS for the site',a
   assert.deepEqual({...row,created_at:undefined},{id:1,created_at:undefined,text:'Тут бракує кіоску біля зупинки',input_method:'voice',lang:'uk-UA',
     x:12.5,z:-34.25,lat:47.8503,lng:35.1102,heading:10,mode:'car',vehicle_model:'Таврія',place_label:'вулиця Правди · Правди, 6',
     player_name:'Гість 3',status:'new',user_agent:'TestBrowser/1',client_version:'zp-1-map1-garage5',
-    audio_mime:null,audio_duration_sec:null,audio_size_bytes:null,screenshot_mime:null,screenshot_size_bytes:null})
+    audio_mime:null,audio_duration_sec:null,audio_size_bytes:null,screenshot_mime:null,screenshot_size_bytes:null,
+    claimed_by:null,claimed_at:null,resolution:null})
 })
 
 test('POST validation rejects empty, oversized and malformed bodies, and defaults bad enums',async()=>{
@@ -160,7 +163,7 @@ test('a voice note is stored with its type, length and size; alone it is a whole
   assert.deepEqual(new Uint8Array(Buffer.from(full.items[1].audio_data_url.split(',')[1],'base64')),bytes,'stored byte for byte')
   assert.equal(full.items[1].audio_data_url.split(',')[0],'data:audio/webm;codecs=opus;base64')
   const sheet=await (await read('?format=csv&audio=1')).text()
-  assert.ok(sheet.split('\r\n')[0].endsWith(',audio_mime,audio_duration_sec,audio_size_bytes,screenshot_mime,screenshot_size_bytes'))
+  assert.ok(sheet.split('\r\n')[0].endsWith(',audio_mime,audio_duration_sec,audio_size_bytes,screenshot_mime,screenshot_size_bytes,claimed_by,claimed_at,resolution'))
   assert.ok(!sheet.includes('base64'),'CSV keeps only the audio facts')
 })
 
@@ -209,8 +212,76 @@ test('an older requests table gains the audio columns on start',async()=>{
   const requests=new Requests({storage:db})
   new Requests({storage:db})
   const cols=db.sql.exec('PRAGMA table_info(requests)').toArray().map(c=>(c as {name:string}).name)
-  assert.deepEqual(cols.slice(-7),['audio_data_url','audio_mime','audio_duration_sec','audio_size_bytes','screenshot_data_url','screenshot_mime','screenshot_size_bytes'])
+  assert.deepEqual(cols.slice(-10),['audio_data_url','audio_mime','audio_duration_sec','audio_size_bytes','screenshot_data_url','screenshot_mime','screenshot_size_bytes',
+    'claimed_by','claimed_at','resolution'])
   const response=await requests.fetch(new Request('https://requests/insert',{method:'POST',body:JSON.stringify({ip:'1',row:normalize({...sample,audio:voice(new Uint8Array(9))}).row})}))
   assert.equal(response.status,201)
   assert.deepEqual(requests.list(new URLSearchParams('audio=1')).items.map((r:Record<string,unknown>)=>[r.text,r.audio_size_bytes]),[['Тут бракує кіоску біля зупинки',9],['old',null]])
+})
+
+test('a table with the audio columns but no claim gains claimed_by, claimed_at and resolution and keeps its rows',async()=>{
+  const db=storage()
+  db.sql.exec(`CREATE TABLE requests(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,text TEXT NOT NULL,input_method TEXT NOT NULL,
+    lang TEXT NOT NULL,x REAL,z REAL,lat REAL,lng REAL,heading REAL,mode TEXT NOT NULL,vehicle_model TEXT,place_label TEXT,player_name TEXT,
+    status TEXT NOT NULL DEFAULT 'new',user_agent TEXT,client_version TEXT,audio_data_url TEXT,audio_mime TEXT,audio_duration_sec REAL,
+    audio_size_bytes INTEGER,screenshot_data_url TEXT,screenshot_mime TEXT,screenshot_size_bytes INTEGER)`)
+  db.sql.exec(`INSERT INTO requests(created_at,text,input_method,lang,mode,status) VALUES('2026-12-18T00:00:00Z','old','text','uk','foot','reviewed')`)
+  const requests=new Requests({storage:db})
+  const cols=db.sql.exec('PRAGMA table_info(requests)').toArray().map(c=>(c as {name:string}).name)
+  assert.deepEqual(cols.slice(-3),['claimed_by','claimed_at','resolution'])
+  assert.equal(cols.length,new Set(cols).size,'no column added twice')
+  const [old]=requests.list(new URLSearchParams()).items
+  assert.deepEqual([old.text,old.status,old.claimed_by,old.claimed_at,old.resolution],['old','reviewed',null,null,null])
+  assert.equal((await requests.update({id:1,set:{status:'done',resolution:'abc123'},expect:{}})).status,200)
+  assert.equal(requests.list(new URLSearchParams('status=done')).items[0].resolution,'abc123')
+})
+
+test('players cannot set status or claim fields on insert',async()=>{
+  const {post,read}=setup()
+  assert.equal((await post({...sample,status:'done',claimed_by:'mallory',claimedBy:'mallory',resolution:'x',claimed_at:'2026-01-01T00:00:00Z'})).status,201)
+  const [row]=(await (await read()).json()).items
+  assert.deepEqual([row.status,row.claimed_by,row.claimed_at,row.resolution],['new',null,null,null])
+})
+
+test('PATCH claims, releases and closes a request with the admin token only',async()=>{
+  const {post,read,update}=setup()
+  await post(sample)
+  const at='2026-12-19T10:00:00.000Z'
+  for(const headers of [{},{Authorization:'Bearer secret'},{Authorization:'Bearer admin-secretx'},{Authorization:'admin-secret'}])
+    assert.equal((await update({id:1,status:'done'},headers)).status,401,JSON.stringify(headers)+': the read token does not write')
+  const claimed=await update({id:1,status:'in_progress',claimed_by:'claude-ws2',claimed_at:at,expect:{status:'new'}})
+  assert.equal(claimed.status,200)
+  const {item}=await claimed.json()
+  assert.deepEqual([item.status,item.claimed_by,item.claimed_at,'audio_data_url' in item],['in_progress','claude-ws2',at,false])
+  const listed=(await (await read('?status=in_progress')).json()).items
+  assert.deepEqual(listed.map((r:Record<string,unknown>)=>[r.id,r.claimed_by]),[[1,'claude-ws2']])
+  assert.equal((await (await read('?status=new')).json()).items.length,0)
+  const conflict=await update({id:1,status:'in_progress',claimed_by:'zp-bot',claimed_at:at,expect:{status:'new'}})
+  assert.equal(conflict.status,409,'the second claim loses')
+  assert.deepEqual((await conflict.json()).item,{id:1,status:'in_progress',claimed_by:'claude-ws2',claimed_at:at,resolution:null})
+  assert.equal((await update({id:1,status:'new',claimed_by:'',claimed_at:null,expect:{claimed_by:'zp-bot'}})).status,409,'only the holder releases')
+  const released=await (await update({id:1,status:'new',claimed_by:'',claimed_at:'',expect:{claimed_by:'claude-ws2'}})).json()
+  assert.deepEqual([released.item.status,released.item.claimed_by,released.item.claimed_at],['new',null,null])
+  assert.equal((await update({id:1,status:'in_progress',claimed_by:'zp-bot',claimed_at:at,expect:{status:'new',claimed_by:null}})).status,200)
+  const done=await (await update({id:1,status:'done',resolution:'shipped in 452dac3'})).json()
+  assert.deepEqual([done.item.status,done.item.claimed_by,done.item.resolution],['done','zp-bot','shipped in 452dac3'],'closing keeps the claim')
+  assert.equal((await update({id:99,status:'done'})).status,404)
+  const csvText=await (await read('?format=csv')).text()
+  assert.ok(csvText.split('\r\n')[0].endsWith(',claimed_by,claimed_at,resolution'))
+  assert.ok(csvText.includes('zp-bot,2026-12-19T10:00:00.000Z,shipped in 452dac3'))
+})
+
+test('PATCH validates the update and is closed without the admin secret',async()=>{
+  const {update,post}=setup()
+  await post(sample)
+  assert.deepEqual(statuses,['new','in_progress','reviewed','done','archived'])
+  for(const bad of [{id:1,status:'wip'},{id:'1',status:'done'},{id:0,status:'done'},{id:1},{id:1,claimed_by:7},{id:1,claimed_at:'yesterday'},
+    {id:1,status:'done',expect:{status:'finished'}},{id:1,status:'done',expect:[1]},[1],'{nope'])
+    assert.equal((await update(bad)).status,400,JSON.stringify(bad))
+  assert.equal((await update('x'.repeat(9000))).status,413)
+  assert.equal(normalizeUpdate({id:1,claimed_by:'a\u202eb\n'.repeat(30)}).update?.set.claimed_by?.length,60)
+  assert.deepEqual(normalizeUpdate({id:2,resolution:''}).update,{id:2,set:{resolution:null},expect:{}})
+  const closed=setup('secret','')
+  assert.equal((await closed.update({id:1,status:'done'})).status,503)
+  assert.equal((await closed.update({id:1,status:'done'},{Authorization:'Bearer undefined'})).status,503)
 })

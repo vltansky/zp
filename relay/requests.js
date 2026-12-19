@@ -1,17 +1,20 @@
 // Player change requests: what is missing or wrong on the map.
-// Submissions are private. Reading needs the REQUESTS_READ_TOKEN secret.
+// Submissions are private. Reading needs the REQUESTS_READ_TOKEN secret, changing status or claim the REQUESTS_ADMIN_TOKEN secret.
 export const path='/api/change-requests'
 const site=['https://www.vltansky.com','https://vltansky.com']
 // A voice note of up to 255 KB arrives as a base64 data URL of about 340 KB and a screenshot of up to 100 KB as
 // about 134 KB; the body cap leaves room for the rest.
 const maxBody=524288,maxText=2000,maxAudio=255000,maxShot=100000,maxAudioSec=60,period=600000,perWindow=10
 const columns=['id','created_at','text','input_method','lang','x','z','lat','lng','heading','mode','vehicle_model','place_label','player_name','status','user_agent','client_version',
-  'audio_mime','audio_duration_sec','audio_size_bytes','screenshot_mime','screenshot_size_bytes']
+  'audio_mime','audio_duration_sec','audio_size_bytes','screenshot_mime','screenshot_size_bytes','claimed_by','claimed_at','resolution']
+export const statuses=['new','in_progress','reviewed','done','archived']
+// Set by agents through PATCH, never by players.
+const claim=['claimed_by','claimed_at','resolution']
 // Base64 media, returned only on request.
 const media=['audio_data_url','screenshot_data_url']
 // Columns added after the first table version, with their SQLite types.
 const added={audio_data_url:'TEXT',audio_mime:'TEXT',audio_duration_sec:'REAL',audio_size_bytes:'INTEGER',
-  screenshot_data_url:'TEXT',screenshot_mime:'TEXT',screenshot_size_bytes:'INTEGER'}
+  screenshot_data_url:'TEXT',screenshot_mime:'TEXT',screenshot_size_bytes:'INTEGER',claimed_by:'TEXT',claimed_at:'TEXT',resolution:'TEXT'}
 
 function json(body,status=200,headers={}){
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8',...headers}})
@@ -90,6 +93,38 @@ export function normalize(body){
   }}
 }
 
+// {id, status?, claimed_by?, claimed_at?, resolution?, expect?: {status?, claimed_by?}} → the update, or an error.
+// '' or null clears a claim field. expect makes the write conditional, so two agents cannot both claim one request.
+export function normalizeUpdate(body){
+  if(!body||typeof body!=='object'||Array.isArray(body))return {error:'Invalid update'}
+  if(!Number.isInteger(body.id)||body.id<1)return {error:'id must be a positive integer'}
+  const set={}
+  if('status' in body){
+    if(!statuses.includes(body.status))return {error:'status must be one of '+statuses.join(', ')}
+    set.status=body.status
+  }
+  for(const [field,max] of [['claimed_by',60],['claimed_at',40],['resolution',1000]])if(field in body){
+    const value=body[field]
+    if(value!==null&&typeof value!=='string')return {error:field+' must be a string'}
+    set[field]=value===null?null:line(value,max)
+  }
+  if(set.claimed_at&&!/^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(set.claimed_at))return {error:'claimed_at must be an ISO-8601 time'}
+  if(!Object.keys(set).length)return {error:'Nothing to update'}
+  const expect={}
+  if(body.expect!==undefined){
+    if(!body.expect||typeof body.expect!=='object'||Array.isArray(body.expect))return {error:'Invalid expect'}
+    if('status' in body.expect){
+      if(!statuses.includes(body.expect.status))return {error:'expect.status must be one of '+statuses.join(', ')}
+      expect.status=body.expect.status
+    }
+    if('claimed_by' in body.expect){
+      if(body.expect.claimed_by!==null&&typeof body.expect.claimed_by!=='string')return {error:'expect.claimed_by must be a string'}
+      expect.claimed_by=line(body.expect.claimed_by,60)
+    }
+  }
+  return {update:{id:body.id,set,expect}}
+}
+
 function csvCell(value){
   if(value===null||value===undefined)return ''
   let text=String(value)
@@ -138,7 +173,20 @@ export async function changeRequests(request,env){
       'content-disposition':'attachment; filename="zp-change-requests.csv"','cache-control':'no-store'}})
     return json(page,200,{...headers,'cache-control':'no-store'})
   }
-  return json({ok:false,error:'Method not allowed'},405,{...headers,allow:'POST, GET, OPTIONS'})
+  if(request.method==='PATCH'){
+    if(!env.REQUESTS_ADMIN_TOKEN)return json({ok:false,error:'Updating is not configured'},503,headers)
+    if(!authorized(request.headers.get('Authorization'),env.REQUESTS_ADMIN_TOKEN))
+      return json({ok:false,error:'Unauthorized'},401,{...headers,'www-authenticate':'Bearer'})
+    const raw=await request.text()
+    if(raw.length>8192)return json({ok:false,error:'Update too large'},413,headers)
+    let body
+    try{body=JSON.parse(raw)}catch{return json({ok:false,error:'Invalid update'},400,headers)}
+    const {update,error}=normalizeUpdate(body)
+    if(error)return json({ok:false,error},400,headers)
+    const response=await store().fetch('https://requests/update',{method:'POST',body:JSON.stringify(update)})
+    return json(await response.json(),response.status,{...headers,'cache-control':'no-store'})
+  }
+  return json({ok:false,error:'Method not allowed'},405,{...headers,allow:'POST, GET, PATCH, OPTIONS'})
 }
 
 async function digest(text){
@@ -163,6 +211,7 @@ export class Requests{
     const url=new URL(request.url)
     if(url.pathname==='/insert')return this.insert(await request.json())
     if(url.pathname==='/list')return json(this.list(url.searchParams))
+    if(url.pathname==='/update')return this.update(await request.json())
     return json({ok:false},404)
   }
   async insert({ip,row}){
@@ -171,10 +220,21 @@ export class Requests{
     const [{count}]=this.sql.exec('SELECT COUNT(*) AS count FROM rate WHERE ip=?',key).toArray()
     if(count>=perWindow)return json({ok:false,error:'Забагато запитів. Спробуйте пізніше'},429)
     this.sql.exec('INSERT INTO rate(ip,at) VALUES(?,?)',key,now)
-    const fields=[...columns.filter(c=>!['id','created_at','status'].includes(c)),...media]
+    const fields=[...columns.filter(c=>!['id','created_at','status',...claim].includes(c)),...media]
     const [{id}]=this.sql.exec(`INSERT INTO requests(created_at,${fields.join(',')}) VALUES(?,${fields.map(()=>'?').join(',')}) RETURNING id`,
       new Date(now).toISOString(),...fields.map(f=>row[f]??null)).toArray()
     return json({ok:true,id},201)
+  }
+  // One statement, so the expect check and the write cannot interleave with another update.
+  update({id,set,expect}){
+    const names=Object.keys(set),where=['id=?'],args=[id]
+    for(const [field,value] of Object.entries(expect))
+      if(value===null){where.push(`(${field} IS NULL OR ${field}='')`)}else{where.push(`${field}=?`);args.push(value)}
+    const [row]=this.sql.exec(`UPDATE requests SET ${names.map(n=>n+'=?').join(',')} WHERE ${where.join(' AND ')} RETURNING ${columns.join(',')}`,
+      ...names.map(n=>set[n]),...args).toArray()
+    if(row)return json({ok:true,item:row})
+    const [current]=this.sql.exec('SELECT id,status,claimed_by,claimed_at,resolution FROM requests WHERE id=?',id).toArray()
+    return current?json({ok:false,error:'Conflict',item:current},409):json({ok:false,error:'Not found'},404)
   }
   // ?audio=1 adds the voice notes and screenshots themselves, at most 20 per page.
   list(q){

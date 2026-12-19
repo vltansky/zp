@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {audioPath,decodeDataUrl,describe,extensionFor,flatten,listRequests,parseArgs,queryBody,removeRequest,saveAudio,saveScreenshot,setStatus,statusPatch,wixSite}
+import {spawnSync} from 'node:child_process'
+import {Refused,agentName,audioPath,claimLine,claimRefusal,claimRequest,decodeDataUrl,describe,extensionFor,fieldsPatch,flatten,getRequest,listRequests,parseArgs,
+  queryBody,releaseRefusal,releaseRequest,removeRequest,saveAudio,saveScreenshot,setStatus,statusPatch,statuses,wixSite}
   from '../skills/zp-change-requests/fetch.mjs'
 
 const bytes=Uint8Array.from({length:5000},(_,i)=>i*13%256)
@@ -124,4 +126,160 @@ test('list, save, mark done and delete talk to Wix Data with the key and site id
     await assert.rejects(setStatus('zz','done',{key:'SECRET',send:(async()=>new Response(JSON.stringify({message:'Item not found'}),{status:404})) as typeof fetch}),
       (e:Error)=>/404 Item not found/.test(e.message)&&!e.message.includes('SECRET'))
   }finally{await rm(dir,{recursive:true,force:true})}
+})
+
+// A Wix Data collection in memory: GET, PATCH with SET_FIELD and query by status, as the CLI uses them.
+function wixStore(items:Record<string,Record<string,unknown>>,{onPatch}:{onPatch?:(id:string)=>void}={}){
+  const calls:{method:string,path:string,body?:any}[]=[]
+  const send=(async(u:string,init:RequestInit)=>{
+    const path=u.replace(wixSite.api,''),body=init.body?JSON.parse(init.body as string):undefined
+    calls.push({method:init.method!,path,body})
+    assert.equal((init.headers as Record<string,string>).authorization,'KEY')
+    const id=decodeURIComponent(/^\/items\/([^?]+)/.exec(path)?.[1]??'')
+    if(path==='/items/query'){
+      const status=body.query.filter?.status
+      return new Response(JSON.stringify({dataItems:Object.entries(items).filter(([,d])=>!status||d.status===status).map(([i,d])=>({id:i,data:{_id:i,...d}}))}))
+    }
+    if(!items[id])return new Response(JSON.stringify({message:'Item not found'}),{status:404})
+    if(init.method==='PATCH'){
+      for(const m of body.patch.fieldModifications){
+        assert.equal(m.action,'SET_FIELD')
+        items[id][m.fieldPath]=m.setFieldOptions.value
+      }
+      onPatch?.(id)
+    }
+    return new Response(JSON.stringify({dataItem:{id,data:{_id:id,...items[id]}}}))
+  }) as typeof fetch
+  const io={key:'KEY',send}
+  return {items,calls,io,kinds:()=>calls.map(c=>c.method)}
+}
+const now=()=>new Date('2026-12-19T10:00:00.000Z')
+
+test('statuses include in_progress and the default listing stays on unclaimed new work',()=>{
+  assert.deepEqual(statuses,['new','in_progress','reviewed','done','archived'])
+  assert.equal(parseArgs([]).status,'new')
+  assert.equal(parseArgs(['--status','in_progress']).status,'in_progress')
+  assert.deepEqual(queryBody(parseArgs([])).query.filter,{status:'new'})
+})
+
+test('arguments: --claim, --release, --by, --note, --force, and conflicting or stray flags',()=>{
+  assert.equal(parseArgs(['--claim','id1']).claim,'id1')
+  assert.deepEqual([parseArgs(['--claim','id1','--by','claude-ws2']).by,parseArgs(['--claim','id1','--by',' vlad ']).by],['claude-ws2','vlad'])
+  assert.equal(parseArgs(['--claim','id1','--force']).force,true)
+  assert.equal(parseArgs(['--release','id1']).release,'id1')
+  assert.deepEqual(parseArgs(['--mark-done','id1','--note','452dac3: added the kiosk']),
+    {...parseArgs([]),update:{id:'id1',status:'done'},note:'452dac3: added the kiosk'})
+  assert.equal(parseArgs(['--mark-done','id1','--note','']).note,'','an empty note clears the resolution')
+  assert.deepEqual(parseArgs(['--set-status','id1','reviewed','--by','zp-bot','--note','planned']),
+    {...parseArgs([]),update:{id:'id1',status:'reviewed'},by:'zp-bot',note:'planned'})
+  assert.equal(parseArgs(['--set-status','id1','in_progress']).update.status,'in_progress')
+  for(const bad of [['--claim'],['--claim','--by'],['--claim','a','--release','b'],['--claim','a','--mark-done','b'],['--release','a','--delete','a'],
+    ['--by','x'],['--force'],['--claim','a','--note','x'],['--release','a','--note','x'],['--mark-done','a','--note'],['--claim','a','--by',''],
+    ['--claim','a','--by','x'.repeat(61)],['--claim','a','--by','a\nb'],['--mark-done','a','--note','x'.repeat(1001)]])
+    assert.throws(()=>parseArgs(bad),bad.join(' '))
+})
+
+test('the agent name comes from --by, then ZP_AGENT, then USER',()=>{
+  assert.equal(agentName({ZP_AGENT:'claude-ws2',USER:'box'}),'claude-ws2')
+  assert.equal(agentName({USER:'vlad'}),'vlad')
+  assert.equal(agentName({}),'agent')
+})
+
+test('patches set every given field and nothing else; empty strings clear',()=>{
+  assert.deepEqual(fieldsPatch('i1',{status:'new',claimedBy:'',claimedAt:''}).patch.fieldModifications,[
+    {fieldPath:'status',action:'SET_FIELD',setFieldOptions:{value:'new'}},
+    {fieldPath:'claimedBy',action:'SET_FIELD',setFieldOptions:{value:''}},
+    {fieldPath:'claimedAt',action:'SET_FIELD',setFieldOptions:{value:''}}])
+  assert.deepEqual(statusPatch('i1','done'),fieldsPatch('i1',{status:'done'}))
+})
+
+test('claim refusals name the holder and time; own claims, unclaimed in_progress and --force pass',()=>{
+  const held={id:'i1',status:'in_progress',claimedBy:'test-agent',claimedAt:'2026-12-19T09:00:00.000Z'}
+  assert.equal(claimRefusal(held,'other-agent',false),'i1 is already in_progress, claimed by test-agent at 2026-12-19T09:00:00.000Z. Skip it, or pass --force to take it over')
+  assert.equal(claimRefusal(held,'test-agent',false),undefined)
+  assert.equal(claimRefusal(held,'other-agent',true),undefined)
+  assert.equal(claimRefusal({id:'i1',status:'in_progress'},'a',false),undefined)
+  for(const status of ['new','reviewed',undefined])assert.equal(claimRefusal({id:'i1',status},'a',false),undefined,String(status))
+  assert.equal(claimRefusal({id:'i1',status:'done',claimedBy:'zp-bot',resolution:'abc123'},'a',false),'i1 is already done (by zp-bot): abc123. Pass --force to reopen it')
+  assert.match(claimRefusal({id:'i1',status:'archived'},'a',false)!,/already archived\. Pass --force/)
+  assert.equal(claimRefusal({id:'i1',status:'archived'},'a',true),undefined)
+  assert.match(releaseRefusal(held,'other-agent',false)!,/claimed by test-agent at .*not other-agent\. Pass --by test-agent or --force/)
+  assert.equal(releaseRefusal(held,'test-agent',false),undefined)
+  assert.match(releaseRefusal({id:'i1',status:'done'},'a',false)!,/already done/)
+  assert.equal(releaseRefusal({id:'i1',status:'done'},'a',true),undefined)
+})
+
+test('claim reads the item, sets in_progress with agent and time, reads it back; re-claiming is idempotent',async()=>{
+  const w=wixStore({i1:{text:'лавка',status:'new',audioDataUrl:'data:audio/webm;base64,AAAA'}})
+  const r=await claimRequest('i1',{by:'test-agent',now,...w.io})
+  assert.deepEqual([r.id,r.status,r.claimedBy,r.claimedAt],['i1','in_progress','test-agent','2026-12-19T10:00:00.000Z'])
+  assert.deepEqual(w.kinds(),['GET','PATCH','GET'])
+  assert.equal(w.calls[0].path,'/items/i1?dataCollectionId=ZpChangeRequests')
+  assert.deepEqual(w.calls[1].body.patch.fieldModifications.map((m:any)=>m.fieldPath),['status','claimedBy','claimedAt'],'the audio is not touched')
+  assert.equal(w.items.i1.audioDataUrl,'data:audio/webm;base64,AAAA')
+  const again=await claimRequest('i1',{by:'test-agent',now:()=>new Date('2026-12-19T11:00:00.000Z'),...w.io})
+  assert.deepEqual([again.status,again.claimedBy,again.claimedAt],['in_progress','test-agent','2026-12-19T11:00:00.000Z'])
+})
+
+test('a claim on another agent\'s, a done or an archived item is refused without writing; --force takes it',async()=>{
+  const w=wixStore({i1:{status:'in_progress',claimedBy:'test-agent',claimedAt:'2026-12-19T09:00:00.000Z'},d1:{status:'done',claimedBy:'zp-bot',resolution:'abc'},
+    a1:{status:'archived'}})
+  await assert.rejects(claimRequest('i1',{by:'other-agent',...w.io}),(e:Error)=>e instanceof Refused&&/claimed by test-agent at 2026-12-19T09:00/.test(e.message))
+  await assert.rejects(claimRequest('d1',{by:'other-agent',...w.io}),(e:Error)=>e instanceof Refused&&/already done \(by zp-bot\): abc/.test(e.message))
+  await assert.rejects(claimRequest('a1',{by:'other-agent',...w.io}),Refused)
+  assert.deepEqual(w.kinds(),['GET','GET','GET'],'no write after a refusal')
+  assert.equal((await claimRequest('i1',{by:'other-agent',force:true,now,...w.io})).claimedBy,'other-agent')
+  const reopened=await claimRequest('d1',{by:'other-agent',force:true,now,...w.io})
+  assert.deepEqual([reopened.status,reopened.claimedBy,reopened.resolution],['in_progress','other-agent','abc'])
+  await assert.rejects(claimRequest('zz',{by:'a',...w.io}),/404 Item not found/)
+})
+
+test('two agents claiming at once: the one whose write did not stick is refused',async()=>{
+  const w=wixStore({i1:{status:'new'}},{onPatch:id=>{w.items[id].claimedBy='zp-bot'}})
+  await assert.rejects(claimRequest('i1',{by:'claude-ws2',now,...w.io}),(e:Error)=>e instanceof Refused&&/claimed by zp-bot at the same time/.test(e.message))
+})
+
+test('release clears the claim back to new, refusing another agent\'s or finished items without --force',async()=>{
+  const w=wixStore({i1:{status:'in_progress',claimedBy:'test-agent',claimedAt:'2026-12-19T09:00:00.000Z'},d1:{status:'done'}})
+  await assert.rejects(releaseRequest('i1',{by:'other-agent',...w.io}),Refused)
+  await assert.rejects(releaseRequest('d1',{by:'other-agent',...w.io}),Refused)
+  const r=await releaseRequest('i1',{by:'test-agent',...w.io})
+  assert.deepEqual([r.status,r.claimedBy,r.claimedAt],['new',undefined,undefined],'empty strings read as no claim')
+  assert.deepEqual([w.items.i1.claimedBy,w.items.i1.claimedAt],['',''])
+  assert.equal((await releaseRequest('d1',{by:'x',force:true,...w.io})).status,'new')
+  assert.equal((await getRequest('i1',w.io)).status,'new')
+})
+
+test('mark done and set status keep the claim, record --by and --note, and stay status-only without them',async()=>{
+  const w=wixStore({i1:{status:'in_progress',claimedBy:'test-agent',claimedAt:'2026-12-19T09:00:00.000Z'},i2:{status:'new'}})
+  const done=await setStatus('i1','done',{note:'verified',...w.io})
+  assert.deepEqual([done.status,done.claimedBy,done.claimedAt,done.resolution],['done','test-agent','2026-12-19T09:00:00.000Z','verified'])
+  assert.deepEqual(w.calls.at(-1)!.body.patch.fieldModifications.map((m:any)=>m.fieldPath),['status','resolution'])
+  await setStatus('i2','reviewed',w.io)
+  assert.deepEqual(w.calls.at(-1)!.body,statusPatch('i2','reviewed'),'old --set-status sends only the status')
+  const by=await setStatus('i2','archived',{by:'vlad',note:'duplicate of i1',...w.io})
+  assert.deepEqual([by.status,by.claimedBy,by.claimedAt,by.resolution],['archived','vlad',undefined,'duplicate of i1'])
+  const wip=await setStatus('i2','in_progress',{by:'vlad',now,...w.io})
+  assert.equal(wip.claimedAt,'2026-12-19T10:00:00.000Z','in_progress with --by stamps the time')
+  assert.deepEqual(w.kinds(),['PATCH','PATCH','PATCH','PATCH'],'no read needed to close')
+})
+
+test('summaries and JSON show claim and resolution only when present',async()=>{
+  const r=flatten({id:'i1',data:{status:'done',text:'x',mode:'foot',claimedBy:'test-agent',claimedAt:'2026-12-19T10:00:00.000Z',resolution:'verified'}})
+  assert.equal(claimLine(r),'claimed by test-agent at 2026-12-19T10:00:00.000Z · resolution: verified')
+  assert.match(describe(r,undefined),/no screenshot\n {2}claimed by test-agent at 2026-12-19T10:00:00\.000Z · resolution: verified$/)
+  assert.equal(claimLine(flatten({id:'i2',data:{claimedBy:'',claimedAt:'',resolution:''}})),'')
+  assert.equal(describe(flatten({id:'i2',data:{text:'x',claimedBy:''}}),undefined).split('\n').length,5)
+  const json=JSON.parse(JSON.stringify(flatten({id:'i2',data:{status:'new'}})))
+  assert.deepEqual(['claimedBy','claimedAt','resolution'].filter(k=>k in json),[])
+})
+
+test('the CLI refuses with exit code 2 and needs the key for claims',()=>{
+  const run=(args:string[])=>spawnSync(process.execPath,['skills/zp-change-requests/fetch.mjs',...args],{encoding:'utf8',env:{...process.env,WIX_API_KEY:''}})
+  const missing=run(['--claim','i1','--by','a'])
+  assert.equal(missing.status,1)
+  assert.match(missing.stderr,/Error: Set WIX_API_KEY/)
+  assert.equal(run(['--claim','a','--release','b']).status,1)
+  const help=run(['--help'])
+  assert.match(help.stdout,/--claim <id> \[--by <agent>\] \[--force\]/)
 })

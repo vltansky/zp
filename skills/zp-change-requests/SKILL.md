@@ -1,6 +1,6 @@
 ---
 name: zp-change-requests
-description: Fetch player change requests (Tab form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
+description: Fetch player change requests (Tab form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, claim one for your agent so parallel agents never take the same note, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
 ---
 
 # ZP change requests
@@ -10,7 +10,33 @@ Players press `Tab` (R3 on a gamepad, or «Запросити зміни» in th
 Use this skill to:
 - list new (or all) requests, newest first;
 - save the attached voice notes to files you can play or transcribe, and the screenshots to images you can look at;
-- set `status` once a request is handled.
+- claim a request before working on it, so other agents skip it;
+- set `status` and a resolution once a request is handled.
+
+## Agent workflow
+
+Several agents work on zp in parallel. **Before starting work on any request, claim it immediately with `--claim <id> --by <agent>`. Skip items already `in_progress`. Release with `--release <id>` if you abandon it, and close with `--mark-done <id> --note "<commit/summary>"` once shipped.**
+
+- The default listing shows only `new` requests, that is unclaimed work. `--status in_progress` shows what other agents hold and since when.
+- Use one stable agent name per worker (`zp-bot`, `claude-ws2`, `vlad`) via `--by` or `export ZP_AGENT=<agent>`; without either, `$USER` is used.
+- A refused claim or release exits with code 2 and names the holder. Do not work on that request. `--force` takes over another agent's claim or reopens a finished request: use it only when the owner asked or the claim is clearly stale (hours old, no commit).
+- Wix has no conditional write. `--claim` reads the item back after writing and refuses if another agent's write landed in between, so a lost race is reported, not silent.
+
+## Status lifecycle
+
+```
+new ──--claim──▶ in_progress ──--mark-done --note──▶ done
+ ▲                   │  └──--set-status reviewed|archived --note──▶ reviewed / archived
+ └────--release──────┘
+```
+
+| Status | Meaning |
+|---|---|
+| `new` | Inserted by the game, nobody works on it. The only status the game writes |
+| `in_progress` | Claimed: `claimedBy` works on it since `claimedAt` |
+| `reviewed` | Understood and planned, not shipped yet |
+| `done` | Shipped; `resolution` holds the commit or a summary. `--claim` refuses it without `--force` |
+| `archived` | Duplicate or out of scope. `--claim` refuses it without `--force` |
 
 ## Where the data lives
 
@@ -34,7 +60,10 @@ Fields (camelCase; the relay uses the same names in snake_case):
 | `mode`, `vehicleModel` | TEXT | `foot` or `car`, and the car or `Автобус` |
 | `placeLabel` | TEXT | `street · district` |
 | `playerName`, `userAgent`, `clientVersion` | TEXT | Context |
-| `status` | TEXT | `new` on insert, then `reviewed`, `done` or `archived` |
+| `status` | TEXT | `new` on insert, then `in_progress` (claimed), `reviewed`, `done` or `archived` |
+| `claimedBy` | TEXT | Agent or worker that took the request (`zp-bot`, `claude-ws2`, `vlad`); `''` once released |
+| `claimedAt` | TEXT | ISO-8601 time of the claim; `''` once released |
+| `resolution` | TEXT | Optional short note or commit SHA from `--note` when marked done, reviewed or archived |
 | `audioDataUrl` | TEXT | Voice note as `data:<mime>;base64,...` |
 | `audioMime` | TEXT | Container without codec, e.g. `audio/webm`, `audio/mp4`, `audio/ogg` |
 | `audioDurationSec` | NUMBER | Length in seconds (at most 60) |
@@ -64,9 +93,21 @@ node skills/zp-change-requests/fetch.mjs --status reviewed --json
 # Skip saving audio or screenshots
 node skills/zp-change-requests/fetch.mjs --no-audio --no-screenshot
 
-# Change status
-node skills/zp-change-requests/fetch.mjs --mark-done <id>
-node skills/zp-change-requests/fetch.mjs --set-status <id> reviewed   # or done, archived, new
+# What other agents hold right now (claimedBy and claimedAt are shown)
+node skills/zp-change-requests/fetch.mjs --status in_progress
+
+# Claim before working: new → in_progress. Refuses (exit 2) another agent's claim or a done/archived item.
+# Claiming your own in_progress item again is fine. --by defaults to $ZP_AGENT, then $USER.
+node skills/zp-change-requests/fetch.mjs --claim <id> --by claude-ws2
+node skills/zp-change-requests/fetch.mjs --claim <id> --by claude-ws2 --force   # take over or reopen, on purpose only
+
+# Drop it: back to new, claimedBy and claimedAt cleared (another agent's claim needs --by <holder> or --force)
+node skills/zp-change-requests/fetch.mjs --release <id> --by claude-ws2
+
+# Close: keeps claimedBy, --note records the resolution, --by sets claimedBy
+node skills/zp-change-requests/fetch.mjs --mark-done <id> --note "452dac3: added the kiosk"
+node skills/zp-change-requests/fetch.mjs --set-status <id> reviewed --note "planned with the stop pass"   # or done, archived, new
+node skills/zp-change-requests/fetch.mjs --set-status <id> archived --by vlad --note "duplicate of <id>"
 
 # Remove a test record (real player requests: set a status instead)
 node skills/zp-change-requests/fetch.mjs --delete <id>
@@ -92,7 +133,9 @@ curl -s "${H[@]}" -X POST https://www.wixapis.com/wix-data/v2/items/query -d '{
 curl -s "${H[@]}" -X POST https://www.wixapis.com/wix-data/v2/items/query -d '{
   "dataCollectionId":"ZpChangeRequests","query":{"fields":["text","status","placeLabel","audioDurationSec","audioSizeBytes"]}}'
 
-# Set status (PATCH changes only this field and keeps the audio)
+# Set status (PATCH changes only the listed fields and keeps the audio). Add claimedBy, claimedAt, resolution the same way;
+# SET_FIELD with "" clears a field
+
 curl -s "${H[@]}" -X PATCH "https://www.wixapis.com/wix-data/v2/items/$ID" -d '{
   "dataCollectionId":"ZpChangeRequests",
   "patch":{"dataItemId":"'"$ID"'","fieldModifications":[{"fieldPath":"status","action":"SET_FIELD","setFieldOptions":{"value":"done"}}]}}'
@@ -108,16 +151,22 @@ To decode one item's audio by hand: `jq -r '.dataItems[0].data.audioDataUrl' | c
 
 ## Review workflow
 
-1. Run `node skills/zp-change-requests/fetch.mjs` and read each request: text, `placeLabel`, `x/z`, `lat/lng`, mode. Open the saved screenshot: it shows what the player was looking at.
+1. Run `node skills/zp-change-requests/fetch.mjs` and read each request: text, `placeLabel`, `x/z`, `lat/lng`, mode. Open the saved screenshot: it shows what the player was looking at. Pick one and `--claim` it before anything else; if the claim is refused, pick another.
 2. Listen to or transcribe the saved files, for example `ffplay -autoexit /tmp/zp-change-requests/<id>.webm`, or `ffmpeg -i <id>.m4a -ar 16000 -ac 1 <id>.wav` and then any speech-to-text tool. Speech is Ukrainian or Russian (`lang`).
 3. Open the spot in the game: `x/z` match the camera and route tools in `qa/` and `docs/architecture.md`, and `lat/lng` open in any map.
-4. Triage: `--set-status <id> reviewed` once it is understood and planned, `--mark-done <id>` once the change has shipped, `archived` for duplicates or out of scope. Leave real requests in place. Delete only your own test records.
+4. Triage: `--set-status <id> reviewed` once it is understood and planned, `--mark-done <id> --note "<commit/summary>"` once the change has shipped, `archived` for duplicates or out of scope, `--release <id>` if you stop without finishing. Leave real requests in place. Delete only your own test records.
 5. Fixing a request follows the repository's `AGENTS.md`: check the whole class of objects across the city, not just this one spot.
 
 ## Relay backend (when deployed)
 
-`relay/requests.js` stores the same fields in SQLite (`audio_data_url`, `audio_mime`, `audio_duration_sec`, `audio_size_bytes`, `screenshot_data_url`, `screenshot_mime`, `screenshot_size_bytes`; existing tables gain the columns on start). The plain listing omits the base64; `?audio=1` includes audio and screenshots (at most 20 per page):
+`relay/requests.js` stores the same fields in SQLite (`audio_data_url`, `audio_mime`, `audio_duration_sec`, `audio_size_bytes`, `screenshot_data_url`, `screenshot_mime`, `screenshot_size_bytes`, `claimed_by`, `claimed_at`, `resolution`; existing tables gain the columns on start). The plain listing omits the base64; `?audio=1` includes audio and screenshots (at most 20 per page). `PATCH` with the separate `REQUESTS_ADMIN_TOKEN` changes status and claim; `expect` makes it conditional, so a relay claim is atomic (409 with the current holder otherwise):
 
 ```bash
 curl -H "Authorization: Bearer $REQUESTS_READ_TOKEN" "https://HOST/api/change-requests?status=new&audio=1&limit=20"
+# claim, release, close
+curl -X PATCH -H "Authorization: Bearer $REQUESTS_ADMIN_TOKEN" https://HOST/api/change-requests \
+  -d '{"id":12,"status":"in_progress","claimed_by":"claude-ws2","claimed_at":"2026-12-19T10:00:00Z","expect":{"status":"new"}}'
+curl -X PATCH -H "Authorization: Bearer $REQUESTS_ADMIN_TOKEN" https://HOST/api/change-requests \
+  -d '{"id":12,"status":"new","claimed_by":"","claimed_at":"","expect":{"claimed_by":"claude-ws2"}}'
+curl -X PATCH -H "Authorization: Bearer $REQUESTS_ADMIN_TOKEN" https://HOST/api/change-requests -d '{"id":12,"status":"done","resolution":"452dac3"}'
 ```
