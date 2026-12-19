@@ -48,3 +48,28 @@ test('archived wall fixtures stay in solid piers and clear the entrance and balc
     }
   }
 })
+
+test('the archival oculi belong to the upper centre of the long rear wall of 232',()=>{
+  const building=buildings.find(b=>b.id===163552839)!
+  const [a,b]=building.p.slice(5,7)
+  const width=Math.hypot(b[0]-a[0],b[1]-a[1])
+  assert.equal(typeof damYards.damYards232Rear,'function')
+  assert.equal(damYards.damYards232Rear(building.id,11,width),undefined)
+  assert.equal(damYards.damYards232Rear(162960849,5,width),undefined)
+  const rear=damYards.damYards232Rear(building.id,5,width)
+  assert.ok(rear)
+  assert.equal(rear.oculi.length,2)
+  assert.equal(rear.windows.length,2)
+  assert.ok(Math.abs(rear.oculi[0]+rear.oculi[1]-width)<.001)
+  assert.ok(Math.abs(rear.windows[0]+rear.windows[1]-width)<.001)
+  assert.ok(rear.oculi[0]<rear.windows[0]&&rear.oculi[1]>rear.windows[1])
+  assert.ok(rear.replaces(rear.oculi[0])&&rear.replaces(rear.windows[1]))
+  assert.ok(!rear.replaces(width*.1)&&!rear.replaces(width*.9))
+})
+
+
+test('the rear attic finish terminates above the lower storeys',()=>{
+  const rear=damYards.damYards232Rear(163552839,5,71.34)!
+  assert.equal(rear.base(20,3.51),20-3.51)
+  assert.equal(rear.base(32,3.18),32-3.18)
+})

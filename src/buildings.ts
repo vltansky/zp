@@ -1,3 +1,5 @@
+import {damYards232Rear} from './damYardsPlan.ts'
+import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
 import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
@@ -592,6 +594,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
         continue
       }
+      const archive232=damYards232Rear(id,surveyEdge,w)
+      if(archive232)drawDamYards232Rear(f,top,rise,archive232,lod)
       const frontage=heritage&&surveyEdge===heritage[0]&&!gate
       if(frontage&&streetCrown(f,id,y,rise,top,faces))continue
       const col=windowCount(civic||schoolBlock?'school':type,levels,w)
@@ -610,7 +614,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(!archive232&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -712,6 +716,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           landingFinish(f,entryX,y,rise,levels,tiled,id)
         }
         for(let j=0;j<levels;j++){
+          if(archive232&&j===levels-1&&archive232.replaces(x))continue
           const floor=y+j*rise
           const idx=seed+index*713+j*89
           if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
