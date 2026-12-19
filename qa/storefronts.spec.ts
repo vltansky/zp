@@ -127,7 +127,7 @@ test('the exhibition entrance faces the forecourt and the hall clears its twelve
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
-  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059])
+  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042])
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{

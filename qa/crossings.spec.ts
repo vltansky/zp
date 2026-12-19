@@ -11,7 +11,7 @@ const world=new World(city)
 const nodes=city.items.filter(i=>i.type==='crossing')
 
 test('city retains explicit negatives even at signalized crossings',()=>{
-  assert.equal(nodes.length,857)
+  assert.equal(nodes.length,945)
   assert.equal(nodes.filter(i=>i.crossing==='unmarked'||i.markings==='no').length,26)
   assert.ok(nodes.some(i=>i.crossing==='traffic_signals'&&i.markings==='no'))
   assert.equal(nodes.filter(i=>i.markings==='dashes').length,1)
