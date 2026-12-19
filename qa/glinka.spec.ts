@@ -15,7 +15,7 @@ test('Glinka preserves the six shafts, ridge and street entrance through all thr
   for(const lod of [0,1,2]){
     const vertices:number[][]=[]
     const batch={vertex(...v:number[]){vertices.push(v)},quad(){}}
-    glinka({plain:batch,stucco:batch,glass:batch,sign:batch},ring,78,75,lod)
+    glinka({plain:batch,stucco:batch,glass:batch,sign:batch},ring,78,75,lod,()=>78)
     assert.ok(vertices.every(v=>v.every(Number.isFinite)))
     assert.ok(vertices.length<last)
     last=vertices.length
