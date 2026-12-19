@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
+import {inside} from '../src/geography.ts'
+import {paved} from '../src/groundGrid.ts'
 import {entrances} from '../src/entrances.ts'
 import * as damYards from '../src/damYardsPlan.ts'
 import type {Building,Point} from '../src/types.ts'
@@ -72,4 +74,31 @@ test('the rear attic finish terminates above the lower storeys',()=>{
   const rear=damYards.damYards232Rear(163552839,5,71.34)!
   assert.equal(rear.base(20,3.51),20-3.51)
   assert.equal(rear.base(32,3.18),32-3.18)
+})
+
+
+test('the archival school court crosses the page seam and ends before the park verge',()=>{
+  const school=buildings.find(b=>b.id===163552842)!
+  for(const p of [[-1171,-1293],[-1171,-1280.1],[-1171,-1279.9],[-1172,-1267]] as const){
+    assert.ok(!inside(p[0],p[1],school.p))
+    assert.ok(paved(...p),'historic open court '+p)
+  }
+  for(const p of [[-1198,-1288],[-1172,-1320],[-1187,-1247],[-1152,-1259]] as const){
+    assert.ok(!paved(...p),'keep the planted margins '+p)
+  }
+})
+
+test('the 02 SW crowns have one local page owner outside the school court',()=>{
+  const owners=new Map<string,number>()
+  for(const i of [-10,-9,-8,-7])for(const j of [-12,-11,-10,-9]){
+    for(const [x,z] of damYards.damYards02Trees({i,j})){
+      assert.equal(Math.floor(x/128),i)
+      assert.equal(Math.floor(z/128),j)
+      assert.ok(!paved(x,z),'stem clear of the surfaced yard and other authored walks')
+      assert.ok(!buildings.some(b=>inside(x,z,b.p)),'stem outside walls')
+      const k=x+','+z
+      owners.set(k,(owners.get(k)??0)+1)
+    }
+  }
+  assert.deepEqual([...owners.values()],[1,1,1,1,1,1])
 })

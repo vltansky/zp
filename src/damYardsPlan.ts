@@ -1,3 +1,4 @@
+import {size} from './grid.ts'
 import type {Point} from './types.ts'
 
 // Asphalt is visible in both dated views. Its boundary is estimated from
@@ -6,6 +7,28 @@ export const damYardsAsphalt:Point[]=[
   [-1068.6,-1477.8],[-1049.2,-1499.4],[-1040.2,-1494.6],
   [-1033.8,-1489.1],[-1051.4,-1466.9],[-1058.3,-1469.5]
 ]
+
+// The light open court is visible in the 2009, 2013 and 2017 imagery.
+// The perimeter is approximate and the soft edge represents wear.
+export const damYardsSchoolCourt:Point[]=[
+  [-1190,-1295],[-1179,-1307],[-1165,-1299],[-1156,-1290],
+  [-1164,-1281],[-1162,-1270],[-1177,-1252],[-1186,-1267],[-1190,-1281]
+]
+
+// Match persistent groups in the two summer aerial frames. Trunks are
+// estimated and use the existing street-tree placement and collision rules.
+const southWestTrees=[
+  [-1138,-1357,11,9,0],
+  [-1020,-1273,12,10,2],
+  [-1013,-1251,11,9,0],
+  [-1032,-1251,12,10,2],
+  [-1054,-1211,11,9,2],
+  [-1098,-1168,10,8,0],
+] as const
+export function damYards02Trees({i,j}:{i:number,j:number}){
+  if(i< -9||i> -8||j< -11||j> -10)return []
+  return southWestTrees.filter(([x,z])=>Math.floor(x/size)===i&&Math.floor(z/size)===j)
+}
 
 export const damYardsWing=162960849
 export const damYardsEntryEdge=8
