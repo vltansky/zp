@@ -1,3 +1,4 @@
+import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {isSchool,schoolFinishes} from './schoolSites.ts'
 import {avenueHeritage,factoryWings} from './avenueHeritage.ts'
 import {centres} from './centrePlan.ts'
@@ -37,7 +38,7 @@ const photographed=new Map<number,[number,number,number]>([
   [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
   [143977979,[4,3.35,0xe5d4ad]],
   [164367178,[2,3.55,0xcfb899]],[379096451,[3,3.55,0xe1d6bb]],
-  [163553702,[3,3.55,0xb9a78e]],
+  [163553702,[3,3.55,0xb9a78e]],[medvedevaPorchId,[2,3.55,0xa99880]],
   // Gymnasium №50 (1936): three storeys over a raised ground floor, 2014 street photos.
   [gymnasiumId,[gymnasiumLevels,gymnasiumRise,gymnasiumPalette.wing]]
 ])

@@ -122,6 +122,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
         const w=Math.hypot(p[i]-p[i+3],p[i+2]-p[i+5])
         const h=p[i+7]-p[i+1],x=(p[i]+p[i+3])*.5,z=(p[i+2]+p[i+5])*.5
         if(Math.abs(w-1.6)<.003&&Math.abs(h-2.23)<.003)centres.push([x,z])
+        // The single leaf at Medvedieva 4 stays on the surveyed wall plane.
+        if(Math.abs(w-.81)<.003&&Math.abs(h-1.78)<.003)centres.push([x,z])
         // Civic doors project 1.23 m from the mapped wall. School doors
         // have two 0.9 m leaves instead of a single atlas pane.
         const u=(p[i+3]-p[i])/w,v=(p[i+5]-p[i+2])/w
@@ -138,6 +140,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   console.log('Mapped entrance scan',hosts.length,doors.length,panes.map(set=>set.size),visible.size)
   assert.equal(visible.size,149)
   assert.ok([...visible].some(d=>d.b.id===163553742))
+  assert.ok([...visible].some(d=>d.b.id===163553721))
   assert.deepEqual([...panes[2]].filter(d=>!visible.has(d)).map(({b,p})=>[b.id,p]),[])
   assert.deepEqual(missing.map(({b})=>b.id),[])
 })
