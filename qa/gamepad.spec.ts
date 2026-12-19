@@ -264,7 +264,7 @@ test('a dialog opened above the menu or settings takes the pad first',()=>{
   assert.equal(topLayer([menu,settings],stack),settings)
   assert.equal(topLayer([menu,request],stack),request,'the change request opened from the menu')
   assert.equal(topLayer([settings,request],stack),request)
-  assert.equal(topLayer([request],stack),request,'Tab during play')
+  assert.equal(topLayer([request],stack),request,'I during play')
 })
 test('B closes a dialog through its own cancel handler',()=>{
   class Dialog extends EventTarget{closed=0;close(){this.closed++}}

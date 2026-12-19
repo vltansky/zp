@@ -194,7 +194,7 @@ async function start(){
   const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
-  // A change request draws one extra frame on Tab and copies it before the buffer is discarded.
+  // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])

@@ -36,6 +36,12 @@ body:not(.touchUi) #ride{border-right:0}
 #fullBtn span{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding:4px 7px;background:var(--panel);border-radius:7px;color:var(--muted);font-size:.8rem;white-space:nowrap;opacity:0;transition:opacity .16s;pointer-events:none}
 #fullBtn span kbd{color:var(--ink)}
 #fullBtn:is(:hover,:focus-visible) span{opacity:1}
+/* Desktop chip for I, next to the fullscreen button; touch players use the menu. */
+#requestHud{position:absolute;top:var(--pad);right:calc(var(--pad) + 42px);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 11px 0 6px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
+#requestHud kbd{min-width:1.7em;text-align:center;color:var(--accent);border-color:var(--accent)}
+#requestHud:is(:hover,:focus-visible){background:oklch(.24 .01 160/.92)}
+#fullBtn[hidden]+#requestHud{right:var(--pad)}
+.touchUi #requestHud,body:has(dialog[open]) #requestHud,.photograph #requestHud{display:none}
 .touchUi #fullBtn{top:calc(var(--pad) + 5px);right:calc(var(--pad) + var(--safeR,0px) + 110px);width:36px;height:36px;border-radius:50%}
 body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
@@ -217,7 +223,7 @@ a{color:var(--accent)}
   #cityChat button{padding:0 6px}
   #cityChat:not(.writing) #cityLog>:nth-last-child(n+3){display:none}
 }
-/* Change requests: Tab, the menu or settings. */
+/* Change requests: I, the HUD chip, the menu or settings. */
 #changeRequest{width:min(460px,94vw);max-height:92dvh}
 #changeRequest form{display:grid;gap:10px;padding:14px 18px 16px}
 #changeRequest header{padding:0;align-items:flex-start}

@@ -1,4 +1,4 @@
-// Voice-first change requests: Tab starts recording, Enter sends and returns to the game, Escape drops it.
+// Voice-first change requests: I starts recording, Enter sends and returns to the game, Escape drops it.
 import {compose,type InputMethod,type Result} from './changeRequests.ts'
 import type {Clip,VoiceRecorder} from './voiceRecorder.ts'
 
@@ -25,7 +25,7 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
   return {
     get active(){return active},
     get sending(){return sending},
-    // Called inside the Tab or tap handler so the permission prompt counts as a user gesture.
+    // Called inside the I or tap handler so the permission prompt counts as a user gesture.
     open(){
       if(active)return
       active=true
@@ -58,7 +58,7 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
       mic.discard()
       view.sent(result)
     },
-    // Escape, Tab or the cross: nothing is sent and the microphone is released.
+    // Escape or the cross: nothing is sent and the microphone is released.
     cancel(){
       if(!active||sending)return false
       active=false

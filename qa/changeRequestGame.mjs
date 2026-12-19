@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
 
-// The built game in Chrome: Tab and gamepad R3 copy the 3D view, record from a fake microphone and send
+// The built game in Chrome: I and gamepad R3 copy the 3D view, record from a fake microphone and send
 // to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
 const file=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const shots=process.argv[2]
@@ -35,16 +35,16 @@ try{
   const frames=n=>page.evaluate(n=>{const f=sim.stats.frames;return new Promise(r=>{const t=setInterval(()=>{if(sim.stats.frames>=f+n){clearInterval(t);r(1)}},20)})},n)
   // The pad is polled once per frame: a press lasts two frames, then lifts for two.
   const tap=async button=>{await page.evaluate(b=>pad.press(b),button);await frames(2);await page.evaluate(b=>pad.release(b),button);await frames(2)}
-  if(shots)await page.screenshot({path:shots+'/game-before-tab.png'})
+  if(shots)await page.screenshot({path:shots+'/game-before-i.png'})
 
-  // Keyboard: Tab copies the view, then records; Enter sends everything.
+  // Keyboard: I copies the view, then records; Enter sends everything.
   const drawsBefore=await page.evaluate(()=>sim.stats.frames)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('i')
   assert.equal(await open(),true)
   await recording()
   await page.locator('#changeRequest .shot').waitFor({state:'visible'})
   await page.waitForTimeout(1300)
-  if(shots)await page.screenshot({path:shots+'/game-tab-recording.png'})
+  if(shots)await page.screenshot({path:shots+'/game-i-recording.png'})
   await page.keyboard.press('Enter')
   await closed()
   assert.equal(posts.length,1)
@@ -94,5 +94,5 @@ try{
   assert.deepEqual(errors,[])
   const sizes=posts.map(p=>({audio:p.audio.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
   console.log(JSON.stringify({look,sizes,frames:drawsBefore}))
-  console.log('PASS game change request: Tab and R3 capture the lit view and record, Enter, A and R3 send, B cancels')
+  console.log('PASS game change request: I and R3 capture the lit view and record, Enter, A and R3 send, B cancels')
 }finally{await browser.close()}

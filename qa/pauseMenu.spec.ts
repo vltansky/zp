@@ -39,7 +39,7 @@ test('the places reference advertises the map and address search',()=>{
 
 test('the key reference lists the menu, transport and map keys',()=>{
   const keys=bindings.flatMap(([,rows])=>rows.map(([k])=>k))
-  for(const k of ['Esc','V','M','E','W A S D','↑ ↓ ← →','Tab','P','Back · Start','R3'])assert.ok(keys.includes(k),k)
+  for(const k of ['Esc','V','M','E','W A S D','↑ ↓ ← →','I','P','Back · Start','R3'])assert.ok(keys.includes(k),k)
 })
 
 test('mouse sensitivity clamps to the slider range',()=>{

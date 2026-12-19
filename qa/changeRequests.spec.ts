@@ -22,21 +22,24 @@ const key=(code:string,extra:Partial<Parameters<typeof requestKey>[0]>={})=>({co
 const scene={open:false,chooser:false,loading:false,paused:false,photo:false,otherDialog:false}
 const field={matches:(q:string)=>q.includes('textarea')}
 
-test('Tab opens the panel only from free play',()=>{
-  assert.equal(requestKey(key('Tab'),scene),'open')
-  for(const extra of [{repeat:true},{shiftKey:true},{ctrlKey:true},{altKey:true},{metaKey:true},{isComposing:true},{target:field},
+test('I opens the panel only from free play, Tab no longer does',()=>{
+  assert.equal(requestKey(key('KeyI'),scene),'open')
+  assert.equal(requestKey(key('KeyI',{shiftKey:true}),scene),'open','Shift+I while running still opens it')
+  for(const extra of [{repeat:true},{ctrlKey:true},{altKey:true},{metaKey:true},{isComposing:true},{target:field},
     {target:{isContentEditable:true}}])
-    assert.equal(requestKey(key('Tab',extra),scene),'pass',JSON.stringify(extra))
+    assert.equal(requestKey(key('KeyI',extra),scene),'pass',JSON.stringify(extra))
   for(const flag of ['chooser','loading','paused','photo','otherDialog'])
-    assert.equal(requestKey(key('Tab'),{...scene,[flag]:true}),'pass',flag+' keeps its own Tab')
+    assert.equal(requestKey(key('KeyI'),{...scene,[flag]:true}),'pass',flag+' keeps its own I')
+  assert.equal(requestKey(key('Tab'),scene),'pass','Tab is browser focus navigation')
   assert.equal(requestKey(key('KeyT'),scene),'pass')
   assert.equal(requestKey(key('Escape'),scene),'pass')
 })
 
-test('inside the panel Tab and Escape close, Enter sends, Shift+Enter is a new line, other keys stay out of the game',()=>{
+test('inside the panel Escape closes, Enter sends, Shift+Enter is a new line, I types, other keys stay out of the game',()=>{
   const open={...scene,open:true,paused:true}
-  assert.equal(requestKey(key('Tab',{target:field}),open),'close')
   assert.equal(requestKey(key('Escape',{target:field}),open),'close')
+  for(const extra of [{target:field},{},{shiftKey:true,target:field},{repeat:true}])
+    assert.equal(requestKey(key('KeyI',extra),open),'swallow','I neither closes nor reopens: '+JSON.stringify(extra))
   assert.equal(requestKey(key('Enter'),open),'submit','Enter sends while recording')
   assert.equal(requestKey(key('Enter',{target:field}),open),'submit','Enter in the text field sends too')
   assert.equal(requestKey(key('NumpadEnter'),open),'submit')
@@ -46,8 +49,8 @@ test('inside the panel Tab and Escape close, Enter sends, Shift+Enter is a new l
   assert.equal(requestKey(key('Enter',{shiftKey:true}),open),'submit','outside the text field Shift+Enter still sends')
   assert.equal(requestKey(key('Enter',{repeat:true}),open),'swallow','a held Enter does not send')
   assert.equal(requestKey(key('Enter',{isComposing:true}),open),'swallow','IME keeps its Enter')
-  assert.equal(requestKey(key('Tab',{repeat:true}),open),'swallow','a held Tab does not close the panel it opened')
   for(const code of ['KeyW','ArrowUp','KeyM','KeyV','KeyT','Space','KeyE'])assert.equal(requestKey(key(code),open),'swallow',code)
+  assert.equal(requestKey(key('Tab',{target:field}),open),'pass','Tab walks the form')
   assert.equal(requestKey(key('Tab',{shiftKey:true}),open),'pass','Shift+Tab walks the form')
   assert.equal(requestKey(key('Escape',{isComposing:true}),open),'swallow','IME keeps its Escape')
 })

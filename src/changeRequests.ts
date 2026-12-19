@@ -184,22 +184,23 @@ export async function flush(sink:Sink|undefined,store:Store|undefined,send:Send)
 
 type Key={code:string,shiftKey:boolean,ctrlKey:boolean,altKey:boolean,metaKey:boolean,repeat:boolean,isComposing:boolean,target:EventTarget|null}
 type Scene={open:boolean,chooser:boolean,loading:boolean,paused:boolean,photo:boolean,otherDialog:boolean}
+// The physical I key, so і (Ukrainian) and ш (Russian) layouts open it too.
+const requestCode='KeyI'
 // What a keydown does to the change-request panel. 'pass' leaves the event alone.
 export function requestKey(e:Key,s:Scene):'open'|'close'|'submit'|'swallow'|'pass'{
   if(s.open){
     if(e.isComposing)return 'swallow'
     if(e.code==='Escape')return 'close'
-    if(e.code==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey)return e.repeat?'swallow':'close'
     if(e.code==='Enter'||e.code==='NumpadEnter'){
       // A held Enter from the game does not send; Shift+Enter is a new line in the text.
       if(e.repeat)return 'swallow'
       const target=e.target as {matches?:(q:string)=>boolean}|null
       return e.shiftKey&&target?.matches?.('textarea')?'swallow':'submit'
     }
-    // Shift+Tab still walks the panel's buttons. Every other key stays out of the game.
+    // Tab walks the panel's buttons. Every other key, I included, types or stays out of the game.
     return e.code==='Tab'?'pass':'swallow'
   }
-  if(e.code!=='Tab'||e.repeat||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return 'pass'
+  if(e.code!==requestCode||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return 'pass'
   if(s.chooser||s.loading||s.paused||s.photo||s.otherDialog)return 'pass'
   const target=e.target as {isContentEditable?:boolean,matches?:(q:string)=>boolean}|null
   if(target?.isContentEditable||target?.matches?.('input,textarea,select,[contenteditable]'))return 'pass'

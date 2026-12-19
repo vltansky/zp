@@ -116,10 +116,11 @@ export class Controls{
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
+    <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
     <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="damage" hidden></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>Tab</kbd> Зміни <kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('Space','jump','Стрибок')}</div>
@@ -130,7 +131,7 @@ export class Controls{
     <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
     <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+t.label+'</button>').join('')}</div>
-    <button id="requestBtn">Запросити зміни<kbd>Tab</kbd></button></nav>
+    <button id="requestBtn">Запросити зміни<kbd>I</kbd></button></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
     <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="Точний час"></div>

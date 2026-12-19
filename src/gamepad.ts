@@ -11,7 +11,7 @@ import type {Drive} from './joystick.ts'
 //   A / Cross (0)       jump on foot    B / Circle (1)  bus on foot (Y)
 //   Y / Triangle (3)    car, exit (E)   X / Square (2)  transport (V)
 //   L3 (10)             run on foot, horn in the car (G)
-//   R3 (11)             change request on foot and in the car (Tab)
+//   R3 (11)             change request on foot and in the car (I)
 //   Back / Share (8)    map (M)         Start / Options (9)  pause menu
 // In menus the D-pad or left stick moves the focus, A confirms, B goes back.
 // In the change request A or R3 sends and B cancels.

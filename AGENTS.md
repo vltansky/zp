@@ -10,7 +10,7 @@
 
 ## Навыки репозитория
 
-- Запросы игроков из формы Tab (текст и голосовые записи) читайте и закрывайте по [skills/zp-change-requests/SKILL.md](skills/zp-change-requests/SKILL.md): `node skills/zp-change-requests/fetch.mjs` с ключом `$WIX_API_KEY` в окружении.
+- Запросы игроков из формы I (текст и голосовые записи) читайте и закрывайте по [skills/zp-change-requests/SKILL.md](skills/zp-change-requests/SKILL.md): `node skills/zp-change-requests/fetch.mjs` с ключом `$WIX_API_KEY` в окружении.
 
 ## Журнал изменений
 

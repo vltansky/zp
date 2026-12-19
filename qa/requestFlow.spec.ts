@@ -45,7 +45,7 @@ function harness(over:Over={}){
 test('opening starts the recording in the same gesture, without a click',async()=>{
   const h=harness()
   h.flow.open()
-  assert.equal(h.asked.length,1,'getUserMedia is called synchronously inside the Tab handler')
+  assert.equal(h.asked.length,1,'getUserMedia is called synchronously inside the I handler')
   assert.equal(h.mic.state,'starting')
   await h.settle()
   assert.equal(h.mic.state,'recording')

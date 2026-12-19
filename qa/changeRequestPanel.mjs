@@ -71,10 +71,17 @@ try{
   const recording=()=>page.locator('#changeRequest .take[data-state=recording]').waitFor({timeout:5000})
   const text=page.locator('#changeRequest textarea')
 
+  // The HUD chip names the key; Tab is plain focus navigation again.
+  assert.equal(await page.locator('#requestHud').isVisible(),true,'desktop HUD shows the I chip')
+  assert.equal(await page.locator('#requestHud kbd').textContent(),'I')
+  await k.press('Tab')
+  assert.equal(await open(),false,'Tab no longer opens the change request')
+  await page.evaluate(()=>document.activeElement.blur())
   await k.down('w')
   assert.deepEqual(await keys(),['KeyW'])
-  await k.press('Tab')
-  assert.equal(await open(),true)
+  await k.press('i')
+  assert.equal(await open(),true,'I opens the change request')
+  assert.equal(await page.locator('#requestHud').isVisible(),false,'the chip hides behind the open form')
   assert.deepEqual(await keys(),[],'held W released')
   assert.equal(await page.evaluate(()=>controls.paused),true)
   await k.up('w')
@@ -85,8 +92,9 @@ try{
   if(shots)await page.screenshot({path:shots+'/desktop-recording.png'})
   assert.deepEqual(await page.evaluate(()=>{const f=document.querySelector('#changeRequest form'),d=f.parentElement;return [f.scrollWidth<=f.clientWidth,d.scrollLeft]}),[true,0],
     'nothing in the panel overflows sideways')
-  await k.type('mvt')
+  await k.type('mvti')
   assert.deepEqual(await keys(),[],'keys do not drive')
+  assert.equal(await open(),true,'I inside the form does not close it')
   assert.equal(await page.evaluate(()=>document.querySelector('#places').open),false,'M pressed, map stays shut')
   assert.equal(await page.locator('#cityChat form').isHidden(),true,'T pressed, chat stays shut')
   await k.press('Escape')
@@ -98,8 +106,18 @@ try{
   assert.equal(await state(),'idle','Escape stops and drops the recording')
   assert.equal(posts.length,0,'Escape sends nothing')
 
+  // A Ukrainian or Russian layout reports the same physical key.
+  await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'ш',code:'KeyI',bubbles:true,cancelable:true})))
+  assert.equal(await open(),true,'і/ш on the I key opens it')
+  await k.press('Escape')
+  await k.press('Shift+I')
+  assert.equal(await open(),true,'Shift+I while running opens it')
+  await k.press('Escape')
+  for(const key of ['Control+i','Alt+i'])await k.press(key)
+  assert.equal(await open(),false,'Ctrl and Alt with I do nothing')
+
   // Enter while recording: stop, finalize, send audio, text and metadata, close, toast.
-  await k.press('Tab')
+  await k.press('i')
   await recording()
   await page.locator('#changeRequest .manual').click()
   assert.equal(await page.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
@@ -107,6 +125,10 @@ try{
   await k.press('Shift+Enter')
   await k.type('біля входу')
   assert.equal(await text.inputValue(),'Тут бракує лавки mvt\nбіля входу','Shift+Enter is a new line')
+  await k.type(' iIіш')
+  assert.equal(await open(),true,'typing i, I, і and ш keeps the form open')
+  assert.equal(await text.inputValue(),'Тут бракує лавки mvt\nбіля входу iIіш')
+  for(let n=0;n<5;n++)await k.press('Backspace')
   assert.equal(await state(),'recording','typing does not stop the recording')
   assert.deepEqual(await keys(),[],'typing does not drive')
   await page.waitForTimeout(1300)
@@ -142,7 +164,7 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)
 
   // Stop by hand, preview, re-record, then Enter sends at once.
-  await k.press('Tab')
+  await k.press('i')
   await recording()
   await page.waitForTimeout(1100)
   await page.locator('#changeRequest .rec').click()
@@ -159,8 +181,8 @@ try{
   assert.equal(posts.length,2)
   assert.equal(posts[1].inputMethod,'voice')
 
-  // Dictation still fills the optional text; Tab closes and stops it.
-  await k.press('Tab')
+  // Dictation still fills the optional text; Escape closes and stops it.
+  await k.press('i')
   await page.locator('#changeRequest .manual').click()
   await text.fill('Тут бракує')
   await page.locator('#changeRequest .mic').click()
@@ -172,23 +194,27 @@ try{
   await page.locator('#changeRequest .lang').click()
   assert.equal(await page.locator('#changeRequest .lang').textContent(),'RU')
   await k.press('Tab')
-  assert.equal(await open(),false,'Tab closes')
+  assert.equal(await open(),true,'Tab walks the form instead of closing it')
+  await k.press('Escape')
+  assert.equal(await open(),false,'Escape closes')
   assert.equal(await page.locator('#changeRequest .mic').getAttribute('aria-pressed'),'false','closing stops dictation')
   assert.match(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),/лавки/,'typed draft kept')
-  await k.press('Tab')
+  await page.locator('#requestHud').click()
+  assert.equal(await open(),true,'the HUD chip opens it too')
   assert.equal(await text.isVisible(),true,'a draft reopens the text field')
   await text.fill('')
   await k.press('Escape')
 
-  // The V chooser keeps Tab for its cards; chat keeps Tab in its field.
+  // The V chooser keeps its keys; chat keeps I in its field.
   await k.press('v')
   assert.equal(await page.locator('#chooser').isVisible(),true)
-  await k.press('Tab')
-  assert.equal(await open(),false,'chooser Tab moves between cards')
+  await k.press('i')
+  assert.equal(await open(),false,'I in the chooser does not open the form')
   await k.press('Escape')
   await k.press('t')
-  await k.press('Tab')
-  assert.equal(await open(),false,'chat field keeps Tab')
+  await k.press('i')
+  assert.equal(await open(),false,'chat field keeps I')
+  assert.match(await page.locator('#message').inputValue(),/i$/,'I types into the chat')
   await k.press('Escape')
   // The settings button opens the same form, recording.
   await k.press('c')
@@ -223,5 +249,5 @@ try{
     await mobile.page.waitForTimeout(1200)
     await mobile.page.screenshot({path:shots+'/mobile-recording.png'})
   }
-  console.log('PASS change-request panel: Tab captures the frame and records, Enter sends voice, text and picture, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
+  console.log('PASS change-request panel: I and the HUD chip capture the frame and record, Tab stays focus navigation, i types in the form, Enter sends voice, text and picture, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
 }finally{await browser.close()}

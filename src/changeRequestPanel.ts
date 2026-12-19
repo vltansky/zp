@@ -7,7 +7,7 @@ import {requestFlow} from './requestFlow.ts'
 import {fitShot,grabFrame,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
 import {clock,dataUrl,kilobytes,maxAudioSec,recorderEnv,type RecState,sharedMicConflict,voiceRecorder} from './voiceRecorder.ts'
 
-// Tab, the menu, settings or R3 open a voice-first form for what is missing on the map: it records at once, Enter sends.
+// I, the HUD chip, the menu, settings or R3 open a voice-first form for what is missing on the map: it records at once, Enter sends.
 // `frame` draws the scene once and returns the WebGL canvas, so the request carries a picture of the view.
 export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCanvasElement){
   let store:Storage|undefined
@@ -177,7 +177,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     field.hidden=!text.value;manual.setAttribute('aria-expanded',String(!field.hidden))
     dlg.showModal()
     take.focus()
-    // Recording starts inside the Tab or tap, so the permission prompt is tied to it.
+    // Recording starts inside the I press or tap, so the permission prompt is tied to it.
     flow.open()
     void deliver()
   }
@@ -230,7 +230,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     else if(action==='close')close()
     else void go()
   },true)
-  for(const id of ['cityRequest','requestBtn']){
+  for(const id of ['cityRequest','requestBtn','requestHud']){
     const b=document.getElementById(id)
     if(b)b.onclick=open
   }

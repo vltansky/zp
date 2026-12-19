@@ -1,11 +1,11 @@
 ---
 name: zp-change-requests
-description: Fetch player change requests (Tab form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, claim one for your agent so parallel agents never take the same note, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
+description: Fetch player change requests (I key form or gamepad R3) from the Wix CMS collection ZpChangeRequests, save their voice notes and view screenshots as local files, claim one for your agent so parallel agents never take the same note, and mark them reviewed or done. Use when asked to review, triage, listen to, transcribe or close what players asked to change on the Zaporizhzhia map.
 ---
 
 # ZP change requests
 
-Players press `Tab` (R3 on a gamepad, or «Запросити зміни» in the menu and settings) and describe what is missing on the map by text, by dictation, by a recorded voice note, or any mix. Each request carries the spot where the player stood and, when the browser could copy it, a JPEG of the 3D view taken just before the panel opened. By default the game stores it in the Wix CMS of vltansky.com. If a relay is configured (`<meta name="zp-requests">` or `?requests=<url>`), requests go to `relay/requests.js` instead. See `relay/README.md`.
+Players press `I` (R3 on a gamepad, or «Запросити зміни» in the HUD, the menu and settings) and describe what is missing on the map by text, by dictation, by a recorded voice note, or any mix. Each request carries the spot where the player stood and, when the browser could copy it, a JPEG of the 3D view taken just before the panel opened. By default the game stores it in the Wix CMS of vltansky.com. If a relay is configured (`<meta name="zp-requests">` or `?requests=<url>`), requests go to `relay/requests.js` instead. See `relay/README.md`.
 
 Use this skill to:
 - list new (or all) requests, newest first;
@@ -68,7 +68,7 @@ Fields (camelCase; the relay uses the same names in snake_case):
 | `audioMime` | TEXT | Container without codec, e.g. `audio/webm`, `audio/mp4`, `audio/ogg` |
 | `audioDurationSec` | NUMBER | Length in seconds (at most 60) |
 | `audioSizeBytes` | NUMBER | Raw audio size (at most 255 000) |
-| `screenshotDataUrl` | TEXT | View at the moment Tab was pressed, `data:image/jpeg;base64,...` (no HUD, no panel) |
+| `screenshotDataUrl` | TEXT | View at the moment I was pressed, `data:image/jpeg;base64,...` (no HUD, no panel) |
 | `screenshotMime` | TEXT | Usually `image/jpeg`; `image/png` in browsers without a JPEG encoder |
 | `screenshotSizeBytes` | NUMBER | Raw image size, usually 30–60 KB at 720 px wide |
 | `_id`, `_createdDate` | system | Item id and insert time |
