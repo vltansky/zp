@@ -1,5 +1,7 @@
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
+import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
+import {drawFanatskaLibrary} from './damYards09Library.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
@@ -315,6 +317,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       cap(b,ring,top,roof)
       b.glass.residential=false
       damYards05Walls(b,id,ring,y,bottom,top,tint,lod)
+      continue
+    }
+    if(id===fanatskaLibrary){
+      drawFanatskaLibrary(b,p,y,bottom,elevation,lod)
       continue
     }
     if(id===ecoServiceRoof&&building.roof==='skillion'&&building.height&&ring.length===4){

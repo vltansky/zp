@@ -315,3 +315,29 @@ test('the 05 southwest apron and island shrubs keep opposite surface ownership',
     assert.ok(!paved(x,z))
   }
 })
+
+test('the historical Fanatska library has a single stair aligned with its courtyard wall',()=>{
+  const library=buildings.find(b=>b.id===1232754014)!
+  const approaches=entrances([library],()=>50)
+  assert.equal(approaches.length,1)
+  const [entry]=approaches
+  assert.equal(entry.steps?.edge,1)
+  assert.equal(entry.steps?.count,2)
+  assert.equal(buildingStyle(library).levels,1)
+  const at=(d:number):Point=>[entry.x-d*entry.v,entry.z+d*entry.u]
+  assert.ok(Math.abs(entry.ground(...at(.6),50)-50.30)<.01)
+  assert.ok(Math.abs(entry.ground(...at(.99),50)-50.15)<.01)
+  assert.equal(entry.ground(...at(1.55),50),50)
+  assert.equal(entry.blocked(...at(.60),.27),false)
+  assert.equal(entry.blocked(...at(.60),.9),true)
+  for(const lod of [0,1,2] as const){
+    const facade=buildBuildings([library],()=>50,lod)
+    let roofPeak=-Infinity
+    for(const mesh of facade.children){
+      if(!mesh.isMesh)continue
+      const coords=mesh.geometry.attributes.position
+      for(let i=0;i<coords.count;i++)roofPeak=Math.max(roofPeak,coords.getY(i))
+    }
+    assert.ok(Math.abs(roofPeak-55.17)<.02,`cone at LOD ${lod}`)
+  }
+})
