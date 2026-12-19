@@ -370,6 +370,14 @@ def walkway_tags(t):
 
 
 def yard_bend(way, points):
+    # Clear the end walls of 148-А and Українська 57-Б together. Return
+    # to the source line before the planted strip outside house 148.
+    if way == 206321485 and points[-3:] == [
+        [3876.58, 2163.18], [3837.87, 2195.10], [3947.61, 2332.22],
+    ]:
+        return points[:-2] + [
+            [3836.60, 2196.11], [3876.41, 2245.85], [3882.86, 2251.31], points[-1],
+        ]
     # At 175 the mapped centreline runs 66 cm from the wall. Ease the bend
     # into the paved court without moving either junction or widening the lane.
     if way == 379542220 and points[2:] == [
