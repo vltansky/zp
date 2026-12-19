@@ -2,6 +2,7 @@ import {metalurhiv22Apron} from './gagarinYardsSector10Plan.ts'
 import {nearStem} from './stemClearance.ts'
 import {inArea,distance,nearest,random,type World} from './geography.ts'
 import {rows} from './passageRows.ts'
+import {typed} from './doorPlan.ts'
 import type {Point} from './types.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {GardenPatch} from './treeSurvey.ts'
@@ -38,8 +39,11 @@ export function gardenRails(w:World,add:(d:MapDetail)=>void){
           break
         }
       }
+      // About one avenue-home return in four is a resident-made pole border
+      // (docs/places/yard-sticks.md). Same line and height: collisions are unchanged.
+      const stick=typed(w,b)&&(b.id*7+i*13)%4===0
       if(clear)add({id:`return/${b.id}/${i}`,kind:'fence',fenceType:'garden',
-        material:(b.id+i)%3?'green':'oxide',height:.54,p:[at(1.9),at(1.9+width)]})
+        material:stick?'stick':(b.id+i)%3?'green':'oxide',height:.54,p:[at(1.9),at(1.9+width)]})
     }
   }
   for(const [b,doors] of w.doors){
