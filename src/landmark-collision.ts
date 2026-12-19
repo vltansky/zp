@@ -1,3 +1,5 @@
+import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
+import {sichStockade} from './sichStockade.ts'
 import {academy226,academyStreetFixtures} from './academy226Plan.ts'
 import {metalYards10swAnchor,metalYards10swTrees} from './metalYards10swTrees.ts'
 import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
@@ -139,6 +141,8 @@ export function buildLandmarkObstacles(city:City){
   for(const arc of gardenArcs)for(let i=1;i<arc.length;i++)line(arc[i-1],arc[i],.92)
   monumentBarriers(line)
   unityBarriers(city.roads,line)
+  for(const [a,b] of sichStockade(city).spans)line(a,b,.158)
+  for(const board of trailBoards)for(const p of boardFeet(board))line(p,p,.074)
   for(const gate of sichGateSites(city)){
     for(const p of gate.posts)line(p,p,gatePostRadius)
     for(const [a,b] of gate.leaves)line(a,b,gateLeafRadius)

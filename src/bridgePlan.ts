@@ -91,8 +91,18 @@ export function indexBridges(bridges:Map<Road,Point>){
 
 type Elevation=(x:number,z:number)=>number
 
-// Flatten the six cross-sections at the existing road anchors. Blend back
-// into the DEM outside the deck. Both terrain workers use this same function.
+// Tiny OSM bridge=true junction stubs on dry land at the Khortytsia fork of
+// First Preobrazhensky Bridge. They sit flush with the road and should not
+// sprout elevated bridge boxes or guardrails across the approach fork.
+export const preobWestStubs=new Set([57016211,782612212])
+
+// Modern Dnipro river bridges rendered by modernBridges.ts instead of the
+// generic street.ts overpass slab (guardrail collision stays at r.w/2+1.59).
+export const modernBridgeIds=new Set([890160610,102420750,102420751])
+
+// Flatten the six cross-sections at the existing road anchors and blend
+// inland with a smooth S-curve so approaches never kink at the landing seam.
+// Both terrain workers use this same function.
 export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
   const patches=profiles.flatMap(p=>{
     const r=roads.find(o=>o.id===p.id&&o.bridge)
@@ -101,9 +111,10 @@ export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
     return [0,last].map(i=>{
       const [x,z]=r.p[i],[a,b]=r.p[i===0?1:last-1],d=Math.hypot(a-x,b-z)
       const u=(a-x)/d,v=(b-z)/d
-      // Estimate a ramp to the dry bank eight 4 m terrain cells inland.
-      // Fading directly to the steep DEM doubles the local slope at the seam.
-      return {x,z,u,v,y:ground(x,z)+.087,bank:ground(x-u*32,z-v*32),half:p.half}
+      // Sample the dry bank 52 m inland and blend linear + smoothstep so both
+      // ends ease gently without steepening the middle of the hill beyond ~18%.
+      // Keep the landing 1.5 cm below top(0)=ground+.15 to eliminate the 6.3 cm curb step.
+      return {x,z,u,v,y:ground(x,z)+.135,bank:ground(x-u*52,z-v*52),half:p.half}
     })
   })
   return (x,z)=>{
@@ -111,16 +122,39 @@ export function bridgeApproaches(roads:Road[],ground:Elevation):Elevation{
     if(x> -1500)return base
     for(const e of patches){
       const dx=x-e.x,dz=z-e.z
-      if(Math.abs(dx)>48||Math.abs(dz)>48)continue
+      if(Math.abs(dx)>74||Math.abs(dz)>74)continue
       const along=dx*e.u+dz*e.v,across=Math.abs(dx*e.v-dz*e.u)
-      const a=Math.max(0,along-4,across-e.half-3,-along-32)
-      if(a>=10)continue
-      const t=a/10
-      const ramp=Math.min(1,Math.max(0,(-along-3)/29))
+      const a=Math.max(0,along-4,across-e.half-3.5,-along-52)
+      if(a>=14)continue
+      const t=a/14
+      const u=Math.min(1,Math.max(0,(-along-2)/50))
+      // C1 parabolic-linear-parabolic highway vertical transition curve: zero
+      // slope kink at both ends with lower peak grade than cubic smoothstep.
+      const ramp=u<.2?3.125*u*u:u>.8?1-3.125*(1-u)*(1-u):1.25*u-.125
       const y=e.y+(e.bank-e.y)*ramp
       return y+(base-y)*t*t*(3-2*t)
     }
     return base
+  }
+}
+
+// OSM terminates the New Zaporizhzhia Cable-Stayed Bridge (890160610) at two
+// over-water joints shared with its four approach viaducts. Sampling raw DEM
+// at those joints drops the deck to 18-19 m and plunges the Khortytsia ramps
+// underground. Lift both shared joints to navigable Dnipro bridge clearance.
+export function joinCableBridgeDeck(bridges:Map<Road,Point>){
+  const byId=new Map([...bridges.keys()].map(r=>[r.id,r]))
+  const main=byId.get(890160610)
+  if(!main)return
+  const westY=43.5,eastY=41.2
+  bridges.set(main,[westY,eastY])
+  for(const id of [97232881,889621706]){
+    const r=byId.get(id),ends=r&&bridges.get(r)
+    if(ends)ends[1]=westY
+  }
+  for(const id of [263983536,306539904]){
+    const r=byId.get(id),ends=r&&bridges.get(r)
+    if(ends)ends[0]=eastY
   }
 }
 

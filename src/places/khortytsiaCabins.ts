@@ -1,6 +1,7 @@
 import {pick} from '../fittings.ts'
 import {Face,type Batches} from '../masonry.ts'
 import {cap,ridgedRoof} from '../roofline.ts'
+import {sichHouse} from '../sichHouses.ts'
 import type {Point} from '../types.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
@@ -42,6 +43,8 @@ function cabin(b:Batches,ring:Point[],y:number,bottom:number,id:number,detailed:
 }
 
 // The museum compound has timber kurins and workshops which only carry building=yes.
+// sichHouses.ts owns the surveyed ones; the generic cabin covers the rest.
 const ids=[...Array.from({length:21},(_,i)=>426020119+i),1087072857]
-const hooks:BuildingHooks={shell:({b,building,ring,y,bottom,lod})=>(cabin(b,ring,y,bottom,building.id,lod===0),true)}
+const hooks:BuildingHooks={shell:({b,building,ring,y,bottom,lod})=>
+  sichHouse(building.id,b,ring,y,bottom,lod)||(cabin(b,ring,y,bottom,building.id,lod===0),true)}
 export const place:Place={name:'khortytsia-cabins',buildings:ids.map(id=>[id,hooks] as const)}

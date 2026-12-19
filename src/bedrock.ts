@@ -11,6 +11,12 @@ export const bedrockColor=`
     +texture(scans,vec3(rp.xy,5.)).rgb*weightsRock.z;
  float rockSlope=1.-abs(faceNormal.y);
  float mineral=smoothstep(.24,.79,stoneCover+rockSlope*.67+noiseVal.r*.87-.14);
+ // On surveyed headlands the DEM rounds off the exposed faces. Keep
+ // granite visible where the surveyed stone mask and local slope agree.
+ float northIsland=smoothstep(-3960.,-3820.,st.x)*(1.-smoothstep(-2350.,-2190.,st.x))
+    *smoothstep(-1580.,-1510.,st.y)*(1.-smoothstep(25.,170.,st.y));
+ float graniteFace=smoothstep(.19,.72,stoneCover)*smoothstep(.025,.33,rockSlope);
+ mineral=max(mineral,northIsland*graniteFace*.91);
  mineral*=smoothstep(.15,.54,m.r)*(1.-smoothstep(.09,.47,max(m.g,m.b)));
  float lum=dot(rawRock,vec3(.25,.63,.12));
  vec3 rockFleck=texture(scans,vec3(rp.xy*.62+rp.z*vec2(.32,-.27),5.)).rgb;

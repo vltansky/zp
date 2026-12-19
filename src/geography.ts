@@ -52,7 +52,7 @@ import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
-import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
+import {bridgeApproaches,indexBridges,joinCableBridgeDeck,type RiverBridge} from './bridgePlan.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
@@ -296,6 +296,7 @@ export class World {
     }
     // Check access after indexing every road, then share grip across the lot's cell seams.
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
+    joinCableBridgeDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
     if(spillway&&forebay){

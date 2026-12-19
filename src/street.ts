@@ -66,7 +66,8 @@ import {isParkWalk,parkWalks} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
-import {tramAt,bridgeShoulder} from './tramPlan.ts'
+import {tramAt} from './tramPlan.ts'
+import {ownsDeck,railAndDeck} from './bridgeDeck.ts'
 import {railCrossingCut} from './railCrossings.ts'
 import {outcrops} from './outcrops.ts'
 import {docks} from './docks.ts'
@@ -695,7 +696,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const {a,b,len,r,start}=e
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
-    if(w.riverBridges.has(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
+    if(w.riverBridges.has(r.id)||ownsDeck(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
     // Trolley spans keep their existing wire network. The dam owns the
     // road and rails only along its three dedicated deck models.
@@ -772,38 +773,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
-    if(isRail(r)||r.bridge){
-      const n=Math.ceil(len/6)
-      for(let j=0;j<n;j++){
-        if(!inside(...at((j+.5)*len/n,0)))continue
-        const pos=(side:number,i:number)=>{
-          const [x,z]=at(i*len/n,side)
-          const y=r.bridge?Math.max(w.height(x,z),w.deck(e,i/n)+.14):w.height(x,z)
-          return new T.Vector3(x,y,z)
-        }
-        const bar=(offset:number,h:number,d:number,col:number,width=d)=>{
-          const l=pos(offset,j),t=pos(offset,j+1)
-          const v=t.clone().sub(l)
-          const q=new T.Quaternion().setFromEuler(new T.Euler(0,ang,Math.asin(v.y/v.length()),'YXZ'))
-          batch.stamp(box,metal,(l.x+t.x)/2,(l.y+t.y)/2+h,(l.z+t.z)/2,v.length()+.04,d,width,q,col)
-        }
-        if(r.bridge){
-          const mid=at((j+.5)*len/n,0)
-          const left=bridgeShoulder(w,e,...mid,-1),right=bridgeShoulder(w,e,...mid,1)
-          const lo=left.width,hi=right.width
-          bar((hi-lo)*.5,-.38,.75,0x575657,r.w+lo+hi)
-          for(const sign of [-1,1]){
-            if(!(sign<0?left:right).guard)continue
-            const o=sign*(r.w*.5+1.59),p=pos(o,j)
-            bar(o,.91,.095,0x536377);bar(o,.36,.065,0x536377)
-            batch.block(p.x,p.y+.43,p.z,.11,1,.11,0x536377,ang)
-          }
-          if(isDrive(r))bar(0,.01,.025,0xede8d7,.12)
-        }
-        if(r.type==='rail')for(const o of [-.76,.76])bar(o,.085,.12,0x665950,.093)
-        if(r.type==='tram'&&r.tramPower==='contact_line')bar(0,6.2,.022,0x34332e)
-      }
-    }
+    if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside)
   }
   if(lod<2)for(const {x,z,yaw,dx,dz,seed} of c.parked){
     if(!inside(x,z))continue

@@ -29,7 +29,7 @@ export const second={x:-.9,z:-153.05,yaw:1.98,pitch:.184,fov:57}
 export function destination(p:Place):Place{
   if(p.id==='damba'){
     const {x,z,yaw}=damArrival
-    return {...p,p:[x,z],target:[x+500*Math.sin(yaw),z-500*Math.cos(yaw)],note:'Вознесеновский спуск над улицей Победы и р. Капустянкой. Отметки высот взяты с городского плана 1:2000.'}
+    return {...p,p:[x,z],target:[x+500*Math.sin(yaw),z-500*Math.cos(yaw)],note:'Вознесенівський узвіз над вулицею Перемоги та р. Капустянкою. Відмітки висот узято з міського плану 1:2000.'}
   }
   if(p.id!=='april')return p
   const {x,z,yaw}=square

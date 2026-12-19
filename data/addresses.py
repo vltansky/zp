@@ -107,9 +107,10 @@ TYPES = {
     "вулиця": "street", "вул": "street", "улица": "street", "ул": "street",
     "проспект": "avenue", "просп": "avenue", "пр": "avenue", "проспек": "avenue",
     "бульвар": "boulevard", "б-р": "boulevard", "бул": "boulevard",
-    "площа": "square", "пл": "square", "майдан": "square",
-    "провулок": "lane", "пров": "lane", "шосе": "highway", "узвіз": "descent",
-    "набережна": "embankment", "проїзд": "passage", "тупик": "deadend", "алея": "alley",
+    "площа": "square", "площадь": "square", "пл": "square", "майдан": "square",
+    "провулок": "lane", "пров": "lane", "переулок": "lane", "пер": "lane",
+    "шосе": "highway", "шоссе": "highway", "узвіз": "descent",
+    "набережна": "embankment", "набережная": "embankment", "проїзд": "passage", "проезд": "passage", "тупик": "deadend", "алея": "alley",
     "сквер": "garden", "спуск": "descent", "автомагістраль": "highway",
 }
 
@@ -223,8 +224,12 @@ def build(source, city):
             table.append([name, r1(point.x), r1(point.y), sorted(set(street_alts[name]) - {name})])
     by_key = defaultdict(list)
     for name in index:
-        kind_, rest = street_key(name)
-        by_key[rest].append((kind_, name))
+        seen_keys = set()
+        for variant in [name, *street_alts[name]]:
+            kind_, rest = street_key(variant)
+            if rest and (kind_, rest) not in seen_keys:
+                seen_keys.add((kind_, rest))
+                by_key[rest].append((kind_, name))
 
     def street_at(name, x, z):
         """The entry for an addr:street value: the exact name, else the

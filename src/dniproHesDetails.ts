@@ -1,0 +1,306 @@
+import * as T from 'three'
+import type {XYZ} from './bridgePlan.ts'
+import type {DamCrossing} from './dniproHesPlan.ts'
+import {damMastInset,damWalkRise} from './dniproHesPlan.ts'
+import type {Point} from './types.ts'
+import type {Batch} from './street.ts'
+import {lens} from './lampGlow.ts'
+
+export interface HesMaterials {
+  concrete:T.MeshStandardMaterial
+  tuff:T.MeshStandardMaterial
+  iron:T.MeshStandardMaterial
+  galv:T.MeshStandardMaterial
+  darkSteel:T.MeshStandardMaterial
+  crane:T.MeshStandardMaterial
+  glass:T.MeshStandardMaterial
+  lampGlass:T.MeshStandardMaterial
+  water:T.MeshStandardMaterial
+}
+
+const box=new T.BoxGeometry()
+const cyl=new T.CylinderGeometry(.5,.5,1,12)
+const up=new T.Vector3(0,1,0)
+
+export function stampBox(
+  batch:Batch,m:T.Material,x:number,y:number,z:number,
+  sx:number,sy:number,sz:number,yaw:number,color:number,geo:T.BufferGeometry=box
+){
+  batch.stamp(geo,m,x,y,z,sx,sy,sz,new T.Quaternion().setFromAxisAngle(up,yaw),color)
+}
+
+export function stampBeam(
+  batch:Batch,m:T.Material,p:XYZ,q:XYZ,h:number,w:number,color:number,lap=.03
+){
+  const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],len=Math.hypot(dx,dy,dz)
+  if(len<.005)return
+  const rot=new T.Quaternion().setFromEuler(new T.Euler(0,-Math.atan2(dz,dx),Math.asin(dy/len),'YXZ'))
+  batch.stamp(box,m,(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,len+lap,h,w,rot,color)
+}
+
+function addFoamQuad(group:T.Group,mat:T.Material,a:XYZ,b:XYZ,c:XYZ,d:XYZ){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...d],3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2))
+  geo.setIndex([0,1,2,0,2,3])
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,mat)
+  mesh.renderOrder=2
+  group.add(mesh)
+}
+
+// Detailed Constructivist tapered steel street lamp & trolleybus mast mounted at
+// the authored mast positions so trolleyStreet.ts catenary wires meet it cleanly.
+export function addLampMast(batch:Batch,run:DamCrossing,s:number,mats:HesMaterials){
+  const {half}=run.profile
+  const t=-(half-damMastInset)
+  const [x,y,z]=run.pos(s,t,damWalkRise)
+  const [a,b,c]=run.bulb(s)
+  const p0=run.pos(Math.max(0,s-1),0),p1=run.pos(Math.min(run.length,s+1),0)
+  const yaw=-Math.atan2(p1[2]-p0[2],p1[0]-p0[0])
+  // Stepped Constructivist concrete plinth & fluted cast-iron base sleeve.
+  stampBox(batch,mats.concrete,x,y+.45,z,.52,.92,.46,yaw,0xbdb5a7)
+  stampBox(batch,mats.concrete,x,y+.96,z,.58,.12,.52,yaw,0xcec6b8)
+  stampBox(batch,mats.iron,x,y+1.65,z,.30,1.35,.30,yaw,0x3d4649,cyl)
+  // Tapered stepped steel column rising to the curved luminaire arm.
+  stampBox(batch,mats.iron,x,y+4.15,z,.21,3.9,.21,yaw,0x495356,cyl)
+  stampBox(batch,mats.iron,x,y+6.75,z,.155,1.85,.155,yaw,0x525d60,cyl)
+  // Decorative capital collar & finial.
+  stampBox(batch,mats.iron,x,y+7.72,z,.24,.22,.24,yaw,0x3a4346,cyl)
+  // Curved overhead luminaire arm + lower diagonal stay strut.
+  const mid:XYZ=[(x+a)*.5,b+.08,(z+c)*.5]
+  stampBeam(batch,mats.iron,[x,y+6.55,z],mid,.095,.095,0x4d575a)
+  stampBeam(batch,mats.iron,mid,[a,b+.18,c],.085,.085,0x4d575a)
+  stampBeam(batch,mats.iron,[x,y+5.75,z],[(x+a)*.58,b-.06,(z+c)*.58],.048,.048,0x3d4649)
+  // Cobra luminaire housing + warm glowing emissive diffuser + night halo.
+  stampBox(batch,mats.darkSteel,a,b+.16,c,.36,.15,.82,yaw,0x434a4d)
+  stampBox(batch,mats.lampGlass,a,b+.08,c,.28,.07,.66,yaw,0xffffff)
+  lens(batch,a,b,c,3.05)
+}
+
+// Monumental industrial portal gantry crane straddling the upstream spillway rails.
+export function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,mats:HesMaterials){
+  const [x,y,z]=run.pos(s,tCenter,0)
+  const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
+  const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
+  const cos=Math.cos(yaw),sin=Math.sin(yaw)
+  const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,y+h,z-sin*u+cos*t]
+  const halfLen=6.8,halfSpan=2.35,height=12.4
+  const bodyCol=0x4c6678,trimCol=0x344958,warnCol=0xc99c2c,cabCol=0x637c8d
+
+  for(const side of [-1,1]){
+    const dt=side*halfSpan
+    // Heavy wheeled bogie trucks riding the crane rails.
+    stampBeam(batch,mats.darkSteel,at(-halfLen-1.5,dt,.45),at(halfLen+1.5,dt,.45),.78,.62,trimCol)
+    for(const ds of [-halfLen,halfLen]){
+      const [bx,by,bz]=at(ds,dt,.86)
+      stampBox(batch,mats.darkSteel,bx,by,bz,2.2,.24,.74,yaw,warnCol)
+      // Tapered steel portal legs rising to the upper crane bridge.
+      stampBeam(batch,mats.crane,at(ds,dt,.9),at(ds*.80,dt,height),.82,.76,bodyCol)
+      stampBeam(batch,mats.darkSteel,at(ds*.86,dt,.9),at(ds*.80,dt,height),.38,.36,trimCol)
+    }
+    // Horizontal tie beam and X-bracing on each side leg frame.
+    stampBeam(batch,mats.darkSteel,at(-halfLen*.95,dt,3.2),at(halfLen*.95,dt,3.2),.42,.38,trimCol)
+    stampBeam(batch,mats.crane,at(-halfLen*.84,dt,height-.75),at(halfLen*.84,dt,height-.75),1.35,.68,bodyCol)
+    stampBeam(batch,mats.darkSteel,at(-halfLen*.95,dt,3.2),at(-halfLen*.80,dt,height-.9),.28,.26,trimCol)
+    stampBeam(batch,mats.darkSteel,at(halfLen*.95,dt,3.2),at(halfLen*.80,dt,height-.9),.28,.26,trimCol)
+  }
+  // Twin upper box bridge girders spanning across the rail gauge with cantilevers.
+  for(const ds of [-halfLen*.76,halfLen*.76]){
+    stampBeam(batch,mats.crane,at(ds,-halfSpan-2.1,height+.45),at(ds,halfSpan+2.1,height+.45),1.45,.82,bodyCol)
+  }
+  for(const dt of [-halfSpan,0,halfSpan]){
+    stampBeam(batch,mats.crane,at(-halfLen*.80,dt,height+.82),at(halfLen*.80,dt,height+.82),1.15,.60,bodyCol)
+  }
+  // Enclosed machinery house atop the bridge + glazed operator cabin beneath.
+  const [mx,my,mz]=at(0,0,height+2.55)
+  stampBox(batch,mats.crane,mx,my,mz,9.4,3.1,4.6,yaw,cabCol)
+  stampBox(batch,mats.darkSteel,mx,my+1.65,mz,9.9,.26,5.0,yaw,trimCol)
+  const [cx,cy,cz]=at(halfLen*.52,-halfSpan-.5,height-1.85)
+  stampBox(batch,mats.crane,cx,cy,cz,2.3,2.2,1.8,yaw,cabCol)
+  stampBox(batch,mats.glass,cx,cy+.18,cz,2.4,.92,1.45,yaw,0xffffff)
+}
+
+export function addPowerhouse(
+  batch:Batch,
+  foamGroup:T.Group,
+  ring:Point[],
+  tailwater:number,
+  kind:'west'|'east',
+  mats:HesMaterials
+){
+  const west=kind==='west'
+  const wallMat=west?mats.tuff:mats.concrete
+  const wallCol=west?0xffffff:0xc2bbb0
+  const baseY=tailwater-2.4
+  const deckY=tailwater+7.8
+  const roofY=west?41.8:37.2
+  // Compute polygon centroid so every edge's outward normal points strictly
+  // away from the interior regardless of OSM ring winding order.
+  const cx=ring.reduce((s,p)=>s+p[0],0)/ring.length
+  const cz=ring.reduce((s,p)=>s+p[1],0)/ring.length
+
+  // Solid roof slab spanning the entire building footprint.
+  const pts=ring.map(([x,z])=>new T.Vector2(x,z))
+  const roofPos:number[]=[],roofIdx:number[]=[]
+  for(const [x,z] of ring)roofPos.push(x,roofY,z)
+  for(const [a,b,c] of T.ShapeUtils.triangulateShape(pts,[]))roofIdx.push(a,c,b)
+  const roofGeo=new T.BufferGeometry()
+  roofGeo.setAttribute('position',new T.Float32BufferAttribute(roofPos,3))
+  roofGeo.setIndex(roofIdx)
+  roofGeo.computeVertexNormals()
+  const roofMesh=new T.Mesh(roofGeo,mats.concrete)
+  roofMesh.receiveShadow=true
+  roofMesh.castShadow=true
+  foamGroup.add(roofMesh)
+
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length]
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+    if(len<2)continue
+    const u=dx/len,v=dz/len,yaw=-Math.atan2(v,u)
+    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
+    let nx=-v,nz=u
+    if(nx*(mx-cx)+nz*(mz-cz)<0){nx=-nx;nz=-nz}
+    // Major river-facing downstream facade faces south (+Z) or west-southwest (-X, +Z).
+    const riverFace=len>30&&(nz>.22||nx<-.42)
+    const thickness=2.6
+
+    // Concrete draft-tube plinth rising cleanly out of the 14.5 m tailrace,
+    // projecting slightly riverward to cover shoreline grass along the toe.
+    const plinthOut=riverFace?1.8:0
+    stampBox(batch,mats.concrete,mx+nx*(plinthOut-thickness*.35),(baseY+deckY)*.5,mz+nz*(plinthOut-thickness*.35),len+1.4,deckY-baseY,thickness+2.2+plinthOut,yaw,0x857f73)
+    // Main upper machine hall facade wall (rose Armenian tuff on west, weathered concrete on east).
+    stampBox(batch,wallMat,mx-nx*thickness*.5,(deckY+roofY)*.5,mz-nz*thickness*.5,len+1.0,roofY-deckY,thickness,yaw,wallCol)
+    // Stepped Constructivist entablature & projecting roof parapet cornice.
+    stampBox(batch,wallMat,mx+nx*.45,roofY-.55,mz+nz*.45,len+2.0,2.2,thickness+1.4,yaw,west?0xffffff:0xd0c9bc)
+    stampBox(batch,mats.concrete,mx+nx*.75,roofY+.65,mz+nz*.75,len+2.2,.68,thickness+1.8,yaw,0x9b9488)
+
+    if(len<16)continue
+    const baySpan=west?18.5:11.6
+    const nBays=Math.max(2,Math.round(len/baySpan))
+    const actualBay=len/nBays
+    // Tall industrial curtain-wall glazing band set proud of outer wall face (zero Z-fighting!).
+    const glassBot=deckY+(west?2.6:2.2),glassTop=roofY-(west?3.2:2.6)
+    stampBox(batch,mats.glass,mx+nx*.28,(glassBot+glassTop)*.5,mz+nz*.28,len-2.4,glassTop-glassBot,.48,yaw,0xffffff)
+    // Horizontal spandrel & transom bands.
+    stampBox(batch,wallMat,mx+nx*.55,deckY+1.15,mz+nz*.55,len+1.2,2.3,1.1,yaw,wallCol)
+    if(!west){
+      for(const hy of [deckY+6.6,deckY+11.2]){
+        stampBox(batch,mats.concrete,mx+nx*.58,hy,mz+nz*.58,len+.6,.48,1.0,yaw,0xcac3b6)
+      }
+    }
+    // Monumental vertical Constructivist pilasters & lower tailrace draft-tube piers.
+    for(let k=0;k<=nBays;k++){
+      const f=k/nBays,px=a[0]+dx*f,pz=a[1]+dz*f
+      const endPier=k===0||k===nBays
+      const pWidth=west?(endPier?5.2:2.8):(endPier?3.2:1.45)
+      stampBox(batch,wallMat,px+nx*.85,(deckY+roofY+.4)*.5,pz+nz*.85,pWidth,roofY-deckY+1.4,2.1,yaw,west?0xffffff:0xd2cbbd)
+      if(riverFace){
+        stampBox(batch,mats.concrete,px+nx*(plinthOut+1.55),(baseY+deckY+.6)*.5,pz+nz*(plinthOut+1.55),pWidth*1.25,deckY-baseY+1.0,3.6,yaw,0x7d776c)
+        if(k<nBays){
+          const ox=a[0]+dx*(f+.5/nBays),oz=a[1]+dz*(f+.5/nBays)
+          // Recessed dark tailrace draft-tube discharge portal at water level.
+          stampBox(batch,mats.darkSteel,ox+nx*(plinthOut+1.2),tailwater+2.4,oz+nz*(plinthOut+1.2),actualBay-pWidth*1.3,5.4,1.2,yaw,0x172024)
+        }
+      }
+    }
+    // Animated foaming tailrace discharge apron in front of each river-facing turbine wall.
+    if(riverFace){
+      const reach=west?28:22
+      addFoamQuad(
+        foamGroup,mats.water,
+        [a[0]+nx*(plinthOut+2.4),tailwater+.14,a[1]+nz*(plinthOut+2.4)],
+        [b[0]+nx*(plinthOut+2.4),tailwater+.14,b[1]+nz*(plinthOut+2.4)],
+        [b[0]+nx*(plinthOut+reach),tailwater+.08,b[1]+nz*(plinthOut+reach)],
+        [a[0]+nx*(plinthOut+reach),tailwater+.08,a[1]+nz*(plinthOut+reach)]
+      )
+    }
+  }
+  // Glazed Constructivist monitor skylight along the west hall roof ridge.
+  if(west&&ring.length>=6){
+    const dx=ring[4][0]-ring[3][0],dz=ring[4][1]-ring[3][1]
+    const yaw=-Math.atan2(dz,dx)
+    stampBox(batch,mats.glass,cx,roofY+1.75,cz,158,2.8,8.8,yaw,0xffffff)
+    stampBox(batch,mats.darkSteel,cx,roofY+3.3,cz,161,.5,9.6,yaw,0x494d4f)
+  }
+}
+
+// Monumental concrete intake/penstock retaining terrace & high-voltage switchyard
+// portals between the eastern dam crest (s = 38..392 m) and DniproHES-2 (building 475603736),
+// concealing the raw DEM grass cliff behind the turbine hall.
+export function addEastIntakeTerrace(batch:Batch,run:DamCrossing,tailwater:number,mats:HesMaterials){
+  const s0=42,s1=394,step=16
+  const n=Math.round((s1-s0)/step)
+  const ds=(s1-s0)/n
+  for(let i=0;i<=n;i++){
+    const s=s0+i*ds
+    const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
+    const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
+    const top=run.top(s)
+    if(i<n){
+      const mid=s+ds*.5
+      const mp=run.pos(Math.max(0,mid-1),0),mq=run.pos(Math.min(run.length,mid+1),0)
+      const myaw=-Math.atan2(mq[2]-mp[2],mq[0]-mp[0])
+      const mTop=run.top(mid)
+      // Upper stepped concrete intake block directly under the downstream edge of the dam.
+      const [ix,,iz]=run.pos(mid,-23.5,0)
+      stampBox(batch,mats.concrete,ix,(tailwater+2+mTop-1.0)*.5,iz,ds+1.4,mTop-tailwater-3.0,32,myaw,0xa7a093)
+      // Lower penstock concrete apron sloping smoothly into the rear wall of DniproHES-2.
+      const [px,,pz]=run.pos(mid,-43.5,0)
+      stampBox(batch,mats.concrete,px,(tailwater+1+39.5)*.5,pz,ds+1.4,38.5-tailwater,15,myaw,0x999285)
+    }
+    // Rhythmic vertical concrete buttress ribs across the intake wall.
+    const [bx,,bz]=run.pos(s,-37.5,0)
+    stampBox(batch,mats.concrete,bx,(30+top-1.0)*.5,bz,2.2,top-31,8.5,yaw,0x8e877a)
+    // High-voltage transformer pads & steel switchyard portal frames on the intake deck.
+    if(i%2===1&&i>1&&i<n-1){
+      const [tx,,tz]=run.pos(s,-23,0)
+      stampBox(batch,mats.darkSteel,tx,top-2.4,tz,4.6,3.8,3.4,yaw,0x485053)
+      for(const dt of [-18.5,-27.5]){
+        const [gx,,gz]=run.pos(s,dt,0)
+        stampBox(batch,mats.galv,gx,top+4.2,gz,.42,11.5,.42,yaw,0x6e767a)
+      }
+      stampBox(batch,mats.galv,tx,top+9.7,tz,.46,.56,9.8,yaw,0x6e767a)
+    }
+  }
+}
+
+// Concrete shipping lock chamber walls & heavy dark steel mitre lock gates visible
+// beneath and beside the lock viaduct (lockWay = 368431593).
+export function addLockCanalStructures(batch:Batch,run:DamCrossing,mats:HesMaterials){
+  // In lockWay (368431593), s runs from spit (-1519,-1647, s=0) to left bank (-1472,-1341, s=355).
+  // The lock canal crosses under s = 105..265 m.
+  for(const wallS of [118,162,216,256]){
+    if(wallS>=run.length)continue
+    const [wx,,wz]=run.pos(wallS,0,0)
+    const a=run.pos(wallS-1,0),b=run.pos(wallS+1,0)
+    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
+    // Heavy weathered concrete lock chamber wall running along the shipping canal.
+    stampBox(batch,mats.concrete,wx,34.5,wz,3.6,23,88,yaw,0x948d80)
+    stampBox(batch,mats.concrete,wx,46.2,wz,4.1,.6,89,yaw,0xb5ada0)
+  }
+  // Massive steel mitre lock gates with service walkways spanning the main chamber.
+  for(const tGate of [-26,26]){
+    const [gx,,gz]=run.pos(140,tGate,0)
+    const a=run.pos(139,0),b=run.pos(141,0)
+    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
+    stampBox(batch,mats.darkSteel,gx,34.2,gz,40.5,16.5,1.3,yaw,0x2f373b)
+    stampBox(batch,mats.iron,gx,42.8,gz,40.5,1.1,2.2,yaw,0x525a5d)
+  }
+}
+
+// Monumental Constructivist entrance pylons at the left-bank and right-bank approaches.
+export function addEntrancePylons(batch:Batch,run:DamCrossing,station:number,mats:HesMaterials){
+  const {half}=run.profile
+  const a=run.pos(Math.max(0,station-1),0),b=run.pos(Math.min(run.length,station+1),0)
+  const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
+  for(const side of [-1,1]){
+    const [x,y,z]=run.pos(station,side*(half+.85),0)
+    stampBox(batch,mats.concrete,x,y+1.8,z,2.4,6.4,1.9,yaw,0xc5bdb0)
+    stampBox(batch,mats.concrete,x,y+5.2,z,2.8,.65,2.3,yaw,0xd5cdbf)
+    stampBox(batch,mats.iron,x,y+6.15,z,1.35,1.3,1.2,yaw,0x424a4d)
+    stampBox(batch,mats.lampGlass,x,y+7.1,z,.78,.78,.78,yaw,0xffffff)
+    lens(batch,x,y+7.1,z,3.4)
+  }
+}

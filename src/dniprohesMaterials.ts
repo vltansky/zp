@@ -1,0 +1,389 @@
+import * as T from 'three'
+import {damp,texture,time} from './surface.ts'
+import {nightPower} from './lampGlow.ts'
+import asphalt from '../assets/worn_asphalt.webp'
+import asphaltN from '../assets/worn_asphalt_n.webp'
+import fineAsphalt from '../assets/asphalt_diffuse.png'
+import fineAsphaltN from '../assets/asphalt_normal.png'
+import concrete from '../assets/cracked_concrete.webp'
+import concreteN from '../assets/cracked_concrete_n.webp'
+import pavement from '../assets/pavement_diffuse.png'
+import pavementN from '../assets/pavement_normal.png'
+import rock from '../assets/rock_face.webp'
+import rockN from '../assets/rock_face_n.webp'
+
+// Shared texture instances so all DniproHES materials stay light on GPU memory.
+const wornMap=texture(asphalt),wornNorm=texture(asphaltN,false)
+const fineMap=texture(fineAsphalt),fineNorm=texture(fineAsphaltN,false)
+const concMap=texture(concrete),concNorm=texture(concreteN,false)
+const paveMap=texture(pavement),paveNorm=texture(pavementN,false)
+const rockMap=texture(rock),rockNorm=texture(rockN,false)
+
+// Photorealistic bridge roadway shader driven by continuous deck UVs
+// (x = chainage s in metres, y = lateral offset t in metres).
+// Supports both 11.0 m (curb=5.5) and 13.4 m (curb=6.7) carriageways.
+export function createRoadMaterial(curb:number,jointStep=16.17){
+  const m=new T.MeshStandardMaterial({
+    map:wornMap,
+    normalMap:wornNorm,
+    normalScale:new T.Vector2(.64,.64),
+    roughness:.88,
+    metalness:.03,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-road-v2'
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uDetail={value:fineMap}
+    shader.uniforms.uDetailN={value:fineNorm}
+    shader.uniforms.uConc={value:concMap}
+    shader.uniforms.uDamp=damp
+    shader.uniforms.uCurb={value:curb}
+    shader.uniforms.uJoint={value:jointStep}
+    shader.vertexShader=`varying vec2 vDeckST;\n`+shader.vertexShader.replace(
+      '#include <uv_vertex>',`
+      #include <uv_vertex>
+      vDeckST=uv;
+      vMapUv=uv*vec2(.165,.165);
+      vNormalMapUv=vMapUv;
+    `)
+    shader.fragmentShader=`
+      uniform sampler2D uDetail, uDetailN, uConc;
+      uniform float uDamp, uCurb, uJoint;
+      varying vec2 vDeckST;
+      float dHash(vec2 p){
+        p=fract(p*vec2(123.34,456.21));
+        p+=dot(p,p+45.32);
+        return fract(p.x*p.y);
+      }
+      float dNoise(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(dHash(i),dHash(i+vec2(1.,0.)),f.x),
+                   mix(dHash(i+vec2(0.,1.)),dHash(i+vec2(1.,1.)),f.x),f.y);
+      }
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      float s=vDeckST.x, t=vDeckST.y, at=abs(t);
+      float laneW=uCurb*.5;
+      // Multi-scale non-repeating asphalt aggregate blend. Desaturate the worn
+      // scan so autumn leaf specks read as mineral stone aggregate, not rust.
+      vec3 wornRaw=texture2D(map,vDeckST*vec2(.165,.165)).rgb;
+      float wornL=dot(wornRaw,vec3(.30,.55,.15));
+      vec3 worn=mix(vec3(wornL),wornRaw,.14)*vec3(.96,.97,1.01);
+      vec3 fineRaw=texture2D(uDetail,vDeckST*vec2(.46,.46)+vec2(.37,.19)).rgb;
+      float fineL=dot(fineRaw,vec3(.30,.55,.15));
+      vec3 fine=mix(vec3(fineL),fineRaw,.22)*2.65;
+      vec3 macro=texture2D(uConc,vDeckST*vec2(.031,.050)).rgb;
+      float macroVar=dNoise(vec2(s*.055,t*.18));
+      vec3 col=mix(worn*.82,fine,.48);
+      col=mix(col,col*(.85+.30*macro.g),.42);
+      // Realistic cool-neutral weathered highway asphalt tone.
+      col*=vec3(.88,.90,.93);
+
+      // Subtle rectangular resurfaced asphalt patches typical of DniproHES.
+      vec2 patchCell=floor(vec2(s/18.5,t/laneW));
+      float patchId=dHash(patchCell);
+      vec2 pf=fract(vec2(s/18.5,t/laneW));
+      float patchMask=step(.78,patchId)*smoothstep(0.,.035,pf.x)*smoothstep(1.,.965,pf.x)
+                     *smoothstep(0.,.06,pf.y)*smoothstep(1.,.94,pf.y);
+      col=mix(col,col*.74+vec3(.016,.017,.02),patchMask*.76);
+
+      // Polished wheel-track ruts across all four lanes.
+      float dInner=abs(abs(at-laneW*.5)-.68);
+      float dOuter=abs(abs(at-laneW*1.5)-.68);
+      float rut=clamp(exp(-dInner*dInner*6.8)+exp(-dOuter*dOuter*6.8),0.,1.)*(.72+.28*macroVar);
+      col*=1.-.18*rut;
+
+      // Dark bitumen tar crack-sealing ribbons along longitudinal joints.
+      float tarWave=sin(s*.61+t*1.1)*.042+sin(s*1.69-t*.8)*.018;
+      float centerTar=1.-smoothstep(.016,.042,abs(t+tarWave*.35));
+      float laneTar=1.-smoothstep(.014,.036,abs(at-laneW+tarWave*.45));
+      float tar=max(centerTar*.55,laneTar*.44)*(.55+.45*dNoise(vec2(s*.35,t*.85)));
+      col=mix(col,vec3(.028,.029,.032),tar*.66);
+
+      // Transverse steel finger-plate expansion joints aligned with structural piers.
+      float jt=abs(fract((s+uJoint*.5)/uJoint)-.5)*uJoint;
+      float jointSteel=1.-smoothstep(.042,.072,jt);
+      float jointApron=(1.-smoothstep(.072,.32,jt))*(1.-jointSteel);
+      col=mix(col,macro*.48+vec3(.13,.125,.118),jointApron*.58);
+      col=mix(col,vec3(.068,.070,.075),jointSteel*.92);
+
+      // Curb-edge mineral grit, dust and rain-gutter darkening.
+      float gutter=smoothstep(uCurb-.76,uCurb-.05,at);
+      float gNoise=dNoise(vec2(s*.74,t*2.4));
+      col=mix(col,vec3(.19,.18,.165)*(.72+.46*gNoise),gutter*.46);
+      col*=1.-.22*smoothstep(uCurb-.25,uCurb-.02,at);
+
+      // Scuffed 4-lane Ukrainian markings: double solid centerline, dashed lane
+      // dividers and solid white edge lines with aggregate bleed-through.
+      float dblCenter=(1.-smoothstep(.046,.066,abs(at-.105)))*step(at,.20);
+      float dashCycle=fract(s/9.);
+      float dashMask=smoothstep(.01,.04,dashCycle)*(1.-smoothstep(.33,.36,dashCycle));
+      float laneDash=(1.-smoothstep(.044,.064,abs(at-laneW)))*dashMask;
+      float edgeLine=1.-smoothstep(.050,.070,abs(at-(uCurb-.27)));
+      float paint=max(max(dblCenter,laneDash),edgeLine)*(1.-jointSteel);
+      float scuff=clamp(.16+.36*rut+.28*(1.-worn.g)+.18*macroVar,0.,.72);
+      vec3 paintCol=vec3(.78,.765,.715)*(.88+.16*worn.g);
+      col=mix(col,paintCol,paint*(1.-scuff*.52));
+
+      // Rain wetness darkening and reflective wheel-rut puddles.
+      float puddle=uDamp*clamp(rut*.85+gutter*.5+.25*macroVar,0.,1.);
+      col*=1.-.36*uDamp-.14*puddle;
+      diffuseColor.rgb=col;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float rS=vDeckST.x, rAt=abs(vDeckST.y), rLane=uCurb*.5;
+      float rRut=clamp(exp(-pow(abs(abs(rAt-rLane*.5)-.68),2.)*6.8)+exp(-pow(abs(abs(rAt-rLane*1.5)-.68),2.)*6.8),0.,1.);
+      float rJt=1.-smoothstep(.042,.072,abs(fract((rS+uJoint*.5)/uJoint)-.5)*uJoint);
+      roughnessFactor=clamp(.90-.26*rRut-.38*rJt-uDamp*(.42+.32*rRut),.14,.96);
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 fineN=texture2D(uDetailN,vDeckST*vec2(.44,.44)+vec2(.37,.19)).xyz*2.-1.;
+      normal=normalize(normal+vec3(fineN.x*.22,0.,fineN.y*.22));
+    `)
+  }
+  return m
+}
+
+// Weathered concrete sidewalk slab shader with 2.08 m expansion joints,
+// subtle per-slab tonal variation, parapet edge grime and rain darkening.
+export function createSidewalkMaterial(curb:number,half:number){
+  const m=new T.MeshStandardMaterial({
+    map:paveMap,
+    normalMap:paveNorm,
+    normalScale:new T.Vector2(.46,.46),
+    roughness:.9,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-walk-v2'
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uDamp=damp
+    shader.uniforms.uCurb={value:curb}
+    shader.uniforms.uHalf={value:half}
+    shader.vertexShader=`varying vec2 vWalkST;\n`+shader.vertexShader.replace(
+      '#include <uv_vertex>',`
+      #include <uv_vertex>
+      vWalkST=uv;
+      vMapUv=uv*vec2(.32,.32);
+      vNormalMapUv=vMapUv;
+    `)
+    shader.fragmentShader=`
+      uniform float uDamp, uCurb, uHalf;
+      varying vec2 vWalkST;
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float s=vWalkST.x, at=abs(vWalkST.y);
+      float slabId=floor(s/2.08);
+      float slabVar=fract(sin(slabId*127.1)*43758.5453);
+      float seam=1.-smoothstep(.016,.038,abs(fract(s/2.08)-.5)*2.08);
+      float outerGrime=smoothstep(uHalf-.48,uHalf-.04,at);
+      float curbEdge=1.-smoothstep(.04,.22,abs(at-uCurb));
+      vec3 base=diffuseColor.rgb*vec3(1.04,1.01,.95)*(.92+.15*slabVar);
+      base=mix(base,base*.58,seam*.62);
+      base=mix(base,vec3(.24,.235,.21),outerGrime*.36);
+      base=mix(base,vec3(.48,.46,.42),curbEdge*.25);
+      base*=1.-.32*uDamp;
+      diffuseColor.rgb=base;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.92-uDamp*.46,.32,.96);
+    `)
+  }
+  return m
+}
+
+// Monumental weathered hydro-concrete shader with triplanar world-space mapping,
+// horizontal board-formwork lift seams, vertical rain runoff stains and wet
+// splash/algae darkening near both downstream (14.5 m) and upstream (48.5 m) water.
+export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexColors=false){
+  const m=new T.MeshStandardMaterial({
+    map:concMap,
+    normalMap:concNorm,
+    normalScale:new T.Vector2(.56,.56),
+    roughness:.93,
+    metalness:.02,
+    vertexColors,
+    side:vertexColors?T.DoubleSide:T.FrontSide,
+  })
+  m.customProgramCacheKey=()=>`dniprohes-concrete-v2-${+vertexColors}`
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader=`
+      varying vec3 vDamPos;
+      varying vec3 vDamNorm;
+    `+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec4 wp=instanceMatrix*vec4(position,1.);
+        vec3 wn=normalize(mat3(instanceMatrix)*normal);
+      #else
+        vec4 wp=vec4(position,1.);
+        vec3 wn=normalize(normal);
+      #endif
+      vDamPos=wp.xyz;
+      vDamNorm=wn;
+      vec3 an=abs(wn);
+      vMapUv=(an.y>.65?wp.xz:(an.x>.65?wp.zy:wp.xy))*.108;
+      vNormalMapUv=vMapUv;
+    `)
+    shader.fragmentShader=`
+      varying vec3 vDamPos;
+      varying vec3 vDamNorm;
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float y=vDamPos.y;
+      float horiz=abs(vDamNorm.y);
+      // Board-formed concrete pour lifts every 2.2 m.
+      float lift=1.-smoothstep(.04,.11,abs(fract(y/2.2)-.5)*2.2);
+      // Vertical rain/mineral runoff streaks on upright concrete faces.
+      float streakSeed=sin(vDamPos.x*.37+vDamPos.z*.41)+.55*sin(vDamPos.x*1.13-vDamPos.z*.97);
+      float streak=smoothstep(.42,1.24,streakSeed)*(1.-horiz);
+      // Dark wet splash & algae band near downstream and upstream waterlines.
+      float wetLow=1.-smoothstep(${(tailwater+.3).toFixed(1)},${(tailwater+5.6).toFixed(1)},y);
+      float wetHigh=(1.-smoothstep(${(headwater+.2).toFixed(1)},${(headwater+2.6).toFixed(1)},y))
+                   *smoothstep(${(headwater-5.5).toFixed(1)},${(headwater-1.5).toFixed(1)},y);
+      float wet=max(wetLow,wetHigh*.72);
+      float luma=dot(diffuseColor.rgb,vec3(.32,.52,.16));
+      vec3 weathered=mix(diffuseColor.rgb,vec3(luma),.34);
+      // Bright neutral base so vertexColors or instanceColor apply exact local tint cleanly.
+      weathered=mix(vec3(.82,.81,.79),weathered*1.38,.56);
+      weathered*=1.-.12*lift*(1.-horiz)-.18*streak;
+      weathered=mix(weathered,weathered*vec3(.48,.52,.47),wet*.74);
+      diffuseColor.rgb=weathered;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float wLow=1.-smoothstep(${(tailwater+.3).toFixed(1)},${(tailwater+4.8).toFixed(1)},vDamPos.y);
+      roughnessFactor=mix(.94,.42,wLow);
+    `)
+  }
+  return m
+}
+
+// Historic pink Armenian Artik volcanic tuff stone cladding for Viktor Vesnin's
+// 1932 DniproHES-1 machine hall, with ashlar block coursing and rose-terracotta variation.
+export function createTuffMaterial(){
+  const m=new T.MeshStandardMaterial({
+    map:rockMap,
+    normalMap:rockNorm,
+    normalScale:new T.Vector2(.48,.48),
+    roughness:.89,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-tuff-v2'
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader=`varying vec3 vTuffPos; varying vec3 vTuffNorm;\n`+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec4 wp=instanceMatrix*vec4(position,1.);
+        vec3 wn=normalize(mat3(instanceMatrix)*normal);
+      #else
+        vec4 wp=vec4(position,1.);
+        vec3 wn=normalize(normal);
+      #endif
+      vTuffPos=wp.xyz;
+      vTuffNorm=wn;
+      vec3 an=abs(wn);
+      vMapUv=(an.y>.65?wp.xz:(an.x>.65?wp.zy:wp.xy))*.18;
+      vNormalMapUv=vMapUv;
+    `)
+    shader.fragmentShader=`varying vec3 vTuffPos; varying vec3 vTuffNorm;\n`+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float courseY=fract(vTuffPos.y/.64);
+      float row=floor(vTuffPos.y/.64);
+      float span=vTuffPos.x*.78+vTuffPos.z*.62;
+      float blockX=fract((span+mod(row,2.)*.65)/1.32);
+      float joint=max(1.-smoothstep(.02,.06,min(courseY,1.-courseY)),
+                      1.-smoothstep(.015,.045,min(blockX,1.-blockX)));
+      float tone=fract(sin(dot(vec2(floor((span+mod(row,2.)*.65)/1.32),row),vec2(12.9898,78.233)))*43758.5453);
+      float luma=dot(diffuseColor.rgb,vec3(.33,.48,.19));
+      // Authentic weathered rose-terracotta Armenian Artik tuff tone.
+      vec3 rose=mix(vec3(.39,.22,.18),vec3(.55,.33,.27),tone*.62+luma*.38);
+      float streak=smoothstep(.45,1.25,sin(vTuffPos.x*.41+vTuffPos.z*.37)+.5*sin(vTuffPos.x*1.1-vTuffPos.z*.9));
+      rose*=1.-.26*joint*(1.-abs(vTuffNorm.y))-.12*streak*(1.-abs(vTuffNorm.y));
+      diffuseColor.rgb=rose;
+    `).replace('#include <color_fragment>','// Rose tuff tint already applied in map_fragment.')
+  }
+  return m
+}
+
+// Animated foaming whitewater cascade & churning tailrace discharge apron.
+export function createSpillwayWaterMaterial(){
+  const m=new T.MeshStandardMaterial({
+    color:0xdce8ee,
+    roughness:.28,
+    metalness:.06,
+    transparent:true,
+    opacity:.88,
+    depthWrite:false,
+    side:T.DoubleSide,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-spill-v2'
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=time
+    shader.vertexShader=`varying vec2 vSpillUV;\n`+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vSpillUV=uv;
+    `)
+    shader.fragmentShader=`
+      uniform float uTime;
+      varying vec2 vSpillUV;
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      float u=vSpillUV.x, v=vSpillUV.y;
+      float flow=v*5.2-uTime*2.5;
+      float rib1=sin(u*22.+sin(flow*1.8+u*4.)*1.5)*.5+.5;
+      float rib2=sin(u*47.-flow*3.1+cos(u*13.)*2.2)*.5+.5;
+      float spray=smoothstep(.12,.88,rib1*.58+rib2*.42);
+      // Heavy whitewater boil & mist plume at the flip-bucket impact zone.
+      float boil=smoothstep(.58,.92,v);
+      float tailFade=1.-smoothstep(.82,1.,v);
+      float edgeFade=smoothstep(0.,.11,u)*smoothstep(1.,.89,u)*smoothstep(0.,.06,v);
+      vec3 waterCol=mix(vec3(.22,.45,.52),vec3(.92,.96,.98),clamp(spray*.65+boil*.58,0.,1.));
+      diffuseColor.rgb=waterCol;
+      diffuseColor.a=clamp((.42+.44*spray+.30*boil)*edgeFade*(.35+.65*tailFade),0.,.90);
+    `)
+  }
+  return m
+}
+
+export function createLampGlassMaterial(){
+  const m=new T.MeshStandardMaterial({
+    color:0xfff1d6,
+    roughness:.32,
+    emissive:0xffbe68,
+    emissiveIntensity:1,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-lamp-v2'
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uNight=nightPower
+    shader.fragmentShader=`uniform float uNight;\n`+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      'totalEmissiveRadiance *= uNight * 3.5;'
+    )
+  }
+  return m
+}
+
+// Reflective industrial curtain-wall glazing with subtle dark steel mullion grid.
+export function createIndustrialGlassMaterial(){
+  const m=new T.MeshStandardMaterial({
+    color:0x2d4852,
+    roughness:.17,
+    metalness:.46,
+  })
+  m.customProgramCacheKey=()=>'dniprohes-glass-v2'
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader=`varying vec3 vGlassPos;\n`+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vGlassPos=(instanceMatrix*vec4(position,1.)).xyz;
+      #else
+        vGlassPos=position;
+      #endif
+    `)
+    shader.fragmentShader=`varying vec3 vGlassPos;\n`+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float gx=abs(fract((vGlassPos.x*.78+vGlassPos.z*.62)/1.45)-.5)*1.45;
+      float gy=abs(fract(vGlassPos.y/1.85)-.5)*1.85;
+      float mullion=max(1.-smoothstep(.04,.08,gx),1.-smoothstep(.04,.08,gy));
+      float paneVar=fract(sin(dot(floor(vec2((vGlassPos.x*.78+vGlassPos.z*.62)/1.45,vGlassPos.y/1.85)),vec2(12.989,78.233)))*43758.545);
+      vec3 skyTint=mix(vec3(.13,.24,.29),vec3(.24,.38,.44),paneVar*.55+.35*smoothstep(20.,42.,vGlassPos.y));
+      diffuseColor.rgb=mix(skyTint,vec3(.07,.085,.095),mullion*.85);
+    `).replace('#include <color_fragment>','// Glazing tinted in map_fragment.')
+  }
+  return m
+}

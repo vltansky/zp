@@ -63,7 +63,7 @@ const ceilings:Record<string,{imports:number,ids:number,lines:number}>={
   'src/buildings.ts':{imports:60,ids:11,lines:500},
   'src/facadeWalls.ts':{imports:125,ids:56,lines:800},
   'src/entrances.ts':{imports:17,ids:44,lines:500},
-  'src/street.ts':{imports:107,ids:5,lines:850},
+  'src/street.ts':{imports:108,ids:5,lines:810},
 }
 
 test('engine files do not grow new place imports or id literals',()=>{
