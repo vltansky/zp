@@ -1,3 +1,4 @@
+import {fanatskaLibraryApron} from './damYards09LibraryPlan.ts'
 import {gagarinCourtPaving,onGagarinCourt} from './gagarinYardsSector27Courts.ts'
 import {forumRearPaving} from './gagarinYardsSector27.ts'
 import {paintGagarinSector10} from './gagarinYardsSector10Plan.ts'
@@ -80,6 +81,7 @@ export function paved(px:number,pz:number){
     const {north,south,band}=damYards226Courts
     if(inside(px,pz,north)||inside(px,pz,south)||inside(px,pz,band))return true
   }
+  if(px>=-516&&px<=-498&&pz>=-1142&&pz<=-1127&&inside(px,pz,fanatskaLibraryApron))return true
   if(px>=-469&&px<=-450&&pz>=-979&&pz<=-959&&inside(px,pz,damYards09Apron))return true
   if(px>=756&&px<=792&&pz>=-157&&pz<=-116&&inside(px,pz,damYards58Court))return true
   if(px>2429&&px<2481&&pz>1331&&pz<1388&&inside(px,pz,forumRearPaving))return true
@@ -267,6 +269,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     }
     g.beginPath();pointPath(g,damYards27Bed,true)
     g.fillStyle='#9c1508';g.fill()
+    g.restore()
+  }
+  if((cell.i===-5||cell.i===-4)&&cell.j===-9){
+    g.save()
+    g.beginPath();pointPath(g,fanatskaLibraryApron,true)
+    g.fillStyle='#14268c';g.fill()
     g.restore()
   }
   paintFrontages(g,cell)

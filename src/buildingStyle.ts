@@ -1,3 +1,4 @@
+import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
 import {parkovyi11} from './damYards02Garden.ts'
 import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {isSchool,schoolFinishes} from './schoolSites.ts'
@@ -38,6 +39,7 @@ const avenueTones=new Map([
 const photographed=new Map<number,[number,number,number]>([
   [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
   [143977979,[4,3.35,0xe5d4ad]],
+  [fanatskaLibrary,[1,3.64,libraryFacade]],
   [parkovyi11,[4,3.2,0xc1b5a0]],
   [164367178,[2,3.55,0xcfb899]],[379096451,[3,3.55,0xe1d6bb]],
   [163553702,[3,3.55,0xb9a78e]],[medvedevaPorchId,[2,3.55,0xa99880]],

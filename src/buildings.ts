@@ -1,3 +1,5 @@
+import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
+import {drawFanatskaLibrary} from './damYards09Library.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
 import {romashkaEntrance} from './gagarina129Front.ts'
@@ -303,6 +305,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
     const mat=home?b.paint:brick?b.brick:b.stucco
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
+    if(id===fanatskaLibrary){
+      drawFanatskaLibrary(b,p,y,bottom,elevation,lod)
+      continue
+    }
     if(id===ecoServiceRoof&&building.roof==='skillion'&&building.height&&ring.length===4){
       drawEcoServiceRoof(b,ring,y,bottom,building.height)
       continue
