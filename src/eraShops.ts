@@ -1,4 +1,4 @@
-import {bookshop,towerRetail} from './avenueEvenPlan.ts'
+import {bookshop,leshchynskyiBuilding,leshchynskyiShops,towerRetail} from './avenueEvenPlan.ts'
 import trades from '../data/wallTrades.json' with {type:'json'}
 import type {Building,Item,Point} from './types.ts'
 import {cafeFor} from './cafes.ts'
@@ -119,6 +119,10 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     const {allo}=towerRetail
     added.push({type:'shop',node:allo.node,name:'Алло',retail:'mobile_phone',
       p:wallPoint(tower.p,allo.from,allo.to,allo.center)})
+  }
+  const leshchynskyi=buildings.find(b=>b.id===leshchynskyiBuilding&&b.p.length===8)
+  if(leshchynskyi)for(const [node,{from,to,center,name,retail}] of leshchynskyiShops){
+    added.push({type:'shop',node,name,retail,p:wallPoint(leshchynskyi.p,from,to,center)})
   }
   return [...items.map(era),...added]
 }

@@ -8,7 +8,7 @@ import {avenue151Id,bayHalf,boulevardRoofs,insetRing,endPortico,shevchenka24Id,t
 import {courtArches,indexCourtArches} from '../src/courtyardArchPlan.ts'
 import {farAlley} from '../src/boulevard.ts'
 import {eraItems} from '../src/eraShops.ts'
-import {bookshop,towerRetail} from '../src/avenueEvenPlan.ts'
+import {bookshop,leshchynskyiShops,towerRetail} from '../src/avenueEvenPlan.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const byId=new Map(city.buildings.map(b=>[b.id,b]))
@@ -57,8 +57,8 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // Later tenants leave an unnamed frontage so the arcades stay paved.
   const fronts=items.filter(i=>i.type==='frontage')
   assert.ok(fronts.length>30&&fronts.every(i=>!i.name&&!i.node))
-  // The photographed shops at 58 and 220 add points with separate checks.
-  const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
+  // The photographed shops at 52, 58 and 220 have separate checks.
+  const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
   assert.equal(elsewhere(items),elsewhere(city.items))
 })
 

@@ -21,3 +21,12 @@ export const towerRetail={
   allo:{node:-22001,from:0,to:3,center:7.65,width:11.52,door:6.7},
   gold:{node:13256133917,from:3,to:2,center:7.6,width:10.1,door:7.02}
 }
+
+// The August and September 2014 photographs place two shops along
+// Sobornyi and one on the Troitska return. Widths are perspective estimates.
+export const leshchynskyiBuilding=163935769
+export const leshchynskyiShops=new Map([
+  [-52001,{from:0,to:7,center:24.6,width:7.1,door:24.6,name:'Jersey',retail:'clothes'}],
+  [-52002,{from:0,to:7,center:35.8,width:4.85,door:36.64,name:'Оптика Зір',retail:'optician'}],
+  [-52003,{from:7,to:6,center:4.03,width:3.18,door:4.03,name:'Магазинчикъ',retail:'yes'}]
+])

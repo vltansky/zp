@@ -80,7 +80,7 @@ import {metalurhivFront} from './metalurhivFront.ts'
 import {ukraina,ukrainaId} from './ukraina.ts'
 import {mcdonalds} from './mcdonalds.ts'
 import {ecoTower} from './ecoTower.ts'
-import {bookshop} from './avenueEvenPlan.ts'
+import {bookshop,leshchynskyiBuilding} from './avenueEvenPlan.ts'
 import {retailWall,hasRetailWall} from './sobornyiPlan.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
@@ -531,8 +531,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       const measured=(shell.shops??shopfronts.get(building))?.get(a)
       const univers=(id===60905879||id===60905886)&&a===p[0]
-      // The surveyed bookshop retains its silhouette when generic shops leave the far tier.
-      const shops=lod<2||id===47497952||univers?measured??(!gate?marketFronts(id,a,end):undefined)
+      // Photographed frontages retain their silhouette when generic shops leave the far tier.
+      const shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
         :id===bookshop.building?measured?.filter(s=>'node' in s.source&&s.source.node===bookshop.node):undefined
       if(blocks&&arcade(f,p.indexOf(a),y,top,lod,elevation,shops??[],gate))continue
       if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){
