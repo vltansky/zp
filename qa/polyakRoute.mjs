@@ -7,7 +7,8 @@ import {blockSidewalk} from '../src/paths.ts'
 import {polyakViews,polyakWalk} from './polyakWalk.ts'
 
 const krut=process.argv[2]==='--krut'
-const [game='dist/Zaporizhzhia.html',folder='dist/validation']=process.argv.slice(krut?3:2)
+const quarter=process.argv[2]==='--quarter16'
+const [game='dist/Zaporizhzhia.html',folder='dist/validation']=process.argv.slice(krut||quarter?3:2)
 if(game==='--views'){
   const hour=Number(process.argv[3]??14),weather=process.argv[4]??'Clear'
   assert.ok(hour>=0&&hour<24&&['Clear','Overcast','Rain','Mist'].includes(weather))
@@ -25,6 +26,23 @@ if(krut){
   assert.deepEqual([way.p[0],way.p.at(-1)],[[69.09,-426.61],[-1017.71,917.78]])
   routes.set('krut-left',blockSidewalk(way,1))
   routes.set('krut-right',blockSidewalk(way,-1))
+}else if(quarter){
+  // Survey checkpoints follow the existing routes. The short links off the
+  // mapped axes sample pedestrian clearance without asserting a paved path.
+  routes.set('clock-side-east',[[246.69,-293.02],[233.41,-276.75]])
+  routes.set('clock-side-west',[[240.22,-298.31],[226.93,-282.02]])
+  routes.set('poliak-bridge',[[154.51,-369.94],[152.69,-367.81],[151.45,-366.11],[148.91,-363.13]])
+  routes.set('clock-to-krut3a',[
+    [248.5,-302.13],[240.71,-292.75],[230.92,-280.07],[219.67,-266.02],
+    [213.17,-271.98],[187.99,-293.99],[187.59,-296.04],[188.49,-301.6],
+    [188.09,-303.77],[187.5,-304.6],[174.65,-314.36],[131.27,-349.03]
+  ])
+  routes.set('clock-to-zhabotynskoho',[
+    [240.71,-292.75],[230.92,-280.07],[219.67,-266.02],[213.17,-271.98],
+    [92.27,-116.07]
+  ])
+  routes.set('quarter-playground-3691',[[200.46,-81.93],[223.27,-111.58],[186.84,-140.7],[183.12,-129.02]])
+  routes.set('quarter-playground-3690',[[200.46,-81.93],[223.27,-111.58],[234.59,-126.02],[230.4,-141.94]])
 }else routes.set('polyakRoute',polyakWalk)
 
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
@@ -99,7 +117,8 @@ try{
       const {checkpoints,...summary}=run
       console.log(name,direction,summary)
       assert.equal(checkpoints.length,path.length-1)
-      assert.ok(run.cells.length>=4&&run.revisions>0&&run.maxStep<.3)
+      assert.ok(run.maxStep<.3)
+      if(!quarter)assert.ok(run.cells.length>=4&&run.revisions>0)
       if(krut){
         assert.ok(length>1725&&length<1740)
         assert.ok(Math.abs(run.metres-length)<.15)
@@ -108,6 +127,9 @@ try{
         assert.ok(run.updates>=run.cells.length)
         assert.ok(run.roads.includes(816457060)&&run.roads.includes(873413978))
         for(const {at:[x,z],target:[u,v]} of checkpoints)assert.ok(Math.hypot(x-u,z-v)<=.045)
+      }else if(quarter){
+        assert.ok(Math.abs(run.metres-length)<.25,name+' '+direction+' route length')
+        assert.equal(run.slowSteps,0,name+' '+direction+' interrupted stride')
       }else{
         const roads=[31960621,516076219,516076220,529064373,516076217]
         assert.deepEqual(run.roads,direction==='out'?roads:roads.toReversed())
