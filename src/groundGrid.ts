@@ -1,3 +1,4 @@
+import {sonechkoCourt} from './sonechkoPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
@@ -155,6 +156,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath()
     for(const p of campus)pointPath(g,p,true)
     g.fillStyle='#00d01b';g.fill('nonzero')
+  }
+  // Override the campus asphalt at the photographed tiled shelter apron.
+  if(cell.i===18&&cell.j===12&&w.campus.courts.includes(sonechkoCourt)){
+    g.beginPath();pointPath(g,sonechkoCourt,true);g.fillStyle='#0000e4';g.fill()
   }
   // Пинта's garden in front of 169: concrete tile walks between the beds.
   if(x<=370&&x+size>=322&&z<=-185&&z+size>=-230){
