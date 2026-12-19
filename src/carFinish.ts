@@ -2,6 +2,7 @@ import * as T from 'three'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
+import {boxProjection} from './boxProjection.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
@@ -111,6 +112,9 @@ export function reflectCars(probe:Probe){
       s.fragmentShader=varyings+`
         uniform samplerCube streetSky,lastSky;
         uniform float streetReady,streetMix;
+        uniform vec3 streetCenter,lastCenter;
+        uniform mat3 streetBox,lastBox;
+        ${boxProjection}
         uniform vec4 arches;
         uniform vec2 pane;
       `+noise+s.fragmentShader.replace('#include <color_fragment>',`
@@ -161,8 +165,10 @@ export function reflectCars(probe:Probe){
         float gloss=mix(${aged?'.042':'.058'}+.11*edge,.1+.2*edge,windowMask)*(1.-grime);
         if(streetReady>.5){
           float lod=mix(1.6,.55,windowMask);
-          vec3 reflected=textureLod(streetSky,ray,lod).rgb;
-          if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,lod).rgb,reflected,streetMix);
+          // Sharp glass takes the full street parallax, blurred paint most of it.
+          vec3 pos=carWorld();float parallax=mix(.85,1.,windowMask);
+          vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,parallax),lod).rgb;
+          if(streetMix<1.)reflected=mix(textureLod(lastSky,boxRay(pos,ray,lastCenter,lastBox,parallax),lod).rgb,reflected,streetMix);
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
           reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.54,.8,windowMask));
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5;

@@ -8,6 +8,7 @@ import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
 import {StreetProbe} from './streetProbe.ts'
+import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
 
 const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -26,6 +27,8 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   let active=cube(128),staging=cube(128)
   const streetSky={value:active.texture},streetCenter={value:new T.Vector3()}
   const lastSky={value:staging.texture},lastCenter={value:new T.Vector3()},streetMix={value:1}
+  // Facade boxes travel with their captures through the crossfade.
+  const streetBox=probeBox(),lastBox=probeBox(),nextBox=new T.Matrix3()
   const camera=new T.CubeCamera(1.35,105,staging)
   camera.coordinateSystem=renderer.coordinateSystem
   camera.updateCoordinateSystem()
@@ -54,18 +57,22 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   // Vehicles borrow the street probe after the capture, while the fleet
   // is excluded from all six faces. No additional cube renders are needed.
   vehicleGlass.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{streetSky,lastSky,streetMix,streetReady})
+    Object.assign(s.uniforms,{streetSky,lastSky,streetMix,streetReady,streetCenter,lastCenter,streetBox,lastBox})
     s.fragmentShader=`
       uniform samplerCube streetSky, lastSky;
       uniform float streetMix, streetReady;
+      uniform vec3 streetCenter, lastCenter;
+      uniform mat3 streetBox, lastBox;
+      ${boxProjection}
     `+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition);
       vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
       float grazing=pow(1.-max(0.,dot(eye,normal)),3.);
       float distant=smoothstep(22.,35.,length(vViewPosition));
       if(gl_FrontFacing&&streetReady>.5){
-        vec3 reflected=textureLod(streetSky,ray,1.3).rgb;
-        if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,1.3).rgb,reflected,streetMix);
+        vec3 pos=carWorld();
+        vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,.9),1.3).rgb;
+        if(streetMix<1.)reflected=mix(textureLod(lastSky,boxRay(pos,ray,lastCenter,lastBox,.9),1.3).rgb,reflected,streetMix);
         outgoingLight=mix(outgoingLight,reflected,(.24+.39*grazing)*(1.-distant));
       }
       float side=1.-smoothstep(.09,.32,abs(transformDirectionByInverseViewMatrix(normal,viewMatrix).y));
@@ -120,6 +127,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       if(face===0){
         camera.position.set(x,eye.y+1.3,z)
         camera.updateMatrixWorld()
+        measureBox(world,x,camera.position.y,z,nextBox)
       }
       // Generate mipmaps only when all faces belong to the new location.
       staging.texture.mipmapsAutoUpdate=face===5
@@ -135,10 +143,12 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
         lastSky.value=previous.texture
         streetSky.value=active.texture
         streetCenter.value.copy(camera.position)
+        lastBox.value.copy(streetBox.value)
+        streetBox.value.copy(nextBox)
       }
     })
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }
-  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix},get busy(){return roaming.busy}}
+  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix,streetBox,lastBox},get busy(){return roaming.busy}}
 }
