@@ -113,7 +113,8 @@ import {hasHomePlaster,homeFace} from './house.ts'
 export {setWindowLight} from './masonry.ts'
 import {marketFronts} from './hardscape.ts'
 import {shopfronts} from './storefronts.ts'
-import {instituteId,instituteStair} from './institutePlan.ts'
+import {instituteId} from './institutePlan.ts'
+import {instituteBuilding} from './instituteBuilding.ts'
 import {landmark,classical,storefront} from './facades.ts'
 import * as T from 'three'
 import {eastPowerhouseId} from './dniproHesPlan.ts'
@@ -239,6 +240,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(culture(b,building,elevation,lod,cap))continue
     if(id===aristokratId){aristokrat(b,building,elevation,lod);continue}
     // Both silhouettes replace the generic apartment shell at every distance.
+    if(id===instituteId){instituteBuilding(b,p,elevation,lod);continue}
     if(id===circusId){circus(b,p,elevation,lod);continue}
     if(id===festivalId){festival(b,p,elevation,lod);continue}
     const schoolBlock=isSchool(building)
@@ -261,7 +263,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const civic=institutions.get(building),front=civic?.front
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
-    const roof=id===instituteId?0x36575a:pick(roofs,id+61)
+    const roof=pick(roofs,id+61)
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
@@ -315,8 +317,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(eduFacade(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
-    const hipped=id===instituteId?hipRoof(b,ring,top,id,roof,lod,false)
-      :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
+    const hipped=boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)
     if(compact&&!openings?.length&&!shopfronts.has(building)){
       const door=compactDoor(ring,blocked)
@@ -611,7 +612,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const weather=seed%3
         if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
       }
-      const school=id===47497166||!!civic||schoolBlock||id===475839945
+      const school=id===47497166||!!civic||schoolBlock
       // The middle row at Alef is the scale reference for standard classroom
       // wings. Keep authored setbacks, doors, universities and short returns.
       const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
@@ -634,7 +635,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(faces&&(school||college)&&w>9){
         f.box(w/2,top-.35,w,.18,.4,.45,0xe7e1d4)
         f.box(w/2,y+rise+.19,w,.09,.145,.17,id===alefFront.id?0xac977f:0xece4d8)
-        if(id===instituteId)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
       }
       if(corner151)cornerPortico(f,y,rise,top,lod)
       // 186-А repeats the columned loggia and niche on the square, without a passage.
@@ -774,7 +774,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(sill===undefined||sill<canopy)continue
           const clearBalcony=hasBalcony&&floor+.09>=canopy
           const wh=(raisedCellar&&!j?1.42:rise*.51)-(sill-nominal)
-          if(id===instituteId&&a===p[instituteStair.edge+1]&&j===0&&Math.abs(x-w*.5)<2.5)continue
           if(id===156580012&&edge===5)continue
           if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
           if(id===117092395&&w>18&&!door&&j>0&&floor>grade+.3){
@@ -794,13 +793,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
             continue
           }
           const windowSeed=school?1+3*(idx%4):idx
-          if(id===instituteId&&faces){
-            // A painted surround behind the pane replaces four deep stone trims.
-            // Use the existing atlas for the divided lights at every distance.
-            f.panel(x,sill-.068,width+.149,wh+.136,.025,0xf4f1e8)
-            f.box(x,sill-.084,width+.19,.065,.14,.15,0xe5e1d7)
-          }
-          opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family&&id!==instituteId,residentialBay&&!gate?'inset':'window')
+          opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
           if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
           if(frontage&&faces&&heritage[4]!=='block')historicLintel(f,id,x,sill,width,wh)
           if(faces&&classroom){

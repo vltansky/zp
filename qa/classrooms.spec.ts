@@ -19,8 +19,8 @@ test('regular classroom bays preserve masonry between windows at three distances
           const original=Face.prototype.pane
           try{
             Face.prototype.pane=function(x,y,w,h,d,i,c){
-              if(id===47497166&&this.length>60&&h>1.45&&h<2.1&&w>1.2)front.set(y,(front.get(y)??0)+1)
-              if(h>=1.45&&w>1.2&&this.length>25)widths.push(w/(this.length/Math.floor(this.length/(id===475839945?3.44:2.7))))
+              if((id===47497166||id===475839945)&&this.length>60&&h>1.45&&h<2.1&&w>1.2)front.set(y,(front.get(y)??0)+1)
+              if(h>=1.45&&w>1.2&&this.length>25)widths.push(id===475839945?w:w/(this.length/Math.floor(this.length/2.7)))
               return original.call(this,x,y,w,h,d,i,c)
             }
             const group=buildBuildings([b],world.height,lod,world.doors,[],(x,z,r)=>world.wall(x,z,r))
@@ -38,8 +38,11 @@ test('regular classroom bays preserve masonry between windows at three distances
   const rows=sample(JSON.parse(readFileSync('data/city.json','utf8')))
   for(const [id,lod,front,share] of rows){
     if(id===47497166)assert.deepEqual(front,[24,24,24],'unbroken classroom rows at LOD '+lod)
-    const expected=id===475839945?.689:.65
-    assert.ok(Math.abs(share-expected)<.015,`${id} lod ${lod} width ${share}`)
+    if(id===475839945){
+      // The replacement uses a fixed light width and independent wing grids.
+      assert.deepEqual(front,[17,17,17],'three rows on the long wing at LOD '+lod)
+      assert.ok(Math.abs(share-1.76)<.015,`${id} lod ${lod} pane width ${share}`)
+    }else assert.ok(Math.abs(share-.65)<.015,`${id} lod ${lod} width share ${share}`)
   }
 })
 

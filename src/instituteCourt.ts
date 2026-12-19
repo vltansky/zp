@@ -30,8 +30,8 @@ export function instituteEdge(batch:Batch,world:World,near:boolean){
         j%4?0xaba293:0xa69989,Math.atan2(z-z2,x2-x))
     }
   }
-  curbs(-3.3,6.48,0,18.22)
-  curbs(3.3,3.77,0,20.93)
+  curbs(-3.2,6.48,0,20.3)
+  curbs(3.2,3.77,0,25.35)
   curbs(-10.05,6.48,0,12.27)
   curbs(-11.95,6.48,0,7.58)
   curbs(-11.95,17.38,0,1.37)
