@@ -124,6 +124,28 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
       continue
     }
+    if(r.fenceType==='garden'&&r.material==='stick'){
+      // Thin grey poles lashed into a low border, after the y1 courtyard photo.
+      const seed=Math.sin(ax*53+az*29+i*7),grey=seed>0?0x5c5245:0x4e463b
+      const posts=lod?[0,1]:[0,.5,1]
+      for(const [k,t] of posts.entries()){
+        if(t===1&&i!==n-1)continue
+        const tall=h*(1.02+.09*Math.sin(seed*13+k*5)),lean=.03*Math.sin(seed*7+k*3)
+        const px=ax+(bx-ax)*t,py=y+(end-y)*t,pz=az+(bz-az)*t
+        batch.rod(px,py-.03,pz,px-lean*dz/length,py+tall,pz+lean*dx/length,.034,grey)
+      }
+      for(const [k,dh] of (lod?[h*.84]:[h*.42,h*.84]).entries()){
+        const pieces=lod?1:3
+        for(let j=0;j<pieces;j++){
+          const a=j/pieces,b=(j+1)/pieces
+          const sag=(t:number)=>-.035*Math.sin(Math.PI*t)*(1+.6*Math.sin(seed*11+k))+.012*Math.sin(seed*17+j+k*4)
+          batch.rod(ax+(bx-ax)*a,y+(end-y)*a+dh+sag(a),az+(bz-az)*a,
+            ax+(bx-ax)*b,y+(end-y)*b+dh+sag(b),az+(bz-az)*b,k?.026:.023,j%2?grey:0x463e33)
+        }
+      }
+      if(!lod)batch.shadow(cx,base,cz,span*1.2,.16,angle)
+      continue
+    }
     if(r.fenceType==='garden'){
       const wear=Math.sin(x*71+z*47+i*19)
       const paint=r.material==='green'?(wear>0?0x40574b:0x364839):(wear>0?0x694736:0x573e31)
