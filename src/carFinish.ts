@@ -6,14 +6,18 @@ import type {windowProbes} from './reflections.ts'
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
+let street:Probe|undefined
 
 export function coat(m:T.MeshStandardMaterial,kind:Coat){
   finishes.set(m,kind)
+  // Standard materials skip three's clearcoat lobe unless asked. It adds a
+  // sharp, shadowed sun glint over the broad base highlight.
+  m.defines={...m.defines,USE_CLEARCOAT:''}
   if(kind==='glass'){
     m.transparent=false;m.opacity=1;m.depthWrite=true
-    m.color.setHex(0x35414b);m.map=null
+    m.color.setHex(0x1b2224);m.map=null
     m.normalMap=null;m.roughnessMap=null;m.metalnessMap=null
-    m.metalness=.19;m.roughness=.26
+    m.metalness=.12;m.roughness=.14
   }else if(kind==='aged'){
     m.roughness=.42;m.metalness=.18
     if(m.map)m.map.anisotropy=8
@@ -22,16 +26,74 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
   }else{
     m.metalness=.28;m.roughness=.33
   }
+  // Materials cloned after the probe exists, such as traffic paint built
+  // later than the garage, still receive the finish before their first draw.
+  if(street)reflectCars(street)
+}
+
+const noise=`
+  float grit(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+  float blot(vec3 p){
+    vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    vec2 k=vec2(0.,1.);
+    return mix(mix(mix(grit(i),grit(i+k.yxx),f.x),mix(grit(i+k.xyx),grit(i+k.yyx),f.x),f.y),
+      mix(mix(grit(i+k.xxy),grit(i+k.yxy),f.x),mix(grit(i+k.xyy),grit(i+k.yyy),f.x),f.y),f.z);
+  }
+`
+
+// Road film collects on the sills and in a fan behind each tyre, dust on
+// the flat panels. Rust starts at the same places on the worn bodies.
+function grime(kind:Coat){
+  if(kind==='glass'||kind==='glazing')return ''
+  return `
+    if(windowMask<.5){
+      float behind=sign(arches.y-arches.x),spray=0.,lip=0.;
+      for(int i=0;i<2;i++){
+        vec2 d=vec2(bodyPos.z-(i==0?arches.x:arches.y),bodyPos.y-arches.z);
+        float gap=length(d)-arches.w,trail=clamp(.5+.6*behind*d.x/arches.w,0.,1.);
+        spray=max(spray,(1.-smoothstep(-.02,.1+.22*trail,gap))*mix(.3,1.,trail));
+        lip=max(lip,1.-smoothstep(.0,.07,abs(gap-.03)));
+      }
+      spray*=1.-smoothstep(arches.z+.2,arches.z+arches.w+.25,bodyPos.y);
+      float sill=1.-smoothstep(.2,.56,bodyPos.y);
+      float cloud=blot(bodyPos*vec3(7.,11.,7.)),fleck=step(.83,grit(floor(bodyPos*vec3(160.,190.,160.))));
+      // Flecks smaller than a pixel would only shimmer in distant traffic.
+      float fine=1.-smoothstep(.15,.5,length(fwidth(bodyPos))*160.);
+      fleck*=fine;
+      grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.55'};
+      float top=smoothstep(.72,.93,abs(face.y))*smoothstep(.62,.85,bodyPos.y);
+      float dust=top*(.04+.07*blot(bodyPos*3.1));
+      #ifdef USE_MAP
+        grime*=.55;dust*=.6;
+      #endif
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.155,.105),grime);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.37,.3),dust);
+      grime=max(grime,dust*.8);
+      ${kind==='aged'?`
+        float rust=smoothstep(.69,.77,blot(bodyPos*vec3(17.,23.,17.)))*max(lip,sill*.8)
+          +step(.93,grit(floor(bodyPos*90.)))*lip*.6*fine;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.058,.022)*(.65+.7*cloud),clamp(rust,0.,1.)*.85);
+        grime=max(grime,rust);
+      `:''}
+    }
+  `
 }
 
 // Attach after the street cube exists, before the first draw. All clones
 // share the finish and borrow the existing two captures, including at dusk.
 export function reflectCars(probe:Probe){
+  street=probe
   for(const [m,kind] of finishes){
     const classic=m.name==='Windows'||m.name==='CarBody'
     m.customProgramCacheKey=()=>kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
+    const aged=kind==='aged',pane=kind==='glass'||kind==='glazing'
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,probe)
+      // Arches and panes in the bodyPos frame, measured by fitFinish().
+      s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
+      s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
+      s.uniforms.clearcoat={value:pane?1:aged?.38:.82}
+      s.uniforms.clearcoatRoughness={value:pane?.03:aged?.2:.06}
       // The 2107 alone retained its Z-up export. Express every pane in
       // car coordinates, including instanced copies in parked rows.
       const varyings='varying vec3 bodyPos; varying mat3 carAxes;\n'
@@ -49,50 +111,72 @@ export function reflectCars(probe:Probe){
       s.fragmentShader=varyings+`
         uniform samplerCube streetSky,lastSky;
         uniform float streetReady,streetMix;
-      `+s.fragmentShader.replace('#include <normal_fragment_maps>',`
-        #include <normal_fragment_maps>
+        uniform vec4 arches;
+        uniform vec2 pane;
+      `+noise+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
+        float grime=0.;
+        ${grime(kind)}
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.86,grime);
+      `).replace('#include <lights_physical_fragment>',`
+        #include <lights_physical_fragment>
+        material.clearcoat*=1.-min(1.,grime*1.6);
+      `).replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
         if(windowMask>.5){
           vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21,0.):
             vec3(0.,bodyPos.z>0.?1.39:1.07,sign(bodyPos.z));
           normal=normalize(carAxes*plane);
         }
+      `).replace('#include <clearcoat_normal_fragment_begin>',`
+        #include <clearcoat_normal_fragment_begin>
+        #ifdef USE_CLEARCOAT
+          if(windowMask>.5)clearcoatNormal=normal;
+        #endif
       `).replace('#include <opaque_fragment>',`
         vec3 eye=normalize(vViewPosition);
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
         float edge=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),3.);
+        // Clearcoat already dimmed the base by its Fresnel term. Return that
+        // share as sky or street so the silhouettes brighten, not blacken.
+        float coatShare=0.;
+        #ifdef USE_CLEARCOAT
+          coatShare=material.clearcoat*dot(Fcc,vec3(1./3.));
+        #endif
         // A broad sky reflection keeps the body contours readable when
         // roaming cube captures are disabled on the low quality preset.
         float horizon=smoothstep(-.16,.42,ray.y);
         vec3 skyTint=mix(vec3(.64,.57,.49),vec3(.69,.85,1.),horizon);
         float ambient=clamp(length(outgoingLight)*.55,0.,.46);
         outgoingLight*=mix(.78,1.06,horizon);
-        outgoingLight+=skyTint*ambient*(.08+.22*edge+.39*windowMask);
-        float gloss=mix(${kind==='aged'?'.054':'.074'}+.16*edge,.19+.24*edge,windowMask);
+        // Through dark glass the seats and door cards fall off below the
+        // belt, while the headlining stays a little lighter.
+        float rise=clamp((bodyPos.y-pane.x)/max(.05,pane.y-pane.x),0.,1.);
+        if(windowMask>.5)outgoingLight*=mix(.55,1.1,smoothstep(.05,.8,rise));
+        outgoingLight+=skyTint*ambient*(.08+.22*edge+.26*windowMask)*(1.-grime);
+        float gloss=mix(${aged?'.042':'.058'}+.11*edge,.1+.2*edge,windowMask)*(1.-grime);
         if(streetReady>.5){
-          float lod=mix(1.85,.94,windowMask);
+          float lod=mix(1.6,.55,windowMask);
           vec3 reflected=textureLod(streetSky,ray,lod).rgb;
           if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,lod).rgb,reflected,streetMix);
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
-          reflected=mix(vec3(.85,.95,1.)*luma,reflected,.54);
-          outgoingLight=mix(outgoingLight,reflected,gloss);
-        }
+          reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.54,.8,windowMask));
+          outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5;
+        }else outgoingLight+=skyTint*.35*coatShare;
         if(windowMask>.5){
           #ifndef OPAQUE
             diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);
           #endif
-          outgoingLight+=vec3(.009,.013,.018)*smoothstep(.83,1.26,bodyPos.y);
+          outgoingLight+=vec3(.006,.009,.01)*smoothstep(.83,1.26,bodyPos.y);
           if(bodyPos.z>.9&&abs(face.x)<.65){
             float line=abs(fract(bodyPos.y*24.)-.5);
             outgoingLight*=1.-.22*(1.-smoothstep(.01,.04+fwidth(bodyPos.y)*9.,line));
           }
         }
-        ${kind==='paint'||kind==='tavria'?`
-          float dirt=(1.-smoothstep(.19,.72,bodyPos.y))*.17;
-          float grain=fract(sin(dot(floor(bodyPos.yz*240.),vec2(12.9898,78.233)))*43758.5453);
-          outgoingLight=mix(outgoingLight,vec3(.41,.34,.26)*length(outgoingLight),dirt*(.83+.34*grain));
-        `:''}
         #include <opaque_fragment>
       `)
     }
@@ -101,6 +185,81 @@ export function reflectCars(probe:Probe){
     if(m.name==='material_12'||kind==='tavria'||m.name==='.019')doorFinish(m,kind==='tavria')
   }
   finishes.clear()
+}
+
+// Measure each body's arches and glass in the vertex frame its shader sees,
+// before the traffic snapshot clones the materials, and shade the tyres.
+export function fitFinish(car:T.Group){
+  car.updateMatrixWorld(true)
+  const hubs=new Map<T.Object3D,T.Vector3>(),wheels=new Map<T.Material,T.Vector2[]>(),body=new Set<T.Material>()
+  let radius=0
+  const meshes:T.Mesh[]=[]
+  car.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+  for(const mesh of meshes){
+    let pivot:T.Object3D|undefined
+    for(let node:T.Object3D|null=mesh;node&&node!==car;node=node.parent)if(node.name.startsWith('Wheel'))pivot=node
+    const materials=([] as T.Material[]).concat(mesh.material)
+    if(!pivot){for(const m of materials)body.add(m);continue}
+    if(!hubs.has(pivot)){
+      hubs.set(pivot,pivot.getWorldPosition(new T.Vector3()))
+      const box=new T.Box3().setFromObject(pivot)
+      radius=Math.max(radius,(box.max.y-box.min.y)/2)
+    }
+    const hub=mesh.worldToLocal(hubs.get(pivot)!.clone())
+    for(const m of materials)wheels.set(m,[...wheels.get(m)??[],new T.Vector2(hub.y,hub.z)])
+  }
+  if(!hubs.size)return
+  const zs=[...hubs.values()].map(h=>h.z),y=[...hubs.values()].reduce((a,h)=>a+h.y,0)/hubs.size
+  const front=Math.min(...zs),rear=Math.max(...zs)
+  for(const mesh of meshes){
+    if(!(mesh.material instanceof T.MeshStandardMaterial)||!body.has(mesh.material))continue
+    const m=mesh.material,classic=m.name==='Windows'||m.name==='CarBody'
+    const frame=(v:T.Vector3)=>{
+      mesh.worldToLocal(v)
+      return classic?v.set(v.x,v.z,v.y-.24):v
+    }
+    const a=frame(new T.Vector3(0,y,front)),b=frame(new T.Vector3(0,y,rear)),top=frame(new T.Vector3(0,y+radius,front))
+    m.userData.arches=[a.z,b.z,a.y,a.distanceTo(top)]
+    const box=new T.Box3().setFromObject(mesh)
+    m.userData.pane=[Math.max(.8,frame(new T.Vector3(0,box.min.y,0)).y),frame(new T.Vector3(0,box.max.y,0)).y]
+  }
+  // The 2107 shares its wheel texture with the underbody, and the ZAZ-968
+  // builds procedural wheels of its own. The steel disc is shared by models.
+  if(car.name.startsWith('ЗАЗ-968'))return
+  for(const [m,list] of wheels)if(m instanceof T.MeshStandardMaterial&&!body.has(m)&&m!==rim)tyre(m,list,radius)
+}
+
+// Darker rubber, with grey-brown worn sidewalls over a near-black tread and
+// a lettering band, and brake dust building up towards the rim lip.
+function tyre(m:T.MeshStandardMaterial,list:T.Vector2[],radius:number){
+  const hubs=Array.from({length:4},(_,i)=>list[Math.min(i,list.length-1)])
+  m.customProgramCacheKey=()=>'tyre'
+  m.onBeforeCompile=s=>{
+    s.uniforms.hubs={value:hubs};s.uniforms.tyreRadius={value:radius}
+    s.vertexShader='varying vec3 wheelPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwheelPos=position;')
+    s.fragmentShader='varying vec3 wheelPos;\nuniform vec2 hubs[4];\nuniform float tyreRadius;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 hub=hubs[0];
+      for(int i=1;i<4;i++)if(distance(wheelPos.yz,hubs[i])<distance(wheelPos.yz,hub))hub=hubs[i];
+      float r=distance(wheelPos.yz,hub)/tyreRadius;
+      float l=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+      float rubber=1.-smoothstep(.045,.13,l);
+      float wall=smoothstep(.35,.8,abs(normalize(cross(dFdx(wheelPos),dFdy(wheelPos))).x));
+      float band=smoothstep(.8,.83,r)*(1.-smoothstep(.87,.9,r));
+      vec3 worn=vec3(.034,.031,.028)*mix(.62,1.,smoothstep(.66,.78,r))*(1.+.35*band);
+      vec3 rubberTone=mix(vec3(.012,.012,.013),worn,wall);
+      #ifdef USE_MAP
+        rubberTone=mix(diffuseColor.rgb,rubberTone,.55);
+      #endif
+      diffuseColor.rgb=mix(diffuseColor.rgb,rubberTone,rubber);
+      float dust=(1.-rubber)*(.16+.4*smoothstep(.38,.85,r));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.115,.08),dust);
+    `).replace('#include <metalnessmap_fragment>',`
+      #include <metalnessmap_fragment>
+      roughnessFactor=mix(max(roughnessFactor,.34+.4*dust),.9,rubber);
+      metalnessFactor*=1.-rubber;
+    `)
+  }
 }
 
 function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
@@ -223,6 +382,11 @@ const rim=new T.MeshStandardMaterial({
       const x=128+Math.sin(a)*r,y=128+Math.cos(a)*r
       ring(x,y+2,13,'#d0cbbc');ring(x,y,12,'#1a191a')
       if(n===4)ring(x,y,7,'#a7a59f')
+    }
+    // Brake dust settles in the outer dish and around the nut circle.
+    for(const [outer,inner,alpha] of [[128,112,.42],[112,98,.3],[98,60,.1],[60,0,.24]] as const){
+      c.fillStyle=`rgba(64,47,32,${alpha})`;c.beginPath()
+      c.arc(128,128,outer,0,2*Math.PI);c.arc(128,128,inner,0,2*Math.PI,true);c.fill()
     }
   })
 })
