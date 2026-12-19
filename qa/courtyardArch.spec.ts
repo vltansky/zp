@@ -44,7 +44,7 @@ test('a raised chase camera remains under the vault',async()=>{
   assert.ok(cam.position.y>car.y+2)
 })
 
-for(const id of [163559972,163559967,92417267,162775560,60905879,164356357,115330957,6178517,163552849,162824576,115537723]){
+for(const id of [164362728,163559972,163559967,92417267,162775560,60905879,164356357,115330957,6178517,163552849,162824576,115537723]){
   test('surveyed passage '+id+' connects both mouths and retains jambs',()=>{
     const a=courtArches.get(city.buildings.find(b=>b.id===id)!)
     assert.ok(a)

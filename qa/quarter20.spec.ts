@@ -46,3 +46,17 @@ test('the courtyard walks do not create vehicle access to the school or alter th
     }
   }
 })
+
+
+test('the 2016 arch connects the lane with the court and leaves the low railing beside it',()=>{
+  const road=world.city.roads.find(r=>r.id===-1643627290)!
+  assert.ok(road)
+  const [[x,z],[u,v]]=road.p
+  for(let i=0;i<=100;i++){
+    const a=x+(u-x)*i/100,b=z+(v-z)*i/100
+    assert.ok(!world.wall(a,b,.37))
+    assert.ok(!world.wall(a,b,.84),`vehicle along the opening at ${i}%`)
+  }
+  assert.ok(world.wall(947.73,311.23,.3))
+  assert.ok(!world.wall(947.03,312.06,.36))
+})

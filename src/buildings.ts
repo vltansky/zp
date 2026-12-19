@@ -25,8 +25,8 @@ import {fanatska21CornerPipe,fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
 import {metalurhiv22Entry,metalurhiv22RearFittings} from './gagarinYardsSector10.ts'
 import {quarter24Rear,sobornyi186a} from './quarter24.ts'
-import {lyceum79} from './quarter20.ts'
-import {lyceum79Tower} from './lyceum79Facade.ts'
+import {lyceum79,lyceum79Annexes,sobornyi155,sobornyi155Wings} from './quarter20.ts'
+import {lyceum79AnnexFace,lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
@@ -88,7 +88,7 @@ import {drawMetalurhivFlowerPavilion,metalurhivFlowerPavilion} from './metalurhi
 import {praktikPavilion} from './metalYardsCorners.ts'
 import {drawPraktikPavilion} from './praktikPavilion.ts'
 import {intourist} from './intourist.ts'
-import {sobornyiCorner} from './sobornyiCorners.ts'
+import {sobornyi155Loggia,sobornyiCorner} from './sobornyiCorners.ts'
 import {prospectBuilding} from './prospect.ts'
 import {gymnasiumBuilding} from './gymnasium.ts'
 import {institutionFront} from './institution.ts'
@@ -374,13 +374,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     // housing above the foyer. Use the short ring for the housing roof.
     const shellRing=cinemaYard?ring.filter(node=>node!==p[5]&&node!==p[6]):ring
     if(cinemaYard)mayakYardHall(b,p,y,bottom,elevation,lod,quarter16Entries.get(id)![2])
-    const tiers=riverSteps(building)
+    const sideWings=sobornyi155Wings(building)
+    const riverTiers=riverSteps(building),tiers=sideWings??riverTiers
     const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring:shellRing,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
     // Public buildings of the typical projects have the same flat roof.
     const flat=(id===zelinskoho5||parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
-    if(tiers){
-      for(const {ring,floors,peak,pitch} of tiers){
+    if(riverTiers){
+      for(const {ring,floors,peak,pitch} of riverTiers){
         const eaves=y+rise*floors+.66,start=b.plain.positions.length/3
         if(!pitch){
           cap(b,ring,eaves,0x8e8982)
@@ -391,6 +392,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(const [x,z] of ring)b.plain.vertex(x,eaves,z,tileRed,0,0)
         b.plain.vertex(peak[0],eaves+pitch,peak[1],tileRed,0,0)
         for(let i=0;i<ring.length;i++)b.plain.indices.push(start+i,start+(i+1)%ring.length,start+ring.length)
+      }
+    }else if(sideWings){
+      for(const {ring,floors} of sideWings){
+        const eaves=y+rise*floors+.66
+        cap(b,ring,eaves,roof)
+        if(floors===3)hipRoof(b,ring,eaves,id,roof,lod,false)
       }
     }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat&&roofTint===undefined?pick(bitumen,id+61):roof)
     if(id===1489174938){intourist(b,ring,top,bottom,lod);continue}
@@ -502,6 +509,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         // the continuous eave even when its narrow trim drops out at distance.
         if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
       }
+      if(id===lyceum79Annexes[0]&&surveyEdge===1){
+        lyceum79AnnexFace(f,bottom,top,elevation,lod)
+        continue
+      }
       if(id===metal17a&&surveyEdge===0){
         metal17aFront(f,bottom,top,elevation,lod)
         continue
@@ -585,6 +596,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
         }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
         else passage(f,tunnel,gate,top,lod,elevation)
+        if(id===sobornyi155&&gate.front)sobornyi155Loggia(f,gate.x,Math.min(gate.ceiling,top-4.21),lod)
         if(id===avenue151Id&&gate.front)exedra(f,gate,y,rise,top,lod)
       }else if(blocks){
         const first=b.paint.positions.length/3

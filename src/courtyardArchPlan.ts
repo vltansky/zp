@@ -1,3 +1,4 @@
+import {sobornyi155} from './quarter20.ts'
 import {indexPoliakPassage} from './poliakPassagePlan.ts'
 import {indexRows} from './passageRows.ts'
 import type {Building,City,Point,Elevation} from './types.ts'
@@ -14,6 +15,7 @@ const surveys=new Map<number,readonly [road:number,front:number,back:number,half
 // are excluded from the surface road network. See docs/arch-survey.md.
 const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number,half:number,walkOnly:boolean]>([
   [60905932,[1,4,5006.62,3613.40,2.32,true]],
+  [sobornyi155,[3,7,937.37,306.8,1.60,false]],
   [164367174,[1,7,966.20,332.08,1.81,true]],
   [163559972,[4,0,-340.40,-789.46,1.38,true]],
   [163559967,[4,8,-400.97,-836.03,2.02,false]],
