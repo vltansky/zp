@@ -1,3 +1,5 @@
+import {pliatskyBays,pliatskyNode} from './avenueEvenPlan.ts'
+import {pliatskyBay} from './avenueEvenFront.ts'
 import type {Mouth} from './courtyardArch.ts'
 import {porticoDepth,shafts,steps} from './arcadePlan.ts'
 import {arch,curve} from './april.ts'
@@ -98,19 +100,20 @@ function relief(f:Face,x:number,y:number,h:number,lod:Lod){
   for(let j=0;j<3;j++)f.imprint(x,y+.3+span*j,.766,span,.291,771,3,250,1018)
 }
 
-function hall(f:Face,x:number,y:number,w:number,i:number,lod:Lod){
+function hall(f:Face,x:number,y:number,w:number,i:number,lod:Lod,bakeryGrade?:number){
   const span=w-.51
   f.panel(x,y+.62,w-.18,4.71,.041,ash)
   arch(f,x,y+4.2,span,.75,5+i,lod)
   curve(f,x,y+4.95,span*.5+.188,.255,.112,bronze)
-  f.box(x,y+.58,span+.035,3.03,.17,.19,0xd6cec0)
-  displayGlass(f,x,y+.68,span-.18,2.84,7)
-  f.panel(x,y+2.72,span,.059,.281,0xe3dccc)
+  if(bakeryGrade!==undefined)pliatskyBay(f,x,w,y,bakeryGrade,i-pliatskyBays.first,lod===0)
+  else {
+    f.box(x,y+.58,span+.035,3.03,.17,.19,0xd6cec0)
+    displayGlass(f,x,y+.68,span-.18,2.84,7)
+    f.panel(x,y+2.72,span,.059,.281,0xe3dccc)
+    if(lod===0)for(const side of [-1,1])f.box(x+side*span*.407,y+.59,.063,3.21,.31,.13,0xd7cfc2)
+  }
   if(lod===0){
-    for(const side of [-1,1]){
-      f.box(x+side*span*.407,y+.59,.063,3.21,.31,.13,0xd7cfc2)
-      f.box(x+side*.43,y+4.17,.044,2.171,.137,.11,bronze)
-    }
+    for(const side of [-1,1])f.box(x+side*.43,y+4.17,.044,2.171,.137,.11,bronze)
     curve(f,x,y+4.95,span*.5+.073,.243,.098,0x835f4c)
     curve(f,x,y+4.95,span*.5+.274,.218,.037,rose)
     for(let k=0;k<15;k++){
@@ -118,7 +121,7 @@ function hall(f:Face,x:number,y:number,w:number,i:number,lod:Lod){
       strip(f,x+Math.cos(a)*1.59,y+4.95+Math.sin(a)*1.59,
         x+Math.cos(a)*1.8,y+4.95+Math.sin(a)*1.8,.27,.022,0x60453b)
     }
-    if(i%3===1)condenser(f,x-1.41,y+3.953)
+    if(i%3===1&&bakeryGrade===undefined)condenser(f,x-1.41,y+3.953)
   }
   if(i>=34){
     if(!lod){
@@ -179,7 +182,7 @@ export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elev
   if(edge!==0&&edge!==1&&edge!==9)return false
   const w=f.length,front=edge===0,near=lod===0
   const at=(u:number)=>grade(f.x+f.u*u,f.z+f.v*u)
-  const count=front?40:Math.round(w/3.59),step=w/count
+  const count=front?pliatskyBays.total:Math.round(w/3.59),step=w/count
   const base=y-.28
   const spans=gate?.spans??[[w/2,w]]
   for(const [u,span] of spans)f.panel(u,base-2.5,span,3.16,.016,0x876968,f.batches.basement,2.6,.81)
@@ -203,7 +206,8 @@ export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elev
     const centre=front&&k>=18,arches=front&&(k>=2&&k<=5||k>=8&&k<=11)
     const postal=front&&i===38
     const u=i===0?2.69:i===count-1?w-2.69:x
-    if(arches)hall(f,x,base,step,i,lod)
+    // The arcade owns the bakery even when far pages omit indexed tenants.
+    if(arches)hall(f,x,base,step,i,lod,i>=pliatskyBays.first&&i<pliatskyBays.end?at(x):undefined)
     if(postal||front&&i===1)portal(f,x,base,at(x),postal)
     for(let j=0;j<5;j++){
       if(gate&&Math.abs(u-gate.x)<gate.half+1.33&&base+1+j*3.68<gate.ceiling+.34)continue
@@ -222,6 +226,7 @@ export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elev
     }
   }
   for(const [i,s] of shops.entries()){
+    if(front&&'node' in s.source&&s.source.node===pliatskyNode)continue
     if(front&&s.center>step*28&&s.center<step*32){
       f.box(s.center,base+3.51,s.width,.634,.438,.45,chocolate)
       f.text(s.name,s.center,base+3.566,.497,.463,0xf2d19a,true)
