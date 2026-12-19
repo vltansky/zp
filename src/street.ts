@@ -457,7 +457,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
   }
   for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
-  pintaGarden(batch,w,lod,blocks,lamps,inside,bench,tree)
+  pintaGarden(batch,w,lod,inside,bench,tree)
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }

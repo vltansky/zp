@@ -17,7 +17,7 @@ test('the two shop wings stop at the clock portal, tower and courtyard',()=>{
   // Пинта and the chocolate workshop are dated 2016; GINZA and Булка are
   // later tenants with unsigned frontages (src/cafeCatalogue.ts), as are
   // Ощад Банк (mapped 2025) and Lviv Croissants (no branch before 2017).
-  // Пинта signs its pavilion on the end wall instead of the avenue front (src/pintaPavilion.ts).
+  // The dedicated Pinta model owns the avenue terrace and brewery entrance.
   assert.equal(stores.length,6)
   assert.ok(edges.some(e=>pavedFronts(clock)?.get(e.a)?.some(f=>!f.name)))
   for(const {a,end,length} of edges){

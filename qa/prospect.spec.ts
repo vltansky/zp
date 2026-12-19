@@ -71,19 +71,20 @@ test('the culture palace has a walkable raised landing above the pavement',()=>{
 test('each surveyed outdoor venue has usable seating without blocking a path',()=>{
   const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
   const served=new Set(tables.map(f=>f.outdoor))
-  const absent=w.city.items.filter(i=>i.node&&[442489297,2431416232,12855449784].includes(i.node)&&!served.has(i.node))
+  const absent=w.city.items.filter(i=>i.node&&[2431416232,12855449784].includes(i.node)&&!served.has(i.node))
   assert.deepEqual(absent.map(i=>i.name),[])
   // Outdoor venues mapped after 2016 (Пурі Чвені, «Проспект», People Cafe,
   // BLAST, Da Vinci, Піца-Сіті, Барбекю №1, Coffee Mood…) are later
   // tenants (src/eraShops.ts), so their terraces are absent from 2015–2016.
-  // Добра піца is a later tenant (src/cafeCatalogue.ts); Bella Vita keeps its
-  // unnamed 2015 terrace. The dated cafe catalogue seats Loft,
+  // The cafe at 169 was mapped anonymously in 2016. Its 2026 outdoor seating
+  // must not appear in the 2016 forecourt. The dated catalogue seats Loft,
   // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан and Рино; Пинта
   // seats its guests in the pavilion on the end of 171 (src/pintaPavilion.ts),
   // Аристократ inside its open colonnade (src/aristokrat.ts).
   const dated=new Set(cafes.map(cafeKey))
   for(const node of served)assert.ok(node<4.6e9||dated.has(node!),String(node))
-  assert.equal(served.size,16)
+  assert.ok(!served.has(442489297))
+  assert.equal(served.size,15)
   for(const {p,outdoor} of tables){
     assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
     const c=w.near(...p)
@@ -98,10 +99,9 @@ test('the industrial frontage across from Alef steps up towards the avenue',()=>
   assert.equal(floors(5390584),5)
 })
 
-test('open-air sites have a kiosk without duplicating a mapped counter or occupying a path',()=>{
+test('open-air sites never duplicate a mapped counter or occupy a path',()=>{
   const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.id.startsWith('terrace/')))
-  // Bella Vita's park terrace; the later park and beach venues are gone.
-  assert.ok(booths.length>=1)
+  assert.ok(!booths.some(d=>d.id==='terrace/442489297'))
   const tables=[...avenueLayout(w).values()].flat().filter(f=>f.outdoor)
   for(const {p:[p]} of booths){
     const cell=w.near(...p)

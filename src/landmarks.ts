@@ -19,7 +19,6 @@ import {bloom} from './flowerbeds.ts'
 import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
-import {pintaRailings} from './pintaGrounds.ts'
 import {fountainRadius} from './pintaPlan.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
@@ -325,19 +324,13 @@ function fountains(w:World,out:T.Group){
       lifeFountain(b,poolSurface)
       out.add(fountainSpray(x,w.height(x,z)+lifeLevel,z,lifeJets(),0,false,true))
     }else if(kind==='pinta'){
-      // Пинта's garden: a low round concrete basin with a bowl on a stem.
-      // Seat the rim on the lowest point so the downhill side never floats.
-      const r=fountainRadius,low=Math.min(...[0,1,2,3].map(i=>w.height(x+r*Math.cos(i*tau/4),z+r*Math.sin(i*tau/4))))
-      b.at(x,low,z)
-      b.put(0,.1,0,2*r,.6,2*r,0x9d958b,basinDrum,stone)
-      b.put(0,.41,0,2*r+.12,.06,2*r+.12,0xb3aa9e,basinDrum,stone)
-      b.put(0,.37,0,2*r-.3,.04,2*r-.3,0x4b7c85,basinDrum,poolSurface)
-      b.put(0,.78,0,.24,.8,.24,0x8f877c,rod)
-      b.put(0,1.2,0,1.1,.14,1.1,0xa39a8e,basinDrum,stone)
-      b.put(0,1.28,0,.94,.03,.94,0x4b7c85,basinDrum,water)
-      // The bowl overflows all round into the basin.
-      b.put(0,.83,0,1.92,.88,1.92,0xffffff,bell,sheet)
-      out.add(fountainSpray(x,low+1.05,z))
+      // The 2017 pin fixes the location. A low rim keeps the basin visible
+      // without inventing an operating jet or a pedestal from an undated model.
+      const r=fountainRadius,y=w.height(x,z)
+      b.at(x,y,z)
+      b.put(0,.03,0,2*r,.6,2*r,0x827c71,basinDrum,stone)
+      b.put(0,.34,0,2*r+.12,.07,2*r+.12,0xa39a8e,basinDrum,stone)
+      b.put(0,.381,0,2*r-.3,.02,2*r-.3,0x425557,basinDrum,poolSurface)
     }else if(kind==='pond'){
       out.add(fountainSpray(x,w.height(x,z),z,pondJets(),0,false,true))
     }else if(kind==='mapped'){
@@ -441,10 +434,6 @@ export function landmarks(w:World):T.Group {
   school.shadows=false
   gymnasiumFence(w,school)
   school.finish(group)
-  const pinta=new Site()
-  pinta.shadows=false
-  pintaRailings(w,pinta)
-  pinta.finish(group)
   group.add(embankment(),buildAprilKiosk(w.height),...riverMasts(w))
   poliakBridge(w,new Site(),group)
   for(const draw of [balka,sich,rainbow,lakeside]){
