@@ -88,14 +88,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   post.add(new T.Mesh(new T.PlaneGeometry(2,2),m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean)=>{
+  return (quality:number,darkness:number,wet:boolean,prepare?:()=>void)=>{
     rain.value=wet
     night.value=darkness
     renderer.info.reset()
-    if(!quality||!supported){renderer.render(scene,cam);return}
+    if(!quality||!supported){renderer.render(scene,cam);prepare?.();return}
     renderer.getDrawingBufferSize(dims)
     target.setSize(dims.x,dims.y)
     renderer.setRenderTarget(target);renderer.render(scene,cam)
+    // Compile with the same output colour space and tone mapping as the city.
+    prepare?.()
     renderer.setRenderTarget(null);renderer.render(post,ortho)
   }
 }

@@ -22,6 +22,7 @@ import {FootTraffic} from './footTraffic.ts'
 import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
+import {turnShaders} from './turnShaders.ts'
 import {movingCars} from './movingCars.ts'
 import beachViews from '../qa/beachViews.json'
 import reveals from '../qa/revealViews.json'
@@ -191,7 +192,9 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
-  const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+  const prepareTurn=turnShaders(district.pages.values(),scene,
+    material=>renderer.properties.has(material),mesh=>renderer.compile(mesh,cam,scene))
+  const draw=(prepare?:()=>void)=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',prepare)
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on Tab and copies it before the buffer is discarded.
@@ -270,7 +273,9 @@ async function start(){
     if(session)session.group.visible=true
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
-    draw()
+    // Let nearby streets arrive before looking for off-camera materials.
+    // Leave the first two frames and the busy part of startup alone.
+    draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===2){menuReady();telemetry?.ready()}
