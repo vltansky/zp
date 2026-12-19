@@ -44,3 +44,14 @@ test('the nearby campus fence and the photographed Medvedieva 4 porch keep their
   assert.ok(player.free(...landing,false))
   assert.ok(world.ground(...landing)-world.height(...landing)>.45)
 })
+
+test('the Medvedieva 7 courtyard threshold is walkable at the photographed shallow landing',()=>{
+  const entry=world.approaches.find(a=>a.buildingId===111976385)
+  assert.ok(entry)
+  assert.ok(entry.u<-.60&&entry.v>.74,'the threshold faces the residential courtyard on the long wing')
+  const at=(d:number):Point=>[entry.x-entry.v*d,entry.z+entry.u*d]
+  assert.ok(player.free(...at(.48),false))
+  assert.ok(Math.abs(world.ground(...at(.48))-entry.floor)<.001)
+  assert.ok(entry.blocked(...at(.48),.9))
+  assert.ok(!entry.blocked(...at(2.4),.9))
+})

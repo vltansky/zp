@@ -2,6 +2,7 @@ import {academyFurniture} from './academy226Furniture.ts'
 import {drawLobanovCourtyards} from './lobanovCourtyard.ts'
 import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
 import {drawZlataYard} from './zlataYard.ts'
+import {damYards13Trees} from './damYards13Court.ts'
 import {damYards02Planting} from './damYards02Garden.ts'
 import {nearStem} from './stemClearance.ts'
 import {metalYards15svBuilding,metalYards15svShade} from './metalYards15sv.ts'
@@ -445,6 +446,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)
+  for(const [x,z,h,d,form] of damYards13Trees(c.i,c.j))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards02Planting(c.i,c.j)?.crowns??[])addTree(x,z,h,form,d,true)
   for(const [x,z,h,d] of quarter03Trees(c)){

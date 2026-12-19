@@ -4,6 +4,7 @@ import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
 import {drawFanatskaLibrary} from './damYards09Library.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
+import {damYards13Stair,damYards13Wall,medvedieva7} from './damYards13Court.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
 import {damYards05Walls} from './damYards05Buildings.ts'
 import {romashkaEntrance} from './gagarina129Front.ts'
@@ -433,6 +434,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const f=new Face(a,end,b),w=f.length
       if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
       const surveyEdge=ring===p?edge:p.indexOf(end)
+      if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
+        damYards13Wall(f,y,bottom,top,rise,levels,elevation,lod,tread,riser)
+        continue
+      }
       const archiveYard=damYardsWall(id,surveyEdge)
       const wingDoors=archiveYard&&surveyEdge===8
       const mainYardDoors=id===damYardsMainWing&&surveyEdge===damYardsMainRearEdge
