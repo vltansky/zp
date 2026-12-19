@@ -119,14 +119,14 @@ def layout(polygon, ident, obstacles):
     gear, used = [], []
     c, s = math.cos(angle), math.sin(angle)
 
-    def place(kind, u, v, turn=0):
+    def place(kind, u, v, turn=0, size=None):
         x, z = point.x + u*c - v*s, point.y + u*s + v*c
-        shape = rectangle(x, z, angle+turn, *SIZES[kind])
+        shape = rectangle(x, z, angle+turn, *(size or SIZES[kind]))
         if not polygon.covers(shape) or len(obstacles.query(shape, predicate='intersects')):
             return
         if any(other.distance(shape) < .85 for other in used):
             return
-        gear.append(unit(kind, x, z, angle+turn))
+        gear.append(unit(kind, x, z, angle+turn, size=size))
         used.append(shape)
 
     if ident == 'osm/n4387467190':
@@ -135,6 +135,12 @@ def layout(polygon, ident, obstacles):
     if ident == 'mtm/170':
         place('roundabout', -2.4, 0)
         place('swing', 2.45, 0)
+        place('slide', .2, -2.52, size=(3.7, .76))
+        return gear
+    if ident == 'mtm/170-sport':
+        place('ladder', -3, 0)
+        place('monkey', .5, 1.65)
+        place('horizontal', 3.8, -1.25)
         return gear
     offset = min(3.1, length*.235)
     deep = width >= 8
@@ -225,7 +231,14 @@ def build(source):
     if {60908502, 516064592} <= {b['id'] for b in city['buildings']}:
         box = new_plot(Point(2030, 985), .68, obstacles, [(11.2, 7.4)])
         plots['mtm/170'] = box
-        sites.append(dict(id='mtm/170', kind='playground', p=outline(box), estimated=True))
+        sites.append(dict(id='mtm/170', kind='playground', p=outline(box), estimated=True, surface='sand'))
+        # Keep the sports equipment on its own clearing, as seen in the
+        # 2016 footage. The footprint is estimated between the service lanes.
+        sport = new_plot(Point(2017.8, 976), .68, obstacles, [(12, 8)])
+        if sport is None or sport.intersects(box):
+            raise ValueError('No clear area for mtm/170-sport')
+        plots['mtm/170-sport'] = sport
+        sites.append(dict(id='mtm/170-sport', kind='playground', p=outline(sport), estimated=True, surface='sand'))
     sites.extend(courtyards(city, buildings, obstacles, plots))
     for ident, poly in plots.items():
         angle = axes(poly)[0]

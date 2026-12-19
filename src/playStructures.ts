@@ -20,7 +20,11 @@ const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa5413
 export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number,site:string){
   const {block,ground,shadow}=frame
   const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
-  const [post,edge,trim]=p.kind==='bridge'?[style%2?0xbf9240:0x997551,style%2?0x345986:0x365771,style%2?0xb34832:0x9d3a2e]:palettes[style%palettes.length]
+  const sport170=site==='mtm/170-sport'
+  const slide170=site==='mtm/170'&&p.kind==='slide'
+  const swing170=site==='mtm/170'&&p.kind==='swing'
+  const [post,edge,trim]=slide170?[0xe4b62e,0x437c49,0xe4b62e]:
+    swing170?[0xe4b62e,0x265a92,0xc34b32]:p.kind==='bridge'?[style%2?0xbf9240:0x997551,style%2?0x345986:0x365771,style%2?0xb34832:0x9d3a2e]:palettes[style%palettes.length]
   const beam=([a,h,b]:V,[u,k,v]:V,d:number,color:number,width?:number)=>{
     const vec=new Vector3(u-a,k-h,v-b),mid=(u+a)/2,side=(v+b)/2
     const q=new Quaternion().setFromAxisAngle(up,-p.angle)
@@ -50,7 +54,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     }
     for(let i=0;i<n;i++){
       const f=pt(i),t=pt(i+1)
-      beam(f,t,.044,steel,.51)
+      beam(f,t,.044,slide170?0xbc4031:steel,.51)
       for(const side of [-.277,.277]){
         beam([f[0],f[1]+.047,side],[t[0],t[1]+.047,side],.14,trim,.048)
       }
@@ -179,7 +183,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         for(const side of [-1,1]){
           const a=x+.225*side
           tube([a,h-.088,0],[a,h+.078,0],.095,iron)
-          tube([a,h-.085,0],[a,y+.25,0],.021,steel)
+          tube([a,h-.085,0],[a,y+.25,0],swing170?.036:.021,swing170?trim:steel)
           for(const v of [-.145,.145])tube([a,y+.26,0],[a,y,v],.018,iron)
         }
         block([x,y,0],.49,.065,.32,trim)
@@ -312,7 +316,14 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     case 'house':platform(0,.17);roof(0,1.92);break
     case 'platform':platform(0,.91);break
     case 'slide':
-      if(p.length>3){
+      if(slide170){
+        steps(-l,-l+1.3,1.3,false)
+        for(const side of [-1,1]){
+          leg(-l+1.3,side*.32,1.86)
+          tube([-l,.65,side*.39],[-l+1.3,1.74,side*.39],.054,edge)
+        }
+        slide(-l+1.3,l,1.3)
+      }else if(p.length>3){
         steps(-l,-l+1.3,1.09,false)
         for(const v of [-.31,.31])leg(-l+1.3,v,1.61)
         slide(-l+1.3,l,1.09)
@@ -336,11 +347,23 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       shadow(0,0,2.26,.95)
       break
     case 'monkey':
-      for(const x of [-l,l])for(const v of [-w,w])leg(x,v,2.05)
-      for(const v of [-w,w])tube([-l,2.05,v],[l,2.05,v],.073,post)
-      for(let i=-3;i<=3;i++)tube([i*.287,2.05,-w],[i*.287,2.05,w],.04,edge)
+      for(const x of [-l,l])for(const v of [-w,w])leg(x,v,2.05,.08,sport170?0x235994:post)
+      for(const v of [-w,w])tube([-l,2.05,v],[l,2.05,v],.073,sport170?0xdf7836:post)
+      for(let i=-3;i<=3;i++)tube([i*.287,2.05,-w],[i*.287,2.05,w],.04,sport170?0xdf7836:edge)
       break
     case 'horizontal':case 'bar':case 'ladder':{
+      if(sport170){
+        // The footage shows blue square supports and red straight rails.
+        const rails=p.kind==='ladder'?[.34,.63,2.08]:[1.76]
+        const top=rails.at(-1)!+.09
+        for(const x of [-l,l]){
+          const y=ground(x,0)
+          block([x,(top+y-.07)/2,0],.086,top-y+.07,.086,0x235994)
+          if(near)shadow(x,0,.57)
+        }
+        for(const y of rails)tube([-l,y,0],[l,y,0],.055,0xbe4533)
+        break
+      }
       const h=p.kind==='horizontal'?2.18:p.kind==='bar'?1.21:1.69
       for(const x of [-l,l])leg(x,0,h)
       tube([-l,h,0],[l,h,0],.063,edge)
