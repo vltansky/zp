@@ -92,7 +92,7 @@ try{
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
   // The panel says what it is for, what to report and what travels with the request, without pushing the controls away.
   const about=await page.locator('#changeRequest').evaluate(d=>d.querySelector('header').textContent+' '+d.querySelector('.about').textContent)
-  for(const phrase of [/Запоріжжя 2015–2016 років/,/двори/,/вивіски/,/баги/,/переглядаємо кожен запит/,/Голос записується одразу/,/координати/,/знімок кадру/,/надішлеться/])
+  for(const phrase of [/Запоріжжя 2015–2016 років/,/двори/,/вивіски/,/баги/,/переглядаємо кожен запит/,/Голос записується одразу/,/координати/,/знімок кадру/,/GitHub/,/без вашого імені/,/надішлеться/])
     assert.match(about,phrase)
   assert.equal(await page.getAttribute('#changeRequest','aria-describedby'),'changeAbout')
   await inView(page,'desktop')
