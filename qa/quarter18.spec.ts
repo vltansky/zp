@@ -70,3 +70,23 @@ test('the 2016 street views inform the brick finish and keep the low lawn rail o
     assert.ok(!world.wall(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.84))
   }
 })
+
+test('the photographed No. 3-A porch meets the yard without blocking its drive',()=>{
+  const porch=world.approaches.find(a=>a.buildingId===47497957)
+  assert.ok(porch?.steps)
+  assert.ok(Math.hypot(porch.x-865.3,porch.z+15.3)<.3)
+  const p=(a:number,d:number):Point=>[porch.x+a*porch.u-d*porch.v,porch.z+a*porch.v+d*porch.u]
+  const toe=porch.steps.landing+porch.steps.count*.34
+  assert.ok(Math.abs(world.ground(...p(0,.54))-porch.floor)<.01)
+  assert.ok(Math.abs(world.ground(...p(0,toe))-(porch.floor-porch.steps.count*.15))<.02)
+  assert.ok(!world.wall(...p(0,porch.steps.landing),.4),'open landing axis')
+  assert.ok(world.wall(...p(1.16,porch.steps.landing),.12),'landing guard is solid')
+  const drive=world.city.roads.find(r=>r.id===516076215)!
+  for(let i=1;i<drive.p.length;i++){
+    const [a,b]=drive.p.slice(i-1,i+1)
+    for(let j=0;j<=60;j++){
+      const t=j/60
+      assert.ok(!world.wall(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.84))
+    }
+  }
+})

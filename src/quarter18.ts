@@ -1,6 +1,14 @@
 import type {MapDetail} from './mapDetail.ts'
 import type {Area,City,Point,Road} from './types.ts'
 
+export const pivdenna3a=47497957
+// The 2016 sightline puts the glazed porch on the drive-facing wall.
+// The landing envelope fits the visible guard. Parked cars hide the tread count.
+export const pivdenna3aStair={edge:0,center:.398,width:3.28,landing:1.27,count:2,rise:0,flare:0}
+export const pivdenna3aGuard={
+  inner:.69,outer:1.64,thickness:.074,height:.79
+}
+
 const firstWalk=-180600
 const walk=(n:number,w:number,p:Point[]):Road=>({id:firstWalk-n,type:'footway',w,p,surface:'asphalt'})
 

@@ -1,5 +1,6 @@
 import {damYards13Bay,damYards13Stair,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
+import {pivdenna3a,pivdenna3aGuard,pivdenna3aStair} from './quarter18.ts'
 import {academy226,academyStair} from './academy226Plan.ts'
 import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
 import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
@@ -52,6 +53,7 @@ export const stairs=new Map<number,Staircase>([
   [academy226,academyStair],
   [fanatskaLibrary,fanatskaLibraryStair],
   [fanatska21,fanatska21Stair],
+  [pivdenna3a,pivdenna3aStair],
   [fanatska14a,fanatska14aStair],
   [metal17a,metal17aStair],
   [honcharenka11,honcharenkaShop],
@@ -86,7 +88,7 @@ export const stairs=new Map<number,Staircase>([
 export const tread=.34,riser=.15
 // Only measured approaches use the local pavement. Other doors retain their shared building datum.
 const toeAlignedEntrances=new Set([
-  academy226,lyceum79,fanatska21,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
+  academy226,lyceum79,fanatska21,pivdenna3a,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
 ])
 
 // Mean building grade can leave a drop where the last step meets the yard.
@@ -156,6 +158,14 @@ class Approach {
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
       for(const side of [-1,1])add(side*(yard.width+yard.cheek)/2,depth/2,yard.cheek,depth)
+    }
+    if(b.id===pivdenna3a&&this.steps){
+      // The front guards and the step contact remain solid across all LODs.
+      const {inner,outer,thickness}=pivdenna3aGuard
+      for(const side of [-1,1]){
+        add(side*(inner+outer)/2,this.steps.landing,outer-inner,thickness)
+        add(side*outer,this.steps.landing/2,thickness,this.steps.landing)
+      }
     }
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===metal17a&&this.steps){

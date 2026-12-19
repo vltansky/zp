@@ -1,5 +1,7 @@
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {mayakYardHall} from './quarter16Facades.ts'
+import {pivdenna3a,pivdenna3aStair} from './quarter18.ts'
+import {pivdenna3aPorch} from './gagarinYardsQuarter18.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
@@ -718,7 +720,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(archive232)drawDamYards232Rear(f,top,rise,archive232,lod)
       const frontage=heritage&&surveyEdge===heritage[0]&&!gate
       if(frontage&&streetCrown(f,id,y,rise,top,faces))continue
-      const measuredPorch=id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
+      const archivePorch=id===pivdenna3a&&a===p[pivdenna3aStair.edge+1]&&end===p[pivdenna3aStair.edge]
+      const measuredPorch=archivePorch?pivdenna3aPorch(f,elevation,lod)
+        :id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
         ?fanatska21Porch(f,elevation,lod)
         :id===honcharenka11&&a===p[honcharenkaShop.edge+1]&&end===p[honcharenkaShop.edge]
           ?honcharenkaPorch(f,elevation,lod)
@@ -858,7 +862,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
           if(j===0&&romashka&&x<romashkaFrontage+.2)continue
-          if(j===0&&measuredPorch!==undefined&&Math.abs(x-measuredPorch.x)<pitch*.48)continue
+          if(j===0&&measuredPorch!==undefined&&Math.abs(x-measuredPorch.x)<(archivePorch?2.17:pitch*.48))continue
           const floor=y+j*rise
           const idx=seed+index*713+j*89
           if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
