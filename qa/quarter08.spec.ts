@@ -13,7 +13,8 @@ test('the pre-clinic scene keeps the historic volume and suppresses the 2025 ent
   const period=world.city.buildings.find(b=>b.id===source.id)!
   assert.deepEqual(period.p,source.p)
   assert.equal(period.levels,source.levels)
-  assert.ok(source.entrances?.length&&!period.entrances?.length)
+  assert.deepEqual(source.entrances,[[-682.14,-896.17]])
+  assert.ok(!period.entrances?.length)
   assert.ok(!period.name&&!period.amenity&&!institutions.has(period))
   assert.ok(!world.approaches.some(a=>a.buildingId===source.id))
 })
