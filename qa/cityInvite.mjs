@@ -1,6 +1,6 @@
 // Explicit integration probe: two Chrome processes, two encrypted Wix rows. No live chat participants.
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {launch} from './harness.mjs'
 import {build} from 'esbuild'
 import {readFile} from 'node:fs/promises'
 
@@ -20,7 +20,7 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
 const browsers=[],errors=[],requests=[]
 try{
   async function client(url){
-    const browser=await chromium.launch({channel:'chrome'})
+    const browser=await launch()
     browsers.push(browser)
     const page=await browser.newPage()
     page.on('pageerror',e=>errors.push(e.name))

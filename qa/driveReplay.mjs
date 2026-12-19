@@ -4,17 +4,15 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import {driveGaps,sampleDrive} from './driveGaps.mjs'
 
-const file=process.argv[2]??'dist/Zaporizhzhia.html'
+// Rebuild before hashing: the digest must stay equal through every pass.
+const file=process.argv[2]??await freshStandalone()
 const throttle=Number(process.argv[3]??4)
 assert.ok(Number.isFinite(throttle)&&throttle>1)
 const digest=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
 const sha=await digest(),viewport={width:1280,height:800},duration=24000
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
 
 // The camera follows a prescribed Tavria pose after each physics update.
 // Traffic still runs, but cannot divert one pass onto a different street.
@@ -57,16 +55,18 @@ function prepare(duration){
   }
 }
 
-try{
+await withBrowser(async browser=>{
+  const errors=[]
   console.log(JSON.stringify({sha,chrome:browser.version(),viewport,duration,quality:1,traffic:true,metres:480}))
   for(const rate of [1,throttle]){
-    const page=await browser.newPage({viewport,deviceScaleFactor:1,offline:true})
-    page.on('pageerror',e=>errors.push(e.message))
-    const cdp=await page.context().newCDPSession(page)
-    await cdp.send('Emulation.setCPUThrottlingRate',{rate})
     // The standalone exposes sim for a query containing "qa", but only a
     // parameter named qa disables adaptation. Keep the production loop intact.
-    await page.goto(pathToFileURL(file).href+'?benchmark=qa',{timeout:180000})
+    const {page,errors:pageErrors}=await openGame(browser,{file,query:'benchmark=qa',viewport,deviceScaleFactor:1,offline:true,frames:false,
+      setup:async page=>{
+        page.setDefaultNavigationTimeout(180000)
+        const cdp=await page.context().newCDPSession(page)
+        await cdp.send('Emulation.setCPUThrottlingRate',{rate})
+      }})
     await page.locator('#playCity').click({timeout:180000})
     for(const pass of ['cold','warm']){
       await page.evaluate(prepare,duration)
@@ -79,8 +79,9 @@ try{
       console.log(JSON.stringify(result))
       assert.ok(gaps.frames&&last.metres===480&&!gaps.hiddenMs&&!gaps.pausedMs&&!last.failed,'Interrupted drive or worker failure')
     }
+    errors.push(...pageErrors)
     await page.close()
   }
   assert.deepEqual(errors,[])
   assert.equal(await digest(),sha)
-}finally{await browser.close()}
+},{throttle:true})

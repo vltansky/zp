@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
 import {writeFileSync} from 'node:fs'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-const game=resolve(process.argv[2]??'dist/Zaporizhzhia.html')
+import {withBrowser,openGame,settle} from './harness.mjs'
 const report=process.argv[3]??'dist/turns.json'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
- const page=await browser.newPage({viewport:{width:1120,height:680}})
- page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
- await page.goto(pathToFileURL(game).href+'?qa&reference#river-waterfront')
- await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+// A failed coverage assertion must release the WebGL process too.
+await withBrowser(async browser=>{
+ const {page,errors}=await openGame(browser,{file:process.argv[2],hash:'river-waterfront',viewport:{width:1120,height:680},console:true,frames:5})
+ await settle(page,{frames:0,glazing:false})
  const rows=[]
  for(const q of [0,1,2]){
   const state=await page.evaluate(async q=>{
@@ -62,7 +55,4 @@ try{
  writeFileSync(report,JSON.stringify({rows,errors},null,2))
  assert.deepEqual(errors,[])
  assert.ok(rows.every(v=>v.needed>0&&v.on&&!v.lost&&!v.missing))
-}finally{
-  // A failed coverage assertion must release the WebGL process too.
-  await browser.close()
-}
+})

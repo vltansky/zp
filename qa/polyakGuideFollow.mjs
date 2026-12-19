@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,freshStandalone,loadGame,watchErrors} from './harness.mjs'
 
-const [game='dist/Zaporizhzhia.html',folder='dist/guide-follow']=process.argv.slice(2)
+const [file,folder='dist/guide-follow']=process.argv.slice(2)
+const game=file??await freshStandalone()
 const live=process.argv.includes('--traffic')
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],runs=[]
-try{
+const runs=[]
+await withBrowser(async browser=>{
   await mkdir(folder,{recursive:true})
   const page=await browser.newPage({offline:true,viewport:{width:1120,height:680}})
   page.setDefaultTimeout(180000)
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
+  const errors=watchErrors(page,{console:true})
   for(const hash of ['walk','walk-back']){
-    await page.goto(pathToFileURL(game).href+'?qa&traffic='+(live?'on':'off')+'&start='+hash+'#'+hash)
-    await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.ui.paused&&!document.querySelector('#goal').hidden)
+    await loadGame(page,{file:game,query:'qa&traffic='+(live?'on':'off')+'&start='+hash,hash,frames:3,timeout:180000})
+    await page.waitForFunction(()=>!sim.ui.paused&&!document.querySelector('#goal').hidden)
     const run=await page.evaluate(()=>{
       const {player:p,ui,district,traffic,foot,sky,renderer}=sim
       const hud=document.querySelector('#goal')
@@ -95,4 +93,4 @@ try{
   }
   assert.deepEqual(runs[0].start,runs[1].target)
   assert.deepEqual(runs[1].start,runs[0].target)
-}finally{await browser.close()}
+})

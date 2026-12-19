@@ -1,5 +1,5 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {estimatedFloors} from '../src/residential.ts'
 import {readings} from '../src/housingReadings.ts'
@@ -7,14 +7,8 @@ import {readings} from '../src/housingReadings.ts'
 const city=JSON.parse(await readFile('data/city.json','utf8'))
 const targets=city.buildings.filter(b=>estimatedFloors(b)).map(b=>[b.id,estimatedFloors(b)])
 assert.equal(targets.length,readings.size)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:900,height:600}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>3)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{viewport:{width:900,height:600},frames:3,console:true})
   const report=await page.evaluate(async targets=>{
     const {world,district,renderer}=sim
     const expected=new Map(targets),rows=[],failed=[]
@@ -60,7 +54,5 @@ try{
   assert.equal(report.rows.length,targets.length*3)
   assert.equal(report.lost,false)
   assert.deepEqual(errors,[])
-}finally{
   // The isolated loader queue is never shared with a user session.
-  await browser.close()
-}
+})

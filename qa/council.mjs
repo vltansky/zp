@@ -1,16 +1,8 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  await page.goto(pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html')).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>3)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],offline:true,viewport:{width:1120,height:680},frames:3,console:true})
   const report=await page.evaluate(()=>{
     const {ui,player:p,world:w,district}=sim
     ui.paused=true
@@ -47,4 +39,4 @@ try{
   assert.deepEqual(errors,[])
   for(const r of report.routes)assert.ok(!r.stuck&&r.step<.04&&r.above>.44,JSON.stringify(r))
   assert.ok(report.raised.every(Boolean)&&report.lamps.every(Boolean)&&report.trees.every(Boolean))
-}finally{await browser.close()}
+})

@@ -1,21 +1,14 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
 import {shoreExit} from './shoreExit.mjs'
 
 const folder=process.argv[2]??'dist/shore'
-const source=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
+const source=process.argv[3]
 const read=async file=>JSON.parse(await readFile(folder+'/'+file+'.json','utf8'))
 const rows=await read('pierSurvey'),views=await read('pierViews')
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:920,height:600}}),errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
-  await page.goto(source.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:source,viewport:{width:920,height:600},console:true,frames:4})
   // Search again after streaming. A tree, vehicle or fence may obstruct
   // the shortest route even when the footprints alone suggest a path.
   await page.addScriptTag({content:'window.shoreExit='+shoreExit.toString()})
@@ -56,4 +49,4 @@ try{
   assert.deepEqual(errors,[])
   assert.ok(results.every(r=>r.free&&!r.lost))
   assert.deepEqual(results.filter(r=>!r.active||r.active.blocked).map(r=>r.id).sort(),[1109766663,1109766664])
-}finally{await browser.close()}
+})

@@ -1,24 +1,17 @@
-import {chromium} from 'playwright'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 
 const read=async file=>JSON.parse(await readFile(file,'utf8'))
-const [folder='dist/layers',source='dist/Zaporizhzhia.html',views]=process.argv.slice(2)
+const [folder='dist/layers',source,views]=process.argv.slice(2)
 const details=await read('data/details.json')
 const cameraList=views?await read(views):[]
 const kinds=['kiosk','playground','signal','shelter','fence','pitch','wall','gate','bicycle_parking','waste_disposal']
-const url=pathToFileURL(resolve(source))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
+const report=[]
+// The Chrome process belongs only to this sweep, including failures.
+await withBrowser(async browser=>{
   await mkdir(folder,{recursive:true})
-  const page=await browser.newPage({viewport:{width:1120,height:680},deviceScaleFactor:1})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-  await page.goto(url.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+  const {page,errors}=await openGame(browser,{file:source,viewport:{width:1120,height:680},deviceScaleFactor:1,console:true})
   if(!views){
     // Search using real footprints, independent of whether the loaded build
     // already contains this layer. Reuse the saved poses on subsequent runs.
@@ -75,7 +68,4 @@ try{
   }
   await writeFile(folder+'/results.json',JSON.stringify({report,errors},null,2))
   assert.deepEqual(errors,[])
-}finally{
-  // The Chrome process belongs only to this sweep, including failures.
-  await browser.close()
-}
+})

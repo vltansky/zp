@@ -15,13 +15,13 @@ Use this skill to:
 
 ## GitHub issues (default, no key)
 
-Every 30 minutes `.github/workflows/change-requests.yml` runs `sync.mjs`: each `new` CMS item becomes a public issue labelled `player-request`, its voice note and screenshot are uploaded to the Wix Media Manager (folder `/zp-change-requests`) and linked by public URL, and the CMS item turns `reviewed` with the issue URL as `resolution`. The player name and user agent are never published; the player text is fenced so it cannot render markdown or ping anyone. A hidden `<!-- zp-request:<id> -->` marker in each body stops a request from being filed twice. Only that job holds `WIX_API_KEY` (repository secret, Wix Data and Media Manager permissions).
+Every 30 minutes `.github/workflows/change-requests.yml` runs `sync.mjs`: each `new` CMS item becomes a public issue labelled `player-request`, its voice note and screenshot are uploaded to the Wix Media Manager (folder `/zp-change-requests`) and linked by public URL, and the CMS item turns `reviewed` with the issue URL as `resolution`. The player name and user agent are never published; the player text is fenced so it cannot render markdown or ping anyone. A hidden `<!-- zp-request:<id> -->` marker in each body stops a request from being filed twice. Browser voice notes (webm/Opus) are converted to mp3 with ffmpeg, since the Media Manager refuses webm audio; an issue that says "Voice note not uploaded" or "Screenshot not uploaded" is retried on every run until the upload works, reusing media that already uploaded. Only that job holds `WIX_API_KEY` (repository secret, Wix Data and Media Manager permissions).
 
 ```bash
 gh issue list -l player-request --state open --search 'no:assignee'   # unclaimed
 gh issue view <n>                                                     # text, place, screenshot, voice note URL
 gh issue edit <n> --add-assignee @me && gh issue view <n> --json assignees   # claim, then re-check: if someone else is also assigned, back off
-# Voice note: curl -sLo /tmp/<n>.webm '<voice note URL>', then any speech-to-text (uk-UA or ru-RU)
+# Voice note: curl -sLo /tmp/<n>.mp3 '<voice note URL>', then any speech-to-text (uk-UA or ru-RU)
 # Fix in a PR whose description says "Fixes #<n>"; merging closes the issue
 gh issue close <n> --reason "not planned" -c "duplicate of #<m>"      # out of scope or duplicate
 ```

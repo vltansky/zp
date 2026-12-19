@@ -6,7 +6,7 @@ import archViews from './archViews.json' with {type:'json'}
 import avenueViews from './sobornyiViews.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
 // Only this integration check needs the site's generated Wix handler.
 const entry = new URL('../../vltansky.com/.wix/site-server/entry.mjs', import.meta.url)
 const {default:handler} = await import(entry.href)
@@ -22,9 +22,8 @@ for (const path of ['/zp','/zp/','/zp-absent']) {
   assert.equal(res.status,path==='/zp-absent'?404:200,path)
   if(res.ok) assert.match(await res.text(),/Запоріжжя · Прогулянка містом/)
 }
-const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors = []
-try {
+await withBrowser(async browser=>{
+  const errors = []
   const page = await browser.newPage({viewport:{width:1280,height:800}})
   page.on('pageerror',error=>errors.push(error.message))
   // A broken terrain shader can still produce frames and a free camera.
@@ -80,6 +79,4 @@ try {
     console.log(url.hash,state)
   }
   assert.deepEqual(errors,[])
-} finally {
-  await browser.close()
-}
+})

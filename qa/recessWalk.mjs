@@ -1,22 +1,18 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,watchErrors,loadGame,settle} from './harness.mjs'
 import views from './revealViews.json' with {type:'json'}
 
 const folder=resolve(process.argv[2]??'dist/recess-walk')
-const url=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
+const file=process.argv[3]
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
+const report=[]
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
-  async function settle(label){
-    const frame=await page.evaluate(()=>sim.stats.frames)
-    await page.waitForFunction(f=>sim.stats.frames>=f+6&&!sim.district.queue.length&&!sim.glazing?.busy,frame)
+  const errors=watchErrors(page,{console:true})
+  async function capture(label){
+    await settle(page)
     await page.screenshot({path:folder+'/'+label+'.png'})
     const state=await page.evaluate(()=>{
       const {player:p,renderer,stats}=sim
@@ -27,10 +23,10 @@ try{
   }
   for(const [key,id] of [['fan',163557381],['tre',163557382]]){
     const v=views.find(c=>c.id===key+'-gate')
-    await page.goto(url.href+'?qa&reference&check='+key+'#facade-'+v.id)
-    await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+    await loadGame(page,{file,query:'qa&reference&check='+key,hash:'facade-'+v.id,frames:5})
+    await settle(page,{frames:0,glazing:false})
     await page.evaluate(()=>document.body.classList.add('clean'))
-    const before=await settle(key+'-approach')
+    const before=await capture(key+'-approach')
     assert.ok(Math.hypot(before.x-v.x,before.z-v.z)<.01)
     const walk=await page.evaluate(id=>{
       const {player:p,world}=sim
@@ -53,9 +49,9 @@ try{
     assert.ok(walk.rails&&walk.walls&&walk.clear)
     assert.ok(walk.depth>=.49&&walk.depth<.56&&Math.abs(walk.delta)<.01)
     assert.ok(walk.steps.length>=6&&walk.steps.every(h=>h<=16))
-    const door=await settle(key+'-landing')
+    const door=await capture(key+'-landing')
     report.push({key,before,walk,door})
   }
   assert.deepEqual(errors,[])
   await writeFile(folder+'/walk.json',JSON.stringify(report,null,2))
-}finally{await browser.close()}
+})

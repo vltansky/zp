@@ -175,7 +175,7 @@ export async function call(send,key,method,path,body,base=wixSite.api){
   const response=await send(base+path,{method,headers:headers(key),...(body?{body:JSON.stringify(body)}:{})})
   const data=await response.json().catch(()=>({}))
   // Only the status and Wix's message: never the request headers.
-  if(!response.ok)throw new Error(method+' '+path+' → '+response.status+' '+(data.message??''))
+  if(!response.ok)throw new Error(method+' '+path+' → '+response.status+' '+(data.message||data.details?.applicationError?.code||''))
   return data
 }
 

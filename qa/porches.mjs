@@ -1,21 +1,14 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 
-const [dir='dist/porches',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [dir='dist/porches',file]=process.argv.slice(2)
 const read=async name=>JSON.parse(await readFile('qa/'+name+'.json','utf8'))
 const views=[...await read('quarterViews'),...await read('housingViews'),...await read('walkViews')]
-const samples=[],poses=[],errors=[]
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
+const samples=[],poses=[]
+await withBrowser(async browser=>{
   await mkdir(dir,{recursive:true})
-  const page=await browser.newPage({viewport:{width:1120,height:680},deviceScaleFactor:1})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},deviceScaleFactor:1,console:true,frames:4})
   async function arrive(pose,hour,quality=1,weather='Clear'){
     const frame=await page.evaluate(({pose:p,hour,quality,weather})=>{
       const {sky,jump,stats,city,resize}=sim
@@ -86,4 +79,4 @@ try{
   assert.deepEqual(errors,[])
   await writeFile(dir+'/report.json',JSON.stringify(samples,null,2))
   await writeFile(dir+'/close.json',JSON.stringify(poses,null,2))
-}finally{await browser.close()}
+})

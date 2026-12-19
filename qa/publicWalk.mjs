@@ -2,24 +2,19 @@ import narrow from './narrowViews.json' with {type:'json'}
 import frontages from './frontageSurveyViews.json' with {type:'json'}
 import parkPlay from './parkPlayViews.json' with {type:'json'}
 import yards from './yardViews.json' with {type:'json'}
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import college from './collegeViews.json' with {type:'json'}
 import verges from './vergeViews.json' with {type:'json'}
 import views from './prospectViews.json' with {type:'json'}
 
-const [folder,file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [folder,file]=process.argv.slice(2)
 assert.ok(folder)
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(file).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4})
   const routes=['vernLane','bel','belLane','voliWalk','glorySouth','polyWalk'].map(id=>views.find(v=>v.id===id))
   // Follow the surveyed path under each new canopy. Static walks isolate
   // permanent obstructions from the moving pedestrians in the drive survey.
@@ -147,6 +142,4 @@ try{
   }
   await writeFile(folder+'/walk.json',JSON.stringify({report,errors},null,2))
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

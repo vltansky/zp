@@ -1,5 +1,4 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 
@@ -17,13 +16,8 @@ const ids=[60905862,60905882,60905888,60905894,107948439,110242836,115330956,
   300579338,300579342,300805623,335994356,428167453,428987215,514250550,
   722316048,1157152335]
 const out=process.argv[2]??'dist/terraces'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(process.argv[3]??'dist/Zaporizhzhia.html').href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4})
   const report=await page.evaluate(ids=>{
     const {district,world,renderer}=sim
     return ids.map(id=>{
@@ -70,4 +64,4 @@ try{
   }
   assert.deepEqual(errors,[])
   console.log(report.length,'blocks',report.reduce((n,r)=>n+r.surfaces[0].length,0),'roof levels')
-}finally{await browser.close()}
+})

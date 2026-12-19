@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import {blockSidewalk} from '../src/paths.ts'
 import {polyakViews,polyakWalk} from './polyakWalk.ts'
 
 const krut=process.argv[2]==='--krut'
 const quarter=process.argv[2]==='--quarter16'
-const [game='dist/Zaporizhzhia.html',folder='dist/validation']=process.argv.slice(krut||quarter?3:2)
+let [game,folder='dist/validation']=process.argv.slice(krut||quarter?3:2)
 if(game==='--views'){
   const hour=Number(process.argv[3]??14),weather=process.argv[4]??'Clear'
   assert.ok(hour>=0&&hour<24&&['Clear','Overcast','Rain','Mist'].includes(weather))
@@ -45,16 +44,11 @@ if(krut){
   routes.set('quarter-playground-3690',[[200.46,-81.93],[223.27,-111.58],[234.59,-126.02],[230.4,-141.94]])
 }else routes.set('polyakRoute',polyakWalk)
 
+game??=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
-const errors=[]
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-  page.setDefaultTimeout(120000)
-  await page.goto(pathToFileURL(game).href+'?qa&reference&traffic=off#home')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,query:'qa&reference&traffic=off',hash:'home',offline:true,viewport:{width:1120,height:680},
+    console:true,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
   const traverse=path=>{
     const {player:p,district,ui,sky,city,jump,renderer,world}=sim
     ui.paused=true
@@ -142,6 +136,4 @@ try{
       assert.deepEqual(result.back.roads,result.out.roads.toReversed())
     }
   }
-}finally{
-  await browser.close()
-}
+})

@@ -1,16 +1,11 @@
-import {chromium} from 'playwright'
 import {readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [paths='dist/shop-walks.json',game='dist/Zaporizhzhia.html',out='dist/shop-movement.json']=process.argv.slice(2)
+const [paths='dist/shop-walks.json',game,out='dist/shop-movement.json']=process.argv.slice(2)
 const {links}=JSON.parse(await readFile(paths,'utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:720,height:450}}),errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:720,height:450},frames:4})
   const report=await page.evaluate(links=>{
     const {player:p,world,district,renderer}=sim
     const walk=(a,b)=>{
@@ -54,4 +49,4 @@ try{
   assert.ok(links.length&&report.rows.length===links.length&&!report.lost)
   assert.deepEqual(errors,[])
   assert.equal(failed.length,0)
-}finally{await browser.close()}
+})

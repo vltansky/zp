@@ -1,22 +1,17 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import {polyakWalk} from './polyakWalk.ts'
 
-const [game='dist/Zaporizhzhia.html',folder='dist/boarding']=process.argv.slice(2)
+const [arg,folder='dist/boarding']=process.argv.slice(2)
+// Rebuild before hashing so boarding.json names the bundle that was replayed.
+const game=arg??await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
-const errors=[]
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
-  page.setDefaultTimeout(180000)
+await withBrowser(async browser=>{
   await mkdir(folder,{recursive:true})
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+  const {page,errors}=await openGame(browser,{file:game,offline:true,viewport:{width:1120,height:680},console:true,timeout:180000,
+    setup:page=>page.setDefaultTimeout(180000)})
   const frame=await page.evaluate(([x,z])=>{
     document.body.classList.add('clean')
     const {city,jump,sky,stats}=sim
@@ -56,4 +51,4 @@ try{
   assert.ok(report.slice(1).every(s=>s.rider))
   const last=report.at(-1)
   assert.ok(last.metres>5&&last.speed>0&&last.door===0)
-}finally{await browser.close()}
+})

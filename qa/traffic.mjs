@@ -1,18 +1,16 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame,loadGame} from './harness.mjs'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const [d='dist/traffic',n='drive',source='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [d='dist/traffic',n='drive',source]=process.argv.slice(2)
 mkdirSync(d,{recursive:true})
 const q=JSON.parse(readFileSync('qa/trafficViews.json'))
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const p=await b.newPage({viewport:{width:1120,height:680}})
+await withBrowser(async b=>{
+  // Own handlers, not console:true: the audit keeps console errors truncated to 200 characters.
   const errors=[]
-  p.on('pageerror',e=>errors.push(e.message))
-  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,200))})
-  const url=pathToFileURL(source).href
-  await p.goto(url+'?qa')
+  const {page:p}=await openGame(b,{file:source,query:'qa',viewport:{width:1120,height:680},frames:0,setup:p=>{
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,200))})
+  }})
   const wait=async(f=0)=>p.waitForFunction(f=>window.sim?.stats.frames>f+8&&!sim.district.queue.length&&!sim.glazing.busy,f)
   await wait()
   const snap=()=>p.evaluate(()=>({f:sim.stats.frames,x:sim.player.x,z:sim.player.z,cars:sim.traffic.cars.map(c=>[c.seed,c.metres]),free:sim.player.free(sim.player.x,sim.player.z),lost:sim.renderer.getContext().isContextLost()}))
@@ -40,7 +38,7 @@ try{
   console.log('live',start.cars.length,drove.x-start.x,drove.z-start.z,walked.x-drove.x,walked.z-drove.z)
   // Reference mode fixes the camera and leaves advancement to the test.
   // Exercise the same traffic model in exact 40 ms slices on all machines.
-  await p.goto(url+'?qa&reference')
+  await loadGame(p,{file:source,frames:0})
   await wait()
   const out=[]
   // Hold each chassis still while varying distance travelled. A wrong pivot
@@ -160,6 +158,4 @@ try{
   writeFileSync(d+'/'+n+'-audit.json',JSON.stringify({out,errors},null,2))
   assert.deepEqual(errors,[])
   assert.ok(out.every(s=>s.n>0&&!s.lost&&!s.gl&&!s.overlap&&!s.exceed&&!s.drift&&!s.wrong))
-}finally{
-  await b.close()
-}
+})

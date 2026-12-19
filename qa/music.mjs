@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--autoplay-policy=user-gesture-required']})
-try{
-  const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}})
-  await page.addInitScript(()=>{
-    window.tracks=[]
-    window.Audio=class extends Audio{
-      constructor(...args){super(...args);window.tracks.push(this)}
-    }
-  })
-  // Exercise real browser playback without contacting a live station.
-  await page.route('https://**',route=>route.fulfill({path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}))
-  await page.goto(new URL('../dist/Zaporizhzhia.html',import.meta.url).href)
+await withBrowser(async browser=>{
+  // No query: the title menu and its theme only play outside ?qa.
+  const {page}=await openGame(browser,{query:'',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
+    init:()=>{
+      window.tracks=[]
+      window.Audio=class extends Audio{
+        constructor(...args){super(...args);window.tracks.push(this)}
+      }
+    },
+    // Exercise real browser playback without contacting a live station.
+    setup:page=>page.route('https://**',route=>route.fulfill({path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}))})
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
@@ -43,6 +42,4 @@ try{
     await page.locator('#settings').waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>window.tracks[0].ended),true)
   }
-}finally{
-  await browser.close()
-}
+},{args:['--autoplay-policy=user-gesture-required']})

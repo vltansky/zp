@@ -1,27 +1,20 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import {interiors,kinds} from '../src/retail.ts'
 import {targets} from './shopTargets.mjs'
 
-const [out='dist/displays',game='dist/Zaporizhzhia.html',...layouts]=process.argv.slice(2)
+const [out='dist/displays',game,...layouts]=process.argv.slice(2)
 const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
 const rows=targets.filter(t=>!t.owned&&!t.period&&requested.has(interiors[t.cell]))
 assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:800,height:480}}),errors=[]
+await withBrowser(async browser=>{
   await mkdir(out,{recursive:true})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))})
-  await page.goto(pathToFileURL(resolve(game)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>3)
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:800,height:480},frames:3,console:true})
   const report=[]
   for(const t of rows){
     const id=interiors[t.cell]+'-'+(t.node??t.id)
-    const start=await page.evaluate(t=>{
+    await page.evaluate(t=>{
       const {city,world,player,jump,stats}=sim
       document.body.classList.add('clean')
       // Keep the same lens. Try a modest lateral offset, then look straight
@@ -41,7 +34,7 @@ try{
       }
       throw Error('No free approach to '+t.name)
     },t)
-    await page.waitForFunction(n=>sim.stats.frames>n+12&&!sim.district.queue.length&&!sim.glazing.busy,start)
+    await settle(page,{frames:12})
     const state=await page.evaluate(t=>{
       const {district,cam,player,renderer}=sim
       let hit
@@ -70,4 +63,4 @@ try{
   }
   assert.deepEqual(errors,[])
   await writeFile(out+'/report.json',JSON.stringify(report,null,2))
-}finally{await browser.close()}
+})

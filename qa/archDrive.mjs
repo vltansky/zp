@@ -1,8 +1,6 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
 import {rows} from '../src/passageRows.ts'
 import {courtArches,indexCourtArches} from '../src/courtyardArchPlan.ts'
@@ -25,13 +23,8 @@ const shots=process.argv[3]
 // Two typical yard drives and the avenue portal, photographed from the chase camera.
 const photographed=new Map([[164372352,'azov24'],[311769697,'avtozavodska8b'],[112577396,'sobornyi192']])
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html')).href+'?qa')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4,undefined,{timeout:300000})
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],query:'qa',viewport:{width:1120,height:680},frames:4,timeout:300000})
   if(shots)await mkdir(shots,{recursive:true})
   const report=[]
   for(const arch of passages){
@@ -74,9 +67,7 @@ try{
   console.table(report)
   assert.deepEqual(errors,[])
   assert.ok(report.every(r=>!r.failed))
-}finally{
-  await browser.close()
-}
+})
 
 async function photograph(page,arch,prefix){
   for(const [stage,d] of [['approach',-9],['entering',1.5],['inside',arch.length/2],['exit',arch.length+3.5]]){

@@ -7,9 +7,13 @@
 //   WIX_API_KEY=... node skills/zp-change-requests/sync.mjs --dry-run      print the issues, upload and write nothing
 //
 // Runs on a schedule in .github/workflows/change-requests.yml.
-import {resolve} from 'node:path'
+import {execFile} from 'node:child_process'
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {call,decodeDataUrl,extensionFor,fieldsPatch,listRequests} from './fetch.mjs'
+import {promisify} from 'node:util'
+import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,listRequests} from './fetch.mjs'
 
 export const label='player-request'
 const mediaApi='https://www.wixapis.com/site-media/v1'
@@ -36,11 +40,29 @@ export function parseArgs(argv,env=process.env){
   return o
 }
 
+// Audio the Media Manager accepts as is. Browsers record webm/ogg (Opus), which it refuses
+// with UNSUPPORTED_FILE_FORMAT, so those are converted to mp3 first.
+const wixAudio=new Set(['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/wave','audio/aac','audio/flac','audio/mp4','audio/x-m4a'])
+
+// ffmpeg reads files, not a pipe: mp4/m4a input needs seeking to find its index.
+export async function toMp3(bytes,type){
+  const dir=await mkdtemp(join(tmpdir(),'zp-voice-'))
+  try{
+    const input=join(dir,'in.'+extensionFor(type)),output=join(dir,'out.mp3')
+    await writeFile(input,bytes)
+    await promisify(execFile)('ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-i',input,'-vn','-ac','1','-c:a','libmp3lame','-q:a','5',output])
+    return await readFile(output)
+  }catch(e){
+    throw new Error(e.code==='ENOENT'?'ffmpeg is not installed, and Wix does not accept '+type:'ffmpeg: '+String(e.stderr||e.message).trim().slice(0,120))
+  }finally{await rm(dir,{recursive:true,force:true})}
+}
+
 // Upload one data URL to the Media Manager and return its public URL. Audio may be transcoded,
 // so its playable URL can sit under media.audio.assets instead of file.url.
-export async function uploadMedia(dataUrl,claimedMime,name,{key=process.env.WIX_API_KEY,send=fetch}={}){
-  const {mime,bytes}=decodeDataUrl(dataUrl)
-  const type=String(claimedMime||mime).split(';')[0].trim().toLowerCase()
+export async function uploadMedia(dataUrl,claimedMime,name,{key=process.env.WIX_API_KEY,send=fetch,transcode=toMp3}={}){
+  let {mime,bytes}=decodeDataUrl(dataUrl)
+  let type=String(claimedMime||mime).split(';')[0].trim().toLowerCase()
+  if(type.startsWith('audio/')&&!wixAudio.has(type)){bytes=await transcode(bytes,type);type='audio/mpeg'}
   const fileName=name+'.'+extensionFor(type)
   const {uploadUrl}=await call(send,key,'POST','/files/generate-upload-url',
     {mimeType:type,fileName,sizeInBytes:String(bytes.length),filePath:'/zp-change-requests',private:false},mediaApi)
@@ -96,17 +118,22 @@ async function github(send,token,method,path,body){
   return {ok:response.ok,status:response.status,data}
 }
 
-// CMS id → issue URL for every labelled issue, open or closed (up to 1000).
-export async function filedIds(repo,{token,send=fetch,pages=10}={}){
-  const ids=new Map()
+// Every labelled issue with a marker, open or closed (up to 1000): CMS id, number, URL and body.
+export async function filedIssues(repo,{token,send=fetch,pages=10}={}){
+  const issues=[]
   for(let page=1;page<=pages;page++){
     const r=await github(send,token,'GET',`/repos/${repo}/issues?labels=${label}&state=all&per_page=100&page=${page}`)
     if(!r.ok)throw new Error('List issues → '+r.status+' '+(r.data.message??''))
-    for(const issue of r.data){const id=markerPattern.exec(issue.body??'')?.[1];if(id)ids.set(id,issue.html_url)}
+    for(const issue of r.data){
+      const id=markerPattern.exec(issue.body??'')?.[1]
+      if(id)issues.push({id,number:issue.number,url:issue.html_url,body:issue.body})
+    }
     if(r.data.length<100)break
   }
-  return ids
+  return issues
 }
+// CMS id → issue URL.
+export const filedIds=async(repo,io)=>new Map((await filedIssues(repo,io)).map(i=>[i.id,i.url]))
 
 async function ensureLabel(repo,{token,send}){
   const r=await github(send,token,'POST',`/repos/${repo}/labels`,{name:label,color:'1d76db',description:'Change request a player sent from the game (I)'})
@@ -116,17 +143,10 @@ async function ensureLabel(repo,{token,send}){
 
 // One request → media uploads → issue → CMS marked reviewed with the issue URL.
 // The CMS write comes last: if it fails, the marker still prevents a duplicate on the next run.
-export async function syncOne(r,{repo,token,key,send=fetch,dryRun=false,filed=new Map()}){
+export async function syncOne(r,{repo,token,key,send=fetch,transcode,dryRun=false,filed=new Map()}){
   // Filed before but the CMS write failed: finish it now instead of filing again.
   if(filed.has(r.id))return markReviewed(r.id,filed.get(r.id),{key,send},'already filed')
-  const media={}
-  if(!dryRun){
-    for(const [field,urlKey,errKey,mime] of [['audioDataUrl','audioUrl','audioError',r.audioMime],['screenshotDataUrl','screenshotUrl','screenshotError',r.screenshotMime]]){
-      if(!r[field])continue
-      try{media[urlKey]=await uploadMedia(r[field],mime,'zp-'+r.id+(field==='audioDataUrl'?'-voice':'-view'),{key,send})}
-      catch(e){media[errKey]=e.message.slice(0,200)}
-    }
-  }
+  const media=dryRun?{}:await uploadAll(r,{},{key,send,transcode})
   const issue={title:issueTitle(r),body:issueBody(r,media),labels:[label]}
   if(dryRun)return {id:r.id,issue}
   const created=await github(send,token,'POST',`/repos/${repo}/issues`,issue)
@@ -136,24 +156,59 @@ export async function syncOne(r,{repo,token,key,send=fetch,dryRun=false,filed=ne
   return markReviewed(r.id,url,{key,send})
 }
 
+const mediaFields=[['audioDataUrl','audioMime','audioUrl','audioError','-voice'],['screenshotDataUrl','screenshotMime','screenshotUrl','screenshotError','-view']]
+// Uploads each medium of the request that has no URL in `media` yet; a failure becomes an error line in the issue.
+async function uploadAll(r,media,{key,send,transcode}){
+  for(const [field,mime,urlKey,errKey,suffix] of mediaFields){
+    if(!r[field]||media[urlKey])continue
+    try{media[urlKey]=await uploadMedia(r[field],r[mime],'zp-'+r.id+suffix,{key,send,transcode})}
+    catch(e){media[errKey]=e.message.slice(0,200)}
+  }
+  return media
+}
+
+// Issues whose voice note or screenshot failed to upload are retried on later runs. URLs that
+// did upload are read back from the body, so nothing is uploaded twice.
+const failedMedia=/(?:Voice note|Screenshot) not uploaded \(/
+const linkedMedia={audioUrl:/\[Voice note[^\]]*\]\((https:\/\/[^)\s]+)\)/,screenshotUrl:/!\[View when the request was sent\]\((https:\/\/[^)\s]+)\)/}
+export const needsRepair=issue=>failedMedia.test(issue.body??'')
+export async function repairOne(issue,{repo,token,key,send=fetch,transcode}){
+  const r=await getRequest(issue.id,{key,send})
+  const media={}
+  for(const [k,pattern] of Object.entries(linkedMedia)){const m=pattern.exec(issue.body);if(m)media[k]=m[1]}
+  await uploadAll(r,media,{key,send,transcode})
+  const body=issueBody(r,media)
+  const still=media.audioError||media.screenshotError
+  if(body!==issue.body){
+    const res=await github(send,token,'PATCH',`/repos/${repo}/issues/${issue.number}`,{body})
+    if(!res.ok)throw new Error('Update issue #'+issue.number+' → '+res.status+' '+(res.data.message??''))
+  }
+  return {id:issue.id,url:issue.url,repaired:!still,...(still?{warning:'media still not uploaded: '+still}:{})}
+}
+
 async function markReviewed(id,url,{key,send},skipped){
   try{await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,{status:'reviewed',resolution:url}))}
   catch(e){return {id,url,skipped,warning:'CMS not updated: '+e.message}}
   return {id,url,skipped}
 }
 
-export async function sync(o,{key=process.env.WIX_API_KEY,token=process.env.GITHUB_TOKEN,send=fetch}={}){
+export async function sync(o,{key=process.env.WIX_API_KEY,token=process.env.GITHUB_TOKEN,send=fetch,transcode=toMp3}={}){
   if(!o.dryRun&&!token)throw new Error('Set GITHUB_TOKEN (issues: write on '+o.repo+'), or pass --dry-run')
   const items=await listRequests({status:'new',limit:o.limit,audio:false,screenshot:false},{key,send})
   // Oldest first, so issue numbers follow the order players sent them.
   items.reverse()
   if(o.dryRun)return Promise.all(items.map(r=>syncOne(r,{dryRun:true})))
   await ensureLabel(o.repo,{token,send})
-  const filed=await filedIds(o.repo,{token,send})
+  const issues=await filedIssues(o.repo,{token,send})
+  const filed=new Map(issues.map(i=>[i.id,i.url]))
   const results=[]
   for(const r of items){
-    try{results.push(await syncOne(r,{repo:o.repo,token,key,send,filed}))}
+    try{results.push(await syncOne(r,{repo:o.repo,token,key,send,transcode,filed}))}
     catch(e){results.push({id:r.id,error:e.message})}
+  }
+  for(const issue of issues.filter(needsRepair).slice(0,o.limit)){
+    try{results.push(await repairOne(issue,{repo:o.repo,token,key,send,transcode}))}
+    catch(e){results.push({id:issue.id,url:issue.url,warning:'repair failed: '+e.message})}
   }
   return results
 }
@@ -164,9 +219,10 @@ async function main(argv){
   const results=await sync(o)
   for(const r of results){
     if(r.issue)console.log(`--- ${r.id}\n# ${r.issue.title}\n${r.issue.body}\n`)
-    else console.log(`${r.id}: ${r.url??''}${r.skipped?' skipped, '+r.skipped:''}${r.warning?' WARNING '+r.warning:''}${r.error?' ERROR '+r.error:''}`)
+    else console.log(`${r.id}: ${r.url??''}${r.repaired?' media repaired':''}${r.skipped?' skipped, '+r.skipped:''}${r.warning?' WARNING '+r.warning:''}${r.error?' ERROR '+r.error:''}`)
   }
-  console.log(`${results.length} new request(s)${o.dryRun?' (dry run)':''}`)
+  const repaired=results.filter(r=>'repaired' in r||r.warning?.startsWith('repair')).length
+  console.log(`${results.length-repaired} new request(s)${repaired?', '+repaired+' issue(s) retried for media':''}${o.dryRun?' (dry run)':''}`)
   if(results.some(r=>r.error))process.exitCode=1
 }
 

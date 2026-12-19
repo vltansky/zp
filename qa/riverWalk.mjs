@@ -1,23 +1,17 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
 import {mkdir} from 'node:fs/promises'
+import {withBrowser,watchErrors,loadGame,settle} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
 const folder=process.argv[2]??'dist/river-walk'
-const url=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
+const file=process.argv[3]
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
+  const errors=watchErrors(page,{console:true})
 
-  async function settle(name){
-    const f=await page.evaluate(()=>sim.stats.frames)
-    await page.waitForFunction(f=>sim.stats.frames>f+7&&!sim.district.queue.length,f)
+  async function capture(name){
+    await settle(page,{frames:7,glazing:false})
     const read=await page.evaluate(()=>{
       const {player:p,world,stats,renderer}=sim
       return {x:p.x,z:p.z,y:p.y,free:p.free(p.x,p.z),base:world.height(p.x,p.z),
@@ -31,10 +25,10 @@ try{
 
   async function place(id){
     const v=views.find(v=>v.id===id)
-    await page.goto(url.href+'?qa&reference&view='+id+'#river-'+id)
-    await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+    await loadGame(page,{file,query:'qa&reference&view='+id,hash:'river-'+id,frames:5})
+    await settle(page,{frames:0,glazing:false})
     await page.evaluate(()=>document.body.classList.add('clean'))
-    const start=await settle(id)
+    const start=await capture(id)
     assert.ok(Math.hypot(start.x-v.x,start.z-v.z)<.01)
     return start
   }
@@ -45,7 +39,7 @@ try{
   assert.ok(beach.y<15)
   for(const quality of [0,2,1]){
     await page.evaluate(q=>{sim.sky.quality=q;sim.sky.set()},quality)
-    const view=await settle('quality-'+quality)
+    const view=await capture('quality-'+quality)
     assert.equal(view.y,beach.y)
   }
   // Keep the original collisions active. Following the waterline must not
@@ -65,11 +59,9 @@ try{
     return {x:p.x,max,wet:p.free(-3400,-1284)}
   })
   assert.ok(step.x>=-3366.3&&step.max<.15&&!step.wet,JSON.stringify(step))
-  await settle('walk')
+  await capture('walk')
   await page.setViewportSize({width:600,height:900})
   await place('lazni-photo')
   await place('ledge')
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

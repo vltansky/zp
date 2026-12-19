@@ -1,19 +1,14 @@
-import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {schools} from '../src/schoolSites.ts'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [folder,file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [folder,file]=process.argv.slice(2)
 assert.ok(folder)
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',error=>errors.push(error.message))
-  await page.goto(pathToFileURL(file).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4})
   // Use the built game's route geometry. A stale standalone file must
   // fail instead of replaying doors from the current checkout.
   const routes=await page.evaluate(()=>[...sim.world.doors].flatMap(([building,doors])=>
@@ -47,6 +42,4 @@ try{
   }
   await writeFile(folder+'/walk.json',JSON.stringify({report,errors},null,2))
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

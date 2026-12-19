@@ -3,6 +3,7 @@
 //   import {withBrowser,openGame,settle,shot} from './harness.mjs'
 //   await withBrowser(async browser=>{
 //     const {page,errors}=await openGame(browser,{hash:'sobornyi-mac-drive',viewport:{width:980,height:680}})
+//     // init: addInitScript before load; setup(page): routes/handlers; frames:false skips the start wait
 //     await settle(page)
 //     ...asserts against window.sim...
 //     assert.deepEqual(errors,[])
@@ -20,8 +21,11 @@ export const standalone=join(root,'dist/Zaporizhzhia.html')
 // flags a backgrounded page stops advancing frames and every settle() times out.
 export const chromeArgs=['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']
 
-export function launch({args=[],...options}={}){
-  return chromium.launch({channel:'chrome',headless:true,...options,args:[...chromeArgs,...args]})
+// throttle:true keeps Chrome's default timer throttling, for frame-rate and
+// cadence measurements whose baselines were recorded without the two flags.
+export function launch({args=[],throttle=false,...options}={}){
+  const base=throttle?chromeArgs.slice(0,1):chromeArgs
+  return chromium.launch({channel:'chrome',headless:true,...options,args:[...base,...args]})
 }
 
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
@@ -64,19 +68,47 @@ export function gameUrl({file,query='qa&reference',hash}={}){
   return url.href
 }
 
-// Opens the game and waits for its first frames. Pass `file` to test a
-// prepared copy (for example a control build); it is then never rebuilt.
-// `errors` collects uncaught page errors, plus console errors with consoleErrors:true.
-export async function openGame(browser,{file,query,hash,viewport={width:1280,height:800},init,consoleErrors=false,frames=2,timeout=60_000,...context}={}){
-  const target=file??await freshStandalone()
-  const page=await browser.newPage({viewport,...context})
+// Collects uncaught page errors into the returned array; with console:true
+// also console errors. log:true echoes console errors and warnings to stderr.
+export function watchErrors(page,{console:consoleErrors=false,log=false}={}){
   const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  if(consoleErrors)page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  if(init)await page.addInitScript(init)
-  await page.goto(gameUrl({file:target,query,hash}))
-  await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,{timeout})
+  page.on('pageerror',e=>{errors.push(e.message);if(log)console.error(e.stack)})
+  page.on('console',m=>{
+    const type=m.type()
+    if(log&&(type==='error'||type==='warning'))console.error(m.text().slice(0,2000))
+    if(consoleErrors&&type==='error')errors.push(m.text())
+  })
+  return errors
+}
+
+// Navigates an existing page to the game and waits for its first frames.
+// Pass `file` to test a prepared copy (for example a control build); it is
+// then never rebuilt. Without `timeout` the start wait uses the page's
+// default timeout. frames:false returns right after navigation, for checks
+// of a failed or partial start. Use it to reload one page several times.
+export async function loadGame(page,{file,query,hash,init,frames=2,timeout,waitUntil}={}){
+  const target=file??await freshStandalone()
+  // init: a function, {script,arg} for addInitScript(script,arg), or an array of either.
+  for(const item of [init].flat())if(item)await(typeof item==='function'?page.addInitScript(item):page.addInitScript(item.script,item.arg))
+  await page.goto(gameUrl({file:target,query,hash}),waitUntil?{waitUntil}:undefined)
+  if(frames===false)return page
+  await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
+  return page
+}
+
+// Opens a new page on the game. `setup(page)` runs before navigation, for
+// routes, CDP sessions or handlers that must see the first request. Remaining
+// options go to browser.newPage (viewport, hasTouch, deviceScaleFactor...).
+// Pass init only on the first load of a page: each loadGame adds it again.
+export async function openGame(browser,{file,query,hash,init,frames,timeout,waitUntil,setup,console:consoleErrors,log,...context}={}){
+  // No default viewport: Playwright's own 1280x720 keeps ported scripts on the frame they always had.
+  const page=await browser.newPage(context)
+  // The start wait uses the page default, so a longer setDefaultTimeout in setup applies to it.
+  page.setDefaultTimeout(60_000)
+  const errors=watchErrors(page,{console:consoleErrors,log})
+  if(setup)await setup(page)
+  await loadGame(page,{file,query,hash,init,frames,timeout,waitUntil})
   return {page,errors}
 }
 

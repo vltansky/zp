@@ -1,30 +1,25 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 
 // The built game in Chrome: I and gamepad R3 copy the 3D view, record from a fake microphone and send
 // to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
-const file=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const shots=process.argv[2]
 if(shots)await mkdir(shots,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,
-  args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling']})
-try{
-  const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
-  const errors=[],posts=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.route('https://requests.example/**',async route=>{
-    posts.push(JSON.parse(route.request().postData()))
-    await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
-  })
-  // A standard pad whose buttons the test holds and releases.
-  await page.addInitScript(()=>{
-    const held=new Set()
-    window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
-    navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],
-      buttons:Array.from({length:17},(_,i)=>({pressed:held.has(i),touched:held.has(i),value:held.has(i)?1:0}))}]
-  })
-  await page.goto(file.href+'?qa&requests=https://requests.example')
+await withBrowser(async browser=>{
+  const posts=[]
+  const {page,errors}=await openGame(browser,{query:'qa&requests=https://requests.example',viewport:{width:960,height:540},deviceScaleFactor:1,frames:false,
+    setup:page=>page.route('https://requests.example/**',async route=>{
+      posts.push(JSON.parse(route.request().postData()))
+      await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
+    }),
+    // A standard pad whose buttons the test holds and releases.
+    init:()=>{
+      const held=new Set()
+      window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
+      navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],
+        buttons:Array.from({length:17},(_,i)=>({pressed:held.has(i),touched:held.has(i),value:held.has(i)?1:0}))}]
+    }})
   await page.locator('#loading').waitFor({state:'detached',timeout:150000})
   // ?qa starts in play without the title menu.
   // Software WebGL may draw well under one frame a second: waits count frames, not milliseconds.
@@ -95,4 +90,4 @@ try{
   const sizes=posts.map(p=>({audio:p.audio.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
   console.log(JSON.stringify({look,sizes,frames:drawsBefore}))
   console.log('PASS game change request: I and R3 capture the lit view and record, Enter, A and R3 send, B cancels')
-}finally{await browser.close()}
+},{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']})

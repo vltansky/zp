@@ -1,6 +1,6 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+import {launch} from './harness.mjs'
+const browser=await launch()
 const errors=[]
 const output=process.env.TMPDIR||'/tmp'
 const base=new URL(process.argv[2]??'http://localhost:5193')

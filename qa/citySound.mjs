@@ -1,18 +1,10 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
 
-const [file='dist/Zaporizhzhia.html',picture='dist/city-sound.png']=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const errors=[]
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  page.setDefaultTimeout(120000)
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#from-entrance')
-  await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length)
+const [file,picture='dist/city-sound.png']=process.argv.slice(2)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
+  await page.waitForFunction(()=>!sim.district.queue.length)
   await page.keyboard.press('c')
   await page.locator('#settings').waitFor()
   await page.screenshot({path:picture})
@@ -55,4 +47,4 @@ try{
   await page.waitForFunction(()=>!sim.ui.ambience&&window.previous.state==='closed')
   assert.equal(await page.locator('#sound').isChecked(),false)
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

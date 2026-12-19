@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,loadGame,watchErrors} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
 const dir=process.argv[2]??'dist/river-bridges'
 await mkdir(dir,{recursive:true})
-const url=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await b.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+const file=process.argv[3]
+let errors=[]
+const report=[]
+try{await withBrowser(async browser=>{
+  const page=await browser.newPage({viewport:{width:1120,height:680}})
+  errors=watchErrors(page,{console:true})
   async function capture(id,road){
     const f=await page.evaluate(()=>sim.stats.frames)
     await page.waitForFunction(f=>sim.stats.frames>f+6&&!sim.district.queue.length,f)
@@ -30,10 +27,7 @@ try{
   }
   for(const [id,road] of [['arch',31099264],['preobrazhensky',57016216],['old-dnipro',29499474]]){
     const view=views.find(v=>v.id===id)
-    url.hash='river-'+id
-    url.search='qa&reference&trip='+id
-    await page.goto(url.href)
-    await page.waitForFunction(()=>window.sim?.stats.frames>4)
+    await loadGame(page,{file,query:'qa&reference&trip='+id,hash:'river-'+id,frames:4})
     await page.evaluate(()=>document.body.classList.add('clean'))
     const arrival=await capture(id,road)
     const shape=await page.evaluate(road=>{
@@ -112,7 +106,6 @@ try{
     }
   }
   assert.deepEqual(errors,[])
-}finally{
+})}finally{
   await writeFile(dir+'/report.json',JSON.stringify({report,errors},null,2))
-  await b.close()
 }

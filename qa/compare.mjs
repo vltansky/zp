@@ -1,18 +1,14 @@
-import { chromium } from 'playwright'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { withBrowser, openGame, freshStandalone } from './harness.mjs'
 
-const game = new URL('../dist/Zaporizhzhia.html', import.meta.url)
+// Rebuild before hashing so poses.json names the bundle that was photographed.
+const game = await freshStandalone()
 const dir = new URL('../dist/comparison/', import.meta.url)
 const cameras = JSON.parse(await readFile(new URL('cameras.json', import.meta.url), 'utf8'))
 const sha256 = createHash('sha256').update(await readFile(game)).digest('hex')
-const browser = await chromium.launch({
-  channel: 'chrome', headless: true,
-  args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
-})
-const errors = []
 const records = []
 const review = [
   '# Camera review',
@@ -24,13 +20,10 @@ const review = [
   '| Game frame | Reference | What to inspect |',
   '| --- | --- | --- |',
 ]
-try {
+// The temporary profile belongs to this run, including failed captures.
+await withBrowser(async browser => {
   await mkdir(dir, { recursive: true })
-  const page = await browser.newPage({ deviceScaleFactor: 1 })
-  page.on('pageerror', e => errors.push(e.message))
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 600)) })
-  await page.goto(game.href + '?qa&reference', { waitUntil: 'load' })
-  await page.waitForFunction(() => window.sim?.stats.frames > 2)
+  const { page, errors } = await openGame(browser, { file: game, deviceScaleFactor: 1, console: true, waitUntil: 'load' })
   const destinations = await page.evaluate(() => sim.city.places.map(p => p.id))
   assert.deepEqual(cameras.map(c => c.id).sort(), destinations.sort(), 'Every destination needs a camera')
   for (const c of cameras) {
@@ -77,7 +70,4 @@ try {
     sha256, hour: 9.5, weather: 'Clear', quality: 1, records, errors,
   }, null, 2) + '\n')
   assert.deepEqual(errors, [])
-} finally {
-  // The temporary profile belongs to this run, including failed captures.
-  await browser.close()
-}
+})
