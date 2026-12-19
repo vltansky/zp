@@ -14,8 +14,8 @@ const yardRoads=[514247215,514247218,514247221,514247224,514247226,514247231,514
   514247236,514247241,514247243,664585092,873417538,1163378294,1163378295,1353938030]
 
 test('the archival paths on both sides of Stalevariv clear the walls and the playground',()=>{
-  const paths=world.city.roads.filter(r=>r.id<=-210600&&r.id>=-210611)
-  assert.equal(paths.length,12)
+  const paths=world.city.roads.filter(r=>r.id<=-210600&&r.id>=-210613)
+  assert.equal(paths.length,14)
   const indexed=world.near(1210,530).covers.find(d=>d.id===park.id)
   assert.deepEqual(indexed?.play?.map(p=>p.kind),['bridge','swing','ladder'])
   for(const {p,w,id} of paths)for(let i=1;i<p.length;i++){
@@ -51,4 +51,17 @@ test('the pre-2016 fast-food point stays independent of the residential building
   assert.equal(fastFood?.retail,'fast_food')
   assert.ok(fastFood&&!fastFood.name&&!inside(...fastFood.p,home.p))
   assert.ok(!world.city.buildings.some(b=>b.number==='151-Б'))
+})
+
+test('both photographed residential entries at 153 have climbable steps and clear approaches',()=>{
+  const entries=world.approaches.filter(a=>a.buildingId===164367202)
+  assert.equal(entries.length,2)
+  for(const a of entries){
+    const at=(depth:number,side=0):Point=>[a.x-a.v*depth+a.u*side,a.z+a.u*depth+a.v*side]
+    const length=a.steps!.landing+a.steps!.count*.34
+    for(let d=.51;d<=length+1;d+=.12)assert.ok(!world.wall(...at(d),.35),`${a.x} at ${d}`)
+    assert.ok(Math.abs(world.ground(...at(.38))-a.floor)<.01)
+    assert.ok(world.ground(...at(.38))>world.ground(...at(length+.3))+.2)
+    assert.ok(world.wall(...at(.94,a.steps!.width*.5+.17),.25))
+  }
 })

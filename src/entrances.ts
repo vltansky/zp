@@ -16,7 +16,7 @@ import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 import {placeApproaches,placeStairs,toeAligned} from './places/entrances/registry.ts'
 
-export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number}
+export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number; cheek?:number}
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
 export const walkEnd=(id:number)=>id===163557381?24.5:22.6
 export const studentHalls=new Map([[163557381,22],[163557382,19]])
@@ -145,6 +145,10 @@ class Approach {
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
       for(const side of [-1,1])add(side*(yard.width+yard.cheek)/2,depth/2,yard.cheek,depth)
+    }
+    if(door?.cheek){
+      const depth=door.landing+door.count*tread
+      for(const side of [-1,1])add(side*(door.width+door.cheek)/2,depth/2,door.cheek,depth)
     }
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===metal17a&&this.steps){
