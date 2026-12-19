@@ -30,7 +30,7 @@ import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {joinHydroDeck,bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
-import {indexDamCrossings} from './dniproHesPlan.ts'
+import {forebayPavement,forebayWay,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
@@ -102,6 +102,7 @@ export class World {
   private readonly poliakSpan:boolean
   riverBridges=new Map<number,RiverBridge>()
   damCrossings:ReturnType<typeof indexDamCrossings>
+  private readonly forebayFloor?:(x:number,z:number)=>number|undefined
   private waterWalks=new Set<Road>()
   // Footprint bounds per cell, filled on the first collision query there.
   private wallBoxes=new WeakMap<Cell,Float64Array>()
@@ -253,6 +254,18 @@ export class World {
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
     this.riverBridges=indexBridges(this.bridges)
     this.damCrossings=indexDamCrossings(this.bridges)
+    const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
+    if(spillway&&forebay){
+      const triangles=[-1,1].flatMap(side=>{
+        const [a,b,c,d]=forebayPavement(spillway,forebay,side).map(([x,,z]):Point=>[x,z])
+        return [[a,b,c],[a,c,d]]
+      })
+      const [left,top,right,bottom]=bounds(triangles.flat())
+      const level=forebay.top(0)+.145
+      // Span projections overlap at the angled caps. Keep the visible
+      // pavement above the carriageway floor inside the shared wedge.
+      this.forebayFloor=(x,z)=>x>=left&&x<=right&&z>=top&&z<=bottom&&triangles.some(p=>inside(x,z,p))?level:undefined
+    }
     connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
     // gutter, and a single crossing can affect both sides of a tile boundary.
@@ -411,8 +424,8 @@ export class World {
       if(bridge!==undefined)return bridge
     }
     const crossing=this.crossingAt(x,z)
-    const floor=crossing?.floor(x,z)
-    if(floor!==undefined)return Math.max(y,floor)
+    const floor=crossing?.floor(x,z),joint=this.forebayFloor?.(x,z)
+    if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
     const base=y
     for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&(isDrive(e.r)||this.waterWalks.has(e.r))&&e.len>0){
       const dx=x-e.a[0],dz=z-e.a[1],u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
@@ -483,7 +496,7 @@ export class World {
   wet(x:number,z:number) {
     const c=this.near(x,z)
     if(!c.water.some(hit=>hit(x,z)))return false
-    if(this.crossingAt(x,z)?.floor(x,z)!==undefined)return false
+    if(this.crossingAt(x,z)?.floor(x,z)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
     return !c.edges.some(e=>e.r.bridge&&!this.riverBridges.has(e.r.id)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
   }
   private boxes(cell:Cell){

@@ -68,3 +68,14 @@ test('the angled forebay seam supports both lanes between the deck end caps',()=
     }
   }
 })
+
+test('the forebay pavement keeps its visible curb height across the deck handoff',()=>{
+  const y=w.damCrossings.get(368431594)!.top(0)+.145
+  const points:[[number,number],[number,number]]=[
+    [-2001.4193343321954,-2207.0645910369326],[-2000.8260520154777,-2206.845625622606],
+  ]
+  for(const [x,z] of points){
+    assert.ok(player.free(x,z,false))
+    assert.ok(Math.abs(w.ground(x,z)-y)<.004,`sidewalk height at ${x},${z}`)
+  }
+})

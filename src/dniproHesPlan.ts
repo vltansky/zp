@@ -1,4 +1,4 @@
-import {RiverBridge} from './bridgePlan.ts'
+import {RiverBridge,type XYZ} from './bridgePlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import type {Point,Road} from './types.ts'
 
@@ -49,6 +49,12 @@ export function indexDamCrossings(bridges:Map<Road,Point>){
     spillway.jointOverhang=forebay.jointOverhang=Math.max(spillway.profile.half,forebay.profile.half)*miter
   }
   return runs
+}
+
+// The mesh and contact floor use the same triangulation where the curbs meet.
+export function forebayPavement(a:DamCrossing,b:DamCrossing,side:number):[XYZ,XYZ,XYZ,XYZ]{
+  return [a.pos(a.length,side*a.profile.curb,.145),b.pos(0,side*b.profile.curb,.145),
+    b.pos(0,side*b.profile.half,.145),a.pos(a.length,side*a.profile.half,.145)]
 }
 
 export function spillwaySections(run:DamCrossing){
