@@ -6,7 +6,7 @@ import {quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
-import {damYardsAsphalt,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
+import {damYards226Courts,damYardsAsphalt,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
 import {fishCourt,towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -72,6 +72,10 @@ const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,2
   [2337.91,1074.49,54,24,-.833],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
+  if(px>=-613&&px<=-531&&pz>=-1272&&pz<=-1182){
+    const {north,south,band}=damYards226Courts
+    if(inside(px,pz,north)||inside(px,pz,south)||inside(px,pz,band))return true
+  }
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
@@ -164,6 +168,17 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       g.fillStyle='#a80c00';g.fill()
     }
     g.beginPath();pointPath(g,wallWalk,true);g.fillStyle='#0000cb';g.fill()
+    g.restore()
+  }
+  // Paint within the existing courtyard page. The archival finish has no
+  // effect on wall collision or the road and walkway layers.
+  if(cell.i===-5&&cell.j===-10){
+    const {north,south,band}=damYards226Courts
+    g.save()
+    g.beginPath();pointPath(g,north,true);pointPath(g,south,true)
+    g.lineJoin='round';g.lineWidth=1.25;g.strokeStyle='#284b2759';g.stroke()
+    g.fillStyle='#1d621e';g.fill()
+    g.beginPath();pointPath(g,band,true);g.fillStyle='#0c135f';g.fill()
     g.restore()
   }
   paintFrontages(g,cell)

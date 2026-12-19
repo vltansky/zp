@@ -120,3 +120,14 @@ test('the Lobanovskoho court has two planting islands and a narrow paved strip a
   assert.equal(damYards.damYards19Finish(block.id,0),undefined)
   assert.ok(damYards.damYards19Finish(block.id,2))
 })
+
+test('both academy courts have the archival surface inside the existing building envelope',()=>{
+  const academy=buildings.find(b=>b.id===163553690)!
+  for(const pt of [[-546,-1259],[-573,-1238],[-597,-1193]] as const){
+    assert.ok(!inside(pt[0],pt[1],academy.p))
+    assert.ok(paved(...pt),'light court '+pt)
+  }
+  for(const pt of [[-604,-1254],[-635,-1181],[-648,-1112],[-528,-1226]] as const){
+    assert.ok(!paved(...pt),'the surrounding verges stay planted '+pt)
+  }
+})

@@ -125,3 +125,16 @@ export function damYards05Trees({i,j}:{i:number,j:number}){
   if(i!==-7||(j!==-9&&j!==-10))return []
   return southWest05Trees.filter(([,z])=>Math.floor(z/size)===j)
 }
+
+// Both summer frames show pale ground in the two academy courts. A
+// lighter band follows the long inner wall. Materials and edges are estimated.
+export const damYards226Courts:{
+  north:Point[]
+  south:Point[]
+  band:Point[]
+}={
+  north:[[-551,-1272],[-535,-1260],[-531,-1250],[-539,-1246],[-547,-1251],
+    [-556,-1255],[-562,-1250],[-566,-1253]],
+  south:[[-613,-1190],[-603,-1182],[-595,-1186],[-590,-1196],[-597,-1202],[-605,-1200]],
+  band:[[-549,-1271],[-613,-1190],[-608,-1186],[-543,-1267]]
+}
