@@ -1,6 +1,7 @@
 import {damYards13Bay,damYards13Stair,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
 import {pivdenna3a,pivdenna3aGuard,pivdenna3aStair} from './quarter18.ts'
+import {piv11Doors,pivdennoukrainska11} from './quarter19.ts'
 import {academy226,academyStair} from './academy226Plan.ts'
 import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
 import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
@@ -88,7 +89,7 @@ export const stairs=new Map<number,Staircase>([
 export const tread=.34,riser=.15
 // Only measured approaches use the local pavement. Other doors retain their shared building datum.
 const toeAlignedEntrances=new Set([
-  academy226,lyceum79,fanatska21,pivdenna3a,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
+  academy226,lyceum79,fanatska21,pivdenna3a,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a,pivdennoukrainska11
 ])
 
 // Mean building grade can leave a drop where the last step meets the yard.
@@ -323,6 +324,10 @@ export function entrances(buildings:Building[],height:Elevation){
     const s=stairs.get(b.id)
     if(b.id===medvedieva7){
       list.push(new Approach(b,damYards13Stair.edge,height,damYards13Stair))
+      continue
+    }
+    if(b.id===pivdennoukrainska11){
+      for(const door of piv11Doors)list.push(new Approach(b,door.edge,height,door))
       continue
     }
     const medvedeva=medvedevaStair(b)

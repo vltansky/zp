@@ -47,3 +47,16 @@ test('each short join connects a frontage band to the service network',()=>{
     }
   }
 })
+
+test('the two photographed Pivdennoukrainska 11 thresholds share the west wall and the local stair grades',()=>{
+  const steps=world.approaches.filter(a=>a.buildingId===162939763&&a.v>.99)
+  assert.equal(steps.length,2)
+  assert.ok(steps[0].floor-world.height(steps[0].x,steps[0].z)>.49)
+  for(const approach of steps){
+    const at=(d:number):[number,number]=>[approach.x-approach.v*d,approach.z+approach.u*d]
+    assert.ok(Math.abs(world.ground(...at(.5))-approach.floor)<.001)
+    assert.ok(!world.wall(...at(.5),.26))
+    assert.ok(approach.blocked(...at(.5),.9))
+    assert.ok(!approach.blocked(...at(3.5),.9))
+  }
+})

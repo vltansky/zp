@@ -9,6 +9,8 @@ import {drawFanatskaLibrary} from './damYards09Library.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {ryabaCourtyardFace,sportyPortal} from './lobanovEntrances.ts'
 import {damYards13Stair,damYards13Wall,medvedieva7} from './damYards13Court.ts'
+import {drawDamYardsPiv11} from './damYards19Pivdennoukrainska.ts'
+import {pivdennoukrainska11} from './quarter19.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
 import {damYards05Walls} from './damYards05Buildings.ts'
 import {romashkaEntrance} from './gagarina129Front.ts'
@@ -450,6 +452,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       if(id===zelinskoho5&&surveyEdge===0){
         zelinskohoEnd(f,y,bottom,top,lod)
+        continue
+      }
+      if(id===pivdennoukrainska11&&(surveyEdge===0||surveyEdge===1)){
+        drawDamYardsPiv11(f,y,bottom,top,rise,levels,elevation,lod,surveyEdge===0)
         continue
       }
       const archiveYard=damYardsWall(id,surveyEdge)
