@@ -1,0 +1,16 @@
+// One line per place, sorted by file name. Each place owns its ids and the
+// entrance registry rejects a second claim, so list order never decides a render.
+export {place as academy226} from './academy226.ts'
+export {place as clinic7} from './clinic7.ts'
+export {place as damYardsWing} from './damYardsWing.ts'
+export {place as dontsova6} from './dontsova6.ts'
+export {place as fanatska14a} from './fanatska14a.ts'
+export {place as fanatska21} from './fanatska21.ts'
+export {place as fanatskaLibrary} from './fanatskaLibrary.ts'
+export {place as glinka} from './glinka.ts'
+export {place as honcharenka11} from './honcharenka11.ts'
+export {place as institute} from './institute.ts'
+export {place as lyceum79} from './lyceum79.ts'
+export {place as medvedieva7} from './medvedieva7.ts'
+export {place as quarter12} from './quarter12.ts'
+export {place as sonechko} from './sonechko.ts'

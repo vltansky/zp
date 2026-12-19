@@ -1,24 +1,20 @@
-import {damYards13Bay,damYards13Stair,medvedieva7} from './damYards13Court.ts'
+import {damYards13Bay,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
-import {academy226,academyStair} from './academy226Plan.ts'
-import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
-import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
-import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
-import {honcharenka11,honcharenkaShop} from './quarter21.ts'
-import {fanatska21,fanatska21Stair} from './quarter08.ts'
-import {fanatska14a,fanatska14aRail,fanatska14aStair,glinkaId,glinkaRearEdge,glinkaServiceFlight,glinkaServiceLanding,glinkaServiceRoom} from './quarter07.ts'
-import {lyceum79,lyceum79Stair} from './quarter20.ts'
-import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
+import {academy226} from './academy226Plan.ts'
+import {metal17a} from './quarter12.ts'
+import {fanatska14a,fanatska14aRail,glinkaId,glinkaServiceFlight,glinkaServiceLanding,glinkaServiceRoom} from './quarter07.ts'
+import {clinic7,clinic7ColumnDepth,clinic7Columns} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
 import {medvedevaCheek,medvedevaDepth,medvedevaPorchId,medvedevaStair} from './metalYardsMedvedeva.ts'
-import {damYardsEntryEdge,damYardsSideCanopy,damYardsSideStair,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
+import {damYardsSideCanopy,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
-import {instituteColumnDepth,instituteColumns,instituteId,instituteRail,instituteStair} from './institutePlan.ts'
+import {instituteColumnDepth,instituteColumns,instituteId,instituteRail} from './institutePlan.ts'
 import {osnovaId,osnovaPlanter} from './edu/osnovaPlan.ts'
 import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
+import {placeApproaches,placeStairs,toeAligned} from './places/entrances/registry.ts'
 
 export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number}
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
@@ -46,18 +42,15 @@ export const schoolCourts=new Map([
   [103801287,{width:10.4,depth:13,ink:'#0014cf'}],
   [273097791,{width:19,depth:10,ink:'#004456'}]
 ])
-export const stairs=new Map<number,Staircase>([
+// Place stairs live in the entrance registry, which can still be loading when
+// this module evaluates (registry -> place -> plan module -> entrances). Read it
+// per call; a spread here would hit the registry before its maps exist.
+class StairMap extends Map<number,Staircase> {
+  override get(id:number){return super.get(id)??placeStairs.get(id)}
+  override has(id:number){return super.has(id)||placeStairs.has(id)}
+}
+export const stairs=new StairMap([
   ...campusStairs,
-  [lyceum79,lyceum79Stair],
-  [academy226,academyStair],
-  [fanatskaLibrary,fanatskaLibraryStair],
-  [fanatska21,fanatska21Stair],
-  [fanatska14a,fanatska14aStair],
-  [metal17a,metal17aStair],
-  [honcharenka11,honcharenkaShop],
-  [dontsova6,romashkaStair],
-  [clinic7,clinic7Stair],
-  [sonechkoBuilding,sonechkoStair],
   // Photographed stairs, estimated bays. The rise is relative to mean
   // footprint grade, including the half-metre slope away from school 65.
   [379096451,{edge:7,center:.5,width:4.08,landing:1.62,count:6,rise:.31}],
@@ -78,16 +71,12 @@ export const stairs=new Map<number,Staircase>([
   [127596501,{edge:5,center:.5,width:35,landing:2.72,count:4,rise:1.08}],
   [9298377,{edge:7,center:.681,width:12.5,landing:1.35,count:6,rise:-.16}],
   [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
-  [instituteId,instituteStair],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
   ...eduStairs
 ])
 export const tread=.34,riser=.15
 // Only measured approaches use the local pavement. Other doors retain their shared building datum.
-const toeAlignedEntrances=new Set([
-  academy226,lyceum79,fanatska21,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
-])
 
 // Mean building grade can leave a drop where the last step meets the yard.
 // Set both the visible treads and the contact heights from the local toe.
@@ -150,7 +139,7 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if(this.steps&&(toeAlignedEntrances.has(b.id)||quarter16Entries.has(b.id)))
+    if(this.steps&&(toeAligned.has(b.id)||quarter16Entries.has(b.id)))
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
     const yard=quarter16Entries.get(b.id)?.find(entry=>entry===door)
     if(yard?.cheek){
@@ -311,10 +300,8 @@ export function entrances(buildings:Building[],height:Elevation){
   for(const b of buildings){
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
-    if(b.id===medvedieva7){
-      list.push(new Approach(b,damYards13Stair.edge,height,damYards13Stair))
-      continue
-    }
+    // A place approach returning true owns every door of the building.
+    if(placeApproaches.get(b.id)?.(b,(edge,stair)=>list.push(new Approach(b,edge,height,stair))))continue
     const medvedeva=medvedevaStair(b)
     if(medvedeva){
       list.push(new Approach(b,medvedeva.edge,height,medvedeva))
@@ -330,14 +317,6 @@ export function entrances(buildings:Building[],height:Elevation){
           list.push(new Approach(b,edge,height,{edge,center:(i+.5)/n,width:1.44,
             landing:krutLanding,count:krutStairs,rise:riser*krutStairs}))
         }
-      }
-      continue
-    }
-    if(b.id===damYardsWing){
-      const [a,b2]=b.p.slice(damYardsEntryEdge,damYardsEntryEdge+2)
-      const length=Math.hypot(b2[0]-a[0],b2[1]-a[1])
-      for(const door of [damYardsStair(length),damYardsSideStair(length)]){
-        list.push(new Approach(b,damYardsEntryEdge,height,door))
       }
       continue
     }
@@ -369,10 +348,6 @@ export function entrances(buildings:Building[],height:Elevation){
     if(b.id===alefFront.id){
       list.push(new Approach(b,alefFront.edge,height))
       continue
-    }
-    if(b.id===glinkaId)list.push(new Approach(b,glinkaRearEdge,height))
-    if(b.id===sobornyi175){
-      for(const door of sobornyi175Doors)list.push(new Approach(b,door.edge,height,door))
     }
     if(!s)continue
     for(const edge of b.id===156580012?[19,21,23]:[s.edge]){

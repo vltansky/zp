@@ -18,7 +18,7 @@ import type {Building,Campus,City,Point,Road} from './types.ts'
 // campus polygon around it. Bespoke landmarks (Gymnasium №50 and others)
 // keep their own renderer and never receive this archetype.
 export type Kind='school'|'kindergarten'|'hospital'|'clinic'|'university'|'college'|'culture'|'library'|'civic'
-interface Front {a:Point;b:Point;at:number;width:number;out:number;door:Point;normal:Point}
+export interface Front {a:Point;b:Point;at:number;width:number;out:number;door:Point;normal:Point}
 export interface Institution {kind:Kind;main:boolean;name?:string;number?:number;campus?:Campus;front?:Front}
 export interface Walk {a:Point;b:Point;width:number}
 export interface CampusPlan {fences:MapDetail[];walks:Walk[];courts:Point[][]}

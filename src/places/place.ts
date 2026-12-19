@@ -1,0 +1,54 @@
+import type * as T from 'three'
+import type {Batches} from '../masonry.ts'
+import type {Staircase} from '../entrances.ts'
+import type {Building,Elevation,Point} from '../types.ts'
+
+type Lod=0|1|2
+type Cap=(b:Batches,ring:Point[],y:number,tint:number)=>void
+
+interface Base {b:Batches; building:Building; elevation:Elevation; lod:Lod; cap:Cap; group:T.Group}
+// After generic style: the averaged grade, clockwise ring and roof height
+// the generic shell would use. Hooks here still own the whole footprint.
+interface Shell extends Base {ring:Point[]; y:number; bottom:number; top:number; roof:number; tint:number}
+
+// A hook returns true when it drew the building. False falls through to the
+// next engine stage exactly as if no place owned the id.
+export interface BuildingHooks {
+  /** Before generic styling. Replaces the footprint at every distance. */
+  replace?:(c:Base)=>boolean
+  /** After grade and ring are known, before roof caps. */
+  shell?:(c:Shell)=>boolean
+  /** After the roof cap, before generic facades. */
+  facade?:(c:Shell)=>boolean
+}
+
+export type Push=(edge:number,stair?:Staircase)=>void
+
+/** Building renderers. Lives in src/places/index.ts. */
+export interface Place {
+  /** Matches docs/places/<name>.md when the place has notes. */
+  name:string
+  buildings:Iterable<readonly [id:number,hooks:BuildingHooks]>
+}
+
+// Entrance data stays in its own list (src/places/entrances/index.ts) because
+// geography -> entrances must load in plain node for qa/gapAudit.mjs. Building
+// renderers pull in masonry, which plain node cannot strip.
+export interface EntrancePlace {
+  name:string
+  /** Surveyed stairs. Shared by collision, rendering and terrain masks. */
+  stairs?:Iterable<readonly [id:number,stair:Staircase]>
+  /** Ids whose last tread meets the local pavement instead of the building datum. */
+  toeAligned?:Iterable<number>
+  /** Custom collision approaches. Return true to skip the generic stair. */
+  approaches?:Iterable<readonly [id:number,(b:Building,push:Push)=>boolean]>
+}
+
+// One owner per id. A second claim would silently shadow the first place
+// depending on index order, so it fails at module load instead.
+export function claim<V>(into:Map<number,V>,id:number,value:V,kind:string,owner:string,owners:Map<string,string>){
+  const key=`${kind}:${id}`,prior=owners.get(key)
+  if(prior)throw new Error(`place registry: ${kind} ${id} claimed by both ${prior} and ${owner}`)
+  owners.set(key,owner)
+  into.set(id,value)
+}
