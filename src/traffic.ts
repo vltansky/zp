@@ -11,6 +11,9 @@ export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
   curvature?:number;sweep?:number
   braking:boolean;exit:Lane;committed?:Approach
+  // The car this one stopped for last frame: a courtesy yield it could
+  // break, or a body it would hit (bumped), or else a leader it follows.
+  waiting?:Motorist;courtesy?:boolean;bumped?:boolean
 }
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
@@ -113,6 +116,67 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
   return Infinity
 }
 
+// Follow the wait chain from o. A crossing yield to a car that is itself
+// held up, directly or through a queue, by c can never clear. Exactly one
+// car breaks each such loop: the courtesy yielder with the highest seed.
+function waitsOn(c:Motorist,o:Motorist){
+  let w:Motorist|undefined=o,top=c.seed
+  for(let hop=0;w&&hop<12;hop++){
+    if(w.waiting===c)return top===c.seed
+    if(w.courtesy&&w.seed>top)top=w.seed
+    w=w.waiting
+  }
+  return false
+}
+
+// A ring of cars stopped against bodies and following one another never
+// moves: no yield rule can part them. Of the cars held by a body, the
+// highest seed drives through its obstruction and breaks the lock.
+function locked(c:Motorist,o:Motorist){
+  let w:Motorist|undefined=o,top=c.seed
+  for(let hop=0;w&&!w.courtesy&&hop<12;hop++){
+    if(w.bumped&&w.seed>top)top=w.seed
+    if(w.waiting===c)return top===c.seed
+    w=w.waiting
+  }
+  return false
+}
+
+// Planned path as five points: 4 m behind the car, so a car whose tail
+// still covers a point counts, then the car, the end of its lane at the
+// turn, the start of the exit lane and 30 m along it. A heading ray misses
+// an exit lane that crosses an oncoming approach at an acute junction until
+// the car has turned into it, by which time neither car can stop.
+const stride=10
+function plan(c:Motorist,out:Float64Array,i:number){
+  const {end,start}=corner(c)
+  const p=position(c.lane,Math.max(c.at,end),c.seed,c.service)
+  const q=position(c.exit,start,c.seed,c.service),r=position(c.exit,start+30,c.seed,c.service)
+  out.set([c.x-c.u*4,c.z-c.v*4,c.x,c.z,p.x,p.z,q.x,q.z,r.x,r.z],i*stride)
+}
+// First crossing of c's path ahead with all of o's, as distances along
+// each from the car itself.
+function crossing(paths:Float64Array,ci:number,oi:number){
+  let along=0
+  for(let m=1;m<4;m++){
+    const i=ci*stride+m*2,px=paths[i],pz=paths[i+1],dx=paths[i+2]-px,dz=paths[i+3]-pz
+    const len=Math.hypot(dx,dz)
+    let back=-4
+    for(let n=0;n<4;n++){
+      const k=oi*stride+n*2,rx=paths[k],rz=paths[k+1],ex=paths[k+2]-rx,ez=paths[k+3]-rz
+      const span=Math.hypot(ex,ez),den=dx*ez-dz*ex
+      // Shallow crossings are lanes joining, which the follower rule handles.
+      if(Math.abs(den)>=.35*len*span&&len*span>1e-9){
+        const wx=rx-px,wz=rz-pz,t=(wx*ez-wz*ex)/den,s=(wx*dz-wz*dx)/den
+        if(t>=0&&t<=1&&s>=0&&s<=1)return {a:along+t*len,b:back+s*span}
+      }
+      back+=span
+    }
+    along+=len
+  }
+  return undefined
+}
+
 function mergeDistance(c:Motorist,m:Merge){
   return Math.hypot(m.x-c.x,m.z-c.z)
 }
@@ -162,6 +226,9 @@ export class Traffic {
   private grid=new AgentGrid(24,capacity+8)
   private indexed:Motorist[]=[]
   private near=new Int32Array(capacity+8)
+  // Cars locked against the one being moved, which it may pass through.
+  private ghosts:Motorist[]=[]
+  private paths=new Float64Array((capacity+8)*stride)
   private hit=new Int32Array(capacity+8)
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
@@ -289,9 +356,15 @@ export class Traffic {
     const n=this.grid.query(x-8,z-8,x+8,z+8,out)
     for(let k=0;k<n;k++){
       const o=cars[out[k]]
-      if(o!==c&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))return true
+      // The car further behind keeps its own distance. When a leader's
+      // tail swings across a follower's bonnet on a turn, blocking the
+      // leader too would hold both forever. Nose to nose, both still stop.
+      if(o===c||this.ghosts.includes(o))continue
+      const behind=(o.x-c.x)*u+(o.z-c.z)*v
+      if(behind<0&&behind<(c.x-o.x)*o.u+(c.z-o.z)*o.v)continue
+      if(Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8&&anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))return o
     }
-    return false
+    return undefined
   }
   frame(p:Observer,dt:number,wet=false){
     const lights=this.world.signals
@@ -307,10 +380,13 @@ export class Traffic {
     }
     this.index()
     const cars=this.cars,near=this.near,grid=this.grid
+    if(this.paths.length<cars.length*stride)this.paths=new Float64Array(cars.length*2*stride)
+    const paths=this.paths
+    for(let i=0;i<cars.length;i++)plan(cars[i],paths,i)
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       const berth=this.buses.advance(c,dt)
-      if(berth===0){c.speed=0;c.braking=true;continue}
+      if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
       const {end,start}=corner(c)
       const turn=steering(c,end,start)
       const remaining=end-c.at
@@ -323,12 +399,12 @@ export class Traffic {
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
-      let gap=line,lead=0
-      const yieldTo=(x:number,z:number,r:number,speed:number)=>{
+      let gap=line,lead=0,waiting:Motorist|undefined,courtesy=false
+      const yieldTo=(x:number,z:number,r:number,speed:number,o?:Motorist)=>{
         const dx=x-c.x,dz=z-c.z,along=dx*c.u+dz*c.v
         if(along<0||Math.abs(dx*c.v-dz*c.u)>=r)return
         const available=along-(r+1.38+overhang(c))
-        if(available<gap){gap=available;lead=speed}
+        if(available<gap){gap=available;lead=speed;waiting=o;courtesy=false}
       }
       if(!p.trip&&!p.belowStreet)yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
       if(p.drive)for(const d of [-1.17,1.17])yieldTo(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,2,0)
@@ -345,26 +421,34 @@ export class Traffic {
         const cosine=dot(c,o)
         if(cosine>.72){
           const rear=-anchors(o)[0]
-          yieldTo(o.x-o.u*rear,o.z-o.v*rear,radius(c)+radius(o)+.11,o.speed*cosine)
+          yieldTo(o.x-o.u*rear,o.z-o.v*rear,radius(c)+radius(o)+.11,o.speed*cosine,o)
           continue
         }
-        // Compare arrival at the crossing of two heading rays. Ties are
-        // broken by the stable seed, so both drivers never claim priority.
-        const cross=c.u*o.v-c.v*o.u
-        if(Math.abs(cross)<.35)continue
-        const a=(dx*o.v-dz*o.u)/cross,b=(dx*c.v-dz*c.u)/cross
         // The two crossings along this bridge share the simulation's
         // collision plane. Near contact, slowing changes ETA priority, so
         // let the closer vehicle pass first and wait for the full coach tail.
-        if((c.lane.road.id===97232881||o.lane.road.id===97232881)&&a>0&&a<24&&b> -4-overhang(o)&&b<12){
-          const room=a-5-overhang(c)-overhang(o)
-          if((a>b||a===b&&c.seed>o.seed)&&room<gap){gap=Math.max(0,room);lead=0}
-          continue
+        if(c.lane.road.id===97232881||o.lane.road.id===97232881){
+          const cross=c.u*o.v-c.v*o.u
+          if(Math.abs(cross)<.35)continue
+          const a=(dx*o.v-dz*o.u)/cross,b=(dx*c.v-dz*c.u)/cross
+          if(a>0&&a<24&&b> -4-overhang(o)&&b<12){
+            const room=a-5-overhang(c)-overhang(o)
+            if((a>b||a===b&&c.seed>o.seed)&&room<gap&&!waitsOn(c,o)){gap=Math.max(0,room);lead=0;waiting=o;courtesy=true}
+            continue
+          }
         }
+        // Compare arrival where the two planned paths cross. Ties are
+        // broken by the stable seed, so both drivers never claim priority.
+        const meet=crossing(paths,i,near[k])
+        if(!meet)continue
+        const {a,b}=meet
         if(a<3||b< -3||a>35||b>35)continue
         const t=a/Math.max(3,c.speed),s=b/Math.max(3,o.speed)
-        if(t-s<1.8&&(t-s>.23||Math.abs(t-s)<=.23&&c.seed>o.seed)&&a-4.8<gap){
-          gap=a-4.8;lead=0
+        // Never stop inside the conflict: halting there blocks the very
+        // car that was given priority, and neither can then move.
+        if(a-4.8<c.speed*c.speed/(2*brake))continue
+        if(t-s<1.8&&(t-s>.23||Math.abs(t-s)<=.23&&c.seed>o.seed)&&a-4.8<gap&&!waitsOn(c,o)){
+          gap=a-4.8;lead=0;waiting=o;courtesy=true
         }
       }
       // Safe speed from available stopping distance and leader speed.
@@ -372,6 +456,7 @@ export class Traffic {
       if(Number.isFinite(gap)){
         target=Math.min(target,Math.max(0,Math.sqrt(lead**2+2*brake*Math.max(0,gap-1.55)+(brake*.68)**2)-brake*.68))
       }
+      c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
       const d=Math.min(c.speed*dt,line,berth)
@@ -380,8 +465,15 @@ export class Traffic {
       const angle=Math.atan2(c.v,c.u)+delta
       const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
       const body={x,z,u,v,service:c.service}
-      if(!this.clear(body,p)||this.bumps(c,x,z,u,v)){
-        c.speed=0;c.braking=true;continue
+      let obstruction=this.bumps(c,x,z,u,v)
+      for(let k=0;k<4&&obstruction&&locked(c,obstruction);k++){
+        this.ghosts.push(obstruction);obstruction=this.bumps(c,x,z,u,v)
+      }
+      this.ghosts.length=0
+      if(obstruction||!this.clear(body,p)){
+        c.speed=0;c.braking=true
+        c.waiting=obstruction||undefined;c.courtesy=false;c.bumped=!!obstruction
+        continue
       }
       // Only accepted motion advances wheel travel. Accumulate signed
       // heading changes here so offscreen cars keep the same wheel phase.
