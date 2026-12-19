@@ -1,3 +1,5 @@
+import {romashkaEntrance} from './gagarina129Front.ts'
+import {dontsova6,romashkaFrontage,romashkaStair} from './gagarina129Plan.ts'
 import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
 import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
@@ -641,6 +643,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         ?fanatska21Porch(f,elevation,lod)
         :id===honcharenka11&&a===p[honcharenkaShop.edge+1]&&end===p[honcharenkaShop.edge]
           ?honcharenkaPorch(f,elevation,lod):undefined
+      const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
+      if(romashka)romashkaEntrance(f,elevation,lod)
       const col=windowCount(civic||schoolBlock?'school':type,levels,w)
       if(!col)continue
       const pitch=w/col, seed=Math.abs(id+edge*643)
@@ -763,6 +767,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(let j=0;j<levels;j++){
           if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
+          if(j===0&&romashka&&x<romashkaFrontage+.2)continue
           if(j===0&&measuredPorch!==undefined&&Math.abs(x-measuredPorch.x)<pitch*.48)continue
           const floor=y+j*rise
           const idx=seed+index*713+j*89

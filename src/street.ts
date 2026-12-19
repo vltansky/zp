@@ -1,3 +1,4 @@
+import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
 import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {quarter08Crowns} from './quarter08.ts'
@@ -240,6 +241,22 @@ function sign(text:string){
   return signs.get(text)!
 }
 export type Blocker=[x:number,z:number,r:number,mass?:number]
+function birchTexture(){
+  const canvas=document.createElement('canvas')
+  canvas.width=64;canvas.height=128
+  const g=canvas.getContext('2d')!,rand=random(33279)
+  g.fillStyle='#dbd5c5';g.fillRect(0,0,64,128)
+  for(let i=0;i<42;i++){
+    const width=2+rand()*18,height=1+rand()*2
+    g.fillStyle=i%4===0?'#59524b':'#9a9184'
+    g.fillRect(rand()*64,rand()*128,width,height)
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  return new T.MeshLambertMaterial({map})
+}
+const birchBark=birchTexture()
+
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
   const batch=new Batch(w.height),near=lod===0
   const x0=c.i*size,z0=c.j*size
@@ -269,16 +286,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     const solid=near&&!scenery&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
+    const birch=c.i===19&&c.j===12&&gagarinaBirches.some(([u,v])=>u===x&&v===z)
     if(solid){
       // Columnar poplars keep one straight stem inside the narrow crown.
-      batch.stamp(column||species===4?flaredTrunk:forkedStem,wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
-        new T.Quaternion().setFromAxisAngle(up,a),0xd4c8ae)
+      batch.stamp(column||species===4?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+        new T.Quaternion().setFromAxisAngle(up,a),birch?0xffffff:0xd4c8ae)
       blocks.push([x,z,h*.014])
       rootSoil(batch,w.height,x,z,h*.03,a)
       batch.shadow(x,y,z,h*.19)
     }else{
       // Subpixel stems in distant pages share the existing street furniture batch.
-      batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,0x48382a,a)
+      batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,birch?0xb0a58f:0x48382a,a)
     }
     const planes=crownPlanes(species,near)
     for(let i=0;i<planes.length;i++){
@@ -404,6 +422,19 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
       addTree(x,z,h,1,width,true)
     }
+  }
+  if(c.i>=18&&c.i<=20&&c.j>=11&&c.j<=13){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of gagarina129Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||
+        surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8)||
+        shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
+      addTree(x,z,h,1,width,true)
+    }
+  }
+  if(c.i===19&&c.j===12)for(const [x,z,h,width] of gagarinaBirches){
+    // The 2016 trunks stand in the grass, apart from the recovered crowns.
+    if(!w.wall(x,z,.9)&&!blocks.some(([u,v])=>Math.hypot(x-u,z-v)<2))tree(x,z,h,1,3.35,width)
   }
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)
