@@ -16,8 +16,16 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   const dlg=document.createElement('dialog')
   dlg.id='changeRequest'
   dlg.setAttribute('aria-labelledby','changeTitle')
-  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p>Скажіть, чого не вистачає на карті</p></div>
+  dlg.setAttribute('aria-describedby','changeAbout')
+  // The copy describes what the code below really does: the recording starts on open, place and picture ride along, the outbox waits for a connection.
+  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2>
+    <p class="lead">Ми разом із гравцями відтворюємо Запоріжжя 2015–2016 років. Кожен запит робить місто повнішим і точнішим.</p></div>
     <button type="button" class="close" aria-label="Скасувати (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="about" id="changeAbout"><p class="ask"><b>Чого бракує, що не так чи зламалося?</b> Будинки, двори, вивіски, магазини, пам’ятки, дрібниці на вулицях, баги.
+    Розкажіть усе, що пам’ятаєте: що саме, де, як виглядало. Ми переглядаємо кожен запит і згодом додаємо деталі в місто.</p>
+    <ul class="how"><li>Голос записується одразу після відкриття, до хвилини. Можна й написати текст.</li>
+    <li>Самі додаються місце (вулиця, координати), напрямок погляду, пішки чи авто, знімок кадру (коли вдається), версія гри й дані браузера.</li>
+    <li>Немає зв’язку? Запит збережеться на пристрої й надішлеться, коли ви знову відкриєте гру або цю форму.</li></ul></div>
     <div class="where"><img class="shot" alt="Знімок кадру додано" title="Знімок кадру додається автоматично" hidden><p class="spot" title="Місце додається автоматично"></p></div>
     <div class="take" tabindex="-1" data-state="idle"><span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
     <div><b class="status" aria-live="polite"></b><span class="timer" aria-live="off"></span></div>

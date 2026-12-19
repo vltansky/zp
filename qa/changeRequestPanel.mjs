@@ -62,6 +62,19 @@ async function mount(viewport,init){
   assert.deepEqual(errors,[])
   return {page,errors,posts}
 }
+// The recorder, the text field when open, Send and the cross sit inside the visible viewport.
+async function inView(page,label){
+  const box=await page.evaluate(()=>{
+    // Inside the window and not clipped by the dialog's own scroll box.
+    const d=document.getElementById('changeRequest').getBoundingClientRect()
+    const top=Math.max(0,d.top),bottom=Math.min(visualViewport?.height??innerHeight,d.bottom),left=Math.max(0,d.left),right=Math.min(innerWidth,d.right)
+    return ['.take','.manual','.send','.close','textarea'].filter(q=>{
+      const e=document.querySelector('#changeRequest '+q),r=e.getBoundingClientRect()
+      return !e.closest('[hidden]')&&(r.top<top||r.bottom>bottom||r.left<left||r.right>right)
+    })
+  })
+  assert.deepEqual(box,[],label+': controls cut off')
+}
 try{
   const {page,errors,posts}=await mount({width:1280,height:800})
   const k=page.keyboard
@@ -89,6 +102,12 @@ try{
   assert.equal(await text.isVisible(),false,'voice first: the text field waits behind its toggle')
   assert.match(await page.locator('#changeRequest .spot').textContent(),/^вулиця Правди · авто Таврія · x 75, z -111 · 47\.85100, 35\.11100$/)
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
+  // The panel says what it is for, what to report and what travels with the request, without pushing the controls away.
+  const about=await page.locator('#changeRequest').evaluate(d=>d.querySelector('header').textContent+' '+d.querySelector('.about').textContent)
+  for(const phrase of [/Запоріжжя 2015–2016 років/,/двори/,/вивіски/,/баги/,/переглядаємо кожен запит/,/Голос записується одразу/,/координати/,/знімок кадру/,/надішлеться/])
+    assert.match(about,phrase)
+  assert.equal(await page.getAttribute('#changeRequest','aria-describedby'),'changeAbout')
+  await inView(page,'desktop')
   if(shots)await page.screenshot({path:shots+'/desktop-recording.png'})
   assert.deepEqual(await page.evaluate(()=>{const f=document.querySelector('#changeRequest form'),d=f.parentElement;return [f.scrollWidth<=f.clientWidth,d.scrollLeft]}),[true,0],
     'nothing in the panel overflows sideways')
@@ -242,12 +261,20 @@ try{
   assert.deepEqual(denied.posts.map(p=>[p.text,p.inputMethod,!!p.audio,p.screenshot?.mime]),[['Немає світлофора','text',false,'image/jpeg']])
   assert.deepEqual(denied.errors,[])
 
+  const mobile=await mount({width:390,height:760})
+  await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
+  await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
+  await inView(mobile.page,'phone')
   if(shots){
-    const mobile=await mount({width:390,height:760})
-    await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
-    await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
     await mobile.page.waitForTimeout(1200)
     await mobile.page.screenshot({path:shots+'/mobile-recording.png'})
   }
-  console.log('PASS change-request panel: I and the HUD chip capture the frame and record, Tab stays focus navigation, i types in the form, Enter sends voice, text and picture, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
+  // A small phone with the keyboard up leaves about 400 px: the explanation scrolls, the field and Send stay.
+  await mobile.page.setViewportSize({width:360,height:400})
+  await mobile.page.locator('#changeRequest .manual').click()
+  await mobile.page.locator('#changeRequest textarea').focus()
+  await inView(mobile.page,'phone with keyboard')
+  if(shots)await mobile.page.screenshot({path:shots+'/mobile-keyboard.png'})
+  assert.deepEqual(mobile.errors,[])
+  console.log('PASS change-request panel: explains itself, controls stay on screen on desktop and phones, I and the HUD chip capture the frame and record, Tab stays focus navigation, i types in the form, Enter sends voice, text and picture, Escape drops, stop/re-record, dictation, mic denied, chooser, chat, settings')
 }finally{await browser.close()}

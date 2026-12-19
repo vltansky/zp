@@ -239,11 +239,20 @@ a{color:var(--accent)}
   #cityChat:not(.writing) #cityLog>:nth-last-child(n+3){display:none}
 }
 /* Change requests: I, the HUD chip, the menu or settings. */
-#changeRequest{width:min(460px,94vw);max-height:92dvh}
-#changeRequest form{display:grid;gap:10px;padding:14px 18px 16px}
-#changeRequest header{padding:0;align-items:flex-start}
+#changeRequest{width:min(480px,94vw);max-height:92dvh}
+/* A column that fits the dialog: only the explanation shrinks and scrolls, so the recorder, the field and Send stay on screen. */
+#changeRequest[open]{display:flex;flex-direction:column}
+#changeRequest form{display:flex;flex-direction:column;gap:10px;flex:0 1 auto;min-height:0;padding:14px 18px 16px}
+#changeRequest form>*{flex:none}
+#changeRequest header{padding:0;align-items:flex-start;gap:8px}
 #changeRequest h2{margin:0;font-size:1.15rem}
-#changeRequest header p{margin:2px 0 0}
+#changeRequest header p{margin:3px 0 0}
+#changeRequest .lead{font-size:.86rem;line-height:1.4;color:var(--muted)}
+#changeRequest .about{flex:0 1 auto;min-height:3.2em;overflow:auto;overscroll-behavior:contain;display:grid;gap:7px;padding:10px 12px;border-radius:10px;background:oklch(1 0 0/.05);border-left:3px solid var(--accent)}
+#changeRequest .ask{margin:0;font-size:.88rem;line-height:1.42}
+#changeRequest .ask b{display:block;margin-bottom:2px;color:var(--accent);font-weight:650}
+#changeRequest .how{margin:0;padding:0 0 0 1.05em;display:grid;gap:3px;color:var(--muted);font-size:.78rem;line-height:1.38}
+#changeRequest .how li::marker{color:var(--accent)}
 #changeRequest .spot{margin:0;padding:6px 9px;border-radius:7px;background:oklch(1 0 0/.06);font-size:.78rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #changeRequest .take{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border:1px solid var(--line);border-radius:12px;background:oklch(.13 .01 160);outline:0}
 #changeRequest .take>div{flex:1;display:grid;gap:2px;min-width:0}
@@ -257,7 +266,7 @@ a{color:var(--accent)}
 #changeRequest .take[data-state=ready] .dot{color:var(--bg);background:var(--accent)}
 #changeRequest .rec{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px}
 #changeRequest .rec[hidden]{display:none}
-#changeRequest .manual{justify-self:start;min-height:30px;padding:0 4px;color:var(--muted);font-size:.84rem;text-decoration:underline dotted;text-underline-offset:3px}
+#changeRequest .manual{align-self:flex-start;min-height:30px;padding:0 4px;color:var(--muted);font-size:.84rem;text-decoration:underline dotted;text-underline-offset:3px}
 #changeRequest .manual[aria-expanded=true]{color:var(--ink)}
 #changeRequest .field{display:grid;gap:6px}
 #changeRequest .field[hidden]{display:none}
@@ -284,6 +293,18 @@ a{color:var(--accent)}
 #changeRequest .row button{flex:none;padding:0 16px}
 #changeRequest .send{color:var(--bg);background:var(--accent);font-weight:600}
 #changeRequest.busy .send{opacity:.6}
+/* Typing on a phone: the keyboard takes half the screen, so the details step aside for the field and Send. */
+.touchUi #changeRequest:has(textarea:focus) :is(.about,.where){display:none}
+@media(max-height:600px){
+  #changeRequest form{gap:8px;padding:10px 14px 12px}
+  #changeRequest .take{padding:8px 10px}
+  #changeRequest .dot{width:36px;height:36px}
+  #changeRequest .about{padding:8px 10px;gap:5px}
+}
+@media(max-height:480px){
+  #changeRequest textarea{min-height:56px;height:64px}
+  .touchUi #changeRequest:has(textarea:focus) .lead{display:none}
+}
 @keyframes recording{from{box-shadow:0 0 0 0 oklch(.68 .19 25/.55)}to{box-shadow:0 0 0 9px oklch(.68 .19 25/0)}}
 @media(prefers-reduced-motion:reduce){#changeRequest .mic.recording,#changeRequest .take[data-state=recording] .dot{animation:none}}
 #requestBtn{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent)}
