@@ -1,4 +1,6 @@
 import {labourParkSouth} from './labourParkPlan.ts'
+import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
+import {collegeGarden} from './collegeGarden.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -86,8 +88,10 @@ const groves=[
   // boulevard footway clear. Individual stems and heights remain estimates.
   [952,1036,11,1],[962.8,1003.8,7.8,0],[943.6,1028.1,12.1,1,4.91],[947.5,1022.8,12.9,1,4.06],
   [954.4,1014.6,13.1,1,5.2],[956.45,1011.46,12,1,4.9],
-  [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],[947.7,188,7.8,1],
-  [952.34,189.16,10.4,1],[967.6,205.45,10.2,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
+  [938,191,8,4],[975,216,6,4],[942.4,182.4,9,1],
+  [952.34,189.16,10.4,1],[978,208.7,8.6,1],[979.9,212.8,7.6,1],
+  ...collegePlanters.map(({p,tree:h})=>[...p,h,0,h*.28]),
+  ...collegeYardTrees,
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
 const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 const lampGlobe=new T.SphereGeometry(.5,9,6)
@@ -720,6 +724,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   yield
   if(parked.length)batch.group.add(cars(parked,false,near))
+  collegeGarden(batch,w,c,lod)
   flowerbeds(batch,c,w,lod,tree,blocks)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)

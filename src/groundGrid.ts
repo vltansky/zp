@@ -1,3 +1,4 @@
+import {collegeWalks} from './collegeGrounds.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
 import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
@@ -68,7 +69,7 @@ export function paved(px:number,pz:number){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true
   }
-  return yardSurfaces.some(p=>inside(px,pz,p))||pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
+  return px>972&&px<1064&&pz>48&&pz<167&&collegeWalks.some(p=>inside(px,pz,p))||yardSurfaces.some(p=>inside(px,pz,p))||pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
     onMemorialCourt(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
     px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
@@ -329,6 +330,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Area paving takes precedence over thin pedestrian centre lines.
   // Paint platforms earlier than the track bed so rails retain their base.
   paintSurfaces(g,cell)
+  if(x<1064&&x+size>972&&z<167&&z+size>48){
+    g.fillStyle='#00d414'
+    for(const walk of collegeWalks){
+      g.beginPath();pointPath(g,walk,true);g.fill()
+    }
+  }
   paintMemorialCourts(g,x,z,size)
   if(x<4251&&x+size>4184&&z<2712&&z+size>2646){
     g.beginPath();pointPath(g,libraryCourt,true);g.fillStyle='#0014de';g.fill()

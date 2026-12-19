@@ -1,4 +1,5 @@
 import {labourParkRoad} from './labourParkPlan.ts'
+import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
 import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
@@ -131,6 +132,9 @@ export class World {
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building
       city={...city,areas:[...city.areas,forecourt.paving]}
+    }
+    if(buildings.some(b=>b.id===5674898)){
+      city={...city,areas:[...city.areas,...collegeRearBeds.map(p=>({p,type:'flowerbed'}))]}
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad),items:eraItems(cafeItems(city.items,buildings),buildings)}
     this.city=city
@@ -518,6 +522,10 @@ export class World {
     const [l,t,r,b]=this.city.bounds
     if(x<l+1||x>r-1||z<t+1||z>b-1)return true
     if(planterBlocked(x,z,radius))return true
+    if(actor||cameraY!==undefined){
+      const bed=collegePlanterAt(x,z,radius)
+      if(bed&&(cameraY===undefined||cameraY<this.height(...bed.p)+bed.height))return true
+    }
     for(const a of this.approaches)if(a.blocked(x,z,radius))return true
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement

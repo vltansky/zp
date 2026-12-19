@@ -83,3 +83,21 @@ test('the twin student residences have one stair each, safe landings and solid s
     assert.ok(grades.at(-1)!-grades[0]>.83)
   }
 })
+
+test('college forecourt planters stay solid without blocking the portico axis or the rear drive',()=>{
+  const a=world.approaches.find(r=>r.buildingId===5674898)!
+  const blocked=(x:number,z:number,r:number)=>world.wall(x,z,r,undefined,true)
+  for(const [x,z] of [[934.6,176.3],[947.7,188],[967.6,205.45],[989.7,216.3]]){
+    assert.ok(blocked(x,z,.32),`missing raised planter at ${x},${z}`)
+  }
+  for(let d=3.7;d<=24;d+=.25)assert.ok(!blocked(a.x-a.v*d,a.z+a.u*d,.32))
+  const road=city.roads.find(r=>r.id===1354160778)!
+  for(const [i,p] of road.p.entries()){
+    if(i===0)continue
+    const q=road.p[i-1],len=Math.hypot(p[0]-q[0],p[1]-q[1])
+    for(let d=0;d<len;d+=.5){
+      const x=q[0]+(p[0]-q[0])*d/len,z=q[1]+(p[1]-q[1])*d/len
+      assert.ok(!blocked(x,z,.93),`rear drive blocked at ${x},${z}`)
+    }
+  }
+})

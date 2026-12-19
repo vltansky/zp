@@ -151,13 +151,18 @@ uniform float nightPower;
  vec3 base=sceneColor.rgb;
  ground=mix(ground,base*.9,.36);
  float plaza=1.-smoothstep(26.,32.,length(st-vec2(474.,-111.)));
- plaza=max(plaza,1.-smoothstep(25.,28.,length(st-vec2(956.,205.))));
+
  vec2 islandOffset=st-vec2(-501.31,-831.66);
  vec2 islandUV=abs(vec2(dot(islandOffset,vec2(.633,-.774)),dot(islandOffset,vec2(.774,.633))));
  float kerbTiles=1.-smoothstep(0.,.38,max(islandUV.x-8.75,islandUV.y-2.91));
  foot=mix(foot,mix(tile,foot*.94,.58)*vec3(1.22,1.06,1.04),kerbTiles);
  float institute=1.-smoothstep(22.,24.,length(st-vec2(-3161.,-2398.)));
  foot=mix(foot,tile*vec3(1.14,.87,.76),plaza);
+ // The college plaza has grey interlocking setts in both archival views.
+ vec2 collegeOffset=st-vec2(956.,205.);
+ vec2 collegeUV=abs(vec2(dot(collegeOffset,vec2(.781,.625)),dot(collegeOffset,vec2(-.625,.781))));
+ float collegeApron=1.-smoothstep(0.,.48,max(collegeUV.x-36.9,collegeUV.y-11.9));
+ foot=mix(foot,vec3(dot(tile,vec3(.3,.59,.11)))*vec3(1.13,1.11,1.09),collegeApron);
  // Pale interlocking pavers run all the way across the lawn to the entrance.
  foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
  // Weathered light pavers on the clock apron and bare earth on the Sich square.
