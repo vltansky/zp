@@ -97,14 +97,18 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     // common upward bias so intersecting cards do not alternate lit/dark faces.
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
-    s.vertexShader='attribute float crownFoot; varying float rimFade; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot; varying float rimFade,crownHue; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;
+      crownHue=.5;
+      #ifdef USE_INSTANCING
+        crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+      #endif
       crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${lobed?clumpSeedCode:''}`)
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
-      varying float rimFade;
+      varying float rimFade,crownHue;
       ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
       vec3 leafClump=vec3(0.,0.,.3);
@@ -121,6 +125,10 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       // The other two crossed planes retain the silhouette when viewed
       // edge-on. Suppress the paper-thin bright stripe at the summit.
       if(rimFade!=0.){
+        // Street trees of one row differ in hue, not only in brightness:
+        // dusty olive crowns beside cooler deep green ones.
+        float hue=crownHue*2.-1.;
+        diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
         float facing=abs(dot(axis,normalize(vViewPosition)));
         diffuseColor.a*=smoothstep(.065,.38,facing);
