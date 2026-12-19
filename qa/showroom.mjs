@@ -47,6 +47,10 @@ try{
     errors.length=0
     await page.goto(base+'?'+query)
     await page.waitForFunction(()=>window.showroomReady)
+    // Ambient occlusion bakes in a worker after start; shoot once it lands
+    // and a few more frames have drawn with it.
+    await page.waitForFunction(()=>window.carOcclusion?.done)
+    await page.waitForTimeout(1500)
     await page.screenshot({path:`${folder}/${name}.png`})
     report[name]={...await page.evaluate(()=>window.showroomInfo),errors:[...errors]}
     console.log(name,report[name].calls,report[name].triangles,errors.length?errors:'')

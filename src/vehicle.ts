@@ -1,4 +1,6 @@
 import * as T from 'three'
+import type {Batch} from './streetBatch.ts'
+import type {Cell,World} from './geography.ts'
 
 // Parked cars use the traffic fleet's own models. A page hands its row to
 // the traffic renderer as a marker, and the cars are drawn in the shared
@@ -49,5 +51,25 @@ export function eachParked(visit:(car:Parked)=>void){
     if(!marker){rows[i]=rows[rows.length-1];rows.pop();continue}
     if(!shown(marker))continue
     for(const car of marker.userData.parked as Parked[])visit(car)
+  }
+}
+
+// Mapped parking bays on a street page: each car's pose on the terrain plus
+// the page's soft contact decals. The bodies are drawn by movingCars.ts.
+export function parkedRow(batch:Batch,w:World,c:Cell,near:boolean,inside:(x:number,z:number)=>boolean,parked:Parked[]){
+  for(const {x,z,yaw,dx,dz,seed} of c.parked){
+    if(!inside(x,z))continue
+    const y=w.height(x,z)
+    const grade=Math.atan2(w.height(x+dx*1.4,z+dz*1.4)-w.height(x-dx*1.4,z-dz*1.4),2.8)
+    const roll=Math.atan2(w.height(x+dz*.85,z-dx*.85)-w.height(x-dz*.85,z+dx*.85),1.7)
+    parked.push([x,y+.007,z,yaw,grade,seed,roll,(seed*7.99)%1])
+    // Batch lifts decals 3.6 cm, which sliced a dark band across the tyres.
+    // 1.6 cm still clears the road markings (markLift). The tyre prints
+    // and sill lines are stamped by movingCars.ts while the car is drawn.
+    batch.shadow(x,y-.02,z,5.92,3.23,yaw)
+    if(near)for(const offset of [-1.37,1.37]){
+      const u=x+dx*offset,v=z+dz*offset
+      batch.shadow(u,w.height(u,v)-.02,v,2.26,2.94,yaw)
+    }
   }
 }
