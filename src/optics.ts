@@ -11,9 +11,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   })
   const night={value:0},rain={value:false}
+  const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
+  const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -25,6 +27,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform float streetMix,streetReady;
     ${projection}
     uniform float night;
+    uniform vec2 sunUV;
+    uniform vec3 sunTint;
+    uniform float sunRays;
+    uniform int raySteps;
     uniform sampler2D image,depthMap;
     uniform vec2 size;
     uniform mat4 invProjection;
@@ -62,6 +68,27 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       return spill*.018;
     }
+    // Light shafts: march from the pixel toward the sun and count open sky.
+    // Crowns, cornices and wires cut the bright halo around the sun into
+    // beams. The depth buffer already marks the sky, so no extra pass is needed.
+    float shafts(){
+      vec2 aspect=vec2(size.x/size.y,1.);
+      vec2 toSun=sunUV-st;
+      vec2 delta=toSun/float(raySteps);
+      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      vec2 uv=st+delta*jitter;
+      float weight=1.,light=0.;
+      for(int i=0;i<32;i++){
+        if(i>=raySteps)break;
+        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(depthMap,uv).r>.99999){
+          float d=length((uv-sunUV)*aspect);
+          light+=weight*(exp(-d*7.)*.3+exp(-d*20.)*1.6);
+        }
+        weight*=.965;
+        uv+=delta;
+      }
+      return light/float(raySteps);
+    }
     void main(){
       vec4 pixel=texture2D(image,st);
       vec3 p=point(st);
@@ -77,6 +104,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         color+=street*(1.-pixel.a)*(.055+.26*edge*edge)*(1.-smoothstep(15.,35.,-p.z));
       }
       if(night>.01)color+=night*bloom();
+      if(sunRays>.001){
+        // Air beyond a few metres scatters more; the sky keeps a soft halo.
+        float air=texture2D(depthMap,st).r>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
+        color+=sunTint*shafts()*sunRays*air;
+      }
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
       color*=1.039-.35*dot(offset,offset);
@@ -88,9 +120,28 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   post.add(new T.Mesh(new T.PlaneGeometry(2,2),m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean)=>{
+  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number})=>{
     rain.value=wet
     night.value=darkness
+    sunRays.value=0
+    if(sun&&sun.rays>0){
+      // Keep beams while the sun is just outside the frame; they still
+      // enter from the edge. Fade them out as the camera turns away.
+      cam.updateMatrixWorld()
+      cam.getWorldDirection(forward)
+      const facing=forward.dot(sun.dir)
+      sunPoint.copy(cam.position).addScaledVector(sun.dir,1000).project(cam)
+      const reach=Math.max(Math.abs(sunPoint.x),Math.abs(sunPoint.y))
+      const fade=Math.max(0,Math.min(1,(facing-.05)/.4))*Math.max(0,Math.min(1,(2.4-reach)/1.2))
+      if(fade>0&&sunPoint.z<1){
+        sunUV.value.set(sunPoint.x*.5+.5,sunPoint.y*.5+.5)
+        // Glare near the sun reads warm white, not orange: pure sunset
+        // orange over blue sky turns pink.
+        sunTint.value.copy(sun.color).lerp(glare,.5)
+        sunRays.value=sun.rays*fade
+        raySteps.value=quality>1?28:18
+      }
+    }
     renderer.info.reset()
     if(!quality||!supported){renderer.render(scene,cam);return}
     renderer.getDrawingBufferSize(dims)

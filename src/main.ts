@@ -191,7 +191,11 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
-  const draw=()=>optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain')
+  const sun={dir:sky.dir,color:sky.sun.color,rays:0}
+  const draw=()=>{
+    sun.rays=sky.rays
+    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun)
+  }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   session=multiplayer(ui,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.

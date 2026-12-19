@@ -73,7 +73,8 @@ export const leaves=[oak,linden,lindenAlt,beech,fir].map((src,i)=>{
         float crownEdge=clamp(1.-shape.z,.05,1.);
         float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
         float thin=smoothstep(.025,.19,diffuseColor.g);
-        vec3 transmission=vec3(.94,1.,.56)*(.145+.32*warm+.075*crownEdge);
+        // Backlit crown edges glow most: thin outer leaves pass the most sun.
+        vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
         // The underside of a nearby canopy receives transmitted daylight
         // even where its own upper cards occlude the directional shadow map.
         float under=smoothstep(.09,.52,dot(viewRay,up));

@@ -38,6 +38,8 @@ export class Atmosphere {
   }
   dir=new T.Vector3()
   light=1
+  // Strength of the screen-space light shafts in optics.ts.
+  rays=0
   private profile=lightingProfile(this.hour,this.weather)
   private shadowRevision=-1
   private actorsShown=false
@@ -86,6 +88,10 @@ export class Atmosphere {
     const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
     this.light=day
+    // Low sun gives the longest, warmest beams. Overcast keeps a faint
+    // glow through thin cloud; rain and the reduced budget turn them off.
+    const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
+    this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)
