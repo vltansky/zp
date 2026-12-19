@@ -11,9 +11,10 @@ import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city),obstacle=buildLandmarkObstacles(city)
+const world=new World(city),obstacle=buildLandmarkObstacles(world.city)
 const arches:{id:number,a:CourtArch}[]=[]
-for(const b of city.buildings)for(const a of rows.get(b)??[courtArches.get(b)])if(a)arches.push({id:b.id,a})
+// Passage plans use object identity. Finish overrides can replace a building before the world registers it.
+for(const b of world.city.buildings)for(const a of rows.get(b)??[courtArches.get(b)])if(a)arches.push({id:b.id,a})
 
 // Each closed passage needs a reason that holds in the 2015-2016 city.
 const onFoot=new Map([
