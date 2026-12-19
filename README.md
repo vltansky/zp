@@ -156,6 +156,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Киоски](docs/places/kiosks.md)
 - [Критий ринок, 19.12.2026](docs/places/krytyi-rynok.md)
 - [Крепость, ресторан и Ил-18 в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
+- [Парк Трудовой славы: ярусы ресторана и часовня Ольги, 19.12.2026](docs/places/labour-park.md)
 - [Павло-Кичкас и Лассаля, 63](docs/places/lassalia.md)
 - [Дом с башней, Металлургов, 1, 20.12.2026](docs/places/metalurhiv-tower.md)
 - [Парковки и аллея фонтанов](docs/places/parking-fountain-alley.md)
