@@ -21,10 +21,11 @@ Every 30 minutes `.github/workflows/change-requests.yml` runs `sync.mjs`: each `
 gh issue list -l player-request --state open --search 'no:assignee'   # unclaimed
 gh issue view <n>                                                     # text, place, screenshot, voice note URL
 gh issue edit <n> --add-assignee @me && gh issue view <n> --json assignees   # claim, then re-check: if someone else is also assigned, back off
-# Voice note: curl -sLo /tmp/<n>.mp3 '<voice note URL>', then any speech-to-text (uk-UA or ru-RU)
 # Fix in a PR whose description says "Fixes #<n>"; merging closes the issue
 gh issue close <n> --reason "not planned" -c "duplicate of #<m>"      # out of scope or duplicate
 ```
+
+A voice note links an mp3 until someone transcribes it: `skills/zp-transcribe-voice/SKILL.md` puts the transcript in the issue and removes the link.
 
 Run the sync by hand: `gh workflow run change-requests.yml` (add `-f dry_run=true` to only print), or locally `WIX_API_KEY=... node skills/zp-change-requests/sync.mjs --dry-run --repo vltansky/zp`. Tests: `node --test qa/changeRequestsSync.spec.ts`.
 
