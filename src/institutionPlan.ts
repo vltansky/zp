@@ -1,3 +1,4 @@
+import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {eduBespoke} from './edu/index.ts'
 import {gymnasiumId} from './gymnasiumPlan.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -210,8 +211,12 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
       if(dist(g,nearest(g[0],g[1],a,b))>.01)continue
       for(const side of [-1,1]){
         const x=g[0]+u[0]*side*(gap+.15),z=g[1]+u[1]*side*(gap+.15),t=(x-a[0])*u[0]+(z-a[1])*u[1]
-        if(t>.3&&t<len-.3&&!blocked(x,z))
-          out.push({id:`campus/${c.id}/pier${k}${side}`,kind:'wall',material:'brick',height:2.05,p:[[x-u[0]*.24,z-u[1]*.24],[x+u[0]*.24,z+u[1]*.24]]})
+        if(t>.3&&t<len-.3&&!blocked(x,z)){
+          const p:Point[]=[[x-u[0]*.24,z-u[1]*.24],[x+u[0]*.24,z+u[1]*.24]]
+          const id=`campus/${c.id}/pier${k}${side}`
+          if(c.id===osnovaCampus)out.push({id,p,kind:'fence',fenceType:'garden',material:'green',height:1.87})
+          else out.push({id,p,kind:'wall',material:'brick',height:2.05})
+        }
       }
     }
   }
@@ -281,6 +286,10 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
         const at=(s:number,o:number):Point=>[f.door[0]+u[0]/l*s+f.normal[0]*o,f.door[1]+u[1]/l*s+f.normal[1]*o]
         plan.courts.push([at(-half,0),at(half,0),at(half,f.out+5.5),at(-half,f.out+5.5)])
       }
+    }
+    if(c.id===osnovaCampus){
+      gates.push(osnovaGate)
+      plan.walks.push({a:[1748.8,1068.1],b:osnovaGate,width:3.15})
     }
     if(fenced.has(c.type))open.push(c)
   }

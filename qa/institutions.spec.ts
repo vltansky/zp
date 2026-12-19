@@ -5,6 +5,7 @@ import type {Face} from '../src/masonry.ts'
 import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
+import {osnovaCampus,osnovaId} from '../src/edu/osnovaPlan.ts'
 import {gymnasiumId} from '../src/gymnasiumPlan.ts'
 import {institutionFront} from '../src/institution.ts'
 import {fascia,institutionKind,institutions,periodName,plaque,typology,walkRing,type Institution} from '../src/institutionPlan.ts'
@@ -81,7 +82,11 @@ test('the archetype never claims a bespoke landmark', () => {
   const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
   assert.deepEqual(clash,[])
   assert.ok(!institutions.has(byId.get(gymnasiumId)!))
-  assert.ok(claimed.length>=250,String(claimed.length))
+  const school=byId.get(osnovaId)
+  assert.ok(school&&!institutions.has(school))
+  // Osnova moved from the generic pool to its photo-backed campus without
+  // reducing the minimum number of covered institutions in this snapshot.
+  assert.ok(claimed.length+1>=250,String(claimed.length+1))
   assert.ok(claimed.filter(b=>institutions.get(b)!.front).length>=150)
   // Gymnasium №50 keeps its own fence; no generic run on its campus.
   assert.ok(!world.campus.fences.some(f=>f.id.startsWith('campus/w154388619/')))
@@ -112,7 +117,9 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
     assert.equal(f.p.length,2)
     for(const p of f.p)assert.ok(onRing(p,ring),f.id)
     if(f.kind!=='fence')continue
-    assert.equal(f.fenceType,'metal_bars')
+    const osnovaGatePost=f.id.startsWith(`campus/${osnovaCampus}/pier`)
+    assert.equal(f.fenceType,osnovaGatePost?'garden':'metal_bars')
+    if(osnovaGatePost)assert.equal(f.material,'green')
     const mid:Point=[(f.p[0][0]+f.p[1][0])/2,(f.p[0][1]+f.p[1][1])/2]
     for(const b of world.near(...mid).walls)assert.ok(!inside(mid[0],mid[1],b.p),f.id+' inside '+b.id)
     for(const r of drives)for(let k=1;k<r.p.length;k++)

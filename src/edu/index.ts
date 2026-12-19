@@ -3,12 +3,13 @@ import {mayakovskyCluster} from './mayakovskyCluster.ts'
 import {krytyCluster} from './krytyCluster.ts'
 import {sotsmistoRightBank} from './sotsmistoRightBank.ts'
 import {oldTown} from './oldTown.ts'
+import {osnova} from './osnovaPlan.ts'
 import {eastSouth} from './eastSouth.ts'
 import type {EduWorkstream,FacadeRenderer} from './types.ts'
 
-// Educational institutions detailed by six independent workstreams. Shared
+// Educational institutions detailed by independent workstreams. Shared
 // registries read only these merged views, so a workstream edits its own file.
-export const workstreams:readonly EduWorkstream[]=[universityQuarter,mayakovskyCluster,krytyCluster,sotsmistoRightBank,oldTown,eastSouth]
+export const workstreams:readonly EduWorkstream[]=[universityQuarter,mayakovskyCluster,krytyCluster,sotsmistoRightBank,oldTown,eastSouth,osnova]
 
 const merged=<V>(pick:(w:EduWorkstream)=>ReadonlyMap<number,V>)=>new Map(workstreams.flatMap(w=>[...pick(w)]))
 

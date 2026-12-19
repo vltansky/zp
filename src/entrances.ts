@@ -3,6 +3,7 @@ import {alefFront,alefPassage,onAlefWalk} from './alefFront.ts'
 import {facadeEntry} from './stairBays.ts'
 import {arborDepth,arborPosts} from './courtPlan.ts'
 import {instituteColumnDepth,instituteColumns,instituteId,instituteRail,instituteStair} from './institutePlan.ts'
+import {osnovaId,osnovaPlanter} from './edu/osnovaPlan.ts'
 import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 
@@ -121,6 +122,10 @@ class Approach {
       for(const dir of [-1,1])add(dir*2.76,s.landing*.5,.28,s.landing)
       add(0,.09,s.width,.18)
       for(const dir of [-1,1])add(dir*hallRails.offset,hallRails.depth,hallRails.length,.064)
+    }
+    if(s&&b.id===osnovaId){
+      const {offset,depth,width,length}=osnovaPlanter
+      for(const side of [-1,1])add(side*offset,depth,width+.09,length+.08)
     }
     if(s&&b.id===103801287){
       for(const dir of [-1,1])add(dir*(s.width/2+.27),s.landing/2,.54,s.landing)
