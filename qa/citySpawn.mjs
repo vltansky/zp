@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {launch} from './harness.mjs'
+import {cityServers,relayInit} from './servers.mjs'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -8,8 +9,11 @@ import {revision} from '../src/cityWire.ts'
 // Earlier guests are plain relay clients parked exactly where the game spawns.
 // One software-rendered game page at a time keeps the run within memory.
 // Usage: node qa/citySpawn.mjs [output prefix] [extra query] [base URL]
-// The relay and the dev server must already run, see relay/README.md.
-const [prefix=(process.env.TMPDIR||'/tmp')+'/zp-city-spawn',extra='&spawn=slots',root='http://localhost:5193']=process.argv.slice(2)
+// With a base URL the relay and dev server must already run (relay/README.md);
+// without one the check starts both on free ports.
+const [prefix=(process.env.TMPDIR||'/tmp')+'/zp-city-spawn',extra='&spawn=slots',given]=process.argv.slice(2)
+const servers=await cityServers(given)
+const root=servers.dev.url
 const slots=extra.includes('spawn=slots')
 const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
 const start=new Player(world)
@@ -18,7 +22,7 @@ assert.ok(start.toggle('opening'))
 const origin={x:start.x,y:start.y,z:start.z,yaw:start.yaw}
 
 function guest(pose){
-  const socket=new WebSocket('ws://127.0.0.1:8787/?v='+revision,{headers:{Origin:new URL(root).origin}})
+  const socket=new WebSocket(servers.relay.url+'/?v='+revision,{headers:{Origin:new URL(root).origin}})
   let seq=0
   const send=()=>socket.readyState===WebSocket.OPEN&&socket.send(JSON.stringify({type:'pose',...pose,model:2,seq:++seq,jump:seq===1}))
   const timer=setInterval(send,1000)
@@ -39,6 +43,8 @@ async function player(viewport={width:1280,height:800}){
   const page=await browser.newPage({viewport,isMobile:phone,hasTouch:phone})
   page.setDefaultTimeout(600000)
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+  const relay=relayInit(servers.relay.port)
+  await page.addInitScript(relay.script,relay.arg)
   await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off'+extra,root).href)
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   await page.waitForFunction(()=>/Гість|гравц/.test(document.querySelector('.cityBar')?.innerText??''))
@@ -109,4 +115,5 @@ try{
 }finally{
   for(const g of guests)g.close()
   await open?.browser.close()
+  await servers.stop()
 }

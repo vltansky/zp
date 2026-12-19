@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import {launch} from './harness.mjs'
+import {cityServers,relayInit} from './servers.mjs'
 const browser=await launch()
 const errors=[]
 const output=process.env.TMPDIR||'/tmp'
-const base=new URL(process.argv[2]??'http://localhost:5193')
+// Without a URL argument the check starts a dev server and relay on free ports.
+const servers=await cityServers(process.argv[2])
+const base=new URL(servers.dev.url)
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
 async function reconnect(page){
   const previous=await page.locator('#cityStatus').innerText()
@@ -19,18 +22,10 @@ async function player(){
   page.setDefaultTimeout(180000)
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,150))})
-  // Close only the test player's transport, keeping the scene and the other client alive.
-  await page.addInitScript(port=>{
-    window.WebSocket=class extends WebSocket{
-      constructor(address,...args){
-        const url=new URL(address,location.href)
-        const city=url.origin==='ws://127.0.0.1:8787'
-        if(city)url.port=port
-        super(url,...args)
-        if(city)window.citySocket=this
-      }
-    }
-  },process.env.ZP_QA_RELAY_PORT||'8787')
+  // window.citySocket lets reconnect() close only the test player's transport,
+  // keeping the scene and the other client alive.
+  const {script,arg}=relayInit(servers.relay.port)
+  await page.addInitScript(script,arg)
   await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off',base).href)
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   console.log('loaded',await page.locator('#cityStatus').innerText())
@@ -112,4 +107,4 @@ try{
   assert.equal(await b.locator('#cityLog div').count(),0)
   assert.deepEqual(errors,[])
   console.log('mute and leave passed')
-}finally{await browser.close()}
+}finally{await browser.close();await servers.stop()}

@@ -28,7 +28,10 @@
     "facades": "python3 -B qa/facade_map.py",
     "layerAudit": "node qa/layerAudit.mjs",
     "layerLinks": "node qa/layerLinks.mjs",
-    "gapAudit": "node qa/gapAudit.mjs"
+    "gapAudit": "node qa/gapAudit.mjs",
+    "qa": "node qa/run.mjs",
+    "qa:baseline": "node qa/baseline.mjs",
+    "qa:live": "node qa/live.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
