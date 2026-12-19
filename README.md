@@ -157,6 +157,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Остановки и контактная сеть](docs/places/stops-overhead.md)
 - [Этажность и фасады жилых домов](docs/places/storeys-facades.md)
 - [Покрытие улиц и разрывы разметки](docs/places/street-surface.md)
+- [Подъезды по типу дома у Соборного](docs/places/type-doors.md)
 - [Контроль растительности и оград](docs/places/vegetation-fences.md)
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
 - [Свет во дворах](docs/places/yard-light.md)
