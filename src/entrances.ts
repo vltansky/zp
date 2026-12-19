@@ -2,6 +2,7 @@ import {academy226,academyStair} from './academy226Plan.ts'
 import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
 import {honcharenka11,honcharenkaShop} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
+import {fanatska14a,fanatska14aRail,fanatska14aStair,glinkaId,glinkaRearEdge,glinkaServiceFlight,glinkaServiceLanding,glinkaServiceRoom} from './quarter07.ts'
 import {lyceum79,lyceum79Stair} from './quarter20.ts'
 import {clinic7,clinic7ColumnDepth,clinic7Columns,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
@@ -46,6 +47,7 @@ export const stairs=new Map<number,Staircase>([
   [lyceum79,lyceum79Stair],
   [academy226,academyStair],
   [fanatska21,fanatska21Stair],
+  [fanatska14a,fanatska14aStair],
   [honcharenka11,honcharenkaShop],
   [dontsova6,romashkaStair],
   [clinic7,clinic7Stair],
@@ -137,9 +139,19 @@ class Approach {
     if(b.id===clinic7&&this.steps){
       for(const column of clinic7Columns)add(column,clinic7ColumnDepth,.5,.5)
     }
-    if((b.id===academy226||b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11||b.id===dontsova6)&&this.steps)
+    if((b.id===academy226||b.id===lyceum79||b.id===fanatska21||b.id===honcharenka11||b.id===dontsova6||b.id===fanatska14a)&&this.steps)
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
+    if(b.id===fanatska14a&&this.steps){
+      const {offset,length}=fanatska14aRail
+      add(offset,length/2,.076,length)
+    }
+    if(b.id===glinkaId){
+      const room=glinkaServiceRoom(w),landing=glinkaServiceLanding,flight=glinkaServiceFlight
+      add(room.x-w/2,room.d*.5,room.w,room.d)
+      add(landing.x-w/2,landing.d*.5,landing.w,landing.d)
+      add((flight.low+flight.high-w)*.5,flight.d,flight.low-flight.high,flight.width)
+    }
     if(b.id===medvedevaPorchId&&door){
       this.floor=height(this.x,this.z)+door.rise
       const {offset,width}=medvedevaCheek,depth=medvedevaDepth(door,tread)
@@ -322,6 +334,7 @@ export function entrances(buildings:Building[],height:Elevation){
       list.push(new Approach(b,alefFront.edge,height))
       continue
     }
+    if(b.id===glinkaId)list.push(new Approach(b,glinkaRearEdge,height))
     if(!s)continue
     for(const edge of b.id===156580012?[19,21,23]:[s.edge]){
       if(b.p[edge]&&b.p.length>1)list.push(new Approach(b,edge,height))

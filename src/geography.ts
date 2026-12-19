@@ -3,6 +3,7 @@ import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
 import {addGagarina129} from './gagarina129Plan.ts'
 import {addZlataYard} from './zlataYardPlan.ts'
 import {addQuarter08} from './quarter08.ts'
+import {addQuarter07} from './quarter07.ts'
 import {addQuarter24} from './quarter24.ts'
 import {addMetalYardsCorners} from './metalYardsCorners.ts'
 import {addQuarter18} from './quarter18.ts'
@@ -166,7 +167,7 @@ export class World {
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
-    city=addQuarter08(addQuarter20(city))
+    city=addQuarter07(addQuarter08(addQuarter20(city)))
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
     city=addGagarina129(addQuarter21(city))

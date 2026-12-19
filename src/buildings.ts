@@ -103,6 +103,8 @@ import {courtArches} from './courtyardArchPlan.ts'
 import {jointWall,heritagePassage} from './heritagePassage.ts'
 import {mouth,passage} from './courtyardArch.ts'
 import {glinka} from './glinka.ts'
+import {fanatska14a,fanatska14aStair,glinkaId} from './quarter07.ts'
+import {fanatska14aPorch} from './quarter07Facades.ts'
 import {metalurhivFront} from './metalurhivFront.ts'
 import {ukraina,ukrainaId} from './ukraina.ts'
 import {mcdonalds} from './mcdonalds.ts'
@@ -317,7 +319,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       drawEcoServiceRoof(b,ring,y,bottom,building.height)
       continue
     }
-    if(id===162825890){glinka(b,ring,y,bottom,lod);continue}
+    if(id===glinkaId){glinka(b,ring,y,bottom,lod,elevation);continue}
     if(id===ukrainaId){ukraina(b,ring,y,bottom,lod,cap,elevation);continue}
     if(id===428980449){mcDrive(b,elevation,lod);mcdonalds(b,ring,y,bottom,lod,cap);continue}
     if(id===179269646){ecoTower(b,ring,y,bottom,lod,elevation,shopfronts.get(building),cap);continue}
@@ -665,7 +667,9 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const measuredPorch=id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
         ?fanatska21Porch(f,elevation,lod)
         :id===honcharenka11&&a===p[honcharenkaShop.edge+1]&&end===p[honcharenkaShop.edge]
-          ?honcharenkaPorch(f,elevation,lod):undefined
+          ?honcharenkaPorch(f,elevation,lod)
+          :id===fanatska14a&&a===p[fanatska14aStair.edge+1]&&end===p[fanatska14aStair.edge]
+            ?fanatska14aPorch(f,y,bottom,rise,elevation,lod):undefined
       const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
       if(romashka)romashkaEntrance(f,elevation,lod)
       const col=windowCount(civic||schoolBlock?'school':type,levels,w)
