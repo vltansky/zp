@@ -1,3 +1,4 @@
+import {drawDamYardsServices} from './damYardsServices.ts'
 import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
 import {avenueStack} from './gagarina.ts'
 import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
@@ -663,7 +664,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
       if(family)yardFinish(f,family,y,top,elevation,lod)
       const archiveYard=damYardsWall(id,surveyEdge)
-      if(archiveYard&&lod<2)damYardsPlinth(f,elevation,top,lod)
+      if(archiveYard&&lod<2){
+        damYardsPlinth(f,elevation)
+        if(surveyEdge===8)drawDamYardsServices(f,top,elevation,lod)
+      }
       const plinthDoors:number[]|undefined=raisedCellar&&family?[]:undefined
       const residentialBay=apartment||type==='dormitory'
       const layout=apartment&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
