@@ -84,6 +84,7 @@ import {fanatska14aPorch} from './quarter07Facades.ts'
 import {metalurhivFront} from './metalurhivFront.ts'
 import {bookshop,leshchynskyiBuilding} from './avenueEvenPlan.ts'
 import {retailWall} from './sobornyiPlan.ts'
+import {avenueOddFront} from './avenueOdd.ts'
 import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
 import {arcade,mayakovskyYardDoor} from './sobornyi186.ts'
@@ -402,6 +403,7 @@ export function facadeWalls(s:WallScope){
       avenueFront(f,id,y,top,levels,lod,elevation,shopfronts.get(building)?.get(a)??[])
       continue
     }
+    avenueOddFront(f,id,surveyEdge,lod,elevation)
     const measured=(shell.shops??shopfronts.get(building))?.get(a)
     const univers=(id===60905879||id===60905886)&&a===p[0]
     // Photographed frontages retain their silhouette when generic shops leave the far tier.
