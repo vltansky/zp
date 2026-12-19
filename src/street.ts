@@ -403,7 +403,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(shifted.some(q=>distance([x,z],q)<3.3))continue
     addTree(x,z,h,1,width,true,width)
   }
-  if(c.i>=5&&c.i<=6&&c.j>=0&&c.j<=1){
+  if(c.i>=5&&c.i<=6&&c.j>=0&&c.j<=2){
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
     for(const [x,z,h,width] of quarter19Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||paved(x,z)||w.wall(x,z,1.2)||

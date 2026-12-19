@@ -7,7 +7,7 @@ import {paintQuarter22,quarter22Cell,quarter22Paved} from './quarter22.ts'
 import {paintMetalYards15sv} from './metalYards15sv.ts'
 import {dovzhenkoWalk,paintDovzhenkoWalk} from './gagarinYardsCourtPlan.ts'
 import {sonechkoCourt} from './sonechkoPlan.ts'
-import {quarter19Aprons,quarter19Links} from './quarter19.ts'
+import {myru18PlanterWalk,piv11LandingWalk,quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
@@ -89,6 +89,8 @@ export function paved(px:number,pz:number){
   if(px>=1914&&px<=2148&&pz>=844&&pz<=1025&&damYards27Aprons.some(p=>inside(px,pz,p)))return true
   if(px>=-488&&px<=-388&&pz>=-749&&pz<=-664&&damYards12Aprons.some(p=>inside(px,pz,p)))return true
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz)||onGagarinCourt(px,pz))return true
+  if(px>=793&&px<=801&&pz>=282&&pz<=292&&onPaving(myru18PlanterWalk,px,pz))return true
+  if(px>=615&&px<=619&&pz>=237&&pz<=255&&onPaving(piv11LandingWalk,px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(px>=-924&&px<=-857&&pz>=-1161&&pz<=-1028&&damYards05Aprons.some(p=>inside(px,pz,p)))return true
@@ -156,6 +158,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     paintBands(g,quarter19Aprons)
     paintBands(g,quarter19Links)
   }
+  if(cell.i===4&&cell.j===1)paintBands(g,piv11LandingWalk)
+  if(cell.i===6&&cell.j===2)paintBands(g,myru18PlanterWalk)
   if(quarter22Cell(x,z,size))paintQuarter22(g)
   for(const a of cell.areas){
     const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#00ffff'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)

@@ -1,3 +1,4 @@
+import {drawDamYardsMyruPlanters} from './damYards19Planters.ts'
 import {damYards05Shrubs} from './damYards05Plan.ts'
 import {damYards27Shrubs} from './damYards27Plan.ts'
 import {damYards02Planting} from './damYards02Garden.ts'
@@ -129,6 +130,7 @@ function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
 
 export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:number){
   plantedVerge(w,c,batch,lod)
+  drawDamYardsMyruPlanters(w,c,batch,blocks,lod)
   gorobchikYard(w,c,batch,blocks,lod)
   sonechkoYard(w,c,batch,blocks,lod)
   addDovzhenkoBasin(w,c,batch,blocks,lod)
