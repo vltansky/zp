@@ -1,3 +1,4 @@
+import {withInstituteSite} from './institutePlan.ts'
 import {academy226,academyApronExcludesCar,addAcademyPaving} from './academy226Plan.ts'
 import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
 import {addGagarina129} from './gagarina129Plan.ts'
@@ -156,6 +157,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourt=planFuelForecourt(city.buildings)
+    city=withInstituteSite(city)
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     if(forecourt){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)

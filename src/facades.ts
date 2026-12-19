@@ -9,7 +9,6 @@ import {fascia,retailStyle} from './retail.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
 import {isFlagman,shopDoor,type Frontage} from './storefronts.ts'
 import {anglerFront} from './anglerFront.ts'
-import {instituteColumnDepth,instituteColumns,instituteId,instituteStair} from './institutePlan.ts'
 import {stairs,riser,tread} from './entrances.ts'
 import type {Point} from './types.ts'
 import {Face, type Batches, type Vertex} from './masonry.ts'
@@ -81,40 +80,10 @@ function college(f:Face,y:number,top:number) {
   f.panel(m-7.15,h+6.29,2,.64,3.83,0x3272c6)
   f.panel(m-7.15,h+5.65,2,.64,3.83,0xf7da43)
 }
-function zieit(f:Face,y:number,top:number,lod:number) {
-  const m=f.length*instituteStair.center,h=y+instituteStair.rise
-  const width=instituteStair.width
-  steps(f,instituteId,y,0x933f2e)
-  f.box(m,top-.88,width+.27,.83,2.62,2.7,0xe8e9e4)
-  f.box(m,top-.105,width+.54,.21,2.75,2.8,0xf5f5ef)
-  for(const offset of instituteColumns){
-    const x=m+offset,d=instituteColumnDepth
-    f.box(x,h,.94,top-h-1.18,d+.45,1.02,0xfcfaf0,true)
-    f.panel(x,h+.26,.65,top-h-1.63,d+.458,0xb9bfc1)
-    f.box(x,h,1.16,.25,d+.57,1.14,0xe4e5e0,true)
-    f.box(x,top-1.22,1.15,.34,d+.55,1.16,0xf2f2ed,true)
-    if(lod===0){
-      f.box(x,h+.24,1.07,.115,d+.51,1.07,0xf4f3e8,true)
-      f.box(x,top-.98,1.24,.12,d+.61,1.23,0xf8f7ed,true)
-    }
-  }
-  f.box(m,h,3.33,3.36,.23,.25,0xe9eae9)
-  f.pane(m,h,2.78,2.95,.262,12)
-  f.sign(m,top-.73,4.02,.63,2.65,1)
-}
 export function landmark(id:number,b:Batches,p:Point[],y:number,top:number,lod:number) {
   if(id===5674898){
     for(const i of [7,9,11])collegeWing(new Face(p[(i+1)%p.length],p[i],b),y,top,i)
     college(new Face(p[10],p[9],b),y,top)
-  }
-  if(id===instituteId){
-    const {edge}=instituteStair
-    zieit(new Face(p[edge+1],p[edge],b),y,top,lod)
-    // The courtyard photo shows one low roof access box over the classroom wing.
-    const wing=new Face(p[7],p[6],b)
-    const hatch=wing.length*.56
-    wing.box(hatch,top+2.05,3.4,1.59,-3.2,2.2,0x46616a,true)
-    wing.box(hatch,top+3.64,3.72,.16,-3.04,2.52,0x354e55,true)
   }
   if(id===156580012){
     steps(new Face(p[22],p[21],b),id,y,0x706f6b)

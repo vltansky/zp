@@ -113,7 +113,6 @@ import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {hasHomePlaster,homeFace} from './house.ts'
 import {marketFronts} from './hardscape.ts'
 import {shopfronts} from './storefronts.ts'
-import {instituteId,instituteStair} from './institutePlan.ts'
 import {classical,storefront,steps} from './facades.ts'
 import * as T from 'three'
 import type {Building,Elevation,Point} from './types.ts'
@@ -525,7 +524,7 @@ export function facadeWalls(s:WallScope){
       const weather=seed%3
       if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
     }
-    const school=id===47497166||!!civic||schoolBlock||id===475839945
+    const school=id===47497166||!!civic||schoolBlock
     // The middle row at Alef is the scale reference for standard classroom
     // wings. Keep authored setbacks, doors, universities and short returns.
     const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
@@ -548,7 +547,6 @@ export function facadeWalls(s:WallScope){
     if(faces&&(school||college)&&w>9){
       f.box(w/2,top-.35,w,.18,.4,.45,0xe7e1d4)
       if(academyPortal?.kind!=='trehub')f.box(w/2,y+rise+.19,w,.09,.145,.17,id===alefFront.id?0xac977f:0xece4d8)
-      if(id===instituteId)f.box(w/2,top-rise,w,.159,.176,.2,0xf8f8f0)
     }
     if(corner151)cornerPortico(f,y,rise,top,lod)
     // 186-А repeats the columned loggia and niche on the square, without a passage.
@@ -721,7 +719,6 @@ export function facadeWalls(s:WallScope){
         if(sill===undefined||sill<canopy)continue
         const clearBalcony=hasBalcony&&floor+.09>=canopy
         const wh=(raisedCellar&&!j?1.42:rise*.51)-(sill-nominal)
-        if(id===instituteId&&a===p[instituteStair.edge+1]&&j===0&&Math.abs(x-w*.5)<2.5)continue
         if(id===156580012&&edge===5)continue
         if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
         if(id===117092395&&w>18&&!door&&j>0&&floor>grade+.3){
@@ -751,13 +748,7 @@ export function facadeWalls(s:WallScope){
           continue
         }
         const windowSeed=school?1+3*(idx%4):idx
-        if(id===instituteId&&faces){
-          // A painted surround behind the pane replaces four deep stone trims.
-          // Use the existing atlas for the divided lights at every distance.
-          f.panel(x,sill-.068,width+.149,wh+.136,.025,0xf4f1e8)
-          f.box(x,sill-.084,width+.19,.065,.14,.15,0xe5e1d7)
-        }
-        opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family&&id!==instituteId,residentialBay&&!gate?'inset':'window')
+        opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
         if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
         if(frontage&&faces&&heritage[4]!=='block')historicLintel(f,id,x,sill,width,wh)
         if(faces&&classroom){

@@ -180,3 +180,4 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Побелённые стволы во дворах у Соборного](docs/places/yard-lime.md)
 - [Выбивалки для ковров во дворах](docs/places/yard-racks.md)
 - [Жердевые бордюры клумб во дворах у Соборного](docs/places/yard-sticks.md)
+- [ЗІЕІТ и подъезд с Кияшка, 16-Б](docs/zieit.md)

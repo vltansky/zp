@@ -51,7 +51,6 @@ import {spire,twin} from './april.ts'
 import {pick} from './fittings.ts'
 export {setWindowLight} from './masonry.ts'
 import {shopfronts} from './storefronts.ts'
-import {instituteId} from './institutePlan.ts'
 import {landmark} from './facades.ts'
 import * as T from 'three'
 import {eastPowerhouseId} from './dniproHesPlan.ts'
@@ -112,7 +111,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
     const courtRoof=damYards17Roofs.get(id)??damYards27Roofs.get(id)
     const roofTint=courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
-    const roof=roofTint??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
+    const roof=roofTint??(id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
@@ -164,7 +163,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(eduFacade(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
-    const hipped=id===instituteId||id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
+    const hipped=id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
       :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)
     if(compact&&!openings?.length&&!shopfronts.has(building)){
