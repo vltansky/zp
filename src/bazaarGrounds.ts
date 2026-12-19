@@ -5,7 +5,7 @@ import type {Building,Point} from './types.ts'
 // amenity=marketplace, so the landuse=retail markets are copied here.
 // Rows, trades and signs are reconstructions, see docs/bazaars.md.
 export type Trade='produce'|'fruit'|'flowers'|'meat'|'dairy'|'fish'|'clothes'|'shoes'|'household'|'pets'|'secondhand'|'parts'
-export type Style='tent'|'lockup'|'rack'|'umbrella'
+export type Style='tent'|'lockup'|'rack'|'umbrella'|'shed'
 export type Sign='kryty'|'voznesenivskyi'|'maly'|'tvarynnyi'|'tsentralnyi'|'velykyi'|'rechovyi'|'sotsmisto'|'second'|'pryvokzalnyi'|'avto'|
   'ovochi'|'ovoshchi'|'kvity'|'tsvety'|'miaso'|'moloko'|'ryba'|'odezhda'|'vzuttia'|'khoz'|'zoo'|'secondhand'|'zapchasti'|'produkty'
 export interface Bazaar {
@@ -18,6 +18,8 @@ export interface Bazaar {
   // Row direction in radians. Defaults to the longest boundary edge.
   axis?:number
   styles:[Style,number][]
+  // Rows within reach of this line take one style, e.g. a kiosk frontage.
+  frontage?:{line:Point[],reach:number,style:Style}
   trades:[Trade,number][]
   // Upper bound on stalls, nearest to the entrance first.
   limit:number
@@ -29,7 +31,10 @@ export const marketTerritoryId=89948267
 export const bazaars:Bazaar[]=[
   {id:'kryty',osm:'w89948267',name:'Критий ринок',limit:90,
     ground:[[1192.9,55.27],[1262.71,-35.19],[1384.7,63.27],[1400.34,43.23],[1408.78,32.9],[1420.01,18.44],[1460.13,48.86],[1351.79,184.15]],
-    gate:{at:[1262,128],sign:'kryty'},styles:[['tent',5],['lockup',2],['umbrella',1]],
+    // White lock-ups line the customer car park (life.zp.ua, 2011). The rest
+    // are tiled counters under long shed roofs (UNIAN, 2020). See docs/places/krytyi-rynok.md.
+    gate:{at:[1262,128],sign:'kryty'},styles:[['shed',6],['lockup',2],['tent',1]],
+    frontage:{line:[[1227.68,92.65],[1286.67,143.06]],reach:9,style:'lockup'},
     trades:[['produce',4],['fruit',3],['flowers',1],['clothes',2],['household',1]]},
   {id:'voznesenivskyi',osm:'w162824582',name:'Вознесенівський ринок',limit:340,
     ground:[[1273.54,2200.2],[1302.97,2152.44],[1313.89,2137.45],[1394.94,2018.67],[1436.01,1968.82],[1413.46,1939.67],[1442.71,1896.92],[1461.61,1926.3],[1471.51,1926.49],[1479.11,1918.2],[1491.11,1928.56],[1554.83,1980.68],[1540.66,2002.93],[1515.36,2029.97],[1538.16,2048.05],[1389.48,2236.83],[1378.41,2244.11],[1334.27,2248.2],[1279.84,2225.52],[1274.83,2220.52],[1275.6,2212.33],[1279.87,2207.75]],

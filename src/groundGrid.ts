@@ -66,6 +66,7 @@ import {galleryPaving} from './galleryPlan.ts'
 import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts'
 import {paths,polyakLinks,closeRoads,unlined,blockSidewalk} from './paths.ts'
 import {paintShops} from './shopPaving.ts'
+import {bazaars} from './bazaarGrounds.ts'
 import type {Point} from './types.ts'
 import {terrainStep} from './lawnField.ts'
 import * as T from 'three'
@@ -152,6 +153,14 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath();pointPath(g,court.ring,true)
     if(court.bed)pointPath(g,court.bed,true)
     g.fillStyle=court.fill;g.fill('evenodd')
+  }
+  // Market grounds are asphalt in the photos in docs/bazaars.md. Paint before
+  // mapped paving, parking and roads so those keep their own finish.
+  for(const b of bazaars){
+    const xs=b.ground.map(q=>q[0]),zs=b.ground.map(q=>q[1])
+    if(Math.max(...xs)<x-1||Math.min(...xs)>x+size+1||Math.max(...zs)<z-1||Math.min(...zs)>z+size+1)continue
+    g.beginPath();pointPath(g,b.ground,true)
+    g.fillStyle='#00cc19';g.fill()
   }
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.

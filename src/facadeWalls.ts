@@ -50,7 +50,7 @@ import {busTerminal} from './busTerminal.ts'
 import {railStation} from './railStation.ts'
 import {hallFront} from './publicHalls.ts'
 import {marketHall} from './marketHall.ts'
-import {coveredHall,marketRow} from './marketRows.ts'
+import {marketRow} from './marketRows.ts'
 import {alefFront,alefGrille,alefPlinth} from './alefFront.ts'
 import {classroomFrame} from './classroomFrame.ts'
 import {centralLoggia} from './centralLoggias.ts'
@@ -148,7 +148,6 @@ export interface WallScope {
   front:Front|undefined
   group:T.Group
   grouped:RowArch[]|undefined
-  hall:boolean
   heights:number[]
   heritage:readonly [edge:number,rows:number,rise:number,colour:number,form:'block'|'brick'|'civic'|'stone']|undefined
   home:boolean
@@ -188,7 +187,7 @@ export interface WallScope {
 }
 
 export function facadeWalls(s:WallScope){
-  const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,hall,heights,heritage,home,id,levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
   let signed=false
   const bays=lod<2&&(type==='garage'||type==='garages')?garageFronts(ring,blocked):undefined
   const centre=centres.has(id)||commercialWall(building)
@@ -396,7 +395,6 @@ export function facadeWalls(s:WallScope){
     if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
     if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
     if(market)marketHall(f,building,top,bottom,lod,elevation,shopfronts.get(building)?.get(a)??[])
-    if(hall){coveredHall(f,ring,top,bottom,lod,elevation);continue}
     if(stall){marketRow(f,id,edge,top,lod,elevation);continue}
     if(w<3.1)continue
     if(id===516781902&&w>50&&f.u>0){

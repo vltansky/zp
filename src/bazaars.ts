@@ -93,6 +93,7 @@ function stall(batch:Batch,w:World,b:Bazaar,s:Stall,lod:number,blocks:Blocker[])
   batch.shadow(cx,f.y0,cz,a+.3,d+.3,-s.angle)
   if(s.style==='lockup')return lockup(f,b,s,lod,h)
   if(s.style==='umbrella')return umbrella(f,s,lod,h)
+  if(s.style==='shed')return shed(f,s,lod,h)
   // Steel trestle counter towards the aisle, crates behind it.
   const top=s.style==='rack'?.75:.86
   f.box(0,top/2,half-.45,a-.1,top,.82,s.trade==='meat'||s.trade==='fish'||s.trade==='dairy'?0xe9e7e0:h(1)<.5?0x8a9094:wood)
@@ -199,6 +200,23 @@ function lockup(f:ReturnType<typeof frame>,b:Bazaar,s:Stall,lod:number,h:(k:numb
   f.box(0,2.05,half+.55,a,.035,1.2,tarps[Math.floor(h(4)*tarps.length)],canopy(1.2))
   f.box(0,.4,half+.35,a-.4,.8,.6,0x8a9094)
   goods(f,s.trade,a-.4,half+.35,.8,h)
+}
+
+// Tiled masonry counters under a long corrugated shed roof on steel posts,
+// brown sheet or yellow translucent panels by row (UNIAN photos, 2020).
+const sheets=[0x6e4c35,0xd9b64a,0x8f9396]
+function shed(f:ReturnType<typeof frame>,s:Stall,lod:number,h:(k:number)=>number){
+  const {width:a,depth:d}=s,half=d/2,c=Math.cos(s.angle),n=Math.sin(s.angle)
+  const row=Math.round(Math.abs(s.z*c-s.x*n)/8.6)
+  f.box(0,.47,half-.55,a+.15,.94,1,0xe4e2da)
+  f.box(0,3.15,0,a+.16,1,1,sheets[Math.floor(hash(row*977+13)*sheets.length)],canopy(d+1.4))
+  if(lod===2)return
+  f.box(0,.96,half-.5,a+.15,.05,1.1,0xcfccc3)
+  f.box(-a/2-.075,1.5,half+.45,.08,2.9,.08,steel)
+  f.box(-a/2-.075,1.7,-half+.1,.08,3.3,.08,steel)
+  if(lod)return
+  goods(f,s.trade,a,half-.55,.985,h)
+  for(let k=0;k<1+Math.floor(h(6)*3);k++)f.box(-a/2+.4+k*.55,.18,-half+.45,.5,.34,.38,k%2?wood:0x3f7a3a)
 }
 
 // Patio umbrellas over a folding table, often red or blue drinks liveries

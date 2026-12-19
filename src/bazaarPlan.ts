@@ -10,8 +10,8 @@ export interface Gate {x:number;z:number;angle:number;width:number;sign:Sign}
 export interface BazaarPlan {bazaar:Bazaar;stalls:Stall[];gate?:Gate;aisles:Point[][]}
 export type Blocked=(x:number,z:number,radius:number)=>boolean
 
-const depth:Record<Style,number>={tent:2.2,lockup:2.6,rack:2,umbrella:2.2}
-const width:Record<Style,number>={tent:2.6,lockup:3,rack:2.8,umbrella:2.4}
+const depth:Record<Style,number>={tent:2.2,lockup:2.6,rack:2,umbrella:2.2,shed:2.4}
+const width:Record<Style,number>={tent:2.6,lockup:3,rack:2.8,umbrella:2.4,shed:2.6}
 const aisle=3.4,crossAisle=4.2,run=7,inset=1.6
 const signs:Partial<Record<Trade,Sign[]>>={produce:['ovochi','ovoshchi','produkty'],fruit:['ovoshchi','ovochi'],flowers:['kvity','tsvety'],
   meat:['miaso'],dairy:['moloko'],fish:['ryba'],clothes:['odezhda'],shoes:['vzuttia'],household:['khoz'],pets:['zoo'],secondhand:['secondhand'],parts:['zapchasti']}
@@ -64,8 +64,8 @@ export function* planSteps(b:Bazaar,blocked:Blocked,stem?:Blocked):Generator<voi
       let k=0
       for(let u=u0+inset;u<u1-inset;k++){
         const block=Math.floor(k/run),h=hash(seed+row*7919+block*104729+(side>0?31:0))
-        const style=choose(b.styles,h),w=width[style],d=depth[style]
-        const centre=v+side*(1.3)
+        const centre=v+side*(1.3),front=b.frontage
+        const style=front&&edgeDistance(...at(u+1.3,centre),front.line)<front.reach?front.style:choose(b.styles,h),w=width[style],d=depth[style]
         const x=u+w/2,[px,pz]=at(x,centre)
         // Fronts face the aisle on each side of the back-to-back pair.
         const angle=side>0?a:a+Math.PI
