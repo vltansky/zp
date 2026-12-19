@@ -99,8 +99,8 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     const material=paint||m.name==='Windows'?m.clone():m
     if(m.name==='Windows'){
       coat(material,'glass')
-      material.roughness=.47
-      material.color.setHex(0x202932)
+      material.roughness=.2
+      material.color.setHex(0x171d1f)
     }
     if(paint){
       material.color.setHex(0xffffff)

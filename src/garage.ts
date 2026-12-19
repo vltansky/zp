@@ -5,7 +5,7 @@ import buses from '../assets/minibuses.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
-import {coat,contactPatch,steelWheel} from './carFinish.ts'
+import {coat,contactPatch,fitFinish,steelWheel} from './carFinish.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -102,7 +102,7 @@ export async function garage(){
   const car=new T.Group()
   let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(model=>model.car)]
-  for(const model of [...choices,...street])coachwork(model)
+  for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
   const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
