@@ -122,8 +122,8 @@ test('ZAZ wheels follow the grade break on way 799673467',()=>{
 
 const shallow=graph.filter(l=>l.road.oneway&&l.next.some(k=>!k.road.oneway&&
   l.u*k.u+l.v*k.v>.75&&l.u*k.v-l.v*k.u<-.1))
-test('shallow left merges cover all three imported sites',()=>{
-  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[34228952,351113755,87174610])
+test('shallow left merges cover all four imported sites',()=>{
+  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1280519797,34228952,351113755,87174610])
 })
 for(const site of shallow){
   const [x,z]=site.b
@@ -134,6 +134,15 @@ for(const site of shallow){
     const p=new Player(world),t=new Traffic(world)
     p.x=px;p.z=pz;p.belowStreet=true
     t.reset(p)
+    // The seeded ambient fleet can supply only two cars from this approach.
+    // Start a third on the same lane so the clearance threshold is exercised.
+    if(site.road.id===351113755){
+      const lane=entries.find(l=>l.road.id===213540540)
+      assert.ok(lane)
+      const at=Math.max(0,lane.len-45),{a,u,v,offset}=lane
+      t.cars.push({lane,at,seed:91000000,x:a[0]+u*at-v*offset,z:a[1]+v*at+u*offset,u,v,
+        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,exit:lane.next[0]})
+    }
     const stopped=new Map<number,number>()
     // Count a departure only after the centre clears the common node.
     const approaches=entries.map(l=>({l,seen:new Set<number>(),passed:new Set<number>()}))

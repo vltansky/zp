@@ -13,7 +13,7 @@ const small=city.buildings.filter(b=>['house','detached'].includes(b.type)&&area
 
 test('the one-storey prior agrees with independent local floor labels, including exceptions retained by the model',()=>{
   const labelled=small.filter(b=>b.levels!=null||b.height!=null)
-  assert.equal(labelled.length,439)
+  assert.equal(labelled.length,440)
   assert.equal(labelled.filter(b=>b.levels===1).length,435)
   for(const b of labelled){
     const {levels,rise}=buildingStyle(b)

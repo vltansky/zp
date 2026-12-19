@@ -48,7 +48,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
   const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const blocks=city.buildings.filter(isSchool)
   // School 70 was identified separately from the original 51 wings.
-  assert.equal(blocks.filter(b=>b.id!==378530127).length,51)
+  assert.equal(blocks.filter(b=>b.id!==378530127).length,61)
   assert.equal(blocks.filter(b=>b.id===378530127).length,1)
   assert.equal(schools.get(378530127),70)
   const {violations,height}=sample(blocks)

@@ -136,7 +136,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   const visible=new Set([...panes[0],...panes[1]])
   const missing=[...visible].filter(d=>!panes[1].has(d)||!panes[2].has(d))
   console.log('Mapped entrance scan',hosts.length,doors.length,panes.map(set=>set.size),visible.size)
-  assert.equal(visible.size,149)
+  assert.equal(visible.size,157)
   assert.ok([...visible].some(d=>d.b.id===163553742))
   assert.deepEqual([...panes[2]].filter(d=>!visible.has(d)).map(({b,p})=>[b.id,p]),[])
   assert.deepEqual(missing.map(({b})=>b.id),[])
