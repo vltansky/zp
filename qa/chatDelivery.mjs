@@ -1,19 +1,11 @@
-import {chromium} from 'playwright'
-import {build} from 'esbuild'
-import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
+import {mount} from './mount.mjs'
 
 // Exercise the real composer and wire callbacks without a city load or a network connection.
-const bundle=await build({entryPoints:['src/multiplayer.ts'],bundle:true,write:false,globalName:'game'})
-const browser=await chromium.launch({channel:'chrome'})
-try{
-  const page=await browser.newPage({viewport:{width:700,height:350}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<div id="ui"></div>'}))
-  await page.goto('http://localhost/zp/?qa&multiplayer=local')
-  await page.addStyleTag({content:await readFile('src/game.css','utf8')})
-  await page.addScriptTag({content:bundle.outputFiles[0].text})
+await withBrowser(async browser=>{
+  const {page,errors}=await mount(browser,`import {multiplayer} from './src/multiplayer.ts'
+window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,height:350},html:'<div id="ui"></div>'})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.evaluate(()=>{
@@ -99,4 +91,4 @@ try{
   assert.equal(await input.inputValue(),'')
   assert.deepEqual(errors,[])
   console.log('PASS late echo, rate rejection, retry identity, duplicate echo, edits, reconnect, send failure')
-}finally{await browser.close()}
+})

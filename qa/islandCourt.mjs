@@ -1,19 +1,13 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {courtLights,steps,yard} from '../src/islandCourt.ts'
 import {readFileSync} from 'node:fs'
 
 const poses=JSON.parse(readFileSync('qa/walkViews.json','utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
+await withBrowser(async browser=>{
   await mkdir('dist/walks',{recursive:true})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+  const {page,errors}=await openGame(browser,{viewport:{width:844,height:390},hasTouch:true,isMobile:true,console:true,frames:4})
   for(const pose of poses.filter(p=>['island','five-porch','seven-porch'].includes(p.id))){
     const before=await page.evaluate(c=>{
       const {sky,city,jump,stats}=sim
@@ -77,4 +71,4 @@ try{
     assert.equal(result.entries.filter(e=>e.id===id).length,count)
   assert.equal(result.posts,courtLights.length)
   assert.equal(result.lost,false)
-}finally{await browser.close()}
+})

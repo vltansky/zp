@@ -1,5 +1,4 @@
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {estimatedFloors} from '../src/residential.ts'
@@ -8,16 +7,8 @@ const out=process.argv[2]??'dist/porch-survey'
 const city=JSON.parse(await readFile('data/city.json','utf8'))
 const ids=city.buildings.filter(b=>estimatedFloors(b)||b.type==='apartments'||b.type==='residential'||
   [138150860,138150858,164372326,164372305].includes(b.id)).map(b=>b.id)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const errors=[]
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  const game=pathToFileURL(process.argv[3]??'dist/Zaporizhzhia.html')
-  game.search='?qa&reference'
-  await page.goto(game.href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4,console:true})
   // Use the actual tile builder with a private queue. The sweep is synchronous
   // so a render callback cannot request the player's neighbourhood midway.
   const report=await page.evaluate(ids=>{
@@ -84,4 +75,4 @@ try{
   assert.equal(report.bad.length,0)
   assert.ok(!report.lost)
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

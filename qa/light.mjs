@@ -1,10 +1,8 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [out='dist/light',file='dist/Zaporizhzhia.html',mode='current']=process.argv.slice(2)
+const [out='dist/light',file,mode='current']=process.argv.slice(2)
 const read=async path=>JSON.parse(await readFile(path,'utf8'))
 const poses=[...await read('qa/cameras.json'),...await read('qa/walkViews.json'),...await read('qa/quarterViews.json')]
 const shots=[
@@ -16,14 +14,9 @@ const shots=[
   ['second',5.15,'Clear',1],['second',22,'Rain',1]
 ]
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
-const records=[],errors=[]
-try{
-  const page=await browser.newPage({deviceScaleFactor:1})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const records=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,deviceScaleFactor:1,frames:4,console:true})
   for(const [id,hour,weather,quality] of shots){
     const pose=poses.find(c=>c.id===id)
     const name=id+'-'+hour
@@ -87,4 +80,4 @@ try{
   }
   await writeFile(out+'/light.json',JSON.stringify({records,errors},null,2))
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

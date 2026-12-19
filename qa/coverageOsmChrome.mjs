@@ -1,20 +1,13 @@
 // node qa/coverageOsmChrome.mjs <game.html> <scratch-output-dir>
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
 const [game,out]=process.argv.slice(2)
 if(!game||!out)throw Error('Supply game HTML and a scratch output directory')
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680},deviceScaleFactor:1})
-  page.on('pageerror',error=>errors.push(error.message))
-  page.on('console',message=>{if(message.type()==='error')errors.push(message.text().slice(0,200))})
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4,{},{timeout:90000})
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:1120,height:680},deviceScaleFactor:1,console:true,frames:4,timeout:90000})
   const {results,pier,centre}=await page.evaluate(()=>{
     const {district,world}=sim
     const kinds=['kiosk','bicycle_parking','waste_basket']
@@ -89,8 +82,8 @@ try{
     })
     return {results:rows,pier:{ways:cell.decks.map(d=>d.id),lods},centre:{id:centreId,lods:centreLods}}
   })
-  const frame=await page.evaluate(({p:[x,z]})=>{
-    const {city,player,jump,sky,stats}=sim
+  await page.evaluate(({p:[x,z]})=>{
+    const {city,player,jump,sky}=sim
     const views=Array.from({length:12},(_,i)=>i*Math.PI/6)
     const yaw=views.find(a=>player.free(x-Math.sin(a)*8,z+Math.cos(a)*8,false))
     if(yaw===undefined)throw Error('No clear approach for the scene sample')
@@ -98,9 +91,8 @@ try{
     document.body.classList.add('clean')
     sky.weather='Clear';sky.hour=14;sky.set()
     jump({...city.places[0],p:[view.x,view.z],target:[x,z]},view)
-    return stats.frames
   },results[0])
-  await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,frame,{timeout:90000})
+  await settle(page,{glazing:false,timeout:90000})
   await page.screenshot({path:out+'/scene.png'})
   // Compare the real map canvas with one known road absent on a single
   // render. This proves the registered route reaches visible pixels.
@@ -144,6 +136,4 @@ try{
   assert.equal(lost,false)
   assert.deepEqual(errors,[])
   console.log({results,pier,centre,map,lost})
-}finally{
-  await browser.close()
-}
+})

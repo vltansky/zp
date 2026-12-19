@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
 import {revision} from '../src/cityWire.ts'
 import {build} from 'esbuild'
 import {readFile} from 'node:fs/promises'
@@ -15,8 +15,7 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
   tick()
 `},bundle:true,write:false})
-const browser=await chromium.launch({channel:'chrome'})
-try{
+await withBrowser(async browser=>{
   const context=await browser.newContext({viewport:{width:840,height:420}})
   const errors=[]
   const tab=async path=>{
@@ -92,4 +91,4 @@ try{
   }
   assert.deepEqual(errors,[])
   console.log('PASS distinct tabs, late join, movement, T chat, bubbles, solo, resume, exit, QA and reference')
-}finally{await browser.close()}
+})

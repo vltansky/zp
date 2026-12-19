@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 
 const file=process.argv.slice(2).find(a=>!a.startsWith('--'))??'dist/Zaporizhzhia.html'
 const traffic=process.argv.includes('--traffic')
 const digest=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
-const sha=await digest(),errors=[]
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
-  await page.goto(pathToFileURL(file).href+(traffic?'?qa':'?qa&traffic=off'))
+const sha=await digest()
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,query:traffic?'qa':'qa&traffic=off',viewport:{width:1280,height:800},console:true,frames:false})
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.district.queue.length)
   const results=await page.evaluate(async()=>{
     const {district:d,player:p,city,world,sky,renderer}=sim
@@ -121,4 +116,4 @@ try{
     assert.ok(!r.failed&&r.worker>0&&r.active>=100&&!r.missing,r.name)
     assert.ok(r.combined.p99<5,r.name+' streaming and upload p99 '+r.combined.p99+' ms')
   }
-}finally{await browser.close()}
+},{throttle:true})

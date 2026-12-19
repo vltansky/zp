@@ -1,22 +1,13 @@
-import {chromium} from 'playwright'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const dir=process.argv[2]??'dist/yard-trees'
-const game=pathToFileURL(process.argv[3]??'dist/Zaporizhzhia.html')
-game.search='?qa&reference'
 const primary=JSON.parse(await readFile('data/yardTrees.json','utf8'))
 const {crowns}=JSON.parse(await readFile('data/frontGardens.json','utf8'))
 const rows=primary.concat(crowns)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  await page.goto(game.href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4,console:true})
   const report=await page.evaluate(rows=>{
     const {district,world,renderer}=sim
     const pages=new Map(),trees=[],hidden=[],bad=[]
@@ -49,4 +40,4 @@ try{
   assert.equal(report.bad.length,0)
   assert.ok(!report.lost)
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

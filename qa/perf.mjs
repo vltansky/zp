@@ -3,7 +3,7 @@
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
 //   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id]
-import {chromium} from 'playwright'
+import {launch} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const args=process.argv.slice(2)
@@ -37,7 +37,8 @@ if(shots)await mkdir(shots,{recursive:true})
 // Use Chrome's default backend for parity with the interactive/offline probes
 // on Macs where forcing ANGLE SwiftShader can stall the first frame.
 const backend=args.includes('--default-gl')?[]:['--use-angle=swiftshader']
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader',...backend,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-precise-memory-info']})
+// launch() adds SwiftShader and both background-throttling switches.
+const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
 const report={label,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
 try{

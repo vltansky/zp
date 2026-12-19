@@ -1,21 +1,15 @@
 import {surveyRun} from './surveyEdge.ts'
-import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import assert from 'node:assert/strict'
 import views from './prospectViews.json' with {type:'json'}
 
-const [folder,file='dist/Zaporizhzhia.html',queue]=process.argv.slice(2)
+const [folder,file,queue]=process.argv.slice(2)
 assert.ok(folder)
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))})
-  await page.goto(pathToFileURL(file).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4,console:true})
   const stops=queue?JSON.parse(await readFile(queue,'utf8')):
     ['fair','rifles','park','works','office','station','square','belfort','c10814902879'].map(id=>views.find(v=>v.id===id))
   assert.ok(Array.isArray(stops)&&stops.length)
@@ -63,7 +57,7 @@ try{
       continue
     }
     assert.ok(run,id)
-    await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,run.frame)
+    await settle(page,{frames:5,glazing:false})
     await page.screenshot({path:folder+'/'+id+'.png'})
     // Project a standing person's height only after the camera settles.
     // A point inside the frustum may still be hidden behind a building.
@@ -79,6 +73,4 @@ try{
   const bounds=await page.evaluate(()=>sim.city.bounds)
   await writeFile(folder+'/drive.json',JSON.stringify({report,errors,bounds},null,2))
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

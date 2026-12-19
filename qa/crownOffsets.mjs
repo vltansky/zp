@@ -1,18 +1,11 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 
-const [game='dist/Zaporizhzhia.html',dir='dist/crown-offsets',source='data/crownOffsets.json',mode='after']=process.argv.slice(2)
+const [game,dir='dist/crown-offsets',source='data/crownOffsets.json',mode='after']=process.argv.slice(2)
 const rows=JSON.parse(await readFile(source,'utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:640,height:390}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:640,height:390},console:true,frames:4})
   const report=await page.evaluate(({rows,mode})=>{
     const {district,world,renderer}=sim
     const groups=new Map(),bad=[],seen=[]
@@ -57,6 +50,4 @@ try{
   assert.ok(!report.lost&&report.count>0)
   assert.equal(report.bad.length,0)
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

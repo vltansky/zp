@@ -1,6 +1,4 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -68,28 +66,22 @@ async function inspect(){
   return {total,outside,local,localOutside,box,localBox,skipped,localSkipped,tri:stats.triangles}
 }
 
-const [file='dist/Zaporizhzhia.html',output='dist/frustum.json',views]=process.argv.slice(2)
+const [file,output='dist/frustum.json',views]=process.argv.slice(2)
 const defaults=new Set(['dumkaWest','clock171','second','home','side190','arches222Side','april'])
 const cameras=JSON.parse(readFileSync(views??'qa/clockWingViews.json')).filter(c=>views||defaults.has(c.id))
 assert.ok(cameras.length)
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const report=[]
-try{
-  const p=await b.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  p.on('pageerror',e=>errors.push(e.message))
-  await p.goto(pathToFileURL(resolve(file)).href+'?qa&reference')
-  await p.waitForFunction(()=>window.sim?.stats.frames>3)
+await withBrowser(async browser=>{
+  const {page:p,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:3})
   for(const c of cameras){
     const height=c.viewportHeight??680
     if(p.viewportSize().height!==height)await p.setViewportSize({width:1120,height})
-    const f=await p.evaluate(c=>{
-      const {sky,city,stats,jump}=sim
+    await p.evaluate(c=>{
+      const {sky,city,jump}=sim
       sky.weather=c.weather??'Clear';sky.quality=c.quality??1;sky.hour=c.hour??14;sky.set()
       jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
-      return stats.frames
     },c)
-    await p.waitForFunction(f=>sim.stats.frames>f+8&&!sim.district.queue.length&&!sim.glazing?.busy,f)
+    await settle(p,{frames:8})
     const result=await p.evaluate(inspect)
     assert.ok(result.total>0&&result.box<=result.outside&&result.outside<=result.total,c.id)
     report.push({id:c.id,...result})
@@ -97,4 +89,4 @@ try{
   console.table(report)
   assert.deepEqual(errors,[])
   writeFileSync(output,JSON.stringify(report,null,2))
-}finally{await b.close()}
+})

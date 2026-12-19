@@ -1,21 +1,14 @@
-import {chromium} from 'playwright'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const [file='dist/Zaporizhzhia.html',out='dist/transit']=process.argv.slice(2)
+const [file,out='dist/transit']=process.argv.slice(2)
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
-  const errors=[]
-  page.setDefaultTimeout(120000)
-  page.on('pageerror',e=>errors.push(e.message))
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},
+    frames:5,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
   const press=k=>page.keyboard.press(k)
   const frames=async n=>page.waitForFunction(f=>sim.stats.frames>f,await page.evaluate(n=>sim.stats.frames+n,n))
   const shot=name=>page.screenshot({path:out+'/'+name+'.png'})
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#walk-back')
-  await page.waitForFunction(()=>window.sim?.stats.frames>5)
   // Two loops without a distinct next berth, then both body types on line 17.
   // The reference flag freezes background time between manual traffic steps.
   const results=[]
@@ -98,4 +91,4 @@ try{
     assert.ok(Math.hypot(end.pos[0]-start[0],end.pos[1]-start[1])<1)
    }
   }
-}finally{await browser.close()}
+})

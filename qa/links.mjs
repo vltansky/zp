@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile, writeFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {withBrowser,watchErrors,loadGame,freshStandalone} from './harness.mjs'
 import {square} from '../src/blockLayout.ts'
 
 const root=new URL('../dist/',import.meta.url)
-const game=new URL('Zaporizhzhia.html',root)
+const game=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 const cameras=JSON.parse(await readFile(new URL('quarterViews.json',import.meta.url)))
 await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
-const launches=[],errors=[]
-try{
+const launches=[]
+await withBrowser(async browser=>{
   const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  const errors=watchErrors(page,{console:true})
   async function check(id,expected) {
     const frame=await page.evaluate(()=>window.sim?.stats.frames??0)
     await page.waitForFunction(f=>window.sim?.stats.frames>f+6&&!sim.district.queue.length,frame)
@@ -34,7 +32,7 @@ try{
   }
   // Changing just the fragment in one tab would skip the game's cold start.
   for(const id of ['left','corner-up','view2019','stand','path','to-yard','school','bypass','four-back','patriot-close','patriot-yard','twins','spire-fit']){
-    await page.goto(game.href+'?qa&view='+id+'#'+id)
+    await loadGame(page,{file:game,query:'qa&view='+id,hash:id,frames:false})
     await check(id,cameras.find(c=>c.id===id))
   }
   await page.keyboard.press('m')
@@ -44,4 +42,4 @@ try{
   assert.deepEqual(errors,[])
   await writeFile(new URL('validation/links.json',root),JSON.stringify({sha256,errors,launches},null,2)+'\n')
   console.log(launches.length,'starts including the map verified')
-}finally{await browser.close()}
+})

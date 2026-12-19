@@ -2,7 +2,7 @@ import {visitPlace} from './placeMenu.mjs'
 import {dialClearance} from './speedometer.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import {launch} from './harness.mjs'
 
 // Touch controls on a served build: `pnpm build && pnpm exec vite preview
 // --port 4390`, then `pnpm mobile http://127.0.0.1:4390/zp/ [dir]`.
@@ -15,7 +15,7 @@ const only=(process.argv[4]||'portrait,landscape,drag,desktop').split(',')
 await mkdir(dir,{recursive:true})
 const result={url:root,phases:only,viewports:{},errors:[]}
 const phones=[['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]].filter(([name])=>only.some(o=>o.split(':')[0]===name))
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await launch()
 const open=async(viewport,touch,query='?qa')=>{
   const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:1})
   const page=await context.newPage()

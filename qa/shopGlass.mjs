@@ -1,19 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {withBrowser,openGame} from './harness.mjs'
 
-const url=pathToFileURL(resolve(process.argv[2]??'dist/Zaporizhzhia.html'))
 const views=JSON.parse(await readFile('qa/shopViews.json','utf8'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))})
-  await page.goto(url.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[2],viewport:{width:1120,height:680},console:true,frames:4})
   const frame=await page.evaluate(p=>{
     const {district,city,jump,stats}=sim
     document.body.classList.add('clean')
@@ -63,6 +54,4 @@ try{
   assert.ok(result.red>2000&&result.blue>2000)
   assert.ok(result.top+30<result.bottom,'upper shelves must render above the lower shelves')
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

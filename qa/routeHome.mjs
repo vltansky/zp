@@ -1,21 +1,16 @@
 import {visitPlace} from './placeMenu.mjs'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {strict as assert} from 'node:assert'
 import {gateSide,binCenters,leftApproach,second,square} from '../src/blockLayout.ts'
 import {insideWalk} from '../src/paths.ts'
 
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+const game=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
- const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
- page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
- await page.goto(game.href+'?qa')
+await withBrowser(async browser=>{
+ const {page,errors}=await openGame(browser,{file:game,query:'qa',offline:true,viewport:{width:1280,height:800},console:true,frames:false})
  const settle=async()=>{
    const frame=await page.evaluate(()=>window.sim?.stats.frames??0)
    await page.waitForFunction(f=>window.sim?.stats.frames>f+6&&!sim.district.queue.length,frame)
@@ -67,4 +62,4 @@ try{
  assert.ok(live.shed&&live.bins.every(b=>b.blocked&&b.roadClearance>2.64)&&live.old.every(Boolean),'service area and old pad')
  assert.ok(live.blocked&&live.arrival.ok&&live.back.ok,'walk in and back from second door')
  assert.ok(live.refuse.ok&&live.toGate.ok,'reach bins without crossing through geometry')
-}finally{await browser.close()}
+})

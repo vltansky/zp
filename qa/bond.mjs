@@ -1,6 +1,6 @@
 import city from '../data/city.json' with {type:'json'}
 import {indexCourtArches,courtArches} from '../src/courtyardArchPlan.ts'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {readings} from '../src/housingReadings.ts'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -11,14 +11,8 @@ const arcade=city.buildings.find(b=>b.id===112577435)
 const {front,x,z,u,v,half}=courtArches.get(arcade)
 const spans=[[front,[x-u*half,z-v*half]],[[x+u*half,z+v*half],arcade.p.at(-1)]]
 const out=process.argv[2]??'dist/bond'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const errors=[]
-  const page=await browser.newPage({viewport:{width:900,height:580}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{viewport:{width:900,height:580},frames:4,console:true})
   const report=await page.evaluate(({estimates,spans})=>{
     const {world,district,renderer}=sim
     const near=[],middle=[],concrete=new Set()
@@ -110,4 +104,4 @@ try{
   assert(!report.near.some(r=>r[0]===138150860))
   assert(report.near.length===report.middle.length)
   assert(report.near.every((row,i)=>row.every((x,j)=>x===report.middle[i][j])))
-}finally{await browser.close()}
+})

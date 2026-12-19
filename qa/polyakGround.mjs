@@ -1,20 +1,19 @@
 // Use real masks from the worker painter, independent of which pages happen
 // to be resident during the traversal and of the graphics quality setting.
-import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
+import {bundle} from './mount.mjs'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {polyakWalk} from './polyakWalk.ts'
 
-const {outputFiles}=await build({stdin:{contents:`
+const script=await bundle(`
   export {World,size} from './src/geography.ts'
   export {paint} from './src/groundGrid.ts'
-`,resolveDir:process.cwd()},write:false,bundle:true,format:'iife',globalName:'ground'})
-const browser=await chromium.launch({channel:'chrome'})
-try{
+`,{globalName:'ground'})
+await withBrowser(async browser=>{
   const page=await browser.newPage()
-  await page.addScriptTag({content:outputFiles[0].text})
+  await page.addScriptTag({content:script})
   const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
   delete city.green2016
   const report=await page.evaluate(({city,path})=>{
@@ -48,4 +47,4 @@ try{
   },{city,path:polyakWalk})
   console.log(JSON.stringify(report))
   for(const {gaps} of report)assert.deepEqual(gaps,[])
-}finally{await browser.close()}
+})

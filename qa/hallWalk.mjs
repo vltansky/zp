@@ -1,18 +1,13 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 
-const [folder,source='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [folder,source]=process.argv.slice(2)
 assert.ok(folder)
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(source).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:source,viewport:{width:1120,height:680},frames:4})
   for(const [name,id,column] of [['baida',9298377,false],['library',60905925,false],
     ['mahar',127596501,false],['column',127596501,true]]){
     const pose=await page.evaluate(({id,column})=>{
@@ -46,4 +41,4 @@ try{
   }
   await writeFile(folder+'/stairs.json',JSON.stringify({report,errors},null,2))
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

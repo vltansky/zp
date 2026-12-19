@@ -1,22 +1,14 @@
-import {chromium} from 'playwright'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const [file='dist/Zaporizhzhia.html',out='dist/excursions']=process.argv.slice(2)
+const [file,out='dist/excursions']=process.argv.slice(2)
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
-  const errors=[]
-  page.setDefaultTimeout(180000)
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},console:true,
+    frames:4,timeout:180000,setup:page=>page.setDefaultTimeout(180000)})
   const press=key=>page.keyboard.press(key)
   const shot=name=>page.screenshot({path:out+'/'+name+'.png'})
   const frames=async n=>page.waitForFunction(end=>sim.stats.frames>=end,await page.evaluate(n=>sim.stats.frames+n,n))
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference#walk-back')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
   await page.evaluate(()=>{sim.sky.hour=14;sim.sky.set();sim.district.load(Infinity)})
   await frames(7)
   assert.equal(await page.locator('#ride kbd').textContent(),'Y')
@@ -95,4 +87,4 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual([terminal,restored],['Кінець маршруту · E — назад до посадки',rear])
   console.log('Timed routes, recovery and error checks passed')
-}finally{await browser.close()}
+})

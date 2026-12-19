@@ -3,12 +3,11 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {chromium} from 'playwright'
+import {withBrowser} from './harness.mjs'
 
 const asset=name=>new URL('../assets/'+name,import.meta.url)
 const write=process.argv.includes('--write')
-const browser=await chromium.launch({channel:'chrome'})
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage()
   const brick=readFileSync(asset('brick_wall_diffuse.png')).toString('base64')
   const result=await page.evaluate(async data=>{
@@ -113,6 +112,4 @@ try{
     console.log(key,bytes.length)
   }
   console.log({total,originalKernelMs:result.ms})
-}finally{
-  await browser.close()
-}
+})

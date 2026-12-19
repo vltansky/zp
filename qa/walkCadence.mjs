@@ -1,23 +1,19 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 import {readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
-import {pathToFileURL} from 'node:url'
 
 const [game='dist/Zaporizhzhia.html',out='dist/walk-cadence.json']=process.argv.slice(2)
 const digest=async()=>createHash('sha256').update(await readFile(game)).digest('hex')
 const sha256=await digest()
 const viewport={width:1280,height:800}
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const rows=[],errors=[]
-try{
+await withBrowser(async browser=>{
   for(const direction of ['walk','walk-back']){
-    const page=await browser.newPage({offline:true,viewport,deviceScaleFactor:1})
-    page.setDefaultTimeout(180000)
-    page.on('pageerror',e=>errors.push(e.message))
     // The reference mode pins the resolution. Use the real startup URL
     // to measure the adaptive render loop with the HUD and traffic enabled.
-    await page.goto(pathToFileURL(game).href+'#'+direction)
+    const {page,errors:pageErrors}=await openGame(browser,{file:game,query:'',hash:direction,frames:false,
+      offline:true,viewport,deviceScaleFactor:1,setup:page=>page.setDefaultTimeout(180000)})
     await page.locator('#goal').waitFor({state:'visible'})
     assert.match(await page.locator('#goal').innerText(),/401/)
     assert.ok(await page.locator('#traffic').isChecked())
@@ -54,8 +50,9 @@ try{
       console.log(JSON.stringify(row))
     }
     await page.close()
+    errors.push(...pageErrors)
   }
   await writeFile(out,JSON.stringify({sha256,chrome:browser.version(),viewport,errors,rows},null,2)+'\n')
   assert.equal(sha256,await digest())
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+},{throttle:true})

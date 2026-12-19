@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {fileURLToPath} from 'node:url'
-import {chromium} from 'playwright'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {launch,freshStandalone} from './harness.mjs'
 
-const file=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+// Rebuild before hashing, so the digest guards the exact file under test.
+const file=pathToFileURL(await freshStandalone())
 const output=new URL('../dist/validation/',import.meta.url)
 await mkdir(output,{recursive:true})
 const hash=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
 const viewport={width:390,height:844}
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+// Opened without ?qa, as a player would, in a touch context: only the launch is shared.
+const browser=await launch()
 const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,offline:true,deviceScaleFactor:1})
 const result={sha256:await hash(),browser:browser.version(),viewport,httpRequests:[],errors:[]}
 context.on('request',request=>{

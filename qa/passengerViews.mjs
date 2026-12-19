@@ -1,17 +1,14 @@
-import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import assert from 'node:assert/strict'
-const [dir='dist/passenger-views',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [dir='dist/passenger-views',file]=process.argv.slice(2)
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
- const p=await b.newPage({viewport:{width:900,height:600}}),errors=[],views=[]
- p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))})
- const wait=n=>p.waitForFunction(n=>window.sim?.stats.frames>n+5&&!sim.district.queue.length&&!sim.glazing.busy,n)
- await p.goto(pathToFileURL(file).href+'?qa&reference')
- await wait(0)
+await withBrowser(async browser=>{
+ const {page:p,errors}=await openGame(browser,{file,viewport:{width:900,height:600},frames:5,console:true}),views=[]
+ await settle(p,{frames:0})
+ // Kept local, not settle(): the recorded draw count is read right after the
+ // jump's frame +5; settle's extra animation frames change which frame is sampled.
+ const wait=n=>p.waitForFunction(n=>sim.stats.frames>n+5&&!sim.district.queue.length&&!sim.glazing.busy,n)
  for(const [name,id,x,z] of [['metal',4126457164,-486.11253,-832.19822],['stal',622289924,1204.66,446.62],['mall',1054380481,1604.53,780.2],['mac',13432089245,-397,-937]]){
   await wait(await p.evaluate(([x,z])=>{
     const {city,jump,stats,sky}=sim
@@ -57,4 +54,4 @@ try{
  const cuts=new Set(views.flatMap(v=>v.meshes.map(([n])=>n)).filter(n=>n.startsWith('Hair | ')))
  assert.equal(cuts.size,4)
  assert.deepEqual(errors,[])
-}finally{await b.close()}
+})

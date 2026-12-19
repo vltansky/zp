@@ -1,30 +1,24 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import {subways} from '../src/underpass.ts'
 
-const [out='dist/subway-crowd',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
+const [out='dist/subway-crowd',file]=process.argv.slice(2)
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:880,height:552}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  await page.goto(pathToFileURL(file).href+'?qa&reference')
-  const settle=n=>page.waitForFunction(n=>window.sim?.stats.frames>n+6&&!sim.district.queue.length&&!sim.glazing.busy,n)
-  await settle(0)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:880,height:552},frames:6,console:true})
+  await settle(page,{frames:0})
   for(const [i,s] of subways.entries()){
     const f=s.flights[0],name=i?'steel':'mall'
-    await settle(await page.evaluate(([p,target])=>{
-      const {ui,city,jump,stats,sky}=sim
+    await page.evaluate(([p,target])=>{
+      const {ui,city,jump,sky}=sim
       document.body.classList.add('clean')
       ui.paused=true;ui.traffic=true;sky.hour=14;sky.set()
       jump({...city.places[0],p,target})
       sim.player.pitch=-.24
-      return stats.frames
-    },[f.point(f.end+3.35),f.origin]))
+    },[f.point(f.end+3.35),f.origin])
+    await settle(page,{frames:6})
     for(const [j,count] of [0,82,140,300,2200].entries()){
       const result=await page.evaluate(n=>{
         const {foot,player,traffic,world,district,renderer,stats}=sim
@@ -51,7 +45,7 @@ try{
         return {frame:stats.frames,contacts,blocked,buried,jumps,ms,steps:n,lost:renderer.getContext().isContextLost(),
           users:users.map(w=>({seed:w.seed,x:w.x,z:w.z,y:w.y,metres:w.metres,speed:w.speed}))}
       },count)
-      await settle(result.frame)
+      await settle(page,{frames:6})
       report.push({name,j,...result})
       if(j<4)await page.screenshot({path:out+'/'+name+j+'.png'})
       console.log(name,j,result.contacts,result.blocked,result.buried,result.jumps,result.users.map(w=>Math.floor(w.metres)))
@@ -63,4 +57,4 @@ try{
     assert.ok(r.users.length>=4&&!(r.contacts||r.blocked||r.buried||r.jumps||r.lost),r.name+'-'+r.j)
     if(r.j===4)assert.ok(r.users.every(w=>w.metres>75),'stalled at '+r.name)
   }
-}finally{await browser.close()}
+})

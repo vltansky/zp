@@ -1,19 +1,12 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame,loadGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {pathToFileURL} from 'node:url'
-const [dir='dist/people',file='dist/Zaporizhzhia.html']=process.argv.slice(2)
-const url=pathToFileURL(file).href
+const [dir='dist/people',file]=process.argv.slice(2)
 const poses=JSON.parse(readFileSync('qa/trafficViews.json'))
 mkdirSync(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const p=await b.newPage({viewport:{width:1120,height:680}})
-  const errors=[]
-  p.on('pageerror',e=>errors.push(e.message))
-  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(-600))})
+await withBrowser(async b=>{
+  const {page:p,errors}=await openGame(b,{file,query:'qa',viewport:{width:1120,height:680},console:true})
   const wait=async(n=0)=>p.waitForFunction(n=>window.sim?.stats.frames>n+7&&!sim.district.queue.length&&!sim.glazing.busy,n)
-  await p.goto(url+'?qa')
   await wait()
   // Materials sharing the same Three program key must also emit the
   // same shader source. Otherwise the first visible item decides all dyes.
@@ -44,7 +37,7 @@ try{
   await p.waitForFunction(()=>!sim.foot.people.length&&!sim.passers.group.children.some(m=>m.visible))
   await p.locator('#traffic').check()
   await p.waitForFunction(()=>sim.foot.people.length)
-  await p.goto(url+'?qa&reference')
+  await loadGame(p,{file})
   await wait()
   const rows=[]
   for(const id of ['pravda','from-entrance','peremohy','sobornyi','hall-106','theatre','station','night-hall-106','pair','damba']){
@@ -131,6 +124,4 @@ try{
   assert.ok(rows.find(r=>r.id==='pravda').source.includes('block'))
   assert.ok(rows.find(r=>r.id==='from-entrance').source.includes('courtyard'))
   assert.ok(rows.every(r=>!r.overlap&&!r.blocked&&!r.buried&&r.free&&!r.gl))
-}finally{
-  await b.close()
-}
+})

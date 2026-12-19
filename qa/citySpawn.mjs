@@ -1,5 +1,5 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {launch} from './harness.mjs'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -35,7 +35,7 @@ function guest(pose){
 const errors=[]
 async function player(viewport={width:1280,height:800}){
   const phone=viewport.width<700
-  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+  const browser=await launch()
   const page=await browser.newPage({viewport,isMobile:phone,hasTouch:phone})
   page.setDefaultTimeout(600000)
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})

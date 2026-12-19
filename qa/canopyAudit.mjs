@@ -1,20 +1,13 @@
 import {nearPool,mappedPool} from '../src/basinPlan.ts'
 import {fixtureChanges} from './walkGaps.ts'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
 
-const [game='dist/Zaporizhzhia.html',file='dist/crowns.json',views,previous]=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:870,height:520}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
-  await page.goto(pathToFileURL(resolve(game)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+const [game,file='dist/crowns.json',views,previous]=process.argv.slice(2)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:870,height:520},console:true})
+  await settle(page,{glazing:false})
   // Pull both centres and rings from the loaded build. A newer checkout
   // must never silently change a saved game's route or basin dimensions.
   const pools=await page.evaluate(()=>sim.city.items.filter(i=>i.type==='fountain'))
@@ -120,6 +113,4 @@ try{
     assert.deepEqual(report.levels.map(([q,active])=>[q,active]),[[2,true],[0,false],[1,true]])
     assert.equal(report.levels[2][2],2048)
   }
-}finally{
-  await browser.close()
-}
+})

@@ -1,27 +1,24 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {fileURLToPath} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 
 const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const hash=async()=>createHash('sha256').update(await readFile(game)).digest('hex')
 const sha=await hash()
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
-async function measure(fallback){
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.on('pageerror',error=>{console.error(error.message);errors.push(error.message)})
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
+async function measure(browser,fallback){
   // Exercise the actual capability fallbacks without shipping a debug switch.
-  if(fallback)await page.addInitScript(()=>{
+  const init=fallback&&(()=>{
     window.Worker=undefined
     const proto=WebGL2RenderingContext.prototype,get=proto.getExtension
     proto.getExtension=function(name){
       return name==='WEBGL_multi_draw'?null:get.call(this,name)
     }
   })
-  await page.goto(game.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+  const {page,errors:pageErrors}=await openGame(browser,{file:fileURLToPath(game),viewport:{width:1280,height:800},console:true,init,
+    setup:page=>page.on('pageerror',error=>console.error(error.message))})
   const results=[]
   for(const [id,quality] of [['home',1],['damba',2],['home',1]]){
     const row=await page.evaluate(async({id,quality})=>{
@@ -72,10 +69,11 @@ async function measure(fallback){
     results.push(row)
   }
   await page.close()
+  errors.push(...pageErrors)
   return results
 }
-try{
-  const fallback=await measure(true),normal=await measure(false)
+await withBrowser(async browser=>{
+  const fallback=await measure(browser,true),normal=await measure(browser,false)
   console.log(sha)
   console.table([...fallback,...normal])
   assert.equal(await hash(),sha)
@@ -87,4 +85,4 @@ try{
     assert.equal(row.fingerprint,fallback[i].fingerprint)
     if(row.multi)assert.ok(row.draws<fallback[i].draws)
   }
-}finally{await browser.close()}
+},{throttle:true})

@@ -1,7 +1,7 @@
 import {stopFixtures} from '../src/stopFixtures.ts'
 import {passages} from '../src/platforms.ts'
 import {railings} from '../src/restaurantCourt.ts'
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
@@ -32,16 +32,10 @@ function expectedEstimates(){
   return [...Map.groupBy(rows,r=>r.id)]
 }
 const estimates=expectedEstimates()
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
 const out=new URL('../dist/layers/',import.meta.url)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:800,height:500}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  await page.goto(game.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2)
+// All temporarily queued pages live only in the isolated browser context.
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{viewport:{width:800,height:500},console:true})
   // Compute expected offsets outside the built game. Check every fixture
   // against the streamed world, including the far side of the carriageway.
   const stopsInWorld=await page.evaluate(()=>[...sim.world.cells.values()]
@@ -153,7 +147,4 @@ try{
   assert.equal(report.lost,false)
   assert.deepEqual(report.failed,[])
   assert.deepEqual(errors,[])
-}finally{
-  // All temporarily queued pages live only in the isolated browser context.
-  await browser.close()
-}
+})

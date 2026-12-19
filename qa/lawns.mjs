@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
-const [file='dist/Zaporizhzhia.html',output='dist/lawns.json']=process.argv.slice(2)
+const [file,output='dist/lawns.json']=process.argv.slice(2)
 const list=async name=>JSON.parse(await readFile('qa/'+name+'.json','utf8'))
 const poses=[...await list('lightViews'),...await list('rowViews'),...await list('walkViews')]
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
-  const page=await browser.newPage({viewport:{width:900,height:580}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,290))})
-  await page.goto(pathToFileURL(resolve(file)).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>5)
+const report=[]
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file,viewport:{width:900,height:580},frames:5,console:true})
   // Revisit a courtyard after eviction to catch stale material caches,
   // quality-dependent seed changes and grass attached to the previous tile.
   const visits=['from-entrance','diagonal','hall-path','tree-court','second','slab-entry',
@@ -22,14 +15,13 @@ try{
   for(const [step,id] of visits.entries()){
     const pose=poses.find(p=>p.id===id)
     assert.ok(pose,id)
-    const frame=await page.evaluate(({p,q})=>{
-      const {jump,sky,city,stats,resize}=sim
+    await page.evaluate(({p,q})=>{
+      const {jump,sky,city,resize}=sim
       sky.quality=q;sky.set()
       jump({...city.places[0],p:[p.x,p.z],target:[p.x+Math.sin(p.yaw),p.z-Math.cos(p.yaw)]},p)
       resize()
-      return stats.frames
     },{p:pose,q:step%3})
-    await page.waitForFunction(n=>sim.stats.frames>n+4&&!sim.district.queue.length,frame)
+    await settle(page,{frames:4,glazing:false})
     const row=await page.evaluate(()=>{
       const {district,renderer,player,sky}=sim
       const grass=district.scene.getObjectByName('lawn')
@@ -60,4 +52,4 @@ try{
   assert.ok(report.every(r=>r.free&&!r.lost&&r.roots===r.unique&&!r.missing&&!r.hard))
   assert.ok(report.some(r=>r.roots>100))
   for(const r of report.slice(-2))assert.equal(r.hash,report.find(p=>p.id===r.id).hash)
-}finally{await browser.close()}
+})

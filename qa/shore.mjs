@@ -1,25 +1,15 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
-import {chromium} from 'playwright'
+import {withBrowser,openGame,settle} from './harness.mjs'
 import views from './beachViews.json' with {type:'json'}
 
 const folder=process.argv[2]??'dist/shore-walk'
-const url=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
 await mkdir(folder,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
-try{
-  const page=await browser.newPage({viewport:{width:960,height:720}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
-  const settle=async()=>{
-    const f=await page.evaluate(()=>sim.stats.frames)
-    await page.waitForFunction(f=>sim.stats.frames>f+6&&!sim.district.queue.length&&!sim.glazing?.busy,f)
-  }
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:process.argv[3],hash:'beach-landing',viewport:{width:960,height:720},console:true,frames:8})
+  await page.waitForFunction(()=>!sim.district.queue.length)
   const snapshot=async name=>{
-    await settle()
+    await settle(page,{frames:6})
     const state=await page.evaluate(()=>{
       const {player:p,world,sky,renderer,stats,district}=sim
       let decks=0
@@ -33,8 +23,6 @@ try{
     await page.screenshot({path:folder+'/'+name+'.png'})
     return state
   }
-  await page.goto(url.href+'?qa&reference#beach-landing')
-  await page.waitForFunction(()=>window.sim?.stats.frames>8&&!sim.district.queue.length)
   await page.evaluate(()=>document.body.classList.add('clean'))
   const first=await snapshot('approach')
   assert.ok(Math.hypot(first.x+817.26,first.z-1381.87)<.01&&first.decks>0)
@@ -78,4 +66,4 @@ try{
     if(id.startsWith('deck-'))assert.ok(s.decks&&s.water&&!s.car)
   }
   assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

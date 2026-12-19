@@ -1,17 +1,10 @@
-import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {withBrowser,openGame} from './harness.mjs'
 
-const [game='dist/Zaporizhzhia.html',output='dist/sleeves.json']=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:690,height:450}})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  await page.goto(pathToFileURL(game).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>4)
+const [game,output='dist/sleeves.json']=process.argv.slice(2)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:690,height:450},console:true,frames:4})
   const report=await page.evaluate(()=>{
     const {world,district,renderer}=sim
     const edges=new Set([...world.cells.values()].flatMap(c=>c.edges))
@@ -59,6 +52,4 @@ try{
   assert.equal(report.visible,report.count)
   assert.ok(report.grey>0&&report.painted>report.grey)
   assert.deepEqual(errors,[])
-}finally{
-  await browser.close()
-}
+})

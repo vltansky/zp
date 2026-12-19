@@ -1,22 +1,22 @@
 import {visitPlace} from './placeMenu.mjs'
-import {chromium} from 'playwright'
+import {withBrowser,freshStandalone,loadGame} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 
-const game=new URL('../dist/Zaporizhzhia.html',import.meta.url)
+// Rebuild before hashing, so the digest guards the exact file under test.
+const game=await freshStandalone()
 const validation=new URL('../dist/validation/',import.meta.url)
 const digest=async()=>createHash('sha256').update(await readFile(game)).digest('hex')
 const errors=[],views=[]
 const report={sha256:await digest(),views,errors}
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
-try{
+try{await withBrowser(async browser=>{
   report.browser=browser.version()
   const page=await browser.newPage({viewport:{width:1120,height:700}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,720))})
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected network request')})
-  await page.goto(game.href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.district.queue.length)
+  await loadGame(page,{file:game,frames:3})
+  await page.waitForFunction(()=>!sim.district.queue.length)
   for(const [name,x,z] of [['Лоза',-.13,-153.11],['Бордові двері',-6.225,-136.76],['Подвір’я будинку 4А',-58.92,-154.76]]){
     await visitPlace(page,name)
     const frame=await page.evaluate(()=>sim.stats.frames)
@@ -148,9 +148,8 @@ try{
     errors.push('4A service lane failed the drivable centreline, approach or braking check')
   if(route.lost||!route.renderedFrames)errors.push('Rendering interrupted during replay')
   console.log(JSON.stringify({views,doors:route.doors,car:{...c,trace:c.trace.length,blocked:c.blocked.length}}))
-}catch(e){errors.push(e.message)}
+})}catch(e){errors.push(e.message)}
 finally{
-  await browser.close()
   if(await digest()!==report.sha256)errors.push('Game bundle changed during check')
   if(errors.length){console.error(errors);process.exitCode=1}
   await mkdir(validation,{recursive:true})

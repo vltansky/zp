@@ -1,15 +1,10 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
-  const page=await browser.newPage({viewport:{width:960,height:540}})
-  const errors=[]
-  page.on('pageerror',error=>errors.push(error.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
-  await page.goto(new URL('../dist/Zaporizhzhia.html?qa&reference',import.meta.url).href)
-  await page.waitForFunction(()=>window.sim?.stats.frames>5&&!sim.district.queue.length)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{viewport:{width:960,height:540},console:true,frames:5})
+  await page.waitForFunction(()=>!sim.district.queue.length)
   const results=await page.evaluate(async()=>{
     const {world,district,player,renderer}=sim
     const failures=[],targets=new Map(),counts=new Map()
@@ -54,6 +49,4 @@ try{
   assert.equal(results.lost,false)
   assert.deepEqual(errors,[])
   assert.deepEqual(results.failures.slice(0,3),[])
-}finally{
-  await browser.close()
-}
+})

@@ -1,8 +1,7 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
 import {revision} from '../src/cityWire.ts'
-const browser=await chromium.launch({channel:'chrome'})
-try{
+await withBrowser(async browser=>{
   const page=await browser.newPage()
   page.on('console',m=>console.log(m.text()))
   await page.goto('http://localhost:5193/zp/src/cityWire.ts')
@@ -40,4 +39,4 @@ try{
   assert.equal(result.messages.length,3)
   assert.ok(result.messages.every(e=>e.name===result.name&&e.text==='Привіт'))
   console.log('Two sockets passed: pose, npc, chat, rate limit, leave')
-}finally{await browser.close()}
+})

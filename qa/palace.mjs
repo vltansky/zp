@@ -1,24 +1,20 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {chromium} from 'playwright'
+import {withBrowser,watchErrors,loadGame} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 import {atriumPoint,atriumRadius,fixtures} from '../src/palacePlan.ts'
 
 const folder=process.argv[2]??'dist/palace'
 await mkdir(folder,{recursive:true})
-const url=pathToFileURL(resolve(process.argv[3]??'dist/Zaporizhzhia.html'))
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[],report=[]
-try{
+const file=process.argv[3]
+const report=[]
+await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+  const errors=watchErrors(page,{console:true})
   for(const id of ['palace','quay','canopy']){
     const pose=views.find(v=>v.id===id)
-    await page.goto(url.href+'?qa&reference&v='+id+'#river-'+id)
-    await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length)
+    await loadGame(page,{file,query:'qa&reference&v='+id,hash:'river-'+id,frames:6})
+    await page.waitForFunction(()=>!sim.district.queue.length)
     await page.evaluate(()=>document.body.classList.add('clean'))
     for(const q of [0,2,1]){
       const start=await page.evaluate(q=>{sim.sky.quality=q;sim.sky.set();return sim.stats.frames},q)
@@ -51,4 +47,4 @@ try{
   await page.screenshot({path:folder+'/door.png'})
   assert.deepEqual(errors,[])
   await writeFile(folder+'/results.json',JSON.stringify({report,walk,errors},null,2))
-}finally{await browser.close()}
+})

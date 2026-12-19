@@ -1,22 +1,18 @@
-import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {withBrowser,openGame} from './harness.mjs'
 
 // Fixed market views at street level and from above. Photo mode holds the
 // lens while the player stands at the nearest free point.
 // node qa/bazaars.mjs OUTPUT_DIR PREFIX [ids...]; GAME=path overrides the build.
 const [out='dist/bazaars',prefix='view',...only]=process.argv.slice(2)
 const views=JSON.parse(await readFile(new URL('bazaarViews.json',import.meta.url),'utf8')).filter(v=>!only.length||only.includes(v.id))
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
-const errors=[],results=[]
-try{
+let errors=[]
+const results=[]
+try{await withBrowser(async browser=>{
   await mkdir(out,{recursive:true})
-  const page=await browser.newPage({viewport:{width:1100,height:680},deviceScaleFactor:1})
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))})
-  await page.goto(pathToFileURL(resolve(process.env.GAME??'dist/Zaporizhzhia.html')).href+'?qa&reference')
-  await page.waitForFunction(()=>window.sim?.stats.frames>2,undefined,{timeout:120000})
+  const game=await openGame(browser,{file:process.env.GAME,viewport:{width:1100,height:680},deviceScaleFactor:1,console:true,timeout:120000})
+  const {page}=game
+  errors=game.errors
   await page.addStyleTag({content:'#ui,#photoPanel,.toast{display:none!important}'})
   for(const v of views){
     await page.evaluate(({id,from:[x,z,h],at:[tx,tz,th]})=>{
@@ -48,9 +44,8 @@ try{
     results.push({id:v.id,...stats})
     console.log(v.id,stats)
   }
-}finally{
+})}finally{
   await writeFile(`${out}/${prefix}-results.json`,JSON.stringify({results,errors},null,2))
-  await browser.close()
 }
 console.log('errors',errors.length,errors.slice(0,5))
 if(errors.length)process.exitCode=1

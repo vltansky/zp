@@ -1,34 +1,26 @@
-import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
 // Independent period OSM nodes, in projected city metres. A missing scene
 // instance must not remove a case from the map or collision checks.
 const sites=[[1351251736,-266.03,-905.46],[1782518473,4896.08,2630.13],[4244201256,-201.17,1315.26]]
-const [game='dist/Zaporizhzhia.html',dir='dist/road-blocks']=process.argv.slice(2)
+const [game,dir='dist/road-blocks']=process.argv.slice(2)
 await mkdir(dir,{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']})
-try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.setDefaultTimeout(120000)
-  const errors=[],results=[]
-  page.on('pageerror',err=>errors.push(err.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-  await page.goto(pathToFileURL(resolve(game)).href+'?qa&reference#home')
-  await page.waitForFunction(()=>window.sim?.stats.frames>3)
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{file:game,hash:'home',viewport:{width:1280,height:800},frames:3,timeout:120000,console:true,
+    setup:page=>page.setDefaultTimeout(120000)})
+  const results=[]
   for(const [id,x,z] of sites){
     for(const side of [1,-1]){
-      const frame=await page.evaluate(({x,z,side})=>{
-        const {world,sky,city,jump,stats}=sim
+      await page.evaluate(({x,z,side})=>{
+        const {world,sky,city,jump}=sim
         const {edge:e}=world.street(x,z,false,true)
         const yaw=Math.atan2(e.b[0]-e.a[0],e.a[1]-e.b[1])+(side===1?0:Math.PI)
         sky.quality=1;sky.hour=14;sky.weather='Clear';sky.set()
         jump({...city.places[0],id:'block',p:[x-Math.sin(yaw)*13,z+Math.cos(yaw)*13],target:[x,z]},{yaw,pitch:-.085,fov:44})
-        return stats.frames
       },{x,z,side})
-      await page.waitForFunction(f=>sim.stats.frames>f+6&&!sim.district.queue.length,frame)
+      await settle(page,{frames:6,glazing:false,timeout:120000})
       const approach=await page.evaluate(({x,z})=>{
         const {player:p,district,world}=sim
         const {edge,d}=world.street(x,z,false,true)
@@ -69,4 +61,4 @@ try{
     assert.ok(r.free&&r.solid&&!r.car&&r.distance<1,String(r.id))
     if(r.markers)assert.deepEqual(r.markers,[false,true,true,true],String(r.id))
   }
-}finally{await browser.close()}
+},{args:['--mute-audio']})

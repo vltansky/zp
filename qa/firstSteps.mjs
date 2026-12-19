@@ -1,15 +1,10 @@
-import {chromium} from 'playwright'
+import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const [dir='dist/firstSteps',file='dist/Zaporizhzhia.html',film]=process.argv.slice(2)
+const [dir='dist/firstSteps',file,film]=process.argv.slice(2)
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-try{
- const page=await b.newPage({viewport:{width:668,height:588}}),errors=[]
- page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-512))})
- await page.goto(pathToFileURL(file).href+'?qa&reference')
+await withBrowser(async browser=>{
+ const {page,errors}=await openGame(browser,{file,viewport:{width:668,height:588},console:true,frames:false})
  const wait=n=>page.waitForFunction(n=>window.sim?.stats.frames>n+2&&!sim.district.queue.length&&!sim.glazing.busy,n)
  await wait(0)
  await wait(await page.evaluate(()=>{
@@ -81,4 +76,4 @@ try{
    assert.ok(lift>.024,'swing shoe did not clear ground')
    assert.ok(slip<.2,'both ankles slid at '+slip+' m/s during stop')
  }
-}finally{await b.close()}
+},{throttle:true})
