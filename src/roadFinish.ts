@@ -1,3 +1,4 @@
+import {quarter19Turnouts} from './quarter19.ts'
 import {isDrive,isRail} from './geography.ts'
 import {closeRoads} from './paths.ts'
 import type {Road} from './types.ts'
@@ -18,6 +19,7 @@ export function finishFor(r:Road){
   const explicit=mapped.get(r.surface??'')
   if(explicit)return explicit
   if(r.surface&&r.surface!=='paved')return 'unknown'
+  if(!r.surface&&r.type==='service'&&quarter19Turnouts.has(r.id))return 'compacted'
   if(!r.surface&&(r.type==='track'||r.type==='path'))return 'earth'
   return isDrive(r)?'asphalt':'walk'
 }
