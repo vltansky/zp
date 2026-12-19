@@ -33,9 +33,10 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const name='Гість '+(++this.serial),peer={name,last:now,seq:0,id:0,chats:[],frames:[],moves:[]}
+      const name='Гість '+(++this.serial),peer={name,last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat}))
+      // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -73,14 +74,20 @@ export class City {
       times.push(now)
       return true
     }
-    if(!allow(p.frames,12)||!allow(this.room,144))return this.drop(socket)
+    // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the 12-seat cap.
+    if(!allow(p.frames,24)||!allow(this.room,288))return this.drop(socket)
     if(raw==='ping')return socket.send('pong')
     const event=decode(raw)
     if(!event)return this.drop(socket)
     if(event.type==='pose'){
-      if(event.seq<=p.seq||!allow(p.moves,5))return
+      if(event.seq<=p.seq||!allow(p.moves,12))return
       p.seq=event.seq
       p.pose=event
+      this.broadcast({...event,name:p.name},socket)
+    }else if(event.type==='npc'){
+      // Only the host's followers use these. Drop excess rather than the socket.
+      if(event.seq<=p.npc||!allow(p.crowds,6))return
+      p.npc=event.seq
       this.broadcast({...event,name:p.name},socket)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
       // Only the sender needs a repeated confirmation. Keep one receipt per live socket.

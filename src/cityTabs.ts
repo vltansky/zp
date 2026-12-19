@@ -1,4 +1,4 @@
-import {decode,revision,type Pose} from './cityWire.ts'
+import {decode,revision,type Npc,type Pose} from './cityWire.ts'
 
 export function tabRoute(url:URL,host:string){
   return !host&&!url.hash&&/^https?:$/.test(url.protocol)&&/^\/zp(?:\/(?:index\.html)?)?$/.test(url.pathname)&&
@@ -46,6 +46,7 @@ export function cityTabs(receive:(event:TabEvent)=>void){
   discover()
   return {name,
     pose(p:Pose){latest=p;post(JSON.stringify(p))},
+    npc(n:Npc){post(JSON.stringify(n))},
     chat(id:number,text:string){
       if(!seen.size)return false
       post(JSON.stringify({type:'chat',id,text}))

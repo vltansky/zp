@@ -1,0 +1,83 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {carColumns,decode,npcBytes,personColumns} from '../src/cityWire.ts'
+import {busLine} from '../src/busNetwork.ts'
+import {npcSync,snapshot} from '../src/npcSync.ts'
+import {strides} from '../src/stride.ts'
+import type {FootTraffic,Person} from '../src/footTraffic.ts'
+import type {World} from '../src/geography.ts'
+import type {Motorist,Traffic} from '../src/traffic.ts'
+
+const car=(seed:number,x:number,extra:Partial<Motorist>={}):Motorist=>({lane:undefined as never,exit:undefined as never,at:0,seed,x,z:5,u:1,v:0,
+  speed:8,cruise:9,paint:.3,shape:.4,metres:0,braking:true,...extra})
+const walker=(seed:number,x:number,extra:Partial<Person>={}):Person=>({edge:{} as never,sign:1,at:0,seed,x,y:2,z:3,heading:1,speed:1.3,
+  stride:strides[0],rest:.2,phase:.5,metres:0,pause:0,scale:1,blend:.4,cruise:1.3,...extra})
+const world=()=>({signals:{time:0}}) as unknown as World
+const sim=(cars:Motorist[]=[])=>({cars,guests:[]} as unknown as Traffic)
+const crowd=(people:Person[]=[])=>({people,guests:[],seconds:0} as unknown as FootTraffic)
+
+test('npc packets decode only with exact row widths, finite values and the size cap',()=>{
+  const row=(n:number)=>Array.from({length:n},(_,i)=>i)
+  const packet=(extra:object)=>JSON.stringify({type:'npc',seq:1,time:2,cars:[row(carColumns)],people:[row(personColumns)],...extra})
+  assert.equal(decode(packet({}))?.type,'npc')
+  assert.equal(decode(packet({cars:[[2**32-1,...row(carColumns-1)]]}))?.type,'npc','uint32 seeds')
+  for(const bad of [{seq:0},{time:-1},{cars:[row(carColumns-1)]},{people:[row(personColumns+1)]},{cars:[[...row(carColumns-1),2**33]]},
+    {cars:Array(65).fill(row(carColumns))},{people:Array(33).fill(row(personColumns))},{cars:'x'}])
+    assert.equal(decode(packet(bad)),null,JSON.stringify(bad).slice(0,40))
+  assert.ok(packet({}).length<npcBytes)
+})
+
+test('a full snapshot fits one relay frame and skips riders inside a bus',()=>{
+  const cars=Array.from({length:70},(_,i)=>car(4e9+i,1234.567+i,{service:{coach:false,line:busLine(1),door:.5,remaining:0,outOfService:false,shuttle:'Ruta'}}))
+  const people=Array.from({length:40},(_,i)=>walker(2e6+i,-987.654-i,{jersey:3,waiting:4.5,stop:12}))
+  people[0].ride={phase:'aboard'} as never
+  const packet=snapshot(sim(cars),crowd(people),59.1234,7)
+  assert.equal(packet.cars.length,64)
+  assert.equal(packet.people.length,32)
+  assert.ok(!packet.people.some(r=>r[0]===2e6))
+  const text=JSON.stringify(packet)
+  assert.ok(new TextEncoder().encode(text).length<npcBytes,String(text.length))
+  assert.equal(decode(text)?.type,'npc')
+})
+
+test('a follower mirrors the host traffic, keeps buses unboardable and releases on leave',()=>{
+  const bus=car(5,10,{service:{coach:false,line:busLine(1),door:1,remaining:0,outOfService:true,shuttle:'Sprinter'}})
+  const host=snapshot(sim([car(4,0),bus,car(4,20)]),crowd([walker(9,1,{seated:true,waiting:3})]),12,1)
+  const w=world(),traffic=sim(),foot=crowd()
+  const mirror=npcSync(w,traffic,foot)
+  mirror.receive('7',host,1000)
+  assert.equal(traffic.cars.length,0)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  assert.deepEqual(traffic.cars.map(c=>c.seed),[4,5,4])
+  assert.deepEqual(traffic.cars.map(c=>Math.round(c.x)),[0,10,20])
+  const b=traffic.cars[1].service!
+  assert.equal(b.shuttle,'Sprinter')
+  assert.equal(b.outOfService,true)
+  assert.equal(b.atStop,undefined)
+  assert.equal(foot.people[0].seated,true)
+  assert.ok(Math.abs((w.signals!.time)-12.016)<1e-6)
+  mirror.receive('7',{...host,seq:1,cars:[]},1100)
+  mirror.frame(.016,1116)
+  assert.equal(traffic.cars.length,3,'stale sequence ignored')
+  mirror.receive('8',{...host,seq:9,cars:[]},1100)
+  mirror.frame(.016,1116)
+  assert.equal(traffic.cars.length,3,'only the host is mirrored')
+  mirror.forget('7')
+  assert.equal(mirror.following,false)
+  assert.equal(traffic.cars.length,0)
+  assert.equal(foot.people.length,0)
+})
+
+test('mirrored cars glide toward the host and snap after a jump',()=>{
+  const traffic=sim(),foot=crowd(),mirror=npcSync(world(),traffic,foot)
+  mirror.receive('1',snapshot(sim([car(1,0,{speed:0})]),foot,0,1),0)
+  mirror.follow('1')
+  mirror.receive('1',snapshot(sim([car(1,2,{speed:0})]),crowd(),0,2),200)
+  mirror.frame(.016,200)
+  const x=traffic.cars[0].x
+  assert.ok(x>0&&x<2,String(x))
+  mirror.receive('1',snapshot(sim([car(1,50,{speed:0})]),crowd(),0,3),400)
+  mirror.frame(.016,400)
+  assert.ok(traffic.cars[0].x>40)
+})

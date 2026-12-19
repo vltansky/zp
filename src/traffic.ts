@@ -14,6 +14,8 @@ export type Motorist=Start&Body&{
 }
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
+// Other players in a shared city, from their last received pose.
+export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
 export const capacity=48
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -148,6 +150,7 @@ function mergeGap(c:Motorist,cars:Motorist[],time:number){
 
 export class Traffic {
   cars:Motorist[]=[]
+  guests:readonly Guest[]=[]
   readonly buses:BusNetwork
   private bins=new Map<number,Start[]>()
   private clock=0
@@ -329,6 +332,11 @@ export class Traffic {
       }
       if(!p.trip&&!p.belowStreet)yieldTo(p.x,p.z,p.drive?2.02:1.55,0)
       if(p.drive)for(const d of [-1.17,1.17])yieldTo(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,2,0)
+      for(const g of this.guests){
+        if(Math.abs(g.x-c.x)>42||Math.abs(g.z-c.z)>42)continue
+        yieldTo(g.x,g.z,g.drive?2.02:1.55,0)
+        if(g.drive)for(const d of [-1.17,1.17])yieldTo(g.x+Math.sin(g.yaw)*d,g.z-Math.cos(g.yaw)*d,2,0)
+      }
       const n=grid.query(c.x-42,c.z-42,c.x+42,c.z+42,near)
       for(let k=0;k<n;k++){
         const o=cars[near[k]]

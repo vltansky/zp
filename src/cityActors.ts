@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import type {Pose} from './cityWire.ts'
+import {predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
@@ -15,9 +16,9 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
 }
 type Person=ReturnType<typeof guest>
 type Actor={
-  pose:Pose,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D
+  pose:Pose,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
+  motion:Motion
 }
-
 export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
   blocked:(x:number,z:number,r:number)=>boolean){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
@@ -47,8 +48,11 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       leave(name)
       actor=undefined
     }
-    if(actor)actor.pose=p
-    else actors.set(name,{pose:p,position:target,yaw:p.yaw})
+    const now=performance.now()
+    if(actor){
+      track(actor.motion,actor.pose,p,now)
+      actor.pose=p
+    }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0}})
   }
   const point=new T.Vector3()
   function label(name:string,pos:T.Vector3,model:number,line?:string){
@@ -84,11 +88,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     for(const tag of labels.values())tag.hidden=true
     if(self&&body&&lines.has(self))label(self,new T.Vector3(body.x,body.y,body.z),body.model,lines.get(self))
     else if(self)removeLabel(self)
+    const now=performance.now()
     for(const [name,a] of actors){
-      const p=a.pose,blend=1-Math.exp(-dt*16)
-      const distance=Math.hypot(p.x-a.position.x,p.z-a.position.z)*blend
-      a.position.lerp(point.set(p.x,p.y,p.z),blend)
-      a.yaw+=Math.atan2(Math.sin(p.yaw-a.yaw),Math.cos(p.yaw-a.yaw))*blend
+      const p=a.pose,blend=1-Math.exp(-dt*16),ahead=predict(a.motion,p,now)
+      const distance=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)*blend
+      a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
+      a.yaw+=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
       if(cam.position.distanceToSquared(a.position)>160*160){
         if(a.car)a.car.visible=false
         if(a.person)a.person.mesh.visible=false
