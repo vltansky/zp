@@ -79,6 +79,11 @@ function bottom(z:number){
 const width=(z:number)=>.745-.008*z*z-.054*Math.max(0,(Math.abs(z)-1.653)/.15)**2
 const belt=(z:number)=>.759-.007*z*z
 const deck=(z:number)=>.86-.092*Math.max(0,Math.abs(z)-1.56)**2/.24**2-.021*Math.max(0,-z-.88)
+// Crowned lid surface with the raised centre panel of both lids.
+function lid(x:number,z:number){
+  const f=x/(width(z)-.084)
+  return deck(z)+(.018+(Math.abs(f)<.59?.009:0))*(1-f*f)
+}
 function flank(z:number,y:number){
   const crown=.016*Math.exp(-(((y-.616)/.087)**2))
   return width(z)-.019+crown-.038*Math.max(0,(.47-y)/.25)**2
@@ -131,6 +136,12 @@ function bodywork(paint:Layer,rubber:Layer,chrome:Layer,amber:Layer){
     chrome.box(s*.739,.813,.052,.025,.019,.153,.008)
     chrome.box(s*.738,.798,.113,.026,.03,.021,.009)
     // The pressed cooling louvres are below the waist, behind the axle.
+    // A dark recess behind the blades keeps the 968M intake readable
+    // at traffic range, where the thin slats alone blend into the paint.
+    for(let i=0;i<6;i++){
+      const z=1.14+i*.075
+      rubber.box(s*(flank(z+.037,.614)+.001),.614,z+.037,.004,.098,.077)
+    }
     for(let i=0;i<12;i++){
       const z=1.151+i*.034
       const x=flank(z,.615)
@@ -163,6 +174,15 @@ function bodywork(paint:Layer,rubber:Layer,chrome:Layer,amber:Layer){
     }
     paint.add(skin(face))
     chrome.line(face.map(row=>row[7]),.007)
+  }
+  // Transverse gaps close both lids; the side gaps follow `section` above.
+  for(const z of [-1.742,-.957,1.128,1.748]){
+    const seam:Point[]=[]
+    for(let i=0;i<=24;i++){
+      const x=(i/12-1)*(width(z)-.084)
+      seam.push([x,lid(x,z)+.001,z])
+    }
+    rubber.line(seam,.003)
   }
   rubber.box(0,.333,0,1.016,.201,3.236,.064)
   for(let i=0;i<3;i++)for(let j=0;j<9;j++){
@@ -197,7 +217,7 @@ function rounded(points:Pair[],r:number){
 function cabin(paint:Layer,rubber:Layer,chrome:Layer,glass:Layer){
   // Cut each opening out of a continuous steel panel. Duplicating a
   // glass shell underneath the pillars makes it flash through at oblique angles.
-  function panel(outline:Pair[],panes:Pair[][],map:(u:number,v:number)=>Point){
+  function panel(outline:Pair[],panes:Pair[][],map:(u:number,v:number)=>Point,trim=false){
     const metal=new T.Shape(outline.map(([u,v])=>new T.Vector2(u,v)))
     function surface(layer:Layer,shape:T.Shape){
       const g=new T.ShapeGeometry(shape,6),pos=g.attributes.position
@@ -211,6 +231,14 @@ function cabin(paint:Layer,rubber:Layer,chrome:Layer,glass:Layer){
       const pts=path.getPoints(6)
       surface(glass,new T.Shape(pts))
       rubber.line(pts.map(p=>map(p.x,p.y)),.014)
+      // The bright insert rides on the crown of the screen rubber, so
+      // it is offset along the outward panel normal, not the pane plane.
+      if(trim)chrome.line(pts.map(p=>{
+        const o=new T.Vector3(...map(p.x,p.y))
+        const n=new T.Vector3(...map(p.x+.01,p.y)).sub(o).cross(new T.Vector3(...map(p.x,p.y+.01)).sub(o)).normalize()
+        if(n.dot(o.clone().sub(new T.Vector3(0,.9,.1)))<0)n.negate()
+        return o.addScaledVector(n,.012).toArray()
+      }),.0045)
     }
     surface(paint,metal)
   }
@@ -234,7 +262,7 @@ function cabin(paint:Layer,rubber:Layer,chrome:Layer,glass:Layer){
       const t=(y-.834)/.465
       return [x*half(y),y,end<0?-.862+.384*t:1.095-.263*t]
     }
-    panel([[-1,.834],[-1,1.299],[1,1.299],[1,.834]],[[[-.926,.887],[-.916,1.253],[.916,1.253],[.926,.887]]],map)
+    panel([[-1,.834],[-1,1.299],[1,1.299],[1,.834]],[[[-.926,.887],[-.916,1.253],[.916,1.253],[.926,.887]]],map,true)
     if(end<0)for(const offset of [-.358,.125]){
       rubber.line([[offset+.142,.876,-.85],[offset-.127,.94,-.798]],.009)
       rubber.line([[offset-.294,.928,-.804],[offset+.112,.95,-.786]],.009)
@@ -263,25 +291,36 @@ function cabin(paint:Layer,rubber:Layer,chrome:Layer,glass:Layer){
 function fittings(paint:Layer,chrome:Layer,rubber:Layer,red:Layer,amber:Layer,bulb:Layer){
   for(const s of [-1,1]){
     chrome.box(0,.439,s*1.843,1.397,.073,.079,.028)
-    for(const side of [-1,1])rubber.box(side*.679,.436,s*1.774,.113,.086,.214,.027)
+    for(const side of [-1,1]){
+      rubber.box(side*.679,.436,s*1.774,.113,.086,.214,.027)
+      // Rubber-faced overriders clear the plate and the tail lamps.
+      chrome.box(side*.33,.448,s*1.884,.052,.138,.032,.012)
+      rubber.box(side*.33,.448,s*1.9,.036,.114,.008,.004)
+    }
+    rubber.box(0,.442,s*1.884,1.22,.019,.006,.003)
     const x=s*.612
     paint.disc(x,.61,-1.793,.123,.098)
     rubber.disc(x,.61,-1.838,.113,.047)
     chrome.disc(x,.61,-1.858,.097,.012)
+    chrome.add(new T.TorusGeometry(.106,.009,6,36).translate(x,.61,-1.862))
     bulb.disc(x,.61,-1.867,.088,.012)
     for(let i=-6;i<=6;i++)chrome.box(x+i*.012,.61,-1.874,.0018,.166*Math.sqrt(1-(i/7)**2),.002)
     rubber.box(s*.377,.582,-1.818,.145,.068,.031,.009)
     amber.box(s*.377,.582,-1.837,.132,.059,.023,.009)
     rubber.box(s*.489,.598,1.815,.371,.133,.038,.015)
+    chrome.box(s*.489,.598,1.811,.385,.147,.036,.017)
     red.box(s*.439,.598,1.836,.259,.118,.022,.009)
+    // Lens ribs break up the large red field as on the 968M lamp.
+    for(const y of [.569,.598,.627])rubber.box(s*.439,y,1.848,.257,.003,.004)
     amber.box(s*.619,.598,1.836,.095,.118,.021,.009)
     bulb.box(s*.443,.576,1.849,.094,.069,.008,.004)
     rubber.add(new T.CylinderGeometry(.019,.022,.243,14).rotateX(PI/2).translate(s*.318,.264,1.727))
   }
   rubber.box(0,.582,-1.827,.627,.052,.019)
   chrome.box(0,.582,-1.839,.609,.029,.007)
-  chrome.box(0,.795,-1.772,.038,.048,.018,.006)
-  rubber.box(0,.795,-1.783,.026,.035,.006)
+  chrome.box(0,.793,-1.772,.07,.052,.018,.007)
+  rubber.box(0,.793,-1.783,.056,.038,.006)
+  chrome.box(0,.793,-1.787,.034,.008,.004)
   for(let i=-4;i<=4;i++)rubber.box(i*.029,.595,1.819,.014,.16,.007)
 }
 
