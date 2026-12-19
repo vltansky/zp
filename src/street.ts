@@ -773,7 +773,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const facing=side<0&&!r.oneway?-1:1
           parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
           for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
-          batch.shadow(cx,ay,cz,6,3.15,ang)
+          batch.shadow(cx,ay-.02,cz,6,3.15,ang)
         }
       }
     }
@@ -786,10 +786,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const grade=Math.atan2(w.height(x+dx*1.4,z+dz*1.4)-w.height(x-dx*1.4,z-dz*1.4),2.8)
     const roll=Math.atan2(w.height(x+dz*.85,z-dx*.85)-w.height(x-dz*.85,z+dx*.85),1.7)
     parked.push([x,y+.007,z,yaw,grade,seed,roll,(seed*7.99)%1])
-    batch.shadow(x,y,z,5.92,3.23,yaw)
+    // Batch lifts decals 3.6 cm, which sliced a dark band across the tyres.
+    // 1.6 cm still clears the road markings (markLift). The tyre prints
+    // and sill lines are stamped by movingCars.ts while the car is drawn.
+    batch.shadow(x,y-.02,z,5.92,3.23,yaw)
     if(near)for(const offset of [-1.37,1.37]){
       const u=x+dx*offset,v=z+dz*offset
-      batch.shadow(u,w.height(u,v),v,2.26,2.94,yaw)
+      batch.shadow(u,w.height(u,v)-.02,v,2.26,2.94,yaw)
     }
   }
   yield

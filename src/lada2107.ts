@@ -3,6 +3,7 @@ import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/lada2107.glb'
 import type {Player} from './motion.ts'
+import {spinSpeed} from './wheelBlur.ts'
 
 export async function lada2107(){
   const {scene:car}=await loadModel(source)
@@ -28,8 +29,10 @@ export async function lada2107(){
       if(!p.drive){roll=rearRoll=0;return}
       car.position.set(p.x,height,p.z)
       car.rotation.set(tilt+p.dive,-p.yaw,bank+p.lean,'YXZ')
-      roll=(roll+p.speed*dt/.3114)%(Math.PI*2)
-      if(!p.handbrake)rearRoll=(rearRoll+p.speed*dt/.3114)%(Math.PI*2)
+      // Capped above the blur speed against the wagon-wheel strobe.
+      const spin=spinSpeed(p.speed)
+      roll=(roll+spin*dt/.3114)%(Math.PI*2)
+      if(!p.handbrake)rearRoll=(rearRoll+spin*dt/.3114)%(Math.PI*2)
       // Wheel pivots are expressed in the source model's Z-up frame.
       for(const [index,wheel] of wheels.entries()){
         const {x,y,z}=axles[index]
