@@ -5,7 +5,7 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
-import {endpoint,revision,type Pose} from './cityWire.ts'
+import {configuredCity,endpoint,revision,type Pose} from './cityWire.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
@@ -16,7 +16,8 @@ type Event=
   |Pose&{name:string}
 
 export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
-  const page=new URL(location.href),host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
+  const page=new URL(location.href)
+  const host=configuredCity(page,document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
   // The invitation fragment has already been removed. Never announce an invited guest to the public city.
   const address=invited?undefined:endpoint(page,host)
   if(!invited&&!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
@@ -144,8 +145,14 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
   },10000)
   window.addEventListener('pagehide',()=>stop('Соло · До міста'))
-  window.addEventListener('pageshow',e=>{if(e.persisted&&!solo)connect()})
+  const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
+  window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!friend&&!invited&&!menu?.open)connect()})
+  // The title must not claim a public seat. Private invitations also close
+  // the menu on entry, after their peer has taken ownership of the session.
   if(solo||invited)stop('Соло · До міста')
+  else if(address&&menu?.open)menu.addEventListener('close',()=>{
+    if(!friend&&!solo&&!socket)connect()
+  },{once:true})
   else connect()
   invitePanel((code,joining,share,play,failed)=>
     cityPeer(code,joining,share,peer=>{

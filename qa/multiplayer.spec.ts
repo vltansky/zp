@@ -37,3 +37,20 @@ test('the automatic city preview permits plain sockets only on loopback',()=>{
   assert.equal(endpoint(new URL('https://site.test/zp/'),local),undefined)
   assert.equal(endpoint(new URL('http://localhost:5193/zp/?qa'),local),undefined)
 })
+
+test('the shipped game joins one relay only from its two production origins',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8')
+  const host=html.match(/<meta name="zp-relay" content="([^"]+)"/)?.[1]
+  assert.equal(host,'wss://zp-multiplayer.vl-tansky.workers.dev/')
+  const {configuredCity}=await import('../src/cityWire.ts')
+  for(const path of ['/zp','/zp/','/zp/index.html']){
+    for(const origin of ['https://vltansky.com','https://www.vltansky.com']){
+      const url=new URL(path,origin)
+      assert.equal(endpoint(url,configuredCity(url,host)),host)
+    }
+    for(const origin of ['http://localhost:5193','https://elsewhere.test','https://vltansky.com:4000']){
+      assert.equal(configuredCity(new URL(path,origin),host),'')
+    }
+  }
+})

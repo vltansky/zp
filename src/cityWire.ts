@@ -20,6 +20,13 @@ export function decode(raw:string):Pose|Chat|null{
   return null
 }
 
+// The same HTML is used for local previews and the offline build. Only the
+// two deployed origins may send their players into the public city.
+export function configuredCity(url:URL,host:string){
+  if(url.origin==='https://vltansky.com'||url.origin==='https://www.vltansky.com')return host
+  return ['localhost','127.0.0.1'].includes(url.hostname)&&host==='ws://127.0.0.1:8787/'?host:''
+}
+
 export function endpoint(url:URL,host:string){
   const q=url.searchParams
   // Fixed views and performance replays must not exchange poses with real players.
