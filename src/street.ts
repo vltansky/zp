@@ -9,7 +9,7 @@ import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
 import {collegeGarden} from './collegeGarden.ts'
 import {damYardsFlowers} from './damYards.ts'
-import {damYards02Trees} from './damYardsPlan.ts'
+import {damYards02Trees,damYards05Trees} from './damYardsPlan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -377,6 +377,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       tree(x,z,h,1,2.5,width)
     }
   }
+  for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
   if(quarter22Cell(c.i*size,c.j*size,size)){
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]

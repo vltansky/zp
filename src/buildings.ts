@@ -1,7 +1,7 @@
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
-import {damYards232Rear} from './damYardsPlan.ts'
+import {damYards05Roofs,damYards19Finish,damYards232Rear} from './damYardsPlan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
 import {sonechkoBuilding} from './sonechkoPlan.ts'
@@ -275,7 +275,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const civic=institutions.get(building),front=civic?.front
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
-    const roof=id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61)
+    const roof=damYards05Roofs.get(id)??(id===instituteId?0x36575a:id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
@@ -375,6 +375,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
       if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
       const f=new Face(a,end,b),w=f.length
+      const surveyEdge=ring===p?edge:p.indexOf(end)
+      const lobanovskohoRear=damYards19Finish(id,surveyEdge)
       if(medvedeva&&a===p[medvedeva.edge+1]&&end===p[medvedeva.edge]){
         medvedevaFront(f,medvedeva,bottom,top,elevation,lod,tread,riser)
         continue
@@ -490,7 +492,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section){
         const start=rear?bottom:y+h
-        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:tint,
+        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:lobanovskohoRear?.wall??tint,
           labWall?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
       }
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
@@ -499,7 +501,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
       }
-      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:lobanovskohoRear?.base??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
       if(faces&&!section){
         f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
         if(home){
@@ -514,7 +516,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       // Custom jambs and panes already occupy these survey edges. Generated
       // apartment windows and AC units would poke through the public facade.
-      const surveyEdge=ring===p?edge:p.indexOf(end)
       const balconyLimit=sobornyiCorner(id,surveyEdge,f,top,rise,lod)
       if(profile&&campusHall(id,surveyEdge,f,y,top,rise,faces))continue
       if(publicHall&&hallFront(id,ring===p?edge:p.indexOf(end),f,y,top,lod))continue

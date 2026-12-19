@@ -6,7 +6,7 @@ import {quarter19Aprons,quarter19Links} from './quarter19.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
-import {damYardsAsphalt,damYardsSchoolCourt} from './damYardsPlan.ts'
+import {damYardsAsphalt,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
 import {fishCourt,towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -75,6 +75,7 @@ export function paved(px:number,pz:number){
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
+  if(px>=-972&&px<=-937&&pz>=-1224&&pz<=-1183&&inside(px,pz,damYardsLobanovskohoCourt.wallWalk))return true
   if(px>=-1190&&px<=-1156&&pz>=-1307&&pz<=-1252&&inside(px,pz,damYardsSchoolCourt))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
@@ -147,6 +148,22 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.strokeStyle='#24650064';g.lineWidth=2.8;g.stroke()
     g.strokeStyle='#17670099';g.lineWidth=1.4;g.stroke()
     g.fillStyle='#176700';g.fill()
+    g.restore()
+  }
+  // Keep this beneath the mapped drives and walks. The islands affect
+  // only terrain colour and do not create a new navigation edge.
+  if(cell.i===-8&&cell.j===-10){
+    const {apron,wallWalk,islands}=damYardsLobanovskohoCourt
+    g.save()
+    g.beginPath();pointPath(g,apron,true)
+    g.lineJoin='round';g.strokeStyle='#46470166';g.lineWidth=1.6;g.stroke()
+    g.fillStyle='#293708';g.fill()
+    for(const {center,axes,angle} of islands){
+      g.beginPath();g.ellipse(...center,...axes,angle,0,Math.PI*2)
+      g.strokeStyle='#63280a88';g.lineWidth=.69;g.stroke()
+      g.fillStyle='#a80c00';g.fill()
+    }
+    g.beginPath();pointPath(g,wallWalk,true);g.fillStyle='#0000cb';g.fill()
     g.restore()
   }
   paintFrontages(g,cell)

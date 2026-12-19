@@ -102,3 +102,21 @@ test('the 02 SW crowns have one local page owner outside the school court',()=>{
   }
   assert.deepEqual([...owners.values()],[1,1,1,1,1,1])
 })
+
+test('the Lobanovskoho court has two planting islands and a narrow paved strip at the rear wall',()=>{
+  const block=buildings.find(b=>b.id===163553733)!
+  const layout=damYards.damYardsLobanovskohoCourt
+  assert.equal(layout.islands.length,2)
+  for(const {center} of layout.islands){
+    assert.ok(inside(...center,layout.apron))
+    assert.ok(!inside(...center,block.p))
+    assert.ok(!paved(...center),'retain the earth inside the planting islands')
+  }
+  const [a,b]=[block.p[3],block.p[2]]
+  const length=Math.hypot(b[0]-a[0],b[1]-a[1])
+  const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,u=(a[1]-b[1])/length,v=(b[0]-a[0])/length
+  assert.ok(paved(x+u*.8,z+v*.8))
+  assert.ok(!paved(x+u*3.6,z+v*3.6))
+  assert.equal(damYards.damYards19Finish(block.id,0),undefined)
+  assert.ok(damYards.damYards19Finish(block.id,2))
+})

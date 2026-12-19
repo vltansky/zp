@@ -82,3 +82,46 @@ export function damYards232Rear(id:number,edge:number,length:number){
     replaces:(u:number)=>Math.abs(u-center)<pitch*2.63
   }
 }
+
+
+export const damYardsLobanovskohoCourt:{
+  apron:Point[]
+  wallWalk:Point[]
+  islands:{center:Point;axes:Point;angle:number}[]
+}={
+  // Two planted islands remain visible between the light surfaces in the
+  // 2013 summer image. Use a soft edge where the material cannot be read.
+  apron:[[-960,-1190],[-947,-1209],[-938,-1215],[-926,-1209],[-921,-1197],
+    [-928,-1188],[-944,-1181],[-955,-1183]],
+  // Shown against the wall during the 2015 interview. Extend it only
+  // within the rear elevation and keep the existing game entrance.
+  wallWalk:[[-971.1,-1184.6],[-938.9,-1223.6],[-937.7,-1222.6],[-969.9,-1183.6]],
+  islands:[
+    {center:[-946,-1193],axes:[4.4,3.5],angle:-.89},
+    {center:[-930,-1200.5],axes:[4,3],angle:-.79},
+  ]
+}
+
+const lobanovskoho19Finish={wall:0xb5a087,base:0x8f7e69}
+export function damYards19Finish(id:number,edge:number){
+  if(id===163553733&&edge===2)return lobanovskoho19Finish
+}
+
+export const damYards05Roofs=new Map([
+  [901653408,0x546b98],
+  [901653409,0x71584e],
+])
+
+// Crown groups recur on both summer images. Use ordinary tree instances
+// and keep the inferred trunks outside the already modelled circulation.
+const southWest05Trees=[
+  [-892,-1185,12,9,0],
+  [-878,-1161,12,10,2],
+  [-856,-1146,11,9,0],
+  [-839,-1095,12,10,2],
+  [-814,-1107,11,9,0],
+] as const
+export function damYards05Trees({i,j}:{i:number,j:number}){
+  if(i!==-7||(j!==-9&&j!==-10))return []
+  return southWest05Trees.filter(([,z])=>Math.floor(z/size)===j)
+}
