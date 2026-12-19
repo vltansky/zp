@@ -1,4 +1,5 @@
 import {fishCourt} from './sobornyiYard.ts'
+import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {quarter19Crowns} from './quarter19.ts'
 import {labourParkSouth} from './labourParkPlan.ts'
@@ -377,6 +378,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
   }
   for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
+  if(quarter22Cell(c.i*size,c.j*size,size)){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of quarter22Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||
+        surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<4.1)||
+        shifted.some(([u,v])=>Math.hypot(x-u,z-v)<4.1))continue
+      addTree(x,z,h,1,width,true)
+    }
+  }
   for(const [x,z,h,d,form] of trehubenkaCourtCanopy(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
   metalYardTerraces(w,c,batch,lod)

@@ -1,3 +1,5 @@
+import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
+import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards232Rear} from './damYardsPlan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
@@ -454,6 +456,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(!gate&&(id===49046997||id===87150243)&&easternBlock(f,id,p.indexOf(a),top,elevation,lod,shopfronts.get(building)?.get(a)))continue
       if(clock&&!gate){
         clockWing(f,clock,top,elevation,lod===2?[]:shopfronts.get(building)?.get(a)??[],lod)
+        continue
+      }
+      if(id===clinic7&&a===p[clinic7Stair.edge+1]&&end===p[clinic7Stair.edge]){
+        clinic7Front(f,y,bottom,top,lod)
         continue
       }
       if(id===113560155&&!gate){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,false);continue}

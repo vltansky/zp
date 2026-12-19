@@ -1,3 +1,4 @@
+import {clinic7} from './quarter22ClinicPlan.ts'
 import {eduExcluded,eduProfiles} from './edu/index.ts'
 
 // The district archive (heritage.zp.ua, 514/37774) records this loggia type.
@@ -29,6 +30,7 @@ export const profiles = new Map<number, [number,number,number]>([
   [5390584,[5,3.38,0xd2c7b3]], [162939761,[4,3.91,0xc6b79f]], [162939762,[6,4.42,0xc1b9a7]],
   [312042813,[3,4.75,0xd0aa74]], [163553678,[3,3.66,0xbc8b69]], [163559988,[3,3.73,0xc4d8d5]],
   [113560155,[2,4.12,0x735447]],
+  [clinic7,[2,3.35,0xe5d8b8]],
   [60905932,[4,3.95,0xeadac3]], [164367174,[5,3.57,0xe6c5a9]],
   [164367202,[5,3.57,0xe6c5a9]], [164367169,[5,3.57,0xe6c5a9]],
   [112577396,[5,3.62,0xcda98e]], [769123812,[5,3.62,0xcda98e]],
