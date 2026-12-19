@@ -6,12 +6,18 @@ export function yard(u:number,v:number):Point{
   return [171.575+.78*u-.626*v,-220.3+.626*u+.78*v]
 }
 const points=(ps:Point[])=>ps.map(([u,v])=>yard(u,v))
+// The municipal contract gives eight stairs at 7A. Keep the existing
+// central entrance and distribute the others along the inner brick wings.
+const sevenWall=[-32,-20,-10,0,12,28]
+const sevenReturns=[-1,1].map((side):Point=>[20,side*40])
 export const steps=new Map<number,Point[]>([
   [118587479,points([[-33,-12.4],[-33,12.4]])],
-  [118587482,points([[33,0]])]
+  [118587482,points([...sevenWall.map((v):Point=>[33,v]),...sevenReturns])]
 ])
 export const courtLights=points([[-6.5,-17.7],[6.5,-17.7],[-6.5,17.7],[6.5,17.7],[-5.3,49],[-5.3,-43]])
 export const vergeTrees=points([[-7.2,-34.1],[-7.3,33.5],[-2.2,-4.9]])
+// Benches face the pedestrian loop and stay outside its clear width.
+export const islandSeats=points([[-15,-21],[16,20],[-27,23],[27,-22]])
 export const island=points([[-3,-5],[-2,-6.2],[2,-6.2],[3,-5],[3,5],[2,6.2],[-2,6.2],[-3,5]])
 export const square=points([[-12,-14],[-10,-16],[-6,-16],[-2,-21],[2,-21],[6,-16],[10,-16],[12,-14],
   [12,14],[10,16],[6,16],[2,21],[-2,21],[-6,16],[-10,16],[-12,14]])
@@ -29,7 +35,9 @@ export function courtRoads(city:City){
   walk(2.1,[-26.6,-12.4],[-26.6,12.4])
   walk(6.4,[10,0],[33.6,0])
   walk(2.7,[-33,-39],[-33,40])
-  walk(2.7,[33,-40],[33,40])
+  walk(2.7,[32.3,-40],[32.4,40])
+  for(const v of sevenWall)walk(1.8,[29.5,v],[33.8,v])
+  for(const [u,v] of sevenReturns)walk(2.1,[u,v*.94],[u,v])
   for(const s of [-1,1]){
     walk(2.6,[-33,s*39],[-9,s*39],[0,s*39],[9,s*39],[33,s*39])
     walk(2.6,[-9,s*39],[-9,s*54])

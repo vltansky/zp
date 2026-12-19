@@ -56,7 +56,7 @@ import {canopyCards,forkedStem} from './crownGeometry.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {slope} from './groundShade.ts'
-import {courtLights,island,vergeTrees,yard} from './islandCourt.ts'
+import {courtLights,islandSeats,island,vergeTrees,yard} from './islandCourt.ts'
 import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
@@ -451,6 +451,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         }
       }
     }
+  }
+  if(courtyard)for(const [i,[x,z]] of islandSeats.entries()){
+    if(inside(x,z)&&!w.wall(x,z,1.2)&&c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.15))
+      bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
   }
   for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   pintaGarden(batch,w,lod,blocks,lamps,inside,bench,tree)

@@ -11,11 +11,23 @@ test('the 5A / 7A service loop goes around the island and keeps both old junctio
   const drive=world.street(...center,false,true)
   assert.ok(drive.d>4.6&&drive.d<8)
   for(const p of city.roads.find(r=>r.id===130036894)!.p)assert.ok(world.street(...p,false,true).d<.01)
-  for(const [id,count] of [[118587479,2],[118587482,1]]){
+  for(const [id,count] of [[118587479,2],[118587482,8]]){
     const b=city.buildings.find(b=>b.id===id)!
     assert.equal(world.doors.get(b)?.length,count)
   }
 })
+test('the inner walks of Zhabotynskoho 3 serve existing collision steps',()=>{
+  const b=city.buildings.find(b=>b.id===118587614)!
+  const doors=world.walkPlans.get(b)
+  assert.ok(doors?.length)
+  for(const {p,to} of doors??[]){
+    assert.ok(distance(p,nearest(...p,b.p[6],b.p[7]))<.01)
+    assert.ok(world.approaches.some(a=>a.buildingId===b.id&&distance(p,[a.x,a.z])<.001))
+    assert.ok(to&&world.near(...to).edges.some(e=>e.r.id===529064373&&
+      distance(to,nearest(...to,e.a,e.b))<.01))
+  }
+})
+
 const slab:Building={type:'apartments',number:'10',id:11,p:[[0,0],[0,12],[48,12],[48,0]],levels:5}
 const lane:Road={type:'service',p:[[-3,20],[55,20]],id:99,w:3.6}
 const stub:Road={type:'footway',p:[[29,-13],[29,-1.3]],id:100,w:1.8}

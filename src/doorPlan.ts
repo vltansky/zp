@@ -321,6 +321,21 @@ export function planDoors(world:World){
     if(b.type!=='apartments'&&b.type!=='residential'&&!estimatedFloors(b))continue
     if((b.levels??2)<2||pairedStairs(b,b.p[0],b.p[1])!==undefined)continue
     const faces=walls(b)
+    if(b.id===118587614&&b.p.length===8&&!b.entrances?.length&&!b.material){
+      // The renderer and step collision already share these fallback bays.
+      // Add only the clear inner-lane approaches without moving any door.
+      const links:Door[]=[]
+      const face=faces.find(f=>f.a===b.p[7]&&f.end===b.p[6])
+      for(const stair of world.approaches){
+        if(!face||stair.buildingId!==b.id)continue
+        const p:Point=[stair.x,stair.z]
+        if(distance(p,nearest(...p,face.a,face.end))>.03)continue
+        const to=target(world,face,p,true)
+        if(to)links.push({p,to,source:'wing'})
+      }
+      if(links.length)walkPlans.set(b,links)
+      continue
+    }
     const known=b.entrances?.length?b.entrances:steps.get(b.id)
     const doors:Door[]=[]
     if(known){

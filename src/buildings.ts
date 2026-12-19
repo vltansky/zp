@@ -14,7 +14,7 @@ import {campusHall} from './polytechnic.ts'
 import {krutSections} from './krutTowerPlan.ts'
 import {krutTower} from './krutTower.ts'
 import {krutLight,krutDoor,krutLintel,krutYardEntry,krutRecess} from './heroivKrut.ts'
-import {rearWing,yardFamily,yardFinish,yardWindow} from './polyakYards.ts'
+import {courtTreads,rearWing,yardFamily,yardFinish,yardWindow} from './polyakYards.ts'
 import {centres,commercialWall} from './centrePlan.ts'
 import {shoppingCentre} from './shoppingCentre.ts'
 import {matorinFront} from './matorin.ts'
@@ -659,7 +659,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
         if(!apartment)f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
       }
-      const family=!gate&&!measured?.length?yardFamily(id):undefined
+      const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
       if(family)yardFinish(f,family,y,top,elevation,lod)
       const plinthDoors:number[]|undefined=raisedCellar&&family?[]:undefined
       const residentialBay=apartment||type==='dormitory'
@@ -753,6 +753,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
               f.text('ШКОЛА №'+schoolNumber,entryX,ground+2.79,.50,.45,0xffebc4)
               signed=true
             }
+            if(stair&&(family==='court'||id===312042783))courtTreads(f,entryX,ground,elevation,lod)
             if(faces&&form)porchTrim(f,entryX,ground,idx,form)
             continue
           }

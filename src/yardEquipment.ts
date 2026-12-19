@@ -3,7 +3,7 @@ import {leaves} from './foliage.ts'
 import {undergrowth} from './canopy.ts'
 import {annualPatch} from './flowerbeds.ts'
 import {plantGeometry} from './petals.ts'
-import {polyakBorder} from './polyakBorder.ts'
+import {courtyardBeds,polyakBorder} from './polyakBorder.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {yardGames} from './yardGames.ts'
 import type {World,Cell} from './geography.ts'
@@ -100,7 +100,7 @@ const tuft=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const up=new T.Vector3(0,1,0)
 function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
   if(lod>1)return
-  for(const {kind,p:[x,z],scale,angle} of polyakBorder(w,c)){
+  for(const {kind,p:[x,z],scale,angle} of [...polyakBorder(w,c),...courtyardBeds(w,c)]){
     if(kind==='shrub'){
       undergrowth(batch,w,leaves,[x,z,scale*10,6],!lod)
     }else if(kind==='flower'){

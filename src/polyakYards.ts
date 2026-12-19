@@ -152,13 +152,14 @@ export function boxedBay(f:Face,x:number,y:number,w:number,d:number,h:number,tin
 
 // Use the two local slab fronts, the two low 3-А footprints and the
 // returns of 3 and 5 only. Their mapped uses and entrance axes stay intact.
-type Family='panel'|'low'|'brick'|'sand'
+type Family='panel'|'low'|'brick'|'sand'|'court'
 const samples=new Map<number,Family>([
   [118587614,'sand'],[312042783,'panel'],
   [118587608,'low'],[118587617,'low'],
   [118587612,'brick'],[118587485,'brick']
 ])
-export function yardFamily(id:number){
+export function yardFamily(id:number,hasDoors:boolean){
+  if(hasDoors&&(id===118587479||id===118587482))return 'court'
   return samples.get(id)
 }
 
@@ -166,6 +167,10 @@ export function yardFamily(id:number){
 export function yardFinish(f:Face,kind:Family,y:number,top:number,height:Elevation,lod:Lod){
   const w=f.length
   if(w<5||lod===2)return
+  if(kind==='court'){
+    f.box(w/2,y+.71,w,.09,.105,.15,0x8e8479)
+    f.box(w/2,top-.45,w,.16,.20,.24,0xc0ad94)
+  }
   if(kind==='brick'){
     f.panel(w/2,y-1.22,w,2.125,.067,0x943c32,f.batches.stucco,2.63,.71)
     f.box(w/2,y+.808,w,.094,.128,.151,0x8b4a43)
@@ -212,5 +217,18 @@ export function yardWindow(f:Face,kind:Family,x:number,y:number,w:number,h:numbe
   if(kind==='low'&&j===1){
     f.box(x,y+h+.096,w+.396,.13,.237,.26,cream)
     f.box(x,y+h+.23,w+.426,.053,.286,.303,0x82634f)
+  }
+}
+
+// Extend the cast landing into two low treads. The approach remains
+// continuous across the pavement, including where the lane slopes.
+export function courtTreads(f:Face,x:number,y:number,height:Elevation,lod:Lod){
+  const at=(d:number)=>height(f.x+f.u*x-f.v*d,f.z+f.v*x+f.u*d)
+  const base=Math.min(y,at(.98),at(1.41))-.3
+  f.box(x,base,2.24,y+.145-base,1.06,1.09,0x8e8477)
+  f.box(x,base,2.38,y+.065-base,1.41,.4,0xa99e8e)
+  if(lod===0){
+    f.box(x,y+.116,2.25,.029,1.067,.08,0xb4a897)
+    f.box(x,y+.038,2.39,.027,1.417,.08,0xbbb09e)
   }
 }
