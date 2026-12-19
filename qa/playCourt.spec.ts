@@ -118,3 +118,25 @@ test('a wooded playground keeps surveyed perimeter trees outside equipment and p
     }
   }
 })
+
+test('the wooded Trehubenka court keeps trunks clear of play equipment and circulation',async()=>{
+  const {trehubenkaCourtCanopy}=await import('../src/playTrees.ts')
+  const {onPaving,pavement}=await import('../src/pavement.ts')
+  const {nearStem}=await import('../src/stemClearance.ts')
+  const court=site('osm/n1253682191')
+  const trees=[...w.cells.values()].flatMap(c=>trehubenkaCourtCanopy(c))
+  assert.equal(trees.length,3)
+  assert.ok(court.estimated)
+  for(const [x,z,h,diameter] of trees){
+    const p:[number,number]=[x,z]
+    const cell=w.near(x,z)
+    const {walks,margins}=pavement(w,cell)
+    assert.ok(h>=9&&diameter>=8)
+    assert.ok(!w.wall(x,z,Math.max(2.5,h*.22))&&!w.wet(x,z))
+    assert.ok(!inArea(x,z,{type:'playground',p:court.p}))
+    assert.ok(!onPaving(walks,x,z)&&!onPaving(margins,x,z))
+    assert.ok(!nearStem(w,x,z,6))
+    assert.ok(cell.edges.every(e=>distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+1.5))
+    assert.ok(court.play!.every(e=>Math.hypot(e.x-x,e.z-z)>Math.hypot(e.length,e.width)/2+3))
+  }
+})

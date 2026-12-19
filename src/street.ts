@@ -10,7 +10,7 @@ import {avenueCanopy} from './poliakCanopy.ts'
 import {krutVerge} from './krutVerge.ts'
 import {onPoliakSpan} from './poliakSpan.ts'
 import {nearPool} from './basinPlan.ts'
-import {playTrees} from './playTrees.ts'
+import {playTrees,trehubenkaCourtCanopy} from './playTrees.ts'
 import {unionTrees} from './unionTrees.ts'
 import {parkPockets} from './parkPaving.ts'
 import {metalYardTerraces} from './metalYards.ts'
@@ -360,6 +360,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(shifted.some(q=>distance([x,z],q)<3.3))continue
     addTree(x,z,h,1,width,true,width)
   }
+  for(const [x,z,h,d,form] of trehubenkaCourtCanopy(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
   metalYardTerraces(w,c,batch,lod)
   fieldMemorials(batch,w,c,near,blocks)
