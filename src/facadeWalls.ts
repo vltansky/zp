@@ -1,3 +1,5 @@
+import {lyceum79Annexes,sobornyi155} from './quarter20.ts'
+import {lyceum79AnnexFace} from './lyceum79Facade.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -61,7 +63,7 @@ import {garageFronts,garageDoors} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
 import {schoolPorch,schoolDoor} from './schoolPorch.ts'
-import {sobornyiCorner} from './sobornyiCorners.ts'
+import {sobornyi155Loggia,sobornyiCorner} from './sobornyiCorners.ts'
 import {institutionFront} from './institution.ts'
 import {gorobchikBuilding} from './gorobchikPlan.ts'
 import {windowCount,plaster} from './buildingStyle.ts'
@@ -176,7 +178,7 @@ export interface WallScope {
   steel:boolean
   stepped:{ring:Point[];level:number;joints:Map<Point,number>}[]|undefined
   survey:[wall:number,base:number]|undefined
-  tiers:{ring:Point[];floors:number;tone:number;peak:Point;pitch:number;party:Map<Point,number>}[]|undefined
+  tiers:{ring:Point[];floors:number;tone:number;party:Map<Point,number>}[]|undefined
   tiled:boolean
   tint:number
   top:number
@@ -259,6 +261,10 @@ export function facadeWalls(s:WallScope){
       // Roof planes are drawn before the wall. Reserve the projection of
       // the continuous eave even when its narrow trim drops out at distance.
       if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
+    }
+    if(id===lyceum79Annexes[0]&&surveyEdge===1){
+      lyceum79AnnexFace(f,bottom,top,elevation,lod)
+      continue
     }
     if(id===metal17a&&surveyEdge===0){
       metal17aFront(f,bottom,top,elevation,lod)
@@ -343,6 +349,7 @@ export function facadeWalls(s:WallScope){
         if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
       }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
       else passage(f,tunnel,gate,top,lod,elevation)
+      if(id===sobornyi155&&gate.front)sobornyi155Loggia(f,gate.x,Math.min(gate.ceiling,top-4.21),lod)
       if(id===avenue151Id&&gate.front)exedra(f,gate,y,rise,top,lod)
     }else if(blocks){
       const first=b.paint.positions.length/3

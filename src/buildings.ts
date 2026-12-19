@@ -2,7 +2,7 @@ import {quarter16Entries} from './quarter16Entries.ts'
 import {mayakYardHall} from './quarter16Facades.ts'
 import {ryabaId} from './lobanovCourtyardPlan.ts'
 import {dobrolubova19} from './quarter08.ts'
-import {lyceum79} from './quarter20.ts'
+import {lyceum79,sobornyi155Wings} from './quarter20.ts'
 import {lyceum79Tower} from './lyceum79Facade.ts'
 import {damYards05Roofs} from './damYardsPlan.ts'
 import {damYards12RoofTints} from './damYards12Plan.ts'
@@ -140,13 +140,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     // housing above the foyer. Use the short ring for the housing roof.
     const shellRing=cinemaYard?ring.filter(node=>node!==p[5]&&node!==p[6]):ring
     if(cinemaYard)mayakYardHall(b,p,y,bottom,elevation,lod,quarter16Entries.get(id)![2])
-    const tiers=riverSteps(building)
+    const sideWings=sobornyi155Wings(building)
+    const riverTiers=riverSteps(building),tiers=sideWings??riverTiers
     const shells:WingSection[]=tiers?.map(t=>({ring:t.ring,level:y}))??wings??stepped??[{ring:shellRing,level:y}]
     // Flat bitumen behind a parapet instead of a hipped residential roof.
     // Public buildings of the typical projects have the same flat roof.
     const flat=(parapet||!!civic&&(!building.roof||building.roof==='flat'))&&!home&&!boulevardRoofs.has(id)
-    if(tiers){
-      for(const {ring,floors,peak,pitch} of tiers){
+    if(riverTiers){
+      for(const {ring,floors,peak,pitch} of riverTiers){
         const eaves=y+rise*floors+.66,start=b.plain.positions.length/3
         if(!pitch){
           cap(b,ring,eaves,0x8e8982)
@@ -157,6 +158,12 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         for(const [x,z] of ring)b.plain.vertex(x,eaves,z,tileRed,0,0)
         b.plain.vertex(peak[0],eaves+pitch,peak[1],tileRed,0,0)
         for(let i=0;i<ring.length;i++)b.plain.indices.push(start+i,start+(i+1)%ring.length,start+ring.length)
+      }
+    }else if(sideWings){
+      for(const {ring,floors} of sideWings){
+        const eaves=y+rise*floors+.66
+        cap(b,ring,eaves,roof)
+        if(floors===3)hipRoof(b,ring,eaves,id,roof,lod,false)
       }
     }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat&&roofTint===undefined?pick(bitumen,id+61):roof)
     if(shellStage&&hooks.facade?.(shellStage))continue
@@ -171,7 +178,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       openings=door?[door]:[]
     }
     const raised=heritage&&raisedSection(b,building,top,rise,tint,lod,cap)
-    if(!hipped&&!flat&&!homeRoof&&!raised&&id!==430218954&&(home||building.roof||!small&&levels<5)){
+    if(!sideWings&&!hipped&&!flat&&!homeRoof&&!raised&&id!==430218954&&(home||building.roof||!small&&levels<5)){
       roofline(b,building,ring,top,id===198796571?0x893f37:roof)
     }
     if(id===lyceum79)lyceum79Tower(b,p,top,lod)

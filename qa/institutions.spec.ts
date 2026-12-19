@@ -144,12 +144,15 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
     if(f.kind!=='fence')continue
     // Osnova uses short green sections in place of the generic brick gate piers.
     const pier=f.id.startsWith(`campus/${osnovaCampus}/pier`)
-    // Only the street boundary of the lyceum uses the photographed green mesh.
-    const mesh=f.id.split('/')[1]===lyceum79Campus&&f.p.every(p=>segment(p,ring[3],ring[4%ring.length])<.02)
+    // The two documented street boundaries have different mesh heights.
+    const meshEdge=f.id.split('/')[1]===lyceum79Campus
+      ?[2,3].find(i=>f.p.every(p=>segment(p,ring[i],ring[(i+1)%ring.length])<.02))
+      :undefined
+    const mesh=meshEdge!==undefined
     assert.equal(f.fenceType,pier?'garden':mesh?'wire_mesh':'metal_bars',f.id)
     if(pier||mesh)assert.equal(f.material,'green')
     if(mesh){
-      assert.equal(f.height,1.46)
+      assert.equal(f.height,meshEdge===2?1.05:1.46)
       meshRuns++
     }
     const mid:Point=[(f.p[0][0]+f.p[1][0])/2,(f.p[0][1]+f.p[1][1])/2]
