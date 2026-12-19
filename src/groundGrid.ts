@@ -29,6 +29,7 @@ import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {memorialPaving} from './memorySites.ts'
 import {paintLandings} from './parkWalks.ts'
 import {paintYardTrails} from './yardGames.ts'
+import {paintGroveWear} from './groveWear.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
 import {playSoil} from './playSoil.ts'
@@ -129,6 +130,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     const grad=g.createRadialGradient(px,pz,0,px,pz,r);grad.addColorStop(0,'#2800008c');grad.addColorStop(1,'#28000000')
     g.fillStyle=grad;g.fillRect(px-r,pz-r,2*r,2*r)
   }
+  paintGroveWear(g,w,cell)
   if(cell.gardens||cell.solids.some(r=>r.fenceType==='garden')){
     paintGardens(g,cell.gardens??[],cell.solids)
   }

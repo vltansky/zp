@@ -141,6 +141,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дальние окна и лестничные клетки](docs/places/far-windows-stairs.md)
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
+- [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
 - [Киоски](docs/places/kiosks.md)
 - [Парковки и аллея фонтанов](docs/places/parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](docs/places/pavements-shopfronts.md)
