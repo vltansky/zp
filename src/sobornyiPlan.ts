@@ -9,6 +9,9 @@ function apron(x:number,z:number,endX:number,endZ:number,depth:number){
   return [(x+endX-depth*Math.sin(a))/2,(z+endZ+depth*Math.cos(a))/2,Math.hypot(endX-x,endZ-z),depth,a]
 }
 export const avenuePaving=[
+  // Narrow tiled approach visible below the 2015 Tibet frontage.
+  apron(765.4,123.3,757.5,117.1,4.4),
+  [765.2,114.0,6,2.6,-.905],
   // Narrow paved entrances on the 2015–16 views of 175 and 181.
   apron(-260.9,-715.1,-285.1,-734.9,5.4),
   apron(-241.73,-698.49,-247.48,-703.85,8.3),

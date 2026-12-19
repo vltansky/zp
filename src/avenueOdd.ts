@@ -1,9 +1,10 @@
 import type {Face} from './masonry.ts'
+import {avenueOddTibet} from './avenueOddTibet.ts'
 import {displayGlass} from './shopGlass.ts'
 import {interiors} from './retail.ts'
 import type {Elevation} from './types.ts'
 
-type Front = 'horoscope'|'redDisplay'|'windows'|'notary'|'shops'
+type Front = 'horoscope'|'redDisplay'|'windows'|'notary'|'shops'|'tibet'
 interface Wall {edge:number; bays:readonly (readonly [left:number,right:number,front:Front])[]}
 interface Bay {left:number;right:number;front:Front}
 
@@ -11,6 +12,7 @@ interface Bay {left:number;right:number;front:Front}
 // Photos identify the order and division of entrances. Widths and recess
 // depths are estimates from the spans between masonry piers.
 export const avenueOddWalls=new Map<number,readonly Wall[]>([
+  [114432057,[{edge:1,bays:[[91.25,99.25,'tibet']]}]],
   [163559970,[
     {edge:1,bays:[[13.4,39.9,'redDisplay']]},
     {edge:5,bays:[[.37,7.47,'horoscope']]}
@@ -56,8 +58,8 @@ function display(f:Face,x:number,y:number,w:number,lod:number){
   if(lod===0)for(let i=1;i<8;i++)f.panel(start+span*i,y+2.57,.023,.65,.583,0x84322c)
   if(lod===0)for(let i=1;i<8;i+=2){
     const at=start+(i+.5)*span
-    f.panel(at,y+.57,span*.84,1.68,.479,i===3?0xe0d8c6:0xa23f35)
-    for(let j=0;j<2;j++)f.panel(at,y+1.7+j*.14,span*.49,.058,.483,i===3?0x695a51:0xdbd2bf)
+    f.panel(at,y+.57,span*.84,1.68,.494,i===3?0xe0d8c6:0xa23f35)
+    for(let j=0;j<2;j++)f.panel(at,y+1.7+j*.14,span*.49,.058,.497,i===3?0x695a51:0xdbd2bf)
   }
   f.box(entry,y-.18,2.57,3.51,.59,.155,stone)
   f.box(entry,y+2.47,2.66,.34,.68,.2,stone)
@@ -119,6 +121,7 @@ export function avenueOddFront(f:Face,id:number,edge:number,lod:number,grade:Ele
   for(const {left,right,front} of avenueOddBays(wall,f.length)){
     const x=(left+right)/2,w=right-left,y=grade(f.x+f.u*x,f.z+f.v*x)
     switch(front){
+      case 'tibet': avenueOddTibet(f,x,y,w,lod);break
       case 'redDisplay': display(f,x,y,w,lod);break
       case 'horoscope': horoscope(f,x,y,w,lod);break
       default: shop181(f,x,y,w,front,lod)
