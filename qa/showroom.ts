@@ -50,7 +50,6 @@ for(let i=-10;i<=10;i++){
 const flat=()=>0
 const world={ground:flat,height:flat} as unknown as World
 const [fleet,people]=await Promise.all([garage(),walker(flat)])
-fitDriver(fleet.choices,people.riders.driver)
 await lodReady
 
 // Reflection probe: the sky panorama converted to a cube, as if captured.
@@ -113,6 +112,8 @@ if(mode!=='player'){
   // Distance tiers follow the camera as in the game: dist>35 and >86.
   addEventListener('frame',()=>moving.update(camera))
 }
+// As in main.ts: seat the driver only after traffic has snapshotted the fleet.
+fitDriver(fleet.choices,people.riders.driver)
 
 sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
 let frames=0
