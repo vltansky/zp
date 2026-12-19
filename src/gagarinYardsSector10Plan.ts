@@ -27,6 +27,27 @@ const corner:Point=[-569.37,-863.86]
 const length=Math.hypot(54.75,68.17),u=-54.75/length,v=68.17/length
 const at=(along:number,out:number):Point=>[corner[0]+along*u-out*v,corner[1]+along*v+out*u]
 
+// The first two openings, the return and the first two downspouts are
+// visible in the oblique October 2014 photograph. Dimensions are fitted
+// from the north corner and the existing first doorway.
+export const metalurhiv22PhotoSpan=8.85
+export const metalurhiv22Windows=[
+  {along:1.86,sill:.91,width:1.23,height:1.62},
+  {along:5.74,sill:.94,width:1.17,height:1.61}
+]
+export const metalurhiv22Downspouts=[3.77,13.66]
+
+// The photo sees trunks on the far side of the lane, and the archive
+// underlay shows crowns along that edge. Stem centres are estimated.
+const farTrees=[
+  {p:at(23,16.2),height:12.7,width:7.4},
+  {p:at(43,17.3),height:14.3,width:9.15}
+]
+export function metalurhiv22FarTrees({i,j}:{i:number;j:number}){
+  if(i!==-5||j!==-7)return []
+  return farTrees
+}
+
 // Follow the paved apron shown in the dated courtyard photo. The far end
 // recedes under trees, so soften it before the unseen part of the yard.
 const apronStart=-.55,apronLength=43,apronWidth=8

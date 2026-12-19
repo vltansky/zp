@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {distance,inside,nearest,World} from '../src/geography.ts'
 import {entranceSeats} from '../src/entranceSeats.ts'
-import {court179,court179Shrubs,metalurhiv22Apron,metalurhiv22Beds,metalurhiv22Door} from '../src/gagarinYardsSector10Plan.ts'
+import {court179,court179Shrubs,metalurhiv22Apron,metalurhiv22Beds,metalurhiv22Door,metalurhiv22FarTrees} from '../src/gagarinYardsSector10Plan.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -36,4 +36,22 @@ test('the three photographed planters flank the first door and clear its approac
       assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+r)
   }
   assert.ok(!world.near(...first.p).solids.some(d=>d.fenceType==='garden'&&d.p.some(p=>metalurhiv22Apron(...p))))
+})
+
+test('inferred trunks across from Metalurhiv 22 have one cell owner and clear the lane',()=>{
+  const trees=metalurhiv22FarTrees({i:-5,j:-7})
+  assert.equal(trees.length,2)
+  for(const {p:[x,z],height} of trees){
+    const cell=world.near(x,z)
+    assert.equal(cell.i,-5)
+    assert.equal(cell.j,-7)
+    assert.ok(!world.wall(x,z,.45))
+    assert.ok(!metalurhiv22Apron(x,z))
+    for(const e of cell.edges)
+      assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+height*.014+1)
+    for(const approach of cell.walks){
+      if(approach.to)assert.ok(distance([x,z],nearest(x,z,approach.p,approach.to))>1.2)
+    }
+  }
+  assert.deepEqual(metalurhiv22FarTrees({i:-5,j:-8}),[])
 })

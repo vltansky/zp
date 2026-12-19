@@ -1,7 +1,7 @@
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21Porch} from './fanatska21Porch.ts'
-import {metalurhiv22,metalurhiv22Door} from './gagarinYardsSector10Plan.ts'
-import {metalurhiv22Entry} from './gagarinYardsSector10.ts'
+import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
+import {metalurhiv22Entry,metalurhiv22RearFittings} from './gagarinYardsSector10.ts'
 import {lyceum79} from './quarter20.ts'
 import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
@@ -509,7 +509,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
         continue
       }
-      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:lobanovskohoRear?.base??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+      if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
       if(faces&&!section){
         f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
         if(home){
@@ -519,7 +519,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           f.box(w/2,top-.136,w+.16,.048,.65,.082,0x56504c,true)
           f.patina(w/2,top-1.61,w,1.43,.026,0)
         }
-        if(!gate&&!insideHome&&!rear&&id!==gorobchikBuilding)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
+        if(!gate&&!insideHome&&!rear&&!metalurhiv22Rear&&id!==gorobchikBuilding)f.box(w/2,y+h-.046,w,.092,.056,.07,0xa59a8b)
         if(levels<=5) f.box(w/2,top-.37,w,.19,.19,.22,home?0x504845:0xd8cdbb)
       }
       // Custom jambs and panes already occupy these survey edges. Generated
@@ -684,9 +684,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(corner151)cornerPortico(f,y,rise,top,lod)
       // 186-А repeats the columned loggia and niche on the square, without a passage.
       if(bayFace)exedra(f,{x:w/2,half:0,ceiling:y+2*rise+.2,front:true,grand:false,spans:[[w/2,w]]},y,rise,top,lod)
-      const surveyedPipe=id===114432041||id===52500958||id===60908502||metalurhiv22Rear
+      const surveyedPipe=id===114432041||id===52500958||id===60908502
       // The stair wall owns the pipe. Never bridge a shopfront or a passage.
-      const utilities=lod<2&&entrances.length&&w>4&&(surveyedPipe||(
+      if(metalurhiv22Rear)metalurhiv22RearFittings(f,top,elevation,lod)
+      const utilities=!metalurhiv22Rear&&lod<2&&entrances.length&&w>4&&(surveyedPipe||(
         apartment&&levels<=9&&!gate&&!cuts?.length&&!shops?.length&&!measured?.length&&id%4!==0
       ))
       if(utilities)servicePipe(f,w,Math.max(y,fanatskaPorch?.floor??y),entrances,id,surveyedPipe,faces)
@@ -696,7 +697,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(ordinary&&(patCorner||patEnd)){
         wornCorner(f,y+h,patEnd,elevation,building.number)
       }
-      if(ordinary&&!shops?.some(s=>s.center-s.width/2<.47)){
+      if(!metalurhiv22Rear&&ordinary&&!shops?.some(s=>s.center-s.width/2<.47)){
         downspout(f,patCorner?.34:.22,top,elevation,patCorner?'zinc':'grey',patCorner,
           patCorner?y+h:utilities?y+2.76:undefined)
       }
@@ -724,7 +725,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
+        const metalurhiv22PhotoBay=metalurhiv22Rear&&(f.u<0?x:w-x)<metalurhiv22PhotoSpan
+        const hasBalcony=!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
@@ -735,7 +737,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         // Only solid, exposed residential plinths. Keep doors, passages
         // and mapped storefronts clear across the full width of the jambs.
         if(raisedCellar&&family&&!door&&i%2===0&&bay>2.7)krutLight(f,x,y+h,elevation,lod)
-        if(!raisedCellar&&ordinary&&apartment&&!door&&!shops?.length&&levels<=9&&(!patEnd||w-x>5)&&
+        if(!metalurhiv22PhotoBay&&!raisedCellar&&ordinary&&apartment&&!door&&!shops?.length&&levels<=9&&(!patEnd||w-x>5)&&
           !entrances.some(at=>Math.abs(at-x)<2.65)&&(patCorner||i%2===0)&&grade<y+h-.76){
           basementWindow(f,x,bay,y+h,elevation,patCorner&&i===0)
         }
@@ -743,6 +745,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           landingFinish(f,entryX,y,rise,levels,tiled,id)
         }
         for(let j=0;j<levels;j++){
+          if(j===0&&metalurhiv22PhotoBay&&!door)continue
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
           if(j===0&&fanatskaPorch!==undefined&&Math.abs(x-fanatskaPorch.x)<pitch*.48)continue
           const floor=y+j*rise
