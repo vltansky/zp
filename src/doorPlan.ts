@@ -10,10 +10,11 @@ import {steps} from './islandCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
 import {estimatedFloors,pairedStairs} from './residential.ts'
 import {shopfronts,walls} from './storefronts.ts'
+import {paved} from './groundGrid.ts'
 import type {Building,Point} from './types.ts'
 
 type Wall=ReturnType<typeof walls>[number]
-export interface Door {p:Point;to?:Point;posts?:[Point,Point];rails?:[Point,Point][];source:'school'|'setback'|'mapped'|'plan'|'path'|'lane'|'wing'|'frontage'|'facade'}
+export interface Door {p:Point;to?:Point;posts?:[Point,Point];rails?:[Point,Point][];source:'school'|'setback'|'mapped'|'plan'|'path'|'lane'|'wing'|'frontage'|'facade'|'type'}
 export type DoorPlan=Map<Building,Door[]>
 
 function clear(world:World,p:Point,q:Point){
@@ -50,20 +51,20 @@ function blocked(b:Building,f:Wall,p:Point){
     !!rows.get(b)?.some(a=>[0,a.length].some(d=>distance(p,[a.x+a.v*d,a.z-a.u*d])<a.half+2))
 }
 
-function projection(world:World,f:Wall,p:Point,lane:boolean){
+function projection(world:World,f:Wall,p:Point,lane:boolean,reach=14){
   let best=Infinity,to:Point|undefined
   for(const {a,b,r,len} of world.near(...p).edges){
     if(r.bridge||r.id<0||r.type!=='service'&&(lane||!['footway','pedestrian','path'].includes(r.type)))continue
     const q=nearest(...p,a,b),d=distance(p,q)
-    if(d>14||d>=best||gap(f,p,q)<d*.91)continue
+    if(d>reach||d>=best||gap(f,p,q)<d*.91)continue
     if(lane&&(d<r.w/2+1.3||len<4||Math.abs(along(f,[b[0]-a[0],b[1]-a[1]]))<len*.91))continue
     best=d;to=q
   }
   if(best>1)return to
 }
 
-function target(world:World,f:Wall,p:Point,lane:boolean){
-  const to=projection(world,f,p,lane)
+function target(world:World,f:Wall,p:Point,lane:boolean,reach=14){
+  const to=projection(world,f,p,lane,reach)
   if(to&&clear(world,p,to))return to
 }
 
@@ -123,7 +124,7 @@ function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
   if(sealed(b)||shopfronts.has(b))return
   if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
   for(const d of doors){
-    if(!d.to||distance(d.p,d.to)<5.4)continue
+    if(!d.to||d.source==='type'||distance(d.p,d.to)<5.4)continue
     const f=faces.find(f=>distance(d.p,nearest(...d.p,f.a,f.end))<.03)
     if(!f||blocked(b,f,d.p))continue
     const feet=postFeet(d.p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length)
@@ -266,6 +267,80 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
   return links
 }
 
+// Estimated stair doors by building type, only along Sobornyi prospekt
+// (docs/type-doors.md). This deliberately overrides the frontage rule
+// above: the owner chose a typical section module over leaving the yard
+// blank. Every door still needs a clear pedestrian link off the yard side.
+const avenueReach=200
+const avenues=new WeakMap<World,[Point,Point][]>()
+function avenueGap(world:World,p:Point){
+  let segments=avenues.get(world)
+  if(!segments){
+    segments=world.city.roads.filter(r=>/Соборн/.test(r.name??'')).flatMap(r=>r.p.slice(1).map((q,i):[Point,Point]=>[r.p[i],q]))
+    avenues.set(world,segments)
+  }
+  let best=Infinity,at:Point|undefined
+  for(const [a,b] of segments){
+    const q=nearest(...p,a,b),d=distance(p,q)
+    if(d<best){best=d;at=q}
+  }
+  return {d:best,at}
+}
+const footprint=(p:Point[])=>Math.abs(p.reduce((s,[x,z],i)=>s+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0))/2
+const centre=(p:Point[]):Point=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]
+// A five-storey 'yes' near the avenue is a housing slab mapped without a
+// use. Names, shops and amenities mark other uses, so those stay out.
+export function typed(world:World,b:Building){
+  if(!b.number||b.name||b.shop||b.amenity||b.tourism||b.party||sealed(b))return false
+  if(b.type!=='apartments'&&b.type!=='residential'&&(b.type!=='yes'||(b.levels??0)<3))return false
+  if(b.p.length<4||b.p.length>8||footprint(b.p)<250)return false
+  return avenueGap(world,centre(b.p)).d<=avenueReach
+}
+// Section module: Stalin-era walk-ups (up to four storeys) ~20 m, the
+// five-storey slab ~16 m, nine storeys and more ~24 m per stair.
+export const sectionModule=(levels:number)=>levels<=4?20:levels>=9?24:16
+function typeDoors(world:World,b:Building,faces:Wall[]):Door[]{
+  if(!typed(world,b))return []
+  const levels=b.levels??estimatedFloors(b)??5
+  const module=sectionModule(levels)
+  const {at:road}=avenueGap(world,centre(b.p))
+  const rows:{doors:Door[];reach:number}[]=[]
+  for(const f of faces){
+    if(f.length<16)continue
+    const ux=(f.end[0]-f.a[0])/f.length,uz=(f.end[1]-f.a[1])/f.length
+    const mid:Point=[(f.a[0]+f.end[0])/2,(f.a[1]+f.end[1])/2]
+    let nx=uz,nz=-ux
+    if(inside(mid[0]+nx,mid[1]+nz,b.p)){nx=-nx;nz=-nz}
+    // The avenue side carries the shops and the street door. Stairs open
+    // to the yard, so skip any face that looks onto the prospekt.
+    if(road&&((road[0]-mid[0])*nx+(road[1]-mid[1])*nz)/Math.max(distance(mid,road),1)>.3)continue
+    const depth=faces.some(g=>{
+      if(g===f)return false
+      const q=nearest(...mid,g.a,g.end),d=distance(mid,q)
+      return d>=9&&d<=19&&gap(f,q,mid)>.99*d&&inside((q[0]+mid[0])/2,(q[1]+mid[1])/2,b.p)
+    })
+    if(!depth)continue
+    // A surveyed apron or court along this wall is a reviewed frontage.
+    // Estimated doors there would cut its fences and links.
+    if(Array.from({length:9},(_,i)=>(i+.5)/9).some(t=>paved(f.a[0]+(f.end[0]-f.a[0])*t+nx*1.5,f.a[1]+(f.end[1]-f.a[1])*t+nz*1.5)))continue
+    const count=Math.max(1,Math.round(f.length/module))
+    const doors:Door[]=[]
+    let reach=0
+    for(let i=0;i<count;i++){
+      const p:Point=[f.a[0]+(f.end[0]-f.a[0])*(i+.5)/count,f.a[1]+(f.end[1]-f.a[1])*(i+.5)/count]
+      if(blocked(b,f,p))continue
+      const to=target(world,f,p,false,20)
+      if(!to)continue
+      reach+=distance(p,to)
+      doors.push({p,to,source:'type'})
+    }
+    if(doors.length*2>=count)rows.push({doors,reach:reach/doors.length})
+  }
+  // One stair row per footprint. Of two sides, keep the shorter walk.
+  rows.sort((a,b)=>b.doors.length-a.doors.length||a.reach-b.reach)
+  return rows[0]?.doors??[]
+}
+
 // Reserve the same bay for the sign, steps and paving. Keep the first
 // equal score in clockwise order so streamed pages agree on the entrance.
 function schoolApproach(world:World,b:Building):Door|undefined{
@@ -318,7 +393,7 @@ export function planDoors(world:World){
       }
       continue
     }
-    if(b.type!=='apartments'&&b.type!=='residential'&&!estimatedFloors(b))continue
+    if(b.type!=='apartments'&&b.type!=='residential'&&!estimatedFloors(b)&&!typed(world,b))continue
     if((b.levels??2)<2||pairedStairs(b,b.p[0],b.p[1])!==undefined)continue
     const faces=walls(b)
     if(b.id===118587614&&b.p.length===8&&!b.entrances?.length&&!b.material){
@@ -351,6 +426,7 @@ export function planDoors(world:World){
       doors.push(...(path.length?path:laneDoors(world,b,faces)))
       if(!doors.length&&precast(b))doors.push(...stairFrontage(world,b,faces))
       if(!doors.length)doors.push(...wingDoors(world,b,faces))
+      if(!doors.length)doors.push(...typeDoors(world,b,faces))
     }
     if(doors.length){
       supportPairs(world,b,faces,doors)
