@@ -1,3 +1,4 @@
+import {addGagarina129} from './gagarina129Plan.ts'
 import {addQuarter08} from './quarter08.ts'
 import {addQuarter24} from './quarter24.ts'
 import {addMetalYardsCorners} from './metalYardsCorners.ts'
@@ -164,7 +165,7 @@ export class World {
     city=addQuarter08(addQuarter20(city))
     city=addQuarter24(city)
     city=addQuarter18(city)
-    city=addQuarter21(city)
+    city=addGagarina129(addQuarter21(city))
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
