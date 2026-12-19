@@ -1,5 +1,6 @@
+import {west153DoorOffset} from './quarter21.ts'
 import {Face,type Vertex} from './masonry.ts'
-import {archBase,cafeSteps,type CourtArch} from './courtyardArchPlan.ts'
+import {archBase,type CourtArch} from './courtyardArchPlan.ts'
 import type {Mouth} from './courtyardArch.ts'
 import type {Elevation} from './types.ts'
 import {opening} from './fittings.ts'
@@ -88,35 +89,41 @@ export function heritagePassage(f:Face,a:CourtArch,m:Mouth,lod:Lod,grade:Elevati
   }
   if(a.style==='university')return university(f,a,m,lod)
   const {x,half:r,ceiling,front}=m,base=ceiling-6.2
-  lintel(f,x,ceiling,r,front?a.length:.12,lod)
+  if(front){
+    f.box(x,ceiling,r*2+.71,.255,.122,a.length+.13,0x855647,true)
+    f.box(x,ceiling+.242,r*2+.86,.10,.24,.34,0xac7961,true)
+  }else lintel(f,x,ceiling,r,.12,lod)
   for(const sign of [-1,1]){
     const u=x+sign*(r+.29)
-    f.box(u,base-.8,.58,7,.18,.23,0xd5a487,true)
-    f.box(u,base-.7,.65,1.47,.243,.28,shade)
-    if(lod!==2)for(let j=0;j<8;j++)flower(f,u,base+1.14+j*.64,.22,.186,lod)
+    f.box(u,base-.8,.57,7,.147,.21,front?0x9c6650:0xd5a487,true)
+    f.box(u,base-.7,.63,1.47,.188,.24,front?0x625d60:shade)
+    if(!front&&lod!==2)for(let j=0;j<8;j++)flower(f,u,base+1.14+j*.64,.22,.186,lod)
   }
   if(!front)return
   lining(f,x,base,r,6.2,a.length)
   for(let i=1;i<=3;i++)f.box(x,ceiling-.18,r*2,.19,-i*a.length/4,.21,shade,true)
-  // Keep the 2015 opening clear of the extension photographed in 2019.
-  const u=x-r-cafeSteps.offset
-  f.box(u,base+1.19,1.53,2.61,.21,.25,shade,true)
-  f.box(u,base+1.23,1.32,2.4,.24,.05,iron)
-  for(const sign of [-1,1]){
-    f.box(u+sign*.32,base+1.68,.55,1.82,.253,.026,0x45545b)
-    f.box(u+sign*.095,base+2.13,.036,.46,.31,.058,chalk)
-  }
-  f.box(u,base+3.79,1.86,.14,.73,.81,shade,true)
-  f.lightStrip(u,base+3.74,1.46,.044,.64,0xffddaf)
-  for(let i=0;i<7;i++)f.box(u,base-.42,2*cafeSteps.half,1.64-i*.18,.43+i*.28,.29,0x916356,true)
-  for(const s of [-1,1]){
-    for(let i=0;i<7;i+=2)f.box(u+s*.66,base+1.18-i*.18,.044,.88,.4+i*.28,.05,iron)
-    const rail=u+s*.66
-    for(const side of [-.032,.032]){
-      const p=rail+side
-      f.poly([p,base+2.12,.31],[p,base+.98,2.09],[p,base+1.06,2.09],[p,base+2.2,.31],iron)
+  // The paired arched fanlights and the glazed door behind the railing
+  // belong to the 2016 Honcharenka elevation, before the later infill.
+  for(const side of [-1,1]){
+    const u=x+side*.88,y=ceiling+1.12
+    opening(f,u,y,1.48,1.46,7,!lod)
+    const spring=y+1.43,radius=.735,segments=lod===2?7:14
+    for(let i=0;i<segments;i++){
+      const a=Math.PI*i/segments,b=Math.PI*(i+1)/segments
+      const point=(t:number):Vertex=>[u+radius*Math.cos(t),spring+radius*Math.sin(t),.038]
+      const left=point(a),right=point(b)
+      f.poly(left,right,[right[0],spring,.038],[left[0],spring,.038],0x4b4b45)
     }
+    curve(f,u,spring,radius,.072,.084,0xa36951)
+    f.box(u,y-.08,1.57,.10,.16,.16,0x8e6755)
   }
+  const door=x-west153DoorOffset
+  if(door<.9)return
+  const floor=grade(f.x+door*f.u,f.z+door*f.v)+.045
+  f.panel(door,floor,1.51,2.68,.063,0x9f9d87)
+  f.box(door,floor+.063,1.3,2.51,.088,.119,0xb6b0a0)
+  f.pane(door,floor+.24,1.17,2.22,.106,9)
+  f.box(door,floor+2.62,1.84,.073,.69,.72,0xc1bcae,true)
 }
 
 // A single joint portal has two owners. Each renders its own half of both

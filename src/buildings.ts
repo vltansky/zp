@@ -1,3 +1,5 @@
+import {honcharenkaPorch} from './honcharenkaPorch.ts'
+import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door} from './gagarinYardsSector10Plan.ts'
@@ -623,8 +625,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(archive232)drawDamYards232Rear(f,top,rise,archive232,lod)
       const frontage=heritage&&surveyEdge===heritage[0]&&!gate
       if(frontage&&streetCrown(f,id,y,rise,top,faces))continue
-      const fanatskaPorch=id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
-        ?fanatska21Porch(f,elevation,lod):undefined
+      const measuredPorch=id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
+        ?fanatska21Porch(f,elevation,lod)
+        :id===honcharenka11&&a===p[honcharenkaShop.edge+1]&&end===p[honcharenkaShop.edge]
+          ?honcharenkaPorch(f,elevation,lod):undefined
       const col=windowCount(civic||schoolBlock?'school':type,levels,w)
       if(!col)continue
       const pitch=w/col, seed=Math.abs(id+edge*643)
@@ -641,7 +645,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(!metalurhiv22Rear&&fanatskaPorch===undefined&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(!metalurhiv22Rear&&measuredPorch===undefined&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -689,7 +693,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const utilities=lod<2&&entrances.length&&w>4&&(surveyedPipe||(
         apartment&&levels<=9&&!gate&&!cuts?.length&&!shops?.length&&!measured?.length&&id%4!==0
       ))
-      if(utilities)servicePipe(f,w,Math.max(y,fanatskaPorch?.floor??y),entrances,id,surveyedPipe,faces)
+      if(utilities)servicePipe(f,w,Math.max(y,measuredPorch?.floor??y),entrances,id,surveyedPipe,faces)
       const ordinary=housing&&w>6&&!cuts?.length&&!gate
       const patCorner=id===164356378&&a===p[3]
       const patEnd=id===164356378&&end===p[3]
@@ -744,14 +748,17 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         }
         for(let j=0;j<levels;j++){
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
-          if(j===0&&fanatskaPorch!==undefined&&Math.abs(x-fanatskaPorch.x)<pitch*.48)continue
+          if(j===0&&measuredPorch!==undefined&&Math.abs(x-measuredPorch.x)<pitch*.48)continue
           const floor=y+j*rise
           const idx=seed+index*713+j*89
           if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
           if(gate){
             const tall=gate.grand&&gate.front
             const offset=Math.min(Math.abs(x-gate.x),Math.abs(entryX-gate.x))
-            if(tunnel?.style==='cafe'&&gate.front&&floor<gate.ceiling&&offset<4.31)continue
+            if(tunnel?.style==='cafe'&&gate.front){
+              if(floor<gate.ceiling+1.4&&offset<4.31)continue
+              if(j===0&&Math.abs(x-(gate.x-west153DoorOffset))<pitch*.52)continue
+            }
             if(id===avenue151Id&&gate.front&&inBay(offset,j))continue
             if(tunnel?.style==='university'&&gate.front&&offset<4.2)continue
             if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue

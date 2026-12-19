@@ -1,5 +1,6 @@
 import {addQuarter08} from './quarter08.ts'
 import {addQuarter18} from './quarter18.ts'
+import {addQuarter21} from './quarter21.ts'
 import {addMetalYards15sv} from './metalYards15sv.ts'
 import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
@@ -19,7 +20,7 @@ import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,
 import {palaceDoor,palaceId,palaceGrade} from './palacePlan.ts'
 import {indexAlleyEnds} from './alleyPlan.ts'
 import {rows} from './passageRows.ts'
-import {courtArches,indexCourtArches,inCourtArch,cafeBlocked,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
+import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
@@ -154,7 +155,7 @@ export class World {
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYards15sv(addYard149(city))
-    city=addQuarter18(addQuarter08(addQuarter20(city)))
+    city=addQuarter21(addQuarter18(addQuarter08(addQuarter20(city))))
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
@@ -579,7 +580,6 @@ export class World {
       if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
       const arch=courtArches.get(w)
       if(arch){
-        if(arch.style==='cafe'&&cafeBlocked(arch,x,z,radius))return true
         if(arch.grand&&steelBlocked(arch,x,z,radius))return true
         if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
         const group=rows.get(w)

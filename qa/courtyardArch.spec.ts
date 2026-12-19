@@ -86,7 +86,7 @@ test('the shared portal at 192 and the short portal at 153 clear both walls',()=
     for(let i=0;i<=80;i++){
       const d=(a.length+1)*i/80-.5,x=a.x+a.v*d,z=a.z-a.u*d
       assert.ok(player.free(x,z,false),id+' walk '+i)
-      // The 4.5 m portal at 192 admits cars. Steps at 153 keep it on foot.
+      // The receiving route at 153 is pedestrian in the period scene.
       if(i===40)assert.equal(player.free(x,z,true,Math.atan2(a.v,a.u)),id!==164367174)
     }
     for(const sign of [-1,1])assert.ok(world.wall(a.x+a.v*a.length/2+sign*a.u*a.half,a.z-a.u*a.length/2+sign*a.v*a.half,.32))
@@ -99,14 +99,14 @@ test('Chabanenka ironwork blocks the university passage',()=>{
   for(const d of [-1,.65,3])assert.equal(player.free(a.x+a.v*d,a.z-a.u*d,false),d!==.65)
 })
 
-test('gallery piers and cafe steps keep their approaches clear',()=>{
+test('gallery piers and the cafe portal keep their approaches clear',()=>{
   assert.ok(player.free(188.6,-423.5,false))
   // The measured portal turns northeast from the square. The former
   // south pier sat on the tower corner, well outside the passage.
   for(const [x,z] of [[188.28,-430.2],[191.9,-425.62]])assert.ok(!player.free(x,z,false))
   const a=courtArches.get(city.buildings.find(b=>b.id===164367174)!)!
   const x=a.x-a.u*(a.half+1.24)-a.v,z=a.z-a.v*(a.half+1.24)+a.u
-  assert.ok(!player.free(x,z,false))
+  assert.ok(player.free(x,z,false))
 })
 
 test('additional marked ways clear both thresholds along the mapped axis',()=>{

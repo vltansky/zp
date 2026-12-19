@@ -94,12 +94,6 @@ export function archBase(a:CourtArch,height:Elevation){
   return Math.max(height(a.x,a.z),height(a.x+a.v*a.length,a.z-a.u*a.length))
 }
 
-export const cafeSteps={offset:1.24,half:.68,depth:2.11}
-export function cafeBlocked(a:CourtArch,x:number,z:number,r:number){
-  const dx=x-a.x,dz=z-a.z,out=dz*a.u-dx*a.v
-  return out>=-r&&out<cafeSteps.depth+r&&Math.abs(dx*a.u+dz*a.v+a.half+cafeSteps.offset)<cafeSteps.half+r
-}
-
 export function inCourtArch(arch:CourtArch,x:number,z:number,r:number,height:Elevation,y?:number){
   const dx=x-arch.x,dz=z-arch.z,depth=dx*arch.v-dz*arch.u
   const side=Math.abs(dx*arch.u+dz*arch.v)+r
