@@ -131,3 +131,14 @@ test('both academy courts have the archival surface inside the existing building
     assert.ok(!paved(...pt),'the surrounding verges stay planted '+pt)
   }
 })
+
+test('the archival Glinka apron is behind the hall and does not fill the residential lawns',()=>{
+  const hall=buildings.find(b=>b.id===162825890)!
+  for(const pt of [[-744,-1031],[-736,-1024.1],[-736,-1023.9]] as const){
+    assert.ok(!inside(pt[0],pt[1],hall.p))
+    assert.ok(paved(...pt),'paved apron '+pt)
+  }
+  for(const pt of [[-801,-982],[-795,-996],[-833,-910]] as const){
+    assert.ok(!paved(...pt),'the residential lawn remains open '+pt)
+  }
+})

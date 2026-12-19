@@ -138,3 +138,29 @@ export const damYards226Courts:{
   south:[[-613,-1190],[-603,-1182],[-595,-1186],[-590,-1196],[-597,-1202],[-605,-1200]],
   band:[[-549,-1271],[-613,-1190],[-608,-1186],[-543,-1267]]
 }
+
+// The light apron ends at the hall's rear corners in both summer frames.
+// The southwest courtyard has a small break in the otherwise dense canopy.
+export const damYardsGlinkaApron:Point[]=[
+  [-758.1,-1047.0],[-726.8,-1021.7],[-730.0,-1016.2],[-735.6,-1017.3],
+  [-755.9,-1035.1],[-764.4,-1039.3],[-764.4,-1043.6]
+]
+export const damYards183aClearing:Point[]=[
+  [-818,-952],[-813,-954],[-806,-952],[-799,-947],[-800,-941],
+  [-807,-939],[-814,-943],[-818,-948]
+]
+
+// Recover the largest persistent groups, keeping inferred trunks outside
+// the existing paths and using the same placement on both near detail levels.
+const southWest07Trees=[
+  [-793,-1002,12,10,2],
+  [-779,-993,14,11,0],
+  [-769,-986,13,10,2],
+  [-786,-968,12,9,0],
+  [-867,-915,12,10,2],
+  [-853,-911,11,9,0],
+  [-832,-910,13,10,2],
+] as const
+export function damYards07Trees({i,j}:{i:number,j:number}){
+  return i===-7&&j===-8?southWest07Trees:[]
+}
