@@ -154,6 +154,8 @@ BUILDING_IDS = {
     5674899: "college",
     156580012: "train_station",
     426011451: "temple",
+    # OSM v1 and archive imagery place this ring on the roof of 4-A.
+    112577446: "kindergarten",
     # The archival brick tower is a closed man_made way with no building key.
     1331463300: "water_tower",
 }
@@ -548,6 +550,8 @@ def process(path):
                             entrances=[xy(n) for n in ring if n.ref in doors],
                             **purpose_tags(t),
                         )
+                        if oid == 112577446:
+                            attrs.update(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»")
                         buildings.append(dict(id=oid, p=points(g.exterior), type=b, **attrs))
                     continue
                 if site:
