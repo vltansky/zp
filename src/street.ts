@@ -1,3 +1,4 @@
+import {quarter08Crowns} from './quarter08.ts'
 import {lyceum79Spruces,sobornyi155Crowns} from './quarter20.ts'
 import {fishCourt} from './sobornyiYard.ts'
 import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
@@ -397,6 +398,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(inside(x,z)&&!paved(x,z)&&!w.wall(x,z,1.2))tree(x,z,h,4,0,width)
     for(const [x,z,h,width] of sobornyi155Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.2))continue
+      addTree(x,z,h,1,width,true)
+    }
+  }
+  if(c.i>=-7&&c.i<=-5&&c.j>=-8&&c.j<=-7){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of quarter08Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.7))continue
       addTree(x,z,h,1,width,true)
     }
   }
