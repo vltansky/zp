@@ -223,3 +223,13 @@ test('the documented shrubs sit inside the planted court and the red roof surviv
     }),`the red roof must keep its sloped profile at LOD ${lod}`)
   }
 })
+
+test('Parkovyi 11 keeps its photographed brick and dark plinth at residential scale',()=>{
+  const house=buildings.find(b=>b.id===163552846)!
+  const style=buildingStyle(house)
+  assert.equal(style.brick,true)
+  assert.equal(style.levels,4)
+  assert.ok(style.survey)
+  assert.ok((style.survey[0]&255)>(style.survey[1]&255)+40)
+  assert.equal(buildingStyle(buildings.find(b=>b.id===163552837)!).survey,undefined)
+})

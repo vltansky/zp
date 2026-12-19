@@ -1,4 +1,5 @@
 import {damYards27Shrubs} from './damYards27Plan.ts'
+import {damYards02Planting} from './damYards02Garden.ts'
 import {drawFishBasin} from './sobornyiFish.ts'
 import {sonechkoYard} from './sonechkoYard.ts'
 import * as T from 'three'
@@ -106,6 +107,7 @@ const up=new T.Vector3(0,1,0)
 function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
   if(lod>1)return
   if(c.i===15&&c.j===6)for(const patch of damYards27Shrubs)undergrowth(batch,w,leaves,patch,!lod)
+  for(const patch of damYards02Planting(c.i,c.j)?.understorey??[])undergrowth(batch,w,leaves,patch,!lod)
   for(const {kind,p:[x,z],scale,angle} of [...polyakBorder(w,c),...courtyardBeds(w,c)]){
     if(kind==='shrub'){
       undergrowth(batch,w,leaves,[x,z,scale*10,6],!lod)
