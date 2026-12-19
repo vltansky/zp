@@ -9,7 +9,7 @@ export function localLamp(x:number,y:number,z:number){
   fixtures.add(lamp)
   return lamp
 }
-export const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
+const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
 
 export const nightPower={value:0}
 const quad=new T.PlaneGeometry()
@@ -54,4 +54,22 @@ export function lens(batch:Batch,x:number,y:number,z:number,size=2.94){
 export function streetTime(day:number){
   nightPower.value=(1-day)**1.4
   glow.visible=nightPower.value>.001
+}
+
+export function updateLamps(lights:T.PointLight[],lamps:T.Vector3[],p:T.Vector3,power:number){
+  if(power<=0){
+    for(const light of lights)light.intensity=0
+    return
+  }
+  lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
+  // A fixture must reach zero before its slot moves to a different pole.
+  // The first excluded lamp sets the tie distance even in dense squares.
+  const next=lamps[lights.length]
+  const limit=next?Math.min(60,next.distanceTo(p)):60
+  for(let i=0;i<lights.length;i++){
+    const light=lights[i],lamp=lamps[i]
+    const weight=lamp?T.MathUtils.smoothstep(limit-lamp.distanceTo(p),0,18):0
+    light.intensity=weight?power*lampPower(lamp)*weight:0
+    if(light.intensity)light.position.copy(lamp)
+  }
 }

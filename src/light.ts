@@ -3,7 +3,7 @@ import type {Player} from './motion.ts'
 import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.ts'
 import {ShadowCache} from './shadowCache.ts'
 import {castsProxyShadows} from './shadowProxy.ts'
-import {streetTime,lampPower} from './lampGlow.ts'
+import {streetTime,updateLamps} from './lampGlow.ts'
 import {carReflections} from './vehicle.ts'
 import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
@@ -147,12 +147,7 @@ export class Atmosphere {
     }
     // Keep the light count stable. Recompiling all materials every time a new
     // block streams in would otherwise cause a hitch on night drives.
-    if(this.light<1)lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
-    for(let i=0;i<this.lights.length;i++){
-      const lamp=this.lights[i]
-      lamp.intensity=lamps[i]?(1-this.light)*lampPower(lamps[i]):0
-      if(lamp.intensity)lamp.position.copy(lamps[i])
-    }
+    updateLamps(this.lights,lamps,p,1-this.light)
     time.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.

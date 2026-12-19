@@ -271,9 +271,9 @@ uniform float nightPower;
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
  float exposure=mix(groundMask.a,1.,water);
- // Fade the terrain contribution under the four live point lights.
- float distant=smoothstep(8.,33.,distance(cameraPosition,terrainPosition));
- float lamps=lightingPool*nightPower*(.3+.7*distant)*(1.-water);
+ // The baked footprint belongs to the street, independent of camera orbit
+ // and which nearby fixtures currently shade moving traffic.
+ float lamps=lightingPool*nightPower*(1.-water);
  reflectedLight.indirectDiffuse+=lamps*diffuseColor.rgb*vec3(1.26,.59,.21);
  reflectedLight.indirectDiffuse*=exposure;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
