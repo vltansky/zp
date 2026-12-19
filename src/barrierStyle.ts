@@ -3,7 +3,7 @@ import type {MapDetail} from './mapDetail.ts'
 const solidTypes=new Set(['cement_block','concrete','stone','wall'])
 const solidMaterials=new Set(['brick','concrete','reinforced_concrete','stone'])
 const isSolid=(r:MapDetail)=>solidTypes.has(r.fenceType??'')||solidMaterials.has(r.material??'')
-export const halfWidth=(r:MapDetail)=>r.fenceType==='hedge'?.43:r.kind==='wall'||isSolid(r)?.15:.065
+export const halfWidth=(r:MapDetail)=>r.fenceType==='hedge'?.43:r.plinth ? .18 : r.kind==='wall'||isSolid(r)?.15:.065
 
 export function barrierStyle(record:MapDetail){
   const wall=record.kind==='wall'
