@@ -29,10 +29,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Moving the two named tenants to their actual entrance at 214
   // displaces the generic bank sign on the same bay.
   assert.ok(!front.some(s=>s.name==='Банк'))
-  // The 2014 photos add three missing shops at 52 and Алло at 220.
-  // Епіцентр К returns with the reviewed 2016 ruins (data/ruins.json).
-  assert.equal(shops.length,635)
-  for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Thrash! Траш!','market']]){
+  // The reviewed 2016 ruins restore the mapped Епіцентр К storefront.
+  assert.equal(shops.length,631)
+  for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
   }

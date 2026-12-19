@@ -168,6 +168,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Сквозные арки на Соборном](docs/places/sobornyi-arches.md)
 - [Соборный от дамбы до Фестивальной](docs/places/sobornyi-damba-festyvalna.md)
 - [Витрины чётной стороны Соборного](docs/places/sobornyi-even-shopfronts.md)
+- [Исторические арендаторы Соборного](docs/sobornyi-tenants.md)
 - [Площади и цветники](docs/places/squares-flowerbeds.md)
 - [Остановки и контактная сеть](docs/places/stops-overhead.md)
 - [Этажность и фасады жилых домов](docs/places/storeys-facades.md)

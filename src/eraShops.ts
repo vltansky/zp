@@ -5,14 +5,15 @@ import {cafeFor} from './cafes.ts'
 import {unnamedFood} from './cafeCatalogue.ts'
 import {tenantTag} from './chains.ts'
 import tenants from '../data/eraTenants.json' with {type:'json'}
+import sobornyiTenants from '../data/sobornyiEraTenants.json' with {type:'json'}
 
 // The game shows 2015–2016. OSM shop points created after 2016 (node id
 // above about 4.6e9, mapped from early 2017) are later tenants, not evidence
 // for that era: Корица, People, BLAST, ПивBurger, Amy Shop, IQ Pizza, Jays,
 // Lavazza and others. Earlier points (Фиеста, Шелест, Istanbul, ОТП Банк,
 // Ощадбанк, Sandwich Market…) stay. A node id dates the map edit, not the
-// opening, so the rule hides some older tenants too; it never shows a later
-// one. The ground floors already traded in 2015–2016, so a later tenant
+// opening. The rule can hide older tenants first mapped late and only
+// applies to the categories and footprints below. The ground floors already traded in 2015–2016, so a later tenant
 // leaves an unnamed frontage: it keeps the shop paving but no sign or terrace.
 // Around the boulevard and площа Маяковського every later shop is hidden;
 // elsewhere the cafés, bars, banks, pharmacies, post offices, clinics,
@@ -30,6 +31,10 @@ const eraTrades=new Set(['bakery','supermarket','hotel'])
 const dated=tenants as {later:string[];renamed:Record<string,string>}
 const laterTenants=new Set(dated.later)
 const renamed=new Map(Object.entries(dated.renamed))
+// Independent dates in docs/sobornyi-tenants.md also cover retail outside
+// the category filter. A reused OSM pin may carry a different tenant later.
+const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))
+const sobornyiRenamed=new Map(sobornyiTenants.renamed.map(tenant=>[tenant.node,tenant]))
 // Tenants whose street entrance is unknown keep no sign. n429484891 was
 // «Наутилус» in 2016, a banquet hall entered from the yard (docs/cafes.md).
 // n4550935232 (Нова Пошта №23, December 2016) is mapped inside Донцова 4,
@@ -106,8 +111,11 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     // occupied by DRINK хата. Preserve the existing approach without that sign.
     if(i.node===bookshop.laterNode)return {type:'frontage',p:i.p} as Item
     if(i.node===towerRetail.gold.node)return {...i,name:'Золотий Вік'}
+    const historical=sobornyiRenamed.get(i.node)
+    if(historical&&historical.current===i.name)return {...i,name:historical.name,retail:historical.retail}
     const key='n'+i.node
-    if(i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
+    const verifiedLater=i.name!==undefined&&sobornyiLater.get(i.node)===i.name
+    if(verifiedLater||i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
     const trade=wallTrades.get(i.node)
     const name=label(renamed.get(key)??i.name,i.retail)??(trade&&trade.shop===i.retail?trade.label:undefined)
