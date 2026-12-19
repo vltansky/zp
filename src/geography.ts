@@ -25,6 +25,7 @@ import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
 import {unityGrade} from './unityPlan.ts'
+import {fortressGrade,withFortress} from './labourFortressPlan.ts'
 import {barrowGrade} from './barrows.ts'
 import {terraceCounters} from './avenueLayout.ts'
 import {beachObstacle,edgeLamps,landingApron,apronHeight,marker,pierY,landingID,landingGap,moorings,type BeachSite,type Pier} from './quayPlan.ts'
@@ -175,7 +176,7 @@ export class World {
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
-    city=addGagarina129(addQuarter21(city))
+    city=withFortress(addGagarina129(addQuarter21(city)))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
@@ -187,7 +188,8 @@ export class World {
     const banks=bridgeApproaches(city.roads,this.originalHeight)
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
-    const hill=unityGrade(surface,city.roads)
+    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface)
+    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
     // Doors, parking and movement must all see the same through routes.
