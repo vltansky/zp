@@ -4,7 +4,7 @@ import {academy226,academyStair} from './academy226Plan.ts'
 import {fanatskaLibrary,fanatskaLibraryStair} from './damYards09LibraryPlan.ts'
 import {metal17a,metal17aStair,sobornyi175,sobornyi175Doors} from './quarter12.ts'
 import {dontsova6,romashkaStair} from './gagarina129Plan.ts'
-import {honcharenka11,honcharenkaShop} from './quarter21.ts'
+import {honcharenka11,honcharenkaShop,sobornyi153Main,sobornyi153Entries,sobornyi153Cheek} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska14a,fanatska14aRail,fanatska14aStair,glinkaId,glinkaRearEdge,glinkaServiceFlight,glinkaServiceLanding,glinkaServiceRoom} from './quarter07.ts'
 import {lyceum79,lyceum79Stair} from './quarter20.ts'
@@ -86,7 +86,7 @@ export const stairs=new Map<number,Staircase>([
 export const tread=.34,riser=.15
 // Only measured approaches use the local pavement. Other doors retain their shared building datum.
 const toeAlignedEntrances=new Set([
-  academy226,lyceum79,fanatska21,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a
+  academy226,lyceum79,fanatska21,honcharenka11,dontsova6,fanatska14a,fanatskaLibrary,sobornyi175,metal17a,sobornyi153Main
 ])
 
 // Mean building grade can leave a drop where the last step meets the yard.
@@ -156,6 +156,10 @@ class Approach {
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
       for(const side of [-1,1])add(side*(yard.width+yard.cheek)/2,depth/2,yard.cheek,depth)
+    }
+    if(b.id===sobornyi153Main&&door){
+      const depth=door.landing+door.count*tread
+      for(const side of [-1,1])add(side*(door.width+sobornyi153Cheek)/2,depth/2,sobornyi153Cheek,depth)
     }
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===metal17a&&this.steps){
@@ -310,6 +314,9 @@ export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
+    if(b.id===sobornyi153Main&&b.p.length===8){
+      for(const door of sobornyi153Entries)list.push(new Approach(b,door.edge,height,door))
+    }
     const s=stairs.get(b.id)
     if(b.id===medvedieva7){
       list.push(new Approach(b,damYards13Stair.edge,height,damYards13Stair))

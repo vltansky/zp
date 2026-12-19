@@ -4,6 +4,16 @@ import type {Area,City,Point,Road} from './types.ts'
 
 export const honcharenka11=1446986838
 export const west153DoorOffset=9.2
+export const sobornyi153Main=164367202
+export const sobornyi153Cheek=.34
+
+// The two 2013 yard photos resolve a tall entrance by the western return
+// and a low pedimented one towards the eastern corner of the main wing.
+export const sobornyi153Entries:Staircase[]=[
+  {edge:7,center:.174,width:2.17,landing:1.06,count:6,rise:0,flare:0},
+  {edge:7,center:.813,width:1.74,landing:.83,count:2,rise:0,flare:0},
+]
+
 export const honcharenkaShop:Staircase={edge:0,center:.083,width:2.54,landing:.83,count:3,rise:0,flare:0}
 
 const firstWalk=-210600
@@ -16,14 +26,18 @@ const walks=[
   walk(1,1.72,[[1257.2,557],[1274.7,570.9],[1288.3,582.2],[1285.47,590.51]]),
   walk(2,1.82,[[1187.9,568],[1206.8,583.1],[1220.9,594.3],[1233.7,604.8],[1248.4,617.6]]),
   walk(3,1.85,[[1221.9,520.71],[1223.4,529.8],[1223.1,536.1],[1221,540.8],[1216.2,550.8]]),
-  walk(4,1.7,[[1025.5,360],[1040.6,373.9],[1061.6,391.2],[1081.4,407.7]]),
+  // Bend the short western approach around the photographed masonry
+  // cheeks. Keep the exposed lengths on their original survey line.
+  walk(4,1.7,[[1025.5,360],[1028.8,366.92],[1034.64,371.64],[1040.6,373.9],[1061.6,391.2],[1081.4,407.7]]),
   walk(5,1.68,[[972.3,336.7],[977.5,344.1],[971,358.5],[978.4,366.8],[986.2,375.4]]),
   walk(6,1.77,[[1102.8,433.5],[1096.1,437.9],[1086.7,431.9],[1079.5,426.5]]),
   walk(7,1.82,[[989.4,411.9],[992.6,417.8],[979.3,431.5],[964.6,449.2],[958.5,457.4]]),
   walk(8,1.82,[[908.8,441.4],[920.4,450.6],[935.1,462.6],[946,461.2],[957,458.6]]),
   walk(9,1.83,[[1040.9,509.9],[1046.5,519],[1062.3,531],[1080.1,541.8]]),
   walk(10,1.81,[[1082.97,681.79],[1089.1,674.2],[1097.1,666.1],[1113.6,662.4],[1120.6,653.2]]),
-  walk(11,1.79,[[1265.3,611.9],[1249.8,631.4],[1234.5,650.5],[1221.8,666.3],[1208.6,682.5]])
+  walk(11,1.79,[[1265.3,611.9],[1249.8,631.4],[1234.5,650.5],[1221.8,666.3],[1208.6,682.5]]),
+  walk(12,1.48,[[1032.41,368.14],[1031.58,369.17]]),
+  walk(13,1.32,[[1076.42,401.76],[1075.56,402.83]])
 ]
 
 const place=(side:number,depth:number):Point=>[966.2-.632*side-.775*depth,332.08+.775*side-.632*depth]

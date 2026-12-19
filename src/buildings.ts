@@ -1,3 +1,4 @@
+import {sobornyi153Courtyard} from './sobornyi153Courtyard.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {mayakYardHall} from './quarter16Facades.ts'
 import {academy226} from './academy226Plan.ts'
@@ -15,7 +16,7 @@ import {zlataBay,zlataPortal} from './zlataPortal.ts'
 import {parkovyi11,parkovyiPlinth} from './damYards02Garden.ts'
 import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
-import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
+import {honcharenka11,honcharenkaShop,west153DoorOffset,sobornyi153Main} from './quarter21.ts'
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21CornerPipe,fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
@@ -495,6 +496,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         // Roof planes are drawn before the wall. Reserve the projection of
         // the continuous eave even when its narrow trim drops out at distance.
         if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
+      }
+      if(id===sobornyi153Main&&surveyEdge===7&&p.length===8){
+        sobornyi153Courtyard(f,bottom,y,top,rise,elevation,lod)
+        continue
       }
       if(id===lyceum79Annexes[0]&&surveyEdge===1){
         lyceum79AnnexFace(f,bottom,top,elevation,lod)
