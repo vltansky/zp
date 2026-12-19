@@ -8,6 +8,7 @@ import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
 import {damYards09Apron,damYards09Wear,damYards183aClearing,damYards226Courts,damYardsAsphalt,damYardsGlinkaApron,damYardsLobanovskohoCourt,damYardsSchoolCourt} from './damYardsPlan.ts'
+import {damYards202Soil,damYards58Court} from './damYards17Plan.ts'
 import {fishCourt,towerBands,towerLane} from './sobornyiYard.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
@@ -78,6 +79,7 @@ export function paved(px:number,pz:number){
     if(inside(px,pz,north)||inside(px,pz,south)||inside(px,pz,band))return true
   }
   if(px>=-469&&px<=-450&&pz>=-979&&pz<=-959&&inside(px,pz,damYards09Apron))return true
+  if(px>=756&&px<=792&&pz>=-157&&pz<=-116&&inside(px,pz,damYards58Court))return true
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
@@ -211,6 +213,21 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.lineWidth=3.1;g.strokeStyle='#73511f57';g.stroke()
     g.lineWidth=1.5;g.strokeStyle='#60471794';g.stroke()
     g.fillStyle='#53401b';g.fill()
+    g.restore()
+  }
+  // Preserve one mask across the Z=-128 seam. Existing walks and roads
+  // are painted afterward so the historic finish changes no route geometry.
+  if(cell.i>=5&&cell.i<=6&&(cell.j===-2||cell.j===-1)){
+    g.save()
+    g.beginPath();pointPath(g,damYards58Court,true)
+    g.lineJoin='round';g.lineWidth=2.1;g.strokeStyle='#687e4a58';g.stroke()
+    g.fillStyle='#144767';g.fill()
+    if(cell.i===5&&cell.j===-1){
+      g.beginPath();pointPath(g,damYards202Soil,true)
+      g.lineWidth=5.3;g.strokeStyle='#98642336';g.stroke()
+      g.lineWidth=2.5;g.strokeStyle='#7a572d7a';g.stroke()
+      g.fillStyle='#531c16';g.fill()
+    }
     g.restore()
   }
   paintFrontages(g,cell)

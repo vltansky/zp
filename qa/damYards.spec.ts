@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {inside} from '../src/geography.ts'
+import {buildBuildings} from './passageGeometry.mjs'
+import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
 import {entrances} from '../src/entrances.ts'
 import * as damYards from '../src/damYardsPlan.ts'
@@ -146,4 +148,28 @@ test('the archival Glinka apron is behind the hall and does not fill the residen
 test('the 09 northeast rear apron widens the historic lane without paving the inner lawn',()=>{
   for(const point of [[-461,-971],[-455,-965]] as Point[])assert.ok(paved(...point))
   for(const point of [[-451,-976],[-440,-1061],[-429,-996]] as Point[])assert.ok(!paved(...point))
+})
+
+test('the courtyard of No. 58 retains its light apron, green verge and unsealed hotel yard',()=>{
+  for(const point of [[767.9,-149],[768.1,-149],[779,-141],[784,-128.1],[784,-127.9]] as Point[])assert.ok(paved(...point))
+  for(const point of [[781,-153],[742,-114],[720,-57]] as Point[])assert.ok(!paved(...point))
+})
+
+
+test('the low courtyard block keeps its raised terracotta roof at each building detail level',()=>{
+  const block=buildings.find(b=>b.id===312042967)!
+  const {rise,levels,small}=buildingStyle(block)
+  const eaves=50+rise*levels+(small?.14:.66)
+  for(const lod of [0,1,2] as const){
+    const group=buildBuildings([block],()=>50,lod)
+    const roof=group.children.some(mesh=>{
+      if(!mesh.isMesh||mesh.material.name!=='plain')return false
+      const {position,color}=mesh.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        if(position.getY(i)>eaves+.8&&color.getX(i)>.18&&color.getX(i)>2*color.getY(i))return true
+      }
+      return false
+    })
+    assert.ok(roof,`the terracotta ridge must survive LOD ${lod}`)
+  }
 })
