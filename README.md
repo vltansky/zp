@@ -138,6 +138,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
 - [Пешеходные переходы](docs/places/crossings.md)
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
+- [Тропинки напрямик через газоны дворов у Соборного, 19.12.2026](docs/places/desire-paths.md)
 - [Днепр и Хортица](docs/places/dnipro-khortytsia.md)
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дальние окна и лестничные клетки](docs/places/far-windows-stairs.md)
