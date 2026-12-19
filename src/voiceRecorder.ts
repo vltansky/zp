@@ -47,12 +47,6 @@ export function pickMime(Ctor:Pick<RecorderCtor,'isTypeSupported'>|undefined){
   return ''
 }
 
-// Safari and every iOS browser share one microphone between Web Speech and MediaRecorder:
-// running both can silence the recording, so dictation waits there.
-export function sharedMicConflict(ua:string){
-  return /AppleWebKit/.test(ua)&&!/(Chrome|Chromium|Edg|OPR)\//.test(ua)||/iP(hone|ad|od)/.test(ua)
-}
-
 export const clock=(sec:number)=>{
   const s=Math.max(0,Math.floor(sec))
   return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
@@ -74,7 +68,7 @@ const failures:Record<string,string>={
   NotReadableError:'Мікрофон зайнятий іншою програмою',
   AbortError:'Запис перервано. Спробуйте ще раз'
 }
-export const unsupportedMessage='Запис голосу недоступний у цьому браузері. Напишіть текст або скористайтеся диктуванням'
+export const unsupportedMessage='Запис голосу недоступний у цьому браузері. Перейдіть на «Текст» і напишіть'
 
 export type VoiceRecorder=ReturnType<typeof voiceRecorder>
 export function voiceRecorder(env:RecorderEnv,on:Events){

@@ -1,13 +1,22 @@
 import type {Controls} from './control.ts'
 import {revision} from './cityWire.ts'
-import {appendDictation,attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
+import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
-import {dictation,recognitionCtor,type VoiceLang} from './voiceInput.ts'
 import {requestFlow} from './requestFlow.ts'
 import {fitShot,grabFrame,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
-import {clock,dataUrl,kilobytes,maxAudioSec,recorderEnv,type RecState,sharedMicConflict,voiceRecorder} from './voiceRecorder.ts'
+import {clock,dataUrl,maxAudioSec,recorderEnv,type RecState,voiceRecorder} from './voiceRecorder.ts'
 
-// I, the HUD chip, the menu, settings or R3 open a voice-first form for what is missing on the map: it records at once, Enter sends.
+type Mode='voice'|'text'
+const modeKey='zp-change-mode'
+// The counter shows only near the limit, where it helps.
+const countFrom=1600
+// A recording this short when the player switches to text was the automatic start, not something said.
+const strayAudioSec=2
+const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
+const cross='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+
+// I, the HUD chip, the menu, settings or R3 open the form for what is missing on the map.
+// Two remembered modes: «Голос» records at once, «Текст» opens the field. Enter sends.
 // `frame` draws the scene once and returns the WebGL canvas, so the request carries a picture of the view.
 export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCanvasElement){
   let store:Storage|undefined
@@ -17,65 +26,53 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   dlg.id='changeRequest'
   dlg.setAttribute('aria-labelledby','changeTitle')
   dlg.setAttribute('aria-describedby','changeAbout')
-  // The copy describes what the code below really does: the recording starts on open, place and picture ride along, the outbox waits for a connection.
-  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2>
-    <p class="lead">Ми разом із гравцями відтворюємо Запоріжжя 2015–2016 років. Кожен запит робить місто повнішим і точнішим.</p></div>
-    <button type="button" class="close" aria-label="Скасувати (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
-    <div class="about" id="changeAbout"><p class="ask"><b>Чого бракує, що не так чи зламалося?</b> Будинки, двори, вивіски, магазини, пам’ятки, дрібниці на вулицях, баги.
-    Розкажіть усе, що пам’ятаєте: що саме, де, як виглядало. Ми переглядаємо кожен запит і згодом додаємо деталі в місто.</p>
-    <ul class="how"><li>Голос записується одразу після відкриття, до хвилини. Можна й написати текст.</li>
-    <li>Самі додаються місце (вулиця, координати), напрямок погляду, пішки чи авто, знімок кадру (коли вдається), версія гри й дані браузера.</li>
-    <li>Запит із записом, знімком і місцем публікуємо відкрито на GitHub, без вашого імені та даних браузера.</li>
-    <li>Немає зв’язку? Запит збережеться на пристрої й надішлеться, коли ви знову відкриєте гру або цю форму.</li></ul></div>
-    <div class="where"><img class="shot" alt="Знімок кадру додано" title="Знімок кадру додається автоматично" hidden><p class="spot" title="Місце додається автоматично"></p></div>
-    <div class="take" tabindex="-1" data-state="idle"><span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
-    <div><b class="status" aria-live="polite"></b><span class="timer" aria-live="off"></span></div>
-    <button type="button" class="rec"><span></span></button></div>
-    <div class="clip" hidden><audio controls preload="metadata"></audio><div class="voice"><span class="clipInfo"></span>
-    <button type="button" class="again">Перезаписати</button><button type="button" class="drop">Видалити</button></div></div>
+  // The copy describes what the code really does: sync.mjs publishes the voice note, text, picture and place as a GitHub issue
+  // without the player name and user agent; the outbox waits for a connection.
+  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p class="lead">Чого бракує чи що зламалося?</p></div>
+    <button type="button" class="close" aria-label="Скасувати (Esc)">${cross}</button></header>
+    <div class="modes" role="group" aria-label="Спосіб запиту"><button type="button" data-mode="voice" aria-pressed="true">Голос</button><button type="button" data-mode="text" aria-pressed="false">Текст</button></div>
+    <div class="voicePane"><div class="take" tabindex="-1" data-state="idle"><button type="button" class="rec">${mic}<i aria-hidden="true"></i></button>
+    <div><b class="status" aria-live="polite"></b><span class="hint">До хвилини. Що саме, де, як виглядало</span><span class="timer" aria-live="off"></span></div></div>
+    <div class="clip" hidden><audio controls preload="metadata"></audio><div class="voice"><button type="button" class="again">Перезаписати</button><button type="button" class="drop">Видалити</button></div></div></div>
+    <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="Опис змін"
+      placeholder="Будинок, вивіска, магазин, баг. Що саме, де, як виглядало"></textarea><span class="count" hidden></span></div>
+    <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>Кадр</span><button type="button" class="x unshot" aria-label="Не додавати кадр">${cross}</button></span>
+    <span class="chip spot" title="Місце додається автоматично"></span>
+    <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="Видалити голосове">${cross}</button></span>
+    <button type="button" class="chip textChip" hidden></button></div>
+    <p class="public" id="changeAbout"><b>Запит буде публічним.</b> Запис, текст, кадр і місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.</p>
+    <details class="more"><summary>Що ще додається?</summary><ul><li>Напрямок погляду, пішки чи авто, версія гри.</li>
+    <li>Дані браузера бачимо тільки ми, вони не публікуються.</li><li>Без зв’язку запит чекає на пристрої й надішлеться пізніше.</li></ul></details>
     <output role="status"></output>
-    <button type="button" class="manual" aria-expanded="false" aria-controls="changeText">Написати текст вручну</button>
-    <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="Опис змін (необов’язково)"
-      placeholder="Необов’язково: що додати чи поправити. Shift+Enter — новий рядок"></textarea><p class="interim" aria-live="polite"></p>
-    <div class="voice"><button type="button" class="mic" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Диктувати</span></button>
-    <button type="button" class="lang" title="Мова диктування"></button><span class="count"></span></div></div>
-    <div class="row"><small><kbd>Enter</kbd>/<kbd>A</kbd> надіслати · <kbd>Esc</kbd>/<kbd>B</kbd> скасувати</small><button type="button" class="retry" hidden>Повторити</button><button type="submit" class="send">Надіслати ↵</button></div></form>`
+    <div class="row"><small class="keys"></small><button type="button" class="retry" hidden>Повторити</button><button type="submit" class="send">Надіслати</button></div></form>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
-  const text=$<HTMLTextAreaElement>('textarea'),interim=$('.interim'),notice=$('output'),count=$('.count'),field=$('.field'),manual=$<HTMLButtonElement>('.manual')
-  const take=$('.take'),status=$('.status'),rec=$<HTMLButtonElement>('.rec'),timer=$('.timer'),clipBox=$('.clip'),player=$<HTMLAudioElement>('.clip audio'),clipInfo=$('.clipInfo')
-  const mic=$<HTMLButtonElement>('.mic'),langButton=$<HTMLButtonElement>('.lang'),send=$<HTMLButtonElement>('.send'),retry=$<HTMLButtonElement>('.retry')
-  const thumb=$<HTMLImageElement>('.shot'),surface=document.createElement('canvas')
-  const scratch=()=>document.createElement('canvas') as Surface
+  const text=$<HTMLTextAreaElement>('textarea'),notice=$('output'),count=$('.count'),field=$('.field'),voicePane=$('.voicePane')
+  const take=$('.take'),status=$('.status'),rec=$<HTMLButtonElement>('.rec'),timer=$('.timer'),clipBox=$('.clip'),player=$<HTMLAudioElement>('.clip audio')
+  const send=$<HTMLButtonElement>('.send'),retry=$<HTMLButtonElement>('.retry'),keys=$('.keys')
+  const thumb=$<HTMLImageElement>('.shot'),shotChip=$('.shotChip'),clipChip=$('.clipChip'),clipLen=$('.clipLen'),textChip=$<HTMLButtonElement>('.textChip')
+  const modeButtons=[...dlg.querySelectorAll<HTMLButtonElement>('.modes button')]
+  const surface=document.createElement('canvas'),scratch=()=>document.createElement('canvas') as Surface
   let encode:ReturnType<typeof shotEncoder>|undefined
   const draft=loadDraft(store)
   let method:InputMethod|undefined=draft.method,here:Spot|undefined,wasPaused=false,relock=false
   text.value=draft.text
-  let lang:VoiceLang='uk-UA'
-  try{if(store?.getItem('zp-voice-lang')==='ru-RU')lang='ru-RU'}catch{/* Default to Ukrainian. */}
+  // `chosen` is the player's pick and survives reloads; `mode` may fall back to text for one opening.
+  let chosen:Mode='voice'
+  try{if(store?.getItem(modeKey)==='text')chosen='text'}catch{/* Voice by default. */}
+  let mode=chosen
   const say=(message:string,kind='')=>{notice.textContent=message;notice.className=kind}
   const keep=()=>saveDraft(store,{text:text.value,method})
-  const counter=()=>{count.textContent=[...text.value].length+' / '+maxText}
-  const voice=dictation(recognitionCtor(window),{
-    interim(t){interim.textContent=t},
-    final(t){
-      text.value=[...appendDictation(text.value,t)].slice(0,maxText).join('')
-      method=mergeMethod(method,'voice');keep();counter()
-    },
-    state(on){
-      mic.classList.toggle('recording',on);mic.setAttribute('aria-pressed',String(on))
-      mic.querySelector('span')!.textContent=on?'Зупинити':'Диктувати'
-      if(on)say('Говоріть… Текст з’явиться в полі')
-      else if(notice.className===''&&notice.textContent?.startsWith('Говоріть'))say('')
-    },
-    error(message){say(message,'error')}
-  },lang)
-  const showLang=()=>{langButton.textContent=voice.lang==='uk-UA'?'UK':'RU';langButton.setAttribute('aria-label','Мова диктування: '+(voice.lang==='uk-UA'?'українська':'російська'))}
-  showLang()
-  if(!voice.supported){mic.disabled=true;mic.title='Диктування недоступне в цьому браузері';langButton.hidden=true}
-  const exclusive=sharedMicConflict(navigator.userAgent)
-  const labels:Record<RecState,[string,string]>={starting:['Вмикаємо мікрофон…','Скасувати'],recording:['Слухаю. Говоріть','Зупинити'],
-    ready:['Запис готовий',''],idle:['Голос не записується','Записати голос']}
+  function counter(){
+    const n=[...text.value].length
+    count.hidden=n<countFrom
+    count.textContent=n+' / '+maxText
+    const snippet=text.value.trim().replace(/\s+/g,' ')
+    textChip.hidden=mode==='text'||!snippet
+    textChip.textContent=snippet.length>28?snippet.slice(0,27)+'…':snippet
+  }
+  const labels:Record<RecState,[string,string]>={starting:['Вмикаємо мікрофон…','Скасувати запис'],recording:['Слухаю','Зупинити запис'],
+    ready:['Голосове готове',''],idle:['Натисніть і розкажіть','Записати голос']}
   const recorder=voiceRecorder(recorderEnv(window),{
     state:paint,
     tick(sec){timer.textContent=clock(sec)+' / '+clock(maxAudioSec)},
@@ -84,46 +81,73 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   function paint(state:RecState){
     take.dataset.state=state
     status.textContent=labels[state][0]
-    rec.querySelector('span')!.textContent=labels[state][1]
+    rec.setAttribute('aria-label',labels[state][1])
     rec.hidden=state==='ready'
     if(state!=='recording')timer.textContent=''
-    if(state==='recording'&&exclusive&&!field.hidden)say('Диктування вимкнено, поки пишеться голос')
     showClip()
   }
-  paint(recorder.state)
-  if(!recorder.supported){rec.disabled=true;status.textContent='Запис голосу недоступний'}
   function showClip(){
     const clip=recorder.clip
     clipBox.hidden=!clip
+    clipChip.hidden=!clip||mode==='voice'
     if(!clip){player.removeAttribute('src');player.load?.();return}
+    clipLen.textContent='Голосове '+clock(clip.durationSec)
+    if(mode!=='voice')return
     const url=recorder.preview()
     if(url&&player.getAttribute('src')!==url)player.src=url
-    clipInfo.textContent='Голосове '+clock(clip.durationSec)+' · '+kilobytes(clip.sizeBytes)
   }
   function hideClip(){
     player.pause?.();player.removeAttribute('src');player.load?.()
     recorder.unpreview()
   }
-  function unfold(focus=true){
-    field.hidden=false;manual.setAttribute('aria-expanded','true')
-    if(!focus)return
+  function paintMode(){
+    for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
+    voicePane.hidden=mode!=='voice'
+    field.hidden=mode!=='text'
+    if(mode==='text')hideClip()
+    counter();showClip()
+  }
+  function focusText(){
     text.focus()
     text.setSelectionRange(text.value.length,text.value.length)
   }
+  // `remember` is false when the form falls back to text on its own (no microphone, nothing to send).
+  function setMode(next:Mode,remember=true){
+    if(remember){
+      chosen=next
+      try{store?.setItem(modeKey,next)}catch{/* Remembered for this page only. */}
+    }
+    const changed=next!==mode
+    mode=next
+    if(changed&&next==='text'){
+      // A recording the player switched away from at once was not meant; a longer one stays attached.
+      if(recorder.state==='starting'||recorder.state==='recording'&&recorder.seconds<strayAudioSec)void recorder.cancel()
+      else if(recorder.state==='recording')void recorder.stop()
+    }
+    paintMode()
+    if(next==='text'){focusText();return}
+    // Picking «Голос» is the gesture that starts the recording.
+    if(changed&&dlg.open&&recorder.state==='idle'&&!recorder.clip)record()
+    take.focus()
+  }
+  for(const b of modeButtons)b.onclick=()=>setMode(b.dataset.mode as Mode)
+  paint(recorder.state)
+  if(!recorder.supported){modeButtons[0].disabled=true;modeButtons[0].title='Запис голосу недоступний у цьому браузері'}
   const flow=requestFlow(recorder,async request=>{
     here??=place()
     keep()
     const clip=request.clip
     let audio:Audio|undefined
     if(clip)audio={dataUrl:await dataUrl(clip.blob,clip.mime),mime:clip.mime,durationSec:clip.durationSec,sizeBytes:clip.sizeBytes}
-    const body=payload(request.text,request.method,here,voice.lang,{userAgent:navigator.userAgent,clientVersion:revision,audio})
+    // Without dictation the speech language is found at transcription; this is the interface language.
+    const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{userAgent:navigator.userAgent,clientVersion:revision,audio})
     // The picture shrinks to the room the voice note and the text leave.
     const shot=encode
     return submit(sink,shot?attachShot(body,room=>fitShot(shot,room)):body,store,fetch.bind(window))
   },{
     text:()=>text.value,
     method:()=>method,
-    manual:unfold,
+    manual:()=>setMode('text',false),
     say,
     busy(on){send.disabled=on;dlg.classList.toggle('busy',on);if(on)retry.hidden=true},
     failed(message){say(message,'error');retry.hidden=false},
@@ -133,23 +157,13 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
       ui.toast(result.state==='sent'?'Запит надіслано. Дякуємо!':'Запит збережено на пристрої. Надішлемо, коли буде зв’язок')
     }
   })
-  // Safari and iOS cannot feed one microphone to dictation and the recorder at once.
-  const record=()=>{if(exclusive)voice.cancel();hideClip();say('');void recorder.start()}
+  const record=()=>{hideClip();say('');void recorder.start()}
   rec.onclick=()=>{if(recorder.state==='idle')record();else void recorder.stop()}
   $('.drop').onclick=()=>{hideClip();recorder.discard();showClip();rec.focus()}
   $('.again').onclick=()=>{recorder.discard();record()}
-  manual.onclick=()=>{
-    if(field.hidden){unfold();return}
-    field.hidden=true;manual.setAttribute('aria-expanded','false');take.focus()
-  }
-  mic.onclick=()=>{
-    if(exclusive&&(recorder.state==='recording'||recorder.state==='starting')){say('Спершу зупиніть запис голосу, потім диктуйте','error');return}
-    voice.toggle()
-  }
-  langButton.onclick=()=>{
-    voice.setLang(voice.lang==='uk-UA'?'ru-RU':'uk-UA');showLang()
-    try{store?.setItem('zp-voice-lang',voice.lang)}catch{/* Remembered for this page only. */}
-  }
+  $('.unclip').onclick=()=>{hideClip();recorder.discard();showClip();focusText()}
+  $('.unshot').onclick=()=>{forget();if(mode==='text')focusText();else take.focus()}
+  textChip.onclick=()=>setMode('text')
   text.oninput=()=>{method=mergeMethod(method,'text');keep();counter()}
   function place(){
     const p=ui.player,street=p.world.street(p.x,p.z,true,true).edge?.r.name
@@ -165,10 +179,16 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     setTimeout(()=>{
       const shot:Shot|undefined=encode?.(1,shotQuality)
       if(!shot||!dlg.open)return
-      thumb.src=shot.dataUrl;thumb.hidden=false
+      thumb.src=shot.dataUrl;shotChip.hidden=false
     })
   }
-  function forget(){encode=undefined;thumb.hidden=true;thumb.removeAttribute('src')}
+  // The cross on the picture chip, or closing: the request goes without it.
+  function forget(){encode=undefined;shotChip.hidden=true;thumb.removeAttribute('src')}
+  // A/B only mean something with a pad in hand.
+  function hints(){
+    const pad=[...navigator.getGamepads?.()??[]].some(Boolean)
+    keys.innerHTML=pad?'<kbd>A</kbd> надіслати · <kbd>B</kbd> скасувати':'<kbd>Enter</kbd> надіслати · <kbd>Esc</kbd> скасувати'
+  }
   function open(){
     if(dlg.open||document.getElementById('loading'))return
     snap()
@@ -181,13 +201,15 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     wasPaused=ui.paused;ui.paused=true
     document.body.classList.remove('clean')
     say(sink?'':'Надсилання вимкнено: запит збережеться на цьому пристрої');retry.hidden=true
-    counter()
-    showClip()
-    field.hidden=!text.value;manual.setAttribute('aria-expanded',String(!field.hidden))
+    hints()
+    mode=chosen
+    paintMode()
     dlg.showModal()
-    take.focus()
+    if(mode==='text')focusText()
+    else take.focus()
     // Recording starts inside the I press or tap, so the permission prompt is tied to it.
-    flow.open()
+    // Without a recorder the flow says so and falls back to text.
+    flow.open(mode==='voice')
     void deliver()
   }
   function close(){
@@ -195,8 +217,6 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     if(!dlg.open||flow.sending)return
     // Nothing is sent: the recording is dropped and the microphone freed; typed text stays as a draft.
     flow.cancel()
-    voice.cancel()
-    interim.textContent=''
     keep()
     hideClip()
     forget()
@@ -218,13 +238,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
       if(sent)ui.toast('Надіслано збережених запитів: '+sent)
     }).finally(()=>{flushing=undefined})
   }
-  function go(){
-    if(flow.sending)return
-    // Whatever is still being recognized belongs to this request.
-    if(interim.textContent){text.value=appendDictation(text.value,interim.textContent);method=mergeMethod(method,'voice');interim.textContent=''}
-    voice.cancel()
-    return flow.submit()
-  }
+  const go=()=>flow.sending?undefined:flow.submit()
   dlg.querySelector('form')!.onsubmit=e=>{e.preventDefault();void go()}
   retry.onclick=()=>void go()
   // Capture precedes the game's shortcuts, the chat and the menus.

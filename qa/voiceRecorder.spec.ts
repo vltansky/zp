@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {audioTypes,clock,dataUrl,kilobytes,maxAudioBytes,maxAudioSec,pickMime,recorderEnv,sharedMicConflict,unsupportedMessage,voiceRecorder,
+import {audioTypes,clock,dataUrl,kilobytes,maxAudioBytes,maxAudioSec,pickMime,recorderEnv,unsupportedMessage,voiceRecorder,
   type Recorder,type RecorderEnv,type RecState} from '../src/voiceRecorder.ts'
 
 class Track{stopped=false;stop(){this.stopped=true}}
@@ -52,18 +52,6 @@ test('picks the first supported low-bitrate voice container, or lets the browser
   assert.equal(pickMime({}),'')
   assert.equal(pickMime(undefined),'')
   assert.equal(audioTypes[0],'audio/webm;codecs=opus')
-})
-
-test('Safari and every iOS browser keep dictation off while recording; Chromium and Firefox may run both',()=>{
-  const ua={
-    iosSafari:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
-    iosChrome:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
-    macSafari:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
-    android:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
-    desktop:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-    firefox:'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'}
-  assert.deepEqual(Object.fromEntries(Object.entries(ua).map(([k,v])=>[k,sharedMicConflict(v)])),
-    {iosSafari:true,iosChrome:true,macSafari:true,android:false,desktop:false,firefox:false})
 })
 
 test('records with the chosen type at 24 kbps, ticks the timer, stops into a clip and frees the microphone',async()=>{
