@@ -1,6 +1,6 @@
 import type {Staircase} from './entrances.ts'
 import type {Face} from './masonry.ts'
-import type {Building,Elevation,Road} from './types.ts'
+import type {Building,Elevation,Point,Road} from './types.ts'
 
 export const medvedevaPorchId=163553721
 export const medvedevaCheek={offset:1.09,width:.22}
@@ -16,17 +16,25 @@ export function medvedevaStair(b:Building):Staircase|undefined{
 }
 export const medvedevaDepth=(stair:Staircase,tread:number)=>stair.landing+tread*stair.count
 
+// Both clinic walks stop just short of an apron in the map export. The
+// fitted joins preserve the mapped tips and leave the nearby fences intact.
+const approachTies=new Map<number,[tip:Point,end:Point,surface:string]>([
+  [1444721772,[[-276.61,-1034.66],[-277.27,-1038.96],'asphalt']],
+  [1436222626,[[-254.45,-986.69],[-252.63,-986.47],'concrete']],
+  // The photo of Medvedieva 4 locates the small tiled join to the stair.
+  [1444721775,[[-295.59,-922.64],[-295.54,-921.79],'paving_stones']]
+])
+
 export function medvedevaRoads(road:Road):Road[]{
   // Keep the surveyed junctions in the road graph. Fit the covered bend
   // to the visible corridor and leave the historical building outline intact.
   if(road.id===114806266&&road.p.length===4&&road.p[2][0]===-176.54&&road.p[2][1]===-889.91){
     return [{...road,p:[road.p[0],road.p[1],[-175.61,-889.12],[-187.32,-875.46],road.p[3]]}]
   }
-  // The surveyed path stops at the apron. The porch photograph gives its
-  // final paved approach, measured back from the wall node 13256133911.
-  const tip=road.p.at(-1)
-  if(road.id===1444721775&&tip?.[0]===-295.59&&tip[1]===-922.64){
-    return [road,{id:-1444721775,type:'footway',w:road.w,surface:'paving_stones',p:[tip,[-295.54,-921.79]]}]
+  const tip=road.p.at(-1),tie=approachTies.get(road.id)
+  if(tie&&tip?.[0]===tie[0][0]&&tip[1]===tie[0][1]){
+    const [,end,surface]=tie
+    return [road,{id:-road.id,type:'footway',w:road.w,surface,p:[tip,end]}]
   }
   return [road]
 }

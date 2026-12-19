@@ -42,7 +42,7 @@ test('the photographed Medvedieva 4 porch has a walkable rise and solid side rai
   assert.equal(player.free(...at(1.45),true,Math.atan2(-v,-u)),false)
 })
 
-test('only the mapped Medvedieva 4 door gains a paved link',()=>{
+test('the Medvedieva 4 apron joins its mapped path without adding doors to nearby homes',()=>{
   const raw=city.roads.find(road=>road.id===1444721775)!
   const path=world.city.roads.find(road=>road.id===raw.id)!
   const apron=world.city.roads.find(road=>road.id===-raw.id)!
