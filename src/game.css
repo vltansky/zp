@@ -28,6 +28,16 @@ body:not(.touchUi) #ride{border-right:0}
 .touchUi #menuBtn.touch{display:inline-flex!important}
 #find{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #find.touch{display:inline-flex!important}
+/* Fullscreen offer: a quiet corner icon, keys on hover. Hidden in fullscreen,
+   where the page cannot take it, and under menus. */
+#fullBtn{position:absolute;top:var(--pad);right:var(--pad);width:34px;height:34px;min-height:0;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+#fullBtn:is(:hover,:focus-visible){background:oklch(.24 .01 160/.92);color:var(--ink)}
+#fullBtn svg{width:18px;height:18px}
+#fullBtn span{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding:4px 7px;background:var(--panel);border-radius:7px;color:var(--muted);font-size:.8rem;white-space:nowrap;opacity:0;transition:opacity .16s;pointer-events:none}
+#fullBtn span kbd{color:var(--ink)}
+#fullBtn:is(:hover,:focus-visible) span{opacity:1}
+.touchUi #fullBtn{top:calc(var(--pad) + 5px);right:calc(var(--pad) + var(--safeR,0px) + 110px);width:36px;height:36px;border-radius:50%}
+body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
 #action button{padding:0 13px;font-weight:530;min-height:45px}
 #transport{display:flex;align-items:center;gap:7px;border-right:1px solid var(--line)}
@@ -267,7 +277,7 @@ a{color:var(--accent)}
 .rail h2{font-size:.78rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding:0 12px}
 #resume{justify-content:flex-start;margin:14px 0 18px;padding:0 14px;min-height:50px;border-radius:11px;background:var(--accent);color:var(--bg);font-weight:680;font-size:1rem}
 #resume:hover{filter:brightness(1.08)}
-#resume kbd,.actions kbd,#full kbd{margin-left:auto}
+#resume kbd,.actions kbd,#full kbd:first-of-type{margin-left:auto}
 #resume kbd{border-color:oklch(.18 .012 165/.45)}
 #resume svg{fill:currentColor;stroke:none}
 [role=tablist]{display:flex;flex-direction:column;gap:2px}
