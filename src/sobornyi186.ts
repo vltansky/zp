@@ -237,3 +237,14 @@ export function arcade(f:Face,edge:number,y:number,top:number,lod:Lod,grade:Elev
   }
   return true
 }
+
+// One canopy on the courtyard wing is distinct from the avenue portico.
+// Keep the slight doorstep and glazing as a single facade fitting.
+export function mayakovskyYardDoor(f:Face,x:number,grade:number,lod:Lod){
+  f.box(x,grade-.13,1.86,.23,.55,.57,0x8d8177,true)
+  f.box(x,grade+.1,1.53,2.35,.12,.16,0x5c4b46)
+  f.pane(x,grade+1.96,1.34,.35,.151,12)
+  f.box(x,grade+2.39,2.04,.14,1.16,1.21,0x854a47,true)
+  f.box(x,grade+2.53,2.11,.07,1.22,1.25,0xa36257,true)
+  if(lod<2)f.box(x+.41,grade+1.07,.045,.22,.18,.043,0xaa9170,true)
+}

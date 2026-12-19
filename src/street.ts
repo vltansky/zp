@@ -1,6 +1,7 @@
 import {nearStem} from './stemClearance.ts'
 import {metalurhiv22FarTrees} from './gagarinYardsSector10Plan.ts'
 import {quarter08Crowns} from './quarter08.ts'
+import {quarter24Crowns} from './quarter24.ts'
 import {lyceum79Spruces,sobornyi155Crowns} from './quarter20.ts'
 import {fishCourt} from './sobornyiYard.ts'
 import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
@@ -412,6 +413,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
     for(const [x,z,h,width] of quarter08Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.7))continue
+      addTree(x,z,h,1,width,true)
+    }
+  }
+  if(c.i>=11&&c.i<=13&&c.j>=3&&c.j<=5){
+    const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
+    for(const [x,z,h,width] of quarter24Crowns){
+      if(!inside(x,z)||nearVergeTree(x,z,3.8)||
+        surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.7)||
+        shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.7))continue
       addTree(x,z,h,1,width,true)
     }
   }
