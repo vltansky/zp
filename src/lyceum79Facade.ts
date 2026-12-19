@@ -1,4 +1,4 @@
-import {lyceum79Floor,riser,tread} from './entrances.ts'
+import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import {pediment} from './facades.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
 import {lyceum79Stair as stair} from './quarter20.ts'
@@ -17,7 +17,7 @@ function halfArch(f:Face,x:number,y:number,r:number,rise:number,depth:number,col
 }
 
 export function lyceum79Porch(f:Face,grade:Elevation,lod:number){
-  const x=f.length*stair.center,h=lyceum79Floor(f.x+f.u*x,f.z+f.v*x,f.u,f.v,grade)
+  const x=f.length*stair.center,h=floorAboveStairToe(f.x+f.u*x,f.z+f.v*x,f.u,f.v,grade,stair)
   for(let i=0;i<=stair.count;i++){
     const front=stair.landing+i*tread
     f.box(x,h-i*riser-.28,stair.width+i*.14,.28,front,front,0x956e58,true)

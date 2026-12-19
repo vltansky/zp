@@ -1,3 +1,5 @@
+import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
+import {fanatska21Porch} from './fanatska21Porch.ts'
 import {lyceum79} from './quarter20.ts'
 import {lyceum79Tower} from './lyceum79Facade.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
@@ -618,6 +620,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(archive232)drawDamYards232Rear(f,top,rise,archive232,lod)
       const frontage=heritage&&surveyEdge===heritage[0]&&!gate
       if(frontage&&streetCrown(f,id,y,rise,top,faces))continue
+      const fanatskaPorch=id===fanatska21&&a===p[fanatska21Stair.edge+1]&&end===p[fanatska21Stair.edge]
+        ?fanatska21Porch(f,elevation,lod):undefined
       const col=windowCount(civic||schoolBlock?'school':type,levels,w)
       if(!col)continue
       const pitch=w/col, seed=Math.abs(id+edge*643)
@@ -634,7 +638,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(fanatskaPorch===undefined&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -682,7 +686,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const utilities=lod<2&&entrances.length&&w>4&&(surveyedPipe||(
         apartment&&levels<=9&&!gate&&!cuts?.length&&!shops?.length&&!measured?.length&&id%4!==0
       ))
-      if(utilities)servicePipe(f,w,y,entrances,id,surveyedPipe,faces)
+      if(utilities)servicePipe(f,w,Math.max(y,fanatskaPorch?.floor??y),entrances,id,surveyedPipe,faces)
       const ordinary=housing&&w>6&&!cuts?.length&&!gate
       const patCorner=id===164356378&&a===p[3]
       const patEnd=id===164356378&&end===p[3]
@@ -737,6 +741,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         }
         for(let j=0;j<levels;j++){
           if(archive232&&j===levels-1&&archive232.replaces(x))continue
+          if(j===0&&fanatskaPorch!==undefined&&Math.abs(x-fanatskaPorch.x)<pitch*.48)continue
           const floor=y+j*rise
           const idx=seed+index*713+j*89
           if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
