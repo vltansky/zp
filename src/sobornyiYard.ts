@@ -46,3 +46,7 @@ export function towerKerbs(w:World,cell:Cell,road:Road):Strip[]{
   }
   return result
 }
+
+// The aerial circle east of the rocket and the two ground views identify
+// the same dry basin. Its apron and collision use the same estimated centre.
+export const fishCourt={x:-302,z:-697,radius:4.25,apron:6.45}

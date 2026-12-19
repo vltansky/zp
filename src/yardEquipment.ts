@@ -1,3 +1,4 @@
+import {drawFishBasin} from './sobornyiFish.ts'
 import {sonechkoYard} from './sonechkoYard.ts'
 import * as T from 'three'
 import {gorobchikYard} from './gorobchikYard.ts'
@@ -125,6 +126,7 @@ export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:nu
   gorobchikYard(w,c,batch,lod)
   sonechkoYard(w,c,batch,blocks,lod)
   addDovzhenkoBasin(w,c,batch,blocks,lod)
+  drawFishBasin(w,c,batch,blocks,lod)
   for(const {p,kind,seed,angle} of yardGames(w,c)){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     // Furniture and blockers share a transform at every detail level.

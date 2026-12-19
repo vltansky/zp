@@ -1,3 +1,4 @@
+import {fishCourt} from './sobornyiYard.ts'
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {quarter19Crowns} from './quarter19.ts'
 import {labourParkSouth} from './labourParkPlan.ts'
@@ -418,6 +419,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
     const angle=rnd()*3.14
     if(w.approaches.some(a=>a.paved(x,z)))return
+    if((x-fishCourt.x)**2+(z-fishCourt.z)**2<(fishCourt.apron+.35)**2)return
     if(blocksTufts(c.areas,x,z))return
     if(c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))return
     if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
