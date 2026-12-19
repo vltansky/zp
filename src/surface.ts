@@ -27,6 +27,7 @@ import {aerial} from './aerial.ts'
 import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
+import {damp} from './wetness.ts'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
   const map=loader.load(path)
@@ -36,7 +37,8 @@ export function texture(path:string,srgb=true){
 }
 export const waterWaves=texture(waves,false)
 const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),waterWaves,texture(pavers),aerial]
-export const damp={value:0},time={value:0}
+export {damp}
+export const time={value:0}
 function unpack(data:GroundData){
   const geo=new T.BufferGeometry()
   geo.setIndex(new T.BufferAttribute(data.index,1))

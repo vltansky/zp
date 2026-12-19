@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {damp} from './wetness.ts'
 import brickNormal from '../assets/masonry_brick_n.webp'
 import brickRoughness from '../assets/masonry_brick_r.webp'
 import plasterNormal from '../assets/masonry_plaster_n.webp'
@@ -63,12 +64,15 @@ const weatherNoise=`
 `
 function weather(s:Program,kind:MasonryKind){
   const strength=kind==='brick'?.6:1
+  // Porous render darkens most when soaked; fired brick and dense stone less.
+  const soak=kind==='plaster'?.36:kind==='brick'?.3:.24
+  s.uniforms.facadeDamp=damp
   s.vertexShader='varying vec3 facadeSite;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec3 siteNormal=normalize(mat3(modelMatrix)*objectNormal);
     vec4 sitePoint=modelMatrix*vec4(transformed,1.);
     // x: metres along the wall, y: height, z: how vertical the face is.
     facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));`)
-  s.fragmentShader=weatherNoise+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='uniform float facadeDamp;\n'+weatherNoise+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     {
       vec2 site=facadeSite.xy;
       float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+facadeNoise(site*vec2(.73,.61)+17.)*.38);
@@ -81,5 +85,10 @@ function weather(s:Program,kind:MasonryKind){
       tint*=mix(vec3(1.),vec3(.66,.67,.7),streak);
       diffuseColor.rgb*=mix(vec3(1.),tint,wall);
       roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak),0.,1.);
+      // Rain soaks walls unevenly: the old streak paths and the weathered
+      // patches hold water longest, so a wet facade reads blotchy, not dimmed.
+      float soaked=facadeDamp*mix(.5,1.,broad)*mix(.75,1.,streak);
+      diffuseColor.rgb*=1.-${soak.toFixed(2)}*soaked;
+      roughnessFactor=clamp(roughnessFactor-.24*soaked,0.,1.);
     }`)
 }
