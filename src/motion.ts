@@ -126,7 +126,8 @@ export class Player extends Handling {
       const paved=edge&&d<=edge.r.w*.5+.4||
         w.near(this.x,this.z).pavedLots?.some(a=>inArea(this.x,this.z,a))
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
-      const {turn,grip}=this.driveStep(dt,f,s,brake,wet,!!paved,grade)
+      // In the car the fast input is the nitro request, on foot it runs.
+      const {turn,grip}=this.driveStep(dt,f,s,brake,wet,!!paved,grade,fast)
       // Retain part of the old velocity across a turn. Rear grip recovers
       // gradually so releasing the handbrake doesn't snap the car straight.
       if(this.clear(this.x,this.z,this.yaw+turn)){

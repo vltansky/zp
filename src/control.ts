@@ -8,6 +8,8 @@ import {citySound} from './citySound.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
+import {gauge} from './nitro.ts'
+import {nitroSound} from './nitroSound.ts'
 import {connectMenu,menu} from './menu.ts'
 import {damArrival} from './damba.ts'
 import {walkGuide,polyakWalk} from './polyakWalk.ts'
@@ -61,7 +63,8 @@ const icons=new Map([
  ['mist','M4 8h16M3 12h18M5 16h14M8 20h8'],
  ['keys','M3 6h18v12H3zM7 10h1m3 0h2m3 0h1M8 14h8'],
  ['menu','M4 7h16M4 12h16M4 17h16'],['play','M8 5v14l11-7z'],
- ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3']
+ ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3'],
+ ['nitro','M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5ZM12 15.5a1.8 1.8 0 0 0 1.8 1.8']
 ])
 const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
@@ -107,6 +110,7 @@ export class Controls{
   audio?:AudioContext
   volume?:GainNode
   motor?:OscillatorNode
+  whoosh?:ReturnType<typeof nitroSound>
   constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic){
     this.player=player;this.sky=sky
     document.body.classList.toggle('touchUi',this.touch)
@@ -118,12 +122,12 @@ export class Controls{
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
     <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
     <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
-    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="damage" hidden></span></div>
+    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="damage" hidden></span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
     <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('Space','jump','Стрибок')}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}<button id="Nitro" title="Нітро" aria-label="Нітро" hidden>${icon('nitro')}<span>Нітро</span></button>${button('Space','jump','Стрибок')}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -660,8 +664,18 @@ export class Controls{
     }
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
     el('KeyQ').hidden=!drive&&!photo
+    el('Nitro').hidden=!drive||photo
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
     document.body.classList.toggle('passenger',!!this.player.trip)
+  }
+  // Fill the speedometer bar and the ring of the touch button.
+  nitroGauge(){
+    const {fill,on,low,charging}=gauge(this.player.tank)
+    for(const id of ['nitro','Nitro']){
+      const e=el(id)
+      e.style.setProperty('--nitro',String(fill))
+      e.classList.toggle('on',on);e.classList.toggle('low',low);e.classList.toggle('charging',charging)
+    }
   }
   stick(){
     const base=el('base'),[x,y]=this.thumb.offset,held=this.thumb.id!==undefined
@@ -692,12 +706,17 @@ export class Controls{
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
     const {f,s,fast}=withPad(steer(keyDrive(this.keys,!this.photo.active),this.thumb.value),pad.drive)
+    // In the car Shift, pad A and the touch button request nitro. The rim
+    // of the touch stick only runs on foot, so a full thumb never boosts.
+    const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
     if(this.volume&&this.audio&&this.motor){
       this.volume.gain.setTargetAtTime(p.drive&&!this.paused&&!sound.muted?.048:0,this.audio.currentTime,.15)
       const speed=Math.abs(p.speed)
       const ratio=[0,12,7.4,5.1,3.8][p.gear]
       this.motor.frequency.setTargetAtTime(32+speed*ratio*(p.shiftTime?.86:1)+Math.max(0,f)*9,this.audio.currentTime,.08)
     }
+    this.whoosh??=p.tank.active?nitroSound():undefined
+    this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
     if(this.photo.active){
       this.ambience?.frame(p,[],this.sky.hour,false,false)
       this.photo.frame(p,dt,f,s,fast);return
@@ -717,7 +736,7 @@ export class Controls{
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
-        p.tick(dt/n,f,s,fast,!!has('Space')||pad.brake,this.sky.weather==='Rain')
+        p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,this.sky.weather==='Rain')
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){
@@ -764,6 +783,7 @@ export class Controls{
       el('gear').classList.toggle('reverse',gear==='R')
       el('dial').style.strokeDasharray=dial*100+' 100'
       el('damage').hidden=!p.damage;el('damage').textContent='Пошкодження '+p.damage+'%'
+      this.nitroGauge()
     }
     if(!this.paused&&!atlas.timed&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
       this.toast('Ви на місці')

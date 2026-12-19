@@ -77,7 +77,7 @@ try{
         const ui=await layout(page)
         report.layout=ui
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
-        assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Space'],'stick, rear view and handbrake are visible in the car')
+        assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Nitro','Space'],'stick, rear view, nitro and handbrake are visible in the car')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
         await dialFits(page,report)
         // A fresh launch sits in the car: the stick is throttle and wheel.

@@ -4,6 +4,7 @@ import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
+import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,steelWheel} from './carFinish.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
@@ -102,10 +103,10 @@ export async function garage(){
   let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street])coachwork(model)
-  const lights=driveLights()
+  const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
-  car.add(classic.car,shade,lights.group)
+  car.add(classic.car,shade,lights.group,flame.group)
   let lamps:ReturnType<typeof driverLamps>|undefined
   return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
     frame(p:Player,visible:boolean,dt:number,road:Surface){
@@ -128,6 +129,8 @@ export async function garage(){
       const {twist}=support
       lights.frame(p,pitch,bank)
       lights.group.position.y=height
+      flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
+      flame.frame(p,dt)
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
       if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);return}
       const {car:body,radius}=models[active-1]

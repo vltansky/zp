@@ -1,4 +1,5 @@
 import {clamp} from './geography.ts'
+import {NitroTank,speedCap,thrust} from './nitro.ts'
 
 // Arcade tuning in garage order. The shorter Tavria responds sooner,
 // while the rear-driven 2107 can rotate on power without the handbrake.
@@ -26,13 +27,15 @@ export class Handling{
   skid=0
   dive=0
   lean=0
+  tank=new NitroTank()
   private steerRate=0
   protected resetHandling(){
     this.gear=1
     this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
+    this.tank.reset()
   }
-  protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number){
+  protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
     const grip=(wet?.78:1)*(paved?1:.73)
     const drag=(paved?.62:2.4)+speed**2*(paved?.0036:.032)
@@ -49,6 +52,8 @@ export class Handling{
     }
     this.braking=brake||stopping
     this.handbrake=brake
+    // Nitro burns only while rolling or pulling forward, never on a pedal.
+    const burn=this.tank.step(dt,boost,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
     const prior=this.speed
     if(this.braking){
       this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13)*grip+drag))
@@ -58,13 +63,13 @@ export class Handling{
       }
     }else if(!this.shiftDelay){
       const torque=f<0?4:(7.6-.083*speed)*car.power*(this.shiftTime?.28:1)
-      this.speed+=dt*(f*torque*Math.sqrt(grip)-clamp(grade,-.3,.3)*8)
+      this.speed+=dt*(f*torque*Math.sqrt(grip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
-      if(this.speed*(prior||f)<=0)this.speed=0
+      if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
-    this.speed=clamp(this.speed,-9,36)
+    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt))
     const load=clamp((speed-5)/10,0,1)*Math.abs(s)
     const powerSlide=car.rearDrive&&f>0?load*(wet?.69:.48):0
     const drift=brake?clamp((speed-3)/7,0,1):powerSlide
