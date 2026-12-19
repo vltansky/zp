@@ -2,6 +2,7 @@ import {labourParkSouth} from './labourParkPlan.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
 import {alefGarden} from './alefGarden.ts'
 import {collegeGarden} from './collegeGarden.ts'
+import {damYardsFlowers} from './damYards.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
@@ -732,6 +733,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   collegeGarden(batch,w,c,lod)
   alefGarden(batch,w,c,lod,blocks)
   flowerbeds(batch,c,w,lod,tree,blocks)
+  damYardsFlowers(batch,c,w,lod)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
   yield

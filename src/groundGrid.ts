@@ -1,6 +1,7 @@
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
 import {dumkaApron} from './dumkaTerraces.ts'
+import {damYardsAsphalt} from './damYardsPlan.ts'
 import {alefFront,alefWalk,alefPassage} from './alefFront.ts'
 import {onLyceumWalk} from './lyceumCourt.ts'
 import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
@@ -65,6 +66,7 @@ const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,2
   [2337.91,1074.49,54,24,-.833],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
+  if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
   if(px>897&&px<937&&pz>966&&pz<999&&alefYardAreas.some(a=>a.type==='pedestrian'&&inside(px,pz,a.p)))return true
@@ -115,6 +117,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':col
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
+  }
+  if(cell.i===-9&&cell.j===-12){
+    g.beginPath();pointPath(g,damYardsAsphalt,true)
+    g.fillStyle='#00cf0d';g.fill()
   }
   paintFrontages(g,cell)
   paintStationApron(g,cell)

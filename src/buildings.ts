@@ -1,3 +1,4 @@
+import {damYardsPlinth,damYardsPorch,damYardsWall} from './damYardsPorch.ts'
 import {avenueStack} from './gagarina.ts'
 import {riverSteps,tileRed,gagarinaId} from './riverSteps.ts'
 import {easternBlock} from './avenueEast.ts'
@@ -665,6 +666,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       }
       const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
       if(family)yardFinish(f,family,y,top,elevation,lod)
+      const archiveYard=damYardsWall(id,surveyEdge)
+      if(archiveYard&&lod<2)damYardsPlinth(f,elevation,top,lod)
       const plinthDoors:number[]|undefined=raisedCellar&&family?[]:undefined
       const residentialBay=apartment||type==='dormitory'
       const layout=apartment&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
@@ -751,6 +754,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
               Math.hypot(d.p[0]-f.x-entryX*f.u,d.p[1]-f.z-entryX*f.v)<.03)
             const form=stair?porchForm(id,levels,!!posts):undefined
             if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
+            else if(archiveYard&&surveyEdge===8)damYardsPorch(f,entryX,ground,elevation,lod)
             else entry(f,entryX,ground,1.6,idx,form,faces)
             if(schoolNumber&&!signed){
               f.box(entryX,ground+2.73,2.88,.62,.42,.48,0x244838,true)
@@ -829,7 +833,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           if(faces&&id===alefFront.id&&j===0)alefGrille(f,x,sill,width,wh)
           if(!apartment&&clearBalcony&&j&&lod<2){
             const glass=hash(idx+79)>.58
-            if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
+            if(archiveYard)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,true,glass||j!==2)
+            else if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
             else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))
           } else if(faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college)condenser(f,x-1.31,floor+1.4)
         }
