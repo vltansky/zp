@@ -1,3 +1,4 @@
+import {forumRearPaving} from './gagarinYardsSector27.ts'
 import {paintGagarinSector10} from './gagarinYardsSector10Plan.ts'
 import {paintQuarter22,quarter22Cell,quarter22Paved} from './quarter22.ts'
 import {paintMetalYards15sv} from './metalYards15sv.ts'
@@ -80,6 +81,7 @@ export function paved(px:number,pz:number){
   }
   if(px>=-469&&px<=-450&&pz>=-979&&pz<=-959&&inside(px,pz,damYards09Apron))return true
   if(px>=756&&px<=792&&pz>=-157&&pz<=-116&&inside(px,pz,damYards58Court))return true
+  if(px>2429&&px<2481&&pz>1331&&pz<1388&&inside(px,pz,forumRearPaving))return true
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
@@ -126,6 +128,11 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   paintYardTrails(g,w,cell)
   paintMetalYards15sv(g,x,z,size)
   paintGagarinSector10(g,x,z)
+  // Preserve the northwest corner in both texture gutters at x=2432.
+  if((cell.i===18||cell.i===19)&&cell.j===10){
+    g.beginPath();pointPath(g,forumRearPaving,true)
+    g.fillStyle='#00d01b';g.fill()
+  }
   if(cell.i===12&&cell.j===7)paintDovzhenkoWalk(g)
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.

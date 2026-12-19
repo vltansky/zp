@@ -1,3 +1,4 @@
+import {drawEcoServiceRoof,ecoServiceRoof} from './gagarinYardsSector27.ts'
 import {dobrolubova19,fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
@@ -290,6 +291,10 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
     const mat=home?b.paint:brick?b.brick:b.stucco
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
+    if(id===ecoServiceRoof&&building.roof==='skillion'&&building.height&&ring.length===4){
+      drawEcoServiceRoof(b,ring,y,bottom,building.height)
+      continue
+    }
     if(id===162825890){glinka(b,ring,y,bottom,lod);continue}
     if(id===ukrainaId){ukraina(b,ring,y,bottom,lod,cap,elevation);continue}
     if(id===428980449){mcDrive(b,elevation,lod);mcdonalds(b,ring,y,bottom,lod,cap);continue}

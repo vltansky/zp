@@ -50,6 +50,7 @@ import {passages,platform,latticeStop} from './platforms.ts'
 import {planStop} from './stopPlan.ts'
 import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
+import {ecoBoom} from './gagarinYardsSector27.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
 import {stairGrade} from './culturePlan.ts'
 import {metalYardBlocked,metalYardGround} from './metalYards.ts'
@@ -204,7 +205,7 @@ export class World {
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
       if(d.fuel)visit([...d.p,...d.fuel.fixtures.map(f=>f.p)],c=>c.solids.push(d))
-      if(d.play||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
+      if(d.id===ecoBoom||d.play||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     if(forecourt)indexDetail(forecourt.detail)
