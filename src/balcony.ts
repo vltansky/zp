@@ -30,9 +30,9 @@ function light(f:Face,x:number,y:number,w:number,h:number,d:number,i:number,tint
 
 // Keep the existing open/enclosed decision, colour and bay spacing across
 // LOD changes. The surveyed balconies of the home block bypass this pass.
-export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:number,seed:number,near:boolean,low:boolean){
-  const enclosed=hash(seed+79)>(low?.71:.34)
-  const skirt=pick(panels,seed*7),frame=pick(frames,seed+37)
+export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:number,seed:number,near:boolean,low:boolean,finish?:{enclosed:boolean;skirt:number;frame:number}){
+  const enclosed=finish?.enclosed??(hash(seed+79)>(low?.71:.34))
+  const skirt=finish?.skirt??pick(panels,seed*7),frame=finish?.frame??pick(frames,seed+37)
   const depth=low?.89:1.08,half=width/2
   const h=Math.min(rise-.42,2.52)
   // Cells 2 and 11 share the lit atlas mask, 5 and 8 the unlit mask.

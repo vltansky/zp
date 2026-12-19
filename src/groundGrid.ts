@@ -1,3 +1,4 @@
+import {dovzhenkoWalk,paintDovzhenkoWalk} from './gagarinYardsCourtPlan.ts'
 import {sonechkoCourt} from './sonechkoPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {collegeWalks} from './collegeGrounds.ts'
@@ -68,6 +69,7 @@ const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,2
   [2337.91,1074.49,54,24,-.833],[471,-108,17,27,.68]]
 export function paved(px:number,pz:number){
   if(inPlantingIsland(px,pz))return false
+  if(dovzhenkoWalk(px,pz))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
   if(onLyceumWalk(px,pz)||stationApron(px,pz)||onFrontage(px,pz))return true
   if(collegeVerge(px,pz))return false
@@ -107,6 +109,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Let the original paving win wherever a bench bay meets a square.
   paintLandings(g,w,cell)
   paintYardTrails(g,w,cell)
+  if(cell.i===12&&cell.j===7)paintDovzhenkoWalk(g)
   paintSurfaces(g,cell,false,true)
   // Both sides of the Z=-384 tile seam need the same apron approach.
   // Paint first so mapped paving, platform strips and roads own the joins.

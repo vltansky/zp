@@ -1,3 +1,4 @@
+import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
 import {damYards232Rear} from './damYardsPlan.ts'
 import {drawDamYards232Rear} from './damYards232.ts'
 import {drawDamYardsServices} from './damYardsServices.ts'
@@ -431,6 +432,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       // The courtyard and lane foundations supply both layers. Do not double the
       // skin at a two-millimetre offset on grazing and distant views.
       const section=id===680080215?theatreSection(building,p.indexOf(a),elevation):undefined
+      const dovzhenkoRear=dovzhenkoFace(id,a,end)
       const insideHome=home&&hasHomePlaster(f)
       // A fixed horizontal base cut across the windows nearest the passage.
       // Wrap the backing to grade here and let the stepped courses cover it.
@@ -476,7 +478,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
       }else if(!insideHome&&!section){
         const start=rear?bottom:y+h
-        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:tint,
+        f.panel(w/2,start,w,top-start,0,labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:tint,
           labWall?b.brick:mat,home?5.8:brick||labWall?2.56:3.64,tiled?.89:.67)
       }
       if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
@@ -616,7 +618,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const mapped=!!building.entrances?.length&&entrances.length>0
       // Keep cut walls, surveyed openings and sloping foundations on the
       // geometry path. The grid assumes full rows above a level plinth.
-      if(!archive232&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      if(!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
         levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
         mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
         continue
@@ -699,7 +701,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
           !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
         if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
-        const hasBalcony=(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
+        const hasBalcony=!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
         if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
         const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
         const column=door?entryX:x
@@ -818,6 +820,11 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
           // it used to poke through the door frame and cast a second sill.
           if((residentialBay||family==='low')&&clearBalcony&&j&&lod<2&&floor>grade+.28){
             apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
+            continue
+          }
+          const courtyardBalcony=dovzhenkoRear&&!door&&dovzhenkoBalcony(x/w,j)
+          if(courtyardBalcony){
+            apartmentBalcony(f,x,floor+.14,Math.min(3.25,bay-.15),rise,idx,faces,false,courtyardBalcony)
             continue
           }
           const windowSeed=school?1+3*(idx%4):idx

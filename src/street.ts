@@ -1,3 +1,4 @@
+import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {labourParkSouth} from './labourParkPlan.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
 import {alefGarden} from './alefGarden.ts'
@@ -331,7 +332,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const shifted:Point[]=[]
   const narrow:[Point,number,number][]=[]
   let trees=0
-  if(c.crowns)for(const [x,z,h,diameter] of decodeCrowns(c.i,c.j,c.crowns)){
+  if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
+    const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
     if(++trees%24===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const species=treeForm(row?.form??'unknown',Math.round(x*917+z*311))

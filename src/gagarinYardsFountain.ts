@@ -2,7 +2,8 @@ import {CylinderGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, M
 import type {Cell, World} from './geography.ts'
 import type {Batch, Blocker} from './street.ts'
 
-export const dovzhenkoBasin = {x: 1651.3, z: 980.9, radius: 7.25}
+import {dovzhenkoBasin} from './gagarinYardsCourtPlan.ts'
+export {dovzhenkoBasin} from './gagarinYardsCourtPlan.ts'
 
 const roundWall = new CylinderGeometry(.5, .5, 1, 56)
 const distantWall = new CylinderGeometry(.5, .5, 1, 24)
@@ -66,8 +67,8 @@ export function addDovzhenkoBasin(
 
   // The March 2015 view shows an earth-filled bowl under a broad, stepped
   // cap. Its depth and stone courses are estimated from the photo.
-  batch.stamp(rim, weatheredConcrete, x, base + .025, z, diameter, .53, diameter, rotation, 0xbcbab1)
-  batch.stamp(rim, weatheredConcrete, x, base + .306, z, diameter - .42, .13, diameter - .42, rotation, 0xcecdc4)
+  batch.stamp(rim, weatheredConcrete, x, base + .025, z, diameter, .53, diameter, rotation, 0xb6b4aa)
+  batch.stamp(rim, weatheredConcrete, x, base + .306, z, diameter - .42, .13, diameter - .42, rotation, 0xc7c5ba)
   batch.stamp(rim, packedEarth, x, base + .378, z, diameter - 2.25, .026, diameter - 2.25, rotation, 0xc5bd99)
   blocks.push([x, z, radius])
 
