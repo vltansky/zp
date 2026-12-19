@@ -1,4 +1,5 @@
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
+import {addYard149} from './yard149Plan.ts'
 import {labourParkRoad} from './labourParkPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
@@ -148,6 +149,7 @@ export class World {
       city={...city,areas:[...city.areas,...alefYardAreas]}
     }
     city={...city,buildings,roads:courtRoads(city).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    city=addYard149(city)
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).

@@ -1,3 +1,4 @@
+import {yard149Play} from './yard149Plan.ts'
 import {painted,sand,sandMaterial} from './playMaterials.ts'
 import {BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,Quaternion,Vector3} from 'three'
 import type {detailFrame} from './detailPlay.ts'
@@ -25,12 +26,14 @@ const palettes=[[yellow,blue,red],[0x528693,0xd38b3e,0x984034],[0x47785c,0xa5413
 export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUnit,lod:number,style:number,site:string){
   const {block,ground,shadow}=frame
   const c=Math.cos(p.angle),s=Math.sin(p.angle),base=height(p.x,p.z),near=!lod
+  const court149=site===yard149Play
   const soc=site==='soc/175'
   const court151=site==='mtm/151'
   const sport170=site==='mtm/170-sport'
   const slide170=site==='mtm/170'&&p.kind==='slide'
   const swing170=site==='mtm/170'&&p.kind==='swing'
-  const [post,edge,trim]=soc?
+  const [post,edge,trim]=court149?
+    p.kind==='swing'?[0x923b36,0x7b302e,0x8d6b49]:[0x744939,0x5e4638,0x90604c]:soc?
     p.kind==='swing'?[0x254d83,0x254d83,yellow]:[0x248a71,yellow,red]:
     court151?
     p.kind==='bridge'?[0xe8bb31,0x437a9c,0xe5bb89]:
@@ -213,9 +216,9 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     case 'tower':{
       const deck=1.09
       platform(-.46,deck)
-      if(style%4!==0)roof(-.46,deck+1.64)
+      if(court149||style%4!==0)roof(-.46,deck+1.64)
       steps(-2.08,-1,deck,style%2===0)
-      slide(.06,2.08,deck)
+      if(!court149)slide(.06,2.08,deck)
       break
     }
     case 'swing':{
