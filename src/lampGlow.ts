@@ -12,6 +12,10 @@ export function localLamp(x:number,y:number,z:number){
 const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
 
 export const nightPower={value:0}
+// The player's dipped beams for retroreflectors: lens height point, unit
+// aim and power. driveLights.ts writes it each driven frame; the stamp lets
+// readers drop a beam the player left behind on foot.
+export const headBeam={origin:{value:new T.Vector3()},aim:{value:new T.Vector3(0,0,-1)},power:{value:0},stamp:0}
 // optics.ts reads the HDR alpha channel as a surface mask for rain and
 // water. Add light to RGB only, even when multiple beams cover one pixel.
 export const lightBlend={

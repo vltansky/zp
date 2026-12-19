@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Matrix4} from 'three'
-import {flashing,indicator,lampFits} from '../src/trafficLamps.ts'
+import {flashing,indicator,lampFits,lampSlots} from '../src/trafficLamps.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
@@ -23,6 +23,15 @@ test('every traffic model has lenses on its own bumpers and wings', ()=>{
     assert.ok(head[2]-head[3]/2>.05&&tail[0][2]-tail[0][3]/2>.05,`model ${k} centre`)
     assert.ok(Math.abs(front[2]-head[2])>=(front[3]+head[3])/2-.005||Math.abs(front[1]-head[1])>=(front[4]+head[4])/2,`model ${k} front indicator`)
   })
+})
+
+test('unlit glass and every halo fit the per-car lamp slots', ()=>{
+  for(const {tail,stop} of lampFits){
+    // Every lens is staged unlit too; halos: heads, tails, one indicator
+    // side front and back, and the high stop lamp.
+    const lenses=2*(3+tail.length)+(stop?1:0),halos=2+2*tail.length+2+(stop?1:0)
+    assert.ok(lenses+halos<=lampSlots,`${lenses}+${halos} lamps for ${lampSlots} slots`)
+  }
 })
 
 const lane=(u:number,v:number)=>({u,v,len:40})
