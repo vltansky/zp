@@ -114,6 +114,14 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       color*=1.039-.35*dot(offset,offset);
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
+      // Photographic response after ACES, in display-linear light: the
+      // brightest tones desaturate before clipping like a film shoulder,
+      // shadows lean cool and lift off pure black, highlights warm slightly.
+      // Keep it mild so measured facade colours still match the references.
+      float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+      vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.3*smoothstep(.4,1.,tone));
+      graded*=mix(vec3(.965,1.,1.05),vec3(1.03,1.,.955),smoothstep(.04,.5,tone));
+      gl_FragColor.rgb=graded*.996+vec3(.0021,.0025,.0032);
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(13.0141,75.1382)))*43579.93)-.5)*.011;
     }`
