@@ -6,10 +6,10 @@ const output=process.env.TMPDIR||'/tmp'
 const base=new URL(process.argv[2]??'http://localhost:5193')
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
 async function reconnect(page){
-  const previous=await page.locator('#connection').innerText()
+  const previous=await page.locator('#cityStatus').innerText()
   await page.evaluate(()=>window.citySocket.close())
   await page.waitForFunction(previous=>{
-    const title=document.querySelector('#connection').innerText
+    const title=document.querySelector('#cityStatus').innerText
     return title.includes('Гість')&&title!==previous
   },previous,{timeout:20000})
   await page.locator('.cityTag:visible').first().waitFor({timeout:15000})
@@ -33,8 +33,8 @@ async function player(){
   },process.env.ZP_QA_RELAY_PORT||'8787')
   await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off',base).href)
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
-  console.log('loaded',await page.locator('#connection').innerText())
-  await page.waitForFunction(()=>document.querySelector('#connection').innerText.includes('Гість'))
+  console.log('loaded',await page.locator('#cityStatus').innerText())
+  await page.waitForFunction(()=>document.querySelector('#cityStatus').innerText.includes('Гість'))
   return page
 }
 try{

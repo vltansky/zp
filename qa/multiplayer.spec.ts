@@ -54,3 +54,110 @@ test('the shipped game joins one relay only from its two production origins',asy
     }
   }
 })
+
+test('the player count follows Ukrainian plural rules',async()=>{
+  const {players}=await import('../src/cityHud.ts')
+  const cases:[number,string][]=[[0,'гравців'],[1,'гравець'],[2,'гравці'],[3,'гравці'],[4,'гравці'],[5,'гравців'],[11,'гравців'],
+    [12,'гравців'],[14,'гравців'],[21,'гравець'],[22,'гравці'],[25,'гравців'],[101,'гравець'],[111,'гравців'],[112,'гравців'],[122,'гравці']]
+  for(const [n,word] of cases)assert.equal(players(n),n+' '+word)
+})
+
+test('the HUD names the shared city and a separate action to leave it',async()=>{
+  const {hud}=await import('../src/cityHud.ts')
+  const online=hud('online',2,'Гість 3')
+  assert.equal(online.status,'Онлайн · 2 гравці')
+  assert.equal(online.name,'Гість 3')
+  assert.equal(online.action,'У соло')
+  assert.ok(online.online&&online.tone==='online')
+  // Only the button may mention solo while the city is live or still dialling.
+  for(const link of ['online','connecting','reconnecting','tabs'] as const){
+    const view=hud(link,1,'Гість 1')
+    assert.doesNotMatch(view.status,/[Сс]оло/,link)
+    assert.equal(view.action,'У соло',link)
+  }
+  const solo=hud('solo')
+  assert.equal(solo.status,'Соло')
+  assert.equal(solo.action,'У місто')
+  assert.ok(!solo.online&&solo.tone==='offline'&&!solo.name)
+  for(const link of ['outdated','full','noTabs'] as const)assert.equal(hud(link).action,'Повторити')
+  assert.equal(hud('friend',1).action,'Вийти')
+  assert.equal(hud('tabs',1).online,false,'a lone tab has nobody to chat with')
+})
+
+test('the online count follows welcome, join and leave',async()=>{
+  const {hud,roster}=await import('../src/cityHud.ts')
+  const peers=new Map<string,number>()
+  const label=()=>hud('online',peers.size,'Гість 4').status
+  roster(peers,{type:'welcome',name:'Гість 4',roster:[{name:'Гість 1'},{name:'Гість 2'}]},'Гість 4')
+  assert.equal(label(),'Онлайн · 3 гравці')
+  for(const name of ['Гість 5','Гість 6'])roster(peers,{type:'join',name},'Гість 4')
+  assert.equal(label(),'Онлайн · 5 гравців')
+  peers.set('Гість 5',7)
+  roster(peers,{type:'join',name:'Гість 5'},'Гість 4')
+  assert.equal(peers.get('Гість 5'),7,'a repeated join keeps the chat order')
+  for(const name of ['Гість 1','Гість 2','Гість 6','Гість 9'])roster(peers,{type:'leave',name},'Гість 4')
+  assert.equal(label(),'Онлайн · 2 гравці')
+  roster(peers,{type:'leave',name:'Гість 5'},'Гість 4')
+  assert.equal(label(),'Онлайн · 1 гравець')
+  assert.equal(roster(peers,{type:'pose',name:'Гість 8'},'Гість 4'),false)
+  assert.equal(peers.size,1)
+})
+
+test('players parked at the shared opening take separate bays on the road',async()=>{
+  const {World}=await import('../src/geography.ts')
+  const {Player}=await import('../src/motion.ts')
+  const {spawnSlot,spawnSlots,occupied}=await import('../src/spawnSlots.ts')
+  const {readFileSync}=await import('node:fs')
+  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const p=new Player(world)
+  p.place(world.city.places.find(place=>place.id==='april')!)
+  assert.ok(p.toggle('opening'))
+  // Solo and QA keep this surveyed pose. Only multiplayer guests move off it.
+  assert.deepEqual([p.x,p.z].map(v=>+v.toFixed(2)),[69.03,-478.04])
+  const origin={x:p.x,z:p.z,yaw:p.yaw}
+  const slots=spawnSlots(p,origin)
+  assert.equal(slots.length,12,'one bay for each of the relay seats')
+  assert.deepEqual(slots[0],origin)
+  assert.equal(spawnSlot(slots,[]),slots[0],'the first player keeps the usual spawn')
+  const y=world.ground(p.x,p.z,p.y,true)
+  for(const [i,s] of slots.entries()){
+    assert.equal(s.yaw,origin.yaw,'every car faces down the carriageway')
+    const {edge,d}=world.street(s.x,s.z,false,true)
+    assert.equal(edge?.r.name,'Соборний проспект')
+    assert.ok(d<=edge!.r.w/2-1.05,'the body stays inside the kerbs at '+i)
+    assert.ok(p.free(s.x,s.z,true,s.yaw),'blocked at '+i)
+    assert.ok(Math.abs(world.ground(s.x,s.z,y,true)-y)<.5,'level with the origin at '+i)
+    for(const t of slots.slice(i+1)){
+      const gap=Math.hypot(s.x-t.x,s.z-t.z)
+      assert.ok(gap>=3.3,'bays overlap '+gap)
+      assert.ok(!occupied(s,[t]),'neighbouring bays never count as taken')
+    }
+  }
+  // Each later guest takes the nearest free bay, ending at a full room.
+  const taken:typeof slots=[]
+  for(let i=0;i<slots.length;i++){
+    const slot=spawnSlot(slots,taken)
+    assert.equal(slot,slots[i])
+    taken.push(slot)
+  }
+  assert.equal(spawnSlot(slots,taken),slots[0],'a full room falls back to the road spawn')
+  // A player who drove off frees the origin for the next arrival.
+  assert.equal(spawnSlot(slots,[{x:p.x+40,z:p.z}]),slots[0])
+  // A wall beside the lane removes that bay, never leaving a car inside it.
+  p.obstacle=(x,z)=>Math.hypot(x-slots[1].x,z-slots[1].z)<1
+  assert.ok(!spawnSlots(p,origin).some(s=>Math.hypot(s.x-slots[1].x,s.z-slots[1].z)<1))
+})
+
+test('solo, tabs, viewpoints and plain QA keep the deterministic spawn',async()=>{
+  const {sharedSpawn}=await import('../src/spawnSlots.ts')
+  const host='wss://relay.test/',local='ws://127.0.0.1:8787/'
+  const at=(url:string,h=host)=>{const u=new URL(url);return sharedSpawn(u,endpoint(u,h))}
+  assert.equal(at('https://site.test/zp/'),true)
+  assert.equal(at('http://localhost:5193/zp/?multiplayer=local',''),true)
+  for(const url of ['https://site.test/zp/?qa','https://site.test/zp/#arch-afina','https://site.test/zp/?benchmark=qa','file:///zp/index.html'])
+    assert.equal(at(url),false,url)
+  assert.equal(at('http://localhost:5193/zp/?qa&multiplayer=local',local),false)
+  assert.equal(at('http://localhost:5193/zp/?qa&multiplayer=local&spawn=slots',local),true)
+  // Tabs and private invitations have no relay address.
+  assert.equal(sharedSpawn(new URL('https://site.test/zp/'),undefined),false)
+})

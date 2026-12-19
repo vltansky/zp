@@ -6,6 +6,8 @@ import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
 import {configuredCity,endpoint,revision,type Pose} from './cityWire.ts'
+import {hud,roster,type Link} from './cityHud.ts'
+import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
@@ -27,8 +29,37 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
-  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false
+  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo'
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
+  // Public players share one opening spawn. A later guest still parked there
+  // takes the next free bay. Solo play and QA keep the surveyed spawn.
+  const p0=ui.player
+  let origin=sharedSpawn(page,address)&&p0.drive?
+    {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
+  let parked=origin
+  const bodies=new Map<string,{x:number,z:number}>()
+  const serial=(name:string)=>Number(/^Гість (\d+)$/.exec(name)?.[1]??NaN)
+  function settled(){
+    const p=ui.player
+    if(origin&&parked&&(!p.drive||p.speed||p.side||p.yaw!==origin.yaw||Math.hypot(p.x-parked.x,p.z-parked.z)>.01))origin=undefined
+    return !origin
+  }
+  function settle(){
+    if(settled()||!origin||!self)return
+    const mine=serial(self),p=ui.player
+    // Only earlier guests hold a bay, so two simultaneous arrivals never both yield.
+    const others=[...bodies].filter(([name])=>serial(name)<mine).map(([,body])=>body)
+    const slot=spawnSlot(spawnSlots(p,origin),others)
+    if(slot.x===parked!.x&&slot.z===parked!.z)return
+    p.x=slot.x;p.z=slot.z;p.y=p.world.ground(slot.x,slot.z,p.y,true)
+    parked=slot
+    jump=true
+  }
+  function show(next:Link=link){
+    link=next
+    const view=hud(link,peers.size,self)
+    chat.status(view,link==='online'?chatOn:view.online)
+  }
   function send(text:string,retryDraft:boolean){
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish(friend?'Немає зв’язку':'Немає інших вкладок')
@@ -49,13 +80,17 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     ack=window.setTimeout(()=>chat.finish('Доставку не підтверджено',true),5000)
   }
   function toggle(){
+    // Ending a private ride does not opt this browser out of the public city.
+    if(friend)return stop('solo')
     solo=!!tabs||!!socket||!!retry
     try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
-    if(solo)stop('Соло · До міста')
-    else connect()
+    if(solo){
+      stop('solo')
+      if(address)ui.toast('Ви граєте соло. «У місто» повертає до спільного міста.')
+    }else connect()
   }
   const chat=cityChat(ui,send,toggle)
-  function stop(label:string,reconnecting=false){
+  function stop(next:Link,reconnecting=false){
     clearTimeout(retry)
     clearTimeout(ack)
     retry=waiting=0
@@ -70,8 +105,9 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     jump=true
     actors.clear()
     peers.clear()
+    bodies.clear()
     if(!reconnecting)chat.resetHistory()
-    chat.status(label)
+    show(next)
   }
   function receive(event:Event){
     if(event.type==='welcome'){
@@ -80,18 +116,28 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
       roomId=event.roomId
       self=event.name
       attempt=0
-      peers.set(self,0)
-      for(const peer of event.roster){
-        peers.set(peer.name,0)
-        if(peer.pose)actors.receive(peer.name,peer.pose)
+      roster(peers,event,self)
+      for(const peer of event.roster)if(peer.pose){
+        actors.receive(peer.name,peer.pose)
+        bodies.set(peer.name,peer.pose)
       }
-      chat.status('Місто · '+self+' · Соло',event.chat)
-    }else if(event.type==='join')peers.set(event.name,0)
-    else if(event.type==='leave'){
-      peers.delete(event.name)
+      chatOn=event.chat
+      show('online')
+      settle()
+    }else if(event.type==='join'){
+      roster(peers,event,self)
+      if(socket)show()
+    }else if(event.type==='leave'){
+      roster(peers,event,self)
+      bodies.delete(event.name)
       chat.clearLine(event.name)
       actors.leave(event.name)
-    }else if(event.type==='pose')actors.receive(event.name,event)
+      if(socket)show()
+    }else if(event.type==='pose'){
+      actors.receive(event.name,event)
+      bodies.set(event.name,event)
+      if(origin)settle()
+    }
     else if(event.type==='chat'||event.type==='reject'){
       if(event.id===waiting&&(event.type==='reject'||event.name===self)){
         clearTimeout(ack)
@@ -105,18 +151,19 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     }
   }
   function connect(){
-    stop('З’єднання · Соло',true)
+    stop('connecting',true)
     if(!address){
       try{
         tabs=cityTabs(event=>{
           const before=peers.size
           if(event.type==='pose'&&!peers.has(event.name))peers.set(event.name,0)
           receive(event)
-          if(before!==peers.size)chat.status(self+' · Соло',peers.size>0)
+          if(before!==peers.size)show('tabs')
         })
         self=tabs.name
-        chat.status(self+' · Соло')
-      }catch{stop('Вкладки недоступні · Повторити')}
+        peers.set(self,0)
+        show('tabs')
+      }catch{stop('noTabs')}
       return
     }
     const url=new URL(address)
@@ -132,9 +179,9 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     ws.onclose=e=>{
       if(socket!==ws)return
       telemetry?.fault('multiplayer',e.code)
-      if(e.code===4001)return stop('Оновіть гру')
-      if(e.code===4002||e.code===4003)return stop('Місто зайняте · Повторити')
-      stop('Відновлення · Соло',true)
+      if(e.code===4001)return stop('outdated')
+      if(e.code===4002||e.code===4003)return stop('full')
+      stop('reconnecting',true)
       retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
     }
   }
@@ -144,38 +191,44 @@ export function multiplayer(ui:Controls,...args:Parameters<typeof cityActors>){
     if(Date.now()-lastSeen>30000)socket.close()
     else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
   },10000)
-  window.addEventListener('pagehide',()=>stop('Соло · До міста'))
+  window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!friend&&!invited&&!menu?.open)connect()})
   // The title must not claim a public seat. Private invitations also close
   // the menu on entry, after their peer has taken ownership of the session.
-  if(solo||invited)stop('Соло · До міста')
-  else if(address&&menu?.open)menu.addEventListener('close',()=>{
+  if(solo||invited){
+    stop('solo')
+    if(solo&&address)ui.toast('Збережено режим соло. «У місто» повертає до спільного міста.')
+  }else if(address&&menu?.open)menu.addEventListener('close',()=>{
     if(!friend&&!solo&&!socket)connect()
   },{once:true})
   else connect()
   invitePanel((code,joining,share,play,failed)=>
     cityPeer(code,joining,share,peer=>{
       // A private room replaces the local tab channel. Never forward its messages into other tabs.
-      stop('З’єднання')
+      stop('connecting')
       tabs=peer
       friend=true
       solo=false
       self=peer.name
       peers.set(joining?'Водій':'Гість',0)
-      chat.status('Вдвох · Соло',true)
+      show('friend')
       play()
       ui.toast('Друг у місті. Рушайте, щоб побачити одне одного.')
     },receive,connected=>{
       if(!connected)return failed()
-      stop('Друг вийшов · До міста')
+      stop('friendLeft')
       ui.toast('З’єднання з другом завершено')
     }))
   return {
     group:actors.group,
-    jump(){jump=true},
+    jump(){
+      jump=true
+      origin=undefined
+    },
     frame(dt:number,now:number,visible:boolean){
       if(!self)return
+      settled()
       const p=ui.player
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=210&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){

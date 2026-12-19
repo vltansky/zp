@@ -1,11 +1,13 @@
 import type {Controls} from './control.ts'
+import type {Hud} from './cityHud.ts'
 
 export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
-    <div class="cityBar"><button id="speak">Чат <kbd>T</kbd></button><button id="connection"></button>
-    <button id="silence" aria-label="Сховати чат">Сховати</button></div>
+    <div class="cityBar"><span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
+    <button id="speak">Чат <kbd>T</kbd></button><button id="silence" aria-label="Сховати чат">Сховати</button>
+    <button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <form hidden><input id="message" aria-label="Усім" placeholder="Усім" autocomplete="off" dir="auto">
     <button>Надіслати</button><button type="button" id="cancelChat">Esc</button></form>
@@ -128,10 +130,17 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       log.replaceChildren()
       muted.clear()
     },
-    status(title:string,online=false){
+    status(view:Hud,online=false){
       log.hidden=!online||silent
       available=online
-      button('connection').textContent=title
+      const status=panel.querySelector<HTMLElement>('#cityStatus')!
+      status.dataset.tone=view.tone
+      status.querySelector('b')!.textContent=view.status
+      status.querySelector('small')!.textContent=view.name
+      status.title=view.name?'Ви: '+view.name:''
+      button('connection').textContent=view.action
+      button('connection').title=view.action==='У соло'?'Вийти зі спільного міста й грати самому':
+        view.action==='Вийти'?'Завершити гру з другом':'Приєднатися до спільного міста'
       button('speak').hidden=button('silence').hidden=!online
       if(!online){
         close(false)

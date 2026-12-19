@@ -41,7 +41,7 @@ try{
   const b=await client(await a.inputValue('#friendCity input'))
   assert.equal(new URL(b.url()).hash,'')
   await b.click('#friendAction')
-  for(const page of [a,b])await page.waitForFunction(()=>document.querySelector('#connection')?.textContent.includes('Вдвох'),null,{timeout:30000})
+  for(const page of [a,b])await page.waitForFunction(()=>document.querySelector('#cityStatus')?.textContent.includes('Вдвох'),null,{timeout:30000})
   const count=requests.length
   for(const [from,to,x] of [[a,b,2],[b,a,-2]]){
     await from.evaluate(x=>{player.x=x;session.jump();tick()},x)

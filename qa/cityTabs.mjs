@@ -46,7 +46,7 @@ try{
   const capture=async()=>{if(process.argv[2])await b.screenshot({path:process.argv[2]})}
   if(!await b.locator('#connection').count())await capture()
   assert.equal(await b.locator('#connection').count(),1,'regular tabs need a local session')
-  const label=p=>p.locator('#connection').innerText()
+  const label=p=>p.locator('#cityName').innerText()
   assert.notEqual(await label(a),await label(b))
   const count=(page,n)=>page.waitForFunction(n=>{tick();return session.group.children.length===n},n,{timeout:3000})
   // The first tab has not rendered another frame since the late join.
