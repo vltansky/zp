@@ -3,6 +3,7 @@
 export {place as aristokrat} from './aristokrat.ts'
 export {place as barykadnaTower} from './barykadnaTower.ts'
 export {place as circusFestival} from './circusFestival.ts'
+export {place as creativityPalace} from './creativityPalace.ts'
 export {place as damYards05} from './damYards05.ts'
 export {place as ecoServiceRoof} from './ecoServiceRoof.ts'
 export {place as ecoTower} from './ecoTower.ts'
