@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Lists player change requests from the Wix CMS collection ZpChangeRequests, saves their voice notes
-// and screenshots to local files and updates their status. Node built-ins only. Needs WIX_API_KEY in the environment.
+// and screenshots to local files, claims them for one agent and updates their status. Node built-ins only. Needs WIX_API_KEY in the environment.
 //
 //   node skills/zp-change-requests/fetch.mjs                  new requests, audio and screenshots to /tmp/zp-change-requests
 //   node skills/zp-change-requests/fetch.mjs --all --limit 20 every status
 //   node skills/zp-change-requests/fetch.mjs --status reviewed --json
-//   node skills/zp-change-requests/fetch.mjs --mark-done <id>
+//   node skills/zp-change-requests/fetch.mjs --claim <id> --by <agent>   new → in_progress; refuses another agent's or finished work
+//   node skills/zp-change-requests/fetch.mjs --release <id>               back to new, claim cleared
+//   node skills/zp-change-requests/fetch.mjs --mark-done <id> --note "<commit/summary>"
 //   node skills/zp-change-requests/fetch.mjs --set-status <id> reviewed
 //   node skills/zp-change-requests/fetch.mjs --delete <id>     test records only
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -13,9 +15,18 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 export const wixSite={siteId:'ed87627d-f31f-4105-85d2-f001ac93cb0a',collection:'ZpChangeRequests',api:'https://www.wixapis.com/wix-data/v2'}
-export const statuses=['new','reviewed','done','archived']
+export const statuses=['new','in_progress','reviewed','done','archived']
+// Statuses that close a request: claiming or releasing one needs --force.
+const finished=['done','archived']
 const usage=`Usage: fetch.mjs [--all | --status <s>] [--limit <n>] [--out <dir>] [--no-audio] [--no-screenshot] [--json]
-       fetch.mjs --mark-done <id> | --set-status <id> <status> | --delete <id>`
+       fetch.mjs --claim <id> [--by <agent>] [--force] | --release <id> [--by <agent>] [--force]
+       fetch.mjs --mark-done <id> | --set-status <id> <status>   [--by <agent>] [--note <text>]
+       fetch.mjs --delete <id>
+--by defaults to $ZP_AGENT, then $USER. A refused claim or release exits with code 2.`
+
+// A claim or release the current state does not allow. Exit code 2 tells agents to skip the item.
+export class Refused extends Error{}
+export const agentName=(env=process.env)=>env.ZP_AGENT||env.USER||'agent'
 
 const extensions={'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp','audio/webm':'webm','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/opus':'opus',
   'audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/wave':'wav','audio/flac':'flac','audio/3gpp':'3gp'}
@@ -74,11 +85,25 @@ export function parseArgs(argv){
     else if(a==='--no-screenshot')o.screenshot=false
     else if(a==='--mark-done')o.update={id:value(++i,a),status:'done'}
     else if(a==='--set-status')o.update={id:value(++i,a),status:value(++i,a)}
+    else if(a==='--claim')o.claim=value(++i,a)
+    else if(a==='--release')o.release=value(++i,a)
+    else if(a==='--by')o.by=value(++i,a).trim()
+    else if(a==='--note'){
+      // Any text, '' clears the resolution; only a missing value is an error.
+      o.note=argv[++i]
+      if(o.note===undefined)throw new Error('--note needs a value')
+    }
+    else if(a==='--force')o.force=true
     else if(a==='--delete')o.remove=value(++i,a)
     else if(a==='--help'||a==='-h')o.help=true
     else throw new Error('Unknown argument '+a)
   }
   if(o.update&&!/^[\w-]{1,20}$/.test(o.update.status))throw new Error('Status must be a short word, e.g. '+statuses.join(', '))
+  if([o.update,o.claim,o.release,o.remove].filter(Boolean).length>1)throw new Error('Give one of --claim, --release, --mark-done, --set-status, --delete')
+  if(o.by!==undefined&&!/^[^\p{Cc}]{1,60}$/u.test(o.by))throw new Error('--by must be 1..60 characters')
+  if(o.note!==undefined&&o.note.length>1000)throw new Error('--note must be at most 1000 characters')
+  if((o.by!==undefined||o.force)&&!(o.update||o.claim||o.release))throw new Error('--by and --force go with --claim, --release, --mark-done or --set-status')
+  if(o.note!==undefined&&!o.update)throw new Error('--note goes with --mark-done or --set-status')
   return o
 }
 
@@ -86,8 +111,27 @@ export function parseArgs(argv){
 export function queryBody({status,limit}){
   return {dataCollectionId:wixSite.collection,query:{...(status?{filter:{status}}:{}),sort:[{fieldName:'_createdDate',order:'DESC'}],paging:{limit}}}
 }
-export function statusPatch(id,status){
-  return {dataCollectionId:wixSite.collection,patch:{dataItemId:id,fieldModifications:[{fieldPath:'status',action:'SET_FIELD',setFieldOptions:{value:status}}]}}
+// SET_FIELD for each given field; others, the audio included, stay as stored. '' clears a field.
+export function fieldsPatch(id,fields){
+  return {dataCollectionId:wixSite.collection,patch:{dataItemId:id,fieldModifications:Object.entries(fields)
+    .map(([fieldPath,value])=>({fieldPath,action:'SET_FIELD',setFieldOptions:{value}}))}}
+}
+export const statusPatch=(id,status)=>fieldsPatch(id,{status})
+
+// Why this agent may not claim the item now, or nothing. Re-claiming your own item is fine.
+export function claimRefusal(r,by,force){
+  if(force)return
+  if(r.status==='in_progress'&&r.claimedBy&&r.claimedBy!==by)
+    return `${r.id} is already in_progress, claimed by ${r.claimedBy}${r.claimedAt?' at '+r.claimedAt:''}. Skip it, or pass --force to take it over`
+  if(finished.includes(r.status))
+    return `${r.id} is already ${r.status}${r.claimedBy?' (by '+r.claimedBy+')':''}${r.resolution?': '+r.resolution:''}. Pass --force to reopen it`
+}
+// Releasing another agent's claim or a finished request needs --force as well.
+export function releaseRefusal(r,by,force){
+  if(force)return
+  if(r.status==='in_progress'&&r.claimedBy&&r.claimedBy!==by)
+    return `${r.id} is claimed by ${r.claimedBy}${r.claimedAt?' at '+r.claimedAt:''}, not ${by}. Pass --by ${r.claimedBy} or --force to release it`
+  if(finished.includes(r.status))return `${r.id} is already ${r.status}. Pass --force to reopen it`
 }
 
 // A Wix data item flattened to the fields a reviewer needs.
@@ -97,7 +141,13 @@ export function flatten(dataItem){
     x:d.x,z:d.z,lat:d.lat,lng:d.lng,heading:d.heading,mode:d.mode,vehicleModel:d.vehicleModel,inputMethod:d.inputMethod,lang:d.lang,
     playerName:d.playerName,clientVersion:d.clientVersion,userAgent:d.userAgent,
     audioMime:d.audioMime,audioDurationSec:d.audioDurationSec,audioSizeBytes:d.audioSizeBytes,audioDataUrl:d.audioDataUrl,
-    screenshotMime:d.screenshotMime,screenshotSizeBytes:d.screenshotSizeBytes,screenshotDataUrl:d.screenshotDataUrl}
+    screenshotMime:d.screenshotMime,screenshotSizeBytes:d.screenshotSizeBytes,screenshotDataUrl:d.screenshotDataUrl,
+    claimedBy:d.claimedBy||undefined,claimedAt:d.claimedAt||undefined,resolution:d.resolution||undefined}
+}
+
+// Claim and resolution in one line, or nothing when neither is recorded.
+export function claimLine(r){
+  return [r.claimedBy?'claimed by '+r.claimedBy+(r.claimedAt?' at '+r.claimedAt:''):'',r.resolution?'resolution: '+r.resolution:''].filter(Boolean).join(' · ')
 }
 
 const kb=bytes=>(bytes/1024).toFixed(1)+' KB'
@@ -113,7 +163,8 @@ export function describe(r,saved,shot){
     `  place: ${r.placeLabel||'-'} · ${coords||'no coords'} · ${mode} · ${r.inputMethod??''} ${r.lang??''}`.trimEnd(),
     `  text:  ${r.text?r.text.replace(/\n/g,'\n         '):'(audio only)'}`,
     `  ${audio}`,
-    `  ${picture}`].join('\n')
+    `  ${picture}`,
+    ...claimLine(r)?['  '+claimLine(r)]:[]].join('\n')
 }
 
 function headers(key){
@@ -143,9 +194,35 @@ export async function listRequests(o,{key=process.env.WIX_API_KEY,send=fetch}={}
   return items
 }
 
-export async function setStatus(id,status,{key=process.env.WIX_API_KEY,send=fetch}={}){
-  const data=await call(send,key,'PATCH','/items/'+encodeURIComponent(id),statusPatch(id,status))
-  return flatten(data.dataItem??{id,data:{status}})
+export async function getRequest(id,{key=process.env.WIX_API_KEY,send=fetch}={}){
+  const data=await call(send,key,'GET','/items/'+encodeURIComponent(id)+'?dataCollectionId='+wixSite.collection)
+  return flatten(data.dataItem??{id,data:{}})
+}
+async function patch(id,fields,{key=process.env.WIX_API_KEY,send=fetch}={}){
+  const data=await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,fields))
+  return flatten(data.dataItem??{id,data:fields})
+}
+
+// Status only, as before; --by also records who, --note the resolution.
+export function setStatus(id,status,{by,note,now=()=>new Date(),...io}={}){
+  return patch(id,{status,...by?{claimedBy:by}:{},...by&&status==='in_progress'?{claimedAt:now().toISOString()}:{},...note!==undefined?{resolution:note}:{}},io)
+}
+
+// new → in_progress for one agent. Wix has no conditional write, so the claim is read back:
+// if another agent patched in between, the last writer holds it and this one is refused.
+export async function claimRequest(id,{by=agentName(),force=false,now=()=>new Date(),...io}={}){
+  const refusal=claimRefusal(await getRequest(id,io),by,force)
+  if(refusal)throw new Refused(refusal)
+  await patch(id,{status:'in_progress',claimedBy:by,claimedAt:now().toISOString()},io)
+  const held=await getRequest(id,io)
+  if(held.claimedBy!==by)throw new Refused(`${id} was claimed by ${held.claimedBy??'someone else'} at the same time. Skip it`)
+  return held
+}
+
+export async function releaseRequest(id,{by=agentName(),force=false,...io}={}){
+  const refusal=releaseRefusal(await getRequest(id,io),by,force)
+  if(refusal)throw new Refused(refusal)
+  return patch(id,{status:'new',claimedBy:'',claimedAt:''},io)
 }
 
 export async function removeRequest(id,{key=process.env.WIX_API_KEY,send=fetch}={}){
@@ -155,9 +232,12 @@ export async function removeRequest(id,{key=process.env.WIX_API_KEY,send=fetch}=
 async function main(argv){
   const o=parseArgs(argv)
   if(o.help){console.log(usage);return}
-  if(o.update){
-    const r=await setStatus(o.update.id,o.update.status)
-    console.log(o.json?JSON.stringify({id:r.id,status:r.status}):`${r.id} → ${r.status}`)
+  const r=o.claim?await claimRequest(o.claim,{by:o.by??agentName(),force:o.force}):
+    o.release?await releaseRequest(o.release,{by:o.by??agentName(),force:o.force}):
+    o.update?await setStatus(o.update.id,o.update.status,{by:o.by,note:o.note}):undefined
+  if(r){
+    console.log(o.json?JSON.stringify({id:r.id,status:r.status,claimedBy:r.claimedBy,claimedAt:r.claimedAt,resolution:r.resolution}):
+      `${r.id} → ${r.status}${claimLine(r)?' ('+claimLine(r)+')':''}`)
     return
   }
   if(o.remove){
@@ -176,5 +256,5 @@ async function main(argv){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  main(process.argv.slice(2)).catch(e=>{console.error('Error: '+e.message);process.exitCode=1})
+  main(process.argv.slice(2)).catch(e=>{console.error((e instanceof Refused?'Refused: ':'Error: ')+e.message);process.exitCode=e instanceof Refused?2:1})
 }

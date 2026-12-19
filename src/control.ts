@@ -14,6 +14,7 @@ import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
+import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,steer,touchMode} from './joystick.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
@@ -43,6 +44,7 @@ const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
 const icons=new Map([
  ['camera','M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
  ['map','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15'],
+ ['search','M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21'],
  ['sun','M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.6 1.6M17.4 17.4L19 19M5 19l1.6-1.6M17.4 6.6L19 5'],
  ['moon','M20 15A9 9 0 0 1 9 3 9 9 0 1 0 20 15Z'],
  ['cloud','M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9Z'],
@@ -110,11 +112,11 @@ export class Controls{
     el('ui').innerHTML=`
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
-    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button>
+    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="damage" hidden></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>Tab</kbd> Зміни <kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>Tab</kbd> Зміни <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('Space','jump','Стрибок')}</div>
@@ -135,7 +137,7 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>M</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
     <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
     <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
@@ -165,12 +167,19 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
+    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>{
+      const spot=arriveAt(player,jump,hit)
+      search.dialog.close();menu.close()
+      this.mode();atlas.goal=undefined
+      this.toast(spot?hit.label:'Немає вільного місця поруч')
+    })
     const open=(dlg:HTMLDialogElement)=>{
       if(dlg.open){dlg.close();return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
+      if(dlg===search.dialog)search.opened()
       if(dlg===places){
         atlas.fit();atlas.render()
         // The selected destination may be below the fold on a deep link.
@@ -212,11 +221,13 @@ export class Controls{
     connectMenu(()=>{this.paused=false;this.last=0;capture()},()=>open(places),()=>pause('settings'))
     for(const dlg of [places,settings]){
       dlg.querySelector('button.close')?.addEventListener('click',()=>dlg.close())
-      dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open;this.last=0}
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
+    for(const dlg of [places,settings,search.dialog])
+      dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open||search.dialog.open;this.last=0}
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
+    el('find').onclick=el('openSearch').onclick=()=>open(search.dialog)
     el('resume').onclick=()=>resume(true)
     settings.oncancel=e=>{e.preventDefault();resume(false)}
     // Losing pointer lock during play usually means the player pressed Esc,
@@ -509,6 +520,7 @@ export class Controls{
       if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
       if(!e.repeat){
+        if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
         if(e.code==='KeyY'){el('ride').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()

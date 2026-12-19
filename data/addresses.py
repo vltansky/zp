@@ -1,0 +1,328 @@
+"""Build the address search index. Usage: python addresses.py region.osm.pbf city.json addresses.json
+
+Reads OSM addresses, named streets, their junctions and named landmarks
+inside the playable rectangle. Building positions come from the game's own
+footprints in city.json when the OSM id matches, so a search lands on the
+geometry the player sees. Old street names come from the OSM name tags here
+and from the curated 2015-2016 table in src/addressAliases.ts at runtime.
+"""
+
+import json
+import math
+import re
+import sys
+from collections import defaultdict
+
+import osmium as osm
+import shapely as sh
+import shapely.ops  # noqa: F401  (sh.ops.nearest_points)
+
+EAST, SOUTH = 74800, 111180
+BOUNDS = [-4114, -3336, 7331, 7227]
+REGION = sh.box(*BOUNDS)
+# Carriageways and paved public ways. Junctions with footways or service
+# lanes would flood the list with unnamed courtyard crossings.
+JUNCTION = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
+            "living_street", "pedestrian", "motorway_link", "trunk_link", "primary_link",
+            "secondary_link", "tertiary_link"}
+NAMES = ("name:uk", "name:ru", "name:en", "old_name", "old_name:uk", "old_name:ru", "old_name:en",
+         "alt_name", "alt_name:uk", "alt_name:ru", "official_name", "loc_name")
+LANDMARK = {
+    "amenity": {"theatre", "cinema", "university", "college", "school", "hospital", "clinic",
+                "place_of_worship", "marketplace", "townhall", "library", "fountain", "bus_station",
+                "post_office", "arts_centre", "community_centre", "kindergarten", "police",
+                "courthouse", "planetarium", "circus", "public_building"},
+    "tourism": {"attraction", "museum", "hotel", "artwork", "viewpoint", "zoo", "gallery"},
+    "historic": {"monument", "memorial", "building", "fort", "archaeological_site"},
+    "leisure": {"park", "stadium", "garden", "sports_centre", "water_park", "beach_resort"},
+    "place": {"square", "island", "islet", "locality"},
+    "railway": {"station", "halt"},
+    "shop": {"mall", "department_store"},
+    "natural": {"beach", "cliff", "valley"},
+}
+
+
+def xy(lon, lat):
+    return (lon - 35.11) * EAST, (47.85 - lat) * SOUTH
+
+
+def inside(x, z):
+    return BOUNDS[0] <= x <= BOUNDS[2] and BOUNDS[1] <= z <= BOUNDS[3]
+
+
+def r1(v):
+    return round(v, 1)
+
+
+def alternates(tags, name):
+    seen, out = {name}, []
+    for key in NAMES:
+        for value in (tags.get(key) or "").split(";"):
+            value = value.strip()
+            if value and value not in seen:
+                seen.add(value)
+                out.append(value)
+    return out
+
+
+def kind(tags):
+    if tags.get("highway") == "pedestrian" or tags.get("place") == "square":
+        return "square"
+    for key, values in LANDMARK.items():
+        if tags.get(key) in values:
+            return tags[key]
+    if tags.get("building") and tags.get("name"):
+        return "building"
+    return None
+
+
+def centroid(geom):
+    point = geom.representative_point() if not geom.centroid.within(geom) else geom.centroid
+    return point.x, point.y
+
+
+def footprints(city):
+    """Game footprints by OSM id. Clipped parts of one id are merged."""
+    shapes = defaultdict(list)
+    for b in city["buildings"]:
+        if len(b["p"]) >= 3:
+            shapes[b["id"]].append(sh.Polygon(b["p"]).buffer(0))
+    return {k: sh.unary_union(v) for k, v in shapes.items()}
+
+
+def clusters(points, gap):
+    """Single-link clusters of (x, z) points closer than gap."""
+    groups = []
+    for p in points:
+        near = [g for g in groups if any(math.dist(p, q) < gap for q in g)]
+        merged = [p]
+        for g in near:
+            merged += g
+            groups.remove(g)
+        groups.append(merged)
+    return groups
+
+
+TYPES = {
+    "вулиця": "street", "вул": "street", "улица": "street", "ул": "street",
+    "проспект": "avenue", "просп": "avenue", "пр": "avenue", "проспек": "avenue",
+    "бульвар": "boulevard", "б-р": "boulevard", "бул": "boulevard",
+    "площа": "square", "пл": "square", "майдан": "square",
+    "провулок": "lane", "пров": "lane", "шосе": "highway", "узвіз": "descent",
+    "набережна": "embankment", "проїзд": "passage", "тупик": "deadend", "алея": "alley",
+    "сквер": "garden", "спуск": "descent", "автомагістраль": "highway",
+}
+
+
+def street_key(name):
+    """Type class and the sorted remaining words. 'проспект Соборний' and
+    'Соборний проспект' share a key; 'Запорізька площа' and 'вулиця Запорізька' do not."""
+    words = re.findall(r"[\w'ʼ’-]+", name.lower().replace("’", "ʼ").replace("'", "ʼ"))
+    types = [TYPES[w] for w in words if w in TYPES]
+    rest = sorted(w for w in words if w not in TYPES)
+    return (types[0] if types else None, " ".join(rest))
+
+
+def number_key(value):
+    m = re.match(r"\s*(\d+)", value)
+    return (int(m.group(1)) if m else 10**6, value)
+
+
+def build(source, city):
+    shapes = footprints(city)
+    streets = defaultdict(list)       # name -> [(vertices, carriageway)]
+    street_alts = defaultdict(list)
+    node_ways = defaultdict(set)      # node id -> set(names)
+    node_xy = {}
+    addresses = []                    # (street, number, x, z, osm id)
+    unnamed = []                      # numbered buildings without addr:street
+    landmarks = []
+    for o in osm.FileProcessor(source).with_locations().with_areas():
+        t = o.tags
+        if o.is_node():
+            if not o.location.valid():
+                continue
+            x, z = xy(o.location.lon, o.location.lat)
+            if not inside(x, z):
+                continue
+            if t.get("addr:housenumber") and t.get("addr:street"):
+                addresses.append((t["addr:street"], t["addr:housenumber"], x, z, "n%d" % o.id))
+            k = kind(t)
+            if k and t.get("name"):
+                landmarks.append((t["name"], k, x, z, alternates(t, t["name"]), "n%d" % o.id))
+        elif o.is_way():
+            hw = t.get("highway")
+            if not hw or not t.get("name") or t.get("area") == "yes":
+                continue
+            coords = [(n.ref, *xy(n.lon, n.lat)) for n in o.nodes if n.location.valid()]
+            vertices = [(x, z) for _, x, z in coords if inside(x, z)]
+            if len(vertices) < 1:
+                continue
+            streets[t["name"]].append((vertices, hw in JUNCTION))
+            street_alts[t["name"]] += alternates(t, t["name"])
+            if hw in JUNCTION:
+                for ref, x, z in coords:
+                    if inside(x, z):
+                        node_ways[ref].add(t["name"])
+                        node_xy[ref] = (x, z)
+        elif o.is_area():
+            oid = o.orig_id()
+            ref = ("w" if o.from_way() else "r") + str(oid)
+            k = kind(t)
+            number, street = t.get("addr:housenumber"), t.get("addr:street")
+            if not (number or (k and t.get("name"))):
+                continue
+            geom = shapes.get(oid) if t.get("building") else None
+            if geom is None or geom.is_empty:
+                try:
+                    rings = [sh.Polygon([xy(n.lon, n.lat) for n in ring],
+                                        [[xy(n.lon, n.lat) for n in h] for h in o.inner_rings(ring)])
+                             for ring in o.outer_rings()]
+                except osm.InvalidLocationError:
+                    continue
+                geom = sh.unary_union([r.buffer(0) for r in rings if len(r.exterior.coords) >= 4])
+            if geom.is_empty or not geom.intersects(REGION):
+                continue
+            x, z = centroid(geom.intersection(REGION))
+            if not inside(x, z):
+                continue
+            if number and street:
+                addresses.append((street, number, x, z, ref))
+            elif number and t.get("building"):
+                unnamed.append((number, x, z, ref))
+            if k and t.get("name"):
+                landmarks.append((t["name"], k, x, z, alternates(t, t["name"]), ref))
+            if t.get("highway") == "pedestrian" and t.get("name"):
+                street_alts[t["name"]] += alternates(t, t["name"])
+                streets[t["name"]].append(([(x, z)], False))
+
+    # Spellings of one street ('проспект Соборний', 'Соборний проспект')
+    # merge into the name used on most ways. The others become alternates.
+    groups = defaultdict(list)
+    for name, parts in streets.items():
+        groups[street_key(name)].append(name)
+    for names in groups.values():
+        main = max(names, key=lambda n: (len(streets[n]), n))
+        for other in names:
+            if other != main:
+                streets[main] += streets.pop(other)
+                street_alts[main] += [other, *street_alts.pop(other, [])]
+
+    # One entry per separate run of a street name. The label point lies on
+    # the street, nearest the centroid of the run.
+    table, index, lines = [], {}, []
+    for name, parts in sorted(streets.items()):
+        geoms = [sh.LineString(vs) if len(vs) > 1 else sh.Point(vs[0]) for vs, _ in parts]
+        # Ways of one name within 150 m of each other form one street, so a
+        # dual carriageway or a short gap does not split the avenue.
+        for blob in sh.get_parts(sh.unary_union([g.buffer(75) for g in geoms])):
+            run = sh.unary_union([g for g in geoms if g.intersects(blob)])
+            point = sh.ops.nearest_points(run, run.centroid)[0]
+            index.setdefault(name, []).append(len(table))
+            lines.append(run)
+            table.append([name, r1(point.x), r1(point.y), sorted(set(street_alts[name]) - {name})])
+    by_key = defaultdict(list)
+    for name in index:
+        kind_, rest = street_key(name)
+        by_key[rest].append((kind_, name))
+
+    def street_at(name, x, z):
+        """The entry for an addr:street value: the exact name, else the
+        nearest street within 250 m with the same words and a compatible type."""
+        here = sh.Point(x, z)
+        ids = index.get(name)
+        if not ids:
+            kind_, rest = street_key(name)
+            ids = [i for k, n in by_key.get(rest, ()) if kind_ is None or k == kind_ for i in index[n]]
+            ids = [i for i in ids if lines[i].distance(here) < 250]
+        if not ids:
+            # An address may name a square or a street without a mapped way.
+            index[name] = ids = [len(table)]
+            by_key[street_key(name)[1]].append((street_key(name)[0], name))
+            lines.append(here)
+            table.append([name, r1(x), r1(z), []])
+        return min(ids, key=lambda i: lines[i].distance(here))
+
+    seen, rows = set(), []
+    for street, number, x, z, ref in addresses:
+        for n in number.split(";"):
+            n = n.strip()
+            s = street_at(street, x, z)
+            if not n or (s, n.lower()) in seen:
+                continue
+            seen.add((s, n.lower()))
+            rows.append([s, n, r1(x), r1(z), ref])
+    # A numbered house without addr:street takes the nearest street that
+    # already has mapped numbers around it. The result is marked inferred.
+    # Two independent signals must agree: the three nearest addressed
+    # neighbours and the nearest named street line within 45 m.
+    numbered = [(r[2], r[3], r[0]) for r in rows]
+    tree = sh.STRtree(lines)
+    inferred = 0
+    for number, x, z, ref in unnamed:
+        near = sorted((math.dist((x, z), (u, v)), s) for u, v, s in numbered if abs(u - x) < 120 and abs(v - z) < 120)[:3]
+        if len(near) < 3 or near[0][0] > 90 or len({s for _, s in near}) != 1:
+            continue
+        line = tree.nearest(sh.Point(x, z))
+        if lines[line].distance(sh.Point(x, z)) > 45 or table[line][0] != table[near[0][1]][0]:
+            continue
+        if (near[0][1], number.lower()) in seen:
+            continue
+        seen.add((near[0][1], number.lower()))
+        rows.append([near[0][1], number, r1(x), r1(z), ref, 1])
+        inferred += 1
+    rows.sort(key=lambda r: (r[0], number_key(r[1])))
+
+    pairs = defaultdict(list)
+    for ref, names in node_ways.items():
+        names = sorted(names)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                pairs[(a, b)].append(node_xy[ref])
+    # A side street often stops a few metres short of a dual carriageway or
+    # joins it through an unnamed link. Snap such ends within 35 m.
+    ends = defaultdict(list)
+    for name, parts in streets.items():
+        for vs, road in parts:
+            if road and len(vs) > 1:
+                ends[name] += [vs[0], vs[-1]]
+    junction_lines = defaultdict(list)
+    for name, parts in streets.items():
+        junction_lines[name] = [sh.LineString(vs) for vs, road in parts if road and len(vs) > 1]
+    names = [n for n in junction_lines if junction_lines[n]]
+    shapes_ = [sh.MultiLineString(junction_lines[n]) for n in names]
+    near_tree = sh.STRtree(shapes_)
+    for b, pts in ends.items():
+        for x, z in pts:
+            for i in near_tree.query(sh.Point(x, z).buffer(35)):
+                a = names[i]
+                if a == b or shapes_[i].distance(sh.Point(x, z)) > 35:
+                    continue
+                q = sh.ops.nearest_points(shapes_[i], sh.Point(x, z))[0]
+                pairs[tuple(sorted((a, b)))].append((q.x, q.y))
+    crossings = []
+    for (a, b), pts in sorted(pairs.items()):
+        for g in clusters(pts, 90):
+            x = sum(p[0] for p in g) / len(g)
+            z = sum(p[1] for p in g) / len(g)
+            crossings.append([street_at(a, x, z), street_at(b, x, z), r1(x), r1(z)])
+
+    marks, taken = [], set()
+    for name, k, x, z, alts, ref in sorted(landmarks, key=lambda m: (m[0], m[5])):
+        key = (name, round(x / 60), round(z / 60))
+        if key in taken:
+            continue
+        taken.add(key)
+        marks.append([name, k, r1(x), r1(z), alts, ref])
+    return {"streets": table, "addresses": rows, "crossings": crossings, "landmarks": marks}, inferred
+
+
+if __name__ == "__main__":
+    src, city_path, out = sys.argv[1:4]
+    with open(city_path, encoding="utf-8") as f:
+        city = json.load(f)
+    index, inferred = build(src, city)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    print({k: len(v) for k, v in index.items()}, "inferred", inferred)

@@ -1,0 +1,207 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {AddressIndex,fold,formatDistance,matchKey,parseQuery,type AddressData} from '../src/addressSearch.ts'
+import {streetAliases} from '../src/addressAliases.ts'
+import {inside} from '../src/geography.ts'
+import type {City} from '../src/types.ts'
+
+const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
+const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const index=new AddressIndex(data,city.places)
+const top=(q:string,from?:[number,number])=>index.search(q,from)[0]
+const address=(street:string,number:string)=>{
+  const s=data.streets.findIndex(r=>r[0]===street)
+  const row=data.addresses.find(a=>data.streets[a[0]][0]===street&&a[1]===number)
+  assert.ok(s>=0&&row,street+', '+number+' is in the index')
+  return [row[2],row[3]] as [number,number]
+}
+
+test('Ukrainian, Russian and Latin spellings fold to one key',()=>{
+  for(const group of [
+    ['Соборний','Соборный','Sobornyi','Sobornyy','SOBORNIJ'],
+    ['Маяковського','Маяковского','Mayakovskogo','Maiakovskoho'],
+    ['Жаботинського','Жаботинского','Zhabotynskoho'],
+    ['Хортиця','Khortytsia','Khortytsya'],
+    ['Леніна','Ленина','Lenina'],
+  ]){
+    const keys=new Set(group.map(fold))
+    assert.equal(keys.size,1,group.join(' / ')+' → '+[...keys].join(', '))
+  }
+  // Russian Хортица lacks the soft sign of Хортиця; one edit apart.
+  assert.ok(matchKey([fold('Хортица')],[fold('Хортиця')])>=.6)
+  assert.equal(fold('Кам’яна'),fold("Кам'яна"))
+  assert.equal(fold('Вʼячеслава'),fold('Вячеслава'))
+})
+
+test('street type prefixes are stripped and remembered',()=>{
+  for(const [q,kind] of [['пр. Соборний','avenue'],['просп. Соборний','avenue'],['проспект Соборний','avenue'],['пр-т Соборний','avenue'],
+    ['вул. Сталеварів','street'],['ул. Сталеваров','street'],['улица Сталеваров','street'],['бул. Шевченка','boulevard'],
+    ['б-р Шевченка','boulevard'],['пл. Фестивальна','square'],['площадь Фестивальная','square'],['майдан Вернадського','square'],
+    ['Sobornyi Avenue','avenue'],['Stalevariv Street','street']] as const){
+    const p=parseQuery(q)
+    assert.equal(p.kind,kind,q)
+    assert.equal(p.tokens.length,1,q+' keeps one name word: '+p.tokens.join(' '))
+  }
+})
+
+test('house numbers with letters, hyphens and slashes stay one number',()=>{
+  assert.equal(parseQuery('Соборний 152-А').number,parseQuery('Соборний 152а').number)
+  assert.equal(parseQuery('Соборний 152 а').number,parseQuery('Sobornyi 152a').number)
+  assert.equal(parseQuery('Соборний, 13/13').number,'13/13')
+  assert.equal(parseQuery('Сєдова 1-А / 42').parts,undefined)
+  assert.equal(parseQuery('Фортечна 4 кв36').number,parseQuery('Фортечна 4кв36').number)
+  assert.equal(parseQuery('Соборний 13/13').parts,undefined)
+  assert.equal(parseQuery('вулиця 8 Березня').number,undefined)
+  assert.deepEqual(parseQuery('вулиця 8 Березня 5').tokens,['8','bereznia'])
+})
+
+test('the requested example addresses resolve to their mapped buildings',()=>{
+  const s152=address('Соборний проспект','152'),s166=address('Соборний проспект','166')
+  for(const q of ['Соборный 152','Соборний 152','пр. Ленина 152','пр. Леніна 152','Sobornyi 152','проспект Соборний, 152','просп. Соборный 152']){
+    const hit=top(q)
+    assert.equal(hit.category,'address',q)
+    assert.deepEqual(hit.p,s152,q)
+  }
+  assert.deepEqual(top('проспект Соборний 166').p,s166)
+  for(const q of ['Сталеварів 15','Сталеваров 15','ул. Сталеваров 15','Stalevariv 15'])assert.deepEqual(top(q).p,address('вулиця Сталеварів','15'),q)
+  for(const q of ['Маяковського 22','Маяковского 22','пр. Маяковского 22'])assert.deepEqual(top(q).p,address('проспект Маяковського','22'),q)
+  // Before the 2024 renaming the Alef school stood at Маяковського, 14.
+  assert.deepEqual(top('Маяковського 14').p,address('бульвар Марії Примаченко','14'))
+})
+
+test('a number missing from the map offers its nearest neighbours on the same street',()=>{
+  for(const q of ['Маяковського 11','Маяковского 11']){
+    const hits=index.search(q).filter(h=>h.category==='address')
+    assert.ok(hits.length>=2,q)
+    assert.ok(hits.slice(0,2).every(h=>h.approximate&&/Примаченко, 1[02]$/.test(h.label)),q+': '+hits.map(h=>h.label))
+  }
+  // A letter suffix is offered for a bare number.
+  const lettered=index.search('Соборний 154').filter(h=>h.category==='address')
+  assert.ok(lettered.some(h=>/154-А$/.test(h.label)))
+})
+
+test('squares resolve in both languages and with prefixes',()=>{
+  const festival=data.streets.find(s=>s[0]==='площа Фестивальна')!
+  for(const q of ['пл. Фестивальна','Фестивальная','площадь Фестивальная','Festyvalna']){
+    const hit=top(q)
+    assert.ok(Math.hypot(hit.p[0]-festival[1],hit.p[1]-festival[2])<150,q+' → '+hit.label)
+  }
+  const zaporizka=data.streets.find(s=>s[0]==='Запорізька площа')!
+  for(const q of ['пл. Леніна','площадь Ленина','Запорізька площа'])assert.deepEqual(top(q).p,[zaporizka[1],zaporizka[2]],q)
+})
+
+test('every curated alias names a street in the index and every old name finds it',()=>{
+  const names=new Set(data.streets.map(s=>s[0]))
+  for(const [current,...old] of streetAliases){
+    assert.ok(names.has(current),current+' is not in data/addresses.json')
+    for(const name of old){
+      const streets=index.search(name,undefined,12).filter(h=>h.category==='street').map(h=>h.label)
+      assert.ok(streets.includes(current),name+' → '+streets.join(', '))
+    }
+  }
+})
+
+test('2015-2016 names of renamed streets find today’s addresses',()=>{
+  for(const [q,street] of [['вул. 40 років Радянської України 45','вулиця Незалежної України'],['40 лет Советской Украины 45','вулиця Незалежної України'],
+    ['Дзержинского','вулиця Олександрівська'],['Горького','вулиця Поштова'],['Чекистов','вулиця Троїцька'],['вул. Правди','вулиця Леоніда Жаботинського'],
+    ['Анголенка','вулиця Базарна'],['12 Апреля','вулиця Героїв Крут']] as const){
+    const hit=top(q)
+    assert.ok(hit.label.startsWith(street),q+' → '+hit.label)
+  }
+})
+
+test('intersections match in either order and with any separator',()=>{
+  const lines=(name:string)=>city.roads.filter(r=>r.name===name).flatMap(r=>r.p)
+  const near=(p:[number,number],name:string)=>Math.min(...lines(name).map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
+  for(const q of ['Соборний / Сталеварів','Сталеваров / Соборный','Соборний & Сталеварів','пр. Ленина / ул. Сталеваров','Соборний перехрестя Сталеварів']){
+    const hit=top(q)
+    assert.equal(hit.category,'crossing',q)
+    assert.match(hit.label,/^(Соборний \/ Сталеварів|Сталеварів \/ Соборний)$/)
+    // Within a carriageway width and a junction of both streets' vertices.
+    assert.ok(near(hit.p,'Соборний проспект')<90&&near(hit.p,'вулиця Сталеварів')<90,q+' at '+hit.p)
+  }
+})
+
+test('every indexed crossing is found from its two street names',()=>{
+  // Two junctions of one pair closer than 150 m show as one result.
+  const short=(n:string)=>n.replace(/^(вулиця|проспект|бульвар|площа|провулок|проїзд|майдан)\s+|\s+(вулиця|проспект|бульвар|площа|провулок|узвіз|шосе)$/u,'')
+  let missed=0
+  for(const [a,b,x,z] of data.crossings){
+    const hits=index.search(data.streets[a][0]+' / '+data.streets[b][0],undefined,40)
+    if(!hits.some(h=>h.category==='crossing'&&Math.hypot(h.p[0]-x,h.p[1]-z)<160))missed++
+    else assert.ok(hits[0].label.includes(short(data.streets[a][0]))||hits[0].label.includes(short(data.streets[b][0])))
+  }
+  assert.equal(missed,0)
+})
+
+test('every address is the first answer to its own street and number',()=>{
+  let wrong:string[]=[]
+  for(const [s,number,x,z] of data.addresses){
+    const hits=index.search(data.streets[s][0]+' '+number,undefined,40).filter(h=>h.category==='address'&&!h.approximate)
+    // Duplicates of one address (3-A in Latin and 3-А in Cyrillic on
+    // neighbouring footprints) show once; the shown one stands within 30 m.
+    if(!hits.some(h=>Math.hypot(h.p[0]-x,h.p[1]-z)<30))wrong.push(data.streets[s][0]+', '+number)
+  }
+  assert.deepEqual(wrong,[])
+})
+
+test('every destination lies inside the playable rectangle',()=>{
+  const [l,t,r,b]=city.bounds
+  const points=[...data.addresses.map(a=>[a[2],a[3]]),...data.streets.map(s=>[s[1],s[2]]),...data.crossings.map(c=>[c[2],c[3]]),...data.landmarks.map(m=>[m[2],m[3]])]
+  for(const [x,z] of points)assert.ok(x>=l&&x<=r&&z>=t&&z<=b,x+','+z)
+})
+
+test('a building address points into the footprint the game draws',()=>{
+  const shapes=new Map<number,City['buildings']>()
+  for(const b of city.buildings)shapes.set(b.id,[...shapes.get(b.id)??[],b])
+  let checked=0
+  for(const [,,x,z,ref] of data.addresses){
+    const parts=ref[0]==='n'?undefined:shapes.get(Number(ref.slice(1)))
+    if(!parts)continue
+    // Way and relation ids may coincide; any part of that id counts.
+    assert.ok(parts.some(b=>inside(x,z,b.p)||b.p.some(q=>Math.hypot(q[0]-x,q[1]-z)<1)),ref+' at '+x+','+z)
+    checked++
+  }
+  assert.ok(checked>2500,String(checked))
+})
+
+test('exact addresses rank above streets, and equal scores prefer the nearer place',()=>{
+  const hits=index.search('Сталеварів 15')
+  assert.equal(hits[0].category,'address')
+  assert.ok(hits.findIndex(h=>h.category==='street')>0)
+  // Two streets named for Shevchenko: the nearer one comes first.
+  const boulevard=data.streets.find(s=>s[0]==='бульвар Шевченка')!,street=data.streets.find(s=>s[0]==='вулиця Шевченка')!
+  const nearStreet=index.search('Шевченка',[street[1],street[2]]).filter(h=>h.category==='street')
+  const nearBoulevard=index.search('Шевченка',[boulevard[1],boulevard[2]]).filter(h=>h.category==='street')
+  assert.equal(nearStreet[0].label,'вулиця Шевченка')
+  assert.equal(nearBoulevard[0].label,'бульвар Шевченка')
+  assert.ok(nearStreet[0].distance!<1)
+})
+
+test('partial input, typos and unrelated words',()=>{
+  assert.equal(top('Собо').label,'Соборний проспект')
+  assert.equal(top('Сталеварі').label,'вулиця Сталеварів')
+  // «Сталевар» itself is the monument on Металургів.
+  assert.equal(top('Сталевар').category,'landmark')
+  assert.equal(top('Сталеаврів 15').label,'вулиця Сталеварів, 15')
+  assert.equal(index.search('qwertyzxc').length,0)
+  // One typo is allowed but not a different word.
+  assert.equal(matchKey(['soborni'],['motorni']),0)
+  assert.ok(matchKey(['stalevarov'],['stalevariv'])>=.6)
+})
+
+test('landmarks and curated places are found by name',()=>{
+  assert.equal(top('цирк').category,'landmark')
+  assert.match(top('цирк').label,/цирк/)
+  const home=city.places[0]
+  assert.deepEqual(top('Правди 6').p,home.p)
+  assert.ok(top('Хортица').label.includes('Хортиц'))
+})
+
+test('distances read in metres, then kilometres',()=>{
+  assert.equal(formatDistance(4),'0 м')
+  assert.equal(formatDistance(237),'240 м')
+  assert.equal(formatDistance(1234),'1,2 км')
+  assert.equal(formatDistance(12500),'13 км')
+})

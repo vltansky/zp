@@ -1,0 +1,100 @@
+import data from '../data/addresses.json' with {type:'json'}
+import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
+import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
+import type {Player} from './motion.ts'
+import type {Place,Point} from './types.ts'
+
+const badges:Record<Category,string>={address:'Адреса',street:'Вулиця',crossing:'Перехрестя',landmark:'Місце'}
+const examples=['Соборний 152','пр. Леніна 166','Маяковського 11','Сталеварів 15','пл. Фестивальна','Соборний / Сталеварів']
+
+// Arrive at a search result. The static survey picks a first spot so the
+// right cells stream in; the spot is then checked again against parked
+// cars, street furniture and landmarks. A driver keeps the car, stopped,
+// in the lane nearest the target. Returns the final spot, if any.
+export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'detail'|'target'>):Spot|undefined{
+  const world=player.world,driving=player.drive&&!player.trip
+  const first=arrivalSpot(world,hit.target,driving)
+  if(!first)return undefined
+  const place=(s:Spot):Place=>({id:'address',name:hit.label,current:hit.detail,p:[s.x,s.z],target:hit.target,note:''})
+  jump(place(first))
+  const live=(x:number,z:number,d:boolean,yaw:number)=>clear(world,x,z,d,yaw)&&player.free(x,z,d,yaw)
+  let spot=live(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,hit.target,driving,live)
+  // No clear lane for the car: arrive on foot rather than inside traffic.
+  if(!spot&&driving)spot=arrivalSpot(world,hit.target,false,live)
+  if(!spot)return undefined
+  if(Math.hypot(spot.x-first.x,spot.z-first.z)>30)jump(place(spot))
+  // Player.place already cleared speed, slip, steering and damage.
+  player.x=spot.x;player.z=spot.z;player.yaw=spot.yaw;player.drive=spot.drive
+  player.view=0;player.rear=false;player.pitch=spot.drive?-.035:.07
+  player.y=world.ground(player.x,player.z)
+  return spot
+}
+
+export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(hit:Hit)=>void){
+  ui.insertAdjacentHTML('beforeend',`<dialog id="search" aria-label="Пошук адреси">
+    <div id="searchBar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21"/></svg>
+    <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd></div>
+    <ul id="searchList" role="listbox" aria-label="Результати"></ul>
+    <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рус · lat</span></footer></dialog>`)
+  const dialog=ui.querySelector<HTMLDialogElement>('#search')!
+  const input=dialog.querySelector<HTMLInputElement>('#searchInput')!
+  const list=dialog.querySelector<HTMLUListElement>('#searchList')!
+  let index:AddressIndex|undefined,hits:Hit[]=[],selected=0
+  const option=(id:string,html:string,onclick:()=>void)=>{
+    const li=document.createElement('li')
+    li.id=id;li.setAttribute('role','option');li.innerHTML=html;li.onclick=onclick
+    list.append(li)
+    return li
+  }
+  const text=(s:string)=>{const span=document.createElement('span');span.textContent=s;return span.innerHTML}
+  const mark=()=>{
+    ;[...list.children].forEach((li,i)=>li.setAttribute('aria-selected',String(i===selected)))
+    const li=list.children[selected]
+    if(li){input.setAttribute('aria-activedescendant',li.id);li.scrollIntoView({block:'nearest'})}
+    else input.removeAttribute('aria-activedescendant')
+  }
+  const render=()=>{
+    index??=new AddressIndex(data as unknown as AddressData,places)
+    const query=input.value.trim()
+    list.replaceChildren()
+    selected=0
+    if(!query){
+      hits=[]
+      list.dataset.state='examples'
+      examples.forEach((q,i)=>option('searchOpt'+i,'<span class="badge">Приклад</span><span class="what"><b>'+text(q)+'</b></span>',()=>{input.value=q;render();input.focus()}))
+      mark();return
+    }
+    hits=index.search(query,from())
+    list.dataset.state=hits.length?'hits':'empty'
+    if(!hits.length){
+      const li=document.createElement('li');li.className='none';li.textContent='Нічого не знайдено. Спробуйте іншу назву або номер будинку.'
+      list.append(li);return
+    }
+    hits.forEach((h,i)=>{
+      const li=option('searchOpt'+i,`<span class="badge ${h.category}">${badges[h.category]}</span>`+
+        `<span class="what"><b>${text(h.label)}${h.approximate?' <i title="Номер не нанесено на мапу">≈</i>':''}</b><small>${text(h.detail)}</small></span>`+
+        `<span class="far">${h.distance===undefined?'':formatDistance(h.distance)}</span>`,()=>pick(h))
+      li.onpointermove=()=>{if(selected!==i){selected=i;mark()}}
+    })
+    mark()
+  }
+  input.oninput=render
+  // Typing must never reach the game's shortcuts (M, C, B, Escape, WASD).
+  dialog.addEventListener('keydown',e=>{
+    e.stopPropagation()
+    if(e.isComposing)return
+    // A non-empty search field would spend the first Escape on clearing
+    // itself; one press closes the panel.
+    if(e.key==='Escape'){e.preventDefault();dialog.close();return}
+    const n=list.children.length
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault()
+      if(n&&list.dataset.state!=='empty'){selected=(selected+(e.key==='ArrowDown'?1:n-1))%n;mark()}
+    }else if(e.key==='Enter'){
+      e.preventDefault()
+      if(!e.repeat)(list.children[selected] as HTMLElement|undefined)?.click()
+    }
+  })
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  return {dialog,opened(){render();input.focus();input.select()}}
+}
