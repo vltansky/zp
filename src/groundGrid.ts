@@ -1,3 +1,4 @@
+import {damYards05Aprons} from './damYards05Plan.ts'
 import {gagarinCourtPaving,onGagarinCourt} from './gagarinYardsSector27Courts.ts'
 import {forumRearPaving} from './gagarinYardsSector27.ts'
 import {paintGagarinSector10} from './gagarinYardsSector10Plan.ts'
@@ -88,6 +89,7 @@ export function paved(px:number,pz:number){
   if(dovzhenkoWalk(px,pz)||quarter22Paved(px,pz)||onGagarinCourt(px,pz))return true
   if(px>=712&&px<=843&&pz>=110&&pz<=231&&(onPaving(quarter19Aprons,px,pz)||onPaving(quarter19Links,px,pz)))return true
   if(px>=-1069&&px<=-1033&&pz>=-1500&&pz<=-1466&&inside(px,pz,damYardsAsphalt))return true
+  if(px>=-924&&px<=-857&&pz>=-1161&&pz<=-1028&&damYards05Aprons.some(p=>inside(px,pz,p)))return true
   if(px>=-972&&px<=-937&&pz>=-1224&&pz<=-1183&&inside(px,pz,damYardsLobanovskohoCourt.wallWalk))return true
   if(px>=-1190&&px<=-1156&&pz>=-1307&&pz<=-1252&&inside(px,pz,damYardsSchoolCourt))return true
   if(px>=-765&&px<=-726&&pz>=-1048&&pz<=-1016&&inside(px,pz,damYardsGlinkaApron))return true
@@ -268,6 +270,12 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath();pointPath(g,damYards27Bed,true)
     g.fillStyle='#9c1508';g.fill()
     g.restore()
+  }
+  if((cell.i===-8||cell.i===-7)&&(cell.j===-10||cell.j===-9)){
+    g.fillStyle='#142b8c'
+    for(const p of damYards05Aprons){
+      g.beginPath();pointPath(g,p,true);g.fill()
+    }
   }
   paintFrontages(g,cell)
   paintStationApron(g,cell)

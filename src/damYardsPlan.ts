@@ -1,3 +1,4 @@
+import {longCourtBlock,southCourtBlock} from './damYards05Plan.ts'
 import {size} from './grid.ts'
 import type {Point} from './types.ts'
 
@@ -109,7 +110,9 @@ export function damYards19Finish(id:number,edge:number){
 
 export const damYards05Roofs=new Map([
   [901653408,0x546b98],
-  [901653409,0x71584e],
+  [longCourtBlock,0x95684d],
+  [southCourtBlock,0x707576],
+  [901653410,0x514643],
 ])
 
 // Crown groups recur on both summer images. Use ordinary tree instances

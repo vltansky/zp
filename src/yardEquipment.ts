@@ -1,3 +1,4 @@
+import {damYards05Shrubs} from './damYards05Plan.ts'
 import {damYards27Shrubs} from './damYards27Plan.ts'
 import {drawFishBasin} from './sobornyiFish.ts'
 import {sonechkoYard} from './sonechkoYard.ts'
@@ -105,6 +106,7 @@ const tuft=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const up=new T.Vector3(0,1,0)
 function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
   if(lod>1)return
+  if(c.i===-8&&c.j===-10)for(const patch of damYards05Shrubs)undergrowth(batch,w,leaves,patch,!lod)
   if(c.i===15&&c.j===6)for(const patch of damYards27Shrubs)undergrowth(batch,w,leaves,patch,!lod)
   for(const {kind,p:[x,z],scale,angle} of [...polyakBorder(w,c),...courtyardBeds(w,c)]){
     if(kind==='shrub'){

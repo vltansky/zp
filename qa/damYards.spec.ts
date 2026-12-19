@@ -5,6 +5,7 @@ import {inside} from '../src/geography.ts'
 import {buildBuildings} from './passageGeometry.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
+import {damYards05Shrubs} from '../src/damYards05Plan.ts'
 import {damYards27Bed,damYards27Shrubs} from '../src/damYards27Plan.ts'
 import {entrances} from '../src/entrances.ts'
 import * as damYards from '../src/damYardsPlan.ts'
@@ -221,5 +222,33 @@ test('the documented shrubs sit inside the planted court and the red roof surviv
       }
       return false
     }),`the red roof must keep its sloped profile at LOD ${lod}`)
+  }
+})
+
+test('the 05 southwest roofs retain their historic heights at each detail level',()=>{
+  for(const [id,levels,rise,extra] of [[901653409,1,3.6,.25],[901653411,2,2.92,1.24]]){
+    const block=buildings.find(b=>b.id===id)!
+    assert.equal(buildingStyle(block).levels,levels)
+    for(const lod of [0,1,2] as const){
+      const group=buildBuildings([block],()=>50,lod)
+      let peak=-Infinity
+      for(const mesh of group.children){
+        if(!mesh.isMesh)continue
+        const vertices=mesh.geometry.attributes.position
+        for(let i=0;i<vertices.count;i++)peak=Math.max(peak,vertices.getY(i))
+      }
+      assert.ok(Math.abs(peak-(50+levels*rise+.66+extra))<.02,`roof ${id}, LOD ${lod}`)
+    }
+  }
+  assert.equal(buildingStyle(buildings.find(b=>b.id===901653410)!).levels,3)
+})
+
+test('the 05 southwest apron and island shrubs keep opposite surface ownership',()=>{
+  for(const [x,z] of [[-903,-1142],[-877,-1040]])assert.ok(paved(x,z))
+  for(const [x,z] of [[-906,-1150],[-860,-1042]])assert.ok(!paved(x,z))
+  const {islands}=damYards.damYardsLobanovskohoCourt
+  for(const [x,z] of damYards05Shrubs){
+    assert.ok(islands.some(({center,axes})=>Math.hypot(x-center[0],z-center[1])<Math.min(...axes)))
+    assert.ok(!paved(x,z))
   }
 })
