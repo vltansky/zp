@@ -72,10 +72,20 @@ test('rocks keep their own collision footprint across the tile boundary',()=>{
 })
 
 test('foot and track bridges carry the walker above water on the rendered deck',()=>{
-  for(const [x,z,min] of [[-286.4,6267,23],[-2050,-2300,51],[-3568.54,-1392.08,39]]){
+  for(const [x,z,min] of [[-286.4,6267,23],[-3568.54,-1392.08,39]]){
     assert.ok(!w.wet(x,z))
     assert.ok(w.ground(x,z)>=min,`walkway missing at ${x},${z}`)
   }
+})
+
+test('forebay water only clears the supported sidewalks',()=>{
+  const span=w.damCrossings.get(368431594)!
+  for(const side of [-1,1]){
+    const [x,y,z]=span.walk(145,side)
+    assert.ok(!w.wet(x,z))
+    assert.ok(Math.abs(w.ground(x,z)-y)<.01)
+  }
+  assert.ok(w.wet(-2050,-2300),'the old detached footway is open water')
 })
 
 test('the full approach stays above the terrain across its width',()=>{

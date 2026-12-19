@@ -29,8 +29,8 @@ import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
-import {joinHydroDeck,bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
-import {forebayPavement,forebayWay,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
+import {bridgeApproaches,indexBridges,type RiverBridge} from './bridgePlan.ts'
+import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
@@ -143,7 +143,8 @@ export class World {
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
     const hill=unityGrade(surface,city.roads)
-    this.height=poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z))
+    this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
+    this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)
@@ -214,6 +215,9 @@ export class World {
     for(const o of city.items)this.near(...o.p).items.push(o)
     const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[]
     for(const r of city.roads) {
+      // Both OSM footways cover several bridges and the land between them.
+      // The custom decks and road verges own the pavement and support floor.
+      if(damWalks.has(r.id))continue
       const last=r.p[r.p.length-1]
       // Bridge grades were surveyed on the original approaches. Dropping a
       // single anchor to water level changes the entire span over the channel.
@@ -221,7 +225,7 @@ export class World {
         // The two short island links ride on the corrected bank of the first
         // Preobrazhensky span. Subtract the deck lift added by both samplers.
         const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:this.originalHeight
-        this.bridges.set(r,[height(...r.p[0]),height(...last)])
+        this.bridges.set(r,this.damCrossings.get(r.id)?.ends??[height(...r.p[0]),height(...last)])
       }
       let sum=0
       const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
@@ -249,11 +253,9 @@ export class World {
       }
       touched.forEach(c=>c.roads.push(r))
     }
-    joinHydroDeck(this.bridges)
     // Check access after indexing every road, then share grip across the lot's cell seams.
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
     this.riverBridges=indexBridges(this.bridges)
-    this.damCrossings=indexDamCrossings(this.bridges)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
     if(spillway&&forebay){
       const triangles=[-1,1].flatMap(side=>{

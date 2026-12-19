@@ -1,3 +1,4 @@
+import {damMastInset} from './dniproHesPlan.ts'
 import {lens} from './lampGlow.ts'
 import type {World,Edge} from './geography.ts'
 import type {Batch} from './street.ts'
@@ -8,7 +9,9 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
   if(!e.wires)return
   const {a,b,len,r}=e,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
   const steel=0x464441
+  const hydro=w.damCrossings.get(r.id)
   const deck=(t:number)=>{
+    if(hydro)return hydro.top(e.start+t*len)
     const y=w.height(a[0]+dx*len*t,a[1]+dz*len*t)
     return r.bridge?Math.max(y,w.deck(e,t)+.14):y
   }
@@ -26,6 +29,24 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
       if(!inside(get(0,(t+u)/2,0),get(0,(t+u)/2,1)))continue
       const low=height(t),high=height(u)
       for(const i of [0,1])batch.rod(get(i,t,0),low,get(i,t,1),get(i,u,0),high,get(i,u,1),.021,0x37312e)
+    }
+    if(hydro&&lod<2){
+      for(const s of hydro.masts()){
+        if(s<e.start||s>=e.start+len)continue
+        const [x,y,z]=hydro.pos(s,-hydro.profile.half+damMastInset,6.65)
+        const t=(s-e.start)/len
+        const j=Math.min(steps-1,Math.floor(t*steps)),f=t*steps-j
+        const h=height(j/steps)*(1-f)+height((j+1)/steps)*f
+        // Attach both catenaries to the authored mast and interpolate
+        // against the same chords used by the rendered contact wires.
+        const mounts=[0,1].map(i=>[get(i,t,0),get(i,t,1)] as const)
+        const [[a,b],[c,d]]=mounts,px=(a+c)/2,pz=(b+d)/2
+        const [fx,fz]=[(x+px)/2,(z+pz)/2]
+        if(!inside(fx,fz))continue
+        batch.rod(x,y,z,px,h+.48,pz,.023,steel)
+        batch.rod(a,h+.16,b,c,h+.16,d,.048,steel)
+        for(const [u,v] of mounts)batch.rod(u,h,v,u,h+.16,v,.026,steel)
+      }
     }
     if(lod>1||r.bridge)continue
     const nx=dz*span.side,nz=-dx*span.side

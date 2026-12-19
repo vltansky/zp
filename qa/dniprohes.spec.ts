@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
-import {spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
+import {World,distance} from '../src/geography.ts'
+import {damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
+import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const player=new Player(w)
-const ways=[810577360,368431594,368431593]
+const ways=[spillwayWay,forebayWay,lockWay]
 
 test('the three DniproHES decks carry both lanes and pavements in both directions',()=>{
   for(const id of ways){
@@ -23,7 +24,7 @@ test('the three DniproHES decks carry both lanes and pavements in both direction
           const [x,y,z]=run.pos(s,side*2.6)
           assert.ok(player.free(x,z,true,yaw),id+' blocked lane at '+s)
           assert.ok(Math.abs(w.ground(x,z,undefined,true)-y)<.16,id+' misplaced deck at '+s)
-          const [u,,v]=run.pos(s,side*(run.profile.half-.57))
+          const [u,,v]=run.walk(s,side)
           assert.ok(player.free(u,v,false),id+' blocked pavement at '+s)
           const [a,,b]=run.pos(s,side*(run.profile.half-.06))
           assert.ok(!player.free(a,b,false),id+' missing rail at '+s)
@@ -77,5 +78,71 @@ test('the forebay pavement keeps its visible curb height across the deck handoff
   for(const [x,z] of points){
     assert.ok(player.free(x,z,false))
     assert.ok(Math.abs(w.ground(x,z)-y)<.004,`sidewalk height at ${x},${z}`)
+  }
+})
+
+test('both mapped dam pavements are represented by the shared decks and the land approaches',()=>{
+  for(const id of [797316763,797316765]){
+    const source=w.city.roads.find(r=>r.id===id)!
+    assert.ok(source.bridge,'retain the source way and its original tag')
+    assert.ok(!w.bridges.has(source),`duplicate elevated pavement ${id}`)
+    for(const p of source.p)
+      assert.ok(!w.near(...p).edges.some(e=>e.r===source),`duplicate pavement in the street index ${id}`)
+  }
+  const link=w.city.roads.find(r=>r.id===534994006)!
+  for(let i=1;i<link.p.length;i++){
+    const a=link.p[i-1],b=link.p[i],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+    for(let s=4;s<len-4;s+=2)for(const t of [-6.3,-2.6,2.6,6.3]){
+      const x=a[0]+s*dx-t*dz,z=a[1]+s*dz+t*dx
+      assert.ok(Math.abs(w.ground(x,z)-w.height(x,z))<.18,`floating surface at ${x},${z}`)
+    }
+  }
+})
+
+
+test('all four land joins stay drivable and the deck walk aligns with its collision floor',()=>{
+  const joins=[
+    [spillwayWay,false,534994006],[lockWay,false,534994006],
+    [lockWay,true,163080374],[forebayWay,true,198421045],
+  ] as const
+  for(const [id,end,bank] of joins){
+    const run=w.damCrossings.get(id)!,station=end?run.length:0
+    const [ox,y,oz]=run.pos(station,0)
+    const anchor=run.road.p[end?run.road.p.length-1:0]
+    const edge=w.near(...anchor).edges.find(e=>e.r.id===bank&&[e.a,e.b].some(p=>distance(anchor,p)<.01))!
+    const [ex,ez]=distance(edge.a,anchor)<.01?edge.b:edge.a
+    const span=Math.hypot(ex-ox,ez-oz),u=(ex-ox)/span,v=(ez-oz)/span
+    for(const side of [-1,1]){
+      const t=side*2.6,yaw=Math.atan2(u,-v)
+      let previous:number|undefined
+      for(let s=-3;s<=8;s+=.2){
+        const [x,,z]=s<0?run.pos(station+(end?s:-s),end?t:-t):[ox+s*u-t*v,0,oz+s*v+t*u]
+        assert.ok(player.free(x,z,true,yaw),`blocked bank lane ${id}/${end} at ${s}`)
+        const actual=w.ground(x,z,undefined,true)
+        if(previous!==undefined)assert.ok(Math.abs(actual-previous)<.19,`step at land join ${id}/${end}`)
+        previous=actual
+      }
+      const [x,,z]=run.walk(station+(end?-2:2),side)
+      assert.ok(w.height(x,z)<y+.01,`terrain showing through the curb at ${id}`)
+      assert.ok(Math.abs(w.ground(x,z)-run.top(station+(end?-2:2))-damWalkRise)<.035)
+    }
+  }
+})
+
+test('crowd routes on each deck follow both rendered sidewalks',()=>{
+  for(const run of w.damCrossings.values()){
+    const [x,,z]=run.pos(run.length/2,0)
+    const edges=footPaths(w,[x,z],60).filter(e=>e.chain?.some(p=>p.len>20))
+    const sides=new Set<number>()
+    for(const e of edges){
+      const p=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2] as const
+      const {s,t}=run.locate(...p)
+      if(s<0||s>run.length||Math.abs(t)>run.profile.half)continue
+      assert.ok(Math.abs(t)>run.profile.curb)
+      assert.ok(Math.abs(w.ground(...p)-run.top(s)-damWalkRise)<.01)
+      sides.add(Math.sign(t))
+    }
+    assert.deepEqual([...sides].sort(),[-1,1],String(run.road.id))
   }
 })

@@ -1,3 +1,4 @@
+import {forebayWay,spillwayWay} from './dniproHesPlan.ts'
 import type {Walkway} from './underpass.ts'
 import {distance,inArea,isDrive,isRail,nearest,size,type World,type Edge} from './geography.ts'
 import {sidewalkBands,displacedWalks,type Band} from './pavement.ts'
@@ -125,6 +126,30 @@ function sides(world:World,e:Edge){
   }
   return list
 }
+const damPavements=new WeakMap<World,FootEdge[]>()
+function damFootPaths(world:World){
+  const known=damPavements.get(world)
+  if(known)return known
+  const result:FootEdge[]=[]
+  const runs=world.damCrossings
+  const points=(run:NonNullable<ReturnType<typeof runs.get>>,side:number)=>[0,...run.segments.map(e=>e.end)].map(s=>{
+    const [x,,z]=run.walk(s,side)
+    return [x,z] as Point
+  })
+  for(const side of [-1,1]){
+    const crest=runs.get(spillwayWay),forebay=runs.get(forebayWay)
+    // The crest and forebay share a physical corner. Keep its short
+    // connector in the same walking chain so the crowd crosses the joint.
+    if(crest&&forebay)result.push(...strip([...points(crest,side),...points(forebay,side)],1.65,'verge'))
+    for(const run of runs.values()){
+      if(crest&&forebay&&(run===crest||run===forebay))continue
+      result.push(...strip(points(run,side),1.65,'verge'))
+    }
+  }
+  damPavements.set(world,result)
+  return result
+}
+
 const aisles=new WeakMap<Point[],FootEdge[]>()
 export function footPaths(world:World,p:Point,radius:number){
   const result:FootEdge[]=[],seen=new Set<Edge>(),local=new Set<Road>()
@@ -153,6 +178,8 @@ export function footPaths(world:World,p:Point,radius:number){
       }
     }
   }
+  if(p[0]>-2130-radius&&p[0]<-1370+radius&&p[1]>-2460-radius&&p[1]<-1320+radius)
+    result.push(...damFootPaths(world).filter(e=>distance(p,nearest(...p,e.a,e.b))<=radius+16))
   for(const line of bazaarAisles(world,p,radius)){
     if(!aisles.has(line))aisles.set(line,strip(line,3,'market'))
     result.push(...aisles.get(line)!)

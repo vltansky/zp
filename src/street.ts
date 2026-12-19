@@ -36,7 +36,6 @@ import {isParkWalk,parkWalks} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,glow,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
-import {damWalks} from './dniproHesPlan.ts'
 import {tramAt,bridgeShoulder} from './tramPlan.ts'
 import {railCrossingCut} from './railCrossings.ts'
 import {outcrops} from './outcrops.ts'
@@ -593,7 +592,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
     // Trolley spans keep their existing wire network. The dam owns the
     // road and rails only along its three dedicated deck models.
-    if(w.damCrossings.has(r.id)||damWalks.has(r.id)&&w.damCrossingAt(...at(len/2,0),15))continue
+    const hydro=w.damCrossings.get(r.id)
+    if(hydro){
+      // The landmark builds the fixtures. Stream only their light positions
+      // through the same nearest-lamp budget as the rest of the city.
+      if(near)for(const station of hydro.masts()){
+        if(station<start||station>=start+len)continue
+        const [x,y,z]=hydro.bulb(station)
+        if(inside(x,z))lamps.push(new T.Vector3(x,y,z))
+      }
+      continue
+    }
     // The two trolley ways still own their overhead contact lines. The
     // shared bridge owns the road, both pavements and the outer railings.
     if(r.bridge&&onPoliakSpan(r))continue
