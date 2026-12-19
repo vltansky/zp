@@ -22,7 +22,10 @@ export interface BuildingHooks {
   facade?:(c:Shell)=>boolean
 }
 
-export type Push=(edge:number,stair?:Staircase)=>void
+/** Collision rectangle in the edge frame: centre along the edge from its midpoint
+ * (or the stair centre), outward distance, width along the edge, outward depth. */
+export type Solid=readonly [lateral:number,outward:number,width:number,depth:number]
+export type Push=(edge:number,stair?:Staircase,solids?:readonly Solid[])=>void
 
 /** Building renderers. Lives in src/places/index.ts. */
 export interface Place {

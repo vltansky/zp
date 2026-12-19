@@ -119,18 +119,20 @@ export function porches(edge:number,length:number):Staircase[]{
     edge,center:(.475+(i+.5)*(length-.95)/n)/length,width:1.64,landing:.54,count:0,rise:.018
   }))
 }
-type Rect=[lateral:number,outward:number,width:number,depth:number]
+// Same shape as Solid in src/places/place.ts, so place approaches can pass collision rectangles.
+type Rect=readonly [lateral:number,outward:number,width:number,depth:number]
 
 class Approach {
   buildingId:number
   x:number;z:number;u:number;v:number
   floor:number
-  solids:Rect[]=[]
+  solids:Rect[]
   alefLength=0
   steps?:Staircase
   private side?:-1|1
-  constructor(b:Building,edge:number,height:Elevation,door?:Staircase){
+  constructor(b:Building,edge:number,height:Elevation,door?:Staircase,solids:readonly Rect[]=[]){
     this.buildingId=b.id
+    this.solids=[...solids]
     const [x,z]=b.p[(edge+1)%b.p.length],[bx,bz]=b.p[edge]
     const w=Math.hypot(bx-x,bz-z),s=door??stairs.get(b.id)
     this.steps=s&&edge===s.edge?s:undefined
@@ -315,7 +317,7 @@ export function entrances(buildings:Building[],height:Elevation){
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
     // A place approach returning true owns every door of the building.
-    if(placeApproaches.get(b.id)?.(b,(edge,stair)=>list.push(new Approach(b,edge,height,stair))))continue
+    if(placeApproaches.get(b.id)?.(b,(edge,stair,solids)=>list.push(new Approach(b,edge,height,stair,solids))))continue
     const medvedeva=medvedevaStair(b)
     if(medvedeva){
       list.push(new Approach(b,medvedeva.edge,height,medvedeva))

@@ -169,6 +169,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Круглый дом, Независимой Украины, 31, 20.12.2026](docs/places/round-house.md)
 - [Руины и заброшенные здания 2014–2016, 19.12.2026](docs/places/ruins-2016.md)
 - [Бульвар Шевченко и площадь Маяковского, 17.12.2026](docs/places/shevchenka-maiakovskoho.md)
+- [Соборный, 153 · «Звезда Востока» и восточное крыло, 19.12.2026](docs/places/sobornyi-153.md)
 - [Витрины и Соборный, 196](docs/places/sobornyi-196-shopfronts.md)
 - [Сквозные арки на Соборном](docs/places/sobornyi-arches.md)
 - [Соборный от дамбы до Фестивальной](docs/places/sobornyi-damba-festyvalna.md)

@@ -31,6 +31,7 @@
 | ПЛЯЦКИ | bakery | Соборний (Леніна), 186 | mayakovsky | [2016-04-22](https://foursquare.com/v/львівські-пляцки/571a4ffd498e95f803e8f759) | high |
 | Villaggio | cafe | Соборний (Леніна), 151 | mayakovsky | [2014-11-11](https://foursquare.com/v/café-villaggio/5462665d498e953159a1fb87) | medium |
 | Проспект | cafe | Соборний (Леніна), 155 | sobornyi | [2016-08-17](https://zp.vgorode.ua/reference/bary/14950) | medium |
+| Звезда Востока | restaurant | Соборний (Леніна), 153, у остановки «ул. Сталеваров», [спуск в подвал](places/sobornyi-153.md) | sobornyi | [2016-08-19](https://web.archive.org/web/20160819154719/http://zabor.zp.ua/cafe/Podrobno/Zvezda_vostoka.htm) | low |
 | Тамада | cafe | Соборний (Леніна), 200 | sobornyi | [2016-07-03](https://www.openstreetmap.org/api/0.6/node/4281115359/history) | medium |
 | O'Hara | pub | вул. Південноукраїнська, 7 / Соборний, 161 | sobornyi | [2016-11-12](https://foursquare.com/v/ohara/582777c726d44f3396a80692) | low |
 | Meet Street | restaurant | Соборний (Леніна), 167 | bulvar | [2015-09](https://ru.foursquare.com/v/meet-street/55feb449498eb741a6405644) | high |
