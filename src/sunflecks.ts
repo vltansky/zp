@@ -1,0 +1,126 @@
+import * as T from 'three'
+import {leaves} from './foliage.ts'
+
+// Sunflecks: spots of sunlight that slip through a tree crown and land in its
+// shade. The real shadow map cannot show them: several layers of leaf cards
+// overlap and the soft shadow filter fills the few gaps that remain. Each near
+// crown instead gets one flat decal under its shadow. The decal adds light only
+// where the sun shadow is dark (inverted shadow test), so it stays inside real
+// tree shade and never brightens open, sunlit ground. Walls and cars are not
+// covered. Moving the sun or the clock only changes uniforms.
+const leafSet=new Set<T.Material>(leaves)
+export const fleckLight={sun:{value:new T.Vector3(0,1,0)},strength:{value:0},clock:{value:0}}
+const disc=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
+// Add colour only. The frame's alpha carries the water and asphalt flags
+// that optics.ts reads, so the decal must leave it untouched.
+const material=new T.MeshLambertMaterial({transparent:true,blending:T.CustomBlending,
+  blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+material.customProgramCacheKey=()=>'sunflecks'
+material.userData.fleck=fleckLight
+// Without a sun shadow map (lowest quality) the inverted test would light
+// open ground, and at night there is nothing to add: skip the draws.
+export function setFlecks(strength:number){
+  fleckLight.strength.value=strength
+  material.visible=strength>0
+}
+material.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{fleckSun:fleckLight.sun,fleckStrength:fleckLight.strength,fleckClock:fleckLight.clock})
+  const head='uniform vec3 fleckSun;\nvarying vec3 fleckWorld;\nvarying vec2 fleckRim;\n'
+  s.vertexShader=head+s.vertexShader
+    .replace('#include <project_vertex>',`
+      vec3 fleckBase=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;
+      // x: footprint radius, y: crown height; the spare entries carry the
+      // ground slope, so the decal follows the terrain as a tilted plane.
+      float fleckR=instanceMatrix[0].x,fleckH=instanceMatrix[1].y;
+      vec2 slope=vec2(instanceMatrix[0].y,instanceMatrix[2].y);
+      vec3 sunDir=normalize(fleckSun);
+      float lift=max(sunDir.y,.22);
+      vec2 az=normalize(sunDir.xz+vec2(1e-4)),side=vec2(-az.y,az.x);
+      vec2 local=position.xz*fleckR;
+      // The crown's shadow lands away from the sun and stretches along it.
+      vec2 shape=az*dot(local,az)/lift+side*dot(local,side);
+      vec2 at=fleckBase.xz-az*fleckH*length(sunDir.xz)/lift+shape;
+      fleckWorld=vec3(at.x,fleckBase.y+dot(slope,at-fleckBase.xz),at.y);
+      fleckRim=position.xz;
+      vec4 mvPosition=viewMatrix*vec4(fleckWorld,1.);
+      gl_Position=projectionMatrix*mvPosition;`)
+    .replace('#include <worldpos_vertex>','vec4 worldPosition=vec4(fleckWorld,1.);')
+  s.fragmentShader=head+`uniform float fleckStrength,fleckClock;
+    vec2 fleckHash(vec2 p){
+      p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));
+      return fract(sin(p)*43758.5453);
+    }
+    // One layer of sun images through leaf gaps: soft ellipses of mixed size
+    // and brightness. Most cells stay empty, so spots never form a grid.
+    float fleckLayer(vec2 q,float size,float fill){
+      vec2 cell=floor(q),f=fract(q);
+      float v=0.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        vec2 o=vec2(float(i),float(j)),h=fleckHash(cell+o);
+        if(h.x>fill)continue;
+        vec2 r=o+.5+.4*sin(6.283*h+fleckClock*vec2(.31,.23))-f;
+        float rad=size*(.35+.9*h.y);
+        float b=.3+.7*fract(h.x*13.7+h.y*5.1);
+        v=max(v,b*(1.-smoothstep(rad*.2,rad,length(r))));
+      }
+      return v;
+    }
+    // Stretched along the sun's bearing, gathered in loose patches where the
+    // crown is thin, and drifting slightly in the wind.
+    float flecks(vec2 p){
+      vec3 sunDir=normalize(fleckSun);
+      vec2 az=normalize(sunDir.xz+vec2(1e-4)),side=vec2(-az.y,az.x);
+      vec2 q=vec2(dot(p,az)*max(sunDir.y,.3),dot(p,side));
+      q+=.08*vec2(sin(fleckClock*.9+p.x*.31),cos(fleckClock*.7+p.y*.27));
+      float spots=max(fleckLayer(q*1.3,.42,.48),.8*fleckLayer(q*2.9+17.,.38,.6));
+      vec2 g=floor(p*.28),t=fract(p*.28);t=t*t*(3.-2.*t);
+      float patchy=mix(mix(fleckHash(g).x,fleckHash(g+vec2(1.,0.)).x,t.x),mix(fleckHash(g+vec2(0.,1.)).x,fleckHash(g+1.).x,t.x),t.y);
+      return spots*smoothstep(.3,.8,patchy);
+    }
+  `+s.fragmentShader
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      float rim=1.-smoothstep(.62,1.,length(fleckRim));
+      diffuseColor.rgb=vec3(.22,.19,.14)*flecks(fleckWorld.xz)*rim*fleckStrength;`)
+    // Light only what the sun shadow hides: the inverted shadow test.
+    .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace('? getShadow( directionalShadowMap','? 1.0 - getShadow( directionalShadowMap'))
+    .replace('#include <opaque_fragment>','outgoingLight=reflectedLight.directDiffuse;\n#include <opaque_fragment>')
+}
+
+type Stamp=[T.Matrix4,T.Color]
+// One decal per crown, taken from the leaf cards a page already stamps.
+// Low shrubs and hedges cast no flecks: their gaps are too close to the ground.
+export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,ground:(x:number,z:number)=>number){
+  const crowns=new Map<string,[number,number,number,number,number]>()
+  const col=new T.Vector3()
+  for(const [m,types] of bins){
+    if(!leafSet.has(m))continue
+    for(const stamps of types.values())for(const [matrix] of stamps){
+      const e=matrix.elements,x=e[12],y=e[13],z=e[14]
+      const r=col.set(e[0],e[1],e[2]).length()*.5,span=col.set(e[4],e[5],e[6]).length()
+      const gy=ground(x,z)
+      if(y-span*.5-gy<1.6||r<.8)continue
+      const key=Math.round(x/2.5)+','+Math.round(z/2.5)
+      const prev=crowns.get(key)
+      if(!prev||prev[3]<r)crowns.set(key,[x,gy,z,r,y-gy])
+    }
+  }
+  if(!crowns.size)return
+  const mesh=new T.InstancedMesh(disc,material,crowns.size)
+  const matrix=new T.Matrix4()
+  let i=0
+  for(const [x,gy,z,r,h] of crowns.values()){
+    // Fit the ground plane across the reach of the crown's shadow.
+    const d=Math.max(2,r+h*.8),grade=(a:number,b:number)=>Math.max(-.7,Math.min(.7,(a-b)/(2*d)))
+    matrix.makeScale(r*1.3,h,r*1.3).setPosition(x,gy+.06,z)
+    matrix.elements[1]=grade(ground(x+d,z),ground(x-d,z))
+    matrix.elements[9]=grade(ground(x,z+d),ground(x,z-d))
+    mesh.setMatrixAt(i++,matrix)
+  }
+  // The decal moves with the sun in the vertex shader: CPU bounds do not apply.
+  mesh.frustumCulled=false
+  mesh.receiveShadow=true
+  mesh.castShadow=false
+  mesh.renderOrder=1
+  mesh.name='sunflecks'
+  return mesh
+}

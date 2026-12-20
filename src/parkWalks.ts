@@ -1,4 +1,5 @@
-import {clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
+import {planeApron,playClearing,playTrees} from './labourParkMemory.ts'
+import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
@@ -13,6 +14,7 @@ import {offset} from './benchPlan.ts'
 import {aristokratForecourt} from './aristokratPlan.ts'
 import {slope} from './parkPlan.ts'
 
+const aircraftPad={type:'pedestrian',p:planeApron}
 const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
 const c=Math.cos(clockAngle),s=Math.sin(clockAngle)
 const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
@@ -138,6 +140,7 @@ export function parkWalks(w:World,cell:Cell){
           }
           continue
         }
+        if(cell.areas.some(a=>a.p===planeApron)&&inArea(x,z,aircraftPad))continue
         if(clearParkPlanting(x,z)||insideGardenBed(x,z)||aristokratForecourt(x,z))continue
         if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||inArea(x,z,alley)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
         if(boulevard&&promenadeBeds.some(p=>distance([x,z],p)<3.3))continue
@@ -167,20 +170,48 @@ export function parkWalks(w:World,cell:Cell){
   }
   // Forged seats and globe lights flank the broad 2012 paving. Use the
   // whole paved width here, not the older asphalt centreline underneath.
-  if(cell.i===3&&cell.j===1&&cell.roads.some(r=>r.id===labourAxis)){
-    for(const side of [-1,1])for(let i=0;i<5;i++){
-      const z=181+i*8,x=494.66+(z-143.38)*.063+side*9.05
-      if(result.some(f=>Math.hypot(f.x-x,f.z-z)<3)||nearStem(w,x,z,1.6)||
-        cell.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.7))continue
-      result.push({kind:i%2?'lamp':'seat',x,z,a:-side*Math.PI/2-.063,seed:87175745+i,row:true})
+  const axis=cell.roads.find(r=>r.id===labourAxis)
+  if(axis){
+    const free=(x:number,z:number,r:number)=>
+      Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j&&
+      !result.some(f=>Math.hypot(f.x-x,f.z-z)<r+2)&&!nearStem(w,x,z,r)&&
+      !cell.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+r)&&
+      !cell.areas.some(o=>excluded.has(o.type)&&inArea(x,z,o))&&
+      !w.wall(x,z,r)&&!w.wet(x,z)
+    for(const side of [-1,1])for(let i=0;i<18;i++){
+      const z=i<5?181+i*8:228+(i-5)*9
+      if(side===1&&z>183&&z<212)continue // photo frames
+      const x=z<222?494.66+(z-143.38)*.063+side*9.05:498.6+side*7.54
+      if(free(x,z,1.74))result.push({kind:i%2?'lamp':'seat',x,z,a:-side*Math.PI/2-(z<222?.063:0),seed:labourAxis+i,row:true})
+    }
+    // Fill gaps in the canopy beside the restaurant and down the winding
+    // spine. Preserve surveyed crowns and the open meadow by the dry basin.
+    for(let i=1;i<axis.p.length;i++){
+      const a=axis.p[i-1],b=axis.p[i]
+      if(b[1]<176||a[1]>804||b[1]<=a[1])continue
+      for(const side of [-1,1])for(let z=Math.ceil(a[1]/9)*9+(side>0?4:0);z<b[1];z+=9){
+        if(z<177||z>801||z>=673&&z<752||z>=233&&z<298&&side<0)continue
+        const t=(z-a[1])/(b[1]-a[1])
+        const x=z<230?498+side*13.5:z<350?498.6+side*10.8:a[0]+t*(b[0]-a[0])+side*(5.8+Math.sin(z))
+        if(free(x,z,z<230?2.55:3.4)&&!onPaving(x,z)&&!clearParkPlanting(x,z))
+          result.push({kind:'tree',x,z,a:0,shade:true,seed:labourAxis+z})
+      }
     }
   }
   for(const t of shade){
     if(!result.some(f=>Math.hypot(f.x-t.x,f.z-t.z)<(f.kind==='tree'?9:5)))result.push(t)
   }
   // The cell is the lifetime owner. Never retain its World after teardown.
+  if(cell.areas.some(a=>a.p===playClearing)){
+    for(const [i,[x,z]] of playTrees.entries()){
+      result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true})
+    }
+  }
   result.push(...railFixtures(w,cell))
-  result.push(...gardenSeats(w,cell,result))
+  for(const f of gardenSeats(w,cell,result)){
+    if(cell.i===3&&cell.j===1&&artFrames.some(([x,z])=>Math.hypot(x-f.x,z-f.z)<2.7))continue
+    result.push(f)
+  }
   cache.set(cell,result)
   return result
 }

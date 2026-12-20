@@ -7,7 +7,7 @@ type Seat='driver'|'left'|'right'|'forward'
 export type Riders=Record<Seat,T.BufferGeometry>
 const pos=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3())
 
-function sit(body:T.Group,seat:Seat){
+function sit(body:T.Object3D,seat:Seat){
   const bone=(name:string)=>body.getObjectByName(name)!
   const driver=seat==='driver'
   const head=bone('head'),neck=bone('neck_01')
@@ -115,4 +115,40 @@ export function seatedModels(body:T.Group,clips:T.AnimationClip[]):Riders{
   mixer.uncacheRoot(body)
   body.updateMatrixWorld(true)
   return riders
+}
+
+// The live player at a terrace table: the same forward-passenger pose,
+// solved with the body at the origin and then carried to the chair. The
+// right forearm rises with the glass. Bones are restored before the next
+// mixer update, which skips writes to constant channels.
+export function seatPose(body:T.Object3D){
+  const bones:T.Object3D[]=[]
+  for(const name of ['head','neck_01'])bones.push(body.getObjectByName(name)!)
+  for(const side of ['_l','_r'])for(const k of ['upperarm','lowerarm','hand','thigh','calf','foot'])bones.push(body.getObjectByName(k+side)!)
+  const saved=bones.map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
+  const arm=body.getObjectByName('upperarm_r')!,elbow=body.getObjectByName('lowerarm_r')!,hand=body.getObjectByName('hand_r')!
+  const at=new T.Vector3(),turn=new T.Quaternion()
+  let applied=false
+  return {
+    restore(){
+      if(!applied)return
+      for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
+      applied=false
+    },
+    apply(lift:number){
+      for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
+      applied=true
+      at.copy(body.position);turn.copy(body.quaternion)
+      body.position.set(0,0,0);body.quaternion.identity()
+      body.updateMatrixWorld(true)
+      sit(body,'forward')
+      if(lift>0){
+        // Upper arm forward and down to the side, forearm up to the chin.
+        aim(arm,pos(elbow).sub(pos(arm)),pos(elbow).sub(pos(arm)).lerp(new T.Vector3(-.06,-.16,.16),lift))
+        aim(elbow,pos(hand).sub(pos(elbow)),pos(hand).sub(pos(elbow)).lerp(new T.Vector3(.12,.13,.17),lift))
+      }
+      body.position.copy(at);body.quaternion.copy(turn)
+      body.updateMatrixWorld(true)
+    }
+  }
 }

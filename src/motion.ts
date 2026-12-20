@@ -5,6 +5,7 @@ import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea} from './geography.ts'
 import type {Place,Point} from './types.ts'
+import type {CafeSeat} from './cafeSeats.ts'
 // Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s². The air
 // jump repeats it, so a double jump from the apex reaches about 1.36 m.
 export const jumpSpeed=3.65
@@ -44,6 +45,28 @@ export class Player extends Handling {
   }
   world:World
   trip?:Trip
+  // A terrace chair the player sits on, and the free spot to stand up to.
+  seat?:CafeSeat
+  private rise?:Point
+  sit(seat:CafeSeat){
+    if(this.drive||this.trip||this.passage||this.seat)return false
+    this.resetHandling()
+    this.rise=[this.x,this.z]
+    this.seat=seat
+    this.speed=this.side=this.vertical=this.view=0
+    this.x=seat.x;this.z=seat.z;this.yaw=seat.yaw;this.pitch=-.4
+    this.y=this.world.ground(seat.x,seat.z,this.y)
+    return true
+  }
+  stand(){
+    if(!this.seat)return false
+    this.seat=undefined
+    const [x,z]=this.rise??[this.x,this.z]
+    this.x=x;this.z=z;this.rise=undefined
+    this.y=this.world.ground(x,z,this.y)
+    this.pitch=0
+    return true
+  }
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
@@ -72,6 +95,7 @@ export class Player extends Handling {
   }
   place(p:Place) {
     releaseSeat(this)
+    this.seat=this.rise=undefined
     this.resetHandling()
     this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
@@ -88,6 +112,7 @@ export class Player extends Handling {
   }
   toggle(start?:'opening') {
     if(this.passage||this.trip)return false
+    this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
@@ -129,7 +154,7 @@ export class Player extends Handling {
     if(dt<=0)return
     const press=brake&&!this.jumpHeld
     this.jumpHeld=brake
-    if(this.trip)return
+    if(this.trip||this.seat)return
     const w=this.world
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)

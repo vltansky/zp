@@ -2,7 +2,7 @@ import * as T from 'three'
 import {random,type World} from './geography.ts'
 import type {Batch} from './street.ts'
 import {leaves} from './foliage.ts'
-import {canopyCards} from './crownGeometry.ts'
+import {backedCards,canopyCards} from './crownGeometry.ts'
 import {flaredTrunk} from './rootFlare.ts'
 import {wood} from './canopy.ts'
 
@@ -44,21 +44,21 @@ function sprayTexture(){
 
 // Boughs descend toward the outside, then rise at the tips. A pair of
 // angled fans for each shoot preserves its volume at pavement eye level.
-function boughs(){
+function boughs(compact=false){
   const xyz:number[]=[],uv:number[]=[],rgb:number[]=[],tri:number[]=[]
   const r=random(8413)
   for(let layer=0;layer<14;layer++){
     const t=layer/14,h=.162+.825*t
-    const count=layer<10?10:7
+    const count=compact?(layer<6?5:4):layer<10?10:7
     const offset=layer*2.4+r()*.53
     for(let k=0;k<count;k++){
       const a=offset+k*2*Math.PI/count+.18*r()
       const len=(.228+.107*r())*(1-t*.94)
       const dx=Math.cos(a),dz=Math.sin(a),drop=len*(.055+r()*.26-.32*t)
       const tint=.69+r()*.26+.22*t
-      for(const face of [-1,1]){
+      for(const face of compact&&layer>=6?[k%2?1:-1]:[-1,1]){
         const start=xyz.length/3
-        for(const along of [0,.63,1]){
+        for(const along of compact?[0,1]:[0,.63,1]){
           const y=h-drop*along+(along===1?.09*len:0)
           const w=len*(along===1?.19:.28)
           for(const s of [-1,1]){
@@ -68,7 +68,7 @@ function boughs(){
             rgb.push(light,light,light)
           }
         }
-        for(const i of [start,start+2])tri.push(i,i+1,i+2,i+2,i+1,i+3)
+        for(const i of compact?[start]:[start,start+2])tri.push(i,i+1,i+2,i+2,i+1,i+3)
       }
     }
   }
@@ -82,6 +82,18 @@ function boughs(){
 }
 
 let detail:{geo:T.BufferGeometry;material:T.MeshLambertMaterial}|undefined
+let tips:T.BufferGeometry|undefined
+// The lateral shoots already include the twig. Only the central leader
+// continues through the needle tiers above the trunk.
+const leader=new T.CylinderGeometry(.001,.019,.82,5,1,true).translate(0,.54,0)
+// Street firs share the square's needle texture with fewer fans per tier.
+// Keep the trunk inside the crown when the large silhouette fades out.
+export function spruceTips(batch:Batch,x:number,y:number,z:number,h:number,width:number,q:T.Quaternion){
+  detail??={geo:boughs(),material:sprayTexture()}
+  tips??=boughs(true)
+  batch.stamp(tips,detail.material,x,y,z,width,h,width,q,0xffffff)
+  batch.stamp(leader,wood,x,y,z,width,h,width,q,0x917d66)
+}
 export function squareSpruce(batch:Batch,w:World,x:number,z:number,h:number,lod:number){
   const r=random(Math.round(1129*x-731*z)),a=r()*Math.PI*2
   const y=w.height(x,z),radius=h<4?.75:.82+r()*.28
@@ -93,11 +105,12 @@ export function squareSpruce(batch:Batch,w:World,x:number,z:number,h:number,lod:
   else batch.block(x,y+.18*h,z,.027*h,.39*h,.027*h,0x473c31,a)
   for(let i=0;i<(lod<2?3:2);i++){
     const spin=new T.Quaternion().setFromAxisAngle(up,a+i*Math.PI/(lod<2?3:2))
-    batch.stamp(canopyCards[4],leaves[4],x,y+.48*h,z,h*radius,h,1,spin,tint)
+    batch.stamp((lod===0&&h>=4?backedCards:canopyCards)[4],leaves[4],x,y+.48*h,z,h*radius,h,1,spin,tint)
   }
   if(lod<2)batch.shadow(x,y,z,h*.86,h*.74,a)
   if(lod===0&&h>=4){
     detail??={geo:boughs(),material:sprayTexture()}
+    batch.stamp(leader,wood,x,y,z,h*radius,h,h*radius,rotation,0x917d66)
     batch.stamp(detail.geo,detail.material,x,y,z,h*radius,h,h*radius,rotation,new T.Color(.86+r()*.17,.9+r()*.12,.82+r()*.22))
   }
 }

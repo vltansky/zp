@@ -1,3 +1,4 @@
+import {advanceWind} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
@@ -47,6 +48,7 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {followCamera} from './followCamera.ts'
 import {walker} from './walker.ts'
+import {cafeDrink} from './cafeDrink.ts'
 import {garage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon} from './riverHorizon.ts'
@@ -196,7 +198,8 @@ async function start(){
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
-  scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
+  const drink=cafeDrink()
+  scene.add(garageFleet.car,pedestrian.body,tracks.mesh,drink.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
@@ -211,6 +214,7 @@ async function start(){
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
+  ui.drink=drink
   session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
@@ -270,6 +274,8 @@ async function start(){
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
     if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
+    const breeze=!ui.paused&&!referenceCapture&&!params.has('reference')
+    if(breeze)advanceWind(dt,sky.weather==='Rain')
     if(world.signals){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
@@ -279,14 +285,15 @@ async function start(){
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
-    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z)
+    drink.frame(ui.paused?0:dt,p.yaw,p.pitch)
+    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink.raise)
     tracks.update(p,ui.paused?0:dt)
     garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
@@ -304,7 +311,7 @@ async function start(){
     if(frames===2){menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{telemetry?.fault('startup',err);const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})

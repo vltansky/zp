@@ -1,5 +1,6 @@
+import {carvedStone} from './stoneFigure.ts'
 import * as T from 'three'
-import type {Batch} from './street.ts'
+import {Batch} from './streetBatch.ts'
 import {key,random,type Cell,type World} from './geography.ts'
 import {leaves} from './foliage.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
@@ -96,10 +97,54 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face} of cell.rocks??[]){
+    if(face){
+      // Overlapping blocks follow the cliff normal and retain their skyline at every LOD.
+      for(let i=0;i<3;i++){
+        const a=angle+.17*Math.sin(x+i),offset=(i-1)*r*.63
+        const q=new T.Quaternion().setFromEuler(new T.Euler(-.095,a,.06*i-.04,'YXZ'))
+        const tint=shade*(.81+.25*Math.cos(z*4+i))
+        batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*.24,z-Math.sin(a)*offset,
+          r*.61,height*(.86+.21*Math.sin(x*3+i)),r*1.18,q,new T.Color(tint*.88,tint*.94,tint))
+      }
+      continue
+    }
     if(lod>0&&r<.3)continue
     const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
     batch.stamp(lod===0&&r>.31?slabs:chips,granite,x,y-.23*height,z,r*1.22,height,r,q,new T.Color(shade,shade,shade))
     if(lod===0&&r>.28)batch.shadow(x,y,z,r*3.45,r*2.73,angle)
   }
+}
+
+export function permanentGranite(w:World){
+  // The horizon uses reserved depth. A submerged mesh would show through
+  // the distant water after the last local terrain tile drops out.
+  const crown=chips.clone()
+  const vertices=crown.getAttribute('position')
+  for(let i=0;i<vertices.count;i++)vertices.setY(i,Math.max(-.01,vertices.getY(i)))
+  crown.computeVertexNormals()
+  // Batch each island separately so the frustum can reject whole groups.
+  const groups=new Map<number,Batch>()
+  const result=new T.Group()
+  for(const {x,y,z,r,height,angle,shade,formation,figure} of w.formations){
+    const id=formation??0
+    let batch=groups.get(id)
+    if(!batch)groups.set(id,batch=new Batch())
+    if(figure){
+      batch.stamp(carvedStone(),granite,x,y+.42,z,1,1,1,new T.Quaternion(),new T.Color(1.6,1.36,1.04))
+      for(let i=0;i<9;i++){
+        const a=i*2.4,d=.55+.12*Math.sin(i*7)
+        const u=x+d*Math.sin(a),v=z+d*Math.cos(a)
+        batch.stamp(slabs,granite,u,y+.12,v,.51,.48+.13*Math.sin(i*4),.53,
+          new T.Quaternion().setFromEuler(new T.Euler(.18,a,.25)),0xe8e2dc)
+      }
+      batch.block(x-.91,y+.18,z+.55,.035,.58,.035,0x51392b)
+      batch.block(x-.91,y+.45,z+.55,.32,.21,.035,0x72503b,-.22)
+      continue
+    }
+    const q=new T.Quaternion().setFromEuler(new T.Euler(0,angle,0,'YXZ'))
+    batch.stamp(crown,granite,x,y,z,r,height,r*1.24,q,new T.Color(shade,shade,shade))
+  }
+  for(const batch of groups.values())result.add(batch.finish(true))
+  return result
 }

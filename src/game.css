@@ -196,7 +196,8 @@ a{color:var(--accent)}
 @media(max-height:740px){#places aside{overflow:auto}#walkRoute{min-height:35px}#list{min-height:85px}}
 #ride,#timedRoute,#shutter{color:var(--accent)}
 #timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
-#ride,#horn{border-right:1px solid var(--line)}
+#ride,#horn,#sit,#sip,#cheer{border-right:1px solid var(--line)}
+#sit,#sip,#cheer{color:var(--accent)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
 .photograph :is(#cityChat,.cityTag,#menuBtn,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
 #photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}

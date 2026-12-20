@@ -1,7 +1,11 @@
 // Bump when coordinates or the garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
 export const revision='zp-1-map1-garage5-npc1-room100'
-export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean}
+// A player at a terrace table adds the chair (its index in cafeSeats) and
+// rolling counts of sips and toasts, so others replay each one. Older
+// clients drop the extra fields and see the player standing there.
+export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,seat?:number,sip?:number,cheer?:number}
+const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
 // column order and clamps every value before it reaches the renderers.
@@ -33,7 +37,15 @@ export function decode(raw:string):Pose|Chat|Npc|null{
   if(type==='pose'&&Number.isSafeInteger(seq)&&seq>0&&typeof jump==='boolean'&&
     Number.isInteger(model)&&model>=-1&&model<=4&&[x,y,z,yaw].every(Number.isFinite)&&
     Math.abs(x)<50000&&Math.abs(z)<50000&&Math.abs(y)<2000&&Math.abs(yaw)<=Math.PI)
-    return {type,seq,x,y,z,yaw,model,jump}
+  {
+    const pose:Pose={type,seq,x,y,z,yaw,model,jump}
+    if(model===-1&&Number.isInteger(data.seat)&&data.seat>=0&&data.seat<4096){
+      pose.seat=data.seat
+      if(tally(data.sip))pose.sip=data.sip
+      if(tally(data.cheer))pose.cheer=data.cheer
+    }
+    return pose
+  }
   return null
 }
 

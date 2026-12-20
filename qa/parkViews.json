@@ -1,4 +1,6 @@
 [
+ {"id":"playground","x":473,"z":799.4,"yaw":0.07,"pitch":-0.19,"fov":60,"hour":14},
+ {"id":"playSwings","x":479,"z":796,"yaw":0,"pitch":-0.1,"fov":62,"hour":14},
  {"id":"balka","x":467,"z":705,"yaw":-2.87,"pitch":-0.06,"fov":60,"hour":14},
  {"id":"balkaSide","x":442,"z":719,"yaw":1.79,"pitch":-0.04,"fov":66,"hour":15},
  {"id":"rainbow","x":458,"z":1687,"yaw":0.61,"pitch":0.08,"fov":51,"hour":14},

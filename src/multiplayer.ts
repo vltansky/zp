@@ -9,6 +9,9 @@ import {configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts
 import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
+import {cafeSeats} from './cafeSeats.ts'
+import {clink} from './clink.ts'
+import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
@@ -30,6 +33,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let tabs:ReturnType<typeof cityTabs>|undefined
   let friend=false
   const actors=cityActors(...args)
+  const seats=ui.player.world?cafeSeats(ui.player.world):[]
+  actors.seating(seats)
+  // Names of other players seated within reach of the local chair.
+  ui.company=()=>{
+    const me=ui.player.seat
+    if(!me)return []
+    return [...bodies].filter(([,b])=>b.seat!==undefined&&seats[b.seat]&&Math.hypot(seats[b.seat].x-me.x,seats[b.seat].z-me.z)<3.2).map(([name])=>name)
+  }
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -174,6 +185,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='poses'){
       for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
+      // A toast from a player seated within reach of the local table.
+      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=event.seat===undefined?undefined:seats[event.seat]
+      if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&Math.hypot(me.x-them.x,me.z-them.z)<3.2){
+        ui.toast(event.name+': Будьмо!')
+        clink(ui.audio,sound.muted)
+      }
       actors.receive(event.name,event)
       bodies.set(event.name,event)
       if(origin)settle()
@@ -278,7 +295,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       const p=ui.player
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
-        const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1}
+        const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
+        const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1,
+          ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.
         // One repeat after stopping lets receivers zero their extrapolated velocity.

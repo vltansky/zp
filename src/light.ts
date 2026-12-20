@@ -12,6 +12,7 @@ import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
+import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device} from './deviceProfile.ts'
 const openSky=new T.Color(0xbab4a6)
 const baseHaze=[.0051,.00337,.00255]
@@ -64,6 +65,7 @@ export class Atmosphere {
   private profile=lightingProfile(this.hour,this.weather)
   private shadowRevision=-1
   private actorsShown=false
+  private lastBreeze=0
   private shadowCache=new ShadowCache()
   private readonly maxShadowMapSize:number
   headlights=new T.SpotLight(0xffefdb,0,64,.57,.84,1.38)
@@ -114,6 +116,9 @@ export class Atmosphere {
     // glow through thin cloud; rain and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
     this.glow=this.reduced?0:profile.glow
+    // Sunflecks need a sharp sun and its shadow map: clear weather, quality above 0.
+    setFlecks(cloud||quality===0||this.reduced?0:day)
+    fleckLight.sun.value.copy(this.dir)
     this.disc=weather==='Clear'?1:weather==='Overcast'?.25:0
     this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
     setWindowLight(day)
@@ -154,7 +159,7 @@ export class Atmosphere {
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
   }
-  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       const haze=aprilHaze(p.x,p.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
@@ -178,15 +183,18 @@ export class Atmosphere {
     // block streams in would otherwise cause a hitch on night drives.
     updateLamps(this.lights,lamps,p,1-this.light)
     time.value=t
+    fleckLight.clock.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
     const x=Math.round(p.x/6)*6,y=Math.round(p.y/3)*3,z=Math.round(p.z/6)*6
     // Visible actors can animate while stationary. Keep one dirty frame
-    // after switching to first person to erase their last shadow. Only
-    // streaming and the grid snap invalidate the cached static casters.
+    // after switching to first person to erase their last shadow. The near
+    // depth cache includes leaves. Refresh at a lower cadence than actor
+    // shadows to follow the breeze without redrawing the city every frame.
+    const sway=breeze&&!this.reduced&&t-this.lastBreeze>=.125
     const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
-    if(moved)this.shadowCache.dirty=true
-    if(actorVisible||this.actorsShown||moved)
+    if(moved||sway){this.shadowCache.dirty=true;this.lastBreeze=t}
+    if(actorVisible||this.actorsShown||moved||sway)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision

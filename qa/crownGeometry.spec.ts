@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {canopyCards,forkedStem} from '../src/crownGeometry.ts'
+import {flaredTrunk} from '../src/rootFlare.ts'
+import {canopyCards,crownSprays,crownWood,columnSprays,crownStem,backedCards} from '../src/crownGeometry.ts'
 import {Species} from '../src/treeSurvey.ts'
 
 test('the street canopy meets the real trunk and the measured top without a second painted stem',()=>{
@@ -34,16 +35,17 @@ test('the coverage hull clips transparent corners without changing horizontal te
   }
 })
 
-test('the bole forks remain tapered after the nonuniform trunk scale',()=>{
-  const pos=forkedStem.getAttribute('position')
-  // Each branch ends with two six-vertex rings. Measure the base ring
-  // after undoing the standard trunk aspect ratio used by the street batch.
-  for(let i=pos.count-36;i<pos.count;i+=12){
-    const ring=(start:number)=>Array.from({length:6},(_,j)=>pos.getY(start+j)*.35/.03)
-    const range=(a:number[])=>Math.max(...a)-Math.min(...a)
-    const base=range(ring(i+6)),tip=range(ring(i))
-    assert.ok(base<.5&&tip<base*.4)
+test('the tapered stem and branches fit the foreground triangle budget',()=>{
+  const pos=crownWood.getAttribute('position')
+  for(let i=0;i<pos.count;i+=8){
+    const edge=(k:number)=>Math.hypot(pos.getX(k)-pos.getX(k+1),pos.getY(k)-pos.getY(k+1),pos.getZ(k)-pos.getZ(k+1))
+    assert.ok(edge(i)<edge(i+4))
   }
+  for(const sprays of [crownSprays,columnSprays]){
+    const parts=[crownStem,crownWood,sprays,...backedCards.slice(0,2)]
+    assert.ok(parts.reduce((n,g)=>n+g.index!.count/3,0)<=402)
+  }
+  assert.equal(crownStem.index!.count,flaredTrunk.index!.count)
 })
 
 test('only the lower rim of each survey crown fades into the separate trunk',()=>{
@@ -70,6 +72,53 @@ test('the baked crown bands are the outlines in data/crowns/bands.json',async()=
     for(const [r,[v,left,right]] of rows.entries()){
       const i=(rows.length-1-r)*2
       assert.ok(Math.abs(uv.getY(i)-v)<1e-6&&Math.abs(uv.getX(i)-(.5-left))<1e-6&&Math.abs(uv.getX(i+1)-(.5+right))<1e-6,id)
+    }
+  }
+})
+
+test('foreground shoots fill every quadrant within the surveyed crown',()=>{
+  const p=crownSprays.getAttribute('position'),uv=crownSprays.getAttribute('uv')
+  const quadrants=new Set<number>()
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),h=p.getY(i)+.48
+    const radius=Math.hypot(x,z)
+    assert.ok(h>.15&&h<=1&&radius<.51)
+    if(!uv.getY(i))assert.ok(radius<.25)
+    if(radius>.35)quadrants.add((x>0?1:0)+(z>0?2:0))
+  }
+  assert.equal(quadrants.size,4)
+  assert.ok(crownSprays.index!.count<=3*180)
+})
+
+test('every species with branch detail hides the whole-tree silhouette underfoot',()=>{
+  for(const id of Object.values(Species)){
+    for(const [card,expected] of [[canopyCards[id],0],[backedCards[id],1]] as const){
+      const flag=card.getAttribute('backed')
+      assert.equal(flag.count,card.getAttribute('position').count)
+      for(let i=0;i<flag.count;i++)assert.equal(flag.getX(i),expected)
+    }
+  }
+  crownWood.computeBoundingBox()
+  assert.ok(crownWood.boundingBox!.min.y+.48<.27)
+  assert.ok(crownWood.boundingBox!.max.y+.48>.8)
+  assert.ok(crownWood.index!.count/3<=150)
+})
+
+test('both wide and columnar crowns attach their leaf fans to the branch joints',()=>{
+  const wood=crownWood.getAttribute('position')
+  // Each triangular ring repeats its first vertex at the seam. Average
+  // the other three to recover the joint independently of limb direction.
+  for(const sprays of [crownSprays,columnSprays]){
+    const leaf=sprays.getAttribute('position')
+    for(let j=0;j<12;j++)for(const axis of ['getX','getY','getZ'] as const){
+      const ring=8+j*16
+      const joint=(wood[axis](ring)+wood[axis](ring+1)+wood[axis](ring+2))/3
+      const tip=wood[axis](ring+8)
+      for(let k=0;k<3;k++){
+        const outer=j*30+k*6+4,inner=j*30+18+k*4+2
+        assert.ok(Math.abs(leaf[axis](outer)-tip)<1e-6)
+        assert.ok(Math.abs((leaf[axis](inner)+leaf[axis](inner+1))/2-joint)<1e-6)
+      }
     }
   }
 })

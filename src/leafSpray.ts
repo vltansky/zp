@@ -4,7 +4,7 @@ import {uploadOnce} from './uploadOnce.ts'
 
 // A repeatable fan of small shoots replaces miniatures of whole trees on
 // low branches. Bake it once so crossed layers still use one instanced draw.
-export function leafSpray(){
+export function leafSpray(outer=false){
   const c=document.createElement('canvas')
   c.width=c.height=768
   const g=c.getContext('2d')!,r=random(8953)
@@ -26,7 +26,7 @@ export function leafSpray(){
     g.restore()
   }
   const shoot=(len:number,width:number,depth:number,tone:number)=>{
-    const segments=depth?6:8
+    const segments=outer&&depth===1?5:depth?6:8
     for(let i=0;i<segments;i++){
       g.rotate((r()-.5)*.33)
       g.lineWidth=width*(1-.63*i/segments)
@@ -35,7 +35,7 @@ export function leafSpray(){
       g.translate(0,-len/segments)
       const sign=i%2?-1:1
       if(!depth){
-        leaf(7+r()*14,sign,tone+r()*24)
+        leaf(outer?13+r()*20:7+r()*14,sign,tone+r()*24)
         if(r()<.29)leaf(8+r()*9,-sign,tone+r()*16)
       }else if(i>0){
         g.save()
@@ -45,9 +45,10 @@ export function leafSpray(){
       }
     }
   }
-  for(let j=0;j<5;j++){
+  const count=5
+  for(let j=0;j<count;j++){
     g.save()
-    g.rotate((j-2)*.31+(r()-.5)*.18)
+    g.rotate((j/(count-1)-.5)*1.24+(r()-.5)*.18)
     shoot(278+r()*90,6+r()*4,3,12+r()*22)
     g.restore()
   }

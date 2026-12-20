@@ -2,6 +2,7 @@ import {nearStem} from './stemClearance.ts'
 import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
+import {drinkFor} from './cafeSeats.ts'
 import {menu,poster} from './avenuePosters.ts'
 import * as T from 'three'
 import {detailFrame,round,dome} from './detailPlay.ts'
@@ -12,7 +13,7 @@ import type {Elevation,Point} from './types.ts'
 const steel=0x27373d,oak=0xb17443,cream=0xffebc2
 const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 
-function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,seed:number){
+function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,seed:number,beer:boolean){
   const {block,shadow,ground}=detailFrame(batch,p,angle,height)
   const wood=seed%2?oak:0x995735
   block([0,.39,0],.078,.76,.078,steel,0,round)
@@ -26,7 +27,12 @@ function terrace(batch:Batch,p:Point,angle:number,height:Elevation,lod:number,se
       block([s*.865,h+.386,v],.037,.88,.037,steel)
       block([s*.505,h+.214,v],.037,.47,.037,steel)
     }
-    if(!lod){
+    if(!lod&&beer){
+      // Beer venues set a half-litre mug at each place instead of a cup.
+      block([s*.22,.792,.08*s],.11,.012,.11,0xb9784a,0,round)
+      block([s*.22,.86,.08*s],.084,.124,.084,0xc98318,0,round)
+      block([s*.22,.93,.08*s],.086,.018,.086,0xf4ead2,0,round)
+    }else if(!lod){
       block([s*.22,.795,.08*s],.16,.016,.16,cream,0,round)
       block([s*.22,.849,.08*s],.098,.097,.098,cream,0,round)
       block([s*.22,.899,.08*s],.082,.005,.082,0x382312,0,round)
@@ -115,7 +121,7 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
     }else if(kind==='terrace-rail'){
       blocks.push([x,z,.28])
     }else if(kind==='table'){
-      terrace(batch,p,angle,world.height,lod,seed)
+      terrace(batch,p,angle,world.height,lod,seed,drinkFor(world,outdoor)==='beer')
       if(outdoor&&outdoor!==dumkaVenue){
         const {block}=detailFrame(batch,p,angle,world.height)
         const tone=seed%2?0x265449:0x965131

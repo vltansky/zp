@@ -16,7 +16,7 @@ import {unityBarriers} from './unityPlan.ts'
 import {gateLeafRadius,gatePostRadius,sichGateSites} from './sichGatePlan.ts'
 import {monumentBarriers} from './monumentPlan.ts'
 import {fortressBarriers} from './labourFortressPlan.ts'
-import {planeBarriers} from './labourParkMemory.ts'
+import {planeBarriers,playgroundBarriers} from './labourParkMemory.ts'
 import {genericBarriers} from './genericMonumentPlan.ts'
 import {riverMastSites} from './riverMastPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
@@ -144,6 +144,7 @@ export function buildLandmarkObstacles(city:City){
   monumentBarriers(line)
   fortressBarriers(line)
   planeBarriers(line)
+  playgroundBarriers(line)
   unityBarriers(city.roads,line)
   for(const [a,b] of sichStockade(city).spans)line(a,b,.158)
   for(const board of trailBoards)for(const p of boardFeet(board))line(p,p,.074)

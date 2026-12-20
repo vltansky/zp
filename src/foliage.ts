@@ -1,3 +1,4 @@
+import {leafSpray} from './leafSpray.ts'
 import * as T from 'three'
 import {texture} from './surface.ts'
 import oak from '../assets/oak_diffuse.png'
@@ -80,6 +81,11 @@ const clumpSeedCode=`
 // above the crown foot. Colour and shadow passes share this code and clock.
 // ?reference captures keep the shader without sway so frames stay comparable.
 const windTime={value:0}
+// Advance once before shadow rendering. A per-material clock can move a
+// branch between the sun's depth pass and the player's colour pass.
+export function advanceWind(dt:number,rain:boolean){
+  windTime.value+=dt*(rain?1.65:1)
+}
 const still=new URLSearchParams(globalThis.location?.search).has('reference')
 const windCode=still?'':`
   if(crownFoot!=0.){
@@ -87,8 +93,12 @@ const windCode=still?'':`
     float phase=dot(instanceMatrix[3].xz,vec2(.071,.053));
     float lift=clamp(position.y+.5,0.,1.);
     float gust=.6*sin(windTime*.83+phase)+.4*sin(windTime*2.1+phase*1.7);
-    float flutter=sin(windTime*3.7+phase*2.3+position.x*5.);
-    vec3 drift=(vec3(.8,0.,.6)*gust+vec3(-.6,.25,.8)*.35*flutter)*.012*length(c1)*lift*lift;
+    float flutter=sin(windTime*3.7+phase*2.3+position.x*5.+position.z*7.);
+    vec3 drift=(vec3(.8,0.,.6)*gust+vec3(-.6,.25,.8)*.35*flutter)*.021*length(c1)*lift*lift;
+    #ifdef LEAF_SHOOT
+      float rustle=sin(windTime*6.8+phase+dot(position.xz,vec2(18.,23.)));
+      drift+=vec3(.55*flutter,rustle,.48*rustle)*.011*length(c1)*uv.y*uv.y;
+    #endif
     // Back to card space: instance columns are orthogonal (rotation x scale).
     transformed+=vec3(dot(drift,c0)/dot(c0,c0),dot(drift,c1)/dot(c1,c1),dot(drift,c2)/dot(c2,c2));
   }`
@@ -108,32 +118,35 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
   // greener than the dusty olive of the baked crowns: drop a quarter of
   // their saturation.
   const lobed=i<4,dusty=i<5
-  if(lobed){
-    const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
-    depth.onBeforeCompile=s=>{
-      s.uniforms.crownNormal={value:volume}
-      windUniforms(s)
-      s.vertexShader='attribute float crownFoot; uniform float windTime; varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode+clumpSeedCode)
-      s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
-        diffuseColor.a*=1.-clumpGap(clump(vMapUv),vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
-        #include <alphatest_fragment>`)
-    }
-    shadows.set(m,depth)
+  const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
+  depth.onBeforeCompile=s=>{
+    if(lobed)s.uniforms.crownNormal={value:volume}
+    windUniforms(s)
+    s.vertexShader='attribute float crownFoot; uniform float windTime; varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode+clumpSeedCode)
+    if(lobed)s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
+      diffuseColor.a*=1.-clumpGap(clump(vMapUv),vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
+      #include <alphatest_fragment>`)
   }
+  depth.customProgramCacheKey=()=>lobed?'lobed-depth':'leaf-depth'
+  shadows.set(m,depth)
   // Every leaf material shares the onBeforeCompile source, Three's default
   // program key. Keep the lobed, dense and desaturated variants apart.
   m.customProgramCacheKey=()=>(lobed?'leaf-lobed':'leaf-dense')+(dusty?'-dusty':'')
-  // Every leaf draw advances the shared clock; a frame without leaves has no sway to show.
-  if(!still)m.onBeforeRender=()=>{windTime.value=performance.now()/1000}
   m.onBeforeCompile=s=>{
     // The same two fields work on full trees and cropped branches. Use a
     // common upward bias so intersecting cards do not alternate lit/dark faces.
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
     windUniforms(s)
-    s.vertexShader='attribute float crownFoot; uniform float windTime; varying float rimFade,crownHue; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot,backed; uniform float windTime; varying float rimFade,crownHue,coverage; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;${windCode}
+      // Fade the whole image as one unit before the eye passes below it.
+      // Keep the depth proxy independent of eye position for cached shadows.
+      vec3 axisToEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
+      float radius=clamp(length(instanceMatrix[1].xyz)*.55,2.8,12.);
+      axisToEye.y=max(0.,axisToEye.y-radius);
+      coverage=backed>.5?smoothstep(.82,1.7,length(axisToEye)/radius):1.;
       crownHue=.5;
       #ifdef USE_INSTANCING
         crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
@@ -142,7 +155,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
-      varying float rimFade,crownHue;
+      varying float rimFade,crownHue,coverage;
       ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
@@ -166,7 +179,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
         float facing=abs(dot(axis,normalize(vViewPosition)));
-        diffuseColor.a*=smoothstep(.065,.38,facing);
+        diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
       }
       if(rimFade>0.){
         float gaps=smoothstep(.01,.21,diffuseColor.g);
@@ -222,3 +235,37 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
   }
   return m
 })
+
+// The outer shoots are inclined in every direction, including overhead.
+// Shade their leafy tips from above and scatter low sunlight through them.
+export const shootLeaves=new T.MeshLambertMaterial({
+  map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:true
+})
+const shootDepth=new T.MeshDepthMaterial({map:shootLeaves.map,side:T.DoubleSide,alphaTest:.38})
+shadows.set(shootLeaves,shootDepth)
+const bendShoots:T.Material['onBeforeCompile']=s=>{
+  windUniforms(s)
+  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot; uniform float windTime;\n'+s.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>'+windCode)
+}
+shootDepth.onBeforeCompile=bendShoots
+shootLeaves.onBeforeCompile=(s,renderer)=>{
+  bendShoots(s,renderer)
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec3 face=cross(dFdx(vViewPosition),dFdy(vViewPosition));
+    float facing=abs(dot(normalize(face),normalize(vViewPosition)));
+    diffuseColor.a*=smoothstep(.08,.34,facing);
+    diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
+  `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
+    normal=normalize(up+.54*normal);
+  `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+      vec3 sun=directionalLights[0].direction;
+      float light=smoothstep(0.,.32,dot(sun,up));
+      float glow=pow(max(0.,dot(-normalize(vViewPosition),sun)),4.);
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.95,1.,.51)*
+        directionalLights[0].color*light*(.11+.58*glow);
+    #endif
+  `)
+}

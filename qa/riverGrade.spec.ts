@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -105,4 +106,46 @@ test('a person can step across a shore survey gap but cannot walk along the open
     assert.ok(!player.free(x,z,true))
   }
   assert.ok(!player.free(-864,1439,false))
+})
+
+test('the stone figure above the cave blocks its base but leaves the approach open',()=>{
+  assert.ok(w.wall(-2984,-1414,.32))
+  assert.ok(!w.wall(-2983.3,-1410.4,.32))
+})
+
+test('mapped steep granite has projecting faces with persistent collision',()=>{
+  const faces=Array.from(w.cells.values()).flatMap(c=>c.rocks??[]).filter(s=>s.height>2)
+  assert.ok(faces.some(s=>Math.hypot(s.x+2934,s.z+1426)<13))
+  for(const {x,z,r} of faces){
+    assert.ok(w.wall(x,z,.32))
+    const {edge,d}=w.street(x,z)
+    assert.ok(!edge||d>edge.r.w/2+r)
+  }
+})
+
+test('the three mapped stacks stand above the tailwater beyond the streamed tiles',()=>{
+  for(const [x,z] of [[-2306,-1813],[-2315,-1764],[-2250,-1742]]){
+    assert.ok(w.near(x,z).boulders?.some(s=>Math.hypot(s.x-x,s.z-z)<18&&s.height>4))
+  }
+})
+
+test('all flat surveyed rock islands retain a dry solid silhouette outside the streaming radius',()=>{
+  const survey=JSON.parse(readFileSync(new URL('../data/outcrops.json',import.meta.url),'utf8')) as {id:number;type:string}[]
+  const raised=new Set([154912347,554575737,554575740,554623969])
+  const expected=survey.filter(s=>s.type==='rock'&&!raised.has(s.id)).map(s=>s.id)
+  const ids=new Set<number>()
+  for(const rock of w.formations){
+    if(!rock.formation)continue
+    ids.add(rock.formation)
+    assert.ok(!w.wet(rock.x,rock.z)&&w.wall(rock.x,rock.z,.32))
+  }
+  assert.deepEqual(ids,new Set(expected))
+})
+
+test('the carved stone has finite vertices at both poles for frustum culling',async()=>{
+  const {carvedStone}=await import('../src/stoneFigure.ts')
+  const g=carvedStone()
+  assert.ok(g.getAttribute('position').array.every(Number.isFinite))
+  g.computeBoundingSphere()
+  assert.ok(Number.isFinite(g.boundingSphere?.radius))
 })
