@@ -387,7 +387,7 @@ export class Traffic {
     // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
     // upstream at the hidden boundary, never in front of a waiting player.
     // Buses first, then trolleybuses half a cycle later from the same stops.
-    for(const [stop,trolleybus] of [false,true].flatMap(t=>this.buses.starts.map(s=>[s,t] as const))){
+    for(const trolleybus of [false,true])for(const stop of initial||trolleybus?this.buses.starts:this.buses.served.values()){
       if(!this.buses.serves(stop,trolleybus))continue
       const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(trolleybus?7:0)
       if(!initial&&(this.wave+id+(trolleybus?14:0))%28!==0)continue

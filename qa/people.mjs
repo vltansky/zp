@@ -92,7 +92,7 @@ await withBrowser(async b=>{
         ms+=performance.now()-now
         for(const w of foot.people){
           const ride=w.ride,host=ride&&ride.phase!=='approach'?ride.car:undefined
-          if(host&&host.service[ride.phase==='aboard'?'onboard':'entering']!==w.seed)overlap++
+          if(host&&(ride.phase==='aboard'?!host.service.onboard?.includes(w.seed):host.service.entering!==w.seed))overlap++
           const layer=w.edge.crossing?.sample(w.x,w.z)
           if(layer){
             if(Math.abs(w.y-layer.y)>.01)buried++

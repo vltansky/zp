@@ -110,7 +110,7 @@ async function start(){
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
-  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars)
+  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
   const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r))

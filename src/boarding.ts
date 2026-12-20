@@ -8,9 +8,10 @@ import {doorOpenings,shuttleDoor} from './busDoors.ts'
 export type Ride={
   mount:Matrix4;car:Motorist;phase:'approach'|'climb'|'aboard';t:number
   startX:number;startZ:number;endX:number;endZ:number;seconds:number
-  blocked:number;retreating:boolean;stop:number;look?:number;waiting:number
+  aisle?:number;blocked:number;retreating:boolean;stop:number;look?:number;waiting:number
 }
 const smooth=MathUtils.smoothstep
+export const maxShuttleScale=.994
 export const entryTime=1.94
 export const opening=(coach:boolean)=>coach?doorOpenings[0][0]:shuttleDoor+.04
 export const stance=(coach:boolean)=>coach?1.50:1.34
@@ -62,7 +63,7 @@ type Free=(x:number,z:number,w:Person)=>boolean
 export function invite(cars:readonly Motorist[],people:Person[],world:World,free:Free){
   for(const car of cars){
     const service=car.service
-    if(!service||service.trolleybus||service.atStop===undefined||service.onboard!==undefined||service.entering!==undefined||
+    if(!service||service.trolleybus||service.atStop===undefined||(service.onboard?.length??0)>=(service.coach?1:2)||service.entering!==undefined||
       service.door<.999||service.remaining<1.1||car.speed>.01)continue
     const along=opening(service.coach),side=stance(service.coach)
     const endX=car.x+car.u*along-car.v*side,endZ=car.z+car.v*along+car.u*side
@@ -71,7 +72,7 @@ export function invite(cars:readonly Motorist[],people:Person[],world:World,free
       if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1)continue
       // The shuttle has a lower headliner and a horizontal rail at the
       // front of its vestibule. Only use it with adequate standing room.
-      if(!service.coach&&w.scale>.994)continue
+      if(!service.coach&&w.scale>maxShuttleScale)continue
       const dx=endX-w.x,dz=endZ-w.z,d=Math.hypot(dx,dz)
       // A queue may be a few bays down the pavement. Extend the walk
       // along the kerb only, never the permitted span across traffic.
@@ -143,11 +144,30 @@ export function board(w:Person,world:World,dt:number,free:Free){
     // can then shut the door and the rider follows the vehicle transform.
     if(ride.t===1){
       ride.phase='aboard'
-      s.entering=undefined;s.onboard=w.seed
+      s.entering=undefined
+      const riders=s.onboard??=[]
+      riders.push(w.seed)
+      if(!s.coach&&riders.length===1){
+        // Clear the entrance and allow the next person to start even
+        // when the first approach consumed the original dwell time.
+        ride.aisle=0
+        s.remaining=Math.max(s.remaining,1.45)
+      }
     }
   }
   const {forward,up}=entryRoot(ride.t,s.coach)
-  const side=stance(s.coach)-forward,along=opening(s.coach)
+  // The van faces +X. Take a short backward step between the first
+  // pair of seats, keeping the second rider in the vestibule.
+  let back=0
+  if(ride.aisle!==undefined){
+    const previous=ride.aisle
+    ride.aisle=Math.min(1,previous+dt/.95)
+    back=.89*smooth(ride.aisle,0,1)
+    const moved=back-.89*smooth(previous,0,1)
+    if(moved>0)w.phase=(w.phase+w.stride.length-moved/w.scale)%w.stride.length
+    w.blend=ride.aisle===1?0:Math.min(1,moved/dt)
+  }
+  const side=stance(s.coach)-forward-.08*back/.89,along=opening(s.coach)-back
   const yaw=Math.PI+entryTurn(ride.t)
   const mount=ride.mount.makeRotationY(yaw).setPosition(along,up,side)
   mount.premultiply(vehiclePose(chassis,world,c))

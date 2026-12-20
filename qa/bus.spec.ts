@@ -54,6 +54,8 @@ test('every numbered service is backed by a stop member and every approach faces
   const nodes=new Map([...world.cells.values()].flatMap(c=>c.details.filter(s=>s.kind==='bus_stop').map(s=>[Number(s.id.slice(5)),s] as const)))
   const berths=[...t.buses.stops.values()].flat()
   assert.ok(berths.length>=90)
+  assert.equal(t.buses.served.size,berths.filter(b=>b.lines.length).length)
+  for(const berth of berths)assert.equal(t.buses.served.get(berth.id),berth.lines.length?berth:undefined)
   for(const b of berths){
     const {lane:l,id}=b
     const [x,z]=nodes.get(id)!.p[0]

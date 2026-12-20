@@ -204,7 +204,7 @@ test('only open doors at this boarding point draw the waiting crowd, then releas
   const rank=traffic.cars.filter(c=>c.service?.atStop===id)
   assert.equal(rank.length,3)
   // Keep the group waiting while this test isolates the gaze response.
-  for(const c of rank){c.service!.door=0;c.service!.onboard=1}
+  for(const c of rank){c.service!.door=0;c.service!.onboard=[1,2]}
   for(let i=0;i<4;i++)flow.frame(observer,.04)
   assert.ok(riders.some((w,i)=>(w.lead??0)*Math.sign(w.heading-pose[i])>.1),'eyes lead the turn')
   for(let i=4;i<45;i++)flow.frame(observer,.04)

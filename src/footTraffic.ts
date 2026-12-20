@@ -2,7 +2,7 @@ import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {crossingStarts} from './crossingStarts.ts'
-import {board,invite,type Ride} from './boarding.ts'
+import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
 import {boardingPoint,doors,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
 import type {Guest,Motorist} from './traffic.ts'
 import {strides} from './stride.ts'
@@ -22,7 +22,7 @@ export type Person=Step & {
   seed:number;x:number;z:number;y:number;heading:number;speed:number
   stride:typeof strides[number]
   jersey?:number;lead?:number
-  seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
+  waited?:boolean;seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
 }
 export const pedestrianLimit=18
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
@@ -41,9 +41,10 @@ export class FootTraffic{
   private blocked:Blocked
   private platforms=new Map<number,BoardingPoint>()
   private cars:()=>readonly Motorist[]
+  private served:BoardingPoint[]
   private crossings:ReturnType<typeof crossingStarts>
   private last:Point=[0,0]
-  constructor(world:World,blocked:Blocked=()=>false,cars:()=>readonly Motorist[]=()=>[]){
+  constructor(world:World,blocked:Blocked=()=>false,cars:()=>readonly Motorist[]=()=>[],served?:ReadonlyMap<number,unknown>){
     this.cars=cars
     this.crossings=crossingStarts(world)
     this.world=world;this.blocked=blocked
@@ -52,6 +53,7 @@ export class FootTraffic{
       const stop=boardingPoint(world,s)
       this.platforms.set(stop.id,stop)
     }
+    this.served=[...this.platforms.values()].filter(stop=>served?.has(stop.id))
   }
   get ground(){return this.world.ground}
   reset(p:Observer){
@@ -120,7 +122,9 @@ export class FootTraffic{
       const rnd=random(seed^9517)
       // Select once from steady pace. Re-selecting while braking or
       // pivoting jumps to a different foot position mid-cycle.
-      const phase=rnd(),height=.91+rnd()*.148,cruise=1.03+rnd()*.54,scale=seated||step.edge.crossing?1:height
+      const phase=rnd(),height=.91+rnd()*.148,cruise=1.03+rnd()*.54
+      const rider=stop&&this.served.includes(stop)&&!seated
+      const scale=seated||step.edge.crossing?1:rider?Math.min(maxShuttleScale,height):height
       const stride=strides[cruise/scale<1.2?2:cruise/scale<1.47?1:0]
       const w:Person={...step,seed,x,z,y:step.edge.crossing?.sample(x,z)?.y??this.world.ground(x,z),heading:heading(step),
         speed:0,phase,rest:random(seed^3781)(),metres:0,pause:0,scale,blend:1,cruise,stride}
@@ -133,7 +137,8 @@ export class FootTraffic{
           else {
             w.jersey=jersey
             w.stop=stop!.id;w.look=look;w.seated=seated
-            w.waiting=seated?16+rnd()*9:7+rnd()*11
+            // Allow a full dispatch interval plus the drive from upstream.
+            w.waiting=seated?16+rnd()*9:rider?65+rnd()*20:7+rnd()*11
             w.blend=0
           }
           this.people.push(w)
@@ -142,6 +147,22 @@ export class FootTraffic{
         if(w.edge.access)break
         w.sign*=-1
       }
+    }
+  }
+  // Refill a platform from passing foot traffic without spawning anyone
+  // in view. Stay on the current path so a missed ride can resume it.
+  private joinQueue(w:Person){
+    if(w.waited||w.ride||w.reaction||w.waiting||w.pivot||w.starting||w.speed<.8||
+      w.edge.access||w.edge.crossing||w.scale>maxShuttleScale)return
+    for(const stop of this.served){
+      const [x,z]=stop.detail.p[0],dx=w.x-x,dz=w.z-z
+      if(dx*dx+dz*dz>16)continue
+      const depth=dz*Math.cos(stop.angle)-dx*Math.sin(stop.angle)
+      if(depth<.25||depth>stop.kerb-.75)continue
+      if(this.people.some(o=>o.stop===stop.id&&!o.seated))continue
+      w.stop=stop.id;w.look=-stop.angle;w.waiting=65+w.seed%20
+      w.speed=w.blend=0
+      break
     }
   }
   vehicleContact(p:Vehicle,x:number,z:number,r:number,y:number){
@@ -181,6 +202,9 @@ export class FootTraffic{
       !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&
       !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
     const free=(x:number,z:number,w:Person)=>!occupied(x,z)&&landing(x,z,w)
+    if(Math.floor(this.seconds*2)!==Math.floor((this.seconds-dt)*2)){
+      for(const w of this.people)this.joinQueue(w)
+    }
     invite(cars,this.people,this.world,free)
     for(const w of this.people){
       // The walk is driven by distance. Advance weight shifts separately
@@ -204,7 +228,7 @@ export class FootTraffic{
           continue
         }
         if(w.seated){w.seated=false;w.rest=0}
-        w.waiting=undefined;w.stop=undefined;w.look=undefined
+        w.waited=true;w.waiting=undefined;w.stop=undefined;w.look=undefined
       }
       const a=heading(w)-w.heading
       const angle=Math.atan2(Math.sin(a),Math.cos(a))

@@ -46,7 +46,7 @@ await withBrowser(async browser=>{
           if(!foot.people.includes(w))continue
           const ride=w.ride,host=ride&&ride.phase!=='approach'?ride.car:undefined
           if(host){
-            if(!rank.includes(host)||host.service[ride.phase==='aboard'?'onboard':'entering']!==w.seed)overlap++
+            if(!rank.includes(host)||(ride.phase==='aboard'?!host.service.onboard?.includes(w.seed):host.service.entering!==w.seed))overlap++
             if(ride.phase==='aboard')aboard.add(w.seed)
             else if(host.speed||host.service.door<.99)openMoving++
           }

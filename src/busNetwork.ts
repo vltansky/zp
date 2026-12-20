@@ -19,7 +19,7 @@ export type Service={
   shuttle?:'Sprinter'|'Ruta'
   // A ZiU-682 on a trolleybus relation. Not boardable.
   trolleybus?:boolean
-  entering?:number;onboard?:number;passenger?:boolean;noMoreStops?:boolean
+  entering?:number;onboard?:number[];passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
 // Through traffic has no invented stop or route number. Only mapped
@@ -74,6 +74,7 @@ export function through(lane:Lane,s:Service){
 export class BusNetwork {
   private incoming=new Map<Lane,Lane[]>()
   readonly stops=new Map<Lane,Berth[]>()
+  readonly served=new Map<number,Berth>()
   readonly starts:Berth[]=[]
   constructor(w:World,lanes:Lane[]){
     const byRoad=new Map<number,Lane[]>()
@@ -112,6 +113,7 @@ export class BusNetwork {
         best={id,lane:l,at,lines:eligible,trolleys};score=d
       }
       if(!best)continue
+      if(best.lines.length)this.served.set(id,best)
       if(!this.stops.has(best.lane))this.stops.set(best.lane,[])
       this.stops.get(best.lane)!.push(best)
       if(hubs.has(id)||id%3!==1)this.starts.push(best)
