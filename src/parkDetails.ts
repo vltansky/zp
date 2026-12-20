@@ -10,7 +10,7 @@ import {wood} from './canopy.ts'
 import {leaves,shootLeaves} from './foliage.ts'
 import {texture} from './surface.ts'
 import paving from '../assets/pavement_diffuse.png'
-import {bay,bridgeLength,bridgePoint,bridgeYaw,slope,stepTop,terrace,tread} from './parkPlan.ts'
+import {bay,bridgeLength,bridgePoint,bridgeYaw,cascadeLevels,catchDepth,slope,stepTop,terrace,tread} from './parkPlan.ts'
 
 const tau=2*Math.PI
 const stone=0xcac6b6,granite=0x747275,steel=0x425054
@@ -44,8 +44,9 @@ export function rainbow(w:World,s:Site,out:T.Group){
         new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),a))
     }
   })
+  const levels=cascadeLevels(w.height)
   for(let j=0;j<6;j++){
-    const v=bay*j,h=height(0,v-bay/2)+.32
+    const v=bay*j,h=levels[j],next=levels[j+1]
     s.put(0,h-1.52,v,17.9,3,bay,granite)
     s.put(0,h,v,16.8,.06,bay-.07,0x438993,block,poolSurface)
     for(const side of [-1,1]){
@@ -53,18 +54,19 @@ export function rainbow(w:World,s:Site,out:T.Group){
       s.put(side*7.3,h+.09,v+bay/2-.5,2.5,.21,1,stone)
     }
     s.put(0,h-.12,v+bay/2,12.25,.29,.28,0x507d84)
-    const drop=j===5?1.88:h-height(0,v+bay/2)-.32
+    const drop=h-next
     if(j===5){
-      s.put(0,h-2.42,v+bay/2+1.18,17.9,1.04,2.38,granite)
-      s.put(0,h-1.9,v+bay/2+1.18,16.8,.06,2.19,0x438993,block,poolSurface)
-      s.put(0,h-1.83,v+bay/2+2.33,17.9,.28,.28,stone)
+      s.put(0,next-.52,v+bay/2+catchDepth/2,17.9,1.04,catchDepth,granite)
+      s.put(0,next,v+bay/2+catchDepth/2,16.8,.06,catchDepth-.19,0x438993,block,poolSurface)
+      for(const side of [-1,1])s.put(side*8.65,next+.08,v+bay/2+catchDepth/2,.63,.28,catchDepth,stone)
+      s.put(0,next+.07,v+bay/2+catchDepth-.05,17.9,.28,.28,stone)
     }
     // One 12 m sheet over each weir lip, leaning out as it falls, and a
     // row of churning rings where it lands.
     const dz=v+bay/2+.18,lean=-Math.atan2(.42,drop+.02)
     s.put(0,h+.01-drop/2,dz+.07,12,Math.hypot(drop+.02,.42),1,0xffffff,fall,sheet,0,
       new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),lean))
-    for(let k=0;k<12;k++)foot.push({...upright((k-5.5),dz+.3,0,.05,0),floor:h-drop+.04,spread:.9})
+    for(let k=0;k<12;k++)foot.push({...upright((k-5.5),dz+.3,0,.05,0),floor:next+.04,spread:.9})
     // The old bead row drew two numbers per strand. Keep the trees below in place.
     for(let k=0;k<192;k++)rnd()
   }

@@ -5,12 +5,12 @@ import {cityPayload} from '../cityPayload.mjs'
 import {World,isDrive,type Edge} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
-import {roadCrossings,roadClear,roadSlab} from '../src/roadOverpasses.ts'
+import {roadCrossings,roadClear,roadSlab,walkSlab} from '../src/roadOverpasses.ts'
 import type {Road} from '../src/types.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const edges=new Map<Road,Edge[]>()
-for(const c of w.cells.values())for(const e of c.edges)if(e.r.bridge&&isDrive(e.r)){
+for(const c of w.cells.values())for(const e of c.edges)if(e.r.bridge){
   const list=edges.get(e.r)??edges.set(e.r,[]).get(e.r)!
   if(!list.includes(e))list.push(e)
 }
@@ -77,4 +77,44 @@ test('deck traffic and street traffic do not block each other',()=>{
   assert.ok(traffic.obstacle(c.x,c.z,.93))
   assert.ok(!traffic.obstacle(c.x,c.z,.93,undefined,c.street))
   assert.ok(traffic.obstacle(c.x,c.z,.93,undefined,w.ground(c.x,c.z,undefined,true)))
+})
+
+test('stair bridges to a high bank clear each road and keep both stair approaches walkable',()=>{
+  const checked=new Set<string>()
+  for(const [r,es] of edges){
+    if(r.type!=='footway')continue
+    const stairs=w.city.roads.filter(q=>q.type==='steps'&&q.p.some(p=>
+      [r.p[0],r.p.at(-1)!].some(([x,z])=>Math.hypot(x-p[0],z-p[1])<.05)))
+    const hits=roadCrossings(w.city.roads,r)
+    if(!stairs.length||!hits.length)continue
+    const bank=Math.max(w.height(...r.p[0]),w.height(...r.p.at(-1)!))
+    if(hits.some(c=>w.height(c.x,c.z)+roadClear+walkSlab>bank))continue
+    const landing=w.deckProfiles.get(r)?.stairs
+    assert.ok(landing,String(r.id))
+    assert.equal(landing.flights.length,stairs.length)
+    for(const c of hits){
+      const e=es.find(e=>c.s>=e.start&&c.s<=e.start+e.len)!
+      const street=w.height(c.x,c.z),deck=w.deck(e,(c.s-e.start)/e.len)
+      assert.ok(deck-walkSlab-street>=roadClear)
+      assert.equal(w.ground(c.x,c.z,street,true),street)
+      assert.equal(w.ground(c.x,c.z,undefined,true),street)
+      assert.equal(w.ground(c.x,c.z,street),street)
+      assert.ok(Math.abs(w.ground(c.x,c.z,deck)-deck-.15)<.01)
+      checked.add(r.id+'/'+c.under.id)
+    }
+    const top=r.p[landing.end?r.p.length-1:0]
+    for(const step of stairs){
+      const toe=step.p.find(p=>Math.hypot(p[0]-top[0],p[1]-top[1])>1)!
+      let y=w.height(...toe)
+      for(let i=0;i<=360;i++){
+        const t=1-Math.abs(i/180-1)
+        const x=toe[0]+t*(top[0]-toe[0]),z=toe[1]+t*(top[1]-toe[1])
+        const next=w.ground(x,z,y)
+        assert.ok(Math.abs(next-y)<.21,`step ${step.id} at ${i} changed by ${next-y}`)
+        if(i===180)assert.ok(next>y-.1&&next>bank-.7)
+        y=next
+      }
+    }
+  }
+  assert.ok(checked.has('57035321/226883157')&&checked.has('57035321/57014793'))
 })
