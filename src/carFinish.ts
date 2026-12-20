@@ -2,17 +2,33 @@ import * as T from 'three'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
+import {boxProjection} from './boxProjection.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
+// Materials already carrying the finish or the shared car shading.
+const shaded=new WeakSet<T.Material>()
+const panes=new WeakSet<T.Material>()
+// Glass and lamp lenses let light through to what lies behind them.
+export const clear=(m:T.Material)=>panes.has(m)||m.transparent||/glass|lamp|light|lens/i.test(m.name)
 let street:Probe|undefined
+// Interior parallax and metallic flake, off on the low preset. A uniform,
+// so a quality change costs no recompile.
+const detail={value:1}
+export function carQuality(quality:number){detail.value=quality>0?1:0}
+// Metallic shades of the traffic palette (movingCars.ts), in linear RGB as
+// the instance colour reaches the shader.
+const metals={value:[0xa9adb0,0x4a4d52,0x5d84a3,0x1f2f4a].map(n=>new T.Vector3(...new T.Color(n).toArray()))}
 
 export function coat(m:T.MeshStandardMaterial,kind:Coat){
   finishes.set(m,kind)
+  if(kind==='glass'||kind==='glazing')panes.add(m)
   // Standard materials skip three's clearcoat lobe unless asked. It adds a
   // sharp, shadowed sun glint over the broad base highlight.
   m.defines={...m.defines,USE_CLEARCOAT:''}
+  // Sky gradients reflected in dark paint and glass band without it.
+  m.dithering=true
   if(kind==='glass'){
     m.transparent=false;m.opacity=1;m.depthWrite=true
     m.color.setHex(0x1b2224);m.map=null
@@ -30,6 +46,121 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
   // later than the garage, still receive the finish before their first draw.
   if(street)reflectCars(street)
 }
+
+// The sky probe has no horizon and knows nothing of the car itself, so a
+// lower door would mirror open sky. Fade reflections that dip below the
+// surface's own geometric tangent plane or point at the road.
+const envChunk=(()=>{
+  const chunk=T.ShaderChunk.envmap_physical_pars_fragment,at=chunk.indexOf('vec3 getIBLRadiance(')
+  const ret='return envMapColor.rgb * envMapIntensity;',end=chunk.indexOf(ret,at)
+  return end<0?chunk:chunk.slice(0,end)+'return envMapColor.rgb * envMapIntensity * carHorizon( reflectVec );'+chunk.slice(end+ret.length)
+})()
+
+// Occlusion baked by carOcclusion.ts, horizon fade, specular antialiasing and
+// per-instance wear, shared by every car material. Meshes without the baked
+// attributes read zero: unoccluded and fresh.
+function carShading(s:T.WebGLProgramParametersWithUniforms){
+  if(s.vertexShader.includes('carOcclusion'))return
+  s.uniforms.carDetail=detail
+  // Wear is per instance. The player's plain meshes share the pool
+  // geometry, so reading it there would borrow another car's value.
+  s.vertexShader='attribute vec2 carOcclusion;\n#ifdef USE_INSTANCING\nattribute float carWear;\n#endif\nvarying vec2 carOcc;\nvarying float carAge;\n'+
+    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarOcc=carOcclusion;\n#ifdef USE_INSTANCING\ncarAge=carWear;\n#else\ncarAge=.35;\n#endif')
+  s.fragmentShader='varying vec2 carOcc;\nvarying float carAge;\nuniform float carDetail;\n'+s.fragmentShader
+    .replace('#include <envmap_physical_pars_fragment>','')
+    .replace('#include <normal_pars_fragment>',`
+      #include <normal_pars_fragment>
+      float carHorizon(vec3 ray){
+        float h=1.;
+        #ifndef FLAT_SHADED
+          vec3 g=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix)*(gl_FrontFacing?1.:-1.);
+          h=clamp(1.+dot(ray,g),0.,1.);h*=h;
+        #endif
+        return h*mix(.35,1.,clamp(ray.y*2.+1.,0.,1.));
+      }
+    `+envChunk)
+    .replace('#include <lights_physical_fragment>',`
+      #include <lights_physical_fragment>
+      {
+        // Thin chrome and trim curve faster than a pixel can resolve. Widen
+        // the lobe by the shading normal's screen variance (Kaplanyan 2016)
+        // and floor it with distance so far cars never sparkle.
+        vec3 dn=fwidth(normal);
+        float kernel=min(.5*dot(dn,dn),.18),far=smoothstep(14.,90.,length(vViewPosition));
+        material.roughness=max(sqrt(material.roughness*material.roughness+kernel),.24*far);
+        #ifdef USE_CLEARCOAT
+          material.clearcoatRoughness=max(sqrt(material.clearcoatRoughness*material.clearcoatRoughness+kernel*.5),.12*far);
+        #endif
+      }
+    `)
+    .replace('#include <aomap_fragment>',`
+      #include <aomap_fragment>
+      {
+        float open=1.-carOcc.x,crease=carOcc.y;
+        reflectedLight.indirectDiffuse*=open*(1.-.35*crease);
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect*=open;
+          clearcoatSpecularDirect*=1.-.6*crease;
+        #endif
+        reflectedLight.indirectSpecular*=computeSpecularOcclusion(saturate(dot(geometryNormal,geometryViewDir)),open,material.roughness);
+        // Sun reaches into seams only at grazing angles the shadow map misses.
+        reflectedLight.directDiffuse*=1.-.4*crease;
+        reflectedLight.directSpecular*=1.-.6*crease;
+      }
+    `)
+}
+
+// A disabled attribute reads whatever the last program left at its
+// location. Pin the baked inputs to zero for meshes that lack them.
+function unbaked(m:T.Material){
+  const o=m as T.Material&{defaultAttributeValues?:Record<string,number[]>}
+  o.defaultAttributeValues={...o.defaultAttributeValues,carOcclusion:[0,0],carWear:[0]}
+}
+
+// Car parts without a finish of their own: trim, tyres, lamps and plates.
+export function shadeCar(m:T.Material){
+  if(shaded.has(m)||!(m instanceof T.MeshStandardMaterial))return
+  shaded.add(m)
+  unbaked(m)
+  if(finishes.has(m))return
+  const old=m.onBeforeCompile,key=m.customProgramCacheKey(),own=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey
+  const custom=m.customProgramCacheKey.bind(m)
+  m.onBeforeCompile=(s,r)=>{old.call(m,s,r);carShading(s)}
+  m.customProgramCacheKey=()=>(own?custom():key)+'|car'
+}
+
+// Parallax interior behind opaque glass, in the bodyPos frame: forward is -Z,
+// the driver sits on the left. Rays from the pane exit a cabin box between
+// the pillars unless a seat back, headrest or the steering wheel is nearer.
+// Above the belt the far wall is glass: w reports how much street shows
+// through it, so the seats stand out as silhouettes against daylight.
+const cabin=`
+  vec4 cabinView(vec3 p,vec3 d,vec3 light){
+    float front=mix(arches.x,arches.y,.12),back=mix(arches.x,arches.y,1.05),belt=pane.x;
+    vec3 lo=vec3(-.7,belt-.45,min(front,back)),hi=vec3(.7,pane.y-.03,max(front,back));
+    d=normalize(d+vec3(0.,0.,1e-4));
+    p=clamp(p,lo+.002,hi-.002);
+    vec3 wall=(mix(lo,hi,step(0.,d))-p)/d;
+    float t=min(min(wall.x,wall.y),wall.z);
+    vec3 tone=vec3(.026,.024,.022)*(wall.y<=t+1e-4&&d.y>0.?2.4:1.);
+    vec3 exit=p+d*t;
+    float through=wall.y>t+1e-4?smoothstep(belt+.02,belt+.08,exit.y)*(1.-smoothstep(hi.y-.08,hi.y-.03,exit.y)):0.;
+    for(int i=0;i<2;i++){
+      float z=mix(arches.x,arches.y,i==0?.56:.9),ts=(z-p.z)/d.z;
+      if(ts>0.&&ts<t){
+        vec3 h=p+d*ts;
+        float rest=step(abs(abs(h.x)-.37),.12)*step(belt+.16,h.y)*step(h.y,belt+.36);
+        if((abs(h.x)<.66&&h.y<belt+.12)||rest>.5){t=ts;through=0.;tone=vec3(.045,.04,.036)*(1.-.35*rest);}
+      }
+    }
+    float z=front+.34,ts=(z-p.z)/d.z;
+    if(ts>0.&&ts<t){
+      vec3 h=p+d*ts;
+      if(abs(length(h.xy-vec2(-.37,belt+.03))-.17)<.022){t=ts;through=0.;tone=vec3(.012);}
+    }
+    return vec4(tone*light*(1.-.45*smoothstep(.2,1.5,t)),through);
+  }
+`
 
 const noise=`
   float grit(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
@@ -87,8 +218,11 @@ export function reflectCars(probe:Probe){
     const classic=m.name==='Windows'||m.name==='CarBody'
     m.customProgramCacheKey=()=>kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
     const aged=kind==='aged',pane=kind==='glass'||kind==='glazing'
+    shaded.add(m)
+    unbaked(m)
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,probe)
+      s.uniforms.carMetals=metals
       // Arches and panes in the bodyPos frame, measured by fitFinish().
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
       s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
@@ -111,20 +245,54 @@ export function reflectCars(probe:Probe){
       s.fragmentShader=varyings+`
         uniform samplerCube streetSky,lastSky;
         uniform float streetReady,streetMix;
+        uniform vec3 streetCenter,lastCenter;
+        uniform mat3 streetBox,lastBox;
+        ${boxProjection}
         uniform vec4 arches;
         uniform vec2 pane;
-      `+noise+s.fragmentShader.replace('#include <color_fragment>',`
+        uniform vec3 carMetals[4];
+      `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
-        float grime=0.;
+        float grime=0.,metal=0.,flakeBlur=0.,worn=clamp(carAge,0.,1.)*(1.-windowMask);
+        vec3 carNormal=face;
+        #ifndef FLAT_SHADED
+          carNormal=normalize(transpose(carAxes)*vNormal)*(gl_FrontFacing?1.:-1.);
+        #endif
         ${grime(kind)}
+        ${pane?'':`
+          if(windowMask<.5){
+            // Dirt settles where the air is still: in occluded, creased and
+            // downward-facing surfaces, and more on neglected cars.
+            float still=clamp(carOcc.x*1.4-.22,0.,1.)*mix(1.,.3,clamp(carNormal.y,0.,1.))+carOcc.y*.7+clamp(-carNormal.y,0.,1.)*carOcc.x*.4;
+            float soil=clamp(still,0.,1.)*mix(.24,.55,worn)${aged?'*.6':''};
+            #ifdef USE_MAP
+              soil*=.55;
+            #endif
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.135,.095),soil);
+            grime=clamp(max(grime*mix(.75,1.45,worn),soil),0.,1.);
+            // Oxidised enamel chalks: lighter, greyer and flatter.
+            float chalk=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(chalk)*1.12+.012,.38*worn);
+          }`}
+        ${kind==='paint'?`
+          #ifdef USE_COLOR
+            for(int i=0;i<4;i++)metal=max(metal,1.-step(.02,distance(vColor.rgb,carMetals[i])));
+          #endif`:''}
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.86,grime);
+        roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.52),.7*worn);
       `).replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
-        material.clearcoat*=1.-min(1.,grime*1.6);
+        material.clearcoat*=(1.-min(1.,grime*1.6))*mix(1.,.15,worn);
+        material.clearcoatRoughness=mix(material.clearcoatRoughness,.3,worn);
+        // Film on the paint kills the glint as well as the gloss.
+        material.specularColorBlended*=1.-.55*grime;
+        material.specularF90*=1.-.5*grime;
+        // Flakes smaller than a pixel only widen the base highlight.
+        material.roughness=min(1.,material.roughness+.1*flakeBlur);
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         if(windowMask>.5){
@@ -132,6 +300,16 @@ export function reflectCars(probe:Probe){
             vec3(0.,bodyPos.z>0.?1.39:1.07,sign(bodyPos.z));
           normal=normalize(carAxes*plane);
         }
+        ${kind==='paint'?`
+          // Metallic flake: hashed cells tilt the base normal only. The
+          // clearcoat keeps the unperturbed normal and stays smooth.
+          if(carDetail>.5&&metal>.5&&windowMask<.5){
+            vec3 cell=floor(bodyPos*330.);
+            float crisp=1.-smoothstep(.35,1.,length(fwidth(bodyPos))*330.);
+            vec3 tilt=vec3(grit(cell),grit(cell+19.1),grit(cell+43.7))-.5;
+            normal=normalize(normal+carAxes*tilt*.55*crisp*(1.-grime));
+            flakeBlur=1.-crisp;
+          }else flakeBlur=metal*(1.-windowMask);`:''}
       `).replace('#include <clearcoat_normal_fragment_begin>',`
         #include <clearcoat_normal_fragment_begin>
         #ifdef USE_CLEARCOAT
@@ -157,16 +335,39 @@ export function reflectCars(probe:Probe){
         // belt, while the headlining stays a little lighter.
         float rise=clamp((bodyPos.y-pane.x)/max(.05,pane.y-pane.x),0.,1.);
         if(windowMask>.5)outgoingLight*=mix(.55,1.1,smoothstep(.05,.8,rise));
-        outgoingLight+=skyTint*ambient*(.08+.22*edge+.26*windowMask)*(1.-grime);
-        float gloss=mix(${aged?'.042':'.058'}+.11*edge,.1+.2*edge,windowMask)*(1.-grime);
+        float open=1.-carOcc.x,specOpen=computeSpecularOcclusion(saturate(dot(normal,eye)),open,material.roughness);
+        #if defined(OPAQUE)&&defined(RE_IndirectDiffuse)
+          // Opaque traffic glass: look into a dark cabin with seat backs,
+          // headrests and the wheel, parallax in the car frame. The player's
+          // transparent glass shows the real interior instead.
+          if(windowMask>.5&&carDetail>.5){
+            float near=1.-smoothstep(24.,42.,length(vViewPosition));
+            if(near>0.){
+              vec3 view=-normalize(transpose(carAxes)*eye);
+              vec4 inside=cabinView(bodyPos,view,(irradiance+iblIrradiance)*RECIPROCAL_PI);
+              // Seen through two tinted panes, the street beyond is dim.
+              vec3 beyond=skyTint*ambient;
+              if(streetReady>.5)beyond=textureLod(streetSky,transformDirectionByInverseViewMatrix(normalize(carAxes*view),viewMatrix),2.).rgb;
+              outgoingLight=mix(outgoingLight,mix(inside.rgb,beyond*.3,inside.w),near*(1.-edge)*.75);
+            }
+          }
+        #endif
+        outgoingLight+=skyTint*ambient*(.08+.22*edge+.26*windowMask)*(1.-grime)*open;
+        // Fresh, clean enamel mirrors the street crisply; film and chalk blur
+        // and dull it. The horizon and occlusion fades still apply below.
+        float fresh=(1.-worn)*(1.-grime);
+        float gloss=mix(${aged?'.042':'mix(.05,.11,fresh)'}+.11*edge,.1+.2*edge,windowMask)*(1.-grime)*mix(1.,.45,worn);
         if(streetReady>.5){
-          float lod=mix(1.6,.55,windowMask);
-          vec3 reflected=textureLod(streetSky,ray,lod).rgb;
-          if(streetMix<1.)reflected=mix(textureLod(lastSky,ray,lod).rgb,reflected,streetMix);
+          float lod=mix(mix(1.75,1.05,fresh),.55,windowMask);
+          // Sharp glass takes the full street parallax, blurred paint most of it.
+          vec3 pos=carWorld();float parallax=mix(.85,1.,windowMask);
+          vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,parallax),lod).rgb;
+          if(streetMix<1.)reflected=mix(textureLod(lastSky,boxRay(pos,ray,lastCenter,lastBox,parallax),lod).rgb,reflected,streetMix);
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
           reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.54,.8,windowMask));
+          reflected*=carHorizon(ray)*specOpen;
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5;
-        }else outgoingLight+=skyTint*.35*coatShare;
+        }else outgoingLight+=skyTint*.35*coatShare*carHorizon(ray)*specOpen;
         if(windowMask>.5){
           #ifndef OPAQUE
             diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);
@@ -179,6 +380,7 @@ export function reflectCars(probe:Probe){
         }
         #include <opaque_fragment>
       `)
+      carShading(s)
     }
     // Only the three smooth shells lack baked door reveals. Projecting
     // Samara mouldings onto textured doors doubles their seams.
@@ -365,6 +567,8 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
 export function plate(number:string,kind:PlateKind='private'){
   const map=texture(512,112,c=>drawPlate(c,number,kind,512,112))
   const mesh=new T.Mesh(new T.BoxGeometry(.48,.104,.012),new T.MeshStandardMaterial({map,roughness:.44}))
+  // Named so the occlusion bake leaves the number legible in its recess.
+  mesh.name='Plate'
   mesh.position.set(.009,.62,1.935)
   return mesh
 }

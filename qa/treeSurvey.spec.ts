@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {decodeCrowns,treeForm,type Survey} from '../src/treeSurvey.ts'
+import {decodeCrowns,treeForm,Species,type Survey} from '../src/treeSurvey.ts'
 
 const survey:Survey=JSON.parse(readFileSync(new URL('../data/trees.json',import.meta.url),'utf8'))
 test('signed page ownership, stem priority and height survive packing',()=>{
@@ -26,7 +26,17 @@ test('only recorded conifers use fir silhouettes, no fabricated species in sourc
   assert.equal(treeForm('Picea',1),4)
   assert.equal(treeForm('needleleaved',2),4)
   assert.equal(treeForm('Quercus',3),0)
-  assert.ok(treeForm('unknown',19)<4)
+  // Unknown genera draw from the local mix: never beech or fir, and a tall,
+  // narrow survey crown is a pyramidal poplar.
+  for(const setting of ['street','yard','wood'] as const)for(let seed=0;seed<400;seed++){
+    const species=treeForm('unknown',seed,setting,9,6)
+    assert.ok(species!==Species.beech&&species!==Species.fir&&species!==Species.poplar)
+  }
+  assert.equal(treeForm('unknown',3,'street',18,4),Species.poplar)
+  assert.equal(treeForm('Aesculus',3),Species.chestnut)
+  assert.equal(treeForm('Robinia',3),Species.acacia)
+  assert.equal(treeForm('Betula',3),Species.birch)
+  assert.equal(treeForm('Morus',3),Species.mulberry)
   assert.throws(()=>[...decodeCrowns(0,0,'AA==')])
 })
 
@@ -50,7 +60,7 @@ test('mapped genera and crown axes stay stable when only the close detail falls 
   const {crownPlanes}=await import('../src/treeSurvey.ts')
   const recorded=new Map([['Picea',4],['Quercus',0],['Catalpa',2]])
   for(const [, ,form,id] of survey.nodes)if(recorded.has(form))assert.equal(treeForm(form,id+1),recorded.get(form))
-  for(const species of [0,1,2,3,4]){
+  for(const species of Object.values(Species)){
     const near=crownPlanes(species,true),mid=crownPlanes(species,false)
     assert.equal(near.length,3)
     assert.equal(mid.length,2)
@@ -58,4 +68,18 @@ test('mapped genera and crown axes stay stable when only the close detail falls 
     assert.equal(mid[0],0)
     assert.equal(mid[1],Math.PI/2)
   }
+})
+
+test('each setting mixes several local species, chestnut leads the streets',()=>{
+  for(const setting of ['street','yard','wood'] as const){
+    const counts=new Map<number,number>()
+    for(let seed=0;seed<100;seed++){const s=treeForm('unknown',seed,setting,9,6);counts.set(s,(counts.get(s)??0)+1)}
+    assert.ok(counts.size>=5,setting)
+    // Birch and mulberry are common in yards, belts and gullies.
+    assert.ok(counts.has(Species.birch)&&counts.has(Species.mulberry),setting)
+    assert.ok(Math.max(...counts.values())<=34,setting)
+  }
+  const street=new Map<number,number>()
+  for(let seed=0;seed<100;seed++){const s=treeForm('unknown',seed,'street',9,6);street.set(s,(street.get(s)??0)+1)}
+  assert.equal([...street].sort((a,b)=>b[1]-a[1])[0][0],Species.chestnut)
 })

@@ -90,14 +90,14 @@ import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
 import {pedestrianSign,signSites} from './crossingSigns.ts'
-import {crownPlanes,decodeCrowns,streetCrown,treeForm} from './treeSurvey.ts'
+import {crownPlanes,decodeCrowns,streetCrown,treeForm,Species,type Setting} from './treeSurvey.ts'
 import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended,wood} from './canopy.ts'
-import {cars,type Parked} from './vehicle.ts'
+import {cars,parkedRow,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
@@ -210,6 +210,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
   const roadway=(x:number,z:number,margin:number)=>c.edges.some(e=>isDrive(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+margin)
   const stems:Stem[]=[],avenue:Stem[]=[]
+  const setting=(x:number,z:number,row:boolean):Setting=>row||roadway(x,z,7)?'street':c.areas.some(a=>(a.type==='wood'||a.type==='park')&&inArea(x,z,a))?'wood':'yard'
+  const guess=(x:number,z:number,h:number,d:number)=>treeForm('unknown',Math.round(x*917+z*311),setting(x,z,false),h,d)
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
     if(roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
@@ -220,8 +222,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
     const spread=.79+style()*.21
     const crown=h-clearance
-    const width=column||(diameter?Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:species===1?.86:.98))
-    if(!column&&c.woodland&&clearance&&species<3&&h>=7)avenue.push([x,z,h,width])
+    const narrow=species===Species.poplar
+    const width=column||(diameter?Math.max(diameter,h*(narrow?.2:.49))*(narrow?1:1.13):crown*(species===4?.69:narrow?.3:species===1?.86:.98))
+    if(!column&&c.woodland&&clearance&&(species<3||species>4&&!narrow)&&h>=7)avenue.push([x,z,h,width])
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
       if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
@@ -232,11 +235,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     const solid=near&&!scenery&&(h>4||diameter&&h===4)
     const trunk=h*.35+clearance*.79
-    const birch=c.i===19&&c.j===12&&gagarinaBirches.some(([u,v])=>u===x&&v===z)
+    const birch=species===Species.birch,girth=(birch?.021:.03)*h
     if(solid){
-      // Columnar poplars keep one straight stem inside the narrow crown.
       const q=new T.Quaternion().setFromAxisAngle(up,a)
-      batch.stamp(column||species===4?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,.03*h,trunk,.03*h,
+      // Poplars and slim white birches keep one straight stem in the crown.
+      batch.stamp(column||species===4||narrow||birch?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,girth,trunk,girth,
         q,birch?0xffffff:0xd4c8ae)
       if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
       blocks.push([x,z,h*.014])
@@ -251,7 +254,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       const q=new T.Quaternion().setFromAxisAngle(up,a+planes[i])
       // The measured leader fixes the top. Stagger secondary broadleaf tips
       // without moving the fork or changing the envelope of conifers.
-      const span=i===0||species===4||column?crown:crown*(1-(1-spread)*(i===1?.4:.85))
+      const span=i===0||species===4||narrow||column?crown:crown*(1-(1-spread)*(i===1?.4:.85))
       batch.stamp(canopyCards[species],leaves[species],x,y+clearance+span*.48,z,i?width*spread:width,span,1,q,tint)
     }
     if(lod<2)batch.shadow(x,y,z,width*.96)
@@ -293,7 +296,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       &&(a.type!=='pedestrian'||!inBed(c.areas,x,z)&&
         !(diameter&&parkPockets(w,c).some(p=>p[0]===x&&p[1]===z)))))return
     const recovered=!!diameter&&w.recoveredTrees.has(x+','+z)
-    if(column)tree(x,z,h,1,2.45,diameter,column)
+    if(column)tree(x,z,h,species===Species.fir?Species.linden:species,2.45,diameter,column)
     else if(diameter&&(underPlayTree||row||recovered||roadway(x,z,6.5))){
       const {clearance,width}=streetCrown(h,diameter,species,row,recovered)
       tree(x,z,h,species,clearance,width)
@@ -307,16 +310,16 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   // the camera is close enough to request foreground geometry.
   if(c.outerCrowns)for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.outerCrowns)){
     if(onPaving(plan.walks,x,z)||onPaving(plan.margins,x,z))continue
-    tree(x,z,h,treeForm('unknown',Math.round(x*917+z*311)),2.6,d,0,true)
+    tree(x,z,h,treeForm('unknown',Math.round(x*917+z*311),'wood',h,d),2.6,d,0,true)
   }
   const shifted:Point[]=[]
-  const narrow:[Point,number,number][]=[]
+  const narrow:[Point,number,number,number][]=[]
   let trees=0
   if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
     const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
     if(++trees%24===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
-    const species=treeForm(row?.form??'unknown',Math.round(x*917+z*311))
+    const species=treeForm(row?.form??'unknown',row?row.id:Math.round(x*917+z*311),setting(x,z,!!row),h,diameter)
     // Keep mapped rows and previously corrected stems fixed. Only a
     // collision with a wall, rim or path permits inferring a different trunk.
     if(addTree(x,z,h,species,diameter,!!row)!=='clipped'||row||h<7||w.recoveredTrees.has(x+','+z))continue
@@ -326,31 +329,31 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(addTree(...p,h,species,diameter)==='placed'){shifted.push(p);alternate=undefined;break}
       if(!alternate&&h>=10&&roadway(...p,8)&&columnWidth(w,...p,h))alternate=p
     }
-    if(alternate)narrow.push([alternate,h,diameter])
+    if(alternate)narrow.push([alternate,h,diameter,species])
   }
   // The primary pass owns all broad crowns. Reserve their final positions
   // before fitting narrow silhouettes, including across neighbouring peaks.
-  for(const [p,h,diameter] of narrow){
+  for(const [p,h,diameter,species] of narrow){
     if(shifted.some(q=>distance(p,q)<3.3))continue
     const width=columnWidth(w,...p,h)
-    if(width&&addTree(...p,h,1,diameter,false,width)==='placed'){
+    if(width&&addTree(...p,h,species,diameter,false,width)==='placed'){
       shifted.push(p)
     }
   }
   for(const row of c.treeRows??[])for(const [x,z,h,d] of row.stems){
-    if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id),d,true)
+    if(inside(x,z))addTree(x,z,h,treeForm(row.form,row.id,'street',h,d),d,true)
   }
 
   for(const [x,z,h,width] of krutVerge(w,c)){
     if(shifted.some(q=>distance([x,z],q)<3.3))continue
-    addTree(x,z,h,1,width,true,width)
+    addTree(x,z,h,treeForm('unknown',Math.round(x*917+z*311),'street',h,width),width,true,width)
   }
   if(c.i>=5&&c.i<=6&&c.j>=0&&c.j<=1){
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
     for(const [x,z,h,width] of quarter19Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||paved(x,z)||w.wall(x,z,1.2)||
         roadway(x,z,1.1)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
-      tree(x,z,h,1,2.5,width)
+      tree(x,z,h,guess(x,z,h,width),2.5,width)
     }
   }
   if(c.i>=6&&c.i<=7&&c.j>=-1&&c.j<=0){
@@ -359,7 +362,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i>=7&&c.i<=10&&c.j>=2&&c.j<=5){
@@ -368,7 +371,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i>=18&&c.i<=20&&c.j>=11&&c.j<=13){
@@ -377,12 +380,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.8)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.8))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i===19&&c.j===12)for(const [x,z,h,width] of gagarinaBirches){
     // The 2016 trunks stand in the grass, apart from the recovered crowns.
-    if(!w.wall(x,z,.9)&&!blocks.some(([u,v])=>Math.hypot(x-u,z-v)<2))tree(x,z,h,1,3.35,width)
+    if(!w.wall(x,z,.9)&&!blocks.some(([u,v])=>Math.hypot(x-u,z-v)<2))tree(x,z,h,Species.birch,3.35,width)
   }
   for(const [x,z,h,d,form] of damYards07Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards05Trees(c))addTree(x,z,h,form,d,true)
@@ -390,7 +393,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const [x,z,h,d,form] of damYards02Trees(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,d,form] of damYards02Planting(c.i,c.j)?.crowns??[])addTree(x,z,h,form,d,true)
   for(const [x,z,h,d] of quarter03Trees(c)){
-    if(!nearStem(w,x,z,3.8)&&shifted.every(p=>distance(p,[x,z])>=3.8))addTree(x,z,h,1,d,true)
+    if(!nearStem(w,x,z,3.8)&&shifted.every(p=>distance(p,[x,z])>=3.8))addTree(x,z,h,guess(x,z,h,d),d,true)
   }
   for(const [x,z,h,d,form] of damYards09Trees(c))addTree(x,z,h,form,d,true)
   for(const {p:[x,z],height,width} of metalurhiv22FarTrees(c)){
@@ -417,7 +420,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<4.1)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<4.1))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i>=5&&c.i<=7&&c.j>=1&&c.j<=3){
@@ -428,14 +431,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(inside(x,z)&&!paved(x,z)&&!w.wall(x,z,1.2))tree(x,z,h,4,0,width)
     for(const [x,z,h,width] of sobornyi155Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.2))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i>=-7&&c.i<=-5&&c.j>=-8&&c.j<=-7){
     const surveyed=c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[]
     for(const [x,z,h,width] of quarter08Crowns){
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.7))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   if(c.i>=11&&c.i<=13&&c.j>=3&&c.j<=5){
@@ -444,7 +447,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(!inside(x,z)||nearVergeTree(x,z,3.8)||
         surveyed.some(([u,v])=>Math.hypot(x-u,z-v)<3.7)||
         shifted.some(([u,v])=>Math.hypot(x-u,z-v)<3.7))continue
-      addTree(x,z,h,1,width,true)
+      addTree(x,z,h,guess(x,z,h,width),width,true)
     }
   }
   for(const [x,z,h,d,form] of trehubenkaCourtCanopy(c))addTree(x,z,h,form,d,true)
@@ -666,7 +669,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const [x,z]=o.p
     if(o.type==='tree'){
       const [form,id,height]=w.treeNodes.get(x+','+z)??['unknown',0,null]
-      addTree(x,z,height??(form==='needleleaved'?7:9),treeForm(form,id))
+      addTree(x,z,height??(form==='needleleaved'?7:9),treeForm(form,id,setting(x,z,false)))
       continue
     }
     if(lod===2||(o.type!=='bench'&&o.type!=='street_lamp'))continue
@@ -770,25 +773,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const facing=side<0&&!r.oneway?-1:1
           parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
           for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
-          batch.shadow(cx,ay,cz,6,3.15,ang)
+          batch.shadow(cx,ay-.02,cz,6,3.15,ang)
         }
       }
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
     if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside,blocks)
   }
-  if(lod<2)for(const {x,z,yaw,dx,dz,seed} of c.parked){
-    if(!inside(x,z))continue
-    const y=w.height(x,z)
-    const grade=Math.atan2(w.height(x+dx*1.4,z+dz*1.4)-w.height(x-dx*1.4,z-dz*1.4),2.8)
-    const roll=Math.atan2(w.height(x+dz*.85,z-dx*.85)-w.height(x-dz*.85,z+dx*.85),1.7)
-    parked.push([x,y+.007,z,yaw,grade,seed,roll,(seed*7.99)%1])
-    batch.shadow(x,y,z,5.92,3.23,yaw)
-    if(near)for(const offset of [-1.37,1.37]){
-      const u=x+dx*offset,v=z+dz*offset
-      batch.shadow(u,w.height(u,v),v,2.26,2.94,yaw)
-    }
-  }
+  if(lod<2)parkedRow(batch,w,c,near,inside,parked)
   yield
   if(parked.length)batch.group.add(cars(parked))
   collegeGarden(batch,w,c,lod)

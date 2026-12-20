@@ -71,7 +71,10 @@ try{
   const t0=Date.now()
   await page.goto('file://'+html+(frozen?'?qa&reference':'?qa'),{waitUntil:'load',timeout:300000})
   const loaded=Date.now()-t0
-  await page.waitForFunction(()=>window.sim?.stats.frames>=1,undefined,{timeout:300000,polling:200})
+  // A loaded host can take minutes to compile the first frame; page errors
+  // are printed so a crash is not mistaken for slowness.
+  await page.waitForFunction(()=>window.sim?.stats.frames>=1,undefined,{timeout:900000,polling:200})
+    .catch(e=>{console.log('ERRORS',errors.slice(0,5));throw e})
   // Software GL draws a frame every few seconds, so drain streaming
   // synchronously instead of waiting for the 1.2 ms per-frame budget.
   report.startup=await page.evaluate(loaded=>{const a=performance.now();sim.district.load(Infinity);return {loadEventMs:loaded,firstFrameStartMs:__perf.first.start,firstFrameMs:__perf.first.ms,drainMs:Math.round(performance.now()-a)}},loaded)
@@ -133,6 +136,25 @@ try{
     },frames)
     let cpuProfile
     if(profile===v.id)({profile:cpuProfile}=await cdp.send('Profiler.stop'))
+    // Steady frames reuse cached static shadows. Walking 6 m redraws the
+    // near sun cache and crossing a 24 m cell the far cascade, so force each
+    // once and keep its pass cost apart from the steady frame.
+    const refresh=await page.evaluate(async()=>{
+      const P=window.__perf,sky=sim.sky,sun=sky.sun
+      const far=sim.district.scene.children.find(o=>o.isDirectionalLight&&o!==sun&&!o.shadow.autoUpdate)
+      const once=async arm=>{
+        P.pass={}
+        if(!arm())return null
+        const f=sim.stats.frames
+        while(sim.stats.frames<=f)await new Promise(r=>setTimeout(r,50))
+        const q=P.pass.shadow??{calls:0,tris:0}
+        return {calls:q.calls,tris:q.tris}
+      }
+      return {
+        near:await once(()=>{if(!sun.castShadow)return false;sky.shadowCache.dirty=true;sun.shadow.needsUpdate=true;return true}),
+        far:await once(()=>{if(!far?.castShadow)return false;far.shadow.needsUpdate=true;return true}),
+      }
+    })
     const scene=await page.evaluate(()=>{
       const s=sim.district.scene,info=sim.renderer.info
       let meshes=0,visible=0,casters=0,visibleCasters=0,instanced=0,instances=0,materials=new Set(),points=0
@@ -159,7 +181,7 @@ try{
     const row={id:v.id,note:v.note,
       calls:Math.round(col('calls').avg),triangles:Math.round(col('tris').avg),
       frame:stat(intervals),fps:+(1000/stat(intervals).avg).toFixed(2),
-      cpu:col('cb'),update:stat(sample.map(r=>r.cb-r.render)),render:col('render'),shadow:col('shadow'),gpu:col('gpu'),passes,...scene}
+      cpu:col('cb'),update:stat(sample.map(r=>r.cb-r.render)),render:col('render'),shadow:col('shadow'),gpu:col('gpu'),passes,refresh,...scene}
     report.views.push(row)
     console.log(v.id,JSON.stringify(row))
     if(diag){
@@ -195,11 +217,13 @@ try{
           if(!o.frustumCulled||hit(main,bs.center,bs.radius))add(out.main,k,n)
           if(o.castShadow&&(!o.frustumCulled||hit(shadow,bs.center,bs.radius)))add(out.shadow,k,n)
         })
-        const top=b=>Object.entries(b).sort((x,y)=>y[1].tris-x[1].tris).slice(0,35).map(([k,v])=>`${String(Math.round(v.tris)).padStart(8)} ${String(v.objects).padStart(4)}  ${k}`)
+        // Sorted by triangles, then by draw objects: many small buckets cost
+        // calls without showing up among the heaviest triangle buckets.
+        const top=(b,by='tris')=>Object.entries(b).sort((x,y)=>y[1][by]-x[1][by]).slice(0,35).map(([k,v])=>`${String(Math.round(v.tris)).padStart(8)} ${String(v.objects).padStart(4)}  ${k}`)
         const sum=b=>Object.values(b).reduce((a,v)=>({objects:a.objects+v.objects,tris:a.tris+v.tris}),{objects:0,tris:0})
-        return {mainSum:sum(out.main),shadowSum:sum(out.shadow),main:top(out.main),shadow:top(out.shadow)}
+        return {mainSum:sum(out.main),shadowSum:sum(out.shadow),main:top(out.main),calls:top(out.main,'objects'),shadow:top(out.shadow)}
       })
-      const text=`${v.id} main ${JSON.stringify(d.mainSum)}\n${d.main.join('\n')}\nshadow ${JSON.stringify(d.shadowSum)}\n${d.shadow.join('\n')}`
+      const text=`${v.id} main ${JSON.stringify(d.mainSum)}\n${d.main.join('\n')}\nmain by objects\n${d.calls.join('\n')}\nshadow ${JSON.stringify(d.shadowSum)}\n${d.shadow.join('\n')}`
       console.log(text)
       await writeFile(`${out}/${label}-${v.id}.diag.txt`,text)
     }
@@ -221,8 +245,9 @@ try{
 }finally{await browser.close()}
 report.errors=errors
 await writeFile(`${out}/${label}.json`,JSON.stringify(report,null,2))
-const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','frame','gpu','cpu','update','render','shadow','heapMB']
-const cell=v=>typeof v==='object'&&v?`${v.avg}/${v.p95}`:String(v)
+const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','nearRefresh','farRefresh','frame','gpu','cpu','update','render','shadow','heapMB']
+for(const r of report.views){r.nearRefresh=r.refresh?.near;r.farRefresh=r.refresh?.far}
+const cell=v=>!v||typeof v!=='object'?String(v):'calls' in v?`${v.calls}/${v.tris}`:`${v.avg}/${v.p95}`
 console.log(`\n${label} ${sha256} startup ${JSON.stringify(report.startup)}`)
 console.log(cols.join('\t'))
 for(const r of report.views)console.log(cols.map(c=>cell(r[c])).join('\t'))

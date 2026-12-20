@@ -106,7 +106,7 @@ export class Controls{
   private gamepad!:(dt:number)=>PadFrame
   sensitivity=sensitivity.initial
   last=0;clearToast=0
-  ambience?:ReturnType<typeof citySound>
+  ambience?:Awaited<ReturnType<typeof citySound>>
   audio?:AudioContext
   volume?:GainNode
   motor?:OscillatorNode
@@ -167,7 +167,7 @@ export class Controls{
     <h4>Звук</h4>
     <label>Звук гри<span id="soundSlot"></span></label>
     <label>Звук двигуна<input type="checkbox" id="sound"></label>
-    <label>Звуки міста<input type="checkbox" id="citySound"></label>
+    <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
     <h4>Миша й мова</h4>
     <label>Чутливість миші<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label>Мова<output>Українська</output></label>
@@ -418,22 +418,37 @@ export class Controls{
       this.traffic=traffic.checked
     }
     const city=el<HTMLInputElement>('citySound')
-    city.onchange=async()=>{
-      if(!city.checked){
-        this.ambience?.close()
-        this.ambience=undefined
-        return
-      }
+    // Each start gets a token. A start that resolves after the player
+    // switched off again, or after a newer start, closes its own context.
+    let starting=0
+    const start=async()=>{
+      const token=++starting
       try{
-        this.ambience=citySound(player.world,clusters)
-        await this.ambience.audio.resume()
-      }catch{
+        const ambience=await citySound(player.world,clusters)
+        if(token!==starting||!city.checked){ambience.close();return}
+        this.ambience=ambience
+        await ambience.audio.resume()
+      }catch(error){
+        console.error('city sound',error)
+        if(token!==starting)return
         city.checked=false
         this.ambience?.close()
         this.ambience=undefined
         this.toast('Звуки міста недоступні')
       }
     }
+    city.onchange=()=>{
+      gesture.abort()
+      this.ambience?.close()
+      this.ambience=undefined
+      starting++
+      if(city.checked)void start()
+    }
+    // City sound is on by default. Browsers only let audio start from a
+    // user gesture, so the first press anywhere starts it once.
+    const gesture=new AbortController()
+    const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start()}
+    for(const type of ['pointerdown','keydown'])window.addEventListener(type,first,{capture:true,signal:gesture.signal})
     el('sound').onchange=()=>{
       if(!this.audio){
         this.audio=new AudioContext();this.motor=this.audio.createOscillator();this.volume=this.audio.createGain()
@@ -721,7 +736,8 @@ export class Controls{
       this.ambience?.frame(p,[],this.sky.hour,false,false)
       this.photo.frame(p,dt,f,s,fast);return
     }
-    const audible=!this.paused&&!sound.muted&&!p.drive
+    // Inside a car or bus the street stays audible through the cabin.
+    const audible=!this.paused&&!sound.muted
     const startX=p.x,startZ=p.z
     if(!this.paused){
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined

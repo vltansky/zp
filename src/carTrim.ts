@@ -26,7 +26,9 @@ function lenses(){
   c.fillStyle='black';c.fillRect(115,63,141,65)
   const mask=new T.CanvasTexture(canvas)
   // Keep the reverse lens unlit when the red tail filaments are powered.
-  return new T.MeshStandardMaterial({map,emissiveMap:mask,roughness:.28,emissive:0xff1111,emissiveIntensity:0})
+  // Same red and cross-talk correction as the traffic lamp pool, so a
+  // bright stop lamp stays red through ACES instead of turning salmon.
+  return new T.MeshStandardMaterial({map,emissiveMap:mask,roughness:.28,emissive:new T.Color(1.045,-.073,-.024),emissiveIntensity:0})
 }
 
 export function fittings(car:T.Group,zaz:boolean){
@@ -85,6 +87,6 @@ export function driverLamps(car:T.Group){
   }
   return (p:Player)=>{
     glass.emissiveIntensity=.13+nightPower.value*3.1
-    lenses.material.emissiveIntensity=nightPower.value*.92+(p.braking?5:0)
+    lenses.material.emissiveIntensity=nightPower.value*.95+(p.braking?1.5+1.1*nightPower.value:0)
   }
 }

@@ -1,0 +1,290 @@
+// Procedural sound field: a fixed pool of continuous seats and short shots,
+// each heard through a two-ear model, mixed in an AudioWorklet so the main
+// thread only posts source descriptions at its own HUD rate.
+
+export const seats=24
+export const shots=40
+// Seat layout, one Float32Array row per seat. Positions are world metres
+// with velocity for extrapolation, or head-locked azimuth and distance.
+export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:9,q:10,
+  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17} as const
+export const seatStride=18
+// Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band.
+export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13} as const
+export const shotStride=14
+// World sources move with the listener frame. Head-locked beds stay at an
+// angle from the face. Cabin beds skip the window muffle (rain on the roof).
+export const mode={world:0,head:1,cabin:2} as const
+export const colour={white:0,pink:1,brown:2} as const
+export const filter={band:0,low:1,high:2} as const
+
+// AudioWorkletGlobalScope names, absent from the DOM library.
+declare class AudioWorkletProcessor{port:MessagePort}
+declare function registerProcessor(name:string,processor:unknown):void
+declare const currentTime:number
+declare const sampleRate:number
+
+// Runs inside AudioWorkletGlobalScope from its own source text. It must not
+// reference module bindings, because only Function.toString reaches the
+// worklet. Layout arrives through processorOptions instead.
+export function processor(){
+  type Layout={seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
+  const TAU=Math.PI*2,SOUND=343
+  // Maximum interaural delay of an adult head, about 0.26 ms.
+  const ITD=.00026
+  class Ears{
+    line=new Float32Array(64);w=0
+    dl=0;dr=0;al=0;ar=0;gl=0;gr=0
+    lpl=0;lpr=0
+    tdl=0;tdr=0;tal=0;tar=0;tgl=0;tgr=0
+    fresh=true
+    // Angle is clockwise from the face (right is +pi/2), distance in metres.
+    aim(angle:number,d:number,level:number,muffle:number,rate:number){
+      const r=Math.sin(angle),f=Math.cos(angle),rear=Math.max(0,-f)
+      const near=Math.max(d,.5)
+      const gain=level*Math.min(1,3/near)*(1-.2*rear)*(1-.65*muffle)
+      const air=Math.min(20000/(1+near/70),muffle>0?20000-19100*muffle:20000)
+      const bright=1-.45*rear
+      const cut=(side:number)=>{
+        const shade=Math.max(0,side)
+        const fc=Math.min(air,18000*(1-.8*shade)*bright)
+        return 1-Math.exp(-TAU*fc/rate)
+      }
+      this.tdl=1+ITD*rate*Math.max(0,r);this.tdr=1+ITD*rate*Math.max(0,-r)
+      this.tal=cut(r);this.tar=cut(-r)
+      this.tgl=gain*(1-.42*Math.max(0,r))*(1+.12*Math.max(0,-r))
+      this.tgr=gain*(1-.42*Math.max(0,-r))*(1+.12*Math.max(0,r))
+      if(this.fresh){
+        this.fresh=false
+        this.dl=this.tdl;this.dr=this.tdr;this.al=this.tal;this.ar=this.tar
+      }
+    }
+    reset(){this.line.fill(0);this.lpl=this.lpr=0;this.gl=this.gr=0;this.fresh=true}
+    // Ramps gains and delays across the block so motion never clicks.
+    run(input:Float32Array,left:Float32Array,right:Float32Array,n:number){
+      const glide=.25
+      const gl0=this.gl,gr0=this.gr,dl0=this.dl,dr0=this.dr
+      this.gl+=(this.tgl-this.gl)*glide;this.gr+=(this.tgr-this.gr)*glide
+      this.dl+=(this.tdl-this.dl)*glide;this.dr+=(this.tdr-this.dr)*glide
+      this.al+=(this.tal-this.al)*glide;this.ar+=(this.tar-this.ar)*glide
+      const line=this.line,al=this.al,ar=this.ar
+      let w=this.w,lpl=this.lpl,lpr=this.lpr
+      for(let i=0;i<n;i++){
+        line[w]=input[i]
+        const k=i/n
+        const dl=dl0+(this.dl-dl0)*k,dr=dr0+(this.dr-dr0)*k
+        lpl+=(tap(line,w,dl)-lpl)*al
+        lpr+=(tap(line,w,dr)-lpr)*ar
+        left[i]+=lpl*(gl0+(this.gl-gl0)*k)
+        right[i]+=lpr*(gr0+(this.gr-gr0)*k)
+        w=(w+1)&63
+      }
+      this.w=w;this.lpl=lpl;this.lpr=lpr
+    }
+  }
+  function tap(line:Float32Array,w:number,delay:number){
+    const p=w-delay+64,i=Math.floor(p),f=p-i
+    return line[i&63]*(1-f)+line[(i+1)&63]*f
+  }
+  let seed=22222
+  function white(){
+    seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5
+    return (seed>>>0)/2147483648-1
+  }
+  // Topology-preserving state variable filter; band output is unity at peak.
+  class Filter{
+    a=0;b=0
+    g1=0;g2=0;g3=0;k=1
+    set(freq:number,q:number,rate:number){
+      const g=Math.tan(Math.PI*Math.min(freq,rate*.45)/rate)
+      this.k=1/Math.max(q,.05)
+      this.g1=1/(1+g*(g+this.k));this.g2=g*this.g1;this.g3=g*this.g2
+    }
+    // 0 band, 1 low, 2 high
+    step(x:number,type:number){
+      const v3=x-this.b,v1=this.g1*this.a+this.g2*v3,v2=this.b+this.g2*this.a+this.g3*v3
+      this.a=2*v1-this.a;this.b=2*v2-this.b
+      return type===0?this.k*v1:type===1?v2:x-this.k*v1-v2
+    }
+    reset(){this.a=this.b=0}
+  }
+  class Seat{
+    ears=new Ears();filter=new Filter()
+    id=0;level=0;freq=0;tone=0
+    p0=0;p1=0;p2=0;brown=0;crack=0;phase=0;gate=0;clock=0
+    buffer=new Float32Array(128)
+  }
+  class Shot{
+    ears=new Ears();filter=new Filter();buffer=new Float32Array(128)
+    row=new Float32Array(16);start=0;phase=0;live=false
+  }
+  class Field extends AudioWorkletProcessor{
+    layout:Layout
+    rows:Float32Array
+    posted=0
+    seats:Seat[]
+    shots:Shot[]
+    pose=[0,0,0,1,0]
+    constructor(options:{processorOptions:Layout}){
+      super()
+      const layout=this.layout=options.processorOptions
+      this.rows=new Float32Array(layout.seats*layout.seatStride)
+      this.seats=Array.from({length:layout.seats},()=>new Seat())
+      this.shots=Array.from({length:layout.shots},()=>new Shot())
+      this.port.onmessage=({data})=>{
+        if(data.pose)this.pose=data.pose
+        if(data.seats){this.rows=data.seats;this.posted=currentTime}
+        if(data.shots)this.fire(data.shots)
+      }
+    }
+    fire(rows:Float32Array){
+      const {shot:s,shotStride:stride}=this.layout
+      for(let o=0;o+stride<=rows.length;o+=stride){
+        // Reuse a finished voice, else the oldest one.
+        let slot=this.shots.find(v=>!v.live)
+        slot??=this.shots.reduce((a,b)=>a.start<b.start?a:b)
+        slot.row.set(rows.subarray(o,o+stride))
+        slot.start=currentTime+rows[o+s.delay]
+        slot.phase=0;slot.live=true
+        slot.ears.reset();slot.filter.reset()
+      }
+    }
+    // Angle and distance of a world or head-locked point as heard now.
+    place(x:number,z:number,head:boolean){
+      if(head)return [x,z]
+      const [lx,lz,yaw]=this.pose
+      const dx=x-lx,dz=z-lz
+      const f=dx*Math.sin(yaw)-dz*Math.cos(yaw),r=dx*Math.cos(yaw)+dz*Math.sin(yaw)
+      return [Math.atan2(r,f),Math.hypot(dx,dz)]
+    }
+    process(_:Float32Array[][],outputs:Float32Array[][]){
+      const [left,right]=outputs[0]
+      if(!left)return true
+      const n=left.length,rate=sampleRate
+      left.fill(0);right?.fill(0)
+      const r=right??left
+      const {seat:f,seatStride:stride,shot:s}=this.layout
+      const rows=this.rows,[lx,lz,,street,cabin]=this.pose
+      const ahead=Math.min(.5,currentTime-this.posted)
+      for(let i=0;i<this.seats.length;i++){
+        const v=this.seats[i],o=i*stride
+        const id=rows[o+f.id],target=id?rows[o+f.level]:0
+        if(id!==v.id){
+          // The main thread silences a seat for one post before handing it
+          // to another source. The new one fades in from its own place.
+          v.id=id;v.level=0;v.ears.reset();v.filter.reset();v.freq=rows[o+f.freq];v.tone=rows[o+f.tone]
+        }
+        if(!v.id||(target<1e-5&&v.level<1e-5))continue
+        this.voice(v,o,target,n,rate,street,cabin,ahead,lx,lz,left,r)
+      }
+      for(const v of this.shots){
+        if(!v.live)continue
+        const row=v.row,length=row[s.length]
+        const age=currentTime-v.start
+        if(age>length){v.live=false;continue}
+        if(age+n/rate<0)continue
+        const head=row[s.mode]!==0
+        const [angle,d]=this.place(row[s.x],row[s.z],head)
+        const mute=row[s.street]?street:1
+        v.ears.aim(angle,d,row[s.level]*mute,head?0:cabin,rate)
+        const out=v.buffer,attack=Math.max(row[s.attack],.001),bend=Math.max(row[s.bend],.001)
+        const decay=Math.max(length-attack,.001)
+        const mid=Math.max(age+n/rate*.5,0)
+        const fq=mid<bend?row[s.f0]*Math.pow(row[s.f1]/row[s.f0],mid/bend)
+          :row[s.f1]*Math.pow(row[s.f2]/row[s.f1],Math.min(1,(mid-bend)/Math.max(length-bend,.001)))
+        if(row[s.kind]===2)v.filter.set(fq,row[s.q],rate)
+        const rich=row[s.q]
+        for(let k=0;k<n;k++){
+          const t=age+k/rate
+          if(t<0){out[k]=0;continue}
+          const env=t<attack?t/attack:Math.exp(-6.9*(t-attack)/decay)
+          if(row[s.kind]===1){
+            v.phase+=TAU*fq/rate
+            const p=v.phase
+            out[k]=env*(Math.sin(p)+rich*(.5*Math.sin(2*p)+.33*Math.sin(3*p)+.25*Math.sin(4*p)))
+          }else out[k]=env*v.filter.step(white(),0)
+        }
+        v.ears.run(out,left,r,n)
+      }
+      // Soft knee keeps a crowd of nearby sources from clipping hard.
+      for(let k=0;k<n;k++){
+        left[k]=Math.tanh(left[k])
+        if(right)right[k]=Math.tanh(right[k])
+      }
+      return true
+    }
+    voice(v:Seat,o:number,target:number,n:number,rate:number,street:number,cabin:number,ahead:number,lx:number,lz:number,left:Float32Array,right:Float32Array){
+      const f=this.layout.seat,rows=this.rows
+      const m=rows[o+f.mode]
+      let angle:number,d:number,doppler=1
+      if(m===0){
+        const x=rows[o+f.x]+rows[o+f.vx]*ahead,z=rows[o+f.z]+rows[o+f.vz]*ahead
+        ;[angle,d]=this.place(x,z,false)
+        // Receding sources fall in pitch: the radial speed of the source
+        // relative to a listener that stays put within one block.
+        const radial=((x-lx)*rows[o+f.vx]+(z-lz)*rows[o+f.vz])/Math.max(d,1)
+        doppler=SOUND/(SOUND+Math.max(-60,Math.min(60,radial)))
+      }else{angle=rows[o+f.x];d=rows[o+f.z]}
+      const glide=.2
+      v.level+=(target-v.level)*glide
+      v.freq+=(rows[o+f.freq]*doppler-v.freq)*glide
+      v.tone+=(rows[o+f.tone]*doppler-v.tone)*glide
+      v.ears.aim(angle,d,v.level*(m===2?1:street),m===2?0:cabin,rate)
+      v.filter.set(v.freq,rows[o+f.q],rate)
+      const out=v.buffer,type=rows[o+f.filter],tint=rows[o+f.colour]
+      const noise=rows[o+f.noise],toneLevel=rows[o+f.toneLevel],harm=rows[o+f.harmonics]
+      const crackle=rows[o+f.crackle]/rate,pulse=rows[o+f.pulse],trill=rows[o+f.trill]
+      const step=TAU*v.tone/rate
+      for(let k=0;k<n;k++){
+        let x=white()
+        if(tint===1){
+          v.p0=.99765*v.p0+x*.099046;v.p1=.963*v.p1+x*.2965164;v.p2=.57*v.p2+x*1.0526913
+          x=(v.p0+v.p1+v.p2+x*.1848)*.22
+        }else if(tint===2){v.brown=(v.brown+.02*x)/1.02;x=v.brown*3.5}
+        if(crackle>0){
+          if(Math.random()<crackle)v.crack+=white()*.9
+          v.crack*=.9;x=x*.35+v.crack
+        }
+        let y=noise?v.filter.step(x,type)*noise:0
+        if(toneLevel){
+          v.phase+=step
+          if(v.phase>TAU*64)v.phase-=TAU*64
+          const p=v.phase
+          y+=toneLevel*(Math.sin(p)+harm*(.5*Math.sin(2*p)+.33*Math.sin(3*p)+.25*Math.sin(4*p)))
+        }
+        if(pulse){
+          v.clock+=1/rate
+          const open=(v.clock*pulse)%1<.42?1:0
+          v.gate+=(open-v.gate)*.004
+          let a=v.gate
+          if(trill){const t=.5+.5*Math.sin(TAU*trill*v.clock);a*=t*t}
+          y*=a
+        }
+        out[k]=y
+      }
+      v.ears.run(out,left,right,n)
+    }
+  }
+  registerProcessor('zp-sound-field',Field)
+}
+
+export type Field={node:AudioWorkletNode;post(rows:Float32Array):void;fire(rows:Float32Array):void;pose(p:readonly number[]):void}
+
+// The game ships as one offline file, so the worklet module is built from
+// the processor's own source rather than a separate asset. A Blob URL fails
+// under file:// (its origin is opaque), so the data: URL covers that case.
+export async function soundField(audio:AudioContext):Promise<Field>{
+  const source='('+processor.toString()+')()'
+  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+  try{await audio.audioWorklet.addModule(url)}
+  catch{await audio.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(source))}
+  finally{URL.revokeObjectURL(url)}
+  const node=new AudioWorkletNode(audio,'zp-sound-field',{numberOfInputs:0,outputChannelCount:[2],
+    processorOptions:{seats,shots,seat,seatStride,shot,shotStride}})
+  return {
+    node,
+    post(rows){node.port.postMessage({seats:rows})},
+    fire(rows){if(rows.length)node.port.postMessage({shots:rows})},
+    pose(p){node.port.postMessage({pose:p})}
+  }
+}

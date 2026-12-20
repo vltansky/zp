@@ -6,6 +6,7 @@ import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
+import {blurSlots,discFit,discGeometry,discMaterial} from './wheelBlur.ts'
 import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
@@ -71,7 +72,8 @@ export function streetFleet(){
 
 const white=new T.Color()
 const align=new T.Matrix4().makeRotationY(-Math.PI/2)
-const local=new T.Matrix4(),spin=new T.Matrix4(),shift=new T.Matrix4()
+const local=new T.Matrix4(),shift=new T.Matrix4()
+type Wheel={hub:T.Vector3;box:T.Box3;disc:T.Matrix4;spin:T.Matrix4}
 // Snapshot the garage before the player gets a driver and animated suspension.
 // Each mesh is drawn once for all vehicles of this type, at any distance.
 export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
@@ -90,7 +92,9 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     car.add(tag)
   }
   car.updateMatrixWorld(true)
-  const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;hub?:T.Vector3;paint:boolean}[]=[]
+  const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;wheel?:Wheel;paint:boolean}[]=[]
+  // Tyre, rim and hub meshes that share an axle centre form one wheel.
+  const wheels=new Map<string,Wheel>()
   const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[]}[]=[]
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
@@ -120,11 +124,26 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(node.name.startsWith('Wheel'))pivot=node
     }
     const hub=pivot?.getWorldPosition(new T.Vector3())
+    let wheel:Wheel|undefined
+    if(hub){
+      const key=hub.toArray().map(n=>n.toFixed(2)).join()
+      wheel=wheels.get(key)
+      if(!wheel)wheels.set(key,wheel={hub,box:new T.Box3(),disc:new T.Matrix4(),spin:new T.Matrix4()})
+      o.geometry.computeBoundingBox()
+      wheel.box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
+    }
     const tiers=carErrors.map(()=>batch)
     sources.push({geometry:o.geometry,material,solid,tiers})
-    parts.push({tiers,matrix:o.matrixWorld.clone(),hub,paint})
+    parts.push({tiers,matrix:o.matrixWorld.clone(),wheel,paint})
   })
-  const hubs=parts.flatMap(part=>part.hub?[part.hub.z]:[])
+  for(const {hub,box,disc} of wheels.values()){
+    const {x,r}=discFit(box,hub.x)
+    disc.makeScale(r,r,r).setPosition(x,hub.y,hub.z)
+  }
+  // One shared pool of blurred rims for every model, 4 per car.
+  const blurred=pool(discGeometry,discMaterial,4,false,false)
+  const slots=(discGeometry.getAttribute('spinBlur') as T.InstancedBufferAttribute|undefined)??blurSlots(discGeometry,blurred.instanceMatrix.count)
+  const hubs=[...wheels.values()].map(w=>w.hub.z)
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
   const proxy=shadowProxy(pool,shadowHull(hull))
@@ -136,21 +155,28 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
     }
   },e=>console.error('Vehicle LOD',e))
-  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0)=>{
+  // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
+  // keep the body's tier: a coarser wheel pool would add a draw per model.
+  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0)=>{
     stage(proxy,pose,white)
-    for(const {tiers,matrix,hub,paint} of parts){
-      local.copy(matrix)
-      if(hub){
-        // Local +X is right. The inside wheel travels a shorter arc and
-        // steers more sharply. Steer around the hub after rolling the tyre.
-        spin.makeRotationX(-(metres-hub.x*sweep)/Math.max(.24,hub.y))
-        if(hub.z<0&&curvature){
-          spin.premultiply(steer.makeRotationY(-Math.atan2(wheelbase*curvature,1-hub.x*curvature)))
-        }
-        spin.premultiply(shift.makeTranslation(hub.x,hub.y+Math.sign(hub.x*hub.z)*twist,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
-        local.premultiply(spin)
+    for(const {hub,spin} of wheels.values()){
+      // Local +X is right. The inside wheel travels a shorter arc and
+      // steers more sharply. Steer around the hub after rolling the tyre.
+      spin.makeRotationX(-(metres-hub.x*sweep)/Math.max(.24,hub.y))
+      if(hub.z<0&&curvature){
+        spin.premultiply(steer.makeRotationY(-Math.atan2(wheelbase*curvature,1-hub.x*curvature)))
       }
+      spin.premultiply(shift.makeTranslation(hub.x,hub.y+Math.sign(hub.x*hub.z)*twist,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
+    }
+    for(const {tiers,matrix,wheel,paint} of parts){
+      local.copy(matrix)
+      if(wheel)local.premultiply(wheel.spin)
       stage(tiers[tier],local.premultiply(align).premultiply(pose),paint?color:white)
+    }
+    if(blur>.01)for(const {spin,disc} of wheels.values()){
+      stage(blurred,local.multiplyMatrices(spin,disc).premultiply(align).premultiply(pose),white)
+      slots.setX(blurred.count-1,blur)
+      slots.needsUpdate=true
     }
   }
 }

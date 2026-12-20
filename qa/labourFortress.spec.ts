@@ -5,6 +5,7 @@ import {World,inArea} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {fortressRing,wallRing,lateFortressPlayground,moundRise} from '../src/labourFortressPlan.ts'
+import {ilyushin} from '../src/labourParkMemory.ts'
 import type {City,MapDetail,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -56,4 +57,33 @@ test('no generated park furniture lands inside the fortress',()=>{
     .flatMap(c=>parkWalks(world,c))
   const inside=fixtures.filter(f=>inArea(f.x,f.z,ring))
   assert.deepEqual(inside,[])
+})
+
+test('the abandoned restaurant shell stands without a name',()=>{
+  const shell=world.city.buildings.find(b=>b.id===469896875)
+  assert.ok(shell,'OSM ruins way restored')
+  assert.equal(shell.levels,3)
+  assert.equal(shell.type,'commercial','a public hall without the institution plaque, not a block of flats')
+  assert.equal(shell.name,undefined)
+  assert.equal(shell.abandoned,true,'no sign: empty in 2014–2016')
+  assert.equal(city.buildings.filter(b=>b.id===469896875).length,1,'imported once from the reviewed ruins')
+  // No mapped path crosses the shell.
+  for(const r of world.city.roads)for(const p of r.p)assert.ok(!inArea(...p,{type:'x',p:shell.p}),String(r.id))
+})
+
+test('the Il-18 stands on its apron at the end of the main walk, clear of paths',()=>{
+  const axis=world.city.roads.find(r=>r.id===87175745)!
+  const end=axis.p.at(-1)!
+  assert.ok(Math.hypot(ilyushin.p[0]-end[0],ilyushin.p[1]-end[1])<50)
+  const apron=world.city.areas.find(a=>a.type==='pedestrian'&&inArea(...ilyushin.p,a))
+  assert.ok(apron,'apron under the aircraft')
+  assert.ok(wall(...ilyushin.p,.3),'fuselage blocks')
+  // Every mapped path near the aircraft stays walkable.
+  for(const r of world.city.roads.filter(r=>r.p.some(p=>Math.hypot(p[0]-ilyushin.p[0],p[1]-ilyushin.p[1])<60))){
+    if(!['footway','path','pedestrian'].includes(r.type))continue
+    for(let i=1;i<r.p.length;i++)for(let k=0;k<=10;k++){
+      const a=r.p[i-1],b=r.p[i],q:Point=[a[0]+(b[0]-a[0])*k/10,a[1]+(b[1]-a[1])*k/10]
+      if(Math.hypot(q[0]-ilyushin.p[0],q[1]-ilyushin.p[1])<60)assert.ok(!obstacle(...q,.3),`${r.id} blocked`)
+    }
+  }
 })
