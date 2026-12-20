@@ -3,14 +3,14 @@ import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 
 // The ZNU campus fence (institutionPlan.ts) closes one side of the 24-А / 22 gap.
-test('review retains both sides of the 597 leads, with local evidence and no automatic openings',()=>{
+test('review retains both sides of the 598 leads, with local evidence and no automatic openings',()=>{
   const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
   const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
   // Епіцентр К (199519505, restored with the 2016 ruins, data/ruins.json)
   // adds 13 service-road stubs at its loading walls.
-  assert.equal(rows.length,597)
+  assert.equal(rows.length,598)
   assert.ok(rows.every(row=>row.length===header.length))
-  for(const [kind,total] of [['gap',473],['stub',92],['pair',32]] as const){
+  for(const [kind,total] of [['gap',474],['stub',92],['pair',32]] as const){
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)
@@ -18,6 +18,10 @@ test('review retains both sides of the 597 leads, with local evidence and no aut
   // at the neighbouring wing should account for this candidate.
   const spans=rows.filter(row=>row[11].includes('covered gap'))
   assert.deepEqual(spans.map(row=>row[1]),['91461846/92417267'])
+  // Opening the side passage at 153 exposes one previously blocked midpoint.
+  const side=group('164367169/1297695760')
+  assert.equal(side.length,2)
+  assert.deepEqual(side.filter(row=>row[11].includes('portal')).map(row=>row[7]),['1122.90'])
   const metal=group('163553678/163553722')
   assert.equal(metal.length,3)
   assert.ok(metal.every(row=>row[11].includes('parallel ends')))

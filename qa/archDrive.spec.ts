@@ -19,6 +19,7 @@ for(const b of world.city.buildings)for(const a of rows.get(b)??[courtArches.get
 // Each closed passage needs a reason that holds in the 2015-2016 city.
 const onFoot=new Map([
   [60905932,'ZNU gates on Chabanenka are shut'],
+  [164367169,'railed side passage to Stalevariv 12'],
   [164367174,'stairs into the cafe at Sobornyi 153'],
   [92417267,'1 m side bays beside the clock carriageway'],
   [532082992,'Sich entrance tower, a 2.4 m museum gate'],
@@ -30,7 +31,7 @@ const onFoot=new Map([
 ])
 
 test('only the reviewed pedestrian passages stay closed to cars',()=>{
-  assert.equal(arches.length,47)
+  assert.equal(arches.length,48)
   const closed=arches.filter(({a})=>a.walkOnly)
   assert.deepEqual([...new Set(closed.map(c=>c.id))].sort(),[...onFoot.keys()].sort())
   // Every opening wider than a typical 3.5 m courtyard drive takes a car,

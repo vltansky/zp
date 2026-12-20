@@ -1,3 +1,4 @@
+import {sobornyi153East} from './sobornyi153Plan.ts'
 import {sobornyi155} from './quarter20.ts'
 import {indexPoliakPassage} from './poliakPassagePlan.ts'
 import {indexRows} from './passageRows.ts'
@@ -15,6 +16,8 @@ const surveys=new Map<number,readonly [road:number,front:number,back:number,half
 // are excluded from the surface road network. See docs/arch-survey.md.
 const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number,half:number,walkOnly:boolean]>([
   [60905932,[1,4,5006.62,3613.40,2.32,true]],
+  // Stalevariv 12, not the avenue frontage. The handrail narrows the opening.
+  [sobornyi153East,[3,5,1125.167,461.049,1.61,true]],
   [sobornyi155,[3,7,937.37,306.8,1.60,false]],
   [164367174,[1,7,966.20,332.08,1.81,true]],
   [163559972,[4,0,-340.40,-789.46,1.38,true]],
@@ -32,7 +35,7 @@ const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number
 export interface CourtArch {
   front:Point;back:Point;x:number;z:number;u:number;v:number
   clearance?:number
-  style?:'university'|'cafe'|'joint'
+  style?:'university'|'cafe'|'joint'|'lintel'
   length:number;half:number;grand:boolean;walkOnly:boolean;lavrov:boolean
 }
 export const courtArches=new WeakMap<Building,CourtArch>()
@@ -84,9 +87,9 @@ export function indexCourtArches(city:City){
       mid=along(a)+(along(c)-along(a))*(length/2-da)/(dc-da)+shift
     }
     const length=depthAt(mid)
-    const style=b.id===60905932?'university':b.id===164367174?'cafe':undefined
-    if(!(length>=(style==='cafe'?5:8)&&length<=23)||Math.min(mid,w-mid,along(back)-mid,mid-along(other))<half+(pin?.2:1))continue
-    courtArches.set(b,{style,front,back,x:front[0]+mid*u,z:front[1]+mid*v,u,v,length,half,grand:b.id===steelId,
+    const style=b.id===sobornyi153East?'lintel':b.id===60905932?'university':b.id===164367174?'cafe':undefined
+    if(!(length>=(style==='cafe'||style==='lintel'?5:8)&&length<=23)||Math.min(mid,w-mid,along(back)-mid,mid-along(other))<half+(pin?.2:1))continue
+    courtArches.set(b,{style,clearance:style==='lintel'?4.46:undefined,front,back,x:front[0]+mid*u,z:front[1]+mid*v,u,v,length,half,grand:b.id===steelId,
       walkOnly:pin?.[5]??false,lavrov:b.id===163559972||b.id===163559967})
   }
   indexRows(city,courtArches)

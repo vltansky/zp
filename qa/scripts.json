@@ -1,6 +1,6 @@
 {
  "modules": ["harness","mount","passageGeometry","servers"],
- "tools": ["baseline","live","run"],
+ "tools": ["baseline","live","run","sobornyiPassages"],
  "scripts": {
   "archDrive": {},
   "archPassage": {},

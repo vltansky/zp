@@ -3,7 +3,7 @@ import {downspout} from './downspout.ts'
 import {floorAboveStairToe,riser,tread,type Staircase} from './entrances.ts'
 import {pediment} from './facades.ts'
 import type {Face} from './masonry.ts'
-import {sobornyi153Cheek,sobornyi153Entries} from './quarter21.ts'
+import {sobornyi153Entries} from './quarter21.ts'
 import type {Elevation} from './types.ts'
 
 type Lod=0|1|2
@@ -15,7 +15,7 @@ function porch(f:Face,entry:Staircase,grade:Elevation,lod:Lod,west:boolean){
   const {center,width,landing,count}=entry,x=f.length*center
   const x0=f.x+f.u*x,z0=f.z+f.v*x
   const y=floorAboveStairToe(x0,z0,f.u,f.v,grade,entry),base=Math.min(grade(x0,z0),y-count*riser)-.26
-  const depth=landing+count*tread,cheek=sobornyi153Cheek
+  const depth=landing+count*tread,cheek=entry.cheek!
   for(let i=count;i>=0;i--){
     const h=y-i*riser,d=landing+i*tread
     f.box(x,base,width,h-base,d,d+.032,step)

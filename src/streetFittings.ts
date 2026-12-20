@@ -10,6 +10,7 @@ import {exitSegments} from './subwayExits.ts'
 export interface Fitting {
   kind:'grate'|'lid'|'seat'|'block'
   x:number;z:number;angle:number;seed:number
+  yardWalk?:number
 }
 
 // OSM barrier=block already tagged in the period snapshot. Keep these
@@ -96,11 +97,18 @@ export function streetFittings(w:World,c:Cell){
   // reserve the whole seat outside the effective walking width.
   const exitWalks=exitSegments(w)
   for(const {a,b,r,len,total,start} of c.edges){
-    if(!['footway','pedestrian'].includes(r.type)||r.bridge||r.footway==='crossing'||len<2||total<35)continue
+    if(!['footway','pedestrian'].includes(r.type)||r.bridge||r.footway==='crossing'||len<2||total<24)continue
+    const short=total<35
+    if(short&&(r.type!=='footway'||r.footway||r.w>2.5))continue
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
-    const step=48+r.id%21,phase=12+r.id%16
+    // Keep the established spacing on long walks. On a short residential
+    // link use one midpoint measured along the whole way, never per segment.
+    const step=short?total:48+r.id%21,phase=short?total/2:12+r.id%16
     for(let n=Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-7,start+len);n++){
-      const t=phase+n*step-start,seed=r.id+n,px=a[0]+u*t,pz=a[1]+v*t
+      const t=phase+n*step-start,seed=r.id<0?-r.id+n*31:r.id+n,px=a[0]+u*t,pz=a[1]+v*t
+      const residential=c.walls.some(b=>b.type==='apartments'&&b.p.some((q,i)=>
+        distance([px,pz],nearest(px,pz,q,b.p[(i+1)%b.p.length]))<22))
+      if(short&&!residential)continue
       if(isParkWalk(px,pz)||Math.hypot(px,pz+145)<145||nearBalka(px,pz,120)||
         c.areas.some(o=>(o.type==='park'||o.type==='wood')&&inArea(px,pz,o)))continue
       for(const sign of [seed%2?1:-1,seed%2?-1:1]){
@@ -108,6 +116,11 @@ export function streetFittings(w:World,c:Cell){
         // Don't retry the other bank from another tile. Otherwise the
         // same path station can have two owners at a page boundary.
         if(!owns(x,z))break
+        if(short&&(Math.min(t,len-t)<1.3||
+          c.edges.some(e=>e.r===r&&distance([x,z],nearest(x,z,e.a,e.b))<r.w/2+1.14)||
+          Math.max(Math.abs(x-(c.i+.5)*size),Math.abs(z-(c.j+.5)*size))>size/2-5||
+          list.some(f=>f.kind==='seat'&&Math.hypot(f.x-x,f.z-z)<10)||
+          c.parked.some(o=>Math.hypot(o.x-x,o.z-z)<4.4)))continue
         if(nearStem(w,x,z,1.68)||!clear(x,z,1.58)||c.items.some(o=>distance([x,z],o.p)<5)||
           c.walks.some(o=>o.to&&distance([x,z],nearest(x,z,o.p,o.to))<2.4)||
           c.areas.some(o=>(excluded.has(o.type)||o.type==='park'||o.type==='wood')&&inArea(x,z,o))||
@@ -115,7 +128,7 @@ export function streetFittings(w:World,c:Cell){
           c.covers.some(o=>distance([x,z],o.p[0])<5)||c.gardens?.some(([a,b])=>Math.hypot(x-a,z-b)<1.9)||
           c.edges.some(e=>e.r!==r&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+2.1)||
           Math.abs(w.height(x+u,z+v)-w.height(x-u,z-v))>.14)continue
-        list.push({kind:'seat',x,z,angle:Math.atan2(v,u)+(sign>0?Math.PI:0),seed})
+        list.push({kind:'seat',x,z,yardWalk:residential?r.id:undefined,angle:Math.atan2(v,u)+(sign>0?Math.PI:0),seed})
         break
       }
     }

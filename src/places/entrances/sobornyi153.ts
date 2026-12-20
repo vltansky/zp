@@ -1,4 +1,4 @@
-import {sobornyi153Cheek,sobornyi153Entries,sobornyi153Main} from '../../quarter21.ts'
+import {sobornyi153Entries,sobornyi153Main} from '../../quarter21.ts'
 import {sobornyi153East,sobornyi153Front,zvezdaSolids} from '../../sobornyi153Plan.ts'
 import type {EntrancePlace} from '../place.ts'
 
@@ -7,7 +7,7 @@ export const place:EntrancePlace={name:'sobornyi153',
   approaches:[
     [sobornyi153Main,(building,push)=>{
       if(building.p.length!==8)return false
-      for(const door of sobornyi153Entries)push(door.edge,{...door,cheek:sobornyi153Cheek})
+      for(const door of sobornyi153Entries)push(door.edge,door)
       return true
     }],
     // The Zvezda Vostoka basement stair pit on the east wing blocks the

@@ -61,3 +61,31 @@ export function fuelFixtureBlocked(canopy:FuelCanopy,x:number,z:number,radius:nu
     )<radius
   })
 }
+
+// Two additional composite outlines on the avenue. Keep the enclosed
+// footprints solid and use the intervening roof as overhead geometry.
+// Pump positions and apron margins are estimates, clear of the lane.
+export function avenueForecourts(buildings:Building[]){
+  const plans=[]
+  const first=planFuelForecourt(buildings)
+  if(first)plans.push({...first,annex:undefined})
+  for(const b of buildings){
+    if(b.amenity!=='fuel')continue
+    const p=b.p,small=b.id===162950535&&p.length===12&&p[4][0]===3444.38
+    if(!small&&!(b.id===354362946&&p.length===10&&p[1][0]===3093.2))continue
+    const [x,z]=small?p[4]:p[1],[u,v]=small?p[5]:p[2]
+    const angle=Math.atan2(v-z,u-x),c=Math.cos(angle),s=Math.sin(angle)
+    const at=(a:number,d:number):Point=>[x+c*a-s*d,z+s*a+c*d]
+    const start=small?0:14.75,end=Math.hypot(u-x,v-z),depth=small?13.44:9.67
+    const corners=(a:number,d:number,r:number,t:number)=>[at(a,d),at(r,d),at(r,t),at(a,t)]
+    const roof:FuelCanopy={p:at(start,0),angle,width:end-start,depth,
+      fixtures:(small?[3.4,11.6]:[17.5,23]).map(a=>({kind:'pump',p:at(a,small?10:4.8),width:2.25,depth:1.16}))}
+    const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:small?corners(-9,-3,end+5,15):corners(start,-7,end,26)}
+    const shop=small?[p[0],p[1],p[10],p[11]]:[p[0],p[1],at(start,0),p[9]]
+    const annex:Building|undefined=small?undefined:{id:-b.id,p:p.slice(3,7),type:'commercial',levels:1,height:3.65}
+    plans.push({building:{...b,p:shop,height:3.65,levels:1,type:'commercial'},annex,paving,
+      detail:{id:'fuel/'+b.id,kind:'fuel_canopy',p:corners(start,0,end,depth),fuel:roof}})
+  }
+  return plans
+}

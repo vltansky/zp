@@ -153,3 +153,16 @@ test('a second opposing lane, a short stub, a deep hall or a blocked approach ca
   assert.equal(small({...elbow,p:[[0,-12],[0,36],[12,36],[12,12],[60,12],[60,-12]]},[inner]),undefined)
   assert.equal(small({...elbow,entrances:[[27,0]]},[inner])?.[0].source,'mapped')
 })
+
+test('the courtyard loop and exterior detours clear walls along the full route',()=>{
+  const ids=[516066865,796252298,1301404579,163288097,-1643627290]
+  const paths=world.city.roads.filter(r=>ids.includes(r.id)||r.id<=-1185874801&&r.id>=-1185874823)
+  for(const id of ids)assert.ok(paths.some(r=>r.id===id))
+  for(const {id,p,type} of paths)for(let i=1;i<p.length;i++){
+    const a=p[i-1],b=p[i],n=Math.ceil(distance(a,b)*5)
+    for(let j=0;j<=n;j++){
+      const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n
+      assert.ok(!world.wall(x,z,type==='service'?.93:.32)&&!world.wet(x,z),`${id} at ${x},${z}`)
+    }
+  }
+})

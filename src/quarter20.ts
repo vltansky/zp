@@ -1,5 +1,5 @@
 import type {MapDetail} from './mapDetail.ts'
-import type {Building,City,Point,Road} from './types.ts'
+import type {Area,Building,City,Point,Road} from './types.ts'
 
 export const sobornyi155=164362728
 export const lyceum79=164362734
@@ -43,8 +43,17 @@ const walks=[
   walk(1,2.35,[[934,278.7],[922.1,295],[909.3,310],[896.8,322.9],[890,326.5]]),
   walk(2,1.95,[[872.2,281],[860.5,298.8],[865.7,310]])
 ]
+// Local axes follow the rear facade and the wing with the arch.
+// The aerial resolves a row of cars and an open centre, not individual stalls.
+const court=(u:number,v:number):Point=>[896.58+.78*u-.626*v,241.35+.626*u+.78*v]
+const grounds:Area[]=[
+  {id:-1643627291,type:'parking',p:[court(41,28),court(49,28),court(49,41),court(41,41)],
+    parking:{id:-1643627291,surface:'asphalt',cars:[30,34,38.5].map(v=>[...court(44,v),-Math.atan2(.626,.78)])}},
+  {id:-1643627292,type:'pedestrian',surface:'gravel',
+    p:[court(19,14),court(35,12),court(38,20),court(35,39),court(22,42),court(18,32)]}
+]
 export const sobornyi155Crowns:[x:number,z:number,height:number,diameter:number][]=[
-  [887.5,277.1,8.5,7.0],[898,266.2,9.9,7.4],[901.7,289.9,10.2,7.6],
+  [887.5,277.1,8.5,7.0],[898,266.2,9.9,7.4],[...court(38.5,29),10.2,7.6],
   [879,296.7,9.4,7.6],[872.7,310.4,9.5,7.4],[887.4,314.9,8.1,6.2],
   [860,345.6,8.7,6.7],[870.2,357.3,8.9,7.2],[876.7,367.8,9.1,7.1]
 ]
@@ -52,7 +61,7 @@ export const sobornyi155Crowns:[x:number,z:number,height:number,diameter:number]
 // The 2016 frame gives a straight drive and a low railing on its
 // northeast side. Fit both to the photo axis and the perpendicular wing.
 const honcharenkaDrive:Road={id:-1643627290,type:'service',yard:true,surface:'asphalt',w:3.14,
-  p:[[954.76,320.83],[921.26,293.8]]}
+  p:[[954.76,320.83],[921.26,293.8],court(49.5,26.5),court(48.9,29),court(48.9,42)]}
 const archGarden:MapDetail={id:'quarter20/sobornyi155-railing',kind:'fence',fenceType:'railing',height:.34,
   p:[[943.18,307.56],[947.73,311.23],[955.36,301.77],[950.65,297.98]]}
 
@@ -61,6 +70,7 @@ export function addQuarter20(city:City):City{
   return {...city,
     buildings:city.buildings.some(b=>b.id===lyceum79)&&!city.buildings.some(b=>b.id===lyceum79Annexes[0])
       ?[...city.buildings,...annexes]:city.buildings,
+    areas:has155?[...city.areas,...grounds.filter(g=>!city.areas.some(a=>a.id===g.id))]:city.areas,
     roads:[...city.roads,...(has155&&!city.roads.some(r=>r.id===firstWalk)?walks:[]),
       ...(has155&&!city.roads.some(r=>r.id===honcharenkaDrive.id)?[honcharenkaDrive]:[])],
     details:has155&&!details.some(d=>d.id===archGarden.id)?[...details,archGarden]:city.details}

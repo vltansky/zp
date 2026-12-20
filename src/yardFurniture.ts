@@ -62,15 +62,38 @@ export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:
       }
       frame.block([u,frame.ground(u,-.52)+.025,-.52],.48,.12,.11,0x888378)
     }
+    // Keep the planted strip within the existing bench apron. Short pieces
+    // follow the grade independently, including on sloping courtyard walks.
+    const garden=f.yardWalk!==undefined&&seed%5<3
+    if(garden){
+      for(let i=-2;i<=2;i++){
+        const u=i*.44
+        frame.block([u,frame.ground(u,-.9)-.035,-.9],.445,.12,.61,0x534131)
+        if(!lod){
+          const tint=(seed+i)%3?0x9c654a:0xb37c58
+          for(const d of [-.11,.11]){
+            const t=u+d
+            frame.block([t,frame.ground(t,-1.22)+.018,-1.22],.211,.135,.105,tint)
+          }
+        }
+      }
+      if(!lod)for(const u of [-1.08,1.08])for(const v of [-.72,-.94,-1.16])
+        frame.block([u,frame.ground(u,v)+.018,v],.105,.135,.211,0xa77153)
+    }
     if(seed%5<3){
       for(const u of [-.82,-.33,.23,.76]){
         const a=x+u*dx+dz*.96,b=z+u*dz-dx*.96
-        if(!w.wall(a,b,.33)&&!w.wet(a,b))annualPatch(batch,a,w.height(a,b),b,angle+u,.83,seed%2?0xffb036:0xe86b55,!lod)
+        if(!w.wall(a,b,.33)&&!w.wet(a,b))annualPatch(batch,a,w.height(a,b),b,angle+u,garden?.64+.19*Math.abs(u):.83,seed%2?0xffb036:0xe86b55,!lod)
       }
     }
     if(seed%5<2){
       const color=seed%2?0x38675e:0x485c62
       for(const u of [-1.17,0,1.17])frame.block([u,frame.ground(u,-.58)+.23,-.58],.044,.5,.044,color)
+      if(garden&&!lod)for(let i=-3;i<=3;i++){
+        const u=i*.33
+        for(const side of [-1,1])frame.rod([u,frame.ground(u,-.58)+.45,-.58],
+          [u+side*.15,frame.ground(u+side*.15,-.58)+.15,-.58],.018,color)
+      }
       for(const h of [.15,.46])frame.rod([-1.17,frame.ground(-1.17,-.58)+h,-.58],[1.17,frame.ground(1.17,-.58)+h,-.58],.033,color)
     }
   }

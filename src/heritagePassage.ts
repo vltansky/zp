@@ -87,6 +87,20 @@ export function heritagePassage(f:Face,a:CourtArch,m:Mouth,lod:Lod,grade:Elevati
       f.poly(tile(-r,d),tile(r,d),tile(r,b),tile(-r,b),i%2?0x958982:0x8e8179)
     }
   }
+  if(a.style==='lintel'){
+    const {x,half:r,ceiling}=m,base=archBase(a,grade)
+    f.box(x,ceiling,2*r+.62,.32,.18,m.front?a.length+.22:.24,0x735344,true)
+    f.box(x,ceiling+.31,2*r+.82,.09,.23,.26,shade,true)
+    for(const side of [-1,1])f.box(x+side*(r+.11),base-1,.22,ceiling-base+1,.09,.12,shade)
+    if(!m.front)return
+    lining(f,x,base,r,ceiling-base,a.length)
+    // The right rail runs along the reveal, outside the clear walking strip.
+    const hand=r-.09
+    for(const d of [.2,a.length/2,a.length-.2])
+      f.box(x+hand,base-.62,.052,1.52,-d,.052,iron)
+    for(const h of [.43,.88])f.box(x+hand,base+h,.06,.055,-.17,a.length-.34,iron)
+    return
+  }
   if(a.style==='university')return university(f,a,m,lod)
   const {x,half:r,ceiling,front}=m,base=ceiling-6.2
   if(front){

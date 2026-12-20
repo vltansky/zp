@@ -60,3 +60,20 @@ test('the 2016 arch connects the lane with the court and leaves the low railing 
   assert.ok(world.wall(947.73,311.23,.3))
   assert.ok(!world.wall(947.03,312.06,.36))
 })
+
+test('155 has six clear links from the inner walls and parking off the drive',()=>{
+  const home=world.city.buildings.find(b=>b.id===164362728)!
+  const links=world.walkPlans.get(home)!
+  assert.equal(links.length,6)
+  for(const {p,to} of links){
+    assert.ok(to&&distance(p,to)<9)
+    assert.ok(!world.wall(...to,.32))
+    assert.ok(world.near(...to).walks.some(d=>d.p===p))
+  }
+  const lot=world.city.areas.find(a=>a.id===-1643627291)!
+  assert.equal(lot.parking?.cars.length,3)
+  for(const [x,z] of lot.parking!.cars){
+    assert.ok(inside(x,z,lot.p))
+    assert.ok(world.near(x,z).parked.some(c=>c.x===x&&c.z===z))
+  }
+})

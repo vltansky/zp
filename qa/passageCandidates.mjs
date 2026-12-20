@@ -6,7 +6,7 @@ import {alleyEnds} from '../src/alleyPlan.ts'
 import {rows} from '../src/passageRows.ts'
 import {poliakPassages} from '../src/poliakPassagePlan.ts'
 import {World,inside,distance,nearest} from '../src/geography.ts'
-import {courtArches} from '../src/courtyardArchPlan.ts'
+import {courtArches,inCourtArch} from '../src/courtyardArchPlan.ts'
 const world=new World(process.argv.includes('--review')?{...city,details}:city)
 const edges=b=>b.p.map(([x,z],i)=>{
   const [a,c]=b.p.at(i-1),w=Math.hypot(a-x,c-z)
@@ -87,6 +87,7 @@ const views=[],capture=process.argv.includes('--views')
 const endKey=(a,b)=>[Math.min(a,b),Math.max(a,b)].join('/')
 const live=new Map(world.city.buildings.map(b=>[b.id,b]))
 const reviewed=new Map([
+  [164367169,'153 side passage from Stalevariv 12'],
   [60905833,'148 blank end'],[164165399,'150 balcony screens'],[1481463844,'150 low wing'],
   [113812710,'216 attic oculi'],[162939758,'159 arched glazing'],[680080215,'212 twin passages'],
   [92417267,'171 bridge'],[91461846,'173 bridge'],[162775557,'234 paired loggias'],
@@ -105,7 +106,8 @@ function review(line){
     return targets.flatMap(([a,c])=>{
       const flags=[]
       if(gap&&bridge&&inside(a,c,[...bridge.front,...bridge.rear]))flags.push('covered gap')
-      if(gates.some(g=>Math.min(Math.hypot(g.x-a,g.z-c),Math.hypot(g.x+g.length*g.v-a,g.z-g.length*g.u-c))<=g.half+.5))flags.push('portal')
+      if(gates.some(g=>g.style==='lintel'&&inCourtArch(g,a,c,.32,world.height)||
+        Math.min(Math.hypot(g.x-a,g.z-c),Math.hypot(g.x+g.length*g.v-a,g.z-g.length*g.u-c))<=g.half+.5))flags.push('portal')
       if(owner.entrances?.some(([u,v])=>Math.hypot(a-u,c-v)<2))flags.push('mapped door')
       if(world.doors.get(owner)?.some(({p})=>distance([a,c],p)<2))flags.push('door plan')
       if(gap&&[...alleyEnds.get(owner)?.values()??[]].some(end=>end.other.id===(owner===b?ref:id)))flags.push('parallel ends')

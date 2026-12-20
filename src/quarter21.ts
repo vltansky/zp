@@ -5,13 +5,13 @@ import type {Area,City,Point,Road} from './types.ts'
 export const honcharenka11=1446986838
 export const west153DoorOffset=9.2
 export const sobornyi153Main=164367202
-export const sobornyi153Cheek=.34
+
 
 // The two 2013 yard photos resolve a tall entrance by the western return
 // and a low pedimented one towards the eastern corner of the main wing.
 export const sobornyi153Entries:Staircase[]=[
-  {edge:7,center:.174,width:2.17,landing:1.06,count:6,rise:0,flare:0},
-  {edge:7,center:.813,width:1.74,landing:.83,count:2,rise:0,flare:0},
+  {edge:7,center:.174,cheek:.54,width:2.17,landing:1.06,count:6,rise:0,flare:0},
+  {edge:7,center:.813,cheek:.34,width:1.74,landing:.83,count:2,rise:0,flare:0},
 ]
 
 export const honcharenkaShop:Staircase={edge:0,center:.083,width:2.54,landing:.83,count:3,rise:0,flare:0}
@@ -70,7 +70,18 @@ export const quarter21Crowns:[x:number,z:number,height:number,diameter:number][]
   [1106,674,9.6,8.1],[1240,653,10.3,8.1],[1257,629,10.2,8.4]
 ]
 
+// Photo 10 (2013) looks into the recess between the two western walls.
+// Park against its back edge, leaving the entrance steps and fork clear.
+const recess=(u:number,v:number):Point=>[1022.86+.778*u-.628*v,355.98+.628*u+.778*v]
+const yardParking:Area={id:-210623,type:'parking',
+  p:[recess(-18,-7),recess(-1.6,-7),recess(-1.6,6),recess(2,13.6),recess(-7,14),recess(-13,5)],
+  parking:{id:-210623,surface:'asphalt',cars:[
+    [...recess(-14,-3),-Math.atan2(.628,.778)],
+    [...recess(-8.6,-4),Math.atan2(.778,.628)],
+    [...recess(-4.2,-4),Math.atan2(.778,.628)]
+  ]}}
+
 export function addQuarter21(city:City):City{
   if(!city.buildings.some(b=>b.id===honcharenka11)||city.roads.some(r=>r.id===firstWalk))return city
-  return {...city,roads:[...city.roads,...walks],areas:[...city.areas,shopApron,...beds],details:[...city.details??[],rail]}
+  return {...city,roads:[...city.roads,...walks],areas:[...city.areas,shopApron,...beds,...(city.buildings.some(b=>b.id===sobornyi153Main)?[yardParking]:[])],details:[...city.details??[],rail]}
 }

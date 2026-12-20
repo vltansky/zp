@@ -6,6 +6,7 @@ import {courtArches} from './courtyardArchPlan.ts'
 import {rows} from './passageRows.ts'
 import {distance,inArea,inside,nearest,type World} from './geography.ts'
 import {precast} from './bond.ts'
+import {sobornyi155Wings} from './quarter20.ts'
 import {steps} from './islandCourt.ts'
 import {lassaliaBlock,lassaliaDoors} from './lassaliaCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
@@ -242,28 +243,50 @@ function stairFrontage(world:World,b:Building,faces:Wall[]):Door[]{
   return candidates.length===1?candidates[0]:[]
 }
 
+// Short spurs to an existing parallel path. Reject a path on the far
+// side of a driveway even when it would be within the distance limit.
+function pathLink(world:World,f:Wall,p:Point){
+  let best=9,to:Point|undefined
+  const edges=world.near(...p).edges
+  for(const {a,b,r,len} of edges){
+    if(r.bridge||!['footway','pedestrian','path'].includes(r.type)||len<4||
+      Math.abs(along(f,[b[0]-a[0],b[1]-a[1]]))<len*.9)continue
+    const q=nearest(...p,a,b),d=distance(p,q)
+    if(d>=best||d<r.w/2+1||gap(f,p,q)<d*.91||!clear(world,p,q))continue
+    if(world.crossesRoad(p,q))continue
+    best=d;to=q
+  }
+  return to
+}
+
 // The renderer can already show a door on a facade without an address
-// plan. Accept only its existing bay, with a clear parallel lane outside.
+// plan. Accept only its existing bay, with a clear parallel lane or path outside.
 // Feeding these links back into the facade would erase doors on other wings.
 function facadeWalks(world:World,b:Building,faces:Wall[]){
   const links:Door[]=[]
-  if(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b))return links
+  const wings=sobornyi155Wings(b)
+  if(!wings&&(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b)))return links
   const levels=b.levels??estimatedFloors(b)??b.guess??(b.height?Math.round(b.height/3.2):5)
   if(levels<2)return links
-  const ring=clockwise(b.p)
+  const outline=clockwise(b.p)
   for(const f of faces){
+    // The tiered building restarts the bay numbering on each inner wall.
+    const wing=wings?.find(({ring},i)=>ring[i?2:0]===f.a&&ring[i?3:1]===f.end)
+    if(wings&&!wing)continue
+    const ring=wing?.ring??outline
     const count=Math.floor(f.length/(levels>5?3.17:3.44))
     for(let i=0;i<count;i++){
-      if(!facadeEntry(count,i,f.edge,ring))continue
+      if(!facadeEntry(count,i,wing?ring.indexOf(f.a):f.edge,ring))continue
       const t=(i+.5)/count
       const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
       if(Math.hypot(p[0],p[1]+144)<120||blocked(b,f,p))continue
       // Keep links in sync with the unpinned doors on the original grid.
       if(!clearThreshold(...p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length,(x,z,r)=>world.wall(x,z,r)))continue
-      const to=target(world,f,p,true)
-      if(!to||distance(p,to)>13)continue
-      const e=world.street(...to).edge
-      if(!e||e.r.type!=='service'||e.len<10||e.r.w>=5.4||distance(p,to)<e.r.w/2+2.45)continue
+      const lane=wing?undefined:target(world,f,p,true)
+      const e=lane&&world.street(...lane).edge
+      const to=lane&&e&&distance(p,lane)<=13&&e.r.type==='service'&&e.len>=10&&e.r.w<5.4&&
+        distance(p,lane)>=e.r.w/2+2.45?lane:pathLink(world,f,p)
+      if(!to)continue
       if(links.some(d=>d.to&&distance(d.to,to)<4))continue
       links.push({p,to,source:'facade'})
     }

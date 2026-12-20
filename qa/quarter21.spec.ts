@@ -65,3 +65,26 @@ test('both photographed residential entries at 153 have climbable steps and clea
     assert.ok(world.wall(...at(.94,a.steps!.width*.5+.17),.25))
   }
 })
+
+test('Stalevariv 12 has an open pedestrian route under the lintel',()=>{
+  const arch=courtArches.get(world.city.buildings.find(b=>b.id===164367169)!)!
+  assert.equal(arch.style,'lintel')
+  const [a,b]=world.city.roads.find(r=>r.id===873417538)!.p.slice(-2)
+  for(let i=0;i<=200;i++){
+    const x=a[0]+(b[0]-a[0])*i/200,z=a[1]+(b[1]-a[1])*i/200
+    assert.ok(!world.wall(x,z,.35),`blocked at ${x},${z}`)
+  }
+  const x=arch.x+arch.v*arch.length/2,z=arch.z-arch.u*arch.length/2
+  assert.ok(world.wall(x,z,.93))
+  for(const s of [-2,2])assert.ok(world.wall(x+s*arch.u,z+s*arch.v,.32))
+})
+
+test('the parking recess at 153 stays off both the through road and the western steps',()=>{
+  const lot=world.city.areas.find(a=>a.id===-210623)!
+  assert.equal(lot.parking?.cars.length,3)
+  for(const [x,z] of lot.parking!.cars){
+    assert.ok(inside(x,z,lot.p))
+    assert.ok(world.near(x,z).parked.some(c=>c.x===x&&c.z===z))
+    assert.ok(world.street(x,z,false,true).d>5)
+  }
+})

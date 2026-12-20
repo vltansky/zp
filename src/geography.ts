@@ -44,7 +44,7 @@ import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelI
 import {parkGround} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
-import {planFuelForecourt} from './fuelForecourtPlan.ts'
+import {avenueForecourts} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs} from './lampField.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
@@ -61,6 +61,7 @@ import {shoreline} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
+import {sobornyiRoute} from './sobornyiRoutes.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
@@ -177,12 +178,13 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
-    const forecourt=planFuelForecourt(city.buildings)
+    const forecourts=avenueForecourts(city.buildings)
     city=withInstituteSite(city)
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
-    if(forecourt){
+    for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building
+      if(forecourt.annex)buildings.push(forecourt.annex)
       city={...city,areas:[...city.areas,forecourt.paving]}
     }
     if(buildings.some(b=>b.id===5674898)){
@@ -202,7 +204,7 @@ export class World {
       const booth:MapDetail={kind:'kiosk',id:coffeeBooth,p:[coffee.p],angle:-2.4573,area:5.1}
       city={...city,items:city.items.filter(i=>i!==coffee),details:details.some(d=>d.id===coffeeBooth)?details:[...details,booth]}
     }
-    city={...city,buildings,roads:spreadTracks(lassaliaRoads(city,courtRoads(city)).map(labourParkRoad).flatMap(medvedevaRoads),
+    city={...city,buildings,roads:spreadTracks(lassaliaRoads(city,courtRoads(city)).map(sobornyiRoute).map(labourParkRoad).flatMap(medvedevaRoads),
         [...city.areas.filter(a=>a.use==='platform').map(a=>a.p),...shelterOutlines(city.details)]),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
@@ -262,7 +264,7 @@ export class World {
       if(liftGates.has(d.id)||d.play||d.court||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
-    if(forecourt)indexDetail(forecourt.detail)
+    for(const forecourt of forecourts)indexDetail(forecourt.detail)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(const a of city.areas){

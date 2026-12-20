@@ -110,3 +110,23 @@ test('both painted banks stop at the bend below the Sobornyi 175 tower',()=>{
   assert.ok(banks.every(n=>n>=24),String(banks))
   assert.equal(paint.size,2)
 })
+
+test('unplanned facade links keep a clear walking strip and exclude tree trunks citywide',()=>{
+  let paths=0
+  for(const [b,row] of w.walkPlans)for(const d of row){
+    if(d.source!=='facade'||!d.to)continue
+    const q=d.to
+    const path=w.near(...q).edges.some(e=>['footway','path','pedestrian'].includes(e.r.type)&&
+      distance(q,nearest(...q,e.a,e.b))<.01)
+    if(!path)continue
+    paths++
+    assert.ok(!w.doors.has(b))
+    const n=Math.ceil(distance(d.p,q)*4)
+    for(let i=2;i<=n;i++){
+      const x=d.p[0]+(q[0]-d.p[0])*i/n,z=d.p[1]+(q[1]-d.p[1])*i/n
+      assert.ok(!w.wall(x,z,.32)&&!w.wet(x,z),String(b.id))
+      assert.ok(streetLimits(w.near(x,z),w).onWalk(x,z),String(b.id))
+    }
+  }
+  assert.ok(paths>0)
+})

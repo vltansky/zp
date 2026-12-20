@@ -27,3 +27,30 @@ test('fittings stay on their own page and off crossing and entrance axes',()=>{
   assert.equal(counts.get('block'),3)
   for(const kind of ['grate','lid','seat'])assert.ok((counts.get(kind)??0)>50,kind)
 })
+
+test('residential benches follow whole walks and keep the short links passable',()=>{
+  const lengths=new Map(w.city.roads.map(r=>[r.id,r.p.slice(1).reduce((sum,p,i)=>sum+distance(p,r.p[i]),0)]))
+  const short=new Set<number>(),gardens=new Set<number>()
+  for(const c of [...w.cells.values()])for(const f of streetFittings(w,c)){
+    if(f.kind!=='seat')continue
+    assert.ok(f.seed>=0,'bench palette index')
+    const {yardWalk:id,x,z,angle}=f
+    if(id===undefined)continue
+    const len=lengths.get(id)
+    assert.ok(len!==undefined&&len>=24)
+    if(f.seed%5<3)gardens.add(id)
+    if(len>=35)continue
+    assert.ok(!short.has(id),'one seat per short walk '+id)
+    short.add(id)
+    const edge=c.edges.find(e=>e.r.id===id&&e.start<=len/2&&e.start+e.len>len/2)!
+    const t=(len/2-edge.start)/edge.len
+    const px=edge.a[0]+t*(edge.b[0]-edge.a[0]),pz=edge.a[1]+t*(edge.b[1]-edge.a[1])
+    assert.ok(Math.hypot(px-x+Math.sin(angle)*(edge.r.w/2+1.15),pz-z-Math.cos(angle)*(edge.r.w/2+1.15))<.001)
+    for(const u of [-1,0,1]){
+      const a=x+u*Math.cos(angle),b=z+u*Math.sin(angle)
+      assert.ok(!c.edges.some(e=>distance([a,b],nearest(a,b,e.a,e.b))<e.r.w/2+.55),String(id))
+    }
+  }
+  assert.ok(short.has(-1643627282)&&short.size>2)
+  assert.ok(gardens.has(-210604)&&gardens.has(-1643627282))
+})

@@ -31,17 +31,17 @@ export function courtRoads(city:City){
   const extra:Road[]=[{...drive,id:-130036894,p:[fork,...side(1),merge]}]
   const walk=(w:number,...ps:Point[])=>extra.push({type:'footway',id:-1185874800-extra.length,p:points(ps),w})
   walk(1.9,[-19,-23],[-14,-27],[17,-27],[20,-23],[20,23],[16,27],[-14,27],[-19,23],[-19,-23])
-  for(const v of [-12.4,12.4])walk(2.03,[-33,v],[-10,v])
+  for(const v of [-12.4,12.4])walk(2.03,[-32.4,v],[-10,v])
   walk(2.1,[-26.6,-12.4],[-26.6,12.4])
-  walk(6.4,[10,0],[33.6,0])
-  walk(2.7,[-33,-39],[-33,40])
-  walk(2.7,[32.3,-40],[32.4,40])
-  for(const v of sevenWall)walk(1.8,[29.5,v],[33.8,v])
-  for(const [u,v] of sevenReturns)walk(2.1,[u,v*.94],[u,v])
+  walk(6.4,[10,0],[33,0])
+  walk(2.7,[-30.7,-36.6],[-31.1,36.6])
+  walk(2.7,[30.7,-36.6],[31.3,36.6])
+  for(const v of sevenWall)walk(1.8,[29.5,v],[33+.01*v,v])
+  for(const [u,v] of sevenReturns)walk(2.1,[u,v*.915],[u,v*.97])
   for(const s of [-1,1]){
-    walk(2.6,[-33,s*39],[-9,s*39],[0,s*39],[9,s*39],[33,s*39])
-    walk(2.6,[-9,s*39],[-9,s*54])
-    walk(2.6,[9,s*39],[9,s*54])
+    walk(2.6,[s<0?-30.7:-31.1,s*36.6],[-7,s*36.6],[0,s*36.6],[7,s*36.6],[s<0?30.7:31.3,s*36.6])
+    walk(2.6,[-7,s*36.6],[-7,s*54])
+    walk(2.6,[7,s*36.6],[7,s*54])
   }
   return [...city.roads.map(r=>r===drive?lane:r),...extra]
 }
