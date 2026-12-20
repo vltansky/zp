@@ -90,7 +90,7 @@ test('contact weights cover both parking sources, props at tile edges and moving
   assert.equal(at(60),undefined)
   assert.deepEqual(at(80),{mass:9,vx:0,vz:-8})
   const shoved:unknown[]=[]
-  const pushed=targetAt(world as World,district as never,cars as never,80,0,.93,(...a)=>shoved.push(a))
+  const pushed=targetAt(world as World,district as never,cars as never,80,0,.93,{shove:(...a)=>shoved.push(a)} as never)
   pushed?.push?.(0,-2,80,1)
   assert.deepEqual(shoved,[[cars[0],0,-2,80,1]])
 })

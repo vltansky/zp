@@ -283,7 +283,7 @@ test('a car the player drives into is shoved, spins on an offset hit, passes the
     const back=bus?11:9
     p.x=car.x-car.u*back-car.v*offset;p.z=car.z-car.v*back+car.u*offset
     p.obstacle=(x,z,r)=>t.obstacle(x,z,r)
-    p.vehicleTarget=(x,z,r)=>targetAt(world,{pages:new Map()} as never,t.cars,x,z,r,t.shove)
+    p.vehicleTarget=(x,z,r)=>targetAt(world,{pages:new Map()} as never,t.cars,x,z,r,{shove:t.shove,loose:{at:()=>undefined}} as never)
     const start={x:car.x,z:car.z,heading:Math.atan2(car.v,car.u)},next={x:ahead.x,z:ahead.z}
     let spin=0,knocked=false,shoved=0
     for(let i=0;i<900;i++){

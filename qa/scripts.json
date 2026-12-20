@@ -56,6 +56,7 @@
   "layers": {},
   "light": {},
   "links": {},
+  "looseCourtyard": {},
   "mobile": {},
   "mobileMemory": {"args":["{out}"]},
   "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},

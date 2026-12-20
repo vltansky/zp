@@ -2,6 +2,7 @@ import {serviceOrigin,serviceWidth,serviceDepth,gateSide,binCenters,kiosk} from 
 import {Group} from 'three'
 import {batches,Face,hash,type Vertex} from './masonry.ts'
 import {cars,type Parked} from './vehicle.ts'
+import {isReleased} from './looseCars.ts'
 import {size,type Cell,type World} from './geography.ts'
 import type {Point} from './types.ts'
 import {Batch,type Blocker} from './street.ts'
@@ -47,9 +48,9 @@ export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
   const owns=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   // A blocker is queried from the player's tile, which may differ from the
   // tile drawing a gate or parked car. Publish it on both sides of a seam.
-  const block=(x:number,z:number,r:number)=>{
+  const block=(x:number,z:number,r:number,car?:Parked)=>{
     const d=r+1.01
-    if(x+d>c.i*size&&x-d<(c.i+1)*size&&z+d>c.j*size&&z-d<(c.j+1)*size)blocks.push([x,z,r])
+    if(x+d>c.i*size&&x-d<(c.i+1)*size&&z+d>c.j*size&&z-d<(c.j+1)*size)blocks.push(car?[x,z,r,1,car]:[x,z,r])
   }
   const contact=(x:number,z:number,wid:number,d:number,a:number)=>{
     if(owns(x,z))shade.shadow(x,w.height(x,z)-.013,z,wid,d,a)
@@ -219,14 +220,17 @@ export function courtyard(w:World,c:Cell,lod:number,blocks:Blocker[]){
   // The last sedan uses the earth bay visible at No. 5, DIM.RIA frame 331031909.
   for(const [x,z,a,n] of [[-20.83,-135.6,.92,.14],[-24.63,-132.35,.22,.76],[-45.605,-57.455,.879,.27]]){
     const dx=Math.cos(a),dz=-Math.sin(a)
-    for(const g of [-1.41,0,1.41])block(x+dx*g,z+dz*g,.92)
+    const grade=(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))*.5
+    const car:Parked=[x,w.height(x,z)+.017,z,a,grade,n]
+    // Once pushed loose the sedan is a free body. Its bay keeps the shadow.
+    const loose=isReleased(x,z)
+    if(!loose)for(const g of [-1.41,0,1.41])block(x+dx*g,z+dz*g,.92,car)
     for(const off of [-1.4,0,1.34]){
       contact(x+dx*off,z+dz*off,3.1,3.5,a)
       if(off!==0)for(const sign of [-1,1])contact(x+dx*off-dz*sign*.85,z+dz*off+dx*sign*.85,1.28,.83,a)
     }
-    if(!owns(x,z))continue
-    const grade=(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))*.5
-    parked.push([x,w.height(x,z)+.017,z,a,grade,n])
+    if(!owns(x,z)||loose)continue
+    parked.push(car)
   }
   if(parked.length)out.add(cars(parked))
   out.add(shade.finish(false))

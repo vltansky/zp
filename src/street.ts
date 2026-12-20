@@ -97,7 +97,7 @@ import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended,wood} from './canopy.ts'
-import {cars,parkedRow,type Parked} from './vehicle.ts'
+import {cars,isReleased,parkedRow,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
@@ -778,8 +778,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           if(c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[cx,cz])<8.5))continue
           const ay=w.height(cx,cz)
           const facing=side<0&&!r.oneway?-1:1
-          parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
-          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
+          const car:Parked=[cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish]
+          if(isReleased(cx,cz))continue
+          parked.push(car)
+          for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1,car])
           batch.shadow(cx,ay-.02,cz,6,3.15,ang)
         }
       }

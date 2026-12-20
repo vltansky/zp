@@ -23,6 +23,7 @@ import {FootTraffic} from './footTraffic.ts'
 import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
+import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {movingCars} from './movingCars.ts'
@@ -55,7 +56,7 @@ import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
 import {World,clamp} from './geography.ts'
-import {targetAt} from './contactTargets.ts'
+import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere,skyReady} from './light.ts'
@@ -100,12 +101,20 @@ async function start(){
   resize();window.addEventListener('resize',resize)
   const params=new URLSearchParams(location.search)
   const referenceCapture=params.has('qa')&&params.has('reference')
-  const scenery=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
+  const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
+  const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
   const crowd=npcSync(world,traffic,foot)
+  // Parked cars that were driven into. Only the simulating side pushes
+  // anything: a follower's traffic is the host's poses.
+  const loose:LooseCars=new LooseCars(world,(x,z,r)=>fixed(x,z,r)||foot.obstacle(x,z,r)||traffic.obstacle(x,z,r),
+    (x,z,r,except)=>targetAt(world,district,traffic.cars,x,z,r,movers(),except))
+  const pushers:Movers={shove:traffic.shove,loose}
+  const movers=()=>crowd.following?undefined:pushers
+  traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
   const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
@@ -177,12 +186,11 @@ async function start(){
   const showSpans=riverSpans(world,scene)
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
-  // Only the simulating side can shove cars. A follower's are the host's poses.
-  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,crowd.following?undefined:traffic.shove)
+  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   if(view){
     sky.hour=view.hour??14
@@ -256,6 +264,10 @@ async function start(){
         foot.frame(p,dt)
       }
     }else if(seeded){traffic.cars=[];foot.people=[];seeded=false}
+    if(!ui.paused&&!referenceCapture&&!crowd.following){
+      const n=Math.ceil(dt/.04)
+      for(let i=0;i<n;i++)loose.frame(p,dt/n,sky.weather==='Rain')
+    }
     if(p.trip&&!ui.paused){
       followService(p)
       ui.checkExit()

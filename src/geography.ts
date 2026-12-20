@@ -56,6 +56,7 @@ import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
+import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,profileHeight,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
@@ -627,7 +628,7 @@ export class World {
       if(d.posts?.some(p=>Math.hypot(x-p[0],z-p[1])<radius+.052))return true
       if(d.rails?.some(([a,b])=>distance([x,z],nearest(x,z,a,b))<radius+.029))return true
     }
-    for(const car of cell.parked)if(carBlocked(car,x,z,radius))return true
+    for(const car of cell.parked)if(carBlocked(car,x,z,radius)&&!isReleased(car.x,car.z))return true
     for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
     const boxes=this.boxes(cell)
     for(let n=0;n<cell.walls.length;n++){

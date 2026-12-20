@@ -6,8 +6,10 @@ import {glow} from './lampGlow.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
 import {leafShadow} from './foliage.ts'
+import type {Parked} from './vehicle.ts'
 
-export type Blocker=[x:number,z:number,r:number,mass?:number]
+// A parked car's blocks name its drawn pose, so a push can free it.
+export type Blocker=[x:number,z:number,r:number,mass?:number,car?:Parked]
 export const up=new T.Vector3(0,1,0)
 const depth=new T.Vector3(0,0,1)
 export const box=new T.BoxGeometry(),plane=new T.PlaneGeometry()

@@ -4,6 +4,7 @@ import {clamp,key,random,size,type World} from './geography.ts'
 import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
+import {released,type Hit} from './looseCars.ts'
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
@@ -263,6 +264,9 @@ function tovaryskaGap(c:Motorist,cars:Motorist[]){
 export class Traffic {
   cars:Motorist[]=[]
   guests:readonly Guest[]=[]
+  // A movable body at a point other than a traffic car, such as a parked
+  // car a sliding car runs into.
+  strike?:(x:number,z:number,r:number)=>Hit|undefined
   readonly buses:BusNetwork
   private bins=new Map<number,Start[]>()
   private clock=0
@@ -479,6 +483,7 @@ export class Traffic {
     }
     const body={x,z,u,v,service:c.service,lane:c.lane}
     if(!this.clear(body,p)&&!this.leaves(c,body,p)){
+      if(this.strikes(c,x,z,u,v))return
       body.u=c.u;body.v=c.v
       if(k.spin&&(this.clear(body,p)||this.leaves(c,body,p))){u=c.u;v=c.v;k.spin=0}
       else{k.vx=k.vz=k.spin=0;return}
@@ -487,6 +492,25 @@ export class Traffic {
     c.x=x;c.z=z;c.u=u;c.v=v
     this.grid.move(i,x,z)
     c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
+  }
+  // A sliding car meeting a movable body, such as a parked car, hands it
+  // part of its momentum along the slide.
+  private strikes(c:Motorist,x:number,z:number,u:number,v:number){
+    const k=c.knock!,s=Math.hypot(k.vx,k.vz)
+    if(!this.strike||s<.05)return false
+    for(const a of anchors(c)){
+      const px=x+u*a,pz=z+v*a,t=this.strike(px,pz,radius(c))
+      if(!t?.push)continue
+      const nx=k.vx/s,nz=k.vz/s,closing=(k.vx-(t.vx??0))*nx+(k.vz-(t.vz??0))*nz
+      if(closing>0){
+        const m=weight(c),j=1.25*closing/(m+t.mass)
+        t.push(nx*j*m,nz*j*m,px,pz)
+        k.vx-=nx*j*t.mass;k.vz-=nz*j*t.mass
+      }else{k.vx*=.5;k.vz*=.5}
+      k.spin*=.5
+      return true
+    }
+    return false
   }
   // Would car c, moved to x, z with heading u, v, overlap another car?
   private bumps(c:Motorist,x:number,z:number,u:number,v:number){
@@ -551,6 +575,12 @@ export class Traffic {
         if(Math.abs(g.x-c.x)>42||Math.abs(g.z-c.z)>42)continue
         yieldTo(g.x,g.z,g.drive?2.02:1.55,0)
         if(g.drive)for(const d of [-1.17,1.17])yieldTo(g.x+Math.sin(g.yaw)*d,g.z-Math.cos(g.yaw)*d,2,0)
+      }
+      // A parked car pushed into the road is a still obstacle like any other.
+      if(released.size)for(const l of released.values()){
+        if(Math.abs(l.x-c.x)>42||Math.abs(l.z-c.z)>42)continue
+        const dx=Math.cos(l.yaw),dz=-Math.sin(l.yaw)
+        for(const d of [-1.37,0,1.37])yieldTo(l.x+dx*d,l.z+dz*d,1.95,0)
       }
       const n=grid.query(c.x-42,c.z-42,c.x+42,c.z+42,near)
       for(let k=0;k<n;k++){
