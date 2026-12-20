@@ -667,6 +667,13 @@ export class Traffic {
         for(const s of edging){
           const a=angle+s,eu=Math.cos(a),ev=Math.sin(a),ex=c.x+eu*d,ez=c.z+ev*d
           const edged={x:ex,z:ez,u:eu,v:ev,service:c.service,lane:c.lane}
+          // On two-way roads an avoidance turn must leave the oncoming
+          // lane clear, including the front and rear discs of the car.
+          const l=c.lane
+          if(!l.road.oneway){
+            const side=(ez-l.a[1])*l.u-(ex-l.a[0])*l.v
+            if(anchors(c).some(t=>side+t*(ev*l.u-eu*l.v)<radius(c)))continue
+          }
           if(!this.room(edged)||this.bumps(c,ex,ez,eu,ev)||!this.clear(edged,p))continue
           delta+=s;angle=a;u=eu;v=ev;x=ex;z=ez;body=edged;solid=false
           break
