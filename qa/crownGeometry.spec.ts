@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {canopyCards,forkedStem} from '../src/crownGeometry.ts'
+import {flaredTrunk} from '../src/rootFlare.ts'
+import {canopyCards,crownSprays,forkedStem} from '../src/crownGeometry.ts'
 import {Species} from '../src/treeSurvey.ts'
 
 test('the street canopy meets the real trunk and the measured top without a second painted stem',()=>{
@@ -36,13 +37,16 @@ test('the coverage hull clips transparent corners without changing horizontal te
 
 test('the bole forks remain tapered after the nonuniform trunk scale',()=>{
   const pos=forkedStem.getAttribute('position')
-  // Each branch ends with two six-vertex rings. Measure the base ring
+  // Each fork has a scaffold and two finer tips. Measure each ring
   // after undoing the standard trunk aspect ratio used by the street batch.
-  for(let i=pos.count-36;i<pos.count;i+=12){
+  const start=flaredTrunk.getAttribute('position').count
+  assert.equal(pos.count-start,5*3*12)
+  for(let i=start;i<pos.count;i+=12){
     const ring=(start:number)=>Array.from({length:6},(_,j)=>pos.getY(start+j)*.35/.03)
     const range=(a:number[])=>Math.max(...a)-Math.min(...a)
     const base=range(ring(i+6)),tip=range(ring(i))
-    assert.ok(base<.5&&tip<base*.4)
+    const scaffold=(i-start)%36===0
+    assert.ok(base<.5&&tip<base*(scaffold?.68:.4))
   }
 })
 
@@ -72,4 +76,18 @@ test('the baked crown bands are the outlines in data/crowns/bands.json',async()=
       assert.ok(Math.abs(uv.getY(i)-v)<1e-6&&Math.abs(uv.getX(i)-(.5-left))<1e-6&&Math.abs(uv.getX(i+1)-(.5+right))<1e-6,id)
     }
   }
+})
+
+test('foreground shoots fill every quadrant within the surveyed crown',()=>{
+  const p=crownSprays.getAttribute('position'),uv=crownSprays.getAttribute('uv')
+  const quadrants=new Set<number>()
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),h=p.getY(i)+.48
+    const radius=Math.hypot(x,z)
+    assert.ok(h>.15&&h<=1&&radius<.51)
+    if(!uv.getY(i))assert.ok(radius<.25)
+    if(radius>.35)quadrants.add((x>0?1:0)+(z>0?2:0))
+  }
+  assert.equal(quadrants.size,4)
+  assert.ok(crownSprays.index!.count<=3*144)
 })
