@@ -17,9 +17,12 @@ vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   return mix(color,haze*vec3(.86,.84,.8),1.-exp(-.000235*d));
 }
 `
+// Beyond this radius only the horizon is guaranteed to render water.
+// Its depth carries no reflection tag, so local reflections must end here.
+export const waterOverlapEnd=274
 export const blendRiver=`
   float reach=length(cameraPosition.xz-st);
-  float overlap=water*riverLight.x*smoothstep(115.,274.,reach);
+  float overlap=water*riverLight.x*smoothstep(115.,${waterOverlapEnd}.,reach);
   vec3 river=riverWater(st,reach,riverLight.y);
   if(overlap>0.){
     gl_FragColor.rgb=mix(gl_FragColor.rgb,aerialVeil(river,fogColor,riverLight.z,riverLight.w,reach),overlap);

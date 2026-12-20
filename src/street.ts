@@ -83,7 +83,7 @@ import {flowerbeds,hangingPetunias} from './flowerbeds.ts'
 import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
-import {canopyCards,forkedStem} from './crownGeometry.ts'
+import {canopyCards,crownSprays,forkedStem} from './crownGeometry.ts'
 import {flaredTrunk,lime,limeBand,limeColor} from './rootFlare.ts'
 import {courtLights,islandSeats,island,vergeTrees,yard} from './islandCourt.ts'
 import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
@@ -102,7 +102,7 @@ import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
 import {paved} from './surface.ts'
-import {leaves,upright} from './foliage.ts'
+import {leaves,shootLeaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
 import {pintaGarden} from './pintaGrounds.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -255,7 +255,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       // The measured leader fixes the top. Stagger secondary broadleaf tips
       // without moving the fork or changing the envelope of conifers.
       const span=i===0||species===4||narrow||column?crown:crown*(1-(1-spread)*(i===1?.4:.85))
-      batch.stamp(canopyCards[species],leaves[species],x,y+clearance+span*.48,z,i?width*spread:width,span,1,q,tint)
+      // The baked poplar occupies just 16% of its map. Width here is
+      // already the measured column diameter, including in distant tiles.
+      const diameter=i?width*spread:width
+      if(i===2&&species!==Species.fir&&h>=4){
+        batch.stamp(crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,diameter,q,tint)
+      }else{
+        batch.stamp(canopyCards[species],leaves[species],x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,1,q,tint)
+      }
     }
     if(lod<2)batch.shadow(x,y,z,width*.96)
   }

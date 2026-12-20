@@ -139,7 +139,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 Каждое место ведётся в отдельном файле `docs/places/<slug>.md`. Новое место — новый файл и одна строка в этом списке в алфавитном порядке slug, чтобы параллельные правки не сталкивались.
 
 - [Нечётная сторона Соборного](docs/avenueOdd.md)
-- [Балка и «Радуга»](docs/places/balka-raduga.md)
+- [Балка и «Радуга», аллея и площадка у Ил-18](docs/places/balka-raduga.md)
 - [Столики на террасах кафе, 20.12.2026](docs/places/cafe-terrace-seats.md)
 - [Кафе 2015–2016, 17.12.2026](docs/places/cafes-2015.md)
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
@@ -149,6 +149,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
 - [Тропинки напрямик через газоны дворов у Соборного, 19.12.2026](docs/places/desire-paths.md)
 - [Днепр и Хортица](docs/places/dnipro-khortytsia.md)
+- [Верхня Голова и Три Стовпи, виды с острова и плотины, 20.12.2026](docs/north-khortytsia.md#верхня-голова-и-три-стовпи-20-декабря-2026-года)
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дома-близнецы, Дружный проезд, 11 и 12, 20.12.2026](docs/places/druzhnyi-twins.md)
 - [Свободное место перед дворовой дверью](docs/places/facade-clearance.md)

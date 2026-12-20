@@ -27,3 +27,20 @@ export function reachGrid(quality:number){
   }
   return {positions,indices}
 }
+
+// The RGB survey owns height, cover and coast weight. Reuse the decoded
+// alpha channel for the strongest granite sample in each 10 m footprint.
+export function projectGranite(pixels:Uint8Array,width:number,height:number,left:number,top:number,
+  cells:Iterable<{i:number;j:number;stone?:Uint8Array}>){
+  for(let k=3;k<pixels.length;k+=4)pixels[k]=0
+  for(const {i,j,stone} of cells){
+    if(!stone)continue
+    for(let k=0;k<stone.length;k++){
+      if(!stone[k])continue
+      const x=Math.floor((i*128+(k%33)*4-left)/10),z=Math.floor((j*128+Math.floor(k/33)*4-top)/10)
+      if(x<0||z<0||x>=width||z>=height)continue
+      const a=(z*width+x)*4+3
+      pixels[a]=Math.max(pixels[a],stone[k])
+    }
+  }
+}

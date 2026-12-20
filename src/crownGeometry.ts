@@ -48,13 +48,22 @@ export const canopyCards=[
 // Bake each fork into the shared stem. A separate instance batch for the
 // boughs costs another draw per streamed tile in both shadow and color passes.
 const up=new T.Vector3(0,1,0)
-const limbs=[0,1,2].map(j=>{
-  const angle=j*2.399,reach=3.2+j*.52
-  const start=.15+j*.075,aspect=.35/.03
-  const d=new T.Vector3(reach*Math.cos(angle),(.71-start)*aspect,reach*Math.sin(angle))
-  const bough=new T.CylinderGeometry(.066,.238,d.length(),5,1,true)
-  bough.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.clone().normalize()))
-  return bough.scale(1,1/aspect,1).translate(d.x*.5,start+d.y*.5/aspect,d.z*.5)
+// Work in metres relative to stem diameter before compressing the Y axis.
+function limb(start:T.Vector3,end:T.Vector3,base:number,tip:number){
+  const axis=end.clone().sub(start)
+  const segment=new T.CylinderGeometry(tip,base,axis.length(),5,1,true)
+  segment.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
+  const mid=start.clone().lerp(end,.5)
+  return segment.translate(mid.x,mid.y,mid.z).scale(1,.03/.35,1)
+}
+const limbs=[0,1,2,3,4].flatMap(j=>{
+  const angle=j*2.399
+  const point=(radius:number,height:number,bend:number)=>new T.Vector3(
+    radius*Math.cos(angle+bend),height*.35/.03,radius*Math.sin(angle+bend))
+  const base=point(0,.12+j*.079,0),joint=point(1.86+j*.16,.46+j*.054,.14)
+  const tip=point(4.85+.61*Math.sin(j*3.7),.66+j*.085,-.13)
+  const fork=point(3.46,.83+j*.071,.62)
+  return [limb(base,joint,.226,.148),limb(joint,tip,.15,.039),limb(joint,fork,.103,.026)]
 })
 // Broadleaf stems narrow toward the fork: about 0.65 of the girth just above
 // the root flare, as on the boulevard lindens and chestnuts. The shared flare
@@ -73,3 +82,39 @@ function taper(g:T.BufferGeometry,top:number){
   return t
 }
 export const forkedStem=mergeGeometries([taper(flaredTrunk,.77),...limbs])
+
+// A spiral of bent shoots around the two permanent crown axes. Each fan
+// starts inside the crown, reaching out horizontally below and up at the
+// leader. Both horizontal axes are scaled by the actual crown diameter.
+function sprays(){
+  const fans:T.BufferGeometry[]=[]
+  for(let j=0;j<36;j++){
+    const t=j/35,a=j*2.39996
+    const fan=new T.PlaneGeometry(1,1,1,2)
+    const p=fan.getAttribute('position'),uv=fan.getAttribute('uv')
+    const envelope=Math.sqrt(1-(t*1.56-.63)**2)
+    const reach=envelope*(.38+.06*Math.sin(j*13))
+    const roll=.108*Math.sin(a*3+.7)
+    const lean=.09*Math.cos(j*11)
+    const root=.19+t*.49+.032*Math.sin(j*8)
+    const width=.24+.055*Math.cos(j*17)
+    const shade=[]
+    for(let k=0;k<p.count;k++){
+      const u=uv.getX(k)-.5,v=uv.getY(k)
+      const radial=reach*(.37+.63*v)+u*lean
+      const rise=root+v*(.185+.058*t+lean*.57)+.061*Math.sin(v*Math.PI)
+      p.setXYZ(k,u*width,rise-.48+u*roll,radial)
+      const light=(.48+.38*t+.27*v)*(.94+.11*Math.sin(a*7))
+      shade.push(light*.71,light*.78,light*.76)
+    }
+    fan.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+    fan.setAttribute('crownFoot',new T.Float32BufferAttribute(new Array(p.count).fill(-1),1))
+    fan.computeVertexNormals()
+    fan.rotateY(a)
+    fans.push(fan)
+  }
+  const g=mergeGeometries(fans)
+  g.name='leafy-shoots'
+  return g
+}
+export const crownSprays=sprays()

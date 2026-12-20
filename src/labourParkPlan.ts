@@ -2,8 +2,8 @@ import type {Point,Road} from './types.ts'
 
 export const labourAxis=87175745
 
-// The old north–south axis is on the 2010 OSM map. Preserve junction
-// vertices from the current extract so paths, furniture and movement agree.
+// The old north–south axis is on the 2010 OSM map. The shared junction
+// beside the restaurant is adjusted in promenadeLane below.
 const earthTrails=new Set([
   556890860,556890862,556890863,
   556890868,556890869,556890870,556890871,1354158900,
@@ -78,15 +78,42 @@ export const roundGarden:Point=[467.2,156.8]
 export const gardenRadius=13.7
 export const upperCourt:Point[]=[
   [442,150],[473,126],[497,118],[508,134],[502,144],[504,165],
-  [508,221],[489,222],[486,188],[479,183],[470,181],[441,164],
+  [508,221],[506.7,232],[506.7,343],[511.3,360],[512,369],[506,370],
+  [490.5,348],[490.5,300],[480.4,290],[480.7,248],[489,232],[489,222],[486,188],[479,183],[470,181],[441,164],
 ]
 export const gardenRing:Point[]=Array.from({length:64},(_,i)=>{
   const a=i*Math.PI/32
   return [roundGarden[0]+gardenRadius*Math.cos(a),roundGarden[1]+gardenRadius*Math.sin(a)]
 })
 export function clearUpperCourt(x:number,z:number){
+  if(z>=222&&z<370)return x>=(z>345?490+(z-345)*.55:z>240&&z<300?480:489)&&x<=(z>345?512:508)
   return x>439&&x<510&&z>118&&z<223&&(
     Math.hypot(x-roundGarden[0],z-roundGarden[1])<22||
     Math.hypot(x-jumpingCentre[0],z-jumpingCentre[1])<8||
     z>=139&&Math.abs(x-494.66-(z-143.38)*.063)<9.5)
+}
+
+// Long central islands visible in the aerial. Keep the east-west crossings
+// open, including the two paths meeting the walk near the restaurant.
+export const medianX=498.6
+export const medians=[[235,254],[263,283],[295,312],[330,344]] as const
+export const artFrames:Point[]=[186,190,194,205,209].map(z=>[505.8+(z-200)*.063,z])
+
+// The imported single centreline runs through the planting strip. Lead
+// pedestrians down the east lane and keep the diagonal connected to it.
+export function promenadeLane(r:Road):Road{
+  if(r.id!==labourAxis&&r.id!==556890864)return r
+  const p:Point[]=[]
+  for(const v of r.p){
+    if(v[0]!==497.48||v[1]!==243.55){p.push(v);continue}
+    if(r.id===labourAxis)p.push([503,231])
+    p.push([503,243.55])
+    if(r.id===labourAxis)p.push([503,309])
+  }
+  return {...r,p}
+}
+
+export function promenadeBarriers(line:(a:Point,b:Point,r:number)=>void){
+  for(const [a,b] of medians)line([medianX,a+1.35],[medianX,b-1.35],1.46)
+  for(const [x,z] of artFrames)line([x-.056,z-.9],[x+.056,z+.9],.1)
 }

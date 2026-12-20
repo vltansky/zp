@@ -1,3 +1,4 @@
+import {advanceWind} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
@@ -268,6 +269,8 @@ async function start(){
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
     if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
+    const breeze=!ui.paused&&!referenceCapture&&!params.has('reference')
+    if(breeze)advanceWind(dt,sky.weather==='Rain')
     if(world.signals){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
@@ -285,7 +288,7 @@ async function start(){
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)

@@ -1,3 +1,4 @@
+import {labourAlley} from './labourAlley.ts'
 import {jumpingJets} from './sprayPlan.ts'
 import {fountainSpray} from './fountainSpray.ts'
 import {jumpingCentre,grateWidth,grateDepth,roundGarden,gardenRadius} from './labourParkPlan.ts'
@@ -36,6 +37,7 @@ function grateMaterial(){
 }
 
 export function labourGarden(w:World,s:Site,group:T.Group,plant:T.Material){
+  labourAlley(w,s,plant)
   // Walk-through fountain. Each drain follows the pitch of the paving.
   const [fx,fz]=jumpingCentre,level=w.ground(fx,fz)
   const deck=new T.PlaneGeometry(grateWidth,grateDepth,grateWidth,grateDepth).rotateX(-Math.PI/2)

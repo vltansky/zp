@@ -48,6 +48,7 @@ import type {GardenPatch,LowCover,TreeRow} from './treeSurvey.ts'
 import {councilGround,planterBlocked} from './civicPlan.ts'
 import {aristokratBlocked,aristokratId} from './aristokratPlan.ts'
 import {casterMargin} from './groundShade.ts'
+import {riverGranite} from './riverGranite.ts'
 import {talus,type Boulder} from './talus.ts'
 import {riverGrade} from './riverGrade.ts'
 import {shoreline} from './shoreline.ts'
@@ -133,6 +134,7 @@ function bounds(ps:Point[]) {
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
 export type Cell={guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 export class World {
+  formations:Boulder[]=[]
   cells=new Map<number,Cell>()
   bridges=new Map<Road,[number,number]>()
   private railApproaches=new Map<Road,RailApproach>()
@@ -401,6 +403,11 @@ export class World {
         if(stone.height>.44)blocks.push(stone)
       })
     }
+    // Permanent rock silhouettes and collision share one plan beyond tile eviction.
+    if(city.river?.stone?.length)riverGranite(this,s=>{
+      this.formations.push(s)
+      blocks.push(s)
+    })
     for(const s of blocks)visit([[s.x,s.z]],cell=>(cell.boulders??=[]).push(s),s.r+2)
     // Additional posts must respect completed walks, parking and stop shelters.
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)

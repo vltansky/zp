@@ -64,7 +64,7 @@ void main(){
   float visibility=strength*smoothstep(0.,185.,min(margin.x,margin.y))*(1.-smoothstep(3460.,4390.,d));
   vec2 photo=aerialUV(p);
   vec3 base=mix(vec3(.092,.095,.058),texture2D(aerial,photo).rgb,aerialWeight(photo));
-  vec3 data=texture2D(field,uv).rgb;
+  vec4 data=texture2D(field,uv);
   // Do not project water up the face of a sloping triangle. The vertex
   // coverage follows the same interpolation as the terrain itself.
   float water=smoothstep(.73,.995,wet);
@@ -75,6 +75,10 @@ void main(){
   vec3 land=mix(base*1.17+vec3(.033,.037,.02),base*.64+vec3(.016,.045,.013),woods);
   land*=mix(.86,slope,.43)*(.78+.51*crowns);
   land*=mix(.83,1.,smoothstep(.0,.51,1.-wet));
+  // Preserve the exposed faces when the 4 m terrain gives way to the horizon.
+  float exposure=smoothstep(.28,.86,data.a)*smoothstep(.015,.21,1.-abs(n.y));
+  float joints=.78+.16*sin(p.x*.71+p.y*.26)+.09*cos(p.y*1.13-p.x*.3);
+  land=mix(land,vec3(.092,.084,.078)*joints*slope,exposure);
   vec3 lake=riverWater(p,d,seconds);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
   color=aerialVeil(color,haze,daylight,rain,d);
