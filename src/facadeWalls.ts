@@ -70,7 +70,7 @@ import {metalurhivBays} from './metalurhivBays.ts'
 import {alleyEnds} from './alleyPlan.ts'
 import {alleyWall} from './alleyWall.ts'
 import {slabFront} from './slabFront.ts'
-import {avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
+import {archPortals,avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
 import {rows} from './passageRows.ts'
 import {rowCuts} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
@@ -114,7 +114,7 @@ import {quarter} from './quarter.ts'
 import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {hasHomePlaster,homeFace} from './house.ts'
 import {marketFronts} from './hardscape.ts'
-import {shopfronts} from './storefronts.ts'
+import {prospectFill,shopfronts} from './storefronts.ts'
 import {classical,storefront,steps} from './facades.ts'
 import * as T from 'three'
 import type {Building,Elevation,Point} from './types.ts'
@@ -405,11 +405,11 @@ export function facadeWalls(s:WallScope){
       avenueFront(f,id,y,top,levels,lod,elevation,shopfronts.get(building)?.get(a)??[])
       continue
     }
-    avenueOddFront(f,id,surveyEdge,lod,elevation)
+    const oddSurvey=avenueOddFront(f,id,surveyEdge,lod,elevation)
     const measured=(shell.shops??shopfronts.get(building))?.get(a)
     const univers=(id===60905879||id===60905886)&&a===p[0]
     // Photographed frontages retain their silhouette when generic shops leave the far tier.
-    const shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
+    let shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
       :id===bookshop.building?measured?.filter(s=>'node' in s.source&&s.source.node===bookshop.node):undefined
     if(blocks&&arcade(f,p.indexOf(a),y,top,lod,elevation,shops??[],gate))continue
     if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){
@@ -419,7 +419,7 @@ export function facadeWalls(s:WallScope){
       }
       continue
     }
-    const bands=shops?.length?[] as (typeof shops[number] & {grade:number})[]:undefined
+    let bands=shops?.length?[] as (typeof shops[number] & {grade:number})[]:undefined
     const citrus=id===112577440&&gate?.grand&&gate.front&&shops?citrusPair(shops):undefined
     if(shops)for(const [i,shop] of shops.entries()){
       if(citrus&&(citrus.a===shop||citrus.b===shop))continue
@@ -483,7 +483,11 @@ export function facadeWalls(s:WallScope){
     if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     const passport=drawPassportPorches(f,id,p.indexOf(end),elevation,lod,shops??measured)
-    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,passport))continue
+    // Unsigned bays of the Sobornyi ground-floor rule, on walls that no surveyed generator claimed.
+    const fill=lod<2&&!blocks&&!ashlar&&!tower&&!section&&!oddSurvey?prospectFill({building,a,end,f,edge,ring,openings,estimated,gate,elevation,columns:windowCount(civic||schoolBlock?'school':type,levels,w),doors:[...passport??[],...archPortals(id,p.indexOf(a),w)]}):[]
+    for(const [i,shop] of fill.entries())storefront(f,shop,shop.grade,Math.abs(id+edge*643)+11+i,y+rise+.10-shop.grade,faces)
+    if(fill.length){bands=[...bands??[],...fill];shops=[...shops??[],...fill]}
+    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,[...measured??[],...fill],elevation,passport))continue
     const alley=alleyEnds.get(building)?.get(a)
     if(alley&&!gate&&!shops){
       alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)

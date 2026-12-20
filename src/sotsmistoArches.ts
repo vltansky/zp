@@ -108,14 +108,23 @@ function colonnade(f:Face,y:number,rise:number,lod:Lod){
   f.box(x,upper-.14,step*5+.51,.22,.43,.47,stone)
 }
 
-export function avenueArches(f:Face,id:number,edge:number,y:number,rise:number,top:number,lod:Lod,
-  shops:Frontage[],height:Elevation,yardDoors:number[]=[]){
+function archWall(id:number,edge:number){
   const roses=id===113812710||id===114520204
   if(!roses&&id!==163553701&&id!==162775568&&id!==162775557)return false
-  if(id===113812710?![10,8,0].includes(edge):edge!==0)return false
+  return id===113812710?[10,8,0].includes(edge):edge===0
+}
+const portalDoors=(id:number)=>id===114520204?[.31,.66]:[]
+// Street portals of the arcaded fronts, in metres along the wall.
+export function archPortals(id:number,edge:number,w:number){
+  return archWall(id,edge)?portalDoors(id).map(t=>t*w):[]
+}
+export function avenueArches(f:Face,id:number,edge:number,y:number,rise:number,top:number,lod:Lod,
+  shops:Frontage[],height:Elevation,yardDoors:number[]=[]){
+  if(!archWall(id,edge))return false
+  const roses=id===113812710||id===114520204
   const w=f.length,levels=id===163553701?4:5
   const centres=id===163553701?[.1,.3,.5,.7,.9]:id===162775557?[.48,.78]:[]
-  const doors=id===114520204?[.31,.66]:[]
+  const doors=portalDoors(id)
   if(roses){
     frieze(f,y,top,lod,id===113812710)
     if(lod!==2)for(let j=0;j<6;j++)f.panel(w/2,y+.88+j*.48,w,.028,.018,0x89786c)

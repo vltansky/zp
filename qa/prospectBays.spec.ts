@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {importSource} from './mount.mjs'
+import {fillBays,prospectBays,prospectExceptions,prospectStretch,prospectWalls} from '../src/prospectBays.ts'
+import {World as IndexWorld} from '../src/geography.ts'
+import {walls as indexWalls} from '../src/storefronts.ts'
+import type {Building,City,Point} from '../src/types.ts'
+import type {Mesh,Object3D} from 'three'
+
+// Sobornyi from DniproHES to Festivalna: every wall facing the carriageway
+// shows shop glass along most of its ground floor (2009–2015 photos), or is
+// listed here with the generator that owns its surveyed front.
+const {World,buildBuildings,walls}=await importSource(`
+  export {World} from './src/geography.ts'
+  export {buildBuildings} from './src/buildings.ts'
+  export {walls} from './src/storefronts.ts'`,{name:'qa-prospectBays'})
+const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const world=new World(city)
+
+const authored=new Map<number,string>([
+  [49046997,'208: eastern block corner'],
+  [47497952,'196: photographed avenue shops'],
+  [52501585,'167: cinema front'],
+  [60908477,'149: Vegman ensemble ashlar front'],
+  [60908481,'151: Vegman ensemble ashlar front'],
+  [87150230,'214: square wing'],
+  [87150243,'210: eastern block corner'],
+  [91461846,'173: square wing'],
+  [92417267,'171: clock tower wing'],
+  [112577435,'186: arcade'],
+  [114432057,'159: odd-side survey'],
+  [163557387,'181: odd-side survey'],
+  [680080215,'212: Dumka cinema and terraces'],
+  [1489174938,'135: Intourist hotel'],
+  [60908465,'145: Dovzhenko cinema place model'],
+  [163559970,'175: odd-side survey and spire'],
+  [5674898,'college: no shops by use'],
+])
+
+interface Row {id:number;number:string;length:number;glazed:number}
+function coverage(lod:0|1){
+  const list=prospectWalls(world.city,walls,(b:Building)=>(b.levels??0)<3)
+  const grouped=new Map<Building,typeof list>()
+  for(const w of list)grouped.set(w.building,[...grouped.get(w.building)??[],w])
+  const rows:Row[]=[]
+  for(const [b,ws] of grouped){
+    const model=buildBuildings([b],world.height,lod,world.doors)
+    // Shop display glass packs its size into U from 2 up; house windows stay below.
+    const quads:[number,number,number][][]=[]
+    model.traverse((node:Object3D)=>{
+      const mesh=node as Mesh
+      if(!mesh.isMesh)return
+      if((mesh.material as {name?:string}).name==='glass'){
+        const pos=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv')
+        for(let i=0;i+3<pos.count;i+=4)if(uv.getX(i)>=2)
+          quads.push([0,1,2,3].map(k=>[pos.getX(i+k),pos.getY(i+k),pos.getZ(i+k)]))
+      }
+      mesh.geometry.dispose()
+    })
+    for(const {a,end,length} of ws){
+      const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length,cells=new Uint8Array(Math.ceil(length))
+      const grade=world.height((a[0]+end[0])/2,(a[1]+end[1])/2)
+      for(const quad of quads){
+        const ts:number[]=[]
+        if(!quad.every(([x,y,z])=>{
+          ts.push((x-a[0])*u+(z-a[1])*v)
+          return Math.abs((x-a[0])*v-(z-a[1])*u)<.9&&y<grade+5
+        }))continue
+        for(let i=Math.max(0,Math.ceil(Math.min(...ts)));i<Math.min(length,Math.floor(Math.max(...ts)));i++)cells[i]=1
+      }
+      rows.push({id:b.id,number:b.number??'',length,glazed:cells.reduce((s,c)=>s+c,0)/cells.length})
+    }
+  }
+  return rows
+}
+
+test('fillBays splits only the free stretches of a wall',()=>{
+  assert.deepEqual(fillBays(10,[{center:5,width:9}]),[])
+  const bays=fillBays(40,[{center:12,width:4},{center:30,width:3.4}])
+  assert.ok(bays.length>=4)
+  for(const bay of bays){
+    assert.ok(bay.center-bay.width/2>=.6&&bay.center+bay.width/2<=39.4)
+    assert.ok(bay.width>=3.2&&bay.width<=8)
+    for(const [c,w] of [[12,4],[30,3.4]])assert.ok(Math.abs(bay.center-c)>=(bay.width+w)/2)
+  }
+})
+
+test('every prospect wall of the stretch is glazed or owned by a surveyed front',()=>{
+  for(const lod of [0,1] as const){
+    const rows=coverage(lod),bare:string[]=[]
+    assert.ok(rows.length>60,'walls found '+rows.length)
+    for(const r of rows){
+      if(r.length<20||prospectExceptions.has(r.id)||authored.has(r.id))continue
+      if(r.glazed<.4)bare.push(`${r.id} №${r.number} ${r.length.toFixed(0)} m glazed ${r.glazed.toFixed(2)}`)
+    }
+    assert.deepEqual(bare,[],`lod ${lod}`)
+  }
+})
+
+test('bays stay on the stretch and clear of mapped doors',()=>{
+  // The unbundled index: the same source, its own module state.
+  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  const named=new Set<number>()
+  for(const b of index.city.buildings){
+    const fronts:Map<Point,{center:number;width:number}[]>|undefined=prospectBays.get(b)
+    if(!fronts)continue
+    named.add(b.id)
+    for(const [a,list] of fronts){
+      assert.ok(a[0]>prospectStretch.from-80&&a[0]<prospectStretch.to+80,`${b.id} off the stretch`)
+      for(const p of b.entrances??[])for(const bay of list){
+        const w=indexWalls(b).find(w=>w.a===a)!
+        const t=((p[0]-a[0])*(w.end[0]-a[0])+(p[1]-a[1])*(w.end[1]-a[1]))/w.length
+        const off=Math.abs((p[0]-a[0])*(w.end[1]-a[1])-(p[1]-a[1])*(w.end[0]-a[0]))/w.length
+        if(off<.6)assert.ok(Math.abs(t-bay.center)>=bay.width/2,`${b.id} bay over a door`)
+      }
+    }
+  }
+  assert.ok(named.size>40,'buildings with bays '+named.size)
+  for(const id of [...prospectExceptions.keys(),...authored.keys()])
+    assert.ok((world.city.buildings as Building[]).some(b=>b.id===id),`${id} still mapped`)
+  for(const id of prospectExceptions.keys())assert.ok(!named.has(id),`${id} excepted`)
+})

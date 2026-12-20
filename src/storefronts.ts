@@ -3,6 +3,9 @@ import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
 import {buildingTenant} from './eraShops.ts'
+import {indexProspect} from './prospectBays.ts'
+// The facade renderer reads the prospect bays beside the mapped fronts.
+export {prospectFill} from './prospectBays.ts'
 
 export interface Frontage {center:number; width:number; name:string; source:Item|Building}
 export function isFlagman(source:Frontage['source']):boolean {
@@ -194,6 +197,8 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     if(found)pave(found,item)
   }
   for(const found of vacant)pave(found,found.building)
+  indexProspect(city,walls,b=>exempt.has(b.id)||excludedUses.has(b.type)||!!b.abandoned||!!b.party,
+    (b,a)=>shopfronts.get(b)?.get(a),(b,a,end,offset)=>partyWall(b,a,end,offset,nearby))
 }
 
 // Edge scenery swaps a bounds-clipped outline for its full copy on render
