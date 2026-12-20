@@ -31,7 +31,7 @@ await withBrowser(async browser=>{
               if(r.owned||r.period||r.surveyed)continue
               const offset=r.doorOffset
               const x=r.x+offset*r.u,z=r.z+offset*r.v
-              const grade=world.height(r.x+.268*r.v,r.z-.268*r.u)
+              const grade=world.height(r.x+r.depth*r.v,r.z-r.depth*r.u)
               const along=n=>(p.getX(n)-x)*r.u+(p.getZ(n)-z)*r.v
               const depth=n=>(p.getZ(n)-z)*r.u-(p.getX(n)-x)*r.v
               for(let k=0;k+3<p.count;k+=4){
