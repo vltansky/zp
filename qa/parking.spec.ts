@@ -58,8 +58,9 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
 })
 
 // One clear run outside the road ribbon for each public hard-surface polygon
-// touching a drivable street in the OSM coverage audit.
+// touching a drivable street in the OSM coverage audit or period imagery.
 const lots:[id:number,x:number,z:number,degrees:number][]=[
+  [-475839945,-3142,-2365,270],
   [87409263,-3181,-1071,90],[155940805,6265,4214,120],[156580015,5734,6140,-16],
   [743421159,-876,-1834,90],[768657792,2625,1634,270],[1232751807,-291,-1229,180],
   [1301404577,5558,5141,30],[1301404599,-210,1614,300],[1367383864,-673,-846,210],
@@ -69,7 +70,7 @@ const lots:[id:number,x:number,z:number,degrees:number][]=[
 test('cars keep road grip across public asphalt and paving beyond the aisle',()=>{
   const slow:number[]=[]
   for(const [id,x,z,degrees] of lots){
-    const area=city.areas.find(a=>a.parking?.id===id)!
+    const area=world.city.areas.find(a=>a.parking?.id===id)!
     const car=new Player(world)
     Object.assign(car,{x,z,y:world.ground(x,z),drive:true,speed:5,yaw:degrees*Math.PI/180})
     for(let i=0;i<48;i++){
