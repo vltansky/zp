@@ -23,7 +23,7 @@ test('park walks keep pedestrian and vehicle lanes clear and have one owner per 
       assert.ok(!w.wet(...p)&&!w.wall(...p,.25))
       for(const e of c.edges)assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.26)
     }
-    const place=isParkWalk(x,z)?'bulvar':Math.hypot(x-376,z-923)<120?'balka':
+    const place=isParkWalk(x,z)?'bulvar':Math.hypot(x-462,z-725)<120?'balka':
       Math.hypot(x-537,z-1824)<180?'rainbow':Math.hypot(x-472,z-472)<230?'labour':'other'
     const k=place+'/'+kind
     counts.set(k,(counts.get(k)??0)+1)

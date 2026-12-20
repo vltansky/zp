@@ -1,4 +1,4 @@
-export type Jet={x:number;z:number;height:number;floor?:number;crest:number;dx:number;dz:number;spread:number;count:number}
+export type Jet={surge?:number;x:number;z:number;height:number;floor?:number;crest:number;dx:number;dz:number;spread:number;count:number}
 
 // Local coordinates are measured from the water plane. The two heights
 // are absolute above it, so changing the nozzle does not move the crest.
@@ -119,4 +119,13 @@ export function splashes(jets:Jet[]){
     else out.push({x,y,z,r})
   }
   return out
+}
+
+// Twelve jets on the rectangular walk-through grate. The row spacing
+// is estimated from the opening photographs (see docs/places/balka-raduga.md).
+export function jumpingJets():Jet[]{
+  return Array.from({length:12},(_,i)=>{
+    const row=Math.floor(i/4),col=i%4
+    return {...upright((col-1.5)*1.5,(row-1)*1.3,.042,1.12,540),spread:.17,surge:.78}
+  })
 }

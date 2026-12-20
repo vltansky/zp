@@ -1,4 +1,4 @@
-import {labourAxis,labourParkSouth} from './labourParkPlan.ts'
+import {clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
@@ -16,6 +16,11 @@ import {slope} from './parkPlan.ts'
 const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
 const c=Math.cos(clockAngle),s=Math.sin(clockAngle)
 const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
+
+// The tree survey and procedural fixtures must leave both courts clear.
+export function clearParkPlanting(x:number,z:number){
+  return clearUpperCourt(x,z)||nearBalka(x,z)
+}
 
 export function isParkWalk(x:number,z:number){
   const v=station(x,z)
@@ -61,7 +66,7 @@ export function parkWalks(w:World,cell:Cell){
     for(let n=Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-4,start+len);n++){
       const d=phase+n*step-start,px=a[0]+dx*d,pz=a[1]+dz*d
       const boulevard=isParkWalk(px,pz),v=station(px,pz)
-      const ravine=Math.hypot(px-376,pz-923)<130&&r.type==='path'
+      const ravine=nearBalka(px,pz,120)&&r.type==='path'
       const managed=parks.some(o=>o.type==='park'&&inArea(px,pz,o))
       // The mapped path may run just outside a park boundary. Use only
       // existing paths near public spaces, never the named roadway itself.
@@ -78,18 +83,20 @@ export function parkWalks(w:World,cell:Cell){
       // in woodland, except for the paths beside the old dry fountain.
       if(!managed&&!boulevard&&!ravine&&r.type==='path')continue
       if(boulevard&&v<80)continue
-      if(!lawnWalk&&!publicWalk&&!boulevard&&!ravine&&(n+r.id)%2)continue
+      const labour=managed&&labourParkSouth(px,pz)
+      // Both verges of the wooded side paths, without doubling fixtures
+      // along the main avenue or closing up the open meadow.
+      if(!lawnWalk&&!publicWalk&&!boulevard&&!ravine&&(n+r.id)%2&&!(labour&&r.id!==labourAxis&&!nearBalka(px,pz,105)))continue
       const u=(px-517.68)*Math.cos(slope)-(pz-1606.5)*Math.sin(slope)
       const t=(px-517.68)*Math.sin(slope)+(pz-1606.5)*Math.cos(slope)
-      if(Math.abs(u)<26&&t> -12&&t<91||Math.hypot(px-376,pz-923)<12)continue
+      if(Math.abs(u)<26&&t> -12&&t<91||nearBalka(px,pz))continue
       const seed=r.id+n
-      const labour=managed&&labourParkSouth(px,pz)
       if((publicWalk||lawnWalk)&&n%2){
         for(const sign of bank?[bank]:[1,-1]){
           const side=sign*(r.w/2+2.9)
           const x=px-dz*side,z=pz+dx*side
           if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
-          if(onMemorialCourt(x,z)||insideGardenBed(x,z)||blocksMemorialView(x,z))continue
+          if(clearUpperCourt(x,z)||onMemorialCourt(x,z)||insideGardenBed(x,z)||blocksMemorialView(x,z))continue
           if(lawnWalk&&!lawns.some(o=>inArea(x,z,o)))continue
           if(onPaving(x,z)||cell.areas.some(o=>excluded.has(o.type)&&inArea(x,z,o)))continue
           if(inArea(x,z,apron)||nearStem(w,x,z,6)||w.wall(x,z,3)||w.wet(x,z))continue
@@ -106,9 +113,9 @@ export function parkWalks(w:World,cell:Cell){
         continue
       }
       if(lawnWalk)continue
-      // Keep benches and lamps on the historical spine. The lower links
+      // Benches on the cross path, lamps on the historical spine. The lower links
       // are shortcuts, with loose ground and no invented lamp circuit.
-      const kind=labour?(r.id!==labourAxis||n%6===1?'tree':n%4===1?'seat':'lamp'):
+      const kind=r.id===fieldWalk?'seat':labour?(r.id!==labourAxis||n%6===1?'tree':n%4===1?'seat':'lamp'):
         publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
       if(!publicWalk&&kind==='lamp'&&(!managed&&!boulevard||boulevard&&v<175))continue
       if(!publicWalk&&!managed&&!ravine&&!boulevard&&(kind!=='seat'||seed%2))continue
@@ -131,7 +138,7 @@ export function parkWalks(w:World,cell:Cell){
           }
           continue
         }
-        if(insideGardenBed(x,z)||aristokratForecourt(x,z))continue
+        if(clearParkPlanting(x,z)||insideGardenBed(x,z)||aristokratForecourt(x,z))continue
         if(kind==='tree'&&(onPaving(x,z)||onMemorialCourt(x,z)||inArea(x,z,apron)||inArea(x,z,alley)||blocksMemorialView(x,z))||Math.hypot(x-1400.34,z-519.45)<17)continue
         if(boulevard&&promenadeBeds.some(p=>distance([x,z],p)<3.3))continue
         if(Math.hypot(x-577.91,z-1846.13)<5.5||Math.hypot(x-19.28,z-454.73)<5.5)continue
@@ -156,6 +163,16 @@ export function parkWalks(w:World,cell:Cell){
         result.push({kind,x,z,a:angle,seed,landing,shade:labour&&kind==='tree'})
         break
       }
+    }
+  }
+  // Forged seats and globe lights flank the broad 2012 paving. Use the
+  // whole paved width here, not the older asphalt centreline underneath.
+  if(cell.i===3&&cell.j===1&&cell.roads.some(r=>r.id===labourAxis)){
+    for(const side of [-1,1])for(let i=0;i<5;i++){
+      const z=181+i*8,x=494.66+(z-143.38)*.063+side*9.05
+      if(result.some(f=>Math.hypot(f.x-x,f.z-z)<3)||nearStem(w,x,z,1.6)||
+        cell.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.7))continue
+      result.push({kind:i%2?'lamp':'seat',x,z,a:-side*Math.PI/2-.063,seed:87175745+i,row:true})
     }
   }
   for(const t of shade){

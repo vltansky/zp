@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
-import {buildLandmarkObstacles,fountainAngle} from '../src/landmark-collision.ts'
+import {balkaCentre,dishes,fountainAngle,radius,depth} from '../src/labourParkPlan.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {bay,bridgeLength,bridgePoint,parkFountain,terrace,tread} from '../src/parkPlan.ts'
-import type {City} from '../src/types.ts'
+import type {City,Point} from '../src/types.ts'
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const world=new World(city),blocked=buildLandmarkObstacles(city)
 test('six pools and two pond jets replace exactly eight generic fountains',()=>{
@@ -28,15 +29,29 @@ test('both stair routes descend without hitting a basin',()=>{
     }
   }
 })
-test('the bridge stays traversable between columns and the basin has an entrance',()=>{
+test('the bridge stays traversable between columns',()=>{
   for(let x=-bridgeLength/2;x<bridgeLength/2;x+=.5){
     const p=bridgePoint(x,0)
     assert.ok(!world.wet(...p)&&!blocked(...p,.31))
   }
   assert.ok(blocked(...bridgePoint(1.67,1.7),.31))
-  for(const a of [0,.9]){
-    const u=7.82*Math.sin(a),v=6.86*Math.cos(a)
-    assert.equal(blocked(376+u*Math.cos(fountainAngle)+v*Math.sin(fountainAngle),
-      923-u*Math.sin(fountainAngle)+v*Math.cos(fountainAngle),.31),a!==0)
+})
+
+test('the dry fountain faces the field between the cafe and the transverse walk',()=>{
+  const jump=city.places.find(p=>p.id==='balka')!
+  assert.deepEqual(jump.target,balkaCentre)
+  assert.equal(jump.way,36928210)
+  assert.ok(!blocked(...jump.p,.32))
+  const c=Math.cos(fountainAngle),s=Math.sin(fountainAngle)
+  const at=(u:number,v:number):Point=>[balkaCentre[0]+u*c+v*s,balkaCentre[1]-u*s+v*c]
+  for(const [u,,v] of dishes)assert.ok(blocked(...at(u,v),.31))
+  for(let i=-8;i<=8;i++){
+    const a=i*Math.PI/16
+    const p=at(radius*Math.sin(a),-depth*Math.cos(a))
+    assert.ok(blocked(...p,.31))
+    assert.ok(Math.abs(world.ground(...p)-world.ground(...balkaCentre))<.08)
   }
+  const rear=at(0,-depth*1.15)
+  assert.ok(world.ground(...rear)>world.ground(...balkaCentre)+.8)
+  for(let v=1;v<=17;v+=.5)assert.ok(!blocked(...at(0,v),.32))
 })

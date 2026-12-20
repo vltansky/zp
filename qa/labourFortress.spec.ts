@@ -27,6 +27,11 @@ test('every mapped spur reaches the fortress through an opening',()=>{
     const near=(p:Point)=>fortressRing.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.5)
     const [from,end]=near(spur.p.at(-1)!)?[spur.p.at(-2)!,spur.p.at(-1)!]:[spur.p[1],spur.p[0]]
     assert.ok(near(end),String(id))
+    assert.equal(spur.surface,'compacted')
+    for(let k=0;k<=40;k++){
+      const t=k/40
+      assert.ok(!wall(from[0]+t*(end[0]-from[0]),from[1]+t*(end[1]-from[1]),.3),String(id))
+    }
     const d=Math.hypot(end[0]-from[0],end[1]-from[1])
     for(const t of [-1.2,-.6,0,.6,1.2]){
       const p:Point=[end[0]+(end[0]-from[0])/d*t,end[1]+(end[1]-from[1])/d*t]

@@ -1,3 +1,4 @@
+import {upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
 import {distance,inArea,key,nearest,size,type Cell,type World} from './geography.ts'
 import {gardenCenter,insideGardenBed} from './civicGardenPlan.ts'
 import {decodeCrowns} from './treeSurvey.ts'
@@ -87,6 +88,30 @@ export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
         g.fill()
       }
     }
+  }
+  g.restore()
+}
+
+// Paint the bands after the road strokes so the asphalt does not split
+// the tiled promenade. Check the owner geometrically on worker copies.
+export function paintUpperCourt(g:CanvasRenderingContext2D,c:Cell){
+  if(c.i!==3||c.j<0||c.j>1)return
+  g.save()
+  if(c.areas.some(a=>a.p[0][0]===upperCourt[0][0]&&a.p[0][1]===upperCourt[0][1])){
+    g.beginPath()
+    g.moveTo(...upperCourt[0])
+    for(const p of upperCourt.slice(1))g.lineTo(...p)
+    g.closePath()
+    g.moveTo(roundGarden[0]+gardenRadius,roundGarden[1])
+    g.arc(...roundGarden,gardenRadius,0,2*Math.PI)
+    g.clip('evenodd')
+    g.fillStyle='#0000e9'
+    g.fillRect(440,116,70,110)
+    g.strokeStyle='#00309c'
+    g.lineWidth=.22
+    g.translate(494.66,143.38)
+    g.rotate(-.063)
+    for(let z=33;z<83;z+=5.5)g.strokeRect(-8.5,z,17,5.5)
   }
   g.restore()
 }

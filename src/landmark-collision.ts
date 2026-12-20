@@ -34,7 +34,7 @@ import type {City,Point} from './types.ts'
 
 type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
-export const fountainAngle=-.63
+import {apronLength,balkaCentre,radius,depth,dishes,fountainAngle} from './labourParkPlan.ts'
 
 // Landmarks stay resident, independent of the streaming district's lifetime.
 // Include adjacent cells at the boundary so a vehicle cannot straddle a barrier.
@@ -163,21 +163,19 @@ export function buildLandmarkObstacles(city:City){
     for(const p of academyStreetFixtures(academy).pots)line(p,p,.47)
   }
   parkBarriers(line)
-  const basin=local([376,923],fountainAngle)
-  for(const [u,v] of [[-2.6,1],[2.58,1],[.05,-1.1]]){
+  const basin=local(balkaCentre,fountainAngle)
+  for(const [u,,v] of dishes){
     const dish=basin(u,v)
     line(dish,dish,1.47)
   }
-  for(const side of [-1,1])for(let i=0;i<19;i++){
-    const a=(i+.5)*Math.PI/47
-    const p=basin(side*Math.cos(a)*7.82,Math.sin(a)*6.86)
-    line(p,p,.27)
+  let previous=basin(-radius,0)
+  for(let i=1;i<=54;i++){
+    const a=i*Math.PI/54
+    const next=basin(-radius*Math.cos(a),-depth*Math.sin(a))
+    line(previous,next,.36)
+    previous=next
   }
-  for(let i=-13;i<14;i++){
-    const a=i*.115
-    const post=basin(-7.7*Math.sin(a),-7.07*Math.cos(a))
-    line(post,post,.56)
-  }
+  for(const side of [-1,1])line(basin(side*(radius+.36),0),basin(side*(radius+.36),apronLength),.4)
   if(hasPoliakSpan(city)){
     for(const {s,t,sign} of pierSites){
       line(spanPoint(s-.43,t),spanPoint(s+.43,t),1.325)

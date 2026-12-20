@@ -46,10 +46,10 @@ export function fountainSpray(x:number,y:number,z:number,jets:Jet[]=[upright(0,0
   const start=[],velocity=[],durations=[],pulse=[]
   let radius=0
   for(const [k,j] of jets.entries()){
-    const swell=pulsing(j)?.07:0
+    const swell=j.surge??(pulsing(j)?.07:0)
     // Three computes bounds from launch positions alone. Include the
     // complete flight and spray width so the plume survives edge-on views.
-    radius=Math.max(radius,Math.hypot(Math.abs(j.x)+Math.abs(j.dx),j.crest,Math.abs(j.z)+Math.abs(j.dz))+j.spread+.22)
+    radius=Math.max(radius,Math.hypot(Math.abs(j.x)+Math.abs(j.dx),j.crest*(1+swell),Math.abs(j.z)+Math.abs(j.dz))+j.spread+.22)
     for(let i=0;i<j.count;i++){
       const angle=rnd()*2*Math.PI,spread=rnd()**2
       const vy=Math.sqrt(19.62*(j.crest-j.height))*(.91+.09*rnd()-.13*spread)
@@ -58,7 +58,7 @@ export function fountainSpray(x:number,y:number,z:number,jets:Jet[]=[upright(0,0
       const d=j.spread*spread
       start.push(j.x+.095*(rnd()-.5),j.height,j.z+.095*(rnd()-.5))
       velocity.push((j.dx+d*Math.cos(angle))/flight,vy,(j.dz+d*Math.sin(angle))/flight,rnd())
-      pulse.push(swell,2.39*k)
+      pulse.push(swell,j.surge?Math.PI*k:2.39*k)
     }
   }
   const geometry=new T.BufferGeometry()

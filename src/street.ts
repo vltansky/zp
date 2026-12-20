@@ -62,7 +62,7 @@ import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
 import {rootSoil} from './rootSoil.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
-import {isParkWalk,parkWalks} from './parkWalks.ts'
+import {isParkWalk,parkWalks,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -288,7 +288,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(forecourt(x,z,row))return
     if(x>12&&x<87&&z> -476&&z< -423)return
     if(x>50&&x<265&&z> -513&&z< -332&&Math.abs(.776*(z+462)-.632*(x-98))<21)return
-    if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||Math.hypot(x-376,z-923)<12||avoid(x,z,h*.47)||w.wet(x,z))return
+    if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||clearParkPlanting(x,z)||avoid(x,z,h*.47)||w.wet(x,z))return
     if(!column&&w.wall(x,z,h*.22))return 'clipped'
     if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return 'clipped'
     if(c.areas.some(a=>['pitch','parking','sand','pedestrian'].includes(a.type)&&inArea(x,z,a)
@@ -487,7 +487,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // The home block uses separately surveyed planting. Generic tufts
     // can sprout from paved entrances and the school lane.
     if(Math.hypot(x+9,z+148)<43)return
-    if(restaurantCourt(x,z)||forecourt(x,z)||frontCourt(x,z)||paved(x,z)||Math.hypot(x-376,z-923)<12||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
+    if(restaurantCourt(x,z)||forecourt(x,z)||frontCourt(x,z)||paved(x,z)||clearParkPlanting(x,z)||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
     // Consume the same seeded samples even where a ramp suppresses a tuft.
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
     const angle=rnd()*3.14

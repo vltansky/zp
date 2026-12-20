@@ -84,16 +84,16 @@
   },
   {
     "id": "balka",
-    "x": 376.4,
-    "z": 931.1,
-    "yaw": 0.05,
+    "x": 479,
+    "z": 734,
+    "yaw": -1.084,
     "pitch": -0.022,
     "fov": 56,
     "width": 1200,
     "height": 800,
     "source": "https://zabor.zp.ua/www/content/interesnoe-zaporozhe-strannaya-sudba-fontana-s-tarelkami",
     "credit": "ZaBor, лютий 2020",
-    "check": "Compare the curved wall, three fountain dishes and surrounding trees. The identification of this ravine and exact basin position are provisional."
+    "check": "Compare the curved wall, three fountain dishes and surrounding trees. Check the meadow and cafe beside the wide approach from Parkova."
   },
   {
     "id": "college",

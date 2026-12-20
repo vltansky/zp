@@ -1,3 +1,6 @@
+import {jumpingJets} from './sprayPlan.ts'
+import {fountainSpray} from './fountainSpray.ts'
+import {jumpingCentre,grateWidth,grateDepth,roundGarden,gardenRadius} from './labourParkPlan.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
@@ -9,7 +12,70 @@ const bed=new T.CylinderGeometry(.5,.5,1,32)
 const pot=new T.CylinderGeometry(.5,.33,1,10)
 const tau=Math.PI*2
 
+// A metre-square steel panel. Mipmaps let the fine perforations resolve
+// to a single grey surface at the far end of the promenade.
+function grateMaterial(){
+  const size=256,texels=new Uint8Array(size*size*4)
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const edge=Math.min(x,y,size-1-x,size-1-y)
+    const hole=Math.hypot(x%8-3.5,y%8-3.5)
+    const v=edge<1?56:edge<3?231:edge<9?184:edge<11?94:
+      hole<2.8?48:hole<3.5?126:212
+    texels.set([v-9,v,v+3,255],4*(x+y*size))
+  }
+  const map=new T.DataTexture(texels,size,size)
+  map.colorSpace=T.SRGBColorSpace
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.repeat.set(grateWidth,grateDepth)
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.anisotropy=4
+  map.needsUpdate=true
+  return new T.MeshStandardMaterial({map,roughness:.36,metalness:.18})
+}
+
 export function labourGarden(w:World,s:Site,group:T.Group,plant:T.Material){
+  // Walk-through fountain. Each drain follows the pitch of the paving.
+  const [fx,fz]=jumpingCentre,level=w.ground(fx,fz)
+  const deck=new T.PlaneGeometry(grateWidth,grateDepth,grateWidth,grateDepth).rotateX(-Math.PI/2)
+  const pos=deck.attributes.position
+  for(let i=0;i<pos.count;i++){
+    pos.setY(i,w.ground(fx+pos.getX(i),fz+pos.getZ(i))-level+.015)
+  }
+  deck.computeVertexNormals()
+  const grate=new T.Mesh(deck,grateMaterial())
+  grate.position.set(fx,level,fz)
+  grate.receiveShadow=true
+  group.add(grate)
+  const jets=jumpingJets()
+  for(const j of jets){
+    const x=fx+j.x,z=fz+j.z,y=w.ground(x,z)
+    j.floor=y-level+.015
+    j.height+=j.floor
+    j.crest+=j.floor
+    s.at(x,y,z)
+    s.put(0,.016,0,.16,.012,.16,0x92999d,bed)
+    s.put(0,.023,0,.089,.008,.089,0x283335,bed)
+  }
+  group.add(fountainSpray(fx,level,fz,jets))
+
+  // The planted circle beside the junction has three crescent beds.
+  // Step the border with the slope instead of levelling the whole lawn.
+  for(let i=0;i<128;i++){
+    const a=i*tau/128,x=roundGarden[0]+gardenRadius*Math.sin(a),z=roundGarden[1]+gardenRadius*Math.cos(a)
+    s.at(x,w.ground(x,z),z,a)
+    s.put(0,-.03,0,.68,.19,.2,0xb4aa9a)
+  }
+  for(let k=0;k<3;k++)for(let i=-12;i<=12;i++){
+    const a=k*tau/3+i*.054+.33,r=8.75+.4*Math.cos(i*.22)
+    const x=roundGarden[0]+r*Math.sin(a),z=roundGarden[1]+r*Math.cos(a)
+    const breadth=.42+2.2*Math.cos(i*.118)
+    s.at(x,w.ground(x,z),z,a)
+    s.put(0,.16,0,.81,.59,breadth,0x517241,leaf,plant)
+    for(let j=-1;j<=1;j++)s.put(.13*j,.42-.07*Math.abs(j),breadth*.29*j,.36,.26,.37,
+      j===0?0xf5e6bc:k===1?0xe39335:0xc5444b,bloom)
+  }
   function soil(index:number,width:number,depth:number){
     const {p:[x,z],yaw}=labourBeds[index]
     s.at(x,w.ground(x,z),z,yaw)

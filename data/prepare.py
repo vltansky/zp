@@ -75,10 +75,10 @@ FOCUS = [
         "balka",
         "Балка",
         "Алюмінієва балка",
-        (371, 934),
-        (376, 923),
-        869157111,
-        "Імовірне місце на південь від Алеї Слави. Стежки й межі лісу взято з мапи.",
+        (479, 734),
+        (462, 725),
+        36928210,
+        "Сухий фонтан із трьома чашами на галявині біля широкої алеї з боку Паркової. Положення уточнено за знімками.",
     ),
     (
         "college",
@@ -278,7 +278,7 @@ def terrain(path):
     h = nd.gaussian_filter(h, 1.16)
     # The raw surface model includes treetops and roofs at these small plazas.
     # Feather a level foundation into the slopes so the basins sit on the ground.
-    for px, pz in [(376, 923), (474.32, -111.44), (-2621, -815.65)]:
+    for px, pz in [(474.32, -111.44), (-2621, -815.65)]:
         y = nd.map_coordinates(h, [[(pz - z) / step], [(px - x) / step]], order=1)[0]
         weight = np.clip((58 - np.hypot(col - px, row - pz)) / 31, 0, 1)
         h += weight * (y - h)

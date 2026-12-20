@@ -22,7 +22,7 @@ import {onLyceumWalk} from './lyceumCourt.ts'
 import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
 import {paintStationApron,stationApron} from './stationApron.ts'
 import {hasUnionVerge,paintUnionVerge} from './unionTrees.ts'
-import {paintParkPaving} from './parkPaving.ts'
+import {paintParkPaving,paintUpperCourt} from './parkPaving.ts'
 import {collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
@@ -530,6 +530,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Area paving takes precedence over thin pedestrian centre lines.
   // Paint platforms earlier than the track bed so rails retain their base.
   paintSurfaces(g,cell)
+  paintUpperCourt(g,cell)
   if(x<1064&&x+size>972&&z<167&&z+size>48){
     g.fillStyle='#00d414'
     for(const walk of collegeWalks){

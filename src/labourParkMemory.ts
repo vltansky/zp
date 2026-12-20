@@ -1,3 +1,4 @@
+import {gardenRing,upperCourt} from './labourParkPlan.ts'
 import type {City,Point} from './types.ts'
 
 // The Ил-18 stood in the park from June 1979 until it was scrapped in the
@@ -29,5 +30,7 @@ export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
 export function withLabourParkMemory(city:City):City{
   // The apron sits on the park's main walk, OSM 87175745.
   if(!city.roads.some(r=>r.id===87175745))return city
-  return {...city,areas:[...city.areas,{type:'pedestrian',surface:'asphalt',p:planeApron}]}
+  return {...city,areas:[...city.areas,
+    {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
+    {type:'pedestrian',surface:'asphalt',p:planeApron}]}
 }

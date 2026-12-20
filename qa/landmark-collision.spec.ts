@@ -12,7 +12,8 @@ test('the sign, tower and freestanding fountain bowls obstruct the player',()=>{
   assert.ok(blocked(474.32,-111.44,.32))
   assert.ok(blocked(472.04,-108.65,.32))
   assert.ok(!blocked(471.15,-107.56,.32))
-  assert.ok(blocked(376.65,922.11,.32))
+  assert.ok(!blocked(376.65,922.11,.32))
+  assert.ok(blocked(460.75,724.27,.32))
   for(const i of city.items)if(i.type==='fountain')assert.ok(blocked(...i.p,.32))
 })
 

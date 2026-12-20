@@ -17,7 +17,7 @@ import {addMetalYards15sv} from './metalYards15sv.ts'
 import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
-import {labourParkRoad} from './labourParkPlan.ts'
+import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
 import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
@@ -199,8 +199,8 @@ export class World {
     const banks=bridgeApproaches(city.roads,this.originalHeight)
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
-    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface)
-    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)
+    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface)
+    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
     // Doors, parking and movement must all see the same through routes.

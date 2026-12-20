@@ -1,3 +1,4 @@
+import {balkaGround,nearBalka} from './labourParkPlan.ts'
 import type {Point} from './types.ts'
 
 // Fit the longitudinal axis through the two outer OSM fountain points.
@@ -16,6 +17,7 @@ export const tread=bay/12
 type Height=(x:number,z:number)=>number
 export const stepTop=(side:number,j:number,h:Height)=>h(...terrace(side*15,j*tread-bay/2))+.16
 export function parkGround(x:number,z:number,y:number,h:Height){
+  if(nearBalka(x,z,16))return balkaGround(x,z,y,h)
   if(x<440||x>550||z<1580||z>1690)return y
   const u=(x-x0)*c-(z-z0)*s,v=(x-x0)*s+(z-z0)*c
   if(Math.abs(u)<11||Math.abs(u)>19||v< -bay/2||v>=5.5*bay)return y

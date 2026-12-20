@@ -29,9 +29,11 @@ import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
 import {poliakBridge} from './poliakBridge.ts'
 import {riverMasts} from './riverMasts.ts'
-import {buildLandmarkObstacles,fountainAngle} from './landmark-collision.ts'
+import {buildLandmarkObstacles} from './landmark-collision.ts'
+import {bankRise,wallTop,apronLength,balkaCentre,radius,depth,dishes,fountainAngle} from './labourParkPlan.ts'
 import {random,type World} from './geography.ts'
 import {texture} from './surface.ts'
+import grass from '../assets/grass_diffuse.png'
 import hedge from '../assets/hedge_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
@@ -493,39 +495,54 @@ function concrete(){
 }
 
 function balka(w:World,s:Site){
-  const rnd=random(441),x=376,z=923,y=w.height(x,z)
-  s.at(x,y,z,fountainAngle)
+  const rnd=random(441),[x,z]=balkaCentre
+  s.at(x,w.height(x,z),z,fountainAngle)
   const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52)
-  s.put(0,-.42,0,16,1.01,14,0x989485,base,stone)
-  // The retaining wall rises toward the surviving stone outlets on the
-  // right. Warp its rings together so vertical stains still meet the base.
-  const top=(a:number)=>2.42-1.19*Math.sin(a)
-  const arc=new T.CylinderGeometry(1.07,1,1,54,2,true,Math.PI/2,Math.PI)
-  const pos=arc.getAttribute('position')
-  for(let i=0;i<pos.count;i++){
-    const t=pos.getY(i)+.5
-    pos.setY(i,(-1.67+(top(((i%55)/54-.5)*Math.PI)+.29)*t)/3.34)
+  // A half-ellipse cut into the slope, with a straight, open front.
+  const floor=new T.CylinderGeometry(1,1,1,54,1,false,Math.PI/2,Math.PI)
+  s.put(0,-.25,0,radius,.66,depth,0x999486,floor,stone)
+  s.put(0,-.25,apronLength/2,radius*2,.66,apronLength,0x999486,bit,stone)
+  // Matching inner face, coping, outer face and grass bank. The latter
+  // meets the terrain below grade so the seam stays buried on the slope.
+  const lining=concrete()
+  const bank=new T.MeshStandardMaterial({map:texture(grass),roughness:1,side:T.DoubleSide})
+  function strip(inner:number,outer:number,y0:(a:number)=>number,y1:(a:number)=>number,material:T.Material,tint:number){
+    const g=new T.PlaneGeometry(1,1,54,1)
+    const pos=g.getAttribute('position'),uv=g.getAttribute('uv')
+    for(let i=0;i<pos.count;i++){
+      const a=((i%55)/54-.5)*Math.PI,k=i<55?inner:outer
+      const u=-radius*Math.sin(a)*k,v=-depth*Math.cos(a)*k
+      pos.setXYZ(i,u,(i<55?y0:y1)(a),v)
+      if(material===bank)uv.setXY(i,u/4,v/4)
+    }
+    g.computeVertexNormals()
+    s.put(0,0,0,1,1,1,tint,g,material)
   }
-  arc.computeVertexNormals()
-  s.put(0,1.38,0,7.35,3.34,6.84,0xffffff,arc,concrete())
-  for(let i=-13;i<14;i++){
-    const a=i*.115
-    const u=-7.7*Math.sin(a),v=-7.07*Math.cos(a)
-    s.put(u*1.057,top(a)/2-.36,v*1.057,1.08,top(a)+.69,.46,0x766e58,bit,wall,a)
-    s.put(u*1.035,top(a),v*1.035,1.02,.109,.72,0x887e67,bit,wall,a)
-    if(i%3===0&&i<7){
-      s.put(u*.971,top(a)-.59,v*.971,.87,.63,1.024,0x796853,rock,wall,a)
-      s.put(u*.929,top(a)-.68,v*.929,.52,.24,.447,0x372921,rock,wall,a)
+  const bottom=()=>-.35
+  strip(1.035,1,wallTop,bottom,lining,0xffffff)
+  strip(1.035,1.075,wallTop,wallTop,lining,0xb8b099)
+  strip(1.075,1.075,wallTop,bottom,lining,0xa99984)
+  strip(1.04,1.46,bankRise,()=>-.24,bank,0x90965f)
+  for(let i=-13;i<=13;i++){
+    const a=i*Math.PI/27,h=wallTop(a)
+    const u=-radius*Math.sin(a),v=-depth*Math.cos(a)
+    if(i%3===0&&i<6){
+      s.put(u*.992,h-.49,v*.992,.83,.54,.86,0x897f6b,rock,wall,a)
+      s.put(u*.953,h-.56,v*.953,.39,.2,.34,0x372921,rock,wall,a)
     }
-    s.put(u*.973,.537,v*.973,.946,.059,.117,0x392f25,bit,wall,a)
-    if(i%2===0)for(let j=0;j<10;j++){
-      s.put(u*1.62+(rnd()-.5)*3,.8+rnd()*1.5,v*1.62+(rnd()-.5)*3,
-        1.38+rnd(),1.45+rnd()*2,1.9+rnd(),rnd()<.5?0x79865d:0xa1a777,ball,plant,rnd()*tau)
+  }
+  for(const side of [-1,1]){
+    const wing=new T.BoxGeometry(),p=wing.getAttribute('position')
+    for(let i=0;i<p.count;i++){
+      const z=p.getZ(i)
+      p.setY(i,p.getY(i)<0?-.35:z>0?.1:wallTop(-side*Math.PI/2))
     }
+    wing.computeVertexNormals()
+    s.put(side*(radius+.36),0,apronLength/2,.8,1,apronLength,0xada48f,wing,lining)
   }
   const dish=new T.LatheGeometry([[.01,0],[.32,.02],[1.1,.12],[1.47,.33],[1.47,.44],[1.32,.43],[1.18,.29],[.72,.21],[.01,.2]].map(([a,b])=>new T.Vector2(a,b)),32)
   const concreteBowl=concrete()
-  for(const [u,h,v] of [[-2.6,.3,1],[2.58,.27,1],[.05,.91,-1.1]]){
+  for(const [u,h,v] of dishes){
     s.put(u,h*.5+.12,v,.86,h+.22,.86,0x8a876c,rod,wall)
     s.put(u,h+.12,v,1,1,1,0xa3a07c,dish,concreteBowl)
     s.put(u,h+.389,v,2.268,.022,2.268,0x4a4a31,base,water)
@@ -535,16 +552,8 @@ function balka(w:World,s:Site){
       s.put(u+Math.cos(a)*r,h+.395,v+Math.sin(a)*r,.087,.042,.129,j%3?0x897247:0x776346,rock,wall,a)
     }
   }
-  // The apron is open at the low point. Keep the mapped approach
-  // clear and carry the retaining lip down to grade on both sides.
-  for(const side of [-1,1])for(let i=0;i<20;i++){
-    const a=(i+.5)*Math.PI/47,h=.09+.47*(1-i/20)
-    const u=side*Math.cos(a)*7.82,v=Math.sin(a)*6.86
-    s.put(u,h/2-.13,v,.39,h+.28,.56,0x958876,bit,wall,-side*a)
-    s.put(u,h,v,.43,.066,.55,0xaca392,bit,wall,-side*a)
-  }
   for(let i=0;i<9;i++)s.put(.055*i-.22,.102,3.38,.042,.025,.47,0x413e38)
-  for(const [u,h,v] of [[-2.6,.3,1],[2.58,.27,1],[.05,.91,-1.1]]){
+  for(const [u,h,v] of dishes){
     for(let i=0;i<72;i++){
       const a=i*tau/72
       s.put(u+Math.sin(a)*1.394,h+.553,v+Math.cos(a)*1.394,.148,.026+rnd()*.044,.14,
@@ -554,12 +563,12 @@ function balka(w:World,s:Site){
   }
   // Fallen leaves and moss darken the outside of the basin.
   for(let i=0;i<1480;i++){
-    const a=rnd()*Math.PI-Math.PI/2,r=6.84-rnd()**2*1.27
-    s.put(-1.075*r*Math.sin(a),.1+rnd()*.046,-r*Math.cos(a),.11+rnd()*.21,.037,.106+rnd()*.094,
+    const a=rnd()*Math.PI-Math.PI/2,r=.98-rnd()**2*.17
+    s.put(-radius*r*Math.sin(a),.1+rnd()*.046,-depth*r*Math.cos(a),.11+rnd()*.21,.037,.106+rnd()*.094,
       [0xa06133,0x754325,0x9f723a,0x623e27,0x987945][i%5],rock,wall,rnd()*tau)
   }
   for(let i=0;i<510;i++){
-    const a=rnd()*tau,d=6.6-Math.pow(rnd(),3)*6
+    const a=rnd()*tau,d=5.4-Math.pow(rnd(),3)*5
     s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,rock,wall,rnd()*tau)
   }
 }

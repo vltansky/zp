@@ -1,3 +1,4 @@
+import {nearBalka} from './labourParkPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import {isParkWalk} from './parkWalks.ts'
 import {distance,nearest,inArea,isDrive,isRail,size,type Cell,type World} from './geography.ts'
@@ -100,7 +101,7 @@ export function streetFittings(w:World,c:Cell){
     const step=48+r.id%21,phase=12+r.id%16
     for(let n=Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-7,start+len);n++){
       const t=phase+n*step-start,seed=r.id+n,px=a[0]+u*t,pz=a[1]+v*t
-      if(isParkWalk(px,pz)||Math.hypot(px,pz+145)<145||Math.hypot(px-376,pz-923)<130||
+      if(isParkWalk(px,pz)||Math.hypot(px,pz+145)<145||nearBalka(px,pz,120)||
         c.areas.some(o=>(o.type==='park'||o.type==='wood')&&inArea(px,pz,o)))continue
       for(const sign of [seed%2?1:-1,seed%2?-1:1]){
         const d=sign*(r.w/2+1.15),x=px-d*v,z=pz+d*u

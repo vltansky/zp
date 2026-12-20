@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,nearest,distance,inArea} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
-import {labourParkSouth} from '../src/labourParkPlan.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {jumpingJets} from '../src/sprayPlan.ts'
+import {jumpingCentre,grateWidth,grateDepth,roundGarden,upperCourt,labourParkSouth} from '../src/labourParkPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -13,9 +15,15 @@ const road=(id:number)=>world.city.roads.find(r=>r.id===id)!
 test('Labour Glory retains the historical axis and the network of southern approaches',()=>{
   const axis=road(87175745)
   assert.equal(axis.surface,'asphalt')
-  assert.ok(axis.w>=3)
+  assert.equal(axis.w,5)
+  for(const [id,width] of [[556890859,5.6],[556890861,4.6]]){
+    const walk=road(id)
+    assert.equal(walk.surface,'asphalt')
+    assert.equal(walk.w,width)
+    assert.deepEqual(walk.p,city.roads.find(r=>r.id===id)?.p)
+  }
   assert.deepEqual(axis.p,city.roads.find(r=>r.id===axis.id)?.p)
-  for(const id of [556890859,556890860,556890861,556890862,1354158878,1354162208]){
+  for(const id of [556890860,556890862,556890868,556890869,556890870,556890871,1354158900,1354158878,1354162208]){
     const trail=road(id)
     assert.equal(trail.surface,'ground',String(id))
     assert.ok(trail.p.every(p=>!world.wall(...p,.18)),String(id))
@@ -39,5 +47,37 @@ test('Labour Glory lights the main walk and keeps the cross-country tracks clear
   for(const {x,z} of fixtures){
     assert.ok(paths.every(r=>r.p.slice(1).every((b,i)=>
       distance([x,z],nearest(x,z,r.p[i],b))>=r.w/2+.4)))
+  }
+})
+
+test('the upper promenade connects the fountain to the former restaurant without blocking a path',()=>{
+  const paving=world.city.areas.find(a=>a.p===upperCourt)!
+  assert.equal(paving.surface,'paving_stones')
+  assert.ok(!inArea(...roundGarden,paving))
+  assert.ok(inArea(...jumpingCentre,paving))
+  for(const z of [178,190,201,215]){
+    for(let x=491;x<=503;x++)assert.ok(inArea(x,z,paving))
+  }
+  const blocked=buildLandmarkObstacles(world.city)
+  // Children can run straight through the jets from any side.
+  for(const jet of jumpingJets())for(let i=-20;i<=20;i++){
+    const x=jumpingCentre[0]+jet.x*i/10,z=jumpingCentre[1]+jet.z*i/10
+    assert.ok(!blocked(x,z,.32)&&!world.wall(x,z,.32))
+  }
+  for(const r of world.city.roads)for(let i=1;i<r.p.length;i++){
+    const p=nearest(...jumpingCentre,r.p[i-1],r.p[i])
+    assert.ok(distance(jumpingCentre,p)>Math.hypot(grateWidth,grateDepth)/2+r.w/2+.35,String(r.id))
+  }
+  for(const [x,z] of [[498,201],[491,151],[509,110],[496,181]])assert.ok(!blocked(x,z,.32))
+  const fixtures=parkWalks(world,world.near(...jumpingCentre))
+  for(const kind of ['seat','lamp'])assert.ok(fixtures.some(f=>f.kind===kind&&f.row))
+  assert.deepEqual([grateWidth,grateDepth],[6,4])
+  assert.equal(jumpingJets().length,12)
+  assert.equal(new Set(jumpingJets().map(j=>j.x)).size,4)
+  assert.equal(new Set(jumpingJets().map(j=>j.z)).size,3)
+  for(const jet of jumpingJets()){
+    assert.ok(jet.surge&&jet.surge<1)
+    assert.ok(Math.abs(jet.x)+jet.spread<grateWidth/2)
+    assert.ok(Math.abs(jet.z)+jet.spread<grateDepth/2)
   }
 })

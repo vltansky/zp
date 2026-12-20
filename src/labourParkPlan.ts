@@ -1,18 +1,27 @@
-import type {Road} from './types.ts'
+import type {Point,Road} from './types.ts'
 
 export const labourAxis=87175745
 
 // The old north–south axis is on the 2010 OSM map. Preserve junction
 // vertices from the current extract so paths, furniture and movement agree.
 const earthTrails=new Set([
-  556890859,556890860,556890861,556890862,556890863,
+  556890860,556890862,556890863,
+  556890868,556890869,556890870,556890871,1354158900,
   1354158875,1354158876,1354158877,1354158878,1354158879,1354158880,1354158882,
   1354158886,1354158887,1354162207,1354162208,1496951647,1496951648,
 ])
 
+// June 2015: worn ground around the mound, before the August paving.
+const hillWalks=new Set([556890867,1158144379,1158144380,1158144381])
+
 export function labourParkRoad(road:Road):Road{
   if(road.surface||road.widthTagged)return road
-  if(road.id===labourAxis)return {...road,surface:'asphalt',w:3.35}
+  if(road.id===87175749)return {...road,surface:'paving_stones',w:6}
+  if(road.id===556890874)return {...road,surface:'paving_stones',w:5.8}
+  if(road.id===labourAxis)return {...road,surface:'asphalt',w:5}
+  if(road.id===fieldWalk)return {...road,surface:'asphalt',w:5.6}
+  if(road.id===556890861)return {...road,surface:'asphalt',w:4.6}
+  if(hillWalks.has(road.id))return {...road,surface:'compacted'}
   if(earthTrails.has(road.id))return {...road,surface:'ground',w:Math.min(1.45,road.w)}
   return road
 }
@@ -21,4 +30,63 @@ export function labourParkSouth(x:number,z:number){
   // Keep the street-side sidewalks and the sculpture garden north of
   // Патріотична on their own furniture plans.
   return x>Math.max(331,388-Math.max(0,z-678)*.68)&&x<589&&z>=305&&z<881
+}
+
+// Dry fountain between the transverse path and the former cafe. See
+// docs/places/balka-raduga.md. Local +Z looks out over the open apron.
+export const fieldWalk=556890859
+export const balkaCentre:Point=[462,725]
+export const fountainAngle=1.04
+export const radius=10.6,depth=9,apronLength=5.6
+export const dishes=[[-3.8,.31,.8],[3.8,.29,.8],[0,.86,-1.45]]
+export function nearBalka(x:number,z:number,r=14){
+  return (x-balkaCentre[0])**2+(z-balkaCentre[1])**2<r*r
+}
+
+// The 25 m height grid cuts through the concrete floor. Level only the
+// bowl and feather the surrounding bank into the existing terrain.
+export function balkaGrade(surface:(x:number,z:number)=>number){
+  const y=surface(...balkaCentre)
+  return (x:number,z:number)=>{
+    if(!nearBalka(x,z,27))return 0
+    const d=Math.hypot(x-balkaCentre[0],z-balkaCentre[1])
+    const t=Math.min(1,(27-d)/12)
+    return (y-surface(x,z))*t*t*(3-2*t)
+  }
+}
+
+// Grassy bank on the outside of the retaining arc. It tapers to grade
+// at both ends, leaving the flat approach and the wide path clear.
+export const wallTop=(a:number)=>1.82-.87*Math.sin(a)
+export const bankRise=(a:number)=>(wallTop(a)-.29)*Math.min(1,Math.max(0,3*Math.cos(a)))
+const cos=Math.cos(fountainAngle),sin=Math.sin(fountainAngle)
+export function balkaGround(x:number,z:number,y:number,height:(x:number,z:number)=>number){
+  const dx=x-balkaCentre[0],dz=z-balkaCentre[1]
+  const u=(dx*cos-dz*sin)/radius,v=(dx*sin+dz*cos)/depth
+  if(v>0)return y
+  const r=Math.hypot(u,v)
+  if(r<1.04||r>1.46)return y
+  const t=Math.max(0,(r-1.04)/.42)
+  return Math.max(y,height(...balkaCentre)+bankRise(Math.atan2(-u,-v))*(1-t)-.24*t)
+}
+
+// The aerial shows the width of the upper promenade and a planted circle.
+// The historical fountain's exact footprint is an estimate within C4.
+export const jumpingCentre:Point=[487,174]
+export const grateWidth=6,grateDepth=4
+export const roundGarden:Point=[467.2,156.8]
+export const gardenRadius=13.7
+export const upperCourt:Point[]=[
+  [442,150],[473,126],[497,118],[508,134],[502,144],[504,165],
+  [508,221],[489,222],[486,188],[479,183],[470,181],[441,164],
+]
+export const gardenRing:Point[]=Array.from({length:64},(_,i)=>{
+  const a=i*Math.PI/32
+  return [roundGarden[0]+gardenRadius*Math.cos(a),roundGarden[1]+gardenRadius*Math.sin(a)]
+})
+export function clearUpperCourt(x:number,z:number){
+  return x>439&&x<510&&z>118&&z<223&&(
+    Math.hypot(x-roundGarden[0],z-roundGarden[1])<22||
+    Math.hypot(x-jumpingCentre[0],z-jumpingCentre[1])<8||
+    z>=139&&Math.abs(x-494.66-(z-143.38)*.063)<9.5)
 }
