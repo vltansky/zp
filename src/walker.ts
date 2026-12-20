@@ -1,7 +1,8 @@
 import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
 import {contact} from './contact.ts'
-import {seatedModels} from './seated.ts'
+import {seatPose,seatedModels} from './seated.ts'
+import {seatedEye} from './cafeDrink.ts'
 import {naturalStride} from './stride.ts'
 import {blendGait,gaitFor,gaitSpeed,type Gait} from './gaitBlend.ts'
 import {footfall} from './footfall.ts'
@@ -23,7 +24,7 @@ export async function walker(height:Elevation){
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })
-  const stairs=stairPose(body),steps=footfall(body)
+  const stairs=stairPose(body),steps=footfall(body),chair=seatPose(body)
   const animations=naturalStride(body,raw)
   const riders=seatedModels(body,animations)
   const passers=crowd(body,animations,height,cuts)
@@ -88,9 +89,23 @@ export async function walker(height:Elevation){
       heading=yaw
       body.rotation.y=Math.PI-yaw
     },
-    frame(p:Player,visible:boolean,dt:number,dx:number,dz:number){
+    frame(p:Player,visible:boolean,dt:number,dx:number,dz:number,sipping=0){
       stairs.restore()
+      chair.restore()
       body.visible=visible&&!p.drive
+      if(p.seat){
+        // Seated at a terrace table: hips over the cushion, facing the
+        // table, the idle clip breathing underneath the fixed pose.
+        steps.reset()
+        continuous=false
+        heading=p.seat.yaw
+        body.rotation.y=Math.PI-heading
+        body.position.set(p.seat.x,p.seat.y+seatedEye-1.58,p.seat.z)
+        blendGait(actions,'Idle',dt,()=>1)
+        mixer.update(dt)
+        if(body.visible)chair.apply(sipping)
+        return
+      }
       if(p.drive){
         steps.reset()
         continuous=false

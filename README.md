@@ -140,6 +140,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 - [Нечётная сторона Соборного](docs/avenueOdd.md)
 - [Балка и «Радуга»](docs/places/balka-raduga.md)
+- [Столики на террасах кафе, 20.12.2026](docs/places/cafe-terrace-seats.md)
 - [Кафе 2015–2016, 17.12.2026](docs/places/cafes-2015.md)
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
 - [Высотки на горизонте по всему городу, 20.12.2026](docs/places/city-skyline.md)

@@ -26,6 +26,9 @@ import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,ta
 import {clamp,distance} from './geography.ts'
 import {fullscreenLabel,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
+import {nearestSeat} from './cafeSeats.ts'
+import {clink} from './clink.ts'
+import type {cafeDrink} from './cafeDrink.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -73,6 +76,7 @@ const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const finalStop='Кінець маршруту · E — назад до посадки'
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
+type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
   keys=new Set<string>()
   // A key and several fingers can hold the same action. A stale release
@@ -103,6 +107,10 @@ export class Controls{
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   thumb=new Thumb()
   look?:{id:number;at:Point}
+  drink?:CafeDrink
+  // Other players seated at the same or the next table, from multiplayer.
+  company:()=>string[]=()=>[]
+  private sipHeld=false
   lookDelay=0
   private pad=new GamepadInput()
   private gamepad!:(dt:number)=>PadFrame
@@ -124,7 +132,7 @@ export class Controls{
     <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
     <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
-    <div id="action"><button id="ride" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
+    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
     <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
@@ -496,6 +504,28 @@ export class Controls{
       }
       this.mode()
     }
+    el('sit').onclick=()=>{
+      if(this.paused)return
+      const d=this.drink
+      if(player.seat){player.stand();d?.stand();this.mode();return}
+      const seat=player.drive||player.trip?undefined:nearestSeat(player.world,[player.x,player.z])
+      if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
+      this.release();d?.sit(seat)
+      const where=seat.venue?'«'+seat.venue+'»':'Кафе'
+      this.toast(where+(seat.drink==='beer'?' · ось ваше пиво':' · ось ваша кава'))
+      this.mode()
+    }
+    el('sip').onclick=()=>{
+      if(this.paused||!player.seat)return
+      if(this.drink?.sip()==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави')
+    }
+    el('cheer').onclick=()=>{
+      if(this.paused||!player.seat||!this.drink?.cheer())return
+      const names=this.company()
+      this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
+      // The glass across the table rings only with someone sitting there.
+      if(names.length)clink(this.audio,sound.muted)
+    }
     el('mode').onclick=()=>{
       if(player.trip){
         // Some OSM relations end without a downstream stop. A return to
@@ -568,6 +598,9 @@ export class Controls{
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
         if(e.code==='KeyY'){el('ride').click();return}
+        if(e.code==='KeyR'){el('sit').click();return}
+        if(e.code==='KeyK'&&player.seat){el('cheer').click();return}
+        if(e.code==='Space'&&player.seat){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
@@ -656,8 +689,8 @@ export class Controls{
       for(const action of input.actions){
         if(this.paused||!chooser.hidden)break
         if(action==='mode')el('mode').click()
-        else if(action==='chooser')choose()
-        else if(action==='ride')el('ride').click()
+        else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
+        else if(action==='ride')el(el('ride').hidden&&(!el('sit').hidden||this.player.seat)?'sit':'ride').click()
         else if(action==='horn')el('horn').click()
         else if(action==='map')open(places)
         else if(action==='request')el('requestBtn').click()
@@ -767,6 +800,10 @@ export class Controls{
         p.pitch+=(-.035-p.pitch)*follow
       }
       p.rear=p.drive&&(!!has('KeyQ')||pad.rear)
+      // Any step gets up from the table. Pad A sips like Space.
+      if(p.seat&&(f||s))el('sit').click()
+      if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
+      this.sipHeld=pad.brake
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
@@ -799,6 +836,15 @@ export class Controls{
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
       ride.innerHTML=ride.hidden?'':action+' <kbd>Y</kbd>'
     }
+    // A jump, a car or a bus leaves the table without the sit button.
+    if(!p.seat&&this.drink?.seat)this.drink.stand()
+    const seat=p.drive||p.trip?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
+    el('sit').hidden=!seat
+    el('sit').innerHTML=!seat?'':p.seat?'Встати <kbd>R</kbd>':'Сісти за столик <kbd>R</kbd>'
+    el('sip').hidden=!p.seat
+    el('cheer').hidden=!p.seat
+    el('cheer').innerHTML=p.seat?'Будьмо! <kbd>K</kbd>':''
+    el('sip').innerHTML=!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':'Ковток кави')+' <kbd>Пробіл</kbd>'
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30
@@ -809,6 +855,10 @@ export class Controls{
       const service=p.trip.car.service!
       el('name').textContent=(service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
       el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
+    }
+    if(p.seat){
+      el('name').textContent=p.seat.venue??'Тераса кафе'
+      el('addr').textContent=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
     }
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(p.drive){

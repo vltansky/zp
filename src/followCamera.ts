@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp} from './geography.ts'
 import type {Player} from './motion.ts'
+import {seatedEye} from './cafeDrink.ts'
 
 // On foot the camera is always at eye level and in a car it is always the
 // chase boom, so every switch between them follows the player's state.
@@ -79,7 +80,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const walking=!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
       const {y,roll}=bob(walking&&strolling?moved:0,dt)
       strolling=walking
-      camera.position.set(p.x,p.y+1.64+(walking?y:0),p.z)
+      camera.position.set(p.x,p.seat?p.seat.y+seatedEye:p.y+1.64+(walking?y:0),p.z)
       camera.rotation.set(p.pitch,-yaw,walking?roll:0,'YXZ')
       return true
     }
