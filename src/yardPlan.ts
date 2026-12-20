@@ -1,3 +1,4 @@
+import {noHangingFrames} from './places/entrances/heroivKrut15.ts'
 import {distance,nearest,inArea,size,type Cell,type World} from './geography.ts'
 import {nearStem} from './stemClearance.ts'
 import {streetFittings} from './streetFittings.ts'
@@ -27,6 +28,7 @@ export function yardPlan(w:World,c:Cell){
     if(!edge||edge.r.type!=='service'||edge.r.w>=5.4||d>.5||finishFor(edge.r)!=='asphalt')continue
     const u=(x-a)/len,v=(z-b)/len
     const kind=rack?'rack':seed%3===0?'bins':'line'
+    if(kind!=='bins'&&noHangingFrames(door.p))continue
     const r=kind==='bins'?1.98:kind==='rack'?1.86:2.46
     // Racks are narrow across the walk, so they may also try a deeper or
     // shifted spot on the same lawn; older kinds keep their single spot.

@@ -110,6 +110,10 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
     return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
   })
+  // Player recollection at Героїв Крут 5 / Жаботинського 1. Only the
+  // street side is known. See docs/places/heroiv-krut-shop.md.
+  const krut=buildings.find(b=>b.id===312042783&&b.number==='1/5'&&b.p.length===6)
+  if(krut)added.push({type:'shop',name:'Магазин',p:wallPoint(krut.p,1,0,16)})
   // Adjacent portals in the March 2016 photo. Do not reassign the later barber pin.
   const twelve=buildings.find(b=>b.id===1297695760&&b.p.length===6)
   if(twelve)for(const [name,retail,at] of [['Грация','clothes',17.85],['Одиссей','books',24.05]] as const)

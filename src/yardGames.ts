@@ -1,3 +1,4 @@
+import {noHangingFrames} from './places/entrances/heroivKrut15.ts'
 import {distance,inArea,nearest,size,type World,type Cell} from './geography.ts'
 import {entranceSeats} from './entranceSeats.ts'
 import {streetFittings} from './streetFittings.ts'
@@ -36,6 +37,7 @@ export function yardGames(w:World,c:Cell){
     if(edge?.r.type!=='service')continue
     const [a,b]=d.p,u=(d.to[0]-a)/len,v=(d.to[1]-b)/len
     const seed=Math.abs(Math.round(a*271+b*157)),kind=games[seed%3]
+    if(kind==='rug'&&noHangingFrames(d.p))continue
     const at=Math.min(8,len*.52),x=a+u*at,z=b+v*at
     // Keep the whole spur and its feathered edge on one page. Try both
     // sides in a stable order so switching LOD cannot flip the furniture.

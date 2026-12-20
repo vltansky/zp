@@ -1,3 +1,5 @@
+import {krut15,krut15Steps} from './places/entrances/heroivKrut15.ts'
+import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import {quarter16Porch} from './quarter16Facades.ts'
 import {sobornyi169,type Quarter16Entry} from './quarter16Entries.ts'
 import {mayak} from './mayakPlan.ts'
@@ -255,4 +257,18 @@ export function courtTreads(f:Face,x:number,y:number,height:Elevation,lod:Lod){
     f.box(x,y+.116,2.25,.029,1.067,.08,0xb4a897)
     f.box(x,y+.038,2.39,.027,1.417,.08,0xbbb09e)
   }
+}
+
+export const raisedYard=(id:number)=>id===krut15
+export function raisedYardSteps(f:Face,x:number,height:Elevation,lod:Lod){
+  const s=krut15Steps
+  const floor=floorAboveStairToe(f.x+x*f.u,f.z+x*f.v,f.u,f.v,height,{...s,center:x/f.length})
+  const bottom=floor-riser*s.count-.24
+  for(let i=0;i<s.count;i++){
+    const top=floor-i*riser,d=s.landing+i*tread
+    f.box(x,bottom,s.width,top-bottom,d,i?tread:d,0x91887b)
+    if(!lod)f.box(x,top-.032,s.width,.032,d+.008,.08,0xc8bcaa)
+  }
+  // The generic doorway has its own 13 cm sill.
+  return floor-.13
 }

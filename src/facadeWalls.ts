@@ -43,7 +43,7 @@ import {mayakFront} from './mayak.ts'
 import {mayak} from './mayakPlan.ts'
 import {campusHall} from './polytechnic.ts'
 import {krutLight,krutDoor,krutLintel,krutYardEntry} from './heroivKrut.ts'
-import {courtTreads,rearWing,yardFamily,yardFinish,yardWindow} from './polyakYards.ts'
+import {courtTreads,raisedYard,raisedYardSteps,rearWing,yardFamily,yardFinish,yardWindow} from './polyakYards.ts'
 import {centres,commercialWall} from './centrePlan.ts'
 import {shoppingCentre} from './shoppingCentre.ts'
 import {matorinFront} from './matorin.ts'
@@ -462,7 +462,8 @@ export function facadeWalls(s:WallScope){
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the
     // geometry path. The grid assumes full rows above a level plinth.
-    if(!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+    const raised=raisedYard(id)&&entrances.length>0
+    if(!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
       levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
       mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
       continue
@@ -528,7 +529,9 @@ export function facadeWalls(s:WallScope){
       f.box(w/2,top-.51,w+.05,.13,.12,.16,0xefe0c7)
       if(!apartment&&academyPortal?.kind!=='trehub')f.box(w/2,y+rise+.26,w,.12,.13,.145,0xe0d6c4)
     }
-    const family=!gate&&!measured?.length?yardFamily(id,entrances.length>0):undefined
+    // A shop on the panel block replaces only the windows in its own bay.
+    const yardStyle=gate?undefined:yardFamily(id,entrances.length>0)
+    const family=measured?.length&&yardStyle!=='panel'?undefined:yardStyle
     if(family)yardFinish(f,family,y,top,elevation,lod)
     if(archiveYard){
       damYardsPlinth(f,elevation)
@@ -642,8 +645,8 @@ export function facadeWalls(s:WallScope){
           f.pane(entryX,ground+.14,1.6,2.23,.19,idx%2+12)
           continue
         }
-        if(door&&j===0&&(lod<2||archiveRear&&mapped)&&(mapped||faces||stair||residentialBay||schoolNumber)){
-          const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
+        if(door&&j===0&&(lod<2||raised||archiveRear&&mapped)&&(mapped||faces||stair||residentialBay||schoolNumber)){
+          const ground=raised&&stair?raisedYardSteps(f,entryX,elevation,lod):elevation(f.x+f.u*entryX,f.z+f.v*entryX)
           const posts=stair&&plans?.get(building)?.some(d=>d.posts&&
             Math.hypot(d.p[0]-f.x-entryX*f.u,d.p[1]-f.z-entryX*f.v)<.03)
           const form=stair?porchForm(id,levels,!!posts):undefined
@@ -655,7 +658,7 @@ export function facadeWalls(s:WallScope){
             f.text('ШКОЛА №'+schoolNumber,entryX,ground+2.79,.50,.45,0xffebc4)
             signed=true
           }
-          if(stair&&(family==='court'||id===312042783))courtTreads(f,entryX,ground,elevation,lod)
+          if(stair&&!raised&&family==='court')courtTreads(f,entryX,ground,elevation,lod)
           if(faces&&form)porchTrim(f,entryX,ground,idx,form)
           continue
         }

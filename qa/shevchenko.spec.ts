@@ -65,7 +65,8 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   assert.deepEqual(ids.sort(),[...tenants.unverified.map(t=>t.node),...stalevariv].sort())
   // The photographed shops at 52, 58 and 220 have separate checks.
   const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
-  assert.equal(elsewhere(items),elsewhere(city.items))
+  // One additional shop on Героїв Крут 5 is checked in heroivKrutShop.spec.ts.
+  assert.equal(elsewhere(items),elsewhere(city.items)+1)
 })
 
 test('the tower of Shevchenka 24 sits on the boulevard front of its footprint',()=>{
