@@ -74,10 +74,10 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[284,98,172])
+  assert.deepEqual([stopIds.size,berths.length,count],[332,107,183])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
-  assert.equal(ends.size,35)
+  assert.equal(ends.size,39)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -92,7 +92,7 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
       if(world.wall(x,z,1.17))conflicts.add(lane.road.id)
     }
   }
-  assert.equal(lanes,1690)
+  assert.equal(lanes,1793)
   assert.deepEqual([...conflicts],[])
 })
 

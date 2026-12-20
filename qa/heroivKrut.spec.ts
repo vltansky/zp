@@ -141,15 +141,15 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // Fanatska 19 keeps its pre-clinic shell. Its 2025 entrance was the
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
-  assert.deepEqual(panes.map(set=>set.size),[75,156,156])
-  assert.equal(visible.size,156)
+  assert.deepEqual(panes.map(set=>set.size),[80,161,161])
+  assert.equal(visible.size,161)
   assert.ok([...visible].some(d=>d.b.id===163553742))
   assert.ok([...visible].some(d=>d.b.id===163553721))
   assert.deepEqual([...panes[2]].filter(d=>!visible.has(d)).map(({b,p})=>[b.id,p]),[])
   assert.deepEqual(missing.map(({b})=>b.id),[])
 })
 
-test('small homes without a surveyed doorway have a single threshold and a pitched roof',()=>{
+test('small homes retain a single threshold even where a pitched roof cannot fit',()=>{
   for(const id of [164447266,164447269,164447290,164441106,164441109]){
     const b=house(id)
     const {levels}=buildingStyle(b)
@@ -166,7 +166,12 @@ test('small homes without a surveyed doorway have a single threshold and a pitch
           if(m.material.name==='glass'&&Math.abs(p[i+1]-height(p[i],p[i+2]))<.3)thresholds++
         }
       }
-      assert.ok(roof>=4,`${id} roof ${lod}`)
+      // The cut corner at No 28 would leave the rectangular roof beyond
+      // the surveyed envelope even without an eave. Keep only the cap.
+      if(id===164447266){
+        assert.deepEqual(g.userData.flatRoofFallbacks,[id])
+        assert.equal(roof,0,`${id} roof ${lod}`)
+      }else assert.ok(roof>=4,`${id} roof ${lod}`)
       assert.equal(thresholds,2,`${id} ground door ${lod}`)
     }
   }

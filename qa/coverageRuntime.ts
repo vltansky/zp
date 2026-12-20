@@ -12,7 +12,6 @@ import {lanesFor} from '../src/trafficLanes.ts'
 import {Atlas} from '../src/map.ts'
 import {World} from '../src/geography.ts'
 import {Batch} from '../src/street.ts'
-import {remembrance} from '../src/remembrance.ts'
 import {paintRailEdges} from '../src/railPlatforms.ts'
 import {paintCrossing} from '../src/crossings.ts'
 import {drawDetails} from '../src/detailStreet.ts'
@@ -144,7 +143,6 @@ export function collect(city:City){
     const cell=world.near(a,b),i=a/4-cell.i*32,j=b/4-cell.j*32
     return (cell.stone?.[j*33+i]??0)>0
   })).map(rock=>rock.id)
-  const memorialStrips=[...new Set(cells.flatMap(c=>remembrance(world,c)).map(s=>s.way))]
   const bars=barrows.filter(b=>barrowGrade(b.x,b.z)>0).map(b=>b.way)
   const bridges=[...new Set(world.riverBridges.values())].map(r=>({id:r.road.id,name:r.road.name,p:r.road.p}))
 
@@ -172,7 +170,7 @@ export function collect(city:City){
     areas:world.city.areas,platformPaint,campuses:city.campuses??[],
     items:world.city.items,
     monuments:[...monuments,...genericMonuments.map(m=>({...m,form:formOf(m)}))], excludedMonuments,
-    bumps,streetBlocks,mappedDoors,rockTerrain,piers,bars,bridges,memorialStrips,busLines,crossings:[...crossings],stoneCircles:stoneCircles.map(s=>s.way),
+    bumps,streetBlocks,mappedDoors,rockTerrain,piers,bars,bridges,busLines,crossings:[...crossings],stoneCircles:stoneCircles.map(s=>s.way),
     treeRows:city.trees?.rows??[], treeNodes:city.trees?.nodes??[],
   }
 }

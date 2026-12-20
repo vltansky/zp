@@ -58,7 +58,7 @@ const filler=new Set(['im','imeni','ім','the'].map(fold))
 
 // '152-А', '152 а' and '152a' share a key; '13/13' keeps its slash.
 function numberKey(value:string){
-  return value.toLowerCase().replace(/[\s-]+/g,'').split('/').map(p=>fold(p).replace(/ /g,'')).join('/')
+  return value.toLowerCase().replace(/[\s-]+/g,'').split(/([/,])/).map(p=>p==='/'||p===','?p:fold(p).replace(/ /g,'')).join('')
 }
 // Hyphenated abbreviations would otherwise fold into single letters.
 const expand=(text:string)=>text.replace(/(^|[\s.,])б-р(?=[\s.,]|$)/giu,'$1бульвар').replace(/(^|[\s.,])пр-к?т(?=[\s.,]|$)/giu,'$1проспект')
@@ -146,7 +146,10 @@ export function parseQuery(text:string):Query{
   const guarded=text.replace(/(\d(?:\s*-?\s*[a-zа-яіїєґ])?)\s*\/\s*(\d)/giu,'$1⁄$2')
   const pieces=guarded.split(/\s*(?:[/&+×]|\s(?:x|х|та|and|угол|ріг|кут|перехрестя|перекресток)\s)\s*/iu).map(s=>s.trim()).filter(Boolean)
   if(pieces.length>=2)return {text,tokens:[],parts:pieces.slice(0,2).map(parseQuery)}
-  const raw=guarded.replace(/⁄/g,'/').replace(/[,.;:№#"«»()]/g,' ').split(/\s+/).filter(Boolean)
+  // Some mapped detached houses carry comma-separated numbers (e.g. 12,3).
+  // Keep that separator distinct from both a street comma and house 123.
+  const raw=guarded.replace(/⁄/g,'/').replace(/[,.;:№#"«»()]/g,(mark,i,s)=>
+    mark===','&&/\d/.test(s[i-1])&&/\d/.test(s[i+1])?',':' ').split(/\s+/).filter(Boolean)
   // The house number is the tail from the last word that starts with a
   // digit, if only short or numbered parts follow: '152 а', '4 кв36',
   // '32-А к52'. '8 Березня' and '55-ї бригади' stay in the name.
