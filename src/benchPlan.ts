@@ -38,3 +38,23 @@ export function seatBlocks(p:Point,angle:number,length:number){
   for(let i=0;i<=n;i++)blocks.push([...offset(p,angle,run*(i/n-.5)),.285])
   return blocks
 }
+
+// Sunflower-seed husks spat out in front of a bench: an everyday sight in
+// 2010s Zaporizhzhia yards, drawn as an artistic detail with no survey of
+// any particular bench. Most land near the feet of whoever sat there.
+const husk=[0x272725,0x2f302d,0x46463f,0x8a8676]
+export function husks(seed:number,length:number){
+  if(seed%3===0)return []
+  let state=seed*2654435761>>>0
+  const random=()=>{state=Math.imul(state^state>>>15,2246822519)>>>0;state=(state^state>>>13)>>>0;return state/4294967296}
+  const out:[number,number,number,number][]=[]
+  // One or two sitters, each leaving a small drift of shells.
+  for(let k=0,n=1+seed%2;k<n;k++){
+    const centre=(random()-.5)*(length-.5)
+    for(let i=0,m=14+Math.floor(random()*18);i<m;i++){
+      const r=.07+.3*random()**1.6,t=random()*Math.PI*2
+      out.push([centre+r*Math.cos(t)*1.4,.42+r*Math.sin(t),random()*Math.PI,husk[Math.floor(random()**1.4*husk.length)]])
+    }
+  }
+  return out
+}

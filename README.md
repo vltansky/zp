@@ -185,6 +185,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Подъезды по типу дома у Соборного](docs/places/type-doors.md)
 - [Контроль растительности и оград](docs/places/vegetation-fences.md)
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
+- [Лузга у лавочек и телевизоры в окнах, 20.12.2026](docs/places/yard-evenings.md)
 - [Свет во дворах](docs/places/yard-light.md)
 - [Побелённые стволы во дворах у Соборного](docs/places/yard-lime.md)
 - [Выбивалки для ковров во дворах](docs/places/yard-racks.md)

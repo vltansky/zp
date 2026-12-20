@@ -2,6 +2,8 @@ import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
 import type {Motorist} from './traffic.ts'
+import {estimatedFloors} from './residential.ts'
+import type {Building} from './types.ts'
 
 type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
@@ -81,14 +83,39 @@ export function soundSources(world:World,trees:readonly number[][]){
       const cell=world.cells.get(key(a,b))
       if(!cell)continue
       for(const item of cell.items)if(item.type==='fountain'||item.type==='tree'||item.type==='bench'||item.type==='bus_stop')points.push(item)
-      for(const house of cell.buildings)if(house.type==='house'||house.type==='detached')
-        points.push({type:'yard',p:house.p[0]})
+      for(const house of cell.buildings){
+        if(house.type==='house'||house.type==='detached')points.push({type:'yard',p:house.p[0]})
+        if(flats(house))for(const p of flatWindows(house.p))points.push({type:'flat',p})
+      }
       for(const item of cell.details)if(item.kind==='bus_stop')points.push({type:item.kind,p:item.p[0]})
       for(const row of cell.treeRows??[])for(const [u,v] of row.stems)points.push({type:'tree',p:[u,v]})
     }
     return points
   }
 }
+
+// Tagged flats, and untagged blocks that the housing register reads as
+// three or more storeys of flats (residential.ts).
+export const flats=(b:Building)=>b.type==='apartments'||b.type==='residential'&&(b.levels??3)>=3||(estimatedFloors(b)??0)>=3
+
+// Points along the long walls of a block of flats, one per 18 m, where a
+// television or a radio can be heard through an open window.
+export function flatWindows(ring:readonly (readonly [number,number])[]){
+  const out:[number,number][]=[]
+  for(let k=0;k<ring.length;k++){
+    const [x0,z0]=ring[k],[x1,z1]=ring[(k+1)%ring.length],length=Math.hypot(x1-x0,z1-z0)
+    if(length<12)continue
+    for(let i=0,n=Math.round(length/18)||1;i<n;i++){
+      const t=(i+.5)/n
+      out.push([x0+(x1-x0)*t,z0+(z1-z0)*t])
+    }
+  }
+  return out
+}
+
+// Evening television through open windows, mostly in the warm months the
+// scene shows. Quiet in rain, when windows close, and after midnight.
+export const televisionHours=(hour:number,rain:boolean)=>!rain&&hour>=18.5&&hour<23.5
 
 // Weight per metre of carriageway for the distant traffic bed.
 const carriage=new Map([['primary',3],['primary_link',2],['secondary',2.2],['secondary_link',1.6],['tertiary',1.4],
@@ -163,6 +190,16 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     if(item.type==='fountain'&&d<40)placed(item,'water',x,z,.3,
       {colour:colour.white,filter:filter.band,freq:1500,q:.6,noise:1,crackle:650})
     if((item.type==='tree'||item.type==='yard')&&d<30)trees.push(item)
+  }
+  if(televisionHours(scene.hour,scene.rain)){
+    // Only the nearest window plays, so a long block never becomes a choir.
+    // A low band with a syllable gate reads as speech muffled by a room.
+    let best:Source|undefined,closest=19
+    for(const item of items)if(item.type==='flat'){const d=near(...item.p);if(d<closest){closest=d;best=item}}
+    if(best){
+      const h=hash(...best.p)
+      placed(best,'television',...best.p,.026,{colour:colour.pink,filter:filter.band,freq:560+260*h,q:1.1,noise:1,pulse:3.1+1.6*h})
+    }
   }
   trees.sort((a,b)=>near(...a.p)-near(...b.p))
   for(const item of trees.slice(0,3)){

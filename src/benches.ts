@@ -3,9 +3,10 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {detailFrame} from './detailPlay.ts'
+import {terrainStep,terrainY} from './lawnField.ts'
 import {drawProp} from './detailProps.ts'
 import {texture} from './surface.ts'
-import {offset,seatShape,seatBlocks} from './benchPlan.ts'
+import {husks,offset,seatShape,seatBlocks} from './benchPlan.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {World} from './geography.ts'
 import type {Point,Seat} from './types.ts'
@@ -105,6 +106,14 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
     if(near)for(const d of [-.246,.238])shadow(u,d,.38,.27)
   }
   shadow(0,0,length+.69,1.16)
+  // Husks are millimetres thick, so they sit on the drawn 4 m terrain
+  // triangles where those rise above the smooth ground, as on a lawn.
+  if(near)for(const [u,v,turn,tone] of husks(seed,length)){
+    const hx=x+u*c+v*s,hz=z-u*s+v*c
+    const i=Math.floor(hx/terrainStep)*terrainStep,j=Math.floor(hz/terrainStep)*terrainStep
+    const mesh=terrainY(hx-i,hz-j,1,k=>w.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
+    block([u,Math.max(w.ground(hx,hz),mesh)-y+.0013,v],.0105,.0024,.0058,tone,turn)
+  }
   blocks.push(...seatBlocks(p,a,length))
   if(!seat.bin||w.city.details?.some(r=>r.kind==='waste_basket'&&Math.hypot(r.p[0][0]-x,r.p[0][1]-z)<2.2))return
   // bin=yes asserts presence, not which end. Only use a clear end, and

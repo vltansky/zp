@@ -41,3 +41,24 @@ test('a long seat crossing into an adjacent tile stays solid across the seam',as
   assert.ok(overlapsBlock(pages,128.37,.05,.24))
   assert.ok(!overlapsBlock(pages,128.37,1.2,.24))
 })
+
+test('husks lie in a small drift in front of two thirds of the city benches, the same on every visit',async()=>{
+  const {husks}=await import('../src/benchPlan.ts')
+  const {items}:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const rows=items.filter(r=>r.type==='bench')
+  let empty=0
+  for(const r of rows){
+    // street.ts seeds a mapped bench with its node id, as drawBench does.
+    const seed=r.node,{length}=seatShape(r.seat)
+    const list=husks(seed,length)
+    assert.deepEqual(husks(seed,length),list)
+    if(!list.length){empty++;continue}
+    assert.ok(list.length>=14&&list.length<=62,String(r.node))
+    for(const [u,v] of list){
+      assert.ok(Math.abs(u)<=length/2+.55,`${r.node}: ${u}`)
+      // Clear of the backrest (-0.24 m) and within a stride of the seat.
+      assert.ok(v>.04&&v<.8,`${r.node}: ${v}`)
+    }
+  }
+  assert.ok(empty>rows.length*.2&&empty<rows.length*.45,`${empty} of ${rows.length} benches clean`)
+})
