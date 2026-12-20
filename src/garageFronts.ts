@@ -15,8 +15,12 @@ export function garageFronts(ring:Point[],blocked?:Obstacle){
     return {i,length,depth,score,u,v}
   })
   const row=sides.some(s=>s.length>=9)
-  const candidates=sides.filter(s=>s.score&&s.length>=2.55&&s.depth>=3&&
-    (row?s.length>=Math.max(8,s.depth*.95):s.length<=s.depth*1.1))
+  // Steel boxes are mapped from 2.1 m wide; their end still takes a door.
+  // A ring deeper than its longest straight side (an L or a bent row) opens
+  // on that side, so every mapped garage shows at least one door.
+  const open=sides.filter(s=>s.score&&s.length>=2&&s.depth>=3)
+  let candidates=open.filter(s=>row?s.length>=Math.max(8,s.depth*.95):s.length<=s.depth*1.1)
+  if(!candidates.length&&row)candidates=open.filter(s=>s.length>=8)
   candidates.sort((a,b)=>b.score-a.score||b.length-a.length)
   const front=candidates[0],indices=new Set<number>()
   if(front){
