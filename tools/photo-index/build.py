@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 from lxml import html
 
 from fetch import FORUM, ROOT, WALK, WIKI, external
-from inventory import summarize
+from inventory import summarize, wiki_title
 
 MONTHS = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split()
 TOPIC_NOTES = {'52978': 'sobornyi-damba-festyvalna.md', '71683': 'street-surface.md',
@@ -45,7 +45,7 @@ KEYWORDS = {
 }
 COLUMNS = ['provider', 'id', 'topic_or_place', 'source', 'image_url', 'date',
            'date_type', 'place_lat', 'place_lon', 'match_type', 'places_notes',
-           'game_x', 'game_z', 'coordinate_type', 'game_place_id', 'building_ways']
+           'game_x', 'game_z', 'coordinate_type', 'game_place_id', 'building_ways', 'feed_heading']
 
 
 # Local captions only. In a general discussion a post can mention several
@@ -61,7 +61,8 @@ HEADING_NOTES = {
         r'|\b(?:возле|под|перед) (?:запорожской )?з?ога\b'
     ),
     'sobornyi-arches.md': r'\bпл\. поляка\b|\bпр\. соборный, 190(?![\w/-])',
-    'dnipro-khortytsia.md': r'\b(?:у|на) запорожской сечи\b',
+    'labour-park.md': r'\bпарк[аеу]? трудовой славы\b',
+    'dnipro-khortytsia.md': r'\b(?:у|на|в) запорожской сечи\b',
     'balka-raduga.md': r'\bна [«"]?радуге\b|\bвознесеновском парке\b',
     'rainbow-cascade.md': r'\bкаскаде фонтанов [«"]?радуга\b',
 }
@@ -127,7 +128,7 @@ def wiki(page, number, dates):
     lat, lon = meta('place:location:latitude'), meta('place:location:longitude')
     if not (lat and lon):
         return
-    title = meta('og:title') or page.xpath('string(//title)').strip()
+    title = wiki_title(page)
     for link in page.xpath('//a[@data-uploaded and @href]'):
         image = link.get('href').replace('http:', 'https:')
         if urlsplit(image).scheme not in ('http', 'https'):
@@ -166,6 +167,11 @@ def records(folder):
             yield from walk(page)
 
 
+def image_key(host_path):
+    # The card links to the preview even when a note cites the full photograph.
+    return re.sub(r'^(photos\.wikimapia\.org/p/(?:\d{2}/){4}\d{2})_full\.jpg$', r'\1_big.jpg', host_path)
+
+
 def annotate(folder):
     docs = {p.name: p.read_text() for p in sorted((ROOT / 'docs/places').glob('*.md'))}
     city = json.loads((ROOT / 'data/city.json').read_text())
@@ -192,7 +198,7 @@ def annotate(folder):
     for name, markdown in docs.items():
         for host_path in re.findall(r'https?://([^\s)<>]+)', markdown):
             links.setdefault(host_path, set()).add(name)
-            links.setdefault(host_path.split('#')[0], set()).add(name)
+            links.setdefault(image_key(host_path.split('#')[0]), set()).add(name)
 
     for provider, ident, title, url, image, stamp, kind, lat, lon, text in records(folder):
         x = z = how = place = ways = ''
@@ -225,7 +231,7 @@ def annotate(folder):
                 x, z = places[place]
                 how = 'heading_candidate'
         method = 'image'
-        hits = sorted(links.get(image.split('://', 1)[1], ()))
+        hits = sorted(links.get(image_key(image.split('://', 1)[1]), ()))
         # A single photo feed post covers unrelated subjects. Require a
         # matching image or local heading there, not a blanket post match.
         if not hits and provider != 'Vmylenko' and not (provider == 'ZaBor' and ident == '58529'):
@@ -242,7 +248,8 @@ def annotate(folder):
         if not hits and provider == 'ZaBor' and ident in TOPIC_NOTES:
             method, hits = 'topic', [TOPIC_NOTES[ident]]
         yield (provider, ident, title, url, image, stamp, kind, lat, lon,
-               method if hits else '', ' '.join(hits), x, z, how, place, ways)
+               method if hits else '', ' '.join(hits), x, z, how, place, ways,
+               ' '.join(text.split()) if provider == 'ZaBor' and ident == '58529' else '')
 
 
 def build(folder):
@@ -261,7 +268,7 @@ def build(folder):
         print(name, len(rows), 'unique URLs', len({r[4] for r in rows}))
         for k in (0, 6, 9, 13):
             print(COLUMNS[k], dict(Counter(r[k] or 'unmatched' for r in rows)))
-        print('footprint candidates', sum(bool(r[-1]) for r in rows))
+        print('footprint candidates', sum(bool(r[COLUMNS.index('building_ways')]) for r in rows))
     summarize(folder, records)
 
 

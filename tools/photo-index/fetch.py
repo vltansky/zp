@@ -31,9 +31,19 @@ TOPICS = [
     # Parks, cinema, children's railway and historical views.
     13524, 27055, 45584, 53210, 64941, 50818, 11352, 36569, 54097, 54100,
     52139, 52493, 55001, 50379, 78135, 74094, 62476, 47640, 64295, 51401,
+    # Remaining sights discussions whose dates overlap 2013–2017.
+    34370, 40989, 42007, 47351, 47956, 49100, 49314, 49709, 49861, 51595,
+    51821, 52350, 52487, 52650, 52859, 52914, 53605, 55064, 56185, 56562,
+    57146, 57260, 57968, 58311, 59017, 59507, 59928, 60097, 65842, 69413,
+    70183, 73885, 76449, 78091, 78645, 32958, 36029, 50521, 57035, 439,
+    40726, 42813, 60065, 41881, 25086,
+    # Cited school thread has one page, verified from the forum page counter.
+    48594,
 ]
-# Sample cited pages and the photo feeds around the Stalevariv references.
-SAMPLES = [(49811, 800), (48594, 0), (10930, 125)]
+# The cited university page, the street identification contest around the
+# Pravdy 6 reference, and the photo feed around the Stalevariv references.
+SAMPLES = [(10930, 125)]
+SAMPLES.extend((49811, offset) for offset in range(700, 951, 25))
 SAMPLES.extend((58529, offset) for offset in range(250, 901, 25))
 IMAGE = re.compile(r'https://photos\.wikimapia\.org/p/(?:\d{2}/){4}\d{2}_big\.jpg')
 

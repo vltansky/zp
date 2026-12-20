@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lxml import html
 
 from build import forum, walk, wiki
-from fetch import FORUM, IMAGE, ROOT, SIGHTS, cache_name, external, fill, offsets, WIKI
+from fetch import FORUM, IMAGE, ROOT, SAMPLES, SIGHTS, TOPICS, cache_name, external, fill, offsets, WIKI
 from inventory import directory, summarize, wiki_inventory
 
 
@@ -52,6 +52,15 @@ class IndexTests(unittest.TestCase):
         self.assertEqual([row[4] for row in forum(page, '24')],
                          ['https://forum.zabor.zp.ua/street.gif'])
 
+    def test_broken_quoted_card_title(self):
+        page = html.fromstring("""
+            <title>Кафе "Проспект" - Запорожье</title>
+            <meta property="og:title" content="Кафе "Проспект" - Wikimapia">
+            <meta property="place:location:latitude" content="47.85">
+            <meta property="place:location:longitude" content="35.11">
+            <a data-uploaded="10 years ago" href="https://example.org/photo">Photo</a>""")
+        self.assertEqual(next(wiki(page, '10607762', {}))[2], 'Кафе "Проспект" - Запорожье')
+
     def test_wiki_date_and_marker(self):
         url = 'https://photos.wikimapia.org/p/00/03/60/01/38_big.jpg'
         self.assertTrue(IMAGE.fullmatch(url))
@@ -81,6 +90,15 @@ class IndexTests(unittest.TestCase):
             fill(Path(folder), 2)
             self.assertEqual(run.call_count, 2)
             self.assertFalse((Path(folder) / 'raw' / cache_name(url)).exists())
+
+    def test_forum_fetch_plan_has_unambiguous_coverage(self):
+        self.assertEqual(len(TOPICS), len(set(TOPICS)))
+        self.assertEqual(len(SAMPLES), len(set(SAMPLES)))
+        self.assertTrue(set(TOPICS).isdisjoint(topic for topic, _ in SAMPLES))
+        for topic, offset in SAMPLES:
+            with self.subTest(topic=topic, offset=offset):
+                self.assertGreaterEqual(offset, 0)
+                self.assertEqual(offset % 25, 0)
 
     def test_paging_is_scoped_to_one_topic(self):
         with TemporaryDirectory() as folder:
@@ -118,11 +136,14 @@ class IndexTests(unittest.TestCase):
                 (root / name).write_text('')
             first, second = FORUM + '31768', FORUM + '31768&start=25'
             (raw / cache_name(first)).write_text('page')
+            undated = ('Wikimapia', '12', '', '', 'photo1', '10 years ago', 'upload age')
+            dated = ('Wikimapia', '12', '', '', 'photo2', '2016-01-01', 'last-modified')
             with patch('inventory.page_urls', return_value=[first, second]):
-                summarize(root, [])
+                summarize(root, [undated, dated, undated])
                 initial = (root / 'manifest.json').read_bytes()
                 self.assertEqual(json.loads(initial)['missing_pages'], [second])
-                summarize(root, [])
+                self.assertEqual(json.loads(initial)['undated_images'], ['photo1'])
+                summarize(root, [undated, dated, undated])
                 self.assertEqual((root / 'manifest.json').read_bytes(), initial)
 
     def test_no_archive_in_repo(self):

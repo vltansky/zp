@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from build import HEADING_NOTES, annotate, local_note
+from build import HEADING_NOTES, annotate, image_key, local_note
 from fetch import ROOT
 
 
@@ -13,6 +13,13 @@ class PlaceMatchingTests(unittest.TestCase):
             self.assertIsNone(local_note('ZaBor', '31768', caption))
         self.assertIsNone(local_note('ZaBor', '53210', 'Суровая песочница. Кияшко 9'))
 
+    def test_only_wikimapia_sizes_share_an_image_key(self):
+        photo = 'photos.wikimapia.org/p/00/05/39/55/90'
+        self.assertEqual(image_key(photo + '_full.jpg'), photo + '_big.jpg')
+        for other in ('example.org', 'photos.wikimapia.org.example', 'photos.wikimapia.org/p'):
+            url = other + '/90_full.jpg'
+            self.assertEqual(image_key(url), url)
+
     def test_heading_variants(self):
         cases = {
             'Пикет возле мэрии': 'pravdy-6.md',
@@ -22,6 +29,8 @@ class PlaceMatchingTests(unittest.TestCase):
             'Реконструкция площади перед ОГА': 'sobornyi-damba-festyvalna.md',
             'На пр. Соборный, 190': 'sobornyi-arches.md',
             'Фонтаны на пл. Поляка': 'sobornyi-arches.md',
+            'В парке Трудовой славы мастерят дорожку': 'labour-park.md',
+            'Пожар в Запорожской Сечи на Хортице': 'dnipro-khortytsia.md',
             'Казаки у Запорожской Сечи': 'dnipro-khortytsia.md',
             'На «Радуге»': 'balka-raduga.md',
             'На каскаде фонтанов "Радуга"': 'rainbow-cascade.md',
@@ -53,7 +62,8 @@ class PlaceMatchingTests(unittest.TestCase):
             for caption in ('Рождество на Фествиальной', 'Днепрогэс и площадь перед ОГА')
         ]
         new, existing = annotate(None)
-        self.assertEqual(new[9:], ('keyword', 'sobornyi-damba-festyvalna.md', '', '', '', '', ''))
+        self.assertEqual(new[9:-1], ('keyword', 'sobornyi-damba-festyvalna.md', '', '', '', '', ''))
+        self.assertEqual(new[-1], 'Рождество на Фествиальной')
         self.assertEqual(existing[9:11], ('keyword', 'dniprohes.md'))
 
 

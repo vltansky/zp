@@ -33,6 +33,15 @@ def directory(raw):
     return found
 
 
+def wiki_title(page):
+    """Unescaped quotes in og:title can truncate names like Кафе "Проспект"."""
+    title = page.xpath('string(//meta[@property="og:title"]/@content)').strip()
+    full = page.xpath('string(//title)').strip()
+    if not title or (full.startswith(title + ' "') and not title.endswith(' - Wikimapia')):
+        return full
+    return title
+
+
 def wiki_inventory(folder, rows):
     """Record named neighbours as leads, never as verified camera locations."""
     sources = defaultdict(set)
@@ -46,7 +55,7 @@ def wiki_inventory(folder, rows):
             continue
         card = match[1]
         page = html.fromstring(file.read_text())
-        cached[card] = page.xpath('string(//meta[@property="og:title"]/@content)') or page.xpath('string(//title)')
+        cached[card] = wiki_title(page)
         for link in page.xpath('//a[@href]'):
             target = re.match(r'https?://wikimapia[.]org/([1-9][0-9]{0,9})/ru/', link.get('href'))
             title = ' '.join(link.text_content().split())
@@ -115,6 +124,9 @@ def summarize(folder, rows):
     outputs = ['matched.csv', 'matched-2015-2016.csv', 'topics.csv', 'wikimapia.csv']
     manifest = {
         'missing_pages': missing,
+        # An archived card can still have undated photos absent from the period slice.
+        'undated_images': sorted({row[4] for row in rows
+                                  if row[0] == 'Wikimapia' and row[6] == 'upload age'}),
         'cache_sha256': inputs,
         'dates_sha256': sha256((folder / 'dates.json').read_bytes()).hexdigest()
                         if (folder / 'dates.json').exists() else None,
