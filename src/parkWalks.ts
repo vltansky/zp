@@ -1,4 +1,4 @@
-import {planeApron} from './labourParkMemory.ts'
+import {planeApron,playClearing,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
@@ -202,6 +202,11 @@ export function parkWalks(w:World,cell:Cell){
     if(!result.some(f=>Math.hypot(f.x-t.x,f.z-t.z)<(f.kind==='tree'?9:5)))result.push(t)
   }
   // The cell is the lifetime owner. Never retain its World after teardown.
+  if(cell.areas.some(a=>a.p===playClearing)){
+    for(const [i,[x,z]] of playTrees.entries()){
+      result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true})
+    }
+  }
   result.push(...railFixtures(w,cell))
   for(const f of gardenSeats(w,cell,result)){
     if(cell.i===3&&cell.j===1&&artFrames.some(([x,z])=>Math.hypot(x-f.x,z-f.z)<2.7))continue

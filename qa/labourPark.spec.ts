@@ -1,3 +1,4 @@
+import {playTrees} from '../src/labourParkMemory.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
@@ -109,6 +110,37 @@ test('the 2012 art promenade leaves both lanes and each cross path walkable',()=
       const t=n/steps
       const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
       assert.ok(!blocked(x,z,.32)&&!world.wall(x,z,.32),String([x,z]))
+    }
+  }
+})
+
+test('2010 play equipment leaves the approach from the Il-18 and the path behind the swings open',()=>{
+  const blocked=buildLandmarkObstacles(world.city)
+  const grounds=world.city.areas.filter(a=>a.type==='playground'&&inArea(473,796,a))
+  assert.equal(grounds.length,1)
+  for(const [x,z] of [[473,796],[474,790],[474,791.6],[478.21,791],[479.79,791],[468,792]]){
+    assert.ok(inArea(x,z,grounds[0]))
+    assert.ok(blocked(x,z,.25),String([x,z]))
+  }
+  for(let x=467;x<=492;x+=.25)assert.equal(blocked(x,793.5,.34),false,String(x))
+  for(let z=790;z<=812;z+=.25)assert.equal(blocked(476,z,.34),false,String(z))
+  const trail=road(1354162207)
+  for(const p of grounds[0].p){
+    assert.ok(distance(p,nearest(...p,trail.p[0],trail.p[1]))>trail.w/2)
+  }
+})
+
+test('playground shade stays on the perimeter without closing the photo sightlines',()=>{
+  const cell=world.at(3,6)
+  assert.ok(cell)
+  const ground=cell.areas.find(a=>a.type==='playground'&&inArea(473,796,a))
+  assert.ok(ground)
+  const fixtures=parkWalks(world,cell)
+  for(const [x,z] of playTrees){
+    assert.equal(fixtures.filter(f=>f.kind==='tree'&&f.shade&&f.x===x&&f.z===z).length,1)
+    assert.ok(!inArea(x,z,ground)&&!world.wall(x,z,.4))
+    for(const target of [[474,790],[479,791],[468,792]] as Point[]){
+      assert.ok(distance([x,z],nearest(x,z,[473,799.4],target))>1)
     }
   }
 })

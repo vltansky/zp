@@ -32,5 +32,35 @@ export function withLabourParkMemory(city:City):City{
   if(!city.roads.some(r=>r.id===labourAxis))return city
   return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
+    {type:'playground',surface:'ground',p:playClearing},
     {type:'pedestrian',surface:'asphalt',p:planeApron}]}
 }
+
+// Four family photographs, 2010. Looking through the machine towards
+// the tower puts the swings on the right. Compass bearing is inferred.
+export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout',Point>={
+  tracks:[473,796],tower:[474,790],swings:[479,791],roundabout:[468,792],
+}
+export const playClearing:Point[]=[
+  [465,791],[466,789],[470,788],[472,787],[476,787.4],[480,788],
+  [482,789],[482.5,792],[481,794.5],[477,795],[475,798],[472,798.5],
+  [470.5,797],[470,795],[466,794],
+]
+export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
+  const {tracks,tower,swings,roundabout}=playSites
+  const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
+  rail(tracks,0,-.64,.64,.79)
+  rail(tower,0,-.16,1.62,.54)
+  rail(tower,-.88,-.38,.43,.22)
+  for(const side of [-1,1]){
+    rail(swings,side*1.69,-.88,.88,.055)
+    rail(swings,side*.79,-.05,.13,.31)
+  }
+  line(roundabout,roundabout,1.12)
+}
+
+// Inferred positions on the grass outside the photographed dirt patch.
+export const playTrees:Point[]=[
+  [464,788],[465,796],[470.6,786.4],[476.5,785.4],
+  [482,786.8],[484,791],[479,798.5],[469,800],
+]
