@@ -254,6 +254,9 @@ async function start(){
       Math.hypot(p.x-x,p.z-z),p.trip?'ride':p.drive?'drive':'walk')
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
+    // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
+    // devices keep pace; the 1 s cap drops gaps after a hidden tab.
+    if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
     if(world.signals){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
