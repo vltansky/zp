@@ -76,7 +76,7 @@ function finish(draw,name){
   }
   const box=(col,x,y,z,l,h,w,rz=0,ry=0,rx=0)=>part(new T.BoxGeometry(l,h,w),col,x,y,z,rx,ry,rz)
   const disc=(col,x,y,z,r)=>part(new T.CylinderGeometry(r,r,.022,24),col,x,y,z,0,0,Math.PI/2)
-  const stripe=coach?0x413732:gaz?0x184c68:0x292a2a
+  const stripe=coach?0x413732:gaz?0x2e3030:0x292a2a
   for(const s of [-1,1]){
     if(coach){
       // Split the trim at each doorway and stop short of the wheel arches.
@@ -117,18 +117,19 @@ function finish(draw,name){
       const z=s*(gaz?.94:.973)
       const end=gaz?2.862:2.855
       if(gaz){
-        box(rubber,2.843,.881,s*.708,.078,.233,.431,0,s*.32)
-        box(0xdddcc7,2.883,.889,s*.665,.056,.169,.281,0,s*.32)
-        box(amber,2.821,.888,s*.861,.058,.167,.092,0,s*.32)
+        // Local +X is forward. Both corner assemblies must recede towards the wings.
+        box(rubber,2.758,.881,s*.708,.078,.233,.431,0,-s*.32)
+        box(0xdddcc7,2.793,.889,s*.665,.056,.169,.281,0,-s*.32)
+        box(amber,2.727,.888,s*.861,.058,.167,.092,0,-s*.32)
         box(rubber,-2.848,1.016,s*.838,.062,.488,.152,0,-s*.18)
         for(const [y,c] of [[.871,lens],[1.002,0xe4cfc2],[1.121,lens],[1.213,amber]])box(c,-2.889,y,s*.838,.034,.093,.13)
         box(black,1.58,1.562,s*1.054,.071,.328,.166,0,s*.14)
         box(steel,1.54,1.562,s*1.05,.021,.273,.13,0,s*.14)
         box(black,1.604,1.427,s*.97,.065,.052,.182)
         box(black,2.206,1.335,s*.381,.032,.029,.684,.7,s*.13,s*.103)
-        box(black,end,.555,s*.687,.135,.188,.487,0,s*.3)
+        box(black,2.804,.555,s*.687,.135,.188,.487,0,-s*.3)
         box(stripe,-1.407,1.29,z,2.638,.109,.016)
-        box(0x33769a,-1.407,1.19,z,2.638,.031,.016)
+        box(0x676860,-1.407,1.19,z,2.638,.031,.016)
         box(black,-1.39,.823,z,2.685,.075,.032)
         box(black,-.86,.507,z,.789,.06,.028)
         box(0x393e41,1.327,1.217,z,.183,.045,.032)

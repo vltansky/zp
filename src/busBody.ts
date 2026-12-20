@@ -1,3 +1,5 @@
+import {bodyFinish,prepareFinish,setFinish} from './busFinish.ts'
+import type {periodVehicle} from './periodFleet.ts'
 import * as T from 'three'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
@@ -26,15 +28,22 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
       vertexColors:!!part.geometry.attributes.color,side:T.DoubleSide,metalness:.17,roughness:.39
     })
     // The body casts through one low-poly hull. Panes never cast.
-    const batch=pool(part.geometry,mat,1,false,!pane)
-    batch.name=part.name
-    if(!pane)hull.push({geometry:part.geometry,matrix:identity})
+    const geometry=part.geometry
+    if(!pane)bodyFinish(mat,kind==='trim')
+    const create=(g:T.BufferGeometry)=>{
+      const batch=pool(g,mat,1,false,!pane)
+      batch.name=part.name
+      if(!pane)prepareFinish(batch)
+      return batch
+    }
+    const batch=create(geometry)
+    if(!pane)hull.push({geometry,matrix:identity})
     const tiers=carErrors.map(()=>batch)
     fixed.push({tiers,moving,color:kind==='paint'||kind==='door'?paint:white})
     lodReady.then(()=>{
       for(let t=1;t<tiers.length;t++){
-        const g=lodGeometry(part.geometry,carErrors[t])
-        if(g!==part.geometry)(tiers[t]=pool(g,mat,1,false,!pane)).name=part.name
+        const g=lodGeometry(geometry,carErrors[t])
+        if(g!==geometry)tiers[t]=create(g)
       }
     },e=>console.error('Bus LOD',e))
   }
@@ -42,17 +51,20 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)
-  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,colour?:number)=>{
+  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,vehicle?:ReturnType<typeof periodVehicle>)=>{
     stage(proxy,pose,white)
     shift.makeTranslation(dx,0,dz).premultiply(pose)
     // Only painted panels and moving doors inherit the instance colour.
-    if(colour!==undefined)livery.setHex(colour)
-    for(const part of fixed)stage(part.tiers[tier],part.moving?shift:pose,
-      part.color===paint&&colour!==undefined?livery:part.color)
+    if(vehicle)livery.setHex(vehicle.paint)
+    for(const part of fixed){
+      const batch=part.tiers[tier]
+      if(batch.material!==glass)setFinish(batch,vehicle)
+      stage(batch,part.moving?shift:pose,part.color===paint&&vehicle?livery:part.color)
+    }
     stage(interior,pose,white)
     if(near){
-      stage(board,shift.makeTranslation(coach?3.61:2.914,coach?.49:.5,0).multiply(front).premultiply(pose),white)
-      stage(board,shift.makeTranslation(coach?-3.61:-2.915,coach?.76:.86,0).multiply(back).premultiply(pose),white)
+      stage(board,shift.makeTranslation(coach?3.61:gaz?2.95:2.873,coach?.49:.5,0).multiply(front).premultiply(pose),white)
+      stage(board,shift.makeTranslation(coach?-3.61:gaz?-2.89:-2.884,coach?.76:.86,0).multiply(back).premultiply(pose),white)
     }
   }
 }
