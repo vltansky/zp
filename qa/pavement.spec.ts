@@ -35,8 +35,8 @@ test('explicit widths and manual footways survive the map pass',()=>{
   assert.equal(neighbour.left,strip.left)
   assert.ok(walkWidth(path({footway:'sidewalk'}),true)<strip.width)
   const tags=city.roads.filter(r=>r.footway)
-  assert.equal(tags.filter(r=>r.footway==='crossing').length,302)
-  assert.equal(tags.filter(r=>r.footway==='sidewalk').length,247)
+  assert.equal(tags.filter(r=>r.footway==='crossing').length,316)
+  assert.equal(tags.filter(r=>r.footway==='sidewalk').length,253)
 })
 
 test('curb cuts use the crossing ribbon, never a bridge or an ordinary sidewalk',()=>{

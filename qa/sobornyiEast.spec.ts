@@ -26,7 +26,7 @@ const blocks=world.city.buildings.filter(b=>['171','208','210','212'].includes(b
 
 test('the four blocks at the eastern side of the square retain their original street edges',()=>{
   const all=city.buildings.filter(b=>['171','208','210','212'].includes(b.number??''))
-  assert.deepEqual(all.filter(b=>!blocks.some(v=>v.id===b.id)).map(b=>b.id).sort(),[60905958,163420712,1331760801].sort())
+  assert.deepEqual(all.filter(b=>!blocks.some(v=>v.id===b.id)).map(b=>b.id).sort(),[60905958,163420712,1331760801,964783674].sort())
   assert.deepEqual(blocks.map(b=>b.id).sort(),[92417267,680080215,87150243,49046997].sort())
   for(const b of blocks){
     const indices=walls(b).map(w=>b.p.indexOf(w.a))

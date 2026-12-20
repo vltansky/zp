@@ -7,26 +7,28 @@ import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
 const world=new World(city)
-test('Dudykina continues past the last driveable metre without creating a new route',()=>{
-  const end=city.roads.find(r=>r.id===117329710)!.p.at(-1)!
-  assert.deepEqual(end,[-4114,-2688.77])
-  const cell=world.near(-4150,-2660)
-  const road=cell.roads.find(r=>r.id===117329710&&r.p.some(([x])=>x < -4150))
+// Probe on Verkhnokhortytska west of the Borodinskyi edge (x -4650).
+const probe=[-4685,-2872] as const
+test('Verkhnokhortytska continues past the last driveable metre without creating a new route',()=>{
+  const end=city.roads.filter(r=>r.id===110229622).flatMap(r=>[r.p[0],r.p.at(-1)!]).find(([x])=>x===city.bounds[0])
+  assert.deepEqual(end,[-4650,-2829.69])
+  const cell=world.near(...probe)
+  const road=cell.roads.find(r=>r.id===110229622&&r.p.some(([x])=>x < -4685))
   assert.ok(road)
   assert.deepEqual(road.p[0],end)
   assert.ok(!cell.edges.some(e=>e.r===road))
-  assert.ok(world.wall(-4150,-2660,.3))
+  assert.ok(world.wall(...probe,.3))
 })
 
-test('the school and outer blocks have one render owner and leave map indexes unchanged',()=>{
+test('the Shchaslyva school and blocks once beyond the edge now have one playable owner',()=>{
   const buildings=[...world.cells.values()].flatMap(c=>c.buildings)
   for(const id of [117363617,117336308,117346693,117336309]){
     const matches=buildings.filter(b=>b.id===id)
     assert.equal(matches.length,1,String(id))
+    assert.ok(world.city.buildings.some(b=>b.id===id),String(id))
     assert.ok(matches[0].p.some(([x])=>x < -4114),String(id))
   }
-  assert.ok(!world.city.buildings.some(b=>b.id===117336309))
-  assert.ok(world.city.buildings.find(b=>b.id===117363617)!.p.every(([x])=>x>=-4114))
+  assert.ok(!city.scenery!.buildings.some(b=>b.p.some(([x,z])=>x>city.bounds[0]&&z>city.bounds[1])&&city.buildings.some(c=>c.id===b.id)))
 })
 
 test('each main road cut at a map edge has a matching exterior endpoint',()=>{
@@ -43,18 +45,18 @@ test('each main road cut at a map edge has a matching exterior endpoint',()=>{
         Math.min(distance(p,q.p[0]),distance(p,q.p.at(-1)!))<.1))missing.push(road.id)
     }
   }
-  assert.equal(count,175)
+  assert.equal(count,159)
   assert.deepEqual(missing,[])
 })
 
-test('the Dudykina sidewalk and surveyed canopy continue past the limit without a new collider',async()=>{
+test('the Verkhnokhortytska sidewalk and surveyed canopy continue past the limit without a new collider',async()=>{
   const {pavement}=await import('../src/pavement.ts')
   const {decodeCrowns}=await import('../src/treeSurvey.ts')
-  const cell=world.near(-4150,-2660)
+  const cell=world.near(...probe)
   const bands=pavement(world,cell)
-  assert.ok([...bands.walks,...bands.margins].some(s=>s.a[0]<-4130||s.b[0]<-4130))
+  assert.ok([...bands.walks,...bands.margins].some(s=>s.a[0]<-4666||s.b[0]<-4666))
   assert.ok(cell.outerCrowns)
-  assert.ok([...decodeCrowns(cell.i,cell.j,cell.outerCrowns)].some(([x,z])=>x<-4114&&Math.hypot(x+4150,z+2660)<48))
+  assert.ok([...decodeCrowns(cell.i,cell.j,cell.outerCrowns)].some(([x,z])=>x<-4650&&Math.hypot(x-probe[0],z-probe[1])<48))
 })
 
 test('outer peaks clear roads and closed footprints including restored school outlines',async()=>{

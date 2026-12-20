@@ -19,7 +19,7 @@ test('signed page ownership, stem priority and height survive packing',()=>{
       count++
     }
   }
-  assert.equal(count,134972)
+  assert.equal(count,145466)
   assert.equal(survey.nodes.length,92)
 })
 test('only recorded conifers use fir silhouettes, no fabricated species in source data',()=>{

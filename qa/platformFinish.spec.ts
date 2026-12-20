@@ -12,7 +12,7 @@ const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{
-  assert.equal(stops.length,304)
+  assert.equal(stops.length,330)
   for(const s of stops){
     const p=landing(world,s)
     if(earthShoulder(world,s)||s.surface==='asphalt'){

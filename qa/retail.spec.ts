@@ -32,7 +32,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // The reviewed 2016 ruins restore the mapped Епіцентр К storefront.
   // Українка 162885475 has only party walls long enough for a sign; its
   // 3.1 m street edge is below the wall minimum, so it stays unsigned.
-  assert.equal(shops.length,725)
+  assert.equal(shops.length,804)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

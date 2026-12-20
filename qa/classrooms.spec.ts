@@ -102,13 +102,11 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
   // numbered blocks. Require both close and middle views of each.
   assert.equal(rows.filter(([id]:number[])=>id!==60905951&&id!==901653413).length,62)
   for(const id of [60905951,901653413])assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
-  // The western clip leaves just three metres of school 49. Its map
-  // label survives but there is no full doorway bay in the playable area.
   for(const [id,lod,n,aligned,clear] of rows){
     // The photographed school porches and gymnasium have their
     // own plaques. Never add a generic board to a second facade there.
     if([379096451,103801287,273097791,901653413,164362734].includes(id))assert.equal(n,0,'custom porch '+id)
-    else assert.equal(n,id===98977339?0:1,id+' sign count at '+lod)
+    else assert.equal(n,1,id+' sign count at '+lod)
     assert.ok(clear,id+' sign overlaps classroom at '+lod)
     assert.ok(aligned,id+' sign alignment at '+lod)
   }

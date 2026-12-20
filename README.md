@@ -142,6 +142,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 - [Нечётная сторона Соборного](docs/avenueOdd.md)
 - [Балка и «Радуга», кованые картины, автодром и площадки до Ил-18](docs/places/balka-raduga.md)
+- [Бородинский микрорайон и улица Щаслива, 20.12.2026](docs/places/borodynskyi.md)
 - [Столики на террасах кафе, 20.12.2026](docs/places/cafe-terrace-seats.md)
 - [Кафе 2015–2016, 17.12.2026](docs/places/cafes-2015.md)
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)

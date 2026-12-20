@@ -13,8 +13,10 @@ import tifffile
 from scipy import ndimage as nd
 
 EAST, SOUTH = 74800, 111180
+# Edges of the original reviewed city. Roads beyond them keep every OSM node.
 NORTH_EXTENSION_SEAM = -3336
-BOUNDS = [-4114, -4820, 7331, 7227]
+WEST_EXTENSION_SEAM = -4114
+BOUNDS = [-4650, -5270, 7331, 7227]
 REGION = sh.box(*BOUNDS)
 FOCUS = [
     (
@@ -267,7 +269,7 @@ def terrain(path):
         sx, sy, _ = meta["ModelPixelScale"]
         raw = tif.asarray()
     # Keep the original 25 m grid phase so the existing height rows can be retained.
-    x, z = -4200, -4920
+    x, z = -4750, -5370
     step = 25
     row, col = np.mgrid[z:7350:step, x:7450:step]
     i = (lat - 47.85 + row / SOUTH) / sy
@@ -472,7 +474,8 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
             continue
         # Shared OSM nodes on the new route are also graph junctions.
         # Retain them when a carriageway bends only slightly through a turn.
-        road = part if part.bounds[1] < NORTH_EXTENSION_SEAM else part.simplify(0.18)
+        outside = part.bounds[0] < WEST_EXTENSION_SEAM or part.bounds[1] < NORTH_EXTENSION_SEAM
+        road = part if outside else part.simplify(0.18)
         p = [[round(x, 2), round(z, 2)] for x, z in road.coords]
         if t.get("oneway") == "-1":
             p.reverse()

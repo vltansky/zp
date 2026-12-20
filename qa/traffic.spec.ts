@@ -88,7 +88,10 @@ test('traffic wheel angles follow accepted turns and freeze when blocked',()=>{
   t.reset(p)
   const signs=new Set<number>()
   let stopped=0
-  for(let i=0;i<200;i++){
+  // 12 s, not 8: the first stop near the station depends on the fleet seed,
+  // which shifts whenever the map gains lanes (the Borodinskyi extension
+  // moved it to frame 224). The assertions apply to every frame either way.
+  for(let i=0;i<300;i++){
     const previous=new Map(t.cars.filter(c=>!c.service).map(c=>[c,{...c}]))
     t.frame(p,.04)
     for(const [car,old] of previous){

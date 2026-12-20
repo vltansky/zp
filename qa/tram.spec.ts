@@ -13,10 +13,10 @@ const center=({a,b}:Edge):[number,number]=>[(a[0]+b[0])/2,(a[1]+b[1])/2]
 
 test('gauge describes inner faces and unpowered track keeps its rails',()=>{
   const all=city.roads.filter(r=>r.type==='tram')
-  assert.equal(all.length,169)
-  assert.equal(all.filter(r=>r.tramPower==='contact_line').length,166)
+  assert.equal(all.length,170)
+  assert.equal(all.filter(r=>r.tramPower==='contact_line').length,167)
   assert.equal(all.find(r=>r.id===1252035273)?.tramPower,'no')
-  assert.equal(all.filter(r=>r.gauge===1524).length,166)
+  assert.equal(all.filter(r=>r.gauge===1524).length,167)
   for(const r of all)assert.ok(Math.abs(railOffset(r)*2-.068-(r.gauge??1524)/1000)<1e-5)
 })
 
