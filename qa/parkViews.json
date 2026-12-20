@@ -1,4 +1,10 @@
 [
+ {"id":"flowerRide","x":474.7,"z":211.35,"yaw":-0.91,"pitch":-0.36,"fov":58,"hour":14},
+ {"id":"smith","x":503.65,"z":209.2,"yaw":1.52,"pitch":-0.12,"hour":14,"fov":59},
+ {"id":"oak","x":502,"z":190,"yaw":1.57,"pitch":-0.12,"hour":14,"fov":59},
+ {"id":"seat","x":509,"z":406,"yaw":-0.95,"pitch":-0.43,"hour":14,"fov":59},
+ {"id":"music","x":502.3,"z":205.3,"yaw":1.57,"pitch":-0.14,"hour":14,"fov":59},
+ {"id":"auto","x":502,"z":194,"yaw":1.55,"pitch":-0.15,"hour":14,"fov":59},
  {"id":"butterflies","x":477,"z":215,"yaw":-0.76,"pitch":-0.06,"fov":64,"hour":14},
  {"id":"fair","x":511,"z":189,"yaw":0.62,"pitch":-0.1,"fov":72,"hour":14},
  {"id":"maze","x":510,"z":212,"yaw":0.72,"pitch":-0.08,"fov":64,"hour":14},

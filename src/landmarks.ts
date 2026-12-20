@@ -63,12 +63,13 @@ const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(ya
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
+  coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
   shadows=true
   local=new T.Matrix4()
   at(x:number,y:number,z:number,yaw=0){this.local=frame(x,y,z,yaw)}
   put(x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number,
-    geo:T.BufferGeometry=bit,m:T.Material=mat,yaw=0,q?:T.Quaternion){
+    geo:T.BufferGeometry=bit,m:T.Material=this.coating,yaw=0,q?:T.Quaternion){
     const tr=frame(x,y,z,yaw)
     if(q)tr.makeRotationFromQuaternion(q).setPosition(x,y,z)
     tr.scale(new T.Vector3(sx,sy,sz)).premultiply(this.local)
@@ -79,7 +80,7 @@ export class Site {
   }
   bar(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,geo:T.BufferGeometry=rod){
     const delta=new T.Vector3(x2-x,y2-y,z2-z),len=delta.length()
-    this.put((x+x2)/2,(y+y2)/2,(z+z2)/2,d,len,d,color,geo,mat,0,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
+    this.put((x+x2)/2,(y+y2)/2,(z+z2)/2,d,len,d,color,geo,this.coating,0,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
   }
   finish(out:T.Group){
     for(const [m,bin] of this.bins)for(const [g,stamps] of bin){

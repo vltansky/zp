@@ -5,7 +5,7 @@ import type {Area,Point} from './types.ts'
 export const equipment=[
   ['fort',467,205,6.6,1.9],['slide',465,207.5,1,3.4],
   ['butterflies',473,206,4,1.65],['rocker',469,211,3,.5],
-  ['mural',469,199,9,.22],
+  ['mural',469,199,9,.22],['flowerRide',473,210,.61,.56],
   ['trampoline',514,182,4,4],['castle',520,181,4,4],
   ['maze',514,204,4.5,3.5],['darts',519,206,2,.7],
   ['pond',484,207,2.7,2.7],['hockey',484,213,2.2,1.2],
@@ -50,6 +50,12 @@ export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
     for(const p of a.p)g.lineTo(...p)
     g.closePath()
     g.fillStyle=a.p===driving?'#940000':'#450016'
+    if(a.p!==driving){
+      g.lineJoin='round'
+      for(const width of [1.63,.97,.45]){
+        g.lineWidth=width;g.strokeStyle='#58001852';g.stroke()
+      }
+    }
     g.fill()
   }
   if(areas.some(a=>a.p===driving)){
@@ -98,13 +104,6 @@ export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
       g.fillStyle='#007820'
       g.fillRect(543,581,17,7);g.fillRect(543,590,9,6)
     }
-  }
-  g.globalCompositeOperation='destination-out'
-  for(const [,x,z,w,d] of equipment){
-    g.save();g.translate(x,z);g.scale(w*.71+.24,d*.71+.24)
-    const fade=g.createRadialGradient(0,0,.2,0,0,1)
-    fade.addColorStop(0,'#0000008a');fade.addColorStop(1,'#00000000')
-    g.fillStyle=fade;g.fillRect(-1,-1,2,2);g.restore()
   }
   g.restore()
 }

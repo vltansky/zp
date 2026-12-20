@@ -1,3 +1,6 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {fall,flaking,forged} from './parkFinish.ts'
+import {painted} from './playMaterials.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
@@ -272,7 +275,45 @@ function sports(s:Site,kind:Equipment){
   }
 }
 
-function lower(s:Site,kind:Equipment){
+const slat=new RoundedBoxGeometry(1,1,1,1,.035)
+const basketHoop=new T.TorusGeometry(.192,.013,6,28).rotateX(Math.PI/2)
+const patina=0x326850
+function parkSeat(s:Site){
+  for(const d of sides){
+    s.put(d*.286,.428,0,.031,.065,2.15,patina,undefined,forged)
+    s.put(0,.424,d*1.06,.58,.063,.032,patina,undefined,forged)
+    for(const a of sides)s.put(d*.24,.159,a*.82,.055,.56,.057,patina,undefined,forged)
+    s.put(0,.105,d*.82,.51,.054,.055,patina,undefined,forged)
+  }
+  for(let i=-7;i<=7;i++){
+    if(i===3||i===4)continue
+    const z=i*.14
+    s.put(0,.447,z,.55,.045,.114,i%3?0xffffff:0xb9cdaa,slat,flaking)
+    for(const x of [-.235,.235])s.put(x,.472,z,.021,.009,.021,steel,globe,forged)
+  }
+}
+function parkBasket(s:Site){
+  for(const d of sides){
+    s.bar(d*.225,-.118,0,d*.225,.806,0,.033,patina)
+    s.put(d*.21,.575,0,.085,.053,.053,steel,globe,forged)
+  }
+  for(const y of [.234,.497,.758])s.put(0,y,0,1,1,1,patina,basketHoop,forged)
+  for(let i=0;i<24;i++){
+    const a=i*tau/24
+    for(const d of sides)s.bar(.187*Math.sin(a),.232,.187*Math.cos(a),
+      .187*Math.sin(a+d*.76),.762,.187*Math.cos(a+d*.76),.007,patina)
+  }
+  s.put(0,.232,0,.38,.027,.38,patina,disk,forged)
+  for(let i=0;i<10;i++){
+    const a=i*2.4
+    s.put(.079*Math.sin(a),.31+i*.047,.079*Math.cos(a),.129,.18,.119,[ink,white,0x9b4234,0xadb198][i%4],slat,undefined,a,turn(a))
+  }
+  s.put(.024,.792,0,.099,.246,.099,0x537e64,disk,undefined,0,turn(-.57))
+  s.put(.024,.791,0,.102,.081,.102,0xb64932,disk,undefined,0,turn(-.57))
+  s.put(.024,.91,-.074,.042,.073,.042,green,disk,undefined,0,turn(-.57))
+}
+
+function lower(s:Site,kind:Equipment,x:number){
   if(kind==='tunnel'){
     s.put(0,.76,0,2.25,.99,.99,sea,tube,hollow)
     for(const d of sides){
@@ -293,12 +334,15 @@ function lower(s:Site,kind:Equipment){
     for(const d of sides)s.put(d*.22,4.23,0,.055,.66,.46,white)
     s.put(0,4.63,0,.59,.092,.59,white)
   }else if(kind==='bench'){
-    for(const z of [-.83,.83])s.put(0,.17,z,.62,.51,.18,0x85827b)
-    for(let i=-1;i<=1;i++)s.put(i*.177,.466,0,.165,.072,2.15,i?0x856444:0x987859)
-    for(const z of [-.83,.83])s.bar(-.27,.39,z,-.34,.98,z,.047,steel)
-    s.put(-.31,.8,-.34,.077,.123,1.29,0x846444)
-    s.put(-.34,.94,0,.077,.106,2.12,0x67584a)
-    for(const z of [-.83,.83])for(const x of [-.18,.18])s.put(x,.51,z,.028,.012,.028,steel,globe)
+    if(x===507)parkSeat(s)
+    else{
+      for(const z of [-.83,.83])s.put(0,.17,z,.62,.51,.18,0x85827b)
+      for(let i=-1;i<=1;i++)s.put(i*.177,.466,0,.165,.072,2.15,i?0x856444:0x987859)
+      for(const z of [-.83,.83])s.bar(-.27,.39,z,-.34,.98,z,.047,steel)
+      s.put(-.31,.8,-.34,.077,.123,1.29,0x846444)
+      s.put(-.34,.94,0,.077,.106,2.12,0x67584a)
+      for(const z of [-.83,.83])for(const x of [-.18,.18])s.put(x,.51,z,.028,.012,.028,steel,globe)
+    }
     // A branch-covered drain beside the older walk. Keep the surface walkable.
     s.put(.18,.01,2.98,.99,.082,.99,0x827b6d,disk)
     s.put(.18,.06,2.98,.75,.023,.75,0x252722,disk)
@@ -308,14 +352,39 @@ function lower(s:Site,kind:Equipment){
       s.bar(u,.1,2.97,u-.26,.14,3.33,.029,0x78573a)
     }
   }else{
+    if(x===507)return parkBasket(s)
     s.put(0,.36,0,.5,.79,.5,0x776f61)
     s.put(0,.76,0,.41,.025,.41,ink)
     for(let i=0;i<6;i++)s.put(Math.sin(i)*.13,.79,Math.cos(i)*.14,.115,.13,.1,i%2?white:0x8b986e,globe)
   }
 }
 
+// The spring and flower cheeks are visible from opposite angles in
+// ReporterUA frames 4591 and 4569. The seat is fixed like the other rides.
+function flowerRide(s:Site){
+  const coil=(i:number)=>[.11*Math.cos(i*tau/12),.035+i*.0059,.11*Math.sin(i*tau/12)]
+  for(let i=0;i<72;i++){
+    const [a,b,c]=coil(i),[d,e,f]=coil(i+1)
+    s.bar(a,b,c,d,e,f,.036,blue)
+  }
+  s.put(0,.005,0,.35,.072,.35,steel,disk)
+  s.put(0,.48,0,.46,.059,.42,blue,slat)
+  s.put(0,.69,-.2,.44,.45,.046,blue,slat)
+  s.bar(-.31,.706,.175,.31,.706,.175,.041,red)
+  for(const d of sides){
+    s.put(d*.232,.72,0,.034,.58,.6,green,globe)
+    for(let i=0;i<8;i++){
+      const a=i*tau/8
+      s.put(d*.263,.72+.199*Math.cos(a),.199*Math.sin(a),.038,.233,.12,red,globe,undefined,0,turn(a))
+    }
+    s.put(d*.282,.72,0,.033,.242,.242,yellow,globe)
+    for(const h of [.68,.76])s.put(d*.302,h,0,.015,.015,.015,steel,globe)
+  }
+}
+
 function draw(s:Site,kind:Equipment,x:number){
   switch(kind){
+    case 'flowerRide':return flowerRide(s)
     case 'mural':return mural(s)
     case 'fort':return fort(s)
     case 'slide':
@@ -329,7 +398,7 @@ function draw(s:Site,kind:Equipment,x:number){
     case 'maze':return maze(s)
     case 'castle':case 'pond':case 'darts':case 'hockey':case 'trampoline':return fair(s,kind)
     case 'basket':case 'basketBack':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
-    default:return lower(s,kind)
+    default:return lower(s,kind,x)
   }
 }
 
@@ -340,8 +409,10 @@ export function drawRecreation(w:World,make:()=>Site,group:T.Group){
     const key=Math.floor(z/128)
     if(!clusters.has(key))clusters.set(key,make())
     const s=clusters.get(key)!
+    s.coating=painted
     s.at(x,w.ground(x,z),z,kind==='basketBack'||kind==='bench'&&x>510?Math.PI:0)
     draw(s,kind,x)
+    if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
   }
   for(const s of clusters.values())s.finish(group)
 }
