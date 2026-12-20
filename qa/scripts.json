@@ -29,6 +29,7 @@
   "compare": {},
   "controlInterruptions": {},
   "council": {},
+  "creativityPalace": {"args":["{out}"]},
   "coverageOsmChrome": {"args":["{game}","{out}"]},
   "crownOffsets": {},
   "driveReplay": {"timing":true},

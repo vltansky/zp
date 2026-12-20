@@ -19,18 +19,17 @@ const observatory:Point=[-1528,-1166],drumRadius=3.4,drumRise=4.5
 
 function ribbons(f:Face,y:number,lod:number,from:number,to:number,skip?:[number,number]){
   // Horizontal ribbon windows: one pane per 1.6 m bay, wall left between bays
-  // reads as mullions. Far LOD keeps the bands but halves the bays.
-  const step=lod===2?3.2:1.6,b=f.batches
+  // reads as mullions. Far LOD keeps the same bays and the sill band: wider
+  // panes there read as punched windows and the facade popped at the LOD switch.
+  const step=1.6,b=f.batches
   for(let k=0;k<H.floors;k++){
     const fy=y+H.plinth+k*H.floor
     for(let x=from+step/2;x<to-step/2+.01;x+=step){
       if(skip&&k<2&&x>skip[0]&&x<skip[1])continue
       f.pane(x,fy+.85,step-.18,1.75,.02,(k*7+Math.floor(x/step))%12,0xd5dcdf)
     }
-    if(lod<2){
-      f.box((from+to)/2,fy+.62,to-from,.23,.16,.2,band)
-      f.panel((from+to)/2,fy+2.6,to-from,.7,.03,band,b.stucco,2.4)
-    }
+    f.box((from+to)/2,fy+.62,to-from,.23,.16,.2,band)
+    if(lod<2)f.panel((from+to)/2,fy+2.6,to-from,.7,.03,band,b.stucco,2.4)
   }
 }
 
