@@ -1,4 +1,4 @@
-import {gardenRing,upperCourt} from './labourParkPlan.ts'
+import {gardenRing,upperCourt,promenadeLane,labourAxis} from './labourParkPlan.ts'
 import type {City,Point} from './types.ts'
 
 // The Ил-18 stood in the park from June 1979 until it was scrapped in the
@@ -13,7 +13,7 @@ const along=(u:number,v:number):Point=>{
   return [ilyushin.p[0]+u*c+v*s,ilyushin.p[1]-u*s+v*c]
 }
 // The photos show the aircraft on a grey asphalt apron.
-const planeApron:Point[]=[along(-21,-21),along(21,-21),along(21,21),along(-21,21)]
+export const planeApron:Point[]=[along(-21,-21),along(21,-21),along(21,21),along(-21,21)]
 
 export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
   line(along(-15.5,0),along(16.5,0),1.75)
@@ -29,8 +29,8 @@ export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
 // 3 storeys, abandoned, so it carries no name or sign.
 export function withLabourParkMemory(city:City):City{
   // The apron sits on the park's main walk, OSM 87175745.
-  if(!city.roads.some(r=>r.id===87175745))return city
-  return {...city,areas:[...city.areas,
+  if(!city.roads.some(r=>r.id===labourAxis))return city
+  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'pedestrian',surface:'asphalt',p:planeApron}]}
 }

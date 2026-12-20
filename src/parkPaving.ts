@@ -95,7 +95,7 @@ export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
 // Paint the bands after the road strokes so the asphalt does not split
 // the tiled promenade. Check the owner geometrically on worker copies.
 export function paintUpperCourt(g:CanvasRenderingContext2D,c:Cell){
-  if(c.i!==3||c.j<0||c.j>1)return
+  if(c.i!==3||c.j<0||c.j>2)return
   g.save()
   if(c.areas.some(a=>a.p[0][0]===upperCourt[0][0]&&a.p[0][1]===upperCourt[0][1])){
     g.beginPath()
@@ -106,12 +106,19 @@ export function paintUpperCourt(g:CanvasRenderingContext2D,c:Cell){
     g.arc(...roundGarden,gardenRadius,0,2*Math.PI)
     g.clip('evenodd')
     g.fillStyle='#0000e9'
-    g.fillRect(440,116,70,110)
-    g.strokeStyle='#00309c'
-    g.lineWidth=.22
+    g.fillRect(440,116,74,256)
+    g.strokeStyle='#0048b7'
+    g.lineWidth=.36
+    // Red brick borders around square fields of pale block paving.
+    for(const x of [490.9,496.65,500.55,506.3]){
+      g.beginPath();g.moveTo(x,221);g.lineTo(x,347);g.stroke()
+    }
+    for(let z=221;z<348;z+=5.75){
+      g.beginPath();g.moveTo(490.9,z);g.lineTo(506.3,z);g.stroke()
+    }
     g.translate(494.66,143.38)
     g.rotate(-.063)
-    for(let z=33;z<83;z+=5.5)g.strokeRect(-8.5,z,17,5.5)
+    for(let z=33;z<77;z+=5.5)for(let i=-1;i<=1;i++)g.strokeRect(i*5.5-2.75,z,5.5,5.5)
   }
   g.restore()
 }

@@ -1,4 +1,4 @@
-import {balkaGround,nearBalka} from './labourParkPlan.ts'
+import {balkaGround,nearBalka,promenadeBarriers} from './labourParkPlan.ts'
 import type {Point} from './types.ts'
 
 // Fit the longitudinal axis through the two outer OSM fountain points.
@@ -29,6 +29,7 @@ export const bridgePoint=(u:number,v:number):Point=>[
   536.925+u*Math.cos(bridgeYaw)+v*Math.sin(bridgeYaw),
   1824.07-u*Math.sin(bridgeYaw)+v*Math.cos(bridgeYaw)]
 export function parkBarriers(line:(a:Point,b:Point,r:number)=>void){
+  promenadeBarriers(line)
   for(const side of [-1,1]){
     line(bridgePoint(-bridgeLength/2,side*2.49),bridgePoint(bridgeLength/2,side*2.49),.12)
     for(const u of [-1.67,0,1.67]){

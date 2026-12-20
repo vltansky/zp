@@ -1,4 +1,11 @@
 [
+  {"id":"alleyFrames","x":501,"z":198,"yaw":0.78,"pitch":-0.08,"hour":14,"fov":70},
+  {"id":"alleySouth","x":498,"z":182,"yaw":3.14,"pitch":-0.075,"hour":15,"fov":66},
+  {"id":"alleyJunction","x":503,"z":212,"yaw":2.56,"pitch":-0.06,"hour":15,"fov":68},
+  {"id":"alleyBeds","x":501,"z":244,"yaw":-2.91,"pitch":-0.115,"hour":14,"fov":68},
+  {"id":"alleyBack","x":493,"z":304,"yaw":0.15,"pitch":-0.06,"hour":14,"fov":68},
+  {"id":"alleyDescent","x":509,"z":373,"yaw":3.06,"pitch":-0.07,"hour":14,"fov":68},
+  {"id":"alleyPlane","x":498,"z":791,"yaw":-2.74,"pitch":-0.025,"hour":15,"fov":68},
   {"id":"mac","x":-408,"z":-909,"yaw":0.34,"pitch":0.13,"fov":46,"hour":14},
   {"id":"mac-side","x":-369,"z":-923,"yaw":-0.99,"pitch":0.13,"fov":50,"hour":14},
   {"id":"dumka","x":260.3597,"z":-327.0682,"yaw":0.67692878058304,"pitch":0.24,"fov":63,"hour":14},

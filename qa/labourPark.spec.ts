@@ -5,7 +5,7 @@ import {World,nearest,distance,inArea} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {jumpingJets} from '../src/sprayPlan.ts'
-import {jumpingCentre,grateWidth,grateDepth,roundGarden,upperCourt,labourParkSouth} from '../src/labourParkPlan.ts'
+import {artFrames,medians,medianX,jumpingCentre,grateWidth,grateDepth,roundGarden,upperCourt,labourParkSouth} from '../src/labourParkPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -22,7 +22,9 @@ test('Labour Glory retains the historical axis and the network of southern appro
     assert.equal(walk.w,width)
     assert.deepEqual(walk.p,city.roads.find(r=>r.id===id)?.p)
   }
-  assert.deepEqual(axis.p,city.roads.find(r=>r.id===axis.id)?.p)
+  const imported=city.roads.find(r=>r.id===axis.id)!
+  assert.deepEqual(axis.p.filter(p=>p[1]<230||p[1]>310),imported.p.filter(p=>p[1]<230||p[1]>310))
+  assert.deepEqual(road(556890864).p.at(-1),axis.p.find(p=>p[1]===243.55))
   for(const id of [556890860,556890862,556890868,556890869,556890870,556890871,1354158900,1354158878,1354162208]){
     const trail=road(id)
     assert.equal(trail.surface,'ground',String(id))
@@ -42,7 +44,9 @@ test('Labour Glory lights the main walk and keeps the cross-country tracks clear
   const lamps=fixtures.filter(f=>f.kind==='lamp')
   assert.ok(lamps.length>=3)
   const axis=road(87175745)
-  assert.ok(lamps.every(({x,z})=>axis.p.slice(1)
+  const court=world.city.areas.find(a=>a.p===upperCourt)!
+  assert.ok(lamps.every(({x,z,row})=>row?
+    inArea(x,z,court)&&Math.abs(Math.abs(x-medianX)-7.54)<.01:axis.p.slice(1)
     .some((b,i)=>distance([x,z],nearest(x,z,axis.p[i],b))<4)),JSON.stringify(lamps))
   for(const {x,z} of fixtures){
     assert.ok(paths.every(r=>r.p.slice(1).every((b,i)=>
@@ -79,5 +83,32 @@ test('the upper promenade connects the fountain to the former restaurant without
     assert.ok(jet.surge&&jet.surge<1)
     assert.ok(Math.abs(jet.x)+jet.spread<grateWidth/2)
     assert.ok(Math.abs(jet.z)+jet.spread<grateDepth/2)
+  }
+})
+
+test('the 2012 art promenade leaves both lanes and each cross path walkable',()=>{
+  const blocked=buildLandmarkObstacles(world.city)
+  const paving=world.city.areas.find(a=>a.p===upperCourt)!
+  assert.equal(artFrames.length,5)
+  for(const [x,z] of artFrames){
+    assert.ok(blocked(x,z,.28))
+    assert.ok(parkWalks(world,world.near(x,z)).every(f=>Math.hypot(f.x-x,f.z-z)>2.6))
+    assert.ok(!blocked(x-1,z,.28)&&!blocked(x+1,z,.28))
+  }
+  assert.equal(medians.length,4)
+  for(const [a,b] of medians)assert.ok(blocked(medianX,(a+b)/2,.28))
+  for(let z=222;z<345;z++)for(const x of [494,503]){
+    assert.ok(inArea(x,z,paving)&&!blocked(x,z,.32)&&!world.wall(x,z,.32),String([x,z]))
+  }
+  for(const z of [228,258,289,319,346])for(let x=494;x<504;x++)assert.ok(!blocked(x,z,.32))
+  const axis=road(87175745)
+  for(let i=1;i<axis.p.length;i++){
+    const a=axis.p[i-1],b=axis.p[i]
+    const steps=Math.ceil(distance(a,b))
+    for(let n=0;n<=steps;n++){
+      const t=n/steps
+      const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
+      assert.ok(!blocked(x,z,.32)&&!world.wall(x,z,.32),String([x,z]))
+    }
   }
 })
