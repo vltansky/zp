@@ -166,14 +166,20 @@ for(const site of shallow){
     const p=new Player(world),t=new Traffic(world)
     p.x=px;p.z=pz;p.belowStreet=true
     t.reset(p)
-    // The seeded ambient fleet can supply only two cars from this approach.
-    // Start a third on the same lane so the clearance threshold is exercised.
-    if(site.road.id===351113755){
-      const lane=entries.find(l=>l.road.id===213540540)
+    // The seeded ambient fleet can supply only two cars from these
+    // approaches, and how many depends on the spawn sequence. Start a third
+    // upstream so the clearance threshold is exercised. 1280519797 is fed
+    // only through the gated Tovaryska turn, from 162868223.
+    const feed=new Map([[351113755,213540540],[1280519797,162868223]]).get(site.road.id)
+    if(feed){
+      // The feeder ends at the site, or one turn before it onto the site's road.
+      const toward=(k:Lane)=>entries.includes(k)||k.road===site.road
+      const lane=graph.find(l=>l.road.id===feed&&(entries.includes(l)||l.next.some(toward)))
       assert.ok(lane)
       const at=Math.max(0,lane.len-45),{a,u,v,offset}=lane
       t.cars.push({lane,at,seed:91000000,x:a[0]+u*at-v*offset,z:a[1]+v*at+u*offset,u,v,
-        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,exit:lane.next[0]})
+        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,
+        exit:entries.includes(lane)?lane.next[0]:lane.next.find(toward)!})
     }
     const stopped=new Map<number,number>()
     // Count a departure only after the centre clears the common node.

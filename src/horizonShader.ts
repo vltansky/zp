@@ -79,7 +79,7 @@ void main(){
   float exposure=smoothstep(.28,.86,data.a)*smoothstep(.015,.21,1.-abs(n.y));
   float joints=.78+.16*sin(p.x*.71+p.y*.26)+.09*cos(p.y*1.13-p.x*.3);
   land=mix(land,vec3(.092,.084,.078)*joints*slope,exposure);
-  vec3 lake=riverWater(p,d,seconds);
+  vec3 lake=riverWater(p,d,seconds,location.y);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
   color=aerialVeil(color,haze,daylight,rain,d);
   gl_FragColor=vec4(color,visibility);

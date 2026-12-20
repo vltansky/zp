@@ -44,3 +44,26 @@ export function projectGranite(pixels:Uint8Array,width:number,height:number,left
     }
   }
 }
+
+// Angular height of the opposite bank seen from the waterline. The green
+// channel marks water (255) or tree cover. Start each sightline only after
+// crossing open water so a high embankment behind the viewer can't reflect.
+export function bankProfile(pixels:Uint8Array,width:number,height:number,x:number,z:number,profile:Float32Array){
+  profile.fill(0)
+  for(let i=0;i<profile.length;i++){
+    const angle=2*Math.PI*i/profile.length,dx=Math.cos(angle),dz=Math.sin(angle)
+    let level=0,wet=0
+    for(let r=10;r<3500;r+=r<600?10:25){
+      const u=Math.floor((x+dx*r)/10),v=Math.floor((z+dz*r)/10)
+      if(u<0||v<0||u>=width||v>=height)break
+      const k=4*(v*width+u)
+      if(pixels[k+1]===255){
+        if(!wet)level=pixels[k]*.5
+        wet++
+      }else if(wet>=3){
+        const crown=Math.min(5.5,pixels[k+1]*.33)
+        profile[i]=Math.max(profile[i],(pixels[k]*.5+crown-level)/r)
+      }else wet=0
+    }
+  }
+}

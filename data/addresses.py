@@ -6,9 +6,9 @@ footprints in city.json when the OSM id matches, so a search lands on the
 geometry the player sees. Old street names come from the OSM name tags here
 and from the curated 2015-2016 table in src/addressAliases.ts at runtime.
 
-With kept.json, rows south of NORTH_EXTENSION_SEAM come from that earlier
-index unchanged and only the strip north of it is taken from the new build,
-as data/north_extension.py does for city.json.
+With kept.json, rows inside KEPT_EDGE come from that earlier index unchanged
+and only the strips west, north and east of it are taken from the new build, as
+data/edge_extension.py does for city.json.
 """
 
 import json
@@ -22,7 +22,8 @@ import shapely as sh
 import shapely.ops  # noqa: F401  (sh.ops.nearest_points)
 
 EAST, SOUTH = 74800, 111180
-NORTH_EXTENSION_SEAM = -3336
+# West, north and east edges of the pre-extension index.
+KEPT_EDGE = (-4114, -4820, 7331)
 # The movement rectangle comes from city.json (prepare.BOUNDS), so the index
 # follows every map extension. A local copy went stale when the map grew
 # north to Pavlo-Kichkas and left its streets unsearchable.
@@ -391,11 +392,11 @@ def build(source, city):
     return localize({"streets": table, "addresses": rows, "crossings": crossings, "landmarks": marks}, city), inferred
 
 
-def keep_south(old, new, city, seam=NORTH_EXTENSION_SEAM):
-    """Reviewed rows south of the seam stay; the new build adds the north strip
-    and any named road of city.json the earlier index missed."""
-    def north(z):
-        return z < seam
+def keep_south(old, new, city, edge=KEPT_EDGE):
+    """Reviewed rows inside the kept edge stay; the new build adds the strips
+    beyond it and any named road of city.json the earlier index missed."""
+    def fresh(x, z):
+        return x < edge[0] or z < edge[1] or (len(edge) > 2 and x > edge[2])
 
     # Spellings merge by street_key, so «Котляревського вулиця» covers
     # «вулиця Котляревського»; only a road whose words are absent counts.
@@ -405,8 +406,8 @@ def keep_south(old, new, city, seam=NORTH_EXTENSION_SEAM):
     # Rows carry their origin (source, index) so references survive sorting.
     table = [(list(r), ("old", i)) for i, r in enumerate(old["streets"])]
     for i, (name, x, z, alts) in enumerate(new["streets"]):
-        # A run cut by the old edge already has a southern label point.
-        if north(z) and all(math.dist((x, z), r[1:3]) > 300 for r, _ in table if r[0] == name):
+        # A run cut by the old edge already has a label point inside it.
+        if fresh(x, z) and all(math.dist((x, z), r[1:3]) > 300 for r, _ in table if r[0] == name):
             table.append(([name, x, z, alts], ("new", i)))
         # A label on the same spot is the same street under an older spelling.
         elif name in missed and all(math.dist((x, z), r[1:3]) > 30 for r, _ in table):
@@ -423,12 +424,12 @@ def keep_south(old, new, city, seam=NORTH_EXTENSION_SEAM):
         name = (old if src == "old" else new)["streets"][i][0]
         return min(ids[name], key=lambda j: math.dist((x, z), table[j][0][1:3]))
 
-    sources = [("old", r) for r in old["addresses"]] + [("new", r) for r in new["addresses"] if north(r[3])]
+    sources = [("old", r) for r in old["addresses"]] + [("new", r) for r in new["addresses"] if fresh(r[2], r[3])]
     addresses = sorted(([ref(src, r[0], r[2], r[3]), *r[1:]] for src, r in sources),
                        key=lambda r: (r[0], number_key(r[1])))
-    sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if north(r[3])]
+    sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if fresh(r[2], r[3])]
     crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
-    landmarks = sorted(old["landmarks"] + [r for r in new["landmarks"] if north(r[3])], key=lambda m: (m[0], m[5]))
+    landmarks = sorted(old["landmarks"] + [r for r in new["landmarks"] if fresh(r[2], r[3])], key=lambda m: (m[0], m[5]))
     return {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
 
 

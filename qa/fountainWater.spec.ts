@@ -104,3 +104,82 @@ test('fountains share one spray, stream, splash and granite program',async()=>{
   assert.equal(m.polishedGranite.map,m.rollingGranite.map)
   for(const g of [m.sheet,rings[0].material])assert.ok(g.userData.noShadow&&!g.depthWrite&&g.transparent)
 })
+
+test('arc droplets leave the nozzle together and follow the solid core',async()=>{
+  const {fountainSpray}=await water()
+  for(const jets of [lifeJets(),festivalJets(),poliakJets(),pondJets()]){
+    const {position,launch,duration}=fountainSpray(0,0,0,jets,0,false,true).geometry.attributes
+    let offset=0
+    for(const j of jets){
+      if(!pulsing(j)){
+        const [x,y,z]=waterPath(j,.5)
+        let close=0
+        for(let i=offset;i<offset+j.count;i++){
+          const dx=position.getX(i)-j.x,dz=position.getZ(i)-j.z
+          assert.ok(Math.hypot(dx,dz)<.024)
+          const t=duration.getX(i)*.5
+          const r=Math.hypot(position.getX(i)+t*launch.getX(i)-x,
+            j.height+t*(launch.getY(i)-4.905*t)-y,position.getZ(i)+t*launch.getZ(i)-z)
+          if(r<.1)close++
+        }
+        assert.ok(close>j.count*.25,'arc lost its core')
+      }
+      offset+=j.count
+    }
+  }
+})
+
+test('upright cores follow the pump and stop before the apex',async()=>{
+  const m=await water()
+  for(const surge of [.07,.78]){
+    const j={...upright(0,0,.13,1.85),surge}
+    const cloud=m.fountainSpray(0,0,0,[j])
+    const core=cloud.children.find((c:{isInstancedMesh?:boolean})=>!c.isInstancedMesh)
+    const {position,pump}=core.geometry.attributes
+    assert.equal(pump.getX(0),0)
+    for(let i=0;i<position.count;i++){
+      const t=.265*Math.floor(i/2)/(position.count/2-1)
+      const y=waterPath(j,t)[1]
+      assert.ok(Math.abs(position.getY(i)-y)<1e-5&&y<j.crest)
+      assert.ok(Math.abs(pump.getX(i)-surge*(y-j.height*(1-t)))<1e-5)
+    }
+  }
+})
+
+test('only the closest basin mirrors its solid fixtures and restores the render target',async()=>{
+  const T=await import('three')
+  const {registerBasin,basinReflections,poolMirror}=await import('../src/poolMirror.ts')
+  const root=new T.Group(),camera=new T.PerspectiveCamera(),sun=new T.Vector3(0,1,0)
+  const water=new T.MeshStandardMaterial(),box=new T.BoxGeometry()
+  const stamp=(x:number,y:number,w:number)=>[new T.Matrix4().makeScale(w,.1,w).setPosition(x,y,z),new T.Color()]
+  const z=7
+  for(const x of [10,25]){
+    const bins=new Map([
+      [water,new Map([[box,[stamp(x,2,5),stamp(x,3,1)]]])],
+      [new T.MeshStandardMaterial(),new Map([[box,[stamp(x,4,1)]]])],
+      [new T.MeshStandardMaterial({transparent:true}),new Map([[box,[stamp(x,5,1)]]])]
+    ])
+    registerBasin(root,{bins} as unknown as import('../src/landmarks.ts').Site,water)
+  }
+  const previous=new T.WebGLRenderTarget()
+  let current=previous,passes=0
+  const renderer={
+    getClearAlpha:()=>1,getClearColor:()=>{},setClearColor:()=>{},
+    getRenderTarget:()=>current,setRenderTarget:(value:typeof previous)=>{current=value},
+    render:(scene:InstanceType<typeof T.Scene>)=>{
+      passes++
+      assert.notEqual(current,previous)
+      assert.equal(scene.children.length,1)
+    }
+  }
+  const draw=basinReflections(root,renderer as unknown as import('three').WebGLRenderer)
+  camera.position.set(26,4,z)
+  draw(camera,sun,1)
+  assert.equal(poolMirror.basinPlane.value.x,25)
+  assert.ok(Math.abs(poolMirror.basinPlane.value.y-2.05)<.00001)
+  assert.equal(current,previous)
+  camera.position.set(200,4,z)
+  draw(camera,sun,1)
+  assert.equal(passes,1)
+  assert.equal(poolMirror.basinPlane.value.w,0)
+})
