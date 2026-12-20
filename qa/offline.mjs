@@ -66,7 +66,7 @@ try{
     }).map(b=>b.getAttribute('aria-label')||b.id)
   })))
   assert.ok(result.offline&&result.coarsePointer)
-  assert.deepEqual(result.controls,['base','Вид назад','Ручник'])
+  assert.deepEqual(result.controls,['base','Вид назад','Нітро','Ручник'])
   result.start=await here('Вулиця 12 Квітня')
   await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
   assert.match(await text('#mode'),/Вийти/)

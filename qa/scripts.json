@@ -58,7 +58,7 @@
   "mobile": {"known":"base/speed dial clearance"},
   "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "music": {},
-  "offline": {"known":"offline deep-equal"},
+  "offline": {},
   "palace": {},
   "passengerStreaming": {},
   "passengerViews": {},
