@@ -1,0 +1,86 @@
+import type {Face} from './masonry.ts'
+import type {Frontage} from './storefronts.ts'
+import {interiors,type Interior} from './retail.ts'
+import {displayGlass} from './shopGlass.ts'
+
+// Display contents are illustrative. No business name is inferred from them.
+const rooms=new Map<number,Interior>([
+  [1328912591,'office'],[47497168,'clothes'],[47497162,'bake'],
+  [47497164,'showroom'],[47497172,'studio'],[194517341,'market']
+])
+
+// The undated units share one room across all panes. Frames and kick
+// plates vary by bay, without importing a later tenant's branding.
+export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:boolean){
+  const hall=id===194517341
+  const index=interiors.indexOf(rooms.get(id)??'general')
+  const {center:x,width:w}=front
+  const frame=hall?0x204782:[0x493e35,0x365450,0xd7d6c9][id%3]
+  const cap=hall?0x244c8a:[0x704239,0x365450,0x50565d][id%3]
+  const h=hall?2.75:2.29
+  const door=hall?x:x-w/2+.816
+  f.box(x,y-.65,w,h+.65,.22,.25,0x69665e)
+  displayGlass(f,x,y+.16,w-.2,h-.19,index)
+  f.box(x,y+h,w,hall?.89:.43,hall?1.12:.61,.46,cap)
+  f.panel(x,y+h-.05,w,.05,hall?1.13:.62,0xd3cdc1)
+  const post=(u:number)=>f.box(u,y+.13,.078,h-.13,.34,.085,frame)
+  for(const side of [-1,1]){
+    post(x+side*(w/2-.07))
+    post(door+side*(hall?1:.66))
+  }
+  f.box(x,y+h-.41,w,.075,.34,.08,frame)
+  f.box(x,y+.12,w,.12,.34,.08,frame)
+  if(hall){
+    post(x)
+    f.box(x,y+h-.06,1.76,1.76,1.22,.15,0xdddcd2)
+    f.panel(x,y+h,1.64,1.64,1.23,cap)
+    if(near)for(let i=1;i<w/.17;i++)f.panel(x-w/2+i*.17,y+h,.022,.89,1.13,0x183a69)
+  }else{
+    const panes=2+id%3,span=(w-1.56)/panes
+    for(let i=1;i<panes;i++)post(x+w/2-.07-i*span)
+    f.box(x+.72,y+.18,w-1.48,.3,.35,.11,frame)
+  }
+  if(!near)return
+  if(!hall){
+    const right=x+w/2
+    f.panel(door,y+1.37,.39,.25,.36,0xe5d9c6)
+    if(id%2===0){
+      const drop=id%3===0?.72:.48
+      f.box(x+.7,y+h-drop,w-1.63,drop,.32,.04,0xd7c9ad)
+      for(let i=1;i<drop/.08;i++)f.panel(x+.7,y+h-i*.08,w-1.63,.012,.33,0x998b76)
+    }
+    for(const u of [right-.48,door-.32])f.box(u,y+h+.36,.32,.065,.72,.26,0x363637)
+  }
+  for(const side of [-1,1]){
+    const u=door+side*(hall?.49:.31)
+    f.panel(u,y+.19,hall?.91:.6,.32,.355,frame)
+    f.box(door+side*.11,y+.96,.033,.35,.415,.075,0xd5d1c7)
+  }
+  for(let i=0;i<2;i++)f.box(door,y-.4,1.83+i*.3,.56-i*.09,.7+i*.29,.63+i*.29,0x918a7f)
+}
+
+// No residential balconies on the market hall. The 2021 view establishes
+// the strip windows and blue portal, not a 2016 logo or exact dimensions.
+export function stalevarivHall(f:Face,bottom:number,top:number,front:Frontage|undefined,y:number,lod:number){
+  const w=f.length
+  f.panel(w/2,bottom,w,top-bottom,0,0xc6c3b6)
+  f.box(w/2,top-.3,w,.27,.25,.28,0x486159)
+  f.panel(w/2,bottom,w,Math.max(.1,top-bottom-6.7),.04,0x726f67)
+  if(w<10)return
+  const n=Math.floor(w/3.15),span=w/n
+  for(let i=0;i<n;i++){
+    const x=(i+.5)*span
+    f.panel(x,top-2.62,span-.28,1.83,.04,0x36434a)
+    if(lod===0)f.panel(x,top-2.62,.055,1.83,.06,0xaaa99f)
+    if(!front||Math.abs(x-front.center)<front.width/2+span/2)continue
+    displayGlass(f,x,y+.55,span-.33,2.26,i%3===0?3:4)
+    if(lod===0){
+      f.box(x,y+.55,.056,2.27,.32,.07,0x494943)
+      f.panel(x,y+2.32,span-.27,.06,.33,0x494943)
+      if(i%2===0)f.panel(x,y+.55,span-.28,.57,.34,0x93928a)
+    }
+    f.panel(x,y+.51,span-.22,.1,.31,0x585d59)
+    f.panel(x,y+2.81,span-.22,.37,.31,0x555954)
+  }
+  if(front)streetDisplay(f,front,y,194517341,lod===0)
+}

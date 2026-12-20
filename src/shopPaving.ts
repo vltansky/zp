@@ -3,7 +3,7 @@ import {distance,inArea,isDrive,isRail,key,nearest,size,type Cell,type World} fr
 import {pavement} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
 import {closeRoads} from './paths.ts'
-import {pavedFronts,shopDoor,shopfronts,walls} from './storefronts.ts'
+import {pavedFronts,shopDoor,visibleFronts,walls} from './storefronts.ts'
 import {pavedRuns} from './retail.ts'
 import {hasRetailWall} from './sobornyiPlan.ts'
 import type {Building,Point} from './types.ts'
@@ -101,7 +101,7 @@ export function shopPaving(w:World,b:Building):Apron[]{
   if(ready)return ready
   const fronts=pavedFronts(b)
   if(!fronts)return []
-  const named=shopfronts.get(b)
+  const visible=visibleFronts(b)
   const result:Apron[]=[]
   const hand=custom.has(b.id)||hasRetailWall(b.id)
   for(const {a,end,length} of walls(b)){
@@ -111,9 +111,9 @@ export function shopPaving(w:World,b:Building):Apron[]{
     const add=(start:number,width:number,depth:number,finish?:string)=>result.push({x:a[0],z:a[1],angle,start,width,depth,finish})
     for(const [start,end] of pavedRuns(shops))add(start,end-start,lip)
     if(shops.length>1&&b.id===47497952&&a===b.p[0])add(0,length,5.6)
-    for(const shop of named?.get(a)??[]){
+    for(const shop of visible?.get(a)??[]){
       const source='id' in shop.source?shop.source.id:shop.source.node??b.id
-      const door=shopDoor(shop),width=shop.width+.45
+      const door=b.id===194517341?shop.center:shopDoor(shop),width=shop.width+.45
       const p:Point=[a[0]+u*door,a[1]+v*door]
       // Preserve the walkways of hand-built arcades and period models.
       if(hand){

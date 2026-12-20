@@ -1,3 +1,5 @@
+import {espressio,tavern} from './stalevarivCafes.ts'
+import {clubFront} from './stalevarivClubs.ts'
 import {leshchynskyiFront} from './avenueEvenLeshchynskyiFront.ts'
 import {bookFront} from './avenueEvenBookFront.ts'
 import {bookshop} from './avenueEvenPlan.ts'
@@ -125,8 +127,12 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
   if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
+  const cafe=cafeFor(front.source)
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=style
+  if(cafe?.id==='espressio')return espressio(f,front,y,index,near)
+  if(cafe?.id==='divan'||cafe?.id==='slavutych')return tavern(f,front,y,index,near,cafe.id==='slavutych')
+  if(cafe?.id==='galaktika'||cafe?.id==='red-room')return clubFront(f,front,y,near,cafe.id==='galaktika',index)
   if(leshchynskyiFront(f,front,y,index,near))return
   if(isFlagman(front.source))return anglerFront(f,front,y,index,near)
   const film=kind==='bank'&&!chain&&w>3.6
@@ -135,7 +141,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
-  const venue=wood&&!chain?cafeFor(front.source):undefined,colors=cloth(seed,venue?.awning)
+  const venue=wood&&!chain?cafe:undefined,colors=cloth(seed,venue?.awning)
   // Sobornyi, 17 August 2016. Keep the photographed word groups on the
   // fascia only. Side lettering size and offsets are estimates.
   function cafeSign(){

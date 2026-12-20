@@ -37,6 +37,7 @@ import municipalViews from '../qa/municipalViews.json'
 import playViews from '../qa/playViews.json'
 import frontGardenViews from '../qa/frontGardenViews.json'
 import entryViews from '../qa/entryViews.json'
+import stalevarivViews from '../qa/stalevarivCafeViews.json'
 import wingViews from '../qa/wingViews.json'
 import surveyViews from '../qa/archSurveyViews.json'
 import archViews from '../qa/archViews.json'
@@ -172,6 +173,7 @@ async function start(){
     ??playViews.find(v=>'play-'+v.id===key)
     ??frontGardenViews.find(v=>'garden-'+v.id===key)
     ??entryViews.find(v=>'porch-'+v.id===key)
+    ??stalevarivViews.find(v=>'stalevariv-'+v.id===key)
     ??wingViews.find(v=>'yard-'+v.id===key)
   const view=quarterViews.find(v=>v.id===key)??layer
   const walk=key==='walk'?polyakWalk:key==='walk-back'?polyakWalk.slice().reverse():undefined

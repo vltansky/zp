@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World,distance,isDrive,isRail,nearest} from '../src/geography.ts'
 import {inCrossing} from '../src/crossings.ts'
-import {shopfronts,walls,type Frontage} from '../src/storefronts.ts'
+import {shopDoor,shopfronts,walls,type Frontage} from '../src/storefronts.ts'
 import {cafes,cafeKey,cafeItems,terraceKeys} from '../src/cafes.ts'
 import {lateFood,unnamedFood} from '../src/cafeCatalogue.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
@@ -20,7 +20,7 @@ for(const b of world.city.buildings)for(const [a,list] of shopfronts.get(b)??[])
 }
 // Core corridors of the 2015–2016 centre: Sobornyi between Metalurhiv and
 // Festyvalna, the Shevchenko boulevard and the first Metalurhiv blocks.
-const corridors={sobornyi:[-950,-1500,2800,1700],bulvar:[-650,-200,560,1250],metallurgov:[-900,-1800,260,-80],mayakovsky:[1050,300,1700,850]} as const
+const corridors={stalevariv:[650,275,1320,1040],sobornyi:[-950,-1500,2800,1700],bulvar:[-650,-200,560,1250],metallurgov:[-900,-1800,260,-80],mayakovsky:[1050,300,1700,850]} as const
 
 test('the cafe catalogue is dated, sourced, unique and inside its corridor',()=>{
   assert.ok(cafes.length>=12,`${cafes.length} venues`)
@@ -171,4 +171,27 @@ test('menu boards are culled beyond the nearest detail level and planters on the
     return n
   }
   assert.ok(count(0)>count(1)&&count(1)>=count(2))
+})
+
+test('Stalevariv 2015 venues face the street, with one sign per address',()=>{
+  for(const [name,id,edge] of [['Галактика',1434479416,1],['Корова',47497172,3],['Red Room',47497173,3]] as const){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const row=shopfronts.get(b)?.get(b.p[edge])??[]
+    const matches=row.filter(f=>f.name===name)
+    assert.equal(matches.length,1,name)
+    assert.ok(!row.some(f=>f.name==='Кафе'),name)
+    for(const other of row)if(other!==matches[0])assert.ok(Math.abs(other.center-matches[0].center)>(other.width+matches[0].width)/2)
+  }
+})
+
+test('the 2015 notices on Stalevariv resolve to separate glazed street bays',()=>{
+  for(const [name,id,edge] of [['Диван',112577452,1],['Espressio',47497168,1],['Славутич',47497172,3]] as const){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const row=shopfronts.get(b)?.get(b.p[edge])??[]
+    const matches=row.filter(f=>f.name===name)
+    assert.equal(matches.length,1,name)
+    const unit=matches[0]
+    if(name==='Espressio')assert.ok(shopDoor(unit)>unit.center+unit.width/4)
+    for(const other of row)if(unit!==other)assert.ok(Math.abs(unit.center-other.center)>(unit.width+other.width)/2,name)
+  }
 })
