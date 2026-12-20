@@ -1,3 +1,4 @@
+import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
 import {academy226,academyApronExcludesCar,addAcademyPaving} from './academy226Plan.ts'
@@ -498,6 +499,7 @@ export class World {
   ground=(x:number,z:number,previous?:number,driving=false)=>{
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
+    y=dkGrade(x,z,this.height,y)
     y=palaceGrade(x,z,this.height,y)
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)

@@ -1,3 +1,4 @@
+import {dkYard} from './dkCourt.ts'
 import {kiosk,boothDepth,boothWidth} from './blockLayout.ts'
 import * as T from 'three'
 import {bins,frontages} from './enclosure-data.ts'
@@ -88,7 +89,8 @@ function crossingNotice(){
 
 export function enclosures(world:World,cell:Cell,lod:number,blocks:Blocker[]):T.Group{
   const group=new T.Group()
-  if(lod>1||cell.i< -1||cell.i>0||cell.j< -3||cell.j>0)return group
+  const dk=cell.i===3&&(cell.j===0||cell.j===1)
+  if(!dk&&(lod>1||cell.i< -1||cell.i>0||cell.j< -3||cell.j>0))return group
   const fine=lod===0
   const x0=cell.i*size,z0=cell.j*size
   const local=(x:number,z:number,pad=0)=>x>=x0-pad&&x<x0+size+pad&&z>=z0-pad&&z<z0+size+pad
@@ -99,6 +101,7 @@ export function enclosures(world:World,cell:Cell,lod:number,blocks:Blocker[]):T.
     if(!batch.has(shape))batch.set(shape,[])
     batch.get(shape)!.push([m,new T.Color(color)])
   }
+  if(dk)dkYard(world.height,local,part,blocks,lod)
   for(const {way,p,paint,height:h} of frontages){
     const red=way===138219149
     for(let j=1;j<p.length;j++){

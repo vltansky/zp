@@ -1,3 +1,4 @@
+import {onDkCourt} from './groundGrid.ts'
 import {academyFurniture} from './academy226Furniture.ts'
 import {drawLobanovCourtyards} from './lobanovCourtyard.ts'
 import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
@@ -204,7 +205,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const setting=(x:number,z:number,row:boolean):Setting=>row||roadway(x,z,7)?'street':c.areas.some(a=>(a.type==='wood'||a.type==='park')&&inArea(x,z,a))?'wood':'yard'
   const guess=(x:number,z:number,h:number,d:number)=>treeForm('unknown',Math.round(x*917+z*311),setting(x,z,false),h,d)
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
-    if(roadway(x,z,.65)||nearPool(w.city,x,z))return
+    if(onDkCourt(x,z)||roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
@@ -537,6 +538,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
+  // The fence follows the path below the canopy. Keep trunks behind the sheets.
+  if(c.i===3&&c.j===1)for(const [x,z,h] of [[411,132,11],[416,137,13],[422,140,10],[430,146,12],[438,152,9],[445,157,11]]){
+    tree(x,z,h,1,2.65,8)
+  }
   // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
   for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
   poliakStreet(w,c,batch,lod,blocks,kerbConcrete,castStone)
@@ -545,6 +550,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
     }
     for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
+      if(onDkCourt(x,z))continue
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){
         bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)

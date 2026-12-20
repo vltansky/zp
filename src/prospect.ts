@@ -1,3 +1,4 @@
+import {sideSteps,stepBase} from './dkCourt.ts'
 import {towerShopFront} from './avenueEvenTowerFront.ts'
 import {steps,storefront} from './facades.ts'
 import {stairs} from './entrances.ts'
@@ -70,6 +71,41 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
       f.box(m,top+6,.29,.56,.15-radius,.29,bronze,true)
       f.box(m,top+6.45,.087,1.51,.044-radius,.087,iron,true)
     }
+  }
+}
+
+function parkSide(f:Face,height:Elevation,top:number,lod:Lod){
+  const {center,width,edges,rise}=sideSteps
+  const base=stepBase(height),landing=base+rise*edges.length
+  // Recess the stage house so the roofline is visible from Parkova.
+  f.box(26,top-.1,21,8.1,-6,23,0x878987,true)
+  if(lod<2)for(let i=0;i<24;i++)f.box(16+i*.87,top,.21,8.12,-5.71,.32,0xa9aaa5,true)
+  const floor=(top-landing-1.12)/3
+  f.box(f.length/2,top-.63,f.length,.63,.34,.4,white,true)
+  for(let i=0;i<14;i++){
+    const x=(i+.5)*f.length/14
+    const ground=height(f.x+x*f.u,f.z+x*f.v)
+    f.box(x,ground-.46,f.length/14+.01,landing-ground+.45,.11,.15,0x827d72)
+    if(lod<2)f.box(x-1.51,landing,.036,top-landing,.026,.04,0x928f84)
+    for(let j=0;j<3;j++){
+      if(j===0&&(i===2||i>=11))continue
+      opening(f,x,landing+floor*j+.91,1.48,1.91,i+j,!lod,'landing')
+    }
+  }
+  for(const x of [center,37.9]){
+    const y=x===center?landing:height(f.x+x*f.u,f.z+x*f.v)
+    const w=x===center?3.26:5.46
+    f.box(x,y,w,2.86,.18,.23,0x494844)
+    for(const k of [-1,1]){
+      f.box(x+k*w*.25,y,w*.48,2.72,.21,.09,x===center?0x755038:0x555b5b)
+      f.pane(x+k*w*.25,y+1.3,w*.36,.96,.23,3)
+    }
+    f.box(x,y+2.88,w+1.22,.24,1.92,2,0xb5afa1,true)
+  }
+  for(const [i,depth] of edges.entries()){
+    const y=base+rise*(i+1)
+    f.box(center,base-.38,width,y-base+.38,depth,depth+.04,0x918d84,true)
+    f.panel(center,y-.035,width,.035,depth+.007,0xd6cebe)
   }
 }
 
@@ -197,7 +233,8 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
         const floor=ring.reduce((sum,p)=>sum+elevation(...p),0)/ring.length
         steps(f,id,floor,0x96877a)
         palace(f,floor+stairs.get(id)!.rise,top,lod)
-      }else palace(f,y,top,lod)
+      }else if(a===building.p[0])parkSide(f,elevation,top,lod)
+      else palace(f,y,top,lod)
     }else if(id===5390583)registry(f,y,top)
     else if(id===5390584)institute(f,y,top,lod)
     else factory(f,y,top,id===162939762,lod)
