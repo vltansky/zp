@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {coastWeight,reachGrid} from '../src/horizonGrid.ts'
+import {coastWeight,projectGranite,reachGrid} from '../src/horizonGrid.ts'
 
 test('the shore mask samples texel centres and interpolates across a ten metre step',()=>{
   const pixels=new Uint8Array(16)
@@ -40,4 +40,19 @@ test('far bank preserves measured footprints and omits unsupported heights',()=>
   assert.deepEqual(point(5),[7,Math.fround(44.66),10])
   assert.deepEqual(point(22),point(5))
   assert.deepEqual(point(18),[7,13,30])
+})
+
+test('the far bank keeps granite coverage without changing water, trees or elevation',()=>{
+  const pixels=new Uint8Array(16).fill(71)
+  const stone=new Uint8Array(1089)
+  stone[33*2+3]=220
+  projectGranite(pixels,2,2,-128,-128,[{i:-1,j:-1,stone}])
+  assert.deepEqual([...pixels],[71,71,71,0,71,71,71,220,71,71,71,0,71,71,71,0])
+})
+
+test('screen reflections end inside the overlap with distant water',async()=>{
+  const {mirroredWater}=await import('../src/waterMirror.ts')
+  const {blendRiver,waterOverlapEnd}=await import('../src/riverWater.ts')
+  assert.ok(blendRiver.includes(`,${waterOverlapEnd}.,reach)`))
+  assert.ok(mirroredWater.includes(`,${waterOverlapEnd}.,length(p))`))
 })

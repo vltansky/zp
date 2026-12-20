@@ -8,7 +8,8 @@ import type {Building} from './types.ts'
 type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
 type Channel={gain:number;pan:number}
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'>>
+// A tram is heard as transit: traction hum plus rail roar, lower than a bus.
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
@@ -44,7 +45,7 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
   for(const car of cars){
     const moving=Math.min(1,Math.abs(car.speed)/11)
     hear(road,car.x,car.z,atStop?39:31,moving)
-    if(car.service)hear(transit,car.x,car.z,26,.48+.52*moving)
+    if(car.service||car.tram)hear(transit,car.x,car.z,26,.48+.52*moving)
   }
   return {water,road,birds,leaves,voices,dog,transit}
 }
@@ -213,9 +214,15 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   }
   for(const car of cars){
     const d=near(car.x,car.z),moving=Math.min(1,Math.abs(car.speed)/11)
-    if(d>75||(!car.service&&moving<.04))continue
+    if(d>75||(!car.service&&!car.tram&&moving<.04))continue
     const speed=Math.abs(car.speed),u=car.u??0,v=car.v??0
-    const bus=!!car.service
+    const bus=!!car.service,tram=!!car.tram
+    if(tram){
+      placed(car,'transit',car.x,car.z,.5+.25*moving,{
+        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:180+40*speed,q:.7,
+        noise:.85*moving,tone:30+speed*3.4,toneLevel:.5,harmonics:1})
+      continue
+    }
     placed(car,bus?'transit':'tyres',car.x,car.z,bus?.42+.2*moving:.3*(.25+moving),{
       vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:240+34*speed,q:.55,
       noise:bus?.7*moving:1,tone:bus?38+speed*2:26+speed*2.6,toneLevel:bus?.42:.1,harmonics:bus?1:.6})

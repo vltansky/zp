@@ -262,7 +262,7 @@ ${aerialSampling}
  ${wear?roadShader+courtSurface:''}
  // Two-tone pavers on the art walk. The mask follows the paving polygon
  // around the lawn and stops at the transition to the asphalt descent.
- if(st.x>486.&&st.x<509.&&st.y>175.&&st.y<348.&&m.b>.64){
+ if(st.x>486.&&st.x<512.&&st.y>175.&&st.y<370.&&m.b>.64){
    float border=smoothstep(.025,.245,m.g);
    float grey=dot(tile,vec3(.3,.59,.11));
    foot=grey*mix(vec3(1.46,1.39,1.27),vec3(1.23,.40,.27),border);

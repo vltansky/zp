@@ -1,3 +1,5 @@
+import {waterOverlapEnd} from './riverWater.ts'
+
 // Only the half-float scene buffer carries the >1 water tag. Reconstruct
 // the reflection in the existing optics pass, never in the window probes.
 // The original water remains visible at screen edges and off-screen misses.
@@ -9,7 +11,7 @@ vec3 waterMirror(vec3 p,vec3 color){
   vec3 up=vec3(eyeWorld[0].y,eyeWorld[1].y,eyeWorld[2].y);
   vec3 eye=normalize(p);
   float slope=-dot(up,eye);
-  if(slope<.004||slope>.91||p.z< -690.)return color;
+  if(slope<.004||slope>.91||p.z< -${waterOverlapEnd}.)return color;
   vec2 xy=(mat3(eyeWorld)*p+eyeWorld[3].xyz).xz;
   // Filter wind from the projected footprint before diverging rays
   // inspect narrow railings. A large displacement turns them into pinholes.
@@ -22,7 +24,7 @@ vec3 waterMirror(vec3 p,vec3 color){
   delta+=wind*vec2(.018,.039)*min(1.,length(delta)*5.);
   float previous=0.;
   float seed=.5+.23*wind.x;
-  vec3 base=mix(color,color*vec3(.87,.71,.72),smoothstep(.004,.027,slope)*(1.-smoothstep(480.,690.,-p.z)));
+  vec3 base=mix(color,color*vec3(.87,.71,.72),smoothstep(.004,.027,slope)*(1.-smoothstep(140.,${waterOverlapEnd}.,length(p))));
   // Sample evenly along the projected ray. Reciprocal view depth varies
   // linearly in screen space, even looking down from a high bank.
   for(int i=0;i<22;i++){
@@ -54,7 +56,7 @@ vec3 waterMirror(vec3 p,vec3 color){
         reflected+=.20*(min(a.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,a.a));
         reflected+=.20*(min(b.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,b.a));
         float strength=fresnel*smoothstep(.0,.035,min(border.x,border.y))
-          *(1.-smoothstep(480.,690.,-p.z))*smoothstep(.004,.02,slope);
+          *(1.-smoothstep(140.,${waterOverlapEnd}.,length(p)))*smoothstep(.004,.02,slope);
         return mix(base,min(reflected,vec3(1.45))*.73,strength);
       }
     }

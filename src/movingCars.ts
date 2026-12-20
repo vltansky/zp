@@ -1,6 +1,8 @@
 import {markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
+import {tramFleet,tramPose} from './tramFleet.ts'
+import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
@@ -38,7 +40,7 @@ function weathered(out:T.Color,color:T.Color,wear:number){
   return out.copy(color).lerp(grey,wear*.32).multiplyScalar(1-wear*.13)
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
-export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface){
+export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group){
   const support=new WheelSupport()
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
@@ -106,8 +108,9 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass,buses)
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
+  const drawTram=tramFleet(tram,pool,stage)
   const bounds=new T.Sphere()
-  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>()
+  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
   const nearby:[range:number,car:Parked][]=[]
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   function update(camera:T.PerspectiveCamera){
@@ -180,6 +183,20 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       const turn=indicator(car,pose)
       lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock))
     }
+    // Trams stand out much farther than cars: a 15 m body over the street.
+    for(const t of trams.trams){
+      const dx=t.x-camera.position.x,dz=t.z-camera.position.z,range=Math.hypot(dx,dz)
+      if(range>70&&dx*direction.x+dz*direction.z<range*cosine)continue
+      bounds.center.set(t.x,(t.yFront+t.yRear)/2+2,t.z);bounds.radius=8.5
+      if(range>25&&!view.intersectsSphere(bounds))continue
+      const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov))
+      tramPose(pose,t,t.yFront,t.yRear)
+      wear=.25+hash(t.seed,11)*.45
+      drawTram(t,pose,t.yFront,t.yRear,tier)
+      wear=0
+      stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))
+      if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+    }
     // Parked rows share the traffic pools. Draw the nearest ones in view;
     // their pages keep the contact shadows and collision blocks. Static cars
     // step down to the simplified meshes a little sooner than moving ones.
@@ -220,7 +237,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         m.geometry.getAttribute('carWear').needsUpdate=true
       }
     }
-    group.visible=traffic.cars.length+nearby.length>0
+    group.visible=traffic.cars.length+nearby.length+trams.trams.length>0
   }
   return {group,update,glass}
 }

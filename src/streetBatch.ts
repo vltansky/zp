@@ -6,6 +6,7 @@ import {glow} from './lampGlow.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
 import {leafShadow} from './foliage.ts'
+import {sunflecks} from './sunflecks.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -58,7 +59,7 @@ export class Batch {
   }
   // Page furniture is culled by sub-cell and visibility range. Other batches
   // keep one draw per material and geometry.
-  finish(near:boolean,cull=false){
+  finish(near:boolean,cull=false,flecks=near){
     for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
       const mesh=new T.InstancedMesh(geo,m,stamps.length)
       stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
@@ -69,6 +70,9 @@ export class Batch {
       if(leafDepth)mesh.customDepthMaterial=leafDepth
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
+    // Pages within shadow range light their tree shade with sunflecks.
+    const fleckMesh=flecks&&this.ground?sunflecks(this.bins,this.ground):undefined
+    if(fleckMesh)this.group.add(fleckMesh)
     return this.group
   }
 }

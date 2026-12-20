@@ -26,7 +26,7 @@ export function leafSpray(outer=false){
     g.restore()
   }
   const shoot=(len:number,width:number,depth:number,tone:number)=>{
-    const segments=outer&&depth===1?4:depth?6:8
+    const segments=outer&&depth===1?5:depth?6:8
     for(let i=0;i<segments;i++){
       g.rotate((r()-.5)*.33)
       g.lineWidth=width*(1-.63*i/segments)
@@ -35,7 +35,7 @@ export function leafSpray(outer=false){
       g.translate(0,-len/segments)
       const sign=i%2?-1:1
       if(!depth){
-        leaf(7+r()*14,sign,tone+r()*24)
+        leaf(outer?13+r()*20:7+r()*14,sign,tone+r()*24)
         if(r()<.29)leaf(8+r()*9,-sign,tone+r()*16)
       }else if(i>0){
         g.save()
@@ -45,7 +45,7 @@ export function leafSpray(outer=false){
       }
     }
   }
-  const count=outer?3:5
+  const count=5
   for(let j=0;j<count;j++){
     g.save()
     g.rotate((j/(count-1)-.5)*1.24+(r()-.5)*.18)

@@ -2,6 +2,7 @@ import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
 import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
+import tram from '../assets/tram.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
@@ -91,10 +92,10 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
 }
 
 export async function garage(){
-  const [classic,nine,zaz,daewoo,street,transit]=await Promise.all([
+  const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
     lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
     importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
-    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses)
+    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses),loadModel(tram)
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
@@ -112,7 +113,7 @@ export async function garage(){
   const discs=playerDiscs()
   car.add(classic.car,shade,lights.group,flame.group,discs.mesh)
   let lamps:ReturnType<typeof driverLamps>|undefined
-  return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
+  return {car,buses:transit.scene,tram:tramcar.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
     frame(p:Player,visible:boolean,dt:number,road:Surface){
       if(active!==p.model){
         // Keep inactive models out of the reflection and shadow passes.

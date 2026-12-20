@@ -2,11 +2,12 @@ import * as T from 'three'
 import {bloom} from './flowerbeds.ts'
 import type {Site} from './landmarks.ts'
 import {random,type World} from './geography.ts'
-import {canopyCards,forkedStem} from './crownGeometry.ts'
+import {backedCards,crownStem,crownWood,crownSprays} from './crownGeometry.ts'
 import {poolSurface} from './fountainSpray.ts'
 import {sheet,splashRings} from './fountainWater.ts'
 import {upright} from './sprayPlan.ts'
-import {leaves} from './foliage.ts'
+import {wood} from './canopy.ts'
+import {leaves,shootLeaves} from './foliage.ts'
 import {texture} from './surface.ts'
 import paving from '../assets/pavement_diffuse.png'
 import {bay,bridgeLength,bridgePoint,bridgeYaw,slope,stepTop,terrace,tread} from './parkPlan.ts'
@@ -85,10 +86,14 @@ export function rainbow(w:World,s:Site,out:T.Group){
     for(let j=0;j<9;j++){
       const u=21*side,v=j*10-2,h=height(u,v)
       const span=9+rnd()*3
-      s.put(u,h+2.85,v,.43,6.1,.43,0x806b57,forkedStem)
-      for(let k=0;k<3;k++){
-        s.put(u,h+3+span*.48,v,6.9+rnd(),span,1,0xd5d4b8,canopyCards[1],leaves[1],k*Math.PI/3+j*.62)
+      s.put(u,h+2.85,v,.43,6.1,.43,0x806b57,crownStem)
+      for(let k=0;k<2;k++){
+        s.put(u,h+3+span*.48,v,6.9+rnd(),span,1,0xd5d4b8,backedCards[1],leaves[1],k*Math.PI/3+j*.62)
       }
+      // Reuse the third width draw to keep the rest of the park deterministic.
+      const width=6.9+rnd(),yaw=2*Math.PI/3+j*.62
+      s.put(u,h+3+span*.48,v,width,span,width,0x806b57,crownWood,wood,yaw)
+      s.put(u,h+3+span*.48,v,width,span,width,0xd5d4b8,crownSprays,shootLeaves,yaw)
       if(j%2===0){
         s.put(u-side,h+2.36,v,.106,4.72,.106,steel,drum)
         for(const d of [-1,1]){

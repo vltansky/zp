@@ -16,6 +16,7 @@ export interface HesMaterials {
   glass:T.MeshStandardMaterial
   lampGlass:T.MeshStandardMaterial
   water:T.MeshStandardMaterial
+  cascade:T.MeshStandardMaterial
 }
 
 const box=new T.BoxGeometry()

@@ -1,0 +1,270 @@
+import {random,type World} from './geography.ts'
+import {trackBed} from './tramPlan.ts'
+import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
+
+// 71-605 (KTM-5) geometry from assets/tram.glb: bogie pivots 7.5 m apart,
+// 15.46 m over the couplers and 2.6 m wide.
+export const bogieBase=7.5
+export const halfLength=7.73
+export const halfWidth=1.3
+// Service figures for a city tram, not measured on the Zaporizhzhia network.
+// 11 m/s is about 40 km/h. 1.1 m/s² is a smooth service brake, 0.9 m/s² a
+// smooth start; lateral comfort caps curves at about 0.9 m/s².
+const cruise=11,brake=1.1,accel=.9,lateral=.9
+// A tram halts with its front at the stop position, on the bogie 3.98 m behind it.
+const nose=halfLength-bogieBase/2
+// Trams near the player, the ring they enter in and the distance they leave at.
+const tramCapacity=12
+const enter=[420,760],leave=900
+// One tram per this many metres of directed track, on average. Denser than
+// the 2015 timetables, so a tram passes within a few minutes of waiting.
+const headway=700
+
+// The player, as in Traffic: on foot, driving or riding a bus.
+type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowStreet?:boolean}
+// Height between a tram on a deck and a body on the street below it.
+const levelGap=3
+type Blocked=(x:number,z:number,r:number)=>boolean
+export type Tram={
+  seed:number;line?:TramLine
+  // Front bogie: track and distance from its start.
+  track:Track;at:number
+  // Tracks already passed, oldest first, as far back as the rear bogie needs.
+  trail:Track[]
+  speed:number;metres:number;braking:boolean
+  // Seconds left at the current stop, and the stop last served.
+  dwell:number;served?:[Track,number]
+  // Body centre, heading and the two bogie pivots, refreshed each step,
+  // with the rail head height under each pivot.
+  x:number;z:number;u:number;v:number
+  front:Pivot;rear:Pivot;yFront:number;yRear:number
+}
+export type Pivot={x:number;z:number;u:number;v:number;track:Track;at:number}
+
+// Step `d` metres forward from (track, at) along the route of `line`.
+// Returns undefined past a map exit.
+function ahead(track:Track,at:number,d:number,line?:TramLine):[Track,number]|undefined{
+  at+=d
+  while(at>track.len){
+    if(track.exit)return undefined
+    at-=track.len
+    track=onward(track,line)
+  }
+  return [track,at]
+}
+// Step back along the tracks actually travelled.
+function behind(trail:Track[],track:Track,at:number,d:number):[Track,number]{
+  at-=d
+  let i=trail.length
+  while(at<0&&i>0){
+    track=trail[--i]
+    at+=track.len
+  }
+  return [track,Math.max(0,at)]
+}
+function pivot(track:Track,at:number):Pivot{
+  return {x:track.a[0]+track.u*at,z:track.a[1]+track.v*at,u:track.u,v:track.v,track,at}
+}
+
+export class Trams {
+  trams:Tram[]=[]
+  // Sound sources for the city mix, in the shape the sound scene reads.
+  get heard(){return this.trams.map(t=>({x:t.x,z:t.z,u:t.u,v:t.v,speed:t.speed,tram:true}))}
+  readonly tracks:Track[]
+  private slots:{track:Track;at:number;seed:number}[]=[]
+  private clock=0
+  private wave=0
+  private world:World
+  private blocked:Blocked
+  constructor(world:World,blocked:Blocked=()=>false){
+    this.world=world;this.blocked=blocked
+    this.tracks=trackGraph(world.city.roads,world.city.bounds)
+    const rnd=random(5309)
+    // Spawn points, on average one per `headway` metres of directed track,
+    // entries included. Most pieces are far shorter than the headway.
+    for(const track of this.tracks){
+      const at=rnd()*headway,seed=Math.floor(rnd()*1e8)
+      if(at<track.len)this.slots.push({track,at,seed})
+    }
+  }
+  reset(p:Observer){
+    this.trams=[];this.clock=0;this.wave=0
+    this.seed(p,true)
+  }
+  private place(t:Tram){
+    const back=behind(t.trail,t.track,t.at,bogieBase)
+    t.front=pivot(t.track,t.at)
+    t.rear=pivot(...back)
+    const dx=t.front.x-t.rear.x,dz=t.front.z-t.rear.z,len=Math.hypot(dx,dz)||1
+    t.u=dx/len;t.v=dz/len
+    t.x=(t.front.x+t.rear.x)/2;t.z=(t.front.z+t.rear.z)/2
+    t.yFront=this.railTop(t.front);t.yRear=this.railTop(t.rear)
+  }
+  private spawn(track:Track,at:number,seed:number):Tram|undefined{
+    // Lay the body back along the track: the rear bogie must have track to stand on.
+    const trail:Track[]=[]
+    let need=bogieBase+halfLength-at,k=track
+    while(need>0){
+      const from=k.prev[seed%Math.max(1,k.prev.length)]
+      if(!from)return
+      trail.unshift(from);need-=from.len;k=from
+    }
+    const t:Tram={seed,line:lineFor(track,seed),track,at,trail,speed:0,metres:0,braking:false,dwell:0,
+      x:0,z:0,u:1,v:0,front:pivot(track,at),rear:pivot(track,at),yFront:0,yRear:0}
+    this.place(t)
+    return t
+  }
+  private seed(p:Observer,initial:boolean){
+    const [near,far]=initial?[0,enter[1]]:enter
+    for(const s of this.slots){
+      if(this.trams.length>=tramCapacity)break
+      const x=s.track.a[0]+s.track.u*s.at,z=s.track.a[1]+s.track.v*s.at
+      const dx=p.x-x,dz=p.z-z,r=Math.hypot(dx,dz)
+      if(r<near||r>far)continue
+      // Later arrivals come in from the edge of the ring, heading inward.
+      // Trams pass a slot about every headway/cruise seconds, so a slot
+      // releases one tram per minute, at its own second.
+      if(!initial&&(dx*s.track.u+dz*s.track.v<r*.3||(s.seed+this.wave)%60!==0))continue
+      const seed=s.seed+this.wave*100000000
+      if(this.trams.some(o=>Math.hypot(o.x-x,o.z-z)<80))continue
+      const t=this.spawn(s.track,s.at,seed)
+      if(!t||this.blockedHull(t))continue
+      t.speed=initial?0:cruise*.8
+      this.trams.push(t)
+    }
+  }
+  private blockedHull(t:Tram){
+    for(let d=-halfLength+1.2;d<=halfLength-1.2;d+=2.4){
+      if(this.blocked(t.x+t.u*d,t.z+t.v*d,halfWidth))return true
+    }
+    return false
+  }
+  // Is the disc at x, z inside a tram body?
+  // With `y`, a body on the other level of a deck never touches the tram.
+  obstacle=(x:number,z:number,r:number,except?:Tram,only?:Tram,y?:number)=>{
+    for(const t of only?[only]:this.trams){
+      if(t===except||y!==undefined&&Math.abs((t.yFront+t.yRear)/2-y)>levelGap)continue
+      const dx=x-t.x,dz=z-t.z
+      if(Math.abs(dx)>halfLength+r+1||Math.abs(dz)>halfLength+r+1)continue
+      const along=dx*t.u+dz*t.v,across=Math.abs(dx*t.v-dz*t.u)
+      const over=Math.max(0,Math.abs(along)-halfLength)
+      if(over*over+Math.max(0,across-halfWidth)**2<r*r)return true
+    }
+    return false
+  }
+  // The player's body: one disc on foot, three along a car as in Traffic.
+  private player(p:Observer,x:number,z:number){
+    const r=halfWidth*.85
+    if(!p.drive)return Math.hypot(p.x-x,p.z-z)<r+.5
+    const sin=Math.sin(p.yaw??0),cos=Math.cos(p.yaw??0)
+    for(const d of [-1.17,0,1.17])if(Math.hypot(p.x+sin*d-x,p.z-cos*d-z)<r+1)return true
+    return false
+  }
+  // Rail top under a bogie, as src/tramStreet.ts draws the rail head.
+  railTop(p:Pivot){
+    const w=this.world,e=p.track.edge
+    const t=Math.min(1,Math.max(0,(p.track.reversed?p.track.len-p.at:p.at)/p.track.len))
+    const ground=e.r.bridge?Math.max(w.height(p.x,p.z),w.deck(e,t)+.14):w.height(p.x,p.z)
+    const bed=trackBed(w,e,p.x,p.z)
+    return ground+(bed==='open'?.148:bed==='paved'||bed==='bridge'?.058:.052)+.0185
+  }
+  // Distance to the next stop ahead of the front bogie, within `reach`.
+  private stopAhead(t:Tram,reach:number){
+    let track=t.track,d=-t.at
+    for(let hop=0;hop<40&&d<reach;hop++){
+      for(const s of track.stops){
+        const gap=d+s-nose
+        if(gap<-.5||t.served?.[0]===track&&Math.abs(t.served[1]-s)<1)continue
+        return {gap,track,at:s}
+      }
+      if(track.exit)break
+      d+=track.len
+      track=onward(track,t.line)
+    }
+    return undefined
+  }
+  // Sharpest heading change per metre over the next `reach` metres.
+  private bend(t:Tram,reach:number){
+    let track=t.track,d=track.len-t.at,worst=0
+    for(let hop=0;hop<40&&d<reach&&!track.exit;hop++){
+      const k=onward(track,t.line)
+      const turn=Math.acos(Math.min(1,k.u*track.u+k.v*track.v))
+      // Spread the turn over the shorter of the two pieces it joins.
+      worst=Math.max(worst,turn/Math.max(4,Math.min(track.len,k.len)))
+      d+=k.len;track=k
+    }
+    return worst
+  }
+  // Free distance ahead of the nose before a person, car or tram.
+  private clearAhead(t:Tram,reach:number,p:Observer){
+    const far=Math.hypot(p.x-t.x,p.z-t.z)>leave/2
+    for(let d=0;d<reach;d+=2){
+      const at=ahead(t.track,t.at,nose+1+d,t.line)
+      // Past a map exit the tram drives on out of the map.
+      if(!at)return Infinity
+      const [track,s]=at,x=track.a[0]+track.u*s,z=track.a[1]+track.v*s
+      // Another tram blocks only on the same track: OSM double tracks can be
+      // drawn close enough for the opposite tram to touch the probe.
+      if(this.trams.some(o=>o!==t&&(o.track===track||o.trail.includes(track))&&this.obstacle(x,z,halfWidth*.75,undefined,o)))return d
+      // Cars and people only live near the player.
+      if(!far&&this.blocked(x,z,halfWidth*.85))return d
+      if(!p.trip&&!p.belowStreet&&this.player(p,x,z))return d
+    }
+    return Infinity
+  }
+  frame(p:Observer,dt:number){
+    this.clock+=dt
+    if(this.clock>=1){
+      this.clock%=1
+      this.trams=this.trams.filter(t=>Math.hypot(p.x-t.x,p.z-t.z)<leave)
+      this.wave++
+      this.seed(p,false)
+    }
+    for(const t of this.trams){
+      if(t.dwell>0){
+        t.dwell-=dt;t.speed=0;t.braking=true
+        continue
+      }
+      const stopping=t.speed*t.speed/(2*brake)
+      const reach=stopping+12
+      let target=cruise*(.88+.12*((t.seed>>>3)%10)/10)
+      const bend=this.bend(t,Math.max(30,reach))
+      if(bend>0)target=Math.min(target,Math.max(3.2,Math.sqrt(lateral/bend)))
+      let gap=Infinity
+      const stop=this.stopAhead(t,reach)
+      if(stop)gap=stop.gap
+      const clear=this.clearAhead(t,reach,p)
+      gap=Math.min(gap,clear-1.5)
+      if(Number.isFinite(gap))target=Math.min(target,Math.sqrt(2*brake*Math.max(0,gap)))
+      t.braking=t.speed>target+.3
+      t.speed+=Math.max(-dt*brake*2.2,Math.min(dt*accel,target-t.speed))
+      t.speed=Math.max(0,t.speed)
+      let d=t.speed*dt
+      if(stop&&stop.gap>=0&&stop.gap<.4&&t.speed<.6){
+        // Arrived: doors open for 12 to 25 s.
+        t.speed=0;t.dwell=12+13*random(t.seed+t.metres)();t.served=[stop.track,stop.at]
+        continue
+      }
+      if(stop&&stop.gap>=0)d=Math.min(d,stop.gap)
+      d=Math.min(d,Math.max(0,clear))
+      if(d<1e-4)continue
+      let at=t.at+d
+      while(at>t.track.len){
+        if(t.track.exit){t.speed=-1;break}
+        at-=t.track.len
+        t.trail.push(t.track)
+        t.track=onward(t.track,t.line)
+      }
+      if(t.speed<0)continue
+      t.at=at;t.metres+=d
+      this.place(t)
+      // Keep only the tracks the rear bogie and tail still cover.
+      let need=bogieBase+halfLength-t.at
+      let keep=0
+      for(let i=t.trail.length-1;i>=0&&need>0;i--){need-=t.trail[i].len;keep++}
+      if(keep<t.trail.length)t.trail.splice(0,t.trail.length-keep)
+    }
+    // Past a map exit the tram leaves with the line.
+    this.trams=this.trams.filter(t=>t.speed>=0)
+  }
+}

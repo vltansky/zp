@@ -1,0 +1,14 @@
+USSR Tram 71-605 (hollow) by Darkkostas25
+https://sketchfab.com/3d-models/ussr-tram-71-605-hollow-d35bc393ef41411184f5a4e50d1efd6b
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Author, title, source and licence as stated in the asset block of scene.gltf.
+Source copy located via GitHub code search in
+https://github.com/Krupnikas/osm-racing/tree/HEAD/models/ussr_tram
+downloaded 2026-12-20:
+scene.gltf SHA-256 e7babc851953097b8971220d3eb08082f11675c1a8affa968bba57062fbeab3b
+scene.bin  SHA-256 f045947980519e5f8e0472deba0b7eb78929b765f82cc584306c28704d424d65
+Adapted for this game by data/prepareTram.mjs: orientation, scale fitted to the
+7.5 m bogie base and 1524 mm gauge, body widened to 2.6 m, bogies and
+pantograph split into separate pivots, simplified with meshoptimizer, donor
+materials replaced with flat game colours. Livery is the donor's red and cream.
