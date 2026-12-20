@@ -204,3 +204,20 @@ test('photo rows at 151, 190 and 222 leave a continuous sidewalk and boarding la
     }
   }
 })
+
+test('Heroiv Krut kiosk leaves the walk, service lane and crossing open',()=>{
+  const matches=booths.filter(({d})=>distance(d.p[0],[-159.83,-142.94])<3)
+  assert.equal(matches.length,1)
+  const {d,c}=matches[0],at=frame(d)
+  assert.equal(d.id,'krut/patriotychna')
+  assert.equal(kioskType(d,kioskSetting(w,c,d)),'legacy')
+  assert.ok(w.wall(...d.p[0],.3))
+  for(let u=-4;u<=4;u+=.25){
+    for(const v of [1.6,2.5,3.5])assert.ok(!w.wall(...at(u,v),.31))
+  }
+  for(const p of kioskPlans(w.cells.values()).get(d.id)!){
+    for(const e of c.edges)if(isDrive(e.r))
+      assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+1.5)
+  }
+  assert.ok(!w.wall(-155.35,-127.96,.31))
+})
