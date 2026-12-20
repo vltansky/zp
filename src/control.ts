@@ -5,6 +5,7 @@ import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './tra
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {citySound} from './citySound.ts'
+import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
@@ -107,6 +108,8 @@ export class Controls{
   sensitivity=sensitivity.initial
   last=0;clearToast=0
   ambience?:Awaited<ReturnType<typeof citySound>>
+  private clock=gameClock()
+  private showHour=()=>{}
   audio?:AudioContext
   volume?:GainNode
   motor?:OscillatorNode
@@ -390,13 +393,20 @@ export class Controls{
     const music=radio(menu,message=>this.toast(message))
     el('music').onclick=music
     const time=el<HTMLInputElement>('time'),hour=el<HTMLInputElement>('hour')
+    const paint=()=>{
+      sky.set()
+      time.valueAsNumber=sky.hour
+      if(document.activeElement!==hour)hour.value=clock(sky.hour)
+      el('weatherClock').innerHTML=icon(sky.weather!=='Clear'?'cloud':sky.light<.1?'moon':'sun')+clock(sky.hour)
+      for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.setAttribute('aria-pressed',String(b.dataset.weather===sky.weather))
+    }
+    this.showHour=paint
+    // A manual choice restarts the running clock from the chosen minute.
     const lighting=()=>{
       sky.hour=Math.round(time.valueAsNumber*60)/60
       sky.weather=el<HTMLSelectElement>('weather').value;sky.quality=el<HTMLSelectElement>('quality').selectedIndex
-      sky.set();resize()
-      hour.value=clock(sky.hour)
-      el('weatherClock').innerHTML=icon(sky.weather!=='Clear'?'cloud':sky.light<.1?'moon':'sun')+clock(sky.hour)
-      for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.setAttribute('aria-pressed',String(b.dataset.weather===sky.weather))
+      this.clock.reset()
+      paint();resize()
     }
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting()}
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting()}
@@ -710,6 +720,14 @@ export class Controls{
     if(p.drive||p.trip)p.view=Math.atan2(Math.sin(p.view+a),Math.cos(p.view+a))
     else p.yaw+=a
     p.pitch=clamp(p.pitch+b,-1.37,1.41)
+  }
+  // The render loop calls this only while gameplay runs, so menus, photo
+  // mode, QA and curated link views keep their hour.
+  passTime(dt:number){
+    const next=this.clock.tick(dt,this.sky.hour)
+    if(next===undefined)return
+    this.sky.hour=next
+    this.showHour()
   }
   toast(s:string){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false

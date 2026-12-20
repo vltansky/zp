@@ -40,6 +40,7 @@
   "firstSteps": {"timing":true},
   "frontGardens": {},
   "frustum": {},
+  "gameClock": {},
   "gate": {"smoke":true},
   "glazing": {},
   "hairCards": {},
