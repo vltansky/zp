@@ -28,4 +28,4 @@
 
 ## Проверка
 
-Виды `dist/swarm/places-sotsmisto/views.json`: `tw-alley` (вход в аллею, ~60 м), `tw-bay` (панель круглых окон), `tw-back` (обратная сторона № 11), `tw-far` (закрыт столбами). Снимки до и после — `dist/swarm/places-sotsmisto/T2-druzhnyi-twins/`.
+Виды `qa/sotsmistoViews.json`, снимает `node qa/sotsmisto.mjs <папка>`: `tw-alley` (вход в аллею, панель круглых окон справа), `tw-back` (со стороны Круглого дома), `tw-side` (торец № 11), `tw-lod` (~220 м сверху). Скрипт печатает число вызовов отрисовки и треугольников на каждый вид.

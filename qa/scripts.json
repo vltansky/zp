@@ -94,6 +94,7 @@
   "shopWalkAudit": {},
   "shore": {},
   "site": {"manual":"needs the vltansky.com site repo next to this one and its preview"},
+  "sotsmisto": {"args":["{out}"]},
   "stopGround": {},
   "streaming": {"timing":true,"known":"/401/ expectation"},
   "stride": {"timing":true},
