@@ -8,7 +8,6 @@ import type {Place,Point} from './types.ts'
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
-  damage=0
   impactDelay=0
   touching=false
   vehicleTarget?:(x:number,z:number,r:number)=>Target|undefined
@@ -64,7 +63,6 @@ export class Player extends Handling {
   }
   place(p:Place) {
     releaseSeat(this)
-    this.damage=0
     this.resetHandling()
     this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
@@ -115,7 +113,7 @@ export class Player extends Handling {
     this.resetHandling()
     this.x=lane.x;this.z=lane.z;this.y=lane.y;this.yaw=lane.yaw
     this.pitch=-.035;this.rear=false
-    this.damage=this.speed=this.side=this.steer=this.vertical=this.view=0
+    this.speed=this.side=this.steer=this.vertical=this.view=0
     return true
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {

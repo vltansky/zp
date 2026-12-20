@@ -23,7 +23,7 @@ export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'
   if(!spot&&driving)spot=arrivalSpot(world,hit.target,false,live)
   if(!spot)return undefined
   if(Math.hypot(spot.x-first.x,spot.z-first.z)>30)jump(place(spot))
-  // Player.place already cleared speed, slip, steering and damage.
+  // Player.place already cleared speed, slip and steering.
   player.x=spot.x;player.z=spot.z;player.yaw=spot.yaw;player.drive=spot.drive
   player.view=0;player.rear=false;player.pitch=spot.drive?-.035:.07
   player.y=world.ground(player.x,player.z)

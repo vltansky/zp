@@ -19,21 +19,17 @@ test('Damba route stays on the upper carriageway with room for the whole car',()
   }
   assert.equal(duration(125.9),'2:05')
 })
-test('a collision records impact once, and recovery checks the hull before resetting the car',()=>{
+test('recovery checks the hull before resetting the car',()=>{
   const p=new Player(world)
   const [x,z]=descent[4]
   Object.assign(p,{x,z,y:world.ground(x,z),drive:true,yaw:2.2,speed:14})
   p.obstacle=()=>true
   p.tick(.01,0,0,false,false,false)
-  const damage=p.damage
-  assert.ok(damage>0&&damage<=100)
-  p.tick(.01,0,0,false,false,false)
-  assert.equal(p.damage,damage)
+  assert.ok(p.impactDelay>0)
   assert.equal(p.recover(),false)
-  assert.deepEqual([p.x,p.z,p.damage],[x,z,damage])
+  assert.deepEqual([p.x,p.z],[x,z])
   p.obstacle=()=>false
   assert.equal(p.recover(),true)
   assert.ok(p.free(p.x,p.z))
-  assert.equal(p.damage,0)
   assert.equal(p.speed,0)
 })

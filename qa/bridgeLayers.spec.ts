@@ -59,7 +59,6 @@ test('forward and reverse chase keep the car visible beneath the walking decks',
         assert.equal(follow(p,false,dt),false,'hidden at '+p.x)
         time+=dt
       }
-      assert.equal(p.damage,0)
       assert.ok(sign*((p.x-x)*Math.sin(yaw)-(p.z-z)*Math.cos(yaw))>1)
     }
   }

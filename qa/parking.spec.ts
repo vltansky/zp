@@ -79,7 +79,6 @@ test('cars keep road grip across public asphalt and paving beyond the aisle',()=
       assert.ok(inArea(car.x,car.z,area)&&car.free(car.x,car.z),String(id))
       car.tick(1/60,0,0,false,false,false)
     }
-    assert.equal(car.damage,0)
     if(car.speed<4)slow.push(id)
   }
   assert.deepEqual(slow,[])
@@ -92,7 +91,7 @@ test('a car approaching bridge 763042123 from the parking lot hits the guard',()
   Object.assign(car,{x:6266,z:4214,y:world.ground(6266,4214),drive:true,speed:5,yaw:120*Math.PI/180})
   assert.ok(car.free(car.x,car.z))
   for(let i=0;i<48;i++)car.tick(1/60,0,0,false,false,false)
-  assert.ok(car.damage>0&&car.speed<1)
+  assert.ok(car.speed<1)
   assert.ok(car.free(car.x,car.z))
 })
 

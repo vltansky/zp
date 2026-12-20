@@ -12,7 +12,6 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   const share=target?target.mass/(mass[p.model]+target.mass):1
   const hit=closing*share
   if(hit>3&&!p.impactDelay){
-    p.damage=Math.min(100,p.damage+Math.ceil((hit-3)*1.4))
     p.impactDelay=.25
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }

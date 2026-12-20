@@ -112,7 +112,6 @@ test('every playable car stops on uphill and downhill grades without sinking or 
       assert.equal(p.y,p.world.ground(p.x,p.z))
     }
     assert.equal(p.speed,0)
-    assert.equal(p.damage,0)
   }
 })
 

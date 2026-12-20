@@ -124,7 +124,6 @@ test('a car at nitro top speed cannot tunnel through a thin wall',()=>{
   }
   assert.equal(passed,false)
   assert.ok(p.z>-40+.93,'stopped at the wall: '+p.z)
-  assert.ok(p.damage>0,'the crash still counts')
 })
 test('pad A requests nitro in the car and still jumps on foot',()=>{
   const pad=(press:number[]):PadState=>({axes:[0,0,0,0],mapping:'standard',connected:true,
