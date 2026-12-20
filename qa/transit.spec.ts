@@ -1,4 +1,4 @@
-import {routes as lines} from '../src/busRoutes.ts'
+import {directions,routes as lines} from '../src/busRoutes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -75,10 +75,10 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[332,107,878])
+  assert.deepEqual([stopIds.size,berths.length,count],[332,109,879])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
-  assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','442086694/93','1026369792/46','1026369792/93']))
+  assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','1747386735/93','1026369792/46','1026369792/93']))
   assert.equal(ends.size,109)
 })
 
@@ -94,7 +94,7 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
       if(world.wall(x,z,1.17))conflicts.add(lane.road.id)
     }
   }
-  assert.equal(lanes,1793)
+  assert.equal(lanes,1827)
   assert.deepEqual([...conflicts],[])
 })
 
@@ -165,5 +165,55 @@ test('short visits show both 93 bodies and the two 46 paint schemes',()=>{
     const b=network.starts.find(b=>b.id===id)!
     const s=network.departure(b,id%90000000+1000000000,0)
     assert.deepEqual([s.line.ref,s.vehicle?.name,s.vehicle?.band],[ref,model,band])
+  }
+})
+
+test('93 turns for Peremohy and back, 87 continues along Metalurhiv to Velychara',()=>{
+  for(const [ref,id,next,turn] of [
+    ['93',442086694,1747386735,49038316],['93',1747386741,622289924,1012112835],
+    ['87',4126457164,13910002266,162975639],['87',13910002266,1182602769,1010165093]
+  ] as const){
+    const b=berths.find(stop=>stop.id===id)!
+    const {car,p,service}=parked(b,b.lines.findIndex(l=>l.ref===ref))
+    assert.ok(boardPlayer(p,car))
+    const roads=new Set<number>()
+    for(let i=0;i<7500;i++){
+      fleet.cars=[car]
+      fleet.frame(p,.04)
+      followService(p)
+      roads.add(car.lane.road.id)
+      if(service.outOfService||service.last&&service.atStop&&service.door>=.99)break
+    }
+    assert.ok(roads.has(turn),id+' via '+[...roads])
+    assert.equal(service.atStop,next)
+    assert.ok(leaveService(p)&&p.free(p.x,p.z))
+  }
+})
+
+test('each directed departure reaches exactly the next platform or ends its own segment',()=>{
+  const stops=new Map(berths.map(b=>[b.id,b]))
+  assert.equal(directions.size,34)
+  for(const [id,trips] of directions)for(const trip of trips)for(const [i,node] of trip.entries()){
+    const b=stops.get(node)!
+    const index=b.lines.findIndex(l=>l.id===id)
+    const label=id+' from '+node
+    assert.ok(index>=0,label)
+    const s=network.dispatch(b,index,true)
+    const c={lane:b.lane,at:b.at,speed:0,service:s}
+    s.remaining=s.door=0
+    network.advance(c,.04)
+    const next=trip[i+1]
+    assert.equal(s.outOfService,next===undefined,label)
+    if(next===undefined)continue
+    const visited=new Set<typeof c.lane>()
+    let found:number|undefined
+    while(s.line.roads.has(c.lane.road.id)&&!visited.has(c.lane)){
+      visited.add(c.lane)
+      found=network.stops.get(c.lane)?.find(k=>k.at>=c.at&&k.id!==node&&k.lines.includes(s.line))?.id
+      if(found)break
+      c.lane=through(c.lane,s)
+      c.at=0
+    }
+    assert.equal(found,next,label)
   }
 })
