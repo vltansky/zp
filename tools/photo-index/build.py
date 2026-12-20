@@ -48,6 +48,39 @@ COLUMNS = ['provider', 'id', 'topic_or_place', 'source', 'image_url', 'date',
            'game_x', 'game_z', 'coordinate_type', 'game_place_id', 'building_ways']
 
 
+# Local captions only. In a general discussion a post can mention several
+# unrelated places, e.g. the Paris wall in the Dovzhenko mural thread.
+HEADING_NOTES = {
+    'pravdy-6.md': (
+        r'\b(?:в|у|под|возле|перед|под стенами|на площади) (?:мэри(?:и|ей)|горсовет(?:а|е|ом))\b'
+        r'|\bмэрия\b'
+        r'|\b(?:кинотеатр(?:а|е|ом)?|кт|возле) (?:им\. )?довженко\b'
+    ),
+    'sobornyi-damba-festyvalna.md': (
+        r'\bфестивалк[аеуи]\b|\bна фествиальной\b'  # typo in Christmas heading
+        r'|\b(?:возле|под|перед) (?:запорожской )?з?ога\b'
+    ),
+    'sobornyi-arches.md': r'\bпл\. поляка\b|\bпр\. соборный, 190(?![\w/-])',
+    'dnipro-khortytsia.md': r'\b(?:у|на) запорожской сечи\b',
+    'balka-raduga.md': r'\bна [«"]?радуге\b|\bвознесеновском парке\b',
+    'rainbow-cascade.md': r'\bкаскаде фонтанов [«"]?радуга\b',
+}
+
+
+def local_note(provider, ident, text):
+    if provider == 'Wikimapia' and ident == '299867' and text == 'Запорожский городской совет - Wikimapia':
+        return 'pravdy-6.md'
+    if provider != 'ZaBor':
+        return None
+    if ident == '63942' and re.search(r'\bкинотеатра (?:им\. )?довженко\b', text, re.I):
+        return 'pravdy-6.md'
+    if ident == '58529':
+        hits = [name for name, pattern in HEADING_NOTES.items() if re.search(pattern, text, re.I)]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
 def forum(page, topic):
     title = page.xpath('string(//title)').split('•')[0].strip()
     for body in page.xpath('//div[@class="postbody"]'):
@@ -195,6 +228,10 @@ def annotate(folder):
         if not hits:
             method = 'keyword'
             hits = [name for name, pattern in KEYWORDS.items() if name in docs and re.search(pattern, text, re.I)]
+            if not hits:
+                note = local_note(provider, ident, text)
+                if note in docs:
+                    hits = [note]
         if not hits and provider == 'ZaBor' and ident in TOPIC_NOTES:
             method, hits = 'topic', [TOPIC_NOTES[ident]]
         yield (provider, ident, title, url, image, stamp, kind, lat, lon,

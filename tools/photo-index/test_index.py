@@ -1,6 +1,7 @@
 """Offline checks for the archive reader, no network access needed."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import csv
 import json
 import unittest
 from unittest.mock import patch
@@ -9,10 +10,27 @@ from lxml import html
 
 from build import forum, walk, wiki
 from fetch import FORUM, IMAGE, ROOT, SIGHTS, cache_name, external, fill, offsets, WIKI
-from inventory import directory, summarize
+from inventory import directory, summarize, wiki_inventory
 
 
 class IndexTests(unittest.TestCase):
+    def test_neighbours_are_deduplicated_and_uncached_counts_are_unknown(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'raw').mkdir()
+            for number in ('12', '14'):
+                (root / 'raw' / cache_name(WIKI + number + '/ru/')).write_text("""
+                    <title>Кинотеатр</title><a href="http://wikimapia.org/13/ru/x">=name</a>
+                    <a href="https://wikimapia.org/13/ru/">again</a>
+                    <a href="https://wikimapia.org.invalid/15/ru/">ignore</a>""")
+            wiki_inventory(root, [('Wikimapia', '12', '', '', '', '2015-03-01')])
+            with (root / 'wikimapia.csv').open() as file:
+                result = list(csv.DictReader(file))
+            self.assertEqual([r['records_2015_2016'] for r in result], ['1', '', '0'])
+            self.assertEqual(result[1]['referring_cards'], '12 14')
+            self.assertEqual(result[1]['status'], 'candidate')
+            self.assertEqual(result[1]['title'], "'=name")
+
     def test_forum_quotes_duplicates_and_multiple_headings(self):
         page = html.fromstring("""
             <html><title>Лента • ZaBor</title><body>

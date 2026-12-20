@@ -20,6 +20,11 @@ TOPICS = [
     # in topic ordering rather than automatically following arbitrary links.
     53821, 58367, 53211, 61599, 56183, 63827, 63727, 63825, 64268, 63008,
     66922, 60740, 59445, 63845, 62522, 52140, 59788,
+    # Districts, theatre, bridges and Khortytsia discussed in 2015–2016.
+    72286, 64100, 64279, 63672, 63826, 63800, 71029, 65299, 64296, 70750,
+    67264, 70991, 72502, 69662, 68385, 72289, 72827, 69573, 64974, 72576,
+    # Seasonal photo collections (winter, spring, autumn).
+    38567, 41753, 36922,
 ]
 # Sample cited pages and the photo feeds around the Stalevariv references.
 SAMPLES = [(49811, 800), (48594, 0), (10930, 125)]

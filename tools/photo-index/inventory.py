@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from lxml import html
 
-from fetch import FORUM, ROOT, SIGHTS, TOPICS, cache_name, page_urls
+from fetch import FORUM, ROOT, SIGHTS, TOPICS, WIKI, cache_name, page_urls
 
 
 def directory(raw):
@@ -31,6 +31,38 @@ def directory(raw):
             title = ' '.join(a.text_content().split())
             found[int(topic)] = (title, start[1], end[1] if end else '')
     return found
+
+
+def wiki_inventory(folder, rows):
+    """Record named neighbours as leads, never as verified camera locations."""
+    sources = defaultdict(set)
+    names = {}
+    cached = {}
+    counts = Counter(row[1] for row in rows if row[0] == 'Wikimapia'
+                     and row[5].startswith(('2015-', '2016-')))
+    for file in sorted((folder / 'raw').glob('httpswikimapiaorg*ru')):
+        match = re.fullmatch(r'httpswikimapiaorg([0-9]+)ru', file.name)
+        if not match:
+            continue
+        card = match[1]
+        page = html.fromstring(file.read_text())
+        cached[card] = page.xpath('string(//meta[@property="og:title"]/@content)') or page.xpath('string(//title)')
+        for link in page.xpath('//a[@href]'):
+            target = re.match(r'https?://wikimapia[.]org/([1-9][0-9]{0,9})/ru/', link.get('href'))
+            title = ' '.join(link.text_content().split())
+            if not target or target[1] == card or not title:
+                continue
+            sources[target[1]].add(card)
+            names.setdefault(target[1], title)
+    with (folder / 'wikimapia.csv').open('w', encoding='utf-8', newline='') as out:
+        writer = csv.writer(out)
+        writer.writerow(['id', 'url', 'title', 'status', 'records_2015_2016', 'referring_cards'])
+        for card in sorted(cached.keys() | sources.keys(), key=int):
+            name = ' '.join((cached.get(card) or names.get(card, '')).split())
+            if name.startswith(('=', '-', '+', '@')):
+                name = "'" + name
+            writer.writerow([card, WIKI + card + '/ru/', name, 'cached' if card in cached else 'candidate',
+                             counts[card] if card in cached else '', ' '.join(sorted(sources[card], key=int))])
 
 
 def summarize(folder, rows):
@@ -79,7 +111,8 @@ def summarize(folder, rows):
     code = sorted((ROOT / 'tools/photo-index').glob('*.py'))
     refs = [ROOT / 'data/city.json', ROOT / 'tools/photo-index/places.txt',
             *sorted((ROOT / 'docs/places').glob('*.md'))]
-    outputs = ['matched.csv', 'matched-2015-2016.csv', 'topics.csv']
+    wiki_inventory(folder, rows)
+    outputs = ['matched.csv', 'matched-2015-2016.csv', 'topics.csv', 'wikimapia.csv']
     manifest = {
         'missing_pages': missing,
         'cache_sha256': inputs,
