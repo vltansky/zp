@@ -1,4 +1,3 @@
-import {stalevarivHall,streetDisplay} from './stalevariv.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -116,7 +115,7 @@ import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {hasHomePlaster,homeFace} from './house.ts'
 import {marketFronts} from './hardscape.ts'
 import {visibleFronts,shopfronts} from './storefronts.ts'
-import {classical,storefront,steps} from './facades.ts'
+import {classical,storefront,steps,streetDisplay} from './facades.ts'
 import * as T from 'three'
 import type {Building,Elevation,Point} from './types.ts'
 import {batches,Face,hash,type Batches} from './masonry.ts'
@@ -210,12 +209,6 @@ export function facadeWalls(s:WallScope){
     const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
     if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
     const f=new Face(a,end,b),w=f.length
-    if(id===194517341){
-      const unit=visibleFronts(building)?.get(a)?.[0]
-      const at=unit?.center??w/2
-      stalevarivHall(f,bottom,top,unit,elevation(f.x+f.u*at,f.z+f.v*at),lod)
-      continue
-    }
     if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
     const surveyEdge=ring===p?edge:p.indexOf(end)
     if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
@@ -432,10 +425,7 @@ export function facadeWalls(s:WallScope){
       if(citrus&&(citrus.a===shop||citrus.b===shop))continue
       const grade=elevation(f.x+f.u*shop.center,f.z+f.v*shop.center)
       bands?.push({...shop,grade})
-      if(!shop.name){
-        streetDisplay(f,shop,grade,id,faces)
-        continue
-      }
+      if(!shop.name){streetDisplay(f,shop,grade,id,faces);continue}
       const source=shopfronts.get(building)
       const finish=wings&&source?tenantSeed(originalRing,id,source,shop):Math.abs(id+edge*643)+i
       storefront(f,shop,grade,finish,y+rise+.10-grade,faces)

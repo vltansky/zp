@@ -53,7 +53,9 @@ test('each promenade shop faces the pedestrian street and leaves the mapped entr
   const fronts=w.city.buildings.flatMap(b=>walls(b).flatMap(({a,end,length})=>{
     const shops=marketFronts(b.id,a,end)??[]
     if(!shops.length)return []
-    assert.ok(!shopfronts.get(b)?.has(a))
+    // A dated tenant takes precedence over the promenade's illustrative row.
+    const tenants=shopfronts.get(b)?.get(a)??[]
+    assert.deepEqual(tenants.map(s=>s.name),b.id===112577452?['Диван']:[])
     for(const s of shops){
       assert.ok(s.center-s.width/2>=0&&s.center+s.width/2<length)
       for(const o of shops)if(s!==o)assert.ok(Math.abs(s.center-o.center)>(s.width+o.width)*.5)

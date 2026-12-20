@@ -1,3 +1,4 @@
+export {streetDisplay} from './stalevariv.ts'
 import {espressio,tavern} from './stalevarivCafes.ts'
 import {clubFront} from './stalevarivClubs.ts'
 import {leshchynskyiFront} from './avenueEvenLeshchynskyiFront.ts'
