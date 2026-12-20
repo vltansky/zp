@@ -41,7 +41,12 @@ test('the restaurant tiers sit inside the outline whatever vertex it starts from
   const pos=(Object.values(b) as any[]).flatMap(x=>x?.positions?[...x.positions]:[])
   for(let i=0;i<pos.length;i+=3){
     assert.ok(pos[i]>Math.min(...xs)-2&&pos[i]<Math.max(...xs)+2,`x ${pos[i]}`)
-    assert.ok(pos[i+2]>Math.min(...zs)-2&&pos[i+2]<Math.max(...zs)+2,`z ${pos[i+2]}`)
+    // Only the low basin and stair extend beyond the north wall.
+    const [x,y,z]=pos.slice(i,i+3)
+    const apron=x>437&&x<457&&y<1
+    const stairs=x>461&&x<481&&y<5.6
+    const margin=apron?16:stairs?4:2
+    assert.ok(z>Math.min(...zs)-margin&&z<Math.max(...zs)+2,`z ${z}`)
   }
 })
 
@@ -59,8 +64,35 @@ test('both renderers draw at every level of detail and shed detail with distance
     const counts=([0,1,2] as const).map(lod=>{
       const b=batches()
       assert.equal(draw(find(id) as Building,b,grade,lod,cap),true)
+      if(id===rossiyaId){
+        const vertices=b.plain.positions
+        const contains=(x:number,z:number,y:number)=>{
+          for(let j=0;j<vertices.length;j+=3){
+            if(Math.hypot(vertices[j]-x,vertices[j+2]-z)<.5&&Math.abs(vertices[j+1]-y)<.1)return true
+          }
+          return false
+        }
+        assert.ok(contains(438.5,233.7,.6),'uphill rim survives LOD '+lod)
+        assert.ok(contains(464.4,246.4,4.4),'landing survives LOD '+lod)
+      }
       return Object.values(b).reduce((n:number,x:any)=>n+(x?.positions?.length??0),0)/3
     })
     assert.ok(counts[2]>0&&counts[0]>=counts[1]&&counts[1]>counts[2],`${id} ${counts}`)
   }
+})
+
+test('only the abandoned restaurant has the dry forecourt basin and a climbable terrace stair',()=>{
+  const {ruins}=JSON.parse(readFileSync('data/ruins.json','utf8'))
+  assert.deepEqual(ruins.filter((r:Building)=>r.abandoned&&r.type==='commercial').map((r:Building)=>r.id),[rossiyaId])
+  assert.ok(world.wall(449,237,.3))
+  assert.ok(!world.wall(449,244,.3)&&!world.wall(449,222,.3))
+  let y=world.ground(480,248)
+  for(let x=479.9;x>=465;x-=.1){
+    assert.ok(!world.wall(x,248,.3))
+    const next=world.ground(x,248)
+    assert.ok(Math.abs(next-y)<.2,JSON.stringify({x,y,next}))
+    y=next
+  }
+  assert.ok(y>59.9)
+  assert.ok(world.wall(465,246.4,.3))
 })

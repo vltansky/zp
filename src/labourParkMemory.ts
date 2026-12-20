@@ -34,7 +34,9 @@ export function withLabourParkMemory(city:City):City{
   return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,...recreationAreas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
-    {type:'pedestrian',surface:'asphalt',p:planeApron}]}
+    {type:'pedestrian',surface:'asphalt',p:planeApron},
+    // Inferred edge of the restaurant apron adjoining the promenade.
+    {type:'pedestrian',surface:'asphalt',p:[[426,249],[426,231],[461,231],[477,237],[486,237],[486,250]]}]}
 }
 
 // Four family photographs, 2010. Looking through the machine towards
