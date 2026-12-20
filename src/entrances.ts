@@ -14,7 +14,7 @@ import {instituteColumnDepth,instituteColumns,instituteId,instituteRail} from '.
 import {osnovaId,osnovaPlanter} from './edu/osnovaPlan.ts'
 import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
-import {placeApproaches,placeStairs,toeAligned} from './places/entrances/registry.ts'
+import {placeApproaches,placeStairs,toeAligned,riser,tread} from './places/entrances/registry.ts'
 
 export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number; cheek?:number; side?:-1|1; floor?:(x:number,z:number,u:number,v:number,height:Elevation,door:Staircase)=>number}
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
@@ -75,7 +75,7 @@ export const stairs=new StairMap([
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
   ...eduStairs
 ])
-export const tread=.34,riser=.15
+export {tread,riser}
 // Only measured approaches use the local pavement. Other doors retain their shared building datum.
 
 // Mean building grade can leave a drop where the last step meets the yard.

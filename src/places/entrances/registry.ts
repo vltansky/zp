@@ -2,6 +2,7 @@ import type {Staircase} from '../../entrances.ts'
 import type {Building} from '../../types.ts'
 import {claim,type EntrancePlace,type Push} from '../place.ts'
 import * as index from './index.ts'
+export {riser,tread} from '../../stairDimensions.ts'
 
 type Approach=(b:Building,push:Push)=>boolean
 

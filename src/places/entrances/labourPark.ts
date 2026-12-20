@@ -1,4 +1,4 @@
-import {riser,tread} from '../../entrances.ts'
+import {riser,tread} from '../../stairDimensions.ts'
 import {basin,flights,rossiyaId,terrace} from '../../rossiyaPlan.ts'
 import type {EntrancePlace} from '../place.ts'
 

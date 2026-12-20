@@ -48,10 +48,10 @@ test('entrance data never reaches masonry',async()=>{
   assert.ok(!reached.includes('src/masonry.ts'),'src/geography.ts reaches src/masonry.ts. Keep renderers out of src/places/entrances')
 })
 
-// The registry imports place files that import renderers which import
-// entrances.ts. Entering through entrances.ts proves that cycle stays lazy.
+// Geometry tests can load entrance plans before the engine. Exercise both
+// orders in fresh processes so cached modules cannot hide initialization cycles.
 test('engine modules load first without an import-cycle crash',async()=>{
-  for(const entry of ['./src/entrances.ts','./src/buildings.ts']){
+  for(const entry of ['./src/entrances.ts','./src/buildings.ts','./src/places/entrances/index.ts']){
     const {ok}=await load(`import * as m from '${entry}'
       export const ok=Object.keys(m).length`)
     assert.ok(ok>0,entry)

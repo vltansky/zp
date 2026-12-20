@@ -1,6 +1,6 @@
 import {primaryId,primaryStairs} from '../../edu/alefPrimaryPlan.ts'
 import type {EntrancePlace} from '../place.ts'
-import {tread} from '../../entrances.ts'
+import {tread} from '../../stairDimensions.ts'
 
 export const place:EntrancePlace={
   name:'alef-primary',toeAligned:[primaryId],
