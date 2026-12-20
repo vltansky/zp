@@ -1,10 +1,14 @@
-"""Build the address search index. Usage: python addresses.py region.osm.pbf city.json addresses.json
+"""Build the address search index. Usage: python addresses.py region.osm.pbf city.json addresses.json [kept.json]
 
 Reads OSM addresses, named streets, their junctions and named landmarks
 inside the playable rectangle. Building positions come from the game's own
 footprints in city.json when the OSM id matches, so a search lands on the
 geometry the player sees. Old street names come from the OSM name tags here
 and from the curated 2015-2016 table in src/addressAliases.ts at runtime.
+
+With kept.json, rows south of NORTH_EXTENSION_SEAM come from that earlier
+index unchanged and only the strip north of it is taken from the new build,
+as data/north_extension.py does for city.json.
 """
 
 import json
@@ -18,7 +22,11 @@ import shapely as sh
 import shapely.ops  # noqa: F401  (sh.ops.nearest_points)
 
 EAST, SOUTH = 74800, 111180
-BOUNDS = [-4114, -3336, 7331, 7227]
+NORTH_EXTENSION_SEAM = -3336
+# The movement rectangle comes from city.json (prepare.BOUNDS), so the index
+# follows every map extension. A local copy went stale when the map grew
+# north to Pavlo-Kichkas and left its streets unsearchable.
+BOUNDS = [0, 0, 0, 0]
 REGION = sh.box(*BOUNDS)
 # Carriageways and paved public ways. Junctions with footways or service
 # lanes would flood the list with unnamed courtyard crossings.
@@ -130,6 +138,9 @@ def number_key(value):
 
 
 def build(source, city):
+    global REGION
+    BOUNDS[:] = city["bounds"]
+    REGION = sh.box(*BOUNDS)
     shapes = footprints(city)
     streets = defaultdict(list)       # name -> [(vertices, carriageway)]
     street_alts = defaultdict(list)
@@ -322,11 +333,55 @@ def build(source, city):
     return {"streets": table, "addresses": rows, "crossings": crossings, "landmarks": marks}, inferred
 
 
+def keep_south(old, new, city, seam=NORTH_EXTENSION_SEAM):
+    """Reviewed rows south of the seam stay; the new build adds the north strip
+    and any named road of city.json the earlier index missed."""
+    def north(z):
+        return z < seam
+
+    # Spellings merge by street_key, so «Котляревського вулиця» covers
+    # «вулиця Котляревського»; only a road whose words are absent counts.
+    indexed = {street_key(n)[1] for name, _, _, alts in old["streets"] for n in (name, *alts)}
+    missed = {r["name"] for r in city["roads"] if r.get("name") and street_key(r["name"])[1] not in indexed}
+
+    # Rows carry their origin (source, index) so references survive sorting.
+    table = [(list(r), ("old", i)) for i, r in enumerate(old["streets"])]
+    for i, (name, x, z, alts) in enumerate(new["streets"]):
+        # A run cut by the old edge already has a southern label point.
+        if north(z) and all(math.dist((x, z), r[1:3]) > 300 for r, _ in table if r[0] == name):
+            table.append(([name, x, z, alts], ("new", i)))
+        # A label on the same spot is the same street under an older spelling.
+        elif name in missed and all(math.dist((x, z), r[1:3]) > 30 for r, _ in table):
+            table.append(([name, x, z, alts], ("new", i)))
+    table.sort(key=lambda t: (t[0][0], t[0][2], t[0][1]))
+    moved = {origin: i for i, (_, origin) in enumerate(table)}
+    ids = defaultdict(list)
+    for i, (r, _) in enumerate(table):
+        ids[r[0]].append(i)
+
+    def ref(src, i, x, z):
+        if (src, i) in moved:
+            return moved[(src, i)]
+        name = (old if src == "old" else new)["streets"][i][0]
+        return min(ids[name], key=lambda j: math.dist((x, z), table[j][0][1:3]))
+
+    sources = [("old", r) for r in old["addresses"]] + [("new", r) for r in new["addresses"] if north(r[3])]
+    addresses = sorted(([ref(src, r[0], r[2], r[3]), *r[1:]] for src, r in sources),
+                       key=lambda r: (r[0], number_key(r[1])))
+    sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if north(r[3])]
+    crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
+    landmarks = sorted(old["landmarks"] + [r for r in new["landmarks"] if north(r[3])], key=lambda m: (m[0], m[5]))
+    return {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
+
+
 if __name__ == "__main__":
     src, city_path, out = sys.argv[1:4]
     with open(city_path, encoding="utf-8") as f:
         city = json.load(f)
     index, inferred = build(src, city)
+    if len(sys.argv) > 4:
+        with open(sys.argv[4], encoding="utf-8") as f:
+            index = keep_south(json.load(f), index, city)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")

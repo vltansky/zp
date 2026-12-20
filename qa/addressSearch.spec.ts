@@ -237,3 +237,34 @@ test('every outside row is a distinct city street missing from the reachable ind
   // (Набережна вулиця), which the reachable index cannot match either.
   for(const [name] of outside)if(nameKey(name).tokens.length)assert.ok(outsideStreets(outside,name,8).some(o=>o.name===name),name)
 })
+
+// Class check for the movement rectangle: every named road the player can
+// drive or walk is found as reachable, never reported beyond the map. This
+// failed for the whole north strip when the index kept the pre-extension edge.
+test('every named road in the city is searchable and none is called outside the map',()=>{
+  // Named driveways (В'їзд на територію ...) are descriptions, not streets.
+  const roads=new Map<string,[number,number][]>()
+  for(const r of city.roads)if(r.name&&r.type!=='service')roads.set(r.name,[...(roads.get(r.name)??[]),...r.p])
+  const [left,top_,right,bottom]=city.bounds
+  const lost:string[]=[],far=new Set<string>()
+  for(const [name,points] of roads){
+    if(!nameKey(name).tokens.length||/^\d+$/.test(name))continue
+    if(outside.some(([o])=>o===name))far.add(name)
+    const hits=index.search(name,points[0]).filter(h=>h.category==='street'||h.category==='crossing')
+    if(!hits.some(h=>h.score>=.8))lost.push(name)
+    const [o]=outsideStreets(outside,name)
+    if(o&&hits.length&&o.score>hits[0].score)far.add(name)
+  }
+  assert.deepEqual([...far],[],'reachable roads listed beyond the map')
+  assert.deepEqual(lost,[],'named roads the search cannot find')
+  for(const rows of [data.streets.map(r=>r[2]),data.addresses.map(r=>r[3])]){
+    assert.ok(Math.min(...rows)<top_+600,'index reaches the north edge')
+    assert.ok(Math.max(...rows)>bottom-600,'index reaches the south edge')
+  }
+  for(const [,x,z] of data.streets)assert.ok(x>=left-1&&x<=right+1&&z>=top_-1&&z<=bottom+1)
+  for(const q of ['Морфлотська','Лассаля 63','Павлокічкаська']){
+    const hit=top(q)
+    assert.ok(hit&&hit.p[1]<-3336,q)
+    assert.ok(outsideStreets(outside,q).every(o=>o.score<=hit.score),q)
+  }
+})
