@@ -168,7 +168,7 @@ function cafe(f:Face,x:number,y:number,w:number,lod:Lod,height:Elevation){
       threshold(f,u,landing,lod)
       chessSign(f,u,landing+3.03)
     }else{
-      tavern(f,u,landing,lod,unit)
+      tavern(f,u,landing,lod,unit,y+4.846-landing)
       cafeSign(f,u,landing+3.08,lod)
     }
   }
@@ -209,8 +209,10 @@ function portico(f:Face,x:number,y:number,belt:number,unit:number,lod:Lod){
     if(i===2)break
     const m=u+unit/2
     const spring=y+4.846
-    f.pane(m,y+3.295,1.491,1.644,.106,i+6)
-    ring(f,m,spring,.406,.118,.807,0x5d5248,Math.PI,16)
+    if(i<0||lod===2){
+      f.pane(m,y+3.295,1.491,1.644,.106,i+6)
+      ring(f,m,spring,.406,.118,.807,0x5d5248,Math.PI,16)
+    }
     ring(f,m,spring,.838,.253,.136,cream,Math.PI,16)
     if(i>=0)archLabel(f,m,spring+.77,i===0?'ШИНОК':'КАФЕ')
     f.box(m,spring-.081,1.714,.12,.33,.31,iron)
@@ -249,10 +251,25 @@ export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod,height:Elevat
   const crest=Math.max(top+2.187,belt+8.083)
   const grade=(u:number)=>height(f.x+f.u*u,f.z+f.v*u)
   const door=x+unit/2
-  for(const [mid,width] of left.spans)split(mid,width,door,(u,w)=>f.panel(u,bottom,w,top-bottom,0,buff,f.batches.stucco))
+  // Keep the two upper apertures continuous through both façade skins.
+  // The room owns the curved reveals. Far pages retain inexpensive glazing.
+  function skin(mid:number,width:number,low:number,high:number,d:number,tint:number){
+    const draw=(u:number,w:number,a:number,b:number)=>f.panel(u,a,w,b-a,d,tint,f.batches.stucco,3.54,.87)
+    split(mid,width,door,(u,w)=>{
+      if(lod===2||Math.abs(u-door-unit)>w/2+hall.door){
+        draw(u,w,low,high)
+        return
+      }
+      draw(u,w,low,y+3.3)
+      draw(u,w,y+5.65,high)
+      split(u,w,door+unit,(v,l)=>draw(v,l,y+3.3,y+5.65))
+    })
+  }
+  for(const [mid,width] of left.spans)skin(mid,width,bottom,top,0,buff)
   for(const m of cuts)f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,buff,f.batches.stucco)
-  split(x,span,door,(u,w)=>f.panel(u,y-1,w,belt-y+1,.027,0xeece9f,f.batches.stucco,3.54,.87))
-  f.panel(door,y+2.72,hall.door*2,belt-y-2.72,.027,0xeece9f,f.batches.stucco)
+  skin(x,span,y-1,belt,.027,0xeece9f)
+  f.panel(door,y+2.72,hall.door*2,lod===2?belt-y-2.72:.58,.027,0xeece9f,f.batches.stucco)
+  if(lod!==2)f.panel(door,y+5.65,hall.door*2,belt-y-5.65,.027,0xeece9f,f.batches.stucco)
   attic(f,x,belt,crest,span,lod)
   band(f,x,belt,span+.427,.537,lod)
   portico(f,x,y,belt,unit,lod)

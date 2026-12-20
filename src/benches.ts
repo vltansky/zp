@@ -5,16 +5,14 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {detailFrame} from './detailPlay.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
 import {drawProp} from './detailProps.ts'
-import {texture} from './surface.ts'
+import {timberMap} from './timberMap.ts'
 import {husks,offset,seatShape,seatBlocks} from './benchPlan.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {World} from './geography.ts'
 import type {Point,Seat} from './types.ts'
-import timber from '../assets/wood_table_001_diff_1k.jpg'
 
 const yAxis=new T.Vector3(0,1,0),xAxis=new T.Vector3(1,0,0)
-const timberMap=texture(timber)
-const oak=new T.MeshStandardMaterial({map:timberMap,roughness:.75})
+const oak=new T.MeshStandardMaterial({map:timberMap(),roughness:.75})
 // Use the longitudinal grain for the board's long side. The scan is dark
 // stained timber, so retain its detail while allowing painted instance tints.
 oak.onBeforeCompile=s=>{

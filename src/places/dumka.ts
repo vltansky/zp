@@ -1,4 +1,5 @@
-import {end,hall,nook,tables} from './entrances/dumka.ts'
+import {board,booth,condiments,gameTable,wheel} from './dumka/furnishings.ts'
+import {end,football,hall,nook,tables} from './entrances/dumka.ts'
 import {dumkaBays,dumkaRailDepth as rail,dumkaTerraces} from '../dumkaTerraces.ts'
 import {Face,type Vertex} from '../masonry.ts'
 import {strip} from '../fittings.ts'
@@ -73,7 +74,7 @@ const {upper,roof,stair,half,start,run,count,left,right,back,door,bar}=hall
 
 // Local depth runs away from the street. Face expects the front plane of
 // a box, so all furniture is positioned by its centre here.
-export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
+export function tavern(front:Face,u:number,y:number,lod:number,unit:number,spring:number){
   const origin=front.x+u*front.u,z0=front.z+u*front.v
   const f=new Face([origin,z0],[origin+front.u,z0+front.v],front.batches)
   const box=(x:number,h:number,d:number,w:number,t:number,l:number,c:number)=>
@@ -86,10 +87,17 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
     }
     for(let i=0;i<n;i++)for(let j=1;j<profile.length;j++){
       const a=at(i,j-1),b=at(i+1,j-1),p=at(i+1,j),q=at(i,j)
-      if(lit)f.glow(a,b,p,q,c)
-      else f.poly(a,b,p,q,c)
+      if(lit){
+        const buf=f.batches.sign,first=buf.colors.length
+        f.glow(a,b,p,q,c)
+        // The sign atlas dims daylight lettering. Bottle bulbs stay warm
+        // in the shaded stairwell even when the outside sun is high.
+        for(let k=first;k<buf.colors.length;k++)buf.colors[k]*=2.55
+      }
+      else f.poly(a,b,p,q,c,.9+.23*Math.cos(i*2*Math.PI/n)+.32*(i===1?1:0))
     }
   }
+  const room={f,point,box,turned}
   const post=(x:number,h:number,d:number,large=false)=>{
     const r=large?.068:.036
     box(x,h,d,r*2,.2,r*2,walnut)
@@ -141,8 +149,9 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
     for(let i=0;i<rows;i++){
       const x=a+(i+.5)*w
       for(let d=near;d<far;){
-        const l=Math.min(far-d,d===near?.61+(i*7%9)*.24:2.43)
-        box(x,h-.014,d+l/2,w-.002,.014,l-.004,[0x9a6038,0xb67c49,0xa86a39,0xc48954,0x91562e][(i+Math.floor(d*3))%5])
+        const l=Math.min(far-d,d===near?.38+(i*7%9)*.117:1.26)
+        const tint=[0x9a6038,0xb67c49,0xa86a39,0xc48954,0x91562e][(i+Math.floor(d*3))%5]
+        board(room,x,h,d+l/2,w-.002,l-.004,tint,.84)
         d+=l
       }
     }
@@ -152,12 +161,23 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
   slab(left,edge,end,back,upper)
   box((right+left)/2,roof,back/2,right-left,.12,back,plaster)
   box(.8,-.14,bar/2,5.1,.131,bar,0x80604b)
-  for(let i=0;i<10;i++)for(let j=0;j<10;j++)box(left+.25+i*.5,-.014,.264+j*.528,.495,.014,.524,
-    [0xb87650,0xc58a59,0xd09360,0xcb8352][(i*3+j*7+i*j)%4])
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+    const x=left+.25+i*.5,d=.264+j*.528
+    const tint=[0xb87650,0xc58a59,0xd09360,0xcb8352][(i*3+j*7+i*j)%4]
+    const buf=f.batches.basement
+    for(const a of [-1,1])for(const b of [a,-a]){
+      const u=x+.2475*b,v=d+.262*a
+      const shadow=Math.min(1,Math.hypot((u-football.x)*1.8,v-football.d),
+        Math.hypot((u-nook.x)*1.8,v-nook.d),.54+(bar-v)*.54)
+      f.vertex(buf,point(u,0,v),tint,u*.64,v*.64,.39+.83*shadow)
+    }
+    buf.quad()
+  }
   for(let i=0;i<count;i++){
     const h=(i+1)*upper/count,d=start+(i+.5)*run
     box(stair,0,d,half*2,h,run,walnut)
     box(stair,h-.048,d-.027,half*2+.02,.048,run+.047,oak)
+    if(!lod)board(room,stair,h+.002,d-.027,half*2+.018,run+.046,oak,.94+.37*Math.cos(i*.26))
     box(stair,h-.043,d-.19,half*2,.014,.014,honey)
     if(!lod||i%3===0)for(const s of [-1,1])post(stair+s*half,h,d,i===0||i===count-1)
   }
@@ -178,12 +198,20 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
   }
   // Opposite-facing arched lights inside the two street bays.
   const wall=0xb34836
-  box((right+left)/2,upper,.027,right-left,roof-upper,.078,wall)
+  const sill=spring-1.546,crown=spring+.804
+  // The structural openings use the exterior spring line. A continuous
+  // lower wall still prevents a player slipping out through the glass.
+  box((right+left)/2,upper,.027,right-left,sill-upper,.078,wall)
+  box((right+left)/2,crown,.027,right-left,roof-crown,.078,wall)
+  for(const [a,b] of [[left,-door],[door,unit-door],[unit+door,right]]){
+    box((a+b)/2,sill,.027,b-a,crown-sill,.078,wall)
+  }
   for(const s of [-1,1]){
     const x=s<0?left:right
     box(x+s*.06,upper,back/2,.12,roof-upper,back,s<0?wall:plaster)
     const m=s<0?left:3.3
-    box(m+s*.06,0,bar/2,.12,upper-.16,bar,s<0?wall:plaster)
+    if(s<0)box(left-.06,0,end/2,.12,upper,end,wall)
+    else box(m+.06,0,bar/2,.12,upper-.16,bar,plaster)
     box(s*(door+.5),0,-.02,1,upper-.16,.15,wall)
   }
   box(2.64,0,-.02,1.42,upper-.16,.15,wall)
@@ -206,18 +234,25 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
     }
   }
   for(const x of [0,unit]){
-    const spring=upper+1.88
-    box(x,upper+.56,.071,1.72,1.36,.069,coffee)
-    box(x,upper+.65,.112,1.49,1.18,.03,0xb7d4db)
-    for(let j=0;j<18;j++){
-      const a=Math.PI*j/18,b=Math.PI*(j+1)/18
-      const arc=(t:number,r:number,d:number)=>point(x+r*Math.cos(t),spring+r*Math.sin(t),d)
-      f.poly(arc(a,.86,.105),arc(a,.75,.105),arc(b,.75,.105),arc(b,.86,.105),walnut)
-      f.glow(arc(a,.75,.102),point(x,spring,.102),point(x,spring-.01,.102),arc(b,.75,.102),0xc5def0)
+    for(const side of [-1,1]){
+      box(x+.754*side,sill,.02,.081,spring-sill,.29,walnut)
+      box(x+.81*side,sill,.115,.09,spring-sill,.116,linen)
     }
-    box(x,spring-.075,.137,1.62,.088,.052,walnut)
-    box(x,upper+.59,.143,.046,1.22,.052,oak)
-    box(x,upper+.54,.143,1.86,.069,.29,oak)
+    for(let j=0;j<24;j++){
+      const a=Math.PI*j/24,b=Math.PI*(j+1)/24
+      const arc=(t:number,r:number,d:number)=>point(x+r*Math.cos(t),spring+r*Math.sin(t),d)
+      const top=(t:number,d:number)=>point(x+door*Math.cos(t),crown,d)
+      f.poly(arc(a,door,.068),arc(b,door,.068),top(b,.068),top(a,.068),wall)
+      f.poly(top(a,-.035),top(b,-.035),arc(b,door,-.035),arc(a,door,-.035),0xeece9f)
+      f.poly(arc(a,.872,.17),arc(a,.713,.17),arc(b,.713,.17),arc(b,.872,.17),linen)
+      f.poly(arc(a,.713,.17),arc(a,.713,-.135),arc(b,.713,-.135),arc(b,.713,.17),walnut)
+    }
+    box(x,spring-.075,.099,1.62,.088,.18,walnut)
+    box(x,sill,.045,.045,spring-sill,.105,oak)
+    box(x,sill-.07,.063,1.86,.106,.38,linen)
+    box(x,sill+.021,.061,1.89,.028,.413,honey)
+    // The café side of the glass catches a narrow sky highlight.
+    box(x-.69,sill,.127,.016,spring-sill,.01,0xd0b996)
     box(x,roof-.25,.23,2.3,.048,.053,brass)
     for(let i=0;i<20;i++){
       const fold=(h:number,w:number,c:number,d:number,j:number)=>point(x+c+w*(j/20-.5),upper+h,d+.047*Math.cos(j*Math.PI*.89))
@@ -242,6 +277,8 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
       f.vertex(buf,point(x,upper+h,.067),wall,0,0,.65+.23*h+light*3)
     }
     for(let i=0;i<64;i++)for(let j=0;j<24;j++){
+      const x=left+(right-left)*(i+.5)/64,h=upper+(roof-upper)*j/24
+      if(h<crown&&h+(roof-upper)/24>sill&&Math.min(Math.abs(x),Math.abs(x-unit))<.85)continue
       vertex(i+1,j);vertex(i,j);vertex(i,j+1);vertex(i+1,j+1)
       buf.quad()
     }
@@ -249,6 +286,29 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
   for(const x of lamps){
     box(x,upper+1.61,.11,.14,.34,.096,brass)
     turned(x,upper+1.72,.24,[[0,.075],[.22,.137],[.24,0]],0xffe6a3,10,true)
+  }
+
+  if(!lod){
+    gameTable(room)
+    // Coat pegs on stained battens above the game and the two-top.
+    for(const d of [1.95,4]){
+      box(3.26,1.68,d,.075,.146,1.45,oak)
+      for(const offset of [-.51,-.17,.17,.51]){
+        box(3.17,1.734,d+offset,.133,.027,.032,brass)
+        turned(3.113,1.733,d+offset,[[0,.016],[.055,.015],[.076,.027],[.096,0]],brass)
+      }
+    }
+    // The small prints sit between the arched windows, clear of the
+    // curtain tieback. Recreate the grouping with original landscapes.
+    for(const [i,[u,v,w,t]] of [[-.14,1.18,.27,.21],[.17,1.03,.22,.27],[.12,1.41,.32,.23],[-.21,1.55,.18,.26],[.19,2.25,.24,.19]].entries()){
+      const a=unit/2+u,h=upper+v
+      box(a,h,.095,w,t,.041,[walnut,0x7d261b,0x536032,coffee,brass][i])
+      box(a,h+.016,.12,w-.031,t-.031,.013,linen)
+      box(a,h+.033,.129,w-.064,t-.065,.012,0x819aa5)
+      box(a,h+.033,.139,w-.064,t*.25,.009,0x546437)
+      box(a+.016,h+.066,.145,w*.29,t*.25,.008,0xd79652)
+      box(a+.016,h+.066+t*.24,.145,w*.36,.016,.012,oxblood)
+    }
   }
 
   // Timber bar, stepped bottle shoulders, paper labels and brass foot rail.
@@ -271,6 +331,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
   box(1.7,0,5.58,3.32,1.03,.6,walnut)
   box(1.7,1.03,5.54,3.49,.103,.77,coffee)
   box(1.7,1.11,5.54,3.49,.034,.78,honey)
+  if(!lod)board(room,1.7,1.147,5.54,3.49,.78,oak,1.18)
   for(let j=0;j<28;j++)box(.109+j*.118,.08,5.258,.098,.89,.082,j%3?oak:walnut)
   box(1.7,.18,5.115,3.22,.045,.045,brass)
   for(let j=0;j<4;j++)box(.26+j*.96,.18,5.21,.04,.045,.22,brass)
@@ -282,6 +343,16 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
       if((j*13+i*7)%17===3)continue
       bottle(.22+j*.146,h+.061,6.62+.05*Math.sin(j),i*21+j+Math.floor(j/4))
     }
+  }
+  // Inverted stemware and a wooden tasting paddle break up the rack.
+  if(!lod){
+    for(let i=0;i<7;i++){
+      const x=1.79+i*.18
+      turned(x,2.125,5.66,[[0,.059],[.073,.053],[.105,.009],[.192,.009],[.198,.04],[.203,.04]],0xe5dbba,10)
+    }
+    box(2.38,1.15,5.4,.62,.021,.246,oak)
+    for(let i=0;i<5;i++)turned(2.15+i*.114,1.171,5.4,[[0,.025],[.067,.036],[.071,0]],
+      [0xab4f32,0xe5af40,0x9b312b,0x8c8b43,0xde9953][i],10)
   }
   for(let i=0;i<3;i++){
     const x=1.03+i*.23
@@ -311,30 +382,39 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
   }
   picture(-.58,upper+1.23,back-.08,1.73)
   picture(2.18,upper+1.23,back-.08,1.73)
-  // Layered contact patches under the chair legs stay on the same
-  // floor as the furniture even where the bar sits directly beneath it.
   function dining(t:typeof nook,h:number){
     const {x,d,w,n}=t
-    if(!lod)for(let j=0;j<3;j++){
-      const width=w/2+.016-j*.054,depth=.87-j*.105
-      const p=(u:number,v:number)=>point(x+u*width,h+.002+j*.001,d+v*depth)
-      f.poly(p(-1,-1),p(1,-1),p(1,1),p(-1,1),[0x935f3a,0x80502f,0x694128][j])
-    }
     box(x,h+.73,d,w,.069,.79,walnut)
-    box(x,h+.799,d,w+.024,.012,.81,linen)
+    const banquet=n>2
+    if(banquet){
+      box(x,h+.799,d,w+.024,.012,.81,linen)
+      for(const side of [-1,1]){
+        const z=d+side*.402
+        box(x,h+.643,z,w+.024,.166,.016,linen)
+        for(const t of [.657,.702])box(x,h+t,z,w+.025,.008,.019,oxblood)
+        if(!lod)for(let k=-16;k<=16;k++){
+          const u=x+k*.101
+          const p=(a:number,b:number)=>point(u+a,h+.683+b,z+side*.011)
+          f.poly(p(-.032,0),p(0,-.014*side),p(.032,0),p(0,.014*side),oxblood)
+        }
+      }
+    }else if(!lod)board(room,x,h+.802,d,w,.79,0x99442a)
+    if(h)booth(room,x,h,d-.61,w,-1)
     for(const s of [-1,1])for(const j of [-1,1])box(x+s*(w/2-.092),h,d+j*.28,.076,.74,.076,oak)
     for(let i=0;i<n;i++){
       const a=x+w*((i+.5)/n-.5)
       const diamond=(u:number,v:number)=>point(a+u,h+.813,d+v)
-      f.poly(diamond(-.315,0),diamond(0,-.376),diamond(.315,0),diamond(0,.376),oxblood)
+      if(banquet)f.poly(diamond(-.315,0),diamond(0,-.376),diamond(.315,0),diamond(0,.376),oxblood)
       for(const s of [-1,1]){
         const b=d+s*.614
-        box(a,h+.43,b,.432,.06,.422,honey)
-        for(const j of [-1,1]){
-          box(a+j*.183,h,b+s*.184,.049,.986,.052,walnut)
-          box(a+j*.183,h,b-s*.161,.049,.45,.052,walnut)
+        if(!h||s>0){
+          box(a,h+.43,b,.432,.06,.422,honey)
+          for(const j of [-1,1]){
+            box(a+j*.183,h,b+s*.184,.049,.986,.052,walnut)
+            box(a+j*.183,h,b-s*.161,.049,.45,.052,walnut)
+          }
+          for(const k of [.66,.833,.937])box(a,h+k,b+s*.185,.397,.063,.046,oak)
         }
-        for(const k of [.66,.833,.937])box(a,h+k,b+s*.185,.397,.063,.046,oak)
         if(lod)continue
         const z=d+s*.228
         turned(a,h+.816,z,[[0,.087],[.022,.123],[.028,.12],[.01,.083],[.01,0]],0xfff8ee,14)
@@ -342,23 +422,17 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number){
         for(const j of [-1,1])box(a+j*.145,h+.816,z,.015,.012,.168,0xe3e1c9)
         box(a-.19*s,h+.816,z,.052,.014,.18,0xffedce)
       }
-      if(!lod&&i%2===0)bottle(a-.116,h+.817,d,i)
+      if(!lod){
+        if(i%2===0)condiments(room,a,h+.815,d)
+        else bottle(a-.116,h+.817,d,i)
+      }
     }
   }
   dining(nook,0)
   for(const t of tables)dining(t,upper)
 
-  // The wheel follows the old café description. Amber bottle shades borrow
-  // the silhouette of the later fixture without copying its branding.
-  const cx=2.23,cd=3.56
-  turned(cx,roof-.78,cd,[[0,.146],[.154,.146],[.18,.039],[.78,.039]],walnut)
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6,dx=Math.cos(a),dz=Math.sin(a)
-    const p=(r:number,j:number,h:number)=>point(cx+dx*r-dz*j,roof-.72+h,cd+dz*r+dx*j)
-    f.poly(p(.08,.034,0),p(.87,.034,0),p(.87,-.034,0),p(.08,-.034,0),oak)
-    for(const j of [-.034,.034])f.poly(p(.08,j,0),p(.87,j,0),p(.87,j,.066),p(.08,j,.066),walnut)
-    const x=cx+.78*dx,d=cd+.78*dz
-    turned(x,roof-1.05,d,[[.11,.073],[.16,.071],[.21,.032],[.33,.026]],brass)
-    turned(x,roof-1.06,d,[[0,0],[0,.074],[.124,.074]],0xffda86,8,true)
-  }
+  // Leave the upper landing clear. The lower pendant hangs over the
+  // bottom of the flight where the double-height void has headroom.
+  wheel(room,stair,2.56,3.8,.66)
+  wheel(room,2.48,3.56,roof-.61,.88)
 }

@@ -13,7 +13,8 @@ export const tables=[
   {x:4.51,d:4.35,w:1.12,n:2},
   {x:3.88,d:7.35,w:1.48,n:2}
 ]
-export const nook={x:2.69,d:2.75,w:.8,n:1}
+export const football={x:2.42,d:1.8,width:.78,length:1.42,rod:1.36}
+export const nook={x:2.69,d:3.92,w:.8,n:1}
 
 function plan(b:Building,height:Elevation):Interior|undefined{
   const axes=rows.get(b)
@@ -55,6 +56,7 @@ function plan(b:Building,height:Elevation):Interior|undefined{
       if(up&&hit(stair,start,half*2,.1))return true
       if(flight(s,d))return s<stair-half+r
       if(up)return tables.some(t=>hit(t.x,t.d,t.w,1.68))
+      if(hit(football.x,football.d,football.rod,football.length))return true
       return d>bar-r||s>3.3-r||hit(nook.x,nook.d,nook.w,1.68)
     }
   }

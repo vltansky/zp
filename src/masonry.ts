@@ -11,6 +11,7 @@ import {shaded,type WallMaps} from './wallMaps.ts'
 import {paintedSteel} from './porchPaint.ts'
 import {leafMaterial} from './climbers.ts'
 import {marks,finish,weathering} from './rendering.ts'
+import {timberMap} from './timberMap.ts'
 import grey from '../assets/grey_plaster_02.webp'
 import * as T from 'three'
 import type { Point } from './types.ts'
@@ -316,26 +317,38 @@ class Batch {
   }
 }
 
+// The worker only tags the geometry. Load the shared wood scan on the
+// rendering thread once, when the material palette is created.
+function stainedWood(){
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.46})
+  material.map=timberMap()
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 grain=texture2D(map,vMapUv).rgb;
+      diffuseColor.rgb*=clamp(.43+grain.r*7.8+grain.g*4.,.4,1.68);`)
+  }
+  return material
+}
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
-let palette: {steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
+let palette: {timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
 export function batches() {
   // Worker batches need distinct material identities for vertex layouts,
   // but only the renderer can create the shared canvas and image textures.
   if(!palette&&typeof document==='undefined'){
     const slot=()=>new T.MeshStandardMaterial()
-    palette={steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
+    palette={timber:slot(),steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
       brick:slot(),paint:slot(),glass:glassMaterial,sign:slot(),ivy:slot()}
     plain.name='plain'
     for(const [key,m] of Object.entries(palette))m.name=key==='plaster'?'stucco':key
   }
   if(!palette){
-    palette={steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
+    palette={timber:stainedWood(),steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
     lightWall(plain,true)
     for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
       if(material instanceof T.MeshStandardMaterial)lightWall(material)
     }
   }
-  return {steel:new Batch(palette.steel,new Sheets()),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
+  return {timber:new Batch(palette.timber),steel:new Batch(palette.steel,new Sheets()),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
     paint:new Batch(palette.paint),glass:new Batch(palette.glass),sign:new Batch(palette.sign),ivy:new Batch(palette.ivy)}
 }
 export type Batches=ReturnType<typeof batches>

@@ -1,3 +1,4 @@
+import {importSource} from './mount.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -30,7 +31,10 @@ test('Думка: pavement, bar, upper dining aisle and back through the same do
   const base=player.y
   assert.ok(!player.free(...point(0,0),true))
   assert.ok(!player.free(...point(1,0)))
-  walk(1,-1.2);walk(1,-4.5)
+  walk(1,-1.2)
+  assert.ok(!player.free(...point(2.39,-1.75)),'football cabinet')
+  assert.ok(!player.free(...point(1.76,-1.75)),'rod handles')
+  walk(1,-4.5)
   assert.ok(!player.free(...point(1,-5.5)))
   player.speed=player.side=0
   for(let i=0;i<110;i++){
@@ -46,4 +50,34 @@ test('Думка: pavement, bar, upper dining aisle and back through the same do
   walk(1.3,-3);walk(1.3,-7);walk(-.74,-7);walk(-.74,-.85)
   walk(0,-.85);walk(0,3)
   assert.ok(Math.abs(player.y-base)<.4)
+})
+
+test('both street arches transmit sightlines through every wall skin at walking distances',async()=>{
+  const {Face,batches,cinemaFront,Ray,Vector3}=await importSource(`
+    export {Face,batches} from './src/masonry.ts'
+    export {cinemaFront} from './src/dumka.ts'
+    export {Ray,Vector3} from 'three'`)
+  for(const lod of [0,1,2]){
+    const b=batches(),f=new Face([0,0],[49,0],b)
+    cinemaFront(f,[{x:9,half:2,ceiling:5.08,spans:[[3.5,7],[24.5,27],[45.5,7]]},
+      {x:40,half:2,ceiling:5.08}],20,lod,()=>0,-1)
+    const occluded=(x:number,y:number)=>{
+      const ray=new Ray(new Vector3(x,y,-.14),new Vector3(0,0,1))
+      const hit=new Vector3(),a=new Vector3(),c=new Vector3(),d=new Vector3()
+      for(const {positions:p,indices:k} of Object.values(b) as {positions:number[],indices:number[]}[]){
+        for(let j=0;j<k.length;j+=3){
+          a.fromArray(p,k[j]*3);c.fromArray(p,k[j+1]*3);d.fromArray(p,k[j+2]*3)
+          if(ray.intersectTriangle(a,c,d,false,hit)&&hit.z<.37)return true
+        }
+      }
+      return false
+    }
+    for(const axis of [.5,1.5]){
+      const x=24.5+axis*2.519
+      assert.equal(occluded(x-.32,4.19),lod===2)
+      assert.equal(occluded(x-.21,5.18),lod===2)
+    }
+    assert.ok(occluded(24.5+2.519,4.19))
+    if(!lod)assert.ok(b.timber.positions.length>0)
+  }
 })
