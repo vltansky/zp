@@ -212,6 +212,30 @@ function mergeGap(c:Motorist,cars:Motorist[],time:number){
   return Infinity
 }
 
+// The short one-way arms on Tovaryska share a turn with Panasa Myrnoho.
+// Hold the next approach until the previous car's tail clears the junction.
+const tovaryskaJunction=[-3479.45,-4236.15] as const
+function tovaryskaDistance(c:Motorist){
+  const {lane,at,exit}=c
+  if(lane.b[0]===tovaryskaJunction[0]&&lane.b[1]===tovaryskaJunction[1])return lane.len-at
+  if(exit.len<12&&exit.b[0]===tovaryskaJunction[0]&&exit.b[1]===tovaryskaJunction[1])return lane.len-at+exit.len
+  return Infinity
+}
+function tovaryskaGap(c:Motorist,cars:Motorist[]){
+  const d=tovaryskaDistance(c),stop=5+overhang(c)
+  if(d<stop-.25||d>28)return Infinity
+  for(const o of cars){
+    if(o===c||o.lane===c.lane)continue
+    const {a}=o.lane
+    if(a[0]===tovaryskaJunction[0]&&a[1]===tovaryskaJunction[1]&&o.at<8+overhang(o))return Math.max(0,d-stop)
+    const remaining=tovaryskaDistance(o)
+    if(remaining>=0&&remaining<18&&
+      (remaining<5+overhang(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&o.seed<c.seed))
+      return Math.max(0,d-stop)
+  }
+  return Infinity
+}
+
 export class Traffic {
   cars:Motorist[]=[]
   guests:readonly Guest[]=[]
@@ -405,7 +429,7 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*1.8))
       if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
       const brake=wet?3.8:5.2
-      const line=Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock))
+      const line=Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
