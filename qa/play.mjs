@@ -86,7 +86,8 @@ try{
     assert.ok(await page.evaluate(()=>!document.querySelector('#chooser').hidden),'V opens the transport chooser')
     await press(card)
     assert.ok(await page.evaluate(()=>sim.player.drive&&document.querySelector('#chooser').hidden))
-    assert.equal(await page.evaluate(()=>sim.car.children[0].name),name)
+    // Wheel blur stays attached while models swap, so child order changes.
+    assert.ok(await page.evaluate(name=>sim.car.children.some(o=>o.name===name&&o.visible),name),name)
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('WheelFrontLeft')?.visible))
   }
