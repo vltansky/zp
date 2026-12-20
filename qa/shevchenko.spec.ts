@@ -58,10 +58,11 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // Later tenants leave an unnamed frontage so the arcades stay paved.
   const fronts=items.filter(i=>i.type==='frontage')
   assert.ok(fronts.length>30&&fronts.every(i=>!i.name&&!i.retail))
-  // Only surveyed Sobornyi openings keep their map key, so the custom
-  // renderer can place the unsigned display back on the same wall.
+  // Both surveys retain map keys so unsigned displays stay on the original wall.
+  // Keep this inventory independent of the renderer and the era filter.
+  const stalevariv=[14189004471,14155389408,14155389410,13038980841,6327950708,4778890421,5582559629]
   const ids=fronts.flatMap(i=>i.node===undefined?[]:[i.node])
-  assert.deepEqual(ids.sort(),tenants.unverified.map(t=>t.node).sort())
+  assert.deepEqual(ids.sort(),[...tenants.unverified.map(t=>t.node),...stalevariv].sort())
   // The photographed shops at 52, 58 and 220 have separate checks.
   const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
   assert.equal(elsewhere(items),elsewhere(city.items))
