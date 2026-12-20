@@ -3,6 +3,8 @@ import type {Riders} from './seated.ts'
 import * as T from 'three'
 import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
+import {periodTrim} from './periodTrim.ts'
+import {busWheels} from './busWheels.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -12,7 +14,7 @@ export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,sha
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
 const white=new T.Color(),tint=new T.Color()
 const local=new T.Matrix4(),rotate=new T.Matrix4()
-const rubber=0x17191a,seal=0x222524,paint=0xe8b51a
+const rubber=0x17191a,seal=0x222524
 
 // Plates are shared by relation number. Unlisted stops don't gain a
 // route number just because a bus relation runs along the same road.
@@ -20,9 +22,10 @@ function numberBoard(ref:string){
   const c=document.createElement('canvas')
   c.width=384;c.height=160
   const g=c.getContext('2d')!
-  g.fillStyle='#e8e2cd';g.fillRect(0,0,384,160)
-  g.fillStyle='#18232c';g.font='900 148px Arial';g.textBaseline='middle';g.textAlign='center'
-  if(ref)g.fillText(ref,191,89,360)
+  g.fillStyle='#e9e5d7';g.fillRect(0,0,384,160)
+  g.strokeStyle='#494736';g.lineWidth=4;g.strokeRect(7,7,370,146)
+  g.fillStyle='#18232c';g.font='900 155px Arial';g.textBaseline='middle';g.textAlign='center'
+  if(ref)g.fillText(ref,191,88,340)
   else{
     g.font='900 53px Arial';g.fillText('МАРШРУТНЕ',192,46,362)
     g.font='900 77px Arial';g.fillText('ТАКСІ',192,117,362)
@@ -44,10 +47,11 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const drawCabin=cabin(pool,stage,riders)
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
   const trim=pool(new T.BoxGeometry(),detail,128)
-  const cylinders=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,20)
+  const wheel=busWheels(pool,stage)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   const trolley=trolleyBody(glass,pool,stage)
+  const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8)
   const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2)
   // From the hinge at `from` to `to`, both in the vehicle frame.
   const rod=(pose:T.Matrix4,from:readonly number[],to:readonly number[],r:number,color:number)=>{
@@ -59,14 +63,14 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
-    const near=range<58
+    const near=range<58,vehicle=service.vehicle,paint=vehicle?.paint??0xe8b51a
     const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
       local.makeScale(w,h,d).setPosition(x,y,z).premultiply(pose)
       stage(batch,local,tint.setHex(color))
     }
     const sign=(x:number,y:number,z:number,angle:number,w:number,tilt=0)=>{
       const ref=service.line.stops.length?service.line.ref:''
-      if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),3,false))
+      if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),4,false))
       local.makeScale(w,w*.43,1).premultiply(rotate.makeRotationY(angle))
       if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
       local.setPosition(x,y,z).premultiply(pose)
@@ -96,8 +100,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       for(const side of [-1,1]){
         trolleyAxles.forEach((x,i)=>{
           const wide=i?.52:.3,r=wheelRadius
-          panel(x,r,side*(1.25-wide/2-.02),2*r,2*r,wide,rubber,cylinders)
-          panel(x,r,side*1.24,r*1.1,r*1.1,.03,0x858582,cylinders)
+          panel(x,r,side*(1.25-wide/2-.02),2*r,2*r,wide,rubber,drums)
+          panel(x,r,side*1.24,r*1.1,r*1.1,.03,0x858582,drums)
           if(!near)return
           for(let j=0;j<6;j++){
             const a=j*Math.PI/3-c.metres/r
@@ -125,7 +129,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       const {dx,dz}=motion
       const x=shuttleDoor+dx,z=.955+dz
       const draw=motion.ruta?ruta:sprinter
-      draw(pose,near,dx,dz,tier)
+      draw(pose,near,dx,dz,tier,vehicle)
+      if(vehicle)periodTrim(vehicle,panel,near)
       if(near){
         panel(x+.352,1.237,z+.018,.165,.05,.04,rubber)
         panel(shuttleDoor,.436,.888,1.045,.05,.183,seal)
@@ -133,43 +138,26 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       if(display){
         sign(motion.ruta?2.014:1.944,1.493,.385,Math.PI/2,.48,Math.atan(.96))
         sign(x+.17,1.606,z-.015,0,.39)
+        if(service.line.stops.length)sign(-.57,1.61,-.955,Math.PI,.48)
         sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
       for(const side of [-1,1]){
-        for(const axle of [-1.78,1.78]){
-          panel(axle,.355,side*.879,.71,.71,.221,rubber,cylinders)
-          panel(axle,.355,side*.991,.408,.408,.034,0x92928b,cylinders)
-          if(!near)continue
-          panel(axle,.355,side*1.009,.319,.319,.021,0x626362,cylinders)
-          panel(axle,.355,side*1.024,.162,.162,.036,0x8b8b88,cylinders)
-          for(let j=0;j<6;j++){
-            const a=j*Math.PI/3-c.metres/.355
-            panel(axle+Math.cos(a)*.125,.355+Math.sin(a)*.125,side*1.021,.042,.042,.016,seal)
-          }
-        }
-        panel(motion.ruta?2.883:2.693,.876,side*.69,.072,.095,.154,night>.03?0xffebbd:0xafa993,lamp)
+        for(const axle of [-1.78,1.78])wheel(pose,axle,side,false,near,c.metres)
+        if(night>.03)panel(motion.ruta?2.778:2.718,.876,side*.665,.046,.082,.145,0xffebbd,lamp)
         if(c.braking||night>.03)panel(-2.874,1.13,side*.875,.038,.138,.093,c.braking?0xff301c:0x9b281c,lamp)
       }
       return
     }
-    coach(pose,near,0,0,tier)
+    coach(pose,near,0,0,tier,vehicle)
+    if(vehicle)periodTrim(vehicle,panel,near)
     if(display){
       sign(3.413,1.644,.55,Math.PI/2,.48,.391)
+      if(service.line.stops.length)sign(.96,1.63,-1.13,Math.PI,.53)
       sign(1.35,1.58,1.115,0,.49)
       sign(-3.566,1.63,.61,-Math.PI/2,.43)
     }
     for(const side of [-1,1]){
-      for(const x of [2.17,-1.35]){
-        panel(x,.43,side*.963,.86,.86,.286,rubber,cylinders)
-        panel(x,.43,side*1.111,.472,.472,.046,0x858582,cylinders)
-        if(!near)continue
-        panel(x,.43,side*1.144,.362,.362,.028,0x505050,cylinders)
-        panel(x,.43,side*1.16,.195,.195,.065,0x888881,cylinders)
-        for(let j=0;j<6;j++){
-          const a=j*Math.PI/3-c.metres/.43
-          panel(x+Math.cos(a)*.15,.43+Math.sin(a)*.15,side*1.161,.058,.058,.021,0x24272a)
-        }
-      }
+      for(const axle of [2.17,-1.35])wheel(pose,axle,side,true,near,c.metres)
       if(night>.03)panel(3.574,.806,side*.705,.046,.139,.306,0xffe8b4,lamp)
       if(c.braking||night>.03)panel(-3.533,.80,side*.841,.043,.092,.112,c.braking?0xff2714:0x992519,lamp)
     }

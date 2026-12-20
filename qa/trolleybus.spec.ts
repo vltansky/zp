@@ -65,7 +65,7 @@ test('the poles reach the wire along every trolleybus lane',()=>{
 
 test('trolleybuses are dispatched on their routes, stop and are not boardable',()=>{
   const t=new Traffic(world)
-  const trolleyStops=t.buses.starts.filter(s=>s.lines.some(l=>l.trolleybus))
+  const trolleyStops=t.buses.starts.filter(s=>t.buses.serves(s,true))
   assert.ok(trolleyStops.length>20,`${trolleyStops.length} dispatch stops`)
   let seen=0,stopped=0
   for(const stop of trolleyStops.slice(0,40)){

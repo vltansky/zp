@@ -1,0 +1,58 @@
+import * as T from 'three'
+import type {periodVehicle} from './periodFleet.ts'
+
+type Vehicle=ReturnType<typeof periodVehicle>
+const colour=new T.Color()
+
+// The paint mask uses donor coordinates, before the door translates. Each
+// LOD has its own instance order, even where it shares the donor vertices.
+export function prepareFinish(batch:T.InstancedMesh){
+  const band=new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*4),4)
+  batch.geometry.setAttribute('busBand',band.setUsage(T.DynamicDrawUsage))
+}
+
+export function setFinish(batch:T.InstancedMesh,vehicle:Vehicle){
+  const attribute=batch.geometry.getAttribute('busBand')
+  const {r,g,b}=colour.setHex(vehicle?.band??0)
+  const style=!vehicle?.band?0:vehicle.body==='Sprinter'?1:vehicle.name==='PAZ-32054'?2:3
+  attribute.setXYZW(batch.count,r,g,b,style)
+  if(batch.count===0)attribute.needsUpdate=true
+}
+
+export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
+  material.customProgramCacheKey=()=>trim?'bus-trim':'bus-paint'
+  material.onBeforeCompile=s=>{
+    const vars='varying vec3 busPosition; varying vec4 stripe;\n'
+    s.vertexShader=vars+'attribute vec4 busBand;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      busPosition=position;
+      stripe=busBand;
+    `)
+    s.fragmentShader=vars+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float h=busPosition.y;
+      float edge=clamp(fwidth(h),0.001,0.08);
+      float mask=0.;
+      if(stripe.w==1.){
+        mask=1.-smoothstep(1.18-edge,1.18+edge,h);
+      }else if(stripe.w==2.){
+        mask=max(1.-smoothstep(.031-edge,.031+edge,abs(h-1.18)),
+                 1.-smoothstep(.015-edge,.015+edge,abs(h-1.09)));
+      }else if(stripe.w==3.){
+        mask=1.-smoothstep(.112-edge,.112+edge,abs(h-1.16));
+        if(busPosition.x>3.35)mask=max(mask,1.-smoothstep(.88-edge,.88+edge,h));
+      }
+      ${trim?`
+        // Recolour only the donor's orange belt, leaving rubber, lights and vents intact.
+        mask*=float(abs(busPosition.z)>1.10 && h>1.16 && h<1.25);
+      `:`
+        #ifdef USE_COLOR
+          mask*=smoothstep(.15,.45,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+        #endif
+      `}
+      diffuseColor.rgb=mix(diffuseColor.rgb,stripe.rgb,mask);
+      float roadDust=(1.-smoothstep(.28,.86,h))*.12;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.115,.09),roadDust);
+    `)
+  }
+}

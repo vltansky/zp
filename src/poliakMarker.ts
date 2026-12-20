@@ -36,7 +36,9 @@ function markerMaterial(r:MapDetail){
   g.fillText(info.name,192,206,333)
   g.fillStyle=paper;g.fillRect(134,276,116,4)
   g.font='bold 31px Arial';g.fillText('АВТОБУС',192,333,300)
-  g.font='bold 77px Arial';g.fillText(info.buses.join('  '),192,429,310)
+  g.font='bold 29px Arial'
+  for(let i=0;i<info.buses.length;i+=5)
+    g.fillText(info.buses.slice(i,i+5).join('   '),192,371+34*(i/5),312)
   for(const y of [257,535]){
     g.fillStyle='#444536';g.beginPath();g.arc(192,y+2,6,0,Math.PI*2);g.fill()
     g.fillStyle='#aeb4ae';g.beginPath();g.arc(192,y,5,0,Math.PI*2);g.fill()

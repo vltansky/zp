@@ -147,7 +147,7 @@ export function collect(city:City){
   const bridges=[...new Set(world.riverBridges.values())].map(r=>({id:r.road.id,name:r.road.name,p:r.road.p}))
 
   const buses=new BusNetwork(world,world.signals?.lanes??lanesFor(world.city.roads))
-  const busLines=[...new Set(buses.starts.flatMap(stop=>stop.lines.map(line=>line.id)))]
+  const busLines=[...new Set(buses.starts.flatMap(stop=>stop.lines.map(line=>line.id).filter(id=>id>0)))]
   const fronts=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat()
     .map(({source})=>"id" in source?{way:source.id,host:b.id}:{node:source.node,host:b.id}))
   const architecture=world.city.buildings.filter(b=>centres.has(b.id)||profiles.has(b.id)||bespoke.has(b.id)||delegated.has(b.id)).map(b=>{

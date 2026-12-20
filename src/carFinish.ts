@@ -428,7 +428,7 @@ export function fitFinish(car:T.Group){
   // The 2107 shares its wheel texture with the underbody, and the ZAZ-968
   // builds procedural wheels of its own. The steel disc is shared by models.
   if(car.name.startsWith('ЗАЗ-968'))return
-  for(const [m,list] of wheels)if(m instanceof T.MeshStandardMaterial&&!body.has(m)&&m!==rim)tyre(m,list,radius)
+  for(const [m,list] of wheels)if(m instanceof T.MeshStandardMaterial&&!body.has(m)&&m!==steelRim)tyre(m,list,radius)
 }
 
 // Darker rubber, with grey-brown worn sidewalls over a near-black tread and
@@ -573,7 +573,7 @@ export function plate(number:string,kind:PlateKind='private'){
   return mesh
 }
 
-const rim=new T.MeshStandardMaterial({
+export const steelRim=new T.MeshStandardMaterial({
   metalness:.57,roughness:.43,
   map:texture(256,256,c=>{
     const ring=(x:number,y:number,r:number,color:string)=>{
@@ -597,7 +597,7 @@ const rim=new T.MeshStandardMaterial({
 
 export function steelWheel(pivot:T.Group,zaz:boolean){
   const dir=Math.sign(pivot.position.x)
-  const hub=new T.Mesh(new T.CircleGeometry(zaz?.157:.183,36),rim)
+  const hub=new T.Mesh(new T.CircleGeometry(zaz?.157:.183,36),steelRim)
   hub.rotation.y=dir*Math.PI/2
   hub.position.x=dir*(zaz?.105:.118)
   pivot.add(hub)
