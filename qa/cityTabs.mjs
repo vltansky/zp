@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
 import {revision} from '../src/cityWire.ts'
-import {build} from 'esbuild'
+import {bundle} from './mount.mjs'
 import {readFile} from 'node:fs/promises'
 
 // Real browser channels, controls for chat, and Three actors without the city renderer.
-const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
+const script=await bundle(`
   import * as T from 'three'
   import {multiplayer} from './src/multiplayer.ts'
   const cam=new T.PerspectiveCamera(65,2,.1,100)
   cam.position.set(0,1,10)
   window.player={x:0,y:0,z:0,yaw:0,drive:true,model:0}
-  window.session=multiplayer({player,release(){},toast(){}},new T.Scene(),cam,[new T.Group()],null,[],()=>false)
+  const crowd={guests(){},follow(){},forget(){},receive(){},snapshot(){}}
+  window.session=multiplayer({player,release(){},toast(){}},crowd,new T.Scene(),cam,[new T.Group()],null,[],()=>false)
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
   tick()
-`},bundle:true,write:false})
+`)
 await withBrowser(async browser=>{
   const context=await browser.newContext({viewport:{width:840,height:420}})
   const errors=[]
@@ -25,7 +26,7 @@ await withBrowser(async browser=>{
     await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<div id="ui"></div>'}))
     await page.goto('http://localhost'+path)
     await page.addStyleTag({content:await readFile('src/game.css','utf8')})
-    await page.addScriptTag({content:bundle.outputFiles[0].text})
+    await page.addScriptTag({content:script})
     return page
   }
   const a=await tab('/zp')

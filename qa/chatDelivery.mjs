@@ -23,7 +23,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
       emit(data){this.onmessage({data:JSON.stringify(data)})}
       welcome(){this.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[]})}
     }
-    game.multiplayer({release(){},toast(){}},{add(){}})
+    game.multiplayer({player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
     socket.welcome()
   })
   const input=page.locator('#message'),output=page.locator('#cityChat output')

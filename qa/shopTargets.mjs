@@ -1,3 +1,4 @@
+import {cafeFor} from '../src/cafes.ts'
 import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell} from '../src/chains.ts'
@@ -29,16 +30,19 @@ const surveyed=new Set([pliatskyNode,towerRetail.allo.node,towerRetail.gold.node
 const ownFront=b=>b.id===9298377||buildingStyle(b).stall
 // Bespoke fronts draw these tenants themselves, so the shop glass is absent or
 // off its pin by design. Keyed like custom; the value is the building.
-//   KINTO, Нова Пошта №11: avenueEast easternBlock arch row replaces the shop renderer.
+//   Нова Пошта №11: avenueEast easternBlock arch row replaces the shop renderer.
 //   McDonald's: places/mcdonalds.ts shell. Khortitsa Palace: places/palace.ts replace.
 //   Козак-палац: shoppingCentre exhibition() front. Кафе: sobornyi avenueFront
 //   clips the last unit to the wall end. Банк: the joint court arch at 192 opens that wall.
 //   Готель Театральний: places/teatralnyHotel.ts arched ground floor (c0fb826).
 //   Економ клас: places/metalurhivTower.ts colonnade storey (c2458a4).
 //   MyBay: sobornyi153Courtyard.ts redraws the yard wall of 153 from the 2013 photos (4f454cc).
-const bespoke=new Map([[-12,49046997],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+const bespoke=new Map([[4314526192,49046997],[428980449,428980449],[91234451,91234451],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
   [129558894,129558894],[4695440090,163559971],[4178302799,164367202]])
+// easternBlock and metal17aFront own these two signs. Synthetic node
+// numbers shift with catalogue order, so match the venue and its building.
+const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
 const targets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
@@ -49,7 +53,8 @@ for(const b of city.buildings){
       const {center:c,source}=shop
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
-      const own=surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
+      const venue=cafeFor(source)
+      const own=(venue&&cafeFronts.get(venue.id)===b.id)||surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
       const room=source.id===60908531?2:index
       targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,x:a[0]+u*c-v*.268,z:a[1]+v*c+u*.268,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
