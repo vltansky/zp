@@ -128,6 +128,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 Начните с [мест, выполненных работ и открытых вопросов](docs/places.md). Для новой точки используйте [методику съёмки и восстановления](docs/fieldwork.md). Отдельно ведём [список 85 ориентиров](docs/city-review.md) и [реестр филиалов с ID и камерами](docs/branches.md).
 
+- [Двигатель, шины и шаг](docs/feel.md)
 - [Устройство мира](docs/architecture.md) и [источники, лицензии и пересборка](docs/data.md)
 - [Сравнение с фотографиями](docs/realism.md), [ракурсы и ссылки](qa/cameras.json), [геоданные](data/SOURCES.md)
 - [Двор и арка](docs/courtyard.md), [Дамба](docs/damba.md), [цирк и Фестивальная](docs/center.md)

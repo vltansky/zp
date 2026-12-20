@@ -189,7 +189,8 @@ async function start(){
   }
   jump(boot,view)
   if(!walk&&!view&&opening)player.toggle('opening')
-  const frameCamera=followCamera(cam)
+  // QA captures and reduced motion keep the eye steady while walking.
+  const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
   scene.add(garageFleet.car,pedestrian.body,tracks.mesh)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)

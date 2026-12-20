@@ -13,7 +13,35 @@ export function nitroCamera(boost:number,pace:number){
   return {boost:b*9,shake:b*(.012+.018*clamp(pace,0,1.5))}
 }
 
-export function followCamera(camera:T.PerspectiveCamera){
+// Eye height change and roll of the walking camera. A step lifts and
+// drops the head once, the sway from foot to foot takes two steps. Peak
+// values stay near the low end of measured gait (about 2-4 cm), since a
+// screen bob that matches the body fully reads as exaggerated.
+export function headBob(phase:number,amount:number,running:boolean){
+  const a=clamp(amount,0,1)
+  const lift=(running?.034:.019)*a,roll=(running?.0042:.0026)*a
+  return {y:-lift*(1-Math.cos(phase*Math.PI*2))/2,roll:roll*Math.sin(phase*Math.PI)}
+}
+
+// Walking pace measured from resolved travel, not keys, so a wall stops the bob.
+// The amount eases in and out, which gives the settle after a stop.
+export function gait(){
+  let phase=0,amount=0,running=false
+  return (metres:number,dt:number)=>{
+    if(dt<=0)return headBob(phase,amount,running)
+    // A teleport or a stair snap is not a step.
+    const pace=metres<1.5?metres/dt:0
+    running=pace>2.65
+    phase=(phase+(pace>.15?metres/(running?.82:.71):0))%2
+    const want=clamp(pace/1.35,0,1)
+    amount+=(want-amount)*(1-Math.exp(-dt*(want>amount?5:3.2)))
+    return headBob(phase,amount,running)
+  }
+}
+
+export function followCamera(camera:T.PerspectiveCamera,still=false){
+  const bob=gait()
+  let strolling=false
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false
@@ -38,12 +66,21 @@ export function followCamera(camera:T.PerspectiveCamera){
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
+    const moved=Math.hypot(p.x-lastX,p.z-lastZ)
     following=!framed;lastX=p.x;lastZ=p.z
+    if(!framed)strolling=false
     const yaw=heading+(p.drive&&p.rear?Math.PI:p.view),forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
     if(framed){
       lens(0)
-      camera.position.set(p.x,p.y+1.64,p.z)
-      camera.rotation.set(p.pitch,-yaw,0,'YXZ')
+      // Reference views, rides and stairs keep a steady eye. On foot the
+      // bob follows the distance actually covered since the last frame.
+      // Getting out of a car or landing from a jump moves the player
+      // in one frame; only travel between two walking frames is a step.
+      const walking=!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
+      const {y,roll}=bob(walking&&strolling?moved:0,dt)
+      strolling=walking
+      camera.position.set(p.x,p.y+1.64+(walking?y:0),p.z)
+      camera.rotation.set(p.pitch,-yaw,walking?roll:0,'YXZ')
       return true
     }
 
