@@ -1,3 +1,4 @@
+import passengerRoutes from '../data/trolleyLines.json' with {type:'json'}
 import {periodVehicle} from './periodFleet.ts'
 import {routes,termini} from './busRoutes.ts'
 import trolleyRoutes from '../data/trolleybusLines.json' with {type:'json'}
@@ -10,8 +11,11 @@ const lines=[...routes.map(r=>({...r,trolleybus:false})),...trolleyRoutes.map(r=
   .map(r=>({...r,roads:new Set(r.ways),nodes:new Set(r.stops)}))
 // Do not narrow bus or trolleybus routes with inferred roadside parking.
 // Separately mapped parking lots and hand-placed cars remain independent.
-export const busRoads=new Set(lines.flatMap(r=>r.ways))
-type Line=typeof lines[number]
+const passengerLines=passengerRoutes.map(r=>({...r,trolleybus:false,roads:new Set(r.ways),nodes:new Set(r.stops)}))
+const regularRoads=new Set(lines.flatMap(r=>r.ways))
+const electricRoads=new Set(passengerRoutes.flatMap(r=>r.ways))
+export const busRoads=new Set([...regularRoads,...electricRoads])
+type Line=typeof lines[number]&{to?:string}
 type Berth={id:number;lane:Lane;at:number;lines:Line[];trolleys:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
@@ -19,6 +23,8 @@ export type Service={
   shuttle?:'Sprinter'|'Ruta'
   // A ZiU-682 on a trolleybus relation. Not boardable.
   trolleybus?:boolean
+  // Low-floor passenger runs use the coach cabin and their own directed lines.
+  trolley?:boolean;terminal?:boolean
   entering?:number;onboard?:number[];passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
@@ -27,7 +33,7 @@ export type Service={
 const transfer:Line={id:0,ref:'',ways:[],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}
 // Shared NPC snapshots name a route by its stable id. Unknown ids show no number.
 export function busLine(id:number):Line{
-  return lines.find(l=>l.id===id)??transfer
+  return (id<=-1000?passengerLines:lines).find(l=>l.id===id)??transfer
 }
 export function throughCoach():Service{
   return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
@@ -76,10 +82,13 @@ export class BusNetwork {
   readonly stops=new Map<Lane,Berth[]>()
   readonly served=new Map<number,Berth>()
   readonly starts:Berth[]=[]
-  constructor(w:World,lanes:Lane[]){
+  private electric:boolean
+  constructor(w:World,lanes:Lane[],electric=false){
+    this.electric=electric
+    const roads=electric?electricRoads:regularRoads,services=electric?passengerLines:lines
     const byRoad=new Map<number,Lane[]>()
     for(const l of lanes){
-      if(!busRoads.has(l.road.id))continue
+      if(!roads.has(l.road.id))continue
       if(!byRoad.has(l.road.id))byRoad.set(l.road.id,[])
       byRoad.get(l.road.id)!.push(l)
       for(const next of l.next){
@@ -104,7 +113,7 @@ export class BusNetwork {
         // Buses and trolleybuses are matched apart: a stop listed by one
         // mode must not take the other mode's unlisted routes away.
         const [eligible,trolleys]=[false,true].map(trolleybus=>{
-          const mode=lines.filter(line=>line.trolleybus===trolleybus&&line.roads.has(l.road.id))
+          const mode=services.filter(line=>line.trolleybus===trolleybus&&line.roads.has(l.road.id))
           const served=mode.filter(line=>line.nodes.has(id))
           // Road membership alone allows an unnumbered local reconstruction.
           return served.length?served:mode.filter(line=>!line.stops.length)
@@ -116,7 +125,10 @@ export class BusNetwork {
       if(best.lines.length)this.served.set(id,best)
       if(!this.stops.has(best.lane))this.stops.set(best.lane,[])
       this.stops.get(best.lane)!.push(best)
-      if(hubs.has(id)||id%3!==1)this.starts.push(best)
+      if(electric){
+        const departures=best.lines.filter(l=>l.stops.at(-1)!==id)
+        if(departures.length)this.starts.push({...best,lines:departures})
+      }else if(hubs.has(id)||id%3!==1)this.starts.push(best)
     }
     for(const stops of this.stops.values())stops.sort((a,b)=>a.at-b.at)
   }
@@ -156,6 +168,8 @@ export class BusNetwork {
 
   dispatch(stop:Berth,seed:number,waiting:boolean,departure=seed):Service{
     const line=stop.lines[departure%stop.lines.length]
+    if(this.electric)return {coach:true,trolley:true,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
+      remaining:waiting?10+seed%4:0,outOfService:false}
     // A complete rotation changes the vehicle, never a door opening or an LOD swap.
     const vehicle=periodVehicle(line.ref,Math.floor(departure/stop.lines.length)%2===1)
     const coach=vehicle?vehicle.body==='Bogdan':yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
@@ -182,12 +196,13 @@ export class BusNetwork {
     const s=c.service
     if(!s||s.outOfService)return Infinity
     if(s.atStop!==undefined){
+      if(s.terminal&&s.passenger)s.remaining=Math.max(s.remaining,2)
       s.remaining=Math.max(s.entering===undefined?0:1.05,s.remaining-dt)
       s.door=Math.max(0,Math.min(1,s.door+(s.remaining>.9?dt:-dt)*1.65))
       if(s.remaining>0||s.door>0)return 0
       s.last=s.atStop;s.atStop=undefined
       // Stop serving before the driver continues on the shared lane past a turn.
-      if(termini.get(s.line.id)?.has(s.last)){
+      if(s.terminal||termini.get(s.line.id)?.has(s.last)){
         s.outOfService=true
         if(s.passenger)s.noMoreStops=true
         return Infinity
@@ -201,6 +216,7 @@ export class BusNetwork {
         if(b.id===s.last||gap<-.12||!(b.lines.includes(s.line)||b.trolleys.includes(s.line)))continue
         if(gap<.13&&c.speed<.6){
           s.atStop=b.id;s.remaining=6+b.id%4
+          s.terminal=s.trolley&&b.id===s.line.stops.at(-1)
           return 0
         }
         return Math.max(0,gap)

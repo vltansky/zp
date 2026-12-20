@@ -4,26 +4,7 @@ import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {bogieBase,type Pivot,type Tram} from './trams.ts'
 
-// Contact wire about 6.2 m over the street (src/tramSupports.ts), so the
-// collector shoe rises to about 6.1 m above the rail head.
-const shoeHeight=6.1
-// The folded pantograph from assets/tram.glb: its base frame stays on the
-// roof, the shoe rises rigidly and the arms between stretch.
-const base=3.15,shoe=.08
-function raise(g:T.BufferGeometry,top:number){
-  const out=g.clone(),p=out.attributes.position
-  g.computeBoundingBox()
-  const folded=g.boundingBox!.max.y,lift=top-folded
-  for(let i=0;i<p.count;i++){
-    const y=p.getY(i)
-    if(y<=base)continue
-    if(y>=folded-shoe)p.setY(i,y+lift)
-    else p.setY(i,base+(y-base)*(folded-shoe+lift-base)/(folded-shoe-base))
-  }
-  out.computeVertexNormals()
-  out.computeBoundingSphere()
-  return out
-}
+import {tramDetails,tramGlass} from './tramDetails.ts'
 
 // Colours are in the model's materials. The body takes the bus finish.
 function material(m:T.MeshStandardMaterial){
@@ -43,6 +24,8 @@ type Part={tiers:T.InstancedMesh[];node:'body'|'front'|'rear'}
 // One pool per part for every tram. A pose has +X forward and +Z right,
 // as for the buses and cars in movingCars.ts.
 export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
+  const details=tramDetails(pool,stage)
+  let glazing:T.MeshStandardMaterial|undefined
   const root=source.getObjectByName('KTM5')
   if(!root)throw new Error('Missing tram KTM5')
   const parts:Part[]=[],hull:HullPart[]=[],identity=new T.Matrix4().copy(align)
@@ -50,8 +33,15 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
     if(!(o instanceof T.Mesh))return
     const holder=o.parent!.name
     const node=holder==='KTM5_bogieFront'?'front':holder==='KTM5_bogieRear'?'rear':'body'
-    const geometry=holder==='KTM5_pantograph'?raise(o.geometry,shoeHeight):o.geometry
+    if(holder==='KTM5_pantograph')return
+    let geometry=o.geometry
     const m=material(o.material as T.MeshStandardMaterial)
+    if(m.name==='glass'){
+      const {g,map}=tramGlass(geometry)
+      geometry=g;m.map=map;m.emissiveMap=map;m.color.setHex(0xffffff)
+      glazing=m
+    }
+    if(m.name==='paint')m.color.setHex(0xc53226)
     const batch=pool(geometry,m,1,false,true)
     batch.name=o.name
     // The body casts through one low-poly hull. The pantograph and the
@@ -73,7 +63,9 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
     az.crossVectors(ax,up).normalize();ay.crossVectors(az,ax)
     return out.makeBasis(ax,ay,az).setPosition(p.x,y,p.z)
   }
-  return (t:Tram,pose:T.Matrix4,front:number,rear:number,tier=0)=>{
+  return (t:Tram,pose:T.Matrix4,front:number,rear:number,tier=0,night=0)=>{
+    if(glazing)glazing.emissive.setRGB(night*1.85,night*.94,night*.46)
+    details(pose,t.line?.ref,night,t.braking,tier)
     const pitch=Math.atan2(front-rear,bogieBase)
     stage(proxy,pose,white)
     for(const {tiers,node} of parts){

@@ -39,6 +39,7 @@ function markerMaterial(r:MapDetail){
   g.font='bold 29px Arial'
   for(let i=0;i<info.buses.length;i+=5)
     g.fillText(info.buses.slice(i,i+5).join('   '),192,371+34*(i/5),312)
+  if(info.electric.length)g.fillText('Т  '+info.electric.join('  '),192,517,312)
   for(const y of [257,535]){
     g.fillStyle='#444536';g.beginPath();g.arc(192,y+2,6,0,Math.PI*2);g.fill()
     g.fillStyle='#aeb4ae';g.beginPath();g.arc(192,y,5,0,Math.PI*2);g.fill()

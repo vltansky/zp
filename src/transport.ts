@@ -9,7 +9,7 @@ export function transports(models:string[]):Transport[]{
   return [
     {kind:'foot',name:'Пішки',note:'Біг — Shift',icon:'walk'},
     ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?'Задній привід':'Передній привід',icon:'car',model})),
-    {kind:'bus',name:'Автобус · маршрутка',note:'Біля дверей на зупинці',icon:'bus'}
+    {kind:'bus',name:'Міський транспорт',note:'Тролейбус · автобус · маршрутка',icon:'bus'}
   ]
 }
 export function activeTransport(list:Transport[],p:{drive:boolean;model:number;trip?:unknown}){

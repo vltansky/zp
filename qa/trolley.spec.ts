@@ -1,9 +1,13 @@
+import {Traffic,hits} from '../src/traffic.ts'
+import {pickup} from '../src/trolleyBus.ts'
+import {wiredLane} from '../src/trolley.ts'
+import {lanesFor} from '../src/trafficLanes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World,type Edge} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
-import {drawOverhead} from '../src/trolleyStreet.ts'
+import {drawOverhead,wireHeight} from '../src/trolleyStreet.ts'
 import type {Batch} from '../src/street.ts'
 import {damName,axis,midline,roadLevel} from '../src/damba.ts'
 
@@ -141,4 +145,49 @@ test('the Baburka platform mast supports the wires without blocking the waiting 
   const gap=world.street(x,z,false,true).d-street.r.w/2
   assert.ok(gap>.55&&gap<.85)
   assert.ok(!world.wall(x,z,.5))
+})
+
+test('trolleybuses follow mapped directions and collect both wires on the same span',()=>{
+  const lanes=lanesFor(city.roads)
+  for(const lane of lanes){
+    const allowed=lane.road.trolley
+    assert.equal(wiredLane(lane),lane.road.name!==damName&&
+      (allowed==='both'||allowed==='forward'&&lane.sign===1||allowed==='backward'&&lane.sign===-1))
+  }
+  let checked=0
+  for(const e of edges)for(const span of e.wires??[]){
+    const {a,b,side}=span
+    const x=(a[0][0]+a[1][0]+b[0][0]+b[1][0])/4,z=(a[0][1]+a[1][1]+b[0][1]+b[1][1])/4
+    const dx=b[0][0]+b[1][0]-a[0][0]-a[1][0],dz=b[0][1]+b[1][1]-a[0][1]-a[1][1]
+    const len=Math.hypot(dx,dz)
+    if(len<2)continue
+    const y=wireHeight(world,e,span)(.5)
+    const pair=pickup(world,x,z,side*dx/len,side*dz/len,y-6.12)
+    assert.ok(pair,'missing contacts on '+e.r.id)
+    for(const [i,p] of pair.entries()){
+      assert.ok(Math.hypot(p.x-(a[i][0]+b[i][0])/2,p.z-(a[i][1]+b[i][1])/2)<.001)
+      assert.ok(Math.abs(p.y-y)<.85)
+    }
+    checked++
+  }
+  assert.ok(checked>500)
+})
+
+test('scheduled trolleybuses use mapped approaches and the coach collision envelope',()=>{
+  const traffic=new Traffic(world),seen=new Set<number>()
+  for(const road of city.roads){
+    if(!road.trolley)continue
+    const [x,z]=road.p[0]
+    traffic.reset({x,z,drive:false,yaw:0})
+    for(const car of traffic.cars){
+      if(!car.service?.trolley)continue
+      assert.ok(car.service.line.roads.has(car.lane.road.id))
+      assert.ok(car.service.coach&&!car.service.outOfService)
+      assert.ok(car.service.line.to)
+      assert.ok(hits(car,car.x+car.u*3.4,car.z+car.v*3.4,.1))
+      assert.ok(!hits(car,car.x-car.v*1.5,car.z+car.u*1.5,.1))
+      seen.add(car.lane.road.id)
+    }
+  }
+  assert.ok(seen.size>10,'roads with trolleybuses: '+seen.size)
 })

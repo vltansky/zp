@@ -20,8 +20,8 @@ const fleet=new Traffic(world),network=fleet.buses
 const berths=[...network.stops.values()].flat().filter(b=>b.lines.length)
 
 // Cover passing services and routes that don't win the initial dispatch.
-function parked(stop:typeof berths[number],seed=0){
-  const service=network.dispatch(stop,seed,true)
+function parked(stop:typeof berths[number],seed=0,operator=network){
+  const service=operator.dispatch(stop,seed,true)
   const {lane,at}=stop,{a,u,v}=lane,side=busOffset(lane,at)
   const car:Motorist={lane,at,x:a[0]+u*at-v*side,z:a[1]+v*at+u*side,u,v,seed,service,
     speed:0,cruise:.81,exit:through(lane,service),paint:0,shape:0,metres:0,braking:true}
@@ -216,4 +216,30 @@ test('each directed departure reaches exactly the next platform or ends its own 
     }
     assert.equal(found,next,label)
   }
+})
+
+test('every trolleybus departure carries a passenger to its next mapped stop',()=>{
+  const operator=fleet.trolleys
+  const routes=read('trolleyLines') as {id:number;ref:string;stops:number[]}[]
+  const expected=new Set(routes.flatMap(r=>r.stops.slice(0,-1).map(id=>r.id+'/'+id)))
+  assert.deepEqual(routes.map(r=>r.ref),['2','2','3','3','8','8','9','9','14','14','25','25'])
+  for(const stop of operator.starts)for(const seed of stop.lines.keys()){
+    const {p,car,service}=parked(stop,seed,operator)
+    const {line}=service,label=line.id+'/'+stop.id
+    const next=line.stops[line.stops.indexOf(stop.id)+1]
+    assert.ok(expected.delete(label)&&service.trolley&&service.coach&&line.to,label)
+    assert.ok(boardPlayer(p,car),label)
+    service.remaining=0
+    for(let tick=0;tick<8000;tick++){
+      fleet.cars=[car]
+      fleet.frame(p,.04)
+      followService(p)
+      if(service.last!==undefined&&leaveService(p))break
+    }
+    assert.equal(service.atStop,next,label)
+    assert.ok(!p.trip&&!service.passenger&&p.free(p.x,p.z),label)
+    assert.equal(service.terminal,next===line.stops.at(-1))
+    if(service.terminal)assert.ok(!boardable(p,[car]),label)
+  }
+  assert.equal(expected.size,0)
 })

@@ -1,3 +1,4 @@
+import type {Lane} from './trafficLanes.ts'
 import type {Pole} from './trolleySupports.ts'
 import type {Edge} from './geography.ts'
 import type {Point} from './types.ts'
@@ -73,4 +74,8 @@ export function connectWires(edges:Edge[]){
       a.span[a.start?'a':'b']=best.span[best.start?'a':'b']=joint
     }
   }
+}
+
+export function wiredLane({road,sign}:Lane){
+  return road.name!==damName&&(road.trolley==='both'||road.trolley===(sign>0?'forward':'backward'))
 }

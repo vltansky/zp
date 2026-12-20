@@ -108,7 +108,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   }
   const lamps=trafficLamps(pool,stage)
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
-  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack))
+  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w)
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const drawTram=tramFleet(tram,pool,stage)
   const bounds=new T.Sphere()
@@ -201,7 +201,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov))
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
-      drawTram(t,pose,t.yFront,t.yRear,tier)
+      drawTram(t,pose,t.yFront,t.yRear,tier,night)
       wear=0
       stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))
       if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))

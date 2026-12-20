@@ -51,7 +51,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)
-  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,vehicle?:ReturnType<typeof periodVehicle>)=>{
+  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,vehicle?:ReturnType<typeof periodVehicle>,enamel?:T.Color)=>{
     stage(proxy,pose,white)
     shift.makeTranslation(dx,0,dz).premultiply(pose)
     // Only painted panels and moving doors inherit the instance colour.
@@ -59,7 +59,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
     for(const part of fixed){
       const batch=part.tiers[tier]
       if(batch.material!==glass)setFinish(batch,vehicle)
-      stage(batch,part.moving?shift:pose,part.color===paint&&vehicle?livery:part.color)
+      stage(batch,part.moving?shift:pose,part.color===paint?(enamel??(vehicle?livery:paint)):part.color)
     }
     stage(interior,pose,white)
     if(near){

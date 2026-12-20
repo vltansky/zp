@@ -284,6 +284,7 @@ export class Traffic {
   // car a sliding car runs into.
   strike?:(x:number,z:number,r:number)=>Hit|undefined
   readonly buses:BusNetwork
+  readonly trolleys:BusNetwork
   private bins=new Map<number,Start[]>()
   private clock=0
   private wave=0
@@ -303,6 +304,7 @@ export class Traffic {
     const rnd=random(7831)
     const lanes=world.signals?.lanes??lanesFor(world.city.roads)
     this.buses=new BusNetwork(world,lanes)
+    this.trolleys=new BusNetwork(world,lanes,true)
     for(const lane of lanes){
       const spacing=lane.limit>=12?41:lane.limit>=11?58:lane.limit>9?93:164
       for(let at=rnd()*spacing;at<lane.len;at+=spacing){
@@ -387,17 +389,20 @@ export class Traffic {
     // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
     // upstream at the hidden boundary, never in front of a waiting player.
     // Buses first, then trolleybuses half a cycle later from the same stops.
-    for(const trolleybus of [false,true])for(const stop of initial||trolleybus?this.buses.starts:this.buses.served.values()){
+    for(const mode of ['bus','ziu','electric'] as const)for(const stop of
+      mode==='electric'?this.trolleys.starts:initial||mode==='ziu'?this.buses.starts:this.buses.served.values()){
+      const electric=mode==='electric',trolleybus=mode==='ziu'
       if(!this.buses.serves(stop,trolleybus))continue
-      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(trolleybus?7:0)
-      if(!initial&&(this.wave+id+(trolleybus?14:0))%28!==0)continue
-      const service=trolleybus?this.buses.trolleyDeparture(stop,seed,this.wave):this.buses.departure(stop,seed,this.wave)
+      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(electric?90000000:trolleybus?7:0)
+      const tick=this.wave+id+(electric?7:trolleybus?14:0)
+      if(!initial&&tick%28!==0)continue
+      const service=electric?this.trolleys.dispatch(stop,Math.floor(tick/28),initial):trolleybus?this.buses.trolleyDeparture(stop,seed,this.wave):this.buses.departure(stop,seed,this.wave)
       if(this.cars.length>=capacity)continue
       // A car at the preferred upstream point must not cancel an entire
       // service interval. The alternates stay out of sight on the same route.
       let c:Motorist|undefined
-      for(const upstream of initial?[0]:[222,242,262]){
-        const start=initial?stop:this.buses.upstream(stop,service,upstream)
+      for(const upstream of initial?(electric?[0,32,52]:[0]):[222,242,262]){
+        const start=!upstream?stop:(electric?this.trolleys:this.buses).upstream(stop,service,upstream)
         if(!start)continue
         const {lane,at}=start
         const pt=position(lane,at,seed,service)
@@ -406,6 +411,7 @@ export class Traffic {
         const arrival={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial?0:8.5,cruise:.81,
           exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial}
         if(!this.clear(arrival,p)||this.cars.some(o=>distance(o,arrival)<14))continue
+        if(initial&&upstream){service.atStop=undefined;service.door=service.remaining=0}
         c=arrival
         break
       }
@@ -414,7 +420,7 @@ export class Traffic {
       this.cars.push(c)
       // Milenko's 2015 Metalurhiv view has two white vans flanking the
       // yellow bus. Only the coach is identified, so keep the two vans on the unnumbered approach.
-      if(initial&&id===4126457164)for(const shift of [8.15,-8.15]){
+      if(initial&&!electric&&id===4126457164)for(const shift of [8.15,-8.15]){
         if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
         const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
@@ -569,7 +575,7 @@ export class Traffic {
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       if(c.knock){this.slide(c,i,dt,p,wet);continue}
-      const berth=this.buses.advance(c,dt)
+      const berth=(c.service?.trolley?this.trolleys:this.buses).advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
       const {end,start}=corner(c)
       const turn=steering(c,end,start)

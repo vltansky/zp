@@ -70,7 +70,7 @@ type ExitRoute=(id:number,door:Point,car:Motorist,w:Person)=>Step|undefined
 export function invite(cars:readonly Motorist[],people:Person[],world:World,free:Free,dt:number,route:ExitRoute){
   for(const car of cars){
     const service=car.service
-    if(!service||service.trolleybus||service.atStop===undefined||service.entering!==undefined||
+    if(!service||service.terminal||service.trolleybus||service.atStop===undefined||service.entering!==undefined||
       service.door<.999||service.remaining<1.1||car.speed>.01)continue
     const along=opening(service.coach),side=stance(service.coach)
     const endX=car.x+car.u*along-car.v*side,endZ=car.z+car.v*along+car.u*side

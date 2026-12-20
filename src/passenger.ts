@@ -32,7 +32,7 @@ export function boardable(p:Player,cars:Motorist[]){
   if(p.drive||p.passage||p.trip||Math.abs(p.vertical)>.1)return
   let best=6.35,bus:Motorist|undefined
   for(const c of cars){
-    if(!open(c))continue
+    if(!open(c)||c.service?.terminal)continue
     const [x,z]=kerb(c,stance(c.service!.coach)),dx=p.x-x,dz=p.z-z
     const d=Math.hypot(dx,dz)
     if(d>=best||dz*c.u-dx*c.v<-.1||!clearPath(p,c,p.x,p.z))continue

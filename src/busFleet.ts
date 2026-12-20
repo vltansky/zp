@@ -1,5 +1,7 @@
 import {cabin} from './cabin.ts'
 import type {Riders} from './seated.ts'
+import {trolleyRoof} from './trolleyBus.ts'
+import type {World} from './geography.ts'
 import * as T from 'three'
 import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
@@ -39,7 +41,8 @@ function numberBoard(ref:string){
 export type WireAt=(c:Motorist)=>number|undefined
 const up=new T.Vector3(0,1,0),dir=new T.Vector3(),turn=new T.Quaternion(),scale=new T.Vector3(),at=new T.Vector3()
 
-export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined){
+export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World){
+  const roof=w&&trolleyRoof(w,pool,stage),ivory=new T.Color(0xf3f1e7)
   const detail=new T.MeshStandardMaterial({roughness:.67,metalness:.12})
   const coach=busBody(buses,'Bogdan',glass,pool,stage)
   const sprinter=busBody(buses,'Sprinter',glass,pool,stage)
@@ -63,7 +66,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
-    const near=range<58,vehicle=service.vehicle,paint=vehicle?.paint??0xe8b51a
+    const near=range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
     const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
       local.makeScale(w,h,d).setPosition(x,y,z).premultiply(pose)
       stage(batch,local,tint.setHex(color))
@@ -148,9 +151,10 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       }
       return
     }
-    coach(pose,near,0,0,tier,vehicle)
+    coach(pose,near,0,0,tier,vehicle,service.trolley?ivory:undefined)
+    if(service.trolley)roof?.(pose,tier,service.outOfService?undefined:service.line)
     if(vehicle)periodTrim(vehicle,panel,near)
-    if(display){
+    if(display&&!service.trolley){
       sign(3.413,1.644,.55,Math.PI/2,.48,.391)
       if(service.line.stops.length)sign(.96,1.63,-1.13,Math.PI,.53)
       sign(1.35,1.58,1.115,0,.49)

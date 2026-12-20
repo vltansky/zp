@@ -1,3 +1,4 @@
+import type {WireSpan} from './trolley.ts'
 import {damMastInset} from './dniproHesPlan.ts'
 import {lens} from './lampGlow.ts'
 import type {World,Edge} from './geography.ts'
@@ -10,19 +11,12 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
   const {a,b,len,r}=e,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
   const steel=0x464441
   const hydro=w.damCrossings.get(r.id)
-  const deck=(t:number)=>{
-    if(hydro)return hydro.top(e.start+t*len)
-    const y=w.height(a[0]+dx*len*t,a[1]+dz*len*t)
-    return r.bridge?Math.max(y,w.deck(e,t)+.14):y
-  }
+  const deck=wireDeck(w,e)
   // Near and distant tiles must use the same span subdivision for ownership.
   // A different step in the distance can remove a piece at an LOD boundary.
   const steps=Math.ceil(len/9)
   for(const span of e.wires){
-    // Blend height corrections into the last approach span only. The
-    // custom deck has surveyed end heights independent of the DEM.
-    const left=span.baseA===undefined?0:span.baseA-deck(0),right=span.baseB===undefined?0:span.baseB-deck(1)
-    const height=(t:number)=>6.12+deck(t)+left*(1-t)+right*t
+    const height=spanHeight(deck,span)
     const get=(i:number,t:number,k:number)=>span.a[i][k]*(1-t)+span.b[i][k]*t
     for(let j=0;j<steps;j++){
       const t=j/steps,u=(j+1)/steps
@@ -124,4 +118,25 @@ export function avenueLight(batch:Batch,pole:import('three').BufferGeometry,x:nu
     batch.block(u,level-.083,v,.58,.08,.26,0xfff0d5,heading)
     lens(batch,u,level-.147,v,upper?3.15:2.15)
   }
+}
+
+function wireDeck(w:World,e:Edge){
+  const {a,b,len,r}=e,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+  const hydro=w.damCrossings.get(r.id)
+  return (t:number)=>{
+    if(hydro)return hydro.top(e.start+t*len)
+    const y=w.height(a[0]+dx*len*t,a[1]+dz*len*t)
+    return r.bridge?Math.max(y,w.deck(e,t)+.14):y
+  }
+}
+
+function spanHeight(deck:(t:number)=>number,span:WireSpan){
+  // Blend height corrections into the last approach span only. The
+  // custom deck has surveyed end heights independent of the DEM.
+  const left=span.baseA===undefined?0:span.baseA-deck(0),right=span.baseB===undefined?0:span.baseB-deck(1)
+  return (t:number)=>6.12+deck(t)+left*(1-t)+right*t
+}
+
+export function wireHeight(w:World,e:Edge,span:WireSpan){
+  return spanHeight(wireDeck(w,e),span)
 }

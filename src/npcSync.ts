@@ -58,7 +58,8 @@ function service(kind:number,line:number,door:number,flags:number,old?:Service):
   s.coach=kind<2
   s.shuttle=kind<2||s.trolleybus?undefined:shuttles[clamp(Math.round(kind)-2,0,2)]
   if(s.line.id!==line)s.line=busLine(line)
-  const vehicle=periodVehicle(s.line.ref,!!(flags&4))
+  s.trolley=!!s.line.to
+  const vehicle=s.trolley?undefined:periodVehicle(s.line.ref,!!(flags&4))
   s.vehicle=vehicle?.body===(s.coach?'Bogdan':s.shuttle)?vehicle:undefined
   s.door=clamp(door,0,1)
   s.outOfService=!!(flags&2)

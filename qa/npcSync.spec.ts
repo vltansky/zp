@@ -95,3 +95,13 @@ test('a follower keeps the alternate white Ruta on route 93',()=>{
   assert.equal(t.cars[0].service?.vehicle?.name,'Ruta 20')
   assert.equal(t.cars[0].service?.vehicle,vehicle)
 })
+
+test('followers preserve trolley equipment and the direction of a scheduled run',()=>{
+  const trolley=car(12,20,{service:{coach:true,trolley:true,line:busLine(-1031),door:0,remaining:0,outOfService:false}})
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  mirror.receive('7',snapshot(sim([trolley]),crowd(),12,1),1000)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  assert.equal(traffic.cars[0].service?.trolley,true)
+  assert.equal(traffic.cars[0].service?.line.to,'пл. Запорізька')
+})

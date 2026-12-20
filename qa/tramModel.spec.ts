@@ -1,7 +1,8 @@
+import {tramDetails} from '../src/tramDetails.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
-import {Box3,Vector3,type Mesh} from 'three'
+import {Box3,Vector3,Matrix4,InstancedMesh,type Mesh} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {railOffset} from '../src/tramPlan.ts'
 
@@ -61,4 +62,24 @@ test('pantograph is separate and the tram stays within budget',()=>{
   let triangles=0
   scene.traverse(o=>{const m=o as Mesh;if(m.isMesh)triangles+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3})
   assert.ok(triangles<32000,'triangles '+triangles)
+})
+
+test('raised collector stays connected to the roof and reaches the wire in every tier',()=>{
+  const roof=new Box3().setFromObject(node('KTM5_body')).max.y
+  const pieces:Box3[]=[]
+  const draw=tramDetails((g,m,n)=>new InstancedMesh(g,m,n),(batch,pose)=>{
+    if(!batch.geometry.boundingBox)batch.geometry.computeBoundingBox()
+    pieces.push(batch.geometry.boundingBox!.clone().applyMatrix4(pose))
+  })
+  for(const tier of [0,1,2]){
+    pieces.length=0
+    draw(new Matrix4(),undefined,0,false,tier)
+    const parts=pieces.filter(b=>b.max.y>roof&&b.min.x>1.6)
+    let top=roof
+    for(const part of parts.sort((a,b)=>a.min.y-b.min.y)){
+      assert.ok(part.min.y<=top+.001,'gap at '+part.min.y)
+      top=Math.max(top,part.max.y)
+    }
+    assert.ok(Math.abs(top-6.1)<.01)
+  }
 })

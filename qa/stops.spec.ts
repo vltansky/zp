@@ -146,7 +146,7 @@ test('stop signs use only direct bus memberships and never borrow a nearby route
   const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
   assert.equal(signs.filter(s=>s.name).length,301)
   assert.equal(signs.filter(s=>s.buses.length).length,62)
-  assert.deepEqual(sign(622289924),{name:'вул. Сталеварів',trolley:true,buses:'4 17 18 29 40 46 61 62 63а 68 68а 69 72 75 76 77 77а 79 80 81 85 88 89 93'.split(' ')})
+  assert.deepEqual(sign(622289924),{name:'вул. Сталеварів',trolley:true,electric:['3','8','14','25'],buses:'4 17 18 29 40 46 61 62 63а 68 68а 69 72 75 76 77 77а 79 80 81 85 88 89 93'.split(' ')})
   assert.deepEqual(sign(4126457164).buses,['87'])
   assert.deepEqual(sign(13432089245).buses,[])
   assert.equal(sign(9797877296).name,'')

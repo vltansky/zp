@@ -111,6 +111,7 @@ export class Controls{
   drink?:CafeDrink
   // Other players seated at the same or the next table, from multiplayer.
   company:()=>string[]=()=>[]
+  private stopNames?:Map<number,string>
   private sipHeld=false
   lookDelay=0
   private pad=new GamepadInput()
@@ -702,7 +703,7 @@ export class Controls{
   }
   checkExit(){
     const p=this.player
-    if(!p.trip?.requested)return false
+    if(!p.trip||!p.trip.requested&&!p.trip.car.service?.terminal)return false
     const service=p.trip.car.service!
     if(service.noMoreStops||service.outOfService){
       p.trip.requested=false
@@ -831,7 +832,7 @@ export class Controls{
     ride.hidden=!car
     if(car){
       const service=car.service!
-      const name=service.coach?'Автобус':'Маршрутка'
+      const name=service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка'
       const line=service.line.stops.length?' '+service.line.ref:''
       const action=p.trip?p.trip.requested?'Вихід замовлено':'Вийти':name+line
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
@@ -854,8 +855,19 @@ export class Controls{
     el('addr').textContent=atStop?'Зупинка · Соборний проспект':place?.current||(nearHome?atlas.city.places[0].current:street?'Запоріжжя':'')
     if(p.trip){
       const service=p.trip.car.service!
-      el('name').textContent=(service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
-      el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
+      el('name').textContent=(service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
+      if(service.trolley){
+        if(!this.stopNames){
+          this.stopNames=new Map()
+          for(const item of atlas.city.items)if(item.type==='bus_stop'&&item.node&&item.name)this.stopNames.set(item.node,item.name)
+        }
+        const {stops,to}=service.line
+        const next=service.atStop??stops[stops.indexOf(service.last??-1)+1]
+        const name=this.stopNames.get(next)??([1747507055,4282998690].includes(next)?'Філармонія':'Без назви')
+        const prefix=service.atStop?'Зупинка':next===stops.at(-1)?'Кінцева в грі':'Далі'
+        el('addr').textContent=prefix+' · '+name
+        if(to)el('name').textContent+=' → '+to
+      }else el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
     if(p.seat){
       el('name').textContent=p.seat.venue??'Тераса кафе'
