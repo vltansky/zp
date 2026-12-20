@@ -50,3 +50,32 @@ test('181 terrace keeps the high central barrel, low wings, rails and open gate 
     assert.deepEqual([crown,left,right,rail],[true,true,true,true],`LOD ${lod}`)
   }
 })
+
+test('218 keeps one low pavilion with solid glazed walls on both avenues',()=>{
+  const pavilion=city.buildings.find(b=>b.id===1464310031)!
+  for(const edge of [0,4,5]){
+    const [x,z]=pavilion.p[edge],[a,b]=pavilion.p[(edge+1)%pavilion.p.length]
+    const length=Math.hypot(a-x,b-z)
+    for(const t of [.25,.5,.75]){
+      const px=x+(a-x)*t,pz=z+(b-z)*t
+      assert.ok(world.wall(px,pz,.24))
+      assert.ok(!world.wall(px+(b-z)/length,pz-(a-x)/length,.24))
+    }
+  }
+  for(const lod of [0,1,2]){
+    const model=buildBuildings([pavilion],()=>0,lod)
+    let high=-Infinity,avenue=false,side=false
+    model.traverse(m=>{
+      if(!m.isMesh)return
+      const p=m.geometry.attributes.position.array
+      for(let i=0;i<p.length;i+=3){
+        high=Math.max(high,p[i+1])
+        if(Math.abs(p[i+1]-3.38)>.001)continue
+        if(p[i+2]>-882)avenue=true
+        if(p[i+2]<-901)side=true
+      }
+    })
+    assert.ok(high>4&&high<4.6)
+    assert.ok(avenue&&side)
+  }
+})
