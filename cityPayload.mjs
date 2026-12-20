@@ -42,13 +42,14 @@ export function shiftCrowns(pages,offsets){
 
 // Pack supplemental estimates into the same page as native peaks. Append
 // after the original records so streaming, species and collision stay shared.
-function withYardTrees(survey,extra){
+function withYardTrees(survey,extra,fill){
   const pages=new Map(survey.pages.map(p=>[p[0]+','+p[1],p]))
-  for(const [x,z,height] of read('yardTrees').concat(extra)){
+  const yards=read('yardTrees').concat(extra)
+  for(const [x,z,height,diameter] of yards.map(([x,z,h])=>[x,z,h]).concat(fill)){
     const i=Math.floor(x/128),j=Math.floor(z/128),key=i+','+j
     if(!pages.has(key))pages.set(key,[i,j,''])
     const page=pages.get(key)
-    const h=Math.min(31,height),d=Math.min(9,Math.round(h*.61))
+    const h=Math.min(31,height),d=diameter??Math.min(9,Math.round(h*.61))
     const point=[Math.floor((x-128*i)*2),Math.floor((z-128*j)*2),h+32*(d-3)]
     page[2]=Buffer.concat([Buffer.from(page[2],'base64'),Buffer.from(point)]).toString('base64')
   }
@@ -59,7 +60,7 @@ function withYardTrees(survey,extra){
 // Both Vite and the standalone file receive the same immutable city snapshot.
 // Manual placements stay in city.json when the independent survey is replaced.
 // The offline survey must always start from uncorrected coordinates.
-export function cityPayload(resolveCrowns=true){
+export function cityPayload(resolveCrowns=true,includeFill=true){
   const city=read('city')
   // Interpolated storeys travel in their own field; city.json keeps only mapped counts.
   applyFloorGuesses(city.buildings)
@@ -81,7 +82,7 @@ export function cityPayload(resolveCrowns=true){
     survey.pages=shiftCrowns(survey.pages,offsets)
     survey.recovered=offsets.map(row=>row.slice(5,7))
   }
-  city.trees=withYardTrees(survey,crowns)
+  city.trees=withYardTrees(survey,crowns,includeFill?read('canopyFill'):[])
   city.trees.low=read('yardCover')
   city.trees.woodland=read('woodland')
   city.trees.gardens=patches.map(([x,z,k])=>[x,z,k])

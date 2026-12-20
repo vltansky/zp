@@ -24,7 +24,7 @@ test('both production builds consume the same number of survey points after reso
   const points=stems(survey.pages)
   const packed:Survey=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()).trees
   const actual=stems(packed.pages)
-  const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns)
+  const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns,JSON.parse(readFileSync('data/canopyFill.json','utf8')))
   assert.equal(actual.size,points.size+extras.length)
   for(const [x,z,h,d,,u,v,now,old,green] of offsets){
     assert.deepEqual(points.get(x+','+z),[h,d])

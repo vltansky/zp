@@ -1,3 +1,5 @@
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inArea,key} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
@@ -5,13 +7,28 @@ import {streetLimits} from '../src/streetPlan.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {shopPaving} from '../src/shopPaving.ts'
 import {paved} from '../src/groundGrid.ts'
+import {metalYards10swTrees} from '../src/metalYards10swTrees.ts'
+import {metalYards15svShade} from '../src/metalYards15sv.ts'
+import {metalurhiv22FarTrees} from '../src/gagarinYardsSector10Plan.ts'
+import {vergeTrees} from '../src/islandCourt.ts'
+import {trehubenkaCourtCanopy} from '../src/playTrees.ts'
+import {gagarina129Crowns,gagarinaBirches} from '../src/gagarina129Plan.ts'
+import {quarter08Crowns} from '../src/quarter08.ts'
+import {quarter18Crowns} from '../src/quarter18.ts'
+import {quarter19Crowns} from '../src/quarter19.ts'
+import {sobornyi155Crowns} from '../src/quarter20.ts'
+import {quarter21Crowns} from '../src/quarter21.ts'
+import {quarter22Crowns} from '../src/quarter22.ts'
+import {quarter24Crowns} from '../src/quarter24.ts'
 import type {City} from '../src/types.ts'
 
 // Always use the base survey. Including a previous pass in this index
 // would reject its own points and alternate the output on every rebuild.
 const read=(name:string)=>JSON.parse(readFileSync(new URL('./'+name+'.json',import.meta.url),'utf8'))
-const city:City={...read('city'),trees:read('trees'),details:read('details'),signals:read('signals')}
-city.areas.push(...read('hardscape'))
+const mode=process.argv[2]
+const city:City=mode==='fill'?JSON.parse(gunzipSync(Buffer.from(cityPayload(true,false),'base64')).toString()):
+  {...read('city'),trees:read('trees'),details:read('details'),signals:read('signals')}
+if(mode!=='fill')city.areas.push(...read('hardscape'))
 const w=new World(city)
 
 function strips(minWidth:number){
@@ -30,9 +47,9 @@ function strips(minWidth:number){
 
 type Candidate=[x:number,z:number,height:number,older:number,green:number,score:number,way:number]
 
-function clear([x,z,h,,g]:Candidate,broad=false){
+function clear(x:number,z:number,h:number,broad=false){
   const c=w.near(x,z),p:[number,number]=[x,z],{onWalk,onPlatform}=streetLimits(c,w)
-  if(g<5||Math.hypot(x,z+144)<135||w.wall(x,z,Math.max(2.6,h*.23))||w.wet(x,z)||paved(x,z))return false
+  if(Math.hypot(x,z+144)<135||w.wall(x,z,Math.max(2.6,h*.23))||w.wet(x,z)||paved(x,z))return false
   if(w.city.places.some(d=>distance(p,nearest(x,z,d.p,d.target))<Math.max(7,h*.5)))return false
   if(c.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w*.5+1.17))return false
   if(onWalk(x,z)||onPlatform(x,z)||onPaving(pavement(w,c).walks,x,z))return false
@@ -57,7 +74,7 @@ function select(rows:Candidate[]){
   // Stronger evidence wins across intersecting strips. Break ties by
   // position so a change in the building iteration order cannot move a tree.
   for(const row of rows.sort((a,b)=>b[5]-a[5]||a[0]-b[0]||a[1]-b[1]||a[6]-b[6])){
-    if(clear(row)&&selected.every(p=>Math.hypot(p[0]-row[0],p[1]-row[1])>=10))selected.push(row)
+    if(row[4]>=5&&clear(row[0],row[1],row[2])&&selected.every(p=>Math.hypot(p[0]-row[0],p[1]-row[1])>=10))selected.push(row)
   }
   return selected
 }
@@ -105,15 +122,52 @@ function broad(rows:Candidate[]){
   const selected:Candidate[]=[],original:Candidate[]=read('yardTrees')
   // This pass must never move or replace a previous, better-supported tree.
   for(const row of rows.sort((a,b)=>b[5]-a[5]||a[0]-b[0]||a[1]-b[1])){
-    if(!clear(row,true))continue
+    if(row[4]<5||!clear(row[0],row[1],row[2],true))continue
     const range=(p:Candidate)=>Math.hypot(p[0]-row[0],p[1]-row[1])
     if(original.every(p=>range(p)>=10)&&selected.every(p=>range(p)>=14))selected.push(row)
   }
   return selected
 }
 
-const mode=process.argv[2]
+type Fill=[x:number,z:number,height:number,support:number]
+function fill(rows:Fill[]){
+  // Keep measured centres and previously placed courtyard trees first.
+  // The global bins also protect stems on opposite sides of page seams.
+  const bins=new Map<number,number[][]>()
+  function reserve(p:number[]){
+    const k=key(Math.floor(p[0]/8),Math.floor(p[1]/8))
+    if(!bins.has(k))bins.set(k,[])
+    bins.get(k)!.push(p)
+  }
+  for(const [i,j,data] of city.trees!.pages)for(const p of decodeCrowns(i,j,data))reserve(p)
+  // These archive and courtyard plans are drawn separately from survey pages.
+  read('vergeCrowns').forEach(reserve)
+  for(const row of metalYards10swTrees)reserve(row.p)
+  reserve(metalYards15svShade.p)
+  for(const cell of w.cells.values()){
+    for(const row of metalurhiv22FarTrees(cell))reserve(row.p)
+    trehubenkaCourtCanopy(cell).forEach(reserve)
+  }
+  for(const list of [vergeTrees,gagarina129Crowns,gagarinaBirches,
+    quarter08Crowns,quarter18Crowns,quarter19Crowns,sobornyi155Crowns,quarter21Crowns,quarter22Crowns,quarter24Crowns]){
+    list.forEach(reserve)
+  }
+  const selected:number[][]=[]
+  // Prioritise continuous patches over isolated tall pixels.
+  outer:for(const [x,z,h] of rows.sort((a,b)=>b[3]-a[3]||b[2]-a[2]||a[0]-b[0]||a[1]-b[1])){
+    const i=Math.floor(x/8),j=Math.floor(z/8)
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+      if(bins.get(key(u,v))?.some(([a,b])=>(x-a)**2+(z-b)**2<6.5**2))continue outer
+    }
+    if(!clear(x,z,h))continue
+    reserve([x,z])
+    selected.push([x,z,h])
+  }
+  return selected
+}
+
 const result=mode==='strips'||mode==='garden-strips'?strips(mode==='garden-strips'?5.9:8):
+  mode==='fill'?fill(JSON.parse(readFileSync(0,'utf8'))):
   mode==='broad'?broad(JSON.parse(readFileSync(0,'utf8'))):
   mode==='gardens'?gardens(JSON.parse(readFileSync(0,'utf8'))):select(JSON.parse(readFileSync(0,'utf8')))
 process.stdout.write(JSON.stringify(result))

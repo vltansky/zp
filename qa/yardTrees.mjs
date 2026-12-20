@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 const dir=process.argv[2]??'dist/yard-trees'
 const primary=JSON.parse(await readFile('data/yardTrees.json','utf8'))
 const {crowns}=JSON.parse(await readFile('data/frontGardens.json','utf8'))
-const rows=primary.concat(crowns)
+const fill=JSON.parse(await readFile('data/canopyFill.json','utf8'))
+const rows=primary.concat(crowns,fill.map(([x,z,h])=>[x,z,h,null,null,null,'sobornyi']))
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4,console:true})
   const report=await page.evaluate(rows=>{
@@ -37,6 +38,9 @@ await withBrowser(async browser=>{
   console.log({pages:report.pages,visible:report.trees.length,blocks:new Set(report.trees.map(t=>t.id)).size,
     hidden:report.hidden.length,bad:report.bad.length,lost:report.lost})
   assert.ok(report.trees.some(t=>t.id===114432041))
+  const visible=report.trees.filter(t=>t.id==='sobornyi').length
+  console.log({visible,total:fill.length})
+  assert.ok(visible>fill.length*.8,'most inferred courtyard trees must survive runtime exclusions')
   assert.equal(report.bad.length,0)
   assert.ok(!report.lost)
   assert.deepEqual(errors,[])

@@ -12,7 +12,7 @@ const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))
 
 // Class: surveyed yard crowns by typed avenue homes (docs/places/grove-wear.md).
 // Closed-canopy trees wear the grass to earth; open ones get a lighter scuff.
-test('grove wear covers yard trees only, about one in five under closed canopy',()=>{
+function census(world:World){
   let yard=0,worn=0,closed=0
   for(const [i,j,code] of world.city.trees?.pages??[]){
     const wear=groveWear(world,world.at(i,j))
@@ -28,7 +28,16 @@ test('grove wear covers yard trees only, about one in five under closed canopy',
   }
   assert.equal(worn,yard)
   assert.ok(yard>1500,`${yard} yard trees`)
-  assert.ok(closed/yard>.12&&closed/yard<.25,`${closed} of ${yard} under closed canopy`)
+  return {yard,closed}
+}
+
+test('grove wear follows the change from isolated peaks to connected courtyard canopy',()=>{
+  const baseline=census(new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(true,false),'base64')).toString()) as City))
+  const current=census(world)
+  // The pre-fill survey had about one in five crowns under closed canopy.
+  assert.ok(baseline.closed/baseline.yard>.12&&baseline.closed/baseline.yard<.25)
+  assert.ok(current.yard>baseline.yard)
+  assert.ok(current.closed/current.yard>.55&&current.closed/current.yard<.8,JSON.stringify(current))
 })
 
 test('open yard trees have no yard crown inside the closure distance',()=>{

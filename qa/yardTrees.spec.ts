@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {World,distance,nearest,key} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import type {City,Point} from '../src/types.ts'
 
@@ -31,4 +31,26 @@ test('courtyard estimates are packed once, clear of approaches, roads, walls and
     used.push([x,z])
   }
   assert.ok(used.length>50)
+})
+
+test('Sobornyi fill preserves measured sizes and lane clearance across page seams',()=>{
+  const fill:[number,number,number,number][]=JSON.parse(readFileSync('data/canopyFill.json','utf8'))
+  const bands=new Set<number>()
+  for(const [x,z,h,d] of fill){
+    assert.ok(h>=5&&h<=31&&d>=3&&d<=10)
+    assert.deepEqual(seen(x,z),[[x,z,h,d]])
+    const c=world.near(x,z)
+    assert.ok(!world.wet(x,z)&&!world.wall(x,z,Math.max(2.6,h*.23)))
+    for(const e of c.edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>=e.r.w*.5+1.17)
+    for(const a of c.walks)if(a.to)assert.ok(distance([x,z],nearest(x,z,a.p,a.to))>=1.86)
+    for(let i=c.i-1;i<=c.i+1;i++)for(let j=c.j-1;j<=c.j+1;j++){
+      const page=world.cells.get(key(i,j))
+      if(!page?.crowns)continue
+      for(const [u,v] of decodeCrowns(i,j,page.crowns)){
+        if(x!==u||z!==v)assert.ok((x-u)**2+(z-v)**2>=6.5**2)
+      }
+    }
+    bands.add(Math.floor((x+800)/500))
+  }
+  for(let i=0;i<6;i++)assert.ok(bands.has(i))
 })

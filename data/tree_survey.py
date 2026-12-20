@@ -44,6 +44,14 @@ def inventory(source, bounds):
     return result
 
 
+def crown_diameter(patch, h):
+    # Equivalent circular diameter at ~0.8 ground metres/pixel. Cap
+    # merged crowns so one peak cannot occupy an entire row of trees.
+    area = np.count_nonzero(patch >= max(4, h * 0.52)) * 0.8**2
+    diameter = min(10, round(h * 0.85), round(2 * np.sqrt(area / np.pi)))
+    return max(3, diameter)
+
+
 def peaks(data):
     # A roof edge or single bright pixel should not create a tree. Smooth the
     # height field, then break plateaus deterministically at their centre.
@@ -59,11 +67,7 @@ def peaks(data):
         h = int(patch[4:9, 4:9].max())
         if h < 6 or np.count_nonzero(patch[4:9, 4:9] >= 5) < 15:
             continue
-        # Equivalent circular diameter at ~0.8 ground metres/pixel. Cap
-        # merged crowns so one peak cannot occupy an entire row of trees.
-        area = np.count_nonzero(patch >= max(4, h * 0.52)) * 0.8**2
-        diameter = min(10, round(h * 0.85), round(2 * np.sqrt(area / np.pi)))
-        rows.append((i, j, min(h, 31), max(3, diameter)))
+        rows.append((i, j, min(h, 31), crown_diameter(patch, h)))
     return rows
 
 
