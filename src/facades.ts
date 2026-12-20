@@ -135,7 +135,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
   const left=x-w/2,right=x+w/2
-  const venue=wood&&!chain?cafeFor(front.source):undefined,colors=cloth(seed,venue?.awning)
+  const venue=wood&&!chain?cafeFor(front.source):undefined,colors=cloth(seed,venue?.awning||undefined)
   // Sobornyi, 17 August 2016. Keep the photographed word groups on the
   // fascia only. Side lettering size and offsets are estimates.
   function cafeSign(){
@@ -153,7 +153,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     return true
   }
   // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
-  const awning=wood&&!chain&&d<.7
+  const awning=wood&&!chain&&d<.7&&venue?.awning!==false
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.

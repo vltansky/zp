@@ -27,7 +27,7 @@ export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lo
   // never runs here, so a tenant mapped on it (Вірний, catalogue) gets a
   // flat board above the canopy; without it the venue has no sign at all.
   if(lod<2)for(const shop of shops){
-    const [board,ink]=cloth(shop.name.length,cafeFor(shop.source)?.awning)
+    const [board,ink]=cloth(shop.name.length,cafeFor(shop.source)?.awning||undefined)
     const size=.36,width=Math.min(bay*1.6,shop.name.length*size*.62+.5)
     f.box(shop.center,floor+2.92,width,.56,.11,.11,board,true)
     f.text(shop.name,shop.center,floor+2.92+(.56-size)/2,size,.13,ink,true)

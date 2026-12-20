@@ -9,7 +9,10 @@ type Corridor='sobornyi'|'bulvar'|'metallurgov'|'mayakovsky'
 export interface Cafe {
   id:string;name:string;kind:CafeKind;address:string;corridor:Corridor
   node?:number;p?:Point;building?:number
-  terrace?:boolean;awning?:readonly [number,number];fascia?:number;ink?:number
+  terrace?:boolean;awning?:readonly [number,number]|false;fascia?:number;ink?:number
+  // `awning:false`: the photo shows a fixed canopy and no cloth.
+  // Frontage width in metres where a dated photo shows it.
+  width?:number
   // A landmark model draws the venue, its signs and seating (e.g. Пинта's
   // pavilion in src/pintaPavilion.ts); no generated shopfront is added.
   landmark?:string
@@ -50,8 +53,8 @@ export function cafeItems(items:Item[],buildings:readonly {id:number}[]):Item[]{
     // A landmark model draws this venue's own signs (Пинта's pavilion), so its
     // mapped point stays an unsigned frontage.
     if(c.landmark)return {type:'frontage',p:c.p??i.p} as Item
-    return {...i,p:c.p??i.p,name:c.name,retail:tags[c.kind]}
+    return {...i,p:c.p??i.p,name:c.name,retail:tags[c.kind],...c.width?{width:c.width}:{}}
   })
-  for(const c of cafes)if(c.node===undefined&&c.p&&!c.landmark&&present.has(c.building!))out.push({type:'shop',p:c.p,name:c.name,retail:tags[c.kind],node:cafeKey(c)})
+  for(const c of cafes)if(c.node===undefined&&c.p&&!c.landmark&&present.has(c.building!))out.push({type:'shop',p:c.p,name:c.name,retail:tags[c.kind],node:cafeKey(c),...c.width?{width:c.width}:{}})
   return out
 }

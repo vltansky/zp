@@ -69,17 +69,19 @@ export function buildingTenant(b:Building){
   if(b.id>wayLimit||laterTenants.has(key))return ''
   return label(renamed.get(key)??b.name,tag)??''
 }
-// Occupants legible on dated Commons photographs, placed on a footprint wall
+// Occupants legible on dated photographs, placed on a footprint wall
 // between data vertices `from`→`to` at `at` metres from `from`. 24/41: signs
-// on the 2016 and 2017 views (Kon v ant; ЯдвигаВереск) and the view from the
-// aviators' memorial. 151: the «Стрекоза» pavilion on the 2014 view. Exact
-// positions along the walls are estimates.
-const photographed:{building:number;from:number;to:number;at:number;name:string;retail:string}[]=[
+// on the 2016 and 2017 Commons views (Kon v ant; ЯдвигаВереск) and the view
+// from the aviators' memorial. 151: the «Стрекоза» pavilion on the 2014 view.
+// 169: the green loan office beside the steak-house on the Yandex panorama of
+// 15 Aug 2016, its sign 6.4 m wide. Exact positions along the walls are estimates.
+const photographed:{building:number;from:number;to:number;at:number;name:string;retail:string;width?:number}[]=[
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},
   {building:143977979,from:4,to:5,at:24.5,name:'Продовольча крамниця',retail:'convenience'},
   {building:143977979,from:6,to:7,at:7.2,name:'Взуття',retail:'shoes'},
   {building:143977979,from:7,to:0,at:6,name:'Елегант',retail:'clothes'},
-  {building:60908481,from:3,to:4,at:7,name:'Стрекоза',retail:'clothes'}
+  {building:60908481,from:3,to:4,at:7,name:'Стрекоза',retail:'clothes'},
+  {building:176074424,from:1,to:2,at:10.1,name:'Готівочка',retail:'money_lender',width:6.4}
 ]
 
 const wallPoint=(p:Point[],from:number,to:number,at:number):Point=>{
@@ -100,9 +102,9 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   const scope=buildings.filter(b=>eraBuildings.has(b.id))
   const counted=(i:Item)=>tenantAmenities.has(i.retail??'')||eraTrades.has(i.retail??'')||scope.some(b=>near(b,i.p,9))
   const added=photographed.flatMap(s=>{
-    const b=scope.find(o=>o.id===s.building)
+    const b=buildings.find(o=>o.id===s.building)
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
-    return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
+    return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail,...s.width?{width:s.width}:{}} as Item]
   })
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{

@@ -150,7 +150,7 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     const tower=b.id===towerRetail.building&&'node' in source
       ?[towerRetail.allo,towerRetail.gold].find(plan=>plan.node===source.node&&b.p[plan.from]===a):undefined
     const leshchynskyi=b.id===leshchynskyiBuilding&&'node' in source?leshchynskyiShops.get(source.node!):undefined
-    const surveyed=leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
+    const surveyed=leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:'width' in source?source.width:undefined)
     const width=bakery?length*(end-first)/total:Math.min(length-.47,surveyed??Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
     const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,leshchynskyi?.center??tower?.center??offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return

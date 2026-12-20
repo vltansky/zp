@@ -21,7 +21,7 @@ import {bloom} from './flowerbeds.ts'
 import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
-import {fountainRadius} from './pintaPlan.ts'
+import {fountainBasin,fountainRise,fountainSteps,yawU} from './pintaPlan.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -44,7 +44,7 @@ const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
 const plant=new T.MeshStandardMaterial({map:texture(hedge),roughness:.87})
 const stone=new T.MeshStandardMaterial({map:texture(pavement),roughness:.75})
-const basinDrum=new T.CylinderGeometry(.5,.5,1,52)
+const basinDrum=new T.CylinderGeometry(.5,.5,1,52),vase=new T.CylinderGeometry(.5,.27,1,32)
 // Chamfered coping stones are separated by radial seams over the drum.
 const coping=new T.LatheGeometry([[.461,-.63],[.499,-.63],[.5,.21],[.498,.5],[.462,.5],[.46,.23],[.46,-.63]]
   .map(([r,h])=>new T.Vector2(r,h)),3,-Math.PI/52+.0012,tau/52-.0024)
@@ -326,13 +326,16 @@ function fountains(w:World,out:T.Group){
       lifeFountain(b,poolSurface)
       out.add(fountainSpray(x,w.height(x,z)+lifeLevel,z,lifeJets(),0,false,true))
     }else if(kind==='pinta'){
-      // The 2017 pin fixes the location. A low rim keeps the basin visible
-      // without inventing an operating jet or a pedestal from an undated model.
-      const r=fountainRadius,y=w.height(x,z)
-      b.at(x,y,z)
-      b.put(0,.03,0,2*r,.6,2*r,0x827c71,basinDrum,stone)
-      b.put(0,.34,0,2*r+.12,.07,2*r+.12,0xa39a8e,basinDrum,stone)
-      b.put(0,.381,0,2*r-.3,.02,2*r-.3,0x425557,basinDrum,poolSurface)
+      // Square steps, round basin and a dry vase on a column, as on the
+      // 2016 panorama (pintaPlan.ts). No water was visible, so none is drawn.
+      const y=w.height(x,z),r=fountainBasin,top=fountainSteps.length*fountainRise
+      b.at(x,y,z,yawU)
+      fountainSteps.forEach((side,i)=>b.put(0,(i+.5)*fountainRise-.06,0,side,fountainRise+.12,side,[0xc2bcb1,0xc8c2b7,0xcec8bd][i%3],bit,stone))
+      b.put(0,top+.12,0,2*r,.24,2*r,0xd2cdc3,basinDrum,stone)
+      b.put(0,top+.25,0,2*r-.24,.02,2*r-.24,0x6d6a64,basinDrum,stone)
+      b.put(0,top+.34,0,.56,.2,.56,0xd8d3c9,basinDrum,stone)
+      b.put(0,top+.58,0,.34,.36,.34,0xdcd7cd,vase,stone)
+      b.put(0,top+.86,0,.96,.22,.96,0xe0dbd1,vase,stone)
     }else if(kind==='pond'){
       out.add(fountainSpray(x,w.height(x,z),z,pondJets(),0,false,true))
     }else if(kind==='mapped'){

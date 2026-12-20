@@ -172,3 +172,20 @@ test('menu boards are culled beyond the nearest detail level and planters on the
   }
   assert.ok(count(0)>count(1)&&count(1)>=count(2))
 })
+
+// A width read off a dated photo replaces the name-length estimate, for
+// catalogue venues and photographed occupants alike (169: 2016 panorama).
+test('photographed frontage widths are kept on the wall',()=>{
+  let checked=0
+  for(const c of cafes){
+    if(!c.width)continue
+    const hit=fronts.get(cafeKey(c))
+    assert.ok(hit,c.id)
+    assert.ok(Math.abs(hit.front.width-c.width)<.01,`${c.id} ${hit.front.width}`)
+    checked++
+  }
+  const house=world.city.buildings.find(b=>b.id===176074424)!
+  const loan=[...shopfronts.get(house)?.values()??[]].flat().find(f=>f.name==='Готівочка')
+  assert.ok(loan&&Math.abs(loan.width-6.4)<.01)
+  assert.ok(checked>=1)
+})

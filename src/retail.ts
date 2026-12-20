@@ -18,7 +18,7 @@ function group(kind:Display,types:string[]){
   for(const type of types)uses.set(type,kind)
 }
 group('pharmacy',['pharmacy','medical_supply'])
-group('bank',['bank'])
+group('bank',['bank','money_lender'])
 group('clothes',['shoes','clothes','sports','boutique','outdoor','fashion'])
 group('market',['supermarket','alcohol','convenience','deli','beverages','greengrocer','butcher','wine'])
 group('bake',['confectionery','bakery','pastry'])

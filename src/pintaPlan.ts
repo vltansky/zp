@@ -22,10 +22,13 @@ export const stair={u:-5.15,width:2.45,depth:4.3,rise:1.65}
 export const plazaBoard:Point=[19.1,-8.45]
 export const pintaTables:Point[]=[[-24,-2.7],[-20,-2.7],[-11,-2.7]]
 
-// This pin was mapped in January 2017. Its location is firmer than the
-// inferred shape and operating state, so the model uses a low, still basin.
+// This pin was mapped in January 2017. The Yandex panorama of 15 Aug 2016
+// (25.9 m away, about 108 px per metre at full zoom) shows three square
+// steps about 3.8 m across, a round basin about 2 m wide and a dry vase on
+// a column, its rim about 1.4 m up. Sizes are estimates from that one view.
 export const fountain:Point=[346.35,-217.03]
-export const fountainRadius=1.2
+export const fountainSteps=[3.8,3.3,2.8],fountainRise=.2,fountainBasin=1
+const fountainRadius=fountainSteps[0]/2
 export const pintaFountain=(x:number,z:number)=>Math.hypot(x-fountain[0],z-fountain[1])<.5
 
 type Rect=[u0:number,u1:number,v0:number,v1:number]
