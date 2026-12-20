@@ -6,6 +6,7 @@ import {advance,sample,type FootEdge,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Motorist} from './traffic.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
+import {trolleyDoorSide,trolleyDoors} from './trolleybusBody.ts'
 
 type Clear=(x:number,z:number)=>boolean
 export type BoardingPoint={detail:MapDetail;id:number;angle:number;kerb:number}
@@ -23,8 +24,9 @@ export function doors(stop:BoardingPoint,cars:readonly Motorist[]){
   const [x,z]=stop.detail.p[0],a=Math.cos(stop.angle),b=Math.sin(stop.angle)
   for(const c of cars){
     if(c.service?.atStop!==stop.id||c.service.door<.4||c.speed>.1)continue
-    const side=c.service.coach?1.12:.985
-    for(const [along] of c.service.coach?doorOpenings:[[shuttleDoor]]){
+    const {coach,trolleybus}=c.service
+    const side=trolleybus?trolleyDoorSide:coach?1.12:.985
+    for(const [along] of trolleybus?trolleyDoors:coach?doorOpenings:[[shuttleDoor]]){
       const dx=c.x+c.u*along-c.v*side-x,dz=c.z+c.v*along+c.u*side-z
       result.push({u:a*dx+b*dz,v:a*dz-b*dx})
     }

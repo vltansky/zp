@@ -217,6 +217,13 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     if(d>75||(!car.service&&!car.tram&&moving<.04))continue
     const speed=Math.abs(car.speed),u=car.u??0,v=car.v??0
     const bus=!!car.service,tram=!!car.tram
+    if(car.service?.trolleybus){
+      // Traction motor whine and tyres; no diesel rumble.
+      placed(car,'transit',car.x,car.z,.36+.22*moving,{
+        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:300+40*speed,q:.6,
+        noise:.5*moving,tone:44+speed*7,toneLevel:.36,harmonics:.8})
+      continue
+    }
     if(tram){
       placed(car,'transit',car.x,car.z,.5+.25*moving,{
         vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:180+40*speed,q:.7,

@@ -6,6 +6,7 @@ import {doorOpenings,shuttleDoor} from './busDoors.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
 import {uploadOnce} from './uploadOnce.ts'
+import {poleBase,poleGauge,poleTip,trolleyAxles,trolleyBody,trolleyDoorSide,trolleyDoors,trolleyLength,wheelRadius} from './trolleybusBody.ts'
 
 export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean,receive?:boolean)=>T.InstancedMesh
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
@@ -31,7 +32,11 @@ function numberBoard(ref:string){
   return new T.MeshStandardMaterial({map,roughness:.73})
 }
 
-export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group){
+// Wire pair centre to the right of a trolleybus at its pole shoes, or nothing.
+export type WireAt=(c:Motorist)=>number|undefined
+const up=new T.Vector3(0,1,0),dir=new T.Vector3(),turn=new T.Quaternion(),scale=new T.Vector3(),at=new T.Vector3()
+
+export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined){
   const detail=new T.MeshStandardMaterial({roughness:.67,metalness:.12})
   const coach=busBody(buses,'Bogdan',glass,pool,stage)
   const sprinter=busBody(buses,'Sprinter',glass,pool,stage)
@@ -42,6 +47,16 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const cylinders=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,20)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
+  const trolley=trolleyBody(glass,pool,stage)
+  const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2)
+  // From the hinge at `from` to `to`, both in the vehicle frame.
+  const rod=(pose:T.Matrix4,from:readonly number[],to:readonly number[],r:number,color:number)=>{
+    dir.set(to[0]-from[0],to[1]-from[1],to[2]-from[2])
+    const len=dir.length()
+    turn.setFromUnitVectors(up,dir.normalize())
+    local.compose(at.set(from[0],from[1],from[2]),turn,scale.set(r,len,r)).premultiply(pose)
+    stage(pole,local,tint.setHex(color))
+  }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
     const near=range<58
@@ -57,10 +72,54 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       local.setPosition(x,y,z).premultiply(pose)
       stage(boards.get(ref)!,local,white)
     }
-    if(near){
+    if(near&&!service.trolleybus){
       drawCabin(pose,service.coach,c.seed,range,view,service.passenger)
     }
     const display=near&&!service.outOfService
+    if(service.trolleybus){
+      trolley(pose,tier)
+      const half=trolleyLength/2
+      if(display){
+        sign(half+.03,2.66,0,Math.PI/2,.62)
+        sign(.35+.75,2.7,trolleyDoorSide+.01,0,.5)
+        sign(-half-.03,2.5,.55,-Math.PI/2,.45)
+      }
+      // Poles on the pair when it is in reach, else hooked down on the roof.
+      const lateral=range<140?wireAt(c):undefined
+      const tip=lateral===undefined?undefined:poleTip(lateral)
+      for(const k of [-1,1]){
+        const base=[poleBase[0],poleBase[1],k*poleGauge]
+        const end=tip?[tip[0],tip[1],tip[2]+k*poleGauge]:[-half+.2,3.22,k*poleGauge]
+        rod(pose,base,end,.028,0x3a3d3f)
+        if(near)panel(end[0],end[1]-.04,end[2],.22,.08,.07,0x202224)
+      }
+      for(const side of [-1,1]){
+        trolleyAxles.forEach((x,i)=>{
+          const wide=i?.52:.3,r=wheelRadius
+          panel(x,r,side*(1.25-wide/2-.02),2*r,2*r,wide,rubber,cylinders)
+          panel(x,r,side*1.24,r*1.1,r*1.1,.03,0x858582,cylinders)
+          if(!near)return
+          for(let j=0;j<6;j++){
+            const a=j*Math.PI/3-c.metres/r
+            panel(x+Math.cos(a)*.17,r+Math.sin(a)*.17,side*1.255,.06,.06,.02,0x24272a)
+          }
+        })
+        if(night>.03)panel(half+.03,.72,side*.93,.03,.15,.24,0xffe8b4,lamp)
+        if(c.braking||night>.03)panel(-half-.03,.77,side*1.03,.03,.2,.17,c.braking?0xff2714:0x992519,lamp)
+      }
+      for(const [x,w] of trolleyDoors){
+        // Two leaves fold inward to the opening edges as the door opens.
+        const width=(w-.02)*(.5-.42*service.door)
+        for(const side of [-1,1]){
+          const dx=x+side*(w-width)/2
+          panel(dx,1.37,trolleyDoorSide-.03,width,1.98,.04,0xe7e2d2)
+          if(!near)continue
+          panel(dx,1.62,trolleyDoorSide-.005,width*.78,1.3,1,0xffffff,doorGlass)
+          panel(dx,.58,trolleyDoorSide-.01,width*.86,.3,.02,0x2c5b94)
+        }
+      }
+      return
+    }
     if(!service.coach){
       const motion=shuttleMotion(c.seed,service.door,service.shuttle)
       const {dx,dz}=motion

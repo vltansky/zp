@@ -1,22 +1,28 @@
 import routes from '../data/busLines.json' with {type:'json'}
+import trolleyRoutes from '../data/trolleybusLines.json' with {type:'json'}
 import type {World} from './geography.ts'
 import type {Lane} from './trafficLanes.ts'
 
-const lines=routes.map(r=>({...r,roads:new Set(r.ways),nodes:new Set(r.stops)}))
-// Do not narrow bus routes with inferred roadside parking.
+// Trolleybus relations (data/trolleybusLines.json) run on the same lanes and
+// stops as buses; only their body and the poles on the wire differ.
+const lines=[...routes.map(r=>({...r,trolleybus:false})),...trolleyRoutes.map(r=>({...r,trolleybus:true}))]
+  .map(r=>({...r,roads:new Set(r.ways),nodes:new Set(r.stops)}))
+// Do not narrow bus or trolleybus routes with inferred roadside parking.
 // Separately mapped parking lots and hand-placed cars remain independent.
-export const busRoads=new Set(routes.flatMap(r=>r.ways))
+export const busRoads=new Set(lines.flatMap(r=>r.ways))
 type Line=typeof lines[number]
 type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
   shuttle?:'Sprinter'|'Ruta'
+  // A ZiU-682 on a trolleybus relation. Not boardable.
+  trolleybus?:boolean
   entering?:number;onboard?:number;passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
 // Through traffic has no invented stop or route number. Only mapped
 // departures participate in boarding and operate their doors.
-const transfer:Line={id:0,ref:'',ways:[],stops:[],roads:new Set(),nodes:new Set()}
+const transfer:Line={id:0,ref:'',ways:[],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}
 // Shared NPC snapshots name a route by its OSM id. Unknown ids show no number.
 export function busLine(id:number):Line{
   return lines.find(l=>l.id===id)??transfer
@@ -86,9 +92,14 @@ export class BusNetwork {
         const at=Math.max(0,Math.min(l.len,dx*l.u+dz*l.v))
         const d=Math.hypot(dx-l.u*at,dz-l.v*at)
         if(d>=score||d-offset>.8)continue
-        const served=lines.filter(line=>line.roads.has(l.road.id)&&line.nodes.has(id))
-        // Road membership alone allows an unnumbered local reconstruction.
-        const eligible=served.length?served:lines.filter(line=>line.roads.has(l.road.id)&&!line.stops.length)
+        // Buses and trolleybuses are matched apart: a stop listed by one
+        // mode must not take the other mode's unlisted routes away.
+        const eligible=[false,true].flatMap(trolleybus=>{
+          const mode=lines.filter(line=>line.trolleybus===trolleybus&&line.roads.has(l.road.id))
+          const served=mode.filter(line=>line.nodes.has(id))
+          // Road membership alone allows an unnumbered local reconstruction.
+          return served.length?served:mode.filter(line=>!line.stops.length)
+        })
         if(!eligible.length)continue
         best={id,lane:l,at,lines:eligible};score=d
       }
@@ -112,11 +123,19 @@ export class BusNetwork {
     return {lane,at}
   }
 
-  dispatch(stop:Berth,seed:number,waiting:boolean):Service{
-    const line=stop.lines[seed%stop.lines.length]
+  // Buses and trolleybuses are dispatched apart, so adding trolleybus
+  // relations leaves every bus choice as it was.
+  dispatch(stop:Berth,seed:number,waiting:boolean,trolleybus=false):Service{
+    const lines=stop.lines.filter(l=>l.trolleybus===trolleybus)
+    const line=lines[seed%lines.length]
+    const door=waiting?1:0,atStop=waiting?stop.id:undefined,remaining=waiting?4+seed%4:0
+    if(trolleybus)return {coach:false,trolleybus,line,door,atStop,remaining,outOfService:false}
     const coach=yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
-    return {coach,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
-      remaining:waiting?4+seed%4:0,outOfService:false}
+    return {coach,line,door,atStop,remaining,outOfService:false}
+  }
+  // The yellow stops reproduce dated photos of a yellow bus: keep them buses.
+  serves(stop:Berth,trolleybus:boolean){
+    return stop.lines.some(l=>l.trolleybus===trolleybus)&&!(trolleybus&&yellow.has(stop.id))
   }
 
   // Ride only along the directed exits used by the driver. A line may

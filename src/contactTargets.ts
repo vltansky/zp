@@ -12,5 +12,5 @@ export function targetAt(world:World,district:District,cars:Motorist[],x:number,
   if(block)return block[3]?{mass:block[3]}:undefined
   if(world.near(x,z).parked.some(c=>carBlocked(c,x,z,r)))return {mass:1}
   const car=cars.find(c=>hits(c,x,z,r))
-  if(car)return {mass:car.service?.coach?9:car.service?3:1,vx:car.u*car.speed,vz:car.v*car.speed}
+  if(car)return {mass:car.service?.trolleybus?11:car.service?.coach?9:car.service?3:1,vx:car.u*car.speed,vz:car.v*car.speed}
 }

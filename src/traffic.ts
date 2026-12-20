@@ -25,9 +25,11 @@ const levelGap=3
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,0,1.24,2.48]
-const anchors=(b:Body)=>b.service?.coach?coach:b.service?shuttle:compact
-const radius=(b:Body)=>b.service?.coach?1.17:b.service?1.01:.97
-const overhang=(b:Body)=>b.service?.coach?1.43:b.service?.75:0
+// ZiU-682: 11.84 m by 2.50 m, nine discs from bumper to bumper.
+const trolley=[-4.67,-3.5,-2.33,-1.17,0,1.17,2.33,3.5,4.67]
+const anchors=(b:Body)=>b.service?.trolleybus?trolley:b.service?.coach?coach:b.service?shuttle:compact
+const radius=(b:Body)=>b.service?.trolleybus?1.25:b.service?.coach?1.17:b.service?1.01:.97
+const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.service?.75:0
 
 // Match the three discs used for the player's car, including its nose
 // and tail. Foot traffic gets the smaller player radius.
@@ -346,10 +348,12 @@ export class Traffic {
     }
     // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
     // upstream at the hidden boundary, never in front of a waiting player.
-    for(const stop of this.buses.starts){
-      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000
-      if(!initial&&(this.wave+id)%28!==0)continue
-      const service=this.buses.dispatch(stop,seed,initial)
+    for(const [stop,trolleybus] of [false,true].flatMap(t=>this.buses.starts.map(s=>[s,t] as const))){
+      if(!this.buses.serves(stop,trolleybus))continue
+      // Trolleybuses leave the same stops half a cycle after the buses.
+      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(trolleybus?7:0)
+      if(!initial&&(this.wave+id+(trolleybus?14:0))%28!==0)continue
+      const service=this.buses.dispatch(stop,seed,initial,trolleybus)
       if(this.cars.length>=capacity)continue
       // A car at the preferred upstream point must not cancel an entire
       // service interval. The alternates stay out of sight on the same route.

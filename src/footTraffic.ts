@@ -86,7 +86,7 @@ export class FootTraffic{
       // On arrival a seven-metre exclusion erases the queue at wide aprons.
       // Keep a standing rider near an open door, never refill near a moving player.
       const cars=this.cars()
-      const boarding=initial&&!p.drive&&cars.some(c=>c.service?.atStop===stop.id&&c.service.door>=.999&&c.speed<=.01)
+      const boarding=initial&&!p.drive&&cars.some(c=>c.service?.atStop===stop.id&&!c.service.trolleybus&&c.service.door>=.999&&c.speed<=.01)
       for(const slot of waitingPlaces(this.world,stop,paths,cars,(x,z)=>this.clear(x,z))){
         const d=Math.hypot(slot.x-p.x,slot.z-p.z)
         if(d>=(boarding&&!slot.seated?3:min)&&d<=radius)starts.push({...slot,d})

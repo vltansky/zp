@@ -13,7 +13,7 @@ import type {Lane} from './trafficLanes.ts'
 // snapshots. Column order is part of the wire revision in cityWire.ts.
 //   car:    seed x z yaw speed shape paint kind line door flags curvature sweep
 //   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stop
-// kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta. Car flags: 1 braking, 2 out of service.
+// kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta, 5 trolleybus. Car flags: 1 braking, 2 out of service.
 // Person flags: 1 seated, 2 starting, 4 waiting.
 const round=(v:number,k=100)=>Math.round(v*k)/k
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v))
@@ -22,7 +22,7 @@ const shuttles=[undefined,'Sprinter','Ruta'] as const
 
 function carRow(c:Motorist):number[]{
   const s=c.service
-  const kind=!s?0:s.coach?1:2+shuttles.indexOf(s.shuttle)
+  const kind=!s?0:s.trolleybus?5:s.coach?1:2+shuttles.indexOf(s.shuttle)
   return [c.seed,round(c.x),round(c.z),round(Math.atan2(c.v,c.u),1000),round(c.speed),round(c.shape,1000),round(c.paint,1000),
     kind,s?.line.id??0,round(s?.door??0),(c.braking?1:0)|(s?.outOfService?2:0),round(c.curvature??0,1e4),round(c.sweep??0,1000)]
 }
@@ -50,8 +50,9 @@ function service(kind:number,line:number,door:number,flags:number,old?:Service):
   if(kind<1)return
   // No stop is ever recorded, so a mirrored bus is never boardable.
   const s=old??{coach:false,line:busLine(line),door:0,remaining:0,outOfService:false}
+  s.trolleybus=Math.round(kind)===5
   s.coach=kind<2
-  s.shuttle=kind<2?undefined:shuttles[clamp(Math.round(kind)-2,0,2)]
+  s.shuttle=kind<2||s.trolleybus?undefined:shuttles[clamp(Math.round(kind)-2,0,2)]
   if(s.line.id!==line)s.line=busLine(line)
   s.door=clamp(door,0,1)
   s.outOfService=!!(flags&2)

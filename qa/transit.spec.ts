@@ -16,7 +16,7 @@ const lines=read('busLines') as {id:number;ways:number[]}[]
 const roads=new Set(lines.flatMap(s=>s.ways))
 const world=new World({...city,details:read('details'),signals:read('signals')})
 const fleet=new Traffic(world),network=fleet.buses
-const berths=[...network.stops.values()].flat()
+const berths=[...network.stops.values()].flat().filter(b=>b.lines.some(l=>!l.trolleybus))
 
 // Cover passing services and routes that don't win the initial dispatch.
 function parked(stop:typeof berths[number],seed=0){
@@ -53,7 +53,8 @@ test('a barrier across the threshold blocks entry and exit despite clear pavemen
 test('every mapped dispatch can board, depart and either request a downstream stop or recover',()=>{
   const seen=new Set<number>(),ends=new Set<string>()
   let count=0
-  for(const stop of berths)for(const seed of stop.lines.keys()){
+  // Trolleybuses share the berths but take no passengers (qa/trolleybus.spec.ts).
+  for(const stop of berths)for(const seed of stop.lines.filter(l=>!l.trolleybus).keys()){
     const {p,car,service}=parked(stop,seed)
     const {line}=service
     const label=stop.id+'/'+line.ref

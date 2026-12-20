@@ -110,6 +110,7 @@
   "timedRoutes": {},
   "traffic": {},
   "trams": {"args":["{out}"]},
+  "trolleybuses": {"args":["{out}"]},
   "transitRide": {},
   "traversal": {},
   "underpasses": {},
