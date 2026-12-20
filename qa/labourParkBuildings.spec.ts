@@ -1,4 +1,4 @@
-import {club,desks} from '../src/rossiyaPlan.ts'
+import {club} from '../src/rossiyaPlan.ts'
 import {Player} from '../src/motion.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -108,12 +108,15 @@ test('the club memory can only be entered upstairs and leaves the ruins intact',
   assert.ok(p.visitClub()&&p.inClub)
   assert.ok(world.wall(p.x,p.z,.32)&&p.free(p.x,p.z))
   assert.equal(p.toggle(),false)
-  for(const row of desks){
-    const z=club.z+row
-    assert.ok(p.free(club.x,z))
-    for(const x of [club.x-4,club.x+4]){
-      assert.ok(!p.free(x,z)&&!p.free(x,z-.8))
-      assert.ok(p.free(x,z-1.7))
+  for(const side of [-1,1]){
+    for(let i=-4;i<=4;i++){
+      const z=club.z+i*1.25
+      assert.ok(!p.free(club.x+side*7.3,z),'desk along the wall')
+      assert.ok(!p.free(club.x+side*6.5,z),'chair facing the desk')
+    }
+    for(let z=-6;z<=6;z+=.1){
+      assert.ok(p.free(club.x+side*4,club.z+z),'continuous aisle beside each row')
+      assert.ok(p.free(club.x,club.z+z),'centre aisle')
     }
   }
   for(const side of [-1,1]){
@@ -123,7 +126,6 @@ test('the club memory can only be entered upstairs and leaves the ruins intact',
     }
   }
   for(let z=-6;z<=6;z+=.1){
-    assert.ok(p.free(club.x+7,club.z+z),'window aisle')
     assert.ok(!p.free(club.x+8.35,club.z+z),'sill')
   }
   for(let i=0;i<120;i++)p.tick(.04,1,0,true,false,false)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batches} from './masonry.ts'
-import {beamLines,club,column,desks} from './rossiyaPlan.ts'
+import {beamLines,club,clubRow,column} from './rossiyaPlan.ts'
 
 // Three shared animated demo loops keep texture updates independent of seat count.
 function display(w:number,h:number){
@@ -167,47 +167,50 @@ function buildClub(){
   g.textAlign='center';g.font='bold 104px sans-serif';g.fillStyle='#f4e0af'
   g.fillText('І Г Р О Т Е К А',512,115)
   panel(sign.material,0,2.21,d-.12,3.4,.53)
+  const {offset,count,pitch,depth}=clubRow,length=count*pitch
   for(const side of [-1,1]){
-    for(const z of desks){
-      box(side*3.35,.73,z,4.24,.085,.92,0xac794d)
-      box(side*3.35,.69,z-.46,4.24,.055,.024,0x53352c)
-      box(side*3.35,.44,z+.34,4.2,.49,.06,0x503929)
-      box(side*3.35,.004,z-.08,4.22,.006,1.75,0x777064)
-      for(let i=0;i<=3;i++)box(side*(1.27+1.39*i),.36,z,.06,.71,.83,0x775137)
-      for(let i=0;i<3;i++){
-        const x=side*(1.96+1.39*i),beige=i===1?0xddd7bf:0xc4c6b8
-        // CRT, pedestal, ventilation slots, power light and tower drives.
-        box(x,.81,z+.1,.35,.08,.32,0x848887)
-        box(x,1.07,z+.18,.38,.33,.33,0x929289)
-        box(x,1.07,z-.013,.51,.441,.19,beige)
-        box(x,1.082,z-.113,.453,.352,.018,0x202731)
-        panel(screens[(i+desks.indexOf(z)+(side===1?1:0))%3].material,x,1.082,z-.124,.423,.317)
-        box(x+.187,.875,z-.113,.027,.01,.012,0x5eff80)
-        box(x+.438,1.005,z+.059,.208,.46,.47,beige)
-        for(let j=0;j<2;j++)box(x+.438,1.18-j*.05,z-.18,.17,.024,.013,0x545559)
-        box(x+.47,.915,z-.18,.016,.012,.014,0x87fa58)
-        for(let j=0;j<5;j++)box(x+.438,.81+j*.014,z-.18,.16,.006,.014,0x777771)
-        glow(x,.833,z-.26,.81,.53,true)
-        box(x,.8,z-.314,.436,.036,.152,beige)
-        for(let j=0;j<5;j++)box(x,.82,z-.37+j*.028,.408,.009,.018,0x777871)
-        for(let j=0;j<13;j++)box(x-.19+.031*j,.825,z-.314,.003,.003,.138,beige)
-        box(x-.335,.78,z-.309,.18,.012,.21,0x173669)
-        box(x-.335,.805,z-.314,.062,.045,.1,beige)
-        box(x-.36,.91,z+.05,.12,.27,.13,0x26303b)
-        box(x-.36,.925,z-.02,.084,.1,.01,0x11131a)
-        // Upholstered swivel chairs leave the centre aisle clear.
-        const seat=z-.79+.06*Math.sin(x+z)
-        box(x,.252,seat,.064,.42,.064,0x192331)
-        box(x,.09,seat,.52,.06,.064,0x141c26)
-        box(x,.09,seat,.064,.06,.52,0x141c26)
-        for(const k of [-1,1]){
-          box(x+k*.229,.054,seat,.067,.07,.065,0x0c1626)
-          box(x,.054,seat+k*.229,.067,.07,.065,0x0c1626)
-        }
-        box(x,.455,seat,.485,.1,.448,0x284678)
-        box(x,.649,seat-.226,.083,.43,.05,0x121b29)
-        box(x,.829,seat-.23,.458,.328,.086,0x305080)
+    // Rotate the complete workstation by a quarter turn at either wall.
+    // Local positive depth points away from the player towards the wall.
+    const part=(u:number,y:number,v:number,width:number,height:number,thickness:number,color:number)=>
+      box(side*(offset+v),y,-side*u,thickness,height,width,color)
+    part(0,.73,0,length,.085,depth,0xac794d)
+    part(0,.69,-depth/2,length,.055,.024,0x53352c)
+    part(0,.44,.34,length,.49,.06,0x503929)
+    part(0,.004,-.08,length,.006,1.75,0x777064)
+    for(let i=0;i<=count;i++)part(i*pitch-length/2,.36,0,.06,.71,.83,0x775137)
+    for(let i=0;i<count;i++){
+      const x=(i-(count-1)/2)*pitch,beige=i%3===1?0xddd7bf:0xc4c6b8
+      // CRT, pedestal, ventilation slots, power light and tower drives.
+      part(x,.81,.1,.35,.08,.32,0x848887)
+      part(x,1.07,.18,.38,.33,.33,0x929289)
+      part(x,1.07,-.013,.51,.441,.19,beige)
+      part(x,1.082,-.113,.453,.352,.018,0x202731)
+      panel(screens[(i+(side===1?1:0))%3].material,side*(offset-.124),1.082,-side*x,.423,.317,-side*Math.PI/2)
+      part(x+.187,.875,-.113,.027,.01,.012,0x5eff80)
+      part(x+.438,1.005,.059,.208,.46,.47,beige)
+      for(let j=0;j<2;j++)part(x+.438,1.18-j*.05,-.18,.17,.024,.013,0x545559)
+      part(x+.47,.915,-.18,.016,.012,.014,0x87fa58)
+      for(let j=0;j<5;j++)part(x+.438,.81+j*.014,-.18,.16,.006,.014,0x777771)
+      glow(side*(offset-.26),.833,-side*x,.53,.81,true)
+      part(x,.8,-.314,.436,.036,.152,beige)
+      for(let j=0;j<5;j++)part(x,.82,-.37+j*.028,.408,.009,.018,0x777871)
+      for(let j=0;j<13;j++)part(x-.19+.031*j,.825,-.314,.003,.003,.138,beige)
+      part(x-.335,.78,-.309,.18,.012,.21,0x173669)
+      part(x-.335,.805,-.314,.062,.045,.1,beige)
+      part(x-.36,.91,.05,.12,.27,.13,0x26303b)
+      part(x-.36,.925,-.02,.084,.1,.01,0x11131a)
+      // Upholstered swivel chairs leave the centre aisle clear.
+      const seat=-.79+.06*Math.sin(x+side)
+      part(x,.252,seat,.064,.42,.064,0x192331)
+      part(x,.09,seat,.52,.06,.064,0x141c26)
+      part(x,.09,seat,.064,.06,.52,0x141c26)
+      for(const k of [-1,1]){
+        part(x+k*.229,.054,seat,.067,.07,.065,0x0c1626)
+        part(x,.054,seat+k*.229,.067,.07,.065,0x0c1626)
       }
+      part(x,.455,seat,.485,.1,.448,0x284678)
+      part(x,.649,seat-.226,.083,.43,.05,0x121b29)
+      part(x,.829,seat-.23,.458,.328,.086,0x305080)
     }
   }
   box(0,1.09,-d+.134,1.46,2.18,.13,0x11192a)
