@@ -53,6 +53,8 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>sim.ui.ambience?.audio.state==='running')
   await page.keyboard.press('c')
   await level(true)
-  assert.equal(await page.locator('#sound').isChecked(),false)
+  // The engine is on by default as well. On foot it stays silent.
+  assert.equal(await page.locator('#sound').isChecked(),true)
+  assert.ok(await page.evaluate(()=>!!sim.ui.engine))
   assert.deepEqual(errors,[])
 })

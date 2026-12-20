@@ -9,6 +9,7 @@ import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
+import {engineSound} from './engineSound.ts'
 import {gauge} from './nitro.ts'
 import {nitroSound} from './nitroSound.ts'
 import {connectMenu,menu} from './menu.ts'
@@ -111,8 +112,7 @@ export class Controls{
   private clock=gameClock()
   private showHour=()=>{}
   audio?:AudioContext
-  volume?:GainNode
-  motor?:OscillatorNode
+  engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
   constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic){
     this.player=player;this.sky=sky
@@ -169,7 +169,7 @@ export class Controls{
     <label>Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
     <h4>Звук</h4>
     <label>Звук гри<span id="soundSlot"></span></label>
-    <label>Звук двигуна<input type="checkbox" id="sound"></label>
+    <label>Звук двигуна<input type="checkbox" id="sound" checked></label>
     <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
     <h4>Миша й мова</h4>
     <label>Чутливість миші<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
@@ -458,15 +458,18 @@ export class Controls{
     // user gesture, so the first release or key press anywhere starts it
     // once; start() creates and resumes the context before its first await.
     const gesture=new AbortController()
-    const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start()}
-    for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
-    el('sound').onchange=()=>{
+    const engineBox=el<HTMLInputElement>('sound')
+    // The engine is on by default too and starts from the same first gesture.
+    const engine=()=>{
       if(!this.audio){
-        this.audio=new AudioContext();this.motor=this.audio.createOscillator();this.volume=this.audio.createGain()
-        this.motor.type='triangle';this.volume.gain.value=0;this.motor.connect(this.volume).connect(this.audio.destination);this.motor.start()
+        try{this.audio=new AudioContext();this.engine=engineSound(this.audio)}
+        catch{engineBox.checked=false;return}// No WebAudio: a silent car, not a broken frame.
       }
-      if(el<HTMLInputElement>('sound').checked)this.audio.resume();else this.audio.suspend()
+      if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
     }
+    const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start();if(engineBox.checked)engine()}
+    for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
+    engineBox.onchange=engine
     el('horn').onclick=()=>{
       if(!player.drive||this.paused)return
       if(sound.muted){this.toast('Звук вимкнено');return}
@@ -743,12 +746,8 @@ export class Controls{
     // In the car Shift, pad A and the touch button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
-    if(this.volume&&this.audio&&this.motor){
-      this.volume.gain.setTargetAtTime(p.drive&&!this.paused&&!sound.muted?.048:0,this.audio.currentTime,.15)
-      const speed=Math.abs(p.speed)
-      const ratio=[0,12,7.4,5.1,3.8][p.gear]
-      this.motor.frequency.setTargetAtTime(32+speed*ratio*(p.shiftTime?.86:1)+Math.max(0,f)*9,this.audio.currentTime,.08)
-    }
+    this.engine?.frame({speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+      drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
     this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
     if(this.photo.active){

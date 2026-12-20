@@ -1,0 +1,39 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {engineMix,idleRpm,redline,type EngineInput} from '../src/engineSound.ts'
+
+const base:EngineInput={speed:0,gear:1,throttle:0,shifting:false,skid:0,drive:true,audible:true}
+const mix=(o:Partial<EngineInput>)=>engineMix({...base,...o})
+
+test('the engine is silent on foot, paused or muted, and idles in the car',()=>{
+  for(const o of [{drive:false},{audible:false}]){
+    const m=mix({...o,speed:12,gear:2,throttle:1,skid:1})
+    assert.equal(m.level,0);assert.equal(m.intake,0);assert.equal(m.squeal,0)
+  }
+  const idle=mix({})
+  assert.equal(idle.rpm,idleRpm)
+  assert.ok(idle.level>0)
+})
+
+test('revs climb through each gear to near 4500 rpm at the handling.ts upshifts and fall after it',()=>{
+  for(const [gear,at] of [[1,9],[2,17],[3,26]] as const){
+    const before=mix({speed:at-.01,gear,throttle:1}),after=mix({speed:at,gear:gear+1,throttle:1})
+    assert.ok(Math.abs(before.rpm-4500)<120,`gear ${gear}: ${before.rpm}`)
+    assert.ok(after.rpm<before.rpm*.75,`upshift from ${gear}`)
+    assert.ok(mix({speed:at/2,gear,throttle:1}).rpm<before.rpm)
+  }
+  assert.ok(mix({speed:60,gear:4,throttle:1}).rpm<=redline)
+  // A gear change drops revs and load briefly.
+  const pulling=mix({speed:12,gear:2,throttle:1}),shifting=mix({speed:12,gear:2,throttle:1,shifting:true})
+  assert.ok(shifting.rpm<pulling.rpm&&shifting.level<pulling.level)
+})
+
+test('throttle opens the filter and lifts the level more than the pitch; squeal follows the skid',()=>{
+  const coast=mix({speed:12,gear:2}),pull=mix({speed:12,gear:2,throttle:1})
+  assert.equal(coast.rpm,pull.rpm)
+  assert.ok(pull.cutoff>coast.cutoff*1.5&&pull.level>coast.level)
+  assert.ok(mix({throttle:1}).rpm>idleRpm,'a blip at standstill raises the revs')
+  assert.equal(mix({speed:12,gear:2}).squeal,0)
+  const light=mix({speed:12,gear:2,skid:.3}),hard=mix({speed:12,gear:2,skid:1})
+  assert.ok(light.squeal>0&&hard.squeal>light.squeal*3&&hard.squealBand>light.squealBand)
+})
