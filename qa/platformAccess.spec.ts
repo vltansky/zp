@@ -1,3 +1,7 @@
+import {Traffic} from '../src/traffic.ts'
+import {busOffset} from '../src/busNetwork.ts'
+import {opening,stance} from '../src/boarding.ts'
+import {boardingPoint,exitPath} from '../src/platformAccess.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -96,4 +100,29 @@ test('a passenger can leave each recovered stop on foot without crossing active 
     }
   }
   assert.deepEqual(missed,[])
+})
+
+test('minibus exits connect the doorstep to public paths across the network',()=>{
+  const network=new Traffic(world).buses
+  const missed:number[]=[]
+  for(const {id,lane,at} of network.served.values()){
+    const stop=boardingPoint(world,stops.find(s=>s.id==='stop/'+id)!)
+    const {a,u,v}=lane,d=at+opening(false),side=busOffset(lane,at)+stance(false)
+    const door:Point=[a[0]+d*u-side*v,a[1]+d*v+side*u]
+    const paths=footPaths(world,door,18)
+    const free=(x:number,z:number)=>!world.wall(x,z,.31)&&!world.wet(x,z)
+    const step=exitPath(world,stop,paths,door,lane,free,(x,z)=>clear([x,z]),1)
+    if(!step){missed.push(id);continue}
+    assert.deepEqual(step.edge.a,door)
+    assert.ok(step.edge.fromDoor&&step.edge.access)
+    let edge=step.edge
+    while(edge.access){
+      assert.ok(clear(edge.b),String(id))
+      edge=edge.access.edge
+    }
+    assert.ok(paths.includes(edge))
+    assert.equal(exitPath(world,stop,paths,door,lane,()=>false,()=>true,1),undefined)
+  }
+  assert.ok(network.served.size>=109)
+  assert.deepEqual(missed,[],'missing safe landing')
 })

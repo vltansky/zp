@@ -1,3 +1,5 @@
+import type {Step} from './footPaths.ts'
+import type {Point} from './types.ts'
 import {vehiclePose} from './vehiclePose.ts'
 import {MathUtils,Matrix4,Vector3} from 'three'
 import type {Motorist} from './traffic.ts'
@@ -8,6 +10,8 @@ import {doorOpenings,shuttleDoor} from './busDoors.ts'
 export type Ride={
   mount:Matrix4;car:Motorist;phase:'approach'|'climb'|'aboard';t:number
   startX:number;startZ:number;endX:number;endZ:number;seconds:number
+  exit?:{step:Step;turn:number;returning:boolean}
+  retry?:number
   aisle?:number;blocked:number;retreating:boolean;stop:number;look?:number;waiting:number
 }
 const smooth=MathUtils.smoothstep
@@ -42,13 +46,15 @@ export function landing(t:number,coach:boolean,side:number,breadth=1,scale=1){
 // Scale Sam around the planted sole, not around the moving pelvis.
 // Transfer support only when both feet are in flight. Keep ride.mount
 // untouched because the vehicle and collision tests use the physical root.
-export function entryPlacement(out:Matrix4,mount:Matrix4,t:number,coach:boolean,scale:number,breadth:number){
+export function entryPlacement(out:Matrix4,mount:Matrix4,t:number,coach:boolean,scale:number,breadth:number,exit=false){
   const {up,forward}=entryRoot(t,coach)
   const step=smooth(t,.234,.29),deck=smooth(t,.55,.605)
   const height=MathUtils.lerp(step*treadHeight(coach),floor(coach),deck)
   const depth=MathUtils.lerp(step*treadDepth(coach),stance(coach)-.62,deck)
   const delta=new Vector3(0,(height-up)*(1-scale),(depth-forward)*(1-scale))
-  if(t>.765){
+  if(exit)delta.z=-delta.z
+  if(t>.765&&exit)delta.z*=1-smooth(t,.765,.86)
+  if(t>.765&&!exit){
     const end=landing(t,coach,1,breadth,scale)
     const local=landing(t,coach,1)
     end.x-=local.x*breadth
@@ -60,13 +66,34 @@ export function entryPlacement(out:Matrix4,mount:Matrix4,t:number,coach:boolean,
 }
 
 type Free=(x:number,z:number,w:Person)=>boolean
-export function invite(cars:readonly Motorist[],people:Person[],world:World,free:Free){
+type ExitRoute=(id:number,door:Point,car:Motorist,w:Person)=>Step|undefined
+export function invite(cars:readonly Motorist[],people:Person[],world:World,free:Free,dt:number,route:ExitRoute){
   for(const car of cars){
     const service=car.service
-    if(!service||service.trolleybus||service.atStop===undefined||(service.onboard?.length??0)>=(service.coach?1:2)||service.entering!==undefined||
+    if(!service||service.trolleybus||service.atStop===undefined||service.entering!==undefined||
       service.door<.999||service.remaining<1.1||car.speed>.01)continue
     const along=opening(service.coach),side=stance(service.coach)
     const endX=car.x+car.u*along-car.v*side,endZ=car.z+car.v*along+car.u*side
+    // The last rider in stands nearest the door. Keep the queue outside
+    // until everyone from a previous stop has cleared the vestibule.
+    if(!service.coach&&service.onboard?.length){
+      const w=people.find(p=>p.seed===service.onboard!.at(-1)&&p.ride?.car===car)
+      const ride=w?.ride
+      if(w&&ride&&ride.stop!==service.atStop){
+        ride.retry=(ride.retry??0)-dt
+        if(ride.retry>0)continue
+        ride.retry=.4
+        if(!free(endX,endZ,w))continue
+        const step=route(service.atStop,[endX,endZ],car,w)
+        if(!step)continue
+        service.entering=w.seed
+        ride.endX=endX;ride.endZ=endZ
+        ride.exit={step,turn:0,returning:false}
+        ride.phase='climb'
+        continue
+      }
+    }
+    if((service.onboard?.length??0)>=(service.coach?1:2))continue
     let best=5,chosen:Person|undefined
     for(const w of people){
       if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1)continue
@@ -138,7 +165,33 @@ export function board(w:Person,world:World,dt:number,free:Free){
     ride.t=0;ride.phase='climb'
     w.speed=w.blend=w.rest=0
   }
-  if(ride.phase==='climb'){
+  const exit=ride.exit
+  if(exit){
+    // A player may move into the doorway during the step. Retrace the
+    // descent and release the driver instead of landing inside them.
+    if(!free(ride.endX,ride.endZ,w))exit.returning=true
+    if(exit.returning){
+      if(ride.t<1)ride.t=Math.min(1,ride.t+dt/entryTime)
+      else if(exit.turn>0)exit.turn=Math.max(0,exit.turn-dt/.55)
+      else if(ride.aisle===undefined||ride.aisle===1){
+        ride.exit=undefined;ride.phase='aboard'
+        s.entering=undefined
+      }
+    }else if(!ride.aisle){
+      if(exit.turn<1)exit.turn=Math.min(1,exit.turn+dt/.55)
+      else ride.t=Math.max(0,ride.t-dt/entryTime)
+      if(ride.t===0){
+        s.onboard!.pop()
+        s.entering=undefined
+        s.remaining=Math.max(s.remaining,s.onboard!.length?4.5:2.6)
+        Object.assign(w,exit.step)
+        w.ride=undefined;w.waited=true
+        w.x=ride.endX;w.z=ride.endZ;w.y=world.ground(w.x,w.z)
+        w.heading=Math.atan2(-c.v,c.u);w.speed=w.blend=w.rest=0
+        return
+      }
+    }
+  }else if(ride.phase==='climb'){
     ride.t=Math.min(1,ride.t+dt/entryTime)
     // Ownership switches only once both feet are inside. The driver
     // can then shut the door and the rider follows the vehicle transform.
@@ -161,14 +214,15 @@ export function board(w:Person,world:World,dt:number,free:Free){
   let back=0
   if(ride.aisle!==undefined){
     const previous=ride.aisle
-    ride.aisle=Math.min(1,previous+dt/.95)
+    if(!exit||exit.returning&&exit.turn===0)ride.aisle=Math.min(1,previous+dt/.95)
+    else if(!exit.returning)ride.aisle=Math.max(0,previous-dt/.95)
     back=.89*smooth(ride.aisle,0,1)
     const moved=back-.89*smooth(previous,0,1)
-    if(moved>0)w.phase=(w.phase+w.stride.length-moved/w.scale)%w.stride.length
-    w.blend=ride.aisle===1?0:Math.min(1,moved/dt)
+    if(moved)w.phase=(w.phase+w.stride.length-moved/w.scale)%w.stride.length
+    w.blend=!ride.aisle||ride.aisle===1?0:Math.min(1,Math.abs(moved)/dt)
   }
   const side=stance(s.coach)-forward-.08*back/.89,along=opening(s.coach)-back
-  const yaw=Math.PI+entryTurn(ride.t)
+  const yaw=exit?(Math.PI+entryTurn(1))*(1-smooth(exit.turn,0,1)):Math.PI+entryTurn(ride.t)
   const mount=ride.mount.makeRotationY(yaw).setPosition(along,up,side)
   mount.premultiply(vehiclePose(chassis,world,c))
   w.x=mount.elements[12];w.y=mount.elements[13];w.z=mount.elements[14]

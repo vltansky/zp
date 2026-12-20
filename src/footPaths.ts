@@ -8,7 +8,7 @@ import {bazaarAisles} from './bazaars.ts'
 import type {Point,Road} from './types.ts'
 
 export type Step={edge:FootEdge;sign:number;at:number}
-export type FootEdge=Edge & {access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[]}
+export type FootEdge=Edge & {fromDoor?:boolean;access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[]}
 export function publicPath(r:Road){
   return !r.bridge&&r.footway!=='crossing'&&
     (r.type==='footway'||r.type==='pedestrian'||r.type==='path')

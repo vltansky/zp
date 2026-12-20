@@ -3,7 +3,7 @@ import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
-import {boardingPoint,doors,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
+import {boardingPoint,doors,exitPath,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
 import type {Guest,Motorist} from './traffic.ts'
 import {strides} from './stride.ts'
 import {clearFootway} from './stopWalks.ts'
@@ -69,6 +69,7 @@ export class FootTraffic{
       (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85)))return false
     // The mapped entrance occupies a solid surface footprint. Its
     // walkable lip, like Player.free, still checks props outside the roof.
+    if(who?.edge.fromDoor)return !this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
     if(step)return !step.top||!this.blocked(x,z,.35)
     return !this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
   }
@@ -176,7 +177,7 @@ export class FootTraffic{
     if(dt<=0)return
     this.seconds+=dt
     const cars=this.cars()
-    // A boarded actor lives with the same vehicle until it streams out.
+    // Passengers still inside stream out with the vehicle.
     // Never reinsert that actor at the old platform as the camera moves.
     if(this.people.some(w=>w.ride&&!cars.includes(w.ride.car))){
       this.people=this.people.filter(w=>!w.ride||cars.includes(w.ride.car))
@@ -198,14 +199,23 @@ export class FootTraffic{
     const near=(x:number,z:number,y?:number)=>nearPlayer(p,x,z,y)||
       this.guests.some(g=>nearPlayer(g,x,z,y))
     const occupied=(x:number,z:number)=>near(x,z)
-    const landing=(x:number,z:number,w:Person)=>!this.blocked(x,z,.31)&&
-      !this.world.wall(x,z,.31)&&!this.world.wet(x,z)&&
+    const unblocked=(x:number,z:number)=>!this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
+    const landing=(x:number,z:number,w:Person)=>unblocked(x,z)&&
       !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
     const free=(x:number,z:number,w:Person)=>!occupied(x,z)&&landing(x,z,w)
     if(Math.floor(this.seconds*2)!==Math.floor((this.seconds-dt)*2)){
       for(const w of this.people)this.joinQueue(w)
     }
-    invite(cars,this.people,this.world,free)
+    invite(cars,this.people,this.world,free,dt,(id,door,car,w)=>{
+      const stop=this.platforms.get(id)
+      if(!stop)return
+      // Keep the doorstep clear. Further along, a moving pedestrian
+      // can be followed once the rider reaches the pavement.
+      const footway=(x:number,z:number)=>!occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)&&
+        !this.people.some(o=>o.speed<.1&&(o.x-x)**2+(o.z-z)**2<.83**2)
+      return exitPath(this.world,stop,footPaths(this.world,door,18),door,car,
+        (x,z)=>free(x,z,w),footway,w.seed%2?1:-1)
+    })
     for(const w of this.people){
       // The walk is driven by distance. Advance weight shifts separately
       // in simulation time so pausing and reference shots remain exact.
@@ -293,7 +303,7 @@ export class FootTraffic{
           return Math.cos(b-a)>.5&&
             (o.x-w.x)*(Math.sin(a)+Math.sin(b))+(o.z-w.z)*(Math.cos(a)+Math.cos(b))>0
         })
-        if(!queue)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
+        if(!queue&&!w.edge.fromDoor)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
       }
       w.speed=0
       w.blend=Math.max(0,w.blend-dt*4)

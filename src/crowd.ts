@@ -24,7 +24,8 @@ const restStart=(frames+1)*strides.length
 const leftStart=restStart+restFrames+1,rightStart=leftStart+restFrames+1
 const benchStart=rightStart+restFrames+1,riseStart=benchStart+restFrames+1,riseFrames=32
 const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
-const stairsStart=vanStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
+const exitStart=vanStart+entryFrames+1
+const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
 const atlasRows=stumbleStart+stumbleRows
 // One packed displacement per bind vertex, shared by all distance levels.
@@ -73,7 +74,7 @@ function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     }
     mixer.stopAllAction()
   }
-  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart]] as const){
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart]] as const){
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
     const count=start>=coachStart?entryFrames:name==='Rise'?riseFrames:restFrames
@@ -252,7 +253,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       const distant=distance>18
       const f=features(w.seed)
       const breadth=w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1))
-      if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,w.scale,breadth)
+      if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,w.scale,breadth,!!w.ride!.exit)
       else if(inside)mat.copy(w.ride!.mount)
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
       mat.scale(axes.set(breadth,w.scale,w.scale))
@@ -270,7 +271,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
       if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
       else if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
       else if(w.starting)t=startRow+strides.indexOf(w.stride)*startFrames+(firstStepSample(w)-.25)*frames
-      else if(climbing)r=(w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
+      else if(climbing)r=(w.ride!.exit?exitStart:w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
       else if(w.seated){
         const remaining=w.waiting!-riseDuration
         if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames

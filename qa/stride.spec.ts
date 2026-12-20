@@ -307,7 +307,7 @@ test('boarding plants the leading shoe on the tread before the other foot reache
   const {scene,animations}=await rigSource()
   const clips=naturalStride(scene,animations)
   const mixer=new AnimationMixer(scene)
-  for(const [name,tread,floor] of [['BoardCoach',.454,.692],['BoardVan',.517,.61]] as const){
+  for(const [name,tread,floor] of [['BoardCoach',.454,.692],['BoardVan',.517,.61],['ExitVan',.517,.61]] as const){
     const clip=clips.find(c=>c.name===name)
     assert.ok(clip,name)
     mixer.clipAction(clip).play()
@@ -319,7 +319,7 @@ test('boarding plants the leading shoe on the tread before the other foot reache
       const left=joint('foot_l'),right=joint('foot_r')
       if(frame===14||frame===19){
         assert.ok(Math.abs(left.y+up-.073-tread)<.008)
-        assert.ok(Math.abs(left.z+forward-(name==='BoardCoach'?.42:.415))<.008)
+        assert.ok(Math.abs((name==='ExitVan'?-left.z:left.z)+forward-(name==='BoardCoach'?.42:.415))<.008)
       }
       if(frame===30||frame===35)assert.ok(Math.abs(right.y+up-.073-floor)<.008)
       if(!frame||frame===47)assert.ok(Math.abs(left.y-.073)<.01&&Math.abs(right.y-.073)<.01)

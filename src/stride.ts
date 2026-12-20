@@ -121,15 +121,16 @@ export function runHeight(phase:number){
 // Denser keys at the high knee bend keep the independently driven
 // shoe within 5 mm of the trouser cuff between samples.
 export const entryFrames=96
-type Entry={t:number;coach:boolean}
+type Entry={t:number;coach:boolean;exit:boolean}
 const landingWeight=(t:number,side:number)=>side===1?smooth(t,.609,.86):smooth(t,.805,.978)
-function stepUp({t,coach}:Entry,side:number){
+function stepUp({t,coach,exit}:Entry,side:number){
   const {forward,up}=entryRoot(t,coach)
   const start=stance(coach)
   const tread=treadHeight(coach),depth=treadDepth(coach)
   // Lift the toe before crossing the sill. Keep the planted ankle fixed
   // in vehicle space while the body moves through the opening.
-  let y=0,z=.012+side*.042
+  const toe=.012+side*.042
+  let y=0,z=exit?-toe:toe
   function move(a:number,b:number,h:number,d:number){
     const f=smooth(t,a,b)
     y+=h*smooth(f,0,.8)+.083*Math.sin(Math.PI*f)
@@ -143,6 +144,12 @@ function stepUp({t,coach}:Entry,side:number){
     move(.765,.978,0,0)
   }
   const target=new Vector3(side*.126,y+.073-up,z-forward)
+  // On descent the rider faces the kerb. Keep the same tread and
+  // deck contacts in vehicle space, with the toes pointing out.
+  if(exit){
+    target.z=MathUtils.lerp(forward-z,forward-(start-.08)+toe,landingWeight(t,side))
+    return target
+  }
   const end=landing(t,coach,side)
   end.y=target.y
   return target.lerp(end,landingWeight(t,side))
@@ -187,7 +194,7 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
   const pocket=waitingSide?smooth(phase,.055,.23)-smooth(phase,.702,.89):0
   const seated=1-smooth(rise,.26,.91)
   const tuck=entry?smooth(entry.t,.02,.28)*(1-smooth(entry.t,.71,.99)):0
-  const lean=.59*tuck+.1*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
+  const lean=(entry?.exit?.32:.59)*tuck+.1*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
   {
     // A runner's narrow track needs less sway over the support foot.
     const sway=idle?.031*Math.cos(cycle)*(waitingSide||1)-.034*waitingSide*pocket:
@@ -257,7 +264,7 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side,length)
     leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
     rotate(foot,new Quaternion().setFromAxisAngle(right,pitch))
-    if(entry){
+    if(entry&&!entry.exit){
       // Turn the shoe during the swing, then counter the cabin yaw on contact.
       const yaw=entryTurn(1)*landingWeight(entry.t,side)-entryTurn(entry.t)
       rotate(foot,new Quaternion().setFromAxisAngle(up,yaw))
@@ -267,7 +274,8 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
     // reversals so they do not swing as a single rigid pendulum.
     const swing=(lag:number)=>-.105*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
     // The runner's arm is furthest back as the same-side knee drives through.
-    const reach=idle?.084*tuck+.021*Math.sin(cycle+side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
+    const balance=entry?.exit?.075*side*Math.sin(2*Math.PI*entry.t)*tuck:0
+    const reach=idle?balance+.084*tuck+.021*Math.sin(cycle+side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
     const follow=idle||running?reach:swing(.063)
     const across=idle||running?0:Math.max(0,follow)
     const flex=idle||running?0:.016+.042*Math.max(0,swing(.035)/.105)
@@ -302,11 +310,11 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
       // down the thigh rather than curling across the front of the trousers.
       rotate(hand,new Quaternion().setFromAxisAngle(pos(palm).sub(pos(hand)).normalize(),side*.79*pocket))
     }
-    if(entry&&side===1)holdRail(entry,arm,elbow,hand,palm)
+    if(entry&&!entry.exit&&side===1)holdRail(entry,arm,elbow,hand,palm)
     // The neutral clip already flexes the fingers. Ease the knuckle more
     // than the middle joint when the hand is hanging free. Keep the rail,
     // pocket, lap and running grips independent of this correction.
-    const grip=entry&&side===1?smooth(entry.t,0,.055):0
+    const grip=entry&&!entry.exit&&side===1?smooth(entry.t,0,.055):0
     const hanging=running?0:relaxed*(1-grip)*(1-(side===waitingSide?pocket:0))
     if(hanging){
       const thumb=joint('thumb_01')
@@ -342,10 +350,10 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
   const result=clips.flatMap(clip=>clip.name==='Walk'
     ?strides.map(({name,length})=>generate(clip,name,length))
     :[generate(clip,clip.name,strides[0].length)])
-  return [...result,generate(idle,'WaitLeft',0),generate(idle,'WaitRight',0),generate(idle,'Bench',0),generate(idle,'Rise',0),generate(idle,'BoardCoach',0),generate(idle,'BoardVan',0)]
+  return [...result,generate(idle,'WaitLeft',0),generate(idle,'WaitRight',0),generate(idle,'Bench',0),generate(idle,'Rise',0),generate(idle,'BoardCoach',0),generate(idle,'BoardVan',0),generate(idle,'ExitVan',0)]
   function generate(clip:AnimationClip,name:string,length:number){
     if(!['Idle','Walk','Run'].includes(clip.name))return clip
-    const striding=clip.name==='Walk'||clip.name==='Run',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'
+    const striding=clip.name==='Walk'||clip.name==='Run',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'||name==='ExitVan'
     // Both gaits start from one neutral pose. Keep the breathing clip
     // for the idle states.
     const source=striding?idle:clip
@@ -362,7 +370,7 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
       mixer.setTime(striding||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
       pose(body,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
-        boarding?{coach:name==='BoardCoach',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
+        boarding?{coach:name==='BoardCoach',exit:name==='ExitVan',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
       for(const {node,key,values} of tracks){
         values.push(...(key==='quaternion'?node.quaternion:node.position).toArray())
       }

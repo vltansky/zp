@@ -65,13 +65,13 @@ function walkable(world:World,a:Point,b:Point,clear:Clear){
 }
 
 type Passage=(a:Point,b:Point)=>boolean
-function connect(world:World,point:Point,paths:FootEdge[],clear:Clear,sign:number,passage:Passage):Step|undefined{
+function connect(world:World,point:Point,paths:FootEdge[],clear:Clear,sign:number,passage:Passage,limit=10):Step|undefined{
   const options:{len:number;end:Point;step:Step}[]=[]
   for(const edge of paths){
     if(edge.total<9)continue
     const foot=nearest(...point,edge.a,edge.b)
     const gap=distance(foot,point)
-    if(gap>10)continue
+    if(gap>limit)continue
     const base=distance(foot,edge.a)
     // A perpendicular exit often runs straight into the bench. Try both
     // ends of it before giving up on this section of pavement.
@@ -80,7 +80,7 @@ function connect(world:World,point:Point,paths:FootEdge[],clear:Clear,sign:numbe
       if(at<0||at>edge.len)continue
       const end:Point=shift?[edge.a[0]+(edge.b[0]-edge.a[0])*at/edge.len,edge.a[1]+(edge.b[1]-edge.a[1])*at/edge.len]:foot
       const len=distance(point,end)
-      if(len<=10)options.push({len,end,step:{edge,at,sign:shift?Math.sign(shift):sign}})
+      if(len<=limit)options.push({len,end,step:{edge,at,sign:shift?Math.sign(shift):sign}})
     }
   }
   options.sort((a,b)=>a.len-b.len)
@@ -136,9 +136,8 @@ function connect(world:World,point:Point,paths:FootEdge[],clear:Clear,sign:numbe
   }
 }
 
-export function waitingPlaces(world:World,stop:BoardingPoint,paths:FootEdge[],cars:readonly Motorist[],free:Clear){
-  const {id,angle,kerb,detail}=stop
-  const spec=platform(detail.id),at=frame(detail),open=doors(stop,cars)
+function platformClearance(stop:BoardingPoint,free:Clear){
+  const {detail,angle}=stop,at=frame(detail)
   const clear=(x:number,z:number)=>!detailBlocked(detail,x,z,.35)&&free(x,z)
   // A tangent can clip the post between two terrain samples. Test the
   // full connector against the same fixture radii used during movement.
@@ -157,6 +156,34 @@ export function waitingPlaces(world:World,stop:BoardingPoint,paths:FootEdge[],ca
     return Math.abs(u)>=w+Math.abs(du)||Math.abs(v)>=d+Math.abs(dv)||
       Math.abs(u*dv-v*du)>=w*Math.abs(dv)+d*Math.abs(du)
   }
+  return {clear,passage}
+}
+
+// Find a landing on the pavement and a continuous route away from it.
+// Only the short stretch from the open door may cross the road margin.
+export function exitPath(world:World,stop:BoardingPoint,paths:FootEdge[],door:Point,car:Pick<Motorist,'u'|'v'>,
+  free:Clear,footway:Clear,sign:number){
+  const {clear,passage}=platformClearance(stop,footway)
+  const [x,z]=door
+  if(!free(x,z))return
+  for(const across of [1.2,1.65,2.1,2.6,3.2,3.8]){
+    for(const shift of [0,sign,-sign,2*sign,-2*sign]){
+      const p:Point=[x-car.v*across+car.u*shift,z+car.u*across+car.v*shift]
+      if(!clear(...p)||!passage(door,p)||!walkable(world,door,p,free))continue
+      const step=connect(world,p,paths,clear,sign,passage,13)
+      if(step){
+        const exit=connector(door,p,step)
+        exit.edge.fromDoor=true
+        return exit
+      }
+    }
+  }
+}
+
+export function waitingPlaces(world:World,stop:BoardingPoint,paths:FootEdge[],cars:readonly Motorist[],free:Clear){
+  const {id,angle,kerb,detail}=stop
+  const spec=platform(detail.id),at=frame(detail),open=doors(stop,cars)
+  const {clear,passage}=platformClearance(stop,free)
   const positions=spec?[-3.1,2.47,2.25,5.96,-6.32]:[-1.36,1.27,-2.79,3.14]
   const out:{step:Step;x:number;z:number;seed:number;jersey:number;seated:boolean;face:number;look:number;stop:BoardingPoint}[]=[]
   // Use the slot, not the order of visible passengers. Two is coprime

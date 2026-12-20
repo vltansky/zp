@@ -176,3 +176,60 @@ test('a passerby can join an empty queue without jumping or leaving the footpath
   assert.deepEqual([w.x,w.z],[px,pz])
   assert.equal(w.edge,edge)
 })
+
+for(const blocked of [false,true])test('route 93 drops riders onto a new footpath or takes them onward if blocked='+blocked,()=>{
+  const [id,x,z]=cases[1]
+  const p={x,z,yaw:0,drive:false}
+  const traffic=new Traffic(world)
+  const foot=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
+  traffic.reset(p)
+  foot.reset(p)
+  const car=traffic.cars.find(c=>c.service?.atStop===id)!
+  const service=car.service!
+  assert.equal(service.line.ref,'93')
+  const queue=foot.people.filter(w=>w.stop===id&&!w.seated)
+  const riders=new Map<number,number>()
+  const left:number[]=[]
+  let obstacle=false
+  for(let i=0;i<2500;i++){
+    // Follow a single vehicle without unrelated jams. Keep the actual lane
+    // changes, door controller and pedestrian streaming on this 420 m trip.
+    traffic.cars=[car]
+    traffic.frame(p,.04)
+    if(i>300&&(!obstacle||service.last===1012848663)){p.x=car.x-car.u*15;p.z=car.z-car.v*15}
+    const positions=queue.map(w=>[w.x,w.y,w.z])
+    foot.frame(p,.04)
+    for(const [j,w] of queue.entries()){
+      const ride=w.ride
+      if(ride?.phase==='aboard'&&ride.car===car)riders.set(w.seed,w.metres)
+      if(ride?.exit){
+        assert.equal(service.atStop,1012848663)
+        assert.equal(service.door,1)
+        assert.equal(car.speed,0)
+        assert.equal(service.entering,w.seed)
+        if(blocked&&ride.t<.75){p.x=ride.endX;p.z=ride.endZ;obstacle=true}
+      }
+      if(!ride&&riders.has(w.seed)&&!left.includes(w.seed)){
+        const [x,y,z]=positions[j]
+        assert.ok(Math.hypot(x-w.x,y-w.y,z-w.z)<.16)
+        assert.ok(w.edge.fromDoor&&w.waited)
+        assert.ok(!service.onboard?.includes(w.seed))
+        left.push(w.seed)
+      }
+    }
+    if(service.last===1012848663&&car.speed>1&&(blocked||left.length===2&&
+      queue.filter(w=>left.includes(w.seed)).every(w=>!w.edge.access&&w.metres>riders.get(w.seed)!+10)))break
+  }
+  assert.equal(riders.size,2)
+  assert.equal(service.last,1012848663)
+  assert.ok(car.speed>1)
+  assert.equal(service.entering,undefined)
+  assert.equal(obstacle,blocked)
+  assert.deepEqual(service.onboard,blocked?[...riders.keys()]:[])
+  assert.deepEqual(left,blocked?[]:[...riders.keys()].reverse())
+  for(const w of queue.filter(w=>riders.has(w.seed))){
+    assert.ok(foot.people.includes(w))
+    if(blocked)assert.equal(w.ride?.phase,'aboard')
+    else assert.ok(!w.ride&&!w.edge.access&&!w.waiting&&w.metres>riders.get(w.seed)!+10)
+  }
+})
