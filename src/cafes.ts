@@ -1,22 +1,22 @@
 import type {Item,Point} from './types.ts'
 import {cafeCatalogue,lateFood,unnamedFood} from './cafeCatalogue.ts'
 
-type CafeKind='cafe'|'coffee'|'pizzeria'|'bakery'|'pastry'|'pub'|'restaurant'|'fast_food'
-type Corridor='sobornyi'|'bulvar'|'metallurgov'|'mayakovsky'
+type CafeKind='internet_cafe'|'cafe'|'coffee'|'pizzeria'|'bakery'|'pastry'|'pub'|'restaurant'|'fast_food'
+type Corridor='stalevariv'|'sobornyi'|'bulvar'|'metallurgov'|'mayakovsky'
 // One dated venue of 2015–2016. `node` reuses an OSM point. `p` is a
 // point just inside the surveyed facade, set when the venue has no point
 // or its point lies off the wall (the shop index then never finds it).
 export interface Cafe {
   id:string;name:string;kind:CafeKind;address:string;corridor:Corridor
   node?:number;p?:Point;building?:number
-  terrace?:boolean;awning?:readonly [number,number];fascia?:number;ink?:number
+  width?:number;terrace?:boolean;awning?:readonly [number,number];fascia?:number;ink?:number
   // A landmark model draws the venue, its signs and seating (e.g. Пинта's
   // pavilion in src/pintaPavilion.ts); no generated shopfront is added.
   landmark?:string
   source:string;date:string;confidence:'high'|'medium'|'low';era:'2015-2016';note?:string
 }
 
-const tags:Record<CafeKind,string>={cafe:'cafe',coffee:'cafe',pizzeria:'restaurant',bakery:'bakery',pastry:'pastry',pub:'pub',restaurant:'restaurant',fast_food:'fast_food'}
+const tags:Record<CafeKind,string>={internet_cafe:'internet_cafe',cafe:'cafe',coffee:'cafe',pizzeria:'restaurant',bakery:'bakery',pastry:'pastry',pub:'pub',restaurant:'restaurant',fast_food:'fast_food'}
 export const cafes:readonly Cafe[]=cafeCatalogue
 // Venues without an OSM point get a stable negative key, so seeds,
 // terraces and lookups never collide with real node ids.

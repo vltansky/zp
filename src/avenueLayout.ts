@@ -5,7 +5,7 @@ import {inCrossing} from './crossings.ts'
 import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopDoor,shopfronts,walls} from './storefronts.ts'
 import {retailStyle} from './retail.ts'
-import {terraceKeys} from './cafes.ts'
+import {cafeFor,terraceKeys} from './cafes.ts'
 import {dumkaTable,dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
 import type {Point} from './types.ts'
 
@@ -174,7 +174,8 @@ function plan(world:World){
       for(const {center,width,source} of venues?.get(a)??[]){
         const {kind}=retailStyle(source,0)
         if(kind!=='cafe'&&kind!=='bake')continue
-        const u=center+width/2-.55
+        // Leave the photographed stairs on the right of Espressio unobstructed.
+        const u=center+(cafeFor(source)?.id==='espressio'?-1:1)*(width/2-.55)
         if(u>1&&u<length-1)prop(at(u,.98),angle,'board',Math.round(u*7)+b.id,.36)
       }
     }

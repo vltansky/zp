@@ -41,7 +41,8 @@ export function lanesFor(roads:Road[]){
   }
   for(const r of roads){
     const limit=classes.get(r.type)
-    if(!limit||r.w<(r.oneway?2.9:5.4)||r.type==='residential'&&!r.name)continue
+    // The unnamed median crossing joins the two carriageways for the return of line 93.
+    if(!limit||r.w<(r.oneway?2.9:5.4)||r.type==='residential'&&!r.name&&r.id!==379527269)continue
     for(let i=1;i<r.p.length;i++){
       add(r,r.p[i-1],r.p[i],limit)
       if(!r.oneway)add(r,r.p[i],r.p[i-1],limit,-1)

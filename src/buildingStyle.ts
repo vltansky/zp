@@ -38,6 +38,7 @@ const avenueTones=new Map([
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
 const photographed=new Map<number,[number,number,number]>([
+  [194517341,[2,3.52,0xccc8b8]],
   [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
   [143977979,[4,3.35,0xe5d4ad]],
   [fanatskaLibrary,[1,3.64,libraryFacade]],

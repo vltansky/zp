@@ -1,3 +1,4 @@
+import {cafeFor} from './cafes.ts'
 import {bookshop,leshchynskyiBuilding,leshchynskyiShops,pliatskyBays,pliatskyDoor,pliatskyNode,towerRetail} from './avenueEvenPlan.ts'
 import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
@@ -10,6 +11,8 @@ export function isFlagman(source:Frontage['source']):boolean {
 }
 
 export function shopDoor(shop:Frontage):number {
+  // The paving and terrace generator need the same right-hand entrance as the steps.
+  if(cafeFor(shop.source)?.id==='espressio')return shop.center+shop.width/2-1.12
   if('node' in shop.source&&shop.source.node===bookshop.node)return shop.center-shop.width/2+bookshop.door
   if('node' in shop.source&&shop.source.node===pliatskyNode)return pliatskyDoor(shop.center,shop.width)
   if('node' in shop.source&&shop.source.node===towerRetail.allo.node)return towerRetail.allo.door
@@ -158,7 +161,8 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     const tower=b.id===towerRetail.building&&'node' in source
       ?[towerRetail.allo,towerRetail.gold].find(plan=>plan.node===source.node&&b.p[plan.from]===a):undefined
     const leshchynskyi=b.id===leshchynskyiBuilding&&'node' in source?leshchynskyiShops.get(source.node!):undefined
-    const surveyed=leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
+    const venueWidth=cafeFor(source)?.width
+    const surveyed=venueWidth??leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
     const width=bakery?length*(end-first)/total:Math.min(length-.47,surveyed??Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
     const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,leshchynskyi?.center??tower?.center??offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return
@@ -235,4 +239,11 @@ export function transferFronts(from:Building,to:Building){
     }
     map.set(to,moved)
   }
+}
+
+// Surveyed street only. A paved apron elsewhere can also belong to a
+// yard entrance. Keep blank displays out of the named tenant and café indexes.
+const stalevariv=new Set([1328912591,47497168,47497162,47497164,194517341,47497172])
+export function visibleFronts(b:Building){
+  return stalevariv.has(b.id)?pavedFronts(b):shopfronts.get(b)
 }

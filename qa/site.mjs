@@ -1,3 +1,4 @@
+import stalevarivViews from './stalevarivCafeViews.json' with {type:'json'}
 import reveals from './revealViews.json' with {type:'json'}
 import shoreViews from './shoreViews.json' with {type:'json'}
 import platformViews from './platformViews.json' with {type:'json'}
@@ -61,7 +62,8 @@ await withBrowser(async browser=>{
   }
   // Smoke-test each street entrance here. The full reverse and night
   // camera sweep runs separately against the standalone build.
-  const links=[...platformViews.filter(v=>v.id==='stometrivka'||v.id==='market-return'||v.id==='metal-190'||v.id==='metal-blocks'||v.id.startsWith('stairs-')||v.id.endsWith('-walk')).map(v=>({v,hash:'stop-'+v.id})),
+  const links=[...stalevarivViews.filter(v=>!v.id.endsWith('-side')).map(v=>({v,hash:'stalevariv-'+v.id})),
+    ...platformViews.filter(v=>v.id==='stometrivka'||v.id==='market-return'||v.id==='metal-190'||v.id==='metal-blocks'||v.id.startsWith('stairs-')||v.id.endsWith('-walk')).map(v=>({v,hash:'stop-'+v.id})),
     ...avenueViews.map(v=>({v,hash:'sobornyi-'+v.id})),
     ...reveals.filter(v=>['tre-portrait','fan-front','f87141809-0-night'].includes(v.id)).map(v=>({v,hash:'facade-'+v.id})),
     ...shoreViews.filter(v=>['arch','steel-walk','preobrazhensky','old-dnipro','east-tower','quay','palace','canopy'].includes(v.id)).map(v=>({v,hash:'river-'+v.id})),

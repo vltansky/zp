@@ -10,7 +10,7 @@ export const interiors=[...kinds,'office','devices','jewelry','showroom'] as con
 export type Interior=typeof interiors[number]
 const layouts=new Map<string,Interior>([
   ['travel_agency','office'],['copyshop','office'],['pawnbroker','office'],
-  ['mobile_phone','devices'],['mobile_phone_accessories','devices'],['computer','devices'],
+  ['mobile_phone','devices'],['mobile_phone_accessories','devices'],['computer','devices'],['internet_cafe','devices'],
   ['jewelry','jewelry'],['furniture','showroom']
 ])
 const uses=new Map<string,Display>()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
-import {shopfronts} from '../src/storefronts.ts'
+import {visibleFronts,shopfronts} from '../src/storefronts.ts'
 import {displayKind,fascia,frontageTop,interiors,kinds,retailStyle} from '../src/retail.ts'
 import type {City} from '../src/types.ts'
 
@@ -32,7 +32,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // The reviewed 2016 ruins restore the mapped Епіцентр К storefront.
   // Українка 162885475 has only party walls long enough for a sign; its
   // 3.1 m street edge is below the wall minimum, so it stays unsigned.
-  assert.equal(shops.length,865)
+  // Galaktika adds one unit. Korova and Red Room reuse two unnamed cafés.
+  // Divan, Espressio and the previously anonymous Slavutych add three signs.
+  assert.equal(shops.length,869)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
@@ -95,4 +97,21 @@ test('the two documented Sobornyi 196 displays share one uninterrupted footway',
   assert.deepEqual(front.map(r=>r.center),snapshot)
   assert.deepEqual(pavedRuns(front.slice(0,1)),[])
   assert.deepEqual(pavedRuns([front[0],front[2]]),[])
+})
+
+test('Stalevariv keeps glazing for unsigned premises without adding a tenant',()=>{
+  const expected=new Map([[1328912591,3],[47497168,1],[47497162,1],[47497164,3],[194517341,2],[47497172,3]])
+  const seen=new Set<number>()
+  for(const b of world.city.buildings){
+    const edge=expected.get(b.id)
+    if(edge===undefined)continue
+    const a=b.p[edge]
+    const row=visibleFronts(b)?.get(a)??[]
+    if(b.id===47497172)assert.ok(row.some(s=>s.name==='Славутич'))
+    assert.equal(row.filter(s=>!s.name).length,b.id===47497172?0:1,String(b.id))
+    assert.deepEqual(row.filter(s=>s.name),shopfronts.get(b)?.get(a)??[])
+    for(const s of row)for(const t of row)if(s!==t)assert.ok(Math.abs(s.center-t.center)>(s.width+t.width)/2)
+    seen.add(b.id)
+  }
+  assert.equal(seen.size,expected.size)
 })
