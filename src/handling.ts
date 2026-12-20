@@ -38,7 +38,8 @@ export class Handling{
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
     const grip=(wet?.78:1)*(paved?1:.73)
-    const drag=(paved?.62:2.4)+speed**2*(paved?.0036:.032)
+    // Rough ground settles near 60 km/h, about half the paved top speed.
+    const drag=(paved?.62:1.4)+speed**2*(paved?.0036:.012)
     this.shiftDelay=Math.max(0,this.shiftDelay-dt)
     this.shiftTime=Math.max(0,this.shiftTime-dt)
     // Only holding the opposite pedal requests a gear change. Resuming

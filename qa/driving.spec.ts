@@ -234,3 +234,14 @@ test('a moving car still coasts downhill and cannot roll back through zero uphil
   p.tick(.01,0,0,false,false,false)
   assert.equal(p.speed,0)
 })
+test('off the road a car still reaches a brisk top speed below its paved one',()=>{
+  const top=(w:number)=>{
+    const p=new Player({crossingAt:()=>undefined,street:()=>({edge:{r:{w}},d:20}),ground:()=>0,wall:()=>false,wet:()=>false,near:()=>({})} as unknown as World)
+    p.drive=true;p.speed=0
+    for(let i=0;i<6000;i++)p.tick(.01,1,0,false,false,false)
+    return p.speed
+  }
+  const rough=top(10),paved=top(60)
+  assert.ok(rough>15&&rough<20,`off-road top ${rough}`)
+  assert.ok(paved>rough*1.5,`paved top ${paved}`)
+})
