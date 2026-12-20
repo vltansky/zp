@@ -150,7 +150,7 @@ export function seatPose(body:T.Object3D){
   const saved=bones.map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
   const arm=bone('upperarm_r'),elbow=bone('lowerarm_r'),hand=bone('hand_r'),knuckle=bone('middle_01_r')
   const left=bone('upperarm_l'),joint=bone('lowerarm_l'),wrist=bone('hand_l')
-  const at=new T.Vector3(),turn=new T.Quaternion()
+  const at=new T.Vector3(),turn=new T.Euler()
   let applied=false,weight=0
   return {
     // Restore before the mixer, which skips writes to constant channels.
@@ -166,11 +166,13 @@ export function seatPose(body:T.Object3D){
       const blend=T.MathUtils.smoothstep(weight,0,1)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
       applied=true
-      at.copy(body.position);turn.copy(body.quaternion)
+      // Walker writes yaw alone. A quaternion round trip can introduce π
+      // on both other axes and flip the next frame at east-facing seats.
+      at.copy(body.position);turn.copy(body.rotation)
       body.position.set(0,0,0);body.quaternion.identity()
       body.updateMatrixWorld(true)
       sit(body,'forward')
-      body.position.copy(at);body.quaternion.copy(turn)
+      body.position.copy(at);body.rotation.copy(turn)
       body.position.y=T.MathUtils.lerp(at.y,(seat?.y??at.y+cushion)+seatedEye-1.58,blend)
       if(seat&&drink){
         const forward=new T.Vector3(Math.sin(seat.yaw),0,-Math.cos(seat.yaw))
@@ -183,6 +185,14 @@ export function seatPose(body:T.Object3D){
         }
         const up=new T.Vector3(0,1,0)
         rotate(spine,new T.Quaternion().setFromUnitVectors(up,lean.add(up).normalize()))
+        // Put the open cuffs behind the seated lens. Only the view arms
+        // use these anchors. restore() resets both shoulders before mixing.
+        if(firstPerson){
+          for(const shoulder of [arm,left]){
+            const anchor=pos(shoulder).addScaledVector(forward,-.17).addScaledVector(up,-.15)
+            shoulder.position.copy(shoulder.parent!.worldToLocal(anchor))
+          }
+        }
         // Rest the free elbow just above the near edge, keeping the sleeve
         // out of the tabletop. The idle clip still supplies the shoulder.
         const shoulder=pos(left),upper=pos(joint).sub(shoulder)
@@ -204,7 +214,7 @@ export function seatPose(body:T.Object3D){
         const grip=drink.grip.clone().applyQuaternion(drink.group.quaternion)
         const target=drink.group.position.clone().add(grip)
         reach(arm,elbow,hand,knuckle,target,right.multiplyScalar(.5+drink.toastLift*.88).sub(up),firstPerson)
-        gripPose.close(drink.group.quaternion)
+        gripPose.close(drink.group.quaternion,drink.group.position,drink.radius)
         // Keep the drink a scene sibling so cloning the avatar never copies
         // its glass. The palm socket on hand_r drives the handle during sips.
         if(!firstPerson&&drink.raise&&!drink.toastLift){

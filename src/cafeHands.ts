@@ -3,19 +3,18 @@ import {aim,rotate} from './stride.ts'
 
 const pos=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3())
 
-// The view and photo model share one skeleton. Only the triangle list is
-// private, so hiding the head near the lens never cuts the remote avatar.
+// The view and photo model share a skeleton. Keep the view geometry private.
 export function seatedArms(body:T.Group){
   const arms=new T.Group()
   arms.name='Seated arms'
   arms.visible=false
   body.traverse(o=>{
-    if(!(o instanceof T.SkinnedMesh)||!/(\.body|top)$/.test(o.material.name))return
+    if(!(o instanceof T.SkinnedMesh)||!o.material.name.endsWith('.body'))return
     const src=o.geometry,indices=src.index!.array,selected:number[]=[]
-    const {skinIndex,skinWeight}=src.attributes
-    const side=o.skeleton.bones.map((b:T.Bone)=>/^(upperarm|lowerarm|hand|index|middle|thumb|ring|pinky)/.test(b.name))
-    const shirt=o.material.name.endsWith('top')
-    const arm=(v:number)=>shirt?Math.abs(src.attributes.position.getX(v))>.172:side[skinIndex.getX(v)]||side[skinIndex.getY(v)]&&skinWeight.getY(v)>.15
+    // Sam's hands are separate islands past the wrist cut used in
+    // data/forearms.py. Keep those and the matching summer forearms only.
+    const forearm=o.name==='Player forearms'
+    const arm=(v:number)=>forearm||Math.abs(src.attributes.position.getX(v))>.3
     for(let i=0;i<indices.length;i+=3){
       const a=indices[i],b=indices[i+1],c=indices[i+2]
       if(arm(a)||arm(b)||arm(c))selected.push(a,b,c)
@@ -23,6 +22,16 @@ export function seatedArms(body:T.Group){
     if(!selected.length)return
     const geometry=new T.BufferGeometry()
     for(const name of Object.keys(src.attributes))geometry.setAttribute(name,src.attributes[name])
+    if(forearm){
+      // Extend the exposed cuff towards the shoulder in bind space. Fade
+      // the extension out before the elbow to preserve the wrist seam.
+      const p=src.attributes.position.clone()
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),k=T.MathUtils.smoothstep(y,1.23,1.30)
+        p.setXY(i,x-Math.sign(x)*.07*k,y+.10*k)
+      }
+      geometry.setAttribute('position',p)
+    }
     geometry.setIndex(selected)
     const mesh=new T.SkinnedMesh(geometry,o.material)
     mesh.bind(o.skeleton,o.bindMatrix)
@@ -39,7 +48,7 @@ export function fingers(body:T.Object3D){
   // Simplified rigs (the tab transport fixture) have no finger joints.
   const bones=[...digits.flat(),...thumb].filter(Boolean)
   const hand=body.getObjectByName('hand_r')!
-  return {bones,close(q:T.Quaternion){
+  return {bones,close(q:T.Quaternion,centre:T.Vector3,radius:number){
     if(bones.length!==15)return
     const axis=pos(digits[1][0]).sub(pos(hand)).normalize()
     const up=new T.Vector3(0,1,0).applyQuaternion(q)
@@ -50,11 +59,17 @@ export function fingers(body:T.Object3D){
     // Fingers hook around the far edge of the handle. The thumb presses
     // down across the index finger instead of following the same curl.
     const inward=new T.Vector3(-1,0,0).applyQuaternion(q)
-    for(const [i,[base,mid,tip]] of digits.entries()){
-      aim(base,pos(mid).sub(pos(base)),inward.clone().addScaledVector(axis,.78-i*.09))
-      aim(mid,pos(tip).sub(pos(mid)),inward.clone().addScaledVector(axis,-1.2))
+    const across=new T.Vector3(0,0,1).applyQuaternion(q)
+    for(const [base,mid,tip] of digits){
+      // Curl in the handle's frame, even when the forearm points almost
+      // straight at the cup. Keep the second knuckle outside the wall.
+      const p=pos(base),link=pos(mid).sub(p),length=link.length()
+      const dx=T.MathUtils.clamp(-p.sub(centre).dot(inward)-radius-.016,-length*.85,length*.85)
+      const bend=inward.clone().multiplyScalar(dx).addScaledVector(across,-Math.sqrt(length*length-dx*dx))
+      aim(base,link,bend)
+      aim(mid,pos(tip).sub(pos(mid)),across.clone().addScaledVector(inward,-.18))
     }
-    aim(thumb[0],pos(thumb[1]).sub(pos(thumb[0])),inward.clone().addScaledVector(up,.55).add(axis))
+    aim(thumb[0],pos(thumb[1]).sub(pos(thumb[0])),inward.clone().multiplyScalar(.35).addScaledVector(up,.55).add(axis))
     aim(thumb[1],pos(thumb[2]).sub(pos(thumb[1])),axis.clone().addScaledVector(up,-.4))
   }}
 }

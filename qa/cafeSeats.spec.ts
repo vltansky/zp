@@ -131,6 +131,23 @@ test('a seated pose carries the chair, sips and toasts over the wire',()=>{
   assert.ok(seats.length<4096)
 })
 
+test('looking around cannot spin a resting drink or change the start of a toast',()=>{
+  for(const drink of ['coffee','beer'] as const){
+    const d=cafeDrink(),seat={...seats[0],drink}
+    d.sit(seat)
+    d.frame(0,seat.yaw,0)
+    const rest=d.group.quaternion.clone()
+    d.frame(.1,seat.yaw+1,-.6)
+    assert.ok(rest.angleTo(d.group.quaternion)<1e-6)
+    d.cheer()
+    d.frame(0,seat.yaw+1,-.6)
+    assert.ok(rest.angleTo(d.group.quaternion)<1e-6)
+    d.frame(cheerTime,seat.yaw-1,0)
+    assert.ok(rest.angleTo(d.group.quaternion)<1e-6)
+    assert.deepEqual(d.group.position.toArray(),seat.cup)
+  }
+})
+
 test('every toast closes without crossing and each rim touches a neighbour',()=>{
   for(const table of tables){
     const drinks=seats.filter(s=>s.table===table.p).map(s=>{
@@ -139,11 +156,19 @@ test('every toast closes without crossing and each rim touches a neighbour',()=>
     const diameter=drinks[0].seat!.drink==='beer'?.086:.08
     for(let i=1;i<=32;i++){
       for(const d of drinks)d.frame(cheerTime/32,d.seat!.yaw,0)
-      for(const d of drinks){
+      const rims=drinks.map(d=>d.group.localToWorld(d.grip.clone().set(0,d.seat!.drink==='beer'?.15:.072,0)))
+      for(const [index,d] of drinks.entries()){
         const gap=Math.min(...drinks.filter(o=>o!==d).map(o=>o.group.position.distanceTo(d.group.position)))
         assert.ok(gap>=diameter-1e-6,String(gap))
         if(i===16){
-          assert.ok(gap<diameter+1e-5)
+          const rim=rims[index]
+          const contact=Math.min(...rims.filter(o=>o!==rim).map(o=>rim.distanceTo(o)))
+          assert.ok(Math.abs(contact-diameter)<1e-5)
+          assert.ok(gap>contact)
+          const [x,z]=d.seat!.outward
+          const handle=d.grip.clone().applyQuaternion(d.group.quaternion)
+          assert.ok(handle.x*z-handle.z*x>0)
+          assert.ok((d.group.position.x-rim.x)*x+(d.group.position.z-rim.z)*z>0)
           assert.equal(d.sip(),'busy')
         }
       }

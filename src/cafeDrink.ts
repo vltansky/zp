@@ -46,6 +46,7 @@ export function cafeDrink(){
     group,
     get seat(){return seat},
     get level(){return level},
+    get radius(){return kinds[seat!.drink].r},
     get grip(){return kinds[seat!.drink].grip},
     // In photo mode and for guests the rim rests against the lips. First
     // person keeps the original camera-relative arc for near-plane clearance.
@@ -120,16 +121,23 @@ export function cafeDrink(){
       // mug into the sip and level it again before setting it down.
       const pour=T.MathUtils.smootherstep(t,.5,1.24)*(1-T.MathUtils.smootherstep(t,1.46,1.9))
       tip.setFromAxisAngle(side,k*(.28+.18*pour+.8*(1-level)))
-      group.quaternion.setFromAxisAngle(up,-yaw).premultiply(tip)
+      // The handle stays on the chair’s right while the player looks
+      // around. Follow the gaze only as the glass approaches the mouth.
+      const delta=Math.atan2(Math.sin(yaw-seat.yaw),Math.cos(yaw-seat.yaw))
+      group.quaternion.setFromAxisAngle(up,-seat.yaw-k*delta).premultiply(tip)
       if(c>0){
-        // A regular ring has chord 2r at contact. Keep the handles
-        // pointing outwards and the rims vertical through the tap.
+        // Rotate around the rim so the lips meet first. The base stays
+        // outside the contact ring and the handle turns towards the wrist.
         const r=lift(c,cheerTime),gap=.025*(1-Math.exp(-(((c-.8)/.06)**2)))
-        const [x,z]=seat.outward,radius=(seat.drink==='beer'?.043:.04)*seat.ring+gap
+        const [x,z]=seat.outward,{h,r:width}=kinds[seat.drink],radius=width*seat.ring+gap
         clink.set(seat.table[0]+x*radius,seat.cup[1]+.3,seat.table[1]+z*radius)
         group.position.lerpVectors(rest,clink,r)
         group.position.y+=.085*4*r*(1-r)
-        group.quaternion.setFromAxisAngle(up,-seat.yaw).slerp(tip.setFromAxisAngle(up,-Math.atan2(z,x)),r)
+        group.quaternion.setFromAxisAngle(up,-seat.yaw).slerp(tip.setFromAxisAngle(up,-Math.atan2(z,x)+Math.PI/4),r)
+        const angle=.14*r
+        group.quaternion.premultiply(tip.setFromAxisAngle(side.set(-z,0,x),angle))
+        group.position.addScaledVector(side.set(x,0,z),h*Math.sin(angle))
+        group.position.y+=h*(1-Math.cos(angle))
       }
       kinds[seat.drink].fill(level,group.quaternion)
     }
