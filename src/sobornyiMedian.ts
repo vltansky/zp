@@ -7,7 +7,9 @@ import type {MapDetail} from './mapDetail.ts'
 const rows:[way:number,id:string,p:Point[]][]=[
   [112577396,'192/rail',[[1058.5,315.7],[1130.9,374.55]]],
   [112577440,'190/rail',[[1219,445.85],[1260.25,479.1],[1304.7,515.4]]],
-  [60908465,'145-178/rail',[[1690.2,831.4],[1796.2,919.65]]]
+  // The trolleybus view shows the end next to the Novytskoho signal.
+  // Keep the remaining opening across both halves of the crossing.
+  [60908465,'145-178/rail',[[1690.2,831.4],[1805.4,927.35]]]
 ]
 
 export function* sobornyiRails(city:City):Generator<MapDetail>{

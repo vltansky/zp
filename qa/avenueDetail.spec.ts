@@ -144,7 +144,19 @@ test('photographed median spans keep the crossings and boarding zones clear',()=
   const [a,b]=city.buildings.find(b=>b.id===60908465)!.p.slice(1,3)
   const middle:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2]
   const along=(p:Point)=>(p[0]-middle[0])*(b[0]-a[0])+(p[1]-middle[1])*(b[1]-a[1])
-  assert.ok(rails.some(r=>r.id==='145-178/rail'&&along(r.p[0])*along(r.p[1])<=0))
+  const cinema=rails.filter(r=>r.id==='145-178/rail')
+  assert.ok(cinema.some(r=>along(r.p[0])*along(r.p[1])<=0))
+  // The adjacent trolleybus view shows the railing approaching the
+  // traffic light. Leave the crossing open between the carriageways.
+  const [east,west]=[12529900048,12529900049].map(id=>city.items.find(i=>i.node===id)!.p)
+  const refuge:Point=[(east[0]+west[0])/2,(east[1]+west[1])/2]
+  const opening=Math.min(...cinema.map(({p})=>distance(refuge,nearest(...refuge,p[0],p[1]))))
+  assert.ok(opening>5&&opening<10)
+  assert.ok(!w.wall(...refuge,.4))
+  // The May 2016 report shows panels at the Stalevariv stop,
+  // with the arched bays of 192 behind them.
+  const stop=city.items.find(i=>i.node===442086694)!.p
+  assert.ok(rails.some(({id,p})=>id==='192/rail'&&distance(stop,nearest(...stop,p[0],p[1]))<25))
 })
 
 test('shop trees break the six-bay repeat without expanding a single trunk or shifting a well',()=>{
