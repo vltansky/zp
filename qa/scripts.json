@@ -126,6 +126,7 @@
   "walkPerformance": {"timing":true},
   "walks": {},
   "wheelContact": {},
+  "windowReflectance": {},
   "woodlandTurn": {},
   "yardTrees": {}
  }

@@ -3,7 +3,7 @@
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
 //   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id]
-import {launch} from './harness.mjs'
+import {launch,settle} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const args=process.argv.slice(2)
@@ -123,9 +123,8 @@ try{
       Object.assign(player,{x,z,yaw,pitch,y:world.ground(x,z)})
       sim.district.update(x,z,yaw,sky.quality);sim.district.load(Infinity)
     },v)
-    // Let traffic seed, probes capture and shadows settle.
-    const until=async n=>page.waitForFunction(f=>sim.stats.frames>=f,await page.evaluate(n=>sim.stats.frames+n,n),{timeout:600000,polling:100})
-    await until(6)
+    // A courtyard can refresh three fixed probes before the six street faces.
+    await settle(page,{frames:5,glazing:true,timeout:600000})
     if(profile===v.id)await cdp.send('Profiler.enable'),await cdp.send('Profiler.setSamplingInterval',{interval:200}),await cdp.send('Profiler.start')
     let sample=await page.evaluate(async n=>{
       const P=window.__perf

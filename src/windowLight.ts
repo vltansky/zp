@@ -65,7 +65,7 @@ export const windowLight=`
     totalEmissiveRadiance*=mix(vec3(1.),lamp,weight);
     outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;
   }
-  float rangeFade=1.-smoothstep(38.,64.,length(viewDelta));
+  float rangeFade=1.-smoothstep(38.,64.,rangeToGlass);
   float laneDist=distance(sitePos.xz,vec2(0.,-145.));
   float fixedWeight=ready*(1.-smoothstep(29.,53.,laneDist));
   float coverage=max(fixedWeight,streetReady)*rangeFade*pane;
@@ -74,13 +74,19 @@ export const windowLight=`
     vec3 toEye=normalize(viewDelta);
     vec3 ray=reflect(-toEye,N);
     float edge=1.-clamp(dot(toEye,N),0.,1.);
+    // The same opening seed survives streaming. Slight variations in
+    // polishing affect sharpness without adding screen-space grain.
+    float polish=roomCode.x>0.?fract(floor(roomCode.z+.5)*.619):.5;
+    float mip=vMapUv.x>2.?.12:mix(.08,.94,polish);
+    // Filter small or strongly foreshortened windows. The fixed probes
+    // have twice the linear resolution of the street captures.
+    mip+=smoothstep(6.,26.,max(footprint.x,footprint.y))*.94;
     vec3 local=vec3(0.);
     if(fixedWeight>0.){
-      local=N.x>.72?textureLod(laneSky,ray,1.35).rgb:
-        N.z<-.68?textureLod(frontSky,ray,1.35).rgb:textureLod(yardSky,ray,1.35).rgb;
+      local=N.x>.72?textureLod(laneSky,ray,mip+1.).rgb:
+        N.z<-.68?textureLod(frontSky,ray,mip+1.).rgb:textureLod(yardSky,ray,mip+1.).rgb;
     }
     if(streetReady>0. && fixedWeight<1.){
-      float mip=vMapUv.x>2.?.12:.78;
       vec3 street=textureLod(streetSky,streetRay(sitePos-streetCenter,ray),mip).rgb;
       if(streetMix<1.){
         vec3 previous=textureLod(lastSky,streetRay(sitePos-lastCenter,ray),mip).rgb;
@@ -90,10 +96,15 @@ export const windowLight=`
     }
     // The probe already includes weather and sky. Only displace unlit
     // colour, with a stronger reflection at grazing incidence.
-    float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,pow(edge,4.)):.27+.55*pow(edge,3.);
-    float sky=smoothstep(.09,.49,ray.y);
-    vec3 reflected=mix(local,vec3(dot(local,vec3(.2126,.7152,.0722))),.29+.18*sky);
-    reflected*=vec3(.88,.96,1.02)*(1.+sky*.39);
+    // Approximate double glazing as four air/glass interfaces. With
+    // incoherent returns, R(n)=n*R/(1+(n-1)*R). Schlick F0 for n=1.5
+    // is .04, so a frontal view admits more of the interior than before.
+    float edge2=edge*edge;
+    float surfaceR=.04+.96*edge2*edge2*edge;
+    float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,edge2*edge2):4.*surfaceR/(1.+3.*surfaceR);
+    // The outer surface is neutral. The light returning through the
+    // glass carries a subtle green cast that disappears at grazing angles.
+    vec3 reflected=local*mix(vec3(.89,.985,.96),vec3(1.),fresnel);
     float reflection=coverage*fresnel;
     outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }

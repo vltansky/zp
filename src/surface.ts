@@ -323,8 +323,19 @@ ${aerialSampling}
  reflectedLight.indirectDiffuse*=exposure;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- float film=damp*${beach?'(1.-beachWeight)*':''}smoothstep(.35,.9,m.g)*(1.-marking)*(1.-water);
- roughnessFactor=mix(.91-damp*.57-film*.16+.1*(macro-.5)*m.g,.12,water);`)
+ // The cyan sand mask contains both paving channels. Keep it porous,
+ // along with soil and grass, even in rain. Paint overrides the road.
+ float pavedCover=${beach?'1.-beachWeight':'1.'};
+ float asphaltMask=smoothstep(.35,.9,m.g)*pavedCover;
+ float baseFinish=mix(.95-.21*damp,.82-.37*damp,m.b*pavedCover);
+ // Tyres polish the bitumen while crumbled patches scatter highlights.
+ // Both wear terms already fade before the LOD change. Use the same
+ // broad variation for the rain film, ripples and reflection strength.
+ float polish=clamp(.8-.65*(macro-.5)${wear?'+.22*bandWear-.36*spall':''},.25,1.);
+ float film=damp*asphaltMask*(1.-marking)*(1.-water)*polish;
+ float tarFinish=mix(.96-.32*polish,.49-.31*polish,damp);
+ float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
+ roughnessFactor=mix(mix(pavingFinish,.64-.31*damp,marking),.12,water);`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
