@@ -39,6 +39,7 @@
 | KINTO | restaurant | Соборний (Леніна), 208 | sobornyi | [2016-08-17](https://yandex.com/maps/org/x/1571147530/) | high |
 | Хуторок | restaurant | Соборний (Леніна), 208 | sobornyi | [2014](https://zp.vgorode.ua/reference/bary/106296) | medium |
 | Пинта | pub | Соборний (Леніна), 171, у площадки 169, [терраса](../src/pintaPavilion.ts) | sobornyi | [2016-07-21](https://www.openstreetmap.org/api/0.6/node/1013320906/history) | high |
+| steak-house | restaurant | Соборний (Леніна), 169, площадка у «Пинты» | sobornyi | [2016-08-15](https://yandex.com/maps/?l=stv%2Csta&ll=35.114880%2C47.852113&panorama%5Bpoint%5D=35.114880%2C47.852113&panorama%5Bdirection%5D=212%2C0&panorama%5Bfull%5D=true&z=18) | medium |
 | Coffee Life | coffee | Соборний (Леніна), 171 | sobornyi | [2013-08-25](https://www.openstreetmap.org/api/0.6/node/2430799322/history) | high |
 | Львівська майстерня шоколаду | pastry | Соборний (Леніна), 171 | sobornyi | [2013-03-08](https://foursquare.com/v/львівська-майстерня-шоколаду--lviv-handmade-chocolate/5139cc5ce4b) | medium |
 | Сім собак | cafe | Соборний (Леніна), 212 | sobornyi | [2016-05-11](https://www.openstreetmap.org/api/0.6/node/4178423391/history) | high |
@@ -81,7 +82,7 @@
 | Cholla & Joshua, GINZA, Dolce Vita, Булка, Хінкальня, Coffeelab, Нарешті, Добра піца, Мангал, Шашлик-маркет, Десятка, Булочка, ROSHEN | После 2016 года (Foursquare 2017–2021, узлы 2021–2025) |
 | Lviv Croissants, Соборный 171 | Сети нет в городе до 2017 года; точка OSM 2017 года, поэтому с прохода 3 фильтр эпохи снимает вывеску и оставляет мощёную витрину |
 | Old Rabbit, Феникс, Чашкин дом, Порт Рояль, Манкуши, Pizza Celentano, Jobs Cafe, Coffee Life 137 и 218, Brauhaus, Кудесник, Вернисаж | Только недатированные справочники или адрес 2015–2016 не доказан |
-| O'Brien's (ирландский паб), затем стейк-хаус «Квітень», Соборный 169 | [ZaBor](https://zabor.zp.ua/cafe/Podrobno/obrains.htm): паб закрылся в 2010 году, [«Квітень»](https://zabor.zp.ua/cafe/Podrobno/kviten.htm) — во второй половине 2011 года. Безымянная точка паба OSM 442085471 (2009) на стене 169 напротив террасы «Пинты» показана вывеской «БАР» без названия; кто работал там в 2015–2016 годах, не установлено |
+| O'Brien's (ирландский паб) и «Квітень», Соборный 169 | [ZaBor](https://zabor.zp.ua/cafe/Podrobno/obrains.htm): паб закрылся в 2010 году, [«Квітень»](https://zabor.zp.ua/cafe/Podrobno/kviten.htm) закрывался со второй половины 2011 года. На панораме 15.08.2016 на том же фасаде вывеска «steak-house» без названия — она и показана (точка OSM 442085471). Работал ли ресторан в 2016 году, по датированным источникам не установлено |
 | Melrose как точка OSM | Точку теперь берёт срез, но вход по-прежнему в ТЦ «Україна»: вывеска снята в `eraShops.ts` |
 | «Бульвар», бульвар Шевченка 8 | Foursquare 2012, справочник обновлён в 2018 году без датированного отзыва 2015–2016; вход в доме 8 не установлен |
 | Smoky ZP, бульвар Шевченка 25 | Foursquare 2014, отзывы 2014–2016 не подтверждены, кальянная без уличной вывески |
