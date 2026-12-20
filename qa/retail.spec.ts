@@ -191,3 +191,26 @@ test('both Stalevariv rows retain their wall axes and street-facing displays',as
   }
   assert.deepEqual(seen,new Set(houses))
 })
+
+test('outer Stalevariv balcony rows face the street and preserve the market stalls',async()=>{
+  const {streetBlocks,blocks}=await import('../src/stalevarivBlocks.ts')
+  const {walls}=await import('../src/storefronts.ts')
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const expected=new Set(['1/30','3','8','22','31-А','36','38'])
+  const street=city.roads.filter(r=>r.name==='вулиця Сталеварів').flatMap(r=>r.p)
+  assert.ok(street.length)
+  for(const [id,plan] of streetBlocks){
+    if(blocks.has(id))continue
+    const b=city.buildings.find(b=>b.id===id)!
+    assert.ok(expected.delete(b.number!),String(id))
+    const {a,end,length}=walls(b).find(w=>w.a===b.p[plan.edge])!
+    const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
+    const x=(end[0]+a[0])/2,z=(end[1]+a[1])/2
+    const near=street.reduce((p,q)=>Math.hypot(q[0]-x,q[1]-z)<Math.hypot(p[0]-x,p[1]-z)?q:p)
+    assert.ok((near[1]-z)*u-(near[0]-x)*v>0,String(id))
+    assert.ok(buildingStyle(b).domesticBalconies)
+    if(b.number==='38')assert.equal(plan.balconies.length,0)
+    else assert.ok(plan.balconies.length>=4)
+  }
+  assert.equal(expected.size,0)
+})

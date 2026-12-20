@@ -6,7 +6,7 @@ import {displayGlass} from './shopGlass.ts'
 // Display contents are illustrative. No business name is inferred from them.
 const rooms=new Map<number,Interior>([
   [1328912591,'office'],[47497162,'bake'],
-  [47497164,'showroom'],[194517341,'market'],[1297695760,'clothes'],
+  [47497164,'clothes'],[194517341,'market'],[1297695760,'clothes'],
   [164367186,'market'],[312042987,'studio'],[47497171,'devices'],
   [47497172,'studio'],[47497173,'clothes']
 ])
@@ -36,8 +36,21 @@ export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:bool
   f.box(x,y+.12,w,.12,.34,.08,frame)
   if(hall){
     post(x)
+    for(const s of [-1,1]){
+      f.box(x+s*1.08,y+.14,.16,h-.14,.46,.47,cap)
+      f.panel(x+s*.5,y+1.25,.95,.107,.367,0xf5e4a8)
+    }
+    if(near){
+      f.panel(x+.57,y+1.49,.51,.28,.37,0xefece0)
+      for(let i=0;i<3;i++)f.panel(x+.57,y+1.55+i*.068,.36,.024,.39,cap)
+    }
     f.box(x,y+h-.06,1.76,1.76,1.22,.15,0xdddcd2)
     f.panel(x,y+h,1.64,1.64,1.23,cap)
+    // A basket marks groceries without assigning the later chain logo.
+    f.panel(x,y+h+.41,1.07,.59,1.25,0xf0e8dd)
+    f.panel(x,y+h+1.04,1.23,.1,1.25,0xf0e8dd)
+    for(let i=-2;i<=2;i++)f.panel(x+i*.18,y+h+.53,.071,.36,1.27,cap)
+    for(const s of [-1,1])f.panel(x+s*.33,y+h+1.16,.1,.22,1.25,0xf0e8dd)
     if(near)for(let i=1;i<w/.17;i++)f.panel(x-w/2+i*.17,y+h,.022,.89,1.13,0x183a69)
   }else{
     const panes=2+id%3,span=(w-1.56)/panes
@@ -58,7 +71,13 @@ export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:bool
   if(!hall){
     const right=x+w/2
     f.panel(door,y+1.37,.39,.25,.36,0xe5d9c6)
-    if(room==='devices'||room==='studio'){
+    if(id===47497164){
+      for(let k=0;k<3;k++){
+        const u=right-.73-k*1.19
+        f.panel(u,y+.67,.88,.94,.29,k===1?0xe5c897:0x9a302c)
+        f.text(['ОБУВЬ','СУМКИ','ОДЕЖДА'][k],u,y+1,.21,.31,k===1?0x602821:0xfff3d8)
+      }
+    }else if(room==='devices'||room==='studio'){
       // Individual leaflets face pedestrians through the lower display.
       for(let j=0;j<3;j++){
         const u=right-.67-j*.85

@@ -101,6 +101,21 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // These two Stalevariv details share the existing public shell. Keep
+  // the original school courtyard door and the hospital street risalit.
+  for(const [id,kind,vertex] of [[164367176,'school',13],[47497163,'hospital',3]] as const){
+    const building=byId.get(id)!
+    const plan=institutions.get(building)
+    assert.equal(plan?.kind,kind)
+    assert.deepEqual(plan?.front?.a,building.p[vertex])
+    assert.ok(literals.delete(id))
+  }
+  // On the dormitory annex the sign is attached to the mapped door.
+  // An automatic campus portal here would duplicate it.
+  const dorm=byId.get(354865192)!
+  assert.ok(institutions.has(dorm)&&!institutions.get(dorm)?.front)
+  assert.deepEqual(dorm.entrances,[[424.19,1338.32]])
+  assert.ok(literals.delete(dorm.id))
   const clash=claimed.filter(b=>literals.has(b.id)||ways.has(b.id)).map(b=>b.id)
   assert.deepEqual(clash,[])
   assert.ok(!institutions.has(byId.get(gymnasiumId)!))

@@ -21,15 +21,31 @@ block(47497168,1,0xc2b59f,0x674c40,true,0xeee0c9,[.11,.29,.46,.7,.85])
 block(47497173,3,0xe4d9bf,0x7a5a43,false,0xede2ce,[.09,.27,.52,.7,.91])
 block(47497162,1,0xcfbda3,0x724b3a,true,0xf2e4cf,[.12,.33,.55,.76,.93])
 
+// The market row uses hardscape stalls rather than retail nodes.
+// The residential rows at the ends of the street have no signed shops.
+const outerRows=new Map<number,Block>([
+  [312042978,{edge:1,wall:0xcbb094,base:0x83695a,brick:true,rim:0xe0c9ae,balconies:[.09,.26,.43,.57,.74,.91]}],
+  [312042902,{edge:1,wall:0xe3cfab,base:0x776357,brick:false,rim:0xf1e6cf,balconies:[.14,.37,.63,.86]}],
+  [112577434,{edge:7,wall:0xd2c3a9,base:0x8c6d5e,brick:true,rim:0xe9ddc4,balconies:[.06,.18,.37,.57,.78,.94]}],
+  [164367184,{edge:3,wall:0xc9aa88,base:0x67473b,brick:true,rim:0xe9d4b5,balconies:[.13,.34,.66,.87]}],
+  [335271788,{edge:3,wall:0xd0c4b2,base:0x746352,brick:false,rim:0xe7decb,balconies:[.08,.23,.39,.61,.76,.92]}],
+  [335271789,{edge:1,wall:0xc6b597,base:0x755749,brick:true,rim:0xece1ca,balconies:[.09,.2,.42,.56,.79,.9]}],
+  [354865192,{edge:3,wall:0xc6beb2,base:0x726960,brick:false,rim:0xebe3d0,balconies:[]}]
+])
+export const streetBlocks=new Map([...blocks,...outerRows])
+
 export function balconyBay(plan:Block,i:number,count:number){
   return plan.balconies.some(at=>Math.floor(at*count)===i)
 }
 
 export function balconyFinish(plan:Block,i:number,level:number){
-  const open=(i+level*3)%7===1
+  // Reuse the wall palette as a stable seed so opposite rows do not
+  // repeat the same set of glazed panels on every floor.
+  const column=i+(plan.wall&15)
+  const open=(column+level*3)%6===1
   return {
     enclosed:!open,
-    skirt:open?0x52635e:[0xa1aaa5,plan.rim,0x855741,0xd2cbbb,0x748682][(i+level)%5],
-    frame:(i+level)%3?0xeae6d7:0x806249
+    skirt:open?0x52635e:[0xa1aaa5,plan.rim,0x855741,0xd2cbbb,0x748682][(column+level)%5],
+    frame:(column+level)%3?0xeae6d7:0x806249
   }
 }

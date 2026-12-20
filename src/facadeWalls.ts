@@ -1,3 +1,5 @@
+import {streetEntries} from './stalevarivApproaches.ts'
+import {streetElevation} from './stalevarivStreet.ts'
 import {avenueStone} from './avenueHeritage.ts'
 import type {WallScope} from './wallScope.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
@@ -145,6 +147,11 @@ export function facadeWalls(s:WallScope){
     const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
     if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
     const f=new Face(a,end,b),w=f.length
+    const street=streetEntries.get(id)
+    if(street&&a===p[street.edge]){
+      streetElevation(f,id,street.doors,bottom,y,top,lod,elevation)
+      continue
+    }
     if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
     const surveyEdge=ring===p?edge:p.indexOf(end)
     const block=stalevarivBlocks.get(id),streetRow=block&&p[block.edge]===a?block:undefined
@@ -653,6 +660,11 @@ export function facadeWalls(s:WallScope){
           if(archiveRear&&id===sobornyi186a)mayakovskyYardDoor(f,entryX,ground,lod)
           else if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
           else entry(f,entryX,ground,1.6,idx,form,faces)
+          if(id===354865192&&streetRow){
+            f.box(entryX,ground+2.67,3.56,.47,1.27,1.31,0x345152)
+            f.text('ГУРТОЖИТОК №2',entryX,ground+2.74,.31,1.294,0xf0e5ce)
+            for(const sign of [-1,1])f.box(entryX+sign*1.09,ground,.18,2.68,.28,.3,0xe5dfd3)
+          }
           if(schoolNumber&&!signed){
             f.box(entryX,ground+2.73,2.88,.62,.42,.48,0x244838,true)
             f.text('ШКОЛА №'+schoolNumber,entryX,ground+2.79,.50,.45,0xffebc4)
@@ -698,7 +710,7 @@ export function facadeWalls(s:WallScope){
             {enclosed:idx%5!==1,skirt:idx%4===0?0x766056:0xb0aaa2,frame:0xd3cfbf})
           continue
         }
-        if((residentialBay||family==='low')&&clearBalcony&&j&&lod<2&&floor>grade+.28){
+        if((streetRow||residentialBay||family==='low')&&clearBalcony&&j&&lod<2&&floor>grade+.28){
           apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3,streetRow?balconyFinish(streetRow,i,j):undefined)
           continue
         }

@@ -1,4 +1,4 @@
-import {blocks as stalevarivBlocks} from './stalevarivBlocks.ts'
+import {streetBlocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
 import {parkovyi11} from './damYards02Garden.ts'
 import {damYards05Mass} from './damYards05Plan.ts'

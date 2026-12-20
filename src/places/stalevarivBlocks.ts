@@ -1,6 +1,6 @@
 import {clubBuildings} from '../gameClubs.ts'
 import {Face} from '../masonry.ts'
-import {blocks} from '../stalevarivBlocks.ts'
+import {streetBlocks as blocks} from '../stalevarivBlocks.ts'
 import {visibleFronts} from '../storefronts.ts'
 import type {BuildingHooks,Place} from './place.ts'
 

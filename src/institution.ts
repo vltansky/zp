@@ -66,12 +66,25 @@ export function institutionFront(f:Face,i:Institution,y:number,rise:number,level
   const posts=columns?[-.5,-.17,.17,.5]:[-.5,.5]
   for(const t of posts)f.box(x+t*(cw-.5),sill,columns?.46:.34,3.05,lip-.12,columns?.46:.34,columns?0xf1ede4:trim,true)
   const campus=id!==undefined?universityDoors.get(id):undefined
+  const sixth=id===47497163
+  if(sixth){
+    f.box(x,head-.08,cw,.59,lip+.09,.19,0x215b72)
+    for(const s of [-1,1]){
+      f.box(x+s*2.72,sill,.34,2.96,lip+.07,.19,0x376e7a)
+      f.box(x+s*1.09,sill,.11,2.94,out+.18,.2,0xf0efdf)
+    }
+    if(lod===0)for(const s of [-1,1]){
+      f.box(x+s*.11,sill+.87,.035,.58,out+.15,.09,frame)
+      f.box(x+s*2.17,sill+.84,.042,.067,lip,deep,0x56636a)
+      f.box(x+s*2.17,sill,.04,.89,lip,.06,0x56636a)
+    }
+  }
   if(campus)universityTrim(f,x,out,sill,lip,cw,from,top,campus.tone,lod)
   if(lod===2)return {x,half:w/2+.2}
   // Name in metal letters on the parapet, sized to the risalit.
-  const word=campus?.title??fascia(i),size=Math.min(.48,(w-.5)/(word.length*.56))
+  const word=sixth?'МІСЬКА ЛІКАРНЯ №6':campus?.title??fascia(i),size=Math.min(.48,(w-.5)/(word.length*.56))
   f.text(word,x,top+.08,size,out+.015,letters[i.kind])
-  f.text(word,x,head+.06,Math.min(.18,(cw-.3)/(word.length*.56)),lip+(campus?.056:.012),0xf3f1ea)
+  f.text(word,x,head+.06,Math.min(sixth?.33:.18,(cw-.3)/(word.length*.56)),lip+(sixth?.11:campus?.056:.012),0xf3f1ea)
   // Board beside the door: blue field, gold rim and lettering (2015–2016 wording).
   const bx=x+1.55,by=sill+1.05
   f.box(bx,by,.84,.66,out+.035,.03,0xc9a44a)

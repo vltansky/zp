@@ -1,4 +1,4 @@
-export {blocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
+export {streetBlocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
 import {twelve,weekend,dining} from './stalevarivWindows.ts'
 export {streetDisplay} from './stalevariv.ts'
 import {laRose,dentalFront} from './stalevarivPhotos.ts'

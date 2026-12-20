@@ -1,3 +1,4 @@
+import {streetEntries} from './stalevarivApproaches.ts'
 import {shopObstruction} from './shopContacts.ts'
 import {distance,inArea,isDrive,isRail,key,nearest,size,type Cell,type World} from './geography.ts'
 import {pavement} from './pavement.ts'
@@ -101,15 +102,26 @@ export function shopPaving(w:World,b:Building):Apron[]{
   const ready=plots.get(b)
   if(ready)return ready
   const fronts=pavedFronts(b)
-  if(!fronts)return []
+  const street=streetEntries.get(b.id)
+  if(!fronts&&!street)return []
   const visible=visibleFronts(b)
   const result:Apron[]=[]
   const hand=custom.has(b.id)||hasRetailWall(b.id)
   for(const {a,end,length} of walls(b)){
-    const shops=fronts.get(a)
-    if(!shops)continue
+    const shops=fronts?.get(a)
+    if(!shops&&(!street||a!==b.p[street.edge]))continue
     const angle=Math.atan2(end[1]-a[1],end[0]-a[0]),u=Math.cos(angle),v=Math.sin(angle)
     const add=(start:number,width:number,depth:number,finish?:string)=>result.push({x:a[0],z:a[1],angle,start,width,depth,finish})
+    if(street&&a===b.p[street.edge]){
+      const [start,stop]=street.span
+      add(start*length,(stop-start)*length,lip)
+      for(const [i,at] of street.doors.entries()){
+        const from:Point=[a[0]+u*at*length-v*2.25,a[1]+v*at*length+u*2.25]
+        const lane=connect(w,from,angle,-(b.id*64+32+i),2.04)
+        if(lane)result.push(lane)
+      }
+    }
+    if(!shops)continue
     const runs=pavedRuns(shops)
     for(const [run,[start,end]] of runs.entries()){
       add(start,end-start,lip)
