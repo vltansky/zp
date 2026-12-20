@@ -51,7 +51,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     }
     const sign=(x:number,y:number,z:number,angle:number,w:number,tilt=0)=>{
       const ref=service.line.stops.length?service.line.ref:''
-      if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),3,false))
+      if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),4,false))
       local.makeScale(w,w*.43,1).premultiply(rotate.makeRotationY(angle))
       if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
       local.setPosition(x,y,z).premultiply(pose)
@@ -74,6 +74,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       if(display){
         sign(motion.ruta?2.014:1.944,1.493,.385,Math.PI/2,.48,Math.atan(.96))
         sign(x+.17,1.606,z-.015,0,.39)
+        if(service.line.stops.length)sign(.48,1.62,-.966,Math.PI,.55)
         sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
       for(const side of [-1,1]){

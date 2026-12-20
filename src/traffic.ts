@@ -385,7 +385,7 @@ export class Traffic {
     for(const stop of this.buses.starts){
       const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000
       if(!initial&&(this.wave+id)%28!==0)continue
-      const service=this.buses.dispatch(stop,seed,initial)
+      const service=this.buses.departure(stop,seed,this.wave)
       if(this.cars.length>=capacity)continue
       // A car at the preferred upstream point must not cancel an entire
       // service interval. The alternates stay out of sight on the same route.

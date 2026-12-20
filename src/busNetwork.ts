@@ -1,4 +1,4 @@
-import routes from '../data/busLines.json' with {type:'json'}
+import {routes} from './busRoutes.ts'
 import type {World} from './geography.ts'
 import type {Lane} from './trafficLanes.ts'
 
@@ -17,7 +17,7 @@ export type Service={
 // Through traffic has no invented stop or route number. Only mapped
 // departures participate in boarding and operate their doors.
 const transfer:Line={id:0,ref:'',ways:[],stops:[],roads:new Set(),nodes:new Set()}
-// Shared NPC snapshots name a route by its OSM id. Unknown ids show no number.
+// Shared NPC snapshots name a route by its stable id. Unknown ids show no number.
 export function busLine(id:number):Line{
   return lines.find(l=>l.id===id)??transfer
 }
@@ -25,6 +25,8 @@ export function throughCoach():Service{
   return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
 }
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
+// Stage opposite directions at Stalevariv and preserve both line 17 ride views.
+const openingRuns=new Map([[442086694,'46'],[622289924,'93'],[1738581416,'17'],[4281115356,'17']])
 const yellow=new Set([4126457164,1054380481,442086694,4281115356])
 const curb=(lane:Lane)=>lane.road.w/2-1.59
 export function busOffset(lane:Lane,at=0){
@@ -112,9 +114,17 @@ export class BusNetwork {
     return {lane,at}
   }
 
-  dispatch(stop:Berth,seed:number,waiting:boolean):Service{
-    const line=stop.lines[seed%stop.lines.length]
-    const coach=yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
+  departure(stop:Berth,seed:number,wave:number){
+    // Vehicle seeds advance by 2.8 billion per departure and would
+    // lock stops with 2, 4 or 5 lines to a single route.
+    const first=stop.lines.findIndex(l=>l.ref===openingRuns.get(stop.id))
+    const index=(first<0?stop.id%90000000+1000000000:first)+Math.ceil(wave/28)
+    return this.dispatch(stop,seed,wave===0,index)
+  }
+
+  dispatch(stop:Berth,seed:number,waiting:boolean,departure=seed):Service{
+    const line=stop.lines[departure%stop.lines.length]
+    const coach=line.id>0&&(yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0))
     return {coach,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
       remaining:waiting?4+seed%4:0,outOfService:false}
   }

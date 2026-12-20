@@ -1,3 +1,4 @@
+import {routes as lines} from '../src/busRoutes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -12,7 +13,6 @@ import type {City} from '../src/types.ts'
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
 const city:City=read('city')
 const stopIds=new Set(city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
-const lines=read('busLines') as {id:number;ways:number[]}[]
 const roads=new Set(lines.flatMap(s=>s.ways))
 const world=new World({...city,details:read('details'),signals:read('signals')})
 const fleet=new Traffic(world),network=fleet.buses
@@ -74,10 +74,11 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[311,102,178])
+  assert.deepEqual([stopIds.size,berths.length,count],[311,102,228])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
-  assert.equal(ends.size,37)
+  assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','442086694/93']))
+  assert.equal(ends.size,38)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -96,9 +97,17 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   assert.deepEqual([...conflicts],[])
 })
 
-test('both narrowed sections of Sobornyi carry a passenger to the next stop',()=>{
-  for(const [id,next] of [[1738581401,3048897386],[3048897386,3048897356]]){
-    const {p,car,service}=parked(berths.find(b=>b.id===id)!)
+test('Sobornyi rides through both narrow sections and from both Stalevariv platforms',()=>{
+  for(const [id,next,ref] of [
+    [1738581401,3048897386,'17'],[3048897386,3048897356,'17'],
+    [442086694,1054380481,'46'],[622289924,1012848663,'93']
+  ] as const){
+    const stop=berths.find(b=>b.id===id)!
+    const {p,car,service}=parked(stop,stop.lines.findIndex(l=>l.ref===ref))
+    if(ref!=='17'){
+      assert.equal(network.departure(stop,id%90000000+1000000000,0).line.ref,ref)
+      assert.equal(service.coach,false)
+    }
     assert.ok(boardPlayer(p,car))
     for(let i=0;i<6500;i++){
       // Isolate steering from unrelated jams but keep signals, collision
@@ -110,5 +119,24 @@ test('both narrowed sections of Sobornyi carry a passenger to the next stop',()=
     }
     assert.equal(service.atStop,next,id+' stopped after '+Math.round(car.metres)+' m')
     assert.ok(!p.trip&&p.free(p.x,p.z))
+  }
+})
+
+test('numbered shuttles share Steelworkers but only 46 continues to Ukraina',()=>{
+  const refs=(id:number)=>berths.find(b=>b.id===id)!.lines.map(l=>l.ref)
+  for(const id of [442086694,622289924])assert.deepEqual(refs(id),['17','29','18','46','93'])
+  for(const id of [1054380481,1054380500])assert.deepEqual(refs(id),['17','29','18','46'])
+})
+
+test('each departure cycle offers every eligible line, including repeat waves',()=>{
+  for(const b of network.starts){
+    const seen=new Set<number>()
+    for(let i=0;i<b.lines.length;i++){
+      const wave=28-b.id%28+i*28
+      const s=network.departure(b,b.id%90000000+1000000000+wave*100000000,wave)
+      if(s.line.id<0)assert.equal(s.coach,false)
+      seen.add(s.line.id)
+    }
+    assert.deepEqual(seen,new Set(b.lines.map(l=>l.id)))
   }
 })

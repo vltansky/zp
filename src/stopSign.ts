@@ -1,4 +1,4 @@
-import routes from '../data/busLines.json' with {type:'json'}
+import {routes} from './busRoutes.ts'
 import type {MapDetail} from './mapDetail.ts'
 
 // OSM membership is per boarding point. Even identically named platforms
