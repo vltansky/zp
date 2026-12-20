@@ -1,3 +1,4 @@
+import {ladderBack,tavernTable} from './tavernFurniture.ts'
 import {tableSurface,herbPot} from './cafeFurniture.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {pair,tableTop,coasterTop,type TablePlan} from './cafeTable.ts'
@@ -29,25 +30,30 @@ const coaster=new T.CylinderGeometry(.5,.5,1,24)
 const rounded=new RoundedBoxGeometry(1,1,1,1,.12)
 
 function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:number,height:Elevation,lod:number,seed:number,beer:boolean){
-  const {block,shadow,ground}=detailFrame(batch,p,angle,height)
-  const wood=seed%2?oak:0x995735
+  const frame=detailFrame(batch,p,angle,height),{block,shadow,ground}=frame
+  const tavern=plan.style==='tavern'
+  const wood=tavern?0x794222:seed%2?oak:0x995735
   const c=Math.cos(angle),s=Math.sin(angle)
   const solid=(u:number,v:number,r:number)=>blocks.push([p[0]+c*u-s*v,p[1]+s*u+c*v,r])
   for(const u of plan.supports){
     solid(u,0,.41)
-    if(plan!==pair&&!u)continue
+    if(tavern)continue
     block([u,.39,0],.078,.76,.078,steel,0,round)
     if(lod<2)block([u,.045,0],.41,.093,.41,steel,0,round)
   }
   tableSurface(batch,p,height(...p),angle,plan,wood)
+  if(tavern)tavernTable(batch,p,height(...p),angle,frame,lod)
   for(const {u,v,y,yaw,napkin:[a,b],cup:[cu,cv]} of plan.chairs){
     solid(u,v,.32)
     const h=ground(u,v),dx=Math.cos(yaw),dz=Math.sin(yaw)
     const at=(side:number,up:number,back:number):[number,number,number]=>
       [u+dx*side-dz*back,h+up,v+dz*side+dx*back]
     block(at(0,y-.035,0),.45,.07,.44,wood,-yaw,rounded)
-    block(at(0,.716,.214),.46,.28,.055,wood,-yaw,backrest)
-    if(!lod){
+    block(at(0,.716,.214),.46,.28,.055,wood,-yaw,tavern?ladderBack:backrest)
+    if(tavern&&lod<2){
+      for(const side of [-.17,.17])block(at(side,.212,0),.034,.034,.35,wood,-yaw)
+      block(at(0,.398,0),.397,.054,.396,0x542e1e,-yaw)
+    }else if(!lod){
       block(at(0,.398,0),.406,.04,.396,steel,-yaw,rounded)
       for(const side of [-.17,.17]){
         block(at(side,.743,.213),.017,.017,.012,0xd0ae72,0,dome)
@@ -56,6 +62,11 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
       }
     }
     for(const side of [-.17,.17]){
+      if(tavern){
+        block(at(side,.408,.194),.046,.816,.046,wood,-yaw)
+        block(at(side,.22,-.17),.046,.44,.046,wood,-yaw)
+        continue
+      }
       block(at(side,.408,.171),.036,.816,.036,steel,0,round)
       block(at(side,.22,-.17),.036,.44,.036,steel,0,round)
     }
@@ -75,7 +86,7 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
   }
   if(lod<2){
     shadow(0,0,2.76,plan===pair?1.54:2.45)
-    herbPot(batch,p,height(...p),seed,lod)
+    if(!tavern)herbPot(batch,p,height(...p),seed,lod)
   }
 }
 

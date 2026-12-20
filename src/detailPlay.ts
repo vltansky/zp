@@ -1,6 +1,6 @@
 import {courtPaint} from './courtPaint.ts'
 import {playStructure} from './playStructures.ts'
-import {BoxGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, type BufferGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {inArea} from './geography.ts'
 import {courtPosts,type MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
@@ -39,7 +39,7 @@ export function detailFrame(batch:Batch,point:Point,angle:number,height:Elevatio
   const x=(u:number,v:number)=>point[0]+u*c-v*s
   const z=(u:number,v:number)=>point[1]+u*s+v*c
   const ground=(u:number,v:number)=>height(x(u,v),z(u,v))-y0
-  const block=([u,y,v]:Local,w:number,h:number,d:number,color:number,rot=0,geometry?:BoxGeometry|typeof round|typeof dome)=>
+  const block=([u,y,v]:Local,w:number,h:number,d:number,color:number,rot=0,geometry?:BufferGeometry)=>
     batch.block(x(u,v),y0+y,z(u,v),w,h,d,color,-angle+rot,geometry)
   const rod=([u,y,v]:Local,[u2,y2,v2]:Local,d:number,color:number,width=d)=>
     batch.rod(x(u,v),y0+y,z(u,v),x(u2,v2),y0+y2,z(u2,v2),d,color,width)

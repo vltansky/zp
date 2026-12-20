@@ -7,7 +7,7 @@ type Chair={
   // Outward direction of a rim in the clink ring, in frontage coordinates.
   outward:Point
 }
-export type TablePlan={chairs:Chair[];supports:number[];width:number;depth:number}
+export type TablePlan={style?:'tavern';chairs:Chair[];supports:number[];width:number;depth:number}
 
 // Local yaw zero looks towards -v. The order also defines network indices.
 export const pair:TablePlan={

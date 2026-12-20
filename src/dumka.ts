@@ -4,7 +4,7 @@ import {condenser,strip} from './fittings.ts'
 import {downspout} from './downspout.ts'
 import type {Elevation} from './types.ts'
 import {balcony,opening,ring,type Lod} from './poliakStone.ts'
-import {dumkaRailDepth,dumkaTerraces} from './dumkaTerraces.ts'
+import {dumkaBays,dumkaRailDepth,dumkaTerraces} from './dumkaTerraces.ts'
 
 const buff=0xe3b886,cream=0xf3cf94,edge=0xa17246,shade=0x855e39
 const gold=0xd29c58,light=0xffdda9,iron=0x41322b,granite=0x645954
@@ -129,7 +129,7 @@ function threshold(f:Face,x:number,y:number,lod:Lod){
   if(lod===0)f.panel(x+.39,y+1.475,.18,.27,.55,0xc6bda6)
 }
 
-function canopy(f:Face,x:number,y:number,w:number,lod:Lod,ground:(x:number,d:number)=>number){
+function canopy(f:Face,x:number,y:number,w:number,ground:(x:number,d:number)=>number){
   const a=x-w/2,b=x+w/2,d=dumkaRailDepth+.18,outer=y-.42
   const cloth=0xafa18b
   f.poly([a,outer,d],[b,outer,d],[b,y,.42],[a,y,.42],cloth)
@@ -141,23 +141,9 @@ function canopy(f:Face,x:number,y:number,w:number,lod:Lod,ground:(x:number,d:num
   f.poly([a,left-.04,rail],[b,right-.04,rail],[b,right+.36,rail],[a,left+.36,rail],granite)
   f.poly([b,right-.04,rail-.22],[a,left-.04,rail-.22],[a,left+.36,rail-.22],[b,right+.36,rail-.22],granite)
   f.poly([a,left+.36,rail],[b,right+.36,rail],[b,right+.36,rail-.22],[a,left+.36,rail-.22],0x847569)
-  const bays=4
-  for(let i=0;i<=bays;i++){
-    const u=a+w*i/bays,base=foot(u)
+  for(let i=0;i<=dumkaBays;i++){
+    const u=a+w*i/dumkaBays,base=foot(u)
     f.box(u,base+.36,.064,outer-base-.37,rail-.04,.064,0xe6dcc8)
-    if(i===bays)continue
-    const v=a+w*(i+1)/bays,top=base+.71,next=foot(v)+.71
-    f.poly([u,base+.36,rail-.025],[v,foot(v)+.36,rail-.025],[v,next,rail-.025],[u,top,rail-.025],0x302d27)
-    f.poly([v,foot(v)+.36,rail-.24],[u,base+.36,rail-.24],[u,top,rail-.24],[v,next,rail-.24],0x3e382d)
-    f.poly([u,top,rail+.03],[v,next,rail+.03],[v,next,rail-.27],[u,top,rail-.27],0xd0b592)
-    strip(f,u,top,v,next,rail+.018,.11,0xc7ad86)
-    if(lod===2)continue
-    strip(f,u+w/bays*.16,top-.12,v-w/bays*.16,next-.12,rail+.047,.21,0x50603a)
-    if(lod!==0)continue
-    for(let j=0;j<8;j++){
-      const t=(j+.55)/8,k=u+(v-u)*t,h=top+(next-top)*t
-      strip(f,k-.06,h-.063,k+.075,h+.09+(j%3)*.027,rail+.074,.042,0x626f40)
-    }
   }
 }
 
@@ -179,7 +165,7 @@ function cafe(f:Face,x:number,y:number,w:number,lod:Lod,height:Elevation){
       f.box(u,wallY+.43,width/4-.2,.082,.48,.2,0x71604d)
       if(lod<2)f.panel(u,wallY+.52,.048,1.81,.435,0x76634f)
     }
-    canopy(f,m,wallY+3.05,width,lod,ground)
+    canopy(f,m,wallY+3.05,width,ground)
   }
 }
 

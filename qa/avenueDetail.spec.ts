@@ -210,3 +210,36 @@ test('a lightbox retains both prints and the full collision width at every detai
     }
   }finally{Reflect.deleteProperty(globalThis,'document')}
 })
+
+test('only the six Dumka tables use linen runners and open wooden chair backs',()=>{
+  let runners=0,backs=0,pots=0
+  const batch={
+    block(...args:Parameters<Batch['block']>){
+      if(args[8]?.name==='ladder-back')backs++
+      if(args[8]?.type==='LatheGeometry')pots++
+    },
+    stamp(...args:Parameters<Batch['stamp']>){
+      if(args[0].name==='woven-runner')runners++
+    },
+    shadow(){}
+  } as unknown as Batch
+  let count=0
+  for(const [owner,list] of pages){
+    for(const t of list){
+      if(t.kind!=='table')continue
+      const local=t.outdoor===4178423391
+      if(local)count++
+      pages.set(owner,[t])
+      try{
+        for(const lod of [0,1,2]){
+          runners=backs=pots=0
+          avenueStreet(w,w.cells.get(owner)!,batch,[],lod,()=>{})
+          assert.equal(backs,local?6:0)
+          assert.equal(runners,local?1:0)
+          assert.equal(pots,!local&&lod<2?1:0)
+        }
+      }finally{pages.set(owner,list)}
+    }
+  }
+  assert.equal(count,6)
+})
