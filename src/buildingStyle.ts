@@ -100,8 +100,8 @@ export function buildingStyle(building:Building){
   // Schools and institutions keep their own projects; a neighbour guess fills only the rest.
   const guess=school||civic?undefined:building.guess
   // Preserve hand-fitted volumes before inferring storeys from plan depth.
-  // A neighbour guess outranks the plan-depth rule: hold-out error 0.96 against 2.13
-  // storeys on the 253 tagged footprints where both apply (docs/floor-guess.md).
+  // A neighbour guess outranks the plan-depth rule; it scores better on the
+  // hold-out in docs/floor-guess.md.
   const mass=profile||seen||heritage||market||stall||centres.has(id)||guess!=null?undefined:massing(school&&type!=='school'?{...building,type:'school'}:building)
   // Quarter 8 has three residential rows above the commercial ground floor.
   // Only correct the old three-row tag, so future surveys still take priority.

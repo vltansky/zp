@@ -32,6 +32,12 @@ export function schoolRailing(f:Face,height:Elevation,lod:number){
     const x=i<=n?i*bay:f.length+alefPassage.end+(i-n-1)*span,y=grade(x)
     f.box(x,y-.12,.106,1.93,d+.053,.106,post,true)
     if(!lod)f.box(x,y+1.81,.117,.024,d+.058,.117,0x41745a,true)
+    // The boulevard fence ends at the turn. Return the mesh into the
+    // posts without closing the passage or placing a door in this elevation.
+    if(!lod&&(i===n||i===n+1)){
+      for(const h of [.36,1.42])f.box(x,y+h,.154,.128,d+.081,.162,0x486853,true)
+      f.box(x,y+1.835,.146,.053,d+.073,.146,0x355743,true)
+    }
     if(i===n||i===n+3)continue
     // Short stepped sections follow the sloping lawn. The rolled sheet at
     // the foot is visible in both standing sections of the damaged fence.
@@ -45,6 +51,10 @@ export function schoolRailing(f:Face,height:Elevation,lod:number){
       const at=x+j*span/(bars+1)
       f.box(at,base+.53,lod?.038:.027,1.07,d+.016,.032,post,true)
       if(!lod)f.panel(at,base+.02,.019,.465,d+.021,0x173f36)
+    }
+    if(!lod){
+      for(let k=1;k<4;k++)f.box(u,base+.53+k*.254,span-.08,.019,d+.023,.046,0x375c4d,true)
+      for(const side of [-1,1])f.box(u+side*(span*.5-.094),base+.54,.037,1.06,d+.028,.056,post,true)
     }
     if(!lod)f.box(u,base-.021,span-.07,.046,d+.039,.078,0x284c41,true)
   }
