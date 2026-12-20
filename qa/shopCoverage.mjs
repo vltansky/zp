@@ -87,7 +87,10 @@ await withBrowser(async browser=>{
   assert.equal(report.period,periodTowers.size)
   assert.equal(report.owned,custom.size)
   // 2f61e40 unsigned post-2016 chain tenants (124 to 80); surveyed fronts and stalls draw their own marks.
-  assert.equal(report.brands,78)
+  // Main draws 80 after one Dnipro-M bay moved off its mark; the photographed
+  // Алло, Золотий Вік and Благо fronts draw their own lettering (77). The
+  // Pavlo-Kichkas extension (4b1960a) adds nine branded fronts (86).
+  assert.equal(report.brands,86)
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)

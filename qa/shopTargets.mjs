@@ -35,9 +35,10 @@ const ownFront=b=>b.id===9298377||buildingStyle(b).stall
 //   clips the last unit to the wall end. Банк: the joint court arch at 192 opens that wall.
 //   Готель Театральний: places/teatralnyHotel.ts arched ground floor (c0fb826).
 //   Економ клас: places/metalurhivTower.ts colonnade storey (c2458a4).
+//   MyBay: sobornyi153Courtyard.ts redraws the yard wall of 153 from the 2013 photos (4f454cc).
 const bespoke=new Map([[-12,49046997],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
-  [129558894,129558894],[4695440090,163559971]])
+  [129558894,129558894],[4695440090,163559971],[4178302799,164367202]])
 const targets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
