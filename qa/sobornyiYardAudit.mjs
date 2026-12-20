@@ -81,4 +81,3 @@ for(const z of [1,2,3]){
 }
 console.log(count(rows,'type'),municipal.length,objects.filter(o=>o.kind==='playground'&&!o.units?.length).length)
 if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify({rows,objects,municipal:municipal.map(s=>s.ways)},null,2)+'\n')
-

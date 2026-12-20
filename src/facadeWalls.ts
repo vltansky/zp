@@ -1,6 +1,3 @@
-import {sobornyi153Courtyard} from './sobornyi153Courtyard.ts'
-import {lyceum79Annexes,sobornyi155} from './quarter20.ts'
-import {lyceum79AnnexFace} from './lyceum79Facade.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -11,7 +8,7 @@ import {dontsova6,romashkaFrontage,romashkaStair} from './gagarina129Plan.ts'
 import {zlataBay,zlataPortal} from './zlataPortal.ts'
 import {parkovyi11,parkovyiPlinth} from './damYards02Garden.ts'
 import {honcharenkaPorch} from './honcharenkaPorch.ts'
-import {honcharenka11,honcharenkaShop,sobornyi153Main,west153DoorOffset} from './quarter21.ts'
+import {honcharenka11,honcharenkaShop,west153DoorOffset} from './quarter21.ts'
 import {fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21CornerPipe,fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
@@ -64,7 +61,7 @@ import {garageFronts,garageDoors} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
 import {schoolPorch,schoolDoor} from './schoolPorch.ts'
-import {sobornyi155Loggia,sobornyiCorner} from './sobornyiCorners.ts'
+import {sobornyi155Loggia,sobornyiCorner,sobornyiSurveyedWall} from './sobornyiCorners.ts'
 import {institutionFront} from './institution.ts'
 import {gorobchikBuilding} from './gorobchikPlan.ts'
 import {windowCount,plaster} from './buildingStyle.ts'
@@ -263,14 +260,7 @@ export function facadeWalls(s:WallScope){
       // the continuous eave even when its narrow trim drops out at distance.
       if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)
     }
-    if(id===sobornyi153Main&&surveyEdge===7&&p.length===8){
-      sobornyi153Courtyard(f,bottom,y,top,rise,elevation,lod)
-      continue
-    }
-    if(id===lyceum79Annexes[0]&&surveyEdge===1){
-      lyceum79AnnexFace(f,bottom,top,elevation,lod)
-      continue
-    }
+    if(sobornyiSurveyedWall(f,building,surveyEdge,bottom,y,top,rise,elevation,lod))continue
     if(id===metal17a&&surveyEdge===0){
       metal17aFront(f,bottom,top,elevation,lod)
       continue
@@ -354,7 +344,7 @@ export function facadeWalls(s:WallScope){
         if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
       }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
       else passage(f,tunnel,gate,top,lod,elevation)
-      if(id===sobornyi155&&gate.front)sobornyi155Loggia(f,gate.x,Math.min(gate.ceiling,top-4.21),lod)
+      if(gate.front)sobornyi155Loggia(f,id,gate.x,Math.min(gate.ceiling,top-4.21),lod)
       if(id===avenue151Id&&gate.front)exedra(f,gate,y,rise,top,lod)
     }else if(blocks){
       const first=b.paint.positions.length/3

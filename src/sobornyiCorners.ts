@@ -1,3 +1,8 @@
+import {lyceum79AnnexFace} from './lyceum79Facade.ts'
+import {lyceum79Annexes,sobornyi155} from './quarter20.ts'
+import {sobornyi153Main} from './quarter21.ts'
+import {sobornyi153Courtyard} from './sobornyi153Courtyard.ts'
+import type {Building,Elevation} from './types.ts'
 import {pediment} from './facades.ts'
 import {Face} from './masonry.ts'
 
@@ -52,7 +57,8 @@ export function sobornyiCorner(id:number,edge:number,f:Face,top:number,rise:numb
 }
 
 // The 2016 street frame shows a boxed timber bay above the courtyard arch.
-export function sobornyi155Loggia(f:Face,x:number,ceiling:number,lod:number){
+export function sobornyi155Loggia(f:Face,id:number,x:number,ceiling:number,lod:number){
+  if(id!==sobornyi155)return
   const y=ceiling+2.01,front=.94,w=3.18
   f.box(x,y-.10,w+.25,.17,front+.09,front+.13,0x7e796f)
   f.box(x,y,w,.92,front,front,0xadaba3)
@@ -63,4 +69,16 @@ export function sobornyi155Loggia(f:Face,x:number,ceiling:number,lod:number){
     f.box(x+side*.59,y+.95,.055,1.16,front+.053,.067,0xd1cec6)
   }
   if(lod===0)for(let i=1;i<9;i++)f.box(x,y+i*.096,w,.022,front+.016,.029,0x929187)
+}
+
+export function sobornyiSurveyedWall(f:Face,{id,p}:Building,edge:number,bottom:number,y:number,top:number,rise:number,height:Elevation,lod:0|1|2){
+  if(id===sobornyi153Main&&edge===7&&p.length===8){
+    sobornyi153Courtyard(f,bottom,y,top,rise,height,lod)
+    return true
+  }
+  if(id===lyceum79Annexes[0]&&edge===1){
+    lyceum79AnnexFace(f,bottom,top,height,lod)
+    return true
+  }
+  return false
 }
