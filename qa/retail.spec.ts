@@ -38,7 +38,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // At 226 the 2015 electronics store and bank occupy all three later bays.
   // January photos identify La Rose and the dentist. The coffee booth is freestanding.
   // Two shops and Уик-энд replace seven undated shop labels on Stalevariv.
-  assert.equal(shops.length,862)
+  // The shop at Heroiv Krut 5 adds one frontage without a tenant name.
+  assert.equal(shops.length,863)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
