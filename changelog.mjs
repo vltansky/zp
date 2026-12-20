@@ -35,6 +35,7 @@ export function readChanges(dir = 'changes') {
 }
 
 function render(entries) {
+  const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/zaporizhzhia-arms.svg', import.meta.url), 'base64')
   const dates = new Intl.DateTimeFormat('uk-UA', {dateStyle:'long',timeZone:'UTC'})
   const sections = Array.from(Map.groupBy(entries, item => item.date), ([date, items]) => {
     const bullets = items.map(({id,text}) => {
@@ -45,7 +46,7 @@ function render(entries) {
   })
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Що нового · Запоріжжя</title><link rel="icon" href="data:,">
+<title>Що нового · Запоріжжя</title><link rel="icon" type="image/svg+xml" href="${icon}">
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 nav,section{border-bottom:1px solid #bdc9c5;padding-bottom:20px}

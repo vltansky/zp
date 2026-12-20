@@ -1,0 +1,8 @@
+Favicon (assets/zaporizhzhia-arms.svg, assets/zaporizhzhia-arms-180.png):
+simplified redrawing of the coat of arms of the city of Zaporizhzhia (2003),
+Zaporizhzhia City Council. Source: Wikimedia Commons,
+https://commons.wikimedia.org/wiki/File:Герб_Запорожья_2003_года.svg
+License: public domain in Ukraine as an official symbol (PD-UA-exempt,
+Copyright Law of Ukraine, art. 10). Insignia: use may be restricted
+independently of copyright. Redrawn by hand at 64x64 units for 16-32 px
+legibility: the gold cartouche is reduced to a border, colours are kept.

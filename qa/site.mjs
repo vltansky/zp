@@ -21,7 +21,7 @@ await mkdir('dist/site', {recursive:true})
 for (const path of ['/zp','/zp/','/zp-absent']) {
   const res = await handler.fetch(new Request(new URL(path,base)))
   assert.equal(res.status,path==='/zp-absent'?404:200,path)
-  if(res.ok) assert.match(await res.text(),/Запоріжжя · Прогулянка містом/)
+  if(res.ok) assert.match(await res.text(),/Запоріжжя · Місто, яке ми пам’ятаємо/)
 }
 await withBrowser(async browser=>{
   const errors = []
