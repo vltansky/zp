@@ -23,6 +23,24 @@ export const prospectExceptions=new Map<number,string>([
   [163552843,'193: corner tower with a gallery door, no shop row'],
   [163553744,'185: constructivist block, one corner shop only'],
   [163552853,'191: no facade photo'],
+  // Surveyed fronts drawn by their own generators; see the place notes.
+  [1489174938,'135: Intourist hotel'],
+  [60908465,'145: Dovzhenko cinema place model'],
+  [60908477,'149: Vegman ensemble ashlar front'],
+  [60908481,'151: Vegman ensemble ashlar front'],
+  [114432057,'159: odd-side survey'],
+  [52501585,'167: cinema front'],
+  [92417267,'171: clock tower wing'],
+  [91461846,'173: square wing'],
+  [163559970,'175: odd-side survey and spire'],
+  [163557387,'181: odd-side survey'],
+  [112577435,'186: arcade'],
+  [47497952,'196: photographed avenue shops'],
+  [49046997,'208: eastern block corner'],
+  [87150243,'210: eastern block corner'],
+  [680080215,'212: Dumka cinema and terraces'],
+  [87150230,'214: square wing'],
+  [5674898,'college: no shops by use'],
 ])
 
 interface ProspectWall {building:Building;a:Point;end:Point;length:number;distance:number}

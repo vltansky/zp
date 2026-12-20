@@ -5,12 +5,13 @@ import {importSource} from './mount.mjs'
 import {fillBays,prospectBays,prospectExceptions,prospectStretch,prospectWalls} from '../src/prospectBays.ts'
 import {World as IndexWorld} from '../src/geography.ts'
 import {walls as indexWalls} from '../src/storefronts.ts'
+import {shopPaving} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
 import type {Mesh,Object3D} from 'three'
 
 // Sobornyi from DniproHES to Festivalna: every wall facing the carriageway
 // shows shop glass along most of its ground floor (2009–2015 photos), or is
-// listed here with the generator that owns its surveyed front.
+// listed in prospectExceptions with the photo or generator that owns it.
 const {World,buildBuildings,walls}=await importSource(`
   export {World} from './src/geography.ts'
   export {buildBuildings} from './src/buildings.ts'
@@ -18,25 +19,6 @@ const {World,buildBuildings,walls}=await importSource(`
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const world=new World(city)
 
-const authored=new Map<number,string>([
-  [49046997,'208: eastern block corner'],
-  [47497952,'196: photographed avenue shops'],
-  [52501585,'167: cinema front'],
-  [60908477,'149: Vegman ensemble ashlar front'],
-  [60908481,'151: Vegman ensemble ashlar front'],
-  [87150230,'214: square wing'],
-  [87150243,'210: eastern block corner'],
-  [91461846,'173: square wing'],
-  [92417267,'171: clock tower wing'],
-  [112577435,'186: arcade'],
-  [114432057,'159: odd-side survey'],
-  [163557387,'181: odd-side survey'],
-  [680080215,'212: Dumka cinema and terraces'],
-  [1489174938,'135: Intourist hotel'],
-  [60908465,'145: Dovzhenko cinema place model'],
-  [163559970,'175: odd-side survey and spire'],
-  [5674898,'college: no shops by use'],
-])
 
 interface Row {id:number;number:string;length:number;glazed:number}
 function coverage(lod:0|1){
@@ -89,9 +71,9 @@ test('fillBays splits only the free stretches of a wall',()=>{
 test('every prospect wall of the stretch is glazed or owned by a surveyed front',()=>{
   for(const lod of [0,1] as const){
     const rows=coverage(lod),bare:string[]=[]
-    assert.ok(rows.length>60,'walls found '+rows.length)
+    assert.ok(rows.length>45,'walls found '+rows.length)
     for(const r of rows){
-      if(r.length<20||prospectExceptions.has(r.id)||authored.has(r.id))continue
+      if(r.length<20||prospectExceptions.has(r.id))continue
       if(r.glazed<.4)bare.push(`${r.id} №${r.number} ${r.length.toFixed(0)} m glazed ${r.glazed.toFixed(2)}`)
     }
     assert.deepEqual(bare,[],`lod ${lod}`)
@@ -116,8 +98,30 @@ test('bays stay on the stretch and clear of mapped doors',()=>{
       }
     }
   }
-  assert.ok(named.size>40,'buildings with bays '+named.size)
-  for(const id of [...prospectExceptions.keys(),...authored.keys()])
+  assert.ok(named.size>30,'buildings with bays '+named.size)
+  for(const id of prospectExceptions.keys())
     assert.ok((world.city.buildings as Building[]).some(b=>b.id===id),`${id} still mapped`)
   for(const id of prospectExceptions.keys())assert.ok(!named.has(id),`${id} excepted`)
+})
+
+test('every run of bays stands on a paved walk, most with a way to the pavement',()=>{
+  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  let runs=0,linked=0
+  const bare:string[]=[]
+  for(const b of index.city.buildings){
+    const fronts=prospectBays.get(b)
+    if(!fronts)continue
+    const plots=shopPaving(index,b)
+    for(const [a,list] of fronts){
+      const w=indexWalls(b).find(w=>w.a===a)!,angle=Math.atan2(w.end[1]-a[1],w.end[0]-a[0])
+      for(const bay of list){
+        const ok=plots.some(p=>Math.abs(p.angle-angle)<1e-6&&p.x===a[0]&&p.z===a[1]&&p.start<=bay.center&&p.start+p.width>=bay.center&&p.depth>=2.5)
+        if(!ok)bare.push(`${b.id} №${b.number??''} at ${bay.center.toFixed(1)}`)
+      }
+      if(list.length>1){runs++;if(plots.some(p=>p.link&&p.link.source<0))linked++}
+    }
+  }
+  assert.deepEqual(bare,[])
+  // The rest touch the pavement already (2 of 50 stay unlinked: 147, 153).
+  assert.ok(linked/runs>.5,`linked ${linked}/${runs}`)
 })

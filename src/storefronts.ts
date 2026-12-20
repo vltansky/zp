@@ -3,7 +3,7 @@ import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
 import {buildingTenant} from './eraShops.ts'
-import {indexProspect} from './prospectBays.ts'
+import {indexProspect,prospectBays} from './prospectBays.ts'
 // The facade renderer reads the prospect bays beside the mapped fronts.
 export {prospectFill} from './prospectBays.ts'
 
@@ -24,13 +24,14 @@ export function shopDoor(shop:Frontage):number {
 
 type FaceShops=Map<Point, Frontage[]>
 export const shopfronts = new WeakMap<Building, FaceShops>()
-// Era frontages without a known tenant: paved like a shop, never signed.
+// Era frontages without a known tenant and the bays of the Sobornyi rule
+// (src/prospectBays.ts): paved like a shop, never signed.
 const vacantFronts = new WeakMap<Building, FaceShops>()
 export function pavedFronts(b:Building){
-  const named=shopfronts.get(b),vacant=vacantFronts.get(b)
-  if(!vacant)return named
+  const named=shopfronts.get(b),vacant=vacantFronts.get(b),prospect=prospectBays.get(b)
+  if(!vacant&&!prospect)return named
   const all=new Map(named)
-  for(const [a,list] of vacant)all.set(a,[...all.get(a)??[],...list])
+  for(const extra of [vacant,prospect])for(const [a,list] of extra??[])all.set(a,[...all.get(a)??[],...list])
   return all
 }
 // «Аристократ» 425071345 draws its own name on the pavilion frieze.

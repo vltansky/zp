@@ -48,7 +48,8 @@ test('each projected link is owned by all intersecting pages, including diagonal
       owners.add(source)
       if(w.near(...from)!==w.near(...to))seams++
       const span=distance(from,to),n=Math.ceil(span/.26)
-      assert.ok(span<=16.87)
+      // Bay rows of the Sobornyi rule (negative sources) cross lawns up to 36 m.
+      assert.ok(span<=(source<0?36.37:16.87))
       for(let i=0;i<=n;i++){
         const x=from[0]+(to[0]-from[0])*i/n,z=from[1]+(to[1]-from[1])*i/n
         const c=w.near(x,z)
