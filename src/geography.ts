@@ -20,6 +20,7 @@ import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
 import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
+import {withSchoolPitches} from './edu/schoolPitches.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
 import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
@@ -195,6 +196,7 @@ export class World {
     city=addQuarter03(addQuarter18(city))
     city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
+    city=withSchoolPitches(city)
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
@@ -241,7 +243,7 @@ export class World {
         visit(d.p,c=>c.covers.push(d),d.kind==='bus_stop'?20:9)
       // Collision membership survives mesh eviction and crosses page seams.
       if(d.fuel)visit([...d.p,...d.fuel.fixtures.map(f=>f.p)],c=>c.solids.push(d))
-      if(liftGates.has(d.id)||d.play||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
+      if(liftGates.has(d.id)||d.play||d.court||d.shelterRoof||['fence','wall','kiosk','shelter','bus_stop'].includes(d.kind))
         visit(d.p,c=>c.solids.push(d),d.kind==='kiosk'?7:4)
     }
     if(forecourt)indexDetail(forecourt.detail)

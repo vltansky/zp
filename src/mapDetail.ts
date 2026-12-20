@@ -13,6 +13,7 @@ export type PlayUnit={
 
 export interface MapDetail {
   fuel?:FuelCanopy
+  court?:{point:Point,angle:number,length:number,width:number}
   play?:PlayUnit[]
   pavilion?:boolean
   estimated?:boolean
@@ -50,7 +51,20 @@ export function shelterPostOffsets({length,depth}:NonNullable<MapDetail['shelter
 
 export const benchBounds={halfWidth:1.7,halfDepth:.25,centre:-.39}
 
+// Post offsets also drive the visible frames. Keep the goal mouth open
+// and collide with the uprights even after the owning tile unloads.
+export function courtPosts(half:number,width:number,basketball:boolean){
+  const span=basketball?0:Math.min(3.66,width*.4)/2
+  return {end:half-.07,post:half-.07-(basketball?0:.84),span}
+}
+
 export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
+  if(r.court){
+    const {point,angle,length,width}=r.court,c=Math.cos(angle),s=Math.sin(angle)
+    const dx=x-point[0],dz=z-point[1],basketball=r.sport==='basketball'
+    const {post,span}=courtPosts(length/2,width,basketball)
+    return Math.hypot(Math.abs(dx*c+dz*s)-post,Math.abs(dz*c-dx*s)-span)<radius+(basketball?.052:.035)
+  }
   if(r.fuel)return fuelFixtureBlocked(r.fuel,x,z,radius)
   const lift=r.kind==='gate'?liftGates.get(r.id):undefined
   if(lift){

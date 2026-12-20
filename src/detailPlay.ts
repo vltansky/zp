@@ -2,7 +2,7 @@ import {courtPaint} from './courtPaint.ts'
 import {playStructure} from './playStructures.ts'
 import {BoxGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {inArea} from './geography.ts'
-import type {MapDetail} from './mapDetail.ts'
+import {courtPosts,type MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
 import type {Elevation,Point} from './types.ts'
 
@@ -182,8 +182,9 @@ function court(frame:ReturnType<typeof detailFrame>,sport:string,length:number,w
     }
     return
   }
+  const posts=courtPosts(half,width,sport==='basketball')
   for(const dir of [-1,1]){
-    const u=dir*(half-.07)
+    const u=dir*posts.end
     if(sport==='basketball'){
       const base=ground(u,0),out=u-dir*.82
       rod([u,base-.04,0],[u,base+3.48,0],.103,wornSteel)
@@ -202,7 +203,7 @@ function court(frame:ReturnType<typeof detailFrame>,sport:string,length:number,w
       }
       continue
     }
-    const goal=Math.min(3.66,width*.40),h=Math.min(1.91,goal*.62),back=u+dir*.06,front=u-dir*.84
+    const goal=2*posts.span,h=Math.min(1.91,goal*.62),back=u+dir*.06,front=dir*posts.post
     const g=ground(u,0)+h
     for(const v of [-goal/2,goal/2]){
       rod([front,ground(front,v)-.05,v],[front,g,v],.07,0xb9b8a7)
@@ -244,7 +245,7 @@ export function drawPlay(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
   if(sport!=='soccer'&&sport!=='football'&&sport!=='basketball'&&sport!=='tennis'&&sport!=='volleyball')return
   const aspect=sport==='tennis'?2.17:sport==='volleyball'?2:1.66
   const max=sport==='basketball'?28:sport==='volleyball'?18:sport==='tennis'?24:105
-  const plot=footprint(record.p,aspect,max)
+  const plot=record.court??footprint(record.p,aspect,max)
   if(!plot||plot.length<7)return
   court(detailFrame(batch,plot.point,plot.angle,height),sport,plot.length,plot.width,lod)
 }
