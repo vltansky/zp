@@ -15,34 +15,31 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,disc,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
-    depthTest:false,depthWrite:false,
-    vertexShader:`varying vec2 st;
-      void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`
-    uniform bool rain;
-    uniform mat4 eyeWorld;
-    uniform samplerCube streetSky,lastSky;
-    uniform vec3 streetCenter,lastCenter;
-    uniform float streetMix,streetReady;
-    ${projection}
-    uniform float night;
-    uniform vec2 sunUV;
-    uniform vec3 sunTint;
-    uniform float sunRays;
-    uniform int raySteps;
-    uniform vec3 horizon,sunDir;
-    uniform float glow,disc;
-    uniform sampler2D image,depthMap;
+  const quad=new T.PlaneGeometry(2,2)
+  const vertexShader=`varying vec2 st;
+      void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`
+  const depthUniforms={depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}}
+  const depthShader=`
+    uniform sampler2D depthMap;
     uniform vec2 size;
     uniform mat4 invProjection;
     varying vec2 st;
     vec3 point(vec2 uv){
-      vec4 v=invProjection*vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
-      return v.xyz/v.w;
+      // PerspectiveCamera's inverse is sparse. Keep the off-axis offset
+      // and reconstruct view depth without a full matrix multiply per tap.
+      float d=texture2D(depthMap,uv).r*2.-1.;
+      vec2 xy=(uv*2.-1.)*vec2(invProjection[0].x,invProjection[1].y)+invProjection[3].xy;
+      return vec3(xy,invProjection[3].z)/(invProjection[2].w*d+invProjection[3].w);
     }
-    ${mirroredWater}
+  `
+  // One byte per pixel, no additional depth buffer or multisampling.
+  const ao=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthBuffer:false,
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+  const ambient=new T.Scene()
+  ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:depthUniforms,depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`
+    ${depthShader}
     float shade(vec3 p){
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
@@ -58,6 +55,46 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         ao+=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
       }
       return 1.-min(.48,ao*.115)*fall;
+    }
+    void main(){gl_FragColor=vec4(shade(point(st)),0.,0.,1.);}`
+  })))
+  const m=new T.ShaderMaterial({
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture}},
+    depthTest:false,depthWrite:false,
+    vertexShader,
+    fragmentShader:`
+    uniform bool rain;
+    uniform mat4 eyeWorld;
+    uniform samplerCube streetSky,lastSky;
+    uniform vec3 streetCenter,lastCenter;
+    uniform float streetMix,streetReady;
+    ${projection}
+    uniform float night;
+    uniform vec2 sunUV;
+    uniform vec3 sunTint;
+    uniform float sunRays;
+    uniform int raySteps;
+    uniform vec3 horizon,sunDir;
+    uniform float glow,disc;
+    uniform sampler2D image,occlusion;
+    ${depthShader}
+    ${mirroredWater}
+    // Filter only ambient occlusion. Reject neighbours off the local
+    // surface plane, so tilted roads stay smooth without bleeding onto cars.
+    float filteredShade(vec3 p,vec3 normal){
+      if(-p.z>=92.||-p.z<=.8)return 1.;
+      float tolerance=max(.006,-p.z*.001);
+      float sum=2.*texture2D(occlusion,st).r,weight=2.;
+      for(int i=0;i<4;i++){
+        vec2 axis=i<2?vec2(1.,0.):vec2(0.,1.);
+        vec2 uv=st+axis*(i%2==0?1.:-1.)/size;
+        vec3 delta=point(uv)-p;
+        float w=1.-smoothstep(tolerance,3.*tolerance,abs(dot(normal,delta)));
+        w*=1.-smoothstep(.1,.4,abs(delta.z));
+        sum+=w*texture2D(occlusion,uv).r;
+        weight+=w;
+      }
+      return sum/weight;
     }
     // Threshold the linear HDR buffer before tone mapping. Reuse this pass
     // so daytime views need neither a bloom target nor another draw.
@@ -116,8 +153,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     void main(){
       vec4 pixel=texture2D(image,st);
       vec3 p=point(st);
-      vec3 color=pixel.rgb*shade(p);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+      vec3 color=pixel.rgb*filteredShade(p,normal);
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
@@ -154,10 +191,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         mix(vec3(1.03,1.,.955),vec3(1.11,1.,.8),sunlit),smoothstep(.04,.5,tone));
       gl_FragColor.rgb=graded*mix(.996,.99,sunlit)+mix(vec3(.0021,.0025,.0032),vec3(.009,.006,.002),sunlit);
       #include <colorspace_fragment>
-      gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(13.0141,75.1382)))*43579.93)-.5)*.011;
     }`
   })
-  post.add(new T.Mesh(new T.PlaneGeometry(2,2),m))
+  post.add(new T.Mesh(quad,m))
   renderer.info.autoReset=false
   return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,haze?:T.Color},prepare?:()=>void)=>{
     rain.value=wet
@@ -192,6 +228,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     renderer.setRenderTarget(target);renderer.render(scene,cam)
     // Compile with the same output colour space and tone mapping as the city.
     prepare?.()
+    ao.setSize(dims.x,dims.y)
+    renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
     renderer.setRenderTarget(null);renderer.render(post,ortho)
   }
 }

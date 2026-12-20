@@ -9,7 +9,7 @@ vec2 tileShift(vec2 p){
   h+=dot(h,h.yzx+33.33);
   return fract((h.xx+h.yz)*h.zy);
 }
-vec3 sampleScan(highp sampler2DArray source,vec2 uv,float layer){
+vec3 sampleScanGrad(highp sampler2DArray source,vec2 uv,float layer,vec2 dx,vec2 dy){
   vec2 p=vec2(uv.x-uv.y*.57735,uv.y*1.1547)*1.43;
   vec2 a=floor(p),f=fract(p);
   float side=step(1.,f.x+f.y);
@@ -19,10 +19,12 @@ vec3 sampleScan(highp sampler2DArray source,vec2 uv,float layer){
   vec3 weights=vec3(1.-w.x-w.y,w.x,w.y);
   weights*=weights;
   weights/=dot(weights,vec3(1.));
-  vec2 dx=dFdx(uv),dy=dFdy(uv);
   return weights.x*textureGrad(source,vec3(uv+tileShift(corner),layer),dx,dy).rgb
     +weights.y*textureGrad(source,vec3(uv+tileShift(a+vec2(1.,0.)),layer),dx,dy).rgb
     +weights.z*textureGrad(source,vec3(uv+tileShift(a+vec2(0.,1.)),layer),dx,dy).rgb;
+}
+vec3 sampleScan(highp sampler2DArray source,vec2 uv,float layer){
+  return sampleScanGrad(source,uv,layer,dFdx(uv),dFdy(uv));
 }`
 
 export const roadShader=`
@@ -96,7 +98,14 @@ export const roadShader=`
 `
 
 export const roadNormals=`
- vec2 chips=sampleScan(normals,laneUV,0.).rg-.5;
- vec2 stone=sampleScan(normals,laneUV*.61,1.).rg-.5;
- vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*.34,stone*.75,m.b);
- grain=mix(grain,rough,fade*(1.-customBlock)*clamp(m.g+m.b+loose*.75,0.,1.));`
+ // Compute gradients before diverging, including across the edge of a path.
+ vec2 stoneUV=laneUV*.61;
+ vec2 laneDx=dFdx(laneUV),laneDy=dFdy(laneUV);
+ vec2 stoneDx=dFdx(stoneUV),stoneDy=dFdy(stoneUV);
+ float roadWeight=fade*(1.-customBlock)*clamp(m.g+m.b+loose*.75,0.,1.);
+ if(roadWeight>0.){
+   vec2 chips=sampleScanGrad(normals,laneUV,0.,laneDx,laneDy).rg-.5;
+   vec2 stone=sampleScanGrad(normals,stoneUV,1.,stoneDx,stoneDy).rg-.5;
+   vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*.34,stone*.75,m.b);
+   grain=mix(grain,rough,roadWeight);
+ }`

@@ -3,7 +3,7 @@ import {landingRows} from './platformFinish.ts'
 import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
-import {bankAngles,windRipples,riverWater,riverLight,blendRiver} from './riverWater.ts'
+import {bankAngles,windCoordinates,riverWater,riverLight,blendRiver} from './riverWater.ts'
 import {groundGrid,paint} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
@@ -140,7 +140,7 @@ ${cutSlots?`uniform int cutCount; uniform vec4 cutRows[${2*cutSlots}];`:''}
 uniform float damp;
 ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
-${windRipples}
+${windCoordinates}
 uniform float nightPower;
 ${groundNoise}
 ${aerialSampling}
@@ -329,7 +329,6 @@ ${aerialSampling}
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
  gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec2 ripple=windRipples(waves,st,clockSec,0.);
  vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
  ${near?`
  vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;
@@ -341,15 +340,29 @@ ${aerialSampling}
  ${beach?beachRelief:''}
  // Shallow films smooth asphalt grain at grazing angles. Keep the
  // reflected sky and point lights broken by the existing rain ripples.
- vec2 waterSlope=ripple*.23;
+ vec2 bump=grain;
+ // A dry fragment has no wave contribution. Take derivatives outside
+ // the mask so the wet edge keeps the same mip level and anisotropy.
+ vec4 wind=windUV(st,clockSec);
+ vec4 windDx=dFdx(wind),windDy=dFdy(wind);
  ${river?`
- // Short wavelets fade into the mip chain before the distant pass.
- vec2 capillary=texture2D(waves,st/2.7+vec2(-.034,.018)*clockSec).rg-.5;
- // Align small wind streaks with the longer drifting fronts.
- vec2 fronts=texture2D(waves,st*vec2(.095,.32)+vec2(.011,.052)*clockSec).rg-.5;
- waterSlope+=capillary*.108+fronts*vec2(.07,.21);
- `:''}
- vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),waterSlope,water);
+ vec2 capUV=st/2.7+vec2(-.034,.018)*clockSec;
+ vec2 frontUV=st*vec2(.095,.32)+vec2(.011,.052)*clockSec;
+ vec2 capDx=dFdx(capUV),capDy=dFdy(capUV);
+ vec2 frontDx=dFdx(frontUV),frontDy=dFdy(frontUV);`:''}
+ if(film>0.||water>0.){
+   vec2 swell=textureGrad(waves,wind.xy,windDx.xy,windDy.xy).rg-.5;
+   vec2 chop=textureGrad(waves,wind.zw,windDx.zw,windDy.zw).rg-.5;
+   vec2 ripple=swell+chop;
+   vec2 waterSlope=ripple*.23;
+   ${river?`
+   if(water>0.){
+     vec2 capillary=textureGrad(waves,capUV,capDx,capDy).rg-.5;
+     vec2 fronts=textureGrad(waves,frontUV,frontDx,frontDy).rg-.5;
+     waterSlope+=capillary*.108+fronts*vec2(.07,.21);
+   }`:''}
+   bump=mix(mix(grain,grain*.28+ripple*.047,film),waterSlope,water);
+ }
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
  ${rock?bedrockNormal:''}`)
     if(river){

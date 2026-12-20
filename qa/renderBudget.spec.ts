@@ -17,7 +17,7 @@ test('sustained driving load reduces shadows before deeper resolution cuts',()=>
     let n=0
     while(!b.reduced&&n<24){b.sample(dt);n++}
     assert.ok(n*dt<=1.5&&b.reduced)
-    assert.ok(b.scale>.8)
+    assert.equal(b.scale,1)
     feed(b,Math.ceil(6/dt),dt)
     assert.ok(b.scale>=.55&&b.scale<.75)
     assert.equal(feed(b,100,dt),0)
@@ -33,10 +33,32 @@ test('mixed vsync misses get one cut, stable 40 fps holds and isolated stalls ne
   for(let i=0;i<8;i++){feed(b,40,1/60);b.sample(.3)}
   assert.equal(b.scale,1)
   for(let i=0;i<300;i++){b.sample(1/60);b.sample(1/30)}
-  assert.ok(b.reduced&&b.scale>.85)
+  assert.ok(b.reduced&&b.scale===1)
   assert.equal(feed(b,600,.025),0)
-  assert.equal(feed(b,300,1/30),1)
-  assert.ok(b.scale>.75&&b.scale<.85)
+  assert.equal(feed(b,300,1/30),0)
+  assert.equal(b.scale,1)
+})
+
+test('25 fps keeps fine detail and 45 fps restores full effects within eight seconds',()=>{
+  const b=new FrameBudget()
+  feed(b,250,1/25)
+  assert.equal(b.scale,.82)
+  feed(b,45*8,1/45)
+  assert.equal(b.scale,1)
+  assert.equal(b.reduced,false)
+})
+
+test('stable 30 fps reduces effects only and a severe slowdown can still recover',()=>{
+  const b=new FrameBudget()
+  feed(b,300,1/30)
+  assert.ok(b.reduced&&b.scale===1)
+  feed(b,100,1/15)
+  assert.equal(b.scale,.60)
+  feed(b,30*10,1/30)
+  assert.ok(b.reduced&&b.scale===1)
+  feed(b,60*12,1/60)
+  assert.equal(b.scale,1)
+  assert.equal(b.reduced,false)
 })
 
 test('menu, hidden and paused intervals discard partial pressure and the first resumed delta',()=>{
@@ -51,8 +73,8 @@ test('menu, hidden and paused intervals discard partial pressure and the first r
   const floor=b.scale
   feed(b,900,1/60,false)
   assert.equal(b.scale,floor)
-  assert.equal(feed(b,420,1/60),0)
-  assert.equal(feed(b,170,1/60),1)
+  assert.equal(feed(b,90,1/60),0)
+  assert.equal(feed(b,60,1/60),1)
   assert.ok(b.scale>floor&&b.scale<1)
   feed(b,2200,1/60)
   assert.equal(b.scale,1)
@@ -61,10 +83,10 @@ test('menu, hidden and paused intervals discard partial pressure and the first r
 test('failed recovery backs off before retrying an expensive tier',()=>{
   const b=new FrameBudget()
   feed(b,100,.05)
-  feed(b,590,1/60)
+  feed(b,150,1/60)
   assert.equal(feed(b,15,.05),1)
   assert.equal(feed(b,900,1/60),0)
-  assert.equal(feed(b,500,1/60),1)
+  assert.equal(feed(b,380,1/60),1)
 })
 
 test('distant batch retains per-object culling and restores survivors on promotion',()=>{

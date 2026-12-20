@@ -62,8 +62,10 @@ try{
         if(perf.on){
           const gl=sim.renderer.getContext()
           gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
-          const info=sim.renderer.info.render
-          perf.rows.push({ts:b,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:performance.now()-b,calls:info.calls+perf.ext.calls,tris:info.triangles+perf.ext.tris})
+          // Timestamp completed frames so a stalled readback is counted
+          // in its own frame, including the last one in a short sample.
+          const ts=performance.now(),info=sim.renderer.info.render
+          perf.rows.push({ts,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:ts-b,calls:info.calls+perf.ext.calls,tris:info.triangles+perf.ext.tris})
         }
       }
     })
@@ -180,7 +182,7 @@ try{
     const intervals=sample.slice(1).map((r,i)=>r.ts-sample[i].ts)
     const row={id:v.id,note:v.note,
       calls:Math.round(col('calls').avg),triangles:Math.round(col('tris').avg),
-      frame:stat(intervals),fps:+(1000/stat(intervals).avg).toFixed(2),
+      frame:stat(intervals),intervalsMs:intervals.map(ms=>+ms.toFixed(2)),fps:+(1000/stat(intervals).avg).toFixed(2),
       cpu:col('cb'),update:stat(sample.map(r=>r.cb-r.render)),render:col('render'),shadow:col('shadow'),gpu:col('gpu'),passes,refresh,...scene}
     report.views.push(row)
     console.log(v.id,JSON.stringify(row))

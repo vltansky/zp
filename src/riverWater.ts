@@ -1,10 +1,17 @@
 // Lighting and screen reflections must travel with the same crests.
 // Bias only the reflection pass to soften thin reflected silhouettes.
-export const windRipples=`
-vec2 windRipples(sampler2D field,vec2 p,float seconds,float bias){
+export const windCoordinates=`
+vec4 windUV(vec2 p,float seconds){
   vec2 crossWind=vec2(dot(p,vec2(.094,.114)),dot(p,vec2(-.114,.094)));
-  vec2 swell=texture2D(field,p/17.+seconds*vec2(.008,.013),bias).rg-.5;
-  vec2 chop=texture2D(field,crossWind-seconds*.014,bias).rg-.5;
+  return vec4(p/17.+seconds*vec2(.008,.013),crossWind-seconds*.014);
+}
+`
+export const windRipples=`
+${windCoordinates}
+vec2 windRipples(sampler2D field,vec2 p,float seconds,float bias){
+  vec4 uv=windUV(p,seconds);
+  vec2 swell=texture2D(field,uv.xy,bias).rg-.5;
+  vec2 chop=texture2D(field,uv.zw,bias).rg-.5;
   return swell+chop;
 }
 `

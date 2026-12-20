@@ -1,6 +1,8 @@
 // Keep the selected preset and device limits as ceilings. Cut shadow and
 // probe cost early, keeping the same shader variants as resolution falls.
-const scales=[1,.92,.82,.70,.60] as const
+// The first step only reduces shadows, reflections and light effects.
+const scales=[1,1,.92,.82,.70,.60] as const
+const recoverySeconds=2
 
 export class FrameBudget{
   private step=0
@@ -11,7 +13,7 @@ export class FrameBudget{
   private fast=0
   private resumed=false
   private trial=0
-  private recovery=9
+  private recovery=recoverySeconds
   get scale(){return scales[this.step]}
   get reduced(){return this.step>0}
 
@@ -25,7 +27,7 @@ export class FrameBudget{
   }
   reset(){
     this.step=this.trial=0
-    this.recovery=9
+    this.recovery=recoverySeconds
     this.pause()
   }
   sample(seconds:number,active=true){
@@ -46,11 +48,15 @@ export class FrameBudget{
     const uneven=this.misses*3>=this.frames
     this.clearWindow()
 
-    // Try one cut for mixed 60/30 Hz. At a stable 30 Hz preserve resolution
-    // unless the device misses that target too.
-    const limit=this.step===0&&uneven?.023:this.step<2?.029:.035
-    this.fast=mean<.019?this.fast+span:0
+    // Hold full resolution at 30 Hz. Reserve the last two steps for
+    // sustained frame times over 45 ms, even after effects were reduced.
+    const limit=this.step===0 ? (uneven ? .023 : .029) : (this.step<3 ? .036 : .045)
+    // Reclaim pixels before restoring expensive effects. Mixed 60/30
+    // cadence must not immediately undo the first reduction.
+    const ready=this.step===1 ? !uneven&&mean<.024 : mean<.034
+    this.fast=ready?this.fast+span:0
     if(mean>limit&&this.step<scales.length-1){
+      this.fast=0
       this.step++
       if(this.trial>0)this.recovery=20
       this.trial=0
@@ -63,7 +69,7 @@ export class FrameBudget{
     this.step--
     this.fast=0
     this.trial=3
-    this.recovery=9
+    this.recovery=recoverySeconds
     return true
   }
 }
