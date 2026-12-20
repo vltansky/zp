@@ -1,3 +1,4 @@
+import {Player} from '../src/motion.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -95,4 +96,30 @@ test('only the abandoned restaurant has the dry forecourt basin and a climbable 
   }
   assert.ok(y>59.9)
   assert.ok(world.wall(465,246.4,.3))
+})
+
+test('the club memory can only be entered upstairs and leaves the ruins intact',()=>{
+  const p=new Player(world)
+  p.x=479;p.z=248;p.y=world.ground(p.x,p.z)
+  assert.equal(p.visitClub(),false)
+  p.x=464;p.y=world.ground(p.x,p.z)
+  const landing=p.y
+  assert.ok(p.visitClub()&&p.inClub)
+  assert.ok(world.wall(p.x,p.z,.32)&&p.free(p.x,p.z))
+  assert.equal(p.toggle(),false)
+  for(const z of [266.5,269.6,272.7]){
+    assert.ok(p.free(451,z))
+    for(const x of [447,455]){
+      assert.ok(!p.free(x,z)&&!p.free(x,z-.8))
+      assert.ok(p.free(x,z-1.7))
+    }
+  }
+  for(let i=0;i<120;i++)p.tick(.04,1,0,true,false,false)
+  assert.ok(p.z>275&&p.z<275.8&&p.y===landing)
+  assert.ok(p.visitClub()&&!p.inClub)
+  assert.deepEqual([p.x,p.y,p.z],[464,landing,248])
+  assert.ok(p.free(p.x,p.z))
+  assert.ok(p.visitClub())
+  p.place(city.places[0])
+  assert.ok(!p.inClub&&!p.clubAction)
 })

@@ -1,0 +1,199 @@
+import * as T from 'three'
+import {club,desks} from './rossiyaPlan.ts'
+
+// Three shared animated demo loops keep texture updates independent of seat count.
+function display(w:number,h:number){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.magFilter=T.NearestFilter
+  map.minFilter=T.LinearFilter
+  map.generateMipmaps=false
+  return {ctx:canvas.getContext('2d')!,material:new T.MeshBasicMaterial({map})}
+}
+
+function demo(ctx:CanvasRenderingContext2D,game:number,t:number){
+  const rect=(x:number,y:number,w:number,h:number,c:string)=>{
+    ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)
+  }
+  rect(0,0,160,120,'#091332')
+  if(game===0){
+    rect(0,0,160,53,'#368be0')
+    rect(0,41,160,12,'#ffd77d')
+    rect(0,53,160,67,'#44a455')
+    for(let i=0;i<67;i++){
+      const x=80+Math.sin(t*.7)*16*(1-i/67)
+      rect(x-i-6,53+i,i*2+12,1,(i+t*42)%18<9?'#df5040':'#fff6cd')
+      rect(x-i-3,53+i,i*2+6,1,'#384359')
+      if((i+t*42)%16<9)rect(x,53+i,2,1,'#fff')
+    }
+    rect(67,91,26,14,'#fa4832');rect(71,87,18,7,'#98edff')
+    for(const x of [67,86])rect(x,99,7,4,'#fff082')
+  }else if(game===1){
+    for(let i=0;i<46;i++)rect((i*47)%160,(i*37+t*32)%120,1,2,'#99dfff')
+    for(let j=0;j<3;j++)for(let i=0;i<8;i++){
+      const x=13+16*i+11*Math.sin(t*2),y=18+j*14
+      rect(x,y,10,6,j===0?'#ff7e62':'#66e1df');rect(x+3,y-3,4,3,'#ffe083')
+    }
+    const x=77+56*Math.cos(t)
+    rect(x,99,17,5,'#ffe7aa');rect(x+6,92,5,7,'#ff955d')
+    rect(x+8,90-(t*65)%63,2,8,'#fff')
+  }else{
+    for(let i=0;i<40;i++)rect((i%8)*19+5,14+Math.floor(i/8)*9,17,7,['#f54b85','#ff9026','#ffd34c','#4ce6ac','#61a7ff'][Math.floor(i/8)])
+    const x=80+60*Math.sin(t)
+    rect(x-17,106,34,5,'#50ffff');rect(x-2,61+40*Math.abs(Math.sin(3*t)),5,5,'#fff')
+  }
+  ctx.fillStyle='#fff';ctx.font='bold 9px monospace'
+  ctx.fillText('1P  '+String(1250+Math.floor(t)*10).padStart(6,'0'),5,10)
+  for(let y=0;y<120;y+=2)rect(0,y,160,1,'#0002')
+}
+
+function buildClub(){
+  const room=new T.Group()
+  room.position.set(club.x,0,club.z)
+  const {halfWidth:w,halfDepth:d}=club
+  // Bake face contrast into one indexed mesh. The hall is lit by its tubes
+  // and screens even when the player enters at night.
+  const unit=new T.BoxGeometry(),pos=unit.attributes.position,n=unit.attributes.normal
+  const xyz:number[]=[],rgb:number[]=[],indices:number[]=[]
+  function box(x:number,y:number,z:number,a:number,b:number,c:number,tint:number){
+    const base=xyz.length/3,col=new T.Color(tint)
+    for(let i=0;i<pos.count;i++){
+      xyz.push(x+a*pos.getX(i),y+b*pos.getY(i),z+c*pos.getZ(i))
+      const light=.73+.24*n.getY(i)-.08*n.getX(i)-.09*n.getZ(i)
+      rgb.push(col.r*light,col.g*light,col.b*light)
+    }
+    for(const index of unit.index!.array)indices.push(base+index)
+  }
+  // A soft falloff behind each fluorescent tube and along the floor
+  // replaces per-fixture lights, which would also illuminate the street.
+  const halo=display(128,128)
+  const gradient=halo.ctx.createRadialGradient(64,64,0,64,64,64)
+  gradient.addColorStop(0,'rgba(187,244,255,.49)')
+  gradient.addColorStop(1,'rgba(124,192,255,0)')
+  halo.ctx.fillStyle=gradient;halo.ctx.fillRect(0,0,128,128)
+  halo.material.transparent=true;halo.material.depthWrite=false
+  halo.material.blending=T.AdditiveBlending
+  const plane=new T.PlaneGeometry()
+  function glow(x:number,y:number,z:number,width:number,depth:number,up:boolean){
+    const patch=new T.Mesh(plane,halo.material)
+    patch.position.set(x,y,z);patch.rotation.x=up?-Math.PI/2:Math.PI/2
+    patch.scale.set(width,depth,1);room.add(patch)
+  }
+  function panel(material:T.Material,x:number,y:number,z:number,a:number,b:number,angle=Math.PI){
+    const screen=new T.Mesh(plane,material)
+    screen.position.set(x,y,z);screen.rotation.y=angle;screen.scale.set(a,b,1)
+    room.add(screen)
+  }
+  const screens=[display(160,120),display(160,120),display(160,120)]
+  const sign=display(1024,160),g=sign.ctx
+  g.fillStyle='#0e213a';g.fillRect(0,0,1024,160)
+  g.textAlign='center';g.font='italic 900 102px sans-serif'
+  g.shadowColor='#00aaff';g.shadowBlur=24;g.fillStyle='#a7faff'
+  g.fillText('І Г Р О Т Е К А',512,112)
+  panel(sign.material,0,2.28,d-.12,5.4,.84)
+  box(0,-.05,0,2*w,.1,2*d,0x344157)
+  box(0,3.2,0,2*w,.1,2*d,0xc2c2b8)
+  for(let i=-6;i<=6;i++){
+    box(i,.003,0,.012,.005,2*d,0x233449)
+    box(0,.003,i,2*w,.005,.012,0x233449)
+    box(0,3.145,i,2*w,.012,.025,0x707788)
+    box(i,3.145,0,.025,.012,2*d,0x707788)
+  }
+  for(const side of [-1,1]){
+    box(side*w,1.57,0,.15,3.16,2*d,0x627689)
+    box(0,1.57,side*d,2*w,3.16,.15,0x537684)
+    box(side*(w-.08),.58,0,.025,1.16,2*d,0x152947)
+    box(0,.58,side*(d-.08),2*w,1.16,.025,0x152947)
+    for(const y of [.09,1.16,1.24]){
+      box(side*(w-.11),y,0,.05,.045,2*d,y<1?0x101c2d:0x39cddd)
+      box(0,y,side*(d-.11),2*w,.045,.05,y<1?0x101c2d:0x39cddd)
+    }
+    for(const z of [-4.55,-1.5,1.55,4.6]){
+      box(side*(w-.13),2.05,z,.12,1.53,2.24,0x102637)
+      for(let i=0;i<15;i++)box(side*(w-.21),1.42+i*.089,z,.065,.071,2.1,0x59859c)
+      glow(3*side,3.12,z,5,3.2,false)
+      glow(3*side,.028,z,6,4,true)
+      box(3*side,3.08,z,2.34,.13,.57,0x606872)
+      for(const k of [-1,1])box(3*side,3,z+k*.135,2.18,.07,.082,0xf3ffff)
+    }
+    for(const z of desks){
+      box(side*3.35,.73,z,4.24,.085,.92,0xac794d)
+      box(side*3.35,.69,z-.46,4.24,.055,.024,0x53352c)
+      box(side*3.35,.44,z+.34,4.2,.49,.06,0x503929)
+      box(side*3.35,.015,z-.15,4.28,.018,1.96,0x212e42)
+      for(let i=0;i<=3;i++)box(side*(1.27+1.39*i),.36,z,.06,.71,.83,0x775137)
+      for(let i=0;i<3;i++){
+        const x=side*(1.96+1.39*i),beige=i===1?0xddd7bf:0xc4c6b8
+        // CRT, pedestal, ventilation slots, power light and tower drives.
+        box(x,.81,z+.1,.35,.08,.32,0x848887)
+        box(x,1.07,z+.18,.38,.33,.33,0x929289)
+        box(x,1.07,z-.013,.51,.441,.19,beige)
+        box(x,1.082,z-.113,.453,.352,.018,0x202731)
+        panel(screens[(i+desks.indexOf(z)+(side===1?1:0))%3].material,x,1.082,z-.124,.423,.317)
+        box(x+.187,.875,z-.113,.027,.01,.012,0x5eff80)
+        box(x+.438,1.005,z+.059,.208,.46,.47,beige)
+        for(let j=0;j<2;j++)box(x+.438,1.18-j*.05,z-.18,.17,.024,.013,0x545559)
+        box(x+.47,.915,z-.18,.016,.012,.014,0x87fa58)
+        for(let j=0;j<5;j++)box(x+.438,.81+j*.014,z-.18,.16,.006,.014,0x777771)
+        glow(x,.833,z-.26,.81,.53,true)
+        box(x,.8,z-.314,.436,.036,.152,beige)
+        for(let j=0;j<5;j++)box(x,.82,z-.37+j*.028,.408,.009,.018,0x777871)
+        for(let j=0;j<13;j++)box(x-.19+.031*j,.825,z-.314,.003,.003,.138,beige)
+        box(x-.335,.78,z-.309,.18,.012,.21,0x173669)
+        box(x-.335,.805,z-.314,.062,.045,.1,beige)
+        box(x-.36,.91,z+.05,.12,.27,.13,0x26303b)
+        box(x-.36,.925,z-.02,.084,.1,.01,0x11131a)
+        // Upholstered swivel chairs leave the centre aisle clear.
+        const seat=z-.79+.06*Math.sin(x+z)
+        box(x,.252,seat,.064,.42,.064,0x192331)
+        box(x,.09,seat,.52,.06,.064,0x141c26)
+        box(x,.09,seat,.064,.06,.52,0x141c26)
+        for(const k of [-1,1]){
+          box(x+k*.229,.054,seat,.067,.07,.065,0x0c1626)
+          box(x,.054,seat+k*.229,.067,.07,.065,0x0c1626)
+        }
+        box(x,.455,seat,.485,.1,.448,0x284678)
+        box(x,.649,seat-.226,.083,.43,.05,0x121b29)
+        box(x,.829,seat-.23,.458,.328,.086,0x305080)
+      }
+    }
+  }
+  box(0,1.09,-d+.134,1.46,2.18,.13,0x11192a)
+  box(0,1.04,-d+.212,1.28,2.08,.054,0x734f37)
+  box(.49,.98,-d+.25,.16,.05,.076,0xc4b48c)
+  const exit=display(256,64)
+  exit.ctx.fillStyle='#178365';exit.ctx.fillRect(0,0,256,64)
+  exit.ctx.fillStyle='white';exit.ctx.font='bold 46px sans-serif';exit.ctx.fillText('ВИХІД',48,48)
+  panel(exit.material,0,2.42,-d+.21,.96,.24,0)
+  unit.dispose()
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  geometry.setIndex(indices)
+  room.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true})))
+  let time=0,last=-1
+  function animate(dt:number){
+    time+=dt
+    const frame=Math.floor(time*12)
+    if(frame===last)return
+    last=frame
+    screens.forEach(({ctx,material},i)=>{
+      demo(ctx,i,time);material.map!.needsUpdate=true
+    })
+  }
+  return {room,animate}
+}
+
+// One lazy room per game scene, retained across visits like the player rig.
+// Hiding it on exit keeps the modern ruins empty and stops all canvas uploads.
+export function clubMemory(scene:T.Scene){
+  let hall:ReturnType<typeof buildClub>|undefined
+  return (inside:boolean,y:number,dt:number)=>{
+    if(!inside){if(hall)hall.room.visible=false;return}
+    if(!hall){hall=buildClub();scene.add(hall.room)}
+    hall.room.visible=true;hall.room.position.y=y+.055
+    hall.animate(dt)
+  }
+}

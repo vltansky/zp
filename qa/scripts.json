@@ -30,6 +30,7 @@
   "citySpawn": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityTabs": {},
   "clockCrossing": {},
+  "clubMemory": {"args":["{out}"]},
   "compare": {},
   "controlInterruptions": {},
   "council": {},

@@ -369,6 +369,7 @@ export class Controls{
     const hide=()=>{chooser.hidden=true;this.last=0;if(!this.paused)capture()}
     const choose=()=>{
       if(this.paused||this.photo.active)return
+      if(player.clubAction){this.toast(player.inClub?'Спершу вийдіть з ігротеки':'Спустіться сходами до алеї');return}
       if(player.trip){this.toast('Спершу вийдіть: Y або E');return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
@@ -529,6 +530,11 @@ export class Controls{
       if(names.length)clink(this.audio,sound.muted)
     }
     el('mode').onclick=()=>{
+      if(player.visitClub()){
+        this.release();this.mode()
+        if(player.inClub)this.toast('Ігротека · спогад')
+        return
+      }
       if(player.trip){
         // Some OSM relations end without a downstream stop. A return to
         // the boarding platform stays available even in a traffic jam.
@@ -714,9 +720,13 @@ export class Controls{
     this.release();this.mode();this.toast('Ви вийшли на зупинці')
     return true
   }
+  private clubAction?:string
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
     if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>E</kbd>'
+    this.clubAction=this.player.clubAction
+    document.body.classList.toggle('clubAction',!!this.clubAction)
+    if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
     el('modeMenu').innerHTML=el('mode').innerHTML
     el('horn').hidden=el('recover').hidden=!this.player.drive
     el('speed').hidden=!this.player.drive;this.last=0
@@ -825,6 +835,7 @@ export class Controls{
     // runs, blocked steps and stair landings keep their actual timing.
     this.ambience?.walk(p,audible?Math.hypot(p.x-startX,p.z-startZ):0,dt)
     if(now-this.last<110&&this.last)return
+    if(this.clubAction!==p.clubAction)this.mode()
     this.last=now
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,this.sky.weather==='Rain',
       audible)
@@ -872,6 +883,10 @@ export class Controls{
     if(p.seat){
       el('name').textContent=p.seat.venue??'Тераса кафе'
       el('addr').textContent=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
+    }
+    if(p.inClub){
+      el('name').textContent='Ігротека'
+      el('addr').textContent='Комп’ютерний клуб · спогад'
     }
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(p.drive){

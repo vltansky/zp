@@ -19,6 +19,7 @@
   {"id":"c4Alley","x":498,"z":201,"yaw":-0.47,"pitch":-0.045,"hour":14,"fov":64},
   {"id":"c4Court","x":491,"z":151,"yaw":-1.8,"pitch":-0.07,"hour":14,"fov":66},
   {"id":"c4North","x":509,"z":110,"yaw":-2.45,"pitch":-0.05,"hour":14,"fov":62},
+  {"id":"igroteka","x":464,"z":248,"yaw":3.14159,"pitch":0,"hour":10,"fov":72},
   {"id":"rossiya","x":464,"z":227,"yaw":3.6,"pitch":0.12,"hour":10,"fov":71},
   {"id":"rossiyaTerrace","x":464,"z":248,"yaw":3.14,"pitch":0.1,"hour":10,"fov":67,"photo":{"x":487,"z":235,"height":14,"yaw":4.21,"pitch":-0.31}},
   {"id":"dkRoof","x":371,"z":14,"pitch":0.14,"yaw":2.14213,"fov":58,"hour":10,"photo":{"x":360,"z":0,"height":68,"yaw":2.23402,"pitch":-0.55}},

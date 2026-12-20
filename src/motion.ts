@@ -1,3 +1,4 @@
+import {club,clubClear} from './rossiyaPlan.ts'
 import {advance,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
@@ -97,7 +98,26 @@ export class Player extends Handling {
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
   obstacle:(x:number,z:number,r:number,moving?:boolean)=>boolean=()=>false
   constructor(w:World){super();this.world=w}
+  inClub=false
+  get clubAction(){
+    if(this.inClub)return 'Вийти з ігротеки'
+    if(this.drive||this.trip||this.seat||this.passage)return
+    const [x,z]=club.landing
+    if(Math.abs(this.x-x)<1.25&&Math.abs(this.z-z)<1.24&&this.y>this.world.height(x,z)+3)return 'Увійти в ігротеку'
+  }
+  visitClub(){
+    if(!this.clubAction)return false
+    this.inClub=!this.inClub
+    this.x=this.inClub?club.x:club.landing[0]
+    this.z=this.inClub?club.z-5.7:club.landing[1]
+    this.y=this.world.ground(...club.landing)
+    this.speed=this.side=this.vertical=this.view=0
+    this.yaw=this.inClub?Math.PI:Math.PI/2
+    this.pitch=-.12
+    return true
+  }
   free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false){
+    if(this.inClub)return !driving&&clubClear(x,z)
     if(!driving){
       if(this.passage){
         const step=this.passage.sample(x,z)
@@ -119,6 +139,7 @@ export class Player extends Handling {
     return true
   }
   place(p:Place) {
+    this.inClub=false
     releaseSeat(this)
     this.seat=this.rise=undefined
     this.resetHandling()
@@ -136,7 +157,7 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle(start?:'opening') {
-    if(this.passage||this.trip)return false
+    if(this.inClub||this.passage||this.trip)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -177,6 +198,7 @@ export class Player extends Handling {
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
     if(dt<=0)return
+    if(this.inClub)brake=false
     const press=brake&&!this.jumpHeld
     this.jumpHeld=brake
     if(this.trip||this.seat)return
@@ -202,7 +224,7 @@ export class Player extends Handling {
       const run=this.passage?.run(this.x,this.z)
       const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
       const factor=pace/Math.max(1,Math.hypot(f,s))
-      const grounded=this.y<=w.ground(this.x,this.z,this.y)+.002
+      const grounded=this.inClub||this.y<=w.ground(this.x,this.z,this.y)+.002
       // Momentum carries through the air, so steering mid-jump is softer.
       const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
@@ -229,6 +251,8 @@ export class Player extends Handling {
         if(this.free(this.x+dx,this.z))this.x+=dx
         else if(this.free(this.x,this.z+dz))this.z+=dz
       }
+      // The club has a level floor above the terrain and no street exits.
+      if(this.inClub){this.vertical=0;return}
       const next=this.passage?undefined:mouthAt(this.x,this.z)
       if(next)this.passage=new Walkway(next,w.height)
       const step=this.passage?.sample(this.x,this.z)

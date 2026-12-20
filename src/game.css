@@ -22,6 +22,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 /* Desktop keeps a clean viewport: Esc opens the menu, keys drive the rest.
    Contextual prompts stay visible as readouts, not click targets. */
 body:not(.touchUi) :is(#horn,#mode,#transport){display:none}
+body.clubAction #mode{display:inline-flex;color:var(--accent)}
+.clubAction :is(#transport,#hint){display:none}
 body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
 body:not(.touchUi) #ride{border-right:0}
 #menuBtn{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}

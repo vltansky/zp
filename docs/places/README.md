@@ -14,6 +14,7 @@
 - [Кафе «Думка» и столики на террасах города](cafe-terrace-seats.md)
 - [Контроль растительности и оград](vegetation-fences.md)
 - [Леоніда Жаботинського, 16 и 27: подъезды и гаражи (issue #25)](zhabotynskoho.md)
+- [Парк Трудовой славы, ресторан, игротека и часовня](labour-park.md)
 - [Пешеходный мост над Прибережной](footbridge.md)
 - [Скатные крыши](roof-geometry.md)
 - [Соборный от ДнепроГЭС до вокзала](sobornyi-dniprohes-festyvalna.md)

@@ -1,3 +1,4 @@
+import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
@@ -212,6 +213,7 @@ async function start(){
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
+  const club=clubMemory(scene)
   const drink=cafeDrink()
   scene.add(garageFleet.car,pedestrian.body,pedestrian.arms,tracks.mesh,drink.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
@@ -310,6 +312,7 @@ async function start(){
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    club(p.inClub,p.y,ui.paused?0:dt)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
