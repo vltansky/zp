@@ -152,6 +152,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
 - [Киоски](docs/places/kiosks.md)
 - [Кирпичная крепость в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
+- [Дом с башней, Металлургов, 1, 20.12.2026](docs/places/metalurhiv-tower.md)
 - [Парковки и аллея фонтанов](docs/places/parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](docs/places/pavements-shopfronts.md)
 - [Двор Правды, 5А и 7А и подходы к подъездам](docs/places/pravdy-5a-7a.md)
