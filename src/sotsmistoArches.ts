@@ -149,3 +149,5 @@ export function avenueArches(f:Face,id:number,edge:number,y:number,rise:number,t
   }
   return true
 }
+
+export {drawPassportPorches} from './places/sobornyiPassports/porch.ts'

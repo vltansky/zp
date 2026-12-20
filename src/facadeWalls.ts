@@ -1,5 +1,3 @@
-import {passportEntries} from './metalYardPassportPlan.ts'
-import {passportPorch} from './metalYardPassportPorch.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -72,7 +70,7 @@ import {metalurhivBays} from './metalurhivBays.ts'
 import {alleyEnds} from './alleyPlan.ts'
 import {alleyWall} from './alleyWall.ts'
 import {slabFront} from './slabFront.ts'
-import {avenueArches} from './sotsmistoArches.ts'
+import {avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
 import {rows} from './passageRows.ts'
 import {rowCuts} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
@@ -120,13 +118,12 @@ import {shopfronts} from './storefronts.ts'
 import {classical,storefront,steps} from './facades.ts'
 import * as T from 'three'
 import type {Building,Elevation,Point} from './types.ts'
-import {batches,Face,hash} from './masonry.ts'
+import {batches,Face,hash,type Batches} from './masonry.ts'
 import {ridgedRoof} from './roofline.ts'
 import type {Front,Institution} from './institutionPlan.ts'
 import type {RowArch} from './passageRows.ts'
 import type {Tower} from './aprilPlan.ts'
 import type {CourtArch} from './courtyardArchPlan.ts'
-import type {Batches} from './masonry.ts'
 import type {Staircase} from './entrances.ts'
 
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
@@ -487,9 +484,8 @@ export function facadeWalls(s:WallScope){
     const mayakovskyDoor=mayakovskyRear===3?rear186Entry(f,3,elevation,lod):undefined
     if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
-    const passport=passportEntries.get(id)?.filter(d=>p[d.edge]===end)
-    for(const door of passport??[])passportPorch(f,door,elevation,lod)
-    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,passport?.map(d=>w*d.center)))continue
+    const passport=drawPassportPorches(f,id,p.indexOf(end),elevation,lod,shops??measured)
+    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,passport))continue
     const alley=alleyEnds.get(building)?.get(a)
     if(alley&&!gate&&!shops){
       alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
@@ -655,7 +651,7 @@ export function facadeWalls(s:WallScope){
           if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue
           if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
         }
-        if(!j&&passport?.some(d=>Math.abs(x-d.center*w)<1.58))continue
+        if(!j&&passport?.some(d=>Math.abs(x-d)<1.58))continue
         if(!j&&porch&&Math.abs(x-porch.x)<porch.half+bay*.34)continue
         if(j===0&&(shops??(mapped?measured:undefined))?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
         if(corner151&&inPortico(x-w/2,j)||bayFace&&inBay(Math.abs(x-w/2),j))continue

@@ -1,5 +1,3 @@
-import {rear186Doors,rear186Floor,sobornyi186} from './quarter24.ts'
-import {passportEntries,type PassportEntry} from './metalYardPassportPlan.ts'
 import {damYards13Bay,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
@@ -18,7 +16,7 @@ import {eduStairs} from './edu/index.ts'
 import type {Building, Elevation} from './types.ts'
 import {placeApproaches,placeStairs,toeAligned} from './places/entrances/registry.ts'
 
-export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number; cheek?:number}
+export interface Staircase {edge:number; center:number; width:number; landing:number; count:number; rise:number; flare?:number; cheek?:number; side?:-1|1; floor?:(x:number,z:number,u:number,v:number,height:Elevation,door:Staircase)=>number}
 export const hallRails={offset:3.64,depth:5.62,length:2.36}
 export const walkEnd=(id:number)=>id===163557381?24.5:22.6
 export const studentHalls=new Map([[163557381,22],[163557382,19]])
@@ -84,7 +82,7 @@ export const tread=.34,riser=.15
 // Set both the visible treads and the contact heights from the local toe.
 export function floorAboveStairToe(x:number,z:number,u:number,v:number,height:Elevation,stairs:Staircase){
   const toe=stairs.landing+stairs.count*tread
-  const side=(stairs as PassportEntry).side
+  const side=stairs.side
   if(side)return height(x+u*toe*side-v*stairs.width/2,z+v*toe*side+u*stairs.width/2)+stairs.count*riser
   return height(x-v*toe,z+u*toe)+stairs.count*riser
 }
@@ -146,13 +144,8 @@ class Approach {
     }
     if(this.steps&&(toeAligned.has(b.id)||quarter16Entries.has(b.id)))
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
-    const passport=passportEntries.get(b.id)?.find(entry=>entry===door)
-    if(passport){
-      this.side=passport.side
-      this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,passport)
-    }
-    if(b.id===sobornyi186&&door)
-      this.floor=rear186Floor(this.x,this.z,this.u,this.v,height,door)
+    this.side=this.steps?.side
+    if(door?.floor)this.floor=door.floor(this.x,this.z,this.u,this.v,height,door)
     const yard=quarter16Entries.get(b.id)?.find(entry=>entry===door)
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
@@ -319,10 +312,6 @@ class Approach {
 export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
-    for(const door of passportEntries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
-    if(b.id===sobornyi186){
-      for(const door of rear186Doors.values())list.push(new Approach(b,door.edge,height,door))
-    }
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
     // A place approach returning true owns every door of the building.

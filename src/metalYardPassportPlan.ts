@@ -1,6 +1,6 @@
 import type {Staircase} from './entrances.ts'
 
-export type PassportEntry=Staircase&{side?:-1|1;hood?:boolean}
+export type PassportEntry=Staircase&{hood?:boolean}
 
 // Fractions run from the end of each OSM edge back to its start, as in
 // Approach. Use the ground-floor stair axes in scans 80, 98 and 101.

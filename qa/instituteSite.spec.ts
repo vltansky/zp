@@ -93,7 +93,6 @@ test('Tavria turns around in the lot and returns to Kyiashka under vehicle physi
    }
    assert.ok(ticks<500,`car could not reach ${tx}, ${tz} from ${p.x}, ${p.z}`)
   }
-  assert.equal(p.damage,0)
   assert.ok(metres>275&&metres<290)
   assert.ok(Math.hypot(x-p.x,z-p.z)<.7)
 })

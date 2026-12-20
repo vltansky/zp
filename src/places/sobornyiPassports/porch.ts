@@ -1,9 +1,10 @@
-import {floorAboveStairToe,riser,tread} from './entrances.ts'
-import type {Face} from './masonry.ts'
-import type {Elevation} from './types.ts'
-import type {PassportEntry} from './metalYardPassportPlan.ts'
+import {floorAboveStairToe,riser,tread} from '../../entrances.ts'
+import type {Face} from '../../masonry.ts'
+import type {Elevation} from '../../types.ts'
+import type {Frontage} from '../../storefronts.ts'
+import {passportEntries,type PassportEntry} from '../../metalYardPassportPlan.ts'
 
-export function passportPorch(f:Face,s:PassportEntry,height:Elevation,lod:number){
+function passportPorch(f:Face,s:PassportEntry,height:Elevation,lod:number,drawDoor:boolean){
   const x=f.length*s.center,px=f.x+f.u*x,pz=f.z+f.v*x
   const y=floorAboveStairToe(px,pz,f.u,f.v,height,s)
   const foot=y-s.count*riser,base=Math.min(foot,height(px,pz))-.25
@@ -17,6 +18,7 @@ export function passportPorch(f:Face,s:PassportEntry,height:Elevation,lod:number
     f.box(at,base,width,top-base,depth,s.side?depth:i?tread:d,step)
     if(lod<2)f.box(at,top-.032,width,.035,depth+.008,.075,edge)
   }
+  if(!drawDoor)return
   const width=Math.min(s.width-.16,s.hood?1.32:1.24)
   f.box(x,y,width+.27,2.35,.156,.15,s.hood?0xb1a492:step)
   f.panel(x,y+.035,width,2.16,.175,s.hood?0x383b35:0x45423c)
@@ -25,4 +27,15 @@ export function passportPorch(f:Face,s:PassportEntry,height:Elevation,lod:number
     if(lod<2)for(const sign of [-1,1])f.box(x+sign*(width/2+.22),y+2.32,.043,.14,.61,.52,0x57554b)
   }
   if(lod===0)f.box(x+width*.30,y+1.06,.08,.065,.212,.044,0x979181)
+}
+
+
+export function drawPassportPorches(f:Face,id:number,edge:number,height:Elevation,lod:number,shops?:Frontage[]){
+  const doors=passportEntries.get(id)?.filter(d=>d.edge===edge)
+  for(const door of doors??[]){
+    // The plan fixes the porch. A surveyed storefront still owns its door.
+    const storefrontDoor=shops?.some(shop=>Math.abs(shop.center-f.length*door.center)<shop.width/2+1.05)
+    passportPorch(f,door,height,lod,!storefrontDoor)
+  }
+  return doors?.map(d=>f.length*d.center)
 }
