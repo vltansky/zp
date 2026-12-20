@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {floorGuesses} from './src/floorGuess.ts'
+import {applyFloorGuesses} from './src/floorGuess.ts'
 
 const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.meta.url),'utf8'))
 
@@ -62,8 +62,7 @@ function withYardTrees(survey,extra){
 export function cityPayload(resolveCrowns=true){
   const city=read('city')
   // Interpolated storeys travel in their own field; city.json keeps only mapped counts.
-  const guesses=floorGuesses(city.buildings)
-  for(const b of city.buildings)if(guesses.has(b.id))b.guess=guesses.get(b.id)
+  applyFloorGuesses(city.buildings)
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
   const {plans,sites}=read('playgrounds')
