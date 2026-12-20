@@ -1,13 +1,15 @@
 """Offline checks for the archive reader, no network access needed."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import unittest
 from unittest.mock import patch
 
 from lxml import html
 
 from build import forum, walk, wiki
-from fetch import IMAGE, ROOT, cache_name, external, fill, WIKI
+from fetch import FORUM, IMAGE, ROOT, SIGHTS, cache_name, external, fill, offsets, WIKI
+from inventory import directory, summarize
 
 
 class IndexTests(unittest.TestCase):
@@ -53,6 +55,49 @@ class IndexTests(unittest.TestCase):
             fill(Path(folder), 2)
             self.assertEqual(run.call_count, 2)
             self.assertFalse((Path(folder) / 'raw' / cache_name(url)).exists())
+
+    def test_paging_is_scoped_to_one_topic(self):
+        with TemporaryDirectory() as folder:
+            page = Path(folder) / 'page'
+            page.write_text("""
+            <a href="./viewtopic.php?t=120&amp;start=100"></a>
+            <a href="./viewtopic.php?t=12&amp;start=50"></a>
+            <a href="./viewtopic.php?start=25&amp;t=12"></a>
+            <a href="./viewtopic.php?start=25&amp;t=12"></a>
+            <a href="./viewforum.php?f=12&amp;start=200"></a>
+            """)
+            self.assertEqual(list(offsets(page, 'viewtopic.php', 't', 12, 25)), [25, 50])
+            self.assertEqual(list(offsets(page, 'viewforum.php', 'f', 12, 50)), [50, 100, 150, 200])
+
+    def test_sights_year_intersection_and_deduplication(self):
+        def listing(topic, first, last):
+            return f"""<tr><td><a class="topictitle" title="Добавлено: 1 янв {first}"
+                       href="./viewtopic.php?f=115&amp;t={topic}">Парк</a></td>
+                       <td><p class="topicdetails">3</p><p class="topicdetails">19</p>
+                       <p class="topicdetails">2 янв {last}</p></td></tr>"""
+        with TemporaryDirectory() as folder:
+            raw = Path(folder)
+            (raw / cache_name(SIGHTS)).write_text('<table>' + listing(10, 2012, 2014)
+                + listing(11, 2018, 2020) + listing(12, 2011, 2012) + '</table>')
+            (raw / cache_name(SIGHTS + '&start=50')).write_text(
+                '<table>' + listing(10, 2012, 2014) + listing(13, 2016, 2024) + '</table>')
+            self.assertEqual(set(directory(raw)), {10, 13})
+
+    def test_manifest_reports_missing_pages_and_is_deterministic(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            raw = root / 'raw'
+            raw.mkdir()
+            for name in ('matched.csv', 'matched-2015-2016.csv'):
+                (root / name).write_text('')
+            first, second = FORUM + '31768', FORUM + '31768&start=25'
+            (raw / cache_name(first)).write_text('page')
+            with patch('inventory.page_urls', return_value=[first, second]):
+                summarize(root, [])
+                initial = (root / 'manifest.json').read_bytes()
+                self.assertEqual(json.loads(initial)['missing_pages'], [second])
+                summarize(root, [])
+                self.assertEqual((root / 'manifest.json').read_bytes(), initial)
 
     def test_no_archive_in_repo(self):
         with self.assertRaises(ValueError):

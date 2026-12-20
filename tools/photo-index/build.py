@@ -11,10 +11,12 @@ from urllib.parse import urljoin, urlsplit
 from lxml import html
 
 from fetch import FORUM, ROOT, WALK, WIKI, external
+from inventory import summarize
 
 MONTHS = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split()
 TOPIC_NOTES = {'52978': 'sobornyi-damba-festyvalna.md', '71683': 'street-surface.md',
-               '72117': 'shevchenka-maiakovskoho.md'}
+               '72117': 'shevchenka-maiakovskoho.md', '53821': 'shevchenka-maiakovskoho.md',
+               '52140': 'dnipro-khortytsia.md', '59445': 'dniprohes.md'}
 # Captioned landmarks in the 2015 walk. Key by image filename, not order on the page.
 LANDMARKS = {'116091': 'station', '1160ef': 'damba', '1160ff': 'festival',
              '11610b': 'circus', '11612f': 'city-hall', '116131': 'bulvar',
@@ -25,6 +27,7 @@ KEYWORDS = {
     'shevchenka-maiakovskoho.md': r'(?:бульвар\w*|б[.-]р|бул\.)\s*шевченк|маяковс',
     'rainbow-cascade.md': r'каскад.{0,6}ра(?:ду|йду)г',
     'round-house.md': r'кругл(?:ый|ого|ом) дом',
+    'labour-fortress.md': r'трудовой славы.{0,60}городок-крепость',
     'labour-park.md': r'трудовой славы|трудової слави',
     'dnipro-khortytsia.md': r'хортиц',
     'krytyi-rynok.md': r'крыт(?:ый|ого|ом) рын',
@@ -34,7 +37,7 @@ KEYWORDS = {
     'stalevariv.md': r'\bсталевар[оі]в\b',
     'vakhtenna.md': r'вахтенн',
     'sobornyi-dniprohes-festyvalna.md': r'соборн(?:ый|ий) просп',
-    'footbridge.md': r'пешеходн\w* мост.{0,30}набережн',
+    'footbridge.md': r'пешеходн\w* мост.{0,30}набережн|мост возле отеля .шератон.{0,28}набережн',
     'creativity-palace.md': r'двор(?:ец|ца) (?:детского творчества|пионеров)',
     'balka-raduga.md': r'балк[аеуы] (?:радуг|райдуг)',
     'sobornyi-arches.md': r'площади поляка|площі поляка',
@@ -144,6 +147,13 @@ def annotate(folder):
                 ways.append(str(b['id']))
         return ' '.join(sorted(ways))
 
+    # One citation can cover many attachments. Index links once per note.
+    links = {}
+    for name, markdown in docs.items():
+        for host_path in re.findall(r'https?://([^\s)<>]+)', markdown):
+            links.setdefault(host_path, set()).add(name)
+            links.setdefault(host_path.split('#')[0], set()).add(name)
+
     for provider, ident, title, url, image, stamp, kind, lat, lon, text in records(folder):
         x = z = how = place = ways = ''
         if lat and lon:
@@ -163,7 +173,11 @@ def annotate(folder):
                 'circus': r'(?:возле|напротив) цирка',
                 'bulvar': r'бул\. шевченко',
                 'dovzhenko': r'(?:кинотеатром им\.|возле) довженко',
-                'festival': r'по фестивальной',
+                'festival': r'(?:(?:на|по|возле) фестивальной|на фестивальную|праздничная фестивальная)',
+                'rainbow': r'на .?радуге\b|каскад .?радуг',
+                'damba': r'под дамбой между улицами пушкина и гагарина',
+                'plane': r'памя(?:ть|тник) летчикам на бул',
+                'april': r'на (?:ул\. )?12 апреля',
             }
             hits = [name for name, pattern in candidates.items() if re.search(pattern, text, re.I)]
             if len(hits) == 1:
@@ -171,13 +185,13 @@ def annotate(folder):
                 x, z = places[place]
                 how = 'heading_candidate'
         method = 'image'
-        hits = [name for name, doc in docs.items() if image.split('://', 1)[1] in doc]
+        hits = sorted(links.get(image.split('://', 1)[1], ()))
         # A single photo feed post covers unrelated subjects. Require a
         # matching image or local heading there, not a blanket post match.
         if not hits and provider != 'Vmylenko' and not (provider == 'ZaBor' and ident == '58529'):
             method = 'citation'
-            key = re.escape(url.split('://')[1].split('#')[0]) + r'(?!\d)'
-            hits = [name for name, doc in docs.items() if re.search(key, doc)]
+            key = url.split('://')[1].split('#')[0]
+            hits = sorted(links.get(key, ()))
         if not hits:
             method = 'keyword'
             hits = [name for name, pattern in KEYWORDS.items() if name in docs and re.search(pattern, text, re.I)]
@@ -204,6 +218,7 @@ def build(folder):
         for k in (0, 6, 9, 13):
             print(COLUMNS[k], dict(Counter(r[k] or 'unmatched' for r in rows)))
         print('footprint candidates', sum(bool(r[-1]) for r in rows))
+    summarize(folder, records)
 
 
 if __name__ == '__main__':

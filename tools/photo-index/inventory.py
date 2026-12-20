@@ -1,0 +1,93 @@
+"""Record reproducible source coverage without publishing cached HTML."""
+from collections import Counter, defaultdict
+import csv
+from hashlib import sha256
+import json
+import re
+from urllib.parse import parse_qs, urlsplit
+
+from lxml import html
+
+from fetch import FORUM, ROOT, SIGHTS, TOPICS, cache_name, page_urls
+
+
+def directory(raw):
+    """The board lists discussions, not verified photographs. Filter by years."""
+    found = {}
+    for file in sorted(raw.glob(cache_name(SIGHTS) + '*')):
+        page = html.fromstring(file.read_text())
+        for a in page.xpath('//a[@class="topictitle" and @href]'):
+            path = urlsplit(a.get('href'))
+            query = parse_qs(path.query)
+            topic = query.get('t', [''])[0]
+            if (path.path.split('/')[-1] != 'viewtopic.php' or not topic.isdecimal()
+                    or query.get('f') != ['115']):
+                continue
+            start = re.search(r'\b(20\d\d)\b', a.get('title', ''))
+            details = a.xpath('ancestor::tr[1]//p[@class="topicdetails"]')
+            end = re.search(r'\b(20\d\d)\b', details[2].text_content()) if len(details) > 2 else None
+            if not start or int(start[1]) > 2017 or (end and int(end[1]) < 2013):
+                continue
+            title = ' '.join(a.text_content().split())
+            found[int(topic)] = (title, start[1], end[1] if end else '')
+    return found
+
+
+def summarize(folder, rows):
+    raw = folder / 'raw'
+    topics = directory(raw)
+    cached = defaultdict(set)
+    requested = defaultdict(set)
+    missing = []
+    inputs = {}
+    for url in page_urls(raw):
+        file = raw / cache_name(url)
+        query = parse_qs(urlsplit(url).query)
+        if url.startswith(FORUM):
+            number, offset = int(query['t'][0]), int(query.get('start', [0])[0])
+            requested[number].add(offset)
+            if file.exists():
+                cached[number].add(offset)
+        if not file.exists():
+            missing.append(url)
+    for file in sorted(raw.iterdir()):
+        if file.is_file() and (file.name.startswith(('httpsforumzaborzpua', 'httpswikimapiaorg'))
+                               or file.name == 'walk-2015.html'):
+            inputs[file.name] = sha256(file.read_bytes()).hexdigest()
+    all_years = Counter()
+    period = Counter()
+    for source, topic, title, _, _, stamp, *_ in rows:
+        if source != 'ZaBor':
+            continue
+        key = int(topic)
+        topics.setdefault(key, (title, '', ''))
+        all_years[key] += 1
+        if stamp.startswith(('2015-', '2016-')):
+            period[key] += 1
+    for key in requested:
+        topics.setdefault(key, ('', '', ''))
+    with (folder / 'topics.csv').open('w', encoding='utf-8', newline='') as out:
+        writer = csv.writer(out)
+        writer.writerow(['topic', 'url', 'title', 'opened_year', 'last_post_year',
+                         'scope', 'cached_pages', 'planned_pages', 'records_2013_2017', 'records_2015_2016'])
+        for key, (title, start, end) in sorted(topics.items()):
+            if title.startswith(('=', '-', '+', '@')):
+                title = "'" + title
+            scope = 'all' if key in TOPICS else 'sample' if key in requested else 'candidate'
+            writer.writerow([key, FORUM + str(key), title, start, end, scope, len(cached[key]),
+                             len(requested[key]), all_years[key], period[key]])
+    code = sorted((ROOT / 'tools/photo-index').glob('*.py'))
+    refs = [ROOT / 'data/city.json', ROOT / 'tools/photo-index/places.txt',
+            *sorted((ROOT / 'docs/places').glob('*.md'))]
+    outputs = ['matched.csv', 'matched-2015-2016.csv', 'topics.csv']
+    manifest = {
+        'missing_pages': missing,
+        'cache_sha256': inputs,
+        'dates_sha256': sha256((folder / 'dates.json').read_bytes()).hexdigest()
+                        if (folder / 'dates.json').exists() else None,
+        'project_sha256': {str(f.relative_to(ROOT)): sha256(f.read_bytes()).hexdigest() for f in code + refs},
+        'output_sha256': {name: sha256((folder / name).read_bytes()).hexdigest() for name in outputs},
+    }
+    (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    print('Forum pages', sum(map(len, cached.values())), 'topics with references', len(all_years),
+          'missing planned pages', len(missing))

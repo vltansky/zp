@@ -10,12 +10,20 @@ import time
 from lxml import html
 
 ROOT = Path(__file__).resolve().parents[2]
+SIGHTS = 'https://forum.zabor.zp.ua/viewforum.php?f=115'
 FORUM = 'https://forum.zabor.zp.ua/viewtopic.php?t='
 WIKI = 'https://wikimapia.org/'
 WALK = 'https://vmylenko.com/2015/12/30/11-kilometriv-istoriyi-2/'
-TOPICS = [31768, 43994, 51110, 52978, 63942, 71683, 72117]
+TOPICS = [
+    31768, 43994, 51110, 52978, 63942, 71683, 72117,
+    # Selected from the sights board. Keep the list stable across changes
+    # in topic ordering rather than automatically following arbitrary links.
+    53821, 58367, 53211, 61599, 56183, 63827, 63727, 63825, 64268, 63008,
+    66922, 60740, 59445, 63845, 62522, 52140, 59788,
+]
 # Sample cited pages and the photo feeds around the Stalevariv references.
-SAMPLES = [(49811, 800), (48594, 0), (10930, 125), (58529, 425), (58529, 450), (58529, 525), (58529, 550), (58529, 625), (58529, 650)]
+SAMPLES = [(49811, 800), (48594, 0), (10930, 125)]
+SAMPLES.extend((58529, offset) for offset in range(250, 901, 25))
 IMAGE = re.compile(r'https://photos\.wikimapia\.org/p/(?:\d{2}/){4}\d{2}_big\.jpg')
 
 
@@ -26,8 +34,28 @@ def external(folder):
     return folder
 
 
+def offsets(file, script, key, number, step):
+    # Use the site's own last-page link. Ignore other topics quoted on a page.
+    from urllib.parse import parse_qs, urlsplit
+    end = 0
+    for href in html.fromstring(file.read_text()).xpath('//a/@href'):
+        path = urlsplit(href)
+        if path.path.split('/')[-1] != script:
+            continue
+        query = parse_qs(path.query)
+        offset = query.get('start', [''])[0]
+        if query.get(key) == [str(number)] and offset.isdecimal() and len(offset) <= 5:
+            end = max(end, int(offset))
+    return range(step, min(end, 5000) + 1, step)
+
+
 def page_urls(raw):
     yield WALK
+    yield SIGHTS
+    directory = raw / cache_name(SIGHTS)
+    if directory.exists():
+        for start in offsets(directory, 'viewforum.php', 'f', 115, 50):
+            yield f'{SIGHTS}&start={start}'
     for number in Path(__file__).with_name('places.txt').read_text().split():
         yield WIKI + str(int(number)) + '/ru/'
     for topic, offset in SAMPLES:
@@ -37,10 +65,7 @@ def page_urls(raw):
         yield url
         page = raw / cache_name(url)
         if page.exists():
-            links = html.fromstring(page.read_bytes().decode()).xpath('//a/@href')
-            end = max([0] + [int(m[1]) for link in links if f't={topic}' in link
-                            and (m := re.search(r'[?&]start=(\d+)', link))])
-            for offset in range(25, min(end, 5000) + 1, 25):
+            for offset in offsets(page, 'viewtopic.php', 't', topic, 25):
                 yield url + '&start=' + str(offset)
 
 
@@ -101,7 +126,7 @@ def fill(folder, limit):
                 dates.with_suffix('.tmp').replace(dates)
             else:
                 page = html.fromstring(body.decode())
-                if not page.xpath('//div[@class="postbody"]|//div[@class="entry-content"]|//meta[@property="place:location:latitude"]'):
+                if not page.xpath('//div[@class="postbody"]|//a[@class="topictitle"]|//div[@class="entry-content"]|//meta[@property="place:location:latitude"]'):
                     raise ValueError('Unrecognized page, stopping without caching ' + url)
                 dest.write_bytes(body)
 
