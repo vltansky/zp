@@ -105,10 +105,11 @@ await withBrowser(async browser=>{
       if(panes.size)throw Error('Lost opening '+[key,...panes])
       count++
       if(rows[0].closed)scans.push({key,rows})
-      // The hand-modelled Metalurhiv shop row keeps its six glazed
-      // balconies at skyline distance. Lock the measured counts on that
-      // page too, so an unrelated generic balcony cannot slip through.
-      const far=buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:0}
+      // Hand-modelled returns on Sobornyi 153 and 186 and the Metalurhiv
+      // row keep glazing at skyline distance. Pin each page independently.
+      const far=buildings.some(b=>b.id===164367202)?{lit:2,closed:10,returns:18}
+        :buildings.some(b=>b.id===112577435)?{lit:3,closed:5,returns:8}
+        :buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:0}
       if(JSON.stringify(rows[0])!==JSON.stringify(rows[1])||JSON.stringify(rows[2])!==JSON.stringify(far))throw Error('LOD mismatch '+JSON.stringify([key,rows]))
     }
     return {count,profiled,fronts,insets,insetOwners:[...insetOwners],owners:[...owners],kinds:[...kinds],scans,lost:renderer.getContext().isContextLost()}

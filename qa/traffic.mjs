@@ -51,8 +51,8 @@ await withBrowser(async b=>{
         const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
-        // Shadow-only hulls share the pool but carry no visible wheel parts.
-        const parts=fleet.group.children.filter(m=>m.count&&m.name&&m.layers.isEnabled(0))
+        // Lamp sprites and shadow hulls share the pool but have no wheel pivots.
+        const parts=fleet.group.children.filter(m=>m.count&&m.name&&m.name!=='Traffic lamps'&&m.layers.isEnabled(0))
         // The 2107 shares vertex buffers across parts. Only indexed
         // vertices belong to this wheel, so full buffer bounds are misleading.
         const centers=parts.map(({geometry:g})=>{
@@ -105,7 +105,8 @@ await withBrowser(async b=>{
       fleet.update(cam)
     }
   })
-  assert.deepEqual(checked,['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець'])
+  // Vehicle selection weights change the order in which models first appear.
+  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець']))
   for(const id of ['pravda','sobornyi','hall-106','damba','station','night-hall-106','pair']){
     const v=q.find(o=>o.id===id)
     const f=await p.evaluate(c=>{

@@ -10,6 +10,12 @@ await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:game,viewport:{width:1120,height:680},deviceScaleFactor:1,console:true,frames:4,timeout:90000})
   const {results,pier,centre}=await page.evaluate(()=>{
     const {district,world}=sim
+    // Finish the live frame before replacing its queue with a single survey cell.
+    // Otherwise the first control can receive the unfinished neighbouring page.
+    if(district.pending){
+      district.queue=[district.pending.request]
+      district.load(Infinity)
+    }
     const kinds=['kiosk','bicycle_parking','waste_basket']
     const rows=[]
     for(const kind of kinds){
