@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {damp,texture,time} from './surface.ts'
+import {damp,texture,time,waterWaves} from './surface.ts'
 import {nightPower} from './lampGlow.ts'
 import asphalt from '../assets/worn_asphalt.webp'
 import asphaltN from '../assets/worn_asphalt_n.webp'
@@ -301,40 +301,46 @@ export function createTuffMaterial(){
   return m
 }
 
-// Animated foaming whitewater cascade & churning tailrace discharge apron.
-export function createSpillwayWaterMaterial(){
+// Falling sheets and horizontal discharge share the river ripple field.
+// Only the sheets stretch vertically, keeping gate stripes off the surface.
+export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
   const m=new T.MeshStandardMaterial({
-    color:0xdce8ee,
-    roughness:.28,
-    metalness:.06,
-    transparent:true,
-    opacity:.88,
-    depthWrite:false,
-    side:T.DoubleSide,
+    roughness:.67,transparent:true,depthWrite:false,side:T.DoubleSide,
   })
-  m.customProgramCacheKey=()=>'dniprohes-spill-v2'
+  m.forceSinglePass=true
+  m.customProgramCacheKey=()=>'dniprohes-spill-'+kind
   m.onBeforeCompile=shader=>{
     shader.uniforms.uTime=time
-    shader.vertexShader=`varying vec2 vSpillUV;\n`+shader.vertexShader.replace('#include <uv_vertex>',`
+    shader.uniforms.spillWaves={value:waterWaves}
+    shader.vertexShader='varying vec2 spillUV, spillXZ;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
-      vSpillUV=uv;
+      spillUV=uv;
+      spillXZ=position.xz;
     `)
     shader.fragmentShader=`
       uniform float uTime;
-      varying vec2 vSpillUV;
+      uniform sampler2D spillWaves;
+      varying vec2 spillUV, spillXZ;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
-      float u=vSpillUV.x, v=vSpillUV.y;
-      float flow=v*5.2-uTime*2.5;
-      float rib1=sin(u*22.+sin(flow*1.8+u*4.)*1.5)*.5+.5;
-      float rib2=sin(u*47.-flow*3.1+cos(u*13.)*2.2)*.5+.5;
-      float spray=smoothstep(.12,.88,rib1*.58+rib2*.42);
-      // Heavy whitewater boil & mist plume at the flip-bucket impact zone.
-      float boil=smoothstep(.58,.92,v);
-      float tailFade=1.-smoothstep(.82,1.,v);
-      float edgeFade=smoothstep(0.,.11,u)*smoothstep(1.,.89,u)*smoothstep(0.,.06,v);
-      vec3 waterCol=mix(vec3(.22,.45,.52),vec3(.92,.96,.98),clamp(spray*.65+boil*.58,0.,1.));
-      diffuseColor.rgb=waterCol;
-      diffuseColor.a=clamp((.42+.44*spray+.30*boil)*edgeFade*(.35+.65*tailFade),0.,.90);
+      float u=spillUV.x, v=spillUV.y;
+      float downstream=v-uTime*.19;
+      vec2 p=spillXZ*.041+vec2(.13,.21)*downstream;
+      vec2 eddy=texture2D(spillWaves,p).rg-.5;
+      vec2 fine=texture2D(spillWaves,p*3.7+eddy*.19+vec2(0.,downstream*.85)).rg-.5;
+      float froth=smoothstep(-.14,.18,eddy.x+fine.y*.72);
+      float rim=min(u,1.-u);
+      ${kind==='cascade'?`
+        float jet=smoothstep(.0,.14,rim+.06*eddy.y)*smoothstep(.0,.06,v);
+        float impact=smoothstep(.52,.8,v);
+        float tail=1.-smoothstep(.78,.98,v+.09*eddy.x);
+        diffuseColor.rgb=mix(vec3(.09,.24,.27),vec3(.74,.84,.85),.2+.51*froth+.22*impact);
+        diffuseColor.a=jet*tail*(.56+.32*froth);
+      `:`
+        float feather=smoothstep(0.,.09,rim)*smoothstep(0.,.08,v);
+        float plume=1.-smoothstep(.18,.96,v+.27*eddy.y+.16*fine.x);
+        diffuseColor.rgb=mix(vec3(.105,.26,.29),vec3(.69,.81,.81),froth);
+        diffuseColor.a=feather*plume*(.13+.58*froth)*(1.-smoothstep(.72,1.,v));
+      `}
     `)
   }
   return m

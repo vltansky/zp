@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
-import {damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
+import {damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwayFlow,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import type {World} from './geography.ts'
 import {Batch} from './street.ts'
@@ -380,7 +380,8 @@ function buildSpillway(
     const s=(left.s+right.s)/2
     const bayWidth=right.s-left.s
     // Open water cascades on 7 central river spillway bays (past East Powerhouse at s > 395).
-    const openGate=i>=25&&i<=31
+    const flow=spillwayFlow(i)
+    const openGate=!!flow
     const gateLift=openGate?2.1:0
     const gateTop=Math.min(crestHeight+8.2,run.top(s)-1.16)
     const [x,y,z]=run.pos(s,2,(crestHeight+gateLift+gateTop)/2-run.top(s))
@@ -413,17 +414,13 @@ function buildSpillway(
     }
 
     // Active foaming whitewater cascade pouring down the open central river bays.
-    if(openGate){
-      group.add(buildCascade(run,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.water))
-    }
-
-    // Continuous churning tailrace foam strip along the open river spillway toe (s > 395).
-    if(left.s>390){
+    if(flow){
+      group.add(buildCascade(run,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.cascade))
       const baseIdx=foamPos.length/3
       const l0=run.pos(left.s,left.toe-.5,0),r0=run.pos(right.s,right.toe-.5,0)
       const l1=run.pos(left.s,left.toe-19,0),r1=run.pos(right.s,right.toe-19,0)
       foamPos.push(l0[0],tailwater+.11,l0[2], r0[0],tailwater+.11,r0[2], r1[0],tailwater+.08,r1[2], l1[0],tailwater+.08,l1[2])
-      foamUv.push(0,0, 1,0, 1,1, 0,1)
+      foamUv.push(flow[0],0, flow[1],0, flow[1],1, flow[0],1)
       foamIdx.push(baseIdx,baseIdx+1,baseIdx+2, baseIdx,baseIdx+2,baseIdx+3)
     }
   }
@@ -496,7 +493,8 @@ export function dniproHes(w:World,scene:T.Scene){
         crane:new T.MeshStandardMaterial({roughness:.56,metalness:.34}),
         glass:createIndustrialGlassMaterial(),
         lampGlass:createLampGlassMaterial(),
-        water:createSpillwayWaterMaterial(),
+        water:createSpillwayWaterMaterial('wake'),
+        cascade:createSpillwayWaterMaterial('cascade'),
       }
       const roadCache=new Map<number,T.Material>()
       const walkCache=new Map<number,T.Material>()
