@@ -1,3 +1,4 @@
+import {skyLighting} from './skyLighting.ts'
 import {bondShader} from './bondShader.ts'
 import * as T from 'three'
 import type {Facades} from './wallShade.ts'
@@ -33,6 +34,7 @@ export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joint
   material.onBeforeCompile=(s,renderer)=>{
     source.onBeforeCompile(s,renderer)
     if(joints)bondShader(s)
+    skyLighting(s)
     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float stain=1.-texture2D(aoMap,vAoMapUv).g;

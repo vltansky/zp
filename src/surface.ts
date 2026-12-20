@@ -1,3 +1,4 @@
+import {skyLighting} from './skyLighting.ts'
 import {courtSurface} from './courtSurface.ts'
 import {landingRows} from './platformFinish.ts'
 import {platformColor} from './platformShader.ts'
@@ -46,6 +47,7 @@ function unpack(data:GroundData){
   geo.setAttribute('position',new T.BufferAttribute(data.position,3))
   geo.setAttribute('normal',new T.BufferAttribute(data.normal,3))
   geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
+  if(data.skyLoss)geo.setAttribute('skyLoss',new T.BufferAttribute(data.skyLoss,3,true))
   geo.setAttribute('pool',new T.BufferAttribute(data.pool,1))
   return geo
 }
@@ -108,7 +110,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     }`:''
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
-  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}`
+  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}-${+(lod<2)}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     if(slots){
@@ -375,6 +377,7 @@ ${aerialSampling}
           #include <fog_fragment>
           gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,overlap);`)
     }
+    if(lod<2)skyLighting(shader)
     porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true

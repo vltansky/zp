@@ -1,3 +1,4 @@
+import {pageSky} from './skyTransfer.ts'
 import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
 import {World} from './geography.ts'
@@ -17,6 +18,7 @@ export type GroundData={
   normal:TypedArray
   uv:TypedArray
   pool:TypedArray
+  skyLoss?:TypedArray
 }
 export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number}
 let world:World
@@ -39,7 +41,10 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     const geo=groundGrid(world,cell)
     const {position,normal,uv,pool}=geo.attributes
     const transfer:Transferable[]=[]
-    const buildings=packBuildings(world,cell,data.architecture??lod,transfer)
+    const light=lod<2?pageSky(world,i,j,geo):undefined
+    const skyLoss=geo.attributes.skyLoss?.array
+    if(skyLoss)transfer.push(skyLoss.buffer)
+    const buildings=packBuildings(world,cell,data.architecture??lod,transfer,light)
     const street=streetPlan(world,cell,lod)
     let wear:ImageBitmap|undefined
     if(wearKind(cell,lod)==='paint'){
@@ -48,7 +53,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
       transfer.push(wear=surface.transferToImageBitmap())
     }
     const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,index:geo.index!.array,
-      position:position.array,normal:normal.array,uv:uv.array,pool:pool.array}
+      position:position.array,normal:normal.array,uv:uv.array,pool:pool.array,skyLoss}
     self.postMessage({id,result},{transfer:[...transfer,result.mask,geo.index!.array.buffer,
       position.array.buffer,normal.array.buffer,uv.array.buffer,pool.array.buffer]})
   }catch(error){self.postMessage({error:String(error)})}

@@ -1,3 +1,4 @@
+import {pageSky} from './skyTransfer.ts'
 import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
@@ -109,6 +110,7 @@ export class District{
       yield
     }
     const ground=terrain(this.world,cell,lod,data)
+    if(!data&&lod<2)pageSky(this.world,i,j,ground.geometry)(buildings)
     yield
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
     // A page never moves after assembly. Bake its world matrices once so

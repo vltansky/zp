@@ -1,3 +1,4 @@
+import {skyDay} from './skyLighting.ts'
 import {carQuality} from './carFinish.ts'
 import {setAvenueTime} from './clockHands.ts'
 import type {Player} from './motion.ts'
@@ -121,6 +122,7 @@ export class Atmosphere {
     fleckLight.sun.value.copy(this.dir)
     this.disc=weather==='Clear'?1:weather==='Overcast'?.25:0
     this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
+    skyDay.value=day
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)

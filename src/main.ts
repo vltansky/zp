@@ -219,13 +219,14 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
-  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,haze:new T.Color()}
+  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color()}
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>renderer.compile(mesh,cam,scene))
   const draw=(prepare?:()=>void)=>{
     sun.rays=sky.rays
     sun.glow=sky.glow
     sun.disc=sky.disc
+    sun.air=sky.weather==='Clear'&&scene.fog instanceof T.FogExp2?sky.light*scene.fog.density:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)

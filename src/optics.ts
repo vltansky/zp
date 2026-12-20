@@ -12,7 +12,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
-  const horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
+  const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const quad=new T.PlaneGeometry(2,2)
@@ -59,7 +59,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     void main(){gl_FragColor=vec4(shade(point(st)),0.,0.,1.);}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture}},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -75,7 +75,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform float sunRays;
     uniform int raySteps;
     uniform vec3 horizon,sunDir;
-    uniform float glow,disc;
+    uniform float glow,disc,airDensity;
     uniform sampler2D image,occlusion;
     ${depthShader}
     ${mirroredWater}
@@ -129,6 +129,21 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       return light/float(raySteps);
     }
+    // Recolour part of the existing exponential fog instead of applying
+    // a second veil. A broad cool sky term and warm forward scattering
+    // share the scene's visibility range, including the long river views.
+    vec3 aerialLight(vec3 color,vec3 p){
+      float opticalDepth=max(0.,-p.z-18.)*airDensity;
+      vec3 ray=normalize(mat3(eyeWorld)*p);
+      float cosine=clamp(dot(ray,sunDir),-1.,1.);
+      float rayleigh=.75*(1.+cosine*cosine);
+      float forward=pow(max(cosine,0.),8.);
+      float scatter=1.-exp(-opticalDepth*opticalDepth);
+      vec3 sky=vec3(.45,.63,.89)*rayleigh;
+      vec3 dust=sunTint*(.21+.64*forward);
+      vec3 tint=mix(sky+dust,horizon,glow*.7);
+      return max(vec3(0.),color+(tint-horizon)*(.56*scatter));
+    }
     // Summer haze: the open sky pales into the same warm dust as the fog, so
     // the far streets and the sky meet without a cool grey seam. A low sun
     // adds a broad amber glow along the horizon on its side.
@@ -165,6 +180,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         color+=street*(1.-pixel.a)*(.055+.26*edge*edge)*(1.-smoothstep(15.,35.,-p.z));
       }
       if(texture2D(depthMap,st).r>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
+      else if(airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
       if(night>.01)color+=night*bloom();
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
@@ -195,9 +211,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   post.add(new T.Mesh(quad,m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,haze?:T.Color},prepare?:()=>void)=>{
+  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void)=>{
     rain.value=wet
     night.value=darkness
+    airDensity.value=sun?.air??0
     sunRays.value=0
     glow.value=sun?.glow??0
     disc.value=sun?.disc??0
