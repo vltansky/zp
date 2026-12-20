@@ -2,6 +2,8 @@ import type {Building,Elevation} from './types.ts'
 import {estimatedFloors} from './residential.ts'
 import {profiles} from './profiles.ts'
 import {massing} from './massing.ts'
+import {isSchool} from './schoolSites.ts'
+import {institutions} from './institutionPlan.ts'
 
 // One metre of texture padding and one more for texture filtering. A building
 // outside the physics page can still shade the last visible pavement texel.
@@ -9,9 +11,11 @@ const reach=7
 export const casterMargin=reach+2
 
 function tall(b:Building){
-  const mass=profiles.has(b.id)?undefined:massing(b)
+  // Same precedence as buildingStyle: schools and institutions ignore a neighbour guess.
+  const guess=isSchool(b)||institutions.get(b)?undefined:b.guess
+  const mass=profiles.has(b.id)||guess!=null?undefined:massing(b)
   if(mass)return mass.levels*mass.rise>=8
-  const levels=profiles.get(b.id)?.[0]??b.levels??estimatedFloors(b)
+  const levels=profiles.get(b.id)?.[0]??b.levels??estimatedFloors(b)??guess
   if(levels!=null)return levels>=3
   if(b.height!=null)return b.height>=8
   return b.type==='apartments'

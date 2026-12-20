@@ -12,7 +12,7 @@ import type {Point} from './types.ts'
 export const probeBox=()=>({value:new T.Matrix3().set(0,0,0,0,0,0,0,0,0)})
 
 const reach=90,floorMin=12,ceilMax=70
-const top=(b:{height?:number;levels?:number})=>b.height??(b.levels??4)*3.1
+const top=(b:{height?:number;levels?:number;guess?:number})=>b.height??(b.levels??b.guess??4)*3.1
 
 function hit(o:Point,d:Point,walls:Set<{p:Point[]}>){
   let best=reach
