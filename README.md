@@ -148,6 +148,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
 - [Тропинки напрямик через газоны дворов у Соборного, 19.12.2026](docs/places/desire-paths.md)
 - [Днепр и Хортица](docs/places/dnipro-khortytsia.md)
+- [Верхня Голова и Три Стовпи, виды с острова и плотины, 20.12.2026](docs/north-khortytsia.md#верхня-голова-и-три-стовпи-20-декабря-2026-года)
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дома-близнецы, Дружный проезд, 11 и 12, 20.12.2026](docs/places/druzhnyi-twins.md)
 - [Свободное место перед дворовой дверью](docs/places/facade-clearance.md)

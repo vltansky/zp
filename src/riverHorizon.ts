@@ -1,9 +1,10 @@
+import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
 import {riverLight} from './riverWater.ts'
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
-import {coastWeight,reachGrid} from './horizonGrid.ts'
+import {coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
 import type {World} from './geography.ts'
 import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
@@ -22,6 +23,7 @@ export async function riverHorizon(world:World){
   const ctx=canvas.getContext('2d')!
   ctx.drawImage(image,0,0)
   const pixels=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+  projectGranite(pixels,width,height,left,top,world.cells.values())
   const field=new T.DataTexture(pixels,width,height)
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
@@ -79,7 +81,7 @@ export async function riverHorizon(world:World){
   mesh.add(woods.mesh)
   const group=new T.Group()
   group.name='distant-horizon'
-  group.add(mesh,towers)
+  group.add(mesh,towers,permanentGranite(world))
   const direction=new T.Vector3()
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number){
     const {x,z}=camera.position
@@ -89,6 +91,11 @@ export async function riverHorizon(world:World){
     mesh.visible=strength>.002&&clear
     towers.visible=clear
     sky.shoreHaze(mesh.visible?strength:0)
+    // Preserve contrast along the open reach from the dam to the headland.
+    if(clear&&mesh.visible){
+      const view=1-T.MathUtils.smoothstep(Math.hypot(x+2300,z+1780),900,1170)
+      fog.density=T.MathUtils.lerp(fog.density,Math.min(fog.density,.00039),view*strength)
+    }
     const light=riverLight.value
     light[0]=mesh.visible?strength:0
     uniforms.edge.value=[315,475,640][sky.quality]
