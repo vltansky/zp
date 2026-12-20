@@ -1,3 +1,4 @@
+import tenants from '../data/sobornyiEraTenants.json' with {type:'json'}
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -56,7 +57,11 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   for(const old of ['Шелест','ОТП Банк','Ощадбанк','Аптека','Взуття','Стрекоза'])assert.ok(names.has(old),old)
   // Later tenants leave an unnamed frontage so the arcades stay paved.
   const fronts=items.filter(i=>i.type==='frontage')
-  assert.ok(fronts.length>30&&fronts.every(i=>!i.name&&!i.node))
+  assert.ok(fronts.length>30&&fronts.every(i=>!i.name&&!i.retail))
+  // Only surveyed Sobornyi openings keep their map key, so the custom
+  // renderer can place the unsigned display back on the same wall.
+  const ids=fronts.flatMap(i=>i.node===undefined?[]:[i.node])
+  assert.deepEqual(ids.sort(),tenants.unverified.map(t=>t.node).sort())
   // The photographed shops at 52, 58 and 220 have separate checks.
   const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
   assert.equal(elsewhere(items),elsewhere(city.items))
