@@ -12,6 +12,8 @@ const modeKey='zp-change-mode'
 const countFrom=1600
 // A recording this short when the player switches to text was the automatic start, not something said.
 const strayAudioSec=2
+// Shown while recording when the microphone delivers only silence; cleared once the voice is heard.
+const quietNote='Мікрофон не чує звуку. Перевірте, який мікрофон вибрано в браузері чи системі'
 const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
 const cross='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'
 
@@ -76,11 +78,20 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   const recorder=voiceRecorder(recorderEnv(window),{
     state:paint,
     tick(sec){timer.textContent=clock(sec)+' / '+clock(maxAudioSec)},
-    error(message){flow.error(message)}
+    error(message){flow.error(message)},
+    // The ring around the button follows the voice; a flat ring and «Не чую звуку» say the microphone is silent.
+    // Without a meter (no Web Audio) the button keeps its plain pulse.
+    level(v){take.setAttribute('data-metered','');take.style.setProperty('--level',v.toFixed(2))},
+    quiet(on){
+      take.toggleAttribute('data-quiet',on)
+      status.textContent=on?'Не чую звуку':labels[recorder.state][0]
+      if(on)say(quietNote,'error')
+      else if(notice.textContent===quietNote)say('')
+    }
   })
   function paint(state:RecState){
     take.dataset.state=state
-    status.textContent=labels[state][0]
+    status.textContent=state==='ready'&&recorder.clip?.silent?'Запис без звуку':labels[state][0]
     rec.setAttribute('aria-label',labels[state][1])
     rec.hidden=state==='ready'
     if(state!=='recording')timer.textContent=''
