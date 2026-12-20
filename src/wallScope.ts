@@ -15,6 +15,7 @@ import type {Facades} from './wallShade.ts'
 export interface WallScope {
   academy:boolean
   b:Batches
+  wet?: (x:number,z:number)=>boolean
   blocked:((x:number,z:number,r:number)=>boolean)|undefined
   bottom:number
   brick:boolean

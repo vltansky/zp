@@ -86,3 +86,20 @@ test('every unplanned numbered apartment slab with a door-length wall draws a fa
   assert.deepEqual(missing,[])
   for(const id of [164362733,164356382])assert.ok(!world.doors.get(city.buildings.find(b=>b.id===id)!)?.length)
 })
+
+test('an inferred entrance near the pier needs dry clearance beyond its last step',()=>{
+  const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+  const world=new World(city)
+  const b=city.buildings.find(b=>b.id===1434634359)!
+  const ring=clockwise(b.p),edge=ring.indexOf(b.p[0])
+  const [x,z]=ring[edge],[endX,endZ]=ring[(edge+1)%ring.length]
+  const width=Math.hypot(endX-x,endZ-z),u=(endX-x)/width,v=(endZ-z)/width
+  const count=windowCount(b.type,2,width)
+  assert.ok(facadeEntry(count,2,edge,ring))
+  const d=width*2.5/count
+  const bay=[x+u*d,z+v*d,u,v] as const
+  const blocked=(a:number,c:number,r:number)=>world.wall(a,c,r)
+  assert.ok(clearThreshold(...bay,blocked))
+  assert.ok(!clearThreshold(...bay,blocked,(a,c)=>world.wet(a,c)))
+  assert.ok(clearThreshold(...bay,blocked,()=>false))
+})

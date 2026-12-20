@@ -96,7 +96,7 @@ export class District{
     const court=courtyard(this.world,cell,lod,blocks)
     yield
     const buildings=data?unpackBuildings(data.buildings):
-      buildBuildings(cell.buildings,this.world.height,architecture,this.world.doors,porches,(x,z,r)=>this.world.wall(x,z,r))
+      buildBuildings(cell.buildings,this.world.height,architecture,this.world.doors,porches,(x,z,r)=>this.world.wall(x,z,r),(x,z)=>this.world.wet(x,z))
     yield
     // Worker pages already carry their bounds. Immediate arrivals build
     // the same ranges locally. Distant geometry belongs to SkylineBatches.

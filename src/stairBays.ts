@@ -29,9 +29,12 @@ export const facadeEntry=(count:number,index:number,edge:number,ring:readonly Po
 
 // Only unpinned openings can be discarded. The broad circle encloses the
 // walking strip and saves repeated wall queries on an unobstructed facade.
-export function clearThreshold(x:number,z:number,u:number,v:number,blocked?:(x:number,z:number,r:number)=>boolean){
-  if(!blocked)return true
+export function clearThreshold(x:number,z:number,u:number,v:number,blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean){
   const near=.46,far=1.77,radius=.32,mid=(near+far)/2
+  // A wall-free strip can still end in the river. Include the outside
+  // edge of the pedestrian footprint, and let wet() honour bridge decks.
+  if(wet&&[near,mid,far,far+radius].some(d=>wet(x-v*d,z+u*d)))return false
+  if(!blocked)return true
   if(!blocked(x-v*mid,z+u*mid,(far-near)/2+radius))return true
   const n=Math.ceil((far-near)/.1)
   for(let i=0;i<=n;i++){

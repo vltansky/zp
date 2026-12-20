@@ -281,7 +281,7 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
       const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
       if(Math.hypot(p[0],p[1]+144)<120||blocked(b,f,p))continue
       // Keep links in sync with the unpinned doors on the original grid.
-      if(!clearThreshold(...p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length,(x,z,r)=>world.wall(x,z,r)))continue
+      if(!clearThreshold(...p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length,(x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z)))continue
       const lane=wing?undefined:target(world,f,p,true)
       const e=lane&&world.street(...lane).edge
       const to=lane&&e&&distance(p,lane)<=13&&e.r.type==='service'&&e.len>=10&&e.r.w<5.4&&

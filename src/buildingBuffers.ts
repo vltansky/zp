@@ -34,7 +34,7 @@ type Buildings={
 export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transferable[]){
   const result:Buildings={parts:[],porches:[]}
   const group=buildBuildings(cell.buildings,world.height,lod,world.doors,result.porches,
-    (x,z,r)=>world.wall(x,z,r))
+    (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z))
   group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh))return
     if(mesh.userData.clock){

@@ -62,7 +62,7 @@ import {buildingHooks} from './places/registry.ts'
 import {facadeWalls} from './facadeWalls.ts'
 const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
 const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
-export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean):T.Group {
+export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean):T.Group {
   const group=new T.Group()
   const shade=lod<2?new Facades(lod):undefined
   const b=batches()
@@ -197,7 +197,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const door=schoolEntry(ring,blocked)
       if(door)openings=[door]
     }
-    facadeWalls({academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
+    facadeWalls({academy,b,blocked,wet,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
       elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,
       levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,
       roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,
