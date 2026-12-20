@@ -1,7 +1,7 @@
 import {tread} from './entrances.ts'
 import {schools} from './schoolSites.ts'
 import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
-import {facadeEntry} from './stairBays.ts'
+import {clearThreshold,facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
 import {rows} from './passageRows.ts'
 import {distance,inArea,inside,nearest,type World} from './geography.ts'
@@ -256,6 +256,8 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
       const t=(i+.5)/count
       const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
       if(Math.hypot(p[0],p[1]+144)<120||blocked(b,f,p))continue
+      // Keep links in sync with the unpinned doors on the original grid.
+      if(!clearThreshold(...p,(f.end[0]-f.a[0])/f.length,(f.end[1]-f.a[1])/f.length,(x,z,r)=>world.wall(x,z,r)))continue
       const to=target(world,f,p,true)
       if(!to||distance(p,to)>13)continue
       const e=world.street(...to).edge

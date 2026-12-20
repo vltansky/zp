@@ -1,3 +1,4 @@
+import {clearThreshold} from './stairBays.ts'
 import {Face,hash,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
 
@@ -15,6 +16,7 @@ export function compactDoor(ring:Point[],occupied?:Occupied){
     for(const j of [Math.floor(n/2),0,n-1]){
       const t=(j+.5)/n,p:Point=[x+t*(a-x),z+t*(c-z)]
       if(occupied?.(p[0]-(c-z)/w,p[1]+(a-x)/w,.63))continue
+      if(!clearThreshold(...p,(a-x)/w,(c-z)/w,occupied))continue
       best=w
       point=p
       break

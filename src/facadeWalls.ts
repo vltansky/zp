@@ -75,7 +75,7 @@ import {rows} from './passageRows.ts'
 import {rowCuts} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
 import {clinicWall} from './clinic.ts'
-import {facadeEntry,stairBays} from './stairBays.ts'
+import {clearThreshold,entryOffsets,facadeEntry,stairBays} from './stairBays.ts'
 import {citrusPair,frontageTop} from './retail.ts'
 import {citrusFront,steelFront} from './sobornyi190.ts'
 import {jointWall,heritagePassage} from './heritagePassage.ts'
@@ -513,10 +513,7 @@ export function facadeWalls(s:WallScope){
     const housing=faces&&dwelling
     const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
     const entrances=wingDoors?[damYardsStair(w).center*w,damYardsSideStair(w).center*w]:
-      mainYardDoors?damYardsMainDoors(w,col):(passport?.length?[]:openings??[]).flatMap(([x,z])=>{
-      const u=(x-f.x)*f.u+(z-f.z)*f.v
-      return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
-    })
+      mainYardDoors?damYardsMainDoors(w,col):passport?.length?[]:entryOffsets(f,openings)
     if(id===parkovyi11&&lod<2&&w>20)parkovyiPlinth(f,y+h,top,rise,entrances)
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the
@@ -603,7 +600,8 @@ export function facadeWalls(s:WallScope){
       const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
       const plannedEntry=entrances.find(a=>Math.floor(a/pitch)===i)
       const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:openings?.length?plannedEntry!==undefined:
-        !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612))
+        !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)&&
+        clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked))
       const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
       const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
         !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)

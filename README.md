@@ -148,6 +148,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Днепр и Хортица](docs/places/dnipro-khortytsia.md)
 - [ДніпроГЕС](docs/places/dniprohes.md)
 - [Дома-близнецы, Дружный проезд, 11 и 12, 20.12.2026](docs/places/druzhnyi-twins.md)
+- [Свободное место перед дворовой дверью](docs/places/facade-clearance.md)
 - [Дальние окна и лестничные клетки](docs/places/far-windows-stairs.md)
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
