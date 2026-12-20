@@ -45,7 +45,8 @@ function wrap(f:Face,start:boolean,y:number,lod:number,stone:number){
 }
 
 export function sobornyiCorner(id:number,edge:number,f:Face,top:number,rise:number,lod:number){
-  if((id===60908477&&edge===4)||(id===60908481&&edge===0)){
+  // No. 149 has its pediment above Bravo, opposite the sign at Zaitseva.
+  if((id===60908477||id===60908481)&&edge===0){
     portico(f,top,rise,lod)
     return f.length
   }

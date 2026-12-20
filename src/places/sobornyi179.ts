@@ -16,7 +16,7 @@ export const place:Place={
     f.text('ТР',x-2.23,top+.75,1.69,-.2,blue)
     f.text('1558',x+1,top+1.22,1.69,-.2,blue)
     if(lod<2){
-      f.text('РАДИО-ТАКСИ',x+1,top+.67,.65,-.19,0xa33829)
+      f.text('РАДІО-ТАКСІ',x+1,top+.67,.65,-.19,0xa33829)
       for(const offset of [-.45,.51,1.48,2.45])
         f.box(x+offset,top+1.25,.044,1.12,-.35,.05,iron,true)
     }

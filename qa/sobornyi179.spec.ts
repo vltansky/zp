@@ -16,9 +16,11 @@ test('the 2016 taxi number stays on the short roof edge of the tall wing at ever
     const b=batches(),expected=batches()
     assert.equal(facade({building,b,lod,top:25}),false)
     const f=new Face(building.p[3],building.p[2],expected)
+    f.text('ТР',0,0,1,0)
     f.text('1558',f.length/2+1,26.22,1.69,-.2)
-    assert.deepEqual(b.sign.uvs.slice(16,48),expected.sign.uvs)
-    assert.deepEqual(b.sign.positions.slice(24,72),expected.sign.positions)
+    if(lod<2)f.text('РАДІО-ТАКСІ',0,0,1,0)
+    assert.deepEqual(b.sign.uvs,expected.sign.uvs)
+    assert.deepEqual(b.sign.positions.slice(24,72),expected.sign.positions.slice(24,72))
     assert.ok(b.plain.positions.length>0)
   }
 })

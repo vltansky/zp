@@ -1,13 +1,13 @@
 import {Face} from '../masonry.ts'
 import type {Place} from './place.ts'
 
-// The 2016 panorama shows the side of the cube. The front follows
+// The corner by Zaitseva faces the Ukraina mall. The front follows
 // the matching installation photographed by early 2017.
 export const place:Place={
   name:'sobornyi149',
   buildings:[[60908477,{facade:({building,b,top,lod})=>{
-    const p=building.p,f=new Face(p[1],p[0],b)
-    const side=new Face(p[0],[p[0][0]+f.v,p[0][1]-f.u],b)
+    const p=building.p,f=new Face(p[5],p[4],b)
+    const side=new Face(p[4],[p[4][0]+f.v,p[4][1]-f.u],b)
     const cube=f.length-2.15,panel=cube-5.9,iron=0x545b5c
     for(const offset of [-3.8,0,3.8]){
       f.box(panel+offset,top-.05,.09,.85,-.29,.1,iron,true)
