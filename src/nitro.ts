@@ -1,9 +1,6 @@
-// Nitro tank without DOM or Three access. A full tank burns for about
-// 3.3 s. After a short cooldown it refills in roughly 7 s, easing in so the
-// gauge never jumps. An empty tank needs the button released before the
-// next burn, so holding Shift does not stutter on a trickle of recharge.
+// Nitro without DOM or Three access. The supply is unlimited: holding the
+// button burns for as long as the car can use it.
 export const nitro={
-  drain:.3,cooldown:.9,recharge:.15,ramp:.6,
   // Extra push in m/s² and the speed limits in m/s (169 and 130 km/h).
   thrust:10,top:47,cruise:36,
   // Above cruise the cap falls at least this fast once the burn ends.
@@ -11,33 +8,19 @@ export const nitro={
 } as const
 
 export class NitroTank{
-  level=1
+  // Always full; kept so the HUD gauge has a fill to show.
+  readonly level=1
   active=false
   // Smoothed 0..1 intensity for the plume, camera and sound.
   boost=0
-  wait=0
-  dry=false
-  private charge=0
   step(dt:number,want:boolean,canBurn:boolean){
-    if(!want)this.dry=false
-    this.active=want&&canBurn&&!this.dry&&this.level>0
-    if(this.active){
-      this.level=Math.max(0,this.level-dt*nitro.drain)
-      this.wait=nitro.cooldown;this.charge=0
-      if(!this.level)this.dry=true
-    }else{
-      this.wait=Math.max(0,this.wait-dt)
-      if(!this.wait&&this.level<1){
-        this.charge=Math.min(1,this.charge+dt/nitro.ramp)
-        this.level=Math.min(1,this.level+dt*nitro.recharge*this.charge)
-      }
-    }
+    this.active=want&&canBurn
     this.boost+=(Number(this.active)-this.boost)*(1-Math.exp(-dt*(this.active?9:3.5)))
     if(this.boost<1e-3)this.boost=0
     return this.active
   }
-  // Leaving or recovering the car stops the burn but keeps the fuel.
-  reset(){this.active=this.dry=false;this.boost=this.wait=this.charge=0}
+  // Leaving or recovering the car stops the burn.
+  reset(){this.active=false;this.boost=0}
 }
 
 // The speed limit for this step. A burn lifts it to the nitro top, then it
@@ -52,6 +35,6 @@ export function thrust(active:boolean,speed:number,grip:number){
 }
 
 // Gauge state for the HUD: fill fraction and the state classes.
-export function gauge(t:Pick<NitroTank,'level'|'active'|'dry'|'wait'>){
-  return {fill:Math.round(t.level*100)/100,on:t.active,low:t.dry||t.level<.2,charging:!t.active&&!t.wait&&t.level<1}
+export function gauge(t:Pick<NitroTank,'level'|'active'>){
+  return {fill:Math.round(t.level*100)/100,on:t.active,low:false,charging:false}
 }
