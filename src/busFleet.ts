@@ -3,6 +3,7 @@ import type {Riders} from './seated.ts'
 import * as T from 'three'
 import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
+import {periodTrim} from './periodTrim.ts'
 import {busBody} from './busBody.ts'
 import type {Motorist} from './traffic.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -11,7 +12,7 @@ export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,sha
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
 const white=new T.Color(),tint=new T.Color()
 const local=new T.Matrix4(),rotate=new T.Matrix4()
-const rubber=0x17191a,seal=0x222524,paint=0xe8b51a
+const rubber=0x17191a,seal=0x222524
 
 // Plates are shared by relation number. Unlisted stops don't gain a
 // route number just because a bus relation runs along the same road.
@@ -44,7 +45,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
-    const near=range<58
+    const near=range<58,vehicle=service.vehicle,paint=vehicle?.paint??0xe8b51a
     const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
       local.makeScale(w,h,d).setPosition(x,y,z).premultiply(pose)
       stage(batch,local,tint.setHex(color))
@@ -66,7 +67,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       const {dx,dz}=motion
       const x=shuttleDoor+dx,z=.955+dz
       const draw=motion.ruta?ruta:sprinter
-      draw(pose,near,dx,dz,tier)
+      draw(pose,near,dx,dz,tier,vehicle?.paint)
+      if(vehicle)periodTrim(vehicle,panel,near,dx,dz)
       if(near){
         panel(x+.352,1.237,z+.018,.165,.05,.04,rubber)
         panel(shuttleDoor,.436,.888,1.045,.05,.183,seal)
@@ -94,9 +96,11 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       }
       return
     }
-    coach(pose,near,0,0,tier)
+    coach(pose,near,0,0,tier,vehicle?.paint)
+    if(vehicle)periodTrim(vehicle,panel,near,0,0)
     if(display){
       sign(3.413,1.644,.55,Math.PI/2,.48,.391)
+      if(service.line.stops.length)sign(.82,1.64,-1.135,Math.PI,.6)
       sign(1.35,1.58,1.115,0,.49)
       sign(-3.566,1.63,.61,-Math.PI/2,.43)
     }

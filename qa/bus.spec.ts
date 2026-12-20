@@ -70,6 +70,7 @@ test('the Metalurhiv rank has a coach between two departing white minibuses',()=
   t.reset(p)
   const rank=t.cars.filter(c=>c.service?.atStop===4126457164).sort((a,b)=>a.at-b.at)
   assert.deepEqual(rank.map(c=>c.service!.coach),[false,true,false])
+  assert.deepEqual(rank.map(c=>c.service!.line.stops.length?c.service!.line.ref:''),['','87',''])
   const fleet=()=>[rank[0],rank[2]].map(c=>shuttleMotion(c.seed,c.service!.door,c.service!.shuttle).ruta)
   assert.deepEqual(fleet(),[false,false],'white Sprinters in frame 190')
   for(const van of [rank[0],rank[2]]){

@@ -24,7 +24,7 @@ test('the photographed rounded marker belongs to the southbound platform only',a
   assert.equal(nodes.filter(n=>n.stop?.trolleybus).length,55)
   assert.deepEqual(observed,[1738581416])
   assert.equal(nodes.filter(n=>n.name===stop.name).length,2)
-  assert.deepEqual(stopSign(stop).buses,['17','18','29'])
+  assert.deepEqual(stopSign(stop).buses,'4 17 18 29 40 46 61 62 63 63а 68 68а 69 72 75 76 77 77а 79 80 81 83 88 89 93'.split(' '))
   assert.equal(spec.poliakMarker({...stop,kind:'shelter'}),false)
 })
 

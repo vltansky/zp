@@ -1,7 +1,7 @@
 import {routes} from './busRoutes.ts'
 import type {MapDetail} from './mapDetail.ts'
 
-// OSM membership is per boarding point. Even identically named platforms
+// Route membership is per boarding point. Even identically named platforms
 // on the opposite side of the avenue can serve different lines.
 const buses=new Map<string,Set<string>>()
 for(const route of routes)for(const id of route.stops){
@@ -10,7 +10,8 @@ for(const route of routes)for(const id of route.stops){
   buses.get(key)!.add(route.ref)
 }
 export function stopSign(r:MapDetail){
-  const refs=Array.from(buses.get(r.id)??[]).sort((a,b)=>Number(a)-Number(b))
+  // Cyrillic suffixes follow their base number regardless of import order.
+  const refs=Array.from(buses.get(r.id)??[]).sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length)
   return {name:r.name?.trim()??'',trolley:!!r.stop?.trolleybus,buses:refs}
 }
 
@@ -33,8 +34,10 @@ export function paintStopSign(g:CanvasRenderingContext2D,sign:ReturnType<typeof 
   g.fillStyle=white;g.fillRect(0,0,192,256)
   g.fillStyle=blue
   g.beginPath();g.roundRect(4,4,184,248,7);g.fill()
-  g.fillStyle=white;g.fillRect(14,14,164,148)
+  g.fillStyle=white;g.fillRect(14,14,164,sign.buses.length>6?84:148)
   g.fillStyle=ink
+  const dense=sign.buses.length>6
+  if(dense){g.save();g.scale(1,.58)}
   const y=sign.trolley?70:57
   g.beginPath();g.roundRect(31,y,130,55,7);g.fill()
   for(const u of [55,136]){
@@ -49,15 +52,21 @@ export function paintStopSign(g:CanvasRenderingContext2D,sign:ReturnType<typeof 
   g.fillRect(32,y+42,4,6)
   g.fillRect(157,y+41,4,5)
 
+  if(dense)g.restore()
   const lines=rows(sign.name)
   g.textAlign='center';g.textBaseline='middle'
-  const namesEnd=sign.buses.length?212:248
+  const namesEnd=dense?142:sign.buses.length?212:248
   const lineHeight=lines.length===1?24:19
   g.font='bold '+lineHeight+'px Arial'
   for(const [i,line] of lines.entries()){
-    g.fillText(line,96,(164+namesEnd)*.5+(i-(lines.length-1)*.5)*lineHeight,166)
+    g.fillText(line,96,((dense?100:164)+namesEnd)*.5+(i-(lines.length-1)*.5)*lineHeight,166)
   }
-  if(sign.buses.length){
+  if(dense){
+    g.fillStyle=white;g.fillRect(13,143,166,98)
+    g.fillStyle=ink;g.font='bold 18px Arial'
+    const n=Math.ceil(sign.buses.length/5)
+    for(let i=0;i<n;i++)g.fillText(sign.buses.slice(i*5,i*5+5).join('  '),96,143+98*(i+.5)/n,157)
+  }else if(sign.buses.length){
     // A trolley pictogram is not evidence for a trolley route number.
     // Label the bus row independently on shared platforms.
     const y=lines.length?227:204

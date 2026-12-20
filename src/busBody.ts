@@ -14,6 +14,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   if(!body)throw new Error('Missing vehicle '+name)
   const coach=name==='Bogdan',gaz=name==='Ruta'
   const paint=new T.Color(coach?0xefb723:gaz?0xf6bd36:0xe4e1d8)
+  const livery=new T.Color()
   const fixed:{tiers:T.InstancedMesh[];moving:boolean;color:T.Color}[]=[]
   const hull:HullPart[]=[],identity=new T.Matrix4()
   for(const part of body.children){
@@ -41,10 +42,13 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)
-  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0)=>{
+  return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,colour?:number)=>{
     stage(proxy,pose,white)
     shift.makeTranslation(dx,0,dz).premultiply(pose)
-    for(const part of fixed)stage(part.tiers[tier],part.moving?shift:pose,part.color)
+    // Only painted panels and moving doors inherit the instance colour.
+    if(colour!==undefined)livery.setHex(colour)
+    for(const part of fixed)stage(part.tiers[tier],part.moving?shift:pose,
+      part.color===paint&&colour!==undefined?livery:part.color)
     stage(interior,pose,white)
     if(near){
       stage(board,shift.makeTranslation(coach?3.61:2.914,coach?.49:.5,0).multiply(front).premultiply(pose),white)

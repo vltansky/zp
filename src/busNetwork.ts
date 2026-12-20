@@ -1,4 +1,5 @@
-import {routes} from './busRoutes.ts'
+import {periodVehicle} from './periodFleet.ts'
+import {routes,termini} from './busRoutes.ts'
 import type {World} from './geography.ts'
 import type {Lane} from './trafficLanes.ts'
 
@@ -10,6 +11,7 @@ type Line=typeof lines[number]
 type Berth={id:number;lane:Lane;at:number;lines:Line[]}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
+  vehicle?:ReturnType<typeof periodVehicle>
   shuttle?:'Sprinter'|'Ruta'
   entering?:number;onboard?:number;passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
@@ -25,8 +27,12 @@ export function throughCoach():Service{
   return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
 }
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
-// Stage opposite directions at Stalevariv and preserve both line 17 ride views.
-const openingRuns=new Map([[442086694,'46'],[622289924,'93'],[1738581416,'17'],[4281115356,'17']])
+// Start both liveries on different platforms so a short visit shows
+// the same variety as a full rotation. Preserve the two line 17 ride views.
+const openingRuns=new Map<number,readonly [string,boolean?]>([
+  [1054380481,['89']],[1054380500,['69']],[442086694,['46']],[622289924,['93']],
+  [1738581407,['93',true]],[1747406412,['46',true]],[1738581416,['17']],[4281115356,['17']]
+])
 const yellow=new Set([4126457164,1054380481,442086694,4281115356])
 const curb=(lane:Lane)=>lane.road.w/2-1.59
 export function busOffset(lane:Lane,at=0){
@@ -117,15 +123,19 @@ export class BusNetwork {
   departure(stop:Berth,seed:number,wave:number){
     // Vehicle seeds advance by 2.8 billion per departure and would
     // lock stops with 2, 4 or 5 lines to a single route.
-    const first=stop.lines.findIndex(l=>l.ref===openingRuns.get(stop.id))
-    const index=(first<0?stop.id%90000000+1000000000:first)+Math.ceil(wave/28)
+    const opening=openingRuns.get(stop.id)
+    const first=opening?stop.lines.findIndex(l=>l.ref===opening[0]):-1
+    const index=(first<0?stop.id%90000000+1000000000:first+(opening?.[1]?stop.lines.length:0))+Math.ceil(wave/28)
     return this.dispatch(stop,seed,wave===0,index)
   }
 
   dispatch(stop:Berth,seed:number,waiting:boolean,departure=seed):Service{
     const line=stop.lines[departure%stop.lines.length]
-    const coach=line.id>0&&(yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0))
-    return {coach,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
+    // A complete rotation changes the vehicle, never a door opening or an LOD swap.
+    const vehicle=periodVehicle(line.ref,Math.floor(departure/stop.lines.length)%2===1)
+    const coach=vehicle?vehicle.body==='Bogdan':yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
+    const shuttle=vehicle?.body==='Bogdan'?undefined:vehicle?.body
+    return {coach,line,vehicle,shuttle,door:waiting?1:0,atStop:waiting?stop.id:undefined,
       remaining:waiting?4+seed%4:0,outOfService:false}
   }
 
@@ -151,6 +161,12 @@ export class BusNetwork {
       s.door=Math.max(0,Math.min(1,s.door+(s.remaining>.9?dt:-dt)*1.65))
       if(s.remaining>0||s.door>0)return 0
       s.last=s.atStop;s.atStop=undefined
+      // Stop serving before the driver continues on the shared lane past a turn.
+      if(termini.get(s.line.id)?.has(s.last)){
+        s.outOfService=true
+        if(s.passenger)s.noMoreStops=true
+        return Infinity
+      }
       if(s.passenger)s.noMoreStops=!this.connects(c.lane,c.at,s)
     }
     let lane=c.lane,d=-c.at

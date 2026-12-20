@@ -108,4 +108,51 @@ pnpm traffic
 
 20.12.2026. Сопоставили списки остановок [№46](https://ru.wikiroutes.info/zaporozhye?routes=3587) и [№93](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-93) в обоих направлениях с площадками игры. Использованы названия и порядок как ориентиры, без копирования схем и фото. Геометрия — общие участки №17 из [OSM](../data/SOURCES.md), © OpenStreetMap contributors, ODbL. Две безымянные площадки между Запорожской площадью и Металлургов предположительно соответствуют филармонии.
 
-№46 представлен до вокзала Запорожье-1 (37 площадок), №93 — до Сталеваров (14). Поворот №93 на Маяковского и рейсы за пределами этих участков не воспроизведены. Время, развороты, первые машины и работа именно в 2015–2016 годах не подтверждены. После выезда с участка номер гаснет. На общей сети 102 площадки, 228 сочетаний с линиями, из них 38 без следующей отличающейся остановки. На вокзале явный №46 заменяет безымянную подачу по дороге №98. Смена номера идёт по попыткам подачи, занятая полоса может пропустить рейс.
+№46 представлен до вокзала Запорожье-1 (37 площадок), №93 — до Сталеваров (14). Поворот №93 на Маяковского и рейсы за пределами этих участков не воспроизведены. Время, развороты, первые машины и работа именно в 2015–2016 годах не подтверждены. После выезда с участка номер гаснет. На общей сети 102 площадки, 873 сочетания с линиями, из них 107 без следующей отличающейся остановки. На вокзале явный №46 заменяет безымянную подачу по дороге №98. Смена номера идёт по попыткам подачи, занятая полоса может пропустить рейс.
+
+### Парк 2015–2016 годов
+
+Сверка 20.12.2026, 34 городских номера. Номер в таблице ведёт к схеме, дата — к фотографии проспекта Ленина / Соборного. Фотографии принадлежат авторам на «Фотобусе», в сборку не входят. Цвет оценён по уличным снимкам спереди, сбоку и сзади при разном освещении. По одному кадру нельзя определить состав всего парка или точную краску. На общем снимке №67 — бирюзовая машина впереди, №1 — белая за ней. №208 и рейсы без датированной привязки к проспекту не учитывались.
+
+| Рейс | Модель | Видимая окраска | Снимок |
+|---|---|---|---|
+| [1](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-1) | Mercedes-Benz Sprinter W903 | белый | [1 октября 2015](https://fotobus.msk.ru/photo/1778617/) |
+| [3](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-3) | Рута 25D | белый | [2 сентября 2016](https://fotobus.msk.ru/photo/1734673/) |
+| [4](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-4) | Mercedes-Benz Sprinter W903 | белый | [28 июня 2016](https://fotobus.msk.ru/photo/1576870/) |
+| [9](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-9) | Mercedes-Benz Sprinter W903 | белый | [15 июля 2015](https://fotobus.msk.ru/photo/1839737/) |
+| [14](https://marshrutka.com.ua/?action=search&city_id=10&number=0&street=1&text=%D0%B7%D0%B0%D0%BF%D0%BE%D1%80%D0%BE%D0%B6%D1%8C%D0%B5+1) | Mercedes-Benz Sprinter W903 | белый | [23 октября 2016](https://fotobus.msk.ru/photo/1832593/) |
+| [37](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-37) | Mercedes-Benz Sprinter W903 | белый | [6 августа 2016](https://fotobus.msk.ru/photo/2078861/) |
+| [40](https://www.raspisanie-bus.ru/ukraina/zaporozhye/avtobus-40) | Mercedes-Benz Sprinter W903 | белый | [21 сентября 2015](https://fotobus.msk.ru/photo/1513796/) |
+| [45](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-45) | ПАЗ-32054 | белый, голубые полосы | [29 июля 2015](https://fotobus.msk.ru/photo/1400068/) |
+| [46](https://ru.wikiroutes.info/zaporozhye?routes=3587) | Mercedes-Benz Sprinter W903 | бело-синий | [23 октября 2016](https://fotobus.msk.ru/photo/1832601/) |
+| [61](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-61) | Mercedes-Benz Sprinter W903 | синий | [6 ноября 2015](https://fotobus.msk.ru/photo/2097557/) |
+| [62](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-62) | Volkswagen LT35 | белый | [23 октября 2016](https://fotobus.msk.ru/photo/1832507/) |
+| [63](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-63) | Mercedes-Benz Sprinter W903 | белый | [23 октября 2016](https://fotobus.msk.ru/photo/1829466/) |
+| [63а](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-63a) | Mercedes-Benz Sprinter W903 | белый | [14 сентября 2016](https://fotobus.msk.ru/photo/1625487/) |
+| [65](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-65) | Рута 25 ПЕ | жёлтый | [29 июля 2015](https://fotobus.msk.ru/photo/1475723/) |
+| [67](https://ru.wikiroutes.info/zaporozhye?routes=3614) | Mercedes-Benz Sprinter W903 | бирюзовый | [1 октября 2015](https://fotobus.msk.ru/photo/1778617/) |
+| [68а](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-68a) | БАЗ-22154 "Дельфин" | жёлтый | [16 февраля 2015](https://fotobus.msk.ru/photo/2166154/) |
+| [68](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-68) | БАЗ-22154 "Дельфин" | жёлтый | [24 февраля 2015](https://fotobus.msk.ru/photo/1313493/) |
+| [69](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-69) | БАЗ-А079.14 "Подснежник" | жёлто-голубой | [22 сентября 2015](https://fotobus.msk.ru/photo/1495896/) |
+| [72](https://raspisanie-bus.ru/ukraina/zaporozhye/avtobus-72) | Mercedes-Benz Sprinter W904 | белый | [13 ноября 2016](https://fotobus.msk.ru/photo/1765854/) |
+| [74](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-74) | Volkswagen LT46 | белый | [2 октября 2016](https://fotobus.msk.ru/photo/1900240/) |
+| [75](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-75) | Volkswagen LT35 | белый | [2 октября 2016](https://fotobus.msk.ru/photo/1638410/) |
+| [76](https://ru.wikiroutes.info/zaporozhye?routes=3627) | Mercedes-Benz Sprinter W903 | белый | [13 апреля 2015](https://fotobus.msk.ru/photo/2076920/) |
+| [77](https://raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-77) | Mercedes-Benz Sprinter W903 | белый | [22 августа 2016](https://fotobus.msk.ru/photo/1716266/) |
+| [77а](https://pridntroll.narod.ru/zp_avtobus.htm) | Kowex Sprinter | кремовый | [13 апреля 2015](https://fotobus.msk.ru/photo/2019714/) |
+| [79](https://ru.wikiroutes.info/zaporozhye?routes=3629) | Mercedes-Benz Sprinter W903 | белый | [17 июля 2016](https://fotobus.msk.ru/photo/1594073/) |
+| [80](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-802) | Volkswagen LT35 | белый | [28 июня 2016](https://fotobus.msk.ru/photo/1592253/) |
+| [81](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-81) | Mercedes-Benz Sprinter W903 | белый | [15 мая 2016](https://fotobus.msk.ru/photo/1562388/) |
+| [83](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-83) | Mercedes-Benz Sprinter W903 | белый | [16 февраля 2015](https://fotobus.msk.ru/photo/1453341/) |
+| [85](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-85) | Volkswagen LT35 | белый | [22 сентября 2015](https://fotobus.msk.ru/photo/1495896/) |
+| [87](https://ru.wikiroutes.info/zaporozhye?routes=3641) | Ataman A09204 | жёлтый | [6 ноября 2015](https://fotobus.msk.ru/photo/1466472/) |
+| [88](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-88) | Mercedes-Benz Sprinter W904 | белый | [8 апреля 2016](https://fotobus.msk.ru/photo/1539687/) |
+| [89](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-89) | Богдан А091 | жёлтый | [29 июля 2015](https://fotobus.msk.ru/photo/1397585/) |
+| [93](https://www.raspisanie-bus.ru/ukraina/zaporozhye/marshrutka-93) | Рута 20 | белый | [29 июля 2015](https://fotobus.msk.ru/photo/1459045/) |
+| [99](https://zp.vgorode.ua/reference/marshrutky/51139-marshrutka-99) | Volkswagen LT35 | белый | [15 июня 2015](https://fotobus.msk.ru/photo/1840326/) |
+| 46 | Mercedes-Benz Sprinter W903 | белый | [6 ноября 2015](https://fotobus.msk.ru/photo/1467475/) |
+| 93 | БАЗ-2215 «Дельфин» | жёлтый | [22 сентября 2015](https://fotobus.msk.ru/photo/1500089/) |
+
+Схемы разных лет задают участок. Площадки внутри него интерполированы по игровым остановкам, а не по ведомости перевозчика. Особенно условны №14 (южная часть), №77а (общая часть с №77) и короткие отрезки у Базарной. №87 показан на посадке в сторону Бабурки, без проезда через мосты. №63 и №67 возвращаются на проспект отдельным рейсом. Направления за пределами проспекта и расписания не моделируются.
+
+У машин три общие основы с прежними колёсными базами, дверями и салонами. Различия воспроизведены окраской, полосами, передними панелями, крышей и оконными стойками. Габариты конкретных модификаций, решётки, номера регистрации и интерьер условны. Чередование на №46 и №93 следует полному кругу подач у площадки. Частота на реальной линии неизвестна.

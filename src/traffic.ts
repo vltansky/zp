@@ -1,4 +1,4 @@
-import {BusNetwork,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
+import {BusNetwork,busLine,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {clamp,key,random,size,type World} from './geography.ts'
 import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
@@ -407,12 +407,12 @@ export class Traffic {
       const {lane,at}=c
       this.cars.push(c)
       // Milenko's 2015 Metalurhiv view has two white vans flanking the
-      // yellow bus. Keep all three independently blocked and staggered.
+      // yellow bus. Only the coach is identified, so keep the two vans on the unnumbered approach.
       if(initial&&id===4126457164)for(const shift of [8.15,-8.15]){
         if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
         const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
-          service:{...service,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}}
+          service:{...service,line:busLine(12432678),vehicle:undefined,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}}
         if(this.clear(van,p)&&!this.cars.some(o=>distance(o,van)<8))this.cars.push(van)
       }
     }
