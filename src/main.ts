@@ -312,7 +312,7 @@ async function start(){
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
-    club(p.inClub,p.y,ui.paused?0:dt)
+    club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)

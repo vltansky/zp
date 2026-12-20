@@ -106,7 +106,10 @@ export function drawRossiya(building:Building,b:Batches,grade:Elevation,lod:0|1|
   const deck=floor+terrace
   for(const [i,a] of middle.entries()){
     const f=new Face(a,middle[(i+1)%4],b),w=f.length,h=band-terrace
-    f.box(w/2,deck,w-5,h,-2.5,2.5,hollow,true)
+    // The alley backdrop stays opaque from the park. A front-facing panel
+    // lets the club look out through the gallery without a second interior wall.
+    if(f.v<-.99)f.panel(w/2,deck,w-5,h,-2.5,hollow)
+    else f.box(w/2,deck,w-5,h,-2.5,2.5,hollow,true)
     f.box(w/2,floor+band,w+1.6,second-band,.8,4.2,fascia,true)
     const bays=Math.round(w/5.6),span=(w-.42)/bays
     for(let k=0;k<=bays;k++){

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {club,desks} from './rossiyaPlan.ts'
+import {batches} from './masonry.ts'
+import {beamLines,club,column,desks} from './rossiyaPlan.ts'
 
 // Three shared animated demo loops keep texture updates independent of seat count.
 function display(w:number,h:number){
@@ -53,18 +54,33 @@ function buildClub(){
   const room=new T.Group()
   room.position.set(club.x,0,club.z)
   const {halfWidth:w,halfDepth:d}=club
-  // Bake face contrast into one indexed mesh. The hall is lit by its tubes
-  // and screens even when the player enters at night.
+  // Keep the structural surfaces separate from the furniture so only the
+  // concrete receives the repeating grain. Both meshes share the same light model.
   const unit=new T.BoxGeometry(),pos=unit.attributes.position,n=unit.attributes.normal
-  const xyz:number[]=[],rgb:number[]=[],indices:number[]=[]
+  const xyz:number[]=[],rgb:number[]=[],indices:number[]=[],uv:number[]=[]
+  let structure=true
   function box(x:number,y:number,z:number,a:number,b:number,c:number,tint:number){
     const base=xyz.length/3,col=new T.Color(tint)
     for(let i=0;i<pos.count;i++){
-      xyz.push(x+a*pos.getX(i),y+b*pos.getY(i),z+c*pos.getZ(i))
-      const light=.73+.24*n.getY(i)-.08*n.getX(i)-.09*n.getZ(i)
+      const px=x+a*pos.getX(i),py=y+b*pos.getY(i),pz=z+c*pos.getZ(i)
+      xyz.push(px,py,pz)
+      const nx=n.getX(i),ny=n.getY(i)
+      if(structure)uv.push((nx?pz:px)/2,(ny?pz:py)/2)
+      const daylight=.54+.68*(px+w)/(2*w)
+      const light=daylight*(.71+.17*ny+.22*nx-.045*n.getZ(i))*(py<.1&&ny===0?.71:1)
       rgb.push(col.r*light,col.g*light,col.b*light)
     }
     for(const index of unit.index!.array)indices.push(base+index)
+  }
+  function finish(map:T.Texture|null=null){
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    if(map)geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geometry.setIndex(indices.slice())
+    room.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,map})))
+    xyz.length=rgb.length=indices.length=uv.length=0
+    structure=false
   }
   // A soft falloff behind each fluorescent tube and along the floor
   // replaces per-fixture lights, which would also illuminate the street.
@@ -87,42 +103,76 @@ function buildClub(){
     room.add(screen)
   }
   const screens=[display(160,120),display(160,120),display(160,120)]
-  const sign=display(1024,160),g=sign.ctx
-  g.fillStyle='#0e213a';g.fillRect(0,0,1024,160)
-  g.textAlign='center';g.font='italic 900 102px sans-serif'
-  g.shadowColor='#00aaff';g.shadowBlur=24;g.fillStyle='#a7faff'
-  g.fillText('І Г Р О Т Е К А',512,112)
-  panel(sign.material,0,2.28,d-.12,5.4,.84)
-  box(0,-.05,0,2*w,.1,2*d,0x344157)
-  box(0,3.2,0,2*w,.1,2*d,0xc2c2b8)
-  for(let i=-6;i<=6;i++){
-    box(i,.003,0,.012,.005,2*d,0x233449)
-    box(0,.003,i,2*w,.005,.012,0x233449)
-    box(0,3.145,i,2*w,.012,.025,0x707788)
-    box(i,3.145,0,.025,.012,2*d,0x707788)
+  const cement=0xc9c9c3,beam=0xbcbab2,edge=0x918979,frame=0x503d30
+  // Large floor slabs, a narrow terrazzo skirting and the exposed soffit.
+  box(0,-.085,0,2*w,.12,2*d,0x766e61)
+  for(let i=0;i<14;i++)for(let j=0;j<11;j++){
+    const x=-w+(i+.5)*2*w/14,z=-d+(j+.5)*2*d/11
+    const tone=0xaca599+0x010101*((i*13+j*7)%9)
+    box(x,-.02,z,2*w/14-.012,.04,2*d/11-.012,tone)
   }
+  box(0,3.2,0,2*w,.1,2*d,edge)
+  for(let i=0;i<14;i++)box(-w+(i+.5)*1.2,3.14,0,1.187,.06,2*d,cement)
   for(const side of [-1,1]){
-    box(side*w,1.57,0,.15,3.16,2*d,0x627689)
-    box(0,1.57,side*d,2*w,3.16,.15,0x537684)
-    box(side*(w-.08),.58,0,.025,1.16,2*d,0x152947)
-    box(0,.58,side*(d-.08),2*w,1.16,.025,0x152947)
-    for(const y of [.09,1.16,1.24]){
-      box(side*(w-.11),y,0,.05,.045,2*d,y<1?0x101c2d:0x39cddd)
-      box(0,y,side*(d-.11),2*w,.045,.05,y<1?0x101c2d:0x39cddd)
+    box(0,1.57,side*d,2*w,3.16,.15,cement)
+    box(0,.11,side*(d-.08),2*w,.22,.055,edge)
+  }
+  box(-w,1.57,0,.15,3.16,2*d,cement)
+  box(-w+.08,.11,0,.055,.22,2*d,edge)
+  for(const z of beamLines){
+    box(0,2.965,z,2*w,.32,.46,beam)
+    // The entrance bay bears on the end wall, opening the first view.
+    const supports=column.lines.includes(z)?[-column.offset,column.offset,w-.19]:[w-.19]
+    for(const x of supports){
+      box(x,1.405,z,column.width,2.81,column.width,0xe0ded6)
+      box(x,2.76,z,.58,.11,.63,beam)
+      box(x,.094,z,.48,.188,.48,edge)
+      box(x,.015,z,.57,.03,.57,0x706859)
     }
-    for(const z of [-4.55,-1.5,1.55,4.6]){
-      box(side*(w-.13),2.05,z,.12,1.53,2.24,0x102637)
-      for(let i=0;i<15;i++)box(side*(w-.21),1.42+i*.089,z,.065,.071,2.1,0x59859c)
-      glow(3*side,3.12,z,5,3.2,false)
-      glow(3*side,.028,z,6,4,true)
-      box(3*side,3.08,z,2.34,.13,.57,0x606872)
-      for(const k of [-1,1])box(3*side,3,z+k*.135,2.18,.07,.082,0xf3ffff)
+  }
+  for(const side of [-1,1])box(column.offset*side,3,0,.39,.24,d*2,beam)
+  box(w-.12,.18,0,.28,.36,d*2,cement)
+  box(w-.16,.375,0,.4,.055,d*2,edge)
+  box(w-.12,2.97,0,.3,.33,d*2,beam)
+  // The masonry palette owns the limewash texture across tile unloads.
+  // Reuse its colour only, keeping the room independent of exterior lights.
+  const paint=batches().paint.material
+  finish(paint instanceof T.MeshStandardMaterial?paint.map:null)
+
+  // Clear panes look through the actual terrace and trees, including at night.
+  const glass=new T.MeshBasicMaterial({color:0xbbe8ee,transparent:true,opacity:.085,depthWrite:false})
+  panel(glass,w-.09,1.6,0,d*2,2.42,-Math.PI/2)
+  const wash=halo.material.clone()
+  wash.color.set(0xfff3d5)
+  const bays=[-d,...beamLines,d]
+  for(let i=1;i<bays.length;i++){
+    const z=(bays[i]+bays[i-1])/2,span=bays[i]-bays[i-1]
+    const daylight=new T.Mesh(plane,wash)
+    daylight.position.set(w-.9,.012,z)
+    daylight.rotation.x=-Math.PI/2
+    daylight.scale.set(6,1.4*span,1)
+    room.add(daylight)
+    for(const y of [.43,2.42,2.78])box(w-.13,y,z,.086,.048,span,frame)
+    box(w-.13,1.6,z,.068,2.4,.045,frame)
+    for(const side of [-1,1]){
+      const x=side*3.67
+      for(const k of [-1,1])box(x+k*.79,2.94,z,.015,.37,.015,0x423d37)
+      box(x,2.75,z,2.03,.087,.24,0x686054)
+      for(const k of [-1,1])box(x,2.692,z+k*.06,1.95,.04,.036,0xfffce8)
+      glow(x,3.105,z,4,2.5,false)
     }
+  }
+  const sign=display(1024,160),g=sign.ctx
+  g.fillStyle='#3c413d';g.fillRect(0,0,1024,160)
+  g.textAlign='center';g.font='bold 104px sans-serif';g.fillStyle='#f4e0af'
+  g.fillText('І Г Р О Т Е К А',512,115)
+  panel(sign.material,0,2.21,d-.12,3.4,.53)
+  for(const side of [-1,1]){
     for(const z of desks){
       box(side*3.35,.73,z,4.24,.085,.92,0xac794d)
       box(side*3.35,.69,z-.46,4.24,.055,.024,0x53352c)
       box(side*3.35,.44,z+.34,4.2,.49,.06,0x503929)
-      box(side*3.35,.015,z-.15,4.28,.018,1.96,0x212e42)
+      box(side*3.35,.004,z-.08,4.22,.006,1.75,0x777064)
       for(let i=0;i<=3;i++)box(side*(1.27+1.39*i),.36,z,.06,.71,.83,0x775137)
       for(let i=0;i<3;i++){
         const x=side*(1.96+1.39*i),beige=i===1?0xddd7bf:0xc4c6b8
@@ -168,11 +218,7 @@ function buildClub(){
   exit.ctx.fillStyle='white';exit.ctx.font='bold 46px sans-serif';exit.ctx.fillText('ВИХІД',48,48)
   panel(exit.material,0,2.42,-d+.21,.96,.24,0)
   unit.dispose()
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  geometry.setIndex(indices)
-  room.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true})))
+  finish()
   let time=0,last=-1
   function animate(dt:number){
     time+=dt
@@ -183,17 +229,18 @@ function buildClub(){
       demo(ctx,i,time);material.map!.needsUpdate=true
     })
   }
-  return {room,animate}
+  return {room,animate,wash}
 }
 
 // One lazy room per game scene, retained across visits like the player rig.
 // Hiding it on exit keeps the modern ruins empty and stops all canvas uploads.
 export function clubMemory(scene:T.Scene){
   let hall:ReturnType<typeof buildClub>|undefined
-  return (inside:boolean,y:number,dt:number)=>{
+  return (inside:boolean,y:number,dt:number,light:number)=>{
     if(!inside){if(hall)hall.room.visible=false;return}
     if(!hall){hall=buildClub();scene.add(hall.room)}
     hall.room.visible=true;hall.room.position.y=y+.055
+    hall.wash.opacity=light*.72
     hall.animate(dt)
   }
 }
