@@ -58,6 +58,9 @@ export class Atmosphere {
   rays=0
   // Warm sunrise/sunset glow along the horizon toward the sun, in optics.ts.
   glow=0
+  // Visible sun disc and corona in optics.ts: full in clear sky, a faint
+  // bright patch through overcast, hidden by mist and rain.
+  disc=0
   private profile=lightingProfile(this.hour,this.weather)
   private shadowRevision=-1
   private actorsShown=false
@@ -111,6 +114,7 @@ export class Atmosphere {
     // glow through thin cloud; rain and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
     this.glow=this.reduced?0:profile.glow
+    this.disc=weather==='Clear'?1:weather==='Overcast'?.25:0
     this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
     setWindowLight(day)
     streetTime(day)

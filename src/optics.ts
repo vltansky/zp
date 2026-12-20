@@ -12,11 +12,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
-  const horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0}
+  const horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,disc,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -33,7 +33,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform float sunRays;
     uniform int raySteps;
     uniform vec3 horizon,sunDir;
-    uniform float glow;
+    uniform float glow,disc;
     uniform sampler2D image,depthMap;
     uniform vec2 size;
     uniform mat4 invProjection;
@@ -102,7 +102,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 tint=horizon*1.12;
       float toward=max(dot(normalize(ray.xz),normalize(sunDir.xz+vec2(1e-5))),0.);
       tint+=sunTint*glow*(.25+1.1*toward*toward*toward)*exp(-e*4.);
-      return mix(color,tint,clamp(band+glow*.25*exp(-e*3.),0.,.9));
+      vec3 hazed=mix(color,tint,clamp(band+glow*.25*exp(-e*3.),0.,.9));
+      // The sun itself: a hot disc with a wide warm corona. Blue sky shows
+      // it fully; the white cloud texture only lets the corona through.
+      float c=dot(ray,normalize(sunDir));
+      float blue=smoothstep(.1,.32,(color.b-color.r)/max(color.b,.001));
+      float rise=smoothstep(-.02,.015,sunDir.y)*disc;
+      float core=smoothstep(.99955,.99972,c)*mix(.2,1.,blue);
+      float corona=pow(max(c,0.),500.)*2.4+pow(max(c,0.),60.)*.45+pow(max(c,0.),10.)*.1;
+      vec3 light=sunTint*mix(vec3(1.),vec3(1.,.9,.75),glow);
+      return hazed+light*rise*(core*22.+corona*mix(.55,1.,blue));
     }
     void main(){
       vec4 pixel=texture2D(image,st);
@@ -146,11 +155,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   post.add(new T.Mesh(new T.PlaneGeometry(2,2),m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,haze?:T.Color},prepare?:()=>void)=>{
+  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,haze?:T.Color},prepare?:()=>void)=>{
     rain.value=wet
     night.value=darkness
     sunRays.value=0
     glow.value=sun?.glow??0
+    disc.value=sun?.disc??0
     if(sun?.haze)horizon.value.copy(sun.haze)
     if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
     if(sun&&sun.rays>0){
