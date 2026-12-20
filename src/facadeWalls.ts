@@ -15,7 +15,8 @@ import {fanatska21,fanatska21Stair} from './quarter08.ts'
 import {fanatska21CornerPipe,fanatska21Porch} from './fanatska21Porch.ts'
 import {metalurhiv22,metalurhiv22Door,metalurhiv22PhotoSpan} from './gagarinYardsSector10Plan.ts'
 import {metalurhiv22Entry,metalurhiv22RearFittings} from './gagarinYardsSector10.ts'
-import {quarter24Rear,sobornyi186a} from './quarter24.ts'
+import {quarter24Rear,rear186Edge,sobornyi186a} from './quarter24.ts'
+import {rear186Entry,rear186Gable,rear186Return} from './gagarinYards186.ts'
 import {clinic7,clinic7Stair} from './quarter22ClinicPlan.ts'
 import {clinic7Front} from './quarter22Clinic.ts'
 import {dovzhenkoFace,dovzhenkoBalcony} from './gagarinYardsCourtPlan.ts'
@@ -311,6 +312,7 @@ export function facadeWalls(s:WallScope){
     const blocks=id===arcadeId&&p.length===10&&[0,1,9].includes(p.indexOf(a))
     // Ochre ashlar of the Vegman ensemble, not the panel joints of a later block.
     const archiveRear=quarter24Rear(building,a,end)
+    const mayakovskyRear=rear186Edge(building,a,end)
     const ashlar=ensemble.has(id)&&!archiveRear
     const corner151=ashlar&&endPortico(id,p,a,end),bayFace=ashlar&&squareBay(id,p,a,end)
     const cuts=grouped?rowCuts(f,grouped,elevation):undefined
@@ -358,6 +360,7 @@ export function facadeWalls(s:WallScope){
         labWall||archiveRear||archiveYard?b.brick:mat,home?5.8:brick||labWall||archiveYard?2.56:3.64,archiveYard?.81:tiled?.89:.67)
     }
     if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
+    if(mayakovskyRear===3&&gate)rear186Gable(f,gate.x,top)
     if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
     if(academy){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
@@ -477,6 +480,11 @@ export function facadeWalls(s:WallScope){
       if(!gate&&!measured?.length&&(type==='industrial'||type==='warehouse'))workshopWall(f,top,levels,elevation,lod,blocked)
       continue
     }
+    if(mayakovskyRear!==undefined&&mayakovskyRear!==3){
+      if(mayakovskyRear!==5)rear186Return(f,mayakovskyRear,y,rise,levels,elevation,lod)
+      continue
+    }
+    const mayakovskyDoor=mayakovskyRear===3?rear186Entry(f,3,elevation,lod):undefined
     if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     const passport=passportEntries.get(id)?.filter(d=>p[d.edge]===end)
@@ -624,6 +632,7 @@ export function facadeWalls(s:WallScope){
         landingFinish(f,entryX,y,rise,levels,tiled,id)
       }
       for(let j=0;j<levels;j++){
+        if(j===0&&mayakovskyDoor!==undefined&&Math.abs(x-mayakovskyDoor)<1.87)continue
         if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
         if(j===0&&sportyBay!==undefined&&Math.abs(x-sportyBay)<1.25)continue
         if(j===0&&academyPortal&&Math.abs(x-academyPortal.x)<academyPortal.width/2+.85)continue

@@ -1,7 +1,24 @@
-import type {Area,Building,City,Point,Road} from './types.ts'
+import type {Area,Building,City,Elevation,Point,Road} from './types.ts'
+import type {Staircase} from './entrances.ts'
 
-const sobornyi186=112577435
+export const sobornyi186=112577435
 export const sobornyi186a=1383635459
+// Photo 12 fixes each threshold to its wall. The low platform depths and
+// bay fractions are fits to the footprint. Keep them shared with contact.
+export const rear186Doors=new Map<number,Staircase>([
+  [3,{edge:3,center:3.1/119.31,width:1.62,landing:.75,count:0,rise:.13,flare:0}],
+  [4,{edge:4,center:.46,width:1.44,landing:.64,count:0,rise:.11,flare:0}],
+  [6,{edge:6,center:.8,width:1.52,landing:.68,count:0,rise:.14,flare:0}]
+])
+export function rear186Floor(x:number,z:number,u:number,v:number,grade:Elevation,door:Staircase){
+  return grade(x-v*door.landing,z+u*door.landing)+door.rise
+}
+export function rear186Edge(b:Building,a:Point,end:Point){
+  if(b.id!==sobornyi186)return undefined
+  const edge=b.p.indexOf(end)
+  return edge>=3&&edge<=6&&a===b.p[edge+1]?edge:undefined
+}
+
 const serviceShed=-240610
 const firstWalk=-240600
 
@@ -45,7 +62,7 @@ export const quarter24Crowns:[x:number,z:number,height:number,diameter:number][]
 ]
 
 export function quarter24Rear(b:Building,a:Point,end:Point){
-  return b.id===sobornyi186&&a===b.p[4]&&end===b.p[3]
+  return rear186Edge(b,a,end)!==undefined
     ||b.id===sobornyi186a&&a===b.p[7]&&end===b.p[6]
 }
 

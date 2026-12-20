@@ -1,3 +1,4 @@
+import {rear186Doors,rear186Floor,sobornyi186} from './quarter24.ts'
 import {passportEntries,type PassportEntry} from './metalYardPassportPlan.ts'
 import {damYards13Bay,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
@@ -150,6 +151,8 @@ class Approach {
       this.side=passport.side
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,passport)
     }
+    if(b.id===sobornyi186&&door)
+      this.floor=rear186Floor(this.x,this.z,this.u,this.v,height,door)
     const yard=quarter16Entries.get(b.id)?.find(entry=>entry===door)
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
@@ -317,6 +320,9 @@ export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
     for(const door of passportEntries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
+    if(b.id===sobornyi186){
+      for(const door of rear186Doors.values())list.push(new Approach(b,door.edge,height,door))
+    }
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
     // A place approach returning true owns every door of the building.

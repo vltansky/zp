@@ -43,3 +43,23 @@ test('six courtyard walk segments follow the parcels and the three mapped portal
     assert.deepEqual(road,city.roads.find(r=>r.id===id))
   }
 })
+
+test('three photographed entrances stay low and clear of the through drive',()=>{
+  const landings=world.approaches.filter(a=>a.buildingId===112577435)
+  assert.equal(landings.length,3)
+  const targets:Point[]=[[1545.26,666.58],[1551.71,663.61],[1553.81,654.82]]
+  for(const target of targets){
+    const door=landings.find(a=>distance([a.x,a.z],target)<.25)
+    assert.ok(door?.steps,`porch near ${target}`)
+    const p=(d:number):Point=>[door.x-door.v*d,door.z+door.u*d]
+    assert.ok(Math.abs(world.ground(...p(.44))-door.floor)<.015)
+    assert.ok(door.floor-world.ground(...p(1.05))<.23)
+    for(let d=.43;d<3;d+=.13)assert.ok(!world.wall(...p(d),.36),`walk to ${target}`)
+  }
+  const road=world.city.roads.find(r=>r.id===1353938033)!
+  const [a,b]=road.p
+  for(let i=0;i<=90;i++){
+    const t=i/90
+    assert.ok(!world.wall(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.84),`drive at ${t}`)
+  }
+})
