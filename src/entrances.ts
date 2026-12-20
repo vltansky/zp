@@ -70,7 +70,7 @@ export const stairs=new StairMap([
   [60905925,{edge:7,center:.5,width:23,landing:2.53,count:10,rise:-.36}],
   [127596501,{edge:5,center:.5,width:35,landing:2.72,count:4,rise:1.08}],
   [9298377,{edge:7,center:.681,width:12.5,landing:1.35,count:6,rise:-.16}],
-  [52501586,{edge:0,center:.5,width:37,landing:2.9,count:9,rise:1.17}],
+  [52501586,{edge:0,center:.5,width:96,landing:3.1,count:13,rise:1.54}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
   ...eduStairs
@@ -130,12 +130,18 @@ class Approach {
   alefLength=0
   steps?:Staircase
   private side?:-1|1
+  private readonly stairRadius:number
   constructor(b:Building,edge:number,height:Elevation,door?:Staircase,solids:readonly Rect[]=[]){
     this.buildingId=b.id
     this.solids=[...solids]
     const [x,z]=b.p[(edge+1)%b.p.length],[bx,bz]=b.p[edge]
     const w=Math.hypot(bx-x,bz-z),s=door??stairs.get(b.id)
     this.steps=s&&edge===s.edge?s:undefined
+    // Cover the outermost corner even for diagonal flights spanning a facade.
+    // The same bound protects the paving mask, walker support and car clearance.
+    const flight=this.steps
+    this.stairRadius=flight?Math.hypot((flight.width+(flight.flare??.14)*flight.count)*(flight.side?1:.5)+.2,
+      flight.landing+tread*flight.count+.25):0
     this.u=(bx-x)/w;this.v=(bz-z)/w
     this.x=x+(bx-x)*(this.steps?.center??.5)
     this.z=z+(bz-z)*(this.steps?.center??.5)
@@ -268,7 +274,8 @@ class Approach {
       return d>=-17&&d<=14&&u>=-68&&u<=6&&onAlefWalk(u,d)
     }
     const s=this.steps
-    if(!s||Math.abs(x-this.x)>28||Math.abs(z-this.z)>28)return false
+    const extent=Math.max(28,this.stairRadius)
+    if(!s||Math.abs(x-this.x)>extent||Math.abs(z-this.z)>extent)return false
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const outward=(z-this.z)*this.u-(x-this.x)*this.v
     const u=this.side?Math.abs(outward-s.width/2):Math.abs(a)
@@ -282,7 +289,8 @@ class Approach {
   }
   ground(x:number,z:number,y:number){
     const s=this.steps
-    if(!s||Math.abs(x-this.x)>22||Math.abs(z-this.z)>22)return y
+    const extent=Math.max(22,this.stairRadius)
+    if(!s||Math.abs(x-this.x)>extent||Math.abs(z-this.z)>extent)return y
     const along=(x-this.x)*this.u+(z-this.z)*this.v
     const outward=(z-this.z)*this.u-(x-this.x)*this.v
     const a=this.side?outward-s.width/2:along
@@ -296,7 +304,8 @@ class Approach {
   blocked(x:number,z:number,r:number) {
     // The school railing spans the entire frontage, beyond the ordinary
     // doorway radius. Test its full length even at the far corners.
-    if(this.buildingId!==alefFront.id&&this.buildingId!==instituteId&&(Math.abs(x-this.x)>26+r||Math.abs(z-this.z)>26+r))return false
+    const extent=Math.max(26,this.stairRadius)+r
+    if(this.buildingId!==alefFront.id&&this.buildingId!==instituteId&&(Math.abs(x-this.x)>extent||Math.abs(z-this.z)>extent))return false
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const d=(z-this.z)*this.u-(x-this.x)*this.v
     for(const [u,v,w,h] of this.solids){

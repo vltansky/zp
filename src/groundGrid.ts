@@ -1,3 +1,4 @@
+import {dkApron,dkWalk} from './dkCourt.ts'
 import {damYards13Walk} from './damYards13Court.ts'
 import {damYards05Aprons} from './damYards05Plan.ts'
 import {fanatskaLibraryApron} from './damYards09LibraryPlan.ts'
@@ -80,7 +81,11 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
 const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [471,-108,17,27,.68]]
+export function onDkCourt(px:number,pz:number){
+  return px>=351&&px<=451&&pz>=77&&pz<=170&&(inside(px,pz,dkApron)||inside(px,pz,dkWalk))
+}
 export function paved(px:number,pz:number){
+  if(onDkCourt(px,pz))return true
   if(inPlantingIsland(px,pz))return false
   if(px>=-103&&px<=-85&&pz>=-875&&pz<=-855&&inside(px,pz,damYards13Walk))return true
   if(px>=-613&&px<=-531&&pz>=-1272&&pz<=-1182){
@@ -544,6 +549,11 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   }
   if(x<2388&&x+size>2314&&z<1295&&z+size>1238){
     g.beginPath();pointPath(g,cinemaCourt,true);g.fillStyle='#0012e9';g.fill()
+  }
+  if(x<451&&x+size>351&&z<170&&z+size>77){
+    for(const ring of [dkApron,dkWalk]){
+      g.beginPath();pointPath(g,ring,true);g.fillStyle='#0020cf';g.fill()
+    }
   }
   // The drive overlaps the forecourt. Give the road the last paint pass.
   if(x< -555&&x+size> -660&&z<1260&&z+size>1180){
