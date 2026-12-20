@@ -44,6 +44,14 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(rows[0][5:7], ('2015-04-02', 'posted'))
         self.assertTrue(rows[1][3].endswith('?p=24#p24'))
 
+    def test_forum_signature_is_not_a_photo(self):
+        page = html.fromstring("""
+            <a name="p24"></a><div style="float: right">2 апр 2015</div>
+            <div class="postbody"><img src="/street.gif"></div>
+            <div class="postbody"><br>_________________<br><img src="/signature.gif"></div>""")
+        self.assertEqual([row[4] for row in forum(page, '24')],
+                         ['https://forum.zabor.zp.ua/street.gif'])
+
     def test_wiki_date_and_marker(self):
         url = 'https://photos.wikimapia.org/p/00/03/60/01/38_big.jpg'
         self.assertTrue(IMAGE.fullmatch(url))

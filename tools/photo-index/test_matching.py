@@ -7,6 +7,12 @@ from fetch import ROOT
 
 
 class PlaceMatchingTests(unittest.TestCase):
+    def test_playground_fortress_captions(self):
+        for caption in ('А ведь когда-то эта крепость была такой.', 'Вот так сегодня крепость выглядит'):
+            self.assertEqual(local_note('ZaBor', '53210', caption), 'labour-fortress.md')
+            self.assertIsNone(local_note('ZaBor', '31768', caption))
+        self.assertIsNone(local_note('ZaBor', '53210', 'Суровая песочница. Кияшко 9'))
+
     def test_heading_variants(self):
         cases = {
             'Пикет возле мэрии': 'pravdy-6.md',

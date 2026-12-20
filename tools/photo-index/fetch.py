@@ -25,6 +25,12 @@ TOPICS = [
     67264, 70991, 72502, 69662, 68385, 72289, 72827, 69573, 64974, 72576,
     # Seasonal photo collections (winter, spring, autumn).
     38567, 41753, 36922,
+    # City photography, architecture, industrial sites and public spaces.
+    40571, 45586, 47079, 48252, 51491, 51568, 51691, 52696, 52849, 53627,
+    54245, 55119, 55818, 57150, 57206, 58413, 63829, 71552, 72091, 72359, 72497,
+    # Parks, cinema, children's railway and historical views.
+    13524, 27055, 45584, 53210, 64941, 50818, 11352, 36569, 54097, 54100,
+    52139, 52493, 55001, 50379, 78135, 74094, 62476, 47640, 64295, 51401,
 ]
 # Sample cited pages and the photo feeds around the Stalevariv references.
 SAMPLES = [(49811, 800), (48594, 0), (10930, 125)]

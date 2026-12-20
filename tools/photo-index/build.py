@@ -72,6 +72,8 @@ def local_note(provider, ident, text):
         return 'pravdy-6.md'
     if provider != 'ZaBor':
         return None
+    if ident == '53210' and re.search(r'\b(?:эта крепость была такой|сегодня крепость выглядит)\b', text, re.I):
+        return 'labour-fortress.md'
     if ident == '63942' and re.search(r'\bкинотеатра (?:им\. )?довженко\b', text, re.I):
         return 'pravdy-6.md'
     if ident == '58529':
@@ -84,6 +86,11 @@ def local_note(provider, ident, text):
 def forum(page, topic):
     title = page.xpath('string(//title)').split('•')[0].strip()
     for body in page.xpath('//div[@class="postbody"]'):
+        # ZaBor renders signatures as a second postbody with a fixed divider.
+        if body.xpath('preceding-sibling::*[1][@class="postbody"]') and (
+                len(body) >= 2 and body[0].tag == body[1].tag == 'br'
+                and (body[0].tail or '').strip() == '_________________'):
+            continue
         post = body.xpath('string(preceding::a[starts-with(@name,"p")][1]/@name)')[1:]
         head = body.xpath('string(preceding::div[contains(@style,"float: right")][1])')
         stamp = re.search(r'(\d+)\s+(\w+)\s+(\d{4})', head)
