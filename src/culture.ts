@@ -105,16 +105,17 @@ function steps(f:Face,x:number,w:number,y:number,ground:Elevation,count:number){
   }
 }
 
-function opening(f:Face,x:number,y:number,w:number,h:number,seed:number,stone:number,metal:number){
+function opening(f:Face,x:number,y:number,w:number,h:number,seed:number,stone:number,metal:number,leaves=3){
   f.box(x,y-.07,w+.78,h+.48,.22,.24,stone)
   f.box(x,y,w+.23,h+.17,.242,.13,metal)
-  for(let i=-1;i<=1;i++){
-    f.pane(x+i*w/3,y+.09,w/3-.052,h-.19,.251,(seed+i+4)%8,0x9eaaa6)
-    f.box(x+i*w/3,y+.08,w/3-.045,.40,.269,.073,metal)
+  for(let i=0;i<leaves;i++){
+    const center=x+((i+.5)/leaves-.5)*w
+    f.pane(center,y+.09,w/leaves-.052,h-.19,.251,(seed+i+3)%8,0x9eaaa6)
+    f.box(center,y+.08,w/leaves-.045,.40,.269,.073,metal)
   }
   f.box(x,y+2.02,w,.105,.291,.069,metal)
-  for(const s of [-.5,-1/6,1/6,.5])f.box(x+s*w,y-.01,.07,h+.053,.292,.075,metal)
-  for(const s of [-.17,.17])f.box(x+s*w,y+.97,.052,.29,.348,.09,0xb0a698)
+  for(let i=0;i<=leaves;i++)f.box(x+(i/leaves-.5)*w,y-.01,.07,h+.053,.292,.075,metal)
+  for(const s of leaves===2?[-.08,.08]:[-.17,.17])f.box(x+s*w,y+.97,.052,.29,.348,.09,0xb0a698)
 }
 
 function drum(f:Face,x:number,d:number,y:number,h:number,r:number,top:number,n:number,col:number){
@@ -188,7 +189,7 @@ function hallRoof(f:Face,y:number,l:number,r:number,depth:number,rise:number,lod
 function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
   const p=building.p,sides=faces(b,p)
   const front=sides[13],m=front.length*.5
-  const {columns,windows}=portico(front.length)
+  const {columns,windows,doors}=portico(front.length)
   const y=ground(front.x+m*front.u,front.z+m*front.v)+.73
   const top=y+15.38
   cap(b,p,top,zinc)
@@ -268,12 +269,14 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
     front.box((j+.5)*front.length/40,top-.71,.31,.23,2.21,.39,trim)
   }
   hallRoof(front,top,-.13,front.length+.13,12.3,4.24,lod)
-  for(let i=-2;i<=2;i++){
-    const x=m+i*3.26
-    if(i===0)opening(front,x,y,2.21,3.04,i,0xc5b6a0,0x493b35)
-    else window(front,x,y+.57,1.37,2.30,5+i,true)
+  for(const [i,x] of windows.entries()){
+    if(doors.includes(x))opening(front,x,y,2.05,3.04,i,0xc5b6a0,0x694635,2)
+    else window(front,x,y+.57,1.37,2.30,3+i,true)
   }
-  if(lod<2)front.text('206',m+2.21,y+2.45,.29,.081,0x3d4950)
+  if(lod<2){
+    for(let i=1;i<doors.length;i++)front.box((doors[i-1]+doors[i])/2,y+1.93,.75,1,.10,.09,0x233d66)
+    front.text('206',doors[2]+1.74,y+2.45,.29,.081,0x3d4950)
+  }
   apron(front,front.length+1.8,24.0,ground,lod)
   hallPlantings(front,m,ground,lod)
   steps(front,m,16,y,ground,5)

@@ -46,7 +46,7 @@ export function portico(length:number){
   const step=(length-2.6)/5
   const columns=Array.from({length:6},(_,i)=>1.3+i*step)
   const windows=columns.slice(1).map(x=>x-step/2)
-  return {columns,windows}
+  return {columns,windows,doors:windows.slice(1,4)}
 }
 
 // The only projecting courtyard end of the cinema wide enough for the

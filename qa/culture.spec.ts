@@ -26,9 +26,11 @@ test('the six city hall columns frame five clear upper window bays',async()=>{
   const {portico}=await import('../src/culturePlan.ts')
   const front=city.buildings.find(b=>b.id===52501583)!.p
   const width=Math.hypot(front[13][0]-front[14][0],front[13][1]-front[14][1])
-  const {columns,windows}=portico(width)
+  const {columns,windows,doors}=portico(width)
   assert.equal(columns.length,6)
   assert.equal(windows.length,5)
+  assert.deepEqual(doors,windows.slice(1,4))
+  for(const x of doors)assert.ok(Math.abs(x-width/2)+2.05/2<8)
   for(const [i,x] of windows.entries()){
     assert.ok(x-.73>columns[i]+.52&&x+.73<columns[i+1]-.52)
   }
