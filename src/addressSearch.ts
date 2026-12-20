@@ -1,3 +1,4 @@
+import {gameClubs} from './gameClubs.ts'
 import type {Place,Point} from './types.ts'
 import {streetAliases} from './addressAliases.ts'
 
@@ -212,6 +213,11 @@ export class AddressIndex {
     }
     this.crossings=data.crossings.map(([a,b,x,z])=>({a,b,p:[x,z]}))
     this.landmarks=data.landmarks.map(([name,kind,x,z,alts])=>({name,kind,p:[x,z],target:[x,z],keys:[name,...alts].map(nameKey).filter(k=>k.tokens.length),weak:[],detail:landmarkKinds[kind]??'Орієнтир'}))
+    for(const {name:club,p,detail} of gameClubs){
+      const name=`Ігротека «${club}»`
+      this.landmarks.push({name,kind:'club',p,target:p,detail,
+        keys:[club,name,`Комп’ютерний клуб ${club}`].map(nameKey),weak:[]})
+    }
     for(const p of places)this.landmarks.push({name:p.name,kind:'place',p:p.p,target:p.target,keys:[nameKey(p.name)].filter(k=>k.tokens.length),weak:[nameKey(p.current)],detail:p.current})
   }
   private streetScores(q:Query){

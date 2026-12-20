@@ -1,3 +1,5 @@
+import {gameClubs} from '../src/gameClubs.ts'
+import {arrivalSpot} from '../src/arrivalSpot.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
@@ -112,4 +114,27 @@ test('a visible bazaar takes precedence for its name and the adjacent stop keeps
   const stopsOnly=pois.filter(p=>p.kind==='stop')
   assert.ok(layoutPois(stopsOnly,766,720,[3920,2850],1.14,[],text=>text.length*6.5)
     .some(x=>x.poi.label==='Малий ринок'))
+})
+
+test('the game club is marked once at its historical building',()=>{
+  const clubs=pois.filter(p=>p.label==='Ігротека «Галактика»')
+  assert.deepEqual(clubs.map(p=>p.id),['w1434479416'])
+})
+
+test('each game club marker matches a walkable landing with solid sides',()=>{
+  assert.deepEqual(gameClubs.map(c=>c.name).sort(),['АК','ВК','Галактика'])
+  for(const {name,p,id,host,stair} of gameClubs){
+    const entry=world.approaches.find(a=>a.buildingId===host&&a.steps===stair)!
+    assert.ok(entry&&Math.hypot(entry.x-p[0],entry.z-p[1])<.002,name)
+    const at=(d:number,s=0):Point=>[entry.x-entry.v*d+entry.u*s,entry.z+entry.u*d+entry.v*s]
+    assert.ok(!world.wall(...at(.85),.32),name)
+    assert.ok(world.wall(...at(.85,1.23),.32),name)
+    assert.ok(world.wall(...at(.85),.93),name)
+    assert.ok(world.ground(...at(.85))>world.ground(...at(1.65))+.2,name)
+    for(const drive of [true,false])assert.ok(arrivalSpot(world,p,drive),name)
+    const pin=pois.find(q=>q.id===id)!
+    assert.equal(pin.label,`Ігротека «${name}»`)
+    assert.deepEqual(pin.p,p)
+    assert.ok(labels(800,600,p,3).some(m=>m.poi===pin),name)
+  }
 })

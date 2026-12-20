@@ -271,3 +271,23 @@ test('every named road in the city is searchable and none is called outside the 
     assert.ok(outsideStreets(outside,q).every(o=>o.score<=hit.score),q)
   }
 })
+
+test('the computer club and the laser tag arena have distinct destinations',()=>{
+  for(const query of ['Галактика','игротека Галактика']){
+    const hit=top(query)
+    assert.equal(hit.label,'Ігротека «Галактика»')
+    assert.deepEqual(hit.p,[1071.067,577.066])
+    assert.equal(hit.detail,'вулиця Сталеварів, 15')
+  }
+  assert.match(top('Лазертаг арена Галактика').label,/Лазертаг/)
+})
+
+test('short club names lead to separate doors in the same courtyard, with no invented house number',()=>{
+  for(const name of ['ВК','АК']){
+    const hit=top(name)
+    assert.equal(hit.label,`Ігротека «${name}»`)
+    assert.match(hit.detail,/коледжу .*орієнтовно/)
+    assert.deepEqual(hit.p,name==='ВК'?[1054.105,247.277]:[1084.556,228.782])
+  }
+  assert.equal(index.search('игротека').filter(h=>h.label.startsWith('Ігротека «')).length,3)
+})

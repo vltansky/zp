@@ -1,3 +1,4 @@
+import {gameClubs} from './gameClubs.ts'
 import {atlasMarkets} from './atlasMarkets.ts'
 import {coffeeBooth,shawarmaKiosks,universityShawarma} from './kioskTypes.ts'
 import evidence from '../data/atlasPois.json' with {type:'json'}
@@ -63,6 +64,7 @@ export function atlasPois(world:World){
       add(id==='photo'?'photo/'+b.id+'/'+name:id,'service',p,label)
     }
   }
+  for(const {id,name,p} of gameClubs)add(id,'service',p,`Ігротека «${name}»`)
   for(const [id,p,label] of atlasMarkets())add(id,'market',p,label)
   for(const m of [...monuments,...genericMonuments]){
     const label=typeof m.node==='number'?memorials.get(m.node):undefined
