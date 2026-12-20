@@ -1,8 +1,8 @@
 """List the city's named streets that lie wholly outside the playable map.
 
-Usage: python data/outside_streets.py data/city.json data/addresses.json data/outsideStreets.json
+Usage: python data/outside_streets.py data/city.json data/addresses.json data/outsideStreets.json [region.osm.pbf]
 
-Queries Overpass for every named highway inside the Запорізька міська громада
+Reads a local PBF or queries Overpass for named highways inside the Запорізька міська громада
 boundary (relation 12152861). A name is kept when none of its ways reaches
 the movement rectangle (city.json bounds) and neither the address index nor
 a road in city.json carries that name, so
@@ -58,14 +58,36 @@ def fetch():
     sys.exit("No Overpass endpoint answered; retry later.")
 
 
-def main(city, addresses, output):
+def local_ways(pbf):
+    """Use the same city community as the Overpass query, from a regional snapshot."""
+    import osmium
+    import shapely as sh
+
+    boundary = None
+    factory = osmium.geom.WKBFactory()
+    for obj in osmium.FileProcessor(pbf).with_areas().with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)):
+        if not obj.from_way() and obj.orig_id() == 12152861:
+            boundary = sh.from_wkb(factory.create_multipolygon(obj))
+            break
+    assert boundary is not None and boundary.is_valid
+    sh.prepare(boundary)
+    ways = osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter("highway"))
+    for way in ways:
+        if not way.is_way() or not way.tags.get("name"):
+            continue
+        points = [(p.lon, p.lat) for p in way.nodes if p.location.valid()]
+        if len(points) >= 2 and boundary.intersects(sh.LineString(points)):
+            yield {"tags": dict(way.tags), "geometry": [{"lon": x, "lat": y} for x, y in points]}
+
+
+def main(city, addresses, output, pbf=None):
     city = json.load(open(city, encoding="utf-8"))
     BOUNDS[:] = city["bounds"]
     known = {r["name"] for r in city["roads"] if r.get("name")}
     for name, _x, _z, alts in json.load(open(addresses, encoding="utf-8"))["streets"]:
         known.update([name, *alts])
     best, alternates, reached = {}, {}, set()
-    for way in fetch():
+    for way in (local_ways(pbf) if pbf else fetch()):
         name = way["tags"]["name"]
         points = [xy(p["lon"], p["lat"]) for p in way.get("geometry") or []]
         if not points:
@@ -89,4 +111,9 @@ def main(city, addresses, output):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if len(sys.argv) == 4 and sys.argv[-1].endswith(".pbf"):
+        # Rebuild a staged district extension beside its candidate city.json.
+        from pathlib import Path
+        main(Path(sys.argv[1]).with_name("city.json"), *sys.argv[1:])
+    else:
+        main(*sys.argv[1:5])

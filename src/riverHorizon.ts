@@ -1,10 +1,10 @@
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
-import {riverLight} from './riverWater.ts'
+import {riverLight,bankAngles} from './riverWater.ts'
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
-import {coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
+import {bankProfile,coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
 import type {World} from './geography.ts'
 import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
@@ -27,7 +27,9 @@ export async function riverHorizon(world:World){
   const field=new T.DataTexture(pixels,width,height)
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
+  let lastX=Infinity,lastZ=Infinity
   const uniforms={
+    bankAngles,
     sunVector:{value:new T.Vector3()},
     field:{value:field},aerial:{value:aerial},
     region:{value:new T.Vector4(left,top,width*10,height*10)},
@@ -105,6 +107,11 @@ export async function riverHorizon(world:World){
     uniforms.rain.value=sky.weather==='Overcast'?1:0
     skyline.strength.value=clear?1:0
     if(!mesh.visible)return
+    // The 10 m terrain survey changes slowly as the camera moves.
+    if(Math.hypot(x-lastX,z-lastZ)>4){
+      bankProfile(pixels,width,height,x-left,z-top,bankAngles.value)
+      lastX=x;lastZ=z
+    }
     light[1]=seconds
     light[2]=sky.light
     light[3]=sky.weather==='Overcast'?1:0

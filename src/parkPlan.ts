@@ -15,6 +15,19 @@ export function parkFountain(x:number,z:number){
 }
 export const tread=bay/12
 type Height=(x:number,z:number)=>number
+export const catchDepth=2.38
+export function cascadeLevels(height:Height){
+  // The ground slopes both along and across the pools. Keep the upstream
+  // clearance over the highest point of each rim, including the short apron.
+  return Array.from({length:7},(_,i)=>{
+    const start=(i-.5)*bay,length=i===6?catchDepth:bay
+    let high=-Infinity
+    for(const u of [-8.95,0,8.95])for(const v of [start,start+length/2,start+length]){
+      high=Math.max(high,height(...terrace(u,v)))
+    }
+    return high+.32
+  })
+}
 export const stepTop=(side:number,j:number,h:Height)=>h(...terrace(side*15,j*tread-bay/2))+.16
 export function parkGround(x:number,z:number,y:number,h:Height){
   if(nearBalka(x,z,16))return balkaGround(x,z,y,h)
@@ -38,6 +51,8 @@ export function parkBarriers(line:(a:Point,b:Point,r:number)=>void){
     }
   }
   for(let u=-8;u<=8;u+=2)line(terrace(u,-bay/2),terrace(u,bay*5.5),1.03)
+  const end=bay*5.5+catchDepth/2,span=8.95-catchDepth/2
+  line(terrace(-span,end),terrace(span,end),catchDepth/2)
   for(const side of [-1,1])for(let j=0;j<9;j++){
     const p=terrace(side*21,j*10-2)
     line(p,p,.25)

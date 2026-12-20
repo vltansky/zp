@@ -43,7 +43,6 @@ import {collegeTrees} from './collegeVerge.ts'
 import {columnWidth,crownSites} from './crownPlacement.ts'
 import {fieldMemorials} from './fieldMemorials.ts'
 import {stoneSites} from './stoneSites.ts'
-import {remembrancePanels} from './remembrancePanels.ts'
 import {memorialTrees,dedication} from './memorialTrees.ts'
 import {streetFurniture} from './yardFurniture.ts'
 import {drawHumps} from './roadHumps.ts'
@@ -413,7 +412,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   metalYardTerraces(w,c,batch,lod)
   fieldMemorials(batch,w,c,near,blocks)
   stoneSites(batch,w,c,near,blocks)
-  remembrancePanels(batch,w,c,near,blocks)
   for(const t of memorialTrees(w,c)){
     tree(t.x,t.z,t.h,1,1.48,1.38)
     if(near)dedication(batch,blocks,t,w.height(t.x,t.z))

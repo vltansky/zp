@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {balkaCentre,dishes,fountainAngle,radius,depth} from '../src/labourParkPlan.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import {bay,bridgeLength,bridgePoint,parkFountain,terrace,tread} from '../src/parkPlan.ts'
+import {bay,bridgeLength,bridgePoint,cascadeLevels,catchDepth,parkFountain,terrace,tread} from '../src/parkPlan.ts'
 import type {City,Point} from '../src/types.ts'
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const world=new World(city),blocked=buildLandmarkObstacles(city)
@@ -16,6 +16,19 @@ test('six pools and two pond jets replace exactly eight generic fountains',()=>{
   const pools=fountains.filter(o=>parkFountain(...o.p)==='cascade')
   assert.equal(pools.length,6)
   for(const pool of pools)assert.ok(blocked(...pool.p,.31))
+})
+test('each waterfall lands in a lower pool above the terrain, including the catch basin',()=>{
+  const levels=cascadeLevels(world.height)
+  assert.equal(levels.length,7)
+  for(const [i,y] of levels.entries()){
+    if(i>0)assert.ok(y<levels[i-1],`no drop at pool ${i}`)
+    const length=i===6?catchDepth:bay
+    for(let u=-8;u<=8;u+=2)for(let k=0;k<=12;k++){
+      const p=terrace(u,(i-.5)*bay+.1+k*(length-.2)/12)
+      assert.ok(y>world.height(...p)+.05,`pool ${i} buried at ${p}`)
+      assert.ok(blocked(...p,.31),`pool ${i} walkable at ${p}`)
+    }
+  }
 })
 test('both stair routes descend without hitting a basin',()=>{
   for(const side of [-1,1]){

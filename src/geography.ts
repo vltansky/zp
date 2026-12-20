@@ -60,7 +60,7 @@ import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
-import {liftRoadOverpasses,profileHeight,type DeckProfile} from './roadOverpasses.ts'
+import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
@@ -516,11 +516,20 @@ export class World {
     const floor=crossing?.floor(x,z),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
     const base=y
-    for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&(isDrive(e.r)||this.waterWalks.has(e.r))&&e.len>0){
+    for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&e.len>0){
+      const stairs=this.deckProfiles.get(e.r)?.stairs
+      if(stairs){
+        if(driving)continue
+        for(const f of stairs.flights){
+          const step=stairFloor(f,x,z)
+          if(step!==undefined&&(previous===undefined||previous>=step-underDeck))return Math.max(y,step)
+        }
+      }else if(!isDrive(e.r)&&!this.waterWalks.has(e.r))continue
       const dx=x-e.a[0],dz=z-e.a[1],u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
       const along=dx*u+dz*v,side=Math.abs(dx*v-dz*u)
-      const outside=Math.max(0,-along,along-e.len,side-e.r.w/2-1.65)
-      if(outside>=2.5)continue
+      const outside=Math.max(0,-along-(stairs?.end===0&&e.start===0?1.8:0),
+        along-e.len-(stairs?.end===1&&e.start+e.len===e.total?1.8:0),side-e.r.w/2-1.65)
+      if(outside>=(stairs?.2:2.5))continue
       // A walking deck can cross a road far below it. Keep the footway
       // over open water when it is the only surface supporting the player.
       if(driving&&this.waterWalks.has(e.r)){

@@ -1,3 +1,4 @@
+import {roofBounds} from './roofBounds.ts'
 import * as T from 'three'
 import {Face,hash,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -10,6 +11,9 @@ export function hipRoof(b:Batches,ring:Point[],top:number,seed:number,tint:numbe
   let ridge:Point[]|undefined,d=5.4
   for(;d>1.6&&!(ridge=insetRing(ring,d));d*=.8);
   if(!ridge||!eave)return false
+  const outside=roofBounds(ring)
+  if(!ridge.every(([x,z])=>outside(x,z)<=.01)||
+     !eave.every(([x,z])=>outside(x,z)<=.42*Math.SQRT2+.01))return 'flat'
   const buf=b.plain,rise=d*.6,peak=top+rise,n=ring.length
   for(let i=0;i<n;i++){
     const j=(i+1)%n,shade=.84+.16*hash(seed+i)

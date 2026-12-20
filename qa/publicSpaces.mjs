@@ -7,7 +7,6 @@ import {ring,pole,displays} from '../src/unityPlan.ts'
 import {roofExhibits} from '../src/roofExhibits.ts'
 import {sites} from '../src/memorySites.ts'
 import {barrows,stoneCircles,uprightStones,exhibits} from '../src/barrows.ts'
-import {remembrance} from '../src/remembrance.ts'
 import {memorialTrees} from '../src/memorialTrees.ts'
 import {boulevardCanopy} from '../src/boulevardCanopy.ts'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -39,7 +38,6 @@ const peaks=[],landings=[],rows=[]
 const counters=new Set()
 for(const c of [...w.cells.values()]){
   for(const f of streetFittings(w,c))if(f.kind==='seat')points.push(['seat',[f.x,f.z]])
-  for(const f of remembrance(w,c))points.push(['stand',[f.x,f.z]])
   for(const f of memorialTrees(w,c))points.push(['sapling',[f.x,f.z]])
   for(const p of playTrees(w,c))points.push(['play-peak',p])
   for(const p of parkPockets(w,c))points.push(['park-peak',p])

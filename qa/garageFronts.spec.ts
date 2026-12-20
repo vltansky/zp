@@ -18,13 +18,18 @@ test('a row deeper than its straight sides still opens on the longest one',()=>{
   assert.ok([...garageFronts(bent)].includes(7))
 })
 
-// Issue #25 class check: 8 of 407 mapped garages (seven steel boxes and a bent
-// row) drew blank walls. Every garage in the city now shows at least one door.
+test('a deep garage between rows can open on the exposed end',()=>{
+  const box:Point[]=[[0,0],[0,14],[4,14],[4,0]]
+  assert.deepEqual([...garageFronts(box,(x,z)=>x<0||x>4||z>14)],[3])
+  assert.equal(garageFronts(box,()=>true).size,0)
+})
+
+// Issue #25 class check, including garages in the expanded northern strip.
 test('every mapped garage and garage row draws a door facade',()=>{
   const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
   const world=new World(city)
   const garages=city.buildings.filter(b=>b.type==='garage'||b.type==='garages')
-  assert.ok(garages.length>400,`garages ${garages.length}`)
+  assert.equal(garages.length,450)
   const blank=garages.filter(b=>!garageFronts(clockwise(b.p),(x,z,r)=>world.wall(x,z,r)).size).map(b=>b.id)
   assert.deepEqual(blank,[])
 })

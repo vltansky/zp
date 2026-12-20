@@ -1,3 +1,4 @@
+import {basinReflections} from './poolMirror.ts'
 import {advanceWind} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
@@ -187,7 +188,8 @@ async function start(){
   // first frame. The rest streams in with the regular queue.
   const [first]=arrive(boot,view)
   const prepared=district.prepare(...first.p,heading(first),sky.quality)
-  scene.add(landmarks(world),shore.mesh)
+  const sites=landmarks(world),reflectBasin=basinReflections(sites,renderer)
+  scene.add(sites,shore.mesh)
   const showSpans=riverSpans(world,scene)
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
@@ -220,6 +222,7 @@ async function start(){
     sun.glow=sky.glow
     sun.disc=sky.disc
     if(scene.fog)sun.haze.copy(scene.fog.color)
+    reflectBasin(cam,sky.dir,sky.light)
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)

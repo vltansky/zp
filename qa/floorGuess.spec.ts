@@ -33,7 +33,8 @@ test('flats never take a storey count from garages, shops or houses',()=>{
 test('guessed storeys beat the type default on hidden mapped counts',()=>{
   const block=250
   const square=(b:{p:[number,number][]})=>{const {x,z}=shape(b.p);return Math.floor(x/block)+','+Math.floor(z/block)}
-  const blinds=city.buildings.filter(b=>b.levels).map(b=>({b,blind:{...b,levels:undefined,height:undefined},own:square(b)}))
+  const mapped=city.buildings.filter(b=>b.levels)
+  const blinds=mapped.map(b=>({b,blind:{...b,levels:undefined,height:undefined},own:square(b)}))
     .filter(({blind})=>candidate(blind))
   const own=new Map(blinds.map(({b,own})=>[b.id,own]))
   const hidden=floorGuesses(city.buildings,{targets:blinds.map(r=>r.blind),skip:(t,m)=>m.id===t.id||square(m)===own.get(t.id)})
@@ -45,7 +46,7 @@ test('guessed storeys beat the type default on hidden mapped counts',()=>{
     n++;before+=Math.abs(a-b.levels!);after+=Math.abs(c-b.levels!)
     if(b.levels!>=9){tall++;tallHit+=+(c===b.levels);tallBefore+=+(a===b.levels)}
   }
-  assert.ok(n>=1200,`only ${n} hidden counts could be guessed`)
+  assert.ok(n>=mapped.length*.6,`only ${n}/${mapped.length} hidden counts could be guessed`)
   assert.ok(after/n<=.5,`mean error ${(after/n).toFixed(2)} storeys`)
   assert.ok(after<before*.4,`guess ${(after/n).toFixed(2)} against default ${(before/n).toFixed(2)}`)
   assert.ok(tallHit>=tall*.5&&tallHit>tallBefore,`nine storeys and more: ${tallHit}/${tall} exact, default ${tallBefore}`)

@@ -8,9 +8,9 @@
 
 ## Повторить срез
 
-Возьмите `city.json` и `trees.json` до расширения с границей −3336, исходный PBF Zaporizhia Oblast (SHA-256 `cc4f060f4fb5da7a7ef62cf29031c0ed0705a6b43dd244a43339d05fd9516e1f`, © OpenStreetMap contributors, ODbL 1.0), тайл [Copernicus GLO-30](../data.md) и [тайлы CHMv2](../trees.md), CC BY 4.0. Сетка сохраняет прежние значения южнее −3420 м. Новые строки используют тот же тайл DEM и шаг 25 м, фильтры переходят через стык на 100 м. Северная граница проходит по Z = −4820 м, за ней остаётся пояс визуальных улиц и зелени.
+Возьмите `city.json` и `trees.json` до расширения с границей −3336, исходный PBF Zaporizhia Oblast (SHA-256 `cc4f060f4fb5da7a7ef62cf29031c0ed0705a6b43dd244a43339d05fd9516e1f`, © OpenStreetMap contributors, ODbL 1.0), тайл [Copernicus GLO-30](../data.md) и [тайлы CHMv2](../trees.md), CC BY 4.0. Сетка сохраняет прежние значения южнее −3420 м. Новые строки используют тот же тайл DEM и шаг 25 м, фильтры переходят через стык на 100 м. Северная граница проходит по Z = −4820 м, за ней остаётся пояс визуальных улиц и зелени. Позже скрипт обобщён для западного края, см. [Бородинский микрорайон](borodynskyi.md).
 
 ```sh
-python3 data/north_extension.py "$baseline" "$pbf" "$dem" "$tiles" "$candidate"
+python3 data/edge_extension.py "$baseline" "$pbf" "$dem" "$tiles" "$candidate"
 node --test qa/zavodskyi.spec.ts qa/edgeScenery.spec.ts qa/coverage.spec.ts
 ```

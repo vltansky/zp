@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {portico} from './culturePlan.ts'
+import {loveWall,portico} from './culturePlan.ts'
 import {leaf} from './climbers.ts'
 import {condenser, strip} from './fittings.ts'
 import {Face,hash,type Batches,type Vertex} from './masonry.ts'
@@ -331,6 +331,30 @@ function marquee(f:Face,x:number,y:number,lod:number){
   }
 }
 
+// An original faceted heart and a sample of multilingual greetings.
+// Dimensions from the July 2015 report, placement estimated in docs/culture.md.
+function paintLoveWall(f:Face,base:number,lod:number){
+  const m=f.length/2
+  f.panel(m,base,19,5.32,.055,0xe8e4d9)
+  if(lod<2)f.box(m,base-.13,f.length,.105,.15,.13,0x70665e)
+  const outline=[[0,.43,3.86],[.96,1.54,4.63],[1.62,2.34,4.45],[1.95,3.07,3.89]]
+  for(const side of [-1,1]){
+    for(let i=1;i<outline.length;i++){
+      const [a,b]=side===1?[outline[i-1],outline[i]]:[outline[i],outline[i-1]]
+      const x=m+side*a[0],u=m+side*b[0]
+      f.poly([x,base+a[1],.064],[u,base+b[1],.064],[u,base+b[2],.064],[x,base+a[2],.064],
+        side===1?[0,0xba2942,0xc7344a,0xd94a64][i]:[0,0xd53652,0xe35167,0xec7383][i])
+    }
+  }
+  if(lod===2)return
+  f.text('Я КОХАЮ ТЕБЕ',m,base+.04,.31,.07,0xa13747)
+  const words=['I LOVE YOU','JE T’AIME','TE AMO','ICH LIEBE DICH','TI AMO','IK HOU VAN JOU','TE QUIERO','EU TE AMO']
+  for(let i=0;i<words.length;i++){
+    const row=i%4,side=i<4?-1:1
+    f.text(words[i],m+side*(5.4+(row%2)*.72),base+.76+row*1.06,.43,.07,[0x426d53,0xa54153,0x4b545c][i%3])
+  }
+}
+
 function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
   const p=building.p,sides=faces(b,p),facade=sides[1],mid=facade.length*.5
   const y=ground(facade.x+mid*facade.u,facade.z+mid*facade.v)+.72
@@ -340,7 +364,9 @@ function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:Roof
     const w=f.length,center=w/2,street=i===1
     f.panel(center,y-1.80,w,top-y+1.8,0,ashlar,b.paint,4,.84)
     f.panel(center,y-1.30,w,2.54,.021,granite,b.basement,3,.70)
-    f.box(center,y+1.16,w,.14,.128,.14,0x687073)
+    const mural=loveWall(p[i],p[(i+1)%p.length])
+    if(mural)paintLoveWall(f,floorAt(f,ground,center,0)+.6,lod)
+    else f.box(center,y+1.16,w,.14,.128,.14,0x687073)
     cornice(f,top-.92,0xc5b39b,lod)
     if(lod<2&&w>2)for(let row=0;row<46;row++){
       const h=y+1.33+row*.34
@@ -355,7 +381,7 @@ function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:Roof
     for(let j=0;j<n;j++){
       const x=(j+.5)*bay
       const entrance=street&&Math.abs(x-center)<16.8
-      if(!entrance)window(f,x,y+1.33,Math.min(1.66,w*.52),1.49,j+3)
+      if(!entrance&&!mural)window(f,x,y+1.33,Math.min(1.66,w*.52),1.49,j+3)
       for(let row=0;row<4;row++){
         const h=y+(row===0?5.62:4.68+row*3.12)
         window(f,x,h,Math.min(street?1.91:1.66,w*.52),1.84,j+row*3)

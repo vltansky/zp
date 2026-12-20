@@ -21,6 +21,9 @@ export function garageFronts(ring:Point[],blocked?:Obstacle){
   const open=sides.filter(s=>s.score&&s.length>=2&&s.depth>=3)
   let candidates=open.filter(s=>row?s.length>=Math.max(8,s.depth*.95):s.length<=s.depth*1.1)
   if(!candidates.length&&row)candidates=open.filter(s=>s.length>=8)
+  // A deep single bay between parallel garages may have no exposed long wall.
+  // Prefer an accessible end over placing doors against either neighbour.
+  if(!candidates.length&&row)candidates=open.filter(s=>s.length<s.depth)
   candidates.sort((a,b)=>b.score-a.score||b.length-a.length)
   const front=candidates[0],indices=new Set<number>()
   if(front){

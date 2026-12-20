@@ -88,7 +88,8 @@ test('traffic wheel angles follow accepted turns and freeze when blocked',()=>{
   t.reset(p)
   const signs=new Set<number>()
   let stopped=0
-  for(let i=0;i<200;i++){
+  // Allow the station traffic to reach a stop even when the first wave has a clear run.
+  for(let i=0;i<750;i++){
     const previous=new Map(t.cars.filter(c=>!c.service).map(c=>[c,{...c}]))
     t.frame(p,.04)
     for(const [car,old] of previous){
@@ -179,7 +180,8 @@ for(const site of shallow){
     const approaches=entries.map(l=>({l,seen:new Set<number>(),passed:new Set<number>()}))
     let worst=0,feeder=0
     const dt=.04
-    for(let i=0;i<90/dt;i++){
+    // Observe two full 90-second windows so sparse approaches contribute at least three cars.
+    for(let i=0;i<180/dt;i++){
       t.frame(p,dt)
       const local=t.cars.filter(c=>Math.hypot(c.x-x,c.z-z)<55)
       for(const c of local){

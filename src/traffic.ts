@@ -19,6 +19,8 @@ export type Motorist=Start&Body&{
   // Set while a collision shoves the car: a sliding velocity and yaw rate,
   // then a short pause before the driver steers back to the lane.
   knock?:Knock
+  // When the car reached a Tovaryska approach; the gate serves it in turn.
+  gated?:number
 }
 type Knock={vx:number;vz:number;spin:number;rest:number}
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
@@ -40,6 +42,8 @@ export const weight=(b:Pick<Body,'service'>)=>b.service?.coach?9:b.service?3:1
 const inertia=(b:Body)=>b.service?.coach?12.5:b.service?3.3:1.7
 // Velocity over the ground, including a shove still sliding out.
 export const velocity=(c:Motorist)=>[c.u*c.speed+(c.knock?.vx??0),c.v*c.speed+(c.knock?.vz??0)] as const
+// Heading changes tried, left first, when a static obstacle blocks a step.
+const edging=[-.12,.12,-.25,.25,-.45,.45]
 
 // Match the three discs used for the player's car, including its nose
 // and tail. Foot traffic gets the smaller player radius.
@@ -247,6 +251,14 @@ function tovaryskaCommitted(c:Motorist){
   const d=tovaryskaDistance(c)
   return d>=0&&d<5+overhang(c)-.25
 }
+// Level at the line, the car that arrived first goes first. The seed alone
+// let a steady stream of low seeds from one arm starve the others.
+function first(o:Motorist,c:Motorist){
+  // A fixed stamp, not a running count: both cars read the same order
+  // whichever of them moves first in the frame.
+  const w=(c.gated??Infinity)-(o.gated??Infinity)
+  return w>.5||!(w< -.5)&&o.seed<c.seed
+}
 function tovaryskaGap(c:Motorist,cars:Motorist[]){
   const d=tovaryskaDistance(c),stop=5+overhang(c)
   if(d<stop-.25||d>28)return Infinity
@@ -256,7 +268,7 @@ function tovaryskaGap(c:Motorist,cars:Motorist[]){
     if(a[0]===tovaryskaJunction[0]&&a[1]===tovaryskaJunction[1]&&o.at<8+overhang(o))return Math.max(0,d-stop)
     const remaining=tovaryskaDistance(o)
     if(remaining>=0&&remaining<18&&
-      (remaining<5+overhang(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&o.seed<c.seed))
+      (remaining<5+overhang(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&first(o,c)))
       return Math.max(0,d-stop)
   }
   return Infinity
@@ -328,8 +340,8 @@ export class Traffic {
     this.cars=[];this.clock=0;this.wave=0
     this.seed(p,true)
   }
-  private clear(c:Body&Pick<Motorist,'lane'>,p:Observer){
-    return !this.touches(c,p)&&this.room(c)
+  private clear(c:Body&Pick<Motorist,'lane'>,p:Observer,solid=true){
+    return !this.touches(c,p)&&this.room(c,solid)
   }
   private touches(c:Body&Pick<Motorist,'lane'>,p:Observer){
     // The host vehicle already occupies the seat. Counting it again as
@@ -346,10 +358,10 @@ export class Traffic {
   private leaves(c:Motorist,body:Body&Pick<Motorist,'lane'>,p:Observer){
     return this.touches(c,p)&&distance(p,body)>distance(p,c)&&this.room(body)
   }
-  private room(c:Body&Pick<Motorist,'lane'>){
+  private room(c:Body,solid=true){
     for(const d of anchors(c)){
       const x=c.x+c.u*d,z=c.z+c.v*d
-      if(this.blocked(x,z,radius(c)-.05)||this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
+      if(this.blocked(x,z,radius(c)-.05)||solid&&this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
     }
     return true
   }
@@ -636,18 +648,43 @@ export class Traffic {
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
+      c.gated=tovaryskaDistance(c)<28&&!tovaryskaCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
-      const delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
-      const angle=Math.atan2(c.v,c.u)+delta
-      const u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
-      const body={x,z,u,v,service:c.service,lane:c.lane}
+      let delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
+      let angle=Math.atan2(c.v,c.u)+delta
+      let u=Math.cos(angle),v=Math.sin(angle),x=c.x+u*d,z=c.z+v*d
+      let body={x,z,u,v,service:c.service,lane:c.lane}
       let obstruction=this.bumps(c,x,z,u,v)
       for(let k=0;k<4&&obstruction&&locked(c,obstruction);k++){
         this.ghosts.push(obstruction);obstruction=this.bumps(c,x,z,u,v)
       }
       this.ghosts.length=0
-      if(obstruction||!this.clear(body,p)&&!this.leaves(c,body,p)){
+      // A house corner mapped into a narrow carriageway never moves, so
+      // stopping at it would hold the car and its queue for good. Edge the
+      // bonnet past it first; the lane steering brings the car back. If no
+      // edge is clear, a car keeps to its lane through the wall: on a
+      // two-way street an edge toward the crown can meet an oncoming car
+      // doing the same. Buses keep the hard stop for platform kerbs.
+      let solid=true
+      if(!obstruction&&!this.room(body)){
+        for(const s of edging){
+          const a=angle+s,eu=Math.cos(a),ev=Math.sin(a),ex=c.x+eu*d,ez=c.z+ev*d
+          const edged={x:ex,z:ez,u:eu,v:ev,service:c.service,lane:c.lane}
+          // On two-way roads an avoidance turn must leave the oncoming
+          // lane clear, including the front and rear discs of the car.
+          const l=c.lane
+          if(!l.road.oneway){
+            const side=(ez-l.a[1])*l.u-(ex-l.a[0])*l.v
+            if(anchors(c).some(t=>side+t*(ev*l.u-eu*l.v)<radius(c)))continue
+          }
+          if(!this.room(edged)||this.bumps(c,ex,ez,eu,ev)||!this.clear(edged,p))continue
+          delta+=s;angle=a;u=eu;v=ev;x=ex;z=ez;body=edged;solid=false
+          break
+        }
+        if(solid&&!c.service)solid=false
+      }
+      if(obstruction||!this.clear(body,p,solid)&&!this.leaves(c,body,p)){
         c.speed=0;c.braking=true
         c.waiting=obstruction||undefined;c.courtesy=false;c.bumped=!!obstruction
         continue

@@ -1,3 +1,4 @@
+import {fittedEave} from './roofBounds.ts'
 import {clearThreshold} from './stairBays.ts'
 import {Face,hash,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -45,7 +46,9 @@ export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod
   const y=top+.021,h=Math.min(d*.252,2.34),mid=-d/2
   const color=hash(id+5)>.78?0x7c4133:hash(id+42)>.58?0x68645e:0x626d70
   const hip=Math.min(w*.417,d*(hash(id+97)>.6?.23:.43))
-  const back=-d-.22,front=.22,left=-.22,right=w+.22
+  const eave=fittedEave(ring,f,d,hip,.22)
+  if(eave===undefined)return 'flat'
+  const back=-d-eave,front=eave,left=-eave,right=w+eave
   f.poly([left,y,front],[right,y,front],[w-hip,y+h,mid],[hip,y+h,mid],color)
   f.poly([right,y,back],[left,y,back],[hip,y+h,mid],[w-hip,y+h,mid],color,.79)
   f.poly([left,y,back],[left,y,front],[hip,y+h,mid],[hip,y+h,mid],color,.72)
