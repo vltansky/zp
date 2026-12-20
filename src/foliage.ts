@@ -138,9 +138,15 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
     windUniforms(s)
-    s.vertexShader='attribute float crownFoot; uniform float windTime; varying float rimFade,crownHue; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot,backed; uniform float windTime; varying float rimFade,crownHue,coverage; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;${windCode}
+      // Fade the whole image as one unit before the eye passes below it.
+      // Keep the depth proxy independent of eye position for cached shadows.
+      vec3 axisToEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
+      float radius=clamp(length(instanceMatrix[1].xyz)*.55,2.8,12.);
+      axisToEye.y=max(0.,axisToEye.y-radius);
+      coverage=backed>.5?smoothstep(.82,1.7,length(axisToEye)/radius):1.;
       crownHue=.5;
       #ifdef USE_INSTANCING
         crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
@@ -149,7 +155,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
-      varying float rimFade,crownHue;
+      varying float rimFade,crownHue,coverage;
       ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
@@ -173,7 +179,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
         float facing=abs(dot(axis,normalize(vViewPosition)));
-        diffuseColor.a*=smoothstep(.065,.38,facing);
+        diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
       }
       if(rimFade>0.){
         float gaps=smoothstep(.01,.21,diffuseColor.g);
@@ -248,7 +254,7 @@ shootLeaves.onBeforeCompile=(s,renderer)=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec3 face=cross(dFdx(vViewPosition),dFdy(vViewPosition));
     float facing=abs(dot(normalize(face),normalize(vViewPosition)));
-    diffuseColor.a*=smoothstep(.07,.39,facing);
+    diffuseColor.a*=smoothstep(.08,.34,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);

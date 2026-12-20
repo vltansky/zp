@@ -60,7 +60,7 @@ import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
-import {rootSoil} from './rootSoil.ts'
+import {stampTree} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {isParkWalk,parkWalks,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
@@ -83,26 +83,24 @@ import {flowerbeds,hangingPetunias} from './flowerbeds.ts'
 import {inBed,blocksTufts} from './plantingPlan.ts'
 import {crossingCut,onPaving} from './pavement.ts'
 import {looseRoad} from './roadFinish.ts'
-import {canopyCards,crownSprays,forkedStem} from './crownGeometry.ts'
-import {flaredTrunk,lime,limeBand,limeColor} from './rootFlare.ts'
 import {courtLights,islandSeats,island,vergeTrees,yard} from './islandCourt.ts'
 import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
 import {pedestrianSign,signSites} from './crossingSigns.ts'
-import {crownPlanes,decodeCrowns,streetCrown,treeForm,Species,type Setting} from './treeSurvey.ts'
+import {decodeCrowns,streetCrown,treeForm,Species,type Setting} from './treeSurvey.ts'
 import {drawDetails} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
-import {undergrowth,canopy,tended,wood} from './canopy.ts'
+import {undergrowth,canopy,tended} from './canopy.ts'
 import {cars,parkedRow,type Parked} from './vehicle.ts'
 import * as T from 'three'
-import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
+import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
 import {paved} from './surface.ts'
-import {leaves,shootLeaves,upright} from './foliage.ts'
+import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
 import {pintaGarden} from './pintaGrounds.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -187,22 +185,6 @@ function sign(text:string){
   }
   return signs.get(text)!
 }
-function birchTexture(){
-  const canvas=document.createElement('canvas')
-  canvas.width=64;canvas.height=128
-  const g=canvas.getContext('2d')!,rand=random(33279)
-  g.fillStyle='#dbd5c5';g.fillRect(0,0,64,128)
-  for(let i=0;i<42;i++){
-    const width=2+rand()*18,height=1+rand()*2
-    g.fillStyle=i%4===0?'#59524b':'#9a9184'
-    g.fillRect(rand()*64,rand()*128,width,height)
-  }
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  return new T.MeshLambertMaterial({map})
-}
-const birchBark=birchTexture()
-
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
   const batch=new Batch(w.height),near=lod===0
   const x0=c.i*size,z0=c.j*size
@@ -233,38 +215,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         tint.multiply(new T.Color(light*.82,light,light*1.09))
       }
     }
-    const solid=near&&!scenery&&(h>4||diameter&&h===4)
-    const trunk=h*.35+clearance*.79
-    const birch=species===Species.birch,girth=(birch?.021:.03)*h
-    if(solid){
-      const q=new T.Quaternion().setFromAxisAngle(up,a)
-      // Poplars and slim white birches keep one straight stem in the crown.
-      batch.stamp(column||species===4||narrow||birch?flaredTrunk:forkedStem,birch?birchBark:wood,x,y+trunk*.44,z,girth,trunk,girth,
-        q,birch?0xffffff:0xd4c8ae)
-      if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
-      blocks.push([x,z,h*.014])
-      rootSoil(batch,w.height,x,z,h*.03,a)
-      batch.shadow(x,y,z,h*.19)
-    }else{
-      // Subpixel stems in distant pages share the existing street furniture batch.
-      batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,birch?0xb0a58f:0x48382a,a)
-    }
-    const planes=crownPlanes(species,near)
-    for(let i=0;i<planes.length;i++){
-      const q=new T.Quaternion().setFromAxisAngle(up,a+planes[i])
-      // The measured leader fixes the top. Stagger secondary broadleaf tips
-      // without moving the fork or changing the envelope of conifers.
-      const span=i===0||species===4||narrow||column?crown:crown*(1-(1-spread)*(i===1?.4:.85))
-      // The baked poplar occupies just 16% of its map. Width here is
-      // already the measured column diameter, including in distant tiles.
-      const diameter=i?width*spread:width
-      if(i===2&&species!==Species.fir&&h>=4){
-        batch.stamp(crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,diameter,q,tint)
-      }else{
-        batch.stamp(canopyCards[species],leaves[species],x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,1,q,tint)
-      }
-    }
-    if(lod<2)batch.shadow(x,y,z,width*.96)
+    stampTree(batch,w,blocks,lod,{x,y,z,h,a,clearance,column,diameter,scenery,species,tint,width,spread})
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const promenadeTrees=c.i>=0&&c.i<=2&&c.j>=-4&&c.j<=-2?avenueCanopy(w):[]

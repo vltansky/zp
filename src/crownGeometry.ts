@@ -21,6 +21,7 @@ function card(base:number,bands:Band[]){
   // 6.4% keep the taper independent of the number of silhouette strips.
   const foot=Array.from({length:p.count},(_,i)=>1-(p.getY(i)-p.getY(p.count-1))/.064)
   g.setAttribute('crownFoot',new T.Float32BufferAttribute(foot,1))
+  g.setAttribute('backed',new T.Float32BufferAttribute(new Float32Array(p.count),1))
   g.name='survey-crown'
   return g
 }
@@ -45,26 +46,7 @@ export const canopyCards=[
   card(.14,[[.151,.38,.43],[.395,.47,.46],[.655,.47,.46],[.964,.2,.2]])
 ]
 
-// Bake each fork into the shared stem. A separate instance batch for the
-// boughs costs another draw per streamed tile in both shadow and color passes.
 const up=new T.Vector3(0,1,0)
-// Work in metres relative to stem diameter before compressing the Y axis.
-function limb(start:T.Vector3,end:T.Vector3,base:number,tip:number){
-  const axis=end.clone().sub(start)
-  const segment=new T.CylinderGeometry(tip,base,axis.length(),5,1,true)
-  segment.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
-  const mid=start.clone().lerp(end,.5)
-  return segment.translate(mid.x,mid.y,mid.z).scale(1,.03/.35,1)
-}
-const limbs=[0,1,2,3,4].flatMap(j=>{
-  const angle=j*2.399
-  const point=(radius:number,height:number,bend:number)=>new T.Vector3(
-    radius*Math.cos(angle+bend),height*.35/.03,radius*Math.sin(angle+bend))
-  const base=point(0,.12+j*.079,0),joint=point(1.86+j*.16,.46+j*.054,.14)
-  const tip=point(4.85+.61*Math.sin(j*3.7),.66+j*.085,-.13)
-  const fork=point(3.46,.83+j*.071,.62)
-  return [limb(base,joint,.226,.148),limb(joint,tip,.15,.039),limb(joint,fork,.103,.026)]
-})
 // Broadleaf stems narrow toward the fork: about 0.65 of the girth just above
 // the root flare, as on the boulevard lindens and chestnuts. The shared flare
 // stays a near-cylinder for conifers, poplars and the lime sleeve, which
@@ -81,40 +63,78 @@ function taper(g:T.BufferGeometry,top:number){
   }
   return t
 }
-export const forkedStem=mergeGeometries([taper(flaredTrunk,.77),...limbs])
+export const crownStem=taper(flaredTrunk,.77)
 
-// A spiral of bent shoots around the two permanent crown axes. Each fan
-// starts inside the crown, reaching out horizontally below and up at the
-// leader. Both horizontal axes are scaled by the actual crown diameter.
-function sprays(){
-  const fans:T.BufferGeometry[]=[]
-  for(let j=0;j<36;j++){
-    const t=j/35,a=j*2.39996
-    const fan=new T.PlaneGeometry(1,1,1,2)
-    const p=fan.getAttribute('position'),uv=fan.getAttribute('uv')
-    const envelope=Math.sqrt(1-(t*1.56-.63)**2)
-    const reach=envelope*(.38+.06*Math.sin(j*13))
-    const roll=.108*Math.sin(a*3+.7)
-    const lean=.09*Math.cos(j*11)
-    const root=.19+t*.49+.032*Math.sin(j*8)
-    const width=.24+.055*Math.cos(j*17)
-    const shade=[]
-    for(let k=0;k<p.count;k++){
-      const u=uv.getX(k)-.5,v=uv.getY(k)
-      const radial=reach*(.37+.63*v)+u*lean
-      const rise=root+v*(.185+.058*t+lean*.57)+.061*Math.sin(v*Math.PI)
-      p.setXYZ(k,u*width,rise-.48+u*roll,radial)
-      const light=(.48+.38*t+.27*v)*(.94+.11*Math.sin(a*7))
-      shade.push(light*.71,light*.78,light*.76)
-    }
-    fan.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-    fan.setAttribute('crownFoot',new T.Float32BufferAttribute(new Array(p.count).fill(-1),1))
-    fan.computeVertexNormals()
-    fan.rotateY(a)
-    fans.push(fan)
-  }
-  const g=mergeGeometries(fans)
-  g.name='leafy-shoots'
+// Only paired silhouettes can disappear. Unpaired thickets and distant
+// crowns keep their original coverage even when seen from a high camera.
+export const backedCards=canopyCards.map(card=>{
+  const g=card.clone()
+  g.getAttribute('backed').array.fill(1)
   return g
+})
+
+function branch(from:T.Vector3,to:T.Vector3,base:number,tip:number){
+  const axis=to.clone().sub(from)
+  const g=new T.CylinderGeometry(tip,base,axis.length(),3,1,true)
+  g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
+  const mid=from.clone().lerp(to,.5)
+  return g.translate(mid.x,mid.y,mid.z)
 }
-export const crownSprays=sprays()
+
+// The stem ends a third of the way up a tree. Continue it through the
+// crown and root the leaf fans at the same points as the tapered limbs.
+// One shared pair of meshes keeps all branches instanced across the tile.
+function branches(column=false){
+  const fans:T.BufferGeometry[]=[],wood:T.BufferGeometry[]=[]
+  const center=(h:number)=>new T.Vector3(0,h-.48,0)
+  wood.push(branch(center(.145),center(.91),.018,.0015))
+  for(let j=0;j<12;j++){
+    const t=j/11,a=j*2.39996
+    const envelope=Math.sqrt(1-(t*1.46-.55)**2)
+    const reach=envelope*(.36+.042*Math.sin(j*13))
+    const root=.34+t*.415+.032*Math.sin(j*8)
+    const joint=new T.Vector3(.028*Math.cos(j),root-.53,reach*.215)
+    const origin=new T.Vector3(0,root-.48,reach*.38)
+    const base=center(.245+t*.46)
+    wood.push(branch(base,joint,.011-.005*t,.006-.003*t).rotateY(a))
+    wood.push(branch(joint,origin,.006-.003*t,0).rotateY(a))
+    for(let k=0;k<6;k++){
+      const inner=k>=3,side=k%3-1
+      const phase=j*7+k*4
+      const fan=new T.PlaneGeometry(1,1,1,inner?1:2)
+      const p=fan.getAttribute('position'),uv=fan.getAttribute('uv')
+      const roll=(column?.047:.157)*Math.sin(phase+.7)
+      const lean=.081*Math.cos(phase)
+      const width=(.305+.055*Math.cos(phase*3))*(1-.23*t)
+      const shade=[]
+      const start=inner?joint:origin
+      for(let i=0;i<p.count;i++){
+        const u=uv.getX(i)-.5,v=uv.getY(i)
+        const radial=inner?-.145+lean:reach*(side?.42:.65)
+        const rise=(inner?.085+.053*side+.041*Math.sin(phase):.11+.06*t+lean+.041*side)*(column?.36:1)
+        const dx=u*width*(.65+.35*v)+side*v*(inner?.184:.136)*envelope
+        const dy=Math.min(.519-start.y,v*rise+u*roll+(column?.012:.039)*Math.sin(v*Math.PI))
+        p.setXYZ(i,dx,dy,v*radial+u*lean*(.46+.54*v))
+        const light=(.45+.39*t+.36*v)*(.94+.13*Math.sin(phase))*(inner?.68:1)
+        shade.push(light*.82,light*.88,light*.71)
+      }
+      // A shoot starts at one twig. Collapse its transparent lower corners
+      // into the joint, preserving the bend with three triangles per fan.
+      if(!inner){
+        p.setXYZ(4,0,0,0)
+        uv.setXY(4,.5,0)
+        fan.setIndex([0,2,1,2,3,1,2,4,3])
+      }
+      fan.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+      fan.setAttribute('crownFoot',new T.Float32BufferAttribute(new Array(p.count).fill(-1),1))
+      fan.computeVertexNormals()
+      fan.translate(start.x,start.y,start.z).rotateY(a)
+      fans.push(fan)
+    }
+  }
+  const sprays=mergeGeometries(fans)
+  sprays.name='leafy-shoots'
+  return {sprays,branches:mergeGeometries(wood)}
+}
+export const {sprays:crownSprays,branches:crownWood}=branches()
+export const columnSprays=branches(true).sprays
