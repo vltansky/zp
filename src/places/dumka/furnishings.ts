@@ -99,7 +99,7 @@ export function condiments({box,turned,point,f}:Room,x:number,h:number,d:number)
 }
 
 export function wheel({turned,point,f}:Room,x:number,d:number,h:number,r:number){
-  turned(x,h,d,[[0,.1],[.14,.12],[.17,.027],[hall.roof-h,.027]],dark)
+  turned(x,h,d,[[0,.1],[.14,.12],[.17,.027],[(h<hall.upper?hall.upper-.16:hall.roof)-h,.027]],dark)
   const rim=(i:number,h1:number)=>point(x+r*.52*Math.cos(i*Math.PI/12),h+h1,d+r*.52*Math.sin(i*Math.PI/12))
   for(let i=0;i<24;i++){
     f.poly(rim(i,.018),rim(i+1,.018),rim(i+1,-.026),rim(i,-.026),gold)
@@ -119,5 +119,35 @@ export function wheel({turned,point,f}:Room,x:number,d:number,h:number,r:number)
       turned(u,h-drop,v,[[0,0],[.014,.051],[.127,.051]],0xffe198,8,true)
       turned(u,h-drop,v,[[0,.055],[.012,.055]],gold)
     }
+  }
+}
+
+// The photographed bookcase uses alternating sloped shelves. Front and
+// top faces share the same slope so the spines rest flush against the wood.
+export function bookcase({box,point,f}:Room,x:number,d:number){
+  box(x,1.16,d,1.94,1.18,.08,0x593827)
+  for(const s of [-1,1])box(x+s*.94,1.16,d-.09,.063,1.18,.23,dark)
+  for(const h of [1.16,2.29])box(x,h,d-.09,1.93,.058,.23,dark)
+  const colors=[0x8c4536,0x4b6560,0xd5be8f,0x322a22,0x85613c,0x52607a]
+  for(let i=0;i<3;i++){
+    const s=i===1?-1:1
+    const at=(a:number,b:number,t:number)=>point(x+(i-1)*.6+a-.3-b*s*.64,1.42+(a-.3)*s*.64+b,d-t)
+    const part=(a:number,b:number,w:number,h:number,t:number,c:number)=>{
+      const p=(u:number,v:number,l=t)=>at(a+u*w,b+v*h,l)
+      f.poly(p(0,0),p(1,0),p(1,1),p(0,1),c)
+      f.poly(p(0,1),p(1,1),p(1,1,.04),p(0,1,.04),c,1.36)
+    }
+    part(0,0,.6,.041,.214,0x976649)
+    for(let j=0;j<12;j++){
+      const h=.153+(j*7+i*3)%8*.014,u=.15+.036*j
+      part(u,.041,.034,h,.19,colors[(i+j)%colors.length])
+      part(u,.083,.034,.009,.196,cream)
+    }
+  }
+  for(let i=0;i<6;i++){
+    const a=x+(i-2.5)*.288
+    box(a,1.89,d-.051,.23,.302,.019,cream)
+    box(a,1.94,d-.064,.193,.221,.016,colors[i])
+    box(a,1.94,d-.076,.153,.074+i*.014,.014,0xb49975)
   }
 }

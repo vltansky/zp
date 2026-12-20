@@ -1,5 +1,5 @@
-import {board,booth,condiments,gameTable,wheel} from './dumka/furnishings.ts'
-import {end,football,hall,nook,tables} from './entrances/dumka.ts'
+import {board,bookcase,booth,condiments,gameTable,wheel} from './dumka/furnishings.ts'
+import {bays,boothDepth,boothWidth,end,football,hall,partitions,seats,tables} from './entrances/dumka.ts'
 import {dumkaBays,dumkaRailDepth as rail,dumkaTerraces} from '../dumkaTerraces.ts'
 import {Face,type Vertex} from '../masonry.ts'
 import {strip} from '../fittings.ts'
@@ -70,34 +70,37 @@ export const place:Place={name:'dumka',buildings:[[680080215,{
 
 const oak=0x985c34,walnut=0x65351f,coffee=0x42251e,honey=0xd49c58,brass=0xe1ac59
 const linen=0xffedcd,oxblood=0x9b302a,plaster=0xffe4bd
-const {upper,roof,stair,half,start,run,count,left,right,back,door,bar}=hall
+const {upper,roof,stair,half,start,run,count,left,right,back,door,bar,turn}=hall
 
 // Local depth runs away from the street. Face expects the front plane of
 // a box, so all furniture is positioned by its centre here.
 export function tavern(front:Face,u:number,y:number,lod:number,unit:number,spring:number){
   const origin=front.x+u*front.u,z0=front.z+u*front.v
   const f=new Face([origin,z0],[origin+front.u,z0+front.v],front.batches)
-  const box=(x:number,h:number,d:number,w:number,t:number,l:number,c:number)=>
-    f.box(x,y+h,w,t,l/2-d,l,c,true)
-  const point=(x:number,h:number,d:number):Vertex=>[x,y+h,-d]
-  function turned(x:number,h:number,d:number,profile:number[][],c:number,n=6,lit=false){
-    const at=(i:number,j:number)=>{
-      const [a,r]=profile[j],theta=i*2*Math.PI/n
-      return point(x+r*Math.sin(theta),h+a,d-r*Math.cos(theta))
-    }
-    for(let i=0;i<n;i++)for(let j=1;j<profile.length;j++){
-      const a=at(i,j-1),b=at(i+1,j-1),p=at(i+1,j),q=at(i,j)
-      if(lit){
-        const buf=f.batches.sign,first=buf.colors.length
-        f.glow(a,b,p,q,c)
-        // The sign atlas dims daylight lettering. Bottle bulbs stay warm
-        // in the shaded stairwell even when the outside sun is high.
-        for(let k=first;k<buf.colors.length;k++)buf.colors[k]*=2.55
+  function frame(f:Face){
+    const box=(x:number,h:number,d:number,w:number,t:number,l:number,c:number)=>
+      f.box(x,y+h,w,t,l/2-d,l,c,true)
+    const point=(x:number,h:number,d:number):Vertex=>[x,y+h,-d]
+    function turned(x:number,h:number,d:number,profile:number[][],c:number,n=6,lit=false){
+      const at=(i:number,j:number)=>{
+        const [a,r]=profile[j],theta=i*2*Math.PI/n
+        return point(x+r*Math.sin(theta),h+a,d-r*Math.cos(theta))
       }
-      else f.poly(a,b,p,q,c,.9+.23*Math.cos(i*2*Math.PI/n)+.32*(i===1?1:0))
+      for(let i=0;i<n;i++)for(let j=1;j<profile.length;j++){
+        const a=at(i,j-1),b=at(i+1,j-1),p=at(i+1,j),q=at(i,j)
+        if(lit){
+          const buf=f.batches.sign,first=buf.colors.length
+          f.glow(a,b,p,q,c)
+          // The sign atlas dims daylight lettering. Bottle bulbs stay warm
+          // in the shaded stairwell even when the outside sun is high.
+          for(let k=first;k<buf.colors.length;k++)buf.colors[k]*=2.55
+        }
+        else f.poly(a,b,p,q,c,.9+.23*Math.cos(i*2*Math.PI/n)+.32*(i===1?1:0))
+      }
     }
+    return {f,point,box,turned}
   }
-  const room={f,point,box,turned}
+  const room=frame(f),{box,point,turned}=room
   const post=(x:number,h:number,d:number,large=false)=>{
     const r=large?.068:.036
     box(x,h,d,r*2,.2,r*2,walnut)
@@ -106,7 +109,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     if(large)turned(x,h+.92,d,[[0,.083],[.04,.063],[.115,.088],[.18,.024],[.18,0]],honey,8)
   }
   function rail(x:number,offset:number,width:number,c:number){
-    const a=start-run/2,b=end-run/2
+    const a=start+run/2,b=end+run/2
     const p=(side:number,d:number,h:number)=>point(x+side*width/2,offset+h+(d-a)*upper/(b-a),d)
     for(const s of [-1,1]){
       f.poly(p(s,a,0),p(s,b,0),p(s,b,.08),p(s,a,.08),c)
@@ -138,9 +141,9 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   box(1.53,1.37,-.42,.55,.69,.115,oak)
   f.panel(1.53,y+1.407,.495,.612,.484,0x26322d)
   for(const [i,label] of ['МЕНЮ','БОРЩ','ПИВО'].entries())f.text(label,1.53,y+1.91-i*.18,.096,.49,linen)
-  // The lower stairwell stays open to the high ceiling. Only the short
-  // entrance bridge, right-hand dining aisle and rear landing span it.
-  const edge=stair+half
+  // The flight returns towards the façade. The front landing joins
+  // both window bays without crossing the opening in the upper floor.
+  const edge=stair-half
   function slab(a:number,b:number,near:number,far:number,h:number){
     box((a+b)/2,h-.16,(near+far)/2,b-a,.143,far-near,plaster)
     if(lod){box((a+b)/2,h-.01,(near+far)/2,b-a,.01,far-near,oak);return}
@@ -156,29 +159,29 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
       }
     }
   }
-  slab(left,edge,0,start,upper)
-  slab(edge,right,0,back,upper)
-  slab(left,edge,end,back,upper)
+  slab(left,edge,0,back,upper)
+  slab(edge,right,0,end,upper)
+  slab(edge,right,start,back,upper)
   box((right+left)/2,roof,back/2,right-left,.12,back,plaster)
-  box(.8,-.14,bar/2,5.1,.131,bar,0x80604b)
-  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+  box((left+right)/2,-.14,back/2,right-left,.131,back,0x80604b)
+  for(let i=0;i<14;i++)for(let j=0;j<16;j++){
     const x=left+.25+i*.5,d=.264+j*.528
     const tint=[0xb87650,0xc58a59,0xd09360,0xcb8352][(i*3+j*7+i*j)%4]
     const buf=f.batches.basement
     for(const a of [-1,1])for(const b of [a,-a]){
       const u=x+.2475*b,v=d+.262*a
       const shadow=Math.min(1,Math.hypot((u-football.x)*1.8,v-football.d),
-        Math.hypot((u-nook.x)*1.8,v-nook.d),.54+(bar-v)*.54)
+        ...seats.map(t=>Math.hypot(u-t.x,v-t.d)),.57+.42*Math.abs(v-bar))
       f.vertex(buf,point(u,0,v),tint,u*.64,v*.64,.39+.83*shadow)
     }
     buf.quad()
   }
   for(let i=0;i<count;i++){
-    const h=(i+1)*upper/count,d=start+(i+.5)*run
+    const h=(i+1)*upper/count,d=start-(i+.5)*run
     box(stair,0,d,half*2,h,run,walnut)
-    box(stair,h-.048,d-.027,half*2+.02,.048,run+.047,oak)
-    if(!lod)board(room,stair,h+.002,d-.027,half*2+.018,run+.046,oak,.94+.37*Math.cos(i*.26))
-    box(stair,h-.043,d-.19,half*2,.014,.014,honey)
+    box(stair,h-.048,d+.027,half*2+.02,.048,run+.047,oak)
+    if(!lod)board(room,stair,h+.002,d+.027,half*2+.018,run+.046,oak,.94+.37*Math.cos(i*.26))
+    box(stair,h-.043,d+.19,half*2,.014,.014,honey)
     if(!lod||i%3===0)for(const s of [-1,1])post(stair+s*half,h,d,i===0||i===count-1)
   }
   for(const s of [-1,1]){
@@ -188,14 +191,12 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     rail(x,-.035,.11,oak)
   }
   for(let i=0;i<=16;i++)post(edge,upper,start+i*(end-start)/16,i%8===0)
-  box(edge,upper+.9,(start+end)/2,.128,.084,end-start,oak)
-  for(let i=0;i<6;i++)post(edge-.28*(i+1),upper,start)
+  box(edge,upper+.9,(start+end)/2,.128,.084,start-end,oak)
+  for(let i=0;i<6;i++)post(edge+.26*(i+1),upper,start)
   box(stair,upper+.9,start,1.8,.084,.126,oak)
-  box(edge,upper-.19,(start+end)/2,.14,.206,end-start,oak)
-  if(lod===2){
-    box(.85,0,bar,5.1,roof,.15,walnut)
-    return
-  }
+  box(edge,upper-.19,(start+end)/2,.14,.206,start-end,oak)
+  for(const {x,d,w,l} of partitions.slice(0,2))box(x,0,d,w,upper-.16,l,plaster)
+  if(lod===2)return
   // Opposite-facing arched lights inside the two street bays.
   const wall=0xb34836
   const sill=spring-1.546,crown=spring+.804
@@ -209,15 +210,13 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   for(const s of [-1,1]){
     const x=s<0?left:right
     box(x+s*.06,upper,back/2,.12,roof-upper,back,s<0?wall:plaster)
-    const m=s<0?left:3.3
-    if(s<0)box(left-.06,0,end/2,.12,upper,end,wall)
-    else box(m+.06,0,bar/2,.12,upper-.16,bar,plaster)
-    box(s*(door+.5),0,-.02,1,upper-.16,.15,wall)
+    box(x+s*.06,0,back/2,.12,upper,back,plaster)
   }
-  box(2.64,0,-.02,1.42,upper-.16,.15,wall)
-  box((right+left)/2,upper,back+.06,right-left,roof-upper,.12,plaster)
+  box((right+left)/2,0,back+.06,right-left,roof,.12,plaster)
+  box((right+door)/2,0,-.02,right-door,upper-.16,.15,wall)
+  box((left-door)/2,0,-.02,-left-door,upper-.16,.15,wall)
   for(const h of [0,upper]){
-    const far=h?back:bar,r=h?right:3.3,top=h?roof:upper-.16
+    const far=back,r=right,top=h?roof:upper-.16
     for(const s of [-1,1]){
       const x=s<0?left:r
       box(x,h,far/2,.075,.94,far,0x7c4736)
@@ -229,8 +228,8 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
       for(let i=1;i<far;i+=2)box(x,h,i,.164,top-h,.117,walnut)
     }
     for(let i=1;i<far;i+=2){
-      const a=h?left:edge
-      box((a+r)/2,top-.086,i,r-a,.096,.16,plaster)
+      const b=!h&&i>end&&i<start?edge:r
+      box((left+b)/2,top-.086,i,b-left,.096,.16,plaster)
     }
   }
   for(const x of [0,unit]){
@@ -291,11 +290,11 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   if(!lod){
     gameTable(room)
     // Coat pegs on stained battens above the game and the two-top.
-    for(const d of [1.95,4]){
-      box(3.26,1.68,d,.075,.146,1.45,oak)
+    for(const d of [4.48,6.3]){
+      box(edge-.05,1.68,d,.075,.146,1.45,oak)
       for(const offset of [-.51,-.17,.17,.51]){
-        box(3.17,1.734,d+offset,.133,.027,.032,brass)
-        turned(3.113,1.733,d+offset,[[0,.016],[.055,.015],[.076,.027],[.096,0]],brass)
+        box(edge-.14,1.734,d+offset,.133,.027,.032,brass)
+        turned(edge-.197,1.733,d+offset,[[0,.016],[.055,.015],[.076,.027],[.096,0]],brass)
       }
     }
     // The small prints sit between the arched windows, clear of the
@@ -312,56 +311,64 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   }
 
   // Timber bar, stepped bottle shoulders, paper labels and brass foot rail.
-  const bottle=(x:number,h:number,d:number,i:number)=>{
+  const bottle=(turned:typeof room.turned,x:number,h:number,d:number,i:number)=>{
     const c=[0x325439,0x71431d,0x4c2822,0x477264][i%4],k=.17+.016*(i%4)
     turned(x,h,d,[[0,.041],[k,.041],[k+.036,.017],[k+.117,.017],[k+.117,0]],c)
     turned(x,h+.035,d,[[0,.042],[.086,.042]],i%3?linen:oxblood)
     turned(x,h+k+.097,d,[[0,.019],[.024,.019]],brass)
   }
-  box(1.7,0,6.94,3.48,upper-.16,.13,coffee)
-  for(const x of [.04,3.36]){
-    box(x,0,6.09,.16,upper-.16,1.84,walnut)
-    box(x,1.12,5.31,.22,1.39,.22,oak)
-    box(x,2.33,5.31,.3,.09,.31,honey)
-  }
-  box(1.7,2.36,6.18,3.42,.08,1.6,walnut)
-  for(const x of [.51,1.73,2.9]){
-    turned(x,2.32,5.86,[[0,0],[0,.137],[.05,.137]],0xffe1ac,10,true)
-  }
-  box(1.7,0,5.58,3.32,1.03,.6,walnut)
-  box(1.7,1.03,5.54,3.49,.103,.77,coffee)
-  box(1.7,1.11,5.54,3.49,.034,.78,honey)
-  if(!lod)board(room,1.7,1.147,5.54,3.49,.78,oak,1.18)
-  for(let j=0;j<28;j++)box(.109+j*.118,.08,5.258,.098,.89,.082,j%3?oak:walnut)
-  box(1.7,.18,5.115,3.22,.045,.045,brass)
-  for(let j=0;j<4;j++)box(.26+j*.96,.18,5.21,.04,.045,.22,brass)
-  for(let i=0;i<3;i++){
-    const h=1.03+.45*i
-    box(1.7,h,6.67,3.33,.061,.37,oak)
-    f.lightStrip(1.7,y+h+.4,3.26,.024,-6.49,0xffce79)
-    if(!lod)for(let j=0;j<21;j++){
-      if((j*13+i*7)%17===3)continue
-      bottle(.22+j*.146,h+.061,6.62+.05*Math.sin(j),i*21+j+Math.floor(j/4))
+  // Rotate the entire counter, including the text and rack, so guests
+  // turn right out of the passage and see the taps on their right.
+  const bx=partitions[2].x+1.7,bd=bar+5.15
+  const X=origin+bx*f.u+bd*f.v,Z=z0+bx*f.v-bd*f.u
+  counter(frame(new Face([X,Z],[X-f.u,Z-f.v],f.batches)))
+  function counter(room:ReturnType<typeof frame>){
+    const {f,box,turned}=room
+    box(1.7,0,6.94,3.48,upper-.16,.13,coffee)
+    for(const x of [.04,3.36]){
+      box(x,0,6.09,.16,upper-.16,1.84,walnut)
+      box(x,1.12,5.31,.22,1.39,.22,oak)
+      box(x,2.33,5.31,.3,.09,.31,honey)
     }
-  }
-  // Inverted stemware and a wooden tasting paddle break up the rack.
-  if(!lod){
-    for(let i=0;i<7;i++){
-      const x=1.79+i*.18
-      turned(x,2.125,5.66,[[0,.059],[.073,.053],[.105,.009],[.192,.009],[.198,.04],[.203,.04]],0xe5dbba,10)
+    box(1.7,2.36,6.18,3.42,.08,1.6,walnut)
+    for(const x of [.51,1.73,2.9]){
+      turned(x,2.32,5.86,[[0,0],[0,.137],[.05,.137]],0xffe1ac,10,true)
     }
-    box(2.38,1.15,5.4,.62,.021,.246,oak)
-    for(let i=0;i<5;i++)turned(2.15+i*.114,1.171,5.4,[[0,.025],[.067,.036],[.071,0]],
-      [0xab4f32,0xe5af40,0x9b312b,0x8c8b43,0xde9953][i],10)
+    box(1.7,0,5.58,3.32,1.03,.6,walnut)
+    box(1.7,1.03,5.54,3.49,.103,.77,coffee)
+    box(1.7,1.11,5.54,3.49,.034,.78,honey)
+    if(!lod)board(room,1.7,1.147,5.54,3.49,.78,oak,1.18)
+    for(let j=0;j<28;j++)box(.109+j*.118,.08,5.258,.098,.89,.082,j%3?oak:walnut)
+    box(1.7,.18,5.115,3.22,.045,.045,brass)
+    for(let j=0;j<4;j++)box(.26+j*.96,.18,5.21,.04,.045,.22,brass)
+    for(let i=0;i<3;i++){
+      const h=1.03+.45*i
+      box(1.7,h,6.67,3.33,.061,.37,oak)
+      f.lightStrip(1.7,y+h+.4,3.26,.024,-6.49,0xffce79)
+      if(!lod)for(let j=0;j<21;j++){
+        if((j*13+i*7)%17===3)continue
+        bottle(turned,.22+j*.146,h+.061,6.62+.05*Math.sin(j),i*21+j+Math.floor(j/4))
+      }
+    }
+    // Inverted stemware and a wooden tasting paddle break up the rack.
+    if(!lod){
+      for(let i=0;i<7;i++){
+        const x=1.79+i*.18
+        turned(x,2.125,5.66,[[0,.059],[.073,.053],[.105,.009],[.192,.009],[.198,.04],[.203,.04]],0xe5dbba,10)
+      }
+      box(2.38,1.15,5.4,.62,.021,.246,oak)
+      for(let i=0;i<5;i++)turned(2.15+i*.114,1.171,5.4,[[0,.025],[.067,.036],[.071,0]],
+        [0xab4f32,0xe5af40,0x9b312b,0x8c8b43,0xde9953][i],10)
+    }
+    for(let i=0;i<3;i++){
+      const x=1.03+i*.23
+      box(x,1.14,5.54,.054,.38,.054,brass)
+      box(x,1.45,5.44,.056,.076,.22,brass)
+      box(x,1.49,5.36,.049,.149,.049,coffee)
+    }
+    box(1.7,2.42,5.39,3.35,.3,.28,oak)
+    f.text('ДУМКА',1.7,y+2.51,.155,-5.238,linen)
   }
-  for(let i=0;i<3;i++){
-    const x=1.03+i*.23
-    box(x,1.14,5.54,.054,.38,.054,brass)
-    box(x,1.45,5.44,.056,.076,.22,brass)
-    box(x,1.49,5.36,.049,.149,.049,coffee)
-  }
-  box(1.7,2.42,5.39,3.35,.3,.28,oak)
-  f.text('ДУМКА',1.7,y+2.51,.155,-5.238,linen)
   // Vents, coffer trim and framed sepia streetscapes fill the panels
   // photographed with later club posters. The images are drawn in geometry.
   for(const x of [.57,2.56]){
@@ -374,15 +381,26 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     box(x,h+.07,d-.063,w-.14,.84,.022,linen)
     f.panel(x,y+h+.13,w-.25,.72,.08-d,0xc8b399)
     for(let i=0;i<8;i++){
-      const a=x+(i-3.5)*(w-.26)/8,b=.18+.18*Math.sin(i*13)**2
+      const a=x+(i-3.5)*(w-.26)/8,b=.18+.18*Math.sin(i*13+x*2)**2
       f.panel(a,y+h+.13,(w-.26)/8,b,.083-d,i%2?0x866046:0x68503b)
       for(const j of [-1,1])f.panel(a+j*.036,y+h+.21,.031,.055,.085-d,0xeac18d)
     }
     f.panel(x,y+h+.13,w-.25,.045,.09-d,coffee)
   }
+  // Timber wainscot wraps the blind end of the entry passage.
+  for(const [x,d,w,l] of [[-.91,turn/2,.06,turn],[0,turn-.085,1.94,.06],[.99,bar/2,.06,bar]]){
+    box(x,0,d,w,1,l,oak)
+    for(const h of [.07,.94,2.54])box(x,h,d,w+.05,.083,l+.05,walnut)
+    for(let j=0;j<12;j++)box(x+(j/12-.5)*w,.14,d+(j/12-.5)*l,w>.1?.014:.074,.8,l>.1?.014:.074,coffee)
+  }
+  picture(0,1.23,turn-.12,1.38)
+  if(!lod)bookcase(room,-.49,back-.06)
+  picture(1.44,1.39,back-.08,1.28)
+  picture(3.72,1.29,back-.08,1.77)
   picture(-.58,upper+1.23,back-.08,1.73)
   picture(2.18,upper+1.23,back-.08,1.73)
-  function dining(t:typeof nook,h:number){
+  function dining(t:typeof seats[number],h:number,room:ReturnType<typeof frame>,paired=false){
+    const {box,point,f,turned}=room
     const {x,d,w,n}=t
     box(x,h+.73,d,w,.069,.79,walnut)
     const banquet=n>2
@@ -392,7 +410,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
         const z=d+side*.402
         box(x,h+.643,z,w+.024,.166,.016,linen)
         for(const t of [.657,.702])box(x,h+t,z,w+.025,.008,.019,oxblood)
-        if(!lod)for(let k=-16;k<=16;k++){
+        if(!lod)for(let k=-8;k<=8;k++){
           const u=x+k*.101
           const p=(a:number,b:number)=>point(u+a,h+.683+b,z+side*.011)
           f.poly(p(-.032,0),p(0,-.014*side),p(.032,0),p(0,.014*side),oxblood)
@@ -400,6 +418,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
       }
     }else if(!lod)board(room,x,h+.802,d,w,.79,0x99442a)
     if(h)booth(room,x,h,d-.61,w,-1)
+    if(paired||!h&&d>7)booth(room,x,h,d+.61,w,1)
     for(const s of [-1,1])for(const j of [-1,1])box(x+s*(w/2-.092),h,d+j*.28,.076,.74,.076,oak)
     for(let i=0;i<n;i++){
       const a=x+w*((i+.5)/n-.5)
@@ -407,7 +426,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
       if(banquet)f.poly(diamond(-.315,0),diamond(0,-.376),diamond(.315,0),diamond(0,.376),oxblood)
       for(const s of [-1,1]){
         const b=d+s*.614
-        if(!h||s>0){
+        if(!paired&&(s>0?!!h||d<7:!h)){
           box(a,h+.43,b,.432,.06,.422,honey)
           for(const j of [-1,1]){
             box(a+j*.183,h,b+s*.184,.049,.986,.052,walnut)
@@ -424,15 +443,24 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
       }
       if(!lod){
         if(i%2===0)condiments(room,a,h+.815,d)
-        else bottle(a-.116,h+.817,d,i)
+        else bottle(turned,a-.116,h+.817,d,i)
       }
     }
   }
-  dining(nook,0)
-  for(const t of tables)dining(t,upper)
+  for(const t of seats)dining(t,0,room)
+  for(const t of tables)dining(t,upper,room)
+  // Across each window two padded benches face one another. Their
+  // open ends face the aisle that connects to the stair landing.
+  for(const x of bays){
+    const a=origin+x*f.u+boothDepth*f.v,b=z0+x*f.v-boothDepth*f.u
+    const bay=frame(new Face([a,b],[a+f.v,b-f.u],f.batches))
+    dining({x:0,d:0,w:boothWidth,n:2},upper,bay,true)
+  }
 
   // Leave the upper landing clear. The lower pendant hangs over the
   // bottom of the flight where the double-height void has headroom.
-  wheel(room,stair,2.56,3.8,.66)
-  wheel(room,2.48,3.56,roof-.61,.88)
+  wheel(room,stair,5.94,3.8,.66)
+  wheel(room,-.45,5.92,2.26,.46)
+  wheel(room,0,2.3,2.45,.255)
+  wheel(room,1.62,3.56,roof-.61,.88)
 }
