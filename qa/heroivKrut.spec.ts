@@ -133,11 +133,6 @@ test('mapped doors visible in the common entrance renderer stay open at distance
         if(Math.abs(w-.745)<.003&&Math.abs(h-1.51)<.003){
           centres.push([x+.45*u,z+.45*v],[x-.45*u,z-.45*v])
         }
-        // The medical university lobby (places/medicalUniversity.ts) hangs
-        // four 0.735 m leaves on the mapped node; the inner two flank it.
-        if(Math.abs(w-.58)<.003&&Math.abs(h-1.51)<.003){
-          centres.push([x+.3675*u,z+.3675*v],[x-.3675*u,z-.3675*v])
-        }
       }
     }
     // The medical university uses four leaves across 2.94 m. Only a complete
