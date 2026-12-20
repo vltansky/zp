@@ -753,5 +753,5 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   docks(w,c,batch,lod,lamps)
   if(c.rocks)outcrops(w,c,batch,lod)
   beach(w,c,batch,lod)
-  return batch.finish(near,true)
+  return batch.finish(near,true,lod<2)
 }
