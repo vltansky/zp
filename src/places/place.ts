@@ -37,7 +37,14 @@ export interface Place {
 // Entrance data stays in its own list (src/places/entrances/index.ts) because
 // geography -> entrances must load in plain node for qa/gapAudit.mjs. Building
 // renderers pull in masonry, which plain node cannot strip.
+export interface Interior {
+  floor:(x:number,z:number,previous?:number)=>number|undefined
+  ceiling:(x:number,z:number,y:number)=>number|undefined
+  // Undefined leaves the original building polygon in charge.
+  blocked:(x:number,z:number,r:number,level?:number)=>boolean|undefined
+}
 export interface EntrancePlace {
+  interiors?:Iterable<readonly [id:number,plan:(b:Building,height:Elevation)=>Interior|undefined]>
   name:string
   /** Surveyed stairs. Shared by collision, rendering and terrain masks. */
   stairs?:Iterable<readonly [id:number,stair:Staircase]>

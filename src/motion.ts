@@ -240,6 +240,14 @@ export class Player extends Handling {
       this.passage=undefined;this.belowStreet=false
     }
     const floor=w.ground(this.x,this.z,this.y,this.drive)
+    // Keep a double jump below the slab so the next ground sample cannot
+    // mistake a downstairs jump for an arrival on the upper landing.
+    if(!this.drive&&w.rooms?.size)for(const room of w.rooms.values()){
+      const top=room.ceiling(this.x,this.z,floor)
+      if(top!==undefined&&this.y>top-1.86){
+        this.y=top-1.86;this.vertical=Math.min(this.vertical,0)
+      }
+    }
     const v=this.vertical
     const gravity=this.drive?1:v<-jumpFeel.hang?jumpFeel.fallGravity:brake&&Math.abs(v)<jumpFeel.hang&&this.y>floor?jumpFeel.hangGravity:1
     this.vertical=Math.max(-jumpFeel.maxFall,v-dt*9.81*gravity);this.y+=this.vertical*dt

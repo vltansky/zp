@@ -268,6 +268,9 @@ export function facadeWalls(s:WallScope){
       const base=steel?-.04:blocks?.37:h,skin=blocks||steel?b.paint:archiveRear?b.brick:mat
       const clockFace=id===92417267&&gate.front&&cuts?.length===3
       const tone=clockFace?0xdfc19e:blocks?0xd3b493:archiveRear?0xb7a28e:tint
+      // The cinema owns its backing as well as the trim: a generic span
+      // between the carriageways would seal the café doorway.
+      if(id===680080215&&gate.front&&cuts?.length===2){cinemaFront(f,cuts,top,lod,elevation,bottom);continue}
       for(const [x,span] of gate.spans){
         const first=skin.positions.length/3
         f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
@@ -278,7 +281,6 @@ export function facadeWalls(s:WallScope){
       for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
       if(cuts){
         if(clockFace){clockFront(f,cuts,top,lod,group);continue}
-        if(id===680080215&&gate.front&&cuts.length===2){cinemaFront(f,cuts,top,lod,elevation);continue}
         if(id===113560155){clinicWall(f,p.indexOf(a),top,bottom,elevation,lod,true);continue}
       }else if(tunnel.style)heritagePassage(f,tunnel,gate,lod,elevation)
       else passage(f,tunnel,gate,top,lod,elevation)

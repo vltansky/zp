@@ -1,3 +1,5 @@
+import {tavern} from './places/dumka.ts'
+import {hall} from './places/entrances/dumka.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Mouth} from './courtyardArch.ts'
 import {condenser,strip} from './fittings.ts'
@@ -147,14 +149,28 @@ function canopy(f:Face,x:number,y:number,w:number,ground:(x:number,d:number)=>nu
   }
 }
 
+// Cut the same clear span through stone, plaster and the structural skin.
+function split(x:number,w:number,door:number,draw:(u:number,width:number)=>void){
+  const l=x-w/2,r=x+w/2
+  for(const [a,b] of [[l,Math.min(r,door-hall.door)],[Math.max(l,door+hall.door),r]]){
+    if(b>a)draw((a+b)/2,b-a)
+  }
+}
+
 function cafe(f:Face,x:number,y:number,w:number,lod:Lod,height:Elevation){
   const centre=f.length/2,unit=w/10,ground=(u:number,d:number)=>height(f.x+f.u*u-f.v*d,f.z+f.v*u+f.u*d)
-  f.box(x,y-1.132,w,4.391,.275,.345,granite)
+  const door=x+unit/2
+  split(x,w,door,(u,width)=>f.box(u,y-1.132,width,4.391,.275,.345,granite))
+  f.box(door,y+2.72,hall.door*2,.539,.275,.345,granite,true)
   for(const side of [-1,1]){
     const u=x+side*unit*.5,landing=ground(u,.96)+.227
-    threshold(f,u,landing,lod)
-    if(side<0)chessSign(f,u,landing+3.03)
-    else cafeSign(f,u,landing+3.08,lod)
+    if(side<0){
+      threshold(f,u,landing,lod)
+      chessSign(f,u,landing+3.03)
+    }else{
+      tavern(f,u,landing,lod,unit)
+      cafeSign(f,u,landing+3.08,lod)
+    }
   }
   for(const {offset,width} of dumkaTerraces){
     const m=centre+offset,wallY=y+.04
@@ -227,12 +243,16 @@ function returns(f:Face,bay:Mouth,span:number,top:number,lod:Lod){
 
 // The façade has six levels between the two physical passage mouths.
 // All projections above either mouth start at its own measured ceiling.
-export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod,height:Elevation){
+export function cinemaFront(f:Face,cuts:Mouth[],top:number,lod:Lod,height:Elevation,bottom:number){
   const [left,right]=cuts,x=(left.x+right.x)/2,y=(left.ceiling+right.ceiling)/2-5.08
   const span=right.x-left.x-5.81,unit=span/10,belt=y+12.86
   const crest=Math.max(top+2.187,belt+8.083)
   const grade=(u:number)=>height(f.x+f.u*u,f.z+f.v*u)
-  f.panel(x,y-1,span,belt-y+1,.027,0xeece9f,f.batches.stucco,3.54,.87)
+  const door=x+unit/2
+  for(const [mid,width] of left.spans)split(mid,width,door,(u,w)=>f.panel(u,bottom,w,top-bottom,0,buff,f.batches.stucco))
+  for(const m of cuts)f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,buff,f.batches.stucco)
+  split(x,span,door,(u,w)=>f.panel(u,y-1,w,belt-y+1,.027,0xeece9f,f.batches.stucco,3.54,.87))
+  f.panel(door,y+2.72,hall.door*2,belt-y-2.72,.027,0xeece9f,f.batches.stucco)
   attic(f,x,belt,crest,span,lod)
   band(f,x,belt,span+.427,.537,lod)
   portico(f,x,y,belt,unit,lod)

@@ -86,6 +86,8 @@ import {indexShops,transferFronts} from './storefronts.ts'
 import {coffeeBooth,coffeePin} from './kioskTypes.ts'
 import {eraItems} from './eraShops.ts'
 import {cafeItems} from './cafes.ts'
+import {interiors} from './places/entrances/registry.ts'
+import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
 import {planCampuses,bespoke,type CampusPlan} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
@@ -164,6 +166,7 @@ export class World {
   doors:DoorPlan
   walkPlans:DoorPlan
   readonly steel?:CourtArch
+  readonly rooms=new Map<Building,Interior>()
   approaches:ReturnType<typeof entrances>
   campus:CampusPlan
   constructor(city:City) {
@@ -273,6 +276,8 @@ export class World {
     for(const b of city.buildings){
       const [l,t,r,h]=bounds(b.p)
       const owner=this.near((l+r)/2,(t+h)/2)
+      const room=interiors.get(b.id)?.(b,this.height)
+      if(room)this.rooms.set(b,room)
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
       visit(b.p,c=>c.walls.push(b))
@@ -507,6 +512,10 @@ export class World {
     return railElevation(this.railApproaches.get(e.r),this.height,e,t)
   }
   ground=(x:number,z:number,previous?:number,driving=false)=>{
+    if(!driving)for(const room of this.rooms.values()){
+      const floor=room.floor(x,z,previous)
+      if(floor!==undefined)return floor
+    }
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
     y=dkGrade(x,z,this.height,y)
@@ -676,6 +685,13 @@ export class World {
       // Outside the grown footprint bounds neither the polygon nor an edge can hit.
       const k=n*4
       if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
+      if(actor||cameraY!==undefined){
+        const blocked=this.rooms.get(w)?.blocked(x,z,radius,level)
+        if(blocked!==undefined){
+          if(blocked)return true
+          continue
+        }
+      }
       if(inside(x,z,w.p))return true
       for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){
         const a=w.p[i],b=w.p[j]
