@@ -8,6 +8,8 @@ import type {Place,Point} from './types.ts'
 // Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s². The air
 // jump repeats it, so a double jump from the apex reaches about 1.36 m.
 export const jumpSpeed=3.65
+// A vehicle target whose push also takes the touching probe point.
+export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
@@ -17,16 +19,19 @@ export class Player extends Handling {
   private jumpHeld=false
   impactDelay=0
   touching=false
-  vehicleTarget?:(x:number,z:number,r:number)=>Target|undefined
+  vehicleTarget?:(x:number,z:number,r:number)=>Contact|undefined
   pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
   clear(x:number,z:number,yaw=this.yaw){
     return this.free(x,z,true,yaw,true)
   }
-  targetAt(x:number,z:number){
+  targetAt(x:number,z:number):Target|undefined{
     if(!this.vehicleTarget)return
     for(const d of [0,1.17,-1.17]){
-      const target=this.vehicleTarget(x+d*Math.sin(this.yaw),z-d*Math.cos(this.yaw),.93)
-      if(target)return target
+      const px=x+d*Math.sin(this.yaw),pz=z-d*Math.cos(this.yaw)
+      const target=this.vehicleTarget(px,pz,.93)
+      if(!target)continue
+      const {push,...body}=target
+      return push?{...body,push:(ix,iz)=>push(ix,iz,px,pz)}:body
     }
   }
   touch(){

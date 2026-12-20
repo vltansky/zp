@@ -177,7 +177,8 @@ async function start(){
   const showSpans=riverSpans(world,scene)
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
-  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r)
+  // Only the simulating side can shove cars. A follower's are the host's poses.
+  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,crowd.following?undefined:traffic.shove)
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.

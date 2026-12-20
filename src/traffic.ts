@@ -1,6 +1,6 @@
 import {BusNetwork,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
-import {key,random,size,type World} from './geography.ts'
+import {clamp,key,random,size,type World} from './geography.ts'
 import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
@@ -14,7 +14,11 @@ export type Motorist=Start&Body&{
   // The car this one stopped for last frame: a courtesy yield it could
   // break, or a body it would hit (bumped), or else a leader it follows.
   waiting?:Motorist;courtesy?:boolean;bumped?:boolean
+  // Set while a collision shoves the car: a sliding velocity and yaw rate,
+  // then a short pause before the driver steers back to the lane.
+  knock?:Knock
 }
+type Knock={vx:number;vz:number;spin:number;rest:number}
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
@@ -28,6 +32,12 @@ const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,
 const anchors=(b:Body)=>b.service?.coach?coach:b.service?shuttle:compact
 const radius=(b:Body)=>b.service?.coach?1.17:b.service?1.01:.97
 const overhang=(b:Body)=>b.service?.coach?1.43:b.service?.75:0
+// Arcade weight against the player's garage cars, and yaw inertia per unit
+// mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body.
+export const weight=(b:Pick<Body,'service'>)=>b.service?.coach?9:b.service?3:1
+const inertia=(b:Body)=>b.service?.coach?12.5:b.service?3.3:1.7
+// Velocity over the ground, including a shove still sliding out.
+export const velocity=(c:Motorist)=>[c.u*c.speed+(c.knock?.vx??0),c.v*c.speed+(c.knock?.vz??0)] as const
 
 // Match the three discs used for the player's car, including its nose
 // and tail. Foot traffic gets the smaller player radius.
@@ -314,14 +324,24 @@ export class Traffic {
     this.seed(p,true)
   }
   private clear(c:Body&Pick<Motorist,'lane'>,p:Observer){
+    return !this.touches(c,p)&&this.room(c)
+  }
+  private touches(c:Body&Pick<Motorist,'lane'>,p:Observer){
     // The host vehicle already occupies the seat. Counting it again as
     // a pedestrian would stop its own departure. A player on the other
     // level of an overpass never holds a car back.
-    const near=!this.apart(c,p.y)
-    if(near&&!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return false
-    if(near&&p.drive)for(const d of [-1.17,1.17]){
-      if(hits(c,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return false
+    if(this.apart(c,p.y))return false
+    if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return true
+    if(p.drive)for(const d of [-1.17,1.17]){
+      if(hits(c,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return true
     }
+    return false
+  }
+  // A car the player is already pressed against may still pull away.
+  private leaves(c:Motorist,body:Body&Pick<Motorist,'lane'>,p:Observer){
+    return this.touches(c,p)&&distance(p,body)>distance(p,c)&&this.room(body)
+  }
+  private room(c:Body&Pick<Motorist,'lane'>){
     for(const d of anchors(c)){
       const x=c.x+c.u*d,z=c.z+c.v*d
       if(this.blocked(x,z,radius(c)-.05)||this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
@@ -407,6 +427,67 @@ export class Traffic {
       this.cars.push(c)
     }
   }
+  // Apply a velocity change (ix, iz) at the point (px, pz). The driver lets go
+  // of the lane: the car slides and turns until tyre friction stops it.
+  shove=(c:Motorist,ix:number,iz:number,px:number,pz:number)=>{
+    if(!c.knock){
+      c.knock={vx:c.u*c.speed,vz:c.v*c.speed,spin:0,rest:0}
+      c.speed=0
+    }
+    const k=c.knock
+    k.vx+=ix;k.vz+=iz
+    k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*.7,-2.5,2.5)
+    k.rest=1.1+c.seed%7*.1
+  }
+  private touching(c:Motorist,x:number,z:number,u:number,v:number){
+    const cars=this.cars,out=this.hit
+    const n=this.grid.query(x-8,z-8,x+8,z+8,out)
+    for(let k=0;k<n;k++){
+      const o=cars[out[k]]
+      if(o!==c&&anchors(c).some(a=>hits(o,x+u*a,z+v*a,radius(c))))return o
+    }
+  }
+  private slide(c:Motorist,i:number,dt:number,p:Observer,wet:boolean){
+    const k=c.knock!
+    c.braking=true;c.waiting=undefined;c.courtesy=false;c.bumped=false
+    const s=Math.hypot(k.vx,k.vz)
+    if(s>0){const f=Math.max(0,s-dt*(wet?4.6:6.4))/s;k.vx*=f;k.vz*=f}
+    k.spin*=Math.exp(-dt*2.6)
+    if(s<.05&&Math.abs(k.spin)<.05){
+      k.vx=k.vz=k.spin=0
+      k.rest-=dt
+      if(k.rest<=0)c.knock=undefined
+      return
+    }
+    const angle=Math.atan2(c.v,c.u)+k.spin*dt
+    let u=Math.cos(angle),v=Math.sin(angle)
+    const x=c.x+k.vx*dt,z=c.z+k.vz*dt
+    const o=this.touching(c,x,z,u,v)
+    if(o){
+      // Pass momentum on along the line between centres, so a shove can
+      // ripple through a queue. A heavier body takes less of it.
+      const [ox,oz]=velocity(o)
+      const dx=o.x-c.x,dz=o.z-c.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l
+      const closing=(k.vx-ox)*nx+(k.vz-oz)*nz
+      if(closing>0){
+        const a=weight(c),b=weight(o),j=1.25*closing/(a+b)
+        this.shove(o,nx*j*a,nz*j*a,c.x+nx*l*.5,c.z+nz*l*.5)
+        k.vx-=nx*j*b;k.vz-=nz*j*b
+      }else{k.vx*=.5;k.vz*=.5}
+      k.spin*=.5
+      return
+    }
+    const body={x,z,u,v,service:c.service,lane:c.lane}
+    if(!this.clear(body,p)&&!this.leaves(c,body,p)){
+      body.u=c.u;body.v=c.v
+      if(k.spin&&(this.clear(body,p)||this.leaves(c,body,p))){u=c.u;v=c.v;k.spin=0}
+      else{k.vx=k.vz=k.spin=0;return}
+    }
+    c.metres+=(x-c.x)*u+(z-c.z)*v
+    c.x=x;c.z=z;c.u=u;c.v=v
+    this.grid.move(i,x,z)
+    c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
+  }
   // Would car c, moved to x, z with heading u, v, overlap another car?
   private bumps(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit
@@ -442,6 +523,7 @@ export class Traffic {
     for(let i=0;i<cars.length;i++)plan(cars[i],paths,i)
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
+      if(c.knock){this.slide(c,i,dt,p,wet);continue}
       const berth=this.buses.advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
       const {end,start}=corner(c)
@@ -531,7 +613,7 @@ export class Traffic {
         this.ghosts.push(obstruction);obstruction=this.bumps(c,x,z,u,v)
       }
       this.ghosts.length=0
-      if(obstruction||!this.clear(body,p)){
+      if(obstruction||!this.clear(body,p)&&!this.leaves(c,body,p)){
         c.speed=0;c.braking=true
         c.waiting=obstruction||undefined;c.courtesy=false;c.bumped=!!obstruction
         continue

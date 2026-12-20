@@ -1,11 +1,15 @@
 import type {Player} from './motion.ts'
 
-export type Target={mass:number;vx?:number;vz?:number}
+// `push` hands a velocity change to a body that can be moved, at the
+// probe disc that touched it.
+export type Target={mass:number;vx?:number;vz?:number;push?:(ix:number,iz:number)=>void}
 
 // Relative arcade weights follow the garage order. A fixed boundary has
 // effectively infinite mass, even when it is a narrow post.
 const mass=[1.05,1,.78,1.25,.72]
 
+// Restitution of a car-to-car hit: crumpled panels keep most of the energy.
+const restitution=.25
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
   const normal=Math.max(0,vx*nx+vz*nz)
   const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)
@@ -14,6 +18,20 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   if(hit>3&&!p.impactDelay){
     p.impactDelay=.25
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
+  }
+  if(target?.push){
+    // Exchange momentum along the normal. The other car leaves faster than
+    // the player follows, so the next sweep finds it gone and the push
+    // continues. A body moving away already costs no speed at all.
+    if(closing>0){
+      const own=mass[p.model],sum=own+target.mass,j=(1+restitution)*closing
+      target.push(nx*j*own/sum,nz*j*own/sum)
+      const x=vx-nx*j*share,z=vz-nz*j*share
+      const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+      p.speed=x*s-z*c
+      p.side=x*c+z*s
+    }
+    return true
   }
   // Traffic owns the other car's trajectory. Never propel the player
   // through a stopped car or launch it backwards with an oncoming bus.
@@ -26,6 +44,7 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   p.speed=x*s-z*c
   p.side=x*c+z*s
   if(Math.hypot(x,z)<.025)p.speed=p.side=p.skid=p.slip=0
+  return false
 }
 
 // Bracket both tangent directions around the last free pose. This also
@@ -45,8 +64,7 @@ function resolve(p:Player,dx:number,dz:number,dt:number){
     return p.clear(p.x+u*a-v*b,p.z+v*a+u*b)
   }
   if(!clear(Math.PI)||clear(0)){
-    respond(p,dx/dt,dz/dt,u,v,target)
-    p.speed=p.side=p.slip=p.skid=0
+    if(!respond(p,dx/dt,dz/dt,u,v,target))p.speed=p.side=p.slip=p.skid=0
     return
   }
   function tangent(sign:number){

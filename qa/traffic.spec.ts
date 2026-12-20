@@ -266,3 +266,49 @@ test('every junction drains: no cars hold one another past the longest red',asyn
   assert.ok(views.length>250)
   assert.deepEqual(locks.flat(),[])
 })
+
+test('a car the player drives into is shoved, spins on an offset hit, passes the shove on and then drives on',async()=>{
+  const {targetAt}=await import('../src/contactTargets.ts')
+  const {throughCoach}=await import('../src/busNetwork.ts')
+  function crash(offset:number,{throttle=0,queue=false,bus=false}={}){
+    const p=new Player(world),t=new Traffic(world)
+    p.place(city.places[0]);t.reset(p)
+    const car=t.cars.find(a=>!a.service&&a.lane.len-a.at>60&&a.lane.limit>=11&&!a.lane.road.bridge)
+    assert.ok(car)
+    if(bus)car.service=throughCoach()
+    const ahead={...car,seed:car.seed+1,service:undefined,x:car.x+car.u*(bus?10:5.2),z:car.z+car.v*(bus?10:5.2),at:car.at+(bus?10:5.2)}
+    t.cars=queue?[car,ahead]:[car]
+    car.speed=ahead.speed=0
+    p.drive=true;p.yaw=Math.atan2(car.u,-car.v);p.speed=18
+    const back=bus?11:9
+    p.x=car.x-car.u*back-car.v*offset;p.z=car.z-car.v*back+car.u*offset
+    p.obstacle=(x,z,r)=>t.obstacle(x,z,r)
+    p.vehicleTarget=(x,z,r)=>targetAt(world,{pages:new Map()} as never,t.cars,x,z,r,t.shove)
+    const start={x:car.x,z:car.z,heading:Math.atan2(car.v,car.u)},next={x:ahead.x,z:ahead.z}
+    let spin=0,knocked=false,shoved=0
+    for(let i=0;i<900;i++){
+      p.tick(1/60,i<120?throttle:0,0,false,false,false)
+      t.frame(p,1/60)
+      // Neither body ever ends a step overlapping the other.
+      assert.ok(p.free(p.x,p.z))
+      knocked||=!!car.knock
+      spin=Math.max(spin,Math.abs(Math.atan2(Math.sin(Math.atan2(car.v,car.u)-start.heading),Math.cos(Math.atan2(car.v,car.u)-start.heading))))
+      if(car.knock)shoved=Math.hypot(car.x-start.x,car.z-start.z)
+    }
+    return {car,ahead:t.cars.includes(ahead)?Math.hypot(ahead.x-next.x,ahead.z-next.z):0,spin,knocked,shoved,speed:p.speed}
+  }
+  const straight=crash(0)
+  assert.ok(straight.knocked&&straight.shoved>4&&straight.spin<.05,JSON.stringify({...straight,car:0}))
+  for(const side of [-1.1,1.1]){
+    const glancing=crash(side,{throttle:1})
+    assert.ok(glancing.spin>.3,String(glancing.spin))
+  }
+  const pushed=crash(0,{throttle:1})
+  assert.ok(pushed.shoved>8)
+  // Every shoved car settles, then resumes its lane at speed.
+  for(const r of [straight,pushed])assert.ok(!r.car.knock&&r.car.speed>3,String(r.car.speed))
+  const chain=crash(0,{queue:true})
+  assert.ok(chain.ahead>.5,String(chain.ahead))
+  const coach=crash(0,{bus:true})
+  assert.ok(coach.shoved<2.5&&coach.knocked,JSON.stringify({...coach,car:0}))
+})
