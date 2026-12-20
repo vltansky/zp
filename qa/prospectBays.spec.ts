@@ -9,9 +9,10 @@ import {shopPaving} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
 import type {Mesh,Object3D} from 'three'
 
-// Sobornyi from DniproHES to Festivalna: every wall facing the carriageway
-// shows shop glass along most of its ground floor (2009–2015 photos), or is
-// listed in prospectExceptions with the photo or generator that owns it.
+// Sobornyi from DniproHES to the station end: every wall facing the
+// carriageway shows shop glass along most of its ground floor (2005–2017
+// photos), or is listed in prospectExceptions with the photo or generator
+// that owns it.
 const {World,buildBuildings,walls,bundledBays}=await importSource(`
   export {World} from './src/geography.ts'
   export {prospectBays as bundledBays} from './src/prospectBays.ts'
@@ -52,7 +53,7 @@ function glazing(b:Building,ws:Wall[],lod:0|1):Row[]{
   })
 }
 function coverage(lod:0|1){
-  const list=prospectWalls(world.city,walls,(b:Building)=>(b.levels??0)<3)
+  const list=prospectWalls(world.city,walls,()=>false)
   const grouped=new Map<Building,typeof list>()
   for(const w of list)grouped.set(w.building,[...grouped.get(w.building)??[],w])
   return [...grouped].flatMap(([b,ws])=>glazing(b,ws,lod))
@@ -69,13 +70,20 @@ test('fillBays splits only the free stretches of a wall',()=>{
   }
 })
 
+// The facade guesses stair doors on these walls, and the bays keep clear of them.
+const stairDoors=new Map([
+  [1498754240,'146: nine-storey slab, doors every 22 m'],
+  [430220907,'179: one door mid-wall'],
+  [163559967,'house by 177: two doors and a yard gate'],
+])
+
 test('every prospect wall of the stretch is glazed or owned by a surveyed front',()=>{
   for(const lod of [0,1] as const){
     const rows=coverage(lod),bare:string[]=[]
-    assert.ok(rows.length>45,'walls found '+rows.length)
+    assert.ok(rows.length>100,'walls found '+rows.length)
     for(const r of rows){
       if(r.length<20||prospectExceptions.has(r.id))continue
-      if(r.glazed<.4)bare.push(`${r.id} №${r.number} ${r.length.toFixed(0)} m glazed ${r.glazed.toFixed(2)}`)
+      if(r.glazed<(stairDoors.has(r.id)?.25:.4))bare.push(`${r.id} №${r.number} ${r.length.toFixed(0)} m glazed ${r.glazed.toFixed(2)}`)
     }
     assert.deepEqual(bare,[],`lod ${lod}`)
   }

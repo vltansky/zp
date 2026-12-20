@@ -110,7 +110,8 @@ export function shopPaving(w:World,b:Building):Apron[]{
     if(!shops)continue
     const angle=Math.atan2(end[1]-a[1],end[0]-a[0]),u=Math.cos(angle),v=Math.sin(angle)
     const add=(start:number,width:number,depth:number,finish?:string)=>result.push({x:a[0],z:a[1],angle,start,width,depth,finish})
-    for(const [run,[start,end]] of pavedRuns(shops).entries()){
+    const runs=pavedRuns(shops)
+    for(const [run,[start,end]] of runs.entries()){
       add(start,end-start,lip)
       // A row of unsigned bays still needs a way in across the lawn
       // (Sobornyi 141, 230, 187 in 2009–2015 photos), set back up to 36 m.
@@ -118,6 +119,9 @@ export function shopPaving(w:World,b:Building):Apron[]{
       const mid=(start+end)/2,lane=connect(w,[a[0]+u*mid-v*2.25,a[1]+v*mid+u*2.25],angle,-(b.id*64+walls(b).findIndex(x=>x.a===a)*4+run),1.78,36)
       if(lane)result.push(lane)
     }
+    // A lone unsigned bay is paved like a run.
+    if(!hand)for(const bay of prospectBays.get(b)?.get(a)??[])
+      if(!runs.some(([s,e])=>bay.center>=s&&bay.center<=e))add(bay.center-bay.width/2-.225,bay.width+.45,lip)
     if(shops.length>1&&b.id===47497952&&a===b.p[0])add(0,length,5.6)
     for(const shop of named?.get(a)??[]){
       const source='id' in shop.source?shop.source.id:shop.source.node??b.id

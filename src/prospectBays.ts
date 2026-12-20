@@ -3,14 +3,15 @@ import type {Frontage} from './storefronts.ts'
 import {distance,inside,nearest} from './geography.ts'
 import {entryOffsets,facadeEntry} from './stairBays.ts'
 import {pairedStairs} from './residential.ts'
+import {buildingStyle} from './buildingStyle.ts'
 
-// Sobornyi from DniproHES (#193/#234) to Festivalna (#135/#170), 2009–2015
+// Sobornyi from DniproHES (#193/#234) to the station end (#1), 2005–2017
 // Wikimapia photos: nearly every block facing the carriageway has shops,
 // offices or a bank along the whole ground floor, mostly without OSM
 // tenants. Each gap between mapped tenants on such a wall becomes a run
 // of unsigned glazed bays, so the street stops reading as housing.
 // The bay pitch (about 6 m) and fascia height are estimates.
-export const prospectStretch={from:-1135,to:2200} as const
+export const prospectStretch={from:-1135,to:5700} as const
 // Further than this from the carriageway axis the wall stands behind a
 // square or a second row; those courts are not shop streets in the photos.
 const prospectReach=50
@@ -41,7 +42,11 @@ export const prospectExceptions=new Map<number,string>([
   [680080215,'212: Dumka cinema and terraces'],
   [87150230,'214: square wing'],
   [5674898,'college: no shops by use'],
+  [164165399,'150: twelve-storey tower drawn by its own generator'],
 ])
+// Public buildings and hotels keep their own entrances and no shop row:
+// the Mahar theatre (41), Teatralnyi hotel (23), the university (74).
+const civic=new Set(['theatre','public_building','townhall','courthouse','library','police','arts_centre','cinema','place_of_worship','hotel','university','school','college','hospital'])
 
 interface ProspectWall {building:Building;a:Point;end:Point;length:number;distance:number}
 type Taken={center:number;width:number}
@@ -67,7 +72,7 @@ export function prospectWalls(city:City,walls:(b:Building)=>{a:Point;end:Point;l
     .filter(({box:[x0,z0,x1,z1]})=>lanes.some(([a0,b0,a1,b1])=>x0<a1&&x1>a0&&z0<b1&&z1>b0))
   for(const {b} of near){
     // Kiosks, pavilions and low houses keep their own fronts.
-    if(skip(b)||prospectExceptions.has(b.id)||(b.levels??0)<3)continue
+    if(skip(b)||prospectExceptions.has(b.id)||[b.amenity,b.tourism,b.type].some(use=>civic.has(use??""))||buildingStyle(b).levels<3)continue
     for(const {a,end,length} of walls(b)){
       if(length<8)continue
       const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
