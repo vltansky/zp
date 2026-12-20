@@ -14,7 +14,7 @@ vec3 riverWater(vec2 p,float d,float seconds){
 }
 vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   color*=mix(.065,1.,daylight)*(1.-.37*rain);
-  return mix(color,haze*vec3(.72,.84,.98),1.-exp(-.000235*d));
+  return mix(color,haze*vec3(.86,.84,.8),1.-exp(-.000235*d));
 }
 `
 export const blendRiver=`

@@ -14,9 +14,9 @@ test('daytime exposure remains calibrated for every weather',()=>{
     close(p.ambient,(.42+(cloud?2.11:1.67))*(wet?.78:1))
     close(p.environment,.05+(wet?.34:cloud?.28:.46))
     close(p.background,.064+(cloud?.68:1.52))
-    assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xd1dce7)
-    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xcbdfff)
-    assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xd2d6db)
+    assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xe9d8bb)
+    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xdedfe6)
+    assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xe2c8a0)
   }
 })
 test('dawn and dusk retain skylight without switching off street lamps',()=>{
@@ -63,7 +63,8 @@ test('clear landmark contrast preserves night and does not accumulate',()=>{
 
 test('low clear sun warms direct light and distant haze without tinting shade',()=>{
   const noon=lightingProfile(12.5,'Clear')
-  assert.equal(noon.sunColor.getHex(),0xfff3e1)
+  assert.equal(noon.sunColor.getHex(),0xffe0b0)
+  assert.equal(noon.glow,0)
   for(const hour of [8.25,17]){
     const p=lightingProfile(hour,'Clear')
     assert.ok(p.sunColor.b<.55)
@@ -96,4 +97,19 @@ test('summer mornings clear gradually across the city without removing mist or r
       last=hazeScale
     }
   }
+})
+
+test('clear summer palette stays warm and the horizon glow follows low sun only',()=>{
+  const noon=lightingProfile(13,'Clear')
+  assert.ok(noon.fogColor.r>noon.fogColor.b&&noon.groundColor.r>noon.groundColor.b&&noon.sunColor.r>noon.sunColor.b)
+  for(const weather of weathers){
+    let prev=lightingProfile(0,weather).glow
+    for(let minute=1;minute<=1440;minute++){
+      const {glow}=lightingProfile(minute/60,weather)
+      assert.ok(glow>=0&&glow<=1&&Math.abs(glow-prev)<.03)
+      if(weather!=='Clear')assert.equal(glow,0)
+      prev=glow
+    }
+  }
+  assert.ok(lightingProfile(19.4,'Clear').glow>.5)
 })

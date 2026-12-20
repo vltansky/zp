@@ -12,10 +12,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
+  const horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,horizon,sunDir,glow,image:{value:target.texture},depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -31,6 +32,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform vec3 sunTint;
     uniform float sunRays;
     uniform int raySteps;
+    uniform vec3 horizon,sunDir;
+    uniform float glow;
     uniform sampler2D image,depthMap;
     uniform vec2 size;
     uniform mat4 invProjection;
@@ -89,6 +92,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       return light/float(raySteps);
     }
+    // Summer haze: the open sky pales into the same warm dust as the fog, so
+    // the far streets and the sky meet without a cool grey seam. A low sun
+    // adds a broad amber glow along the horizon on its side.
+    vec3 skyHaze(vec3 color,vec3 p){
+      vec3 ray=normalize(mat3(eyeWorld)*normalize(p));
+      float e=max(ray.y,0.);
+      float band=exp(-e*7.5)*.62+exp(-e*2.2)*.1;
+      vec3 tint=horizon*1.12;
+      float toward=max(dot(normalize(ray.xz),normalize(sunDir.xz+vec2(1e-5))),0.);
+      tint+=sunTint*glow*(.25+1.1*toward*toward*toward)*exp(-e*4.);
+      return mix(color,tint,clamp(band+glow*.25*exp(-e*3.),0.,.9));
+    }
     void main(){
       vec4 pixel=texture2D(image,st);
       vec3 p=point(st);
@@ -103,6 +118,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
         color+=street*(1.-pixel.a)*(.055+.26*edge*edge)*(1.-smoothstep(15.,35.,-p.z));
       }
+      if(texture2D(depthMap,st).r>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
       if(night>.01)color+=night*bloom();
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
@@ -120,18 +136,23 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Keep it mild so measured facade colours still match the references.
       float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
       vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.3*smoothstep(.4,1.,tone));
-      graded*=mix(vec3(.965,1.,1.05),vec3(1.03,1.,.955),smoothstep(.04,.5,tone));
-      gl_FragColor.rgb=graded*.996+vec3(.0021,.0025,.0032);
+      // Hot summer, slightly faded: sunlit tones run golden, shade stays
+      // neutral-warm and blacks lift into a soft sepia like old prints.
+      graded*=mix(vec3(1.015,.985,.94),vec3(1.11,1.,.8),smoothstep(.04,.5,tone));
+      gl_FragColor.rgb=graded*.99+vec3(.009,.006,.002);
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(13.0141,75.1382)))*43579.93)-.5)*.011;
     }`
   })
   post.add(new T.Mesh(new T.PlaneGeometry(2,2),m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number},prepare?:()=>void)=>{
+  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,haze?:T.Color},prepare?:()=>void)=>{
     rain.value=wet
     night.value=darkness
     sunRays.value=0
+    glow.value=sun?.glow??0
+    if(sun?.haze)horizon.value.copy(sun.haze)
+    if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
     if(sun&&sun.rays>0){
       // Keep beams while the sun is just outside the frame; they still
       // enter from the edge. Fade them out as the camera turns away.

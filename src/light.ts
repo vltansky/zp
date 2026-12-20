@@ -12,7 +12,7 @@ import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
-const openSky=new T.Color(0xa2b7cc)
+const openSky=new T.Color(0xbab4a6)
 const baseHaze=[.0051,.00337,.00255]
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
 // every lit material without it, then again with it. Boot waits for the image
@@ -40,6 +40,8 @@ export class Atmosphere {
   light=1
   // Strength of the screen-space light shafts in optics.ts.
   rays=0
+  // Warm sunrise/sunset glow along the horizon toward the sun, in optics.ts.
+  glow=0
   private profile=lightingProfile(this.hour,this.weather)
   private shadowRevision=-1
   private actorsShown=false
@@ -92,6 +94,7 @@ export class Atmosphere {
     // Low sun gives the longest, warmest beams. Overcast keeps a faint
     // glow through thin cloud; rain and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
+    this.glow=this.reduced?0:profile.glow
     this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
     setWindowLight(day)
     streetTime(day)
