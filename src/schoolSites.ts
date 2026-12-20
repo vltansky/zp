@@ -24,7 +24,7 @@ export const schools=new Map<number,number>([
 
 // Named schools and attached classroom wings with building=yes in the extract.
 // A second block must not create a second numbered map label.
-const wings=new Set([164367178,164041904,194727930,98977341,98977352,300805624,300805625,...lyceum79Annexes,...eduWings])
+const wings=new Set([164367211,164367178,164041904,194727930,98977341,98977352,300805624,300805625,...lyceum79Annexes,...eduWings])
 
 export function isSchool(b:Building){
   return b.type==='school'||schools.has(b.id)||wings.has(b.id)

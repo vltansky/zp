@@ -47,8 +47,10 @@ test('a school number on the map must not stamp a green shop fascia on every lon
     format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
   const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const blocks=city.buildings.filter(isSchool)
-  // Keep both later identifications separate so they cannot mask a missing original wing.
-  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752).length,71)
+  // Keep later identifications separate so they cannot mask a missing original wing.
+  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211).length,71)
+  assert.deepEqual(blocks.filter(b=>b.id===164367211).map(b=>b.type),['yes'])
+  assert.equal(schools.has(164367211),false)
   assert.deepEqual(blocks.filter(b=>b.id===354840752).map(b=>b.name),['Школа №3'])
   assert.equal(blocks.filter(b=>b.id===378530127).length,1)
   assert.equal(schools.get(378530127),70)

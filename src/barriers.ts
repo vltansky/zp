@@ -23,7 +23,7 @@ concrete.onBeforeCompile=s=>{
     diffuseColor.rgb*=.39+.39*dot(mineral,vec3(.213,.715,.072));
   `)
 }
-const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
+export const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
 const urn=new T.LatheGeometry([[.16,0],[.16,.055],[.08,.09],[.08,.14],[.15,.18],
   [.21,.29],[.225,.36],[.225,.39],[.183,.39],[.16,.36]].map(([x,y])=>new T.Vector2(x,y)),10)
 const rosette=new T.TorusGeometry(.065,.014,4,10)

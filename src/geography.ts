@@ -22,6 +22,7 @@ import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
 import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
 import {withSchoolPitches} from './edu/schoolPitches.ts'
+import {addAlefPrimary} from './edu/alefPrimaryPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
 import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
@@ -206,7 +207,7 @@ export class World {
     city=addQuarter03(addQuarter18(city))
     city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
-    city=withSchoolPitches(city)
+    city=addAlefPrimary(withSchoolPitches(city))
     this.city=city
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).

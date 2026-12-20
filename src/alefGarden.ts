@@ -1,3 +1,5 @@
+export {primaryTrees} from './edu/alefPrimaryPlan.ts'
+import {primaryYard} from './edu/alefPrimaryYard.ts'
 import {alefGoal,alefGoalAngle,alefGoalWidth} from './alefGrounds.ts'
 import type {Cell,World} from './geography.ts'
 import {size} from './grid.ts'
@@ -5,6 +7,7 @@ import {detailFrame} from './detailPlay.ts'
 import type {Batch,Blocker} from './street.ts'
 
 export function alefGarden(batch:Batch,w:World,c:Cell,lod:number,blocks:Blocker[]){
+  primaryYard(batch,w,c,lod,blocks)
   const [x,z]=alefGoal
   if(c.i!==Math.floor(x/size)||c.j!==Math.floor(z/size))return
   const {rod,ground}=detailFrame(batch,alefGoal,alefGoalAngle,w.height)

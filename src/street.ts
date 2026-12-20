@@ -21,7 +21,7 @@ import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {quarter19Crowns} from './quarter19.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
 import {yard71} from './edu/threeSchoolPlans.ts'
-import {alefGarden} from './alefGarden.ts'
+import {alefGarden,primaryTrees} from './alefGarden.ts'
 import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
 import {collegeGarden} from './collegeGarden.ts'
@@ -130,6 +130,7 @@ const groves=[
   ...collegePlanters.map(({p,tree:h})=>[...p,h,0,h*.28]),
   ...collegeYardTrees,
   ...osnovaTrees,
+  ...primaryTrees,
   // The rear court canopy sits beside the walks, outside the field.
   [895.3,981.5,8.9,1,3.2],[904.8,985.1,8.2,1,3],[926,963.8,9.2,1,3.7],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
