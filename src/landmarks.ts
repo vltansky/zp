@@ -1,3 +1,6 @@
+import {drawRecreation} from './labourRecreation.ts'
+import {handGeometry,boulevardHands} from './clockHands.ts'
+import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
 import {khortytsiaTrail} from './khortytsiaTrail.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -62,12 +65,13 @@ const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(ya
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
+  coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
   shadows=true
   local=new T.Matrix4()
   at(x:number,y:number,z:number,yaw=0){this.local=frame(x,y,z,yaw)}
   put(x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number,
-    geo:T.BufferGeometry=bit,m:T.Material=mat,yaw=0,q?:T.Quaternion){
+    geo:T.BufferGeometry=bit,m:T.Material=this.coating,yaw=0,q?:T.Quaternion){
     const tr=frame(x,y,z,yaw)
     if(q)tr.makeRotationFromQuaternion(q).setPosition(x,y,z)
     tr.scale(new T.Vector3(sx,sy,sz)).premultiply(this.local)
@@ -78,7 +82,7 @@ export class Site {
   }
   bar(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,geo:T.BufferGeometry=rod){
     const delta=new T.Vector3(x2-x,y2-y,z2-z),len=delta.length()
-    this.put((x+x2)/2,(y+y2)/2,(z+z2)/2,d,len,d,color,geo,mat,0,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
+    this.put((x+x2)/2,(y+y2)/2,(z+z2)/2,d,len,d,color,geo,this.coating,0,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
   }
   finish(out:T.Group){
     for(const [m,bin] of this.bins)for(const [g,stamps] of bin){
@@ -136,9 +140,6 @@ function dial(){
       g.save();g.rotate(a);g.fillRect(-2,-231,i%5?3:6,i%5?14:49);g.restore()
     }
   }
-  for(const [a,len,d] of [[-.99,124,15],[1.14,187,9],[2.8,224,3]]){
-    g.save();g.rotate(a);g.fillRect(-d/2,-len,d,len+26);g.restore()
-  }
   g.beginPath();g.arc(0,0,14,0,tau);g.fill()
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
@@ -162,7 +163,7 @@ function clock(w:World,s:Site){
   s.put(0,0,0,3.9,.47,3.9,0x827c76,bit,wall)
   s.put(0,3,0,.97,5.8,.97,0x8b765c,bit,wall)
   for(const side of [-1,1])for(const p of [-1,1])s.put(side*.46,3.02,p*.46,.29,5.9,.29,charcoal,bit,wall)
-  const face=dial(),plane=new T.PlaneGeometry()
+  const face=dial(),plane=new T.PlaneGeometry(),hands=handGeometry()
   for(let i=0;i<4;i++){
     s.at(x,y,z,angle+i*Math.PI/2)
     for(let j=0;j<48;j++){
@@ -176,6 +177,7 @@ function clock(w:World,s:Site){
     s.put(0,5.314,.716,1.12,1.08,.248,0x352f30)
     s.put(0,5.314,.849,1.015,.996,.008,0x665859)
     s.put(0,5.314,.865,.914,.914,1,ivory,plane,face)
+    s.put(0,5.314,.873,.56,.56,.56,0xffffff,hands,boulevardHands)
     s.put(.19,6.13,.19,.06,.76,.06,charcoal,rod)
   }
   s.at(x,y,z,angle)
@@ -379,6 +381,7 @@ function fountains(w:World,out:T.Group){
       b.put(0,.87,0,2.6,.95,2.6,0xffffff,bell,sheet)
       out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     }
+    registerBasin(out,b,poolSurface)
     b.finish(out)
   }
 }
@@ -428,6 +431,7 @@ export function landmarks(w:World):T.Group {
   miTwo(w,new Site(),group)
   labourGarden(w,new Site(),group,plant)
   drawPlayground(w,new Site(),group)
+  drawRecreation(w,()=>new Site(),group)
   drawGenericMonuments(w,()=>new Site(),group)
   fountains(w,group)
   const garden=new Site()

@@ -44,15 +44,11 @@ test('Storefronts use mapped names once per building and respect non-commercial 
 
 test('named retail footprints keep one entrance even without a shop tag',()=>{
   const named=city.buildings.filter(b=>b.type==='retail'&&b.name&&!b.shop)
-  // Епіцентр К (199519505) is the 17th, restored from building=ruins.
-  assert.equal(named.length,17)
+  // The expansion adds Заводський ринок and Авангард and restores the full Амстор footprint.
+  assert.equal(named.length,19)
   for(const b of named){
     const fronts=shopfronts.get(b)
     const signs=[...fronts?.values()??[]].flat()
-    if(b.id===99009369){
-      assert.equal(signs.length,0,'clipped western corner')
-      continue
-    }
     assert.equal(signs.length,1,String(b.name))
     if(b.id===413658746)assert.ok('node' in signs[0].source)
     else assert.equal(signs[0].source,b)
@@ -127,7 +123,8 @@ test('the exhibition entrance faces the forecourt and the hall clears its twelve
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
-  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042])
+  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
+    154157904,300628699,311086751,1482253614])
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{

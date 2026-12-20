@@ -66,7 +66,9 @@ export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
         if(distance([a,b],q)>o.r.w/2+.5)continue
         const h=Math.max(w.height(a,b),w.deck(e,Math.min(1,distance(e.a,[x+u*t,z+v*t])/e.len))+.14)
         const road=o.r.bridge?Math.max(w.height(...q),w.deck(o,distance(o.a,q)/o.len)+.14):w.height(...q)
-        if(Math.abs(h-road)<2)return {guard:false,width:1.75}
+        // Keep the structural apron as the branches diverge, but carry the
+        // asphalt across it. A raised sidewalk here runs across the merging lane.
+        if(Math.abs(h-road)<2)return {guard:false,width:0,apron:1.75}
       }
     }
   }

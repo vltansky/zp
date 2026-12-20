@@ -1,3 +1,4 @@
+import {equipmentBarriers,recreationAreas} from './labourRecreationPlan.ts'
 import {gardenRing,upperCourt,promenadeLane,labourAxis} from './labourParkPlan.ts'
 import type {City,Point} from './types.ts'
 
@@ -30,7 +31,7 @@ export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
 export function withLabourParkMemory(city:City):City{
   // The apron sits on the park's main walk, OSM 87175745.
   if(!city.roads.some(r=>r.id===labourAxis))return city
-  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
+  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,...recreationAreas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
     {type:'pedestrian',surface:'asphalt',p:planeApron}]}
@@ -47,6 +48,7 @@ export const playClearing:Point[]=[
   [470.5,797],[470,795],[466,794],
 ]
 export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
+  equipmentBarriers(line)
   const {tracks,tower,swings,roundabout}=playSites
   const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
   rail(tracks,0,-.64,.64,.79)

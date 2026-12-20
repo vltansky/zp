@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {Batch} from './streetBatch.ts'
 import type {Cell,World} from './geography.ts'
+import {isReleased} from './looseCars.ts'
+export {isReleased}
 
 // Parked cars use the traffic fleet's own models. A page hands its row to
 // the traffic renderer as a marker, and the cars are drawn in the shared
@@ -50,7 +52,7 @@ export function eachParked(visit:(car:Parked)=>void){
     const marker=rows[i].deref()
     if(!marker){rows[i]=rows[rows.length-1];rows.pop();continue}
     if(!shown(marker))continue
-    for(const car of marker.userData.parked as Parked[])visit(car)
+    for(const car of marker.userData.parked as Parked[])if(!isReleased(car[0],car[2]))visit(car)
   }
 }
 
@@ -58,7 +60,7 @@ export function eachParked(visit:(car:Parked)=>void){
 // the page's soft contact decals. The bodies are drawn by movingCars.ts.
 export function parkedRow(batch:Batch,w:World,c:Cell,near:boolean,inside:(x:number,z:number)=>boolean,parked:Parked[]){
   for(const {x,z,yaw,dx,dz,seed} of c.parked){
-    if(!inside(x,z))continue
+    if(!inside(x,z)||isReleased(x,z))continue
     const y=w.height(x,z)
     const grade=Math.atan2(w.height(x+dx*1.4,z+dz*1.4)-w.height(x-dx*1.4,z-dz*1.4),2.8)
     const roll=Math.atan2(w.height(x+dz*.85,z-dx*.85)-w.height(x-dz*.85,z+dx*.85),1.7)

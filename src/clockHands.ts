@@ -21,9 +21,14 @@ brass.onBeforeCompile=shader=>{
   `)
 }
 
+// All four faces share a single instanced draw on the boulevard.
+// The hands move only in the vertex shader, so omit static shadow casters.
+export const boulevardHands=new MeshStandardMaterial({name:'boulevard clock hands',color:0x242428,roughness:.8})
+boulevardHands.onBeforeCompile=brass.onBeforeCompile
+boulevardHands.userData.noShadow=true
+
 export type ClockAnchor=[x:number,y:number,z:number,rotation:number]
-export function clockHands(group:Group,anchor:ClockAnchor){
-  const [x,y,z,rotation]=anchor
+export function handGeometry(){
   const geometry=new BufferGeometry()
   const points:number[]=[],indices:number[]=[]
   for(const [w,length,layer] of [[.057,.414,0],[.035,.587,.013]]){
@@ -37,7 +42,12 @@ export function clockHands(group:Group,anchor:ClockAnchor){
   // The shader rotates both hands around the hub in one draw. Their
   // initial upright bounds would cull a horizontal minute hand too early.
   geometry.boundingSphere=new Sphere(new Vector3(),.62)
-  const mesh=new Mesh(geometry,brass)
+  return geometry
+}
+
+export function clockHands(group:Group,anchor:ClockAnchor){
+  const [x,y,z,rotation]=anchor
+  const mesh=new Mesh(handGeometry(),brass)
   mesh.position.set(x,y,z)
   mesh.rotation.y=rotation
   mesh.userData.clock=anchor

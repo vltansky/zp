@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {withBrowser,openGame,settle,shot} from './harness.mjs'
 
 const [file,out,only]=process.argv.slice(2)
-// Inland starts far enough from the Dnipro that the shore layer is off.
+// Inland views must keep ground below distant walls even outside the shore mask.
 const views=[['home',0],['plane',Math.PI],['metalurh',-.6],['industry',.6],['cross',0]]
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file,hash:'home',viewport:out?{width:1120,height:680}:{width:480,height:300},console:true,frames:6})
@@ -12,7 +12,7 @@ await withBrowser(async browser=>{
     // The skyline is one mesh for the whole map, so the count needs no
     // streamed pages. Screenshots wait for the neighbourhood to load.
     await page.evaluate(([id,yaw])=>{
-      const {sky}=sim;sky.hour=14;sky.weather='Clear';sky.quality=1;sky.set();sim.resize()
+      const {sky}=sim;sky.hour=8;sky.weather='Clear';sky.quality=1;sky.set();sim.resize()
       sim.jump(sim.city.places.find(p=>p.id===id),{yaw,pitch:.05,fov:62})
     },[id,yaw])
     if(out)await settle(page,{glazing:false,timeout:900_000})
@@ -33,17 +33,18 @@ await withBrowser(async browser=>{
       let shown=!!towers
       for(let o=towers;o;o=o.parent)shown&&=o.visible
       shown&&=towers.material.uniforms.strength.value>.5
-      return {skyline:shown,shore:!!shore?.visible,ahead}
+      return {skyline:shown,ground:shore?.visible&&shore.material.uniforms.strength.value===1,ahead}
     })
     console.log(id,state)
     await shot(page,out,id)
     assert.ok(state.skyline,`${id}: skyline shown inland`)
+    assert.ok(state.ground,`${id}: distant terrain under the skyline`)
     assert.ok(state.ahead>0,`${id}: tall blocks lie ahead past the load radius`)
   }
   for(const weather of ['Mist','Rain']){
     const hidden=await page.evaluate(w=>{sim.sky.weather=w;sim.sky.set();return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const towers=sim.sky.scene.getObjectByName('distant-skyline')
-      r(towers.visible&&towers.material.uniforms.strength.value>0)
+      r(towers.visible||sim.sky.scene.getObjectByName('distant-shore').visible)
     })))},weather)
     assert.equal(hidden,false,weather)
   }

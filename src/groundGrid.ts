@@ -22,7 +22,7 @@ import {onLyceumWalk} from './lyceumCourt.ts'
 import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from './frontageSurvey.ts'
 import {paintStationApron,stationApron} from './stationApron.ts'
 import {hasUnionVerge,paintUnionVerge} from './unionTrees.ts'
-import {paintParkPaving,paintUpperCourt} from './parkPaving.ts'
+import {parkContacts,paintParkSoil,paintParkPaving,paintUpperCourt} from './parkPaving.ts'
 import {collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
@@ -408,6 +408,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   const line=(width:number,stroke:string)=>{
     g.strokeStyle=stroke;g.lineWidth=width;g.stroke()
   }
+  paintParkSoil(g,cell)
   // Paved approach between the restaurant doors and the avenue crossing.
   if(cell.walls.some(b=>b.id===428980449)){
     g.beginPath();pointPath(g,drivePaving,true)
@@ -617,6 +618,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   }
   if(lod<2){paintLanes(g,cell);paintRailEdges(g,w,cell)}
   for(const c of cell.crossings)paintCrossing(g,c)
+  parkContacts(g,cell)
   imprint(g,cell.casters,lod)
 }
 export function groundGrid(w:World,cell:Cell){

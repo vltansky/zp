@@ -248,7 +248,7 @@ function stairFrontage(world:World,b:Building,faces:Wall[]):Door[]{
 function facadeWalks(world:World,b:Building,faces:Wall[]){
   const links:Door[]=[]
   if(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b))return links
-  const levels=b.levels??estimatedFloors(b)??(b.height?Math.round(b.height/3.2):5)
+  const levels=b.levels??estimatedFloors(b)??b.guess??(b.height?Math.round(b.height/3.2):5)
   if(levels<2)return links
   const ring=clockwise(b.p)
   for(const f of faces){
@@ -305,7 +305,7 @@ export function typed(world:World,b:Building){
 export const sectionModule=(levels:number)=>levels<=4?20:levels>=9?24:16
 function typeDoors(world:World,b:Building,faces:Wall[]):Door[]{
   if(!typed(world,b))return []
-  const levels=b.levels??estimatedFloors(b)??5
+  const levels=b.levels??estimatedFloors(b)??b.guess??5
   const module=sectionModule(levels)
   const {at:road}=avenueGap(world,centre(b.p))
   const rows:{doors:Door[];reach:number}[]=[]

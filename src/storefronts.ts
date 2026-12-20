@@ -67,6 +67,15 @@ export function partyWall(b:Building,a:Point,end:Point,offset:number,nearby:Near
   const probe:Point=[a[0]+u*offset-v,a[1]+v*offset+u]
   return nearby(probe).some(o=>o!==b&&o.id!==b.id&&inside(...probe,o.p)&&!b.p.every(q=>inside(...q,o.p)))
 }
+// Clipping at the city bounds creates a synthetic wall along the seam.
+// Render pages draw the full edge-scenery outline instead, where that wall
+// does not exist, so a sign placed on it would vanish (Семена at x -4650).
+let seam:readonly number[]=[]
+const clippedWall=(a:Point,end:Point)=>{
+  const [west,north,east,south]=seam
+  return a[0]===end[0]&&(a[0]===west||a[0]===east)||a[1]===end[1]&&(a[1]===north||a[1]===south)
+}
+
 function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
   const around=nearby(item.p)
   let best:Candidate|undefined
@@ -82,6 +91,7 @@ function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
     }
     const within=inside(...item.p,b.p)
     for(const {a,end,length} of walls(b)){
+      if(clippedWall(a,end))continue
       const projection=nearest(...item.p,a,end)
       const d=distance(projection,item.p)
       if(d>(within?8.75:.45)){
@@ -111,6 +121,7 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string,nearby:N
   // An era name differs from the outline's current one; sign and source agree.
   const source=name===b.name?b:{...b,name}
   for(const {a,end,length} of walls(b)){
+    if(clippedWall(a,end))continue
     const center:Point=[(a[0]+end[0])/2,(a[1]+end[1])/2]
     // Keep the portal, shop glass and approach on the same surveyed edge.
     // VARUS also has a door pin. Do not centre it over the next tenant.
@@ -133,6 +144,7 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
   // Landmark models own their own signage. Build the exclusions per city
   // so adding a point on the map also removes its generated storefronts.
   const exempt=new Set(customShops)
+  seam=city.bounds??[]
   for(const place of city.places)if(place.way!==undefined)exempt.add(place.way)
   const candidates:Candidate[]=[]
   for(const b of city.buildings){shopfronts.delete(b);vacantFronts.delete(b)}
@@ -198,8 +210,11 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
 
 // Edge scenery swaps a bounds-clipped outline for its full copy on render
 // pages only. Fronts are keyed by the clipped object and wall start point, so
-// carry each to the full wall that contains it, or the page draws no glass.
-// A front with no matching wall stays behind; qa/storefrontPages.spec.ts checks none do.
+// carry each to the full wall that contains its centre, or the page draws no glass.
+// Match per front, not per wall: simplifying the clipped ring can drop a
+// near-collinear corner, so one clipped wall may span two full walls
+// (98944313 at the Borodinskyi west seam). qa/storefrontPages.spec.ts checks none stay behind.
+const frontReach=.25
 export function transferFronts(from:Building,to:Building){
   for(const map of [shopfronts,vacantFronts]){
     const fronts=map.get(from)
@@ -207,11 +222,16 @@ export function transferFronts(from:Building,to:Building){
     const moved:FaceShops=new Map()
     for(const [a,list] of fronts){
       const end=walls(from).find(w=>w.a===a)?.end
-      const wall=end&&walls(to).find(w=>distance(nearest(...a,w.a,w.end),a)<.01&&distance(nearest(...end,w.a,w.end),end)<.01&&
-        (w.end[0]-w.a[0])*(end[0]-a[0])+(w.end[1]-w.a[1])*(end[1]-a[1])>0)
-      if(!wall)continue
-      const shift=distance(wall.a,a)
-      moved.set(wall.a,[...moved.get(wall.a)??[],...list.map(f=>({...f,center:f.center+shift}))])
+      if(!end)continue
+      const length=distance(a,end),u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
+      for(const f of list){
+        const point:Point=[a[0]+u*f.center,a[1]+v*f.center]
+        const wall=walls(to).find(w=>distance(nearest(...point,w.a,w.end),point)<frontReach&&
+          (w.end[0]-w.a[0])*u+(w.end[1]-w.a[1])*v>0)
+        if(!wall)continue
+        const center=distance(wall.a,nearest(...point,wall.a,wall.end))
+        moved.set(wall.a,[...moved.get(wall.a)??[],{...f,center}])
+      }
     }
     map.set(to,moved)
   }

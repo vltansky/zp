@@ -1,8 +1,10 @@
+import {fall} from './parkFinish.ts'
+import {painted} from './playMaterials.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {random,type World} from './geography.ts'
 import type {Site} from './landmarks.ts'
-import {playSites} from './labourParkMemory.ts'
+import {playSites,playTrees} from './labourParkMemory.ts'
 
 const red=0xcd3225,blue=0x164dac,yellow=0xffcf23,green=0x178658,wood=0xf1d69c
 const disk=new T.CylinderGeometry(.5,.5,1,24)
@@ -47,7 +49,7 @@ function tunnelPanel(){
   shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   return shape
 }
-const lining=tunnelPanel(),metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.56})
+const lining=tunnelPanel(),metal=new T.MeshStandardMaterial({map:painted.map,vertexColors:true,roughness:.56})
 
 function tower(s:Site){
   for(const x of [-.52,.52]){
@@ -213,11 +215,14 @@ function roundabout(s:Site){
 }
 
 export function drawPlayground(w:World,s:Site,group:T.Group){
+  s.coating=painted
   const parts={tracks:machine,tower,swings,roundabout}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
     const [x,z]=playSites[key]
     s.at(x,w.ground(x,z),z)
     parts[key](s)
   }
+  for(const [x,z] of playTrees)fall(s,w,x,z,2.6,2.6,45)
+  fall(s,w,473,797,1.8,1.7,34)
   s.finish(group)
 }

@@ -8,6 +8,14 @@ const softBytes=maxAudioBytes-audioBitrate/8*2
 // Opus in WebM for Chrome, Firefox and Android; AAC in MP4 for Safari and iOS; Ogg for old Firefox.
 export const audioTypes=['audio/webm;codecs=opus','audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm','audio/ogg;codecs=opus','audio/ogg']
 
+// A microphone that delivers only its noise floor records a clip that plays as silence: every voice note
+// filed from one device peaked near -37 dBFS. Speech peaks well above -30 dBFS, so a take that stays
+// under it for quietAfterSec warns the player while they talk, and the finished clip is marked silent.
+export const quietDb=-30,quietAfterSec=2
+const quietPeak=10**(quietDb/20)
+// The live meter spans -60..-10 dBFS: the noise floor sits at the bottom, a raised voice fills it.
+export const meterLevel=(peak:number)=>peak>0?Math.min(1,Math.max(0,(20*Math.log10(peak)+60)/50)):0
+
 type Chunk={data:Blob}
 export type Recorder={
   state:string,mimeType:string
@@ -17,7 +25,10 @@ export type Recorder={
   start(timeslice?:number):void,stop():void
 }
 export type RecorderCtor={new(stream:MediaStream,options?:{mimeType?:string,audioBitsPerSecond?:number}):Recorder,isTypeSupported?(type:string):boolean}
-export type Clip={blob:Blob,mime:string,durationSec:number,sizeBytes:number}
+// The loudest sample of the analysed window since the last call, 0..1; close() frees the audio graph.
+type Meter={peak():number,close():void}
+// silent is set only when a meter ran and never heard the voice threshold.
+export type Clip={blob:Blob,mime:string,durationSec:number,sizeBytes:number,silent?:boolean}
 export type RecorderEnv={
   Recorder?:RecorderCtor
   getUserMedia?:(c:{audio:boolean|MediaTrackConstraints})=>Promise<MediaStream>
@@ -26,15 +37,48 @@ export type RecorderEnv={
   cancel?:(t:unknown)=>void
   createUrl?:(b:Blob)=>string
   revokeUrl?:(url:string)=>void
+  meter?:(stream:MediaStream)=>Meter|undefined
 }
 export type RecState='idle'|'starting'|'recording'|'ready'
-type Events={state(s:RecState):void,tick(sec:number):void,error(message:string):void}
+type Events={state(s:RecState):void,tick(sec:number):void,error(message:string):void,quiet?(on:boolean):void,level?(level:number):void}
 
 export function recorderEnv(w:unknown):RecorderEnv{
-  const g=w as {MediaRecorder?:RecorderCtor,navigator?:{mediaDevices?:{getUserMedia?:RecorderEnv['getUserMedia']}},URL?:typeof URL}|undefined
+  const g=w as {MediaRecorder?:RecorderCtor,navigator?:{mediaDevices?:{getUserMedia?:RecorderEnv['getUserMedia']}},URL?:typeof URL,
+    AudioContext?:typeof AudioContext,webkitAudioContext?:typeof AudioContext}|undefined
   const media=g?.navigator?.mediaDevices
+  const Context=g?.AudioContext??g?.webkitAudioContext
   return {Recorder:g?.MediaRecorder,getUserMedia:media?.getUserMedia?c=>media.getUserMedia!(c):undefined,
-    createUrl:g?.URL?.createObjectURL?b=>g.URL!.createObjectURL(b):undefined,revokeUrl:g?.URL?.revokeObjectURL?u=>g.URL!.revokeObjectURL(u):undefined}
+    createUrl:g?.URL?.createObjectURL?b=>g.URL!.createObjectURL(b):undefined,revokeUrl:g?.URL?.revokeObjectURL?u=>g.URL!.revokeObjectURL(u):undefined,
+    meter:Context?stream=>streamMeter(Context,stream):undefined}
+}
+
+// The analyser hears the same processed track MediaRecorder encodes. Its largest window, 32768 samples, spans
+// about 680 ms, so reads on the 250 ms timer overlap and see every sound in the take; narrower windows missed
+// short sounds and marked real clips silent. No meter, no warning.
+function streamMeter(Context:typeof AudioContext,stream:MediaStream):Meter|undefined{
+  let ctx:AudioContext
+  try{ctx=new Context()}catch{return}
+  try{
+    const node=ctx.createAnalyser()
+    node.fftSize=32768
+    // Chrome pulls audio only through graphs that reach the output; a dangling analyser read zeros from
+    // some inputs while MediaRecorder got the sound. A muted path to the speakers keeps it fed.
+    const mute=ctx.createGain()
+    mute.gain.value=0
+    ctx.createMediaStreamSource(stream).connect(node).connect(mute).connect(ctx.destination)
+    // Suspended until a gesture on some engines; the record click is one, and resume() is harmless otherwise.
+    void ctx.resume?.().catch(()=>{})
+    const samples=new Float32Array(node.fftSize)
+    return {
+      peak(){
+        node.getFloatTimeDomainData(samples)
+        let top=0
+        for(const v of samples){const a=Math.abs(v);if(a>top)top=a}
+        return top
+      },
+      close(){void ctx.close().catch(()=>{})}
+    }
+  }catch{void ctx.close().catch(()=>{});return}
 }
 
 // The first container the browser can record; '' lets the browser choose when it cannot tell.
@@ -76,11 +120,26 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
   const every=env.every??((f,ms)=>setInterval(f,ms)),cancel=env.cancel??(t=>clearInterval(t as number))
   let state:RecState='idle',stream:MediaStream|undefined,rec:Recorder|undefined,timer:unknown,began=0,bytes=0
   let chunks:Blob[]=[],clip:Clip|undefined,url:string|undefined,stopping:Promise<Clip|undefined>|undefined,finishStop:((c:Clip|undefined)=>void)|undefined
-  let session=0,quiet=false
+  let session=0,quiet=false,meter:Meter|undefined,loudest=0,warned=false
   const set=(next:RecState)=>{if(state!==next){state=next;on.state(next)}}
   const elapsed=()=>(now()-began)/1000
+  // A live microphone always carries some noise; only exact zeros mean the meter never got audio,
+  // so that is unknown rather than silent and never blocks a voice note.
+  const heardNothing=()=>loudest>0&&loudest<quietPeak
+  // The warning stays up until the voice is heard or the take ends.
+  function listen(){
+    if(!meter)return
+    let peak:number
+    try{peak=meter.peak()}catch{meter.close();meter=undefined;on.level?.(0);return}
+    loudest=Math.max(loudest,peak)
+    on.level?.(meterLevel(peak))
+    const hush=heardNothing()&&elapsed()>=quietAfterSec
+    if(hush!==warned){warned=hush;on.quiet?.(hush)}
+  }
   function release(){
     if(timer!==undefined){cancel(timer);timer=undefined}
+    if(warned){warned=false;on.quiet?.(false)}
+    if(meter){meter.close();meter=undefined;on.level?.(0)}
     for(const track of stream?.getTracks()??[])track.stop()
     stream=undefined
   }
@@ -96,6 +155,8 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     if(r!==rec)return
     rec=undefined
     const durationSec=Math.round(Math.min(maxAudioSec,elapsed())*10)/10
+    listen()
+    const silent=!!meter&&heardNothing()
     release()
     const type=(r.mimeType||mime||chunks[0]?.type||'audio/webm').split(';')[0]
     const blob=new Blob(chunks,{type})
@@ -103,7 +164,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     if(quiet){set('idle');settle(undefined);return}
     if(!blob.size){set('idle');on.error('Запис порожній. Спробуйте ще раз');settle(undefined);return}
     if(blob.size>maxAudioBytes){set('idle');on.error('Запис завеликий. Скоротіть до '+clock(maxAudioSec*maxAudioBytes/blob.size*.9));settle(undefined);return}
-    clip={blob,mime:type,durationSec,sizeBytes:blob.size}
+    clip={blob,mime:type,durationSec,sizeBytes:blob.size,...(silent?{silent}:{})}
     set('ready')
     settle(clip)
   }
@@ -113,6 +174,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     const r=rec
     stopping??=new Promise(resolve=>{finishStop=resolve})
     if(timer!==undefined){cancel(timer);timer=undefined}
+    listen()
     try{if(r.state!=='inactive')r.stop();else finish(r,r.mimeType)}catch{finish(r,r.mimeType)}
     return stopping
   }
@@ -141,7 +203,8 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
       try{r=new env.Recorder(media)}
       catch{release();set('idle');on.error(unsupportedMessage);return}
     }
-    rec=r;chunks=[];bytes=0
+    rec=r;chunks=[];bytes=0;loudest=0;warned=false
+    try{meter=env.meter?.(media)}catch{meter=undefined}
     r.ondataavailable=e=>{
       if(r!==rec||!e.data?.size)return
       chunks.push(e.data);bytes+=e.data.size
@@ -157,6 +220,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     timer=every(()=>{
       const sec=elapsed()
       on.tick(Math.min(sec,maxAudioSec))
+      listen()
       if(sec>=maxAudioSec)void stop()
     },250)
   }

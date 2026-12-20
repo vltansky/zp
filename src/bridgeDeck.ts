@@ -19,6 +19,45 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
   const upright=(x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number,mat:T.Material)=>
     batch.stamp(box,mat,x,y,z,sx,sy,sz,yawQ,col)
   const n=Math.ceil(len/6),segLen=len/n
+  const stairs=w.deckProfiles.get(r)?.stairs
+  const landing=stairs&&(stairs.end?start+len===e.total:start===0)
+  if(stairs&&landing&&inside(...(stairs.end?b:a))){
+    const top=w.deck(e,stairs.end)+.17
+    const [x,z]=at(stairs.end?len+.9:-.9,0)
+    upright(x,top-.42,z,1.82,.84,r.w+3.5,0x969188,pal.concrete)
+    upright(x,w.height(x,z)+(top-w.height(x,z))*.5,z,.86,top-w.height(x,z),1.15,0x969188,pal.concrete)
+    const back=stairs.end?len+1.71:-1.71,half=r.w/2+1.59
+    const [bx,bz]=at(back,0)
+    for(const h of [.24,.54,.96])upright(bx,top+h,bz,.075,.075,2*half,0x6e7880,pal.galvanized)
+    for(const side of [-half,0,half]){
+      const [px,pz]=at(back,side)
+      upright(px,top+.48,pz,.1,1.02,.1,0x626c74,pal.galvanized)
+    }
+    for(const {toe,u,v,run,width,base,rise,count} of stairs.flights){
+      const q=new T.Quaternion().setFromAxisAngle(up,-Math.atan2(v,u))
+      const tread=run/count,riser=rise/count
+      for(let i=0;i<count;i++){
+        const s=(i+.5)*tread,y=base+(i+1)*riser
+        batch.stamp(box,pal.concrete,toe[0]+s*u,y-.2,toe[1]+s*v,tread+.02,.4,width,q,0xb5afa4)
+        if(i%6===0||i===count-1)for(const side of [-1,1]){
+          const t=side*(width/2-.05)
+          batch.stamp(box,pal.galvanized,toe[0]+s*u-t*v,y+.47,toe[1]+s*v+t*u,.07,1,.07,q,0x626c74)
+        }
+      }
+      for(const side of [-1,1]){
+        const t=side*(width/2-.05),x=toe[0]-t*v,z=toe[1]+t*u
+        // Link both stair handrails to the landing despite the skew
+        // between the mapped stair axis and the deck.
+        const outer=(-v*dx+u*dz)*side*(stairs.end?1:-1)>0
+        const join=outer?back:stairs.end?len-1.8:1.8
+        const [jx,jz]=at(join,Math.sign(u*dz-v*dx)*half)
+        for(const h of [.55,1.04]){
+          batch.rod(x,base+h,z,x+u*run,top+h,z+v*run,.07,0x6e7880)
+          batch.rod(x+u*run,top+h,z+v*run,jx,top+h-.06,jz,.07,0x6e7880)
+        }
+      }
+    }
+  }
   const railOver=r.bridge&&r.type==='rail'
   const roadAt=(pt:Point,margin:number)=>c.edges.some(o=>o.r!==r&&!o.r.bridge&&(isDrive(o.r)||o.r.type==='track'||o.r.type==='footway'||o.r.type==='path'||isRail(o.r))&&
     distance(nearest(pt[0],pt[1],o.a,o.b),pt)<o.r.w*.5+margin)
@@ -31,7 +70,9 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
       return new T.Vector3(x,y,z)
     }
     const bar=(offset:number,h:number,d:number,col:number,width=d,mat:T.Material=metal)=>{
-      const l=pos(offset,j),t=pos(offset,j+1)
+      // Leave an opening for the mapped flights at the end landing.
+      const trim=landing&&h>0?Math.min(.8,1.8/segLen):0
+      const l=pos(offset,j+(stairs?.end===0&&j===0?trim:0)),t=pos(offset,j+1-(stairs?.end===1&&j===n-1?trim:0))
       const v=t.clone().sub(l)
       const q=new T.Quaternion().setFromEuler(new T.Euler(0,ang,Math.asin(Math.max(-1,Math.min(1,v.y/v.length()))),'YXZ'))
       batch.stamp(box,mat,(l.x+t.x)/2,(l.y+t.y)/2+h,(l.z+t.z)/2,v.length()+.04,d,width,q,col)
@@ -44,17 +85,18 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
         continue
       }
       const left=bridgeShoulder(w,e,...mid,-1),right=bridgeShoulder(w,e,...mid,1)
-      const lo=railOver?.35:left.width,hi=railOver?.35:right.width
+      const leftApron=left.apron??0,rightApron=right.apron??0
+      const lo=railOver?.35:left.width+leftApron,hi=railOver?.35:right.width+rightApron
       const totalW=r.w+lo+hi,shift=(hi-lo)*.5
       const drive=isDrive(r)
       // Concrete structural deck slab & underside beam
       bar(shift,-.42,.74,0x969188,totalW,pal.concrete)
       if(drive){
-        bar(0,-.04,.11,0xb6b6b2,r.w,pal.asphalt)
+        bar((rightApron-leftApron)*.5,-.04,.11,0xb6b6b2,r.w+leftApron+rightApron,pal.asphalt)
         bar(0,-.96,.68,0x7d7972,Math.max(2.6,r.w*.72),pal.concrete)
         // Raised concrete sidewalks & kerbs on each side that carries a shoulder
         for(const sign of [-1,1]){
-          const sw=sign<0?lo:hi
+          const sw=sign<0?left.width:right.width
           if(sw>.45){
             bar(sign*(r.w*.5+sw*.5),.04,.22,0xc2bdb4,sw,pal.sidewalk)
             bar(sign*(r.w*.5+.11),.08,.18,0xa39e94,.22,pal.concrete)
@@ -62,7 +104,9 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
         }
         // Crisp white traffic markings
         bar(0,.016,.014,0xe0dcd0,.12,pal.paint)
-        for(const sign of [-1,1])bar(sign*(r.w*.5-.18),.016,.014,0xd8d4c8,.10,pal.paint)
+        for(const sign of [-1,1]){
+          if(!(sign<0?left:right).apron)bar(sign*(r.w*.5-.18),.016,.014,0xd8d4c8,.10,pal.paint)
+        }
       }else if(railOver){
         bar(0,-.03,.18,0x857c70,r.w+.5,pal.ballast)
         // Steel plate side girders along the railway span instead of wide pedestrian railings.
@@ -76,7 +120,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
       }
       if(!railOver)for(const sign of [-1,1]){
         if(!(sign<0?left:right).guard)continue
-        const o=sign*(r.w*.5+1.59),p=pos(o,j)
+        const o=sign*(r.w*.5+1.59),p=pos(o,j+(landing&&stairs?.end===0&&j===0?Math.min(.8,1.8/segLen):0))
         bar(o,.96,.085,0x6e7880,.085,pal.galvanized)
         bar(o,.54,.052,0x7c868e,.052,pal.galvanized)
         bar(o,.24,.052,0x7c868e,.052,pal.galvanized)
@@ -114,6 +158,9 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
             if(blocks&&!roadAt(mid,2.6))blocks.push([px,pz,Math.max(1.0,r.w*.35),1])
           }
         }
+      }else if(stairs&&j%4===0&&!roadAt(mid,1.6)){
+        const y=w.height(...mid),h=w.deck(e,(j+.5)/n)-y
+        if(h>1)upright(mid[0],y+h/2-.35,mid[1],.82,h,1.35,0xb4aea4,pal.concrete)
       }else if(drive&&j%5===2){
         const [px,pz]=mid
         const deckY=Math.max(w.height(px,pz),w.deck(e,(j+.5)/n)+.14)

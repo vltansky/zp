@@ -71,3 +71,15 @@ test('address index exposes only Ukrainian primary street names and resolves mer
   const mov50=index.search('Мовчановського 50').filter(h=>h.category==='address')
   assert.equal(mov50[0]?.label,'вулиця Фелікса Мовчановського, 50')
 })
+
+test('street aliases retain one reviewed destination per house across map expansions',()=>{
+  const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
+  for(const [street,number,ref] of [
+    ['Волгоградська вулиця','25','n5580017122'],['Безіменний провулок','1','w387320365'],
+    ['вулиця Перемоги','75','w85388116'],['вулиця Петра Сагайдачного','4-А','w163568117'],
+    ['вулиця Каховська','19','w1304713740']
+  ]){
+    const hits=data.addresses.filter(([i,n])=>data.streets[i][0]===street&&n===number)
+    assert.deepEqual(hits.map(r=>r[4]),[ref],street+' '+number)
+  }
+})

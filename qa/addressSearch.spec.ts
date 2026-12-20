@@ -50,6 +50,8 @@ test('house numbers with letters, hyphens and slashes stay one number',()=>{
   assert.equal(parseQuery('Соборний 152-А').number,parseQuery('Соборний 152а').number)
   assert.equal(parseQuery('Соборний 152 а').number,parseQuery('Sobornyi 152a').number)
   assert.equal(parseQuery('Соборний, 13/13').number,'13/13')
+  assert.equal(parseQuery('вулиця Дарвіна, 12,3').number,'12,3')
+  assert.deepEqual(top('Дарвіна 12,3').p,address('вулиця Дарвіна','12,3'))
   assert.equal(parseQuery('Сєдова 1-А / 42').parts,undefined)
   assert.equal(parseQuery('Фортечна 4 кв36').number,parseQuery('Фортечна 4кв36').number)
   assert.equal(parseQuery('Соборний 13/13').parts,undefined)
@@ -209,16 +211,17 @@ test('distances read in metres, then kilometres',()=>{
 
 const outside:OutsideRow[]=JSON.parse(readFileSync('data/outsideStreets.json','utf8'))
 
-test('streets past the map edge are named with their side instead of a near-miss',()=>{
+test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets still outside',()=>{
   for(const q of ['вахтенная','Вахтенна','вул. Вахтенна 5']){
-    const [far]=outsideStreets(outside,q)
-    assert.deepEqual([far?.name,far?.side],['вулиця Вахтенна','схід'],q)
-    assert.ok(far.metres>=300&&far.metres<=500,String(far.metres))
-    assert.ok(!index.search(q).some(h=>h.score>=far.score),q)
+    assert.equal(top(q).label,'вулиця Вахтенна',q)
+    assert.ok(top(q).p[0]>7331)
+    assert.ok(!outsideStreets(outside,q).some(o=>o.score>=top(q).score),q)
   }
-  const [vahtova]=outsideStreets(outside,'Вахтова')
-  assert.equal(vahtova.name,'вулиця Вахтова')
-  assert.ok(vahtova.score>top('Вахтова').score)
+  assert.equal(top('Вахтова').label,'вулиця Вахтова')
+  assert.ok(top('Щаслива вулиця').p[0]<-4114)
+  assert.ok(top('Бородинський ринок').p[1]<-4820)
+  const [far]=outsideStreets(outside,'Інженерна площа')
+  assert.deepEqual([far?.name,far?.side,far?.metres],['Інженерна площа','захід',40])
   // Streets the player can reach never come back as outside the map.
   for(const q of ['Соборний','Сталеварів','Південноукраїнська','Металургів'])
     assert.ok(outsideStreets(outside,q).every(o=>o.score<=top(q).score),q)
@@ -226,7 +229,7 @@ test('streets past the map edge are named with their side instead of a near-miss
 
 test('every outside row is a distinct city street missing from the reachable index',()=>{
   const reachable=new Set(data.streets.flatMap(([name,,,alts])=>[name,...alts]))
-  assert.ok(outside.length>500,String(outside.length))
+  assert.ok(outside.length===448,String(outside.length))
   for(const [name,metres,side] of outside){
     assert.ok(!reachable.has(name),name)
     assert.ok(metres>0&&metres<15000,name)
@@ -236,4 +239,35 @@ test('every outside row is a distinct city street missing from the reachable ind
   // Each one is found by its own name, unless the name is only type words
   // (Набережна вулиця), which the reachable index cannot match either.
   for(const [name] of outside)if(nameKey(name).tokens.length)assert.ok(outsideStreets(outside,name,8).some(o=>o.name===name),name)
+})
+
+// Class check for the movement rectangle: every named road the player can
+// drive or walk is found as reachable, never reported beyond the map. This
+// failed for the whole north strip when the index kept the pre-extension edge.
+test('every named road in the city is searchable and none is called outside the map',()=>{
+  // Named driveways (В'їзд на територію ...) are descriptions, not streets.
+  const roads=new Map<string,[number,number][]>()
+  for(const r of city.roads)if(r.name&&r.type!=='service')roads.set(r.name,[...(roads.get(r.name)??[]),...r.p])
+  const [left,top_,right,bottom]=city.bounds
+  const lost:string[]=[],far=new Set<string>()
+  for(const [name,points] of roads){
+    if(!nameKey(name).tokens.length||/^\d+$/.test(name))continue
+    if(outside.some(([o])=>o===name))far.add(name)
+    const hits=index.search(name,points[0]).filter(h=>h.category==='street'||h.category==='crossing')
+    if(!hits.some(h=>h.score>=.8))lost.push(name)
+    const [o]=outsideStreets(outside,name)
+    if(o&&hits.length&&o.score>hits[0].score)far.add(name)
+  }
+  assert.deepEqual([...far],[],'reachable roads listed beyond the map')
+  assert.deepEqual(lost,[],'named roads the search cannot find')
+  for(const rows of [data.streets.map(r=>r[2]),data.addresses.map(r=>r[3])]){
+    assert.ok(Math.min(...rows)<top_+600,'index reaches the north edge')
+    assert.ok(Math.max(...rows)>bottom-600,'index reaches the south edge')
+  }
+  for(const [,x,z] of data.streets)assert.ok(x>=left-1&&x<=right+1&&z>=top_-1&&z<=bottom+1)
+  for(const q of ['Морфлотська','Лассаля 63','Павлокічкаська']){
+    const hit=top(q)
+    assert.ok(hit&&hit.p[1]<-3336,q)
+    assert.ok(outsideStreets(outside,q).every(o=>o.score<=hit.score),q)
+  }
 })

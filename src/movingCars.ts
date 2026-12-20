@@ -14,6 +14,7 @@ import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,type Parked} from './vehicle.ts'
+import {released} from './looseCars.ts'
 import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
@@ -209,7 +210,8 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     // their pages keep the contact shadows and collision blocks. Static cars
     // step down to the simplified meshes a little sooner than moving ones.
     nearby.length=0
-    eachParked(car=>{
+    const drift=new Set<Parked>()
+    const visit=(car:Parked)=>{
       const dx=car[0]-camera.position.x,dz=car[2]-camera.position.z,range=Math.hypot(dx,dz)
       if(range>parkedRange||range>55&&dx*direction.x+dz*direction.z<range*cosine)return
       if(range>18){
@@ -217,7 +219,10 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         if(!view.intersectsSphere(bounds))return
       }
       nearby.push([range,car])
-    })
+    }
+    eachParked(visit)
+    // Pushed-loose cars left their page's shadow behind and carry their own.
+    for(const l of released.values()){drift.add(l.pose);visit(l.pose)}
     if(nearby.length>parkedLimit)nearby.sort((a,b)=>a[0]-b[0]).length=parkedLimit
     for(const [range,car] of nearby){
       const tier=parkedTiers.pick(car,screenRange(range*1.4,camera.fov))
@@ -230,7 +235,8 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       wear=carWear(model,car[5],seed)
       fleet[model](pose,weathered(tint,colors[Math.floor(car[5]*colors.length)%colors.length],wear),0,tier)
       wear=0
-      if(range<55)tyres(pose,model,.004,range<30)
+      if(range<55)tyres(pose,model,.004,range<30||drift.has(car))
+      if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
     }
     for(const m of pools.values()){
       m.visible=m.count>0

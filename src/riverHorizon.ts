@@ -1,10 +1,10 @@
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
-import {riverLight} from './riverWater.ts'
+import {riverLight,bankAngles} from './riverWater.ts'
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
-import {coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
+import {bankProfile,coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
 import type {World} from './geography.ts'
 import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
@@ -27,7 +27,9 @@ export async function riverHorizon(world:World){
   const field=new T.DataTexture(pixels,width,height)
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
+  let lastX=Infinity,lastZ=Infinity
   const uniforms={
+    bankAngles,
     sunVector:{value:new T.Vector3()},
     field:{value:field},aerial:{value:aerial},
     region:{value:new T.Vector4(left,top,width*10,height*10)},
@@ -64,12 +66,10 @@ export async function riverHorizon(world:World){
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))
   blocks.setAttribute('tint',new T.BufferAttribute(walls.tint,4))
   blocks.setIndex(new T.BufferAttribute(walls.indices,1))
-  // The tall-block skyline is not limited to the river. Beyond the load
-  // radius it keeps 9- and 16-storey landmarks in view from any street,
-  // so its strength has its own uniform and the mesh its own visibility.
-  const skyline={...uniforms,strength:{value:0}}
+  // Inland streets need the same distant ground as the skyline. Otherwise
+  // the sky shows through below the walls where streamed road tiles end.
   const silhouette=new T.ShaderMaterial({
-    uniforms:skyline,vertexShader:blocksVertex,fragmentShader:blocksFragment,
+    uniforms,vertexShader:blocksVertex,fragmentShader:blocksFragment,
     transparent:true,side:T.DoubleSide
   })
   silhouette.forceSinglePass=true
@@ -77,7 +77,8 @@ export async function riverHorizon(world:World){
   towers.name='distant-skyline'
   towers.renderOrder=-199
   towers.frustumCulled=false
-  const woods=distantWoods(world.city.trees?.woodland,uniforms)
+  const coast={value:0}
+  const woods=distantWoods(world.city.trees?.woodland,{...uniforms,strength:coast})
   mesh.add(woods.mesh)
   const group=new T.Group()
   group.name='distant-horizon'
@@ -88,34 +89,40 @@ export async function riverHorizon(world:World){
     const fog=sky.scene.fog as T.FogExp2
     const strength=coastWeight(pixels,width,height,x-left,z-top)
     const clear=sky.weather!=='Mist'&&sky.weather!=='Rain'
-    mesh.visible=strength>.002&&clear
-    towers.visible=clear
-    sky.shoreHaze(mesh.visible?strength:0)
+    mesh.visible=towers.visible=clear
+    uniforms.strength.value=clear?1:0
+    const nearShore=clear&&strength>.002
+    woods.mesh.visible=nearShore
+    coast.value=nearShore?strength:0
+    sky.shoreHaze(coast.value)
     // Preserve contrast along the open reach from the dam to the headland.
-    if(clear&&mesh.visible){
+    if(nearShore){
       const view=1-T.MathUtils.smoothstep(Math.hypot(x+2300,z+1780),900,1170)
       fog.density=T.MathUtils.lerp(fog.density,Math.min(fog.density,.00039),view*strength)
     }
     const light=riverLight.value
-    light[0]=mesh.visible?strength:0
+    light[0]=coast.value
     uniforms.edge.value=[315,475,640][sky.quality]
     uniforms.daylight.value=sky.light
     uniforms.sunVector.value.copy(sky.dir)
     uniforms.haze.value.copy(fog.color)
     uniforms.rain.value=sky.weather==='Overcast'?1:0
-    skyline.strength.value=clear?1:0
     if(!mesh.visible)return
+    // The 10 m terrain survey changes slowly as the camera moves.
+    if(Math.hypot(x-lastX,z-lastZ)>4){
+      bankProfile(pixels,width,height,x-left,z-top,bankAngles.value)
+      lastX=x;lastZ=z
+    }
     light[1]=seconds
     light[2]=sky.light
     light[3]=sky.weather==='Overcast'?1:0
-    const q=sky.reduced?0:sky.quality
+    const q=sky.reduced||!nearShore?0:sky.quality
     mesh.geometry=geometry(q)
     camera.getWorldDirection(direction)
     uniforms.bearing.value=Math.atan2(direction.x,-direction.z)
     uniforms.arc.value=Math.min(Math.PI,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)+Math.abs(direction.y)*1.2+.12)
-    uniforms.strength.value=strength
     uniforms.seconds.value=seconds
-    woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
+    if(nearShore)woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
   }
   return {mesh:group,frame}
 }

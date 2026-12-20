@@ -34,3 +34,22 @@ test('the six city hall columns frame five clear upper window bays',async()=>{
   }
   assert.ok(Math.abs(windows[2]-width/2)<.001)
 })
+
+test('the 2015 courtyard mural fits one wall citywide and leaves the approach clear',async()=>{
+  const {loveWall}=await import('../src/culturePlan.ts')
+  const matches=[]
+  for(const {id,p} of city.buildings)for(const [i,a] of p.entries()){
+    const b=p[(i+1)%p.length]
+    if(!loveWall(a,b))continue
+    matches.push(id)
+    assert.ok(loveWall(b,a))
+    const dx=a[0]-b[0],dz=a[1]-b[1],width=Math.hypot(dx,dz)
+    assert.ok(width>=19&&width<21)
+    for(let u=-9.5;u<=9.5;u+=.5){
+      const x=(a[0]+b[0])/2+u*dx/width,z=(a[1]+b[1])/2+u*dz/width
+      assert.ok(w.wall(x,z,.32))
+      assert.ok(!w.wall(x-dz/width,z+dx/width,.32))
+    }
+  }
+  assert.deepEqual(matches,[60908465])
+})

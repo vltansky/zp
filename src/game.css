@@ -265,7 +265,10 @@ a{color:var(--accent)}
 #changeRequest .take:is([data-state=recording],[data-state=starting]) .rec i{display:block}
 #changeRequest .take[data-state=starting] .rec{opacity:.7}
 #changeRequest .take[data-state=recording]{border-color:oklch(.87 .11 160/.5)}
-#changeRequest .take[data-state=recording] .rec{animation:recording 1.2s ease-out infinite}
+#changeRequest .take[data-state=recording]:not([data-metered]) .rec{animation:recording 1.2s ease-out infinite}
+#changeRequest .take[data-state=recording][data-metered] .rec{box-shadow:0 0 0 calc(var(--level,0)*14px) oklch(.87 .11 160/.4);transition:box-shadow .12s ease-out}
+#changeRequest .take[data-state=recording][data-quiet]{border-color:oklch(.78 .14 40/.6)}
+#changeRequest .take[data-state=recording][data-quiet] .rec{background:oklch(.78 .14 40)}
 #changeRequest .take[data-state=recording] .hint{display:none}
 #changeRequest .clip{display:grid;gap:6px}
 #changeRequest .clip audio{width:100%;height:36px}
@@ -310,7 +313,7 @@ a{color:var(--accent)}
   .touchUi #changeRequest:has(textarea:focus) :is(.lead,.public){display:none}
 }
 @keyframes recording{from{box-shadow:0 0 0 0 oklch(.87 .11 160/.5)}to{box-shadow:0 0 0 12px oklch(.87 .11 160/0)}}
-@media(prefers-reduced-motion:reduce){#changeRequest .take[data-state=recording] .rec{animation:none}}
+@media(prefers-reduced-motion:reduce){#changeRequest .take[data-state=recording] .rec{animation:none;transition:none}}
 #requestBtn{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent)}
 .choices button.minor{height:clamp(34px,5vh,50px);font-size:min(1.3vw,2.2vh,20px);color:#fff7dfcc}
 @media(max-aspect-ratio:6/5){.choices button.minor{height:clamp(34px,5vh,46px);font-size:min(3.6vw,2vh)}}

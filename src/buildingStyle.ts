@@ -97,15 +97,19 @@ export function buildingStyle(building:Building){
   // Public buildings without a storey count, use or plan-depth rule take
   // their typical project (institutionPlan.ts).
   const civic=institutions.get(building),typical=civic&&typology[civic.kind]
+  // Schools and institutions keep their own projects; a neighbour guess fills only the rest.
+  const guess=school||civic?undefined:building.guess
   // Preserve hand-fitted volumes before inferring storeys from plan depth.
-  const mass=profile||seen||heritage||market||stall||centres.has(id)?undefined:massing(school&&type!=='school'?{...building,type:'school'}:building)
+  // A neighbour guess outranks the plan-depth rule: hold-out error 0.96 against 2.13
+  // storeys on the 253 tagged footprints where both apply (docs/floor-guess.md).
+  const mass=profile||seen||heritage||market||stall||centres.has(id)||guess!=null?undefined:massing(school&&type!=='school'?{...building,type:'school'}:building)
   // Quarter 8 has three residential rows above the commercial ground floor.
   // Only correct the old three-row tag, so future surveys still take priority.
   const mappedRows=(id===430218954||id===163557387)&&building.levels===3?undefined:building.levels
   // Side wings lack levels in this extract. A future measured height wins.
   const wing=building.height||building.levels?undefined:id===1328912591?4:id===430218952?3:undefined
   const compact=!profile&&!market&&!heritage&&!survey&&type===building.type&&compactDwelling(building)
-  const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:type==='apartments'?5:school?3:compact?1:2)
+  const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:school?3:compact?1:guess??(type==='apartments'?5:2))
   const steel=id===steelId
   const centre=centres.get(id)
   const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:levels<4?3.44:3.05))

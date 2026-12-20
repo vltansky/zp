@@ -77,3 +77,25 @@ test('the dedicated dam decks own pavement collision, including the angled joint
     assert.ok(Math.abs(w.ground(x,z,undefined,true)-51.237468)<.003)
   }
 })
+
+test('merging bridge lanes have flush asphalt instead of raised kerbs across the fork',()=>{
+  const merged=new Set<number>()
+  for(const e of edges){
+    const n=Math.ceil(e.len/6)
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n,x=e.a[0]+(e.b[0]-e.a[0])*t,z=e.a[1]+(e.b[1]-e.a[1])*t
+      for(const side of [-1,1]){
+        const shoulder=bridgeShoulder(w,e,x,z,side)
+        if(shoulder.guard){
+          assert.equal(shoulder.apron,undefined)
+          continue
+        }
+        if(!shoulder.apron)continue
+        assert.equal(shoulder.width,0,String(e.r.id))
+        assert.equal(shoulder.apron,1.75)
+        merged.add(e.r.id)
+      }
+    }
+  }
+  for(const id of [97232881,889621706,263983536,306539904])assert.ok(merged.has(id),String(id))
+})

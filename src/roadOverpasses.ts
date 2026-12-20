@@ -1,6 +1,6 @@
 import {distance,isDrive} from './geography.ts'
 import {segCross} from './railOverpasses.ts'
-import type {Road} from './types.ts'
+import type {Point,Road} from './types.ts'
 
 // The drive slab in bridgeDeck.ts ends 1.30 m below deckTop, and deckTop is
 // World.deck() + 0.14, so the underside of a road bridge is deck - 1.16 m.
@@ -17,7 +17,43 @@ const minGrade=.04,maxGrade=.08
 const margin=2
 
 type Crest={s:number;half:number;top:number;grade:number}
-export type DeckProfile={ends:[number,number];total:number;crests:Crest[]}
+export type FootFlight={toe:Point;u:number;v:number;run:number;width:number;base:number;rise:number;count:number}
+export type DeckProfile={ends:[number,number];total:number;crests:Crest[];stairs?:{end:number;flights:FootFlight[]}}
+export const walkSlab=.65 // deck + .14 minus the .79 m concrete section
+
+// At a raised bank the low DEM sample belongs to the ground under the stair
+// landing. Only infer a landing when the opposite bank already clears the road
+// and the mapped steps are long enough to reach it. A ramp to a street-level
+// junction needs a separate survey.
+function footProfile(br:Road,ends:[number,number],roads:Road[],height:(x:number,z:number)=>number){
+  const end=ends[0]<ends[1]?0:1
+  const landing=br.p[end?br.p.length-1:0]
+  const steps=roads.filter(r=>r.type==='steps'&&r.p.length===2&&r.p.some(p=>distance(p,landing)<.05))
+  if(!steps.length)return
+  const crossings=roadCrossings(roads,br)
+  // Reserve another half metre for the crossfall and the road edges.
+  const top=Math.max(...crossings.map(c=>height(c.x,c.z)+walkSlab+roadClear+.5))
+  if(!(top>ends[end]&&top<=ends[1-end]))return
+  const flights:FootFlight[]=[]
+  for(const step of steps){
+    const toe=step.p[distance(step.p[0],landing)<.05?1:0]
+    // Seat the final tread 40 cm into the landing so that its outside
+    // corner still meets the slab on a skew flight.
+    const len=distance(toe,landing),run=len-br.w/2-1.35
+    const base=height(...toe),rise=top+.17-base
+    if(rise<=0||run<rise/.7)return
+    flights.push({toe,u:(landing[0]-toe[0])/len,v:(landing[1]-toe[1])/len,
+      run,width:step.w,base,rise,count:Math.ceil(rise/.18)})
+  }
+  ends[end]=top
+  return {end,flights}
+}
+
+export function stairFloor(f:FootFlight,x:number,z:number){
+  const dx=x-f.toe[0],dz=z-f.toe[1],s=dx*f.u+dz*f.v
+  if(s<0||s>f.run||Math.abs(dx*f.v-dz*f.u)>f.width/2)return
+  return f.base+Math.ceil(s/f.run*f.count)*f.rise/f.count
+}
 
 export function profileHeight({ends:[a,b],total,crests}:DeckProfile,s:number){
   let y=a+(b-a)*Math.min(1,Math.max(0,s/total))
@@ -60,10 +96,15 @@ export function liftRoadOverpasses(
 ){
   const profiles=new Map<Road,DeckProfile>()
   for(const br of roads){
-    if(!br.bridge||!isDrive(br)||skip(br))continue
+    if(!br.bridge||(!isDrive(br)&&br.type!=='footway')||skip(br))continue
     const ends=bridges.get(br)
     if(!ends)continue
     const total=br.p.reduce((s,p,i)=>i?s+distance(p,br.p[i-1]):0,0)
+    if(br.type==='footway'){
+      const stairs=footProfile(br,ends,roads,height)
+      if(stairs)profiles.set(br,{ends:[...ends],total,crests:[],stairs})
+      continue
+    }
     const profile:DeckProfile={ends:[...ends],total,crests:[]}
     for(const c of roadCrossings(roads,br)){
       const half=(c.under.w/2+margin)/Math.max(.3,c.sin)

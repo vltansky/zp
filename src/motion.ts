@@ -6,9 +6,18 @@ import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea} from './geography.ts'
 import type {Place,Point} from './types.ts'
 import type {CafeSeat} from './cafeSeats.ts'
-// Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s². The air
-// jump repeats it, so a double jump from the apex reaches about 1.36 m.
+// Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s² with the
+// key held. The air jump repeats it, so a double jump from the apex reaches
+// about 1.36 m.
 export const jumpSpeed=3.65
+// Jump feel borrowed from platformers. Coyote time keeps the ground jump
+// for a moment after walking off a kerb, the buffer keeps a press made just
+// before landing. Releasing the key while rising cuts the jump short, the
+// apex floats while held and the fall is heavier than the rise. Changing
+// these moves the heights asserted in qa/doubleJump.spec.ts.
+export const jumpFeel={coyote:.12,buffer:.14,release:2.1,hang:.9,hangGravity:.55,fallGravity:1.5,maxFall:22,airControl:5}
+// A vehicle target whose push also takes the touching probe point.
+export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   rear=false
@@ -16,18 +25,29 @@ export class Player extends Handling {
   // key still hops on the ground but never spends the air jump by itself.
   airJump=true
   private jumpHeld=false
+  // Seconds since the feet left the ground without a jump, the time left on
+  // a buffered press, and whether releasing the key may still cut the rise.
+  private ledge=0
+  private queued=0
+  private rising=false
+  // Downward speed at the last touchdown on foot, read and cleared by the
+  // camera for its landing dip.
+  landed=0
   impactDelay=0
   touching=false
-  vehicleTarget?:(x:number,z:number,r:number)=>Target|undefined
+  vehicleTarget?:(x:number,z:number,r:number)=>Contact|undefined
   pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
   clear(x:number,z:number,yaw=this.yaw){
     return this.free(x,z,true,yaw,true)
   }
-  targetAt(x:number,z:number){
+  targetAt(x:number,z:number):Target|undefined{
     if(!this.vehicleTarget)return
     for(const d of [0,1.17,-1.17]){
-      const target=this.vehicleTarget(x+d*Math.sin(this.yaw),z-d*Math.cos(this.yaw),.93)
-      if(target)return target
+      const px=x+d*Math.sin(this.yaw),pz=z-d*Math.cos(this.yaw)
+      const target=this.vehicleTarget(px,pz,.93)
+      if(!target)continue
+      const {push,...body}=target
+      return push?{...body,push:(ix,iz)=>push(ix,iz,px,pz)}:body
     }
   }
   touch(){
@@ -42,6 +62,7 @@ export class Player extends Handling {
   protected override resetHandling(){
     super.resetHandling()
     this.impactDelay=0;this.touching=false
+    this.ledge=this.queued=this.landed=0;this.rising=false
   }
   world:World
   trip?:Trip
@@ -176,12 +197,23 @@ export class Player extends Handling {
       // by tread depth keeps the pace consistent on differently sized steps.
       const run=this.passage?.run(this.x,this.z)
       const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
-      const factor=pace/Math.max(1,Math.hypot(f,s)),accel=1-Math.exp(-dt*13)
-      this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
+      const factor=pace/Math.max(1,Math.hypot(f,s))
       const grounded=this.y<=w.ground(this.x,this.z,this.y)+.002
-      if(grounded)this.airJump=true
-      if(brake&&grounded)this.vertical=jumpSpeed
-      else if(press&&this.airJump&&!this.passage){this.vertical=jumpSpeed;this.airJump=false}
+      // Momentum carries through the air, so steering mid-jump is softer.
+      const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))
+      this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
+      if(grounded){this.airJump=true;this.ledge=0}
+      else this.ledge+=dt
+      this.queued=press?jumpFeel.buffer:Math.max(0,this.queued-dt)
+      const footing=grounded||this.ledge<jumpFeel.coyote&&this.vertical<=0
+      if(footing&&(brake&&grounded||this.queued>0)){
+        this.vertical=jumpSpeed;this.queued=0;this.ledge=jumpFeel.coyote;this.rising=true
+      }else if(press&&this.airJump&&!this.passage){
+        // The air jump redirects: the body turns to the stick at once.
+        this.vertical=jumpSpeed;this.airJump=false;this.queued=0;this.rising=true
+        if(f||s){this.speed=f*factor;this.side=s*factor}
+      }
+      if(this.rising&&!brake){this.rising=false;this.vertical=Math.min(this.vertical,jumpFeel.release)}
     }
     if(this.drive)advance(this,dt)
     else{
@@ -204,7 +236,12 @@ export class Player extends Handling {
       this.passage=undefined;this.belowStreet=false
     }
     const floor=w.ground(this.x,this.z,this.y,this.drive)
-    this.vertical-=dt*9.81;this.y+=this.vertical*dt
-    if(this.y<floor||this.drive){this.vertical=0;this.y=floor}
+    const v=this.vertical
+    const gravity=this.drive?1:v<-jumpFeel.hang?jumpFeel.fallGravity:brake&&Math.abs(v)<jumpFeel.hang&&this.y>floor?jumpFeel.hangGravity:1
+    this.vertical=Math.max(-jumpFeel.maxFall,v-dt*9.81*gravity);this.y+=this.vertical*dt
+    if(this.y<floor||this.drive){
+      if(!this.drive&&this.vertical<-2.5)this.landed=-this.vertical
+      this.vertical=0;this.y=floor
+    }
   }
 }

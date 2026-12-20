@@ -1,9 +1,11 @@
+import {parkContacts} from '../src/parkPaving.ts'
+import {equipment,recreationAreas} from '../src/labourRecreationPlan.ts'
 import {playTrees} from '../src/labourParkMemory.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,nearest,distance,inArea} from '../src/geography.ts'
-import {parkWalks} from '../src/parkWalks.ts'
+import {parkWalks,clearParkPlanting} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {jumpingJets} from '../src/sprayPlan.ts'
 import {artFrames,medians,medianX,jumpingCentre,grateWidth,grateDepth,roundGarden,upperCourt,labourParkSouth} from '../src/labourParkPlan.ts'
@@ -142,5 +144,61 @@ test('playground shade stays on the perimeter without closing the photo sightlin
     for(const target of [[474,790],[479,791],[468,792]] as Point[]){
       assert.ok(distance([x,z],nearest(x,z,[473,799.4],target))>1)
     }
+  }
+})
+
+test('park recreation stays off mapped paths and has a solid core in every activity area',()=>{
+  const blocked=buildLandmarkObstacles(world.city)
+  for(const [kind,x,z,width,depth] of equipment){
+    const cell=world.near(x,z),r=Math.min(width,depth)/2
+    assert.ok(blocked(x,z,.16),kind)
+    assert.ok(!world.wall(x,z,r),kind)
+    const n=Math.ceil(Math.max(width,depth)*4)
+    for(let i=0;i<=n;i++){
+      const u=x+(i/n-.5)*(width-2*r),v=z+(i/n-.5)*(depth-2*r)
+      for(const e of cell.edges){
+        assert.ok(distance([u,v],nearest(u,v,e.a,e.b))>r+e.r.w/2+.32,kind+' at '+e.r.id)
+      }
+    }
+  }
+  for(const area of recreationAreas){
+    assert.ok(world.city.areas.includes(area))
+    const x=area.p.reduce((sum,p)=>sum+p[0],0)/area.p.length
+    const z=area.p.reduce((sum,p)=>sum+p[1],0)/area.p.length
+    assert.ok(clearParkPlanting(x,z))
+  }
+  assert.ok(blocked(514,184.3,.16),"trampoline stairs")
+  const mini=world.city.areas.find(a=>a.type==='playground'&&inArea(551,301,a))
+  assert.ok(mini)
+  for(const [x,z] of [[536,295],[539,298],[543,302],[549,306],[546,559],[552,591],[479,791]]){
+    assert.equal(blocked(x,z,.32),false,String([x,z]))
+  }
+})
+
+test('every iron picture and both old seating bays cast a contact mask on their own terrain page',()=>{
+  const impressions:Point[]=[]
+  const g={
+    save(){},restore(){},scale(){},fillRect(){},
+    createRadialGradient(){return {addColorStop(){}}},
+    translate(x:number,z:number){impressions.push([x,z])},
+  } as unknown as CanvasRenderingContext2D
+  const sites:Point[]=[...artFrames,...equipment.map(([,x,z]):Point=>[x,z])]
+  for(const [x,z] of sites){
+    impressions.length=0
+    parkContacts(g,world.near(x,z))
+    assert.ok(impressions.some(([u,v])=>x===u&&z===v),String([x,z]))
+  }
+  impressions.length=0
+  parkContacts(g,world.near(0,0))
+  assert.equal(impressions.length,0)
+})
+
+test('the flower seat is solid and the approach south of the fortress stays clear',()=>{
+  const blocked=buildLandmarkObstacles(world.city)
+  assert.ok(blocked(473,210,.28))
+  assert.ok(clearParkPlanting(473,210))
+  assert.ok(!recreationAreas.some(a=>inArea(558,362,a)))
+  for(const [x,z] of [[553,366],[558,358],[558,360.4],[558,362],[558,363.6],[474.7,211.35],[473,209]]){
+    assert.ok(!blocked(x,z,.32)&&!world.wall(x,z,.32),String([x,z]))
   }
 })

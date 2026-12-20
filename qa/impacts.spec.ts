@@ -89,4 +89,29 @@ test('contact weights cover both parking sources, props at tile edges and moving
   assert.equal(at(10)?.mass,1)
   assert.equal(at(60),undefined)
   assert.deepEqual(at(80),{mass:9,vx:0,vz:-8})
+  const shoved:unknown[]=[]
+  const pushed=targetAt(world as World,district as never,cars as never,80,0,.93,{shove:(...a)=>shoved.push(a)} as never)
+  pushed?.push?.(0,-2,80,1)
+  assert.deepEqual(shoved,[[cars[0],0,-2,80,1]])
+})
+test('a movable car takes the impulse: a light one is pushed ahead, a bus throws the player back',()=>{
+  function hit(mass:number,vz=0){
+    const p=drive(12)
+    const pushes:number[][]=[]
+    p.obstacle=(_,z,r)=>z-r< -2.2
+    p.vehicleTarget=(x,z)=>({mass,vz,push:(ix,iz,px,pz)=>{pushes.push([ix,iz,px,pz]);assert.ok(Math.hypot(px-x,pz-z)<1e-9)}})
+    p.tick(.01,0,0,false,false,false)
+    return {speed:p.speed,pushes}
+  }
+  const car=hit(1)
+  assert.equal(car.pushes.length,1)
+  // Forward is -z at yaw 0. The pushed car leaves faster than the player follows.
+  const [ix,iz]=car.pushes[0]
+  assert.ok(Math.abs(ix)<1e-9&&-iz>car.speed&&car.speed>1,JSON.stringify(car))
+  const bus=hit(9)
+  assert.ok(bus.speed<0&&-bus.pushes[0][1]<2,JSON.stringify(bus))
+  // A car already pulling away faster than the player costs no speed.
+  const away=hit(1,-15)
+  assert.equal(away.pushes.length,0)
+  assert.ok(away.speed>11.9,String(away.speed))
 })

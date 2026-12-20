@@ -112,3 +112,45 @@ test('a tram holds short of a player standing on the track',()=>{
   assert.ok(tram.speed<.05,`still at ${tram.speed.toFixed(2)} m/s`)
   assert.ok(gap>halfLength,`stopped ${gap.toFixed(1)} m from the player`)
 })
+
+test('a car shoves a tram along its rails, never sideways off them',async()=>{
+  const {Player}=await import('../src/motion.ts')
+  const {targetAt}=await import('../src/contactTargets.ts')
+  const trams=new Trams(world)
+  const district={pages:new Map()} as never
+  const movers={shove:()=>{},loose:{at:()=>undefined},trams} as never
+  // Long straight runs with an open street around them.
+  const runs=trams.tracks.filter(t=>!t.reversed&&t.len>80&&t.prev.length>0&&!t.edge.r.bridge)
+  function crash(kind:'rear'|'front'|'side',t0:Track){
+    const tram=(trams as unknown as {spawn(track:Track,at:number,seed:number):Tram|undefined}).spawn(t0,45,1)
+    if(!tram)return
+    trams.trams=[tram];tram.speed=0;tram.dwell=60
+    const p=new Player(world)
+    const {u,v}=tram,sign=kind==='front'?-1:1
+    // Rear: drive along the track into the tail. Front: into the nose, the other way. Side: square on.
+    const [fx,fz]=kind==='side'?[-v,u]:[u*sign,v*sign]
+    const back=kind==='side'?halfWidth+5:halfLength+5
+    p.drive=true;p.yaw=Math.atan2(fx,-fz);p.speed=15
+    p.x=tram.x-fx*back;p.z=tram.z-fz*back;p.y=world.ground(p.x,p.z)
+    p.obstacle=(x,z,r)=>trams.obstacle(x,z,r)
+    if(!p.free(p.x,p.z)||!p.free(p.x+fx*2,p.z+fz*2))return
+    p.vehicleTarget=(x,z,r)=>targetAt(world,district,[],x,z,r,movers)
+    const start={x:tram.x,z:tram.z}
+    for(let i=0;i<240;i++){
+      p.tick(1/60,0,0,false,false,false)
+      trams.frame({x:p.x,z:p.z,yaw:p.yaw,drive:true},1/60)
+      assert.ok(p.free(p.x,p.z))
+    }
+    const along=(tram.x-start.x)*u+(tram.z-start.z)*v,across=Math.abs((tram.x-start.x)*v-(tram.z-start.z)*u)
+    return {along,across,speed:p.speed,drift:tram.drift}
+  }
+  let rear=0,front=0,side=0
+  for(const t0 of runs){
+    const r=crash('rear',t0),f=crash('front',t0),s=crash('side',t0)
+    if(r){assert.ok(r.along>.2&&r.across<.05&&r.speed<2&&!r.drift,JSON.stringify(r));rear++}
+    if(f){assert.ok(f.along< -.2&&f.across<.05,JSON.stringify(f));front++}
+    if(s){assert.ok(Math.abs(s.along)<.02&&s.across<.02,JSON.stringify(s));side++}
+    if(rear>=4&&front>=4&&side>=4)break
+  }
+  assert.ok(rear>=4&&front>=4&&side>=4,[rear,front,side].join(' '))
+})

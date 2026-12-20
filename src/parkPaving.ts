@@ -1,5 +1,6 @@
+import {equipment,paintRecreation} from './labourRecreationPlan.ts'
 import {playClearing,playSites,playTrees} from './labourParkMemory.ts'
-import {upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
+import {artFrames,upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
 import {distance,inArea,random,key,nearest,size,type Cell,type World} from './geography.ts'
 import {gardenCenter,insideGardenBed} from './civicGardenPlan.ts'
 import {decodeCrowns} from './treeSurvey.ts'
@@ -105,8 +106,46 @@ function playSoil(g:CanvasRenderingContext2D){
   g.restore()
 }
 
-export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
+// Paint after road strokes so even the feet of the frames on the tiled walk
+// leave contact shadows. These are soft occlusion, not directional sunlight.
+export function parkContacts(g:CanvasRenderingContext2D,c:Cell){
+  if(c.i<3||c.i>4||c.j<1||c.j>6)return
+  g.save()
+  g.globalCompositeOperation='destination-out'
+  const shade=(x:number,z:number,w:number,d:number,alpha:number)=>{
+    if(Math.abs(x-(c.i+.5)*size)>size/2+w+1||Math.abs(z-(c.j+.5)*size)>size/2+d+1)return
+    g.save();g.translate(x,z);g.scale(w,d)
+    const fade=g.createRadialGradient(0,0,.15,0,0,1)
+    fade.addColorStop(0,'rgba(0,0,0,'+alpha+')')
+    fade.addColorStop(1,'#00000000')
+    g.fillStyle=fade;g.fillRect(-1,-1,2,2)
+    g.restore()
+  }
+  for(const [x,z] of artFrames){
+    shade(x,z,.52,1.39,.53)
+    for(const d of [-1,1])shade(x+.055*d,z+d*.87,.37,.25,.86)
+    shade(x+1.35,z,1.1,2.22,.75)
+  }
+  for(const [kind,x,z,w,d] of equipment){
+    shade(x,z,w*.81+.27,d*.81+.27,.69)
+    if(kind==='butterflies'){
+      for(const u of [-1.9,0,1.9])for(const v of [-.82,.82])shade(x+u,z+v,.35,.38,.85)
+      for(const u of [-.95,.95])shade(x+u,z,.78,1.6,.55)
+    }
+    if(kind==='fort')for(const u of [-2,2])shade(x+u,z,1.65,1.75,.84)
+    if(kind==='bench')for(const u of [-.82,.82])shade(x,z+u,.57,.34,.91)
+  }
+  g.restore()
+}
+
+// The generic court fill runs after the plaza masks. Restore the park soil
+// after that fill but before the roads so that worn patches survive.
+export function paintParkSoil(g:CanvasRenderingContext2D,c:Cell){
+  if(c.i>=3&&c.i<=4&&c.j>=1&&c.j<=6)paintRecreation(g,c.areas)
   if(c.areas.some(a=>a.p===playClearing))playSoil(g)
+}
+
+export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
   if(!c.areas.some(a=>a.type==='pedestrian'))return
   const park=unionLawns(c)
   g.save()
@@ -179,9 +218,22 @@ export function paintUpperCourt(g:CanvasRenderingContext2D,c:Cell){
     for(let z=221;z<348;z+=5.75){
       g.beginPath();g.moveTo(490.9,z);g.lineTo(506.3,z);g.stroke()
     }
+    // Concentric bands seen at the end of the promenade. Grade stays continuous.
+    g.save()
+    for(const r of [18,21,24,27]){
+      g.beginPath();g.arc(502,380,r,Math.PI*1.28,Math.PI*1.72)
+      g.strokeStyle='#0048b7';g.lineWidth=.72;g.stroke()
+      g.strokeStyle='#0000fc';g.lineWidth=.16;g.stroke()
+    }
+    g.restore()
     g.translate(494.66,143.38)
     g.rotate(-.063)
-    for(let z=33;z<77;z+=5.5)for(let i=-1;i<=1;i++)g.strokeRect(i*5.5-2.75,z,5.5,5.5)
+    for(let z=33;z<77;z+=5.5)for(let i=-1;i<=1;i++){
+      const x=i*5.5-2.75
+      g.strokeRect(x,z,5.5,5.5)
+      g.fillStyle='#003eb9'
+      g.fillRect(x+2.32,z+2.32,.86,.86)
+    }
   }
   g.restore()
 }

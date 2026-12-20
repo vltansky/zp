@@ -124,3 +124,11 @@ export function spillwaySections(run:DamCrossing){
     return {s,toe:Math.max(head-42,toe),head}
   })
 }
+
+// Keep lifted gates and discharge in sync. The wake shares a single
+// coordinate across the open span so internal seams never fade out.
+export function spillwayFlow(bay:number):[number,number]|undefined{
+  const first=25,count=7
+  const i=bay-first
+  if(i>=0&&i<count)return [i/count,(i+1)/count]
+}
