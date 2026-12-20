@@ -64,12 +64,13 @@ test('218 keeps one low pavilion with solid glazed walls on both avenues',()=>{
   }
   for(const lod of [0,1,2]){
     const model=buildBuildings([pavilion],()=>0,lod)
-    let high=-Infinity,avenue=false,side=false
+    let high=-Infinity,avenue=false,side=false,letters=0
     model.traverse(m=>{
       if(!m.isMesh)return
       const p=m.geometry.attributes.position.array
       for(let i=0;i<p.length;i+=3){
         high=Math.max(high,p[i+1])
+        if(Math.abs(p[i+1]-3.5)<.001)letters++
         if(Math.abs(p[i+1]-3.38)>.001)continue
         if(p[i+2]>-882)avenue=true
         if(p[i+2]<-901)side=true
@@ -77,5 +78,45 @@ test('218 keeps one low pavilion with solid glazed walls on both avenues',()=>{
     })
     assert.ok(high>4&&high<4.6)
     assert.ok(avenue&&side)
+    assert.equal(letters,lod===2?0:14)
+  }
+})
+
+test('218 shop steps meet the pavement and carry pedestrians to the double doors',()=>{
+  const p=city.buildings.find(b=>b.id===1464310031)!.p
+  const [x,z]=p[0],[a,b]=p[5],length=Math.hypot(a-x,b-z)
+  const at=(d:number):Point=>[x+.55*(a-x)-d*(b-z)/length,z+.55*(b-z)+d*(a-x)/length]
+  const base=world.height(...at(1.82))
+  for(const [d,step] of [[1.82,0],[1.33,1],[.97,2],[.48,3]]){
+    assert.ok(!world.wall(...at(d),.24))
+    assert.ok(Math.abs(world.ground(...at(d))-base-.15*step)<.01)
+  }
+  assert.ok(world.wall(...at(1.32),.81))
+})
+
+test('155 flat shop occupies only the Myru wing and leaves its outer pavement clear',()=>{
+  const house=city.buildings.find(b=>b.id===164362728)!
+  const [[a,b],[x,z]]=house.p,w=Math.hypot(a-x,b-z),u=(a-x)/w,v=(b-z)/w
+  const at=(s:number,d:number):Point=>[x+s*u-d*v,z+s*v+d*u]
+  for(let s=16;s<=34;s+=.5){
+    for(const d of [.5,1.6,3.15])assert.ok(world.wall(...at(s,d),.24))
+    assert.ok(!world.wall(...at(s,3.8),.24))
+  }
+  for(const s of [15,35])assert.ok(!world.wall(...at(s,2),.24))
+  for(const lod of [0,1,2]){
+    const model=buildBuildings([house],()=>0,lod)
+    let roof=0,panes=0
+    model.traverse(m=>{
+      if(!m.isMesh)return
+      const p=m.geometry.attributes.position.array
+      for(let i=0;i<p.length;i+=3){
+        const dx=p[i]-x,dz=p[i+2]-z,s=u*dx+v*dz,d=u*dz-v*dx
+        if(s<15.8||s>34.2||d<3)continue
+        if(Math.abs(d-3.31)<.01)roof=Math.max(roof,p[i+1])
+        if(Math.abs(d-3.125)<.01&&Math.abs(p[i+1]-3.22)<.01)panes++
+      }
+    })
+    assert.ok(Math.abs(roof-3.44)<.01)
+    assert.equal(panes,20)
   }
 })
