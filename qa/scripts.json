@@ -107,6 +107,7 @@
   "terraceSurvey": {},
   "timedRoutes": {},
   "traffic": {},
+  "trams": {"args":["{out}"]},
   "transitRide": {},
   "traversal": {},
   "underpasses": {},

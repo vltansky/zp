@@ -5,6 +5,7 @@ import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './tra
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {audioGestures,citySound} from './citySound.ts'
+import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -737,7 +738,7 @@ export class Controls{
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
     this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},2400)
   }
-  frame(dt:number,now:number,cars:Motorist[]=[]){
+  frame(dt:number,now:number,cars:Motorist[]=[],trams:readonly Vehicle[]=[]){
     const p=this.player,atlas=this.atlas
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
@@ -787,7 +788,7 @@ export class Controls{
     this.ambience?.walk(p,audible?Math.hypot(p.x-startX,p.z-startZ):0,dt)
     if(now-this.last<110&&this.last)return
     this.last=now
-    this.ambience?.frame(p,this.traffic?cars:[],this.sky.hour,this.sky.weather==='Rain',
+    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,this.sky.weather==='Rain',
       audible)
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars)
     ride.hidden=!car

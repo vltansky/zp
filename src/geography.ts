@@ -1,3 +1,4 @@
+import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
 import {academy226,academyApronExcludesCar,addAcademyPaving} from './academy226Plan.ts'
 import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
@@ -181,7 +182,8 @@ export class World {
     if(buildings.some(b=>b.id===alefFront.id)){
       city={...city,areas:[...city.areas,...alefYardAreas]}
     }
-    city={...city,buildings,roads:lassaliaRoads(city,courtRoads(city)).map(labourParkRoad).flatMap(medvedevaRoads),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    city={...city,buildings,roads:spreadTracks(lassaliaRoads(city,courtRoads(city)).map(labourParkRoad).flatMap(medvedevaRoads),
+        [...city.areas.filter(a=>a.use==='platform').map(a=>a.p),...shelterOutlines(city.details)]),items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))

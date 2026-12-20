@@ -23,7 +23,9 @@ test('the deck entrance, bridge anchors, courtyard and high ground survive shore
   const original=new World({...city,river:undefined} as City)
   const dry:Point[]=[[2.95,-149.88],[-2621,-815.65],[3227,2024],[1204,416],[0,0]]
   for(const p of dry)assert.equal(w.height(...p),original.height(...p))
-  for(const [r,ends] of w.bridges)assert.deepEqual(ends,original.bridges.get(r),r.name??String(r.id))
+  // Each World spreads tram ways into its own road objects, so match by id.
+  const ends=(world:World)=>[...world.bridges].map(([r,e])=>[r.id,r.name,e])
+  assert.deepEqual(ends(w),ends(original))
 })
 
 test('players and trees see the rendered terrain triangle on either side of a streaming seam',()=>{

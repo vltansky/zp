@@ -25,6 +25,7 @@ import {Traffic} from './traffic.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {movingCars} from './movingCars.ts'
+import {Trams} from './trams.ts'
 import beachViews from '../qa/beachViews.json'
 import reveals from '../qa/revealViews.json'
 import shoreViews from '../qa/shoreViews.json'
@@ -102,11 +103,14 @@ async function start(){
   const scenery=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
-  const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05))
-  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),()=>traffic.cars)
+  const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
+  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars)
+  // Trams stop for cars, people and the player on the track ahead. Cars and
+  // people in turn never step into a tram body.
+  const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r))
   const crowd=npcSync(world,traffic,foot)
   const road=tyreSurface(district)
-  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road)
+  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
@@ -126,7 +130,7 @@ async function start(){
     // Populate the destination before resolving its street furniture collisions.
     // Clear the old region before finding a free arrival. Seed again
     // only after the player has settled, including the initial car toggle.
-    traffic.cars=[];foot.people=[];seeded=false
+    traffic.cars=[];foot.people=[];trams.trams=[];seeded=false
     district.update(...p.p,heading(p),sky.quality)
     district.load(Infinity,true);player.place(p)
     view??=arrivalView(p)
@@ -180,7 +184,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   if(view){
     sky.hour=view.hour??14
@@ -218,7 +222,7 @@ async function start(){
   function render(now:number){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
-    ui.frame(dt,now,traffic.cars)
+    ui.frame(dt,now,traffic.cars,trams.heard)
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
     const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
@@ -247,13 +251,14 @@ async function start(){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
       seeded=false
     }else if(ui.traffic){
-      if(!seeded){traffic.reset(p);foot.reset(p);seeded=true}
+      if(!seeded){traffic.reset(p);foot.reset(p);trams.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
         for(let i=0;i<n;i++)traffic.frame(p,dt/n,sky.weather==='Rain')
         foot.frame(p,dt)
+        trams.frame(p,dt)
       }
-    }else if(seeded){traffic.cars=[];foot.people=[];seeded=false}
+    }else if(seeded){traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
     if(p.trip&&!ui.paused){
       followService(p)
       ui.checkExit()
@@ -281,7 +286,7 @@ async function start(){
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
@@ -299,7 +304,7 @@ async function start(){
     if(frames===2){menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian}})
   requestAnimationFrame(render)
 }
 start().catch(err=>{telemetry?.fault('startup',err);const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})
