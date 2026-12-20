@@ -24,7 +24,7 @@ const {buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(b
 
 test('the avenue pair includes the unnumbered tower and a bay of 171, excluding same-number buildings elsewhere',()=>{
   assert.deepEqual(candidates.filter(b=>!members.includes(b)).map(b=>b.id).sort(),
-    [52500963,52500969,60905949,60905958,92417269,163420712,1331760801,1388873510,964783674].sort())
+    [52500963,52500969,60905949,60905958,92417269,163420712,387426964,964783674,1057316242,1331760801,1388873510].sort())
   assert.deepEqual(ensemble.map(b=>b.id).sort(),[87150230,91461846,92417267,312042971].sort())
   assert.deepEqual(city.buildings.filter(avenueTower).map(b=>b.id).sort(),[92417267,312042971].sort())
   for(const b of ensemble){

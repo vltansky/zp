@@ -102,6 +102,7 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
   // numbered blocks. Require both close and middle views of each.
   assert.equal(rows.filter(([id]:number[])=>id!==60905951&&id!==901653413).length,62)
   for(const id of [60905951,901653413])assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
+  // School 49 (98977339) now has its full doorway bay west of the old map edge.
   for(const [id,lod,n,aligned,clear] of rows){
     // The photographed school porches and gymnasium have their
     // own plaques. Never add a generic board to a second facade there.

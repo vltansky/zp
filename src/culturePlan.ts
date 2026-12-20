@@ -48,3 +48,11 @@ export function portico(length:number){
   const windows=columns.slice(1).map(x=>x-step/2)
   return {columns,windows}
 }
+
+// The only projecting courtyard end of the cinema wide enough for the
+// reported 19 m painting. Match the map endpoints even if the ring rotates.
+export function loveWall(a:Point,b:Point){
+  const left=(p:Point)=>Math.hypot(p[0]-1686.12,p[1]-931.4)<.05
+  const right=(p:Point)=>Math.hypot(p[0]-1702.19,p[1]-944.46)<.05
+  return left(a)&&right(b)||right(a)&&left(b)
+}

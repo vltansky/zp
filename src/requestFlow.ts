@@ -5,6 +5,7 @@ import type {Clip,VoiceRecorder} from './voiceRecorder.ts'
 // Enter right after opening would send a breath: the recording keeps going until it holds a word.
 export const minAudioSec=1
 export const unsupportedNote='Запис голосу недоступний у цьому браузері. Напишіть текст і натисніть Enter'
+export const silentNote='Запис без звуку: мікрофон нічого не почув. Перевірте, який мікрофон вибрано, перезапишіть або напишіть текст'
 export type Outgoing={text:string,method:InputMethod,clip?:Clip}
 type Mic=Pick<VoiceRecorder,'supported'|'state'|'clip'|'seconds'|'start'|'stop'|'cancel'|'discard'>
 export type FlowView={
@@ -47,6 +48,8 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
       if(!typed&&mic.state==='recording'&&mic.seconds<minAudioSec){view.say('Говоріть: запис уже йде');return}
       sending=true;view.busy(true)
       const clip=await mic.stop()
+      // A silent take alone would file an empty request; with text, the text carries it.
+      if(clip?.silent&&!typed){sending=false;view.busy(false);view.say(silentNote,'error');return}
       const ready=compose(view.text(),view.method(),!!clip)
       if('error' in ready){sending=false;view.busy(false);view.say(ready.error,'error');view.manual();return}
       view.say('Надсилання…')

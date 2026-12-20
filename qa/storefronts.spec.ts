@@ -44,9 +44,7 @@ test('Storefronts use mapped names once per building and respect non-commercial 
 
 test('named retail footprints keep one entrance even without a shop tag',()=>{
   const named=city.buildings.filter(b=>b.type==='retail'&&b.name&&!b.shop)
-  // Епіцентр К (199519505) is the 17th, restored from building=ruins.
-  // The Borodinskyi extension adds two more beyond the old seams and
-  // unclips Амстор 99009369, which now signs its full western corner.
+  // The expansion adds Заводський ринок and Авангард and restores the full Амстор footprint.
   assert.equal(named.length,19)
   for(const b of named){
     const fronts=shopfronts.get(b)
@@ -126,7 +124,7 @@ test('unprofiled malls receive commercial glazing without replacing bespoke cent
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
   assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
-    154157904,311086751,1482253614])
+    154157904,300628699,311086751,1482253614])
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{

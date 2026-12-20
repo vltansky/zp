@@ -69,6 +69,7 @@ export function compare(source,game){
   const campus=new Map(game.campuses.map(o=>[o.id,o]))
   const memorials=new Map(game.monuments.map(o=>[id('n',o.node),o]))
   const exclusions=new Map(game.excludedMonuments.map(o=>[id('n',o.node),o.reason]))
+  for(const way of [1531883634,1531883635])exclusions.set(id('w',way),'Portrait stands installed in 2025, docs/prospect.md')
   const crossings=new Set(game.crossings.map(node=>id('n',node)))
   const bumps=new Set(game.bumps.map(node=>id('n',node)))
   const streetBlocks=new Set(game.streetBlocks?.map(node=>id('n',node)))
@@ -79,7 +80,6 @@ export function compare(source,game){
   const piers=new Set(game.piers.map(pier=>id('w',pier)))
   const busLines=new Set(game.busLines?.map(line=>id('r',line)))
   const barrows=new Set(game.bars.map(way=>id('w',way)))
-  const memorialStrips=new Set(game.memorialStrips?.map(way=>id('w',way)))
   const stoneCircles=new Set(game.stoneCircles.map(way=>id('w',way)))
   const bridges=group(game.bridges.filter(b=>b.name),b=>normalize(b.name))
   const atlas=Object.fromEntries(Object.entries(game.atlas).map(([kind,rows])=>[kind,new Set(rows)]))
@@ -136,12 +136,8 @@ export function compare(source,game){
     if(tags.man_made==='pier'&&piers.has(row.id))model.push('mesh:deck:lod=2')
     if(barrows.has(row.id))model.push('terrain:barrow-grade')
     // The named park outline encloses terrain models keyed to individual
-    // mounds. Both sides of the modern memorial have their own stands.
+    // mounds.
     if(row.id==='w109128704'&&barrows.size)model.push('terrain:barrow-complex')
-    if(memorialStrips.has(row.id)){
-      model.push('generator:remembrance-panels')
-      notes.push('Authored later scene: published in October 2025, docs/prospect.md')
-    }
     if(stoneCircles.has(row.id))model.push('generator:stone-circle')
     if(tags.man_made==='bridge'&&row.name&&row.p){
       for(const run of bridges.get(normalize(row.name))??[]){

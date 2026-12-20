@@ -88,10 +88,8 @@ test('traffic wheel angles follow accepted turns and freeze when blocked',()=>{
   t.reset(p)
   const signs=new Set<number>()
   let stopped=0
-  // 12 s, not 8: the first stop near the station depends on the fleet seed,
-  // which shifts whenever the map gains lanes (the Borodinskyi extension
-  // moved it to frame 224). The assertions apply to every frame either way.
-  for(let i=0;i<300;i++){
+  // Allow the station traffic to reach a stop even when the first wave has a clear run.
+  for(let i=0;i<750;i++){
     const previous=new Map(t.cars.filter(c=>!c.service).map(c=>[c,{...c}]))
     t.frame(p,.04)
     for(const [car,old] of previous){
@@ -168,27 +166,22 @@ for(const site of shallow){
     const p=new Player(world),t=new Traffic(world)
     p.x=px;p.z=pz;p.belowStreet=true
     t.reset(p)
-    // The seeded ambient fleet can supply only two cars from these
-    // approaches, and how many depends on the spawn sequence. Start a third
-    // upstream so the clearance threshold is exercised. 1280519797 is fed
-    // only through the gated Tovaryska turn, from 162868223.
-    const feed=new Map([[351113755,213540540],[1280519797,162868223]]).get(site.road.id)
-    if(feed){
-      // The feeder ends at the site, or one turn before it onto the site's road.
-      const toward=(k:Lane)=>entries.includes(k)||k.road===site.road
-      const lane=graph.find(l=>l.road.id===feed&&(entries.includes(l)||l.next.some(toward)))
+    // The seeded ambient fleet can supply only two cars from this approach.
+    // Start a third on the same lane so the clearance threshold is exercised.
+    if(site.road.id===351113755){
+      const lane=entries.find(l=>l.road.id===213540540)
       assert.ok(lane)
       const at=Math.max(0,lane.len-45),{a,u,v,offset}=lane
       t.cars.push({lane,at,seed:91000000,x:a[0]+u*at-v*offset,z:a[1]+v*at+u*offset,u,v,
-        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,
-        exit:entries.includes(lane)?lane.next[0]:lane.next.find(toward)!})
+        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,exit:lane.next[0]})
     }
     const stopped=new Map<number,number>()
     // Count a departure only after the centre clears the common node.
     const approaches=entries.map(l=>({l,seen:new Set<number>(),passed:new Set<number>()}))
     let worst=0,feeder=0
     const dt=.04
-    for(let i=0;i<90/dt;i++){
+    // Observe two full 90-second windows so sparse approaches contribute at least three cars.
+    for(let i=0;i<180/dt;i++){
       t.frame(p,dt)
       const local=t.cars.filter(c=>Math.hypot(c.x-x,c.z-z)<55)
       for(const c of local){

@@ -118,7 +118,7 @@ async function start(){
   // anything: a follower's traffic is the host's poses.
   const loose:LooseCars=new LooseCars(world,(x,z,r)=>fixed(x,z,r)||foot.obstacle(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),
     (x,z,r,except)=>targetAt(world,district,traffic.cars,x,z,r,movers(),except))
-  const pushers:Movers={shove:traffic.shove,loose}
+  const pushers:Movers={shove:traffic.shove,loose,trams}
   const movers=()=>crowd.following?undefined:pushers
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)

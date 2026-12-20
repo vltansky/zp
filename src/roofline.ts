@@ -1,3 +1,4 @@
+import {fittedEave} from './roofBounds.ts'
 import * as T from 'three'
 import {Face,type Batches} from './masonry.ts'
 import {hipShape} from './massing.ts'
@@ -12,8 +13,8 @@ export function cap(b:Batches,ring:Point[],y:number,tint:number){
   for(const [i,j,k] of T.ShapeUtils.triangulateShape(poly,[]))buf.indices.push(start+k,start+j,start+i)
 }
 
-export function ridgedRoof(f:Face,y:number,breadth:number,top:number,hip:number,c:number,reverse=c) {
-  const l=-.31,r=f.length+.31,b=-breadth-.31,d=.31
+export function ridgedRoof(f:Face,y:number,breadth:number,top:number,hip:number,c:number,reverse=c,eave=.31) {
+  const l=-eave,r=f.length+eave,b=-breadth-eave,d=eave
   const peak: [number,number,number]=[hip,top,-breadth*.5]
   const far: [number,number,number]=[f.length-hip,top,-breadth*.5]
   f.poly([l,y,d],[r,y,d],far,peak,c)
@@ -44,9 +45,15 @@ export function roofline(b:Batches,building:Building,ring:Point[],top:number,c:n
     // flat. Leave partial and non-orthogonal fits without a guessed roof.
     const wings=roofWings(ring)
     if(ring.length===6&&wings.length!==2)return
-    for(const {a,end,depth} of wings){
+    // Validate both wings before writing either to the shared mesh.
+    const plans=wings.map(({a,end,depth})=>{
       const face=new Face(a,end,b)
-      ridgedRoof(face,top+.03,depth,top+2.39,depth*.47,c,0x69625f)
+      const eave=fittedEave(ring,face,depth,depth*.47,.31)
+      return {face,depth,eave}
+    })
+    if(plans.some(p=>p.eave===undefined))return 'flat'
+    for(const {face,depth,eave} of plans){
+      ridgedRoof(face,top+.03,depth,top+2.39,depth*.47,c,0x69625f,eave)
       for(let x=8;x<face.length-5;x+=13.5){
         face.box(x,top,.75,2.57,-depth*.31,.81,0x927761,true)
         face.box(x,top+2.55,.92,.15,-depth*.31+.087,.99,0x504e4c,true)
@@ -58,5 +65,8 @@ export function roofline(b:Batches,building:Building,ring:Point[],top:number,c:n
   if(!shape)return
   const {i,w,d}=shape
   const hip=building.roof==='gabled'?0:building.roof==='pyramidal'?w*.5:d*.43
-  ridgedRoof(new Face(ring[i],ring[(i+1)%4],b),top+.02,d,top+Math.min(2.48,d*.167),hip,c)
+  const face=new Face(ring[i],ring[(i+1)%4],b)
+  const eave=fittedEave(ring,face,d,hip,.31)
+  if(eave===undefined)return 'flat'
+  ridgedRoof(face,top+.02,d,top+Math.min(2.48,d*.167),hip,c,c,eave)
 }

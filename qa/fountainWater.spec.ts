@@ -18,7 +18,7 @@ test('every mapped fountain resolves to a builder with moving water',()=>{
   }
   // A new OSM fountain must land in a known builder. Update this census
   // together with docs/fountains.md when the slice is re-imported.
-  assert.deepEqual(counts,{bowl:3,festival:1,life:1,mapped:7,cascade:6,pond:2,pinta:1,poliak:2,outlet:1})
+  assert.deepEqual(counts,{bowl:4,festival:1,life:1,mapped:7,cascade:6,pond:2,pinta:1,poliak:2,outlet:1})
 })
 
 test('Fountain of Life arcs leave the rim and land in the water outside the drum',()=>{

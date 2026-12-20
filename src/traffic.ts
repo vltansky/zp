@@ -5,6 +5,7 @@ import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 import {released,type Hit} from './looseCars.ts'
+import {railMass} from './impact.ts'
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
@@ -513,11 +514,14 @@ export class Traffic {
     for(const a of anchors(c)){
       const px=x+u*a,pz=z+v*a,t=this.strike(px,pz,radius(c))
       if(!t?.push)continue
-      const nx=k.vx/s,nz=k.vz/s,closing=(k.vx-(t.vx??0))*nx+(k.vz-(t.vz??0))*nz
+      const nx=k.vx/s,nz=k.vz/s,other=railMass(t,nx,nz)
+      // Side-on to a tram the rails hold it: a wall, not a push.
+      if(!Number.isFinite(other))return false
+      const closing=(k.vx-(t.vx??0))*nx+(k.vz-(t.vz??0))*nz
       if(closing>0){
-        const m=weight(c),j=1.25*closing/(m+t.mass)
+        const m=weight(c),j=1.25*closing/(m+other)
         t.push(nx*j*m,nz*j*m,px,pz)
-        k.vx-=nx*j*t.mass;k.vz-=nz*j*t.mass
+        k.vx-=nx*j*other;k.vz-=nz*j*other
       }else{k.vx*=.5;k.vz*=.5}
       k.spin*=.5
       return true
@@ -667,6 +671,13 @@ export class Traffic {
         for(const s of edging){
           const a=angle+s,eu=Math.cos(a),ev=Math.sin(a),ex=c.x+eu*d,ez=c.z+ev*d
           const edged={x:ex,z:ez,u:eu,v:ev,service:c.service,lane:c.lane}
+          // On two-way roads an avoidance turn must leave the oncoming
+          // lane clear, including the front and rear discs of the car.
+          const l=c.lane
+          if(!l.road.oneway){
+            const side=(ez-l.a[1])*l.u-(ex-l.a[0])*l.v
+            if(anchors(c).some(t=>side+t*(ev*l.u-eu*l.v)<radius(c)))continue
+          }
           if(!this.room(edged)||this.bumps(c,ex,ez,eu,ev)||!this.clear(edged,p))continue
           delta+=s;angle=a;u=eu;v=ev;x=ex;z=ez;body=edged;solid=false
           break

@@ -3,15 +3,14 @@ import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 
 // The ZNU campus fence (institutionPlan.ts) closes one side of the 24-А / 22 gap.
-test('review retains both sides of the 558 leads, with local evidence and no automatic openings',()=>{
+test('review retains both sides of the 597 leads, with local evidence and no automatic openings',()=>{
   const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
   const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
   // Епіцентр К (199519505, restored with the 2016 ruins, data/ruins.json)
-  // adds 13 service-road stubs at its loading walls. The Borodinskyi
-  // extension adds 40 gap leads beyond the old north and west seams.
-  assert.equal(rows.length,558)
+  // adds 13 service-road stubs at its loading walls.
+  assert.equal(rows.length,597)
   assert.ok(rows.every(row=>row.length===header.length))
-  for(const [kind,total] of [['gap',440],['stub',89],['pair',29]] as const){
+  for(const [kind,total] of [['gap',473],['stub',92],['pair',32]] as const){
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)

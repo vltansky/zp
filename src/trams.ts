@@ -13,6 +13,11 @@ export const halfWidth=1.3
 const cruise=11,brake=1.1,accel=.9,lateral=.9
 // A tram halts with its front at the stop position, on the bogie 3.98 m behind it.
 const nose=halfLength-bogieBase/2
+// Arcade weight against the player's garage cars, as weight() in
+// traffic.ts. A 71-605 is near 20 t; 12 keeps a hard hit visible.
+export const tramWeight=12
+// Brakes on a pushed tram, m/s².
+const hold=1.6
 // Trams near the player, the ring they enter in and the distance they leave at.
 const tramCapacity=12
 const enter=[420,760],leave=900
@@ -32,6 +37,9 @@ export type Tram={
   // Tracks already passed, oldest first, as far back as the rear bogie needs.
   trail:Track[]
   speed:number;metres:number;braking:boolean
+  // Rolling along the rails after a hit, m/s, forward positive. The driver's
+  // own speed control leaves it alone until the brakes take it out.
+  drift?:number
   // Seconds left at the current stop, and the stop last served.
   dwell:number;served?:[Track,number]
   // Body centre, heading and the two bogie pivots, refreshed each step,
@@ -212,6 +220,59 @@ export class Trams {
     }
     return Infinity
   }
+  // The tram whose body holds the disc at x, z.
+  at(x:number,z:number,r:number){
+    return this.trams.find(t=>this.obstacle(x,z,r,undefined,t))
+  }
+  // A velocity change (ix, iz) along a contact normal. The rails take the
+  // side load: only the part along the track moves the tram, and the
+  // effective mass of a glancing hit grows as 1/cos² (railMass in impact.ts).
+  shove=(t:Tram,ix:number,iz:number)=>{
+    const along=ix*t.u+iz*t.v,size=ix*ix+iz*iz
+    if(Math.abs(along)<1e-6)return
+    t.drift=Math.max(-4,Math.min(4,(t.drift??0)+size/along))
+  }
+  // Move along the travelled track by d metres, forward or back. Returns
+  // false when the tram rolled off the map exit.
+  private roll(t:Tram,d:number){
+    if(d<0){
+      let at=t.at+d
+      while(at<0&&t.trail.length){t.track=t.trail.pop()!;at+=t.track.len}
+      t.at=Math.max(0,at);t.metres+=Math.abs(d)
+      this.place(t)
+      return true
+    }
+    let at=t.at+d
+    while(at>t.track.len){
+      if(t.track.exit)return false
+      at-=t.track.len
+      t.trail.push(t.track)
+      t.track=onward(t.track,t.line)
+    }
+    t.at=at;t.metres+=d
+    this.place(t)
+    return true
+  }
+  // Roll a pushed tram out, stopping short of whatever is ahead or behind.
+  private slip(t:Tram,dt:number,p:Observer){
+    const v=t.drift!
+    const next=Math.sign(v)*Math.max(0,Math.abs(v)-dt*hold)
+    t.drift=Math.abs(next)<.02?undefined:next
+    t.braking=true
+    let d=v*dt
+    if(d>0)d=Math.min(d,Math.max(0,this.clearAhead(t,4,p)-.2))
+    else{
+      // Only as far back as the rear bogie still has travelled track.
+      let room=t.at-bogieBase-halfLength
+      for(const k of t.trail)room+=k.len
+      d=Math.max(d,-Math.max(0,room))
+      const [track,s]=behind(t.trail,t.track,t.at,bogieBase+nose-d+.5)
+      const x=track.a[0]+track.u*s,z=track.a[1]+track.v*s
+      if(this.blocked(x,z,halfWidth*.85)||this.trams.some(o=>o!==t&&this.obstacle(x,z,halfWidth*.75,undefined,o)))d=0
+    }
+    if(!d){t.drift=undefined;return true}
+    return this.roll(t,d)
+  }
   frame(p:Observer,dt:number){
     this.clock+=dt
     if(this.clock>=1){
@@ -221,6 +282,7 @@ export class Trams {
       this.seed(p,false)
     }
     for(const t of this.trams){
+      if(t.drift&&!this.slip(t,dt,p)){t.speed=-1;continue}
       if(t.dwell>0){
         t.dwell-=dt;t.speed=0;t.braking=true
         continue
@@ -248,16 +310,7 @@ export class Trams {
       if(stop&&stop.gap>=0)d=Math.min(d,stop.gap)
       d=Math.min(d,Math.max(0,clear))
       if(d<1e-4)continue
-      let at=t.at+d
-      while(at>t.track.len){
-        if(t.track.exit){t.speed=-1;break}
-        at-=t.track.len
-        t.trail.push(t.track)
-        t.track=onward(t.track,t.line)
-      }
-      if(t.speed<0)continue
-      t.at=at;t.metres+=d
-      this.place(t)
+      if(!this.roll(t,d)){t.speed=-1;continue}
       // Keep only the tracks the rear bogie and tail still cover.
       let need=bogieBase+halfLength-t.at
       let keep=0

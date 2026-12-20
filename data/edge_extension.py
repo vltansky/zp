@@ -1,6 +1,6 @@
 """Grow the map to prepare.BOUNDS without replacing the curated city inside the base bounds.
 
-Only the west and north edges move. Reviewed geometry entirely inside the base
+The west, north and east edges may move. Reviewed geometry entirely inside the base
 rectangle keeps its serialization; ways cut by a moved edge are replaced whole.
 """
 import argparse
@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
+import addresses
 import edge_scenery
 import prepare
 from tree_survey import inventory, open_tiles, pack, sample
@@ -29,8 +30,8 @@ class Seams:
     def __init__(self, base, bounds):
         self.base, self.bounds = base, bounds
         left, top, right, bottom = bounds
-        assert (right, bottom) == tuple(base[2:]), "only the west and north edges may move"
-        assert left <= base[0] and top <= base[1] and (left, top) != tuple(base[:2])
+        assert bottom == base[3] and tuple(bounds) != tuple(base)
+        assert left <= base[0] and top <= base[1] and right >= base[2]
 
     def reaches(self, record, inclusive=False):
         # A point on a moved base edge counts only when inclusive: such a
@@ -38,10 +39,13 @@ class Seams:
         tol = .001 if inclusive else 0
         west, north = self.base[0], self.base[1]
         moved_west, moved_north = self.bounds[0] < west, self.bounds[1] < north
-        return any(moved_west and x < west + tol or moved_north and z < north + tol for x, z in record["p"])
+        east = self.base[2]
+        moved_east = self.bounds[2] > east
+        return any((moved_west and x < west + tol) or (moved_north and z < north + tol)
+                   or (moved_east and x > east - tol) for x, z in record["p"])
 
     def strips(self):
-        """The grown band as disjoint rectangles: the north band, then the west band."""
+        """The grown band as disjoint rectangles: the north band, then the side bands."""
         left, top, right, bottom = self.bounds
         west, north = self.base[:2]
         bands = []
@@ -49,10 +53,12 @@ class Seams:
             bands.append((left, top, right, north))
         if left < west:
             bands.append((left, north, west, bottom))
+        if right > self.base[2]:
+            bands.append((self.base[2], north, right, bottom))
         return bands
 
     def region(self):
-        return sh.union_all([sh.box(*b) for b in self.strips()])
+        return sh.box(*self.bounds).difference(sh.box(*self.base))
 
 
 def merge_shapes(seams, old, fresh):
@@ -65,64 +71,62 @@ def merge_shapes(seams, old, fresh):
 
 def merge_areas(seams, old, fresh):
     strip = seams.region()
-    water = []
-    merged = [a for a in old if a["type"] != "water" or not seams.reaches(a, True)]
-    water.extend(sh.Polygon(a["p"], a.get("holes", [])) for a in old
-                 if a["type"] == "water" and seams.reaches(a, True))
-    for area in fresh:
-        if not seams.reaches(area):
+    merged, water = [], []
+    for a in old:
+        if a["type"] == "water" and seams.reaches(a, True):
+            water.append(sh.Polygon(a["p"], a.get("holes")))
+        else:
+            merged.append(a)
+    for a in fresh:
+        if not seams.reaches(a):
             continue
-        poly = sh.Polygon(area["p"], area.get("holes", []))
-        parts = sh.get_parts(sh.orient_polygons(sh.make_valid(poly).intersection(strip)))
-        if area["type"] == "water":
-            water.extend(parts)
-            continue
-        for part in parts:
-            if part.geom_type == "Polygon" and part.area > .15:
-                merged.append({**area, "p": prepare.points(part.exterior),
+        poly = sh.make_valid(sh.Polygon(a["p"], a.get("holes"))).intersection(strip)
+        for part in sh.get_parts(sh.orient_polygons(poly)):
+            if part.geom_type != "Polygon" or part.area <= .15:
+                continue
+            if a["type"] == "water":
+                water.append(part)
+            else:
+                merged.append({**a, "p": prepare.points(part.exterior),
                                "holes": [prepare.points(r) for r in part.interiors]})
-    # Join water across the old clip, where both slices share a waterline.
-    for poly in sh.get_parts(sh.orient_polygons(sh.union_all(water))):
-        if poly.geom_type == "Polygon" and poly.area > .15:
-            merged.append(dict(type="water", p=prepare.points(poly.exterior), **prepare.optional(
-                holes=[prepare.points(r) for r in poly.interiors])))
+    for part in sh.get_parts(sh.orient_polygons(sh.union_all(water))):
+        if part.area > .15:
+            merged.append(dict(type="water", p=prepare.points(part.exterior), **prepare.optional(
+                holes=[prepare.points(r) for r in part.interiors])))
     return merged
 
 
 def merge_terrain(old, fresh):
-    assert old["step"] == fresh["step"]
+    # Keep all shipped samples. Carry the edge filter difference into new cells over 100 m.
     step = old["step"]
-    cols, rem_x = divmod(old["x"] - fresh["x"], step)
-    rows, rem_z = divmod(old["z"] - fresh["z"], step)
-    assert rem_x == rem_z == 0 and cols >= 0 and rows >= 0
-    assert cols + old["nx"] == fresh["nx"] and rows + old["nz"] == fresh["nz"]
-    grid = np.array(fresh["h"], dtype=float).reshape(fresh["nz"], fresh["nx"])
-    kept = np.array(old["h"], dtype=float).reshape(old["nz"], old["nx"])
-    # Carry the small filter difference at the old west and north edges into
-    # the new samples over 100 m, keeping every previously shipped height.
-    r, c = np.mgrid[:fresh["nz"], :fresh["nx"]]
-    i, j = np.clip(r - rows, 0, old["nz"] - 1), np.clip(c - cols, 0, old["nx"] - 1)
-    delta = kept[i, j] - grid[i + rows, j + cols]
-    gap = np.hypot(np.maximum(rows - r, 0), np.maximum(cols - c, 0)) * step
-    grid += np.clip(1 - gap / 100, 0, 1) * delta
-    grid = np.round(grid, 1)
-    grid[rows:, cols:] = kept
-    return {**fresh, "h": grid.ravel().tolist()}
+    x, dx = divmod(old["x"] - fresh["x"], step)
+    z, dz = divmod(old["z"] - fresh["z"], step)
+    assert dx == dz == 0 and step == fresh["step"] and z + old["nz"] == fresh["nz"]
+    assert x >= 0 and z >= 0 and x + old["nx"] <= fresh["nx"]
+    rows = np.array(fresh["h"], dtype=float).reshape(fresh["nz"], fresh["nx"])
+    core = rows[z:, x:x + old["nx"]]
+    delta = np.array(old["h"]).reshape(core.shape) - core
+    right = rows.shape[1] - x - core.shape[1]
+    diff = np.pad(delta, ((z, 0), (x, right)), mode="edge")
+    i, j = np.indices(rows.shape)
+    d = np.hypot(np.maximum(z-i, 0), np.maximum(0, np.maximum(x-j, j-x-old["nx"]+1)))
+    rows += diff * np.clip(1 - d * step / 100, 0, 1)
+    return {**fresh, "h": np.round(rows, 1).ravel().tolist()}
 
 
-def add_crowns(seams, tree_data, pbf, tiles):
-    pages = {(i, j): bytearray(b64decode(code)) for i, j, code in tree_data["pages"]}
-    for strip in seams.strips():
-        mapped = inventory(pbf, strip)
-        stems = [sh.Point(x, z).buffer(5) for x, z, *_ in mapped]
-        index = sh.STRtree(stems)
-        with ExitStack() as stack:
-            for p in sample(open_tiles(stack, tiles), strip):
-                if not len(index.query(sh.Point(*p[:2]), predicate="intersects")):
+def add_crowns(seams, trees, pbf, tiles):
+    nodes = [p for p in inventory(pbf, seams.bounds) if seams.reaches({"p": [p[:2]]})]
+    trees["nodes"].extend([*p, None] for p in nodes)
+    index = sh.STRtree([sh.Point(x, z) for x, z, *_ in trees["nodes"]])
+    pages = {(i, j): bytearray(b64decode(code)) for i, j, code in trees["pages"]}
+    with ExitStack() as stack:
+        opened = open_tiles(stack, tiles)
+        for strip in seams.strips():
+            for p in sample(opened, strip):
+                if not len(index.query(sh.Point(*p[:2]), predicate="dwithin", distance=5)):
                     i, j, record = pack(*p)
                     pages.setdefault((i, j), bytearray()).extend(record)
-        tree_data["nodes"].extend([*row, None] for row in mapped)
-    tree_data["pages"] = [[i, j, b64encode(rows).decode()] for (i, j), rows in sorted(pages.items())]
+    trees["pages"] = [[i, j, b64encode(rows).decode()] for (i, j), rows in sorted(pages.items())]
 
 
 def main():
@@ -135,6 +139,11 @@ def main():
     fresh = prepare.process(args.pbf)
     for key in ("roads", "buildings", "campuses"):
         old[key] = merge_shapes(seams, old[key], fresh[key])
+    # Keep the shared junction, but clear the eastbound car hull from w379087232.
+    if old["bounds"][2] < 7401.86 < fresh["bounds"][2]:
+        bend = next(p for r in old["roads"] if r["id"] == 131947313
+                    for p in r["p"] if p == [7401.86, 5985.71])
+        bend[1] -= 1.5
     old["areas"] = merge_areas(seams, old["areas"], fresh["areas"])
     old["items"].extend(r for r in fresh["items"] if seams.reaches({"p": [r["p"]]}))
     old["terrain"] = merge_terrain(old["terrain"], prepare.terrain(args.dem))
@@ -148,6 +157,8 @@ def main():
     scenery = edge_scenery.extract(args.pbf, city=old)
     scenery["crowns"] = edge_scenery.foliage(scenery, args.tiles)
     write(args.output / "edgeScenery.json", scenery)
+    index, _ = addresses.build(str(args.pbf), fresh)
+    write(args.output / "addresses.json", index)
 
 
 if __name__ == "__main__":

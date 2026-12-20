@@ -138,16 +138,20 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 ## Заметки по местам
 
+[Как проверить жалобу на вид места](docs/places/README.md)
+
 Каждое место ведётся в отдельном файле `docs/places/<slug>.md`. Новое место — новый файл и одна строка в этом списке в алфавитном порядке slug, чтобы параллельные правки не сталкивались.
 
 - [Нечётная сторона Соборного](docs/avenueOdd.md)
 - [Балка и «Радуга», кованые картины, автодром и площадки до Ил-18](docs/places/balka-raduga.md)
 - [Бородинский микрорайон и улица Щаслива, 20.12.2026](docs/places/borodynskyi.md)
+- [Вантовый мост, развилка](docs/places/cable-fork.md)
 - [Столики на террасах кафе, 20.12.2026](docs/places/cafe-terrace-seats.md)
 - [Кафе 2015–2016, 17.12.2026](docs/places/cafes-2015.md)
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
 - [Высотки на горизонте по всему городу, 20.12.2026](docs/places/city-skyline.md)
 - [Палац дитячої та юнацької творчості, Запорізька площа, 1, 20.12.2026](docs/places/creativity-palace.md)
+- [Пешеходный мост над Прибережной](docs/places/footbridge.md)
 - [Пешеходные переходы](docs/places/crossings.md)
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
 - [Тропинки напрямик через газоны дворов у Соборного, 19.12.2026](docs/places/desire-paths.md)
@@ -160,6 +164,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Аудит пробелов, 17.12.2026](docs/places/gap-audit-1712.md)
 - [Вытоптанная земля под деревьями во дворах](docs/places/grove-wear.md)
 - [Пушки на редуте у музея на Хортице, 19.12.2026](docs/places/khortytsia-redoubt-cannons.md)
+- [Каскад «Райдуга»](docs/places/rainbow-cascade.md)
 - [Киоски](docs/places/kiosks.md)
 - [Критий ринок, 19.12.2026](docs/places/krytyi-rynok.md)
 - [Крепость, ресторан и Ил-18 в парке Трудовой славы, 19.12.2026](docs/places/labour-fortress.md)
@@ -173,6 +178,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Район Правды, 6](docs/places/pravdy-6.md)
 - [Проспект, школы и дворы](docs/places/prospect-schools-yards.md)
 - [Театр кукол, Университетская, 60, 20.12.2026](docs/places/puppet-theatre.md)
+- [Скатные крыши по городу](docs/places/roof-geometry.md)
 - [Круглый дом, Независимой Украины, 31, 20.12.2026](docs/places/round-house.md)
 - [Руины и заброшенные здания 2014–2016, 19.12.2026](docs/places/ruins-2016.md)
 - [Бульвар Шевченко и площадь Маяковского, 17.12.2026](docs/places/shevchenka-maiakovskoho.md)
@@ -189,6 +195,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Гостиница «Театральная», Троицкая, 23, 20.12.2026](docs/places/teatralnyi-hotel.md)
 - [Краеведческий музей, Троицкая, 29, 20.12.2026](docs/places/trinity-museum.md)
 - [Подъезды по типу дома у Соборного](docs/places/type-doors.md)
+- [Вахтенная улица](docs/places/vakhtenna.md)
 - [Контроль растительности и оград](docs/places/vegetation-fences.md)
 - [Оконные отражения и следы дождя](docs/places/window-reflections.md)
 - [Лузга у лавочек и телевизоры в окнах, 20.12.2026](docs/places/yard-evenings.md)

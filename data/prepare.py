@@ -13,10 +13,10 @@ import tifffile
 from scipy import ndimage as nd
 
 EAST, SOUTH = 74800, 111180
-# Edges of the original reviewed city. Roads beyond them keep every OSM node.
+# The Pavlo-Kichkas strip keeps every road node. Other strips retain the
+# original 18 cm simplification used for the Dec 19 map and its scenery.
 NORTH_EXTENSION_SEAM = -3336
-WEST_EXTENSION_SEAM = -4114
-BOUNDS = [-4650, -5270, 7331, 7227]
+BOUNDS = [-4714, -5620, 8131, 7227]
 REGION = sh.box(*BOUNDS)
 FOCUS = [
     (
@@ -269,9 +269,9 @@ def terrain(path):
         sx, sy, _ = meta["ModelPixelScale"]
         raw = tif.asarray()
     # Keep the original 25 m grid phase so the existing height rows can be retained.
-    x, z = -4750, -5370
+    x, z = -4800, -5720
     step = 25
-    row, col = np.mgrid[z:7350:step, x:7450:step]
+    row, col = np.mgrid[z:7350:step, x:8250:step]
     i = (lat - 47.85 + row / SOUTH) / sy
     j = (35.11 + col / EAST - lon) / sx
     assert min(i.min(), j.min()) >= 0 and i.max() < raw.shape[0] and j.max() < raw.shape[1]
@@ -474,8 +474,7 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
             continue
         # Shared OSM nodes on the new route are also graph junctions.
         # Retain them when a carriageway bends only slightly through a turn.
-        outside = part.bounds[0] < WEST_EXTENSION_SEAM or part.bounds[1] < NORTH_EXTENSION_SEAM
-        road = part if outside else part.simplify(0.18)
+        road = part if part.bounds[1] < NORTH_EXTENSION_SEAM else part.simplify(0.18)
         p = [[round(x, 2), round(z, 2)] for x, z in road.coords]
         if t.get("oneway") == "-1":
             p.reverse()

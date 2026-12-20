@@ -1,4 +1,5 @@
 import {drawRecreation} from './labourRecreation.ts'
+import {handGeometry,boulevardHands} from './clockHands.ts'
 import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
 import {khortytsiaTrail} from './khortytsiaTrail.ts'
@@ -139,9 +140,6 @@ function dial(){
       g.save();g.rotate(a);g.fillRect(-2,-231,i%5?3:6,i%5?14:49);g.restore()
     }
   }
-  for(const [a,len,d] of [[-.99,124,15],[1.14,187,9],[2.8,224,3]]){
-    g.save();g.rotate(a);g.fillRect(-d/2,-len,d,len+26);g.restore()
-  }
   g.beginPath();g.arc(0,0,14,0,tau);g.fill()
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
@@ -165,7 +163,7 @@ function clock(w:World,s:Site){
   s.put(0,0,0,3.9,.47,3.9,0x827c76,bit,wall)
   s.put(0,3,0,.97,5.8,.97,0x8b765c,bit,wall)
   for(const side of [-1,1])for(const p of [-1,1])s.put(side*.46,3.02,p*.46,.29,5.9,.29,charcoal,bit,wall)
-  const face=dial(),plane=new T.PlaneGeometry()
+  const face=dial(),plane=new T.PlaneGeometry(),hands=handGeometry()
   for(let i=0;i<4;i++){
     s.at(x,y,z,angle+i*Math.PI/2)
     for(let j=0;j<48;j++){
@@ -179,6 +177,7 @@ function clock(w:World,s:Site){
     s.put(0,5.314,.716,1.12,1.08,.248,0x352f30)
     s.put(0,5.314,.849,1.015,.996,.008,0x665859)
     s.put(0,5.314,.865,.914,.914,1,ivory,plane,face)
+    s.put(0,5.314,.873,.56,.56,.56,0xffffff,hands,boulevardHands)
     s.put(.19,6.13,.19,.06,.76,.06,charcoal,rod)
   }
   s.at(x,y,z,angle)

@@ -93,6 +93,7 @@
   "roadOverpasses": {"args":["{out}"]},
   "roads": {"smoke":true},
   "roadsideTrees": {},
+  "roofAudit": {},
   "rooms": {},
   "routeHome": {},
   "schoolWalk": {"args":["{out}"]},
