@@ -1,3 +1,4 @@
+import {dkFront,dkRear,dkPosters} from './dkPalace.ts'
 import {sideSteps,stepBase} from './dkCourt.ts'
 import {towerShopFront} from './avenueEvenTowerFront.ts'
 import {steps,storefront} from './facades.ts'
@@ -77,9 +78,6 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
 function parkSide(f:Face,height:Elevation,top:number,lod:Lod){
   const {center,width,edges,rise}=sideSteps
   const base=stepBase(height),landing=base+rise*edges.length
-  // Recess the stage house so the roofline is visible from Parkova.
-  f.box(26,top-.1,21,8.1,-6,23,0x878987,true)
-  if(lod<2)for(let i=0;i<24;i++)f.box(16+i*.87,top,.21,8.12,-5.71,.32,0xa9aaa5,true)
   const floor=(top-landing-1.12)/3
   f.box(f.length/2,top-.63,f.length,.63,.34,.4,white,true)
   for(let i=0;i<14;i++){
@@ -107,40 +105,6 @@ function parkSide(f:Face,height:Elevation,top:number,lod:Lod){
     f.box(center,base-.38,width,y-base+.38,depth,depth+.04,0x918d84,true)
     f.panel(center,y-.035,width,.035,depth+.007,0xd6cebe)
   }
-}
-
-function palace(f:Face,y:number,top:number,lod:Lod){
-  const m=f.length/2
-  f.box(m,top-1.55,2*m,1.55,.66,.75,0xd3cbb9,true)
-  if(m<30){
-    for(let i=-6;i<=6;i++){
-      const x=m+i*3
-      f.box(x,y,2.97,top-y-.1,.08,.12,0xbdb3a2)
-      if(i%3)for(let j=0;j<2;j++)opening(f,x,y+1.31+j*3.86,1.33,2.91,i+7,!lod)
-    }
-    f.text('ДНІПРОСПЕЦСТАЛЬ',m,top-1.39,1.15,.71,0x233f62)
-    return
-  }
-  const step=m/7.5,rise=(top-1.55-y)/3
-  for(let i=-7;i<=7;i++){
-    const x=m+i*step
-    for(let j=0;j<3;j++){
-      const h=y+j*rise
-      f.pane(x,h,step,rise-.73,.09,3+j,0xa2abb1)
-      f.box(x,h+rise-.74,step,.76,.17,.2,0x752c31)
-      if(lod<2)for(const k of [-1,0,1])f.box(x+k*step/4,h,.076,rise,.25,.29,white)
-    }
-  }
-  for(let i=-7.5;i<=7.5;i++)f.box(m+i*step,y-.64,.58,top-y-.89,.72,.88,0xd2c7b3,true)
-  f.box(m,top-1.82,19.42,1.89,1.26,1.35,white,true)
-  f.text('ДНІПРОСПЕЦСТАЛЬ',m,top-1.68,1.54,1.29,0x233955)
-  f.box(m,y+3.39,16.2,.92,3.39,3.47,0x928673,true)
-  for(let i=-3;i<=3;i++){
-    f.pane(m+i*1.76,y+.13,1.66,3.14,.85,4)
-    f.box(m+i*1.76,y+.12,.067,3.2,.93,.11,white)
-  }
-  f.box(m,top,38,4.6,-9,20,0x897e6a,true)
-  for(let i=-12;i<=12;i++)f.box(m+i*1.49,top,.48,4.66,-8.43,.68,0xc3bca9,true)
 }
 
 function registry(f:Face,y:number,top:number){
@@ -232,9 +196,10 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
       if(a===building.p[1]){
         const floor=ring.reduce((sum,p)=>sum+elevation(...p),0)/ring.length
         steps(f,id,floor,0x96877a)
-        palace(f,floor+stairs.get(id)!.rise,top,lod)
+        dkFront(f,floor+stairs.get(id)!.rise,top,lod)
       }else if(a===building.p[0])parkSide(f,elevation,top,lod)
-      else palace(f,y,top,lod)
+      else if(a===building.p[3])dkRear(f,y,top,lod)
+      else dkPosters(f,y,top,lod)
     }else if(id===5390583)registry(f,y,top)
     else if(id===5390584)institute(f,y,top,lod)
     else factory(f,y,top,id===162939762,lod)

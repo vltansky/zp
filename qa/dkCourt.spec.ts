@@ -50,3 +50,14 @@ test('service porch has two risers and a clear entrance on both pages',()=>{
   }
   assert.equal(levels.size,2)
 })
+
+test('the principal stair carries walkers and stops cars near both ends of the glazed front',()=>{
+  const a=world.approaches.find(a=>a.buildingId===52501586)!
+  for(const s of [-43,-32,0,32,43]){
+    const x=a.x+a.u*s-a.v*2,z=a.z+a.v*s+a.u*2
+    assert.ok(a.paved(x,z))
+    assert.equal(world.ground(x,z),a.floor)
+    assert.ok(a.blocked(x,z,.93))
+    assert.ok(!a.blocked(x,z,.32))
+  }
+})

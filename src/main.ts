@@ -156,12 +156,13 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
+  const prospect=prospectViews.find(v=>'city-'+v.id===key)
   const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
     ??surveyViews.find(v=>'arch-'+v.id===key)
     ??archViews.find(v=>'arch-'+v.id===key)
     ??parkViews.find(v=>'park-'+v.id===key)
     ??monumentViews.find(v=>'monument-'+v.id===key)
-    ??prospectViews.find(v=>'city-'+v.id===key)
+    ??prospect
     ??avenueViews.find(v=>'sobornyi-'+v.id===key)
     ??beachViews.find(v=>'beach-'+v.id===key)
     ??reveals.find(v=>'facade-'+v.id===key)
@@ -227,6 +228,15 @@ async function start(){
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   ui.drink=drink
+  // A roof link offsets only the lens. Leaving photo mode restores the
+  // walkable arrival and its own heading instead of dropping from the roof.
+  if(prospect?.photo&&view===prospect){
+    const shot=prospect.photo
+    ui.photo.toggle()
+    cam.position.set(shot.x,world.height(shot.x,shot.z)+shot.height,shot.z)
+    ui.photo.yaw=shot.yaw
+    ui.photo.pitch=shot.pitch
+  }
   session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
