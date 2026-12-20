@@ -14,6 +14,11 @@ const spillwayStart=75,spillwayEnd=835,spillwayBays=47
 export const damWalkRise=.145
 export const damRailInset=.09
 export const damMastInset=.27
+const mastStart=14,mastStep=31
+// July 2014 repaint (ZaBor og14603-og14609): the outer parapet alternates
+// yellow and blue, switching at each lamp mast. Section length past one span is
+// not measured; 2015-2016 survival is unconfirmed (docs/places/dniprohes.md).
+export const damFenceYellow=0xf0b423,damFenceBlue=0x2f78c8
 
 export class DamCrossing extends RiverBridge {
   jointOverhang=0
@@ -29,7 +34,19 @@ export class DamCrossing extends RiverBridge {
   }
 
   *masts(){
-    for(let s=14;s<this.length-8;s+=31)yield s
+    for(let s=mastStart;s<this.length-8;s+=mastStep)yield s
+  }
+
+  fenceColor(s:number){
+    return Math.floor((s-mastStart)/mastStep)&1?damFenceBlue:damFenceYellow
+  }
+
+  // Splits [s,u] at the mast stations where the parapet paint changes colour.
+  fenceSpans(s:number,u:number):[number,number,number][]{
+    const cuts=[s]
+    for(let m=mastStart+Math.ceil((s-mastStart)/mastStep)*mastStep;m<u;m+=mastStep)if(m>s)cuts.push(m)
+    cuts.push(u)
+    return cuts.slice(1).map((b,i)=>[cuts[i],b,this.fenceColor((cuts[i]+b)/2)])
   }
 
   bulb(s:number){
@@ -47,8 +64,8 @@ export class DamCrossing extends RiverBridge {
     const {curb,half}=this.profile
     if(!this.containsStation(s))return false
     if(side<=half+.25+r&&side>=(driving?curb:half-damRailInset)-r)return true
-    const mast=14+Math.round((s-14)/31)*31
-    return mast>=14&&mast<this.length-8&&Math.hypot(s-mast,t+half-damMastInset)<r+.09
+    const mast=mastStart+Math.round((s-mastStart)/mastStep)*mastStep
+    return mast>=mastStart&&mast<this.length-8&&Math.hypot(s-mast,t+half-damMastInset)<r+.09
   }
 }
 

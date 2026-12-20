@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance} from '../src/geography.ts'
-import {damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
+import {damFenceBlue,damFenceYellow,damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
 
@@ -144,5 +144,29 @@ test('crowd routes on each deck follow both rendered sidewalks',()=>{
       sides.add(Math.sign(t))
     }
     assert.deepEqual([...sides].sort(),[-1,1],String(run.road.id))
+  }
+})
+
+test('every dam parapet alternates yellow and blue sections that switch at lamp masts',()=>{
+  for(const id of ways){
+    const run=w.damCrossings.get(id)!
+    const masts=[...run.masts()]
+    assert.ok(masts.length>1,id+' has masts')
+    for(const m of masts){
+      const before=run.fenceColor(m-.5),after=run.fenceColor(m+.5)
+      assert.notEqual(before,after,id+' same paint across mast '+m)
+      assert.ok([before,after].every(c=>c===damFenceBlue||c===damFenceYellow))
+    }
+    // Rail spans cover the whole panel, break only at masts and carry one colour each.
+    for(const e of run.segments){
+      const spans=run.fenceSpans(e.start,e.end)
+      assert.equal(spans[0][0],e.start)
+      assert.equal(spans.at(-1)![1],e.end)
+      for(let i=1;i<spans.length;i++){
+        assert.equal(spans[i][0],spans[i-1][1])
+        assert.ok(masts.includes(spans[i][0])||spans[i][0]%31===14,id+' break off mast at '+spans[i][0])
+        assert.notEqual(spans[i][2],spans[i-1][2])
+      }
+    }
   }
 })

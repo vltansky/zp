@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
 import type {DamCrossing} from './dniproHesPlan.ts'
-import {damMastInset,damWalkRise} from './dniproHesPlan.ts'
+import {damFenceBlue,damFenceYellow,damMastInset,damWalkRise} from './dniproHesPlan.ts'
 import type {Point} from './types.ts'
 import type {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
@@ -64,6 +64,9 @@ export function addLampMast(batch:Batch,run:DamCrossing,s:number,mats:HesMateria
   stampBox(batch,mats.iron,x,y+1.65,z,.30,1.35,.30,yaw,0x3d4649,cyl)
   // Tapered stepped steel column rising to the curved luminaire arm.
   stampBox(batch,mats.iron,x,y+4.15,z,.21,3.9,.21,yaw,0x495356,cyl)
+  // Painted flag band at eye level from the July 2014 repaint (og14603, pole 25).
+  stampBox(batch,mats.iron,x,y+1.98,z,.308,.18,.308,yaw,damFenceBlue,cyl)
+  stampBox(batch,mats.iron,x,y+1.80,z,.308,.18,.308,yaw,damFenceYellow,cyl)
   stampBox(batch,mats.iron,x,y+6.75,z,.155,1.85,.155,yaw,0x525d60,cyl)
   // Decorative capital collar & finial.
   stampBox(batch,mats.iron,x,y+7.72,z,.24,.22,.24,yaw,0x3a4346,cyl)

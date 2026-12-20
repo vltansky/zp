@@ -25,7 +25,7 @@ import {
   type HesMaterials,
 } from './dniproHesDetails.ts'
 
-const concrete=0xada69b,wetConcrete=0x7b766d,railCol=0x374347
+const concrete=0xada69b,wetConcrete=0x7b766d
 type Strip=[station:number,offset:number,height:number]
 
 class ConcreteShell {
@@ -189,8 +189,8 @@ function buildDeck(
         }
         // Outer Constructivist balustrade: concrete base plinth + cast-iron rails.
         stampBeam(fixtures,mats.concrete,run.pos(s,edge,.24),run.pos(u,edge,.24),.21,.22,0xb3aba0)
-        for(const [h,thick,col] of [[.40,.048,0x3c474a],[.98,.048,0x3c474a],[1.18,.082,railCol]] as const){
-          stampBeam(fixtures,mats.iron,run.pos(s,edge,h),run.pos(u,edge,h),thick,thick*1.3,col)
+        for(const [a0,a1,paint] of run.fenceSpans(s,u))for(const [h,thick] of [[.40,.048],[.98,.048],[1.18,.082]] as const){
+          stampBeam(fixtures,mats.iron,run.pos(a0,edge,h),run.pos(a1,edge,h),thick,thick*1.3,paint)
         }
         // Intermediate concrete balustrade post every ~8 m; heavier Constructivist pier
         // pedestal every ~16 m aligned with structural bays.
@@ -206,10 +206,11 @@ function buildDeck(
         for(let n=1;n<pickets;n++){
           const ps=s+n*ds/pickets
           const [kx,ky,kz]=run.pos(ps,edge,.69)
-          stampBox(detail,mats.iron,kx,ky,kz,.028,.56,.028,yaw,0x3c474a)
+          const paint=run.fenceColor(ps)
+          stampBox(detail,mats.iron,kx,ky,kz,.028,.56,.028,yaw,paint)
           if(n%4===2){
             const [mx,my,mz]=run.pos(ps,edge,1.08)
-            stampBox(detail,mats.iron,mx,my,mz,.11,.13,.042,yaw,0x49565a)
+            stampBox(detail,mats.iron,mx,my,mz,.11,.13,.042,yaw,paint)
           }
         }
       }
@@ -260,7 +261,7 @@ function buildForebayJoint(
       forebay.pos(0,outB-side*damRailInset,.24),.21,.22,0xb3aba0)
     for(const h of [.40,.98,1.18]){
       stampBeam(fixtures,mats.iron,spillway.pos(s,outA-side*damRailInset,h),
-        forebay.pos(0,outB-side*damRailInset,h),h>1?.082:.048,h>1?.11:.065,railCol)
+        forebay.pos(0,outB-side*damRailInset,h),h>1?.082:.048,h>1?.11:.065,spillway.fenceColor(s))
     }
   }
   for(const [pos,uv,idx,mat] of [[roadPos,roadUv,roadIdx,roadMat],[walkPos,walkUv,walkIdx,walkMat]] as const){
