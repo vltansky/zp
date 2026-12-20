@@ -11,10 +11,22 @@ test('school pitches keep both goals and both boards solid while the court stays
   const details=JSON.parse(readFileSync('data/details.json','utf8'))
   const world=new World({...city,details})
   const pitches=world.city.details!.filter(r=>r.kind==='pitch')
+  const primary=pitches.filter(r=>r.id.startsWith('alef-primary/'))
+  assert.deepEqual(primary.map(r=>r.sport),['soccer'])
+  const shelters=world.city.details!.filter(r=>r.id.startsWith('alef-primary/shade'))
+  assert.equal(shelters.length,2)
+  for(const shelter of shelters)for(const point of shelter.p){
+    assert.ok(!inArea(...point,{type:'pitch',p:primary[0].p}))
+    assert.ok(world.wall(...point,.25))
+  }
+  const sites=[primary]
   for(const id of ['w164362735','w164367164']){
     const site=city.campuses!.find(c=>c.id===id)!
     const courts=pitches.filter(r=>r.p.every(p=>inArea(...p,{type:site.type,p:site.p})))
     assert.deepEqual(courts.map(r=>r.sport).sort(),['basketball','soccer'],id)
+    sites.push(courts)
+  }
+  for(const courts of sites){
     for(const court of courts){
       const x=court.p.reduce((s,p)=>s+p[0],0)/4,z=court.p.reduce((s,p)=>s+p[1],0)/4
       assert.ok(!world.wall(x,z,.5))

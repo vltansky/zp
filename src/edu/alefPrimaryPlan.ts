@@ -47,9 +47,13 @@ const play:MapDetail[]=[
     unit('tyres',-1.5,46,4.2,.42),unit('sandpit',-2,39,3,2.8),
     unit('seesaw',-7.8,46,3.6,.65),unit('bench',-11.8,39,2.4,.55,Math.PI/2)
   ]},
-  {id:'alef-primary/training',kind:'playground',surface:'asphalt',p:rect(26,25,44,44),play:[
-    unit('ladder',28,33,2,.35,Math.PI/2),unit('monkey',29,40,3,1.1),
-    unit('horizontal',41,29,2.5,.35),unit('bar',41,31,2.1,.35)
+  // The former kindergarten shares the clearing between the two gates.
+  // Keep the training strip outside both touchlines and the pavilion path.
+  {id:'alef-primary/football',kind:'pitch',sport:'soccer',surface:'grass',
+    p:rect(31.5,24,44.5,46),court:{point:p(38,35),angle:primaryAngle+Math.PI/2,length:20,width:11}},
+  {id:'alef-primary/training',kind:'playground',surface:'asphalt',p:rect(25.5,25,31.5,44),play:[
+    unit('ladder',26.6,35,2,.35,Math.PI/2),unit('monkey',26.6,40,3,1.1,Math.PI/2),
+    unit('horizontal',26.6,27,2.5,.35,Math.PI/2),unit('bar',26.6,31,2.1,.35,Math.PI/2)
   ]}
 ]
 export const primaryGates=[[-16,23,1.85],[50,-6,1.14]] as const
