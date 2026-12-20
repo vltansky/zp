@@ -1,3 +1,4 @@
+import {blockFacade} from './stalevarivBlocks.ts'
 import {floorAboveStairToe,riser,tread} from '../entrances.ts'
 import {clubBuildings,gameClubs} from '../gameClubs.ts'
 import {Face} from '../masonry.ts'
@@ -7,7 +8,9 @@ const steel=0x222a35,stone=0x928c85,edge=0xd0cbc2
 
 // A shallow shop surround covers the original ground-floor window bay.
 // Heights follow the same pavement sample as the walkable steps.
-const facade:NonNullable<BuildingHooks['facade']>=({b,building,elevation,lod})=>{
+const facade:NonNullable<BuildingHooks['facade']>=context=>{
+  blockFacade(context)
+  const {b,building,elevation,lod}=context
   for(const {host,stair,name,color,accent} of gameClubs){
     if(host!==building.id)continue
     const {width,landing,count,center,edge:i,cheek=0}=stair

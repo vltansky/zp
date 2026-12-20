@@ -1,3 +1,4 @@
+import {clubBuildings} from '../gameClubs.ts'
 import {Face} from '../masonry.ts'
 import {blocks} from '../stalevarivBlocks.ts'
 import {visibleFronts} from '../storefronts.ts'
@@ -5,8 +6,9 @@ import type {BuildingHooks,Place} from './place.ts'
 
 // Keep the generic shell, side walls and courtyard entries. Only the
 // surveyed street edge receives a sill band, parapet and drainage.
-const hooks:BuildingHooks={facade:({building,b,ring,top,y,lod,elevation})=>{
-  const plan=blocks.get(building.id)!
+export const blockFacade:NonNullable<BuildingHooks['facade']>=({building,b,ring,top,y,lod,elevation})=>{
+  const plan=blocks.get(building.id)
+  if(!plan)return false
   const a=building.p[plan.edge],i=ring.indexOf(a)
   if(i<0)return false
   const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length
@@ -42,5 +44,7 @@ const hooks:BuildingHooks={facade:({building,b,ring,top,y,lod,elevation})=>{
     }
   }
   return false
-}}
-export const place:Place={name:'stalevariv-blocks',buildings:Array.from(blocks.keys(),id=>[id,hooks] as const)}
+}
+// Club buildings compose both facades under their single registry entry.
+const hosts=[...blocks.keys()].filter(id=>!clubBuildings.includes(id))
+export const place:Place={name:'stalevariv-blocks',buildings:hosts.map(id=>[id,{facade:blockFacade}] as const)}

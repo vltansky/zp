@@ -16,7 +16,7 @@ test('the three projecting signs stay above their own doors at every detail leve
     const [x,z]=building.p[stair.edge+1],dx=p[0]-x,dz=p[1]-z,len=Math.hypot(dx,dz)
     for(const lod of [0,1,2]){
       const b=batches()
-      assert.equal(facade({building,b,lod,elevation:()=>0}),false)
+      assert.equal(facade({building,b,lod,elevation:()=>0,ring:building.p,y:0,top:20}),false)
       const vertices=b.sign.positions
       let corners=0
       for(let i=0;i<vertices.length;i+=3){
@@ -25,5 +25,22 @@ test('the three projecting signs stay above their own doors at every detail leve
       }
       assert.ok(corners>=4*name.length,`${name} LOD ${lod}`)
     }
+  }
+})
+
+test('the shared Stalevariv block keeps the street parapet and club sign with one owner',async()=>{
+  const {clubs,street,batches}=await importSource(`
+    export {place as clubs} from './src/places/gameClubs.ts'
+    export {place as street} from './src/places/stalevarivBlocks.ts'
+    export {batches} from './src/masonry.ts'`)
+  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const building=city.buildings.find(b=>b.id===1434479416)!
+  const entries=[...clubs.buildings,...street.buildings].filter(([id])=>id===building.id)
+  assert.equal(entries.length,1)
+  for(const lod of [0,1,2]){
+    const b=batches()
+    entries[0][1].facade({building,b,lod,elevation:()=>0,ring:building.p,y:0,top:20})
+    assert.ok(b.sign.positions.length>0)
+    assert.ok(b.plain.positions.some((v:number,i:number)=>i%3===1&&v>19))
   }
 })
