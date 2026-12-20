@@ -63,6 +63,7 @@ import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
 import {sobornyiRoute} from './sobornyiRoutes.ts'
+import {addSobornyiCourts} from './sobornyiCourts.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
@@ -213,6 +214,7 @@ export class World {
     city=addSobornyiKiosks(city)
     city=addKrutKiosk(city)
     city=addQuarter24(city)
+    city=addSobornyiCourts(city)
     city=addQuarter03(addQuarter18(city))
     city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
