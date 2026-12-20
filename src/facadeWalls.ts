@@ -116,7 +116,7 @@ import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {hasHomePlaster,homeFace} from './house.ts'
 import {marketFronts} from './hardscape.ts'
 import {visibleFronts,prospectFill,shopfronts} from './storefronts.ts'
-import {classical,storefront,steps,streetDisplay} from './facades.ts'
+import {classical,storefront,steps,streetDisplay,stalevarivBlocks,balconyBay,balconyFinish} from './facades.ts'
 import {batches,Face,hash} from './masonry.ts'
 import {ridgedRoof} from './roofline.ts'
 
@@ -147,6 +147,7 @@ export function facadeWalls(s:WallScope){
     const f=new Face(a,end,b),w=f.length
     if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
     const surveyEdge=ring===p?edge:p.indexOf(end)
+    const block=stalevarivBlocks.get(id),streetRow=block&&p[block.edge]===a?block:undefined
     const stone=avenueStone(id,surveyEdge),mat=stone?b.basement:s.mat
     const tint=stone?.wall??tier?.tone??buildingTint
     if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
@@ -302,7 +303,7 @@ export function facadeWalls(s:WallScope){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
       continue
     }
-    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??(home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
     if(faces&&!section){
       f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
       if(home){
@@ -349,7 +350,7 @@ export function facadeWalls(s:WallScope){
     const measured=(shell.shops??visibleFronts(building))?.get(a)
     const univers=(id===60905879||id===60905886)&&a===p[0]
     // Photographed frontages retain their silhouette when generic shops leave the far tier.
-    let shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
+    let shops=lod<2||streetRow||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
       :id===bookshop.building?measured?.filter(s=>'node' in s.source&&s.source.node===bookshop.node):undefined
     if(blocks&&arcade(f,p.indexOf(a),y,top,lod,elevation,shops??[],gate))continue
     if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){
@@ -551,7 +552,7 @@ export function facadeWalls(s:WallScope){
         !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
       if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
       const metalurhiv22PhotoBay=metalurhiv22Rear&&(f.u<0?x:w-x)<metalurhiv22PhotoSpan
-      const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&i%4===1&&!door
+      const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&(streetRow?balconyBay(streetRow,i,col):i%4===1)&&!door
       if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
       const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
       const column=door?entryX:x
@@ -695,7 +696,7 @@ export function facadeWalls(s:WallScope){
           continue
         }
         if((residentialBay||family==='low')&&clearBalcony&&j&&lod<2&&floor>grade+.28){
-          apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3)
+          apartmentBalcony(f,x,floor+.24,Math.min(3.04,bay-.27),rise,idx,faces,levels<=3,streetRow?balconyFinish(streetRow,i,j):undefined)
           continue
         }
         const courtyardBalcony=dovzhenkoRear&&!door&&lod<2&&dovzhenkoBalcony(x/w,j)

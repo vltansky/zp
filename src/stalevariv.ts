@@ -6,17 +6,21 @@ import {displayGlass} from './shopGlass.ts'
 // Display contents are illustrative. No business name is inferred from them.
 const rooms=new Map<number,Interior>([
   [1328912591,'office'],[47497162,'bake'],
-  [47497164,'showroom'],[194517341,'market']
+  [47497164,'showroom'],[194517341,'market'],[1297695760,'clothes'],
+  [164367186,'market'],[312042987,'studio'],[47497171,'devices'],
+  [47497172,'studio'],[47497173,'clothes']
 ])
 
 // The undated units share one room across all panes. Frames and kick
 // plates vary by bay, without importing a later tenant's branding.
 export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:boolean){
   const hall=id===194517341
-  const index=interiors.indexOf(rooms.get(id)??'general')
+  const node='node' in front.source?front.source.node:undefined
+  const room=node===14155389410?'market':rooms.get(id)??'general'
+  const index=interiors.indexOf(room)
   const {center:x,width:w}=front
-  const frame=hall?0x204782:[0x493e35,0x365450,0xd7d6c9][id%3]
-  const cap=hall?0x244c8a:[0x704239,0x365450,0x50565d][id%3]
+  const frame=hall?0x204782:room==='market'?0xe2d7bb:room==='clothes'?0x5b3731:[0x493e35,0x365450,0xd7d6c9][id%3]
+  const cap=hall?0x244c8a:room==='market'?0x557048:room==='devices'?0x244a68:room==='clothes'?0x904645:[0x704239,0x365450,0x50565d][id%3]
   const h=hall?2.75:2.29
   const door=hall?x:x-w/2+.816
   f.box(x,y-.65,w,h+.65,.22,.25,0x69665e)
@@ -40,11 +44,32 @@ export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:bool
     for(let i=1;i<panes;i++)post(x+w/2-.07-i*span)
     f.box(x+.72,y+.18,w-1.48,.3,.35,.11,frame)
   }
+  const shades=!hall&&(room==='bake'||room==='market'||room==='clothes')
+  if(shades){
+    const stripes=room==='bake'?15:room==='clothes'?3:9,step=w/stripes
+    for(let i=0;i<stripes;i++){
+      const a=x-w/2+i*step,b=a+step
+      const tint=i%2?0xf1dfb6:cap
+      f.poly([a,y+2.14,1.29],[b,y+2.14,1.29],[b,y+2.58,.65],[a,y+2.58,.65],tint)
+      f.panel((a+b)/2,y+2.03,step,.113,1.29,tint)
+    }
+  }
   if(!near)return
   if(!hall){
     const right=x+w/2
     f.panel(door,y+1.37,.39,.25,.36,0xe5d9c6)
-    if(id%2===0){
+    if(room==='devices'||room==='studio'){
+      // Individual leaflets face pedestrians through the lower display.
+      for(let j=0;j<3;j++){
+        const u=right-.67-j*.85
+        f.panel(u,y+.71,.54,.69,.281,[0xd5c599,0xcee1df,0xf2e1cc][j])
+        f.panel(u,y+1.2,.45,.093,.293,cap)
+        for(let k=0;k<4;k++)f.panel(u,y+.84+k*.071,.33,.02,.293,0x70685f)
+      }
+    }else if(room==='showroom'||room==='office'){
+      for(let i=0;i<9;i++)f.box(right-.3-i*.37,y+1.58,.15,.31,.308,.033,frame)
+    }
+    if(!shades&&id%2===0){
       const drop=id%3===0?.72:.48
       f.box(x+.7,y+h-drop,w-1.63,drop,.32,.04,0xd7c9ad)
       for(let i=1;i<drop/.08;i++)f.panel(x+.7,y+h-i*.08,w-1.63,.012,.33,0x998b76)

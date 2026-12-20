@@ -47,6 +47,9 @@ const sobornyiRenamed=new Map(sobornyiTenants.renamed.map(tenant=>[tenant.node,t
 // n429161700 is the Маяковского cinema, whose entrance and landing are
 // modelled in src/mayakPlan.ts; a shop sign would cover its doors.
 const unsigned=new Set([429484891,4550935232,1013323671,429161700])
+// These later pins locate bays on Stalevariv but do not prove a period sign.
+// Retain the node so the unsigned opening stays on its own street wall.
+const stalevarivLater=new Set([14189004471,14155389408,14155389410,13038980841,6327950708,4778890421,5582559629])
 // Fronts with their own surveyed finish keep their mapped tenant: the film
 // office of Мотор-Банк on Центральний бульвар, 21 (docs/wing-grades.md).
 const modelled=new Set([6635909072])
@@ -107,9 +110,14 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
     return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
   })
+  // Adjacent portals in the March 2016 photo. Do not reassign the later barber pin.
+  const twelve=buildings.find(b=>b.id===1297695760&&b.p.length===6)
+  if(twelve)for(const [name,retail,at] of [['Грация','clothes',17.85],['Одиссей','books',24.05]] as const)
+    added.push({type:'shop',p:wallPoint(twelve.p,5,4,at),name,retail})
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    if(stalevarivLater.has(i.node))return {type:'frontage',p:i.p,node:i.node}
     // The January 2015 photo at no. 23 shows only the trade, not today's brand.
     if(i.node===12739670636)return {...i,name:'СТОМАТОЛОГИЯ'}
     // The August 2016 photo still shows RD Bank in the corner later

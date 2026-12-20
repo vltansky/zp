@@ -1,3 +1,5 @@
+export {blocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
+import {twelve,weekend,dining} from './stalevarivWindows.ts'
 export {streetDisplay} from './stalevariv.ts'
 import {laRose,dentalFront} from './stalevarivPhotos.ts'
 import {espressio,tavern} from './stalevarivCafes.ts'
@@ -151,6 +153,9 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const cafe=front.unsigned?undefined:cafeFor(front.source)
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=front.unsigned?{chain:undefined,kind:'general',index:0}:style
+  if(front.portal)return twelve(f,front,y,near)
+  if(cafe?.id==='weekend')return weekend(f,front,y,near)
+  if(cafe?.id==='asia'||cafe?.id==='boroda')return dining(f,front,y,near,cafe.id==='asia')
   if(cafe?.id==='la-rose')return laRose(f,front,y,index,near)
   if('node' in front.source&&front.source.node===12739670636)return dentalFront(f,front,y,index,near)
   if(cafe?.id==='espressio')return espressio(f,front,y,index,near)

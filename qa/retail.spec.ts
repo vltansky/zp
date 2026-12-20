@@ -37,7 +37,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Four Sobornyi bays keep their glass without unverified tenant names.
   // At 226 the 2015 electronics store and bank occupy all three later bays.
   // January photos identify La Rose and the dentist. The coffee booth is freestanding.
-  assert.equal(shops.length,866)
+  // Two shops and Уик-энд replace seven undated shop labels on Stalevariv.
+  assert.equal(shops.length,862)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
@@ -120,7 +121,7 @@ test('unverified Sobornyi occupants leave glass on their original bays without s
     }
   }
   assert.deepEqual(seen.sort(),[...expected.keys()].sort())
-  for(const node of [14189004473,13038980841]){
+  for(const node of [14189004473,5763923953]){
     assert.ok(shops.some(s=>'node' in s.source&&s.source.node===node&&s.name))
   }
 })
@@ -134,7 +135,7 @@ test('Stalevariv keeps glazing for unsigned premises without adding a tenant',()
     const a=b.p[edge]
     const row=visibleFronts(b)?.get(a)??[]
     if(b.id===47497172)assert.ok(row.some(s=>s.name==='Славутич'))
-    assert.equal(row.filter(s=>!s.name).length,b.id===47497172||b.id===47497168?0:1,String(b.id))
+    assert.equal(row.filter(s=>!s.name).length,b.id===47497172||b.id===47497168?0:b.id===47497162?2:1,String(b.id))
     assert.deepEqual(row.filter(s=>s.name),shopfronts.get(b)?.get(a)??[])
     for(const s of row)for(const t of row)if(s!==t)assert.ok(Math.abs(s.center-t.center)>(s.width+t.width)/2)
     seen.add(b.id)
@@ -152,4 +153,40 @@ test('the two January 2015 photos keep a single business per opening on Stalevar
     for(let i=1;i<sorted.length;i++)assert.ok(sorted[i].center-sorted[i-1].center>(sorted[i].width+sorted[i-1].width)/2)
     if(id===47497168)assert.deepEqual(sorted.map(s=>s.name),['Espressio',label])
   }
+})
+
+test('the two sides of Stalevariv retain distinct dated entrances and unsigned displays',()=>{
+  const rows=[
+    [1297695760,5,['','Грация','Одиссей']],[164367186,5,['']],[312042987,7,['']],
+    [47497171,1,['']],[47497172,2,['']],[47497173,2,['']],
+    [47497173,3,['Карсі Хоровац','Уик-энд','Red Room']],
+    [47497162,1,['Кафе','','Азия','']],[842567043,3,['BORODA BAR']]
+  ] as const
+  for(const [key,edge,labels] of rows){
+    const b=world.city.buildings.find(b=>b.id===key)!
+    const list=[...visibleFronts(b)?.get(b.p[edge])??[]].sort((a,b)=>a.center-b.center)
+    assert.deepEqual(list.map(s=>s.name),labels,String(key))
+    for(let i=1;i<list.length;i++)assert.ok(list[i].center-list[i-1].center>(list[i].width+list[i-1].width)/2)
+  }
+})
+
+test('both Stalevariv rows retain their wall axes and street-facing displays',async()=>{
+  const {blocks}=await import('../src/stalevarivBlocks.ts')
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const {walls}=await import('../src/storefronts.ts')
+  const houses=['7','11','12','14-А','15','18','21','23','24','25','26','30','32']
+  const seen=new Set<string>()
+  for(const [id,plan] of blocks){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    seen.add(b.number!)
+    const wall=walls(b).find(w=>w.a===b.p[plan.edge])!
+    const fronts=visibleFronts(b)?.get(wall.a)
+    assert.ok(fronts?.length,String(id))
+    assert.ok(fronts.every(f=>f.center>f.width/2&&f.center+f.width/2<wall.length))
+    const style=buildingStyle(b)
+    assert.equal(style.brick,plan.brick)
+    assert.equal(style.tint,plan.wall)
+    for(const at of plan.balconies)assert.ok(at>0&&at<1)
+  }
+  assert.deepEqual(seen,new Set(houses))
 })

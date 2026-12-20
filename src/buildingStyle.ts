@@ -1,3 +1,4 @@
+import {blocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
 import {parkovyi11} from './damYards02Garden.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
@@ -81,11 +82,12 @@ export function buildingStyle(building:Building){
   // the normal shop, passage and entrance paths, including the distant mesh.
   const heritage=profile?undefined:avenueHeritage.get(id)
   const small=!profile&&depots.has(type)
-  const survey=building.material?undefined:brickFronts.get(id)
+  const street=stalevarivBlocks.get(id)
+  const survey=building.material?undefined:brickFronts.get(id)??(street?.brick?[street.wall,street.base] as [number,number]:undefined)
   const academy=studentHalls.has(id)
   const school=isSchool(building)
   const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
-  const brick=finish?.brick??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
+  const brick=finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
   // A shop node in a residential block cannot change its host's roofline.
   const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
@@ -116,7 +118,7 @@ export function buildingStyle(building:Building){
   const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:levels<4?3.44:3.05))
   const tiled=!profile&&!heritage&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
-  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
+  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
   const publicHall=school||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)

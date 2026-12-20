@@ -8,12 +8,13 @@ import {indexProspect,prospectBays} from './prospectBays.ts'
 // The facade renderer reads the prospect bays beside the mapped fronts.
 export {prospectFill} from './prospectBays.ts'
 
-export interface Frontage {center:number; width:number; name:string; source:Item|Building; unsigned?:boolean}
+export interface Frontage {center:number; width:number; name:string; source:Item|Building; unsigned?:boolean; portal?:boolean}
 export function isFlagman(source:Frontage['source']):boolean {
   return 'node' in source&&source.node===8374415744
 }
 
 export function shopDoor(shop:Frontage):number {
+  if(shop.portal||cafeFor(shop.source)?.id==='weekend')return shop.center
   // The paving and terrace generator need the same right-hand entrance as the steps.
   if(cafeFor(shop.source)?.id==='la-rose')return shop.center+shop.width*.23
   if(cafeFor(shop.source)?.id==='espressio')return shop.center+shop.width/2-1.12
@@ -178,12 +179,13 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     const tower=b.id===towerRetail.building&&'node' in source
       ?[towerRetail.allo,towerRetail.gold].find(plan=>plan.node===source.node&&b.p[plan.from]===a):undefined
     const leshchynskyi=b.id===leshchynskyiBuilding&&'node' in source?leshchynskyiShops.get(source.node!):undefined
-    const venueWidth=cafeFor(source)?.width
+    const portal=b.id===1297695760&&(name==='Грация'||name==='Одиссей')
+    const venueWidth=portal?5.98:cafeFor(source)?.width
     const surveyed=venueWidth??leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
     const width=bakery?length*(end-first)/total:Math.min(length-.47,surveyed??Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
     const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,leshchynskyi?.center??tower?.center??offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return
-    face.push({center,width,name,source})
+    face.push(portal?{center,width,name,source,portal}:{center,width,name,source})
     fronts.set(a,face)
     shopfronts.set(b,fronts)
   }
@@ -263,7 +265,7 @@ export function transferFronts(from:Building,to:Building){
 // Surveyed street only. A paved apron elsewhere can also belong to a
 // yard entrance. Keep blank displays out of the named tenant and café indexes.
 const surveyedAvenue=new Set([47497952,430218954,516064592])
-const stalevariv=new Set([1328912591,47497162,47497164,194517341])
+const stalevariv=new Set([1328912591,1297695760,164367186,312042987,47497171,47497172,47497173,47497162,47497164,194517341])
 export function visibleFronts(b:Building){
   if(stalevariv.has(b.id))return surveyedFronts(b)
   return surveyedAvenue.has(b.id)?surveyedFronts(b,true):shopfronts.get(b)
