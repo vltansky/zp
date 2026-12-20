@@ -200,3 +200,29 @@ test('underground mutes street seats and shots but not footfalls',()=>{
   const walk=render(field=>field.port.onmessage({data:{pose:[0,0,0,0,0],shots:steps}}),10)
   assert.ok(Math.max(...walk.left.map(Math.abs))>1e-3)
 })
+
+test('city sound unlocks on an activation gesture and resumes before its first await',async()=>{
+  const {citySound,audioGestures}=await import('../src/citySound.ts')
+  // WebKit grants audio only to these events; pointerdown is not one of them on iOS.
+  assert.ok(audioGestures.includes('touchend')&&audioGestures.includes('pointerup')&&audioGestures.includes('keydown'))
+  assert.ok(!audioGestures.includes('pointerdown' as never))
+  const {World}=await import('../src/geography.ts')
+  const {cityPayload}=await import('../cityPayload.mjs')
+  const {gunzipSync}=await import('node:zlib')
+  const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const calls:string[]=[]
+  const g=globalThis as {AudioContext?:unknown}
+  const saved=g.AudioContext
+  g.AudioContext=class{
+    constructor(){calls.push('new')}
+    resume(){calls.push('resume');return Promise.resolve()}
+    close(){calls.push('close');return Promise.resolve()}
+    audioWorklet={addModule:()=>Promise.reject(Error('no worklet in node'))}
+  }
+  try{
+    const started=citySound(world,[])
+    // Still inside the gesture: the context exists and was asked to resume.
+    assert.deepEqual(calls,['new','resume'])
+    await assert.rejects(started)
+  }finally{g.AudioContext=saved}
+})

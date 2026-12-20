@@ -4,7 +4,7 @@ import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
-import {citySound} from './citySound.ts'
+import {audioGestures,citySound} from './citySound.ts'
 import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -455,10 +455,11 @@ export class Controls{
       if(city.checked)void start()
     }
     // City sound is on by default. Browsers only let audio start from a
-    // user gesture, so the first press anywhere starts it once.
+    // user gesture, so the first release or key press anywhere starts it
+    // once; start() creates and resumes the context before its first await.
     const gesture=new AbortController()
     const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start()}
-    for(const type of ['pointerdown','keydown'])window.addEventListener(type,first,{capture:true,signal:gesture.signal})
+    for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
     el('sound').onchange=()=>{
       if(!this.audio){
         this.audio=new AudioContext();this.motor=this.audio.createOscillator();this.volume=this.audio.createGain()

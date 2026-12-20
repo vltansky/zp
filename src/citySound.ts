@@ -15,11 +15,19 @@ function gusts(){
   }
 }
 
+// Events that carry user activation in WebKit. iOS ignores resume() from
+// pointerdown and from anything after an await ("not processing user gesture").
+export const audioGestures=['pointerup','touchend','click','keydown'] as const
+
+// Call from inside a gesture handler: the context is created and resumed
+// before the first await, while the activation still holds.
 export async function citySound(world:World,trees:readonly number[][]){
-  const sources=soundSources(world,trees),around=surroundings(world)
   // The engine suspends its own context. A separate context lets the player
   // switch either checkbox off without suspending the other layer.
   const audio=new AudioContext()
+  // control.ts awaits a second resume() after setup and reports its failure.
+  audio.resume().catch(()=>{})
+  const sources=soundSources(world,trees),around=surroundings(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
   // The whole city sits under the car engine (0.048 in control.ts): measured
