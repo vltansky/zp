@@ -76,6 +76,24 @@ test('records with the chosen type at 24 kbps, ticks the timer, stops into a cli
   assert.equal(h.rec.preview(),'blob:0','one URL per shown clip')
 })
 
+test('repeated stop waits for the same final chunk even after MediaRecorder goes inactive',async()=>{
+  for(const earlier of [0,20]){
+    const h=harness()
+    await h.rec.start()
+    h.advance(1200)
+    if(earlier)h.last().chunk(earlier)
+    const first=h.rec.stop()
+    assert.equal(h.last().state,'inactive')
+    const second=h.rec.stop()
+    const [a,b]=await Promise.all([first,second])
+    assert.equal(a?.sizeBytes,earlier+3,'keep the final chunk even when it is the only one')
+    assert.equal(b,a)
+    assert.equal(h.rec.clip,a)
+    assert.deepEqual(h.log.error,[])
+    assert.equal(h.rec.state,'ready')
+  }
+})
+
 test('delete and re-record drop the clip and revoke its preview URL',async()=>{
   const h=harness()
   await h.rec.start();h.last().chunk(10);await h.rec.stop()

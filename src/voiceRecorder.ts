@@ -169,14 +169,17 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     settle(clip)
   }
   function stop():Promise<Clip|undefined>{
+    // MediaRecorder becomes inactive before it delivers the last chunk and onstop.
+    if(stopping)return stopping
     if(state==='starting'){session++;set('idle');return Promise.resolve(undefined)}
     if(!rec)return Promise.resolve(clip)
     const r=rec
-    stopping??=new Promise(resolve=>{finishStop=resolve})
+    const pending=new Promise<Clip|undefined>(resolve=>{finishStop=resolve})
+    stopping=pending
     if(timer!==undefined){cancel(timer);timer=undefined}
     listen()
     try{if(r.state!=='inactive')r.stop();else finish(r,r.mimeType)}catch{finish(r,r.mimeType)}
-    return stopping
+    return pending
   }
   async function start(){
     if(state==='starting'||state==='recording')return
