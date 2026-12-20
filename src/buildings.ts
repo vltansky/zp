@@ -193,7 +193,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     pintaPavilion(id,(a,end)=>new Face(a,end,b),elevation,lod)
     if(grouped)for(const path of grouped)rowLining(b,path,id,elevation,lod)
     const schoolNumber=schools.get(id)
-    if(schoolNumber&&!schoolStairs.has(id)&&!openings?.length){
+    if(schoolNumber&&!(front&&civic?.kind==='school')&&!schoolStairs.has(id)&&!openings?.length){
       const door=schoolEntry(ring,blocked)
       if(door)openings=[door]
     }

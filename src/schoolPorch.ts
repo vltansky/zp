@@ -3,6 +3,8 @@ import {lyceum79} from './quarter20.ts'
 import {lyceum79Porch} from './lyceum79Facade.ts'
 import {stairs,tread,riser} from './entrances.ts'
 import {pediment,steps} from './facades.ts'
+import {fascia,type Institution} from './institutionPlan.ts'
+import type {Lod} from './streamPolicy.ts'
 import type {Face} from './masonry.ts'
 
 export function schoolDoor(f:Face,x:number,y:number,w:number,paint:number,leaves:number){
@@ -22,7 +24,18 @@ export function schoolDoor(f:Face,x:number,y:number,w:number,paint:number,leaves
 
 // Reuse the same edge, centre and rise as the walking surface. Distant
 // shells keep the opening and the landing when the fittings disappear.
-export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:number,grade:Elevation){
+export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:Lod,grade:Elevation,
+  top:number,levels:number,civic:Institution|undefined,number:number|undefined,mapped:boolean,entrances?:number[]){
+  // Preserve surveyed doors and stairs. A route to a real footpath takes
+  // priority over the estimated centre of the campus apron.
+  if(mapped)return
+  if(!stairs.has(id)&&civic?.kind==='school'&&civic.front){
+    const {a,b,at}=civic.front
+    const front=Math.hypot(f.x-a[0],f.z-a[1])<.01&&Math.hypot(f.x+f.u*f.length-b[0],f.z+f.v*f.length-b[1])<.01
+    const x=entrances?entrances[0]:front?at:undefined
+    if(x!==undefined)return schoolHall(f,x,grade(f.x+f.u*x,f.z+f.v*x),top,levels,civic,number,lod)
+  }
+  if(entrances)return
   const s=stairs.get(id)
   if(!s||s.edge!==edge)return
   if(id===lyceum79)return lyceum79Porch(f,grade,lod)
@@ -68,4 +81,53 @@ export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:number,gra
     }
   }
   return {x,half:w*.5}
+}
+
+// The surveyed paths and campus apron already meet the wall. Keep a flush
+// threshold and cantilever the slab so the walk needs no new collision hull.
+function schoolHall(f:Face,x:number,ground:number,top:number,levels:number,i:Institution,n:number|undefined,lod:Lod){
+  const title=n?'ШКОЛА №'+n:fascia(i)
+  const half=Math.min(2.54,x-.13,f.length-x-.13)
+  const music=title.includes('МУЗИЧНА'),logos=title==='ЛОГОС'
+  const paint=music?0x814837:logos?0x285781:0x38615e
+  const cap=ground+3.39
+  f.box(x,ground,half*2,3.15,.08,.1,paint)
+  schoolDoor(f,x,ground,1.8,0xeae8dc,2)
+  for(const side of [-1,1]){
+    const w=half-1.26,u=x+side*(1.08+w/2)
+    f.pane(u,ground+.32,w,2.1,.11,7,0xb2c9c8)
+    f.box(x+side*(half-.09),ground,.18,3.12,.21,.23,0xeee5ce)
+    if(!lod){
+      f.box(u,ground+1.92,w,.06,.15,.07,0xebe9db)
+      f.box(u,ground+.25,w+.04,.08,.22,.24,0xb6aea1)
+      f.box(u,ground+.32,.05,2.1,.15,.07,0xebe9db)
+    }
+  }
+  f.box(x,ground+3.12,half*2+.5,.22,2.05,2.1,0xdfd7c7,true)
+  f.box(x,ground+3.32,half*2+.56,.08,2.08,2.14,paint,true)
+  if(lod<2){
+    f.box(x,ground+2.52,half*2-.35,.57,.18,.12,0x244838)
+    const size=Math.min(.39,(half*2-.54)/(.56*title.length))
+    f.text(title,x,ground+2.805-size/2,size,.19,0xffebc4)
+  }
+  if(!lod)for(const t of [-.55,.55]){
+    f.box(x+half*t,ground+3.065,.68,.055,1.42,.27,0xb8b6a6)
+    f.box(x+half*t,ground+3.05,.56,.035,1.39,.21,0xfffae2)
+  }
+  // Divide the stairwell at landings, independent of the adjacent classroom grid.
+  const height=top-cap-.55
+  if(levels>1&&height>1){
+    f.box(x,cap,half*2,height,.075,.09,paint)
+    const w=half*2-.54,count=levels-1,h=height/count
+    for(let j=0;j<count;j++){
+      const y=cap+h*j
+      f.pane(x,y+.19,w,h-.32,.1,1+3*(j%4),0xaac0c4)
+      f.box(x,y+.025,half*2,.16,.23,.25,0xe4dfcf)
+      if(lod<2){
+        for(const k of [-2,-1,0,1,2])f.box(x+w*k/4,y+.18,.064,h-.28,.155,.08,0xe6e1d4)
+        f.box(x,y+h*.68,w,.068,.16,.07,0xeee8d6)
+      }
+    }
+  }
+  return {x,half}
 }

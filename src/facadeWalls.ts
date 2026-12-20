@@ -385,7 +385,7 @@ export function facadeWalls(s:WallScope){
       continue
     }
     if(profile&&civicFront(id,ring===p?edge:p.indexOf(end)))continue
-    const civicPorch=!schoolBlock&&front&&Math.hypot(a[0]-front.a[0],a[1]-front.a[1])<.01&&Math.hypot(end[0]-front.b[0],end[1]-front.b[1])<.01?institutionFront(f,civic!,y,rise,levels,top,bottom,elevation,lod):undefined
+    const civicPorch=!schoolBlock&&front&&Math.hypot(a[0]-front.a[0],a[1]-front.a[1])<.01&&Math.hypot(end[0]-front.b[0],end[1]-front.b[1])<.01?institutionFront(f,civic!,y,rise,levels,top,bottom,elevation,lod,id):undefined
     // Keep the full facade renderer outside the school planning import graph.
     if(civicPorch&&id===sonechkoBuilding)steps(f,id,y,0xa29280)
     if(ryabaCourtyardFace(f,id,elevation))continue
@@ -535,7 +535,8 @@ export function facadeWalls(s:WallScope){
     // The middle row at Alef is the scale reference for standard classroom
     // wings. Keep authored setbacks, doors, universities and short returns.
     const classroom=school&&(!profile||id===47497166)&&col>=4&&!gate&&!section&&!shops?.length
-    const porch=schoolBlock&&!openings?.length?schoolPorch(f,id,surveyEdge,y,lod,elevation):civicPorch
+    const porch=schoolBlock?schoolPorch(f,id,surveyEdge,y,lod,elevation,top,levels,civic,schoolNumber,
+      !!building.entrances?.length,openings?.length?entrances:undefined):civicPorch
     if(schoolBlock&&faces&&!profile&&w>9){
       f.patina(w/2,y+.025,w-.12,.57,.033,seed%3)
       downspout(f,.2,top,elevation,'zinc',false,y+.72)
