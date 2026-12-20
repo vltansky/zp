@@ -1,9 +1,10 @@
-import {waterOverlapEnd} from './riverWater.ts'
+import {windRipples,waterOverlapEnd} from './riverWater.ts'
 
 // Only the half-float scene buffer carries the >1 water tag. Reconstruct
 // the reflection in the existing optics pass, never in the window probes.
 // The original water remains visible at screen edges and off-screen misses.
 export const mirroredWater=`
+${windRipples}
 uniform mat4 waterProjection;
 uniform sampler2D waves;
 uniform float waterTime;
@@ -15,8 +16,7 @@ vec3 waterMirror(vec3 p,vec3 color){
   vec2 xy=(mat3(eyeWorld)*p+eyeWorld[3].xyz).xz;
   // Filter wind from the projected footprint before diverging rays
   // inspect narrow railings. A large displacement turns them into pinholes.
-  vec2 wind=texture2D(waves,xy/27.+waterTime*vec2(.008,.013),.65).rg
-           +texture2D(waves,xy.yx/10.7-waterTime*.014,.65).rg-1.;
+  vec2 wind=windRipples(waves,xy,waterTime,.65);
   vec3 ray=reflect(eye,up);
   vec4 clip=waterProjection*vec4(p+ray*1100.,1.);
   if(clip.w<.01)return color;

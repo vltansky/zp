@@ -1,4 +1,5 @@
 import {drawRecreation} from './labourRecreation.ts'
+import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
 import {khortytsiaTrail} from './khortytsiaTrail.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -381,6 +382,7 @@ function fountains(w:World,out:T.Group){
       b.put(0,.87,0,2.6,.95,2.6,0xffffff,bell,sheet)
       out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     }
+    registerBasin(out,b,poolSurface)
     b.finish(out)
   }
 }
