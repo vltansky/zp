@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {audioTypes,clock,dataUrl,kilobytes,maxAudioBytes,maxAudioSec,pickMime,recorderEnv,unsupportedMessage,voiceRecorder,
+import {audioTypes,clock,meterLevel,quietAfterSec,quietDb,dataUrl,kilobytes,maxAudioBytes,maxAudioSec,pickMime,recorderEnv,unsupportedMessage,voiceRecorder,
   type Recorder,type RecorderEnv,type RecState} from '../src/voiceRecorder.ts'
 
 class Track{stopped=false;stop(){this.stopped=true}}
@@ -32,11 +32,11 @@ function harness(over:Partial<RecorderEnv>={}){
   FakeRecorder.all=[];FakeRecorder.supported=new Set(['audio/webm;codecs=opus'])
   let now=0,tick:(()=>void)|undefined
   const streams:ReturnType<typeof stream>[]=[],urls={made:[] as string[],revoked:[] as string[]},cleared:unknown[]=[]
-  const log={state:[] as RecState[],tick:[] as number[],error:[] as string[]}
+  const log={state:[] as RecState[],tick:[] as number[],error:[] as string[],quiet:[] as boolean[]}
   const env:RecorderEnv={Recorder:FakeRecorder,getUserMedia:async()=>{const s=stream();streams.push(s);return s},now:()=>now,
     every:f=>{tick=f;return 'timer'},cancel:t=>{cleared.push(t);tick=undefined},
     createUrl:()=>{const u='blob:'+urls.made.length;urls.made.push(u);return u},revokeUrl:u=>{urls.revoked.push(u)},...over}
-  const rec=voiceRecorder(env,{state:s=>log.state.push(s),tick:s=>log.tick.push(s),error:e=>log.error.push(e)})
+  const rec=voiceRecorder(env,{state:s=>log.state.push(s),tick:s=>log.tick.push(s),error:e=>log.error.push(e),quiet:q=>log.quiet.push(q)})
   return {rec,log,streams,urls,cleared,last:()=>FakeRecorder.all.at(-1)!,advance(ms:number){now+=ms;tick?.()},get ticking(){return !!tick}}
 }
 
@@ -220,4 +220,90 @@ test('cancel drops a running recording without a message and frees the microphon
   assert.equal(h.rec.seconds,1.2,'a finished clip keeps its length')
   await h.rec.cancel()
   assert.equal(h.rec.clip,undefined)
+})
+
+// A scripted level: each peak() returns the current value, like an analyser window.
+function levels(){
+  const m={level:0,closed:0,peak:()=>m.level,close:()=>{m.closed++}}
+  return m
+}
+const db=(v:number)=>10**(v/20)
+
+test('a microphone that stays at its noise floor warns while recording and marks the clip silent',async()=>{
+  const m=levels()
+  const h=harness({meter:()=>m})
+  m.level=db(-37)
+  await h.rec.start()
+  h.advance(1000)
+  assert.deepEqual(h.log.quiet,[],'no warning before quietAfterSec')
+  h.advance(quietAfterSec*1000)
+  assert.deepEqual(h.log.quiet,[true])
+  h.advance(500)
+  assert.deepEqual(h.log.quiet,[true],'warned once')
+  h.last().chunk(400)
+  const clip=await h.rec.stop()
+  assert.equal(clip?.silent,true)
+  assert.deepEqual(h.log.quiet,[true,false],'the warning clears when the take ends')
+  assert.equal(m.closed,1,'the audio graph is freed with the microphone')
+})
+
+test('the voice clears the warning and the clip is not silent',async()=>{
+  const m=levels()
+  const h=harness({meter:()=>m})
+  m.level=db(-45)
+  await h.rec.start()
+  h.advance(2500)
+  assert.deepEqual(h.log.quiet,[true])
+  m.level=db(quietDb+12)
+  h.advance(250)
+  m.level=db(-45)
+  h.advance(2000)
+  assert.deepEqual(h.log.quiet,[true,false],'one word is enough: the peak is kept for the take')
+  const clip=await h.rec.stop()
+  assert.equal(clip?.silent,undefined)
+})
+
+test('without a meter nothing is judged silent',async()=>{
+  const h=harness({meter:()=>undefined})
+  await h.rec.start()
+  h.advance(5000)
+  const clip=await h.rec.stop()
+  assert.ok(clip)
+  assert.equal(clip.silent,undefined)
+  assert.deepEqual(h.log.quiet,[])
+})
+
+test('a meter that throws is dropped without breaking the take',async()=>{
+  const h=harness({meter:()=>({peak:()=>{throw Error('gone')},close(){}})})
+  await h.rec.start()
+  h.advance(3000)
+  const clip=await h.rec.stop()
+  assert.ok(clip)
+  assert.equal(clip.silent,undefined)
+  assert.deepEqual(h.log.error,[])
+})
+
+test('a meter that reads only exact zeros is unknown, not silent',async()=>{
+  const m=levels()
+  const h=harness({meter:()=>m})
+  await h.rec.start()
+  h.advance(4000)
+  const clip=await h.rec.stop()
+  assert.equal(clip?.silent,undefined)
+  assert.deepEqual(h.log.quiet,[])
+})
+
+test('the live level follows each window and drops to zero when the take ends',async()=>{
+  assert.equal(meterLevel(0),0)
+  assert.equal(meterLevel(db(-60)),0)
+  assert.equal(meterLevel(db(-35)),.5)
+  assert.equal(meterLevel(1),1)
+  const m=levels(),seen:number[]=[]
+  const rec=voiceRecorder({Recorder:FakeRecorder,getUserMedia:async()=>stream(),now:()=>0,every:()=>'t',cancel(){},meter:()=>m},
+    {state(){},tick(){},error(){},level:v=>seen.push(v)})
+  await rec.start()
+  m.level=db(-35)
+  await rec.stop()
+  assert.equal(seen[0],.5)
+  assert.equal(seen.at(-1),0,"the ring empties with the microphone")
 })
