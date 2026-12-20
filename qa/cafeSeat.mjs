@@ -36,6 +36,14 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
   const sipping=await page.evaluate(()=>({raise:sim.drink.raise,level:sim.drink.level}))
   assert.ok(sipping.raise>.9,`raise ${sipping.raise}`)
+  const checkGrip=async()=>page.evaluate(()=>{
+    const {walker,drink}=sim,g=drink.group
+    const at=name=>walker.body.getObjectByName(name).getWorldPosition(g.position.clone())
+    const palm=at('hand_r').lerp(at('middle_01_r'),.78)
+    return {visible:!!walker.arms?.visible,offset:palm.distanceTo(g.localToWorld(drink.grip.clone()))}
+  })
+  const grip=await checkGrip()
+  assert.ok(grip.visible&&grip.offset<.025,JSON.stringify(grip))
   await shot(page,out,'dumka-sip')
   await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
   const after=await page.evaluate(()=>({raise:sim.drink.raise,level:sim.drink.level,x:sim.player.x}))
@@ -45,6 +53,8 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>/Будьмо/.test(document.getElementById('cheer').textContent),null,{timeout:5000})
   await page.keyboard.press('KeyK')
   await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
+  const toast=await checkGrip()
+  assert.ok(toast.visible&&toast.offset<.025,JSON.stringify(toast))
   await shot(page,out,'dumka-cheers')
   assert.equal(await page.evaluate(()=>sim.drink.cheers),1)
   await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
@@ -75,9 +85,15 @@ await withBrowser(async browser=>{
     const foam=g.children.find(o=>o.visible).getObjectByName('Foam')
     const p=foam.geometry.attributes.position,levels=[]
     for(let i=p.count/2;i<p.count;i++)levels.push(foam.localToWorld(hand.fromBufferAttribute(p,i)).y)
-    return {grip:palm.distanceTo(handle),tilt:Math.max(...levels)-Math.min(...levels)}
+    // Compare the rendered lip to the near rim independently of the IK
+    // target. Vertex 869 is on Sam's lower lip in the full GLB topology.
+    const face=body.getObjectByName('Sam_|_anatomical_body')
+    const lip=face.getVertexPosition(869,hand.clone()).applyMatrix4(face.matrixWorld)
+    const rim=g.localToWorld(hand.clone().set(0,.15,.043))
+    return {lips:rim.distanceTo(lip),grip:palm.distanceTo(handle),tilt:Math.max(...levels)-Math.min(...levels)}
   })
-  assert.ok(contact.grip<.025&&contact.tilt<1e-5,JSON.stringify(contact))
+  assert.ok(contact.lips<.012&&contact.grip<.025&&contact.tilt<1e-5,JSON.stringify(contact))
+  assert.equal(await page.evaluate(()=>sim.walker.arms.visible),false)
   await shot(page,out,'dumka-grip')
   await page.keyboard.press('KeyP')
   await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
@@ -85,10 +101,11 @@ await withBrowser(async browser=>{
   const stood=await page.evaluate(()=>({seat:sim.player.seat,x:sim.player.x,z:sim.player.z,drink:sim.drink.group.visible}))
   assert.equal(stood.seat,undefined)
   assert.equal(stood.drink,false)
+  assert.equal(await page.evaluate(()=>sim.walker.arms.visible),false)
   // W also walks towards the table. Check the actual return point before
   // that first step instead of measuring after a machine-dependent delay.
   assert.ok(Math.hypot(stood.x-approach[0],stood.z-approach[1])<.6,'returned to the approach')
   assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)))
   assert.deepEqual(errors,[])
-  console.log('cafe seat ok',JSON.stringify({contact,eye:+eye.toFixed(3),level:+after.level.toFixed(3)}))
+  console.log('cafe seat ok',JSON.stringify({contact,grip,toast,eye:+eye.toFixed(3),level:+after.level.toFixed(3)}))
 })

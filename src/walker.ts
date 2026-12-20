@@ -1,3 +1,4 @@
+import {seatedArms} from './cafeHands.ts'
 import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
 import {contact} from './contact.ts'
@@ -63,6 +64,7 @@ export async function walker(height:Elevation){
     }
   })
   dressPlayer(body)
+  const arms=seatedArms(body)
   const shade=footContact(1,contact())
   body.add(shade.shadows)
   const feet=[1,-1].map(side=>{
@@ -81,7 +83,7 @@ export async function walker(height:Elevation){
   let motion:Gait='Idle',heading=0,continuous=false
   body.visible=false
   return {
-    body,passers,riders,animations,
+    body,arms,passers,riders,animations,
     get motion(){return motion},
     resetHeading(yaw:number){
       steps.reset()
@@ -93,6 +95,7 @@ export async function walker(height:Elevation){
       stairs.restore()
       chair.restore()
       body.visible=visible&&!p.drive
+      arms.visible=!!p.seat&&!visible&&!!drink?.seat
       if(p.seat){
         // Seated at a terrace table: hips over the cushion, facing the
         // table, the idle clip breathing underneath the fixed pose.
@@ -103,7 +106,7 @@ export async function walker(height:Elevation){
         body.position.set(p.seat.x,p.y,p.seat.z)
         blendGait(actions,'Idle',dt,()=>1)
         mixer.update(dt)
-        chair.apply(dt,drink)
+        chair.apply(dt,drink,arms.visible)
         return
       }
       if(p.drive){

@@ -20,7 +20,7 @@ export const dumkaTable:TablePlan={
   supports:[-.6,0,.6],width:1.96,depth:.76,
   chairs:[-1,1].flatMap(side=>[-1,0,1].map(column=>({
     u:column*.62,v:side*.61,y:cushion,yaw:side>0?0:Math.PI,
-    cup:[column*.62+side*.12,side*.23],saucer:[column*.62-side*.14,side*.24],
+    cup:[column*.62+side*.12,side*.23],napkin:[column*.62-side*.14,side*.24],
     outward:[column*Math.sqrt(3)/2,side*(column?.5:1)]
   })))
 }

@@ -47,6 +47,9 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
       // Keep the tabletop, seats, backs and legs, excluding cups and plants.
       if([.064,.07,.28,.816,.44].includes(args[4]))furniture.push(args.slice(0,8) as number[])
     },
+    stamp(...args:Parameters<Batch['stamp']>){
+      if(args[6]===.064)furniture.push(args.slice(2,8) as number[])
+    },
     shadow(){}
   } as unknown as Batch
   for(const [owner,list] of pages){
@@ -110,7 +113,7 @@ test('the 190 portico trees and median railing leave the avenue clear',()=>{
 })
 
 test('shop trees break the six-bay repeat without expanding a single trunk or shifting a well',()=>{
-  const batch={block(){},shadow(){}} as unknown as Batch
+  const batch={block(){},stamp(){},shadow(){}} as unknown as Batch
   type Profile=[height:number,shape:number,clearance:number,width:number]
   const profiles=new Map<number,Profile>()
   const fronts=new Map<number,number>()

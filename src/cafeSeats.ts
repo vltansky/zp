@@ -1,4 +1,4 @@
-import {tableTop} from './cafeTable.ts'
+import {coasterTop} from './cafeTable.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
 import type {World} from './geography.ts'
@@ -47,7 +47,7 @@ export function cafeSeats(world:World){
   for(const page of avenueLayout(world).values())for(const f of page){
     if(f.kind!=='table')continue
     const [x,z]=f.p,c=Math.cos(f.angle),s=Math.sin(f.angle)
-    const drink=drinkFor(world,f.outdoor),top=world.height(x,z)+tableTop
+    const drink=drinkFor(world,f.outdoor),top=world.height(x,z)+coasterTop
     for(const {u,v,y,yaw,cup:[cu,cv],outward:[a,b]} of f.plan.chairs){
       const sx=x+c*u-s*v,sz=z+s*u+c*v
       list.push({x:sx,z:sz,y:world.height(sx,sz)+y,yaw:f.angle+yaw,

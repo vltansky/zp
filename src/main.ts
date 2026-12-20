@@ -208,8 +208,8 @@ async function start(){
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
   const drink=cafeDrink()
-  scene.add(garageFleet.car,pedestrian.body,tracks.mesh,drink.group)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  scene.add(garageFleet.car,pedestrian.body,pedestrian.arms,tracks.mesh,drink.group)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,haze:new T.Color()}

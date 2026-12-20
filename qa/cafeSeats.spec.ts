@@ -1,6 +1,6 @@
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch,Blocker} from '../src/street.ts'
-import {cushion,tableTop} from '../src/cafeTable.ts'
+import {cushion,coasterTop} from '../src/cafeTable.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -18,7 +18,7 @@ const world=new World(city)
 const tables=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='table')
 const seats=cafeSeats(world)
 const blocks:Blocker[]=[]
-const batch={block(){},shadow(){}} as unknown as Batch
+const batch={block(){},stamp(){},shadow(){}} as unknown as Batch
 for(const [id,page] of avenueLayout(world)){
   const pages=avenueLayout(world)
   pages.set(id,page.filter(f=>f.kind==='table'||f.kind==='terrace-rail'))
@@ -37,13 +37,13 @@ test('every terrace table in the city offers all its drawn chairs',()=>{
       const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw)
       assert.ok(Math.abs(fx*(t.p[0]-s.x)+fz*(t.p[1]-s.z)-(own.length===6?.61:.68))<1e-6)
       assert.ok(Math.abs(s.y-world.height(s.x,s.z)-cushion)<1e-6)
-      // The glass stands on the table top, clear of the drawn cup and vase.
+      // The glass stands on the table top, clear of the folded napkin and herb pot.
       const [cx,cy,cz]=s.cup
-      assert.ok(Math.abs(cy-world.height(...t.p)-tableTop)<1e-6)
+      assert.ok(Math.abs(cy-world.height(...t.p)-coasterTop)<1e-6)
       const c=Math.cos(t.angle),n=Math.sin(t.angle),u=(cx-t.p[0])*c+(cz-t.p[1])*n,v=-(cx-t.p[0])*n+(cz-t.p[1])*c
       assert.ok(Math.abs(u)<(own.length===6?.92:.37)&&Math.abs(v)<.37,`cup off the table ${u} ${v}`)
       assert.ok(Math.hypot(u,v)>.18)
-      for(const {saucer:[a,b]} of t.plan.chairs)assert.ok(Math.hypot(u-a,v-b)>.15)
+      for(const {napkin:[a,b]} of t.plan.chairs)assert.ok(Math.hypot(u-a,v-b)>.15)
       // A pedestrian can stand beside the chair to sit down from there.
       const p=new Player(world)
       p.obstacle=(x,z,r)=>blocks.some(([a,b,d])=>Math.hypot(x-a,z-b)<r+d)

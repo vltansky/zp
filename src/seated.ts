@@ -1,3 +1,4 @@
+import {fingers} from './cafeHands.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {aim,rotate} from './stride.ts'
@@ -122,15 +123,19 @@ export function seatedModels(body:T.Group,clips:T.AnimationClip[]):Riders{
 // The wrist and extended palm form the second link. Solve in world space
 // so the same handle target works on both the guest and the local rig.
 function reach(arm:T.Object3D,elbow:T.Object3D,hand:T.Object3D,knuckle:T.Object3D,
-  target:T.Vector3,pole:T.Vector3){
+  target:T.Vector3,pole:T.Vector3,firstPerson:boolean){
   const shoulder=pos(arm),axis=target.clone().sub(shoulder)
-  const upper=shoulder.distanceTo(pos(elbow)),lower=pos(elbow).distanceTo(pos(hand))+.09
+  const length=shoulder.distanceTo(pos(elbow)),lower=pos(elbow).distanceTo(pos(hand))+.09
+  // A diagonal toast can pass the fixed lens's shoulder reach. Slide the
+  // elbow continuously along its pole to preserve palm contact in that view.
+  const upper=firstPerson?Math.max(length,axis.length()-lower+.065):length
   const d=T.MathUtils.clamp(axis.length(),Math.abs(lower-upper)+.001,lower+upper-.001)
   axis.normalize()
   const along=(upper*upper+d*d-lower*lower)/(2*d)
   const bend=pole.addScaledVector(axis,-pole.dot(axis)).normalize()
   const offset=bend.multiplyScalar(Math.sqrt(Math.max(0,upper*upper-along*along))).addScaledVector(axis,along)
-  aim(arm,pos(elbow).sub(shoulder),offset)
+  aim(arm,pos(elbow).sub(shoulder),offset.clone())
+  if(upper>length)elbow.position.copy(arm.worldToLocal(shoulder.add(offset)))
   const forearm=target.clone().sub(pos(elbow))
   aim(elbow,pos(hand).sub(pos(elbow)),forearm.clone())
   aim(hand,pos(knuckle).sub(pos(hand)),forearm)
@@ -139,7 +144,8 @@ function reach(arm:T.Object3D,elbow:T.Object3D,hand:T.Object3D,knuckle:T.Object3
 export function seatPose(body:T.Object3D){
   const bone=(name:string)=>body.getObjectByName(name)!
   const spine=bone('spine_01'),head=bone('head')
-  const bones=[head,bone('neck_01'),spine]
+  const gripPose=fingers(body)
+  const bones=[head,bone('neck_01'),spine,...gripPose.bones]
   for(const side of ['_l','_r'])for(const k of ['upperarm','lowerarm','hand','thigh','calf','foot'])bones.push(bone(k+side))
   const saved=bones.map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
   const arm=bone('upperarm_r'),elbow=bone('lowerarm_r'),hand=bone('hand_r'),knuckle=bone('middle_01_r')
@@ -153,10 +159,10 @@ export function seatPose(body:T.Object3D){
       for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
       applied=false
     },
-    apply(dt:number,drink?:ReturnType<typeof cafeDrink>){
+    apply(dt:number,drink?:ReturnType<typeof cafeDrink>,firstPerson=false){
       const seat=drink?.seat
       weight=T.MathUtils.clamp(weight+(seat?dt:-dt)/.28,0,1)
-      if(!weight||!body.visible)return
+      if(!weight||!body.visible&&!firstPerson)return
       const blend=T.MathUtils.smoothstep(weight,0,1)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
       applied=true
@@ -169,8 +175,8 @@ export function seatPose(body:T.Object3D){
       if(seat&&drink){
         const forward=new T.Vector3(Math.sin(seat.yaw),0,-Math.cos(seat.yaw))
         const right=new T.Vector3(-forward.z,0,forward.x)
-        const lean=forward.clone().multiplyScalar(.36-.18*drink.raise)
-        if(drink.toastLift){
+        const lean=forward.clone().multiplyScalar(firstPerson?.08:.36-.18*drink.raise)
+        if(drink.toastLift&&!firstPerson){
           const across=drink.group.position.clone().sub(pos(arm))
           across.y=0
           lean.lerp(across.normalize().multiplyScalar(.67),drink.toastLift)
@@ -183,14 +189,25 @@ export function seatPose(body:T.Object3D){
         const drop=T.MathUtils.clamp(shoulder.y-seat.cup[1]-.037,0,upper.length()-.001)
         const reachAcross=Math.sqrt(upper.lengthSq()-drop*drop)
         aim(left,upper,forward.clone().multiplyScalar(reachAcross).addScaledVector(up,-drop))
-        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.47).addScaledVector(up,.08))
-        drink.atFace(pos(head).addScaledVector(forward,.108).addScaledVector(up,-.065))
+        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.21).addScaledVector(up,-.016))
+        if(!firstPerson){
+          const nod=drink.raise*(1-drink.toastLift)
+          // Fade out the idle clip's sideways glance before rim contact.
+          // Sam's bind-pose lower lip is at (0,1.577,.158), expressed
+          // here relative to the head pivot and its -0.076 rad bind pitch.
+          const gaze=body.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.17-.18*(1-drink.level)))
+          const facing=head.getWorldQuaternion(new T.Quaternion())
+          const look=facing.clone().slerp(gaze,nod)
+          rotate(head,look.clone().multiply(facing.invert()))
+          drink.atFace(new T.Vector3(0,-.043,.105).applyQuaternion(look).add(pos(head)))
+        }
         const grip=drink.grip.clone().applyQuaternion(drink.group.quaternion)
         const target=drink.group.position.clone().add(grip)
-        reach(arm,elbow,hand,knuckle,target,right.multiplyScalar(.45).sub(up))
+        reach(arm,elbow,hand,knuckle,target,right.multiplyScalar(.5+drink.toastLift*.88).sub(up),firstPerson)
+        gripPose.close(drink.group.quaternion)
         // Keep the drink a scene sibling so cloning the avatar never copies
         // its glass. The palm socket on hand_r drives the handle during sips.
-        if(drink.raise&&!drink.toastLift){
+        if(!firstPerson&&drink.raise&&!drink.toastLift){
           const palm=pos(hand)
           palm.addScaledVector(pos(knuckle).sub(palm).normalize(),.09)
           drink.group.position.copy(palm).sub(grip)

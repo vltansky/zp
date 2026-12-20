@@ -1,5 +1,6 @@
+import {tableSurface,herbPot} from './cafeFurniture.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {pair,tableTop,type TablePlan} from './cafeTable.ts'
+import {pair,tableTop,coasterTop,type TablePlan} from './cafeTable.ts'
 import {nearStem} from './stemClearance.ts'
 import {vergeCrowns} from './vergeCrowns.ts'
 import {avenueLayout} from './avenueLayout.ts'
@@ -15,6 +16,16 @@ import type {Elevation,Point} from './types.ts'
 const steel=0x27373d,oak=0xb17443,cream=0xffebc2
 const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
 
+// A bent plywood back cups the shoulders. Share the curved mesh and leave
+// the cushion and collision radius identical at every streaming distance.
+const backrest=new RoundedBoxGeometry(1,1,1,2,.13)
+const vertices=backrest.attributes.position
+for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i),y=vertices.getY(i)
+  vertices.setZ(i,vertices.getZ(i)+.53*y-2.6*x*x)
+}
+backrest.computeVertexNormals()
+const coaster=new T.CylinderGeometry(.5,.5,1,24)
 const rounded=new RoundedBoxGeometry(1,1,1,1,.12)
 
 function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:number,height:Elevation,lod:number,seed:number,beer:boolean){
@@ -28,33 +39,43 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
     block([u,.39,0],.078,.76,.078,steel,0,round)
     if(lod<2)block([u,.045,0],.41,.093,.41,steel,0,round)
   }
-  block([0,tableTop-.032,0],plan.width,.064,plan.depth,wood,0,plan===pair?round:rounded)
-  for(const {u,v,y,yaw,saucer:[a,b]} of plan.chairs){
+  tableSurface(batch,p,height(...p),angle,plan,wood)
+  for(const {u,v,y,yaw,napkin:[a,b],cup:[cu,cv]} of plan.chairs){
     solid(u,v,.32)
     const h=ground(u,v),dx=Math.cos(yaw),dz=Math.sin(yaw)
     const at=(side:number,up:number,back:number):[number,number,number]=>
       [u+dx*side-dz*back,h+up,v+dz*side+dx*back]
     block(at(0,y-.035,0),.45,.07,.44,wood,-yaw,rounded)
-    block(at(0,.716,.214),.46,.28,.055,wood,-yaw,rounded)
+    block(at(0,.716,.214),.46,.28,.055,wood,-yaw,backrest)
+    if(!lod){
+      block(at(0,.398,0),.406,.04,.396,steel,-yaw,rounded)
+      for(const side of [-.17,.17]){
+        block(at(side,.743,.213),.017,.017,.012,0xd0ae72,0,dome)
+        block(at(side,.017,.19),.042,.034,.042,0x18191b,0,round)
+        block(at(side,.017,-.17),.042,.034,.042,0x18191b,0,round)
+      }
+    }
     for(const side of [-.17,.17]){
-      block(at(side,.408,.19),.036,.816,.036,steel,0,round)
+      block(at(side,.408,.171),.036,.816,.036,steel,0,round)
       block(at(side,.22,-.17),.036,.44,.036,steel,0,round)
     }
-    if(!lod&&beer){
-      // Beer venues set a half-litre mug at each place instead of a cup.
-      block([a,.792,b],.11,.012,.11,0xb9784a,0,round)
-      block([a,.86,b],.084,.124,.084,0xc98318,0,round)
-      block([a,.93,b],.086,.018,.086,0xf4ead2,0,round)
-    }else if(!lod){
-      block([a,.795,b],.16,.016,.16,cream,0,round)
-      block([a,.849,b],.098,.097,.098,cream,0,round)
-      block([a,.899,b],.082,.005,.082,0x382312,0,round)
+    if(!lod){
+      // Each player supplies the only drink at their place. Keep a vacant
+      // coaster, folded cotton and a fork in the static street batch.
+      const place=(x:number,z:number,h:number,w:number,t:number,d:number,col:number)=>
+        block([a+dx*x-dz*z,tableTop+h,b+dz*x+dx*z],w,t,d,col,-yaw)
+      block([cu,tableTop+.0006,cv],.127,.0012,.127,beer?0x513528:cream,0,coaster)
+      block([cu,coasterTop-.0005,cv],.114,.001,.114,beer?0xc49560:0xebe5d9,0,coaster)
+      place(0,0,.002,.109,.004,.186,0xe3d8ba)
+      for(const z of [.066,.075])place(0,z,.0044,.109,.0008,.004,beer?0x994b32:0x465a67)
+      place(0,.019,.006,.014,.004,.133,0xb8baba)
+      place(0,-.046,.007,.026,.004,.013,0xd6d6ce)
+      for(let i=-1.5;i<=1.5;i++)place(i*.007,-.067,.007,.003,.003,.03,0xd6d6ce)
     }
   }
   if(lod<2){
     shadow(0,0,2.76,plan===pair?1.54:2.45)
-    block([0,.873,0],.132,.18,.132,0xbb5539,0,round)
-    for(let i=-1;i<2;i++)block([i*.059,.988,.037*i],.115,.155,.105,0x557733,0,dome)
+    herbPot(batch,p,height(...p),seed,lod)
   }
 }
 

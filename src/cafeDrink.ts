@@ -52,8 +52,9 @@ export function cafeDrink(){
     atFace(lips:T.Vector3){
       if(!seat||!t)return
       const k=lift(t),v=kinds[seat.drink]
-      mouth.set(0,v.h,v.grip.x*.55).applyQuaternion(group.quaternion)
+      mouth.set(0,v.h,v.r).applyQuaternion(group.quaternion)
       group.position.lerpVectors(rest,mouth.subVectors(lips,mouth),k)
+      group.position.y+=.055*4*k*(1-k)
     },
     get toastLift(){return lift(c,cheerTime)},
     get raise(){return Math.max(lift(t),lift(c,cheerTime))},
@@ -105,15 +106,20 @@ export function cafeDrink(){
       if(c>0){c+=dt;if(c>=cheerTime)c=0}
       const k=lift(t)
       rest.set(...seat.cup)
+
       // The mouth point sits a hand's breadth in front of the seated eye,
       // a little below the line of sight, wherever the player looks.
       euler.set(T.MathUtils.clamp(pitch,-.6,.5),-yaw,0)
       q.setFromEuler(euler)
       mouth.set(.02,-.14,-.27).applyQuaternion(q).add(eye.set(seat.x,seat.y+seatedEye,seat.z))
       group.position.lerpVectors(rest,mouth,k)
+      group.position.y+=.055*4*k*(1-k)
       // Tip the rim towards the face. An emptier glass tips further.
       side.set(1,0,0).applyQuaternion(q)
-      tip.setFromAxisAngle(side,k*(.45+.8*(1-level)))
+      // The lift leads the wrist. Let the rim arrive first, then roll the
+      // mug into the sip and level it again before setting it down.
+      const pour=T.MathUtils.smootherstep(t,.5,1.24)*(1-T.MathUtils.smootherstep(t,1.46,1.9))
+      tip.setFromAxisAngle(side,k*(.28+.18*pour+.8*(1-level)))
       group.quaternion.setFromAxisAngle(up,-yaw).premultiply(tip)
       if(c>0){
         // A regular ring has chord 2r at contact. Keep the handles
@@ -122,6 +128,7 @@ export function cafeDrink(){
         const [x,z]=seat.outward,radius=(seat.drink==='beer'?.043:.04)*seat.ring+gap
         clink.set(seat.table[0]+x*radius,seat.cup[1]+.3,seat.table[1]+z*radius)
         group.position.lerpVectors(rest,clink,r)
+        group.position.y+=.085*4*r*(1-r)
         group.quaternion.setFromAxisAngle(up,-seat.yaw).slerp(tip.setFromAxisAngle(up,-Math.atan2(z,x)),r)
       }
       kinds[seat.drink].fill(level,group.quaternion)
