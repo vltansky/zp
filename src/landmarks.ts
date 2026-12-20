@@ -1,3 +1,4 @@
+import {drawRecreation} from './labourRecreation.ts'
 import {drawPlayground} from './labourPlayground.ts'
 import {khortytsiaTrail} from './khortytsiaTrail.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -428,6 +429,7 @@ export function landmarks(w:World):T.Group {
   miTwo(w,new Site(),group)
   labourGarden(w,new Site(),group,plant)
   drawPlayground(w,new Site(),group)
+  drawRecreation(w,()=>new Site(),group)
   drawGenericMonuments(w,()=>new Site(),group)
   fountains(w,group)
   const garden=new Site()

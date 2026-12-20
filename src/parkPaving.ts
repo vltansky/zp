@@ -1,3 +1,4 @@
+import {paintRecreation} from './labourRecreationPlan.ts'
 import {playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
 import {distance,inArea,random,key,nearest,size,type Cell,type World} from './geography.ts'
@@ -106,6 +107,7 @@ function playSoil(g:CanvasRenderingContext2D){
 }
 
 export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
+  if(c.i>=3&&c.i<=4&&c.j>=1&&c.j<=6)paintRecreation(g,c.areas)
   if(c.areas.some(a=>a.p===playClearing))playSoil(g)
   if(!c.areas.some(a=>a.type==='pedestrian'))return
   const park=unionLawns(c)
@@ -179,6 +181,14 @@ export function paintUpperCourt(g:CanvasRenderingContext2D,c:Cell){
     for(let z=221;z<348;z+=5.75){
       g.beginPath();g.moveTo(490.9,z);g.lineTo(506.3,z);g.stroke()
     }
+    // Concentric bands seen at the end of the promenade. Grade stays continuous.
+    g.save()
+    for(const r of [18,21,24,27]){
+      g.beginPath();g.arc(502,380,r,Math.PI*1.28,Math.PI*1.72)
+      g.strokeStyle='#0048b7';g.lineWidth=.72;g.stroke()
+      g.strokeStyle='#0000fc';g.lineWidth=.16;g.stroke()
+    }
+    g.restore()
     g.translate(494.66,143.38)
     g.rotate(-.063)
     for(let z=33;z<77;z+=5.5)for(let i=-1;i<=1;i++)g.strokeRect(i*5.5-2.75,z,5.5,5.5)
