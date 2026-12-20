@@ -62,25 +62,41 @@ export async function riverHorizon(world:World){
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))
   blocks.setAttribute('tint',new T.BufferAttribute(walls.tint,4))
   blocks.setIndex(new T.BufferAttribute(walls.indices,1))
+  // The tall-block skyline is not limited to the river. Beyond the load
+  // radius it keeps 9- and 16-storey landmarks in view from any street,
+  // so its strength has its own uniform and the mesh its own visibility.
+  const skyline={...uniforms,strength:{value:0}}
   const silhouette=new T.ShaderMaterial({
-    uniforms,vertexShader:blocksVertex,fragmentShader:blocksFragment,
+    uniforms:skyline,vertexShader:blocksVertex,fragmentShader:blocksFragment,
     transparent:true,side:T.DoubleSide
   })
   silhouette.forceSinglePass=true
   const towers=new T.Mesh(blocks,silhouette)
   towers.name='distant-skyline'
   towers.renderOrder=-199
+  towers.frustumCulled=false
   const woods=distantWoods(world.city.trees?.woodland,uniforms)
-  mesh.add(towers,woods.mesh)
+  mesh.add(woods.mesh)
+  const group=new T.Group()
+  group.name='distant-horizon'
+  group.add(mesh,towers)
   const direction=new T.Vector3()
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number){
     const {x,z}=camera.position
     const fog=sky.scene.fog as T.FogExp2
     const strength=coastWeight(pixels,width,height,x-left,z-top)
-    mesh.visible=strength>.002&&sky.weather!=='Mist'&&sky.weather!=='Rain'
+    const clear=sky.weather!=='Mist'&&sky.weather!=='Rain'
+    mesh.visible=strength>.002&&clear
+    towers.visible=clear
     sky.shoreHaze(mesh.visible?strength:0)
     const light=riverLight.value
     light[0]=mesh.visible?strength:0
+    uniforms.edge.value=[315,475,640][sky.quality]
+    uniforms.daylight.value=sky.light
+    uniforms.sunVector.value.copy(sky.dir)
+    uniforms.haze.value.copy(fog.color)
+    uniforms.rain.value=sky.weather==='Overcast'?1:0
+    skyline.strength.value=clear?1:0
     if(!mesh.visible)return
     light[1]=seconds
     light[2]=sky.light
@@ -91,13 +107,8 @@ export async function riverHorizon(world:World){
     uniforms.bearing.value=Math.atan2(direction.x,-direction.z)
     uniforms.arc.value=Math.min(Math.PI,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)+Math.abs(direction.y)*1.2+.12)
     uniforms.strength.value=strength
-    uniforms.daylight.value=sky.light
-    uniforms.sunVector.value.copy(sky.dir)
     uniforms.seconds.value=seconds
-    uniforms.rain.value=light[3]
-    uniforms.edge.value=[315,475,640][sky.quality]
-    uniforms.haze.value.copy(fog.color)
     woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
   }
-  return {mesh,frame}
+  return {mesh:group,frame}
 }

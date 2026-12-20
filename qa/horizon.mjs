@@ -20,7 +20,7 @@ await withBrowser(async browser=>{
     const read=()=>page.evaluate(()=>{
       const {sky,district,player:p,renderer,stats}=sim
       const land=sky.scene.getObjectByName('distant-shore')
-      return {crowns:land.getObjectByName('distant-woodland')?.geometry.instanceCount,on:land.visible,triangles:land.geometry.index.count/3,skyline:land.children[0].geometry.index.count/3,
+      return {crowns:land.getObjectByName('distant-woodland')?.geometry.instanceCount,on:land.visible,triangles:land.geometry.index.count/3,skyline:sky.scene.getObjectByName('distant-skyline').geometry.index.count/3,towers:sky.scene.getObjectByName('distant-skyline').visible,
         density:sky.scene.fog.density,pages:district.pages.size,frame:stats.frames,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
@@ -29,6 +29,8 @@ await withBrowser(async browser=>{
     const end=await read()
     assert.equal(start.on,on)
     assert.equal(end.on,on)
+    // The tall-block skyline follows the weather, not the distance to the river.
+    assert.equal(end.towers,on)
     assert.equal(end.density,start.density)
     assert.ok(end.density>0&&end.free&&!end.lost)
     if(on){

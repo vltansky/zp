@@ -142,6 +142,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Балка и «Радуга»](docs/places/balka-raduga.md)
 - [Кафе 2015–2016, 17.12.2026](docs/places/cafes-2015.md)
 - [Сетевые магазины и кафе](docs/places/chain-shops.md)
+- [Высотки на горизонте по всему городу, 20.12.2026](docs/places/city-skyline.md)
 - [Палац дитячої та юнацької творчості, Запорізька площа, 1, 20.12.2026](docs/places/creativity-palace.md)
 - [Пешеходные переходы](docs/places/crossings.md)
 - [Ступенчатые дома у Дамбы и Днепра, 18.12.2026](docs/places/damba-terraces.md)
