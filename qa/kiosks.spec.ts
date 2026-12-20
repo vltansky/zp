@@ -1,3 +1,5 @@
+import {frame} from '../src/mapDetail.ts'
+import type {Point} from '../src/types.ts'
 import {kioskAtlas} from '../src/kioskAtlas.ts'
 import {round} from '../src/detailPlay.ts'
 import {kioskPlans} from '../src/kioskPlans.ts'
@@ -134,7 +136,7 @@ test('the dated shawarma pin owns one counter clear of the University Square rou
   }
 })
 
-test('every booth under a dated fast-food pin sells shawarma',()=>{
+test('dated fast-food pins retain the reviewed counter types',()=>{
   // Найкращий гриль (6423522086) was mapped in 2019 as Best Grill: a later
   // tenant of the press booth ts/1284, not a 2015-2016 counter.
   const later=new Set([6423522086])
@@ -144,6 +146,11 @@ test('every booth under a dated fast-food pin sells shawarma',()=>{
     const near=booths.filter(({d})=>distance(d.p[0],i.p)<9)
     if(!near.length)continue
     const [{c,d}]=near.sort((a,b)=>distance(a.d.p[0],i.p)-distance(b.d.p[0],i.p))
+    if(i.node===622289923){
+      assert.equal(d.id,'osm/n622289923')
+      assert.equal(kioskType(d,kioskSetting(w,c,d)),'grocery')
+      continue
+    }
     if(later.has(i.node!)){assert.ok(!shawarmaKiosks.has(d.id),d.id);continue}
     assert.equal(shawarmaKiosks.get(d.id),i.node,`${d.id} under fast food ${i.node}`)
     assert.equal(kioskType(d,kioskSetting(w,c,d)),'shawarma',d.id)
@@ -160,4 +167,40 @@ test('the July coffee booth has one solid footprint and a clear counter',()=>{
   assert.ok(w.wall(...d.p[0],.28))
   const [x,z]=d.p[0],a=d.angle!
   assert.ok(!w.wall(x-1.8*Math.sin(a),z+1.8*Math.cos(a),.28))
+})
+
+test('photo rows at 151, 190 and 222 leave a continuous sidewalk and boarding lane',()=>{
+  const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const rows:[number,number,string[]][]=[
+    [622289923,664585093,['osm/n622289923','sobornyi/151/drinks']],
+    [622289924,677624828,['sobornyi/190/left','sobornyi/190/right']],
+    [4281115356,1436222617,['sobornyi/222/press','sobornyi/222/stall']]
+  ]
+  const batch={block(){},rod(){},stamp(){},shadow(){}} as unknown as Batch
+  for(const [node,way,ids] of rows){
+    const pin=w.city.items.find(i=>i.node===node)!
+    const row=booths.filter(({d})=>distance(pin.p,d.p[0])<15)
+    assert.deepEqual(row.map(({d})=>d.id).sort(),ids)
+    const extras:Blocker[]=[]
+    for(const {d,c} of row){
+      assert.ok(w.wall(...d.p[0],.3))
+      assert.equal(kioskSetting(w,c,d).row,1)
+      drawKiosk(batch,d,w,c,0,extras)
+    }
+    if(node===622289923)assert.equal(extras.length,2,'both parasol posts')
+    const stop=w.near(...pin.p).covers.find(d=>d.id==='stop/'+node)
+    if(pin.type==='bus_stop'){
+      assert.ok(stop?.stop?.shelter)
+      for(let u=-4;u<=4;u+=.25)assert.ok(!w.wall(...frame(stop)(u,.8),.35))
+    }
+    const edge=w.near(...pin.p).edges.filter(e=>e.r.id===way)
+      .sort((a,b)=>distance(pin.p,nearest(...pin.p,a.a,a.b))-distance(pin.p,nearest(...pin.p,b.a,b.b)))[0]
+    const ux=(edge.b[0]-edge.a[0])/edge.len,uz=(edge.b[1]-edge.a[1])/edge.len
+    const offsets=row.map(({d})=>(d.p[0][0]-edge.a[0])*ux+(d.p[0][1]-edge.a[1])*uz)
+    for(let t=Math.min(...offsets)-2;t<=Math.max(...offsets)+2;t+=.2)for(const side of [-.55,0,.55]){
+      const p:Point=[edge.a[0]+t*ux-side*uz,edge.a[1]+t*uz+side*ux]
+      assert.ok(!w.wall(...p,.32)&&extras.every(([x,z,r])=>distance(p,[x,z])>r+.32),way+' at '+p)
+    }
+  }
 })

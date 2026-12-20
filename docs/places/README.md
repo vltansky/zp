@@ -17,6 +17,7 @@
 - [Пешеходный мост над Прибережной](footbridge.md)
 - [Скатные крыши](roof-geometry.md)
 - [Соборный от ДнепроГЭС до вокзала](sobornyi-dniprohes-festyvalna.md)
+- [Соборный, 155, 181 и 218 · павильоны и пристройки](sobornyi-pavilions.md)
 - [Соборный, 226 · торговый корпус](sobornyi-226.md)
 - [Сталеваров, витрины 2015 года](stalevariv.md)
 

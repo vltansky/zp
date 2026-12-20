@@ -9,7 +9,7 @@ import {avenueLayout} from '../src/avenueLayout.ts'
 import {frame} from '../src/mapDetail.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch,Blocker} from '../src/street.ts'
-import type {City} from '../src/types.ts'
+import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 city.details=JSON.parse(readFileSync('data/details.json','utf8'))
@@ -112,16 +112,39 @@ test('photographed median spans keep the crossings and boarding zones clear',()=
   const rails=[...w.cells.values()].flatMap(c=>c.details.filter(r=>ids.includes(r.id)))
   assert.deepEqual(new Set(rails.map(r=>r.id)),new Set(ids))
   assert.ok(rails.filter(r=>r.id==='190/rail').reduce((n,r)=>n+distance(r.p[0],r.p[1]),0)>100)
-  const stops=city.items.filter(i=>i.type==='bus_stop')
-  for(const {p:[from,to]} of rails)for(let i=0;i<=12;i++){
-    const x=from[0]+(to[0]-from[0])*i/12,z=from[1]+(to[1]-from[1])*i/12
-    const {d,edge}=w.street(x,z,false,true)
-    assert.ok(edge&&d>edge.r.w/2+1)
-    assert.ok(w.wall(x,z,.12))
-    assert.ok(!w.near(x,z).crossings.some(t=>inCrossing(t,x,z,2)))
-    assert.ok(stops.every(i=>distance([x,z],i.p)>12))
-    assert.ok(w.near(x,z).edges.every(e=>e.r.footway!=='crossing'||distance([x,z],nearest(x,z,e.a,e.b))>4))
+  const cells=[...w.cells.values()]
+  const stops=city.items.filter(i=>i.type==='bus_stop').map(i=>i.p)
+  for(const c of cells)for(const d of c.details)if(d.kind==='bus_stop')stops.push(d.p[0])
+  const crossings=new Set(cells.flatMap(c=>c.crossings))
+  const paths=city.roads.filter(r=>r.footway==='crossing')
+    .flatMap(r=>r.p.slice(1).map((b,i)=>({a:r.p[i],b})))
+  assert.ok(stops.length&&crossings.size&&paths.length)
+  for(const {id,p:[from,to]} of rails){
+    // A stop or skewed crossing can be nearest to the middle of a panel.
+    // Test the whole indexed segment, including across tile boundaries.
+    const gap=(p:Point)=>distance(p,nearest(...p,from,to))
+    for(const p of stops)assert.ok(gap(p)>12,id+' stop '+p)
+    for(const {center,half,skew} of crossings){
+      const side=half+1.5
+      assert.ok(gap(center)>Math.hypot(side,3.65+side*Math.abs(skew)),id+' crossing '+center)
+    }
+    // At most 1 m between samples. The extra half metre guarantees
+    // at least 4 m to every point of a mapped pedestrian crossing.
+    const n=Math.ceil(distance(from,to))
+    for(let i=0;i<=n;i++){
+      const x=from[0]+(to[0]-from[0])*i/n,z=from[1]+(to[1]-from[1])*i/n
+      const {d,edge}=w.street(x,z,false,true)
+      assert.ok(edge&&d>edge.r.w/2+1)
+      assert.ok(w.wall(x,z,.12))
+      assert.ok(paths.every(({a,b})=>distance([x,z],nearest(x,z,a,b))>4.5),id+' path')
+    }
   }
+  // Mylenko's September 2015 frontal view shows the fence directly
+  // opposite the cinema doors. Its ends are outside the frame.
+  const [a,b]=city.buildings.find(b=>b.id===60908465)!.p.slice(1,3)
+  const middle:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+  const along=(p:Point)=>(p[0]-middle[0])*(b[0]-a[0])+(p[1]-middle[1])*(b[1]-a[1])
+  assert.ok(rails.some(r=>r.id==='145-178/rail'&&along(r.p[0])*along(r.p[1])<=0))
 })
 
 test('shop trees break the six-bay repeat without expanding a single trunk or shifting a well',()=>{

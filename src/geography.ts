@@ -1,3 +1,4 @@
+import {addSobornyiKiosks} from './sobornyiKiosks.ts'
 import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
@@ -203,6 +204,7 @@ export class World {
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
+    city=addSobornyiKiosks(city)
     city=addQuarter24(city)
     city=addQuarter03(addQuarter18(city))
     city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))

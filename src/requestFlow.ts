@@ -48,10 +48,10 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
       if(!typed&&mic.state==='recording'&&mic.seconds<minAudioSec){view.say('Говоріть: запис уже йде');return}
       sending=true;view.busy(true)
       const clip=await mic.stop()
-      // A silent take alone would file an empty request; with text, the text carries it.
-      if(clip?.silent&&!typed){sending=false;view.busy(false);view.say(silentNote,'error');return}
       const ready=compose(view.text(),view.method(),!!clip)
       if('error' in ready){sending=false;view.busy(false);view.say(ready.error,'error');view.manual();return}
+      // The player can edit the text while the recorder flushes its last chunk.
+      if(clip?.silent&&!ready.text){sending=false;view.busy(false);view.say(silentNote,'error');return}
       view.say('Надсилання…')
       let result:Result
       try{result=await send({text:ready.text,method:ready.method,clip})}

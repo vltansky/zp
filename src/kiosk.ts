@@ -1,3 +1,4 @@
+import {snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
@@ -70,7 +71,7 @@ function legacy(f:Frame,r:MapDetail,lod:number){
   const [x,z]=r.p[0]
   const tint=Math.abs(Math.floor(x*31+z*53))%enamel.length
   // Older booths stayed in their painted steel: ivory, mint or khaki.
-  const trim=enamel[tint],ivory=[0xc5c6bd,0x9cc4ad,0xa79e6c,0xc5c6bd][Math.floor(kioskHash(r.id)*4)],steel=0x575c5b,v=d/2
+  const trim=enamel[tint],ivory=r.id.startsWith('sobornyi/190/')?0xa79e6c:[0xc5c6bd,0x9cc4ad,0xa79e6c,0xc5c6bd][Math.floor(kioskHash(r.id)*4)],steel=0x575c5b,v=d/2
   block([0,1.06,0],w,2.35,d,ivory)
   block([0,.055,0],w+.17,.43,d+.17,steel)
   block([0,2.35,0],w+.18,.32,d+.2,trim)
@@ -192,6 +193,10 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if((type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
     Object.assign(L,{body:0xcfd1cc,display:['shutter'],hatch:false,door:false,sill:.3,extra:undefined,awning:undefined})
   }
+  // Snacks and drinks at 151. The photograph shows red parasols but
+  // does not identify a food chain or the 2026 tenant.
+  const parasol=r.id===snackCounter||r.id==='sobornyi/151/drinks'
+  if(parasol)Object.assign(L,{sign:'red',display:['drinks','snacks'],extra:'parasol',hatch:true,sill:.72})
   const steel=0x6b706e,dark=0x3a4144,c=L.chamfer??0,foot=L.base?.25:.18
   // Shell, plinth, fascia band and the thin overhanging roof. A faceted
   // front is a narrower block ahead of the main box.
@@ -278,7 +283,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   }
   // Fridges, chests, tables and parasols get their own blockers and stay
   // out of walls, roads and the neighbouring booth.
-  const extra=L.extra
+  const extra=L.extra,shadeU=parasol?(r.id===snackCounter?.84:-.84):-w/2-1.3,shadeV=v+(parasol?1.26:1.1)
   if(extra==='fridge'&&place(w/2+.5,v-.3,.4)){
     const u=w/2+.5,red=h>.5?0xc8201f:0x163f99
     block([u,1,v-.3],.62,1.85,.62,red)
@@ -301,8 +306,8 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     rod([u,0,vv],[u,1.05,vv],.06,steel)
     block([u,1.08,vv],.7,.04,.7,0xe8e8e2,0,round)
     block([u,.02,vv],.45,.04,.45,steel,0,round)
-  }else if(extra==='parasol'&&free(-w/2-1.3,v+1.1,1.2)&&place(-w/2-1.3,v+1.1,.1)){
-    const u=-w/2-1.3,vv=v+1.1
+  }else if(extra==='parasol'&&free(shadeU,shadeV,1.2)&&place(shadeU,shadeV,.1)){
+    const u=shadeU,vv=shadeV
     rod([u,0,vv],[u,2.3,vv],.05,0xe9e9e3)
     block([u,2.18,vv],2.4,.4,2.4,0xc8201f,0,cone)
     block([u,1.96,vv],2.36,.08,2.36,0xf2efe6,0,round)

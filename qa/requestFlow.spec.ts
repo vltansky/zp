@@ -221,3 +221,26 @@ test('a silent clip alone is not sent; with text it goes',async()=>{
   assert.equal(h.sent.length,1)
   assert.equal(h.sent[0].clip?.silent,true)
 })
+
+test('a silent clip requires text when the final recording chunk arrives',async()=>{
+  const h=harness({meter:()=>({peak:()=>10**(-37/20),close(){}})})
+  h.flow.open();await h.settle();h.advance(4000)
+  h.view.text='Чернетка';h.view.method='text'
+  const pending=h.flow.submit()
+  h.view.text='   '
+  await pending
+  assert.equal(h.sent.length,0)
+  assert.deepEqual(h.view.said.at(-1),[silentNote,'error'])
+  assert.equal(h.flow.active,true)
+  assert.equal(h.flow.sending,false)
+  assert.ok(h.mic.clip?.silent)
+})
+
+test('text added while the recorder flushes still carries the request',async()=>{
+  const h=harness({meter:()=>({peak:()=>.001,close(){}})})
+  h.flow.open();await h.settle();h.advance(4000)
+  const pending=h.flow.submit()
+  h.view.text='  Бракує лавки  ';h.view.method='text'
+  await pending
+  assert.deepEqual(h.sent.map(r=>[r.text,r.method]),[['Бракує лавки','mixed']])
+})

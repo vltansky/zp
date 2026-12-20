@@ -1,0 +1,212 @@
+"""Build a source index offline. The image files themselves are never copied."""
+import argparse
+from collections import Counter
+import csv
+from datetime import date
+from functools import lru_cache
+import json
+import re
+from urllib.parse import urljoin, urlsplit
+
+from lxml import html
+
+from fetch import FORUM, ROOT, WALK, WIKI, external
+
+MONTHS = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split()
+TOPIC_NOTES = {'52978': 'sobornyi-damba-festyvalna.md', '71683': 'street-surface.md',
+               '72117': 'shevchenka-maiakovskoho.md'}
+# Captioned landmarks in the 2015 walk. Key by image filename, not order on the page.
+LANDMARKS = {'116091': 'station', '1160ef': 'damba', '1160ff': 'festival',
+             '11610b': 'circus', '11612f': 'city-hall', '116131': 'bulvar',
+             '116136': 'bulvar', '116137': 'dk', '116138': 'city-hall'}
+KEYWORDS = {
+    'dniprohes.md': r'днепрог[эе]с|дніпрогес|плотин[аеуы]',
+    'teatralnyi-hotel.md': r'(?:гостиниц[ауеы]|готел[іюь]) [«"]?театральн',
+    'shevchenka-maiakovskoho.md': r'(?:бульвар\w*|б[.-]р|бул\.)\s*шевченк|маяковс',
+    'rainbow-cascade.md': r'каскад.{0,6}ра(?:ду|йду)г',
+    'round-house.md': r'кругл(?:ый|ого|ом) дом',
+    'labour-park.md': r'трудовой славы|трудової слави',
+    'dnipro-khortytsia.md': r'хортиц',
+    'krytyi-rynok.md': r'крыт(?:ый|ого|ом) рын',
+    'puppet-theatre.md': r'театр[ае]? кукол',
+    'borodynskyi.md': r'бородинс',
+    'sobornyi-damba-festyvalna.md': r'фестивальн|\bдамб[аеуыі]',
+    'stalevariv.md': r'\bсталевар[оі]в\b',
+    'vakhtenna.md': r'вахтенн',
+    'sobornyi-dniprohes-festyvalna.md': r'соборн(?:ый|ий) просп',
+    'footbridge.md': r'пешеходн\w* мост.{0,30}набережн',
+    'creativity-palace.md': r'двор(?:ец|ца) (?:детского творчества|пионеров)',
+    'balka-raduga.md': r'балк[аеуы] (?:радуг|райдуг)',
+    'sobornyi-arches.md': r'площади поляка|площі поляка',
+    'cable-fork.md': r'вантов\w* м[оі]ст',
+}
+COLUMNS = ['provider', 'id', 'topic_or_place', 'source', 'image_url', 'date',
+           'date_type', 'place_lat', 'place_lon', 'match_type', 'places_notes',
+           'game_x', 'game_z', 'coordinate_type', 'game_place_id', 'building_ways']
+
+
+def forum(page, topic):
+    title = page.xpath('string(//title)').split('•')[0].strip()
+    for body in page.xpath('//div[@class="postbody"]'):
+        post = body.xpath('string(preceding::a[starts-with(@name,"p")][1]/@name)')[1:]
+        head = body.xpath('string(preceding::div[contains(@style,"float: right")][1])')
+        stamp = re.search(r'(\d+)\s+(\w+)\s+(\d{4})', head)
+        if not post.isdigit() or not stamp:
+            raise ValueError(f'Unrecognized ZaBor post header in topic {topic}')
+        day, month, year = stamp.groups()
+        if not 2013 <= int(year) <= 2017:
+            continue
+        published = date(int(year), MONTHS.index(month.lower()) + 1, int(day)).isoformat()
+        source = f'https://forum.zabor.zp.ua/viewtopic.php?p={post}#p{post}'
+        for quote in body.xpath('.//*[contains(@class,"quote")]'):
+            quote.drop_tree()
+        caption = ''
+        seen = set()
+        for element in body.iter():
+            if element.tag == 'strong':
+                caption = element.text_content()
+            src = element.get('src') if element.tag == 'img' else None
+            if not src or src in seen:
+                continue
+            seen.add(src)
+            if any(s in src.lower() for s in ('usagif.com', 'smilies', 'smiles', 'data:')):
+                continue
+            image = urljoin(FORUM, src)
+            if urlsplit(image).scheme in ('http', 'https'):
+                yield ('ZaBor', topic, title, source, image, published, 'posted',
+                       '', '', caption if topic == '58529' else body.text_content())
+
+
+def wiki(page, number, dates):
+    def meta(name):
+        return page.xpath('string(//meta[@property=$key]/@content)', key=name)
+
+    lat, lon = meta('place:location:latitude'), meta('place:location:longitude')
+    if not (lat and lon):
+        return
+    title = meta('og:title') or page.xpath('string(//title)').strip()
+    for link in page.xpath('//a[@data-uploaded and @href]'):
+        image = link.get('href').replace('http:', 'https:')
+        if urlsplit(image).scheme not in ('http', 'https'):
+            continue
+        stamp = dates.get(image)
+        yield ('Wikimapia', number, title, WIKI + number + '/ru/', image,
+               stamp or link.get('data-uploaded'), 'last-modified' if stamp else 'upload age',
+               lat, lon, title)
+
+
+def walk(page):
+    title = page.xpath('string(//title)').strip()
+    stamp = page.xpath('string(//meta[@property="article:published_time"]/@content)')[:10]
+    for i, image in enumerate(page.xpath('//img')):
+        src = image.get('src', '')
+        if not src.startswith('https://img-fotki.yandex.ru/') or not image.xpath('ancestor::article'):
+            continue
+        caption = image.xpath('string(preceding::p[normalize-space(.)][1])')
+        yield ('Vmylenko', str(i), title, WALK, src, stamp, 'published', '', '', caption)
+
+
+def records(folder):
+    dates = folder / 'dates.json'
+    known = json.loads(dates.read_text()) if dates.exists() else {}
+    for file in sorted((folder / 'raw').iterdir()):
+        topic = re.fullmatch(r'httpsforumzaborzpuaviewtopicphpt(\d+)(?:start\d+)?', file.name)
+        number = re.fullmatch(r'httpswikimapiaorg(\d+)ru', file.name)
+        if not (topic or number or file.name == 'walk-2015.html'):
+            continue
+        page = html.fromstring(file.read_text())
+        if topic:
+            yield from forum(page, topic[1])
+        elif number:
+            yield from wiki(page, number[1], known)
+        else:
+            yield from walk(page)
+
+
+def annotate(folder):
+    docs = {p.name: p.read_text() for p in sorted((ROOT / 'docs/places').glob('*.md'))}
+    city = json.loads((ROOT / 'data/city.json').read_text())
+    places = {p['id']: p['target'] for p in city['places']}
+
+    @lru_cache(None)
+    def footprints(x, z):
+        # A marker inside a footprint suggests a candidate for inspection.
+        # Keep all overlaps and never snap a park marker to the nearest house.
+        ways = []
+        for b in city['buildings']:
+            p = b['p']
+            inside = False
+            for i, (u, v) in enumerate(p):
+                a, c = p[i - 1]
+                if (v > z) != (c > z) and x < u + (a - u) * (z - v) / (c - v):
+                    inside = not inside
+            if inside:
+                ways.append(str(b['id']))
+        return ' '.join(sorted(ways))
+
+    for provider, ident, title, url, image, stamp, kind, lat, lon, text in records(folder):
+        x = z = how = place = ways = ''
+        if lat and lon:
+            x, z = round((float(lon) - 35.11) * 74800, 2), round((47.85 - float(lat)) * 111180, 2)
+            how = 'object'
+            ways = footprints(x, z)
+        if provider == 'Vmylenko':
+            key = re.search(r'/0_([a-f0-9]+)_', image)
+            if key and key[1] in LANDMARKS:
+                place = LANDMARKS[key[1]]
+                x, z = places[place]
+                how = 'caption_target'
+        elif provider == 'ZaBor' and ident == '58529':
+            candidates = {
+                'city-hall': r'(?:возле|у|в|под) мэри',
+                'station': r'вокзал.{0,6}запорожье-1',
+                'circus': r'(?:возле|напротив) цирка',
+                'bulvar': r'бул\. шевченко',
+                'dovzhenko': r'(?:кинотеатром им\.|возле) довженко',
+                'festival': r'по фестивальной',
+            }
+            hits = [name for name, pattern in candidates.items() if re.search(pattern, text, re.I)]
+            if len(hits) == 1:
+                place = hits[0]
+                x, z = places[place]
+                how = 'heading_candidate'
+        method = 'image'
+        hits = [name for name, doc in docs.items() if image.split('://', 1)[1] in doc]
+        # A single photo feed post covers unrelated subjects. Require a
+        # matching image or local heading there, not a blanket post match.
+        if not hits and provider != 'Vmylenko' and not (provider == 'ZaBor' and ident == '58529'):
+            method = 'citation'
+            key = re.escape(url.split('://')[1].split('#')[0]) + r'(?!\d)'
+            hits = [name for name, doc in docs.items() if re.search(key, doc)]
+        if not hits:
+            method = 'keyword'
+            hits = [name for name, pattern in KEYWORDS.items() if name in docs and re.search(pattern, text, re.I)]
+        if not hits and provider == 'ZaBor' and ident in TOPIC_NOTES:
+            method, hits = 'topic', [TOPIC_NOTES[ident]]
+        yield (provider, ident, title, url, image, stamp, kind, lat, lon,
+               method if hits else '', ' '.join(hits), x, z, how, place, ways)
+
+
+def build(folder):
+    records = sorted(set(annotate(folder)))
+    if not records:
+        raise ValueError('No photo references found. Check the raw/ directory.')
+    for name, rows in [('matched.csv', records),
+                       ('matched-2015-2016.csv', [r for r in records if r[5].startswith(('2015-', '2016-'))])]:
+        with (folder / name).open('w', newline='', encoding='utf-8') as out:
+            writer = csv.writer(out)
+            writer.writerow(COLUMNS)
+            for row in rows:
+                # Guard spreadsheet formulas in third-party titles and upload ages.
+                writer.writerow(["'" + v if isinstance(v, str) and v.lstrip().startswith(('=', '+', '-', '@'))
+                                 else v for v in row])
+        print(name, len(rows), 'unique URLs', len({r[4] for r in rows}))
+        for k in (0, 6, 9, 13):
+            print(COLUMNS[k], dict(Counter(r[k] or 'unmatched' for r in rows)))
+        print('footprint candidates', sum(bool(r[-1]) for r in rows))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=external)
+    build(parser.parse_args().folder)

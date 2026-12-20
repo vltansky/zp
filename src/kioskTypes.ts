@@ -1,3 +1,4 @@
+import {sobornyiTrades} from './sobornyiKiosks.ts'
 import type {MapDetail} from './mapDetail.ts'
 
 // Street kiosk types seen around the centre in 2015-2016. The registry gives
@@ -28,6 +29,8 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  const surveyed=sobornyiTrades.get(r.id)
+  if(surveyed)return surveyed
   if(r.id===coffeeBooth)return 'coffee'
   if(shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'
