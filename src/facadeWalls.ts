@@ -505,8 +505,7 @@ export function facadeWalls(s:WallScope){
           ?fanatska14aPorch(f,y,bottom,rise,elevation,lod):undefined
     const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
     if(romashka)romashkaEntrance(f,elevation,lod)
-    const col=windowCount(civic||schoolBlock?'school':type,levels,w)
-    if(!col)continue
+    const col=windowCount(civic||schoolBlock?'school':type,levels,w);if(!col)continue
     const pitch=w/col, seed=Math.abs(id+edge*643)
     const ornate=!heritage&&!schoolBlock&&levels<6&&rise>=3.4&&w>12&&!profile
     // Only generic residential walls receive these regional construction
@@ -616,18 +615,19 @@ export function facadeWalls(s:WallScope){
       // A fixed doorway keeps its previous fittings and glass when an
       // adjacent span gains or loses a window during redistribution.
       const index=slot?.entry?Math.floor(entryX/pitch):i
-      const grade=apartment?elevation(f.x+f.u*column,f.z+f.v*column):y
+      const foot=elevation(f.x+f.u*column,f.z+f.v*column),grade=apartment?foot:y,exposed=door||gate||cuts?.length||(shops??measured)?.some(s=>Math.abs(x-s.center)<s.width*.5+1)?0:Math.max(0,Math.floor((y-foot-.3)/rise))
       // Only solid, exposed residential plinths. Keep doors, passages
       // and mapped storefronts clear across the full width of the jambs.
       if(raisedCellar&&family&&!door&&i%2===0&&bay>2.7)krutLight(f,x,y+h,elevation,lod)
       if(!metalurhiv22PhotoBay&&!raisedCellar&&ordinary&&apartment&&!door&&!shops?.length&&levels<=9&&(!patEnd||w-x>5)&&
-        !entrances.some(at=>Math.abs(at-x)<2.65)&&(patCorner||i%2===0)&&grade<y+h-.76){
+        !entrances.some(at=>Math.abs(at-x)<2.65)&&(patCorner||i%2===0)&&grade<y+h-.76&&!exposed){
         basementWindow(f,x,bay,y+h,elevation,patCorner&&i===0)
       }
       if(stair&&lod<2&&!gate&&!brick&&grade<=y+.3&&rise===3.05&&building.levels===levels){
         landingFinish(f,entryX,y,rise,levels,tiled,id)
       }
-      for(let j=0;j<levels;j++){
+      // Ground falling a full storey below the level floor exposes a lower row.
+      for(let j=-exposed;j<levels;j++){
         if(j===0&&mayakovskyDoor!==undefined&&Math.abs(x-mayakovskyDoor)<1.87)continue
         if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
         if(j===0&&sportyBay!==undefined&&Math.abs(x-sportyBay)<1.25)continue
@@ -731,7 +731,7 @@ export function facadeWalls(s:WallScope){
         }
         const sill=apartment?clearSill(nominal,rise*.51,grade):schoolSill
         if(sill===undefined||sill<canopy)continue
-        const clearBalcony=hasBalcony&&floor+.09>=canopy
+        const clearBalcony=hasBalcony&&j>=0&&floor+.09>=canopy
         const wh=(raisedCellar&&!j?1.42:rise*.51)-(sill-nominal)
         if(id===156580012&&edge===5)continue
         if(id===5674898&&edge===1&&j===0&&Math.abs(x-w*.5)<6)continue
