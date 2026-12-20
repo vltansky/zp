@@ -109,7 +109,7 @@ function colonnade(f:Face,y:number,rise:number,lod:Lod){
 }
 
 export function avenueArches(f:Face,id:number,edge:number,y:number,rise:number,top:number,lod:Lod,
-  shops:Frontage[],height:Elevation){
+  shops:Frontage[],height:Elevation,yardDoors:number[]=[]){
   const roses=id===113812710||id===114520204
   if(!roses&&id!==163553701&&id!==162775568&&id!==162775557)return false
   if(id===113812710?![10,8,0].includes(edge):edge!==0)return false
@@ -133,7 +133,7 @@ export function avenueArches(f:Face,id:number,edge:number,y:number,rise:number,t
   for(let i=0;i<n;i++){
     const x=(i+.5)*pitch
     for(let j=0;j<levels;j++){
-      if(!j&&(shops.some(s=>Math.abs(x-s.center)<s.width/2+1.06)||doors.some(t=>Math.abs(x-t*w)<2.29)))continue
+      if(!j&&(yardDoors.some(a=>Math.abs(a-x)<1.60)||shops.some(s=>Math.abs(x-s.center)<s.width/2+1.06)||doors.some(t=>Math.abs(x-t*w)<2.29)))continue
       if(j&&centres.some(t=>Math.abs(x-t*w)<3.82))continue
       if(j>=2&&id===162775568&&Math.abs(x-w/2)<10.37)continue
       const floor=y+j*rise,last=roses&&j===levels-1

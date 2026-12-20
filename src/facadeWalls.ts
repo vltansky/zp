@@ -1,3 +1,5 @@
+import {passportEntries} from './metalYardPassportPlan.ts'
+import {passportPorch} from './metalYardPassportPorch.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -477,7 +479,9 @@ export function facadeWalls(s:WallScope){
     }
     if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
-    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation))continue
+    const passport=passportEntries.get(id)?.filter(d=>p[d.edge]===end)
+    for(const door of passport??[])passportPorch(f,door,elevation,lod)
+    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,passport?.map(d=>w*d.center)))continue
     const alley=alleyEnds.get(building)?.get(a)
     if(alley&&!gate&&!shops){
       alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
@@ -505,7 +509,7 @@ export function facadeWalls(s:WallScope){
     const housing=faces&&dwelling
     const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
     const entrances=wingDoors?[damYardsStair(w).center*w,damYardsSideStair(w).center*w]:
-      mainYardDoors?damYardsMainDoors(w,col):(openings??[]).flatMap(([x,z])=>{
+      mainYardDoors?damYardsMainDoors(w,col):(passport?.length?[]:openings??[]).flatMap(([x,z])=>{
       const u=(x-f.x)*f.u+(z-f.z)*f.v
       return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<w?[u]:[]
     })
@@ -513,7 +517,7 @@ export function facadeWalls(s:WallScope){
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the
     // geometry path. The grid assumes full rows above a level plinth.
-    if(!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+    if(!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
       levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
       mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
       continue
@@ -642,6 +646,7 @@ export function facadeWalls(s:WallScope){
           if(tunnel?.lavrov&&gate.front&&offset<gate.half+5.95)continue
           if(tall?offset<gate.half+2.94:offset<gate.half+1.68&&floor<gate.ceiling+.36)continue
         }
+        if(!j&&passport?.some(d=>Math.abs(x-d.center*w)<1.58))continue
         if(!j&&porch&&Math.abs(x-porch.x)<porch.half+bay*.34)continue
         if(j===0&&(shops??(mapped?measured:undefined))?.some(shop=>Math.abs(x-shop.center)<shop.width*.5+1))continue
         if(corner151&&inPortico(x-w/2,j)||bayFace&&inBay(Math.abs(x-w/2),j))continue

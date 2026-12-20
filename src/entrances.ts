@@ -1,3 +1,4 @@
+import {passportEntries,type PassportEntry} from './metalYardPassportPlan.ts'
 import {damYards13Bay,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
@@ -82,6 +83,8 @@ export const tread=.34,riser=.15
 // Set both the visible treads and the contact heights from the local toe.
 export function floorAboveStairToe(x:number,z:number,u:number,v:number,height:Elevation,stairs:Staircase){
   const toe=stairs.landing+stairs.count*tread
+  const side=(stairs as PassportEntry).side
+  if(side)return height(x+u*toe*side-v*stairs.width/2,z+v*toe*side+u*stairs.width/2)+stairs.count*riser
   return height(x-v*toe,z+u*toe)+stairs.count*riser
 }
 export const krutLanding=.661,krutCheek=.792,krutStairs=4
@@ -126,6 +129,7 @@ class Approach {
   solids:Rect[]=[]
   alefLength=0
   steps?:Staircase
+  private side?:-1|1
   constructor(b:Building,edge:number,height:Elevation,door?:Staircase){
     this.buildingId=b.id
     const [x,z]=b.p[(edge+1)%b.p.length],[bx,bz]=b.p[edge]
@@ -141,6 +145,11 @@ class Approach {
     }
     if(this.steps&&(toeAligned.has(b.id)||quarter16Entries.has(b.id)))
       this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,this.steps)
+    const passport=passportEntries.get(b.id)?.find(entry=>entry===door)
+    if(passport){
+      this.side=passport.side
+      this.floor=floorAboveStairToe(this.x,this.z,this.u,this.v,height,passport)
+    }
     const yard=quarter16Entries.get(b.id)?.find(entry=>entry===door)
     if(yard?.cheek){
       const depth=yard.landing+yard.count*tread
@@ -262,9 +271,11 @@ class Approach {
     }
     const s=this.steps
     if(!s||Math.abs(x-this.x)>28||Math.abs(z-this.z)>28)return false
-    const u=Math.abs((x-this.x)*this.u+(z-this.z)*this.v)
-    const d=(z-this.z)*this.u-(x-this.x)*this.v
-    if(d<0)return false
+    const a=(x-this.x)*this.u+(z-this.z)*this.v
+    const outward=(z-this.z)*this.u-(x-this.x)*this.v
+    const u=this.side?Math.abs(outward-s.width/2):Math.abs(a)
+    const d=this.side?a*this.side:outward
+    if(d<(this.side?-s.landing:0))return false
     const court=schoolCourts.get(this.buildingId)
     if(court&&d<=court.depth&&u<=court.width/2)return true
     if(d<s.landing+tread*s.count+.25&&u<(s.width+(s.flare??.14)*s.count)*.5+.2)return true
@@ -274,10 +285,12 @@ class Approach {
   ground(x:number,z:number,y:number){
     const s=this.steps
     if(!s||Math.abs(x-this.x)>22||Math.abs(z-this.z)>22)return y
-    const a=(x-this.x)*this.u+(z-this.z)*this.v
-    const d=(z-this.z)*this.u-(x-this.x)*this.v
+    const along=(x-this.x)*this.u+(z-this.z)*this.v
+    const outward=(z-this.z)*this.u-(x-this.x)*this.v
+    const a=this.side?outward-s.width/2:along
+    const d=this.side?along*this.side:outward
     const last=this.buildingId===118587605?lyceumLastTread(s):s.count
-    if(d<0||d>s.landing+tread*last)return y
+    if(d<(this.side?-s.landing:0)||d>s.landing+tread*last)return y
     const step=Math.max(0,Math.ceil((d-s.landing)/tread))
     if(Math.abs(a)>(s.width+(s.flare??.14)*step)*.5)return y
     return Math.max(y,this.floor-step*riser)
@@ -294,6 +307,7 @@ class Approach {
     }
     // Larger collision hulls belong to vehicles. Keep them below the first stair.
     const s=this.steps
+    if(s&&this.side)return r>.65&&d>-r&&d<s.width+r&&a*this.side>-s.landing-r&&a*this.side<s.landing+tread*s.count+r
     return !!s&&r>.65&&Math.abs(a)<(s.width+(s.flare??.14)*s.count)*.5+r&&d>-r&&d<s.landing+tread*s.count+r
   }
 }
@@ -302,6 +316,7 @@ class Approach {
 export function entrances(buildings:Building[],height:Elevation){
   const list:Approach[]=[]
   for(const b of buildings){
+    for(const door of passportEntries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     for(const door of quarter16Entries.get(b.id)??[])list.push(new Approach(b,door.edge,height,door))
     const s=stairs.get(b.id)
     // A place approach returning true owns every door of the building.
