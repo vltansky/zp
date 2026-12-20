@@ -36,7 +36,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Divan, Espressio and the previously anonymous Slavutych add three signs.
   // Four Sobornyi bays keep their glass without unverified tenant names.
   // At 226 the 2015 electronics store and bank occupy all three later bays.
-  assert.equal(shops.length,864)
+  // January photos identify La Rose and the dentist. The coffee booth is freestanding.
+  assert.equal(shops.length,866)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
@@ -133,10 +134,22 @@ test('Stalevariv keeps glazing for unsigned premises without adding a tenant',()
     const a=b.p[edge]
     const row=visibleFronts(b)?.get(a)??[]
     if(b.id===47497172)assert.ok(row.some(s=>s.name==='Славутич'))
-    assert.equal(row.filter(s=>!s.name).length,b.id===47497172?0:1,String(b.id))
+    assert.equal(row.filter(s=>!s.name).length,b.id===47497172||b.id===47497168?0:1,String(b.id))
     assert.deepEqual(row.filter(s=>s.name),shopfronts.get(b)?.get(a)??[])
     for(const s of row)for(const t of row)if(s!==t)assert.ok(Math.abs(s.center-t.center)>(s.width+t.width)/2)
     seen.add(b.id)
   }
   assert.equal(seen.size,expected.size)
+})
+
+test('the two January 2015 photos keep a single business per opening on Stalevariv',()=>{
+  for(const [id,edge,label] of [[47497168,1,'СТОМАТОЛОГИЯ'],[47497172,3,'La Rose']] as const){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const row=visibleFronts(b)?.get(b.p[edge])??[]
+    assert.equal(row.filter(f=>f.name===label).length,1,label)
+    assert.ok(row.every(f=>f.name))
+    const sorted=row.slice().sort((a,b)=>a.center-b.center)
+    for(let i=1;i<sorted.length;i++)assert.ok(sorted[i].center-sorted[i-1].center>(sorted[i].width+sorted[i-1].width)/2)
+    if(id===47497168)assert.deepEqual(sorted.map(s=>s.name),['Espressio',label])
+  }
 })

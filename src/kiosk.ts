@@ -2,7 +2,7 @@ import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -333,6 +333,39 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   }
 }
 
+// The July street photo shows an octagonal end on a narrow pedestal.
+// Share one hull across LODs, keeping its bounds on the collision plan.
+const capsule=new T.CylinderGeometry(.5,.5,1,8,1,false,Math.PI/8).rotateX(Math.PI/2)
+function coffeeCapsule({block,face,shadow}:Frame,r:MapDetail,lod:number){
+  const {width:w,depth:d}=kioskSize(r),v=d/2,blue=0x26275c
+  block([0,.25,0],w*.72,.69,d*.8,blue)
+  block([0,1.49,0],w/Math.cos(Math.PI/8),2.1,d,0x326162,0,capsule)
+  block([0,1.5,v+.01],1.76,1.03,.064,0x202527)
+  block([0,1.01,v+.12],1.84,.08,.32,0xc5c6b8)
+  const atlas=kioskAtlas()
+  const label=(y:number,z:number,width:number,sign:'lavazza'|'takeaway')=>
+    face(0,y,z,width,width*.173,atlas.material,0xffffff,0,atlas.sign.get(sign)!)
+  label(.28,d*.4+.008,1.73,'lavazza')
+  label(2.187,v+.036,1.43,'lavazza')
+  if(lod>1)return
+  shadow(0,0,w+.28,d+.28)
+  block([0,1.87,v+.101],1.87,.24,.14,blue)
+  label(1.87,v+.18,1.28,'takeaway')
+  for(const s of [-1,1]){
+    block([s*.89,1.5,v+.09],.064,1.04,.09,0x193434)
+    block([s*(w/2+.008),1.48,0],.038,.76,d*.85,blue)
+    face(s*(w/2+.03),1.56,0,1.43,.34,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get('lavazza')!)
+    face(s*(w/2+.03),1.31,0,1.12,.16,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get('takeaway')!)
+  }
+  if(lod)return
+  face(-.49,1.39,v+.059,.67,.63,atlas.material,0xffffff,0,atlas.display.get('menu')!)
+  for(let i=0;i<3;i++){
+    const u=.28+i*.19
+    block([u,1.152,v+.13],.115,.202,.115,blue,0,round)
+    block([u,1.254,v+.13],.135,.025,.135,0xf3eddd,0,round)
+  }
+}
+
 // A trade is inferred from the area, nearby stops and neighbouring booths.
 export function kioskSetting(w:World,c:Cell,r:MapDetail){
   const p=r.p[0]
@@ -344,6 +377,7 @@ export function kioskSetting(w:World,c:Cell,r:MapDetail){
 
 export function drawKiosk(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Blocker[]){
   const f=frameFor(batch,r,w.height),at=frame(r)
+  if(r.id===coffeeBooth)return coffeeCapsule(f,r,lod)
   const setting=kioskSetting(w,c,r),type=kioskType(r,setting)
   if(type==='legacy')return legacy(f,r,lod)
   const free=(u:number,v:number,radius:number)=>{

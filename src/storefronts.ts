@@ -15,6 +15,7 @@ export function isFlagman(source:Frontage['source']):boolean {
 
 export function shopDoor(shop:Frontage):number {
   // The paving and terrace generator need the same right-hand entrance as the steps.
+  if(cafeFor(shop.source)?.id==='la-rose')return shop.center+shop.width*.23
   if(cafeFor(shop.source)?.id==='espressio')return shop.center+shop.width/2-1.12
   if('node' in shop.source&&shop.source.node===bookshop.node)return shop.center-shop.width/2+bookshop.door
   if('node' in shop.source&&shop.source.node===pliatskyNode)return pliatskyDoor(shop.center,shop.width)
@@ -261,8 +262,8 @@ export function transferFronts(from:Building,to:Building){
 
 // Surveyed street only. A paved apron elsewhere can also belong to a
 // yard entrance. Keep blank displays out of the named tenant and café indexes.
-const stalevariv=new Set([1328912591,47497168,47497162,47497164,194517341,47497172])
 const surveyedAvenue=new Set([47497952,430218954,516064592])
+const stalevariv=new Set([1328912591,47497162,47497164,194517341])
 export function visibleFronts(b:Building){
   if(stalevariv.has(b.id))return surveyedFronts(b)
   return surveyedAvenue.has(b.id)?surveyedFronts(b,true):shopfronts.get(b)

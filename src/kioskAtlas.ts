@@ -6,7 +6,7 @@ import {uploadOnce} from './uploadOnce.ts'
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
 export type Sign='pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
-  'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'
+  'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'
 export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'
 const signs:[Sign,string,string,string][]=[
   ['pressa','ПРЕССА','#f2c230','#173f86'],['presa','ПРЕСА','#f2c230','#173f86'],
@@ -18,7 +18,9 @@ const signs:[Sign,string,string,string][]=[
   ['beer','ПИВО · ВОДЫ','#1b4fa0','#ffffff'],['icecream','МОРОЖЕНОЕ','#ffffff','#1f58b5'],
   ['red','','#d21a1f','#ffffff'],['blue','','#163f99','#ffffff'],
   // Liveries of two local meat chains, without their names.
-  ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24']
+  ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
+  // Last two slots before the display tiles begin at row 640.
+  ['lavazza','LAVAZZA','#26275c','#ffffff'],['takeaway','COFFEE SHOP','#26275c','#ffffff']
 ]
 const displays:Display[]=['drinks','tobacco','press','snacks','flowers','kitchen','shutter','posters','cup','cola','balls','menu']
 const S=1024,SH=1408,signW=512,signH=64,tile=256,shelf=640

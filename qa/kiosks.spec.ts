@@ -151,3 +151,13 @@ test('every booth under a dated fast-food pin sells shawarma',()=>{
   }
   assert.equal(matched,shawarmaKiosks.size)
 })
+
+test('the July coffee booth has one solid footprint and a clear counter',()=>{
+  const matches=booths.filter(({d})=>d.id==='osm/n14189004472')
+  assert.equal(matches.length,1)
+  const [{c,d}]=matches
+  assert.equal(kioskType(d,kioskSetting(w,c,d)),'coffee')
+  assert.ok(w.wall(...d.p[0],.28))
+  const [x,z]=d.p[0],a=d.angle!
+  assert.ok(!w.wall(x-1.8*Math.sin(a),z+1.8*Math.cos(a),.28))
+})

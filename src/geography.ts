@@ -81,6 +81,7 @@ import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
 import {schoolAlignment,courtDrive,alignNeighbour} from './courtPlan.ts'
 import {indexShops,transferFronts} from './storefronts.ts'
+import {coffeeBooth,coffeePin} from './kioskTypes.ts'
 import {eraItems} from './eraShops.ts'
 import {cafeItems} from './cafes.ts'
 import {entrances} from './entrances.ts'
@@ -187,6 +188,14 @@ export class World {
     }
     if(buildings.some(b=>b.id===alefFront.id)){
       city={...city,areas:[...city.areas,...alefYardAreas]}
+    }
+    // The July photo shows a detached coffee stand. Replace its later POI
+    // before shop snapping so only the kiosk owns paving, collision and map.
+    const coffee=city.items.find(i=>i.node===coffeePin&&i.type==='shop')
+    if(coffee){
+      const details=city.details??[]
+      const booth:MapDetail={kind:'kiosk',id:coffeeBooth,p:[coffee.p],angle:-2.4573,area:5.1}
+      city={...city,items:city.items.filter(i=>i!==coffee),details:details.some(d=>d.id===coffeeBooth)?details:[...details,booth]}
     }
     city={...city,buildings,roads:spreadTracks(lassaliaRoads(city,courtRoads(city)).map(labourParkRoad).flatMap(medvedevaRoads),
         [...city.areas.filter(a=>a.use==='platform').map(a=>a.p),...shelterOutlines(city.details)]),items:eraItems(cafeItems(city.items,buildings),buildings)}

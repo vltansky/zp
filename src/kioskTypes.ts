@@ -4,6 +4,8 @@ import type {MapDetail} from './mapDetail.ts'
 // only a point, an area and a kind, so the trade is inferred from the area,
 // the setting and a stable hash of the record. See docs/kiosks.md.
 export type KioskType='press'|'tobacco'|'grocery'|'pavilion'|'shawarma'|'flowers'|'coffee'|'legacy'
+export const coffeePin=14189004472
+export const coffeeBooth='osm/n'+coffeePin
 export const universityShawarma='osm/n442092766'
 // Booths under a dated pre-2017 OSM fast-food pin sold shawarma: the named
 // University Square pin, and three anonymous 2010 pins over the registry row
@@ -26,6 +28,7 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  if(r.id===coffeeBooth)return 'coffee'
   if(shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'
   if(r.id==='osm/n1515188502')return 'press'

@@ -110,6 +110,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    // The January 2015 photo at no. 23 shows only the trade, not today's brand.
+    if(i.node===12739670636)return {...i,name:'СТОМАТОЛОГИЯ'}
     // The August 2016 photo still shows RD Bank in the corner later
     // occupied by DRINK хата. Preserve the existing approach without that sign.
     if(i.node===bookshop.laterNode)return {type:'frontage',p:i.p} as Item

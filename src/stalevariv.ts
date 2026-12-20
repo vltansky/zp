@@ -5,8 +5,8 @@ import {displayGlass} from './shopGlass.ts'
 
 // Display contents are illustrative. No business name is inferred from them.
 const rooms=new Map<number,Interior>([
-  [1328912591,'office'],[47497168,'clothes'],[47497162,'bake'],
-  [47497164,'showroom'],[47497172,'studio'],[194517341,'market']
+  [1328912591,'office'],[47497162,'bake'],
+  [47497164,'showroom'],[194517341,'market']
 ])
 
 // The undated units share one room across all panes. Frames and kick
