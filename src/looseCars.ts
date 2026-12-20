@@ -1,4 +1,5 @@
 import type {World} from './geography.ts'
+import {railMass} from './impact.ts'
 import type {ParkedCar} from './parking.ts'
 import type {Parked} from './vehicle.ts'
 
@@ -19,7 +20,7 @@ const inertia=1.7
 const restitution=.25
 
 // What a body touched, as contactTargets.ts reports it.
-export type Hit={mass:number;vx?:number;vz?:number;push?:(ix:number,iz:number,px:number,pz:number)=>void}
+export type Hit={mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number,px:number,pz:number)=>void}
 type Observer={x:number;z:number;yaw:number;drive:boolean;trip?:unknown;belowStreet?:boolean}
 
 function looseHit(l:Loose,x:number,z:number,r:number){
@@ -124,14 +125,14 @@ export class LooseCars {
     }
     if(hit){
       const h=hit as Hit&{px?:number;pz?:number}
-      if(h.push&&s>0){
-        // Pass momentum on along the slide, a heavier body taking less.
-        const nx=l.vx/s,nz=l.vz/s
+      // Pass momentum on along the slide, a heavier body taking less.
+      const nx=s>0?l.vx/s:0,nz=s>0?l.vz/s:0,m=railMass(h,nx,nz)
+      if(h.push&&s>0&&Number.isFinite(m)){
         const closing=(l.vx-(h.vx??0))*nx+(l.vz-(h.vz??0))*nz
         if(closing>0){
-          const j=(1+restitution)*closing/(1+h.mass)
+          const j=(1+restitution)*closing/(1+m)
           h.push(nx*j,nz*j,h.px??x,h.pz??z)
-          l.vx-=nx*j*h.mass;l.vz-=nz*j*h.mass
+          l.vx-=nx*j*m;l.vz-=nz*j*m
         }else{l.vx*=.5;l.vz*=.5}
         l.spin*=.5
         return true
