@@ -1,3 +1,4 @@
+import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clamp} from './geography.ts'
 import type {Player} from './motion.ts'
@@ -42,7 +43,7 @@ export function gait(){
 
 export function followCamera(camera:T.PerspectiveCamera,still=false){
   const bob=gait()
-  let strolling=false
+  let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false
@@ -80,7 +81,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const walking=!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
       const {y,roll}=bob(walking&&strolling?moved:0,dt)
       strolling=walking
-      camera.position.set(p.x,p.seat?p.seat.y+seatedEye:p.y+1.64+(walking?y:0),p.z)
+      sitting=clamp(sitting+(p.seat?dt:-dt)/.28,0,1)
+      const stand=p.y+1.64+(walking?y:0),sit=(p.seat?.y??p.y+cushion)+seatedEye
+      camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting),p.z)
       camera.rotation.set(p.pitch,-yaw,walking?roll:0,'YXZ')
       return true
     }

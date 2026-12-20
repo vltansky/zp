@@ -41,26 +41,45 @@ test('avenue props have a single owner, clear of the boarding strip and traffic'
 })
 
 test('tables and their seats keep the same footprint across detail levels',()=>{
-  const batch={block(){},shadow(){}} as unknown as Batch
+  const furniture:number[][]=[]
+  const batch={
+    block(...args:Parameters<Batch['block']>){
+      // Keep the tabletop, seats, backs and legs, excluding cups and plants.
+      if([.064,.07,.28,.816,.44].includes(args[4]))furniture.push(args.slice(0,8) as number[])
+    },
+    shadow(){}
+  } as unknown as Batch
   for(const [owner,list] of pages){
     const tables=list.filter(f=>f.kind==='table')
     if(!tables.length)continue
     // Isolate the furniture pass without creating a browser canvas for prints.
-    const bounds:Blocker[]=[]
+    const bounds:Blocker[]=[],silhouette:number[][]=[]
     pages.set(owner,tables)
     try{
       for(const lod of [2,1,0]){
         const current:Blocker[]=[]
+        furniture.length=0
         avenueStreet(w,w.cells.get(owner)!,batch,current,lod,()=>{})
-        if(lod===2)bounds.push(...current)
-        else assert.deepEqual(current,bounds)
+        if(lod===2){
+          bounds.push(...current)
+          silhouette.push(...furniture)
+          assert.equal(silhouette.length,tables.reduce((n,t)=>n+1+6*t.plan.chairs.length,0))
+        }else{
+          assert.deepEqual(current,bounds)
+          assert.deepEqual(furniture,silhouette)
+        }
       }
     }finally{pages.set(owner,list)}
-    assert.equal(bounds.length,tables.length*3)
-    for(const {p,angle} of tables){
+    assert.equal(bounds.length,tables.reduce((n,t)=>n+t.plan.chairs.length+t.plan.supports.length,0))
+    for(const {p,angle,plan} of tables){
+      for(const {u,v} of plan.chairs){
+        const x=p[0]+u*Math.cos(angle)-v*Math.sin(angle),z=p[1]+u*Math.sin(angle)+v*Math.cos(angle)
+        assert.ok(bounds.some(([a,b,r])=>r===.32&&Math.hypot(a-x,b-z)<1e-6))
+      }
       assert.ok(bounds.some(([x,z])=>x===p[0]&&z===p[1]))
       for(const side of [-1,1]){
-        const x=p[0]-side*Math.sin(angle),z=p[1]+side*Math.cos(angle)
+        const d=plan.chairs.length===6?1.28:1
+        const x=p[0]-side*d*Math.sin(angle),z=p[1]+side*d*Math.cos(angle)
         assert.ok(bounds.every(([u,v,r])=>Math.hypot(u-x,v-z)>r+.31))
       }
     }

@@ -1,3 +1,4 @@
+import {pair,type TablePlan} from './cafeTable.ts'
 import {nearStem} from './stemClearance.ts'
 import {distance,inArea,inside,isDrive,isRail,key,nearest,random,size,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
@@ -5,14 +6,15 @@ import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopDoor,shopfronts,walls} from './storefronts.ts'
 import {retailStyle} from './retail.ts'
 import {terraceKeys} from './cafes.ts'
-import {dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
+import {dumkaTable,dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
 type Shape=readonly [height:number,form:number,clearance:number,width:number]
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
   {kind:'tree';shape:Shape;bed:boolean}|
-  {kind:'table'|'board'|'planter'|'terrace-rail'|Artwork}
+  {kind:'table';plan:TablePlan}|
+  {kind:'board'|'planter'|'terrace-rail'|Artwork}
 )
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
@@ -83,7 +85,7 @@ function plan(world:World){
         if(coffee||pizza){
           if(unit.w>5)for(const side of [-1,1]){
             const p=at(unit.x+side*unit.w*.32,2.41)
-            if(clear(p,1.04)){add({p,angle,kind:'table',seed});taken.push(p)}
+            if(clear(p,1.04)){add({p,angle,kind:'table',plan:pair,seed});taken.push(p)}
           }
         }
         if(b.id===60908472&&unit.name==='Оптика "Центральна"'){
@@ -116,7 +118,7 @@ function plan(world:World){
       cell.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1.85)||
       cell.edges.some(e=>distance(p,nearest(...p,e.a,e.b))<e.r.w/2+1.05)||
       cell.items.some(i=>i.type==='bench'&&distance(p,i.p)<3))return false
-    add({p,angle,kind:'table',seed,outdoor:node,venue:names.get(node)})
+    add({p,angle,kind:'table',plan:node===dumkaVenue?dumkaTable:pair,seed,outdoor:node,venue:names.get(node)})
     served.add(node)
     taken.push(p)
     return true
@@ -146,7 +148,7 @@ function plan(world:World){
         // Both arches and the centre doors have independent through routes.
         if(a===b.p[14])for(const {offset,width} of dumkaTerraces){
           const middle=length/2+offset,count=Math.ceil(width/.56)
-          for(const u of [-2.85,0,2.85])place(middle+u,2.38,dumkaVenue)
+          for(const u of [-3.2,0,3.2])place(middle+u,1.74,dumkaVenue)
           for(let i=0;i<=count;i++)add({
             p:at(middle+width*(i/count-.5),dumkaRailDepth),angle,kind:'terrace-rail',seed:i
           })

@@ -298,8 +298,8 @@ async function start(){
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
-    drink.frame(ui.paused?0:dt,p.yaw,p.pitch)
-    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink.raise)
+    drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
     garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.

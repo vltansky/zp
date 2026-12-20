@@ -1,10 +1,11 @@
+import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import type {Pose} from './cityWire.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
-import {cafeDrink,seatedEye} from './cafeDrink.ts'
+import {cafeDrink} from './cafeDrink.ts'
 import type {CafeSeat} from './cafeSeats.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
@@ -41,7 +42,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const actor=actors.get(name)
     if(actor){
       // Clones own their skeleton textures. Materials and geometry belong to the garage.
-      actor.drink?.group.removeFromParent()
+      actor.drink?.dispose()
       for(const obj of [actor.person?.mesh,actor.car]){
         obj?.removeFromParent()
         obj?.traverse(child=>{if(child instanceof T.SkinnedMesh)child.skeleton.dispose()})
@@ -106,6 +107,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(cam.position.distanceToSquared(a.position)>160*160){
         if(a.car)a.car.visible=false
         if(a.person)a.person.mesh.visible=false
+        if(a.drink)a.drink.group.visible=false
         continue
       }
       let model:T.Object3D
@@ -127,11 +129,15 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(a.drink.seat!==seat){a.drink.sit(seat);a.sip=p.sip;a.cheer=p.cheer}
         if(p.sip!==a.sip){a.sip=p.sip;a.drink.sip()}
         if(p.cheer!==a.cheer){a.cheer=p.cheer;a.drink.cheer()}
-        a.drink.frame(dt,seat.yaw,-.12)
-        model.position.set(seat.x,seat.y+seatedEye-1.58,seat.z)
+        a.drink.group.visible=true
+        a.drink.frame(dt,seat.yaw,0)
+        model.position.set(seat.x,seat.y-cushion,seat.z)
         model.rotation.set(0,Math.PI-seat.yaw,0)
-        a.person.chair.apply(a.drink.raise)
-      }else if(a.drink?.seat)a.drink.stand()
+        a.person.chair.apply(dt,a.drink)
+      }else{
+        if(a.drink?.seat)a.drink.stand()
+        if(p.model<0)a.person?.chair.apply(dt)
+      }
       label(name,a.position,p.model,lines.get(name))
     }
   }

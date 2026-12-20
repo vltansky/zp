@@ -35,11 +35,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args)
   const seats=ui.player.world?cafeSeats(ui.player.world):[]
   actors.seating(seats)
-  // Names of other players seated within reach of the local chair.
+  // Names of other players seated at the local table.
   ui.company=()=>{
     const me=ui.player.seat
     if(!me)return []
-    return [...bodies].filter(([,b])=>b.seat!==undefined&&seats[b.seat]&&Math.hypot(seats[b.seat].x-me.x,seats[b.seat].z-me.z)<3.2).map(([name])=>name)
+    return [...bodies].filter(([,b])=>b.seat!==undefined&&seats[b.seat]?.table===me.table).map(([name])=>name)
   }
   const peers=new Map<string,number>()
   let roomId:string|undefined
@@ -185,9 +185,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='poses'){
       for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
-      // A toast from a player seated within reach of the local table.
+      // A toast from a player seated at the local table.
       const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=event.seat===undefined?undefined:seats[event.seat]
-      if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&Math.hypot(me.x-them.x,me.z-them.z)<3.2){
+      if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&me.table===them.table){
         ui.toast(event.name+': Будьмо!')
         clink(ui.audio,sound.muted)
       }

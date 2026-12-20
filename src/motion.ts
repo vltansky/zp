@@ -59,7 +59,11 @@ export class Player extends Handling {
     this.rise=[this.x,this.z]
     this.seat=seat
     this.speed=this.side=this.vertical=this.view=0
-    this.x=seat.x;this.z=seat.z;this.yaw=seat.yaw;this.pitch=-.4
+    this.x=seat.x;this.z=seat.z;this.pitch=-.4
+    // End places look slightly inwards so both the setting and toast fit
+    // the first-person lens. The body stays square to the long edge.
+    const across=(seat.table[0]-seat.x)*Math.cos(seat.yaw)+(seat.table[1]-seat.z)*Math.sin(seat.yaw)
+    this.yaw=seat.yaw+clamp(across*.55,-.34,.34)
     this.y=this.world.ground(seat.x,seat.z,this.y)
     return true
   }

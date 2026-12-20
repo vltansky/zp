@@ -2,7 +2,7 @@ import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
 import {contact} from './contact.ts'
 import {seatPose,seatedModels} from './seated.ts'
-import {seatedEye} from './cafeDrink.ts'
+import type {cafeDrink} from './cafeDrink.ts'
 import {naturalStride} from './stride.ts'
 import {blendGait,gaitFor,gaitSpeed,type Gait} from './gaitBlend.ts'
 import {footfall} from './footfall.ts'
@@ -89,7 +89,7 @@ export async function walker(height:Elevation){
       heading=yaw
       body.rotation.y=Math.PI-yaw
     },
-    frame(p:Player,visible:boolean,dt:number,dx:number,dz:number,sipping=0){
+    frame(p:Player,visible:boolean,dt:number,dx:number,dz:number,drink?:ReturnType<typeof cafeDrink>){
       stairs.restore()
       chair.restore()
       body.visible=visible&&!p.drive
@@ -100,10 +100,10 @@ export async function walker(height:Elevation){
         continuous=false
         heading=p.seat.yaw
         body.rotation.y=Math.PI-heading
-        body.position.set(p.seat.x,p.seat.y+seatedEye-1.58,p.seat.z)
+        body.position.set(p.seat.x,p.y,p.seat.z)
         blendGait(actions,'Idle',dt,()=>1)
         mixer.update(dt)
-        if(body.visible)chair.apply(sipping)
+        chair.apply(dt,drink)
         return
       }
       if(p.drive){
@@ -129,6 +129,7 @@ export async function walker(height:Elevation){
       // settle at zero travel without shuffling on the spot.
       blendGait(actions,motion,dt,name=>Math.min(speed/(run?run.f.tread*2/.9:gaitSpeed[name]),1.55))
       mixer.update(dt)
+      chair.apply(dt)
       if(body.visible){
         if(run)stairs.fit(run,T.MathUtils.smoothstep(speed,.035,.48))
         else steps.apply(dt,dx,dz)

@@ -1,5 +1,7 @@
+import {cushion} from './cafeTable.ts'
 import * as T from 'three'
-import {aim} from './stride.ts'
+import {aim,rotate} from './stride.ts'
+import {seatedEye,type cafeDrink} from './cafeDrink.ts'
 import parts from '../data/pedestrians.json' with {type:'json'}
 
 type Skin=T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -117,37 +119,87 @@ export function seatedModels(body:T.Group,clips:T.AnimationClip[]):Riders{
   return riders
 }
 
-// The live player at a terrace table: the same forward-passenger pose,
-// solved with the body at the origin and then carried to the chair. The
-// right forearm rises with the glass. Bones are restored before the next
-// mixer update, which skips writes to constant channels.
+// The wrist and extended palm form the second link. Solve in world space
+// so the same handle target works on both the guest and the local rig.
+function reach(arm:T.Object3D,elbow:T.Object3D,hand:T.Object3D,knuckle:T.Object3D,
+  target:T.Vector3,pole:T.Vector3){
+  const shoulder=pos(arm),axis=target.clone().sub(shoulder)
+  const upper=shoulder.distanceTo(pos(elbow)),lower=pos(elbow).distanceTo(pos(hand))+.09
+  const d=T.MathUtils.clamp(axis.length(),Math.abs(lower-upper)+.001,lower+upper-.001)
+  axis.normalize()
+  const along=(upper*upper+d*d-lower*lower)/(2*d)
+  const bend=pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  const offset=bend.multiplyScalar(Math.sqrt(Math.max(0,upper*upper-along*along))).addScaledVector(axis,along)
+  aim(arm,pos(elbow).sub(shoulder),offset)
+  const forearm=target.clone().sub(pos(elbow))
+  aim(elbow,pos(hand).sub(pos(elbow)),forearm.clone())
+  aim(hand,pos(knuckle).sub(pos(hand)),forearm)
+}
+
 export function seatPose(body:T.Object3D){
-  const bones:T.Object3D[]=[]
-  for(const name of ['head','neck_01'])bones.push(body.getObjectByName(name)!)
-  for(const side of ['_l','_r'])for(const k of ['upperarm','lowerarm','hand','thigh','calf','foot'])bones.push(body.getObjectByName(k+side)!)
+  const bone=(name:string)=>body.getObjectByName(name)!
+  const spine=bone('spine_01'),head=bone('head')
+  const bones=[head,bone('neck_01'),spine]
+  for(const side of ['_l','_r'])for(const k of ['upperarm','lowerarm','hand','thigh','calf','foot'])bones.push(bone(k+side))
   const saved=bones.map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
-  const arm=body.getObjectByName('upperarm_r')!,elbow=body.getObjectByName('lowerarm_r')!,hand=body.getObjectByName('hand_r')!
+  const arm=bone('upperarm_r'),elbow=bone('lowerarm_r'),hand=bone('hand_r'),knuckle=bone('middle_01_r')
+  const left=bone('upperarm_l'),joint=bone('lowerarm_l'),wrist=bone('hand_l')
   const at=new T.Vector3(),turn=new T.Quaternion()
-  let applied=false
+  let applied=false,weight=0
   return {
+    // Restore before the mixer, which skips writes to constant channels.
     restore(){
       if(!applied)return
       for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
       applied=false
     },
-    apply(lift:number){
+    apply(dt:number,drink?:ReturnType<typeof cafeDrink>){
+      const seat=drink?.seat
+      weight=T.MathUtils.clamp(weight+(seat?dt:-dt)/.28,0,1)
+      if(!weight||!body.visible)return
+      const blend=T.MathUtils.smoothstep(weight,0,1)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
       applied=true
       at.copy(body.position);turn.copy(body.quaternion)
       body.position.set(0,0,0);body.quaternion.identity()
       body.updateMatrixWorld(true)
       sit(body,'forward')
-      if(lift>0){
-        // Upper arm forward and down to the side, forearm up to the chin.
-        aim(arm,pos(elbow).sub(pos(arm)),pos(elbow).sub(pos(arm)).lerp(new T.Vector3(-.06,-.16,.16),lift))
-        aim(elbow,pos(hand).sub(pos(elbow)),pos(hand).sub(pos(elbow)).lerp(new T.Vector3(.12,.13,.17),lift))
-      }
       body.position.copy(at);body.quaternion.copy(turn)
+      body.position.y=T.MathUtils.lerp(at.y,(seat?.y??at.y+cushion)+seatedEye-1.58,blend)
+      if(seat&&drink){
+        const forward=new T.Vector3(Math.sin(seat.yaw),0,-Math.cos(seat.yaw))
+        const right=new T.Vector3(-forward.z,0,forward.x)
+        const lean=forward.clone().multiplyScalar(.36-.18*drink.raise)
+        if(drink.toastLift){
+          const across=drink.group.position.clone().sub(pos(arm))
+          across.y=0
+          lean.lerp(across.normalize().multiplyScalar(.67),drink.toastLift)
+        }
+        const up=new T.Vector3(0,1,0)
+        rotate(spine,new T.Quaternion().setFromUnitVectors(up,lean.add(up).normalize()))
+        // Rest the free elbow just above the near edge, keeping the sleeve
+        // out of the tabletop. The idle clip still supplies the shoulder.
+        const shoulder=pos(left),upper=pos(joint).sub(shoulder)
+        const drop=T.MathUtils.clamp(shoulder.y-seat.cup[1]-.037,0,upper.length()-.001)
+        const reachAcross=Math.sqrt(upper.lengthSq()-drop*drop)
+        aim(left,upper,forward.clone().multiplyScalar(reachAcross).addScaledVector(up,-drop))
+        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.47).addScaledVector(up,.08))
+        drink.atFace(pos(head).addScaledVector(forward,.108).addScaledVector(up,-.065))
+        const grip=drink.grip.clone().applyQuaternion(drink.group.quaternion)
+        const target=drink.group.position.clone().add(grip)
+        reach(arm,elbow,hand,knuckle,target,right.multiplyScalar(.45).sub(up))
+        // Keep the drink a scene sibling so cloning the avatar never copies
+        // its glass. The palm socket on hand_r drives the handle during sips.
+        if(drink.raise&&!drink.toastLift){
+          const palm=pos(hand)
+          palm.addScaledVector(pos(knuckle).sub(palm).normalize(),.09)
+          drink.group.position.copy(palm).sub(grip)
+        }
+      }
+      if(blend<1)for(const {node,q,p} of saved){
+        node.quaternion.slerp(q,1-blend)
+        node.position.lerp(p,1-blend)
+      }
       body.updateMatrixWorld(true)
     }
   }

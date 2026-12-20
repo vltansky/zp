@@ -1,4 +1,4 @@
-// Two tabs of one browser sit at the same Dumka table over the real
+// Three friends and a neighbour at the next Dumka table use the real
 // BroadcastChannel transport: each sees the other seated with a glass,
 // replays a sip, and a toast from one reaches the other with a toast line.
 // The renderer and the GLB are left out: a bone stand-in carries the pose.
@@ -45,31 +45,44 @@ await withBrowser(async browser=>{
   const context=await browser.newContext({viewport:{width:640,height:360}})
   const open=async index=>{
     const {page,errors}=await mount(context,source,{query:''})
-    const seat=await page.evaluate(i=>{const s=join(i);return {x:s.x,z:s.z,yaw:s.yaw}},index)
+    const seat=await page.evaluate(i=>{const s=join(i);return {x:s.x,y:s.y,z:s.z,yaw:s.yaw}},index)
     return {page,errors,seat}
   }
-  const a=await open(0),b=await open(1)
-  // The two chairs of one table face each other across 1.36 m.
-  assert.ok(Math.abs(Math.hypot(a.seat.x-b.seat.x,a.seat.z-b.seat.z)-1.36)<.01)
-  const remote=(page,seat)=>page.waitForFunction(seat=>{
-    tick()
-    const people=session.group.children.filter(o=>o.type!=='Group'||o.name!=='Cafe drink')
-    const glass=session.group.children.find(o=>o.name==='Cafe drink')
-    return people.some(o=>Math.hypot(o.position.x-seat.x,o.position.z-seat.z)<.01)&&glass?.visible
-  },seat,{timeout:5000})
-  await remote(a.page,b.seat)
-  await remote(b.page,a.seat)
-  // A sip in one tab lifts the copy of that glass in the other.
-  await a.page.evaluate(()=>{ui.drink.sip();tick()})
-  await b.page.waitForFunction(()=>{tick();return session.group.children.find(o=>o.name==='Cafe drink').position.y>ui.drink.seat.cup[1]+.2},null,{timeout:5000})
-  // A toast from across the table reaches the other player.
-  await a.page.evaluate(()=>{for(let i=0;i<12;i++)tick();ui.drink.cheer();tick()})
-  await b.page.waitForFunction(()=>{tick();return toasts.some(t=>t.endsWith(': Будьмо!'))},null,{timeout:5000})
-  const names=await b.page.evaluate(()=>ui.company())
-  assert.equal(names.length,1)
-  // Standing up clears the seat for the other tab.
-  await a.page.evaluate(()=>{ui.player.seat=undefined;ui.player.x+=1;tick()})
-  await b.page.waitForFunction(()=>{tick();return ui.company().length===0&&!session.group.children.find(o=>o.name==='Cafe drink')?.visible},null,{timeout:5000})
-  assert.deepEqual([...a.errors,...b.errors],[])
-  console.log('PASS two tabs seated at Dumka: glass, sip, toast, company, stand up')
+  const friends=[await open(2),await open(1),await open(5)],next=await open(6)
+  const all=[...friends,next]
+  assert.ok(Math.hypot(friends[0].seat.x-next.seat.x,friends[0].seat.z-next.seat.z)<3.2)
+  for(const tab of all){
+    const others=all.filter(t=>t!==tab).map(t=>t.seat)
+    await tab.page.waitForFunction(({others,count})=>{
+      tick()
+      const models=session.group.children.filter(o=>o.visible&&o.name!=='Cafe drink')
+      const glasses=session.group.children.filter(o=>o.visible&&o.name==='Cafe drink')
+      return ui.company().length===count&&glasses.length===others.length&&others.every(s=>
+        models.some(o=>Math.hypot(o.position.x-s.x,o.position.z-s.z)<.01&&Math.abs(o.position.y-s.y+.82)<.01))
+    },{others,count:tab===next?0:2},{timeout:10000})
+  }
+  const [host,...guests]=friends
+  await host.page.evaluate(()=>{ui.drink.sip();tick()})
+  for(const {page} of guests){
+    await page.waitForFunction(()=>{
+      tick()
+      return session.group.children.some(o=>o.name==='Cafe drink'&&o.position.y>ui.drink.seat.cup[1]+.2)
+    },null,{timeout:5000})
+  }
+  for(const {page} of all)await page.evaluate(()=>{for(let i=0;i<12;i++)tick()})
+  await host.page.evaluate(()=>{ui.drink.cheer();tick()})
+  for(const {page} of guests){
+    await page.waitForFunction(()=>{tick();return toasts.some(t=>t.endsWith(': Будьмо!'))},null,{timeout:5000})
+  }
+  await host.page.evaluate(()=>{ui.player.seat=undefined;ui.player.x+=1;tick()})
+  for(const {page} of [...guests,next]){
+    await page.waitForFunction(()=>{
+      tick()
+      return session.group.children.filter(o=>o.visible&&o.name==='Cafe drink').length===2
+    },null,{timeout:5000})
+    assert.equal(await page.evaluate(()=>ui.company().length),page===next.page?0:1)
+    assert.equal(await page.evaluate(()=>toasts.filter(t=>t.endsWith(': Будьмо!')).length),page===next.page?0:1)
+  }
+  assert.deepEqual(all.flatMap(t=>t.errors),[])
+  console.log('PASS three at Dumka and a neighbouring table: poses, sip, toast, company, stand up')
 })

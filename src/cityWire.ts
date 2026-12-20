@@ -1,9 +1,8 @@
-// Bump when coordinates or the garage ordering change between builds.
+// Bump when coordinates, seat indices or garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
-export const revision='zp-1-map1-garage5-npc1-room100'
+export const revision='zp-1-map1-garage5-npc1-room100-seats2'
 // A player at a terrace table adds the chair (its index in cafeSeats) and
-// rolling counts of sips and toasts, so others replay each one. Older
-// clients drop the extra fields and see the player standing there.
+// rolling counts of sips and toasts, so others replay each one.
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 type Chat={type:'chat',id:number,text:string}

@@ -1,10 +1,13 @@
+import {avenueStreet} from '../src/avenueStreet.ts'
+import type {Batch,Blocker} from '../src/street.ts'
+import {cushion,tableTop} from '../src/cafeTable.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
-import {dumkaVenue} from '../src/dumkaTerraces.ts'
-import {cafeSeats,chairOffset,cushion,drinkFor,nearestSeat,tableTop} from '../src/cafeSeats.ts'
+import {dumkaRailDepth,dumkaTerraces,dumkaVenue} from '../src/dumkaTerraces.ts'
+import {cafeSeats,drinkFor,nearestSeat} from '../src/cafeSeats.ts'
 import {cafeDrink,cheerTime,drained,lift,sipTime} from '../src/cafeDrink.ts'
 import {decode} from '../src/cityWire.ts'
 import {Player} from '../src/motion.ts'
@@ -14,39 +17,78 @@ const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.
 const world=new World(city)
 const tables=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='table')
 const seats=cafeSeats(world)
+const blocks:Blocker[]=[]
+const batch={block(){},shadow(){}} as unknown as Batch
+for(const [id,page] of avenueLayout(world)){
+  const pages=avenueLayout(world)
+  pages.set(id,page.filter(f=>f.kind==='table'||f.kind==='terrace-rail'))
+  try{avenueStreet(world,world.cells.get(id)!,batch,blocks,2,()=>{})}
+  finally{pages.set(id,page)}
+}
 
-test('every terrace table in the city offers both of its drawn chairs',()=>{
+test('every terrace table in the city offers all its drawn chairs',()=>{
   assert.ok(tables.length>=50,`${tables.length} tables`)
-  assert.equal(seats.length,tables.length*2)
+  assert.equal(seats.length,tables.length*2+24)
   for(const t of tables){
-    const own=seats.filter(s=>Math.hypot(s.x-t.p[0],s.z-t.p[1])<chairOffset+.01)
-    assert.equal(own.length,2,String(t.p))
+    const own=seats.filter(s=>s.table===t.p)
+    assert.equal(own.length,t.outdoor===dumkaVenue?6:2,String(t.p))
     for(const s of own){
-      // The view runs from the cushion across the table centre.
+      // The view runs from the cushion across the table to the opposite seat.
       const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw)
-      assert.ok(Math.abs(fx*(t.p[0]-s.x)+fz*(t.p[1]-s.z)-chairOffset)<1e-6)
+      assert.ok(Math.abs(fx*(t.p[0]-s.x)+fz*(t.p[1]-s.z)-(own.length===6?.61:.68))<1e-6)
       assert.ok(Math.abs(s.y-world.height(s.x,s.z)-cushion)<1e-6)
       // The glass stands on the table top, clear of the drawn cup and vase.
       const [cx,cy,cz]=s.cup
       assert.ok(Math.abs(cy-world.height(...t.p)-tableTop)<1e-6)
       const c=Math.cos(t.angle),n=Math.sin(t.angle),u=(cx-t.p[0])*c+(cz-t.p[1])*n,v=-(cx-t.p[0])*n+(cz-t.p[1])*c
-      assert.ok(Math.abs(u)<.37&&Math.abs(v)<.37,`cup off the table ${u} ${v}`)
-      const side=Math.sign(u)
-      assert.ok(Math.hypot(u-side*.22,v-side*.08)>.15&&Math.abs(u)>.15)
+      assert.ok(Math.abs(u)<(own.length===6?.92:.37)&&Math.abs(v)<.37,`cup off the table ${u} ${v}`)
+      assert.ok(Math.hypot(u,v)>.18)
+      for(const {saucer:[a,b]} of t.plan.chairs)assert.ok(Math.hypot(u-a,v-b)>.15)
       // A pedestrian can stand beside the chair to sit down from there.
       const p=new Player(world)
-      const spot=[...Array(16).keys()].some(i=>{
-        const a=i/16*Math.PI*2
-        return [.95,1.2].some(r=>p.free(s.x+Math.sin(a)*r,s.z+Math.cos(a)*r)&&nearestSeat(world,[s.x+Math.sin(a)*r,s.z+Math.cos(a)*r])!==undefined)
+      p.obstacle=(x,z,r)=>blocks.some(([a,b,d])=>Math.hypot(x-a,z-b)<r+d)
+      const angles=Array.from({length:180},(_,i)=>i*Math.PI/90)
+      const free=(a:number,r:number)=>p.free(s.x+Math.sin(a)*r,s.z+Math.cos(a)*r)
+      assert.ok(angles.some(a=>free(a,.95)||free(a,1.2)))
+      // In the narrow back aisle the centre chair becomes the closest
+      // one on the last step. Verify selection as well as the outer approach.
+      const spot=angles.some(a=>{
+        return [.95,1.2,.72].some(r=>free(a,r)&&nearestSeat(world,[s.x+Math.sin(a)*r,s.z+Math.cos(a)*r])===s)
       })
       assert.ok(spot,`no approach to the chair at ${s.x} ${s.z}`)
     }
   }
 })
 
+test('both terrace runs keep the doors, arch ends and pedestrian aisles clear',()=>{
+  const wall=city.buildings.find(b=>b.id===680080215)!.p
+  const [x,z]=wall[14],[a,b]=wall[13],length=Math.hypot(a-x,b-z)
+  const c=(a-x)/length,n=(b-z)/length
+  const dumka=tables.filter(t=>t.outdoor===dumkaVenue)
+  for(const {offset,width} of dumkaTerraces){
+    const middle=length/2+offset
+    const own=dumka.filter(t=>Math.abs((t.p[0]-x)*c+(t.p[1]-z)*n-middle)<width/2)
+    assert.equal(own.length,3)
+    for(const t of own){
+      const u=(t.p[0]-x)*c+(t.p[1]-z)*n-middle,v=(t.p[1]-z)*c-(t.p[0]-x)*n
+      assert.ok(Math.abs(u)+t.plan.width/2<width/2)
+      for(const chair of t.plan.chairs){
+        assert.ok(Math.abs(u+chair.u)+.32<width/2)
+        assert.ok(v+chair.v-.32>.64&&v+chair.v+.32+.64<dumkaRailDepth-.28)
+      }
+    }
+    // Walk both sides in 10 cm steps with the generated furniture loaded.
+    const p=new Player(world)
+    p.obstacle=(x,z,r)=>blocks.some(([a,b,d])=>Math.hypot(x-a,z-b)<r+d)
+    for(const v of [.4,3.06])for(let u=middle-width/2;u<=middle+width/2;u+=.1){
+      assert.ok(p.free(x+c*u-n*v,z+n*u+c*v),String([u,v]))
+    }
+  }
+})
+
 test('Dumka and the bars pour beer, the cafes coffee',()=>{
   const dumka=seats.filter(s=>s.venue==='Думка')
-  assert.equal(dumka.length,12)
+  assert.equal(dumka.length,36)
   assert.ok(dumka.every(s=>s.drink==='beer'))
   assert.equal(drinkFor(world,dumkaVenue),'beer')
   assert.equal(drinkFor(world),'coffee')
@@ -69,7 +111,7 @@ test('sitting holds the player on the chair and standing returns to the approach
   const p=new Player(world)
   p.x=seat.x+1;p.z=seat.z;p.y=world.height(p.x,p.z)
   assert.ok(p.sit(seat))
-  assert.equal(p.x,seat.x);assert.equal(p.yaw,seat.yaw)
+  assert.equal(p.x,seat.x);assert.ok(Math.abs(p.yaw-seat.yaw)<=.341)
   p.tick(.1,1,0,false,false,false)
   assert.equal(p.x,seat.x);assert.equal(p.z,seat.z)
   assert.ok(p.stand())
@@ -89,19 +131,24 @@ test('a seated pose carries the chair, sips and toasts over the wire',()=>{
   assert.ok(seats.length<4096)
 })
 
-test('a toast raises the glass to the table centre, where the facing glass meets it',()=>{
-  const seat=seats.find(s=>s.venue==='Думка')!,other=seats.find(s=>s!==seat&&Math.hypot(s.x-seat.x,s.z-seat.z)<chairOffset*2+.01)!
-  const at=(s:typeof seat,dt:number)=>{
-    const d=cafeDrink();d.sit(s);assert.ok(d.cheer());d.frame(dt,s.yaw,0);return {d,p:d.group.position.clone()}
+test('every toast closes without crossing and each rim touches a neighbour',()=>{
+  for(const table of tables){
+    const drinks=seats.filter(s=>s.table===table.p).map(s=>{
+      const d=cafeDrink();d.sit(s);assert.ok(d.cheer());return d
+    })
+    const diameter=drinks[0].seat!.drink==='beer'?.086:.08
+    for(let i=1;i<=32;i++){
+      for(const d of drinks)d.frame(cheerTime/32,d.seat!.yaw,0)
+      for(const d of drinks){
+        const gap=Math.min(...drinks.filter(o=>o!==d).map(o=>o.group.position.distanceTo(d.group.position)))
+        assert.ok(gap>=diameter-1e-6,String(gap))
+        if(i===16){
+          assert.ok(gap<diameter+1e-5)
+          assert.equal(d.sip(),'busy')
+        }
+      }
+    }
+    assert.equal(drinks[0].raise,0)
+    assert.equal(drinks[0].sip(),'sip')
   }
-  // 0.98 s: still raised, after the tap.
-  const a=at(seat,.98),b=at(other,.98)
-  // Rim to rim: two 4.3 cm mugs whose centres are just under 9 cm apart.
-  assert.ok(a.p.distanceTo(b.p)<.1&&a.p.distanceTo(b.p)>.05,String(a.p.distanceTo(b.p)))
-  assert.equal(a.d.cheers,1)
-  assert.equal(a.d.sip(),'busy')
-  a.d.frame(cheerTime,seat.yaw,0)
-  assert.equal(a.d.raise,0)
-  assert.equal(a.d.sip(),'sip')
-  assert.equal(a.d.sips,1)
 })

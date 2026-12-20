@@ -1,3 +1,4 @@
+import {tableTop} from './cafeTable.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
 import type {World} from './geography.ts'
@@ -12,14 +13,13 @@ export type CafeSeat={
   yaw:number
   // Rest point of the player's glass on the table top.
   cup:[x:number,y:number,z:number]
+  table:Point
+  outward:Point
+  ring:number
   drink:Drink
   venue?:string
 }
 
-// Every terrace table in avenueLayout is drawn by avenueStreet's terrace():
-// two chairs at ±0.68 m along the frontage, the cushion top at 0.495 m and
-// the table top at 0.786 m above the local ground.
-export const chairOffset=.68,cushion=.495,tableTop=.786
 const bars=new Set(['bar','pub','biergarten'])
 const seats=new WeakMap<World,CafeSeat[]>()
 
@@ -48,12 +48,10 @@ export function cafeSeats(world:World){
     if(f.kind!=='table')continue
     const [x,z]=f.p,c=Math.cos(f.angle),s=Math.sin(f.angle)
     const drink=drinkFor(world,f.outdoor),top=world.height(x,z)+tableTop
-    for(const side of [-1,1]){
-      const sx=x+c*chairOffset*side,sz=z+s*chairOffset*side
-      // Each chair faces the table centre. Its glass stands on the near
-      // half beside the drawn cup, so the two never overlap.
-      const cu=side*.18,cv=-.14*side
-      list.push({x:sx,z:sz,y:world.height(sx,sz)+cushion,yaw:Math.atan2(x-sx,sz-z),
+    for(const {u,v,y,yaw,cup:[cu,cv],outward:[a,b]} of f.plan.chairs){
+      const sx=x+c*u-s*v,sz=z+s*u+c*v
+      list.push({x:sx,z:sz,y:world.height(sx,sz)+y,yaw:f.angle+yaw,
+        table:f.p,outward:[c*a-s*b,s*a+c*b],ring:1/Math.sin(Math.PI/f.plan.chairs.length),
         cup:[x+c*cu-s*cv,top,z+s*cu+c*cv],drink,venue:f.venue})
     }
   }

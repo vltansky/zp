@@ -2,16 +2,15 @@
 // with W. Pass an output folder to keep the seated and mid-sip frames.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {withBrowser,openGame,jumpTo,shot} from './harness.mjs'
+import {withBrowser,openGame,jumpTo,shot,settle} from './harness.mjs'
 import {World} from '../src/geography.ts'
 import {cafeSeats} from '../src/cafeSeats.ts'
 
 const [out]=process.argv.slice(2)
 const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
 const seat=cafeSeats(world).find(s=>s.venue==='Думка')
-// Stand a metre behind the chair, looking over it at the table.
-const from=[seat.x-Math.sin(seat.yaw)*1.05,seat.z+Math.cos(seat.yaw)*1.05]
-const wait=ms=>new Promise(r=>setTimeout(r,ms))
+// Approach diagonally through the open end, clear of the wall.
+const from=[seat.x-Math.sin(seat.yaw)*.68+Math.cos(seat.yaw)*.75,seat.z+Math.cos(seat.yaw)*.68+Math.sin(seat.yaw)*.75]
 
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{viewport:{width:960,height:640},console:true})
@@ -19,13 +18,16 @@ await withBrowser(async browser=>{
   await page.evaluate(()=>document.body.focus())
   await page.waitForFunction(()=>!document.getElementById('sit').hidden,null,{timeout:5000})
   assert.match(await page.textContent('#sit'),/Сісти/)
+  const approach=await page.evaluate(()=>[sim.player.x,sim.player.z])
   await page.keyboard.press('KeyR')
   const seated=await page.evaluate(()=>({seat:sim.player.seat,y:sim.cam.position.y,drink:sim.drink.group.visible}))
   assert.equal(seated.seat?.venue,'Думка')
+  assert.equal(seated.seat.x,seat.x)
   assert.equal(seated.seat.drink,'beer')
   assert.ok(seated.drink)
   await page.waitForFunction(()=>/Ковток пива/.test(document.getElementById('sip').textContent),null,{timeout:5000})
   // Seated eye: 0.76 m over a 0.495 m cushion, well under the standing 1.64 m.
+  await page.waitForFunction(()=>Math.abs(sim.cam.position.y-sim.player.seat.y-.76)<.001)
   const eye=await page.evaluate(()=>sim.cam.position.y-sim.world.height(sim.player.x,sim.player.z))
   assert.ok(Math.abs(eye-1.255)<.03,`eye ${eye}`)
   await shot(page,out,'dumka-seated')
@@ -59,13 +61,34 @@ await withBrowser(async browser=>{
   await page.evaluate(()=>new Promise(r=>{let n=0;const f=()=>++n>6?r(1):requestAnimationFrame(f);f()}))
   assert.ok(await page.evaluate(()=>sim.walker.body.visible),'seated body shows in photo mode')
   await shot(page,out,'dumka-third-person')
+  await page.evaluate(()=>{
+    const s=sim.player.seat,a=s.yaw+1.02
+    sim.cam.position.set(s.x+Math.sin(a)*1.28,s.y+.86,s.z-Math.cos(a)*1.28)
+    sim.ui.photo.yaw=a+Math.PI;sim.ui.photo.pitch=-.14
+  })
+  await settle(page,{glazing:false})
+  const contact=await page.evaluate(()=>{
+    const {body}=sim.walker,d=sim.drink,g=d.group
+    const bone=name=>body.getObjectByName(name).getWorldPosition(g.position.clone())
+    const hand=bone('hand_r'),palm=hand.clone().lerp(bone('middle_01_r'),.78)
+    const handle=g.localToWorld(d.grip.clone())
+    const foam=g.children.find(o=>o.visible).getObjectByName('Foam')
+    const p=foam.geometry.attributes.position,levels=[]
+    for(let i=p.count/2;i<p.count;i++)levels.push(foam.localToWorld(hand.fromBufferAttribute(p,i)).y)
+    return {grip:palm.distanceTo(handle),tilt:Math.max(...levels)-Math.min(...levels)}
+  })
+  assert.ok(contact.grip<.025&&contact.tilt<1e-5,JSON.stringify(contact))
+  await shot(page,out,'dumka-grip')
   await page.keyboard.press('KeyP')
   await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
-  await page.keyboard.down('KeyW');await wait(250);await page.keyboard.up('KeyW')
+  await page.keyboard.down('KeyW');await page.waitForFunction(()=>!sim.player.seat);await page.keyboard.up('KeyW')
   const stood=await page.evaluate(()=>({seat:sim.player.seat,x:sim.player.x,z:sim.player.z,drink:sim.drink.group.visible}))
   assert.equal(stood.seat,undefined)
   assert.equal(stood.drink,false)
-  assert.ok(Math.hypot(stood.x-seat.x,stood.z-seat.z)>.8,'stood up beside the chair')
+  // W also walks towards the table. Check the actual return point before
+  // that first step instead of measuring after a machine-dependent delay.
+  assert.ok(Math.hypot(stood.x-approach[0],stood.z-approach[1])<.6,'returned to the approach')
+  assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)))
   assert.deepEqual(errors,[])
-  console.log('cafe seat ok',JSON.stringify({eye:+eye.toFixed(3),level:+after.level.toFixed(3)}))
+  console.log('cafe seat ok',JSON.stringify({contact,eye:+eye.toFixed(3),level:+after.level.toFixed(3)}))
 })
