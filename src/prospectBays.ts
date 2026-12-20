@@ -14,7 +14,7 @@ export const prospectStretch={from:-1135,to:2200} as const
 // Further than this from the carriageway axis the wall stands behind a
 // square or a second row; those courts are not shop streets in the photos.
 const prospectReach=50
-const parallel=.93,pitch=6.2,margin=.6,doorClear=1.7,minimum=3.4
+const parallel=.93,pitch=6.2,margin=.6,doorClear=1.7,minimum=3.4,cornerReach=14
 
 // Checked against the same photo set: these ground floors are not shop rows.
 export const prospectExceptions=new Map<number,string>([
@@ -120,14 +120,29 @@ export const prospectBays=new WeakMap<Building,Map<Point,Frontage[]>>()
 export function indexProspect(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean,
   named:(b:Building,a:Point)=>Frontage[]|undefined,partyWall:(b:Building,a:Point,end:Point,offset:number)=>boolean){
   for(const b of city.buildings)prospectBays.delete(b)
-  for(const {building:b,a,end,length} of prospectWalls(city,walls,skip)){
+  const place=(b:Building,a:Point,end:Point,length:number,reserved:Taken[]=[],least=1)=>{
     const doors:Taken[]=(b.entrances??[]).filter(p=>distance(nearest(...p,a,end),p)<.6)
       .map(p=>({center:distance(a,nearest(...p,a,end)),width:2*doorClear}))
-    const bays=fillBays(length,[...named(b,a)??[],...doors]).filter(bay=>!partyWall(b,a,end,bay.center))
-    if(!bays.length)continue
+    const bays=fillBays(length,[...named(b,a)??[],...doors,...reserved]).filter(bay=>!partyWall(b,a,end,bay.center))
+    if(bays.length<least)return
     const fronts=prospectBays.get(b)??new Map<Point,Frontage[]>()
     fronts.set(a,bays.map(bay=>({...bay,name:'',source:b})))
     prospectBays.set(b,fronts)
+  }
+  const found=prospectWalls(city,walls,skip),fronting=new Set(found.map(w=>w.a))
+  for(const {building:b,a,end,length} of found)place(b,a,end,length)
+  // The shops turn the corner: 2009–2015 photos of 182, 190, 200 and 224
+  // show the first bays of the side street glazed. The reach is estimated.
+  for(const {building:b,a,end,length} of found){
+    const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
+    for(const side of walls(b)){
+      if(fronting.has(side.a)||side.length<6)continue
+      const at=side.a===end?'start':side.end===a?'end':undefined
+      if(!at||Math.abs(((side.end[0]-side.a[0])*u+(side.end[1]-side.a[1])*v)/side.length)>.5)continue
+      const rest=side.length-cornerReach
+      const reserved=rest>0?[{center:at==='start'?cornerReach+rest/2:rest/2,width:rest}]:[]
+      place(b,side.a,side.end,side.length,reserved,2)
+    }
   }
 }
 

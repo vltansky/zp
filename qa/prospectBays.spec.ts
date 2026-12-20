@@ -12,49 +12,50 @@ import type {Mesh,Object3D} from 'three'
 // Sobornyi from DniproHES to Festivalna: every wall facing the carriageway
 // shows shop glass along most of its ground floor (2009–2015 photos), or is
 // listed in prospectExceptions with the photo or generator that owns it.
-const {World,buildBuildings,walls}=await importSource(`
+const {World,buildBuildings,walls,bundledBays}=await importSource(`
   export {World} from './src/geography.ts'
+  export {prospectBays as bundledBays} from './src/prospectBays.ts'
   export {buildBuildings} from './src/buildings.ts'
   export {walls} from './src/storefronts.ts'`,{name:'qa-prospectBays'})
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const world=new World(city)
 
 
-interface Row {id:number;number:string;length:number;glazed:number}
+interface Row {id:number;number:string;length:number;glazed:number;cells:Uint8Array}
+type Wall={a:Point;end:Point;length:number}
+function glazing(b:Building,ws:Wall[],lod:0|1):Row[]{
+  const model=buildBuildings([b],world.height,lod,world.doors)
+  // Shop display glass packs its size into U from 2 up; house windows stay below.
+  const quads:[number,number,number][][]=[]
+  model.traverse((node:Object3D)=>{
+    const mesh=node as Mesh
+    if(!mesh.isMesh)return
+    if((mesh.material as {name?:string}).name==='glass'){
+      const pos=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv')
+      for(let i=0;i+3<pos.count;i+=4)if(uv.getX(i)>=2)
+        quads.push([0,1,2,3].map(k=>[pos.getX(i+k),pos.getY(i+k),pos.getZ(i+k)]))
+    }
+    mesh.geometry.dispose()
+  })
+  return ws.map(({a,end,length})=>{
+    const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length,cells=new Uint8Array(Math.ceil(length))
+    const grade=world.height((a[0]+end[0])/2,(a[1]+end[1])/2)
+    for(const quad of quads){
+      const ts:number[]=[]
+      if(!quad.every(([x,y,z])=>{
+        ts.push((x-a[0])*u+(z-a[1])*v)
+        return Math.abs((x-a[0])*v-(z-a[1])*u)<.9&&y<grade+5
+      }))continue
+      for(let i=Math.max(0,Math.ceil(Math.min(...ts)));i<Math.min(length,Math.floor(Math.max(...ts)));i++)cells[i]=1
+    }
+    return {id:b.id,number:b.number??'',length,glazed:cells.reduce((s,c)=>s+c,0)/cells.length,cells}
+  })
+}
 function coverage(lod:0|1){
   const list=prospectWalls(world.city,walls,(b:Building)=>(b.levels??0)<3)
   const grouped=new Map<Building,typeof list>()
   for(const w of list)grouped.set(w.building,[...grouped.get(w.building)??[],w])
-  const rows:Row[]=[]
-  for(const [b,ws] of grouped){
-    const model=buildBuildings([b],world.height,lod,world.doors)
-    // Shop display glass packs its size into U from 2 up; house windows stay below.
-    const quads:[number,number,number][][]=[]
-    model.traverse((node:Object3D)=>{
-      const mesh=node as Mesh
-      if(!mesh.isMesh)return
-      if((mesh.material as {name?:string}).name==='glass'){
-        const pos=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv')
-        for(let i=0;i+3<pos.count;i+=4)if(uv.getX(i)>=2)
-          quads.push([0,1,2,3].map(k=>[pos.getX(i+k),pos.getY(i+k),pos.getZ(i+k)]))
-      }
-      mesh.geometry.dispose()
-    })
-    for(const {a,end,length} of ws){
-      const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length,cells=new Uint8Array(Math.ceil(length))
-      const grade=world.height((a[0]+end[0])/2,(a[1]+end[1])/2)
-      for(const quad of quads){
-        const ts:number[]=[]
-        if(!quad.every(([x,y,z])=>{
-          ts.push((x-a[0])*u+(z-a[1])*v)
-          return Math.abs((x-a[0])*v-(z-a[1])*u)<.9&&y<grade+5
-        }))continue
-        for(let i=Math.max(0,Math.ceil(Math.min(...ts)));i<Math.min(length,Math.floor(Math.max(...ts)));i++)cells[i]=1
-      }
-      rows.push({id:b.id,number:b.number??'',length,glazed:cells.reduce((s,c)=>s+c,0)/cells.length})
-    }
-  }
-  return rows
+  return [...grouped].flatMap(([b,ws])=>glazing(b,ws,lod))
 }
 
 test('fillBays splits only the free stretches of a wall',()=>{
@@ -102,6 +103,32 @@ test('bays stay on the stretch and clear of mapped doors',()=>{
   for(const id of prospectExceptions.keys())
     assert.ok((world.city.buildings as Building[]).some(b=>b.id===id),`${id} still mapped`)
   for(const id of prospectExceptions.keys())assert.ok(!named.has(id),`${id} excepted`)
+})
+
+test('the bays turn the corner where 2009–2015 photos show it',()=>{
+  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  const front=new Set(prospectWalls(index.city,indexWalls,()=>false).map(w=>w.a))
+  const turned=new Set<string>()
+  for(const b of index.city.buildings)
+    for(const [a,list] of prospectBays.get(b)??[])
+      if(!front.has(a)&&list.length>=2)turned.add(String(b.number))
+  for(const number of ['182','190','200','224'])assert.ok(turned.has(number),`№${number} side street`)
+  // The facade generator draws them, not only the index. It still drops bays
+  // over its guessed stair doors and past a shortened facade.
+  const front2=new Set(prospectWalls(world.city,walls,()=>false).map(w=>w.a)),drawn=new Set<string>()
+  let bays=0,glazed=0
+  for(const b of world.city.buildings as Building[]){
+    const fronts:Map<Point,{center:number}[]>|undefined=bundledBays.get(b)
+    const side=[...fronts??[]].filter(([a])=>!front2.has(a))
+    if(!side.length)continue
+    const ws=side.map(([a])=>(walls(b) as Wall[]).find(w=>w.a===a)!)
+    for(const [k,row] of glazing(b,ws,0).entries())for(const bay of side[k][1]){
+      bays++
+      if(row.cells[Math.floor(bay.center)]){glazed++;drawn.add(String(b.number))}
+    }
+  }
+  for(const number of ['182','190','200','224'])assert.ok(drawn.has(number),`№${number} side glass`)
+  assert.ok(glazed/bays>.5,`drawn ${glazed}/${bays}`)
 })
 
 test('every run of bays stands on a paved walk, most with a way to the pavement',()=>{
