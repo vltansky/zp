@@ -73,12 +73,12 @@ test('each surveyed outdoor venue has usable seating without blocking a path',()
   const served=new Set(tables.map(f=>f.outdoor))
   const absent=w.city.items.filter(i=>i.node&&[2431416232,12855449784].includes(i.node)&&!served.has(i.node))
   assert.deepEqual(absent.map(i=>i.name),[])
-  // Outdoor venues mapped after 2016 (Пурі Чвені, «Проспект», People Cafe,
+  // Outdoor venues mapped after 2016 (Пурі Чвені, People Cafe,
   // BLAST, Da Vinci, Піца-Сіті, Барбекю №1, Coffee Mood…) are later
   // tenants (src/eraShops.ts), so their terraces are absent from 2015–2016.
   // The cafe at 169 was mapped anonymously in 2016. Its 2026 outdoor seating
   // must not appear in the 2016 forecourt. The dated catalogue seats Loft,
-  // Проспект, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан and Рино; Пинта
+  // Добра Кава, Токи, Тырло, Teplo, Шелест, Фиеста, Вулкан and Рино; Пинта
   // seats its guests in the pavilion on the end of 171 (src/pintaPavilion.ts),
   // Аристократ inside its open colonnade (src/aristokrat.ts).
   const dated=new Set(cafes.map(cafeKey))

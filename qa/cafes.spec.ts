@@ -101,12 +101,15 @@ test('a venue with an OSM pin faces the street of its address',()=>{
     const t=hit.front.center/wall.length
     const mid:Point=[wall.a[0]+(wall.end[0]-wall.a[0])*t,wall.a[1]+(wall.end[1]-wall.a[1])*t]
     const n:Point=[-(wall.end[1]-wall.a[1])/wall.length,(wall.end[0]-wall.a[0])/wall.length]
+    // The documented outdoor terrace at 155 fronts the side street Panfilovtsiv, now Honcharenka.
+    const street=c.id==='dobra-kava'?'Гончаренка':c.address
     let q:Point|undefined,d=45
     for(const e of world.near(...mid).edges){
-      if(!e.r.name?.split(' ').some(w=>!generic.has(w)&&c.address.includes(w)))continue
+      if(!e.r.name?.split(' ').some(w=>!generic.has(w)&&street.includes(w)))continue
       const p=nearest(...mid,e.a,e.b)
       if(distance(p,mid)<d){d=distance(p,mid);q=p}
     }
+    if(c.id==='dobra-kava')assert.ok(q)
     if(!q)continue
     checked++
     const facing=(n[0]*(q[0]-mid[0])+n[1]*(q[1]-mid[1]))/d
@@ -194,4 +197,11 @@ test('the 2015 notices on Stalevariv resolve to separate glazed street bays',()=
     if(name==='Espressio')assert.ok(shopDoor(unit)>unit.center+unit.width/4)
     for(const other of row)if(unit!==other)assert.ok(Math.abs(unit.center-other.center)>(unit.width+other.width)/2,name)
   }
+})
+
+test('Sobornyi 155 has one Dobra Kava terrace and no superseded Prospekt sign',()=>{
+  const names=[...fronts.values()].filter(f=>f.b===164362728).map(f=>f.front.name)
+  assert.equal(names.filter(n=>n==='Добра Кава').length,1)
+  assert.ok(!names.includes('Проспект'))
+  assert.ok([...avenueLayout(world).values()].flat().some(f=>f.kind==='table'&&f.outdoor===4862290821))
 })
