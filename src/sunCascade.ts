@@ -48,7 +48,9 @@ function casterDiameter(mesh:T.Mesh){
     scale*=s
   }
   d=2*(g.boundingSphere?.radius??Infinity)*scale
-  diameters.set(mesh,d)
+  // An actor pool can be empty or hold only zero-scale parked instances at
+  // its first refresh; caching that 0 would keep it out of the far map for good.
+  if(d>0)diameters.set(mesh,d)
   return d
 }
 function markFarCasters(scene:T.Object3D,texel:number){
