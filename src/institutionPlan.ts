@@ -1,3 +1,4 @@
+import {apron71,campus71,court71,gate71,gateOpening71,gatePosts71,yard71} from './edu/threeSchoolPlans.ts'
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
@@ -172,7 +173,7 @@ function orient(b:Building,i:Institution,roads:Segments<Road>){
 // path that crosses the line, building walls on the line and fences
 // already mapped in OSM. Sampled every half metre, kept runs ≥ 1.5 m.
 function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Building>,mapped:Segments<MapDetail>,trunks:Segments<null>,entrances?:(x:number,z:number)=>boolean){
-  const out:MapDetail[]=[],step=.5,gap=2.3
+  const out:MapDetail[]=[],step=.5,gap=c.id===campus71?gateOpening71:2.3
   let run=0
   for(const [k,a] of c.p.entries()){
     const b=c.p[(k+1)%c.p.length],len=dist(a,b),n=Math.max(1,Math.round(len/step))
@@ -221,6 +222,16 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
     const u=[(b[0]-a[0])/len,(b[1]-a[1])/len]
     for(const g of gates){
       if(dist(g,nearest(g[0],g[1],a,b))>.01)continue
+      if(c.id===campus71&&g===gate71){
+        // The grille is closed to traffic. Leave the two narrow side
+        // openings clear in the same barrier data that drives collision.
+        const prefix='campus/'+c.id
+        for(const offset of gatePosts71)out.push({id:prefix+'/mint'+offset,kind:'wall',height:1.98,
+          p:[yard71(offset-.22,0),yard71(offset+.22,0)]})
+        out.push({id:prefix+'/grille',kind:'fence',fenceType:'metal_bars',height:1.74,
+          p:[yard71(-1.45,0),yard71(1.45,0)]})
+        continue
+      }
       for(const side of [-1,1]){
         const x=g[0]+u[0]*side*(gap+.15),z=g[1]+u[1]*side*(gap+.15),t=(x-a[0])*u[0]+(z-a[1])*u[1]
         if(t>.3&&t<len-.3&&!blocked(x,z)){
@@ -284,7 +295,13 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
     // Gymnasium №50 and landmark places (the institute, the college, the station) have hand-built grounds.
     if(list.some(m=>m.b.id===gymnasiumId||ways.has(m.b.id))||own(c))continue
     const host=list.find(m=>institutions.get(m.b)===main)?.b
-    if(c.id===lyceum79Campus&&host?.id===lyceum79){
+    if(c.id===campus71){
+      // The main hall has its own facade. The largest remaining footprint
+      // is an outbuilding and must not acquire the school's main entrance.
+      gates.push(gate71)
+      plan.courts.push(apron71,court71)
+      plan.walks.push({a:[1087,775],b:[1104,795],width:3.2})
+    }else if(c.id===lyceum79Campus&&host?.id===lyceum79){
       gates.push(lyceum79Gate)
       plan.courts.push(lyceum79Court,lyceum79RearPad)
       for(const [points,width] of [[lyceum79FrontWalk,3.0],[lyceum79YardWalk,2.45]] as const)

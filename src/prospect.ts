@@ -125,28 +125,6 @@ function registry(f:Face,y:number,top:number){
   f.text('ПАЛАЦ УРОЧИСТИХ ПОДІЙ',m,y+2.81,.54,.43,0x53392d)
 }
 
-function schoolFacade(f:Face,y:number,top:number,lod:Lod){
-  const n=Math.max(1,Math.round(f.length/3.32)),w=f.length/n,rise=(top-y-.66)/4
-  for(let j=0;j<4;j++){
-    const h=y+j*rise
-    f.box(f.length/2,h,f.length,.91,.13,.19,0xbd8058)
-    for(let i=0;i<n;i++){
-      const x=(i+.5)*w
-      f.pane(x,h+.92,w-.14,rise-1.06,.06,(i+j*3)%12,0xc5c1b9)
-      f.box(i*w,h,.46,rise,.17,.21,0xcf9064)
-      if(lod<2)f.box(x,h+.91,.065,rise-1.01,.136,.17,white)
-      if(j>0&&lod<2)curve(f,x,h+.45,.33,.18,.086,cream,0,Math.PI*2)
-    }
-  }
-  f.box(f.length/2,top-.68,f.length+.28,.69,.35,.42,white,true)
-  if(f.length<50)return
-  const x=f.length/2
-  f.box(x,y-.76,5.23,3.9,.32,.41,iron)
-  for(const side of [-1,1])f.pane(x+side*.91,y,1.73,2.7,.39,4)
-  f.box(x,y+2.78,7.22,.95,2.01,2.12,0x215440,true)
-  f.text('ГІМНАЗІЯ №71',x,y+2.89,.72,2.04,cream)
-}
-
 // The catalogue shows the two heights together. Keep the masonry ends
 // solid around the tall hall's narrow service windows at every distance.
 function factory(f:Face,y:number,top:number,tall:boolean,lod:Lod){
@@ -200,7 +178,7 @@ function institute(f:Face,y:number,top:number,lod:Lod){
   }
 }
 
-const civic=new Set([162939762,163553722,52501586,5390583,5390584,164367166,162939761])
+const civic=new Set([162939762,163553722,52501586,5390583,5390584,162939761])
 export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom:number,top:number,
   elevation:Elevation,lod:Lod){
   if(!civic.has(building.id))return false
@@ -222,7 +200,6 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
       }else palace(f,y,top,lod)
     }else if(id===5390583)registry(f,y,top)
     else if(id===5390584)institute(f,y,top,lod)
-    else if(id===164367166)schoolFacade(f,y,top,lod)
     else factory(f,y,top,id===162939762,lod)
   }
   return true

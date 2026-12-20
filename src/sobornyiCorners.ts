@@ -1,5 +1,5 @@
-import {lyceum79AnnexFace} from './lyceum79Facade.ts'
-import {lyceum79Annexes,sobornyi155} from './quarter20.ts'
+import {lyceum79AnnexFace,lyceum79CourtWall} from './lyceum79Facade.ts'
+import {lyceum79,lyceum79Annexes,sobornyi155} from './quarter20.ts'
 import {sobornyi153Main} from './quarter21.ts'
 import {sobornyi153Courtyard} from './sobornyi153Courtyard.ts'
 import type {Building,Elevation} from './types.ts'
@@ -74,6 +74,10 @@ export function sobornyi155Loggia(f:Face,id:number,x:number,ceiling:number,lod:n
 export function sobornyiSurveyedWall(f:Face,{id,p}:Building,edge:number,bottom:number,y:number,top:number,rise:number,height:Elevation,lod:0|1|2){
   if(id===sobornyi153Main&&edge===7&&p.length===8){
     sobornyi153Courtyard(f,bottom,y,top,rise,height,lod)
+    return true
+  }
+  if(id===lyceum79&&edge===3){
+    lyceum79CourtWall(f,y,top,bottom,rise,lod)
     return true
   }
   if(id===lyceum79Annexes[0]&&edge===1){

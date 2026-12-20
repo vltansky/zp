@@ -1,3 +1,4 @@
+import {campus71} from './edu/threeSchoolPlans.ts'
 import {lyceum79Campus} from './quarter20.ts'
 import {railPattern} from './entryYards.ts'
 import * as T from 'three'
@@ -25,6 +26,7 @@ concrete.onBeforeCompile=s=>{
 const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
 const urn=new T.LatheGeometry([[.16,0],[.16,.055],[.08,.09],[.08,.14],[.15,.18],
   [.21,.29],[.225,.36],[.225,.39],[.183,.39],[.16,.36]].map(([x,y])=>new T.Vector2(x,y)),10)
+const rosette=new T.TorusGeometry(.065,.014,4,10)
 const urnFinish=new T.MeshLambertMaterial()
 
 // A single alpha-tested diamond lattice replaces hundreds of individual wires.
@@ -192,14 +194,35 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
       continue
     }
+    if(r.id.startsWith('campus/'+campus71+'/mint')){
+      batch.block(cx,base+h/2,cz,span,h,.42,0xb5d8c9,angle)
+      batch.block(cx,base+h,cz,span+.025,.065,.45,0xd0e1d3,angle)
+      continue
+    }
+    if(r.id==='campus/'+campus71+'/grille'){
+      const green=0x285c3b
+      for(const dy of [.18,.81,1.51])batch.block(cx,base+dy,cz,span,.056,.067,green,angle)
+      batch.block(ax,base+.88,az,.068,1.7,.074,green,angle)
+      for(let k=0;k<9;k++){
+        const t=(k+.5)/9,px=ax+(bx-ax)*t,pz=az+(bz-az)*t
+        batch.block(px,base+.94,pz,.026,1.64,.028,green,angle)
+        if(!lod)batch.stamp(rosette,urnFinish,px,base+.92,pz,1,1,1,q,0xd2ad40)
+      }
+      continue
+    }
     if(r.kind==='wall'||style.solid){
       const low=Math.min(y,end),rise=h+Math.abs(end-y),isBrick=r.material==='brick'
       batch.stamp(box,isBrick?masonry:concrete,cx,low+rise/2,cz,span+.016,rise,.265,q,
         isBrick?0xab7154:i%3===0?0xc9c8bb:0xd4d2cb)
       batch.block(cx,low+rise-.054,cz,span+.022,.108,.33,0x787870,angle)
       batch.block(ax,low+rise/2,az,.34,rise+.11,.34,0x868479,angle)
-      if(r.id.startsWith(`campus/${lyceum79Campus}/pier`))
-        batch.stamp(urn,urnFinish,cx,low+rise,cz,1,1,1,q,0x387650)
+      if(r.id.startsWith(`campus/${lyceum79Campus}/pier`)){
+        batch.block(cx,low+rise*.5,cz,.53,rise,.48,0xb4ab93,angle)
+        batch.block(cx,low+rise,cz,.62,.13,.59,0x8c9680,angle)
+        batch.stamp(urn,urnFinish,cx,low+rise+.065,cz,1.43,1.42,1.43,q,0x387650)
+        batch.block(cx,low+rise+.6,cz,.49,.045,.49,0x584736,angle,leaves)
+        if(!lod)for(let j=1;j<13;j++)batch.block(cx,low+j*.115,cz,.54,.011,.49,0x8e8776,angle)
+      }
       if(!lod&&!isBrick)for(let dy=.33;dy<h-.15;dy+=.46)
         batch.block(cx,low+dy,cz,span,.021,.28,0x77776b,angle)
       continue

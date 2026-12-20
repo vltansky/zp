@@ -19,6 +19,7 @@ import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {quarter19Crowns} from './quarter19.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
+import {yard71} from './edu/threeSchoolPlans.ts'
 import {alefGarden} from './alefGarden.ts'
 import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
@@ -108,6 +109,15 @@ import {Batch,box,metal,plane,up,type Blocker} from './streetBatch.ts'
 export {Batch,type Blocker}
 const groves=[
   ...collegeTrees,
+  // Trunks flank the two pedestrian lanes. Keep the route across the
+  // front lawn to the left-hand porch clear of the crowns' lower branches.
+  ...[-28,-21,-13,-7,8,15,21,29].map((s,i)=>[
+    ...yard71(s,3.3+i%3),12+i%4,Species.linden,4.1+i%2
+  ]),
+  [1076,785,10,Species.maple,3],[1066,775,13,Species.linden,4],
+  [1088,758,11,Species.linden,3],[1094,766,13,Species.chestnut,4],
+  [925.1,964.6,6.2,Species.fir],[927,966.4,1.3,Species.fir],
+  [929.6,969.3,1.1,Species.fir],[930.6,970.1,1.4,Species.fir],
   ...instituteTrees,
   // The photographed trunks are on the lawn behind the railing. Keep the
   // boulevard footway clear. Individual stems and heights remain estimates.
