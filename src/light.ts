@@ -12,6 +12,7 @@ import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
+import {device} from './deviceProfile.ts'
 const openSky=new T.Color(0xbab4a6)
 const baseHaze=[.0051,.00337,.00255]
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
@@ -19,7 +20,22 @@ const baseHaze=[.0051,.00337,.00255]
 // so the first frame compiles only the variants the game keeps using.
 let skyLoaded=()=>{}
 export const skyReady=new Promise<void>(resolve=>skyLoaded=resolve)
-const skyMap=new T.TextureLoader().load(sky,()=>skyLoaded(),undefined,()=>skyLoaded())
+// Three sizes the background cube by the image height and the PMREM cube by
+// a quarter of its width, past the upload cap. A 4096 sky on a phone costs a
+// 2048 cube, six 2048 depth buffers and two 1024 half-float cubes (350 MB).
+// Shrinking the source to the cap keeps it at 90 MB; qa/mobileMemory.mjs checks it.
+const skyMap=new T.TextureLoader().load(sky,texture=>{
+  const image=texture.image as HTMLImageElement
+  if(image.width>device.textureSize){
+    const canvas=document.createElement('canvas')
+    canvas.width=device.textureSize;canvas.height=Math.round(device.textureSize*image.height/image.width)
+    canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height)
+    const resized:T.Texture=texture
+    resized.image=canvas
+    texture.needsUpdate=true
+  }
+  skyLoaded()
+},undefined,()=>skyLoaded())
 export class Atmosphere {
   sky=skyMap
   private cascade:ReturnType<typeof sunCascade>
