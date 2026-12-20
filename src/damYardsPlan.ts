@@ -33,10 +33,10 @@ export function damYards02Trees({i,j}:{i:number,j:number}){
 
 export const damYardsMainWing=162775557
 export const damYardsMainRearEdge=3
-// The 1:42 wide view places two arched openings to the left of the
-// courtyard corner tower. Fit them to separate bays on the same wall.
+// Passport photo 5.7 shows two arches beyond the pair already placed
+// from MTM. Fit all four to distinct bays on the original wall edge.
 export function damYardsMainDoors(length:number,bays:number){
-  return [.52,.73].map(fraction=>(Math.floor(fraction*bays)+.5)*length/bays)
+  return [.24,.52,.73,.91].map(fraction=>(Math.floor(fraction*bays)+.5)*length/bays)
 }
 
 export const damYardsWing=162960849

@@ -23,7 +23,7 @@ import {alefGarden} from './alefGarden.ts'
 import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
 import {collegeGarden} from './collegeGarden.ts'
-import {damYardsFlowers} from './damYards.ts'
+import {damYardsFlowers,damYardsPassportCurb} from './damYards.ts'
 import {damYards02Trees,damYards05Trees,damYards07Trees,damYards09Trees} from './damYardsPlan.ts'
 import {damYards12Trees} from './damYards12Plan.ts'
 import {damYards27Trees} from './damYards27Plan.ts'
@@ -788,6 +788,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   alefGarden(batch,w,c,lod,blocks)
   flowerbeds(batch,c,w,lod,tree,blocks)
   damYardsFlowers(batch,c,w,lod)
+  damYardsPassportCurb(batch,c,w)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
   yield

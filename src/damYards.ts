@@ -32,3 +32,20 @@ export function damYardsFlowers(batch:Batch,c:Cell,w:World,lod:number){
     }
   }
 }
+
+// Photo 5.7 and the site plan distinguish the pale return from the
+// small flowerbed. Keep this low edge on the lawn side of the existing lane.
+const passportEdge:Point[]=[[-1046.9,-1455.8],[-1031.5,-1443.4],[-1026.4,-1441.2],[-1022.0,-1442.1]]
+export function damYardsPassportCurb(batch:Batch,c:Cell,w:World){
+  if(c.i!==-9&&c.i!==-8||c.j!==-12)return
+  for(let i=1;i<passportEdge.length;i++){
+    const [x,z]=passportEdge[i-1],[u,v]=passportEdge[i]
+    const dx=u-x,dz=v-z,length=Math.hypot(dx,dz),count=Math.ceil(length/1.04)
+    for(let j=0;j<count;j++){
+      const t=(j+.5)/count,px=x+dx*t,pz=z+dz*t
+      if(Math.floor(px/size)!==c.i||Math.floor(pz/size)!==c.j)continue
+      batch.block(px,w.height(px,pz)+.026,pz,length/count-.016,.138,.166,
+        j%4===0?0xabaa99:0xc1bba6,-Math.atan2(dz,dx))
+    }
+  }
+}

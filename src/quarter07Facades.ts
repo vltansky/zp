@@ -56,7 +56,14 @@ export function glinkaRearService(f:Face,grade:Elevation,lod:number){
   const span=flight.low-flight.high,d=flight.d+flight.width/2
   f.box(landing.x,foot-.19,landing.w,sill-foot+.36,landing.d,landing.d,cream,true)
   f.box(landing.x,sill-.068,landing.w+.08,.12,landing.d+.06,landing.d+.06,trim,true)
-  f.box(landing.x,foot+.045,1.02,2.19,landing.d+.055,.085,0x826748,true)
+  // Passport photo 5 shows a framed double door beneath the landing.
+  f.box(landing.x,foot+.045,1.62,2.22,landing.d+.065,.084,0x79654d,true)
+  f.box(landing.x,foot+2.23,1.95,.165,landing.d+.125,.158,trim,true)
+  if(lod<2)for(const side of [-1,1]){
+    const x=landing.x+side*.361
+    f.panel(x,foot+.23,.621,1.86,landing.d+.078,0x8d755b)
+    for(let i=0;i<3;i++)f.panel(x,foot+.37+i*.51,.44,.355,landing.d+.091,0x685645)
+  }
   f.panel(landing.x,sill+.1,1.36,2.34,.058,0x6d6051)
   const count=lod===2?6:flight.count,pitch=span/count
   for(let i=0;i<count;i++){
@@ -76,7 +83,7 @@ export function glinkaRearService(f:Face,grade:Elevation,lod:number){
     // The stair is visible both along and across the service lane.
     band(edge,foot-.09,sill-.22,.155,0x766b61)
     band(edge,railY,sill+.88,.054,iron)
-    const posts=lod?3:7
+    const posts=lod===2?3:lod===1?9:15
     for(let i=0;i<posts;i++){
       const t=i/(posts-1)
       f.box(flight.low-t*span,foot+t*(sill-foot),.048,.94,edge,.053,iron,true)

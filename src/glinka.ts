@@ -1,4 +1,5 @@
 import {Face,type Batches,type Vertex} from './masonry.ts'
+import {glinkaRearMasonry} from './glinkaRearMasonry.ts'
 import {glinkaRearService} from './quarter07Facades.ts'
 import type {Elevation,Point} from './types.ts'
 
@@ -132,12 +133,15 @@ export function glinka(b:Batches,ring:Point[],y:number,bottom:number,lod:number,
   for(const side of sides){
     if(side===f)continue
     const w=side.length,rear=side.u>0&&side.v>0
-    if(rear)glinkaRearService(side,grade,lod)
+    if(rear){
+      glinkaRearService(side,grade,lod)
+      glinkaRearMasonry(side,y,lod)
+      continue
+    }
     for(const h of [1.9,5.65,15.46])side.box(w/2,y+h,w,.18,.19,.21,trim)
     if(lod===2)continue
     for(let i=0;i<9;i++){
       const x=(i+.5)*w/9
-      if(rear&&x>w*.47)continue
       side.box(x,y+2.24,2.73,10.8,.1,.15,shadow)
       for(let j=0;j<3;j++)side.pane(x,y+2.46+j*3.53,2.47,3.1,.12,j+4)
       side.box(x,y+1.99,3.07,.26,.36,.41,trim)

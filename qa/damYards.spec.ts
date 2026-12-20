@@ -265,12 +265,14 @@ for(const lod of [0,1,2] as const)test('the second entrance canopy extends into 
   assert.ok(count>=4,'outer roof edge should appear above the second stair')
 })
 
-test('the opposed wing has two arches on its own rear edge at each LOD',()=>{
+test('the four passport arches remain on the same courtyard wall at each LOD',()=>{
   const building=buildings.find(b=>b.id===damYards.damYardsMainWing)!
   const edge=damYards.damYardsMainRearEdge,[a,b]=[building.p[edge+1],building.p[edge]]
   const width=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/width,v=(b[1]-a[1])/width
   const expected=damYards.damYardsMainDoors(width,Math.round(width/3.44))
-  assert.ok(expected[0]>width*.48&&expected[1]<width*.79)
+  assert.equal(expected.length,4)
+  assert.ok(expected[1]>width*.48&&expected[2]<width*.79)
+  assert.ok(expected.every((x,i)=>x>1.3&&x<width-1.3&&(i===0||x-expected[i-1]>2.5)))
   for(const lod of [0,1,2] as const){
     const model=buildBuildings([building],()=>0,lod)
     const arches=new Set<number>()
@@ -281,10 +283,10 @@ test('the opposed wing has two arches on its own rear edge at each LOD',()=>{
         const dx=p[i]-a[0],dz=p[i+2]-a[1],d=dz*u-dx*v
         if(Math.abs(d-.278)>.006||p[i+1]<2.52||p[i+1]>3.01)continue
         const x=dx*u+dz*v
-        arches.add(x<width*.625?0:1)
+        expected.forEach((center,bay)=>{if(Math.abs(x-center)<1.22)arches.add(bay)})
       }
     })
-    assert.deepEqual(arches,new Set([0,1]),'both arch surrounds must remain visible')
+    assert.deepEqual(arches,new Set([0,1,2,3]),'all four arch surrounds must remain visible')
   }
 })
 
