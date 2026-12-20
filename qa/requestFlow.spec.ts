@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import type {InputMethod,Result} from '../src/changeRequests.ts'
-import {minAudioSec,type Outgoing,requestFlow,unsupportedNote} from '../src/requestFlow.ts'
+import {minAudioSec,type Outgoing,requestFlow,silentNote,unsupportedNote} from '../src/requestFlow.ts'
 import {voiceRecorder,type Recorder,type RecorderEnv} from '../src/voiceRecorder.ts'
 
 class Track{stopped=false;stop(){this.stopped=true}}
@@ -204,4 +204,20 @@ test('Escape while the request is on its way does not cut it off',async()=>{
   finish({state:'sent'})
   await done
   assert.deepEqual(h.view.closed,['sent'])
+})
+
+test('a silent clip alone is not sent; with text it goes',async()=>{
+  const h=harness({meter:()=>({peak:()=>0.001,close(){}})})
+  h.flow.open();await h.settle()
+  h.advance(4000)
+  await h.flow.submit()
+  assert.equal(h.sent.length,0)
+  assert.deepEqual(h.view.said.at(-1),[silentNote,'error'])
+  assert.equal(h.mic.clip?.silent,true,'the clip stays to listen to or re-record')
+  assert.equal(h.flow.sending,false)
+  assert.equal(h.flow.active,true)
+  h.view.text='Немає лавки'
+  await h.flow.submit()
+  assert.equal(h.sent.length,1)
+  assert.equal(h.sent[0].clip?.silent,true)
 })

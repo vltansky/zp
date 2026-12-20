@@ -66,6 +66,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   const group=new T.Group()
   const shade=lod<2?new Facades(lod):undefined
   const b=batches()
+  const fallback=(id:number)=>(group.userData.flatRoofFallbacks??=[]).push(id)
   // Keep an identical vertex layout across distant pages. A separate
   // material for blank walls splits each skyline batch in two.
   if(lod===2){
@@ -163,7 +164,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       for(const {ring,floors} of sideWings){
         const eaves=y+rise*floors+.66
         cap(b,ring,eaves,roof)
-        if(floors===3)hipRoof(b,ring,eaves,id,roof,lod,false)
+        if(floors===3&&hipRoof(b,ring,eaves,id,roof,lod,false)==='flat')fallback(id)
       }
     }else for(const shell of shells)cap(b,shell.ring,top+(shell.level-y),flat&&roofTint===undefined?pick(bitumen,id+61):roof)
     if(shellStage&&hooks.facade?.(shellStage))continue
@@ -173,13 +174,14 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const hipped=id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
       :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)
+    if(hipped==='flat'||homeRoof==='flat')fallback(id)
     if(compact&&!openings?.length&&!shopfronts.has(building)){
       const door=compactDoor(ring,blocked)
       openings=door?[door]:[]
     }
     const raised=heritage&&raisedSection(b,building,top,rise,tint,lod,cap)
     if(!sideWings&&!hipped&&!flat&&!homeRoof&&!raised&&id!==430218954&&(home||building.roof||!small&&levels<5)){
-      roofline(b,building,ring,top,id===198796571?0x893f37:roof)
+      if(roofline(b,building,ring,top,id===198796571?0x893f37:roof)==='flat')fallback(id)
     }
     if(id===lyceum79)lyceum79Tower(b,p,top,lod)
     if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)
@@ -191,7 +193,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     pintaPavilion(id,(a,end)=>new Face(a,end,b),elevation,lod)
     if(grouped)for(const path of grouped)rowLining(b,path,id,elevation,lod)
     const schoolNumber=schools.get(id)
-    if(schoolNumber&&!schoolStairs.has(id)&&!openings?.length){
+    if(schoolNumber&&!(front&&civic?.kind==='school')&&!schoolStairs.has(id)&&!openings?.length){
       const door=schoolEntry(ring,blocked)
       if(door)openings=[door]
     }

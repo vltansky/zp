@@ -8,10 +8,8 @@
 // guess is interpolation, not a measurement: it lives in `guess`, never in
 // `levels`, and every surveyed, registry or hand-fitted count wins over it.
 //
-// Hold-out on the tagged footprints of city.json with each target's own
-// 250 m square excluded (qa/floorGuess.spec.ts, docs/floor-guess.md): where a
-// guess exists the drawn storeys are off by 0.34 on average against 1.37
-// with the type default, and exact in 88% instead of 19%.
+// qa/floorGuess.spec.ts hides each tagged count and guesses it without the
+// target's own 250 m square; current figures are in docs/floor-guess.md.
 // GHSL building height was tested first and rejected (issue #37).
 
 type Footprint={id:number;p:[number,number][];levels?:number;height?:number;type:string;shop?:string;name?:string;amenity?:string}
@@ -92,4 +90,12 @@ export function floorGuesses(buildings:Footprint[],
     result.set(b.id,Math.round(counts[neighbours>>1]))
   }
   return result
+}
+
+// The build payload and the QA fixtures attach the same guesses, so audits
+// see the storeys the game draws.
+export function applyFloorGuesses<B extends Footprint&{guess?:number}>(buildings:B[]){
+  const guesses=floorGuesses(buildings)
+  for(const b of buildings)if(guesses.has(b.id))b.guess=guesses.get(b.id)
+  return buildings
 }

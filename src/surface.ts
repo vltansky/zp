@@ -3,7 +3,7 @@ import {landingRows} from './platformFinish.ts'
 import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
-import {riverWater,riverLight,blendRiver} from './riverWater.ts'
+import {bankAngles,windRipples,riverWater,riverLight,blendRiver} from './riverWater.ts'
 import {groundGrid,paint} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
@@ -139,6 +139,7 @@ ${cutSlots?`uniform int cutCount; uniform vec4 cutRows[${2*cutSlots}];`:''}
 uniform float damp;
 ${bank?'float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}':''}
 uniform float clockSec;
+${windRipples}
 uniform float nightPower;
 ${groundNoise}
 ${aerialSampling}
@@ -289,6 +290,8 @@ ${aerialSampling}
  vec4 shore=vec4(
    bankMask(texture2D(map,vMapUv+shoreX).rgb),bankMask(texture2D(map,vMapUv-shoreX).rgb),
    bankMask(texture2D(map,vMapUv+shoreY).rgb),bankMask(texture2D(map,vMapUv-shoreY).rgb));
+ // Light penetrates the shallows on the water side of the same edge.
+ float shallow=1.-smoothstep(.12,.86,min(min(shore.x,shore.y),min(shore.z,shore.w)));
  float wash=smoothstep(.28,.83,max(max(shore.x,shore.y),max(shore.z,shore.w)))*(1.-smoothstep(.05,.35,max(m.g,m.b)));
  float grains=texture2D(soil,st*.54).r;
  float bank=wash*smoothstep(.018,.21,grains*.64+noiseVal.r);
@@ -296,7 +299,11 @@ ${aerialSampling}
  `:''}
  ${rock?bedrockColor:''}
  ${beach?beachTint:''}
- diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),mix(vec3(.026,.115,.147),vec3(.021,.045,.041),boulevard),water);
+ vec3 waterTint=mix(vec3(.016,.062,.072),vec3(.021,.045,.041),boulevard);
+ ${bank?`
+ waterTint=mix(waterTint,vec3(.085,.147,.105),shallow*(1.-boulevard)*.68);
+ `:''}
+ diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),waterTint,water);
  ${rock?stoneWash:''}
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
@@ -320,7 +327,7 @@ ${aerialSampling}
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
  gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,vec2(dot(st,vec2(.094,.114)),dot(st,vec2(-.114,.094)))-clockSec*.014).rg)-1.;
+ vec2 ripple=windRipples(waves,st,clockSec,0.);
  vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
  ${near?`
  vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;
@@ -332,11 +339,20 @@ ${aerialSampling}
  ${beach?beachRelief:''}
  // Shallow films smooth asphalt grain at grazing angles. Keep the
  // reflected sky and point lights broken by the existing rain ripples.
- vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),ripple*.29,water);
+ vec2 waterSlope=ripple*.23;
+ ${river?`
+ // Short wavelets fade into the mip chain before the distant pass.
+ vec2 capillary=texture2D(waves,st/2.7+vec2(-.034,.018)*clockSec).rg-.5;
+ // Align small wind streaks with the longer drifting fronts.
+ vec2 fronts=texture2D(waves,st*vec2(.095,.32)+vec2(.011,.052)*clockSec).rg-.5;
+ waterSlope+=capillary*.108+fronts*vec2(.07,.21);
+ `:''}
+ vec2 bump=mix(mix(grain,grain*.28+ripple*.047,film),waterSlope,water);
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
  ${rock?bedrockNormal:''}`)
     if(river){
       shader.uniforms.riverLight=riverLight
+      shader.uniforms.bankAngles=bankAngles
       shader.fragmentShader='uniform vec4 riverLight;\n'+riverWater+shader.fragmentShader
         .replace('#include <tonemapping_fragment>',blendRiver)
         .replace('#include <fog_fragment>',`

@@ -1,3 +1,4 @@
+import {basinReflections} from './poolMirror.ts'
 import {advanceWind} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
@@ -117,7 +118,7 @@ async function start(){
   // anything: a follower's traffic is the host's poses.
   const loose:LooseCars=new LooseCars(world,(x,z,r)=>fixed(x,z,r)||foot.obstacle(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),
     (x,z,r,except)=>targetAt(world,district,traffic.cars,x,z,r,movers(),except))
-  const pushers:Movers={shove:traffic.shove,loose}
+  const pushers:Movers={shove:traffic.shove,loose,trams}
   const movers=()=>crowd.following?undefined:pushers
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
@@ -155,12 +156,13 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
+  const prospect=prospectViews.find(v=>'city-'+v.id===key)
   const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
     ??surveyViews.find(v=>'arch-'+v.id===key)
     ??archViews.find(v=>'arch-'+v.id===key)
     ??parkViews.find(v=>'park-'+v.id===key)
     ??monumentViews.find(v=>'monument-'+v.id===key)
-    ??prospectViews.find(v=>'city-'+v.id===key)
+    ??prospect
     ??avenueViews.find(v=>'sobornyi-'+v.id===key)
     ??beachViews.find(v=>'beach-'+v.id===key)
     ??reveals.find(v=>'facade-'+v.id===key)
@@ -187,7 +189,8 @@ async function start(){
   // first frame. The rest streams in with the regular queue.
   const [first]=arrive(boot,view)
   const prepared=district.prepare(...first.p,heading(first),sky.quality)
-  scene.add(landmarks(world),shore.mesh)
+  const sites=landmarks(world),reflectBasin=basinReflections(sites,renderer)
+  scene.add(sites,shore.mesh)
   const showSpans=riverSpans(world,scene)
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
@@ -220,10 +223,20 @@ async function start(){
     sun.glow=sky.glow
     sun.disc=sky.disc
     if(scene.fog)sun.haze.copy(scene.fog.color)
+    reflectBasin(cam,sky.dir,sky.light)
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   ui.drink=drink
+  // A roof link offsets only the lens. Leaving photo mode restores the
+  // walkable arrival and its own heading instead of dropping from the roof.
+  if(prospect?.photo&&view===prospect){
+    const shot=prospect.photo
+    ui.photo.toggle()
+    cam.position.set(shot.x,world.height(shot.x,shot.z)+shot.height,shot.z)
+    ui.photo.yaw=shot.yaw
+    ui.photo.pitch=shot.pitch
+  }
   session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})

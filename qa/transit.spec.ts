@@ -1,3 +1,4 @@
+import {routes as lines} from '../src/busRoutes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -12,11 +13,11 @@ import type {City} from '../src/types.ts'
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
 const city:City=read('city')
 const stopIds=new Set(city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
-const lines=read('busLines') as {id:number;ways:number[]}[]
 const roads=new Set(lines.flatMap(s=>s.ways))
 const world=new World({...city,details:read('details'),signals:read('signals')})
 const fleet=new Traffic(world),network=fleet.buses
-const berths=[...network.stops.values()].flat()
+// Trolleybus-only berths take no passengers (qa/trolleybus.spec.ts).
+const berths=[...network.stops.values()].flat().filter(b=>b.lines.length)
 
 // Cover passing services and routes that don't win the initial dispatch.
 function parked(stop:typeof berths[number],seed=0){
@@ -74,10 +75,11 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[284,98,172])
+  assert.deepEqual([stopIds.size,berths.length,count],[332,107,878])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
-  assert.equal(ends.size,35)
+  assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','442086694/93','1026369792/46','1026369792/93']))
+  assert.equal(ends.size,109)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -92,13 +94,21 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
       if(world.wall(x,z,1.17))conflicts.add(lane.road.id)
     }
   }
-  assert.equal(lanes,1690)
+  assert.equal(lanes,1793)
   assert.deepEqual([...conflicts],[])
 })
 
-test('both narrowed sections of Sobornyi carry a passenger to the next stop',()=>{
-  for(const [id,next] of [[1738581401,3048897386],[3048897386,3048897356]]){
-    const {p,car,service}=parked(berths.find(b=>b.id===id)!)
+test('Sobornyi rides through both narrow sections and from both Stalevariv platforms',()=>{
+  for(const [id,next,ref] of [
+    [1738581401,3048897386,'17'],[3048897386,3048897356,'17'],
+    [442086694,1054380481,'46'],[622289924,1012848663,'93']
+  ] as const){
+    const stop=berths.find(b=>b.id===id)!
+    const {p,car,service}=parked(stop,stop.lines.findIndex(l=>l.ref===ref))
+    if(ref!=='17'){
+      assert.equal(network.departure(stop,id%90000000+1000000000,0).line.ref,ref)
+      assert.equal(service.coach,false)
+    }
     assert.ok(boardPlayer(p,car))
     for(let i=0;i<6500;i++){
       // Isolate steering from unrelated jams but keep signals, collision
@@ -110,5 +120,50 @@ test('both narrowed sections of Sobornyi carry a passenger to the next stop',()=
     }
     assert.equal(service.atStop,next,id+' stopped after '+Math.round(car.metres)+' m')
     assert.ok(!p.trip&&p.free(p.x,p.z))
+  }
+})
+
+test('numbered shuttles share Steelworkers but only 46 continues to Ukraina',()=>{
+  const refs=(id:number)=>berths.find(b=>b.id===id)!.lines.map(l=>l.ref).filter(ref=>ref==='46'||ref==='93')
+  for(const id of [442086694,622289924])assert.deepEqual(refs(id),['46','93'])
+  for(const id of [1054380481,1054380500])assert.deepEqual(refs(id),['46'])
+})
+
+test('each departure cycle offers every eligible line, including repeat waves',()=>{
+  for(const b of network.starts){
+    const seen=new Set<number>()
+    for(let i=0;i<b.lines.length;i++){
+      const wave=28-b.id%28+i*28
+      const s=network.departure(b,b.id%90000000+1000000000+wave*100000000,wave)
+      if(s.line.id<0)assert.ok(s.vehicle&&s.coach===(s.vehicle.body==='Bogdan'))
+      seen.add(s.line.id)
+    }
+    assert.deepEqual(seen,new Set(b.lines.map(l=>l.id)))
+  }
+})
+
+test('successive rotations alternate the photographed liveries even at a busy stop',()=>{
+  for(const [id,ref] of [[442086694,'46'],[622289924,'93']] as const){
+    const b=network.starts.find(s=>s.id===id)!
+    const vehicle=(wave:number)=>network.departure(b,id%90000000+1000000000+wave*100000000,wave)
+    const first=vehicle(0),second=vehicle(28*b.lines.length-id%28)
+    assert.equal(first.line.ref,ref)
+    assert.equal(second.line,first.line)
+    assert.notDeepEqual(first.vehicle,second.vehicle)
+    assert.equal(first.vehicle?.name,ref==='93'?'BAZ-2215':'W903')
+    assert.equal(second.vehicle?.name,ref==='93'?'Ruta 20':'W903')
+    assert.equal(second.vehicle?.band,ref==='46'?0x253891:undefined)
+  }
+})
+
+test('short visits show both 93 bodies and the two 46 paint schemes',()=>{
+  for(const [id,ref,model,band] of [
+    [622289924,'93','BAZ-2215',undefined],[1738581407,'93','Ruta 20',undefined],
+    [442086694,'46','W903',undefined],[1747406412,'46','W903',0x253891],
+    [1054380481,'89','Bogdan A091',undefined],[1054380500,'69','BAZ-A079',0x00a7d2]
+  ] as const){
+    const b=network.starts.find(b=>b.id===id)!
+    const s=network.departure(b,id%90000000+1000000000,0)
+    assert.deepEqual([s.line.ref,s.vehicle?.name,s.vehicle?.band],[ref,model,band])
   }
 })

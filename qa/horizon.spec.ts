@@ -1,6 +1,18 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {coastWeight,projectGranite,reachGrid} from '../src/horizonGrid.ts'
+import {readFileSync} from 'node:fs'
+import {bankProfile,coastWeight,projectGranite,reachGrid} from '../src/horizonGrid.ts'
+
+test('the shipped horizon covers the playable bounds at ten metres per pixel',()=>{
+  const {bounds:[left,top,right,bottom]}=JSON.parse(readFileSync('data/city.json','utf8'))
+  const data=readFileSync('assets/horizon.webp')
+  // horizon.py writes lossless WebP. VP8L packs width−1 and height−1 into 14 bits each.
+  assert.equal(data.toString('ascii',8,16),'WEBPVP8L')
+  assert.equal(data[20],0x2f)
+  const size=data.readUInt32LE(21)
+  assert.deepEqual([(size&0x3fff)+1,((size>>>14)&0x3fff)+1],
+    [Math.ceil((right-left)/10),Math.ceil((bottom-top)/10)],'rebuild assets/horizon.webp with data/horizon.py')
+})
 
 test('the shore mask samples texel centres and interpolates across a ten metre step',()=>{
   const pixels=new Uint8Array(16)
@@ -55,4 +67,28 @@ test('screen reflections end inside the overlap with distant water',async()=>{
   const {blendRiver,waterOverlapEnd}=await import('../src/riverWater.ts')
   assert.ok(blendRiver.includes(`,${waterOverlapEnd}.,reach)`))
   assert.ok(mirroredWater.includes(`,${waterOverlapEnd}.,length(p))`))
+})
+
+test('bank reflections use the local water level and ignore land on the near side',()=>{
+  const width=17,center=8,profile=new Float32Array(128)
+  for(const level of [14.5,48.5]){
+    const pixels=new Uint8Array(width*width*4)
+    function set(x:number,z:number,altitude:number,cover=0){
+      const k=4*((center+z)*width+center+x)
+      pixels[k]=altitude*2
+      pixels[k+1]=cover
+    }
+    set(1,0,level+20)
+    for(let i=2;i<=5;i++)set(i,0,level,255)
+    set(6,0,level+6)
+    set(0,1,level,255)
+    set(0,2,level+9)
+    bankProfile(pixels,width,width,85,85,profile)
+    assert.ok(Math.abs(profile[0]-.1)<.00001)
+    assert.equal(profile[32],0)
+    assert.equal(profile[64],0)
+    assert.ok(profile.every(Number.isFinite))
+  }
+  bankProfile(new Uint8Array(4),1,1,-200,-200,profile)
+  assert.ok(profile.every(s=>s===0))
 })

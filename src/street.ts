@@ -1,3 +1,4 @@
+import {onDkCourt} from './groundGrid.ts'
 import {academyFurniture} from './academy226Furniture.ts'
 import {drawLobanovCourtyards} from './lobanovCourtyard.ts'
 import {gagarina129Crowns,gagarinaBirches} from './gagarina129Plan.ts'
@@ -19,6 +20,7 @@ import {quarter22Cell,quarter22Crowns} from './quarter22.ts'
 import {dovzhenkoTrees} from './gagarinYardsCourtPlan.ts'
 import {quarter19Crowns} from './quarter19.ts'
 import {collegePlanters,collegeYardTrees} from './collegeGrounds.ts'
+import {yard71} from './edu/threeSchoolPlans.ts'
 import {alefGarden} from './alefGarden.ts'
 import {osnovaTrees} from './edu/osnovaPlan.ts'
 import {osnovaYard} from './edu/osnovaYard.ts'
@@ -43,7 +45,6 @@ import {collegeTrees} from './collegeVerge.ts'
 import {columnWidth,crownSites} from './crownPlacement.ts'
 import {fieldMemorials} from './fieldMemorials.ts'
 import {stoneSites} from './stoneSites.ts'
-import {remembrancePanels} from './remembrancePanels.ts'
 import {memorialTrees,dedication} from './memorialTrees.ts'
 import {streetFurniture} from './yardFurniture.ts'
 import {drawHumps} from './roadHumps.ts'
@@ -109,6 +110,15 @@ import {Batch,box,metal,plane,up,type Blocker} from './streetBatch.ts'
 export {Batch,type Blocker}
 const groves=[
   ...collegeTrees,
+  // Trunks flank the two pedestrian lanes. Keep the route across the
+  // front lawn to the left-hand porch clear of the crowns' lower branches.
+  ...[-28,-21,-13,-7,8,15,21,29].map((s,i)=>[
+    ...yard71(s,3.3+i%3),12+i%4,Species.linden,4.1+i%2
+  ]),
+  [1076,785,10,Species.maple,3],[1066,775,13,Species.linden,4],
+  [1088,758,11,Species.linden,3],[1094,766,13,Species.chestnut,4],
+  [925.1,964.6,6.2,Species.fir],[927,966.4,1.3,Species.fir],
+  [929.6,969.3,1.1,Species.fir],[930.6,970.1,1.4,Species.fir],
   ...instituteTrees,
   // The photographed trunks are on the lawn behind the railing. Keep the
   // boulevard footway clear. Individual stems and heights remain estimates.
@@ -195,7 +205,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const setting=(x:number,z:number,row:boolean):Setting=>row||roadway(x,z,7)?'street':c.areas.some(a=>(a.type==='wood'||a.type==='park')&&inArea(x,z,a))?'wood':'yard'
   const guess=(x:number,z:number,h:number,d:number)=>treeForm('unknown',Math.round(x*917+z*311),setting(x,z,false),h,d)
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
-    if(roadway(x,z,.65)||nearPool(w.city,x,z))return
+    if(onDkCourt(x,z)||roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
@@ -413,7 +423,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   metalYardTerraces(w,c,batch,lod)
   fieldMemorials(batch,w,c,near,blocks)
   stoneSites(batch,w,c,near,blocks)
-  remembrancePanels(batch,w,c,near,blocks)
   for(const t of memorialTrees(w,c)){
     tree(t.x,t.z,t.h,1,1.48,1.38)
     if(near)dedication(batch,blocks,t,w.height(t.x,t.z))
@@ -529,6 +538,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
+  // The fence follows the path below the canopy. Keep trunks behind the sheets.
+  if(c.i===3&&c.j===1)for(const [x,z,h] of [[411,132,11],[416,137,13],[422,140,10],[430,146,12],[438,152,9],[445,157,11]]){
+    tree(x,z,h,1,2.65,8)
+  }
   // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
   for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
   poliakStreet(w,c,batch,lod,blocks,kerbConcrete,castStone)
@@ -537,6 +550,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
     }
     for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
+      if(onDkCourt(x,z))continue
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){
         bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)

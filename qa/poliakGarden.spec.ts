@@ -56,7 +56,7 @@ test('the square fountains use ballistic jets, with every outlet and full spray 
   const plan=await import('../src/sprayPlan.ts')
   assert.ok('poliakJets' in plan)
   const jets=plan.poliakJets()
-  assert.equal(basins.length,23)
+  assert.equal(basins.length,25)
   assert.equal(jets.filter(j=>Math.hypot(j.dx,j.dz)>2).length,32)
   for(const jet of jets){
     const {x,z,height,crest,dx,dz,spread,count}=jet

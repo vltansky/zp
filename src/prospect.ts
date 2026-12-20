@@ -1,3 +1,5 @@
+import {dkFront,dkRear,dkPosters} from './dkPalace.ts'
+import {sideSteps,stepBase} from './dkCourt.ts'
 import {towerShopFront} from './avenueEvenTowerFront.ts'
 import {steps,storefront} from './facades.ts'
 import {stairs} from './entrances.ts'
@@ -73,38 +75,36 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
   }
 }
 
-function palace(f:Face,y:number,top:number,lod:Lod){
-  const m=f.length/2
-  f.box(m,top-1.55,2*m,1.55,.66,.75,0xd3cbb9,true)
-  if(m<30){
-    for(let i=-6;i<=6;i++){
-      const x=m+i*3
-      f.box(x,y,2.97,top-y-.1,.08,.12,0xbdb3a2)
-      if(i%3)for(let j=0;j<2;j++)opening(f,x,y+1.31+j*3.86,1.33,2.91,i+7,!lod)
-    }
-    f.text('ДНІПРОСПЕЦСТАЛЬ',m,top-1.39,1.15,.71,0x233f62)
-    return
-  }
-  const step=m/7.5,rise=(top-1.55-y)/3
-  for(let i=-7;i<=7;i++){
-    const x=m+i*step
+function parkSide(f:Face,height:Elevation,top:number,lod:Lod){
+  const {center,width,edges,rise}=sideSteps
+  const base=stepBase(height),landing=base+rise*edges.length
+  const floor=(top-landing-1.12)/3
+  f.box(f.length/2,top-.63,f.length,.63,.34,.4,white,true)
+  for(let i=0;i<14;i++){
+    const x=(i+.5)*f.length/14
+    const ground=height(f.x+x*f.u,f.z+x*f.v)
+    f.box(x,ground-.46,f.length/14+.01,landing-ground+.45,.11,.15,0x827d72)
+    if(lod<2)f.box(x-1.51,landing,.036,top-landing,.026,.04,0x928f84)
     for(let j=0;j<3;j++){
-      const h=y+j*rise
-      f.pane(x,h,step,rise-.73,.09,3+j,0xa2abb1)
-      f.box(x,h+rise-.74,step,.76,.17,.2,0x752c31)
-      if(lod<2)for(const k of [-1,0,1])f.box(x+k*step/4,h,.076,rise,.25,.29,white)
+      if(j===0&&(i===2||i>=11))continue
+      opening(f,x,landing+floor*j+.91,1.48,1.91,i+j,!lod,'landing')
     }
   }
-  for(let i=-7.5;i<=7.5;i++)f.box(m+i*step,y-.64,.58,top-y-.89,.72,.88,0xd2c7b3,true)
-  f.box(m,top-1.82,19.42,1.89,1.26,1.35,white,true)
-  f.text('ДНІПРОСПЕЦСТАЛЬ',m,top-1.68,1.54,1.29,0x233955)
-  f.box(m,y+3.39,16.2,.92,3.39,3.47,0x928673,true)
-  for(let i=-3;i<=3;i++){
-    f.pane(m+i*1.76,y+.13,1.66,3.14,.85,4)
-    f.box(m+i*1.76,y+.12,.067,3.2,.93,.11,white)
+  for(const x of [center,37.9]){
+    const y=x===center?landing:height(f.x+x*f.u,f.z+x*f.v)
+    const w=x===center?3.26:5.46
+    f.box(x,y,w,2.86,.18,.23,0x494844)
+    for(const k of [-1,1]){
+      f.box(x+k*w*.25,y,w*.48,2.72,.21,.09,x===center?0x755038:0x555b5b)
+      f.pane(x+k*w*.25,y+1.3,w*.36,.96,.23,3)
+    }
+    f.box(x,y+2.88,w+1.22,.24,1.92,2,0xb5afa1,true)
   }
-  f.box(m,top,38,4.6,-9,20,0x897e6a,true)
-  for(let i=-12;i<=12;i++)f.box(m+i*1.49,top,.48,4.66,-8.43,.68,0xc3bca9,true)
+  for(const [i,depth] of edges.entries()){
+    const y=base+rise*(i+1)
+    f.box(center,base-.38,width,y-base+.38,depth,depth+.04,0x918d84,true)
+    f.panel(center,y-.035,width,.035,depth+.007,0xd6cebe)
+  }
 }
 
 function registry(f:Face,y:number,top:number){
@@ -123,28 +123,6 @@ function registry(f:Face,y:number,top:number){
   }
   f.box(m,y+2.72,7.72,.74,.39,.48,white)
   f.text('ПАЛАЦ УРОЧИСТИХ ПОДІЙ',m,y+2.81,.54,.43,0x53392d)
-}
-
-function schoolFacade(f:Face,y:number,top:number,lod:Lod){
-  const n=Math.max(1,Math.round(f.length/3.32)),w=f.length/n,rise=(top-y-.66)/4
-  for(let j=0;j<4;j++){
-    const h=y+j*rise
-    f.box(f.length/2,h,f.length,.91,.13,.19,0xbd8058)
-    for(let i=0;i<n;i++){
-      const x=(i+.5)*w
-      f.pane(x,h+.92,w-.14,rise-1.06,.06,(i+j*3)%12,0xc5c1b9)
-      f.box(i*w,h,.46,rise,.17,.21,0xcf9064)
-      if(lod<2)f.box(x,h+.91,.065,rise-1.01,.136,.17,white)
-      if(j>0&&lod<2)curve(f,x,h+.45,.33,.18,.086,cream,0,Math.PI*2)
-    }
-  }
-  f.box(f.length/2,top-.68,f.length+.28,.69,.35,.42,white,true)
-  if(f.length<50)return
-  const x=f.length/2
-  f.box(x,y-.76,5.23,3.9,.32,.41,iron)
-  for(const side of [-1,1])f.pane(x+side*.91,y,1.73,2.7,.39,4)
-  f.box(x,y+2.78,7.22,.95,2.01,2.12,0x215440,true)
-  f.text('ГІМНАЗІЯ №71',x,y+2.89,.72,2.04,cream)
 }
 
 // The catalogue shows the two heights together. Keep the masonry ends
@@ -200,7 +178,7 @@ function institute(f:Face,y:number,top:number,lod:Lod){
   }
 }
 
-const civic=new Set([162939762,163553722,52501586,5390583,5390584,164367166,162939761])
+const civic=new Set([162939762,163553722,52501586,5390583,5390584,162939761])
 export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom:number,top:number,
   elevation:Elevation,lod:Lod){
   if(!civic.has(building.id))return false
@@ -218,11 +196,12 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
       if(a===building.p[1]){
         const floor=ring.reduce((sum,p)=>sum+elevation(...p),0)/ring.length
         steps(f,id,floor,0x96877a)
-        palace(f,floor+stairs.get(id)!.rise,top,lod)
-      }else palace(f,y,top,lod)
+        dkFront(f,floor+stairs.get(id)!.rise,top,lod)
+      }else if(a===building.p[0])parkSide(f,elevation,top,lod)
+      else if(a===building.p[3])dkRear(f,y,top,lod)
+      else dkPosters(f,y,top,lod)
     }else if(id===5390583)registry(f,y,top)
     else if(id===5390584)institute(f,y,top,lod)
-    else if(id===164367166)schoolFacade(f,y,top,lod)
     else factory(f,y,top,id===162939762,lod)
   }
   return true

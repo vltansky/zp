@@ -8,7 +8,8 @@ import type {Point} from './types.ts'
 export type Trip={car:Motorist;origin:Point;requested:boolean}
 function open(c:Motorist){
   const s=c.service
-  return s&&!s.outOfService&&s.atStop!==undefined&&s.door>=.99&&c.speed===0
+  // The trolleybus has no boarding geometry yet: doors open, nobody boards.
+  return s&&!s.trolleybus&&!s.outOfService&&s.atStop!==undefined&&s.door>=.99&&c.speed===0
 }
 function kerb(c:Motorist,d:number,shift=0):Point{
   const along=opening(c.service!.coach)+shift

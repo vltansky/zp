@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compare,summarize} from './coverageOsm.mjs'
@@ -101,4 +102,16 @@ test('mapped doors and surveyed rocks bring evidence through their own feature p
   assert.deepEqual(door.model,['plan:mapped-door'])
   assert.equal(marker.status,'unmatched')
   assert.deepEqual(cliff.model,['terrain:surveyed-rock'])
+})
+
+test('both 2025 portrait rows on Sobornyi are dated exclusions, not rendered memorials',()=>{
+  const inventory=JSON.parse(readFileSync(new URL('gapAuditOsm.json',import.meta.url),'utf8')).features
+  const alleys=inventory.filter((f:{tags:{name?:string}})=>/Алея пам.яті полеглим/i.test(f.tags.name??''))
+  assert.equal(alleys.length,2)
+  const rows=compare(alleys.map(({id}:{id:string})=>source(id,[['heritage','historic','memorial']])),game)
+  for(const row of rows){
+    assert.equal(row.status,'excluded/datable')
+    assert.match(row.omit[0],/2025/)
+    assert.deepEqual(row.model,[])
+  }
 })

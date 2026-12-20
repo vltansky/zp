@@ -115,6 +115,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   const panes=lods.map(lod=>{
     const group=buildBuildings(hosts,height,lod,world.doors)
     const centres:Point[]=[]
+    const lobbyLeaves:{x:number;z:number;u:number;v:number}[]=[]
     for(const mesh of group.children){
       if(!mesh.isMesh||mesh.material.name!=='glass')continue
       const p=mesh.geometry.attributes.position.array
@@ -128,10 +129,18 @@ test('mapped doors visible in the common entrance renderer stay open at distance
         // have two 0.9 m leaves instead of a single atlas pane.
         const u=(p[i+3]-p[i])/w,v=(p[i+5]-p[i+2])/w
         if(Math.abs(w-1.7)<.003&&Math.abs(h-2.25)<.003)centres.push([x+v*1.23,z-u*1.23])
+        if(Math.abs(w-.58)<.003&&Math.abs(h-1.51)<.003)lobbyLeaves.push({x,z,u,v})
         if(Math.abs(w-.745)<.003&&Math.abs(h-1.51)<.003){
           centres.push([x+.45*u,z+.45*v],[x-.45*u,z-.45*v])
         }
       }
+    }
+    // The medical university uses four leaves across 2.94 m. Only a complete
+    // row counts as one mapped entrance, even if the mesh batches reorder panes.
+    const bay=2.94/4
+    for(const {x,z,u,v} of lobbyLeaves){
+      if([1,2,3].every(k=>lobbyLeaves.some(p=>Math.hypot(p.x-x-k*bay*u,p.z-z-k*bay*v)<.003)))
+        centres.push([x+1.5*bay*u,z+1.5*bay*v])
     }
     return new Set(doors.filter(({p})=>centres.some(([x,z])=>Math.hypot(p[0]-x,p[1]-z)<.28)))
   })
@@ -141,15 +150,16 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // Fanatska 19 keeps its pre-clinic shell. Its 2025 entrance was the
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
-  assert.deepEqual(panes.map(set=>set.size),[75,156,156])
-  assert.equal(visible.size,156)
+  assert.deepEqual(panes.map(set=>set.size),[80,161,161])
+  assert.equal(visible.size,161)
+  for(const set of panes)assert.ok([...set].some(d=>d.b.id===354865190),'medical university lobby')
   assert.ok([...visible].some(d=>d.b.id===163553742))
   assert.ok([...visible].some(d=>d.b.id===163553721))
   assert.deepEqual([...panes[2]].filter(d=>!visible.has(d)).map(({b,p})=>[b.id,p]),[])
   assert.deepEqual(missing.map(({b})=>b.id),[])
 })
 
-test('small homes without a surveyed doorway have a single threshold and a pitched roof',()=>{
+test('small homes retain a single threshold even where a pitched roof cannot fit',()=>{
   for(const id of [164447266,164447269,164447290,164441106,164441109]){
     const b=house(id)
     const {levels}=buildingStyle(b)
@@ -166,7 +176,12 @@ test('small homes without a surveyed doorway have a single threshold and a pitch
           if(m.material.name==='glass'&&Math.abs(p[i+1]-height(p[i],p[i+2]))<.3)thresholds++
         }
       }
-      assert.ok(roof>=4,`${id} roof ${lod}`)
+      // The cut corner at No 28 would leave the rectangular roof beyond
+      // the surveyed envelope even without an eave. Keep only the cap.
+      if(id===164447266){
+        assert.deepEqual(g.userData.flatRoofFallbacks,[id])
+        assert.equal(roof,0,`${id} roof ${lod}`)
+      }else assert.ok(roof>=4,`${id} roof ${lod}`)
       assert.equal(thresholds,2,`${id} ground door ${lod}`)
     }
   }

@@ -142,16 +142,23 @@ const foam=new T.ShaderMaterial({
     void main(){
       vec2 q=rawUv*2.-1.;
       float r=length(q);
+      float pixel=fwidth(r);
       if(r>1.)discard;
+      float turbulence=foamNoise(q*5.+vec2(seed*17.,time*1.6));
+      float radius=r+.16*(turbulence-.5);
       float rings=0.;
       for(int k=0;k<3;k++){
         float age=fract(time*.55+float(k)/3.+seed);
-        rings+=(1.-age)*smoothstep(.07+.1*age,0.,abs(r-.25-.75*age));
+        // Broaden subpixel crests while preserving their coverage.
+        float width=.045+.035*age;
+        float filterWidth=max(width,pixel);
+        float crest=1.-smoothstep(0.,filterWidth,abs(radius-.18-.82*age));
+        rings+=crest*width/filterWidth*(1.-age)*smoothstep(0.,.1,age);
       }
-      float core=(1.-smoothstep(.1,.45,r))*(.55+.45*foamNoise(q*6.+time*4.));
+      float core=(1.-smoothstep(.09,.51,radius))*(.31+.69*turbulence);
       float fizz=step(.78,foamNoise(q*14.+vec2(2.,-1.7)*time))*(1.-r);
       vec3 tone=mix(vec3(.93,.97,1.),vec3(.3,.62,.85),.75*nightPower);
-      gl_FragColor=vec4(tone,clamp(.55*rings+.8*core+.5*fizz,0.,.9));
+      gl_FragColor=vec4(tone,min(.9,.46*rings+.92*core+.62*fizz)*(1.-smoothstep(.86,1.,r)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`

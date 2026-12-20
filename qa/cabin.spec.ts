@@ -98,3 +98,18 @@ test('the minibus driving position leaves head clearance under the sloping glass
     assert.ok(top&&top.point.y>driver.y+.94,name+' driver intersects glass')
   }
 })
+
+test('Ruta front corners wrap back from the centre of the bumper and lamps',()=>{
+  const trim=scene.getObjectByName('Ruta_trim') as Mesh<BufferGeometry>
+  const p=trim.geometry.attributes.position
+  for(const y of [.649,.998]){
+    const front=(outer:boolean)=>{
+      let x=0
+      for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-y)<.001&&(Math.abs(p.getZ(i))>.8)===outer)
+        x=Math.max(x,p.getX(i))
+      assert.ok(x>2.6)
+      return x
+    }
+    assert.ok(front(true)<front(false)-.08,'flat or reversed corner at '+y)
+  }
+})

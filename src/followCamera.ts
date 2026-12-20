@@ -41,8 +41,25 @@ export function gait(){
   }
 }
 
+// Knees absorbing a landing: the eye sinks with the touchdown speed and
+// springs back in about a quarter second. Capped so a long drop reads as a
+// thud, not a crouch. Returns the eye offset in metres (zero or negative).
+export function landingDip(){
+  let y=0,v=0
+  return (impact:number,dt:number)=>{
+    if(impact>0)v=Math.min(v,-Math.min(impact,7)*.45)
+    if(dt>0){
+      // Critically damped spring towards the resting eye height.
+      const k=160,c=2*Math.sqrt(k)
+      v+=(-k*y-c*v)*dt;y+=v*dt
+      if(Math.abs(y)<1e-4&&Math.abs(v)<1e-3)y=v=0
+    }
+    return Math.min(0,y)
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
-  const bob=gait()
+  const bob=gait(),dip=landingDip()
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
@@ -81,8 +98,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const walking=!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
       const {y,roll}=bob(walking&&strolling?moved:0,dt)
       strolling=walking
+      const sink=dip(fixed||still||p.trip||p.seat?0:p.landed,dt);p.landed=0
       sitting=clamp(sitting+(p.seat?dt:-dt)/.28,0,1)
-      const stand=p.y+1.64+(walking?y:0),sit=(p.seat?.y??p.y+cushion)+seatedEye
+      const stand=p.y+1.64+(walking?y:0)+sink,sit=(p.seat?.y??p.y+cushion)+seatedEye
       camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting),p.z)
       camera.rotation.set(p.pitch,-yaw,walking?roll:0,'YXZ')
       return true

@@ -1,3 +1,4 @@
+import {periodVehicle} from '../src/periodFleet.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {carColumns,decode,npcBytes,personColumns} from '../src/cityWire.ts'
@@ -80,4 +81,17 @@ test('mirrored cars glide toward the host and snap after a jump',()=>{
   mirror.receive('1',snapshot(sim([car(1,50,{speed:0})]),crowd(),0,3),400)
   mirror.frame(.016,400)
   assert.ok(traffic.cars[0].x>40)
+})
+
+test('a follower keeps the alternate white Ruta on route 93',()=>{
+  const vehicle=periodVehicle('93',true)
+  const bus=car(68222289924,10,{service:{coach:false,line:busLine(-93),vehicle,shuttle:'Ruta',door:1,remaining:0,outOfService:false}})
+  const packet=snapshot(sim([bus]),crowd(),2,1)
+  assert.equal(decode(JSON.stringify(packet))?.type,'npc')
+  const t=sim(),mirror=npcSync(world(),t,crowd())
+  mirror.receive('7',packet,1000)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  assert.equal(t.cars[0].service?.vehicle?.name,'Ruta 20')
+  assert.equal(t.cars[0].service?.vehicle,vehicle)
 })

@@ -1,6 +1,8 @@
 import {markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
+import {contactBack,trolleyAxles,trolleyLength} from './trolleybusBody.ts'
+import {wireLateral} from './trolleyContact.ts'
 import {tramFleet,tramPose} from './tramFleet.ts'
 import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
@@ -106,7 +108,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   }
   const lamps=trafficLamps(pool,stage)
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
-  const drawBus=busFleet(pool,stage,riders,glass,buses)
+  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack))
   const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
   const drawTram=tramFleet(tram,pool,stage)
   const bounds=new T.Sphere()
@@ -133,7 +135,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       if(car.service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
       if(range>18){
-        bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=car.service?5:3
+        bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=car.service?.trolleybus?6.5:car.service?5:3
         if(!view.intersectsSphere(bounds))continue
       }
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
@@ -142,7 +144,14 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
         wear=.3+hash(car.seed,7)*.5
         drawBus(car,pose,range,night,view,tier)
         wear=0
-        const {coach}=car.service
+        const {coach,trolleybus}=car.service
+        if(trolleybus){
+          stage(shade,transform.makeScale(2.55,1,1.26).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
+          if(range<58)for(const side of [-1,1])for(const axle of trolleyAxles)
+            stage(shade,transform.makeScale(.21,1,.24).setPosition(axle,.043,side*1.0).premultiply(pose),white)
+          if(night>.03)for(const side of [-1,1])stage(beams,transform.makeTranslation(trolleyLength/2+5.05,.058,side*.93).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+          continue
+        }
         stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
         // The chassis contact alone fades before the outside tires. Share
         // the shadow batch instead of adding four draws per nearby bus.

@@ -18,7 +18,7 @@ await withBrowser(async browser=>{
      sky.hour=14;sky.weather='Clear';sky.quality=1;sky.set()
      const stop=traffic.buses.starts.find(b=>b.id===id)
      const {lane:l,at}=stop
-     const s=traffic.buses.dispatch(stop,id%90000000+1000000000,true)
+     const s=traffic.buses.departure(stop,id%90000000+1000000000,0)
      const side=l.road.w/2+.73,along=at+(s.coach?-2.9:.55)
      const x=l.a[0]+l.u*along-l.v*side,z=l.a[1]+l.v*along+l.u*side
      jump({...city.places[0],id:'transit',p:[x,z],target:[x+l.v,z-l.u]})
