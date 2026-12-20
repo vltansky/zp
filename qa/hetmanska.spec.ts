@@ -11,7 +11,7 @@ const {batches,cap,place,World}=await importSource(`
   export {place} from './src/places/hetmanska.ts'`)
 const city=JSON.parse(readFileSync('data/city.json','utf8'))
 
-test('only the surveyed three-storey bend gets the Hetmanska roof, at every distance',()=>{
+test('only the surveyed three-storey bend gets the Hetmanska roof and shops, at every distance',()=>{
   const candidates=city.buildings.filter((b:Building)=>b.levels===3&&b.p.length===10&&!b.roof)
   assert.deepEqual(candidates.map((b:Building)=>b.id),[163553678,164372278,164433950,413658749])
   const [[id,{facade}]]=place.buildings
@@ -20,10 +20,15 @@ test('only the surveyed three-storey bend gets the Hetmanska roof, at every dist
   const ring=building.p.slice().reverse()
   for(const lod of [0,1,2]){
     const b=batches()
-    assert.equal(facade({b,building,ring,top:10,lod,cap}),false)
+    assert.equal(facade({b,building,ring,top:10,y:0,lod,cap}),false)
     const {positions:p,indices:t}=b.plain
-    assert.equal(t.length,84)
-    for(let i=0;i<t.length;i+=3){
+    assert.ok(p.every(Number.isFinite))
+    // First 84 indices belong to the hip roof. The street shops below
+    // it and the balcony above the centre bay survive all three LODs.
+    const heights=p.filter((_:number,i:number)=>i>=50*3&&i%3===1)
+    assert.ok(heights.includes(2.72))
+    assert.ok(heights.includes(6.4))
+    for(let i=0;i<84;i+=3){
       const a=3*t[i],c=3*t[i+1],d=3*t[i+2]
       assert.ok((p[c+2]-p[a+2])*(p[d]-p[a])>(p[c]-p[a])*(p[d+2]-p[a+2]))
     }
