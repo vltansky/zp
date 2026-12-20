@@ -58,6 +58,7 @@ import {targetAt} from './contactTargets.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere,skyReady} from './light.ts'
+import {filmCurve} from './filmCurve.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
@@ -75,7 +76,7 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
+  filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   const budget=new FrameBudget()
