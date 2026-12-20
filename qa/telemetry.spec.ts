@@ -54,7 +54,41 @@ test('browser events omit private values and respect storage, privacy and offlin
     assert.equal(visit('https://www.vltansky.com','',{},path).length,2,path)
   }
   assert.deepEqual(visit(site,'',{},'/zp/changelog/'),[])
+  for(const run of [visit(site,'',{webdriver:true}),visit(site,'?telemetry=automation')]){
+    assert.equal(run.length,2)
+    for(const body of run){
+      const {automation,probe}=JSON.parse(body).properties
+      assert.equal(automation,'yes')
+      assert.equal(probe,'yes')
+    }
+  }
+  assert.equal(JSON.parse(visit(site,'?telemetry=probe')[0]).properties.automation,'no')
   const bodies=visit(site)
+  assert.equal(JSON.parse(bodies[0]).properties.automation,'no')
   assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])
   assert.ok(!bodies.join('').includes('private-text'))
+})
+
+test('a recovery includes backoff and failed attempts, and repeats are measured independently',async()=>{
+  const {connectionMeter}=await import('../src/telemetry.ts')
+  const events:any[]=[]
+  const m=connectionMeter((event,data)=>events.push({event,...data}))
+  m.close(1006,'transport',10)
+  m.welcome(100)
+  m.close(4004,'idle_timeout',1100)
+  m.close(1006,'transport',2400)
+  m.welcome(4600)
+  m.close(4004,'idle_timeout',5600)
+  m.welcome(6700)
+  assert.deepEqual(events,[
+    {event:'zp_connected'},
+    {event:'zp_disconnect',code:4004,reason:'idle_timeout',connected_ms:1000},
+    {event:'zp_reconnect',code:4004,reason:'idle_timeout',duration_ms:3500,attempts:2},
+    {event:'zp_disconnect',code:4004,reason:'idle_timeout',connected_ms:1000},
+    {event:'zp_reconnect',code:4004,reason:'idle_timeout',duration_ms:1100,attempts:1}
+  ])
+  m.close(1006,'transport',7700)
+  m.reset()
+  m.welcome(9000)
+  assert.deepEqual(events.at(-1),{event:'zp_connected'})
 })

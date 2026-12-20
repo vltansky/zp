@@ -1,6 +1,20 @@
 // Bump when coordinates, seat indices or garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
 export const revision='zp-1-map1-garage5-npc1-room100-seats2'
+// Keep 4004 retryable for older clients. Only fixed labels may cross into analytics.
+export const dropReason={
+  socket_close:'socket_close',socket_error:'socket_error',send_error:'send_error',
+  idle_timeout:'idle_timeout',peer_rate:'peer_rate',room_rate:'room_rate',invalid_frame:'invalid_frame'
+} as const
+const reasons=new Set<string>(Object.values(dropReason))
+export function closeReason(code:number,reason:string){
+  if(code===4001)return 'version'
+  if(code===4002)return 'full'
+  if(code===4003)return 'busy'
+  if(code===4004)return reasons.has(reason)?reason:'unknown'
+  return 'transport'
+}
+
 // A player at a terrace table adds the chair (its index in cafeSeats) and
 // rolling counts of sips and toasts, so others replay each one.
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,seat?:number,sip?:number,cheer?:number}

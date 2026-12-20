@@ -13,7 +13,7 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   cam.position.set(0,1,10)
   window.player={x:0,y:0,z:0,yaw:0,drive:true,model:0}
   connectMenu(()=>{},()=>{},()=>{})
-  window.session=multiplayer({player,release(){},toast(){}},new T.Scene(),cam,[new T.Group()],null,[],()=>false)
+  window.session=multiplayer({player,release(){},toast(){}},{follow(){},guests(){},forget(){}},new T.Scene(),cam,[new T.Group()],null,[],()=>false)
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
   menuReady()
 `},bundle:true,write:false,loader:{'.mp3':'dataurl'}})

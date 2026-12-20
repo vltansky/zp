@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
+import {bundle} from './mount.mjs'
+
+// Emulate the public origin entirely in Chrome. No relay or PostHog traffic leaves this test.
+await withBrowser(async browser=>{
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
+    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div>'}))
+  await page.goto('https://www.vltansky.com/zp/')
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.evaluate(()=>{
+    window.events=[]
+    window.fetch=async(_,options)=>{
+      const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
+      events.push({event,code,reason,duration_ms,attempts,automation,probe})
+      throw Error('offline')
+    }
+    window.sockets=[]
+    window.WebSocket=class {
+      static OPEN=1
+      readyState=1
+      constructor(){sockets.push(this)}
+      send(){}
+      close(){}
+      welcome(){this.onmessage({data:JSON.stringify({type:'welcome',name:'self',chat:true,roster:[]})})}
+    }
+  })
+  await page.addScriptTag({content:await bundle(`
+    import {multiplayer} from './src/multiplayer.ts'
+    multiplayer({player:{drive:false},release(){},toast(){}},{follow(){},guests(){},forget(){}},{add(){}})
+  `)})
+  assert.deepEqual(errors,[])
+  await page.evaluate(async()=>{
+    const menu=document.querySelector('#cityMenu')
+    if(menu?.open)await new Promise(done=>{
+      menu.addEventListener('close',done,{once:true})
+      menu.close()
+    })
+    sockets[0].welcome()
+    sockets[0].onclose({code:4004,reason:'peer_rate'})
+  })
+  await page.clock.runFor(999)
+  assert.equal(await page.evaluate(()=>sockets.length),1)
+  await page.clock.runFor(1)
+  // A stale welcome from the first socket must not complete this outage.
+  await page.evaluate(()=>{
+    sockets[0].welcome()
+    sockets[1].onclose({code:1006,reason:'private'})
+  })
+  await page.clock.runFor(2000)
+  assert.equal(await page.evaluate(()=>events.some(e=>e.event==='zp_reconnect')),false)
+  await page.clock.runFor(125)
+  await page.evaluate(()=>{
+    sockets[2].welcome()
+    document.querySelector('#connection').click()
+    sockets[2].onclose({code:1000})
+  })
+  await page.clock.runFor(5000)
+  const records=await page.evaluate(()=>events)
+  assert.equal(await page.evaluate(()=>sockets.length),3)
+  assert.ok(records.every(e=>e.automation==='yes'&&e.probe==='yes'))
+  assert.deepEqual(records.map(e=>e.event),['zp_open','zp_connected','zp_disconnect','zp_fault','zp_fault','zp_reconnect'])
+  assert.deepEqual(records.at(-1),{event:'zp_reconnect',code:4004,reason:'peer_rate',
+    duration_ms:3125,attempts:2,automation:'yes',probe:'yes'})
+  await page.evaluate(()=>document.querySelector('#connection').click())
+  await page.evaluate(()=>sockets[3].welcome())
+  await page.clock.runFor(41000)
+  await page.evaluate(()=>sockets[3].onclose({code:1006,reason:''}))
+  assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_disconnect').at(-1).reason),'client_timeout')
+  await page.clock.runFor(1000)
+  await page.evaluate(()=>sockets[4].onclose({code:4001,reason:'version'}))
+  await page.clock.runFor(31000)
+  assert.equal(await page.evaluate(()=>sockets.length),5)
+  assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),1)
+  assert.deepEqual(errors,[])
+})

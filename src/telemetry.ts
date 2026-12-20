@@ -31,12 +31,42 @@ export function meter(send:Send){
   }
 }
 
+// A welcome admits the player. Failed handshakes during an outage must not
+// restart its clock or turn an initial connection into a recovery.
+export function connectionMeter(send:Send){
+  let online:number|undefined
+  let outage:{start:number,code:number,reason:string,attempts:number}|undefined
+  return {
+    welcome(now:number){
+      if(online!==undefined)return
+      online=now
+      if(!outage)return send('zp_connected')
+      const {start,code,reason,attempts}=outage
+      outage=undefined
+      send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start)})
+    },
+    close(code:number,reason:string,now:number){
+      if(outage){outage.attempts++;return}
+      if(online===undefined)return
+      outage={start:now,code,reason,attempts:1}
+      const connected_ms=Math.round(now-online)
+      online=undefined
+      send('zp_disconnect',{code,reason,connected_ms})
+    },
+    reset(){online=outage=undefined}
+  }
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
     ||new URLSearchParams(location.search).has('qa')||navigator.doNotTrack==='1'
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
-  const probe=new URLSearchParams(location.search).get('telemetry')==='probe'?'yes':'no'
+  const mode=new URLSearchParams(location.search).get('telemetry')
+  // Existing dashboards exclude probes. Automated browsers also need a separate
+  // label even when testing the plain production URL without query parameters.
+  const automation=mode==='automation'||navigator.webdriver?'yes':'no'
+  const probe=mode==='probe'||automation==='yes'?'yes':'no'
   const run=crypto.randomUUID()
   let distinct_id:string=run
   // Rotate the anonymous browser ID after 30 days. Blocked storage falls back to one visit.
@@ -50,7 +80,7 @@ function connect(){
   const send:Send=(event,data)=>{
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,probe,$process_person_profile:false,$geoip_disable:true,...data}})
+        distinct_id,run,build,probe,automation,$process_person_profile:false,$geoip_disable:true,...data}})
       // POST survives navigation without cookies, page links or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
@@ -75,7 +105,7 @@ function connect(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)play.flush()})
   window.addEventListener('pagehide',play.flush)
   send('zp_open')
-  return {...play,fault,ready:()=>send('zp_ready',{load_ms:Math.round(performance.now())})}
+  return {...play,fault,connection:connectionMeter(send),ready:()=>send('zp_ready',{load_ms:Math.round(performance.now())})}
 }
 
 function initialize(){

@@ -1,4 +1,4 @@
-import {decode,revision} from '../src/cityWire.ts'
+import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
 
@@ -54,21 +54,21 @@ export class City {
       // Stop the timer with the last socket so an empty room can be evicted.
       this.timer??=setInterval(()=>this.flush(),tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
-      socket.addEventListener('close',()=>this.drop(socket))
-      socket.addEventListener('error',()=>this.drop(socket))
+      socket.addEventListener('close',()=>this.drop(socket,dropReason.socket_close))
+      socket.addEventListener('error',()=>this.drop(socket,dropReason.socket_error))
     }
     return response
   }
-  drop(socket){
+  drop(socket,reason){
     const peer=this.peers.get(socket)
     if(!peer)return
     this.peers.delete(socket)
-    try{socket.close(4004,'left')}catch{/* Already closed by the browser. */}
+    try{socket.close(4004,reason)}catch{/* Already closed by the browser. */}
     this.broadcast({type:'leave',name:peer.name})
     if(!this.peers.size){clearInterval(this.timer);this.timer=undefined}
   }
   send(socket,raw){
-    try{socket.send(raw)}catch{this.drop(socket)}
+    try{socket.send(raw)}catch{this.drop(socket,dropReason.send_error)}
   }
   broadcast(event,except){
     const raw=JSON.stringify(event)
@@ -77,7 +77,7 @@ export class City {
   // Poses that changed since the last tick, each serialised once and shared by every recipient.
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
-    for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s)
+    for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     const moved=[]
     for(const p of this.peers.values()){
       if(p.fresh)moved.push(p)
@@ -108,10 +108,11 @@ export class City {
     const room=this.room
     if(now-room.start>=1000){room.start=now;room.count=0}
     // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the seats.
-    if(!allow(p.frames,24)||++room.count>seats*24)return this.drop(socket)
+    if(!allow(p.frames,24))return this.drop(socket,dropReason.peer_rate)
+    if(++room.count>seats*24)return this.drop(socket,dropReason.room_rate)
     if(raw==='ping')return this.send(socket,'pong')
     const event=decode(raw)
-    if(!event)return this.drop(socket)
+    if(!event)return this.drop(socket,dropReason.invalid_frame)
     if(event.type==='pose'){
       if(event.seq<=p.seq||!allow(p.moves,12))return
       // A jump overwritten before the tick must still make receivers snap.

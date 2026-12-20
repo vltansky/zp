@@ -5,7 +5,7 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
-import {configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
+import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
@@ -43,6 +43,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const peers=new Map<string,number>()
   let roomId:string|undefined
+  let timedOut=false
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs and private peers have no cap.
@@ -152,7 +153,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     hosting=false
     crowd.follow(undefined)
     crowd.guests([])
-    if(!reconnecting)chat.resetHistory()
+    // Keep outage timing through automatic retries only. Solo, pagehide,
+    // invitations and terminal refusals end the current public session.
+    if(!reconnecting){
+      telemetry?.connection.reset()
+      chat.resetHistory()
+    }
     show(next)
   }
   function receive(event:Event){
@@ -231,15 +237,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const url=new URL(address)
     url.searchParams.set('v',revision)
     const ws=socket=new WebSocket(url)
+    timedOut=false
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
       if(e.data==='pong')return
-      receive(JSON.parse(e.data))
+      const event:Event=JSON.parse(e.data)
+      if(event.type==='welcome')telemetry?.connection.welcome(performance.now())
+      receive(event)
     }
     ws.onclose=e=>{
       if(socket!==ws)return
+      telemetry?.connection.close(e.code,timedOut?'client_timeout':closeReason(e.code,e.reason),performance.now())
       telemetry?.fault('multiplayer',e.code)
       if(e.code===4001)return stop('outdated')
       if(e.code===4002||e.code===4003)return stop('full')
@@ -250,7 +260,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Clock runs independently of rendering, including when the menu covers the city.
   setInterval(()=>{
     if(!socket)return
-    if(Date.now()-lastSeen>30000)socket.close()
+    if(Date.now()-lastSeen>30000){timedOut=true;socket.close()}
     else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
   },10000)
   window.addEventListener('pagehide',()=>stop('solo'))

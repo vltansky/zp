@@ -175,3 +175,31 @@ test('remote players are extrapolated between samples and stop when the repeat a
   track(m,pose(2,2),pose(2,3),200)
   assert.equal(predict(m,pose(2,3),250).x,2)
 })
+
+test('relay disconnects preserve 4004 and report only known reasons',async()=>{
+  const {City}=await import('../relay/city.js')
+  const {closeReason,dropReason}=await import('../src/cityWire.ts')
+  const labels=Object.values(dropReason)
+  assert.equal(new Set(labels).size,labels.length)
+  for(const label of labels){
+    // A WebSocket close control frame leaves 123 bytes after the status code.
+    assert.ok(Buffer.byteLength(label)<=123)
+    assert.equal(closeReason(4004,label),label)
+  }
+  for(const reason of ['idle_timeout','peer_rate','room_rate','invalid_frame','send_error']){
+    const room=new City(null,{CHAT:'on'})
+    const closed:unknown[]=[]
+    const socket={close:(...args:unknown[])=>closed.push(args),send(){throw Error('send failed')}}
+    const now=Date.now()
+    room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(24).fill(now):[]})
+    if(reason==='room_rate')room.room={start:now,count:2400}
+    if(reason==='idle_timeout')room.flush()
+    else room.receive(socket,reason==='invalid_frame'?'{}':'ping')
+    assert.deepEqual(closed,[[4004,reason]])
+    assert.equal(closeReason(4004,reason),reason)
+  }
+  assert.equal(closeReason(4004,'left'),'unknown')
+  assert.equal(closeReason(4004,'private-text'),'unknown')
+  assert.equal(closeReason(1006,'private-text'),'transport')
+  assert.equal(closeReason(4001,'version'),'version')
+})
