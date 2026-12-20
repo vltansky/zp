@@ -33,7 +33,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Українка 162885475 has only party walls long enough for a sign; its
   // 3.1 m street edge is below the wall minimum, so it stays unsigned.
   // «Готівочка» at 169 is read off the 2016 panorama (src/eraShops.ts).
-  assert.equal(shops.length,726)
+  // Seven later pins on frontages the 2016 panoramas show under another
+  // sign or none are unsigned (data/sobornyiEraTenants.json).
+  assert.equal(shops.length,719)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

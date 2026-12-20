@@ -4,10 +4,23 @@
     {"node":9079560914,"name":"Rozetka"},
     {"node":8374416629,"name":"Sister's Aroma"},
     {"node":12105418264,"name":"Dnipro-M"},
-    {"node":11169813219,"name":"Галя Балувана"}
+    {"node":11169813219,"name":"Галя Балувана"},
+    {"node":12860306786,"name":"Апельмон"},
+    {"node":13472915787,"name":"Papa Bear"},
+    {"node":13472915789,"name":"Вейп Shop"},
+    {"node":13472915791,"name":"Капітал"},
+    {"node":8258266417,"name":"Магазин \"CHAMELEON.ua\""},
+    {"node":14197265806,"name":"Ювелірний Стиль"},
+    {"node":13432089252,"name":"Рідні"}
   ],
   "renamed": [
     {"node":442085026,"current":"Thrash! Траш!","name":"Сільпо","retail":"supermarket"},
-    {"node":1211691781,"current":"Панібулка","name":"Пицца Челентано","retail":"restaurant"}
+    {"node":1211691781,"current":"Панібулка","name":"Пицца Челентано","retail":"restaurant"},
+    {"node":6416264485,"current":"Веломагазин та майстерня Футен","name":"Діамантбанк","retail":"bank"},
+    {"node":12860306785,"current":"Експерт","name":"Ельдорадо","retail":"appliance"},
+    {"node":11435610417,"current":"lifecell","name":"Алло","retail":"mobile_phone"},
+    {"node":13432089251,"current":"Дари Добро","name":"Дека","retail":"watches"},
+    {"node":4314573490,"current":"Апельмон","name":"Брусничка","retail":"supermarket"},
+    {"node":14391267736,"current":"Червоний маркет","name":"Аптека низьких цін","retail":"pharmacy"}
   ]
 }

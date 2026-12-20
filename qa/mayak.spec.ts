@@ -32,9 +32,11 @@ test('Mayakovsky cinema has one level landing at three doors, reached from the s
 test('the cinema sits between existing stores on the avenue',()=>{
   const shops=shopfronts.get(house)!.get(wall.a)!
   const frontage=pavedFronts(house)!.get(wall.a)!
-  // Dolce Vita opened after the target period. Its bay stays paved and unsigned.
-  assert.equal(shops.length,6)
-  assert.equal(frontage.length,7)
-  assert.equal(frontage.find(s=>!s.name)?.source.type,'frontage')
+  // Dolce Vita opened after the target period. Its bay stays paved and unsigned,
+  // as do Papa Bear, «Вейп Shop» and «Капітал»: the August 2016 panorama shows
+  // the EVA front and the cinema's blank plinth there (docs/sobornyi-tenants.md).
+  assert.deepEqual(shops.map(s=>s.name).sort(),['EVA','Meet Street','Козацька Ферма'])
+  assert.equal(frontage.length,6)
+  assert.ok(frontage.filter(s=>!s.name).every(s=>s.source.type==='frontage'))
   assert.ok(frontage.every(s=>Math.abs(s.center-46.8)>s.width/2+11))
 })
