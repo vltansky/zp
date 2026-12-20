@@ -54,6 +54,7 @@ import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {busRoads} from './busNetwork.ts'
 import {avenueStreet} from './avenueStreet.ts'
+import {sobornyiTrees} from './sobornyiTrees.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
 import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
@@ -477,7 +478,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   yield* canopy(w,c,lod,batch,blocks,leaves,tufts)
   yield
-  avenueStreet(w,c,batch,blocks,lod,tree)
+  avenueStreet(w,c,batch,blocks,lod,tree,bench)
+  for(const [x,z] of sobornyiTrees(w).get(key(c.i,c.j))??[]){
+    const vary=random(Math.round(x*917+z*311)),h=9.4+vary()*4.6
+    tree(x,z,h,vary()<.5?Species.chestnut:Species.linden,3.1+vary(),h*(.55+vary()*.15))
+  }
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
   yield* drawBazaars(w,c,batch,blocks,lod)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{

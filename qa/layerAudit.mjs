@@ -43,7 +43,7 @@ await withBrowser(async browser=>{
     .flatMap(c=>c.details.filter(d=>d.kind==='bus_stop')))
   const fixtures=stopsInWorld.map(stop=>[stop.id,stopFixtures(stop)])
   const authored=[...passages,...railings].map(d=>d.id)
-  authored.push('190/rail','lastivka/-18','lastivka/8')
+  authored.push('145-178/rail','190/rail','192/rail','lastivka/-18','lastivka/8')
   // Each photographed corner consists of a short side and a return.
   // Derive expected IDs independently of the streamed street inventory.
   for(const [way,count] of [[114432041,3],[52500958,2]])for(let i=0;i<count;i++){

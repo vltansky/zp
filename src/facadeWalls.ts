@@ -1,3 +1,5 @@
+import {avenueStone} from './avenueHeritage.ts'
+import type {WallScope} from './wallScope.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
 import {academyPortals} from './academy226Entrances.ts'
@@ -54,7 +56,7 @@ import {marketRow} from './marketRows.ts'
 import {alefFront,alefGrille,alefPlinth} from './alefFront.ts'
 import {classroomFrame} from './classroomFrame.ts'
 import {centralLoggia} from './centralLoggias.ts'
-import {tenantSeed,type WingSection} from './wingGrade.ts'
+import {tenantSeed} from './wingGrade.ts'
 import {wornCorner} from './flaking.ts'
 import {downspout,basementWindow} from './downspout.ts'
 import {workshopWall} from './workshopWall.ts'
@@ -70,7 +72,7 @@ import {metalurhivBays} from './metalurhivBays.ts'
 import {alleyEnds} from './alleyPlan.ts'
 import {alleyWall} from './alleyWall.ts'
 import {slabFront} from './slabFront.ts'
-import {avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
+import {archPortals,avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
 import {rows} from './passageRows.ts'
 import {rowCuts} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
@@ -94,8 +96,7 @@ import {avenue151Id,endPortico,ensemble,inBay,inPortico,squareBay} from './shevc
 import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import {avenueShops} from './sobornyi196.ts'
-import {Facades,corner} from './wallShade.ts'
-import type {DoorPlan} from './doorPlan.ts'
+import {corner} from './wallShade.ts'
 import {baida} from './baida.ts'
 import {cornices,quarterColors} from './profiles.ts'
 import {residenceWall} from './residenceWall.ts'
@@ -114,80 +115,15 @@ import {quarter} from './quarter.ts'
 import {entry,opening,balcony,condenser,pick} from './fittings.ts'
 import {hasHomePlaster,homeFace} from './house.ts'
 import {marketFronts} from './hardscape.ts'
-import {visibleFronts,shopfronts} from './storefronts.ts'
+import {visibleFronts,prospectFill,shopfronts} from './storefronts.ts'
 import {classical,storefront,steps,streetDisplay} from './facades.ts'
-import * as T from 'three'
-import type {Building,Elevation,Point} from './types.ts'
-import {batches,Face,hash,type Batches} from './masonry.ts'
+import {batches,Face,hash} from './masonry.ts'
 import {ridgedRoof} from './roofline.ts'
-import type {Front,Institution} from './institutionPlan.ts'
-import type {RowArch} from './passageRows.ts'
-import type {Tower} from './aprilPlan.ts'
-import type {CourtArch} from './courtyardArchPlan.ts'
-import type {Staircase} from './entrances.ts'
 
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 
-// Everything the per-edge wall pass reads from one building's massing.
-// buildBuildings owns massing and roofs; this module owns every wall face.
-export interface WallScope {
-  academy:boolean
-  b:Batches
-  blocked:((x:number,z:number,r:number)=>boolean)|undefined
-  bottom:number
-  brick:boolean
-  building:Building
-  cinemaYard:boolean
-  civic:Institution|undefined
-  compact:boolean
-  domesticBalconies:boolean
-  elevation:Elevation
-  estimated:number|undefined
-  finish:{wall:number;base:number;brick:boolean}|undefined
-  flat:boolean
-  front:Front|undefined
-  group:T.Group
-  grouped:RowArch[]|undefined
-  heights:number[]
-  heritage:readonly [edge:number,rows:number,rise:number,colour:number,form:'block'|'brick'|'civic'|'stone']|undefined
-  home:boolean
-  id:number
-  levels:number
-  lod:0|1|2
-  market:boolean
-  mat:Batches['paint']
-  medvedeva:Staircase|undefined
-  openings:Point[]|undefined
-  p:Point[]
-  plans:DoorPlan|undefined
-  plates:object[]
-  profile:[number,number,number]|undefined
-  publicHall:boolean
-  ring:Point[]
-  rise:number
-  roof:number
-  schoolBlock:boolean
-  schoolNumber:number|undefined
-  shade:Facades|undefined
-  shells:WingSection[]
-  small:boolean
-  stall:boolean
-  steel:boolean
-  stepped:{ring:Point[];level:number;joints:Map<Point,number>}[]|undefined
-  survey:[wall:number,base:number]|undefined
-  tiers:{ring:Point[];floors:number;tone:number;party:Map<Point,number>}[]|undefined
-  tiled:boolean
-  tint:number
-  top:number
-  tower:Tower|undefined
-  tunnel:CourtArch|undefined
-  type:string
-  wings:Required<WingSection>[]|undefined
-  y:number
-}
-
 export function facadeWalls(s:WallScope){
-  const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
   let signed=false
   const bays=lod<2&&(type==='garage'||type==='garages')?garageFronts(ring,blocked):undefined
   const centre=centres.has(id)||commercialWall(building)
@@ -197,7 +133,7 @@ export function facadeWalls(s:WallScope){
   for(const shell of shells)for(let edge=0;edge<shell.ring.length;edge++){
     const {ring,level:y,joints}=shell
     const tier=tiers?.find(t=>t.ring===ring)
-    const levels=tier?.floors??buildingLevels,tint=tier?.tone??buildingTint
+    const levels=tier?.floors??buildingLevels
     const top=y+(tier?levels*rise+.66:riseToRoof)
     // Several custom facades exit via continue. Finalise their geometry
     // before another wall can add its own openings to the shared batch.
@@ -211,6 +147,8 @@ export function facadeWalls(s:WallScope){
     const f=new Face(a,end,b),w=f.length
     if(id===fanatska21&&a===p[1]&&end===p[0])fanatska21CornerPipe(f,elevation,lod)
     const surveyEdge=ring===p?edge:p.indexOf(end)
+    const stone=avenueStone(id,surveyEdge),mat=stone?b.basement:s.mat
+    const tint=stone?.wall??tier?.tone??buildingTint
     if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
       damYards13Wall(f,y,bottom,top,rise,levels,elevation,lod,tread,riser)
       continue
@@ -333,8 +271,8 @@ export function facadeWalls(s:WallScope){
       for(const [x,span] of gate.spans){
         const first=skin.positions.length/3
         f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
-        if((blocks||steel||clockFace||ashlar)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
-        f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:pick(shades,id+69),mat,3,.33)
+        if((blocks||steel||clockFace||ashlar||stone)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
+        f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:stone?.base??pick(shades,id+69),mat,3,.33)
         if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
       }
       for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
@@ -355,14 +293,14 @@ export function facadeWalls(s:WallScope){
       f.panel(w/2,start,w,top-start,0,archiveYard?0xcbb798:archiveRear?0xb7a28e:labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
         labWall||archiveRear||archiveYard?b.brick:mat,home?5.8:brick||labWall||archiveYard?2.56:3.64,archiveYard?.81:tiled?.89:.67)
     }
-    if(ashlar&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
+    if((ashlar||stone)&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
     if(mayakovskyRear===3&&gate)rear186Gable(f,gate.x,top)
     if(ashlar&&w>8)ensembleFront(f,gate?.spans??[[w/2,w]],y,rise,top,lod,!!gate?.front||!!shopfronts.get(building)?.get(a)?.length)
     if(academy){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
       continue
     }
-    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69)),home?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??(home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
     if(faces&&!section){
       f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
       if(home){
@@ -405,11 +343,11 @@ export function facadeWalls(s:WallScope){
       avenueFront(f,id,y,top,levels,lod,elevation,shopfronts.get(building)?.get(a)??[])
       continue
     }
-    avenueOddFront(f,id,surveyEdge,lod,elevation)
+    const oddSurvey=avenueOddFront(f,id,surveyEdge,lod,elevation)
     const measured=(shell.shops??visibleFronts(building))?.get(a)
     const univers=(id===60905879||id===60905886)&&a===p[0]
     // Photographed frontages retain their silhouette when generic shops leave the far tier.
-    const shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
+    let shops=lod<2||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
       :id===bookshop.building?measured?.filter(s=>'node' in s.source&&s.source.node===bookshop.node):undefined
     if(blocks&&arcade(f,p.indexOf(a),y,top,lod,elevation,shops??[],gate))continue
     if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){
@@ -419,7 +357,7 @@ export function facadeWalls(s:WallScope){
       }
       continue
     }
-    const bands=shops?.length?[] as (typeof shops[number] & {grade:number})[]:undefined
+    let bands=shops?.length?[] as (typeof shops[number] & {grade:number})[]:undefined
     const citrus=id===112577440&&gate?.grand&&gate.front&&shops?citrusPair(shops):undefined
     if(shops)for(const [i,shop] of shops.entries()){
       if(citrus&&(citrus.a===shop||citrus.b===shop))continue
@@ -484,7 +422,11 @@ export function facadeWalls(s:WallScope){
     if(metalurhivBays(f,id,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     if(id===164165399&&slabFront(f,p.indexOf(a),y,rise,top,lod,measured??[]))continue
     const passport=drawPassportPorches(f,id,p.indexOf(end),elevation,lod,shops??measured)
-    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,passport))continue
+    // Unsigned bays of the Sobornyi ground-floor rule, on walls that no surveyed generator claimed.
+    const fill=lod<2&&!blocks&&!ashlar&&!tower&&!section&&!oddSurvey?prospectFill({building,a,end,f,edge,ring,openings,estimated,gate,elevation,columns:windowCount(civic||schoolBlock?'school':type,levels,w),doors:[...passport??[],...archPortals(id,p.indexOf(a),w)]}):[]
+    for(const [i,shop] of fill.entries())storefront(f,shop,shop.grade,Math.abs(id+edge*643)+11+i,y+rise+.10-shop.grade,faces)
+    if(fill.length){bands=[...bands??[],...fill];shops=[...shops??[],...fill]}
+    if(avenueArches(f,id,p.indexOf(a),y,rise,top,lod,[...measured??[],...fill],elevation,passport))continue
     const alley=alleyEnds.get(building)?.get(a)
     if(alley&&!gate&&!shops){
       alleyWall(f,y,rise,levels,top,id===60905833?undefined:alley.depth,lod,brick,elevation)
@@ -525,7 +467,7 @@ export function facadeWalls(s:WallScope){
     const stairs=estimated===2?pairedStairs(building,a,end):undefined
     // Register only the original panel after all hand-authored and
     // civic overrides have had a chance to claim this face.
-    if(!gate&&!ashlar&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
+    if(!gate&&!ashlar&&!stone&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
       (mat.bond??=new Bond()).panels(faceStart,col,levels,rise,h,tiled)
     }
     if(housing&&w>6&&!cuts?.length){

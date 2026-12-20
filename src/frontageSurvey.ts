@@ -35,6 +35,19 @@ paving(vernadskyi,[[4,6.8],[66,6.8],[66,11],[4,11]],'#0000ba')
 paving(university,[[9,-1.7],[17,-5],[56,-5],[61,-2],[61,4.7],[48,4.7],[38,3.2],[9,3.2]])
 paving(festival,[[-8,-2.5],[2,-2.5],[2,1.5],[13,1.5],[13,9.4],[-8,9.4]])
 
+// Sobornyi 226, OSM 163553759, vertices 0 → 3. The 10 m depth is
+// estimated from Wikimapia 4950361/62. Keep the planted verge beyond it.
+const hall=axis(-684.3,-1145.51,31.51,25.54)
+paving(hall,[[0,-.4],[40.56,-.4],[40.56,10],[0,10]],'#0000ff')
+export const mallPaving=`
+ vec2 hallOffset=st-vec2(-684.3,-1145.51);
+ vec2 hallUV=vec2(dot(hallOffset,vec2(.77686,.62968)),dot(hallOffset,vec2(-.62968,.77686)));
+ if(hallUV.x>=0.&&hallUV.x<40.56&&hallUV.y>=0.&&hallUV.y<10.){
+   float stripe=smoothstep(.45,.55,fract(hallUV.x/.84));
+   foot=dot(tile,vec3(.3,.59,.11))*mix(vec3(1.22,.47,.34),vec3(1.28,.89,.72),stripe);
+ }
+`
+
 export function onFrontage(x:number,z:number){
   return pages.get(key(Math.floor(x/size),Math.floor(z/size)))?.some(v=>inside(x,z,v.p))??false
 }

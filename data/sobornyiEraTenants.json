@@ -6,7 +6,15 @@
     {"node":12105418264,"name":"Dnipro-M"},
     {"node":11169813219,"name":"Галя Балувана"}
   ],
+  "unverified": [
+    {"node":12860306785,"name":"Експерт"},
+    {"node":14175391651,"name":"Дім посуду"},
+    {"node":14175391650,"name":"Prostor"},
+    {"node":11435610417,"name":"lifecell"},
+    {"node":13039027934,"name":"Barbershop Yorki"}
+  ],
   "renamed": [
+    {"node":12860306786,"current":"Апельмон","name":"Эльдорадо","retail":"electronics"},
     {"node":442085026,"current":"Thrash! Траш!","name":"Сільпо","retail":"supermarket"},
     {"node":1211691781,"current":"Панібулка","name":"Пицца Челентано","retail":"restaurant"}
   ]

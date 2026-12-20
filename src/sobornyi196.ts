@@ -148,15 +148,14 @@ export function avenueShops(f:Face,stores:Frontage[],y:number,rise:number,top:nu
     condenser(f,mid-2.52,y+2.1,true)
     condenser(f,mid,y+5.76,true)
   }
+  // Later photographs establish the sign boards, not the period tenants.
   f.box(mid-.12,y+2.846,6.14,.926,.418,.42,0xd8d7cf)
-  f.text(plates.name,mid-.12,y+2.94,.746,.448,0x98172c,true)
   const door=beauty.center-1.21
   doorway(f,door,y,near)
   poster(f,door-1.91,y,1.12,0xe3bc7e,near)
   poster(f,door+1.99,y,1.31,0xb8b940,near)
   poster(f,door+4.17,y,1.12,0xb0be4f,near)
-  f.box(door+.33,y+2.846,5.93,.933,.501,.516,pink)
-  f.text(beauty.name,door+.33,y+2.99,.65,.539,0xfff3e9,true)
+  f.box(door+.33,y+2.846,5.93,.933,.501,.516,0xd8d7cf)
   f.box(door,y+3.81,2.94,.14,.455,.47,0x9b8167)
   f.box(door,y+3.95,3.13,.093,.528,.541,0xd6bc96)
   f.box(door,y+4.05,3.28,.103,.614,.628,0xb19677)

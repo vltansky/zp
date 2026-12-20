@@ -1,7 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,distance,key,size} from '../src/geography.ts'
+import {World,distance,key,size,nearest,isDrive} from '../src/geography.ts'
+import {inCrossing} from '../src/crossings.ts'
+import {nearVergeTree} from '../src/vergeCrowns.ts'
+import {sobornyiTrees} from '../src/sobornyiTrees.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {frame} from '../src/mapDetail.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
@@ -90,7 +93,7 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
 })
 
 test('the photographed ad placements stay on the street wall at 133',()=>{
-  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail'].includes(f.kind))
+  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail','bench','citylight'].includes(f.kind))
   assert.deepEqual(media.map(f=>f.kind).sort(),['optics','travel','ukrtelecom'])
   for(const {p:[x,z]} of media){
     assert.ok(x>=2327&&x<=2455)
@@ -98,17 +101,26 @@ test('the photographed ad placements stay on the street wall at 133',()=>{
   }
 })
 
-test('the 190 portico trees and median railing leave the avenue clear',()=>{
+test('the 190 portico retains the two photographed trees',()=>{
   const a=w.steel!
   const trees=[...pages.values()].flat().filter(f=>f.kind==='tree'&&distance(f.p,[a.x,a.z])<20)
   assert.equal(trees.length,2)
-  const rails=[...w.cells.values()].flatMap(c=>c.details.filter(r=>r.id==='190/rail'))
-  assert.ok(rails.length)
+})
+
+test('photographed median spans keep the crossings and boarding zones clear',()=>{
+  const ids=['145-178/rail','190/rail','192/rail']
+  const rails=[...w.cells.values()].flatMap(c=>c.details.filter(r=>ids.includes(r.id)))
+  assert.deepEqual(new Set(rails.map(r=>r.id)),new Set(ids))
+  assert.ok(rails.filter(r=>r.id==='190/rail').reduce((n,r)=>n+distance(r.p[0],r.p[1]),0)>100)
+  const stops=city.items.filter(i=>i.type==='bus_stop')
   for(const {p:[from,to]} of rails)for(let i=0;i<=12;i++){
     const x=from[0]+(to[0]-from[0])*i/12,z=from[1]+(to[1]-from[1])*i/12
     const {d,edge}=w.street(x,z,false,true)
     assert.ok(edge&&d>edge.r.w/2+1)
     assert.ok(w.wall(x,z,.12))
+    assert.ok(!w.near(x,z).crossings.some(t=>inCrossing(t,x,z,2)))
+    assert.ok(stops.every(i=>distance([x,z],i.p)>12))
+    assert.ok(w.near(x,z).edges.every(e=>e.r.footway!=='crossing'||distance([x,z],nearest(x,z,e.a,e.b))>4))
   }
 })
 
@@ -157,4 +169,44 @@ test('shop trees break the six-bay repeat without expanding a single trunk or sh
   assert.deepEqual(samePairs,[])
   const byBanner=profiles.get(60908480)!,byShop=profiles.get(60908481)!
   assert.ok(byBanner[0]>byShop[0]+1.5&&byBanner[3]>byShop[3])
+})
+
+test('170, 172 and 222 carry median lightboxes, 230 has two benches beside the walk',()=>{
+  const fixtures=[...pages.values()].flat().filter(t=>t.kind==='bench'||t.kind==='citylight')
+  assert.deepEqual(fixtures.map(i=>i.seed).sort(),[170,172,222,230,230])
+  const trees=[...sobornyiTrees(w).values()].flat()
+  for(const {p,kind} of fixtures){
+    const cell=w.near(...p)
+    assert.ok(!nearVergeTree(...p,1.3)&&trees.every(t=>distance(t,p)>1.3))
+    assert.ok(!w.wall(...p,.7)&&!cell.crossings.some(t=>inCrossing(t,...p,2)))
+    for(const e of cell.edges){
+      const d=distance(p,nearest(...p,e.a,e.b))
+      if(isDrive(e.r))assert.ok(d>e.r.w/2+.65)
+      if(kind==='bench'&&e.r.type==='footway')assert.ok(d>1.45)
+    }
+  }
+})
+
+test('a lightbox retains both prints and the full collision width at every detail level',()=>{
+  const ctx=new Proxy({},{get:()=>()=>{}})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>ctx})}})
+  try{
+    for(const [owner,list] of pages){
+      const lights=list.filter(f=>f.kind==='citylight')
+      if(!lights.length)continue
+      pages.set(owner,lights)
+      try{
+        for(const lod of [0,1,2]){
+          const blocks:Blocker[]=[]
+          let faces=0
+          const batch={block(){},shadow(){},stamp(){faces++}} as unknown as Batch
+          avenueStreet(w,w.cells.get(owner)!,batch,blocks,lod,()=>{})
+          assert.equal(faces,lights.length*2)
+          for(const {p,angle} of lights)for(const d of [-.6,0,.6]){
+            assert.ok(blocks.some(([x,z,r])=>Math.hypot(x-p[0]-d*Math.cos(angle),z-p[1]-d*Math.sin(angle))<=r))
+          }
+        }
+      }finally{pages.set(owner,list)}
+    }
+  }finally{Reflect.deleteProperty(globalThis,'document')}
 })

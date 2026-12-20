@@ -5,6 +5,7 @@ import {looseRoad} from './roadFinish.ts'
 import {closeRoads} from './paths.ts'
 import {pavedFronts,shopDoor,visibleFronts,walls} from './storefronts.ts'
 import {pavedRuns} from './retail.ts'
+import {prospectBays} from './prospectBays.ts'
 import {hasRetailWall} from './sobornyiPlan.ts'
 import type {Building,Point} from './types.ts'
 
@@ -44,7 +45,7 @@ function clear(w:World,a:Point,b:Point,width:number,service?:number){
 
 // Project from the step, not the building centre. Stop at the near edge
 // of a wide band: two sidewalk margins can share a road centreline.
-function connect(w:World,from:Point,angle:number,source:number,width:number):Apron|undefined{
+function connect(w:World,from:Point,angle:number,source:number,width:number,reach=16.5):Apron|undefined{
   const c=w.near(...from),plan=pavement(w,c)
   const choices:{to:Point;a:Point;b:Point;score:number;kind:Connector['kind'];service?:number;finish?:string}[]=[]
   const u=Math.cos(angle),v=Math.sin(angle)
@@ -53,7 +54,7 @@ function connect(w:World,from:Point,angle:number,source:number,width:number):Apr
   function target(a:Point,b:Point,span:number,kind:Connector['kind'],finish?:string,service?:number){
     const q=nearest(...from,a,b),dx=q[0]-from[0],dz=q[1]-from[1]
     const d=Math.hypot(dx,dz),gap=d-span/2
-    if(gap>16.5||(gap>0&&dz*u-dx*v<d*.34)||d<.01)return
+    if(gap>reach||(gap>0&&dz*u-dx*v<d*.34)||d<.01)return
     const t=Math.max(0,gap+Math.min(.36,span*.45))/d
     const to:Point=[from[0]+dx*t,from[1]+dz*t]
     const score=gap<=0?-1:gap+.22*Math.abs(dx*u+dz*v)+(kind==='service'?2:0)
@@ -89,7 +90,7 @@ function connect(w:World,from:Point,angle:number,source:number,width:number):Apr
       for(const step of [0,1.31,-1.31,2.28,-2.28,3.48,-3.48]){
         if(along+step<0||along+step>length)continue
         const q:Point=[to[0]+tx*step,to[1]+tz*step]
-        if(distance(p,q)>16.86||shopObstruction(w,p,q)||!clear(w,p,q,width,service))continue
+        if(distance(p,q)>reach+.36||shopObstruction(w,p,q)||!clear(w,p,q,width,service))continue
         return lane(p,q)
       }
     }
@@ -109,7 +110,18 @@ export function shopPaving(w:World,b:Building):Apron[]{
     if(!shops)continue
     const angle=Math.atan2(end[1]-a[1],end[0]-a[0]),u=Math.cos(angle),v=Math.sin(angle)
     const add=(start:number,width:number,depth:number,finish?:string)=>result.push({x:a[0],z:a[1],angle,start,width,depth,finish})
-    for(const [start,end] of pavedRuns(shops))add(start,end-start,lip)
+    const runs=pavedRuns(shops)
+    for(const [run,[start,end]] of runs.entries()){
+      add(start,end-start,lip)
+      // A row of unsigned bays still needs a way in across the lawn
+      // (Sobornyi 141, 230, 187 in 2009–2015 photos), set back up to 36 m.
+      if(hand||!prospectBays.get(b)?.has(a))continue
+      const mid=(start+end)/2,lane=connect(w,[a[0]+u*mid-v*2.25,a[1]+v*mid+u*2.25],angle,-(b.id*64+walls(b).findIndex(x=>x.a===a)*4+run),1.78,36)
+      if(lane)result.push(lane)
+    }
+    // A lone unsigned bay is paved like a run.
+    if(!hand)for(const bay of prospectBays.get(b)?.get(a)??[])
+      if(!runs.some(([s,e])=>bay.center>=s&&bay.center<=e))add(bay.center-bay.width/2-.225,bay.width+.45,lip)
     if(shops.length>1&&b.id===47497952&&a===b.p[0])add(0,length,5.6)
     for(const shop of visible?.get(a)??[]){
       const source='id' in shop.source?shop.source.id:shop.source.node??b.id

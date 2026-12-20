@@ -4,8 +4,11 @@ import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
 import {buildingTenant} from './eraShops.ts'
+import {indexProspect,prospectBays} from './prospectBays.ts'
+// The facade renderer reads the prospect bays beside the mapped fronts.
+export {prospectFill} from './prospectBays.ts'
 
-export interface Frontage {center:number; width:number; name:string; source:Item|Building}
+export interface Frontage {center:number; width:number; name:string; source:Item|Building; unsigned?:boolean}
 export function isFlagman(source:Frontage['source']):boolean {
   return 'node' in source&&source.node===8374415744
 }
@@ -24,13 +27,26 @@ export function shopDoor(shop:Frontage):number {
 
 type FaceShops=Map<Point, Frontage[]>
 export const shopfronts = new WeakMap<Building, FaceShops>()
-// Era frontages without a known tenant: paved like a shop, never signed.
+// Era frontages without a known tenant and the bays of the Sobornyi rule
+// (src/prospectBays.ts): paved like a shop, never signed.
 const vacantFronts = new WeakMap<Building, FaceShops>()
 export function pavedFronts(b:Building){
+  const surveyed=surveyedFronts(b),prospect=prospectBays.get(b)
+  if(!prospect)return surveyed
+  const all=new Map(surveyed)
+  for(const [a,list] of prospect)all.set(a,[...all.get(a)??[],...list])
+  return all
+}
+function surveyedFronts(b:Building,surveyedOnly=false){
   const named=shopfronts.get(b),vacant=vacantFronts.get(b)
   if(!vacant)return named
   const all=new Map(named)
-  for(const [a,list] of vacant)all.set(a,[...all.get(a)??[],...list])
+  for(const [a,list] of vacant){
+    // Only surveyed openings keep their node in eraItems. Anonymous
+    // approaches elsewhere may lead to the yard rather than a storefront.
+    const visible=surveyedOnly?list.filter(f=>'node' in f.source&&f.source.node!==undefined):list
+    if(visible.length)all.set(a,[...all.get(a)??[],...visible])
+  }
   return all
 }
 // «Аристократ» 425071345 draws its own name on the pavilion frieze.
@@ -210,6 +226,8 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     if(found)pave(found,item)
   }
   for(const found of vacant)pave(found,found.building)
+  indexProspect(city,walls,b=>exempt.has(b.id)||excludedUses.has(b.type)||!!b.abandoned||!!b.party,
+    (b,a)=>visibleFronts(b)?.get(a),(b,a,end,offset)=>partyWall(b,a,end,offset,nearby))
 }
 
 // Edge scenery swaps a bounds-clipped outline for its full copy on render
@@ -244,6 +262,8 @@ export function transferFronts(from:Building,to:Building){
 // Surveyed street only. A paved apron elsewhere can also belong to a
 // yard entrance. Keep blank displays out of the named tenant and café indexes.
 const stalevariv=new Set([1328912591,47497168,47497162,47497164,194517341,47497172])
+const surveyedAvenue=new Set([47497952,430218954,516064592])
 export function visibleFronts(b:Building){
-  return stalevariv.has(b.id)?pavedFronts(b):shopfronts.get(b)
+  if(stalevariv.has(b.id))return surveyedFronts(b)
+  return surveyedAvenue.has(b.id)?surveyedFronts(b,true):shopfronts.get(b)
 }

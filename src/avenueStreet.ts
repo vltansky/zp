@@ -11,7 +11,7 @@ import * as T from 'three'
 import {detailFrame,round,dome} from './detailPlay.ts'
 import {key,type World,type Cell} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
-import type {Elevation,Point} from './types.ts'
+import type {Elevation,Point,Seat} from './types.ts'
 
 const steel=0x27373d,oak=0xb17443,cream=0xffebc2
 const up=new T.Vector3(0,1,0),depth=new T.Vector3(0,0,1)
@@ -80,7 +80,8 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
 }
 
 export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],lod:number,
-  tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void){
+  tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void,
+  bench?:(x:number,z:number,a:number,seat:Seat)=>void){
   for(const [x,z,h,d,source] of vergeCrowns.get(key(cell.i,cell.j))??[]){
     // Trimmed median trees keep a shallow, broad crown over a clear stem.
     const trimmed=source===2
@@ -118,6 +119,22 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
           const u=i*.19,v=s*(.34+Math.sin(i+seed)*.084)
           block([u,ground(u,v)+.106,v],.33,.28+(i%2)*.077,.28,i%2?0x576e32:0x445526,0,dome)
         }
+      }
+    }else if(kind==='bench'){
+      bench?.(x,z,-angle,{backrest:true,seats:4,material:'wood'})
+    }else if(kind==='citylight'){
+      const {block,shadow}=detailFrame(batch,p,angle,world.ground)
+      block([0,.32,0],.23,.66,.15,0x93958d)
+      block([0,1.49,0],1.28,1.9,.17,steel)
+      for(const u of [-.45,0,.45])blocks.push([x+u*Math.cos(angle),z+u*Math.sin(angle),.22])
+      if(lod<2){
+        block([0,.052,0],.57,.13,.43,0x979589)
+        shadow(0,0,1,.65)
+      }
+      for(const side of [-1,1]){
+        const print=(seed===170)===(side===1)?'red-ad':'yellow-ad'
+        poster(batch,print,x-side*.087*Math.sin(angle),world.ground(x,z)+1.49,z+side*.087*Math.cos(angle),
+          side>0?angle:angle+Math.PI,1.14,1.76)
       }
     }else if(kind==='ukrtelecom'){
       // The office roof is level above a rising pavement. Fit this print

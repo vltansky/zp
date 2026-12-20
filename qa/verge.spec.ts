@@ -1,3 +1,7 @@
+import {sobornyiTrees} from '../src/sobornyiTrees.ts'
+import {inCrossing} from '../src/crossings.ts'
+import {decodeCrowns} from '../src/treeSurvey.ts'
+import type {Point} from '../src/types.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -62,5 +66,50 @@ test('street pass submits every new stem once per detail level, grates only up c
     }finally{
       if(original)layout.set(owner,original)
     }
+  }
+})
+
+test('both outer kerbs of Sobornyi retain rows per 100 m, away from traffic and entrances',()=>{
+  const pages=sobornyiTrees(w),stems=[...pages.values()].flat()
+  assert.ok(stems.length>800, `only ${stems.length} inferred stems`)
+  const candidates:Point[]=[...stems]
+  for(const [x,z] of trees)candidates.push([x,z])
+  for(const c of w.cells.values())if(c.crowns&&c.i>=-10&&c.i<=18&&c.j>=-13&&c.j<=11){
+    for(const [x,z] of decodeCrowns(c.i,c.j,c.crowns))candidates.push([x,z])
+  }
+  for(const r of w.city.trees?.rows??[])for(const [x,z] of r.stems)candidates.push([x,z])
+  // Project onto the independently sorted centreline in each direction,
+  // clipping the first and last ways at the survey limits.
+  for(const sign of [-1,1]){
+    const roads=w.city.roads.filter(r=>r.type==='primary'&&r.name==='Соборний проспект')
+    const spans=roads.flatMap(r=>r.p.slice(1).map((b,i)=>({a:r.p[i],b})))
+      .filter(({a,b})=>(b[0]-a[0])*sign>0&&Math.min(a[0],b[0])<2200&&Math.max(a[0],b[0])> -1135)
+      .sort((s,t)=>sign*(s.a[0]-t.a[0]))
+    const bins:number[]=[]
+    let along=0
+    for(const {a,b} of spans){
+      const length=distance(a,b),u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
+      const clip=(x:number)=>(Math.max(-1135,Math.min(2200,x))-a[0])/u
+      const start=clip(a[0]),end=clip(b[0])
+      for(const [x,z] of candidates){
+        const s=(x-a[0])*u+(z-a[1])*v,d=(z-a[1])*u-(x-a[0])*v
+        if(s<start||s>=end||d<5||d>16)continue
+        const i=Math.floor((along+s-start)/100)
+        bins[i]=(bins[i]??0)+1
+      }
+      along+=end-start
+    }
+    assert.ok(along>4000)
+    for(let i=0;i<Math.floor(along/100);i++)assert.ok(bins[i]>=5,`direction ${sign}, interval ${i}, crowns ${bins[i]??0}`)
+  }
+  for(const [owner,points] of pages)for(const p of points){
+    const [x,z]=p,c=w.near(x,z)
+    assert.equal(owner,key(c.i,c.j))
+    assert.ok(!w.wall(x,z,1)&&!w.wet(x,z))
+    assert.ok(c.edges.every(e=>distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+.8))
+    assert.ok(c.walks.every(d=>!d.to||distance(p,nearest(x,z,d.p,d.to))>=1.8))
+    assert.ok(c.covers.every(d=>d.kind!=='bus_stop'||distance(p,d.p[0])>=8))
+    assert.ok(c.crossings.every(t=>!inCrossing(t,x,z,1.8)))
+    assert.ok(stems.every(q=>p===q||distance(p,q)>=5))
   }
 })

@@ -14,7 +14,7 @@ type Shape=readonly [height:number,form:number,clearance:number,width:number]
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
   {kind:'tree';shape:Shape;bed:boolean}|
   {kind:'table';plan:TablePlan}|
-  {kind:'board'|'planter'|'terrace-rail'|Artwork}
+  {kind:'citylight'|'bench'|'board'|'planter'|'terrace-rail'|Artwork}
 )
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
@@ -206,6 +206,17 @@ function plan(world:World){
           [-1,1].some(k=>Math.abs(world.height(q[0]+c*k,q[1]+s*k)-world.height(...q))>.16))continue
         if(seat(q,angle,node,node+Math.round(u))&&++count===2)break search
       }
+    }
+  }
+  // Photograph anchors only. The boards in the foreground are between
+  // carriageways. At 230 the seats face the walk from its building side.
+  for(const b of world.city.buildings){
+    if(b.id===516064593)add({kind:'citylight',seed:170,p:[2009.2,1091.81],angle:.68+Math.PI/2})
+    if(b.id===428986870)add({kind:'citylight',seed:172,p:[1907.85,1009.97],angle:.68+Math.PI/2})
+    if(b.id===163553701)add({kind:'citylight',seed:222,p:[-555,-989.8],angle:.68+Math.PI/2})
+    if(b.id===162775560)for(const p of [[-850.1,-1251.55],[-840.1,-1243.2]] as Point[]){
+      if(clear(p,1.15)&&!nearStem(world,...p,1.45)&&!world.near(...p).items.some(i=>i.type==='bench'&&distance(p,i.p)<3))
+        add({kind:'bench',seed:230,p,angle:.695})
     }
   }
   return pages

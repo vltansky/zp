@@ -125,12 +125,31 @@ export function classical(f:Face,y:number,rise:number,top:number,shops:Frontage[
   if(width<21)pediment(f,width/2,top-.08,width,1.96,.46,c)
 }
 
+// Approximate the contrasting fascia strips and paper posters in the
+// Sobornyi survey. The building's own name or chain is not a tenant.
+const panelColors=[
+  [0x334553,0x447ca2],[0xac482e,0xe6ac47],[0x376961,0x91ad53],
+  [0x354c78,0xd8dfdc],[0x81393c,0xe5c397],[0xe2d9bf,0x557880],
+]
+function unsignedDisplay(f:Face,x:number,y:number,w:number,lintel:number,h:number,d:number,seed:number,near:boolean){
+  const [ground,accent]=panelColors[seed%panelColors.length]
+  f.panel(x,y+lintel,w,h,d+.008,ground)
+  f.panel(x,y+lintel+.04,w,.09,d+.016,accent)
+  if(!near||seed%3===0)return
+  // Centre on the last pane, keeping the door and mullions clear.
+  const span=(w-1.67)/Math.max(1,Math.round((w-1.67)/1.49))
+  const cx=x+w/2-.17-span/2,width=Math.min(.72,span-.18)
+  f.panel(cx,y+.87,width,.89,.278,0xf0e5cd)
+  f.panel(cx,y+1.13,width-.08,.58,.286,accent)
+  f.panel(cx,y+.98,width*.7,.065,.286,ground)
+}
+
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
   if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
-  const cafe=cafeFor(front.source)
+  const cafe=front.unsigned?undefined:cafeFor(front.source)
   const style=retailStyle(front.source,seed)
-  const {chain,kind,index}=style
+  const {chain,kind,index}=front.unsigned?{chain:undefined,kind:'general',index:0}:style
   if(cafe?.id==='espressio')return espressio(f,front,y,index,near)
   if(cafe?.id==='divan'||cafe?.id==='slavutych')return tavern(f,front,y,index,near,cafe.id==='slavutych')
   if(cafe?.id==='galaktika'||cafe?.id==='red-room')return clubFront(f,front,y,near,cafe.id==='galaktika',index)
@@ -169,6 +188,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
+    if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,false)
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
     if(!cafeSign()){
       const size=Math.min(h*.92,(w-.31)/(name.length*.56))
@@ -231,6 +251,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(x,y+lintel-.026,w+.09,.046,d+.023,d+.038,0x48433e)
   f.box(x,y+lintel,w+.062,h,d,.164,venue?.fascia??tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
+  if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,true)
   if(chain){
     windowTrim(f,chain,door,y,lintel,span)
     if(chain.id==='leaf'||chain.id==='anc'){

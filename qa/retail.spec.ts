@@ -34,7 +34,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // 3.1 m street edge is below the wall minimum, so it stays unsigned.
   // Galaktika adds one unit. Korova and Red Room reuse two unnamed cafés.
   // Divan, Espressio and the previously anonymous Slavutych add three signs.
-  assert.equal(shops.length,869)
+  // Four Sobornyi bays keep their glass without unverified tenant names.
+  // At 226 the 2015 electronics store and bank occupy all three later bays.
+  assert.equal(shops.length,864)
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)
@@ -89,7 +91,7 @@ test('a rising sidewalk cannot hide the fascia behind the next balcony',()=>{
 test('the two documented Sobornyi 196 displays share one uninterrupted footway',async()=>{
   const {pavedRuns}=await import('../src/retail.ts')
   const b=world.city.buildings.find(b=>b.id===47497952)!
-  const front=shopfronts.get(b)!.get(b.p[0])!
+  const front=visibleFronts(b)!.get(b.p[0])!
   const snapshot=front.map(r=>r.center)
   const runs=pavedRuns(front)
   assert.equal(runs.length,1)
@@ -97,6 +99,29 @@ test('the two documented Sobornyi 196 displays share one uninterrupted footway',
   assert.deepEqual(front.map(r=>r.center),snapshot)
   assert.deepEqual(pavedRuns(front.slice(0,1)),[])
   assert.deepEqual(pavedRuns([front[0],front[2]]),[])
+})
+
+test('unverified Sobornyi occupants leave glass on their original bays without signing another wall',()=>{
+  const expected=new Map([
+    [14175391650,[47497952,0]],[14175391651,[47497952,0]],
+    [11435610417,[430218954,2]],[13039027934,[516064592,0]]
+  ])
+  const seen:number[]=[]
+  for(const b of world.city.buildings){
+    for(const [a,row] of visibleFronts(b)??[])for(const shop of row){
+      const node='node' in shop.source?shop.source.node:undefined
+      if(node===undefined||!expected.has(node))continue
+      assert.deepEqual([b.id,b.p.indexOf(a)],expected.get(node))
+      assert.equal(shop.source.type,'frontage')
+      assert.equal(shop.name,'')
+      assert.ok(!shopfronts.get(b)?.get(a)?.includes(shop))
+      seen.push(node)
+    }
+  }
+  assert.deepEqual(seen.sort(),[...expected.keys()].sort())
+  for(const node of [14189004473,13038980841]){
+    assert.ok(shops.some(s=>'node' in s.source&&s.source.node===node&&s.name))
+  }
 })
 
 test('Stalevariv keeps glazing for unsigned premises without adding a tenant',()=>{

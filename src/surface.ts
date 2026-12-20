@@ -10,6 +10,7 @@ export {paved} from './groundGrid.ts'
 
 import {porchShader} from './porchShader.ts'
 import {nightPower} from './lampGlow.ts'
+import {mallPaving} from './frontageSurvey.ts'
 import {festivalPaving} from './festivalPaving.ts'
 import {blankWear,roadWear,workerWear} from './wear.ts'
 import {roadShader,roadNormals,scanSampling} from './roadShader.ts'
@@ -268,6 +269,7 @@ ${aerialSampling}
    float grey=dot(tile,vec3(.3,.59,.11));
    foot=grey*mix(vec3(1.46,1.39,1.27),vec3(1.23,.40,.27),border);
  }
+ ${mallPaving}
  ${slots?platformColor:''}
  ${lawnTone}
  ${wear?lawnDetail:''}

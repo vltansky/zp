@@ -34,6 +34,9 @@ const renamed=new Map(Object.entries(dated.renamed))
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))
+// The shop openings are known here, but the 2015–16 occupants are not.
+// Retain the node to locate the unsigned glass, including the pair at 196.
+const unverified=new Map(sobornyiTenants.unverified.map(({node,name})=>[node,name]))
 const sobornyiRenamed=new Map(sobornyiTenants.renamed.map(tenant=>[tenant.node,tenant]))
 // Tenants whose street entrance is unknown keep no sign. n429484891 was
 // «Наутилус» in 2016, a banquet hall entered from the yard (docs/cafes.md).
@@ -111,6 +114,7 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     // occupied by DRINK хата. Preserve the existing approach without that sign.
     if(i.node===bookshop.laterNode)return {type:'frontage',p:i.p} as Item
     if(i.node===towerRetail.gold.node)return {...i,name:'Золотий Вік'}
+    if(i.name&&unverified.get(i.node)===i.name)return {type:'frontage',p:i.p,node:i.node}
     const historical=sobornyiRenamed.get(i.node)
     if(historical&&historical.current===i.name)return {...i,name:historical.name,retail:historical.retail}
     const key='n'+i.node

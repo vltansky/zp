@@ -27,6 +27,7 @@ function contacts(w:World,c:Cell){
     for(const light of roadsideLights(e))if(w.near(light.x,light.z)===c)obstacles.push([light.x,light.z,.13])
   }
   for(const {kind,p,angle} of avenueLayout(w).get(key(c.i,c.j))??[]){
+    if(kind==='bench')obstacles.push(...seatBlocks(p,-angle,2))
     if(kind!=='table')continue
     for(const u of [-.68,0,.68])obstacles.push([p[0]+u*Math.cos(angle),p[1]+u*Math.sin(angle),u?.32:.41])
   }

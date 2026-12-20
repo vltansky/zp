@@ -21,7 +21,7 @@ await withBrowser(async browser=>{
       for(const lod of [1,0]){
         district.queue=[{i,j,lod,priority:0}]
         district.load(Infinity)
-        const panes=[],marks=[]
+        const panes=[],marks=[],letters=[]
         district.pages.get(key).group.traverse(o=>{
           // Steel balcony skirts can hide the door even with a valid sign
           // and glass quad. Check a 34 cm strip across the expected entrance.
@@ -49,7 +49,13 @@ await withBrowser(async browser=>{
           if(image?.width===1024&&o.geometry?.attributes.uv){
             const {position:p,uv}=o.geometry.attributes
             for(let k=0;k+3<uv.count;k+=4){
-              if(uv.getX(k)<1||Math.round((uv.getX(k+1)-uv.getX(k))*1024)!==500)continue
+              if(uv.getX(k)<1)continue
+              const width=Math.round((uv.getX(k+1)-uv.getX(k))*1024)
+              // Face.text emits one lit atlas quad per letter (0.0605 of 1024).
+              if(width===62&&list.some(r=>r.lettering)){
+                letters.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
+              }
+              if(width!==500)continue
               marks.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,
                 l:Math.round((uv.getX(k)-1)*1024),t:bandRows*128-Math.round(uv.getY(k+2)*image.height)})
             }
@@ -62,6 +68,12 @@ await withBrowser(async browser=>{
           }
         })
         for(const r of list){
+          if(r.lettering){
+            // KINTO and Вірний sit on bespoke arches/glass. Their names
+            // must still appear on the surveyed bay at both distances.
+            const count=letters.filter(p=>Math.hypot(r.x-p.x,r.z-p.z)<.8).length
+            if(count!==r.name.length)missing.push({lod,...r,count})
+          }
           if(r.surveyed)continue
           const tolerance=r.id===47497952?1.52:.04
           const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
@@ -90,7 +102,11 @@ await withBrowser(async browser=>{
   // Main draws 80 after one Dnipro-M bay moved off its mark; the photographed
   // Алло, Золотий Вік and Благо fronts draw their own lettering (77). The
   // Pavlo-Kichkas extension (4b1960a) adds nine branded fronts (86).
-  assert.equal(report.brands,86)
+  // Borodynskyi adds twenty (106). The period review removes the
+  // lifecell mark at Sobornyi 179 from the generic renderer.
+  // At 226 the electronics store replaces the later Апельмон logo.
+  assert.equal(report.brands,104)
+  assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)

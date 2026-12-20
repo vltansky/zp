@@ -49,3 +49,22 @@ export const avenueHeritage=new Map<number,Elevation>([
 // Unclassified works on industrial plots 198778343 and 198778521.
 // The two overlapping register pins on No. 8 do not identify separate wings.
 export const factoryWings=new Set([354831757,379448271,379448272])
+
+// Original footprint edges on the avenue. Custom stone fronts (the cinema,
+// the KINTO corner and the spire) keep their own courses. No yard cladding.
+const granite=0x514b48
+const streetStone=new Map<number,{edge:number;base:number;wall?:number}>([
+  [162775560,{edge:5,base:0x794740,wall:0xc4b397}], // 230
+  [163552839,{edge:11,base:0x593433}], // 232/8
+  [47497954,{edge:5,base:granite}], // 198
+  [163552835,{edge:3,base:granite}], // 189
+  [163553755,{edge:3,base:granite}], // 187
+  [184431115,{edge:6,base:granite,wall:0xd8cbb1}], // 178
+  [428987215,{edge:5,base:granite,wall:0x998b7b}], // 176
+  [60908517,{edge:1,base:0x674741,wall:0xb78d7e}], // 141
+  [167771403,{edge:1,base:0x514452,wall:0x94808b}], // 139
+])
+export function avenueStone(id:number,edge:number){
+  const stone=streetStone.get(id)
+  return stone?.edge===edge?stone:undefined
+}

@@ -4,9 +4,9 @@ import type {Artwork} from './avenueLayout.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
-// Each print is bound to a documented wall in avenueLayout. Its texture
+// Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
-type Print=Artwork|`cafe:${string}`|'menu'
+type Print=Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -23,7 +23,23 @@ function print(kind:Print){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind==='menu'){
+  if(kind==='red-ad'){
+    // Colour fields from the 2012 views. Avoid copying dated prices.
+    rect(0,0,512,768,'#fff4e0')
+    rect(0,0,512,413,'#ae2927')
+    oval(135,258,86,93,'#fcefe5')
+    oval(322,241,114,135,'#74a743',.29)
+    label('Завжди',255,102,79)
+    label('на зв’язку',256,540,78,'#b21f27')
+    label('life:)',392,714,73,'#b21f27',165)
+  }else if(kind==='yellow-ad'){
+    rect(0,0,512,768,'#302b24')
+    rect(12,18,488,208,'#edbc39')
+    label('ЗНИЖКИ',256,160,104,'#272122')
+    label('%',256,523,326,'#edbc39')
+    rect(12,584,488,54,'#faf0d2')
+    rect(12,665,488,70,'#edbc39')
+  }else if(kind==='menu'){
     // One chalk board shared by every cafe: a heading and blank lines,
     // no invented dishes or prices.
     rect(0,0,128,224,'#5a3f2a');rect(7,7,114,210,'#23292a')

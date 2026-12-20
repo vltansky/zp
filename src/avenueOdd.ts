@@ -117,7 +117,7 @@ function shop181(f:Face,x:number,y:number,w:number,front:Front,lod:number){
 
 export function avenueOddFront(f:Face,id:number,edge:number,lod:number,grade:Elevation){
   const wall=avenueOddWalls.get(id)?.find(wall=>wall.edge===edge)
-  if(!wall)return
+  if(!wall)return false
   for(const {left,right,front} of avenueOddBays(wall,f.length)){
     const x=(left+right)/2,w=right-left,y=grade(f.x+f.u*x,f.z+f.v*x)
     switch(front){
@@ -127,4 +127,5 @@ export function avenueOddFront(f:Face,id:number,edge:number,lod:number,grade:Ele
       default: shop181(f,x,y,w,front,lod)
     }
   }
+  return true
 }

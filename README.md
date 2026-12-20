@@ -187,6 +187,7 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 - [Соборный, 153 · «Звезда Востока» и восточное крыло, 19.12.2026](docs/places/sobornyi-153.md)
 - [Витрины и Соборный, 196](docs/places/sobornyi-196-shopfronts.md)
 - [Сквозные арки на Соборном](docs/places/sobornyi-arches.md)
+- [Соборный от ДніпроГЕСу до вокзала: торговый первый этаж, 20.12.2026](docs/places/sobornyi-dniprohes-festyvalna.md)
 - [Соборный от дамбы до Фестивальной](docs/places/sobornyi-damba-festyvalna.md)
 - [Витрины чётной стороны Соборного](docs/places/sobornyi-even-shopfronts.md)
 - [Исторические арендаторы Соборного](docs/sobornyi-tenants.md)

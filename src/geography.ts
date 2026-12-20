@@ -1,3 +1,4 @@
+import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
@@ -351,12 +352,7 @@ export class World {
     // Reserve stop footprints after the road and crossing indices are complete.
     // Existing surveyed structures retain priority over inferred placements.
     if(city.buildings.some(b=>b.id===428980449))for(const rail of railings)indexDetail(rail)
-    if(this.steel){
-      const {x,z,u,v}=this.steel
-      // Limit this period railing to the stretch visible in the street photo.
-      const p:Point[]=[-15,15].map(t=>[x+t*u-24.85*v,z+t*v+24.85*u])
-      for(const r of spans({id:'190/rail',kind:'fence',fenceType:'railing',height:.94,p}))indexDetail(r)
-    }
+    for(const rail of sobornyiRails(city))for(const r of spans(rail))indexDetail(r)
     for(const r of passages)indexDetail(r)
     const stops=city.items.filter(n=>n.type==='bus_stop')
     for(const node of stops){
