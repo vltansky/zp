@@ -3,7 +3,8 @@
 // names a player from 2015-2016 may type. Renames follow the city list in
 // data/SOURCES.md (zabor.zp.ua, 2016 decommunisation and later council
 // decisions), the 2023 Героїв Крут and 2024 Марії Примаченко decisions cited
-// there and the OSM old_name tags. qa/addressSearch.spec.ts checks every
+// there, the 2024 Лассаля split (decision 122, docs/places/lassalia.md) and
+// the OSM old_name tags. qa/addressSearch.spec.ts checks every
 // current name against the index.
 export const streetAliases:string[][]=[
   ['Соборний проспект','проспект Леніна','пр. Леніна','проспект Ленина','пр. Ленина','Ленина','Соборный проспект'],
@@ -17,6 +18,8 @@ export const streetAliases:string[][]=[
   ['вулиця Леоніда Жаботинського','вулиця Правди','улица Правды','Леонида Жаботинского'],
   ['вулиця Базарна','вулиця Анголенка','улица Анголенко','Базарная'],
   ['вулиця Сталеварів','улица Сталеваров'],
+  ['вулиця Микити Ханганова','вулиця Лассаля','улица Лассаля'],
+  ['вулиця Тіграна Оганнісяна','вулиця Лассаля','улица Лассаля'],
   ['площа Фестивальна','площадь Фестивальная','Фестивальная площадь'],
   ['проспект Металургів','проспект Металлургов'],
   ['вулиця Перемоги','улица Победы'],

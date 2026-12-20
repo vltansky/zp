@@ -72,7 +72,7 @@ export function addLampMast(batch:Batch,run:DamCrossing,s:number,mats:HesMateria
   const mid:XYZ=[(x+a)*.5,b+.08,(z+c)*.5]
   stampBeam(batch,mats.iron,[x,y+6.55,z],mid,.095,.095,0x4d575a)
   stampBeam(batch,mats.iron,mid,[a,b+.18,c],.085,.085,0x4d575a)
-  stampBeam(batch,mats.iron,[x,y+5.75,z],[(x+a)*.58,b-.06,(z+c)*.58],.048,.048,0x3d4649)
+  stampBeam(batch,mats.iron,[x,y+5.75,z],[x+(a-x)*.58,b-.06,z+(c-z)*.58],.048,.048,0x3d4649)
   // Cobra luminaire housing + warm glowing emissive diffuser + night halo.
   stampBox(batch,mats.darkSteel,a,b+.16,c,.36,.15,.82,yaw,0x434a4d)
   stampBox(batch,mats.lampGlass,a,b+.08,c,.28,.07,.66,yaw,0xffffff)

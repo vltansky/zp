@@ -1,10 +1,11 @@
 """List the city's named streets that lie wholly outside the playable map.
 
-Usage: python data/outside_streets.py data/addresses.json data/outsideStreets.json
+Usage: python data/outside_streets.py data/city.json data/addresses.json data/outsideStreets.json
 
 Queries Overpass for every named highway inside the Запорізька міська громада
 boundary (relation 12152861). A name is kept when none of its ways reaches
-the movement rectangle and the address index has no street of that name, so
+the movement rectangle (city.json bounds) and neither the address index nor
+a road in city.json carries that name, so
 the search can say the street exists but lies beyond the map. Each row is
 [name, metres, direction, alternates]: the gap from the map edge to the
 nearest point of the street, rounded up to 10 m, and the compass side.
@@ -17,7 +18,8 @@ import urllib.parse
 import urllib.request
 
 EAST, SOUTH = 74800, 111180
-BOUNDS = [-4114, -3336, 7331, 7227]
+# Filled from city.json so the list follows every map extension.
+BOUNDS = [0, 0, 0, 0]
 ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
              "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 QUERY = "[out:json][timeout:180];area(3612152861)->.c;way(area.c)[highway][name];out tags geom;"
@@ -56,8 +58,10 @@ def fetch():
     sys.exit("No Overpass endpoint answered; retry later.")
 
 
-def main(addresses, output):
-    known = set()
+def main(city, addresses, output):
+    city = json.load(open(city, encoding="utf-8"))
+    BOUNDS[:] = city["bounds"]
+    known = {r["name"] for r in city["roads"] if r.get("name")}
     for name, _x, _z, alts in json.load(open(addresses, encoding="utf-8"))["streets"]:
         known.update([name, *alts])
     best, alternates, reached = {}, {}, set()
@@ -85,4 +89,4 @@ def main(addresses, output):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])
