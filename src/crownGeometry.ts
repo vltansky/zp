@@ -56,4 +56,20 @@ const limbs=[0,1,2].map(j=>{
   bough.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.clone().normalize()))
   return bough.scale(1,1/aspect,1).translate(d.x*.5,start+d.y*.5/aspect,d.z*.5)
 })
-export const forkedStem=mergeGeometries([flaredTrunk,...limbs])
+// Broadleaf stems narrow toward the fork: about 0.65 of the girth just above
+// the root flare, as on the boulevard lindens and chestnuts. The shared flare
+// stays a near-cylinder for conifers, poplars and the lime sleeve, which
+// follows flaredTrunk's rows; only the top ring moves, so the sleeve (below
+// 1.25 m) still covers the bark. Shading follows the cone, seam kept smooth.
+function taper(g:T.BufferGeometry,top:number){
+  const t=g.clone(),p=t.getAttribute('position')
+  for(let i=0;i<p.count;i++)if(p.getY(i)>.49){p.setX(i,p.getX(i)*top);p.setZ(i,p.getZ(i)*top)}
+  t.computeVertexNormals()
+  const n=t.getAttribute('normal'),ring=p.count/4,a=new T.Vector3(),b=new T.Vector3()
+  for(let i=0;i<p.count;i+=ring){
+    a.fromBufferAttribute(n,i).add(b.fromBufferAttribute(n,i+ring-1)).normalize()
+    n.setXYZ(i,a.x,a.y,a.z);n.setXYZ(i+ring-1,a.x,a.y,a.z)
+  }
+  return t
+}
+export const forkedStem=mergeGeometries([taper(flaredTrunk,.77),...limbs])

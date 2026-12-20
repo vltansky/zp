@@ -97,7 +97,7 @@ import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended,wood} from './canopy.ts'
-import {cars,type Parked} from './vehicle.ts'
+import {cars,parkedRow,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,limed,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
@@ -773,25 +773,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const facing=side<0&&!r.oneway?-1:1
           parked.push([cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish])
           for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1])
-          batch.shadow(cx,ay,cz,6,3.15,ang)
+          batch.shadow(cx,ay-.02,cz,6,3.15,ang)
         }
       }
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
     if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside,blocks)
   }
-  if(lod<2)for(const {x,z,yaw,dx,dz,seed} of c.parked){
-    if(!inside(x,z))continue
-    const y=w.height(x,z)
-    const grade=Math.atan2(w.height(x+dx*1.4,z+dz*1.4)-w.height(x-dx*1.4,z-dz*1.4),2.8)
-    const roll=Math.atan2(w.height(x+dz*.85,z-dx*.85)-w.height(x-dz*.85,z+dx*.85),1.7)
-    parked.push([x,y+.007,z,yaw,grade,seed,roll,(seed*7.99)%1])
-    batch.shadow(x,y,z,5.92,3.23,yaw)
-    if(near)for(const offset of [-1.37,1.37]){
-      const u=x+dx*offset,v=z+dz*offset
-      batch.shadow(u,w.height(u,v),v,2.26,2.94,yaw)
-    }
-  }
+  if(lod<2)parkedRow(batch,w,c,near,inside,parked)
   yield
   if(parked.length)batch.group.add(cars(parked))
   collegeGarden(batch,w,c,lod)

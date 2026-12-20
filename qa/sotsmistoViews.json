@@ -1,0 +1,15 @@
+[
+  {"id":"rh-court","place":"round-house","from":[30,-955,1.7],"at":[115,-918,8]},
+  {"id":"rh-gallery","place":"round-house","from":[116,-969,1.7],"at":[124,-953,3]},
+  {"id":"rh-outer","place":"round-house","from":[172,-937,1.7],"at":[130,-930,9]},
+  {"id":"rh-entrance","place":"round-house","from":[-35,-965,1.7],"at":[40,-930,6]},
+  {"id":"rh-lod","place":"round-house","from":[330,-940,30],"at":[90,-925,6]},
+  {"id":"tw-alley","place":"druzhnyi-twins","from":[-30,-1025,1.7],"at":[25,-975,6]},
+  {"id":"tw-back","place":"druzhnyi-twins","from":[45,-952,1.7],"at":[5,-992,6]},
+  {"id":"tw-side","place":"druzhnyi-twins","from":[45,-1035,1.7],"at":[15,-1004,6]},
+  {"id":"tw-lod","place":"druzhnyi-twins","from":[-160,-1150,30],"at":[5,-990,6]},
+  {"id":"mt-front","place":"metalurhiv-tower","from":[-52,-1301,1.7],"at":[-80,-1265,18]},
+  {"id":"mt-avenue","place":"metalurhiv-tower","from":[-150,-1225,1.7],"at":[-82,-1262,16]},
+  {"id":"mt-side","place":"metalurhiv-tower","from":[-35,-1275,1.7],"at":[-78,-1262,18]},
+  {"id":"mt-lod","place":"metalurhiv-tower","from":[80,-1470,30],"at":[-80,-1262,20]}
+]

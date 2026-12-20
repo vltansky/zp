@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {World} from './geography.ts'
-import {labourParkSouth} from './labourParkPlan.ts'
 import {earth} from './rootSoil.ts'
 import {lensMaterial} from './signalHeads.ts'
 import {glow} from './lampGlow.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
+import {leafShadow} from './foliage.ts'
 
 export type Blocker=[x:number,z:number,r:number,mass?:number]
 export const up=new T.Vector3(0,1,0)
@@ -15,7 +15,7 @@ export const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
   const g=c.getContext('2d')!,grad=g.createRadialGradient(64,64,1,64,64,64)
-  grad.addColorStop(0,'#191305bb');grad.addColorStop(.45,'#231e1160');grad.addColorStop(1,'#201b0800')
+  grad.addColorStop(0,'#000000bb');grad.addColorStop(.45,'#00000060');grad.addColorStop(1,'#00000000')
   g.fillStyle=grad;g.fillRect(0,0,128,128)
   return new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.69,polygonOffset:true,polygonOffsetFactor:-2})
 }
@@ -45,10 +45,9 @@ export class Batch {
     this.stamp(box,metal,(x+x2)/2,(y+y2)/2,(z+z2)/2,width,v.length(),d,new T.Quaternion().setFromUnitVectors(up,v.normalize()),color)
   }
   shadow(x:number,y:number,z:number,d:number,b=d,a=0){
-    // On the unlit park tracks a warm unlit decal is brighter than the
-    // terrain. Black instance tint keeps contact shading purely darkening.
-    const tint=labourParkSouth(x,z)?0x000000:0xffffff
-    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,a,0,'YXZ')),tint)
+    // The decal is unlit. A black gradient only darkens, so it never glows
+    // above night asphalt or the unlit park tracks.
+    const matrix=this.stamp(plane,ao,x,y+.036,z,d,b,1,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,a,0,'YXZ')),0xffffff)
     if(this.ground){
       const [dx,dz]=slope(this.ground,x,z,a,d,b)
       matrix.elements[1]=dx
@@ -64,6 +63,8 @@ export class Batch {
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
+      const leafDepth=leafShadow(m)
+      if(leafDepth)mesh.customDepthMaterial=leafDepth
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
     return this.group

@@ -28,6 +28,39 @@ export function squareContrast(haze:number){
   return t*t*(3-2*t)
 }
 
+// The far map spans 384 m, so a texel is 19 cm at 2048 and 37.5 cm at 1024.
+// Its shadow camera draws only this layer and the vehicle proxies. Casters
+// whose bounding diameter is under one texel would leave at most a blurred
+// texel beyond the 62-80 m blend, yet cost a draw call on every refresh.
+const farLayer=2
+// Pages and actors never rescale, so the diameter is measured once per mesh.
+const diameters=new WeakMap<T.Mesh,number>()
+const instance=new T.Matrix4()
+function casterDiameter(mesh:T.Mesh){
+  let d=diameters.get(mesh)
+  if(d!==undefined)return d
+  const g=mesh.geometry
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  let scale=mesh.matrixWorld.getMaxScaleOnAxis()
+  if(mesh instanceof T.InstancedMesh){
+    let s=0
+    for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,instance);s=Math.max(s,instance.getMaxScaleOnAxis())}
+    scale*=s
+  }
+  d=2*(g.boundingSphere?.radius??Infinity)*scale
+  // An actor pool can be empty or hold only zero-scale parked instances at
+  // its first refresh; caching that 0 would keep it out of the far map for good.
+  if(d>0)diameters.set(mesh,d)
+  return d
+}
+function markFarCasters(scene:T.Object3D,texel:number){
+  scene.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!o.castShadow)return
+    if(casterDiameter(o)>=texel)o.layers.enable(farLayer)
+    else o.layers.disable(farLayer)
+  })
+}
+
 export function sunCascade(scene:T.Scene){
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
@@ -41,6 +74,7 @@ export function sunCascade(scene:T.Scene){
   shadow.normalBias=.125
   shadow.bias=-.00032
   shadow.radius=1.5
+  shadow.camera.layers.set(farLayer)
   castsProxyShadows(far)
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
@@ -78,6 +112,8 @@ export function sunCascade(scene:T.Scene){
       }
       target.set(x,y,z)
       far.position.copy(target).addScaledVector(dir,240)
+      // Pages streamed since the last refresh join or leave the layer here.
+      if(shadow.needsUpdate)markFarCasters(scene,384/shadow.mapSize.x)
     }
   }
 }

@@ -6,6 +6,7 @@ import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish,steelWheel} from './carFinish.ts'
+import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -13,6 +14,7 @@ import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import nexia from '../assets/nexia.glb'
 import {lada2107} from './lada2107.ts'
+import {playerDiscs,spinSpeed} from './wheelBlur.ts'
 import type {Player} from './motion.ts'
 
 async function importCar(name:string,url:string,length:number,reversed:boolean){
@@ -103,10 +105,12 @@ export async function garage(){
   let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
+  occludeCars([...choices,...street])
   const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
-  car.add(classic.car,shade,lights.group,flame.group)
+  const discs=playerDiscs()
+  car.add(classic.car,shade,lights.group,flame.group,discs.mesh)
   let lamps:ReturnType<typeof driverLamps>|undefined
   return {car,buses:transit.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
     frame(p:Player,visible:boolean,dt:number,road:Surface){
@@ -116,6 +120,8 @@ export async function garage(){
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
+      // Blurred rims cover the capped spin at speed (wheelBlur.ts).
+      const spin=spinSpeed(p.speed)
       lamps??=driverLamps(nine.car)
       lamps(p)
       const {x,y,z,yaw}=p
@@ -132,12 +138,12 @@ export async function garage(){
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
       flame.frame(p,dt)
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
-      if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);return}
+      if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
       const {car:body,radius}=models[active-1]
       body.position.set(p.x,height,p.z)
       body.rotation.set(pitch+p.dive,-p.yaw,bank+p.lean,'YXZ')
-      roll=(roll-p.speed*dt/radius)%(2*Math.PI)
-      if(!p.handbrake)rearRoll=(rearRoll-p.speed*dt/radius)%(2*Math.PI)
+      roll=(roll-spin*dt/radius)%(2*Math.PI)
+      if(!p.handbrake)rearRoll=(rearRoll-spin*dt/radius)%(2*Math.PI)
       // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
         wheel.userData.restY??=wheel.position.y
@@ -145,5 +151,6 @@ export async function garage(){
         const front=wheel.name.startsWith('WheelFront')
         wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean,'ZYX')
       }
+      discs.update(body,p.speed)
     }}
 }
