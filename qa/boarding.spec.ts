@@ -129,6 +129,9 @@ test('a queue waits for a minibus arriving from upstream at a stop without an in
   const [x,z]=stop.p[0],yaw=stop.angle!
   const player={x:x+17*Math.cos(yaw),z:z+17*Math.sin(yaw),yaw,drive:false}
   const traffic=new Traffic(world)
+  // A rideable trolleybus can take this queue before the minibus arrives.
+  // Isolate the minibus schedule while retaining traffic and door physics.
+  traffic.trolleys.starts.length=0
   const foot=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   traffic.reset(player)
   foot.reset(player)
@@ -181,6 +184,9 @@ for(const blocked of [false,true])test('route 93 drops riders onto a new footpat
   const [id,x,z]=cases[1]
   const p={x,z,yaw:0,drive:false}
   const traffic=new Traffic(world)
+  // A rideable trolleybus can take this queue before the minibus arrives.
+  // Isolate the minibus schedule while retaining traffic and door physics.
+  traffic.trolleys.starts.length=0
   const foot=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   traffic.reset(p)
   foot.reset(p)
