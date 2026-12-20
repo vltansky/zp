@@ -147,8 +147,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.3*smoothstep(.4,1.,tone));
       // Hot summer, slightly faded: sunlit tones run golden, shade stays
       // neutral-warm and blacks lift into a soft sepia like old prints.
-      graded*=mix(vec3(1.015,.985,.94),vec3(1.11,1.,.8),smoothstep(.04,.5,tone));
-      gl_FragColor.rgb=graded*.99+vec3(.009,.006,.002);
+      // Night keeps the earlier cool shade and neutral blacks, so the
+      // sky stays blue and the lamps read warm against it.
+      float sunlit=1.-night;
+      graded*=mix(mix(vec3(.965,1.,1.05),vec3(1.015,.985,.94),sunlit),
+        mix(vec3(1.03,1.,.955),vec3(1.11,1.,.8),sunlit),smoothstep(.04,.5,tone));
+      gl_FragColor.rgb=graded*mix(.996,.99,sunlit)+mix(vec3(.0021,.0025,.0032),vec3(.009,.006,.002),sunlit);
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(13.0141,75.1382)))*43579.93)-.5)*.011;
     }`
