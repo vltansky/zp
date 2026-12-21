@@ -65,9 +65,9 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   assert.deepEqual(ids.sort(),[...tenants.unverified.map(t=>t.node),...stalevariv].sort())
   // The photographed shops at 52, 58 and 220 have separate checks.
   const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
-  // Героїв Крут 5 and four photographed bays at 182 lie outside both circles.
+  // Героїв Крут 5, four photographed bays at 182 and the corner shop at 216 lie outside both circles.
   const extra=items.filter(i=>i.fascia&&elsewhere([i]))
-  assert.deepEqual(extra.map(i=>i.name).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор'].sort())
+  assert.deepEqual(extra.map(i=>i.name).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем'].sort())
   assert.equal(elsewhere(items),elsewhere(city.items)+1+extra.length)
 })
 

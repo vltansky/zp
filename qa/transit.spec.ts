@@ -79,7 +79,10 @@ test('every mapped dispatch can board, depart and either request a downstream st
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
   assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','1747386735/93','1026369792/46','1026369792/93']))
-  assert.equal(ends.size,109)
+  // The ramp from the island now runs toward the roundabout. Neither mapped
+  // route from Khortytsia Academy includes the alternative approach via Sichi.
+  assert.ok(ends.has('7298412682/38')&&ends.has('7298412682/39'))
+  assert.equal(ends.size,111)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -94,7 +97,7 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
       if(world.wall(x,z,1.17))conflicts.add(lane.road.id)
     }
   }
-  assert.equal(lanes,1827)
+  assert.equal(lanes,1853)
   assert.deepEqual([...conflicts],[])
 })
 
