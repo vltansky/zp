@@ -6,6 +6,7 @@ import {mount} from './mount.mjs'
 await withBrowser(async browser=>{
   const source=`
     import {PerspectiveCamera} from 'three'
+    import {hud} from './src/cityHud.ts'
     import {Controls} from './src/control.ts'
     import {cityChat} from './src/cityChat.ts'
     import {menuReady} from './src/menu.ts'
@@ -13,6 +14,7 @@ await withBrowser(async browser=>{
     const player={drive:true,speed:12,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
     window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['car'],new PerspectiveCamera(),{})
     cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
+    window.setPlayers=names=>{controls.room={...hud('online',names.length,names[0]),names}}
     menuReady()
   `
   const desktop=await mount(browser,source,{viewport:{width:1280,height:720}})
@@ -25,17 +27,50 @@ await withBrowser(async browser=>{
     assert.equal(await pc.locator('#requestHud,#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
   }
   await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
-  assert.ok(await pc.locator('#radar').isHidden())
+  assert.equal((await pc.locator('#radar').boundingBox()).width,96,'walking keeps the driving minimap')
+  const room=pc.locator('#roomList')
+  const players=names=>pc.evaluate(names=>setPlayers(names),names)
+  await pc.keyboard.down('w')
+  await pc.keyboard.down('Tab')
+  assert.ok(await room.isVisible())
+  assert.equal(await pc.locator('#roomTitle').innerText(),'Соло')
+  assert.deepEqual(await pc.evaluate(()=>[...controls.keys]),['KeyW'])
+  await players(['Гість 8','Гість 2'])
+  assert.equal(await pc.locator('#roomTitle').innerText(),'Онлайн · 2 гравці')
+  assert.equal(await pc.locator('#roomNames small').innerText(),'Ви')
+  await players(['Гість 8','<i>new</i>','Гість 9'])
+  assert.deepEqual(await pc.locator('#roomNames bdi').allTextContents(),['Гість 8','<i>new</i>','Гість 9'])
+  await players(Array.from({length:100},(_,i)=>'Гість '+i))
+  await pc.keyboard.press('PageDown')
+  assert.ok(await pc.locator('#roomNames').evaluate(list=>list.scrollTop>0))
+  await pc.keyboard.up('Tab')
+  assert.ok(await room.isHidden())
+  await pc.keyboard.up('w')
+  await pc.keyboard.down('Tab')
+  await pc.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  assert.ok(await room.isHidden())
+  await pc.keyboard.up('Tab')
+  await pc.keyboard.down('Tab')
+  await pc.keyboard.press('t')
+  assert.ok(await room.isHidden())
+  await pc.keyboard.up('Tab')
+  await pc.keyboard.down('Tab')
+  assert.ok(await room.isHidden())
+  await pc.keyboard.up('Tab')
+  await pc.keyboard.press('Escape')
   await pc.locator('#goal').evaluate(b=>{b.hidden=false})
-  assert.ok(await pc.locator('#radar').isVisible(),'a walking route restores the map')
+  assert.ok(await pc.locator('#radar').isVisible(),'a walking route keeps the map')
   await pc.locator('#goal').evaluate(b=>{b.hidden=true})
   await pc.keyboard.press('c')
+  await pc.keyboard.down('Tab')
+  assert.ok(await room.isHidden())
+  await pc.keyboard.up('Tab')
   await pc.locator('#fullHud').check()
   await pc.keyboard.press('Escape')
   assert.ok(await pc.locator('#radar').isVisible(),'full HUD keeps the walking map')
   assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-full-hud')),'1')
   await pc.keyboard.press('h')
-  assert.ok(await pc.locator('#ui').isHidden())
+  await pc.locator('#ui').waitFor({state:'hidden',timeout:2000})
   await pc.keyboard.press('h')
   assert.deepEqual(desktop.errors,[])
   await pc.close()

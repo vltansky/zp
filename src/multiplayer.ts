@@ -97,6 +97,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function show(next:Link=link){
     link=next
     const view=hud(link,peers.size,self)
+    ui.room={...view,names:[...peers.keys()]}
     chat.status(view,link==='online'?chatOn:view.online)
   }
   function send(text:string,retryDraft:boolean){

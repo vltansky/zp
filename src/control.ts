@@ -1,3 +1,4 @@
+import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
@@ -56,6 +57,31 @@ const finalStop='Кінець маршруту · E — назад до поса
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
+  private roomView={...hud('solo'),names:[] as string[]}
+  set room(view:Hud & {names:string[]}){
+    this.roomView=view
+    if(!el('roomList').hidden)this.renderRoom()
+  }
+  private renderRoom(){
+    const {status,tone,names,name}=this.roomView
+    const title=el('roomTitle')
+    title.textContent=status
+    title.dataset.tone=tone
+    const list=el('roomNames'),scroll=list.scrollTop
+    list.replaceChildren(...names.map(player=>{
+      const row=document.createElement('li')
+      const label=document.createElement('bdi')
+      label.textContent=player
+      row.append(label)
+      if(player===name){
+        const self=document.createElement('small')
+        self.textContent='Ви'
+        row.append(self)
+      }
+      return row
+    }))
+    list.scrollTop=scroll
+  }
   keys=new Set<string>()
   // A key and several fingers can hold the same action. A stale release
   // must only affect its own press, including after a focus change.
@@ -130,6 +156,7 @@ export class Controls{
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
     el('ui').innerHTML=`
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
+    <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
@@ -260,7 +287,7 @@ export class Controls{
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
     for(const dlg of [places,settings,search.dialog])
-      dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open||search.dialog.open;this.last=0}
+      dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
     el('chatMenu').onclick=()=>{
@@ -583,6 +610,12 @@ export class Controls{
     el('goHome').onclick=()=>{select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     el('photo').onclick=()=>{resume(false);this.photo.toggle()}
+    const roomList=el('roomList'),roomNames=el('roomNames')
+    window.addEventListener('wheel',e=>{
+      if(roomList.hidden||e.ctrlKey)return
+      e.preventDefault()
+      roomNames.scrollTop+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?roomNames.clientHeight:1)
+    },{passive:false})
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||document.getElementById('loading'))return
       if(!chooser.hidden){
@@ -621,6 +654,23 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
+      if(e.code==='Tab'){
+        // Keep native focus traversal in dialogs, forms and the vehicle picker.
+        if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
+          target!==document.body&&target!==canvas&&!document.pointerLockElement)return
+        e.preventDefault()
+        if(!e.repeat&&!document.body.classList.contains('clean')){
+          roomList.hidden=false
+          this.renderRoom()
+          roomNames.scrollTop=0
+        }
+        return
+      }
+      if(!roomList.hidden&&(e.code==='PageUp'||e.code==='PageDown')){
+        e.preventDefault()
+        roomNames.scrollTop+=(e.code==='PageUp'?-1:1)*roomNames.clientHeight
+        return
+      }
       if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
       if(!e.repeat){
@@ -639,7 +689,10 @@ export class Controls{
       }
       this.keyDown(e)
     })
-    window.addEventListener('keyup',e=>this.lift(e.code))
+    window.addEventListener('keyup',e=>{
+      if(e.code==='Tab')roomList.hidden=true
+      this.lift(e.code)
+    })
     // Lifting a finger outside the page, a system gesture or a hidden tab
     // must not leave the player walking or the camera held.
     window.addEventListener('blur',()=>this.release())
@@ -788,6 +841,7 @@ export class Controls{
     if(!held)base.style.left=base.style.bottom=''
   }
   release(){
+    el('roomList').hidden=true
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }

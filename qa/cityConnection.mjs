@@ -31,7 +31,8 @@ await withBrowser(async browser=>{
   })
   await page.addScriptTag({content:await bundle(`
     import {multiplayer} from './src/multiplayer.ts'
-    multiplayer({player:{drive:false},release(){},toast(){}},{follow(){},guests(){},forget(){}},{add(){}})
+    window.ui={player:{drive:false},release(){},toast(){}}
+    multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
   `)})
   assert.deepEqual(errors,[])
   await page.evaluate(async()=>{
@@ -41,8 +42,16 @@ await withBrowser(async browser=>{
       menu.close()
     })
     sockets[0].welcome()
+  })
+  const event=data=>page.evaluate(data=>sockets[0].onmessage({data:JSON.stringify(data)}),data)
+  await event({type:'join',name:'other'})
+  assert.deepEqual(await page.evaluate(()=>ui.room.names),['self','other'])
+  await event({type:'leave',name:'other'})
+  assert.deepEqual(await page.evaluate(()=>ui.room.names),['self'])
+  await page.evaluate(()=>{
     sockets[0].onclose({code:4004,reason:'peer_rate'})
   })
+  assert.deepEqual(await page.evaluate(()=>ui.room.names),[])
   await page.clock.runFor(999)
   assert.equal(await page.evaluate(()=>sockets.length),1)
   await page.clock.runFor(1)
