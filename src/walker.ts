@@ -1,10 +1,11 @@
+import {finish,inSlices,resumeLater} from './startupWork.ts'
 import {seatedArms} from './cafeHands.ts'
 import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
 import {contact} from './contact.ts'
 import {seatPose,seatedModels} from './seated.ts'
 import type {cafeDrink} from './cafeDrink.ts'
-import {naturalStride} from './stride.ts'
+import {naturalStride,strideSteps} from './stride.ts'
 import {blendGait,gaitFor,gaitSpeed,type Gait} from './gaitBlend.ts'
 import {footfall} from './footfall.ts'
 import {footContact} from './footContact.ts'
@@ -19,16 +20,18 @@ import type {Player} from './motion.ts'
 
 const motions:Gait[]=['Idle','Walk','Run']
 
-export async function walker(height:Elevation){
+export async function walker(height:Elevation,background=false){
   const cuts=hairCards()
   const {scene:body,animations:raw}=await loadModel(source)
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })
   const stairs=stairPose(body),steps=footfall(body),chair=seatPose(body)
-  const animations=naturalStride(body,raw)
+  const animations=background?await inSlices(strideSteps(body,raw)):naturalStride(body,raw)
   const riders=seatedModels(body,animations)
-  const passers=crowd(body,animations,height,cuts)
+  if(background)await resumeLater()
+  const poses=crowd(body,animations,height,cuts)
+  const passers=background?await inSlices(poses):finish(poses)
   // After the crowd clones the undyed materials, grade only the player's
   // clothes, preserving the GLB's weave, seams and worn denim.
   body.traverse(o=>{

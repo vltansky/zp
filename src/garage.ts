@@ -1,3 +1,4 @@
+import {resumeLater} from './startupWork.ts'
 import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
 import {zaporozhets} from './zaporozhets.ts'
@@ -91,7 +92,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
   return {car,radius}
 }
 
-export async function garage(){
+export async function garage(background=false){
   const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
     lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
     importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
@@ -100,12 +101,14 @@ export async function garage(){
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
   })
+  if(background)await resumeLater()
   const compact=zaporozhets()
   const models=[nine,zaz,daewoo,compact]
   const car=new T.Group()
   let active=0,roll=0,rearRoll=0
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
+  if(background)await resumeLater()
   occludeCars([...choices,...street])
   const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()

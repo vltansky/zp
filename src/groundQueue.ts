@@ -116,10 +116,10 @@ export class GroundQueue{
       this.wake=done
     })
   }
-  take(tile:Tile){
+  take(tile:Tile,starting=false){
     if(!this.worker)return
     if(!this.ready){
-      if(performance.now()-this.started<10000)return null
+      if(performance.now()-this.started<(starting?30000:10000))return null
       this.stop('Worker startup timeout')
       return
     }
@@ -127,7 +127,9 @@ export class GroundQueue{
     if(!job)return null
     if(!job.result){
       // A stalled worker must never leave the district permanently unsettled.
-      if(job.start===undefined||performance.now()-job.start<4000)return null
+      // The first page also builds city-wide footpaths. On slower phones
+      // allow that cold job to finish instead of repeating it on the UI thread.
+      if(job.start===undefined||performance.now()-job.start<(starting?20000:4000))return null
       this.stop('Terrain worker timeout')
       return
     }

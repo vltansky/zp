@@ -9,10 +9,11 @@ import type {GardenPatch} from './treeSurvey.ts'
 
 // A courtyard photo establishes a low rail, not a perimeter fence for
 // every block. Short returns leave both the wall and the lane accessible.
-export function gardenRails(w:World,add:(d:MapDetail)=>void){
+export function* gardenRails(w:World,add:(d:MapDetail)=>void){
   // The two measured sites own their whole frontage. Elsewhere use short
   // returns only beside residential approaches with a clear verge.
   for(const [b,doors] of w.walkPlans){
+    yield
     if(b.id===114432041||b.id===52500958||!['apartments','residential'].includes(b.type))continue
     for(const [i,{p,to}] of doors.entries()){
       if(!to||distance(p,to)<6.8||Math.hypot(p[0],p[1]+145)<145)continue
@@ -47,6 +48,7 @@ export function gardenRails(w:World,add:(d:MapDetail)=>void){
     }
   }
   for(const [b,doors] of w.doors){
+    yield
     if(b.id!==114432041&&b.id!==52500958)continue
     const green=b.id===114432041
     for(const [i,{p,to}] of doors.entries()){

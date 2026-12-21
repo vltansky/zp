@@ -1,3 +1,4 @@
+import {finish} from './startupWork.ts'
 import {entryTurn,landing,treadDepth,treadHeight,entryRoot,entryTime,floor,stance} from './boarding.ts'
 import {AnimationClip,AnimationMixer,MathUtils,Object3D,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 
@@ -339,6 +340,10 @@ function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:numb
 // Retarget once, before the crowd atlas and the player mixer bind. Restore
 // every local transform between samples as the mixer skips constant tracks.
 export function naturalStride(body:Object3D,clips:AnimationClip[]){
+  return finish(strideSteps(body,clips))
+}
+
+export function* strideSteps(body:Object3D,clips:AnimationClip[]){
   // Capture the ankle socket in bind space before any clip retargets it.
   const cuffs=new Map<Object3D,Vector3>()
   for(const side of ['l','r']){
@@ -347,11 +352,16 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
   }
   const mixer=new AnimationMixer(body)
   const idle=AnimationClip.findByName(clips,'Idle')!
-  const result=clips.flatMap(clip=>clip.name==='Walk'
-    ?strides.map(({name,length})=>generate(clip,name,length))
-    :[generate(clip,clip.name,strides[0].length)])
-  return [...result,generate(idle,'WaitLeft',0),generate(idle,'WaitRight',0),generate(idle,'Bench',0),generate(idle,'Rise',0),generate(idle,'BoardCoach',0),generate(idle,'BoardVan',0),generate(idle,'ExitVan',0)]
-  function generate(clip:AnimationClip,name:string,length:number){
+  const result:AnimationClip[]=[]
+  for(const clip of clips){
+    if(clip.name==='Walk'){
+      for(const {name,length} of strides)result.push(yield* generate(clip,name,length))
+    }else result.push(yield* generate(clip,clip.name,strides[0].length))
+  }
+  for(const name of ['WaitLeft','WaitRight','Bench','Rise','BoardCoach','BoardVan','ExitVan'])
+    result.push(yield* generate(idle,name,0))
+  return result
+  function* generate(clip:AnimationClip,name:string,length:number){
     if(!['Idle','Walk','Run'].includes(clip.name))return clip
     const striding=clip.name==='Walk'||clip.name==='Run',rising=name==='Rise',boarding=name==='BoardCoach'||name==='BoardVan'||name==='ExitVan'
     // Both gaits start from one neutral pose. Keep the breathing clip
@@ -367,6 +377,7 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
     })
     mixer.clipAction(source).play()
     for(let i=0;i<=count;i++){
+      yield
       mixer.setTime(striding||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
       pose(body,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,

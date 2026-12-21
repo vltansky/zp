@@ -1,3 +1,4 @@
+import {finish} from './startupWork.ts'
 import {cafeFor} from './cafes.ts'
 import {bookshop,leshchynskyiBuilding,leshchynskyiShops,pliatskyBays,pliatskyDoor,pliatskyNode,towerRetail} from './avenueEvenPlan.ts'
 import {centres} from './centrePlan.ts'
@@ -162,6 +163,10 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string,nearby:N
 // Resolve once across tile boundaries. Prefer POIs on the actual wall, then interior points.
 // Never repeat a building's own shop name around the block or infer a sign on an unrelated address.
 export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>number,crossesRoad:Crossing) {
+  finish(shopSteps(city,nearby,roadDistance,crossesRoad))
+}
+
+export function* shopSteps(city:City,nearby:Nearby,roadDistance:(p:Point)=>number,crossesRoad:Crossing) {
   // Landmark models own their own signage. Build the exclusions per city
   // so adding a point on the map also removes its generated storefronts.
   const exempt=new Set(customShops)
@@ -190,6 +195,7 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     shopfronts.set(b,fronts)
   }
   for(const item of city.items){
+    yield
     if(item.type!=='shop'||!item.name)continue
     const found=match(item,nearby,exempt,crossesRoad)
     if(found)candidates.push(found)
@@ -199,6 +205,7 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
   // Tenants tagged on the outline itself (shop, cafe, bar, post office, hotel).
   const vacant:Candidate[]=[]
   for(const b of city.buildings){
+    yield
     if(exempt.has(b.id)||excludedUses.has(b.type)||b.abandoned)continue
     let name=buildingTenant(b)
     if(name===undefined){
@@ -224,12 +231,13 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     vacantFronts.set(b,fronts)
   }
   for(const item of city.items){
+    yield
     if(item.type!=='frontage')continue
     const found=match({...item,name:''},nearby,exempt,crossesRoad)
     if(found)pave(found,item)
   }
   for(const found of vacant)pave(found,found.building)
-  indexProspect(city,walls,b=>exempt.has(b.id)||excludedUses.has(b.type)||!!b.abandoned||!!b.party,
+  yield* indexProspect(city,walls,b=>exempt.has(b.id)||excludedUses.has(b.type)||!!b.abandoned||!!b.party,
     (b,a)=>visibleFronts(b)?.get(a),(b,a,end,offset)=>partyWall(b,a,end,offset,nearby))
 }
 

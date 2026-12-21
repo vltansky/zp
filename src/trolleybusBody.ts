@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy} from './shadowProxy.ts'
 
 // ZiU-682 built in code: no reachable CC BY or CC0 model of it was found
@@ -120,12 +120,9 @@ export function trolleyBody(glass:T.MeshStandardMaterial,pool:Pool,stage:Stage){
   const panes=pool(parts.glass,glass,1,false)
   const lamps=pool(parts.lamp,lampMat,1,false)
   const proxy=shadowProxy(pool,shadowHull([{geometry:parts.shell,matrix:new T.Matrix4()}],10))
-  lodReady.then(()=>{
-    for(let t=1;t<shell.length;t++){
-      const g=lodGeometry(parts.shell,carErrors[t])
-      if(g!==parts.shell)shell[t]=pool(g,shellMat,1,false,true)
-    }
-  },e=>console.error('Trolleybus LOD',e))
+  for(let t=1;t<shell.length;t++)scheduleLod(parts.shell,carErrors[t],g=>{
+    if(g!==parts.shell)shell[t]=pool(g,shellMat,1,false,true)
+  })
   return (pose:T.Matrix4,tier=0)=>{
     stage(proxy,pose,white)
     stage(shell[tier],pose,white)

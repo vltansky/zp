@@ -392,7 +392,7 @@ export function landmarkObstacle(x:number,z:number,r:number,height:number):boole
   return blocked?.(x,z,r,height)??false
 }
 
-export function landmarks(w:World):T.Group {
+export function* landmarks(w:World) {
   blocked=buildLandmarkObstacles(w.city)
   const group=new T.Group()
   const boulevard=new Site()
@@ -427,26 +427,39 @@ export function landmarks(w:World):T.Group {
     }
   }
   boulevard.finish(group)
+  yield
   drawMonuments(w,()=>new Site(),group)
+  yield
   miTwo(w,new Site(),group)
+  yield
   labourGarden(w,new Site(),group,plant)
+  yield
   drawPlayground(w,new Site(),group)
+  yield
   drawRecreation(w,()=>new Site(),group)
+  yield
   drawGenericMonuments(w,()=>new Site(),group)
+  yield
   fountains(w,group)
   const garden=new Site()
+  yield
   unionGarden(garden,w,plant)
   garden.finish(group)
   const grounds=new Site()
+  yield
   football(grounds)
   grounds.finish(group)
   const school=new Site()
   school.shadows=false
+  yield
   gymnasiumFence(w,school)
   school.finish(group)
+  yield
   group.add(embankment(),buildAprilKiosk(w.height),...riverMasts(w))
+  yield
   poliakBridge(w,new Site(),group)
   for(const draw of [balka,sich,khortytsiaTrail,rainbow,lakeside]){
+    yield
     const s=new Site()
     draw(w,s,group)
     s.finish(group)

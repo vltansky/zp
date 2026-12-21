@@ -6,7 +6,7 @@ import {roadsideLights} from './tramSupports.ts'
 import type {Point} from './types.ts'
 
 const radius=18
-export function indexBulbs(w:World,edges:Edge[]){
+export function* indexBulbs(w:World,edges:Edge[]){
   function add(x:number,z:number,nx:number,nz:number){
     const bulb:Point=[x+nx*1.64,z+nz*1.64]
     // Include the entire light footprint. Both tiles must evaluate shared
@@ -20,6 +20,7 @@ export function indexBulbs(w:World,edges:Edge[]){
     }
   }
   for(const a of w.city.areas){
+    yield
     const beds=alleyBeds(a)
     beds.forEach((bed,i)=>{
       const p=alleyLight(bed,i,beds.length/2)
@@ -27,6 +28,7 @@ export function indexBulbs(w:World,edges:Edge[]){
     })
   }
   for(const e of edges){
+    yield
     const {a,b,len,r}=e
     if(r.bridge||r.name===damName)continue
     if(e.wires){

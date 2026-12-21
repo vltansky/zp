@@ -24,7 +24,7 @@ const cell=8
 // same centrelines. Only vertices on running track (not depot yards) move.
 // A vertex is measured against its neighbours' segments, which move too, so
 // three passes are needed to settle.
-export function spreadTracks(roads:Road[],platforms:readonly (readonly Point[])[]=[],passes=3):Road[]{
+export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])[]=[],passes=3){
   const tracks=roads.filter(r=>r.type==='tram'&&!r.yard)
   if(!tracks.length)return roads
   const points=tracks.map(r=>r.p.map(p=>[p[0],p[1]] as Point))
@@ -65,6 +65,7 @@ export function spreadTracks(roads:Road[],platforms:readonly (readonly Point[])[
   }
   // A segment that runs past a platform holds both of its ends.
   for(const ring of platforms){
+    yield
     const x0=Math.min(...ring.map(p=>p[0]))-platformReach,x1=Math.max(...ring.map(p=>p[0]))+platformReach
     const z0=Math.min(...ring.map(p=>p[1]))-platformReach,z1=Math.max(...ring.map(p=>p[1]))+platformReach
     for(const r of tracks)for(let i=1;i<r.p.length;i++){
@@ -94,6 +95,7 @@ export function spreadTracks(roads:Road[],platforms:readonly (readonly Point[])[
     }})
     const moves:[typeof list[number],number,number][]=[]
     for(const g of list){
+      yield
       const [ri,vi]=g.members[0],pts=points[ri],p=pts[vi]
       const a=pts[Math.max(0,vi-1)],b=pts[Math.min(pts.length-1,vi+1)]
       const tl=Math.hypot(b[0]-a[0],b[1]-a[1])

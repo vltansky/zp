@@ -259,7 +259,7 @@ export function campusPaving(plan:CampusPlan,x0=-Infinity,z0=-Infinity,x1=Infini
 }
 export const onCampusPaving=(x:number,z:number)=>paving.some(([a,b,c,d,p])=>x>=a&&x<=c&&z>=b&&z<=d&&inside(x,z,p))
 
-export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
+export function* planCampuses(city:City,bespoke:(id:number)=>boolean){
   const plan:CampusPlan={fences:[],walks:[],courts:[]}
   const roads=new Segments<Road>(),walls=new Segments<Building>(),mapped=new Segments<MapDetail>()
   for(const r of city.roads)for(let k=1;k<r.p.length;k++)roads.add(r.p[k-1],r.p[k],r)
@@ -276,6 +276,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
     for(const [x,z] of decodeCrowns(i,j,code))if(near(x,z,2))trunks.add([x,z],[x,z],null)
   const own=(campus:Campus)=>city.places.some(p=>inside(p.p[0],p.p[1],campus.p))
   for(const b of city.buildings){
+    yield
     // Only walls near some campus can cut a fence run.
     const xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1]),l=Math.min(...xs),t=Math.min(...zs),r=Math.max(...xs),d=Math.max(...zs)
     if(boxes.some(([a,c,e,f])=>l<=e+3&&r>=a-3&&t<=f+3&&d>=c-3))for(const [k,a] of b.p.entries())walls.add(a,b.p[(k+1)%b.p.length],b)
@@ -288,6 +289,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
     institutions.set(b,{kind,main:!campus,campus,name:b.name??campus?.name,number:numberIn(b.name??campus?.name)})
   }
   for(const c of campuses){
+    yield
     const list=members.get(c)!.sort((p,q)=>q.size-p.size)
     // The largest claimed block is the main entrance; annexes keep the facade only.
     const main=list.map(m=>institutions.get(m.b)).find(Boolean)
@@ -339,6 +341,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
   }
   // Neighbouring grounds share edges: fence each line once, gates of either side stay open.
   for(const c of open){
+    yield
     const academy=c.id===academyCampus?members.get(c)?.find(({b})=>b.id===academy226)?.b:undefined
     const runs=fence(c,gates,roads,walls,mapped,trunks,academy&&academyAccess(academy))
     for(const r of runs)mapped.add(r.p[0],r.p[1],r)
@@ -346,6 +349,7 @@ export function planCampuses(city:City,bespoke:(id:number)=>boolean):CampusPlan{
   }
   // Stand-alone civic buildings face the street from their own outline.
   for(const b of city.buildings){
+    yield
     const i=institutions.get(b)
     if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
   }

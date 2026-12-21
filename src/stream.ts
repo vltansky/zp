@@ -131,7 +131,7 @@ export class District{
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room
   // for the last indivisible step, eviction and buffer uploads.
-  load(budget=1.2,arrival=false){
+  load(budget=1.2,arrival=false,starting=false){
     const drain=budget===Infinity
     const stop=performance.now()+budget
     if(!this.queue.length){this.skyline?.flush(budget);return}
@@ -145,8 +145,8 @@ export class District{
     while(this.queue.length){
       const request=this.queue[0]
       if(!this.pending){
-        if(arrival&&request.priority>urgent)break
-        const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request)
+        if((arrival||starting)&&request.priority>urgent)break
+        const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request,starting)
         if(data===null)break
         this.pending={request,data,steps:this.assemble(request,data)}
       }
@@ -164,6 +164,16 @@ export class District{
     if(changed)this.refreshLights()
     // A synchronous drain leaves the steady state, distant batches included.
     if(drain&&!this.queue.length)this.skyline?.flush()
+  }
+  // While driving, use the gameplay queue so the worker owns terrain and
+  // buildings. Recheck the pose after each yield, including shader warmup.
+  async follow(p:{x:number;z:number;yaw:number},quality:number){
+    for(;;){
+      this.update(p.x,p.z,p.yaw,quality)
+      if(!this.queue.length||this.queue[0].priority>urgent)return
+      this.load(3,false,true)
+      await this.groundQueue.settle(this.pending?0:8)
+    }
   }
   // Build the urgent part of an arrival before the first frame, sharing it
   // with the worker. The worker takes tiles from the front of the queue in

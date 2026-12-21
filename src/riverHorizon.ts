@@ -1,3 +1,4 @@
+import {resumeLater} from './startupWork.ts'
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
@@ -10,7 +11,7 @@ import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
-export async function riverHorizon(world:World){
+export async function riverHorizon(world:World,background=false){
   const {bounds}=world.city
   const image=new Image()
   image.src=raster
@@ -60,6 +61,7 @@ export async function riverHorizon(world:World){
   mesh.renderOrder=-200
   mesh.visible=false
   // Share the terrain uniforms so weather and page hand-off stay in sync.
+  if(background)await resumeLater()
   const walls=skylineWalls(world.city.buildings,world.height)
   const blocks=new T.BufferGeometry()
   blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
@@ -78,6 +80,7 @@ export async function riverHorizon(world:World){
   towers.renderOrder=-199
   towers.frustumCulled=false
   const coast={value:0}
+  if(background)await resumeLater()
   const woods=distantWoods(world.city.trees?.woodland,{...uniforms,strength:coast})
   mesh.add(woods.mesh)
   const group=new T.Group()

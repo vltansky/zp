@@ -4,7 +4,7 @@ import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {blurSlots,discFit,discGeometry,discMaterial} from './wheelBlur.ts'
 import octavia from '../assets/octavia.glb'
@@ -149,12 +149,9 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   const proxy=shadowProxy(pool,shadowHull(hull))
   // Far tiers share the vertex buffers and use the detailed mesh until the
   // simplifier has compiled.
-  lodReady.then(()=>{
-    for(const {geometry,material,solid,tiers} of sources)for(let t=1;t<tiers.length;t++){
-      const g=lodGeometry(geometry,carErrors[t])
-      if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
-    }
-  },e=>console.error('Vehicle LOD',e))
+  for(const {geometry,material,solid,tiers} of sources)for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
+    if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
+  })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
   // keep the body's tier: a coarser wheel pool would add a draw per model.
   return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0)=>{

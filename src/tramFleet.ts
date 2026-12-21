@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {bogieBase,type Pivot,type Tram} from './trams.ts'
 
@@ -49,12 +49,9 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
     if(holder==='KTM5_body'&&m.name!=='glass'&&m.name!=='lamp')hull.push({geometry,matrix:identity})
     const tiers=carErrors.map(()=>batch)
     parts.push({tiers,node})
-    lodReady.then(()=>{
-      for(let t=1;t<tiers.length;t++){
-        const g=lodGeometry(geometry,carErrors[t])
-        if(g!==geometry)(tiers[t]=pool(g,m,1,false,true)).name=o.name
-      }
-    },e=>console.error('Tram LOD',e))
+    for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
+      if(g!==geometry)(tiers[t]=pool(g,m,1,false,true)).name=o.name
+    })
   })
   const proxy=shadowProxy(pool,shadowHull(hull,14))
   // The pose of a bogie: along the track under it, pitched with the body.

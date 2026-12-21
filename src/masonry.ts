@@ -1,3 +1,4 @@
+import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
 import {chainRows,chainAtlas} from './chains.ts'
 import {Sheets} from './cladding.ts'
@@ -331,7 +332,7 @@ function stainedWood(){
 }
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
 let palette: {timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
-export function batches() {
+export function* preparePalette(){
   // Worker batches need distinct material identities for vertex layouts,
   // but only the renderer can create the shared canvas and image textures.
   if(!palette&&typeof document==='undefined'){
@@ -342,14 +343,29 @@ export function batches() {
     for(const [key,m] of Object.entries(palette))m.name=key==='plaster'?'stucco':key
   }
   if(!palette){
-    palette={timber:stainedWood(),steel:paintedSteel(),leaves:leafMaterial(),rain:weathering(),tags:marks(),basement:masonryMaterial(grey,'stone'),plaster:masonryMaterial(plaster,'plaster'),brick:masonryMaterial(brick,'brick'),paint:weathered(),glass:atlas(),sign:signAtlas(),ivy:vineMaterial()}
+    const timber=stainedWood(),steel=paintedSteel(),leaves=leafMaterial()
+    yield
+    const rain=weathering()
+    yield
+    const tags=marks(),basement=masonryMaterial(grey,'stone'),stucco=masonryMaterial(plaster,'plaster'),red=masonryMaterial(brick,'brick')
+    yield
+    const paint=weathered(),glass=atlas()
+    yield
+    const sign=signAtlas()
+    yield
+    palette={timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial()}
     lightWall(plain,true)
     for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
       if(material instanceof T.MeshStandardMaterial)lightWall(material)
     }
   }
-  return {timber:new Batch(palette.timber),steel:new Batch(palette.steel,new Sheets()),leaves:new Batch(palette.leaves),rain:new Batch(palette.rain),tags:new Batch(palette.tags),basement:new Batch(palette.basement),plain:new Batch(plain),stucco:new Batch(palette.plaster),brick:new Batch(palette.brick),
-    paint:new Batch(palette.paint),glass:new Batch(palette.glass),sign:new Batch(palette.sign),ivy:new Batch(palette.ivy)}
+  return palette
+}
+
+export function batches(){
+  const materials=palette??complete(preparePalette())
+  return {timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
+    paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy)}
 }
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]
