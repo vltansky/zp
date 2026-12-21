@@ -3,14 +3,42 @@ import {strip} from './fittings.ts'
 import {flake} from './flaking.ts'
 import {repair} from './windowDetails.ts'
 
+// The ZaBor view shows faded pink limewash around the arch and grey render
+// below the barred windows. The extent of each worn area is interpolated.
+// Keep the colour in the existing paint batch so it shares the wall light atlas.
+function schoolRender(f:Face,y:number,cap:number,rise:number){
+  const paint=f.batches.paint,first=paint.positions.length/3
+  const cols=100,rows=20,top=3*rise+.66,bay=(f.length-4.4)/12
+  const tones=[0xc98b80,0xd7988a,0xe2a899,0xe7b6a8,0xd9bcb6,0xbdbac1,0xa7adb6]
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    // Jitter interior samples only. Both ends still meet the returns and
+    // the lower edge sits exactly on the plinth even on a sloping site.
+    const seed=157*j+i
+    const x=f.length*(i+(i&&i<cols-1?(hash(seed+341)-.5)*.59:0))/(cols-1)
+    const h=cap+(top-cap)*(j+(j&&j<rows-1?(hash(seed+749)-.5)*.58:0))/(rows-1)
+    const axis=Math.round((x-2.2)/bay),offset=x-2.2-axis*bay
+    const drip=axis%4===0?0:Math.max(0,1-Math.abs(Math.abs(offset)-.72)*2.6)
+    const below=Math.max(0,1-((1.45-h+3*rise)%rise)/1.9)
+    const splash=Math.max(0,1-(h-cap)/1.06)
+    const wear=hash(seed)*3.1+drip*below*4.2+splash*3.4+hash(i+610)*1.26
+    const tint=tones[Math.min(tones.length-1,Math.floor(wear))]
+    const shade=(.81+.23*hash(seed+71))*(1-.42*Math.max(0,1-(top-h)/1.5))
+    f.vertex(paint,[x,y+h,0],tint,x/3.7,(y+h)/3.7,shade)
+    if(i&&j){
+      const n=first+j*cols+i
+      paint.indices.push(n-cols-1,n-cols,n,n-cols-1,n,n-1)
+    }
+  }
+}
+
 export function lanePlaster(f:Face,y:number,rise:number){
   const w=f.length,cap=.832,cut=12.39
-  f.panel(w/2,y+cap,w,3*rise+.66-cap,0,0xeebc9c,f.batches.paint,5.8,.97)
+  schoolRender(f,y,cap,rise)
   // The chalkier section below the open balcony ends before the ivy.
   // Different lengths share a grade and cap so a dark seam cannot show.
-  for(const [a,b,color] of [[0,cut,0xe5d8cb],[cut,w,0xc6bbb4]]){
+  for(const [a,b,color] of [[0,cut,0xe4e6ef],[cut,w,0xc5c4cf]]){
     const c=(a+b)/2
-    f.panel(c,y-2.32,b-a,2.32+cap,.019,color,f.batches.paint,2.96,.55)
+    f.panel(c,y-2.32,b-a,2.32+cap,.019,color,f.batches.paint,2.96,.67)
     f.patina(c,y-.19,b-a,.684,.03,1)
     f.poly([a,y+cap,.019],[b,y+cap,.019],[b,y+cap,0],[a,y+cap,0],color)
   }
@@ -117,10 +145,15 @@ export function laneRepairs(f:Face,x:number,y:number){
     [2.28,3.47,1.29,3.81],[.23,1.42,2.45,1.05],[3.42,1.39,3.85,1.54],[.37,9.04,2.36,1.91]]){
     f.patina(x+dx,y+h-tall/2,width,tall,.029,3)
   }
+  // Pale render showing through below the sill and along the damp lower edge.
+  for(const [dx,h,w,size,seed] of [[.59,4.33,.83,.43,305],[.83,4.61,.46,.28,309],
+    [1.41,1.29,.29,.61,317],[2.45,1.16,.53,.39,321],[4.58,1.29,.38,.58,337]]){
+    flake(f,x+dx,y+h,w,size,.026,seed,0xb3b7ba)
+  }
   repair(f,x+.25,y+7.41,.617,.428,19,0xcab5a0)
   scar(f,x-1.34,y+6.96,.137,.102)
   scar(f,x+.165,y+7.422,.16,.141)
   for(const [j,dx,h,width,tall] of [[1,.81,3.99,.69,1.64],[2,.74,5.04,.49,.81],[3,1.73,4.65,.31,.8],[4,-.14,3.49,1.03,.61],[5,.28,1.02,1.31,.26],[6,1.81,3.18,.31,.59]]){
-    repair(f,x+dx,y+h,width,tall,j,j%2?0xbabbb6:0xbbada9)
+    repair(f,x+dx,y+h,width,tall,j,j%2?0xa7b2c4:0xb4acaa)
   }
 }

@@ -290,3 +290,33 @@ test('weathering interrupts the lane plinth below the ivy without spilling acros
   const edges=new Set(wear.map(p=>Math.round(p.y*100)))
   assert.ok(edges.size>18)
 })
+
+test('school wing carries faded rose render and cooler repairs without a second skin',()=>{
+  const {positions:p,colors:c,indices}=lane.paint
+  const wall=new Set<number>()
+  let area=0,rose=0,grey=0
+  for(let k=0;k<p.length;k+=3){
+    const x=p[k]-a[0],z=p[k+2]-a[1]
+    if(Math.abs(z*u-x*v)>1e-5||p[k+1]<.83)continue
+    wall.add(k/3)
+    if(c[k]>c[k+2]*1.75)rose++
+    if(c[k]<c[k+2]*1.22)grey++
+  }
+  assert.ok(rose>grey&&grey>10,'exposed grey patches within the pink wall')
+  assert.ok(wall.size<=3000)
+  for(let k=0;k<indices.length;k+=3){
+    const i=indices[k],j=indices[k+1],l=indices[k+2]
+    if(!wall.has(i)||!wall.has(j)||!wall.has(l))continue
+    const span=(n:number)=>(p[3*n]-p[3*i])*u+(p[3*n+2]-p[3*i+2])*v
+    const cross=span(j)*(p[3*l+1]-p[3*i+1])-span(l)*(p[3*j+1]-p[3*i+1])
+    assert.ok(cross>0)
+    area+=cross/2
+  }
+  assert.ok(Math.abs(area-length*(3*3.55+.66-.832))<1e-5)
+})
+
+test('the school lane climber reaches above the springing but leaves the arch crown visible',()=>{
+  const upper=localVertices(lane.leaves).filter(p=>Math.abs(p.x)<1.47&&p.y>4.65)
+  assert.ok(upper.length>100)
+  assert.ok(upper.every(p=>p.y<5.6))
+})

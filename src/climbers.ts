@@ -56,9 +56,9 @@ export function leafyArch(f:Face,x:number,y:number){
     // Irregular lobes leave the right springing visible. Their locations
     // follow the July 2015 silhouette rather than the camera direction.
     const dx=(a-.585)*(2.71-.39*t)+Math.sin(t*13)*.082-(i>=1950?.13:0)-.169*t
-    const dy=2.79+t*1.45-.181*dx+.073*Math.cos(a*12)-.07*dx*dx*t+.105*Math.sin(a*22+t*4)
+    const dy=2.79+t*(1.94+.17*Math.cos(dx*2.4))-.06*dx+.073*Math.cos(a*12)-.07*dx*dx*t+.105*Math.sin(a*22+t*4)
     const d=.406+.196*hash(526+i)+Math.sin(dx*10+dy*5)*.067+.05*Math.sin(3.5*dx+dy)
-    const colors=[0x56785b,0x679268,0x3f5c4a,0x91a96e,0x729b67,0x385848,0x839e6b]
+    const colors=[0x406c50,0x50854f,0x324e40,0x7ea65c,0x5d915c,0x214435,0x77a067]
     const h=.103+hash(i+542)*.115
     leaf(f,[x+dx,y+dy,d],h*.97,h,hash(i+66)*2.2-1.1,hash(320+i)*1.8-.95,colors[i%7],hash(i+8)*.76-.69)
   }

@@ -130,10 +130,16 @@ export function laneArch(f:Face,x:number,y:number){
     // This spans both sides of the wall-atlas depth cutoff. Use a
     // continuous gradient instead of interpolating into other charts.
     for(const [angle,rad,d,shade] of [[a,r-.154,.046,.58],[a,r,.24,1],[b,r,.24,1],[b,r-.154,.046,.58]]){
-      f.vertex(batch,point(angle,rad,d),0x99987d,angle*.83,d*1.2,shade)
+      f.vertex(batch,point(angle,rad,d),0x9dafa4,angle*.83,d*1.2,shade)
     }
     batch.quad()
-    f.poly([x,top,.044],point(a,r-.154,.046),point(b,r-.154,.046),[x,top,.044],0x626c57)
+    // The recess behind the vine receives less daylight at the springing.
+    const root:Vertex=[x,top,.044]
+    for(const [p,light] of [[root,.19],[point(a,r-.154,.046),.47+.26*Math.sin(a)],
+      [point(b,r-.154,.046),.47+.26*Math.sin(b)],[root,.19]] as const){
+      f.vertex(batch,p,0x50685b,0,0,light)
+    }
+    batch.quad()
     f.poly(point(a,r,.24),point(a,r+.038,.24),point(b,r+.038,.24),point(b,r,.24),0xb08b70)
     f.poly(point(a,r+.038,.24),point(a,r+.055,.002),point(b,r+.055,.002),point(b,r+.038,.24),0xad896e)
   }
