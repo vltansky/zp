@@ -7,7 +7,7 @@ import {npcSync,snapshot} from '../src/npcSync.ts'
 import {strides} from '../src/stride.ts'
 import type {FootTraffic,Person} from '../src/footTraffic.ts'
 import type {World} from '../src/geography.ts'
-import type {Motorist,Traffic} from '../src/traffic.ts'
+import {type Motorist,Traffic} from '../src/traffic.ts'
 
 const car=(seed:number,x:number,extra:Partial<Motorist>={}):Motorist=>({lane:undefined as never,exit:undefined as never,at:0,seed,x,z:5,u:1,v:0,
   speed:8,cruise:9,paint:.3,shape:.4,metres:0,braking:true,...extra})
@@ -68,6 +68,16 @@ test('a follower mirrors the host traffic, keeps buses unboardable and releases 
   assert.equal(mirror.following,false)
   assert.equal(traffic.cars.length,0)
   assert.equal(foot.people.length,0)
+})
+
+test('mirrored vehicles block the player on the rendered deck but leave the street below clear',()=>{
+  const w=Object.assign(world(),{cells:new Map(),signals:{time:0,lanes:[]},ground:()=>7,height:()=>2})
+  const traffic=new Traffic(w),mirror=npcSync(w,traffic,crowd())
+  mirror.receive('1',snapshot(sim([car(1,0,{speed:0})]),crowd(),0,1),0)
+  mirror.follow('1')
+  mirror.frame(.016,16)
+  assert.equal(traffic.obstacle(0,5,.94,undefined,7),true)
+  assert.equal(traffic.obstacle(0,5,.94,undefined,2),false)
 })
 
 test('mirrored cars glide toward the host and snap after a jump',()=>{
