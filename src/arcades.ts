@@ -6,7 +6,7 @@ import {round} from './detailPlay.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
-import {bayWidth,platform,supports} from './platforms.ts'
+import {bayWidth,landingShops,platform,shopSill,shopSpan,supports} from './platforms.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
@@ -111,6 +111,22 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     block([u,2.83,-.23],span,.104,2.72,0x928b7b)
     block([span/2,2.61,1.17],length+span,.48,.09,paint)
     block([span/2,2.857,1.17],length+span,.045,.105,frameColor)
+  }
+  const shop=portal&&landingShops.get(r.id)
+  if(shop){
+    const u=shop.sign*(shopSpan-length)/2,roof=3.78
+    block([u,(shopSill+roof)/2,0],shopSpan,roof-shopSill,depth+.04,0x334451)
+    block([u,roof,0],shopSpan+.2,.12,depth+.27,0x777875)
+    for(const dir of [-1,1]){
+      const v=dir*(depth/2+.065)
+      label(u,3.29,v,shopSpan-.08,.72,shop.name,dir,shop.paper,'#ffffff')
+      if(lod>1)continue
+      for(const i of [-1,0,1]){
+        const x=u+i*1.33
+        block([x,1.93,v],1.31,1.95,.065,0xd8d6cf)
+        block([x,1.93,v+.04*dir],1.2,1.81,.04,0x466375)
+      }
+    }
   }
   if(portal)entrance(batch,r,height,lod)
   if(lod>1)return

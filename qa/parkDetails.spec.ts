@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {paved} from '../src/groundGrid.ts'
 import {World} from '../src/geography.ts'
 import {balkaCentre,dishes,fountainAngle,radius,depth} from '../src/labourParkPlan.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import {bay,bridgeLength,bridgePoint,cascadeLevels,catchDepth,parkFountain,terrace,tread} from '../src/parkPlan.ts'
+import {bay,bridgeLength,bridgePoint,cascadeLevels,catchDepth,parkFountain,terrace,tread,stepCount} from '../src/parkPlan.ts'
 import type {City,Point} from '../src/types.ts'
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const world=new World(city),blocked=buildLandmarkObstacles(city)
@@ -31,13 +32,19 @@ test('each waterfall lands in a lower pool above the terrain, including the catc
   }
 })
 test('both stair routes descend without hitting a basin',()=>{
+  assert.ok(stepCount>72&&tread<1)
+  assert.ok(paved(515,1584))
   for(const side of [-1,1]){
-    let previous=Infinity
-    for(let i=0;i<72;i++){
+    assert.ok(paved(...terrace(side*15,-bay/2-2)))
+    const lip=terrace(15*side,-bay/2)
+    let previous=world.ground(...lip)
+    assert.ok(Math.abs(previous-world.height(...lip))<.02)
+    assert.ok(previous-world.ground(...terrace(15*side,5.5*bay))>10)
+    for(let i=0;i<stepCount;i++){
       const p=terrace(15*side,(i+.5)*tread-bay/2)
       assert.ok(!blocked(...p,.31))
       const y=world.ground(...p)
-      assert.ok(previous>y&&(!i||previous-y<.2))
+      assert.ok(i?previous-y>.1&&previous-y<.16:Math.abs(previous-y)<.02)
       previous=y
     }
   }

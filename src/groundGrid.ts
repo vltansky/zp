@@ -1,3 +1,4 @@
+import {rainbowApron} from './parkPlan.ts'
 import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
 import {dkApron,dkWalk} from './dkCourt.ts'
 import {damYards13Walk} from './damYards13Court.ts'
@@ -79,7 +80,7 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
   Math.max(...farAlley.map(p=>p[0])),Math.max(...farAlley.map(p=>p[1]))]
 // Link the uphill door to the mapped transverse path. Share the
 // rectangle with the vegetation test so the landing stays clear.
-const squares=[[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
+const squares=[rainbowApron,[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
   [471,-108,17,27,.68]]
 export function onDkCourt(px:number,pz:number){

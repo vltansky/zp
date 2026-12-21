@@ -1,3 +1,4 @@
+import {foldedStairs} from './places/terrain/embankmentStairs.ts'
 import {distance,isDrive} from './geography.ts'
 import {segCross} from './railOverpasses.ts'
 import type {Point,Road} from './types.ts'
@@ -17,7 +18,7 @@ const minGrade=.04,maxGrade=.08
 const margin=2
 
 type Crest={s:number;half:number;top:number;grade:number}
-export type FootFlight={toe:Point;u:number;v:number;run:number;width:number;base:number;rise:number;count:number}
+export type FootFlight={toe:Point;u:number;v:number;run:number;width:number;base:number;rise:number;count:number;turn?:{depth:number;offset:number;lower:FootFlight}}
 export type DeckProfile={ends:[number,number];total:number;crests:Crest[];stairs?:{end:number;flights:FootFlight[]}}
 export const walkSlab=.65 // deck + .14 minus the .79 m concrete section
 
@@ -42,16 +43,21 @@ function footProfile(br:Road,ends:[number,number],roads:Road[],height:(x:number,
     const len=distance(toe,landing),run=len-br.w/2-1.35
     const base=height(...toe),rise=top+.17-base
     if(rise<=0||run<rise/.7)return
-    flights.push({toe,u:(landing[0]-toe[0])/len,v:(landing[1]-toe[1])/len,
-      run,width:step.w,base,rise,count:Math.ceil(rise/.18)})
+    flights.push(foldedStairs(step.id,landing,{toe,u:(landing[0]-toe[0])/len,v:(landing[1]-toe[1])/len,
+      run,width:step.w,base,rise,count:Math.ceil(rise/.18)},height))
   }
   ends[end]=top
   return {end,flights}
 }
 
-export function stairFloor(f:FootFlight,x:number,z:number){
+export function stairFloor(f:FootFlight,x:number,z:number):number|undefined{
   const dx=x-f.toe[0],dz=z-f.toe[1],s=dx*f.u+dz*f.v
-  if(s<0||s>f.run||Math.abs(dx*f.v-dz*f.u)>f.width/2)return
+  const side=dx*f.v-dz*f.u
+  if(f.turn){
+    if(s>=-f.turn.depth&&s<=0&&side>=-f.width/2&&side<=f.turn.offset+f.width/2)return f.base
+    if(side>f.width/2)return stairFloor(f.turn.lower,x,z)
+  }
+  if(s<0||s>f.run||Math.abs(side)>f.width/2)return
   return f.base+Math.ceil(s/f.run*f.count)*f.rise/f.count
 }
 

@@ -13,7 +13,22 @@ export function parkFountain(x:number,z:number){
   const v=(x-x0)*s+(z-z0)*c
   if(Math.abs((x-x0)*c-(z-z0)*s)<1&&v>-1&&v<bay*5+1)return 'cascade'
 }
-export const tread=bay/12
+export const stepCount=6*16,tread=bay*6/stepCount
+export const rainbowApron=[...terrace(0,-bay/2-5),41,11,-slope]
+// Keep the whole cross-section level. The upper apron meets the first
+// tread without a lip, then the two stairways descend to the pond path.
+export function rainbowGrade(base:Height):Height{
+  const head=base(...terrace(0,-bay/2))+2.2,foot=base(...terrace(0,5.5*bay))
+  return (x,z)=>{
+    const y=base(x,z)
+    if(x<423||x>566||z<1550||z>1715)return y
+    const u=(x-x0)*c-(z-z0)*s,d=(x-x0)*s+(z-z0)*c+bay/2
+    const w=Math.min(1,(34-Math.abs(u))/13,(d+29)/18,(6*bay+14-d)/14)
+    if(w<=0)return y
+    const grade=head+(foot-head)*Math.min(1,Math.max(0,d/(6*bay)))
+    return y+(grade-y)*w*w*(3-2*w)
+  }
+}
 type Height=(x:number,z:number)=>number
 export const catchDepth=2.38
 export function cascadeLevels(height:Height){
@@ -28,7 +43,7 @@ export function cascadeLevels(height:Height){
     return high+.32
   })
 }
-export const stepTop=(side:number,j:number,h:Height)=>h(...terrace(side*15,j*tread-bay/2))+.16
+export const stepTop=(side:number,j:number,h:Height)=>h(...terrace(side*15,j*tread-bay/2))+.012
 export function parkGround(x:number,z:number,y:number,h:Height){
   if(nearBalka(x,z,16))return balkaGround(x,z,y,h)
   if(x<440||x>550||z<1580||z>1690)return y

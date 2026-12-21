@@ -16,6 +16,8 @@ export const shawarmaKiosks=new Map([[universityShawarma,442092766],['ts/1301',6
 // The fourth counter already sold shawarma in the scene by seeded
 // assignment. It has no dated fast-food pin and keeps a generic map label.
 export const inferredGrill='ts/1324'
+// Two stalls before the eastbound shelter. The only newsstand is ts/1284.
+export const hospitalDrinks=new Set(['osm/n1296268817','osm/n1296268886'])
 export type KioskSetting={stop:boolean,row:number}
 
 export function kioskHash(id:string){
@@ -34,6 +36,7 @@ function pick(h:number,weights:[KioskType,number][]){
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
   const surveyed=sobornyiTrades.get(r.id)
   if(surveyed)return surveyed
+  if(hospitalDrinks.has(r.id))return 'grocery'
   if(r.id===coffeeBooth)return 'coffee'
   if(r.id===inferredGrill||shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'

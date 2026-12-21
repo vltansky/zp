@@ -90,6 +90,15 @@ export function hospitalCounter(f:Frame,r:MapDetail,lod:number,place:(u:number,v
       poster(s===1?'drinks':'shutter',u,1.24,v+.055,wide,1.98)
       block([s*1.55,1.23,v+.083],.087,2.05,.108,white)
     }
+    // Outdoor drinks cabinets flank the row, away from the serving line.
+    const cabinet=green?half-.52:-half+.52,front=v+.61
+    if(!snack&&place(cabinet,front,.46)){
+      const base=ground(cabinet,front)
+      block([cabinet,base+1,front],.72,2,.64,green?0x214365:red)
+      block([cabinet,base+.98,front+.32],.64,1.65,.04,steel)
+      poster('drinks',cabinet,base+.98,front+.346,.55,1.55)
+      block([cabinet+.25,base+1,front+.39],.032,.44,.047,white)
+    }
     // A menu board and a standing table occupy opposite ends of the row.
     // Reserve their bases before drawing so a pedestrian can pass the hatch.
     const u=green?-half+.57:half-.6,z=v+(green?1.47:.83)

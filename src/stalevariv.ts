@@ -1,3 +1,4 @@
+import {groceryBay} from './places/entrances/stalevariv25.ts'
 import type {Face} from './masonry.ts'
 import type {Frontage} from './storefronts.ts'
 import {interiors,type Interior} from './retail.ts'
@@ -16,7 +17,28 @@ const rooms=new Map<number,Interior>([
 export function streetDisplay(f:Face,front:Frontage,y:number,id:number,near:boolean){
   const hall=id===194517341
   const node='node' in front.source?front.source.node:undefined
-  const room=node===14155389410?'market':rooms.get(id)??'general'
+  if(id===groceryBay.host&&node===groceryBay.node){
+    const {width:w,depth:d,at:x}=groceryBay
+    const frame=0xe5e0cd
+    f.box(x,y-.67,w,3.31,d-.08,d,0x766455)
+    f.box(x,y+2.38,w+.18,.39,d+.35,d+.39,0x44694b)
+    f.box(x,y+2.76,w+.28,.064,d+.42,d+.47,0x82918c)
+    const bay=(w-.2)/6
+    for(let i=0;i<6;i++){
+      const u=x+(i-2.5)*bay
+      const door=i===1,bottom=door?.06:.46
+      displayGlass(f,u,y+bottom,bay-.09,2.29-bottom,interiors.indexOf('market'),undefined,false,d)
+      f.panel(u,y+bottom-.065,bay,.07,d+.015,frame)
+      f.panel(u-bay/2,y,.081,2.36,d+.023,frame)
+      if(door){
+        f.panel(u,y,.066,2.34,d+.02,frame)
+        if(near)for(const sign of [-1,1])f.box(u+sign*.14,y+.87,.049,.44,d+.114,.13,0xa4abb0)
+      }else f.panel(u,y+1.94,bay,.057,d+.019,frame)
+    }
+    f.panel(x+3*bay,y,.081,2.36,d+.023,frame)
+    return
+  }
+  const room=rooms.get(id)??'general'
   const index=interiors.indexOf(room)
   const {center:x,width:w}=front
   const frame=hall?0x204782:room==='market'?0xe2d7bb:room==='clothes'?0x5b3731:[0x493e35,0x365450,0xd7d6c9][id%3]

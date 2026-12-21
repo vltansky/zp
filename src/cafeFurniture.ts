@@ -1,10 +1,8 @@
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type {Batch} from './street.ts'
 import type {Point} from './types.ts'
-import {pair,tableTop,type TablePlan} from './cafeTable.ts'
+import {tableTop,type TablePlan} from './cafeTable.ts'
 
-const board=new RoundedBoxGeometry(1,1,1,1,.034)
 const disc=new T.CylinderGeometry(.5,.5,1,36)
 const wood=new T.MeshStandardMaterial({roughness:.49})
 
@@ -41,7 +39,7 @@ wood.onBeforeCompile=s=>{
 
 const up=new T.Vector3(0,1,0)
 export function tableSurface(batch:Batch,p:Point,y:number,angle:number,plan:TablePlan,tone:number){
-  batch.stamp(plan===pair?disc:board,wood,p[0],y+tableTop-.032,p[1],plan.width,.064,plan.depth,
+  batch.stamp(disc,wood,p[0],y+tableTop-.032,p[1],plan.width,.064,plan.depth,
     new T.Quaternion().setFromAxisAngle(up,-angle),tone)
 }
 

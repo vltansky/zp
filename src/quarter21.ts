@@ -71,14 +71,14 @@ export const quarter21Crowns:[x:number,z:number,height:number,diameter:number][]
 ]
 
 // Photo 10 (2013) looks into the recess between the two western walls.
-// Park against its back edge, leaving the entrance steps and fork clear.
+// Park against its back edge, leaving both the passage axis and steps clear.
 const recess=(u:number,v:number):Point=>[1022.86+.778*u-.628*v,355.98+.628*u+.778*v]
 const yardParking:Area={id:-210623,type:'parking',
   p:[recess(-18,-7),recess(-1.6,-7),recess(-1.6,6),recess(2,13.6),recess(-7,14),recess(-13,5)],
   parking:{id:-210623,surface:'asphalt',cars:[
-    [...recess(-14,-3),-Math.atan2(.628,.778)],
-    [...recess(-8.6,-4),Math.atan2(.778,.628)],
-    [...recess(-4.2,-4),Math.atan2(.778,.628)]
+    [...recess(-14.6,-3),-Math.atan2(.628,.778)],
+    [...recess(-10.3,-4),Math.atan2(.778,.628)],
+    [...recess(-7.1,-4),Math.atan2(.778,.628)]
   ]}}
 
 export function addQuarter21(city:City):City{

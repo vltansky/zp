@@ -1,10 +1,10 @@
 import {hospitalCounter} from './hospitalKiosks.ts'
-import {grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
+import {stalevarivCounters,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {inferredGrill,coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {hospitalDrinks,inferredGrill,coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -72,12 +72,18 @@ function legacy(f:Frame,r:MapDetail,lod:number){
   const [x,z]=r.p[0]
   const tint=Math.abs(Math.floor(x*31+z*53))%enamel.length
   // Older booths stayed in their painted steel: ivory, mint or khaki.
-  const trim=enamel[tint],ivory=r.id.startsWith('sobornyi/190/')?0xa79e6c:[0xc5c6bd,0x9cc4ad,0xa79e6c,0xc5c6bd][Math.floor(kioskHash(r.id)*4)],steel=0x575c5b,v=d/2
+  const trim=enamel[tint],ivory=stalevarivCounters.has(r.id)?0xa79e6c:[0xc5c6bd,0x9cc4ad,0xa79e6c,0xc5c6bd][Math.floor(kioskHash(r.id)*4)],steel=0x575c5b,v=d/2
   block([0,1.06,0],w,2.35,d,ivory)
   block([0,.055,0],w+.17,.43,d+.17,steel)
   block([0,2.35,0],w+.18,.32,d+.2,trim)
   block([0,2.546,0],w+.31,.095,d+.32,0x424847)
   block([-.14*w,1.43,v+.017],.53*w,1.08,.064,0x283336)
+  const food=stalevarivCounters.get(r.id)
+  if(food){
+    const atlas=kioskAtlas()
+    face(0,2.35,v+.11,w+.14,.3,atlas.material,0xffffff,0,atlas.sign.get(food)!)
+    if(lod<2)face(-.14*w,1.43,v+.055,w*.51,.96,atlas.material,0xffffff,0,atlas.display.get(food==='shawarma'?'kitchen':'snacks')!)
+  }
   if(lod>1)return
   shadow(0,0,w*1.6,d*1.6)
   coat.map??=weathering()
@@ -97,7 +103,7 @@ function legacy(f:Frame,r:MapDetail,lod:number){
     rod([u,1.79,v+.052],[u,2.04,v+.43],.027,steel)
   }
   block([.216*w,1.06,v+.115],.12,.035,.07,0x3f4846)
-  for(let j=0;j<2;j++)for(let i=0;i<9;i++){
+  if(!food)for(let j=0;j<2;j++)for(let i=0;i<9;i++){
     const u=w*(-.356+i*.054),ht=1.416+j*.225
     block([u,ht+.071,v+.056],w*.043,.146,.026,paper[(i+j+tint)%paper.length])
     block([u,ht+.103,v+.074],w*.037,.03,.01,0xd2bc8e)
@@ -106,7 +112,7 @@ function legacy(f:Frame,r:MapDetail,lod:number){
   block([.307*w,1.68,v+.091],w*.21,.49,.021,0x4b5d5a)
   for(const u of [-.405,-.14,.125])block([u*w,1.43,v+.095],.042,1.085,.069,ivory)
   for(const ht of [.964,1.36,1.93])block([-.14*w,ht,v+.085],.527*w,.039,.068,ivory)
-  for(let i=0;i<12;i++){
+  if(!food)for(let i=0;i<12;i++){
     const h=.122+.055*((i*11+tint)%3),u=w*(-.375+i*.0425)
     block([u,.989+h*.5,v+.061],w*.037,h,.022,paper[(i*3+tint)%paper.length])
     block([u,1.05,v+.076],w*.03,.032,.009,0xddd6c1)
@@ -196,6 +202,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if((type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
     Object.assign(L,{body:0xcfd1cc,display:['shutter'],hatch:false,door:false,sill:.3,extra:undefined,awning:undefined})
   }
+  if(hospitalDrinks.has(r.id))Object.assign(L,{sign:'beer',display:['drinks','snacks'],extra:'fridge',hatch:true,sill:.82})
   // Snacks and drinks at 151. The photograph shows red parasols but
   // does not identify a food chain or the 2026 tenant.
   const parasol=r.id===snackCounter||r.id==='sobornyi/151/drinks'

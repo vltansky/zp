@@ -50,6 +50,13 @@ function cover(id:number,a:Point,b:Point,depth:number,offset=0):MapDetail{
   const centre:Point=[(a[0]+b[0])/2-offset*dz/length,(a[1]+b[1])/2+offset*dx/length]
   return {id:'steps/'+id,kind:'underpass',p:[centre],angle:Math.atan2(dz,dx),portal:{length,depth}}
 }
+// Shops above the lower ends of the Stalevariv flights. The sign of
+// the local axis points uphill, towards the open pavement entrance.
+export const landingShops=new Map([
+  ['steps/163288110',{sign:1,name:'MOYO',paper:'#155490'}],
+  ['steps/163288112',{sign:-1,name:'АЛЛО',paper:'#bb2027'}]
+])
+export const shopSpan=4.1,shopSill=.87
 export const passages=[
   cover(163458168,[1559.68,745.83],[1581.77,764.13],4.8),
   cover(1354006759,[1577.65,721.31],[1600.02,740.87],3.8,-2.18),

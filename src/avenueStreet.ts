@@ -1,5 +1,5 @@
 import {avenueAdvertising} from './avenueAdvertising.ts'
-import {ladderBack,tavernTable} from './tavernFurniture.ts'
+import {tavernTable} from './tavernFurniture.ts'
 import {tableSurface,herbPot} from './cafeFurniture.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {pair,tableTop,coasterTop,type TablePlan} from './cafeTable.ts'
@@ -37,7 +37,7 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
   const c=Math.cos(angle),s=Math.sin(angle)
   const solid=(u:number,v:number,r:number)=>blocks.push([p[0]+c*u-s*v,p[1]+s*u+c*v,r])
   for(const u of plan.supports){
-    solid(u,0,.41)
+    solid(u,0,tavern?.59:.41)
     if(tavern)continue
     block([u,.39,0],.078,.76,.078,steel,0,round)
     if(lod<2)block([u,.045,0],.41,.093,.41,steel,0,round)
@@ -49,27 +49,21 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
     const h=ground(u,v),dx=Math.cos(yaw),dz=Math.sin(yaw)
     const at=(side:number,up:number,back:number):[number,number,number]=>
       [u+dx*side-dz*back,h+up,v+dz*side+dx*back]
-    block(at(0,y-.035,0),.45,.07,.44,wood,-yaw,rounded)
-    block(at(0,.716,.214),.46,.28,.055,wood,-yaw,tavern?ladderBack:backrest)
-    if(tavern&&lod<2){
-      for(const side of [-.17,.17])block(at(side,.212,0),.034,.034,.35,wood,-yaw)
-      block(at(0,.398,0),.397,.054,.396,0x542e1e,-yaw)
-    }else if(!lod){
-      block(at(0,.398,0),.406,.04,.396,steel,-yaw,rounded)
+    if(!tavern){
+      block(at(0,y-.035,0),.45,.07,.44,wood,-yaw,rounded)
+      block(at(0,.716,.214),.46,.28,.055,wood,-yaw,backrest)
+      if(!lod){
+        block(at(0,.398,0),.406,.04,.396,steel,-yaw,rounded)
+        for(const side of [-.17,.17]){
+          block(at(side,.743,.213),.017,.017,.012,0xd0ae72,0,dome)
+          block(at(side,.017,.19),.042,.034,.042,0x18191b,0,round)
+          block(at(side,.017,-.17),.042,.034,.042,0x18191b,0,round)
+        }
+      }
       for(const side of [-.17,.17]){
-        block(at(side,.743,.213),.017,.017,.012,0xd0ae72,0,dome)
-        block(at(side,.017,.19),.042,.034,.042,0x18191b,0,round)
-        block(at(side,.017,-.17),.042,.034,.042,0x18191b,0,round)
+        block(at(side,.408,.171),.036,.816,.036,steel,0,round)
+        block(at(side,.22,-.17),.036,.44,.036,steel,0,round)
       }
-    }
-    for(const side of [-.17,.17]){
-      if(tavern){
-        block(at(side,.408,.194),.046,.816,.046,wood,-yaw)
-        block(at(side,.22,-.17),.046,.44,.046,wood,-yaw)
-        continue
-      }
-      block(at(side,.408,.171),.036,.816,.036,steel,0,round)
-      block(at(side,.22,-.17),.036,.44,.036,steel,0,round)
     }
     if(!lod){
       // Each player supplies the only drink at their place. Keep a vacant

@@ -13,8 +13,8 @@ const stair=(edge:number,center:number):Staircase=>({
 })
 const yard='Двори біля електротехнічного коледжу (орієнтовно)'
 export const gameClubs:Club[]=[
-  {id:'w1434479416',name:'Галактика',host:1434479416,p:[1071.067,577.066],detail:'вулиця Сталеварів, 15',
-    stair:stair(0,.395),color:0x302262,accent:0x7edfff},
+  {id:'w1434479416',name:'Галактика',host:1434479416,p:[1042.255,625.975],detail:'вулиця Сталеварів, 15',
+    stair:stair(4,.5),color:0x302262,accent:0x7edfff},
   {id:'clubs/vk',name:'ВК',host:769123812,p:[1054.105,247.277],detail:yard,
     stair:stair(4,.26),color:0x064862,accent:0x64ffe0},
   {id:'clubs/ak',name:'АК',host:769123812,p:[1084.556,228.782],detail:yard,

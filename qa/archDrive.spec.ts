@@ -31,7 +31,7 @@ const onFoot=new Map([
 ])
 
 test('only the reviewed pedestrian passages stay closed to cars',()=>{
-  assert.equal(arches.length,48)
+  assert.equal(arches.length,50)
   const closed=arches.filter(({a})=>a.walkOnly)
   assert.deepEqual([...new Set(closed.map(c=>c.id))].sort(),[...onFoot.keys()].sort())
   // Every opening wider than a typical 3.5 m courtyard drive takes a car,
@@ -65,7 +65,7 @@ function run(a:CourtArch,model:number,dir:1|-1,shift:number){
 test('every car drives cleanly through each open passage in both directions',()=>{
   assert.equal(defaultModel,2)
   const open=arches.filter(({a})=>!a.walkOnly)
-  assert.equal(open.length,37)
+  assert.equal(open.length,39)
   for(const {id,a} of open){
     // Sweep off the axis while keeping the full car body inside the jambs.
     // Every car on the axis, then the Tavria and the Nexia along either jamb.

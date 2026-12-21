@@ -1,3 +1,4 @@
+import {sobornyi153Drives} from './places/entrances/sobornyi153.ts'
 import type {Building,City,Point} from './types.ts'
 import type {CourtArch} from './courtyardArchPlan.ts'
 
@@ -50,24 +51,27 @@ function intersect(p:Point,q:Point,b:Building,i:number):Point{
   return [p[0]+dx*t,p[1]+dz*t]
 }
 
+// Project each short courtyard return back to the continuous street
+// frontage where the passport shows a drive but OSM has no path axis.
+const drives=new Map([sobornyi153Drives,
+  {id:680080215,points:16,front:14,returns:[4,8],half:2.08,height:5.08,paved:false}
+].map(plan=>[plan.id,plan]))
+
 export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
   const roads=new Map(city.roads.map(r=>[r.id,r.p]))
   for(const b of city.buildings){
-    const list=ways.get(b.id),pin=pins.get(b.id)
-    if(!list&&!pin&&b.id!==680080215&&b.id!==92417267&&b.id!==113560155)continue
+    const list=ways.get(b.id),pin=pins.get(b.id),plan=drives.get(b.id)
+    if(!list&&!pin&&!plan&&b.id!==92417267&&b.id!==113560155)continue
     // The legacy index rebuilds the primary path at 51 and 171 before
     // this pass. Discard old row-only entries if the source ways changed.
     rows.delete(b)
     if(b.id!==115537723&&b.id!==92417267)primary.delete(b)
     const main=primary.get(b),group:RowArch[]=[]
-    if(b.id===680080215&&b.p.length===16){
-      // The former cinema has no mapped path. Project each short return
-      // beside the auditorium back to the recessed street frontage.
-      // Both level 4.2 m vaults take a car, like the drives at 149-190.
-      for(const i of [4,8]){
+    if(plan&&b.p.length===plan.points){
+      for(const i of plan.returns){
         const [x,z]=b.p[i],[u,v]=b.p[i-1],q:Point=[(x+u)/2,(z+v)/2]
-        const p=intersect(q,[q[0]+v-z,q[1]+x-u],b,14)
-        group.push(axis(p,q,2.08,5.08))
+        const p=intersect(q,[q[0]+v-z,q[1]+x-u],b,plan.front)
+        group.push({...axis(p,q,plan.half,plan.height),paved:plan.paved})
       }
     }else if(b.id===92417267&&main){
       // The clock section has a carriageway flanked by two pedestrian bays.

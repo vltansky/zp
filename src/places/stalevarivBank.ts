@@ -15,6 +15,10 @@ export const place:Place={name:'stalevariv-bank',buildings:[[112577428,{
       const f=new Face(a,end,b),bank=fronts?.get(a)?.[0]
       const at=bank?.center??f.length/2,grade=elevation(f.x+f.u*at,f.z+f.v*at)
       industrialBank(f,bottom,top,grade,bank,lod===0)
+      if(a===building.p[3]&&end===building.p[2]){
+        f.box(f.length/2,top-1.02,9,.76,.17,.19,0x255078)
+        f.text('ІНДУСТРІАЛБАНК',f.length/2,top-.99,.69,.19)
+      }
       if(bank)storefront(f,bank,grade,building.id,3.3,lod===0)
     }
     return true

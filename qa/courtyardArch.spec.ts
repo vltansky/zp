@@ -116,8 +116,8 @@ test('additional marked ways clear both thresholds along the mapped axis',()=>{
   }
 })
 
-test('all bays at the clock, cinema and clinic retain independent access and solid piers',()=>{
-  for(const [id,count,walk] of [[92417267,3,2],[680080215,2,0],[113560155,2,0]]){
+test('all bays at the clock, cinema, Sobornyi 153 and clinic retain independent access and solid piers',()=>{
+  for(const [id,count,walk] of [[92417267,3,2],[680080215,2,0],[164367202,2,0],[113560155,2,0]]){
     const b=city.buildings.find(b=>b.id===id)!
     const group=rows.get(b)!
     assert.equal(group.length,count)

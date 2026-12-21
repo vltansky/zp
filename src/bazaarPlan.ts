@@ -65,7 +65,10 @@ export function* planSteps(b:Bazaar,blocked:Blocked,stem?:Blocked):Generator<voi
       for(let u=u0+inset;u<u1-inset;k++){
         const block=Math.floor(k/run),h=hash(seed+row*7919+block*104729+(side>0?31:0))
         const centre=v+side*(1.3),front=b.frontage
-        const style=front&&edgeDistance(...at(u+1.3,centre),front.line)<front.reach?front.style:choose(b.styles,h),w=width[style],d=depth[style]
+        const sample=at(u+1.3,centre)
+        const style=b.perimeter&&edgeDistance(...sample,b.ground)<b.perimeter?'lockup':
+          front&&edgeDistance(...sample,front.line)<front.reach?front.style:choose(b.styles,h)
+        const w=width[style],d=depth[style]
         const x=u+w/2,[px,pz]=at(x,centre)
         // Fronts face the aisle on each side of the back-to-back pair.
         const angle=side>0?a:a+Math.PI
@@ -86,7 +89,13 @@ export function* planSteps(b:Bazaar,blocked:Blocked,stem?:Blocked):Generator<voi
   }
   const gate=b.gate&&gateOn(b,blocked)
   const [gx,gz]=gate?[gate.x,gate.z]:b.gate?.at??[candidates[0]?.x??0,candidates[0]?.z??0]
-  for(const q of candidates)q.order=Math.hypot(q.x-gx,q.z-gz)
+  for(const q of candidates){
+    // Keep the shop front all the way round before filling from the gate.
+    const rim=b.perimeter&&edgeDistance(q.x,q.z,b.ground)<b.perimeter
+    q.order=Math.hypot(q.x-gx,q.z-gz)
+    for(const [x,z] of b.rowOrigins??[])q.order=Math.min(q.order,Math.hypot(q.x-x,q.z-z))
+    if(rim)q.order-=Math.hypot(u1-u0,v1-v0)
+  }
   const kept=candidates.filter(q=>!gate||Math.hypot(q.x-gate.x,q.z-gate.z)>gate.width/2+5)
     // Filter after assigning seeds so a tree never changes the stock or
     // shutters of the remaining stalls. Reserve the canopy, not just its legs.

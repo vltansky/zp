@@ -7,7 +7,7 @@ import {hasRetailWall,retailWall,units} from './sobornyiPlan.ts'
 import {shopDoor,shopfronts,walls} from './storefronts.ts'
 import {retailStyle} from './retail.ts'
 import {cafeFor,terraceKeys} from './cafes.ts'
-import {dumkaTable,dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
+import {dumkaBays,dumkaTable,dumkaRailDepth,dumkaTerraces,dumkaVenue} from './dumkaTerraces.ts'
 import type {Point} from './types.ts'
 
 export type Artwork='ukrtelecom'|'travel'|'optics'
@@ -121,7 +121,7 @@ function plan(world:World){
   for(const i of world.city.items)if(i.node&&i.name&&outdoor.has(i.node)&&!names.has(i.node))names.set(i.node,i.name)
   function seat(p:Point,angle:number,node:number,seed:number){
     const cell=world.near(...p)
-    if(!clear(p,1.15)||
+    if(!clear(p,node===dumkaVenue?1.1:1.15)||
       cell.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1.85)||
       cell.edges.some(e=>distance(p,nearest(...p,e.a,e.b))<e.r.w/2+1.05)||
       cell.items.some(i=>i.type==='bench'&&distance(p,i.p)<3))return false
@@ -155,7 +155,11 @@ function plan(world:World){
         // Both arches and the centre doors have independent through routes.
         if(a===b.p[14])for(const {offset,width} of dumkaTerraces){
           const middle=length/2+offset,count=Math.ceil(width/.56)
-          for(const u of [-3.2,0,3.2])place(middle+u,1.74,dumkaVenue)
+          for(let i=0;i<dumkaBays;i++)place(middle+width*((i+.5)/dumkaBays-.5),2.26,dumkaVenue)
+          // Return wall at the arch end. Leave the central approach open.
+          for(let i=1;i<9;i++)add({
+            p:at(middle+Math.sign(offset)*width/2,i*dumkaRailDepth/9),angle,kind:'terrace-rail',seed:i
+          })
           for(let i=0;i<=count;i++)add({
             p:at(middle+width*(i/count-.5),dumkaRailDepth),angle,kind:'terrace-rail',seed:i
           })

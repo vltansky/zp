@@ -5,7 +5,7 @@ import {ilyushin} from './labourParkMemory.ts'
 
 // Il-18 display aircraft in Aeroflot colours, from the ZaBor 2021 archive
 // photos. Principal dimensions follow the type (35.9 m long, 37.4 m span,
-// 10.2 m tall); details are simplified. Lettering and flags are omitted.
+// 10.2 m tall); details are simplified. Board 75658, as identified by Roman Akbash.
 // Local +X points to the nose, +Z to the right wing, +Y up.
 const tube=new T.CylinderGeometry(.5,.5,1,28)
 const cone=new T.CylinderGeometry(0,.5,1,28)
@@ -64,20 +64,10 @@ function gear(s:Site,x:number,z:number,top:number,pair:boolean){
     s.put(x,.5,z+o,1,.32,1,tyre,tube,flat,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2))
 }
 
-function ramp(s:Site,x:number){
-  // Mobile airport stairs reaching a cabin door on the left side.
-  const steps=12,rise=2.6,run=3.4,top=-2.25
-  for(let i=0;i<steps;i++){
-    const t=(i+.5)/steps
-    s.put(x,t*rise,top-(1-t)*run,1.25,.07,run/steps+.04,0xd9d9d2)
-  }
-  for(const o of [-.66,.66]){
-    s.bar(x+o,.95,top-run,x+o,rise+.95,top,.06,0xcfcfc7)
-    s.bar(x+o,.05,top-run,x+o,rise,top,.09,silver)
-  }
-  s.put(x,rise+.02,top+.25,1.3,.08,.6,0xd9d9d2)
-  s.put(x,rise/2,top-.1,1.2,rise,.16,silver)
-}
+// The cockpit slopes into a rounded nose. A conical tip left the flight
+// deck floating beyond the fuselage. Rotate this Y-axis profile onto +X.
+const nose=new T.LatheGeometry([[1.72,0],[1.65,.65],[1.5,1.25],[1.19,1.94],
+  [.78,2.52],[.42,2.85],[0,3.04]].map(([r,x])=>new T.Vector2(r,x)),32)
 
 export function drawIlyushin(w:World,s:Site){
   const [x,z]=ilyushin.p
@@ -86,16 +76,23 @@ export function drawIlyushin(w:World,s:Site){
   // Fuselage: lower silver, upper white, blue cheatline over the windows.
   along(s,-12.5,13.6,axis,0,2*r,white)
   along(s,-12.5,13.6,axis-.42,0,2*r+.02,silver,tube,2*r-.9)
-  s.put(15.15,axis-.05,0,2*r,3.1,2*r,white,cone,flat,0,axisX)
-  s.put(16.65,axis,0,.55,.55,.55,silver,ball)
+  s.put(13.6,axis,0,1,1,1,white,nose,flat,0,axisX)
   s.put(-16.1,axis+.55,0,2*r-.2,7.2,2*r-.6,white,cone,flat,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2-.08))
   for(const side of [-1,1]){
-    along(s,-12.8,16.2,axis+.35,side*(r-.01),.34,blue,block,.06)
-    for(let i=0;i<22;i++)s.put(-10.8+i*1.02,axis+.37,side*(r+.005),.34,.26,.03,dark)
+    along(s,-12.48,13.6,axis+.35,side*(r-.03),.47,blue,block,.075)
+    // Closed front and rear doors, no boarding stairs in the remembered view.
+    for(const u of [-11.64,11.94]){
+      s.put(u,axis+.06,side*r,.94,1.86,.072,metal)
+      s.put(u,axis+.06,side*(r+.04),.84,1.76,.04,white)
+      s.put(u,axis+.35,side*(r+.066),.84,.47,.025,blue)
+      s.put(u,axis+.35,side*(r+.08),.28,.28,.028,dark,ball)
+      s.put(u-.29,axis-.08,side*(r+.08),.13,.038,.04,metal)
+    }
+    for(let i=0;i<22;i++)s.put(-10.8+i*1.02,axis+.37,side*(r+.028),.34,.29,.051,dark,ball)
     // Flight-deck glazing: a narrow band of panes over the nose.
     // Each pane faces out along the nose: angle from straight ahead.
-    for(const [u,o,away] of [[15.62,.3,.45],[15.42,.74,1],[15.05,1.1,1.35]] as const)
-      s.put(u,axis+.62-o*.12,side*o,.34,.17,.05,0x56707f,block,flat,Math.atan2(Math.cos(away),side*Math.sin(away)))
+    for(const [u,o,away] of [[16.13,.24,.28],[15.89,.68,.74],[15.51,1.01,1.08]] as const)
+      s.put(u,axis+.62-o*.12,side*o,.49,.32,.13,0x273e52,block,flat,Math.atan2(Math.cos(away),side*Math.sin(away)))
     wing(s,side,axis-1.45)
     engine(s,side*4.6,axis-1.05)
     engine(s,side*9.6,axis-.75)
@@ -107,6 +104,5 @@ export function drawIlyushin(w:World,s:Site){
   s.put(0,axis+1.1,0,1,1,1,white,fin,flat)
   s.put(-16.6,axis+4.6,0,3,.5,.36,blue)
   gear(s,12.4,0,axis-1.6,false)
-  for(const u of [8.5,-10.5])ramp(s,u)
 }
 

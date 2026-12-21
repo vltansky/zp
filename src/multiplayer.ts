@@ -7,7 +7,7 @@ import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from '.
 import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
-import {cafeSeats} from './cafeSeats.ts'
+import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {sound} from './radio.ts'
 
@@ -29,13 +29,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined
   const actors=cityActors(...args)
-  const seats=ui.player.world?cafeSeats(ui.player.world):[]
+  const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
   // Names of other players seated at the local table.
   ui.company=()=>{
     const me=ui.player.seat
     if(!me)return []
-    return [...bodies].filter(([,b])=>b.seat!==undefined&&seats[b.seat]?.table===me.table).map(([name])=>name)
+    return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>name)
   }
   const peers=new Map<string,number>()
   let roomId:string|undefined
@@ -186,7 +186,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
-      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=event.seat===undefined?undefined:seats[event.seat]
+      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=seatAtPose(seats,event)
       if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&me.table===them.table){
         ui.toast(event.name+': Будьмо!')
         clink(ui.audio,sound.muted)

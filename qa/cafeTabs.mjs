@@ -48,7 +48,7 @@ await withBrowser(async browser=>{
     const seat=await page.evaluate(i=>{const s=join(i);return {x:s.x,y:s.y,z:s.z,yaw:s.yaw}},index)
     return {page,errors,seat}
   }
-  const friends=[await open(2),await open(1),await open(5)],next=await open(6)
+  const friends=[await open(2),await open(1),await open(3)],next=await open(4)
   const all=[...friends,next]
   assert.ok(Math.hypot(friends[0].seat.x-next.seat.x,friends[0].seat.z-next.seat.z)<3.2)
   for(const tab of all){

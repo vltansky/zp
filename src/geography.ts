@@ -25,6 +25,7 @@ import {addMetalYards15sv} from './metalYards15sv.ts'
 import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
+import {rememberedYards} from './places/scenery/rememberedYards.ts'
 import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
 import {withSchoolPitches} from './edu/schoolPitches.ts'
 import {addAlefPrimary} from './edu/alefPrimaryPlan.ts'
@@ -45,7 +46,7 @@ import {palaceDoor,palaceId,palaceGrade} from './palacePlan.ts'
 import {indexAlleyEnds} from './alleyPlan.ts'
 import {rows} from './passageRows.ts'
 import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelId,type CourtArch} from './courtyardArchPlan.ts'
-import {parkGround} from './parkPlan.ts'
+import {parkGround,rainbowGrade} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
 import {avenueForecourts} from './fuelForecourtPlan.ts'
@@ -231,7 +232,7 @@ export class World {
     city=addQuarter24(city)
     city=addSobornyiCourts(city)
     city=addQuarter03(addQuarter18(city))
-    city=withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city))))
+    city=rememberedYards(withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city)))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     city=addAlefPrimary(withSchoolPitches(city))
     this.city=city
@@ -244,7 +245,7 @@ export class World {
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
     const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
-    const surface=city.river?riverGrade(city.river,banks):banks
+    const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
     // Use a single grade for walking, the mesh and the stone bases.
     const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface)
     const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)

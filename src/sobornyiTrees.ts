@@ -1,3 +1,4 @@
+import {aprilSpacing} from './places/scenery/rememberedYards.ts'
 import {walkWidth} from './pavement.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {distance,inArea,key,nearest,size,type World} from './geography.ts'
@@ -31,10 +32,11 @@ export function sobornyiTrees(w:World){
     if(nearStem(w,x,z,4)||nearVergeTree(x,z,4)||w.wall(x,z,1.45)||w.wet(x,z))return false
     if(c.treeRows?.some(r=>r.stems.some(([u,v])=>Math.hypot(x-u,z-v)<4)))return false
     if(existing.some(([u,v])=>Math.hypot(x-u,z-v)<4))return false
-    for(let i=Math.floor((x-8)/size);i<=Math.floor((x+8)/size);i++){
-      for(let j=Math.floor((z-8)/size);j<=Math.floor((z+8)/size);j++){
+    const spacing=aprilSpacing(p),reach=Math.max(8,spacing)
+    for(let i=Math.floor((x-reach)/size);i<=Math.floor((x+reach)/size);i++){
+      for(let j=Math.floor((z-reach)/size);j<=Math.floor((z+reach)/size);j++){
         const k=key(i,j),cell=w.cells.get(k)
-        if(pages.get(k)?.some(q=>distance(p,q)<5))return false
+        if(pages.get(k)?.some(q=>distance(p,q)<spacing))return false
         if(furniture.get(k)?.some(f=>distance(p,f.p)<4))return false
         if(cell?.items.some(o=>distance(p,o.p)<(o.type==='bus_stop'?8:o.type==='crossing'?4:1.8)))return false
         if(cell&&parkWalks(w,cell).some(t=>Math.hypot(x-t.x,z-t.z)<(t.kind==='tree'?4:2)))return false

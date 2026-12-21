@@ -33,6 +33,10 @@ export const place:Place={name:'dumka',buildings:[[680080215,{
     const foot=(u:number)=>elevation(f.x+f.u*u-f.v*rail,f.z+f.v*u+f.u*rail)
     for(const {offset,width} of dumkaTerraces){
       const start=f.length/2+offset-width/2,bay=width/dumkaBays
+      const end=start+(offset>0?width:0),base=foot(end)
+      // The side wall runs from the facade to the end post of the canopy.
+      f.box(end,base-.06,.16,1.23,rail,rail-.35,stone,true)
+      f.box(end,base+1.17,.21,.075,rail,rail-.35,0xad9d89,true)
       for(let i=0;i<=dumkaBays;i++){
         const u=start+bay*i
         f.box(u,foot(u)+.35,.294,.53,rail+.049,.294,stone,true)

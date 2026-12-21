@@ -13,7 +13,7 @@ test('the three projecting signs stay above their own doors at every detail leve
   for(const {name,host,p,stair} of gameClubs){
     const building=city.buildings.find(b=>b.id===host)!
     const {facade}=new Map<number,any>(place.buildings).get(host)
-    const [x,z]=building.p[stair.edge+1],dx=p[0]-x,dz=p[1]-z,len=Math.hypot(dx,dz)
+    const [x,z]=building.p[(stair.edge+1)%building.p.length],dx=p[0]-x,dz=p[1]-z,len=Math.hypot(dx,dz)
     for(const lod of [0,1,2]){
       const b=batches()
       assert.equal(facade({building,b,lod,elevation:()=>0,ring:building.p,y:0,top:20}),false)

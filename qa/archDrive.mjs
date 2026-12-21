@@ -18,7 +18,7 @@ for(const b of city.buildings){
     passages.push({id:b.id,x,z,u,v,length,half})
   }
 }
-assert.equal(passages.length,37)
+assert.equal(passages.length,39)
 const shots=process.argv[3]
 // Two typical yard drives and the avenue portal, photographed from the chase camera.
 const photographed=new Map([[164372352,'azov24'],[311769697,'avtozavodska8b'],[112577396,'sobornyi192']])

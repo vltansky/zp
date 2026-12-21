@@ -15,7 +15,7 @@ export function closeReason(code:number,reason:string){
   return 'transport'
 }
 
-// A player at a terrace table adds the chair (its index in cafeSeats) and
+// A player at a terrace table adds the chair (its stable index in wireSeats) and
 // rolling counts of sips and toasts, so others replay each one.
 export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000

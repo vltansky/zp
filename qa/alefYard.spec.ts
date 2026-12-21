@@ -22,3 +22,13 @@ test('Alef rear grounds keep the planted arc and open sports field separate from
   assert.ok(!areaAt('pedestrian',[935.3,965]),'adjacent wing footprint')
   assert.ok(!areaAt('flowerbed',[953,1024]),'boulevard lawn')
 })
+
+test('Alef side yard reaches No. 12 without paving the boulevard or the next house',()=>{
+  assert.ok(areaAt('pedestrian',[980,978]))
+  assert.ok(areaAt('pedestrian',[989,962]))
+  assert.ok(!areaAt('pedestrian',[994,955]))
+  for(const d of [4.8,6,8.9]){
+    assert.ok(world.wall(929.14+.616*100.62+.788*d,1037.22-.788*100.62+.616*d,.32))
+  }
+  assert.ok(!world.wall(929.14+.616*100.62+.788*11,1037.22-.788*100.62+.616*11,.32))
+})

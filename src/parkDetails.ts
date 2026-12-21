@@ -10,7 +10,7 @@ import {wood} from './canopy.ts'
 import {leaves,shootLeaves} from './foliage.ts'
 import {texture} from './surface.ts'
 import paving from '../assets/pavement_diffuse.png'
-import {bay,bridgeLength,bridgePoint,bridgeYaw,cascadeLevels,catchDepth,slope,stepTop,terrace,tread} from './parkPlan.ts'
+import {bay,bridgeLength,bridgePoint,bridgeYaw,cascadeLevels,catchDepth,slope,stepCount,stepTop,terrace,tread} from './parkPlan.ts'
 
 const tau=2*Math.PI
 const stone=0xcac6b6,granite=0x747275,steel=0x425054
@@ -71,10 +71,10 @@ export function rainbow(w:World,s:Site,out:T.Group){
     for(let k=0;k<192;k++)rnd()
   }
   for(const side of [-1,1]){
-    for(let j=0;j<72;j++){
+    for(let j=0;j<stepCount;j++){
       const v=(j+.5)*tread-bay/2,h=stepTop(side,j,w.height)
       s.put(15*side,h-.31,v,8,.62,tread+.01,j%3?0xb7b3ae:0xbfb9b3,block,slabs)
-      s.put(15*side,h-.016,v+tread*.49,8,.033,.08,stone)
+      s.put(15*side,h-.016,v+tread*.46,8,.033,.08,stone)
       for(const u of [10.82,19.18])s.put(side*u,h-.12,v,.36,.64,tread+.01,stone)
       s.put(side*9.91,h-.22,v,1.48,.65,tread,0x657933)
       // The narrow strip follows the treads. Do not spill the flower

@@ -30,7 +30,8 @@ test('street signs and entrances survive all three meshes on both sides of Stale
       return rows
     }`)
   const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-  const labels=new Map([[164367176,['Shantaram']],[122638418,['РЕМОНТ ОБУВИ','SECOND HAND']],[47497167,['МЕБЕЛЬ']]])
+  const labels=new Map([[164367176,['Shantaram']],[122638418,['РЕМОНТ ОБУВИ','SECOND HAND']],[47497167,['МЕБЕЛЬ']],
+    [112577428,['ІНДУСТРІАЛБАНК']],[164367169,['ЗВЕЗДА ВОСТОКА']]])
   const rows=inspect(city,[...labels.keys()])
   assert.equal(rows.length,labels.size*3)
   for(const {id,lod,signs} of rows){

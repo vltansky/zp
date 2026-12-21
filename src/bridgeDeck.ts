@@ -34,27 +34,49 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
       const [px,pz]=at(back,side)
       upright(px,top+.48,pz,.1,1.02,.1,0x626c74,pal.galvanized)
     }
-    for(const {toe,u,v,run,width,base,rise,count} of stairs.flights){
-      const q=new T.Quaternion().setFromAxisAngle(up,-Math.atan2(v,u))
-      const tread=run/count,riser=rise/count
-      for(let i=0;i<count;i++){
-        const s=(i+.5)*tread,y=base+(i+1)*riser
-        batch.stamp(box,pal.concrete,toe[0]+s*u,y-.2,toe[1]+s*v,tread+.02,.4,width,q,0xb5afa4)
-        if(i%6===0||i===count-1)for(const side of [-1,1]){
-          const t=side*(width/2-.05)
-          batch.stamp(box,pal.galvanized,toe[0]+s*u-t*v,y+.47,toe[1]+s*v+t*u,.07,1,.07,q,0x626c74)
+    for(const flight of stairs.flights){
+      const {turn}=flight
+      if(turn){
+        const {toe,u,v,width,base}=flight,{depth,offset}=turn
+        const q=new T.Quaternion().setFromAxisAngle(up,-Math.atan2(v,u))
+        const point=(s:number,t:number):Point=>[toe[0]-s*u+t*v,toe[1]-s*v-t*u]
+        const [mx,mz]=point(depth/2,offset/2)
+        batch.stamp(box,pal.concrete,mx,base-.21,mz,depth,.42,width+offset,q,0xb5afa4)
+        const ground=w.height(mx,mz)
+        batch.stamp(box,pal.concrete,mx,(base+ground)/2,mz,.65,base-ground,1.5,q,0x969188)
+        const lo=-width/2+.05,hi=offset-lo
+        for(const t of [lo,hi]){
+          const [x,z]=point(depth,t),[a,b]=point(0,t)
+          batch.stamp(box,pal.galvanized,x,base+.5,z,.07,1.06,.07,q,0x626c74)
+          for(const h of [.55,1.04])batch.rod(a,base+h,b,x,base+h,z,.07,0x6e7880)
         }
+        const [x,z]=point(depth,lo),[a,b]=point(depth,hi)
+        for(const h of [.55,1.04])batch.rod(a,base+h,b,x,base+h,z,.07,0x6e7880)
       }
-      for(const side of [-1,1]){
-        const t=side*(width/2-.05),x=toe[0]-t*v,z=toe[1]+t*u
-        // Link both stair handrails to the landing despite the skew
-        // between the mapped stair axis and the deck.
-        const outer=(-v*dx+u*dz)*side*(stairs.end?1:-1)>0
-        const join=outer?back:stairs.end?len-1.8:1.8
-        const [jx,jz]=at(join,Math.sign(u*dz-v*dx)*half)
-        for(const h of [.55,1.04]){
-          batch.rod(x,base+h,z,x+u*run,top+h,z+v*run,.07,0x6e7880)
-          batch.rod(x+u*run,top+h,z+v*run,jx,top+h-.06,jz,.07,0x6e7880)
+      for(const f of turn?[flight,turn.lower]:[flight]){
+        const {toe,u,v,run,width,base,rise,count}=f
+        const q=new T.Quaternion().setFromAxisAngle(up,-Math.atan2(v,u))
+        const tread=run/count,riser=rise/count
+        for(let i=0;i<count;i++){
+          const s=(i+.5)*tread,y=base+(i+1)*riser
+          batch.stamp(box,pal.concrete,toe[0]+s*u,y-.2,toe[1]+s*v,tread+.02,.4,width,q,0xb5afa4)
+          if(i%6===0||i===count-1)for(const side of [-1,1]){
+            const t=side*(width/2-.05)
+            batch.stamp(box,pal.galvanized,toe[0]+s*u-t*v,y+.47,toe[1]+s*v+t*u,.07,1,.07,q,0x626c74)
+          }
+        }
+        for(const side of [-1,1]){
+          const t=side*(width/2-.05),x=toe[0]-t*v,z=toe[1]+t*u
+          // Link both stair handrails to the landing despite the skew
+          // between the mapped stair axis and the deck.
+          const outer=(-v*dx+u*dz)*side*(stairs.end?1:-1)>0
+          const join=outer?back:stairs.end?len-1.8:1.8
+          const [jx,jz]=at(join,Math.sign(u*dz-v*dx)*half)
+          for(const h of [.55,1.04]){
+            batch.rod(x,base+h,z,x+u*run,base+rise+h,z+v*run,.07,0x6e7880)
+            if(f!==flight)continue
+            batch.rod(x+u*run,top+h,z+v*run,jx,top+h-.06,jz,.07,0x6e7880)
+          }
         }
       }
     }

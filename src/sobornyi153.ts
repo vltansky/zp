@@ -21,9 +21,9 @@ export function zvezdaVostoka(b:Batches,building:Building,elevation:Elevation,lo
   // Canopy on two posts with the lit name on its fascia.
   const roof=g+3.2
   f.box(center,roof,length+.4,.12,depth+.15,depth+.15,canopy)
-  f.box(center,roof-.42,length+.4,.42,depth+.2,.06,fascia)
+  f.box(center,roof-.58,length+.4,.58,depth+.2,.06,fascia)
+  f.text('ЗВЕЗДА ВОСТОКА',center,roof-.55,.52,depth+.21,gold,true)
   if(lod===2)return
-  f.text('ЗВЕЗДА ВОСТОКА',center,roof-.36,.3,depth+.21,gold,true)
   for(const a of [l+.1,r-.1])f.box(a,g+.45,.08,roof-g-.87,depth-.06,.08,iron)
   // Railing on the parapet and across the west end.
   f.box(center,g+1.02,length,.04,depth-.07,.05,iron)

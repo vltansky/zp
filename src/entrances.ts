@@ -243,7 +243,8 @@ class Approach {
     if(b.id===alefFront.id){
       this.alefLength=w
       add(0,alefFront.depth,w+.106,.106)
-      const {end,railEnd,sideStart,limit}=alefPassage
+      const {end,railEnd,sideStart,limit,wall}=alefPassage
+      add(w/2+limit,(wall+alefFront.depth)/2,.106,alefFront.depth-wall+.106)
       add(w/2+(end+railEnd)/2,alefFront.depth,railEnd-end+.106,.106)
       add(w/2+(sideStart+limit)/2,alefFront.depth,limit-sideStart+.106,.106)
     }

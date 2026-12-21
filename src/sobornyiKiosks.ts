@@ -11,6 +11,9 @@ export const grassClub='ts/1100'
 export const serviceBooth='sobornyi/mayakovskoho/services'
 export const snackAwning='sobornyi/151/awning'
 export const mallCounters=new Set(['osm/n4287997928','sobornyi/147/circus','sobornyi/147/west','sobornyi/147/east'])
+export const stalevarivCounters=new Map<string,'shawarma'|'bistro'>([
+  ['sobornyi/190/left','shawarma'],['sobornyi/190/right','bistro']
+])
 const rows:[node:number,angle:number,units:[id:string,trade:KioskType,along:number,out:number,area:number][]][]=[
   [622289923,.68-Math.PI,[
     [snackCounter,'grocery',0,0,7.5],['sobornyi/151/drinks','tobacco',-3.7,0,6],

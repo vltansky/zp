@@ -84,3 +84,10 @@ test('the pavilion keeps its pediment, vault and colonnade at every distance',as
   assert.ok(rows[0].triangles>rows[2].triangles*1.5)
   assert.ok(rows[0].triangles<40000)
 })
+
+test('tables occupy the open terrace without closing its side aisle',()=>{
+  for(const t of [3.2,8.4,13.6,18.8]){
+    assert.ok(w.wall(...at(plan.middle,t),.2))
+    assert.ok(!w.wall(...at(3.42,t),.28))
+  }
+})

@@ -6,7 +6,7 @@ import {predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
-import type {CafeSeat} from './cafeSeats.ts'
+import {seatAtPose,type CafeSeat} from './cafeSeats.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mesh=clone(body)
@@ -111,7 +111,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         continue
       }
       let model:T.Object3D
-      const seat=p.model<0&&p.seat!==undefined?seats[p.seat]:undefined
+      const seat=p.model<0?seatAtPose(seats,p):undefined
       if(p.model<0){
         a.person??=guest(source,clips)
         model=a.person.mesh

@@ -14,7 +14,7 @@ const facade:NonNullable<BuildingHooks['facade']>=context=>{
   for(const {host,stair,name,color,accent} of gameClubs){
     if(host!==building.id)continue
     const {width,landing,count,center,edge:i,cheek=0}=stair
-    const f=new Face(building.p[i+1],building.p[i],b),x=f.length*center
+    const f=new Face(building.p[(i+1)%building.p.length],building.p[i],b),x=f.length*center
     const px=f.x+x*f.u,pz=f.z+x*f.v
     const y=floorAboveStairToe(px,pz,f.u,f.v,elevation,stair)
     const base=Math.min(elevation(px,pz),y-count*riser)-.32

@@ -34,7 +34,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // The reviewed 2016 ruins restore the mapped Епіцентр К storefront.
   // Українка 162885475 has only party walls long enough for a sign; its
   // 3.1 m street edge is below the wall minimum, so it stays unsigned.
-  // Galaktika adds one unit. Korova and Red Room reuse two unnamed cafés.
+  // The dedicated Galaktika sign replaces a generated unit. PROSTOR adds one. Korova and Red Room reuse two unnamed cafés.
   // Divan, Espressio and the previously anonymous Slavutych add three signs.
   // Four Sobornyi bays keep their glass without unverified tenant names.
   // At 226 the 2015 electronics store and bank occupy all three later bays.
@@ -163,7 +163,7 @@ test('the two January 2015 photos keep a single business per opening on Stalevar
 test('the two sides of Stalevariv retain distinct dated entrances and unsigned displays',()=>{
   const rows=[
     [1297695760,5,['','Грация','Одиссей']],[164367186,5,['']],[312042987,7,['']],
-    [47497171,1,['']],[47497172,2,['']],[47497173,2,['']],
+    [47497171,1,['']],[47497172,2,['']],[47497173,2,['PROSTOR']],
     [47497173,3,['Карсі Хоровац','Уик-энд','Red Room']],
     [47497162,1,['Кафе','','Азия','']],[842567043,3,['BORODA BAR']]
   ] as const
@@ -186,8 +186,12 @@ test('both Stalevariv rows retain their wall axes and street-facing displays',as
     seen.add(b.number!)
     const wall=walls(b).find(w=>w.a===b.p[plan.edge])!
     const fronts=visibleFronts(b)?.get(wall.a)
-    assert.ok(fronts?.length,String(id))
-    assert.ok(fronts.every(f=>f.center>f.width/2&&f.center+f.width/2<wall.length))
+    // The game club now faces Zhabotynskoho, leaving the long wall residential.
+    if(id===1434479416)assert.equal(fronts,undefined)
+    else{
+      assert.ok(fronts?.length,String(id))
+      assert.ok(fronts.every(f=>f.center>f.width/2&&f.center+f.width/2<wall.length))
+    }
     const style=buildingStyle(b)
     assert.equal(style.brick,plan.brick)
     assert.equal(style.tint,plan.wall)
@@ -253,5 +257,22 @@ test('the two March 2016 signs at 216 share one tenant and leave the side stairc
       assert.ok(along>side.length-6&&along<side.length)
       assert.ok(pos[i+1]>elevation(...p[0])+2.1)
     }
+  }
+})
+
+test('the unnamed grocery on Stalevariv 25 has a solid projecting bay and a clear walk',async()=>{
+  const {groceryBay:g}=await import('../src/places/entrances/stalevariv25.ts')
+  const b=world.city.buildings.find(b=>b.id===g.host)!
+  const shops=visibleFronts(b)!.get(b.p[1])!
+  const shop=shops.find(f=>'node' in f.source&&f.source.node===g.node)!
+  assert.equal(shop.name,'')
+  assert.ok(Math.abs(shop.center-g.at)<.001)
+  for(const other of shops)if(other!==shop)assert.ok(Math.abs(other.center-g.at)>(other.width+g.width)/2)
+  const entry=world.approaches.find(a=>a.buildingId===g.host)!
+  const [x,z]=b.p[1],{u,v}=entry
+  const wall=(a:number,d:number)=>world.wall(x+u*a-v*d,z+v*a+u*d,.25)
+  for(const off of [-5,0,5]){
+    assert.ok(wall(g.at+off,g.depth-.2))
+    assert.ok(!wall(g.at+off,g.depth+.65))
   }
 })

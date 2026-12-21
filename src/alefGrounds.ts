@@ -8,9 +8,14 @@ const arc=(start:number,end:number,inner:number,outer:number):Point[]=>{
   return [...edge(outer),...edge(inner).reverse()]
 }
 
+// Local axes along the boulevard facade and out toward the footway.
+const forecourt=(along:number,out:number):Point=>[929.14+.616*along+.788*out,1037.22-.788*along+.616*out]
+
 // The outline, paved arc and green field are registered against the 2020
 // aerial. Only the visible arc is modelled. Keep the crossing between beds.
 export const alefYardAreas:Area[]=[
+  // Reported paved school yard, from the corner of No. 14 to No. 12.
+  {type:'pedestrian',p:[forecourt(66.27,-12),forecourt(100.6,-12),forecourt(100.6,9),forecourt(66.27,9)]},
   // Short approach between the low wing stair and the path round the court.
   {type:'pedestrian',p:[[930,974.3],[933.4,970.1],[935.8,972],[932.5,976.1]]},
   {type:'pitch',p:[[874,942],[887,925.5],[926.2,955],[911.8,972.7]]},

@@ -115,3 +115,13 @@ test('shoppers get clear aisles in front of the stalls',()=>{
     }
   }
 })
+
+test('Krytyi keeps shops and covered rows on both reported sides of the hall',()=>{
+  const {stalls}=plans.find(p=>p.bazaar.osm==='w89948267')!
+  const west=stalls.filter(s=>s.x<1240&&s.z<65)
+  assert.ok(west.filter(s=>s.style==='shed').length>=20)
+  assert.ok(west.filter(s=>s.style==='lockup').length>=10)
+  assert.ok(stalls.filter(s=>s.style==='lockup'&&s.z>90&&s.x<1290).length>=10)
+  assert.ok(stalls.some(s=>s.style==='lockup'&&s.z<0))
+  assert.ok(stalls.some(s=>s.style==='lockup'&&s.x>1390))
+})

@@ -1,9 +1,32 @@
 import type {Point,Road} from '../../types.ts'
 
+// The paired mapped tracks between the Preobrazhensky and Velychara
+// overpasses share a flat crown. Ease into both existing rail landings.
+function railFill(roads:Road[],base:(x:number,z:number)=>number){
+  const tracks=roads.filter(r=>r.type==='rail'&&(r.id===162780829||r.id===782623325))
+  if(!tracks.length)return base
+  const segments=tracks.flatMap(r=>r.p.slice(1).map(([x,z],i)=>{
+    const [a,b]=r.p[i],u=a-x,v=b-z
+    return {x,z,u,v,len2:u*u+v*v}
+  }))
+  return (x:number,z:number)=>{
+    const y=base(x,z)
+    if(x< -1590||x> -796||z< -120||z>345)return y
+    let d2=144
+    for(const p of segments){
+      const dx=x-p.x,dz=z-p.z,t=Math.max(0,Math.min(1,(dx*p.u+dz*p.v)/p.len2))
+      d2=Math.min(d2,(dx-p.u*t)**2+(dz-p.v*t)**2)
+    }
+    const f=Math.min(1,(12-Math.sqrt(d2))/9,Math.max(0,x+1585)/90,Math.max(0,-799-x)/88)
+    return y+3.8*f*f*(3-2*f)
+  }
+}
+
 // The DEM blends both roads at this grade-separated crossing. Reconstruct
 // the missing fill as far as the next junction on each bank. Heights in
 // metres are interpolated for vehicle clearance, not survey observations.
-export function velycharaBanks(roads:Road[],base:(x:number,z:number)=>number){
+export function velycharaBanks(roads:Road[],terrain:(x:number,z:number)=>number){
+  const base=railFill(roads,terrain)
   const bridge=roads.find(r=>r.id===263983534&&r.bridge)
   if(!bridge||bridge.p.length!==2)return base
   const ramps=bridge.p.map(([x,z],i)=>{

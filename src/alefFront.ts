@@ -7,7 +7,7 @@ export const alefFront={id:47497166,edge:4,depth:9}
 
 // Along the frontage beyond the end of the classroom wing. The second
 // gate takes the diagonal path across the lawn toward the side of the wing.
-export const alefPassage={end:1.8,railEnd:27.3,sideGate:28.2,sideStart:29.1,limit:34,halfWidth:.85}
+export const alefPassage={end:1.8,railEnd:27.3,sideGate:28.2,sideStart:29.1,limit:34.35,wall:4.6,halfWidth:.85}
 // The longitudinal path and the bend are visible in the ORT aerial.
 // End the outer leg on footway 1497281194. The inner end is an estimate.
 export const alefWalk:[number,number][][]=[
@@ -65,6 +65,21 @@ export function schoolRailing(f:Face,height:Elevation,lod:number){
   run(0,f.length)
   run(f.length+end,f.length+railEnd)
   run(f.length+sideStart,f.length+limit)
+  // Return the last panel to No. 12, whose corner lies 4.7 m out from the school.
+  {
+    const u=f.length+limit,start=alefPassage.wall
+    const count=Math.ceil((d-start)/2.6),step=(d-start)/count
+    const level=(v:number)=>height(f.x+f.u*u-f.v*v,f.z+f.v*u+f.u*v)
+    for(let i=0;i<count;i++){
+      const v=start+i*step,base=level(v+step/2)+.075
+      f.box(u,level(v)-.12,.106,1.93,v+.053,.106,post,true)
+      f.box(u,base,.036,.52,v+step-.04,step-.08,0x205648,true)
+      for(const h of [.5,1.6])f.box(u,base+h,.066,.051,v+step-.035,step-.07,post,true)
+      if(lod===2)continue
+      const bars=lod?9:15
+      for(let j=1;j<=bars;j++)f.box(u,base+.53,.032,1.07,v+j*step/(bars+1)+.015,.03,post,true)
+    }
+  }
 }
 
 // The second photograph shows painted diamond lattice over the ground-floor

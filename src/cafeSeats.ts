@@ -67,3 +67,22 @@ export function nearestSeat(world:World,p:Point,reach=1.3,taken?:(seat:CafeSeat)
   }
   return best
 }
+
+// seats2 originally shipped 132 positions. Retire the old Dumka block
+// (52–87), preserve the other 96 identities and append the new booths.
+// Older clients ignore seats beyond their list and show a standing guest.
+export function wireSeats(list:readonly CafeSeat[]){
+  const result:CafeSeat[]=[]
+  let other=0,booth=132
+  for(const seat of list){
+    if(other===52)other=88
+    if(other===132)other=164
+    result[seat.venue==='Думка'?booth++:other++]=seat
+  }
+  return result
+}
+
+export function seatAtPose(list:readonly CafeSeat[],p:{seat?:number;x:number;z:number}){
+  const seat=p.seat===undefined?undefined:list[p.seat]
+  return seat&&Math.hypot(p.x-seat.x,p.z-seat.z)<.05?seat:undefined
+}

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,isDrive,type Edge} from '../src/geography.ts'
+import {velycharaBanks} from '../src/places/terrain/velychara.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
 import {roadCrossings,roadClear,roadSlab,walkSlab} from '../src/roadOverpasses.ts'
-import type {Road} from '../src/types.ts'
+import type {Point,Road} from '../src/types.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const edges=new Map<Road,Edge[]>()
@@ -102,16 +103,33 @@ test('stair bridges to a high bank clear each road and keep both stair approache
       checked.add(r.id+'/'+c.under.id)
     }
     const top=r.p[landing.end?r.p.length-1:0]
-    for(const step of stairs){
+    for(const [index,step] of stairs.entries()){
+      const f=landing.flights[index],turn=f.turn
       const toe=step.p.find(p=>Math.hypot(p[0]-top[0],p[1]-top[1])>1)!
-      let y=w.height(...toe)
-      for(let i=0;i<=360;i++){
-        const t=1-Math.abs(i/180-1)
-        const x=toe[0]+t*(top[0]-toe[0]),z=toe[1]+t*(top[1]-toe[1])
-        const next=w.ground(x,z,y)
-        assert.ok(Math.abs(next-y)<.21,`step ${step.id} at ${i} changed by ${next-y}`)
-        if(i===180)assert.ok(next>y-.1&&next>bank-.7)
-        y=next
+      const path:Point[]=[toe,top]
+      if(step.id===162975660)assert.ok(turn)
+      if(turn){
+        const {lower,depth}=turn
+        const a:Point=[lower.toe[0]+lower.u*(lower.run+depth/2),lower.toe[1]+lower.v*(lower.run+depth/2)]
+        const b:Point=[f.toe[0]-f.u*depth/2,f.toe[1]-f.v*depth/2]
+        path.splice(0,1,lower.toe,a,b)
+        assert.ok(w.street(...toe,false,true).d<3,'mapped toe is in the road')
+        assert.ok(w.street(...lower.toe,false,true).d>5,'new toe must be off the road')
+      }
+      let y=w.height(...path[0])
+      for(const route of [path,[...path].reverse()]){
+        for(let k=1;k<route.length;k++){
+          const a=route[k-1],b=route[k]
+          for(let i=0;i<=180;i++){
+            const x=a[0]+i/180*(b[0]-a[0]),z=a[1]+i/180*(b[1]-a[1])
+            const next=w.ground(x,z,y)
+            assert.ok(Math.abs(next-y)<.21,`step ${step.id} at ${k}/${i} changed by ${next-y}`)
+            if(turn)assert.ok(w.street(x,z,false,true).d>4,'flight intrudes into street')
+            y=next
+          }
+        }
+        if(route===path)assert.ok(y>bank-.7)
+        else assert.ok(Math.abs(y-w.height(...path[0]))<.21)
       }
     }
   }
@@ -128,4 +146,22 @@ test('Velychara ramp joins both banks and clears the full width of the lower roa
     assert.ok(deck-roadSlab-y>=roadClear,`clearance ${deck-roadSlab-y} at ${s}, ${t}`)
     assert.equal(w.ground(x,z,y,true),y)
   }
+})
+
+test('both Velychara tracks ride on a common raised bank between the overpasses',()=>{
+  const tracks=w.city.roads.filter(r=>r.type==='rail'&&[162780829,782623325].includes(r.id))
+  assert.equal(tracks.length,2)
+  const fill=velycharaBanks(tracks,()=>0)
+  for(const r of tracks){
+    for(const p of [r.p[0],r.p.at(-1)!])assert.ok(fill(...p)<.02)
+    for(let i=1;i<r.p.length;i++){
+      const a=r.p[i-1],b=r.p[i]
+      for(let j=0;j<10;j++){
+        const x=a[0]+j/10*(b[0]-a[0]),z=a[1]+j/10*(b[1]-a[1])
+        if(x> -1490&&x< -890)assert.equal(fill(x,z),3.8)
+      }
+    }
+  }
+  assert.equal(fill(-986,28),0)
+  assert.ok(w.height(-986,-3)>w.height(-986,28)+2)
 })

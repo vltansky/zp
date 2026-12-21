@@ -177,7 +177,10 @@ test('menu boards are culled beyond the nearest detail level and planters on the
 })
 
 test('Stalevariv 2015 venues face the street, with one sign per address',()=>{
-  for(const [name,id,edge] of [['Галактика',1434479416,1],['Корова',47497172,3],['Red Room',47497173,3]] as const){
+  const club=cafes.find(c=>c.id==='galaktika')!
+  assert.equal(club.landmark,'game-clubs')
+  assert.ok(!fronts.has(cafeKey(club)),'the dedicated game club already draws this sign')
+  for(const [name,id,edge] of [['Корова',47497172,3],['Red Room',47497173,3]] as const){
     const b=world.city.buildings.find(b=>b.id===id)!
     const row=shopfronts.get(b)?.get(b.p[edge])??[]
     const matches=row.filter(f=>f.name===name)

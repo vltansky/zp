@@ -1,3 +1,4 @@
+import {bathers} from './places/shore/swimmers.ts'
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Point} from './types.ts'
@@ -21,6 +22,18 @@ const blue=0x3c7293,ice=0xc7c8bf
 // The original perimeter is retained, including both rounded noses.
 export function landing(b:Batch,d:Pier,lod:number,lamps:T.Vector3[]){
   const h=pierY(d,0),p=d.p
+  if(lod<2)b.group.add(bathers())
+  // Paired piles under each crossbeam, inset from the surveyed slab edges.
+  function piles(x:number,z:number,angle:number,width:number){
+    b.block(x,h-.49,z,width,.32,.53,0x8d887f,-angle)
+    for(const sign of [-1,1]){
+      const offset=sign*(width/2-.45),a=x+Math.cos(angle)*offset,c=z+Math.sin(angle)*offset
+      b.block(a,h-1.58,c,.59,2.08,.59,0x96938a,0,round)
+      if(lod<2)b.block(a,h-2.16,c,.62,.31,.62,0x5f6659,0,round)
+    }
+  }
+  for(let i=0;i<12;i++)piles(-871+6.04*i,1416.42+4.87*i,deckAngle+Math.PI/2,5.65)
+  for(let i=0;i<6;i++)piles(-824-4.82*i,1388+6.34*i,deckAngle,3.8)
   function fence(a:Point,end:Point){
     const dx=end[0]-a[0],dz=end[1]-a[1],n=Math.hypot(dx,dz)
     const rot=-Math.atan2(dz,dx),c=-dz/n,s=dx/n

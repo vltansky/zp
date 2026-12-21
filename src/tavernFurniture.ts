@@ -1,23 +1,13 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type {detailFrame} from './detailPlay.ts'
 import type {Batch} from './street.ts'
 import type {Point} from './types.ts'
 import {tableTop} from './cafeTable.ts'
 
-const rail=(x:number,y:number,w:number,h:number)=>new T.BoxGeometry(w,h,.76).translate(x,y,0)
-export const ladderBack=mergeGeometries([
-  rail(0,.38,1,.24),rail(0,-.42,.8,.16),
-  ...[-.39,-.19,0,.19,.39].map(x=>rail(x,-.04,Math.abs(x)>.3?.1:.068,.62))
-])
-ladderBack.name='ladder-back'
-const pos=ladderBack.attributes.position
-for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),y=pos.getY(i)
-  pos.setZ(i,pos.getZ(i)+.37*y-1.25*x*x)
-  if(y>.45)pos.setY(i,y-.21*x*x)
-}
-ladderBack.computeVertexNormals()
+const cushion=new RoundedBoxGeometry(1,1,1,2,.12)
+const sofaBack=new RoundedBoxGeometry(1,1,1,2,.09)
+sofaBack.name='sofa-back'
 
 // The centre strip stays inside the cup and cutlery lanes. Bend the ends
 // around the table edge instead of letting the cloth float over the apron.
@@ -25,17 +15,17 @@ const runner=new T.PlaneGeometry(1,1,64,12).rotateX(-Math.PI/2)
 runner.name='woven-runner'
 const cloth=runner.attributes.position
 for(let i=0;i<cloth.count;i++){
-  const x=cloth.getX(i),z=cloth.getZ(i),u=Math.abs(x)*2.32
-  const drop=Math.max(0,u-.98)
-  cloth.setXYZ(i,Math.sign(x)*(Math.min(u,.98)+drop*(.13+.05*Math.sin(z*21))),
-    .002-drop+.00055*Math.sin(x*59+z*3),z*.204)
+  const x=cloth.getX(i),z=cloth.getZ(i),u=Math.abs(x)*1.48
+  const drop=Math.max(0,u-.59)
+  cloth.setXYZ(i,Math.sign(x)*(Math.min(u,.59)+drop*(.13+.05*Math.sin(z*21))),
+    .002-drop+.00055*Math.sin(x*59+z*3),z*.16)
 }
 runner.computeVertexNormals()
 const linen=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide})
 linen.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 weave;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    weave=(uv-.5)*vec2(2.32,.204);
+    weave=(uv-.5)*vec2(1.48,.16);
   `)
   s.fragmentShader='varying vec2 weave;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
@@ -59,12 +49,17 @@ const tray=new T.CylinderGeometry(.5,.46,1,24)
 export function tavernTable(batch:Batch,p:Point,y:number,angle:number,frame:ReturnType<typeof detailFrame>,lod:number){
   const {block}=frame
   batch.stamp(runner,linen,p[0],y+tableTop,p[1],1,1,1,new T.Quaternion().setFromAxisAngle(up,-angle),0xf1dfb9)
+  block([0,.38,0],.15,.74,.15,0x552f1f,0,tray)
+  block([0,.055,0],.54,.08,.54,0x44342b,0,tray)
   for(const side of [-1,1]){
-    block([0,tableTop-.113,.31*side],1.81,.11,.047,0x61331d)
-    block([.6*side,.39,0],.112,.73,.15,0x552f1f)
-    block([.6*side,.063,0],.154,.095,.619,0x643722)
+    const v=.78*side,h=frame.ground(0,v)
+    block([0,h+.22,v],1.22,.39,.5,0x532c23)
+    block([0,h+.72,v+side*.217],1.24,.55,.14,0x743e31,0,sofaBack)
+    for(const u of [-.31,.31]){
+      block([u,h+.445,v],.615,.1,.46,0x97513b,0,cushion)
+      if(!lod)block([u,h+.72,v+side*.14],.61,.42,.071,0x884931,0,cushion)
+    }
   }
-  block([0,.225,0],1.16,.078,.062,0x5e331d)
   if(lod===2)return
   block([0,tableTop+.011,0],.184,.018,.151,0x633620,0,tray)
   for(const side of [-1,1]){

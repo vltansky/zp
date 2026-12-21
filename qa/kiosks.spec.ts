@@ -223,6 +223,17 @@ test('Heroiv Krut kiosk leaves the walk, service lane and crossing open',()=>{
   assert.ok(!w.wall(-155.35,-127.96,.31))
 })
 
+test('only one newsstand remains between the sixth hospital counters and the shelter',()=>{
+  const local=booths.filter(({d})=>distance(d.p[0],[650,1045])<75)
+  assert.deepEqual(local.filter(({c,d})=>kioskType(d,kioskSetting(w,c,d))==='press').map(({d})=>d.id),['ts/1284'])
+  for(const id of ['osm/n1296268817','osm/n1296268886']){
+    const {d,c}=local.find(({d})=>d.id===id)!
+    assert.equal(kioskType(d,kioskSetting(w,c,d)),'grocery')
+  }
+  for(const id of [1749758929,1749758933])assert.ok([...w.cells.values()].some(c=>
+    c.details.some(d=>d.id==='stop/'+id&&d.stop?.shelter&&d.stop.bench)))
+})
+
 test('the sixth hospital row keeps one clear hatch per grill at all distances',()=>{
   const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
@@ -244,6 +255,7 @@ test('the sixth hospital row keeps one clear hatch per grill at all distances',(
       const blocks:Blocker[]=[]
       drawKiosk(batch as unknown as Batch,d,w,c,lod,blocks)
       assert.ok(titles>0,id+' sign LOD '+lod)
+      if(lod<2&&(id==='ts/1301'||id==='ts/1259'))assert.ok(blocks.some(([, ,r])=>r===.46),id+' fridge')
       assert.equal(slices,[9,4,0][lod],id)
       for(const step of [1,1.5,2,2.5]){
         const [x,z]=at(0,v+step)
@@ -305,5 +317,20 @@ test('only the two Ukraina platforms extend their yellow fascias over the counte
     assert.ok(!underCanopy(stop,...at(end+1,0)))
     for(let u=-2;u<=4;u+=.25)assert.ok(!w.wall(...at(u,.8),.3),stop.id)
     for(let u=-6;u<12;u+=.25)assert.ok(!w.wall(...at(u,stop.id==='stop/1054380481'?-4.55:-2.64),.3),stop.id)
+  }
+})
+
+test('Stalevariv stop retains its two steel booths with distinct food signs',()=>{
+  const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  for(const [side,food] of [['left','shawarma'],['right','bistro']] as const){
+    const {c,d}=booths.find(({d})=>d.id==='sobornyi/190/'+side)!
+    assert.equal(kioskType(d,kioskSetting(w,c,d)),'legacy')
+    for(const lod of [0,1,2]){
+      const tiles=new Set()
+      const batch={block(){},rod(){},stamp(geo:unknown){tiles.add(geo)},shadow(){}} as unknown as Batch
+      drawKiosk(batch,d,w,c,lod,[])
+      assert.ok(tiles.has(kioskAtlas().sign.get(food)))
+    }
   }
 })

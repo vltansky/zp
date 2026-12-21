@@ -396,7 +396,7 @@ export function facadeWalls(s:WallScope){
       mayakFront(f,y,rise,top,lod,measured??[],elevation)
       continue
     }
-    if(!gate&&matorinFront(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation))continue
+    if(matorinFront(f,id,p.indexOf(a),y,rise,top,lod,measured??[],elevation,cuts))continue
     if(market)continue
     if(gate?.grand&&gate.front){
       const units=shops??[]

@@ -78,7 +78,7 @@ export function docks(w:World,c:Cell,batch:Batch,lod:number,lamps:T.Vector3[]){
       for(let k=0;k<n;k++){
         const l=along(a,b,k/n),r=along(a,b,(k+1)/n)
         const s=length*k/n,t=length*(k+1)/n,h=y(l),j=y(r)
-        const drop=hero?2.8:d.line?.24:.57
+        const drop=hero?.34:d.line?.24:.57
         vertex(l,h,s);vertex(r,j,t);vertex(l,h-drop,s)
         vertex(r,j,t);vertex(r,j-drop,t);vertex(l,h-drop,s)
         if(hero||lod===2||length<2.5)continue

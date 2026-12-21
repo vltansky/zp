@@ -140,6 +140,10 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // street side is known. See docs/places/heroiv-krut-shop.md.
   const krut=buildings.find(b=>b.id===312042783&&b.number==='1/5'&&b.p.length===6)
   if(krut)added.push({type:'shop',name:'Магазин',p:wallPoint(krut.p,1,0,16)})
+  // Address confirmed by the retailer. The end bay is an estimate from #128.
+  const prostor=buildings.find(b=>b.id===47497173&&b.p.length===4)
+  if(prostor)added.push({type:'shop',name:'PROSTOR',retail:'cosmetics',
+    p:wallPoint(prostor.p,2,1,7),fascia:{width:10.6,tone:0xc83065}})
   // Adjacent portals in the March 2016 photo. Do not reassign the later barber pin.
   const twelve=buildings.find(b=>b.id===1297695760&&b.p.length===6)
   if(twelve)for(const [name,retail,at] of [['Грация','clothes',17.85],['Одиссей','books',24.05]] as const)

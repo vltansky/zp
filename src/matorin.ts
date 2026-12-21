@@ -1,3 +1,4 @@
+import type {Mouth} from './courtyardArch.ts'
 import {displayGlass} from './shopGlass.ts'
 import {interiors} from './retail.ts'
 import {opening,condenser} from './fittings.ts'
@@ -53,7 +54,7 @@ function bay(f:Face,x:number,y:number,r:number,near:boolean){
   f.box(x,y+4*r+.5,3.42,.13,.39,.41,shadow)
 }
 
-export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top:number,lod:number,shops:Frontage[],grade:Elevation){
+export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top:number,lod:number,shops:Frontage[],grade:Elevation,cuts:Mouth[]=[]){
   const w=f.length,m=w/2
   if(start===2&&(id===164367174||id===164367169)){
     lantern(f,id===164367174?4:w-4,top)
@@ -82,6 +83,13 @@ export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top
   const pitch=w/24
   for(let i=-11;i<=11;i++){
     const x=m+i*pitch,projected=[3,5,7,9].includes(Math.abs(i))
+    // The end bays bridge two-storey drives. Keep both the display
+    // windows and the low apartment windows out of the openings.
+    const bridge=cuts.find(c=>Math.abs(c.x-x)<c.half+pitch/2)
+    if(bridge){
+      for(let j=2;j<5;j++)opening(f,x,y+j*r+.83,1.57,2.02,32+i+j*17,lod===0)
+      continue
+    }
     if(projected)bay(f,x,y,r,lod===0)
     for(let j=projected?3:1;j<5;j++){
       opening(f,x,y+j*r+.83,projected?1.94:1.57,2.02,32+i+j*17,lod===0)

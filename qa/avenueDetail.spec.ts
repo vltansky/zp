@@ -70,7 +70,7 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
         if(lod===2){
           bounds.push(...current)
           silhouette.push(...furniture)
-          assert.equal(silhouette.length,tables.reduce((n,t)=>n+1+6*t.plan.chairs.length,0))
+          assert.equal(silhouette.length,tables.reduce((n,t)=>n+1+(t.plan.style?0:6*t.plan.chairs.length),0))
         }else{
           assert.deepEqual(current,bounds)
           assert.deepEqual(furniture,silhouette)
@@ -85,7 +85,7 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
       }
       assert.ok(bounds.some(([x,z])=>x===p[0]&&z===p[1]))
       for(const side of [-1,1]){
-        const d=plan.chairs.length===6?1.28:1
+        const d=plan.chairs.length===4?1.51:1
         const x=p[0]-side*d*Math.sin(angle),z=p[1]+side*d*Math.cos(angle)
         assert.ok(bounds.every(([u,v,r])=>Math.hypot(u-x,v-z)>r+.31))
       }
@@ -247,11 +247,11 @@ test('a lightbox retains both prints and the full collision width at every detai
   }finally{Reflect.deleteProperty(globalThis,'document')}
 })
 
-test('only the six Dumka tables use linen runners and open wooden chair backs',()=>{
+test('only the eight Dumka tables use linen runners and pairs of sofas',()=>{
   let runners=0,backs=0,pots=0
   const batch={
     block(...args:Parameters<Batch['block']>){
-      if(args[8]?.name==='ladder-back')backs++
+      if(args[8]?.name==='sofa-back')backs++
       if(args[8]?.type==='LatheGeometry')pots++
     },
     stamp(...args:Parameters<Batch['stamp']>){
@@ -270,14 +270,14 @@ test('only the six Dumka tables use linen runners and open wooden chair backs',(
         for(const lod of [0,1,2]){
           runners=backs=pots=0
           avenueStreet(w,w.cells.get(owner)!,batch,[],lod,()=>{})
-          assert.equal(backs,local?6:0)
+          assert.equal(backs,local?2:0)
           assert.equal(runners,local?1:0)
           assert.equal(pots,!local&&lod<2?1:0)
         }
       }finally{pages.set(owner,list)}
     }
   }
-  assert.equal(count,6)
+  assert.equal(count,8)
 })
 
 test('Sobornyi advertising stays on its surveyed side with solid bases across LODs',()=>{

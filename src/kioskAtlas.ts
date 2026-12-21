@@ -7,20 +7,21 @@ import {uploadOnce} from './uploadOnce.ts'
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
 export type Sign='grass'|'services'|'mak'|'mall'|'pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
-  'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'
+  'bistro'|'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'
 export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'|'green-menu'|'yellow-menu'|'wrap'|'prep'
 const signs:[Sign,string,string,string][]=[
   ['pressa','ПРЕССА','#f2c230','#173f86'],['presa','ПРЕСА','#f2c230','#173f86'],
   ['produkty','ПРОДУКТЫ','#2f7a3a','#ffffff'],['produkty-ua','ПРОДУКТИ','#efe6c8','#8b1e1e'],
   ['tobacco','ТАБАК · НАПИТКИ','#c8201f','#ffffff'],['cigarettes','СИГАРЕТЫ · ВОДА','#1b2f6b','#ffd23f'],
   ['tsvety','ЦВЕТЫ','#1f5d33','#ffffff'],['kvity','КВІТИ','#f6f4ee','#2a7a35'],
+  ['bistro','БИСТРО','#8b1e1e','#fff7d9'],
   ['shawarma','ШАУРМА','#b8161b','#ffd23f'],['shawarma-dog','ШАУРМА · ХОТ-ДОГ','#ffcc2a','#b8161b'],
   ['coffee','КОФЕ · ЧАЙ','#4a2b1c','#f3dfb6'],['chebureki','ЧЕБУРЕКИ','#ffcc2a','#b8161b'],
   ['beer','ПИВО · ВОДЫ','#1b4fa0','#ffffff'],['icecream','МОРОЖЕНОЕ','#ffffff','#1f58b5'],
   ['red','','#d21a1f','#ffffff'],['blue','','#163f99','#ffffff'],
   // Liveries of two local meat chains, without their names.
   ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
-  ['doner','ДОНЕР','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],
+  ['doner','ДОНЕР-КЕБАБ','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],
   ['grass','Grass club','#37683b','#faf4db'],['services','Принтер • Обмін валют • Ремонт годин','#184882','#fff4ce'],
   ['mak','Мак…','#b42820','#ffe0a4'],['mall','УНІВЕРМАГ «УКРАЇНА»','#e5b63d','#573420'],
   ['lavazza','LAVAZZA','#26275c','#ffffff'],['takeaway','COFFEE SHOP','#26275c','#ffffff']

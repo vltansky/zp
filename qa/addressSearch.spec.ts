@@ -276,7 +276,7 @@ test('the computer club and the laser tag arena have distinct destinations',()=>
   for(const query of ['Галактика','игротека Галактика']){
     const hit=top(query)
     assert.equal(hit.label,'Ігротека «Галактика»')
-    assert.deepEqual(hit.p,[1071.067,577.066])
+    assert.deepEqual(hit.p,[1042.255,625.975])
     assert.equal(hit.detail,'вулиця Сталеварів, 15')
   }
   assert.match(top('Лазертаг арена Галактика').label,/Лазертаг/)

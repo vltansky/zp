@@ -21,6 +21,9 @@ export interface Bazaar {
   // Rows within reach of this line take one style, e.g. a kiosk frontage.
   frontage?:{line:Point[],reach:number,style:Style}
   trades:[Trade,number][]
+  // Reserve the outer strip for continuous small shops.
+  perimeter?:number
+  rowOrigins?:Point[]
   // Upper bound on stalls, nearest to the entrance first.
   limit:number
 }
@@ -29,7 +32,7 @@ export const coveredHallId=91234925
 export const marketTerritoryId=89948267
 
 export const bazaars:Bazaar[]=[
-  {id:'kryty',osm:'w89948267',name:'Критий ринок',limit:90,
+  {id:'kryty',osm:'w89948267',name:'Критий ринок',limit:230,perimeter:3.8,rowOrigins:[[1218,40]],
     ground:[[1192.9,55.27],[1262.71,-35.19],[1384.7,63.27],[1400.34,43.23],[1408.78,32.9],[1420.01,18.44],[1460.13,48.86],[1351.79,184.15]],
     // White lock-ups line the customer car park (life.zp.ua, 2011). The rest
     // are tiled counters under long shed roofs (UNIAN, 2020). See docs/places/krytyi-rynok.md.

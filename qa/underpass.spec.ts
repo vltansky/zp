@@ -4,8 +4,8 @@ import {test} from 'node:test'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {frame} from '../src/mapDetail.ts'
-import {passages} from '../src/platforms.ts'
-import {subways,Walkway} from '../src/underpass.ts'
+import {landingShops,passages,shopSill,shopSpan} from '../src/platforms.ts'
+import {headroom,invert,profile,subways,Walkway} from '../src/underpass.ts'
 import type {Point} from '../src/types.ts'
 
 const read=(key:string)=>JSON.parse(readFileSync('data/'+key+'.json','utf8'))
@@ -79,4 +79,16 @@ test('ordinary walking recovers its street speed on the level gallery',()=>{
   walk(p,b)
   walk(p,between(centre(2),centre(3)))
   assert.ok(p.speed>1.6)
+})
+
+test('Stalevariv shops sit over the low ends and leave full stair headroom',()=>{
+  const s=subways[1]
+  assert.equal(landingShops.size,2)
+  for(const f of s.flights){
+    const shop=landingShops.get(f.r.id)!
+    assert.equal(shop.sign,f.sign)
+    assert.equal(shop.name,f.sign===1?'MOYO':'АЛЛО')
+    const stairs=profile(f,world.height,invert(s,world.height))
+    assert.ok(stairs.level(shopSpan)+headroom<=world.height(...f.r.p[0])+shopSill)
+  }
 })

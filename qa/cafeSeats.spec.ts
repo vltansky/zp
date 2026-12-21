@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {dumkaRailDepth,dumkaTerraces,dumkaVenue} from '../src/dumkaTerraces.ts'
-import {cafeSeats,drinkFor,nearestSeat} from '../src/cafeSeats.ts'
+import {cafeSeats,drinkFor,nearestSeat,wireSeats,seatAtPose} from '../src/cafeSeats.ts'
 import {cafeDrink,cheerTime,drained,lift,sipTime} from '../src/cafeDrink.ts'
 import {decode} from '../src/cityWire.ts'
 import {Player} from '../src/motion.ts'
@@ -28,20 +28,20 @@ for(const [id,page] of avenueLayout(world)){
 
 test('every terrace table in the city offers all its drawn chairs',()=>{
   assert.ok(tables.length>=50,`${tables.length} tables`)
-  assert.equal(seats.length,tables.length*2+24)
+  assert.equal(seats.length,tables.length*2+16)
   for(const t of tables){
     const own=seats.filter(s=>s.table===t.p)
-    assert.equal(own.length,t.outdoor===dumkaVenue?6:2,String(t.p))
+    assert.equal(own.length,t.outdoor===dumkaVenue?4:2,String(t.p))
     for(const s of own){
       // The view runs from the cushion across the table to the opposite seat.
       const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw)
-      assert.ok(Math.abs(fx*(t.p[0]-s.x)+fz*(t.p[1]-s.z)-(own.length===6?.61:.68))<1e-6)
+      assert.ok(Math.abs(fx*(t.p[0]-s.x)+fz*(t.p[1]-s.z)-(own.length===4?.78:.68))<1e-6)
       assert.ok(Math.abs(s.y-world.height(s.x,s.z)-cushion)<1e-6)
       // The glass stands on the table top, clear of the folded napkin and herb pot.
       const [cx,cy,cz]=s.cup
       assert.ok(Math.abs(cy-world.height(...t.p)-coasterTop)<1e-6)
       const c=Math.cos(t.angle),n=Math.sin(t.angle),u=(cx-t.p[0])*c+(cz-t.p[1])*n,v=-(cx-t.p[0])*n+(cz-t.p[1])*c
-      assert.ok(Math.abs(u)<(own.length===6?.92:.37)&&Math.abs(v)<.37,`cup off the table ${u} ${v}`)
+      assert.ok(Math.hypot(u,v)<t.plan.width/2-.06,`cup off the table ${u} ${v}`)
       assert.ok(Math.hypot(u,v)>.18)
       for(const {napkin:[a,b]} of t.plan.chairs)assert.ok(Math.hypot(u-a,v-b)>.15)
       // A pedestrian can stand beside the chair to sit down from there.
@@ -68,7 +68,7 @@ test('both terrace runs keep the doors, arch ends and pedestrian aisles clear',(
   for(const {offset,width} of dumkaTerraces){
     const middle=length/2+offset
     const own=dumka.filter(t=>Math.abs((t.p[0]-x)*c+(t.p[1]-z)*n-middle)<width/2)
-    assert.equal(own.length,3)
+    assert.equal(own.length,4)
     for(const t of own){
       const u=(t.p[0]-x)*c+(t.p[1]-z)*n-middle,v=(t.p[1]-z)*c-(t.p[0]-x)*n
       assert.ok(Math.abs(u)+t.plan.width/2<width/2)
@@ -80,7 +80,8 @@ test('both terrace runs keep the doors, arch ends and pedestrian aisles clear',(
     // Walk both sides in 10 cm steps with the generated furniture loaded.
     const p=new Player(world)
     p.obstacle=(x,z,r)=>blocks.some(([a,b,d])=>Math.hypot(x-a,z-b)<r+d)
-    for(const v of [.4,3.06])for(let u=middle-width/2;u<=middle+width/2;u+=.1){
+    assert.ok(blocks.some(([bx,bz])=>Math.hypot(bx-(x+c*(middle+Math.sign(offset)*width/2)-n*2),bz-(z+n*(middle+Math.sign(offset)*width/2)+c*2))<.28))
+    for(const v of [.81,3.76])for(let u=middle-width/2+.65;u<=middle+width/2-.65;u+=.1){
       assert.ok(p.free(x+c*u-n*v,z+n*u+c*v),String([u,v]))
     }
   }
@@ -88,7 +89,7 @@ test('both terrace runs keep the doors, arch ends and pedestrian aisles clear',(
 
 test('Dumka and the bars pour beer, the cafes coffee',()=>{
   const dumka=seats.filter(s=>s.venue==='Думка')
-  assert.equal(dumka.length,36)
+  assert.equal(dumka.length,32)
   assert.ok(dumka.every(s=>s.drink==='beer'))
   assert.equal(drinkFor(world,dumkaVenue),'beer')
   assert.equal(drinkFor(world),'coffee')
@@ -175,5 +176,19 @@ test('every toast closes without crossing and each rim touches a neighbour',()=>
     }
     assert.equal(drinks[0].raise,0)
     assert.equal(drinks[0].sip(),'sip')
+  }
+})
+
+test('seats2 keeps ordinary chair IDs and ignores stale terrace positions',()=>{
+  const wire=wireSeats(seats)
+  assert.equal(wire.length,164)
+  for(let i=52;i<88;i++)assert.equal(wire[i],undefined)
+  for(const chair of seats){
+    const id=wire.indexOf(chair)
+    assert.ok(id>=0)
+    assert.equal(id>=132,chair.venue==='Думка')
+    assert.equal(seatAtPose(wire,{...chair,seat:id}),chair)
+    assert.equal(seatAtPose(wire,{...chair,seat:id,x:chair.x+.25}),undefined)
+    assert.equal(seatAtPose(wire,{...chair,seat:52}),undefined)
   }
 })

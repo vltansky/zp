@@ -1,3 +1,4 @@
+import {waterfront} from './places/shore/fleet.ts'
 import * as T from 'three'
 import type {World,Cell} from './geography.ts'
 import type {Batch} from './street.ts'
@@ -23,6 +24,7 @@ function canopy(shades:number[]){
 const umbrellas=[canopy(first),canopy(second)]
 
 export function beach(w:World,c:Cell,b:Batch,lod:number){
+  waterfront(w,c,b,lod)
   for(const {p:[x,z],kind,angle} of c.beach??[]){
     if(w.near(x,z)!==c)continue
     const at=(a:number,s:number):Point=>[x+a*Math.cos(angle)-s*Math.sin(angle),z+a*Math.sin(angle)+s*Math.cos(angle)]

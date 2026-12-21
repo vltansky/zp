@@ -123,7 +123,12 @@ export function aristokrat(b:Batches,building:Building,ground:Elevation,lod:Lod)
     const base=ground(...world(fr,(s0+s1)/2,(t0+t1)/2))
     const len=g.length,top=at(capital)-.05
     g.box(len/2,base-.3,len,.42,.04,.3,granite)
-    g.pane(len/2,base+.12,len-.1,top-base-.12,.005,seed%12,darkGlass)
+    // Solid spandrel below the clerestory makes the enclosed dining hall
+    // legible through the columns from both ends of the passage.
+    const transom=base+2.65
+    g.pane(len/2,base+.12,len-.1,2.53,.005,seed%12,darkGlass)
+    g.box(len/2,transom,len,.52,.06,.2,stone)
+    g.pane(len/2,transom+.52,len-.1,top-transom-.52,.005,seed%12,darkGlass)
     if(lod<2)for(let u=0;u<=len+.01;u+=len/2)g.box(u,base+.12,.07,top-base-.12,.04,.06,0x2f3233)
   }
   const rows=Array.from({length:bays+1},(_,k)=>h.t0+k*(h.t1-h.t0)/bays)
@@ -163,10 +168,19 @@ export function aristokrat(b:Batches,building:Building,ground:Elevation,lod:Lod)
   for(const [s,t] of sofas()){
     const y=level(s,t)
     const {half,length}=sofa
-    cub(s-half,s-.25,y,y+.82,t-length,t+length,0xa1232a)
-    cub(s+.25,s+half,y,y+.82,t-length,t+length,0xa1232a)
-    cub(s-.25,s+.25,y,y+.43,t-length,t+length,0x9a1f26)
-    if(lod===0)cub(s-.22,s+.22,y+.43,y+.72,t-.7,t+.7,0x4a3226)
+    // Face the seats across the table, leaving the tabletop visible from
+    // the boulevard instead of hiding it between two solid red blocks.
+    for(const side of [-1,1]){
+      const end=t+side*length
+      cub(s-half,s+half,y-.08,y+.44,side<0?end:end-.54,side<0?end+.54:end,0xa1232a)
+      cub(s-half,s+half,y+.44,y+.87,side<0?end:end-.14,side<0?end+.14:end,0x851e28)
+    }
+    cub(s-.56,s+.56,y+.72,y+.78,t-.36,t+.36,0xe7d9bc)
+    cub(s-.08,s+.08,y-.05,y+.72,t-.08,t+.08,0x493327)
+    if(!lod){
+      cub(s-.26,s+.26,y,y+.06,t-.21,t+.21,0x393733)
+      cub(s-.045,s+.045,y+.78,y+.95,t-.045,t+.045,0x72989e)
+    }
   }
   for(const s of [(outer+plan.middle)/2,(plan.middle+inner)/2]){
     const y=level(s,.45)
