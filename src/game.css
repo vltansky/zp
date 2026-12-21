@@ -62,8 +62,6 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #nitro i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,oklch(.74 .15 230),oklch(.85 .12 195) 60%,var(--accent));transform:scaleY(var(--nitro));transform-origin:bottom;transition:transform .12s linear,filter .15s}
 #nitro.on{box-shadow:0 0 8px oklch(.78 .15 220/.85)}#nitro.on i{filter:brightness(1.3) saturate(1.2)}
 #nitro.low i{background:oklch(.74 .15 55)}#nitro.charging i{opacity:.72}
-#pad #Nitro{--nitro:1;flex-direction:column;gap:1px;font-size:.6rem;font-weight:650;letter-spacing:.02em;background:radial-gradient(closest-side,var(--panel) 86%,transparent 88%),conic-gradient(oklch(.8 .14 210) calc(var(--nitro) * 1turn),oklch(1 0 0/.14) 0)}
-#pad #Nitro svg{width:21px;height:21px;color:oklch(.85 .12 205)}#pad #Nitro.on{box-shadow:0 0 12px oklch(.78 .15 220/.8)}#pad #Nitro.low svg{color:oklch(.78 .14 55)}
 .driving #hint{display:none}.driving #toast{bottom:calc(var(--pad) + 86px)}
 #chooser{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 var(--pad) calc(var(--pad) + 104px);background:linear-gradient(0deg,oklch(.08 0 0/.55),transparent 62%);animation:rise .14s ease-out}
 #chooser .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #0007}
@@ -157,20 +155,18 @@ a{color:var(--accent)}
 .touchUi #speed :is(svg,#nitro,small,#gear){display:none}
 .touchUi #kmh{font:inherit;margin:0}
 #stick{position:absolute;left:0;bottom:0;width:50%;height:64%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
-#base{position:absolute;left:calc(var(--pad) + var(--safeL));bottom:var(--edge);width:var(--stick);height:var(--stick);display:grid;place-items:center;border-radius:50%;background:oklch(.16 .01 160/.34);border:2px solid oklch(1 0 0/.45);box-shadow:0 2px 8px #0004;opacity:0;transition:border-color .15s}
+#base{position:absolute;left:calc(var(--pad) + var(--safeL));bottom:var(--edge);width:var(--stick);height:var(--stick);display:grid;place-items:center;border-radius:50%;background:oklch(.16 .01 160/.34);border:2px solid oklch(1 0 0/.45);box-shadow:0 2px 8px #0004;opacity:.56;transition:opacity .12s,border-color .15s}
 #base.held{opacity:1}
 #base.run{border-color:var(--accent)}
 #knob{width:42%;height:42%;border-radius:50%;background:oklch(1 0 0/.76);box-shadow:0 1px 6px #0006}
-/* Shared by the opening drive and the full city. Keep the right thumb on gas. */
+/* Shared by the opening drive and the full city. Keep nitro under the right thumb. */
 #pad{position:absolute;right:calc(var(--pad) + var(--safeR));bottom:var(--edge);gap:8px;align-items:flex-end}
 #pad button{width:var(--pedal);height:var(--pedal);border-radius:50%;background:var(--glass);border:1px solid #fff5;touch-action:none}
-#pad #Nitro{position:absolute;bottom:calc(var(--pedal) + 22px);right:calc(var(--pedal)/2 - 18px);width:48px;height:48px}
-#pad #Gas{position:relative;width:calc(var(--pedal) + 12px);height:calc(var(--pedal) + 12px);background:var(--accent);color:#10271d;font-size:1rem;font-weight:750}
-#pad #Gas:active{background:oklch(.93 .12 151)}
-#pad #Gas.boost{background:#91eaff;box-shadow:0 0 14px #4ae5ff}
-#pad #Gas:active::before,#pad #Gas.boost::before{content:"↑ Нітро";position:absolute;bottom:calc(100% + 9px);color:white;text-shadow:0 1px 4px black;font-size:.85rem;white-space:nowrap}
-#pad #Gas.boost::before{content:"Нітро ✓"}
-#pad:has(#Nitro:not([hidden])) #Gas::before{display:none}
+#pad #Nitro{width:calc(var(--pedal) + 14px);height:calc(var(--pedal) + 14px);margin-bottom:12px;flex-direction:column;gap:1px;background:oklch(.24 .05 205/.68);border:2px solid oklch(.87 .12 185/.85);color:white;font-size:.78rem;font-weight:650;text-shadow:0 1px 3px #000}
+#pad #Nitro svg{color:oklch(.91 .12 180);width:28px;height:28px}
+#pad #Nitro:is(.on,:active){background:oklch(.44 .09 192/.92);box-shadow:0 0 14px #50ebd480;border-color:white}
+#pad #Space:active{background:oklch(.26 .05 165/.88)}
+.touchUi :is(#menuBtn,#radar){background:var(--glass)}
 @media(max-width:370px){
   .touchUi{--pad:9px;--pedal:50px}
   .touchUi #action,.touchUi #speed,#driveStart output{left:44%}

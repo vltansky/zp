@@ -20,7 +20,7 @@ await withBrowser(async browser=>{
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})
     const blocked=await page.evaluate(()=>{
-      const ids=['Gas','Space','radar','menuBtn','speed']
+      const ids=['base','Nitro','Space','radar','menuBtn','speed']
       const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
       return ids.filter((id,i)=>{
         const b=boxes[i]
@@ -32,8 +32,8 @@ await withBrowser(async browser=>{
     })
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
-    assert.equal(await page.locator('#base').evaluate(b=>getComputedStyle(b).opacity),'0')
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Gas','Space','menuBtn','radar'])
+    assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
+    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space','menuBtn','radar'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)
@@ -47,29 +47,22 @@ await withBrowser(async browser=>{
     const b=await page.locator('#'+id).boundingBox()
     return {x:b.x+b.width/2,y:b.y+b.height/2}
   }
-  const stick={id:1,...await centre('base')},gas={id:2,...await centre('Gas')}
-  await touch('touchStart',[stick,gas])
-  await touch('touchMove',[{...stick,x:stick.x+60,y:stick.y-80},gas])
-  assert.ok((await keys()).includes('Gas'))
-  assert.equal(await page.evaluate(()=>controls.thumb.wheel),1)
-  await touch('touchMove',[stick,{...gas,y:gas.y-60}])
-  await page.waitForFunction(()=>controls.thumb.gas?.boost,null,{timeout:3000})
-  await touch('touchMove',[stick,gas])
-  await page.waitForFunction(()=>!controls.thumb.gas?.boost&&controls.keys.has('Gas'),null,{timeout:3000})
+  const stick={id:1,...await centre('base')},nitro={id:2,...await centre('pad #Nitro')}
+  await touch('touchStart',[stick,nitro])
+  await touch('touchMove',[{...stick,x:stick.x+60,y:stick.y-80},nitro])
+  await page.waitForFunction(()=>controls.thumb.wheel===1)
+  assert.deepEqual(await keys(),['Nitro'])
   await touch('touchCancel')
-  assert.equal(await page.evaluate(()=>controls.thumb.gas),undefined)
   assert.deepEqual(await keys(),[])
   assert.equal(await power(),0)
   await page.evaluate(()=>{controls.player.speed=0;controls.mode()})
   assert.ok(await page.locator('#mode').isVisible())
   await page.evaluate(()=>{controls.player.drive=false;controls.mode()})
-  assert.equal(await page.locator('#mode,#pad button').filter({visible:true}).count(),0)
-  await page.touchscreen.tap(580,200)
-  assert.ok(await page.evaluate(()=>controls.jumpTap))
-  await page.locator('#menuBtn').tap()
-  await page.locator('#tab-controls').tap()
-  await page.locator('#extraButtons').check()
-  await page.locator('#resume').tap()
+  assert.equal(await page.locator('#mode').isVisible(),false)
+  await touch('touchStart',[{id:1,...await centre('Space')}])
+  assert.deepEqual(await keys(),['Space'])
+  await touch('touchEnd')
+  assert.deepEqual(await keys(),[])
   assert.deepEqual(await page.locator('#pad button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['Space'])
   await page.evaluate(()=>{controls.player.drive=true;controls.mode()})
   const k=page.keyboard
