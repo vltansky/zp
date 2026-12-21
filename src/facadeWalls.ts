@@ -1,3 +1,4 @@
+import {residentialWear} from './residentialWear.ts'
 import {streetEntries} from './stalevarivApproaches.ts'
 import {streetElevation} from './stalevarivStreet.ts'
 import {avenueStone} from './avenueHeritage.ts'
@@ -126,6 +127,7 @@ const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 
 export function facadeWalls(s:WallScope){
   const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  const wear=shade&&residentialWear(building,s)
   let signed=false
   const bays=type==='garage'||type==='garages'
     ?garageBays(building,ring,blocked)
@@ -208,6 +210,7 @@ export function facadeWalls(s:WallScope){
     if(shade&&w>1.4&&!small){
       const prev=ring[(edge+ring.length-1)%ring.length],next=ring[(edge+2)%ring.length]
       f.wall=shade.face(w,bottom,top,elevation(...a),elevation(...end),corner(prev,a,end),corner(a,end,next))
+      if(wear)f.wall.wear={finish:wear,seed:id+Math.round(a[0]*100)*317+Math.round(a[1]*100)}
       // Roof planes are drawn before the wall. Reserve the projection of
       // the continuous eave even when its narrow trim drops out at distance.
       if(home||levels<=5)f.wall.box(w/2,top-.23,w,.23,home?.63:.32,home?.66:.36)

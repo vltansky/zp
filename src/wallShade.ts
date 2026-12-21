@@ -1,3 +1,4 @@
+import {ageWall,type Wear} from './residentialWear.ts'
 import type {Point} from './types.ts'
 import {runoff} from './runoff.ts'
 
@@ -22,6 +23,7 @@ export class Wall{
   end:number
   left:boolean
   right:boolean
+  wear?:Wear
   samples:Sample[]=[]
   ledges:Ledge[]=[]
   x=0
@@ -121,6 +123,7 @@ export class Facades{
     for(const w of walls){
       w.raster(data,width)
       runoff(weather,width,w.x,w.y,w.scale,w.bottom,w.length,w.top,w.ledges)
+      if(w.wear)ageWall(weather,width,w,w.wear)
       for(const [surface,k,x,y] of w.samples){
         let uv=coordinates.get(surface)
         if(!uv){
