@@ -4,7 +4,7 @@ import {mount} from './mount.mjs'
 
 // Mount the game controls without the renderer or a live relay.
 await withBrowser(async browser=>{
-  const {page,errors}=await mount(browser,`
+  const source=`
     import {PerspectiveCamera} from 'three'
     import {Controls} from './src/control.ts'
     import {cityChat} from './src/cityChat.ts'
@@ -14,7 +14,32 @@ await withBrowser(async browser=>{
     window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['car'],new PerspectiveCamera(),{})
     cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
     menuReady()
-  `,{viewport:{width:844,height:390},hasTouch:true,query:'qa&touch=1'})
+  `
+  const desktop=await mount(browser,source,{viewport:{width:1280,height:720}})
+  const pc=desktop.page
+  await pc.evaluate(()=>{controls.mode();document.getElementById('kmh').textContent='188'})
+  for(const width of [540,1024,1280,1920]){
+    await pc.setViewportSize({width,height:720})
+    const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()
+    assert.ok(radar.width<=96&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
+    assert.equal(await pc.locator('#requestHud,#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
+  }
+  await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
+  assert.ok(await pc.locator('#radar').isHidden())
+  await pc.locator('#goal').evaluate(b=>{b.hidden=false})
+  assert.ok(await pc.locator('#radar').isVisible(),'a walking route restores the map')
+  await pc.locator('#goal').evaluate(b=>{b.hidden=true})
+  await pc.keyboard.press('c')
+  await pc.locator('#fullHud').check()
+  await pc.keyboard.press('Escape')
+  assert.ok(await pc.locator('#radar').isVisible(),'full HUD keeps the walking map')
+  assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-full-hud')),'1')
+  await pc.keyboard.press('h')
+  assert.ok(await pc.locator('#ui').isHidden())
+  await pc.keyboard.press('h')
+  assert.deepEqual(desktop.errors,[])
+  await pc.close()
+  const {page,errors}=await mount(browser,source,{viewport:{width:844,height:390},hasTouch:true,query:'qa&touch=1'})
   assert.deepEqual(errors,[])
   await page.evaluate(()=>{controls.mode();document.querySelector('#kmh').textContent='188'})
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){

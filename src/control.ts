@@ -137,7 +137,7 @@ export class Controls{
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> Мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
@@ -180,6 +180,7 @@ export class Controls{
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
     <h4>Графіка</h4>
     <label>Якість і тіні<select id="quality"><option>Низька</option><option selected>Середня</option><option>Висока</option></select></label>
+    <label id="hudOption">Повний інтерфейс<input id="fullHud" type="checkbox"></label>
     <label>Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
     <h4>Звук</h4>
     <label>Звук гри<span id="soundSlot"></span></label>
@@ -190,6 +191,15 @@ export class Controls{
     <label>Чутливість миші<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div></dialog>`
+    const fullHud=el<HTMLInputElement>('fullHud')
+    if(!this.touch){
+      try{fullHud.checked=localStorage.getItem('zp-full-hud')==='1'}catch{}
+      fullHud.onchange=()=>{
+        document.body.classList.toggle('compactHud',!fullHud.checked)
+        try{localStorage.setItem('zp-full-hud',fullHud.checked?'1':'0')}catch{}
+      }
+    }
+    document.body.classList.toggle('compactHud',!this.touch&&!fullHud.checked)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
@@ -264,6 +274,7 @@ export class Controls{
     // Losing pointer lock during play usually means the player pressed Esc,
     // which the browser consumes. Pause instead of leaving a free cursor.
     document.addEventListener('pointerlockchange',()=>{
+      document.body.classList.toggle('looking',document.pointerLockElement===canvas)
       if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
       pause()
     })
@@ -912,16 +923,14 @@ export class Controls{
       el('name').textContent='Ігротека'
       el('addr').textContent='Комп’ютерний клуб · спогад'
     }
-    if(this.touch){
-      this.touchExit()
-      const location=el('name').textContent
-      if(location&&location!==this.lastLocation){
-        this.lastLocation=location
-        const place=el('place')
-        place.classList.remove('arrived')
-        void place.offsetWidth
-        place.classList.add('arrived')
-      }
+    this.touchExit()
+    const location=el('name').textContent
+    if(location&&location!==this.lastLocation){
+      this.lastLocation=location
+      const place=el('place')
+      place.classList.remove('arrived')
+      void place.offsetWidth
+      place.classList.add('arrived')
     }
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(p.drive){

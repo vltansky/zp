@@ -163,7 +163,12 @@ try{
       result.viewports['desktop'+query]={touchUi:ui.touchUi,controls:ui.mine.length,hint:ui.hint}
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
-      if(!expect)await dialFits(page,result.viewports['desktop'+query])
+      if(!expect){
+        assert.ok(await page.locator('#speed svg').isHidden())
+        await page.evaluate(()=>document.getElementById('fullHud').click())
+        await dialFits(page,result.viewports['desktop'+query])
+        await page.evaluate(()=>document.getElementById('fullHud').click())
+      }
       // The opening spawns in a car, where the speedometer replaces the
       // key hint. On foot the hint returns.
       if(!expect){

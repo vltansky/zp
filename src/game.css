@@ -462,3 +462,29 @@ a{color:var(--accent)}
 .badge.landmark{background:oklch(.42 .09 330/.45);color:oklch(.9 .07 330)}
 #searchHint{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.76rem}
 @media(max-width:520px){#search{margin-top:5vh}.badge{width:68px;font-size:.62rem}#searchHint span+span{display:none}}
+
+/* Compact desktop HUD. Keep route and interaction prompts independent of the instruments. */
+.touchUi #hudOption,.compactHud :is(#fullBtn,#requestHud),.compactHud.looking #cityChat:not(.writing) .cityBar{display:none}
+.compactHud #ui{background:linear-gradient(0deg,#0003,transparent 16%)}
+.compactHud:not(.passenger) #place.arrived{animation:streetName 3s both}
+.compactHud #place{max-width:min(38vw,440px);text-shadow:0 1px 4px #000,0 1px 10px #0009}
+.compactHud #name{font-size:1.1rem}
+.compactHud #addr{font-size:.83rem}
+.compactHud #radar{width:96px;height:96px;border:1px solid #fffa;box-shadow:0 2px 10px #0005}
+.compactHud:not(.driving) #ui:has(#goal[hidden]) #radar{display:none}
+.compactHud:not(.photograph) #speed{left:calc(var(--pad) + 110px);bottom:calc(var(--pad) + 6px);transform:none;display:flex;align-items:baseline;gap:6px;background:none;border:0;box-shadow:none;padding:0;text-shadow:0 1px 4px #000,0 1px 10px #0009}
+.compactHud #speed :is(svg,#nitro,#gear:not(.reverse)){display:none}
+.compactHud #kmh{font-size:2rem;margin:0;line-height:1}
+.compactHud #speed small{font-size:.76rem;font-weight:600;color:var(--ink);margin:0}
+.compactHud #gear.reverse{border:0;width:auto;height:auto;font-size:.95rem}
+.compactHud #speed:has(#nitro.on) #kmh{color:oklch(.9 .12 195)}
+#hint .moreKeys{display:contents}
+.compactHud #hint .moreKeys{display:none}
+.compactHud #hint{animation:streetName 4s both;background:#101917b8}
+.compactHud #hint kbd{margin:0}
+.compactHud #toast{bottom:calc(var(--pad) + 48px)}
+@media(max-width:650px){
+  .compactHud #radar{width:76px;height:76px}
+  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 86px)}
+  .compactHud #toast{bottom:calc(var(--pad) + 90px)}
+}

@@ -67,7 +67,11 @@ try{
   const pick=m=>page.locator(`#changeRequest .modes [data-mode=${m}]`).click()
   const stored=()=>page.evaluate(()=>localStorage.getItem('zp-change-mode'))
 
-  // The HUD chip names the key; Tab is plain focus navigation again.
+  // The default HUD keeps the shortcut, the full layout adds a clickable chip.
+  assert.ok(await page.locator('#requestHud').isHidden())
+  await k.press('c')
+  await page.locator('#fullHud').check()
+  await k.press('Escape')
   assert.equal(await page.locator('#requestHud').isVisible(),true,'desktop HUD shows the I chip')
   assert.equal(await page.locator('#requestHud kbd').textContent(),'I')
   await k.press('Tab')
