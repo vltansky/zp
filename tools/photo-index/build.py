@@ -54,6 +54,20 @@ COLUMNS = ['provider', 'id', 'topic_or_place', 'source', 'image_url', 'date',
            'game_x', 'game_z', 'coordinate_type', 'game_place_id', 'building_ways', 'feed_heading']
 
 
+# Single-image posts in the two requested collections. The target is a
+# navigation aid, never the camera position or evidence of the capture year.
+# Check the linked file too, in case a post is edited or gains another image.
+POST_TARGETS = {
+    ('31768', '608156', '0_1755f_16824feb_XL.jpg'): 'island',
+    ('31768', '616262', 'v9f_Aa_Iaq0_DI.jpg'): 'island',
+    ('31768', '622021', 'n_D2n_ZVBM_a_E.jpg'): 'island',
+    ('31768', '639749', 'IKa6q_HGqfq_U.jpg'): 'island',
+    ('31768', '735822', 'IMG_5984.jpg'): 'island',
+    ('43994', '616245', '7vhq_B9bh_CWI.jpg'): 'circus',
+    ('43994', '764880', 'ey_Ea_Fs_J_Tsg.jpg'): 'festival',
+}
+
+
 # Local captions only. In a general discussion a post can mention several
 # unrelated places, e.g. the Paris wall in the Dovzhenko mural thread.
 HEADING_NOTES = {
@@ -222,6 +236,13 @@ def annotate(folder):
             key = re.search(r'/0_([a-f0-9]+)_', image)
             if key and key[1] in LANDMARKS:
                 place = LANDMARKS[key[1]]
+                x, z = places[place]
+                how = 'caption_target'
+        elif provider == 'ZaBor' and ident in ('31768', '43994'):
+            post = urlsplit(url).fragment.removeprefix('p')
+            photo = urlsplit(image).path.rsplit('/', 1)[-1]
+            place = POST_TARGETS.get((ident, post, photo), '')
+            if place:
                 x, z = places[place]
                 how = 'caption_target'
         elif provider == 'ZaBor' and ident == '58529':

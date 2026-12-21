@@ -54,6 +54,25 @@ class PlaceMatchingTests(unittest.TestCase):
             self.assertTrue(all(isinstance(n, (int, float)) for n in row[11:13]))
         self.assertEqual(unknown[11:15], ('', '', '', ''))
 
+    @patch('build.records')
+    def test_archive_matches_require_the_post_and_the_attachment(self, records):
+        records.return_value = [
+            ('ZaBor', topic, 'Архив', f'https://forum.zabor.zp.ua/viewtopic.php?p={post}#p{post}',
+             'https://example.org/' + filename, '2015-03-06', 'posted', '', '', '')
+            for topic, post, filename in [
+                ('31768', '622021', 'n_D2n_ZVBM_a_E.jpg'),
+                ('43994', '616245', '7vhq_B9bh_CWI.jpg'),
+                ('31768', '622021', 'another.jpg'),
+                ('31768', '622022', 'n_D2n_ZVBM_a_E.jpg'),
+                ('43994', '622021', 'n_D2n_ZVBM_a_E.jpg'),
+            ]
+        ]
+        island, circus, *other = annotate(None)
+        self.assertEqual(island[13:15], ('caption_target', 'island'))
+        self.assertEqual(circus[13:15], ('caption_target', 'circus'))
+        self.assertTrue(all(row[11:15] == ('', '', '', '') for row in other))
+        self.assertEqual(island[7:9], ('', ''))
+
     def test_heading_variants(self):
         cases = {
             'Пикет возле мэрии': 'pravdy-6.md',
