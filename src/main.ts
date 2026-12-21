@@ -1,3 +1,4 @@
+import {startup,progress,failed} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind} from './foliage.ts'
@@ -70,10 +71,16 @@ import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
 import type {City,Place} from './types.ts'
+function decodeMap(base64:string){
+  const encoded=atob(base64),bytes=new Uint8Array(encoded.length)
+  for(let i=0;i<encoded.length;i++)bytes[i]=encoded.charCodeAt(i)
+  return bytes
+}
 async function start(){
   const data=document.getElementById('data')!
-  const encoded=atob(data.textContent!),bytes=new Uint8Array(encoded.length)
-  for(let i=0;i<encoded.length;i++)bytes[i]=encoded.charCodeAt(i)
+  const bytes=startup.map?await startup.map:decodeMap(data.textContent!)
+  startup.map=undefined
+  progress(20)
   data.remove()
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const groundQueue=new GroundQueue(bytes)
@@ -82,7 +89,14 @@ async function start(){
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
   // The sky joins them so lit materials compile once, with the environment.
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016),skyReady])
+  progress(30)
+  let ready=0
+  const track=async<T>(task:Promise<T>)=>{
+    const value=await task
+    progress(30+5*++ready)
+    return value
+  }
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage()),track(walker(world.height)),track(roomTexture),track(riverHorizon(world)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -194,7 +208,9 @@ async function start(){
   // landmarks. Behind the camera only the collision cells load before the
   // first frame. The rest streams in with the regular queue.
   const [first]=arrive(boot,view)
-  const prepared=district.prepare(...first.p,heading(first),sky.quality)
+  const drive=startup.drive
+  const moving=drive?.player
+  const prepared=moving?district.prepare(moving.x,moving.z,moving.yaw,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
   const sites=landmarks(world),reflectBasin=basinReflections(sites,renderer)
   scene.add(sites,shore.mesh)
   const showSpans=riverSpans(world,scene)
@@ -206,13 +222,29 @@ async function start(){
   // steps can trigger a pedestrian reaction after static clearance succeeds.
   player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
+  progress(85)
   if(view){
     sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
   }
-  jump(boot,view)
-  if(!walk&&!view&&opening)player.toggle('opening')
+  if(moving&&!menu.open){
+    // Stream collision cells before accepting the driver's pose. Street furniture
+    // can occupy a spot that was clear in the low-detail survey.
+    district.update(moving.x,moving.z,moving.yaw,sky.quality)
+    district.load(Infinity,true)
+    player.drive=true;player.pitch=moving.pitch;player.yaw=moving.yaw
+    player.x=moving.x;player.z=moving.z;player.y=moving.y
+    if(player.free(player.x,player.z)){
+      player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
+    }else if(!player.recover()){
+      jump(boot,view);player.toggle('opening')
+    }
+    player.y=world.ground(player.x,player.z,player.y,true)
+  }else{
+    jump(boot,view)
+    if(!walk&&!view&&opening)player.toggle('opening')
+  }
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
@@ -235,6 +267,12 @@ async function start(){
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
+  if(drive){
+    ui.receiveDrive(drive.thumb,drive.held)
+    // Leave the last street frame in place until the full renderer draws.
+    // Removing it here would expose an empty canvas during shader compilation.
+    drive.stop()
+  }
   ui.drink=drink
   // A roof link offsets only the lens. Leaving photo mode restores the
   // walkable arrival and its own heading instead of dropping from the roof.
@@ -343,10 +381,15 @@ async function start(){
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
-    if(frames===2){menuReady();telemetry?.ready()}
+    if(frames===1){
+      progress(95)
+      startup.drive?.finish()
+      startup.drive=undefined
+    }
+    if(frames===2){progress(100);menuReady();telemetry?.ready()}
     requestAnimationFrame(render)
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink}})
   requestAnimationFrame(render)
 }
-start().catch(err=>{telemetry?.fault('startup',err);const loading=document.getElementById('loading')!;document.body.append(loading);menu.close();loading.textContent='Не вдалося запустити гру. '+err.message;console.error(err)})
+start().catch(err=>{telemetry?.fault('startup',err);failed(err)})

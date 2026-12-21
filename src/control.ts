@@ -1,3 +1,4 @@
+import {icon,button} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -50,30 +51,6 @@ const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
   ['Подвір’я будинку 4А',{x:-58.92,z:-154.76,yaw:2.25,pitch:.36,fov:51}],
   ['Під’їзд № 2',second],['Вежі',square],['Дамба',damArrival]
 ]
-const icons=new Map([
- ['camera','M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
- ['map','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15'],
- ['search','M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21'],
- ['sun','M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.6 1.6M17.4 17.4L19 19M5 19l1.6-1.6M17.4 6.6L19 5'],
- ['moon','M20 15A9 9 0 0 1 9 3 9 9 0 1 0 20 15Z'],
- ['cloud','M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9Z'],
- ['settings','M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
- ['full','M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5'],
- ['close','M5 5l14 14M5 19 19 5'],
- ['minus','M5 12h14'],['plus','M5 12h14M12 5v14'],
- ['car','M3 17v-5l2-2 2-5h10l2 5 2 2v5H3ZM5 10h14M6 13.5h2m8 0h2M5 17v2M19 17v2'],
- ['bus','M5 4h14v13H5zM5 11h14M8 17v3m8-3v3M8 14h.01m8 0h.01'],['swap','M7 4 3 8l4 4M3 8h14m0 12 4-4-4-4m4 4H7'],
- ['walk','M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 15 4ZM6 13l1.5-4 5-1.5L16 12h3M13 8l-2 6 4 3 1.3 5M11 14l-2 5-4 2'],
- ['down','M12 4V20m-7-7 7 7 7-7'],['up','M12 20V4m-7 7 7-7 7 7'],['jump','M12 16V4m-6 6 6-6 6 6M5 20h14'],
- ['rain','M6 15a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9M8 18l-1 3m5-3-1 3m5-3-1 3'],
- ['mist','M4 8h16M3 12h18M5 16h14M8 20h8'],
- ['keys','M3 6h18v12H3zM7 10h1m3 0h2m3 0h1M8 14h8'],
- ['menu','M4 7h16M4 12h16M4 17h16'],['play','M8 5v14l11-7z'],
- ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3'],
- ['nitro','M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5ZM12 15.5a1.8 1.8 0 0 0 1.8 1.8']
-])
-const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
-const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const finalStop='Кінець маршруту · E — назад до посадки'
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
@@ -86,6 +63,28 @@ export class Controls{
   private press(source:string|number,code:string){
     this.held.set(source,code)
     this.keys.add(code)
+  }
+  // Pointer capture dies with the starter HUD. Keep the held inputs until
+  // the original fingers lift, even if their last position misses the new HUD.
+  receiveDrive(thumb:Thumb,held:Map<number,string>){
+    const pending=new Set(held.keys())
+    if(thumb.id!==undefined)pending.add(thumb.id)
+    if(!pending.size)return
+    for(const [id,code] of held)this.press(id,code)
+    this.thumb=thumb;this.stick()
+    const controller=new AbortController(),{signal}=controller
+    const end=(e:PointerEvent)=>{
+      if(!pending.delete(e.pointerId))return
+      this.lift(e.pointerId)
+      if(this.thumb.up(e.pointerId))this.stick()
+      if(!pending.size)controller.abort()
+    }
+    window.addEventListener('pointermove',e=>{
+      if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,58))this.stick()
+    },{signal})
+    window.addEventListener('pointerup',end,{signal})
+    window.addEventListener('pointercancel',end,{signal})
+    window.addEventListener('blur',()=>controller.abort(),{signal})
   }
   private keyDown(e:KeyboardEvent){
     // A repeat after focus loss or a chat edit must not start movement.

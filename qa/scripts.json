@@ -2,6 +2,7 @@
  "modules": ["harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["baseline","live","run","sobornyiPassages"],
  "scripts": {
+  "firstDrive": {"args":["{out}"]},
   "archDrive": {},
   "archPassage": {},
   "archiveGlazing": {},

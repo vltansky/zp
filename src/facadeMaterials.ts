@@ -10,7 +10,11 @@ type MasonryKind = 'brick' | 'plaster' | 'stone'
 
 const loader=new T.TextureLoader()
 function repeat(src:string,placeholder?:string){
-  const texture:T.Texture=loader.load(src)
+  const texture:T.Texture=loader.load(src,loaded=>{
+    // WebGL storage cannot grow from the placeholder to the final scan.
+    // Drop only its GPU allocation so all shared materials retain the map.
+    if(placeholder)loaded.dispose()
+  })
   // Clones must have the final shader variant on the first frame. Until
   // decode finishes, a neutral texel prevents black highlights and relief.
   if(placeholder){

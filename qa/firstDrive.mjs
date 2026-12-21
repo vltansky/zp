@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {withBrowser,openGame} from './harness.mjs'
+import {previewServer} from './servers.mjs'
+
+const server=await previewServer(),dir=process.argv[2]??'dist/firstDrive'
+await mkdir(dir,{recursive:true})
+try{
+  await withBrowser(async browser=>{
+    let client
+    const gpuErrors=[]
+    const {page,errors}=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+      isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,
+      setup:async page=>{
+        page.on('console',msg=>{
+          if(msg.text().includes('GL_INVALID'))gpuErrors.push(msg.text())
+        })
+        page.on('pageerror',e=>console.log(e.message))
+        client=await page.context().newCDPSession(page)
+        await client.send('Emulation.setCPUThrottlingRate',{rate:4})
+        await client.send('Network.enable')
+        await client.send('Network.emulateNetworkConditions',{offline:false,latency:50,downloadThroughput:2500000,uploadThroughput:500000})
+      }})
+    await page.locator('#cityMenu #loading').waitFor()
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('april-menu')))
+    assert.match(await page.locator('.loadTrack span').innerText(),/^\d+%$/)
+    await page.screenshot({path:dir+'/loading.png'})
+    await page.locator('#playCity:enabled').waitFor()
+    console.log('Play ready',await page.evaluate(()=>[performance.now(),performance.getEntriesByType('resource').reduce((n,r)=>n+r.encodedBodySize,0)]))
+    await page.locator('#playCity').tap()
+    await page.locator('#driveStart').waitFor()
+    await page.screenshot({path:dir+'/drive.png'})
+    const gas=await page.locator('#driveStart #Gas').boundingBox()
+    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:gas.x+29,y:gas.y+29}]})
+    await page.waitForFunction(()=>parseInt(document.querySelector('#driveStart output')?.value)>2)
+    const time=await page.evaluate(()=>performance.now())
+    console.log('Driving',time)
+    await client.send('Emulation.setCPUThrottlingRate',{rate:1})
+    await page.waitForFunction(()=>/Місто [1-9]\d?%/.test(document.querySelector('#cityProgress')?.textContent??''))
+    await page.locator('#driveStart').waitFor({state:'detached',timeout:120000})
+    await page.locator('#speed').waitFor()
+    const speed=await page.locator('#kmh').innerText()
+    console.log('Full city',speed)
+    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    assert.ok(parseInt(speed)>0)
+    await page.screenshot({path:dir+'/full.png'})
+    assert.deepEqual(gpuErrors,[])
+    assert.deepEqual(errors,[])
+    assert.ok(time<5000,'driving within five seconds at 20 Mbit/s')
+  })
+}finally{await server.stop()}

@@ -1,0 +1,159 @@
+import {icon,button} from './controlIcons.ts'
+import * as T from 'three'
+import {World} from './geography.ts'
+import {Player} from './motion.ts'
+import {Thumb,steer} from './joystick.ts'
+import {loadModel} from './models.ts'
+import tavria from '../assets/tavria.glb'
+import {menu,menuReady} from './menu.ts'
+import {progress,startup} from './startup.ts'
+import {openingStreet} from './openingStreet.ts'
+import type {City} from './types.ts'
+
+function release(scene:T.Object3D){
+  const textures=new Set<T.Texture>()
+  scene.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    if(o instanceof T.InstancedMesh)o.dispose()
+    o.geometry.dispose()
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      if(m.map)textures.add(m.map)
+      m.dispose()
+    }
+  })
+  for(const texture of textures)texture.dispose()
+}
+
+export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
+  const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
+  const [city,{scene:car}]=await Promise.all([map.json() as Promise<City>,loadModel(tavria)])
+  progress(75)
+  const world=new World(city),player=new Player(world),place=world.city.places[0]
+  player.place(place)
+  if(!player.toggle('opening'))throw Error('No opening lane')
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,220)
+  const sky=document.createElement('canvas')
+  sky.width=1;sky.height=256
+  const ctx=sky.getContext('2d')!,gradient=ctx.createLinearGradient(0,0,0,100)
+  gradient.addColorStop(0,'#84abc6');gradient.addColorStop(1,'#e6d7bd')
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,1,256)
+  scene.background=new T.CanvasTexture(sky)
+  scene.background.colorSpace=T.SRGBColorSpace
+  scene.fog=new T.Fog(0xe6d7bd,25,155)
+  const sun=new T.DirectionalLight(0xffe0ae,2.1)
+  sun.position.set(4,6,1)
+  scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
+  const vehicle=new T.Group(),bounds=new T.Box3().setFromObject(car,true)
+  const scale=3.71/(bounds.max.z-bounds.min.z)
+  const center=bounds.getCenter(new T.Vector3())
+  car.scale.multiplyScalar(scale)
+  car.position.sub(center.setY(bounds.min.y).multiplyScalar(scale))
+  // Rotate about the centred car, not the exporter's offset origin.
+  const chassis=new T.Group()
+  chassis.add(car)
+  chassis.rotation.set(.007,-.023,-.032)
+  const shade=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x241e1b,transparent:true,opacity:.42}))
+  shade.scale.set(.98,1.93,1)
+  shade.rotation.x=-Math.PI/2
+  vehicle.add(chassis,shade)
+  scene.add(vehicle)
+  const renderer=new T.WebGLRenderer({antialias:true})
+  const canvas=renderer.domElement
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
+  const hud=document.createElement('div')
+  hud.id='driveStart'
+  hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
+    <div id="pad">${button('KeyQ','rear','Вид назад')}<button id="Nitro">${icon('nitro')}<span>Нітро</span></button>${button('Space','brake','Ручник')}<button id="Gas">Газ</button></div>
+    <output></output>`
+  hud.prepend(canvas)
+  const meter=document.createElement('div')
+  meter.id='cityProgress'
+  const speed=hud.querySelector('output')!,stick=hud.querySelector<HTMLElement>('#stick')!
+  const base=stick.querySelector<HTMLElement>('#base')!,knob=stick.querySelector<HTMLElement>('#knob')!
+  const thumb=new Thumb(),held=new Map<number,string>()
+  const input=new AbortController(),{signal}=input
+  const clear=()=>{held.clear();thumb.reset();base.style.left=base.style.bottom=''}
+  window.addEventListener('blur',clear,{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()},{signal})
+  hud.onpointerdown=e=>{
+    const button=(e.target as Element).closest('button')
+    if(button&&button.id)held.set(e.pointerId,button.id)
+    else if(stick.contains(e.target as Node)&&thumb.down(e.pointerId,e.clientX,e.clientY)){
+      base.style.left=e.clientX-base.offsetWidth/2+'px'
+      base.style.bottom=innerHeight-e.clientY-base.offsetHeight/2+'px'
+    }else return
+    hud.setPointerCapture(e.pointerId)
+  }
+  hud.onpointermove=e=>thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2)
+  hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{
+    held.delete(e.pointerId)
+    if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
+  }
+  let district=new T.Group(),cx=Infinity,cz=Infinity
+  let last=performance.now(),frame=0
+  function render(now:number){
+    const dt=Math.min(.1,(now-last)/1000)
+    last=now
+    const p=player
+    if(!menu.open){
+      const active=new Set(held.values())
+      p.rear=active.has('KeyQ')
+      const {f,s}=steer({f:0,s:0,fast:false},thumb.value,active.has('Gas'))
+      const n=Math.ceil(dt/.02)
+      for(let i=0;i<n;i++)p.tick(dt/n,f,s,active.has('Nitro'),active.has('Space'),false)
+    }
+    if(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80){
+      scene.remove(district);release(district)
+      district=new T.Group()
+      openingStreet(district,world,cx=p.x,cz=p.z)
+      scene.add(district)
+    }
+    if(canvas.width!==innerWidth||canvas.height!==innerHeight){
+      renderer.setSize(innerWidth,innerHeight,false)
+      camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+    }
+    const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
+    vehicle.position.set(p.x,p.y+.17,p.z)
+    const slope=Math.atan((world.height(p.x+dx,p.z+dz)-world.height(p.x-dx,p.z-dz))/2)
+    vehicle.rotation.set(slope,-p.yaw,0,'YXZ')
+    chassis.rotation.set(.007+p.dive,-.023,-.032+p.lean)
+    const direction=p.rear?-1:1
+    camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
+    camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
+    const [left,top,right,bottom]=city.bounds
+    const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
+    speed.value=edge<15?'Межа району':Math.round(Math.abs(p.speed)*3.6)+' км/год'
+    knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
+    renderer.render(scene,camera)
+    if(!menu.open)frame=requestAnimationFrame(render)
+  }
+  const play=document.querySelector<HTMLButtonElement>('#playCity')!
+  const request=document.querySelector<HTMLButtonElement>('#cityRequest')!
+  const stop=()=>{
+    cancelAnimationFrame(frame);input.abort()
+    hud.onpointerdown=hud.onpointermove=hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=null
+    hud.style.pointerEvents='none'
+  }
+  const finish=()=>{
+    stop()
+    hud.remove();meter.remove();request.hidden=false
+    if(scene.background instanceof T.Texture)scene.background.dispose()
+    release(scene);renderer.dispose();renderer.forceContextLoss()
+  }
+  try{render(last)}catch(error){finish();throw error}
+  progress(100)
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+  startup.drive={player,thumb,held,stop,finish}
+  menuReady()
+  request.hidden=true
+  play.after(meter)
+  progress(1)
+  play.disabled=false
+  play.onclick=()=>{
+    menu.close()
+    document.body.classList.add('touchUi')
+    hud.append(meter)
+    document.body.append(hud)
+    render(performance.now())
+  }
+}
