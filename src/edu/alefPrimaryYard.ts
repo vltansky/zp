@@ -30,11 +30,10 @@ export function primaryYard(batch:Batch,w:World,cell:Cell,lod:number,blocks:Bloc
   // The oval crosses a tile edge. Assign each section by its own centre,
   // not by the school's tile, so streaming never doubles its curb or flowers.
   const owns=([x,z]:Point)=>Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j
-  for(const [x,z,width,depth] of primaryShelters){
-    const centre=p(x,z)
+  for(const {at,angle,width,depth} of primaryShelters){
+    const centre=at(0,0)
     if(!owns(centre))continue
-    const {block,rod,ground}=detailFrame(batch,centre,primaryAngle,w.height)
-    const back=z<20?-1:1
+    const {block,rod,ground}=detailFrame(batch,centre,angle,w.height)
     block([0,2.42,0],width+.48,.11,depth+.55,0x798883)
     for(const side of [-1,1]){
       block([0,2.34,side*(depth/2+.13)],width+.36,.15,.101,paint)
@@ -45,9 +44,9 @@ export function primaryYard(batch:Batch,w:World,cell:Cell,lod:number,blocks:Bloc
       }
     }
     // Leave a gap under the timber skirt where the ground slopes away.
-    for(let i=0;i<6;i++)block([0,.34+i*.169,back*depth/2],width,.151,.092,i%2?0x496e61:0x527966)
+    for(let i=0;i<6;i++)block([0,.34+i*.169,depth/2],width,.151,.092,i%2?0x496e61:0x527966)
     if(!lod)for(let i=-10;i<=10;i++)block([i*width/20,2.49,0],.038,.036,depth+.55,0x919e96)
-    for(const side of [-1,1])bench(batch,w,p(x+side*width*.23,z+back*(depth/2-.49)),primaryAngle+(back<0?Math.PI:0),width*.41,lod,blocks)
+    for(const side of [-1,1])bench(batch,w,at(side*width*.23,depth/2-.49),angle,width*.41,lod,blocks)
   }
   for(const [x,z,half] of primaryGates)for(const side of [-1,1]){
     const post=p(x,z+side*half)
@@ -59,7 +58,7 @@ export function primaryYard(batch:Batch,w:World,cell:Cell,lod:number,blocks:Bloc
     for(const h of [.28,1.48])block([dir*.055,h,0],.215,.118,.141,0x555e53)
     if(lod<2)rod([dir*.12,.16,0],[dir*(half-.06),1.6,0],.037,paint)
   }
-  for(const [x,z,turn] of [[13,39.1,0],[24.9,30,-1.57],[1.2,30,1.57],[45.5,35,-1.57]]){
+  for(const [x,z,turn] of [[13,39.1,0],[24.9,30,-1.57],[1.2,30,1.57]]){
     if(owns(p(x,z)))bench(batch,w,p(x,z),primaryAngle+turn,2.23,lod,blocks)
   }
   if(lod===2)return
@@ -78,20 +77,5 @@ export function primaryYard(batch:Batch,w:World,cell:Cell,lod:number,blocks:Bloc
     const y=w.height(x,z)
     batch.stamp(dome,shrubs,x,y+.45,z,1.56,1.28,1.22,upright,u%2?0xb1ba97:0x99ae85)
     if(!lod)batch.stamp(dome,shrubs,x+.26,y+.8,z+.12,1.04,.75+.12*Math.cos(u),.91,upright,0xb8c59c)
-  }
-  // Faded practice lines fit the open strip alongside the football pitch.
-  const track=p(28.7,34)
-  if(owns(track)){
-    const {ground,stripe}=detailFrame(batch,track,primaryAngle,w.height)
-    const line=(x:number,z:number,a:number,b:number)=>stripe([x,ground(x,z)+.024,z],[a,ground(a,b)+.024,b],.071,0xbab59f)
-    for(let i=-7;i<7;i++)for(const u of [-1,0,1])line(u,i,u,i+1)
-    for(const v of [-7,7])line(-1,v,1,v)
-    for(let i=0;i<8;i++){
-      const v=i*.59-4,r=i%3===1?.59:.295
-      line(2-r,v,2+r,v)
-      for(const u of [2-r,2+r])line(u,v,u,v+.59)
-      if(r>.3)line(2,v,2,v+.59)
-      line(2-r,v+.59,2+r,v+.59)
-    }
   }
 }

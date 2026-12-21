@@ -1,0 +1,8 @@
+[
+  {"id":"view108","x":995,"z":988,"yaw":0.24434609527920614,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680},
+  {"id":"view109","x":827,"z":1037,"yaw":2.4958208303518914,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680},
+  {"id":"view110","x":828,"z":1037,"yaw":5.009094953223726,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680},
+  {"id":"view111","x":811,"z":1033,"yaw":4.1887902047863905,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680},
+  {"id":"view112","x":805,"z":1019,"yaw":4.921828490624009,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680},
+  {"id":"gate-side","x":979,"z":994,"yaw":0.5,"pitch":-0.04,"fov":71,"hour":15,"viewportHeight":400,"viewportWidth":680}
+]

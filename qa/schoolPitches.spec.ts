@@ -14,7 +14,7 @@ test('school pitches keep both goals and both boards solid while the court stays
   const primary=pitches.filter(r=>r.id.startsWith('alef-primary/'))
   assert.deepEqual(primary.map(r=>r.sport),['soccer'])
   const shelters=world.city.details!.filter(r=>r.id.startsWith('alef-primary/shade'))
-  assert.equal(shelters.length,2)
+  assert.equal(shelters.length,6)
   for(const shelter of shelters)for(const point of shelter.p){
     assert.ok(!inArea(...point,{type:'pitch',p:primary[0].p}))
     assert.ok(world.wall(...point,.25))

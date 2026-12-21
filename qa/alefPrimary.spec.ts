@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World,inArea} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
+import {primaryShelters} from '../src/edu/alefPrimaryPlan.ts'
 import {isSchool} from '../src/schoolSites.ts'
 import type {City,Point} from '../src/types.ts'
 
@@ -39,19 +40,43 @@ test('both primary school porches have walkable steps and solid sides',()=>{
   }
 })
 
-test('both school gates stay open and equipment is indexed on both sides of the tile seam',()=>{
+test('both school gates stay open and unsupported play equipment leaves no collision',()=>{
   const [x,z]=building.p[1],angle=Math.atan2(26.81,33.3),u=Math.cos(angle),v=Math.sin(angle)
   const at=(s:number,d:number):Point=>[x+s*u-d*v,z+s*v+d*u]
   for(const [s,d] of [[-16,23],[50,-6]]){
     for(let i=-3;i<=3;i+=.25)assert.ok(!world.wall(...at(s+i,d),.35),s+' '+i)
     for(const side of [-1,1])assert.ok(world.wall(...at(s,d+side*3),.35))
   }
-  const plots=world.city.details!.filter(r=>r.id.startsWith('alef-primary/')&&r.play)
-  assert.ok(plots.length>=2)
-  for(const r of plots)for(const p of r.play!){
-    assert.ok(inArea(p.x,p.z,{type:r.kind,p:r.p}))
-    assert.ok(world.wall(p.x,p.z,.35))
-    assert.ok(world.near(p.x,p.z).covers.includes(r))
+  const details=world.city.details!.filter(r=>r.id.startsWith('alef-primary/'))
+  assert.ok(!details.some(r=>r.kind==='playground'))
+  for(const [u,d] of [[-7,39],[-7.4,33],[-2,39],[26.6,35],[26.6,40],[28.7,34]]){
+    assert.ok(!world.wall(...at(u,d),.35),[u,d].join(','))
+  }
+})
+
+test('each reported heading sees its own pair of inward-facing open pavilions',()=>{
+  const shelters=world.city.details!.filter(r=>r.id.startsWith('alef-primary/shade'))
+  const pitch=world.city.details!.find(r=>r.id==='alef-primary/football')!
+  const centres=primaryShelters.map(s=>s.at(0,0))
+  assert.equal(shelters.length,centres.length)
+  assert.equal(centres.length,6)
+  for(const [x,z,heading] of [[827,1037,143],[811,1033,240]]){
+    const a=heading*Math.PI/180
+    const visible=centres.filter(([u,v])=>{
+      const along=(u-x)*Math.sin(a)-(v-z)*Math.cos(a)
+      return along>0&&along<20&&Math.abs((u-x)*Math.cos(a)+(v-z)*Math.sin(a))<along*.57
+    })
+    assert.equal(visible.length,2,String(heading))
+  }
+  for(const {p} of shelters){
+    const [a,b,c,d]=p
+    const x=(a[0]+c[0])/2,z=(a[1]+c[1])/2
+    assert.equal(centres.filter(([u,v])=>Math.hypot(u-x,v-z)<.01).length,1)
+    assert.ok(!inArea(x,z,{type:'pitch',p:pitch.p}))
+    for(const t of [-.25,0,.25,.5]){
+      assert.ok(!world.wall(...[0,1].map(i=>(a[i]+d[i])/2+(b[i]-a[i])*t) as Point,.32))
+    }
+    assert.ok(world.wall((b[0]+c[0])/2,(b[1]+c[1])/2,.32))
   }
 })
 

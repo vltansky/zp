@@ -146,3 +146,19 @@ test('Alef has a narrow passage beyond the boulevard fence and around the corner
   for(const d of [11,9,6,2,-3])assert.ok(entry.paved(...at(1.2,d)),'paving '+d)
   assert.ok(length>60)
 })
+
+test('Alef diagonal crosses the extended railing through its own pedestrian opening',()=>{
+  const at=approach(47497166,4,1)
+  const front=world.approaches.find(a=>a.buildingId===47497166)!
+  for(let u=2;u<34;u+=.25){
+    if(Math.abs(u-28.2)>1)assert.ok(world.wall(...at(u,9),.32),'missing railing '+u)
+    assert.ok(!world.wall(...at(u,11),.32),'blocked footway '+u)
+  }
+  for(let i=0;i<=90;i++){
+    const t=Math.min(1,i/80)
+    const point=at(1.56+26.64*t,-6.8+15.1*t+Math.max(0,i-80)*.32)
+    assert.ok(front.paved(...point),'missing paving '+i)
+    assert.ok(!world.wall(...point,.32),'blocked diagonal '+i)
+  }
+  assert.ok(world.wall(...at(28.2,9),.93))
+})

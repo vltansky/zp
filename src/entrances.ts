@@ -243,8 +243,9 @@ class Approach {
     if(b.id===alefFront.id){
       this.alefLength=w
       add(0,alefFront.depth,w+.106,.106)
-      const {end,railEnd}=alefPassage
+      const {end,railEnd,sideStart,limit}=alefPassage
       add(w/2+(end+railEnd)/2,alefFront.depth,railEnd-end+.106,.106)
+      add(w/2+(sideStart+limit)/2,alefFront.depth,limit-sideStart+.106,.106)
     }
     if(b.id===instituteId){
       const {start,end,depth}=instituteRail
@@ -271,7 +272,7 @@ class Approach {
     if(this.alefLength){
       const u=(x-this.x)*this.u+(z-this.z)*this.v-this.alefLength/2
       const d=(z-this.z)*this.u-(x-this.x)*this.v
-      return d>=-17&&d<=14&&u>=-68&&u<=6&&onAlefWalk(u,d)
+      return d>=-17&&d<=14&&u>=-68&&u<=alefPassage.limit&&onAlefWalk(u,d)
     }
     const s=this.steps
     const extent=Math.max(28,this.stairRadius)
