@@ -113,6 +113,17 @@ test('the stone figure above the cave blocks its base but leaves the approach op
   assert.ok(!w.wall(-2983.3,-1410.4,.32))
 })
 
+test('every surveyed cliff still reaches the rendered mineral mask',()=>{
+  const survey=JSON.parse(readFileSync(new URL('../data/outcrops.json',import.meta.url),'utf8')) as {id:number;type:string;p:Point[]}[]
+  for(const cliff of survey.filter(a=>a.type==='cliff')){
+    assert.ok(cliff.p.some(([x,z])=>{
+      const u=Math.round(x/4)*4,v=Math.round(z/4)*4
+      const cell=w.near(u,v)
+      return cell.stone?.[((v-cell.j*128)*33+u-cell.i*128)/4]
+    }),String(cliff.id))
+  }
+})
+
 test('mapped steep granite has projecting faces with persistent collision',()=>{
   const faces=Array.from(w.cells.values()).flatMap(c=>c.rocks??[]).filter(s=>s.height>2)
   assert.ok(faces.some(s=>Math.hypot(s.x+2934,s.z+1426)<13))
@@ -148,4 +159,21 @@ test('the carved stone has finite vertices at both poles for frustum culling',as
   assert.ok(g.getAttribute('position').array.every(Number.isFinite))
   g.computeBoundingSphere()
   assert.ok(Number.isFinite(g.boundingSphere?.radius))
+})
+
+test('Sich Gates forms a dry cleft between the two cliff shoulders facing the dam',()=>{
+  const water=city.river!.levels[0]
+  for(const [x,z] of [[-2924,-1388],[-2932,-1384],[-2940,-1380]]){
+    const floor=w.height(x,z)
+    assert.ok(!w.wet(x,z)&&floor>water)
+    for(const side of [-1,1]){
+      const rim=w.height(x,z+side*8)
+      assert.ok(rim-floor>6,`missing wall at ${x},${z} on side ${side}`)
+      // Interior of the terrain triangle, including the unweighted DEM.
+      const a=w.height(x,z+4*side),b=w.height(x+4*side,z)
+      assert.ok(Math.abs(w.height(x+side,z+side)-(.5*floor+.25*a+.25*b))<1e-6)
+    }
+  }
+  assert.equal(w.height(-2912,-1392),water)
+  assert.ok(new Player(w).free(-2975,-1412,false))
 })

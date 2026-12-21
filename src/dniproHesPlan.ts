@@ -14,6 +14,21 @@ const spillwayStart=75,spillwayEnd=835,spillwayBays=47
 export const damWalkRise=.145
 export const damRailInset=.09
 export const damMastInset=.27
+export const steleStation=spillwayEnd+4
+
+// The five visible stretches in deniszp’s July 2015 view. Boundaries
+// beyond the joint are estimates fitted to the first forebay bend.
+export function damRailPaint(run:DamCrossing,side:number,station:number){
+  if(side!==1)return
+  const yellow=0xf4c123,blue=0x198fc2
+  if(run.road.id===spillwayWay&&station>=steleStation)return yellow
+  if(run.road.id!==forebayWay)return
+  const bend=run.segments[0].end
+  if(station<bend/3)return blue
+  if(station<2*bend/3)return yellow
+  if(station<bend)return blue
+  if(station<bend+7)return yellow
+}
 
 export class DamCrossing extends RiverBridge {
   jointOverhang=0

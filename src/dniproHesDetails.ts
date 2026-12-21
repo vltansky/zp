@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
 import type {DamCrossing} from './dniproHesPlan.ts'
-import {damMastInset,damWalkRise} from './dniproHesPlan.ts'
+import {uploadOnce} from './uploadOnce.ts'
+import {damMastInset,damWalkRise,steleStation} from './dniproHesPlan.ts'
 import type {Point} from './types.ts'
 import type {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
@@ -79,15 +80,36 @@ export function addLampMast(batch:Batch,run:DamCrossing,s:number,mats:HesMateria
   lens(batch,a,b,c,3.05)
 }
 
+// Upstream edge of the western abutment. The lower dedication and the
+// two orders had already been taken down by the end of July 2016.
+export function addSpillwayStele(batch:Batch,run:DamCrossing,water:number,mats:HesMaterials){
+  const s=steleStation,t=run.profile.half+4.25
+  const [x,y,z]=run.pos(s,t),[u,,v]=run.pos(s+1,t)
+  const yaw=Math.atan2(u-x,v-z)
+  const top=y+5.9,base=water-.8
+  stampBox(batch,mats.concrete,x,(top+base)/2,z,8,top-base,3.4,yaw,0xbfb8aa)
+  const a=x+Math.sin(yaw)*1.73,b=z+Math.cos(yaw)*1.73
+  const canvas=document.createElement('canvas')
+  canvas.width=768;canvas.height=144
+  const g=canvas.getContext('2d')!
+  g.font='900 134px Arial';g.textAlign='center'
+  g.fillStyle='#42372b';g.fillText('ДНЕПРОГЭС',389,131,750)
+  g.fillStyle='#eee3c6';g.fillText('ДНЕПРОГЭС',383,116,750)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
+  map.colorSpace=T.SRGBColorSpace
+  const letters=new T.MeshStandardMaterial({map,alphaTest:.4,roughness:.85})
+  stampBox(batch,letters,a,y+3.6,b,7.8,1.55,1,yaw,0xffffff,new T.PlaneGeometry())
+}
+
 // Monumental industrial portal gantry crane straddling the upstream spillway rails.
-export function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,mats:HesMaterials){
-  const [x,y,z]=run.pos(s,tCenter,0)
+export function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,railHeight:number,mats:HesMaterials){
+  const [x,,z]=run.pos(s,tCenter,0)
   const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
   const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
   const cos=Math.cos(yaw),sin=Math.sin(yaw)
-  const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,y+h,z-sin*u+cos*t]
-  const halfLen=6.8,halfSpan=2.35,height=12.4
-  const bodyCol=0x4c6678,trimCol=0x344958,warnCol=0xc99c2c,cabCol=0x637c8d
+  const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,railHeight+h,z-sin*u+cos*t]
+  const halfLen=6.8,halfSpan=2.2,height=12.4
+  const bodyCol=0xc4c3b9,trimCol=0x777f84,warnCol=0xc99c2c,cabCol=0x47515a
 
   for(const side of [-1,1]){
     const dt=side*halfSpan
@@ -105,6 +127,11 @@ export function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:numb
     stampBeam(batch,mats.crane,at(-halfLen*.84,dt,height-.75),at(halfLen*.84,dt,height-.75),1.35,.68,bodyCol)
     stampBeam(batch,mats.darkSteel,at(-halfLen*.95,dt,3.2),at(-halfLen*.80,dt,height-.9),.28,.26,trimCol)
     stampBeam(batch,mats.darkSteel,at(halfLen*.95,dt,3.2),at(halfLen*.80,dt,height-.9),.28,.26,trimCol)
+  }
+  // Cross ties in the end portals are visible looking along the tracks.
+  for(const ds of [-halfLen,halfLen])for(const side of [-1,1]){
+    stampBeam(batch,mats.crane,at(ds*.95,side*halfSpan,3.2),
+      at(ds*.8,-side*halfSpan,height-.7),.28,.25,bodyCol)
   }
   // Twin upper box bridge girders spanning across the rail gauge with cantilevers.
   for(const ds of [-halfLen*.76,halfLen*.76]){
