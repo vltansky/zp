@@ -1,5 +1,5 @@
-import {board,bookcase,booth,condiments,gameTable,wheel} from './dumka/furnishings.ts'
-import {bays,boothDepth,boothWidth,end,football,hall,partitions,seats,tables} from './entrances/dumka.ts'
+import {board,bookcase,booth,condiments,wheel} from './dumka/furnishings.ts'
+import {bays,boothDepth,boothWidth,divider,end,hall,partitions,seats,tables} from './entrances/dumka.ts'
 import {dumkaBays,dumkaRailDepth as rail,dumkaTerraces} from '../dumkaTerraces.ts'
 import {Face,type Vertex} from '../masonry.ts'
 import {strip} from '../fittings.ts'
@@ -70,7 +70,7 @@ export const place:Place={name:'dumka',buildings:[[680080215,{
 
 const oak=0x985c34,walnut=0x65351f,coffee=0x42251e,honey=0xd49c58,brass=0xe1ac59
 const linen=0xffedcd,oxblood=0x9b302a,plaster=0xffe4bd
-const {upper,roof,stair,half,start,run,count,left,right,back,door,bar,turn}=hall
+const {upper,roof,stair,half,start,run,count,left,right,back,rear,door,bar,turn}=hall
 
 // Local depth runs away from the street. Face expects the front plane of
 // a box, so all furniture is positioned by its centre here.
@@ -163,14 +163,16 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   slab(edge,right,0,end,upper)
   slab(edge,right,start,back,upper)
   box((right+left)/2,roof,back/2,right-left,.12,back,plaster)
-  box((left+right)/2,-.14,back/2,right-left,.131,back,0x80604b)
-  for(let i=0;i<14;i++)for(let j=0;j<16;j++){
+  // A closed ceiling over the rear room keeps the upstairs footprint unchanged.
+  box((left+right)/2,upper-.16,(back+rear)/2,right-left,.16,rear-back,plaster)
+  box((left+right)/2,-.14,rear/2,right-left,.131,rear,0x80604b)
+  for(let i=0;i<14;i++)for(let j=0;j<Math.round(rear/.528);j++){
     const x=left+.25+i*.5,d=.264+j*.528
     const tint=[0xb87650,0xc58a59,0xd09360,0xcb8352][(i*3+j*7+i*j)%4]
     const buf=f.batches.basement
     for(const a of [-1,1])for(const b of [a,-a]){
       const u=x+.2475*b,v=d+.262*a
-      const shadow=Math.min(1,Math.hypot((u-football.x)*1.8,v-football.d),
+      const shadow=Math.min(1,
         ...seats.map(t=>Math.hypot(u-t.x,v-t.d)),.57+.42*Math.abs(v-bar))
       f.vertex(buf,point(u,0,v),tint,u*.64,v*.64,.39+.83*shadow)
     }
@@ -210,13 +212,24 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   for(const s of [-1,1]){
     const x=s<0?left:right
     box(x+s*.06,upper,back/2,.12,roof-upper,back,s<0?wall:plaster)
-    box(x+s*.06,0,back/2,.12,upper,back,plaster)
+    box(x+s*.06,0,rear/2,.12,upper,rear,plaster)
   }
-  box((right+left)/2,0,back+.06,right-left,roof,.12,plaster)
+  box((right+left)/2,upper,back+.06,right-left,roof-upper,.12,plaster)
+  box((right+left)/2,0,rear+.06,right-left,upper,.12,plaster)
+  box(divider.x,0,back,divider.w,upper-.16,divider.l,plaster)
+  const jamb=divider.x+divider.w/2
+  box(jamb,0,back,.15,upper-.16,.23,walnut)
+  box((jamb+right)/2,upper-.42,back,right-jamb,.26,.21,oak)
+  for(const h of [.08,.96]){
+    box(divider.x,h,back,divider.w,.085,.24,walnut)
+    box((right+left)/2,h,rear-.04,right-left,.085,.12,walnut)
+  }
+  box((right+left)/2,.14,rear-.02,right-left,.82,.06,oak)
+  box(divider.x,.14,back,divider.w,.82,.19,oak)
   box((right+door)/2,0,-.02,right-door,upper-.16,.15,wall)
   box((left-door)/2,0,-.02,-left-door,upper-.16,.15,wall)
   for(const h of [0,upper]){
-    const far=back,r=right,top=h?roof:upper-.16
+    const far=h?back:rear,r=right,top=h?roof:upper-.16
     for(const s of [-1,1]){
       const x=s<0?left:r
       box(x,h,far/2,.075,.94,far,0x7c4736)
@@ -288,14 +301,12 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   }
 
   if(!lod){
-    gameTable(room)
-    // Coat pegs on stained battens above the game and the two-top.
-    for(const d of [4.48,6.3]){
-      box(edge-.05,1.68,d,.075,.146,1.45,oak)
-      for(const offset of [-.51,-.17,.17,.51]){
-        box(edge-.14,1.734,d+offset,.133,.027,.032,brass)
-        turned(edge-.197,1.733,d+offset,[[0,.016],[.055,.015],[.076,.027],[.096,0]],brass)
-      }
+    // Only the high end of the stair stringer can support the pegs.
+    const d=3.22
+    box(edge-.05,1.68,d,.075,.146,1.45,oak)
+    for(const offset of [-.51,-.17,.17,.51]){
+      box(edge-.14,1.734,d+offset,.133,.027,.032,brass)
+      turned(edge-.197,1.733,d+offset,[[0,.016],[.055,.015],[.076,.027],[.096,0]],brass)
     }
     // The small prints sit between the arched windows, clear of the
     // curtain tieback. Recreate the grouping with original landscapes.
@@ -394,9 +405,15 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     for(let j=0;j<12;j++)box(x+(j/12-.5)*w,.14,d+(j/12-.5)*l,w>.1?.014:.074,.8,l>.1?.014:.074,coffee)
   }
   picture(0,1.23,turn-.12,1.38)
-  if(!lod)bookcase(room,-.49,back-.06)
-  picture(1.44,1.39,back-.08,1.28)
-  picture(3.72,1.29,back-.08,1.77)
+  if(!lod)bookcase(room,-.49,back-.11)
+  picture(1.13,1.39,back-.106,1.02)
+  picture(-.52,1.32,rear-.08,1.5)
+  picture(1.74,1.22,rear-.08,1.95)
+  picture(4.02,1.32,rear-.08,1.5)
+  for(const x of [.52,2.95]){
+    box(x,1.45,rear-.1,.12,.39,.075,brass)
+    turned(x,1.62,rear-.22,[[0,.074],[.23,.15],[.25,0]],0xffdfa1,10,true)
+  }
   picture(-.58,upper+1.23,back-.08,1.73)
   picture(2.18,upper+1.23,back-.08,1.73)
   function dining(t:typeof seats[number],h:number,room:ReturnType<typeof frame>,paired=false){
@@ -461,6 +478,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   // bottom of the flight where the double-height void has headroom.
   wheel(room,stair,5.94,3.8,.66)
   wheel(room,-.45,5.92,2.26,.46)
+  for(const x of [-.49,4.07])wheel(room,x,11.25,2.32,.42)
   wheel(room,0,2.3,2.45,.255)
   wheel(room,1.62,3.56,roof-.61,.88)
 }
