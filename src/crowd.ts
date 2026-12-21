@@ -41,7 +41,7 @@ const palette=(values:number[])=>values.map(v=>new T.Color(v))
 
 // Sample the actual walk once before the playable character starts its
 // mixer. All parts of Sam share one skeleton with an identity bind matrix.
-function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
+function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   const stumble=stumbleStrips(body,stumbleStart)
   const turns=pivotStrips(body,pivotStart)
   const stairs=stairStrips(body,height,stairsStart)
@@ -61,6 +61,7 @@ function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   // End each strip with its own first frame. Both shader interpolation
   // and attached objects can then read row+1 without crossing into another gait.
   for(const [index,{name}] of strides.entries()){
+    yield
     const walk=T.AnimationClip.findByName(clips,name)
     if(!walk)throw Error('Missing pedestrian stride '+name)
     mixer.clipAction(walk).play()
@@ -75,6 +76,7 @@ function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     mixer.stopAllAction()
   }
   for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart]] as const){
+    yield
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
     const count=start>=coachStart?entryFrames:name==='Rise'?riseFrames:restFrames
@@ -88,11 +90,13 @@ function bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     mixer.stopAllAction()
   }
   mixer.clipAction(T.AnimationClip.findByName(clips,'Idle')!).play()
+  yield
   turns.bake((row,fit)=>sample(row,0,fit))
   stumble((row,fit)=>sample(row,0,fit))
   mixer.stopAllAction()
   const easy=T.AnimationClip.findByName(clips,'WalkEasy')!
   mixer.clipAction(easy).play()
+  yield
   stairs.bake((row,t,fit)=>sample(row,t*easy.duration,fit))
   mixer.stopAllAction()
   mixer.uncacheRoot(body)
@@ -156,14 +160,14 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
   }
 }
 
-export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts:ReturnType<typeof hairCards>){
+export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts:ReturnType<typeof hairCards>){
   const group=new T.Group()
   const atlas=complexions()
   const tint=palette(hair),head=new T.Matrix4()
   group.add(...cuts.all)
   const skins:Skin[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&parts.some(p=>p.name===o.material.name))skins.push(o as Skin)})
-  const {texture,data,stairs,turns}=bake(body,skins[0],clips,height)
+  const {texture,data,stairs,turns}=yield* bake(body,skins[0],clips,height)
   const effects=personalEffects(group,skins[0].skeleton,data,contact())
   const shadows=new Map<string,T.MeshDepthMaterial>()
   // Batch the torso separately so a short sleeve adds no hidden sweater
@@ -227,6 +231,7 @@ export function crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts
         shadows.set(key,depth)
       }
       const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
+      if(dye)mesh.setColorAt(0,new T.Color())
       mesh.customDepthMaterial=shadows.get(key)
       mesh.frustumCulled=false
       mesh.castShadow=mesh.receiveShadow=true

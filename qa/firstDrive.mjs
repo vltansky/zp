@@ -37,7 +37,22 @@ try{
     console.log('Driving',time)
     await client.send('Emulation.setCPUThrottlingRate',{rate:1})
     await page.waitForFunction(()=>/Місто [1-9]\d?%/.test(document.querySelector('#cityProgress')?.textContent??''))
-    await page.locator('#driveStart').waitFor({state:'detached',timeout:120000})
+    // Sample callback time, including the first frame after the canvas swap.
+    // A fast menu alone cannot catch a blocked steering or braking input.
+    const gap=await page.evaluate(()=>new Promise(resolve=>{
+      let last=performance.now(),worst=0
+      function check(){
+        const now=performance.now()
+        worst=Math.max(worst,now-last)
+        last=now
+        if(document.querySelector('#driveStart'))requestAnimationFrame(check)
+        else{clearTimeout(timer);resolve(worst)}
+      }
+      requestAnimationFrame(check)
+      const timer=setTimeout(()=>resolve(Infinity),120000)
+    }))
+    console.log('Longest city loading frame (ms)',gap)
+    assert.ok(gap<1000,'no second-long freeze during the unthrottled city load or handoff')
     await page.locator('#speed').waitFor()
     const speed=await page.locator('#kmh').innerText()
     console.log('Full city',speed)

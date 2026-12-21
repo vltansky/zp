@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {MeshoptSimplifier} from './meshopt/simplifier.js'
+import {lodReady,reduceSurface} from './vehicleReduction.ts'
+import {resumeLater} from './startupWork.ts'
+export {lodReady}
 
 // Distance tiers for traffic, after Godot's visibility ranges. A tier is left
 // only `margin` metres beyond its end and re-entered only `margin` metres
@@ -41,8 +43,6 @@ export class TierMemory<K extends object>{
   }
 }
 
-export const lodReady=MeshoptSimplifier.ready
-
 const read=(a:T.BufferAttribute|T.InterleavedBufferAttribute,size:number)=>{
   const out=new Float32Array(a.count*size)
   for(let i=0;i<a.count;i++)for(let k=0;k<size;k++)out[i*size+k]=k<a.itemSize?a.getComponent(i,k):0
@@ -56,6 +56,10 @@ const read=(a:T.BufferAttribute|T.InterleavedBufferAttribute,size:number)=>{
 // Call after `lodReady` resolves.
 export function simplify(source:T.BufferGeometry,error:number){
   if(!(error>0))return source
+  return reduced(source,reduceSurface(surfaceData(source),error))
+}
+
+function surfaceData(source:T.BufferGeometry){
   const position=source.attributes.position,index=source.index
   const count=index?index.count:position.count
   const indices=new Uint32Array(count)
@@ -67,7 +71,11 @@ export function simplify(source:T.BufferGeometry,error:number){
     if(n)for(let k=0;k<3;k++)attributes[i*5+k]=n[i*3+k]
     if(t)for(let k=0;k<2;k++)attributes[i*5+3+k]=t[i*2+k]
   }
-  const [lod]=MeshoptSimplifier.simplifyWithAttributes(indices,read(position,3),3,attributes,5,[.5,.5,.5,1,1],null,0,error,['ErrorAbsolute','Permissive','Prune'])
+  return {indices,positions:read(position,3),attributes}
+}
+
+function reduced(source:T.BufferGeometry,lod:Uint32Array){
+  const position=source.attributes.position,count=source.index?.count??position.count
   // Keep the source when little is saved: another pool is another draw call.
   if(lod.length>count*.8)return source
   const out=new T.BufferGeometry()
@@ -90,3 +98,40 @@ export function lodGeometry(g:T.BufferGeometry,error:number){
 }
 
 export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:g.attributes.position.count)/3
+
+// Register the whole fleet synchronously, then send one job at a time to
+// cap transient copies. A failed worker leaves the detailed tier in place.
+let worker:Worker|undefined
+let pending=lodReady
+export function buildFleet<T>(WorkerType:new()=>Worker,build:()=>T){
+  try{worker=new WorkerType()}catch{return build()}
+  try{return build()}finally{
+    const active=worker
+    worker=undefined
+    pending=pending.catch(e=>console.warn('Keeping full vehicle meshes',e)).finally(()=>active.terminate())
+  }
+}
+
+export function scheduleLod(source:T.BufferGeometry,error:number,apply:(g:T.BufferGeometry)=>void){
+  const active=worker
+  if(!active){
+    void lodReady.then(()=>apply(lodGeometry(source,error))).catch(e=>console.error('Vehicle LOD',e))
+    return
+  }
+  pending=pending.then(async()=>{
+    let byError=cache.get(source)
+    if(!byError)cache.set(source,byError=new Map())
+    let g=byError.get(error)
+    if(!g){
+      await resumeLater()
+      const data=surfaceData(source)
+      const indices=await new Promise<Uint32Array>((resolve,reject)=>{
+        active.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data)
+        active.onerror=active.onmessageerror=reject
+        active.postMessage({...data,error},[data.indices.buffer,data.attributes.buffer,data.positions.buffer])
+      })
+      byError.set(error,g=reduced(source,indices))
+    }
+    apply(g)
+  })
+}

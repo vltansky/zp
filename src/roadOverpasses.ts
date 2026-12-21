@@ -88,7 +88,7 @@ export function roadCrossings(roads:Road[],bridge:Road){
 // Raise drive bridges whose straight abutment-to-abutment deck runs too low
 // over a street: a flat crest over the street at roadClear + slab, falling
 // back to the straight deck at a ramp grade. Returns one profile per lifted way.
-export function liftRoadOverpasses(
+export function* liftRoadOverpasses(
   roads:Road[],
   bridges:Map<Road,[number,number]>,
   height:(x:number,z:number)=>number,
@@ -96,6 +96,7 @@ export function liftRoadOverpasses(
 ){
   const profiles=new Map<Road,DeckProfile>()
   for(const br of roads){
+    yield
     if(!br.bridge||(!isDrive(br)&&br.type!=='footway')||skip(br))continue
     const ends=bridges.get(br)
     if(!ends)continue

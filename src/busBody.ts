@@ -5,7 +5,7 @@ import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
-import {carErrors,lodGeometry,lodReady} from './vehicleLod.ts'
+import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 
 const white=new T.Color(),shift=new T.Matrix4()
@@ -40,12 +40,9 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
     if(!pane)hull.push({geometry,matrix:identity})
     const tiers=carErrors.map(()=>batch)
     fixed.push({tiers,moving,color:kind==='paint'||kind==='door'?paint:white})
-    lodReady.then(()=>{
-      for(let t=1;t<tiers.length;t++){
-        const g=lodGeometry(geometry,carErrors[t])
-        if(g!==geometry)tiers[t]=create(g)
-      }
-    },e=>console.error('Bus LOD',e))
+    for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
+      if(g!==geometry)tiers[t]=create(g)
+    })
   }
   const proxy=shadowProxy(pool,shadowHull(hull,10))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)

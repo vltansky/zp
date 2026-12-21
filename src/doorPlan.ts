@@ -404,11 +404,12 @@ function schoolApproach(world:World,b:Building):Door|undefined{
   return door
 }
 
-export function planDoors(world:World){
+export function* planDoors(world:World){
   const walkPlans:DoorPlan=new Map()
   const plans:DoorPlan=new Map()
   const manual=new Set(world.city.places.map(place=>place.way))
   for(const b of world.city.buildings){
+    yield
     // The tower replaces the shell but retains the mapped shop entrance.
     if((profiles.has(b.id)&&b.id!==163553722)||cornices.has(b.id)||delegated.has(b.id)||manual.has(b.id)||b.id===312042971)continue
     if(schools.has(b.id)&&!b.entrances?.length){

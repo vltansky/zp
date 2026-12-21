@@ -1,3 +1,4 @@
+import {warmScene} from './warmScene.ts'
 import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
@@ -213,7 +214,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   post.add(new T.Mesh(quad,m))
   renderer.info.autoReset=false
-  return (quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void)=>{
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
@@ -251,4 +252,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
     renderer.setRenderTarget(null);renderer.render(post,ortho)
   }
+  // Compile for the same framebuffer as the first draw. Compiling the
+  // scene for the screen would miss the linear HDR shader variants.
+  render.warm=async(quality:number)=>{
+    if(!quality||!supported)return warmScene(renderer,scene,cam)
+    try{
+      renderer.setRenderTarget(ao)
+      const ambientPass=renderer.compileAsync(ambient,ortho)
+      renderer.setRenderTarget(null)
+      await Promise.all([ambientPass,renderer.compileAsync(post,ortho)])
+      renderer.setRenderTarget(target)
+      return await warmScene(renderer,scene,cam)
+    }finally{renderer.setRenderTarget(null)}
+  }
+  return render
 }

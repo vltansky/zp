@@ -1,3 +1,4 @@
+import {finish} from './startupWork.ts'
 import type {Building,City,Point,Road} from './types.ts'
 import type {Frontage} from './storefronts.ts'
 import {distance,inside,nearest} from './geography.ts'
@@ -63,14 +64,23 @@ function segments(city:City){
 // Walls of the stretch that face the prospect: long, parallel to the
 // carriageway, on its outward side and with no other footprint between.
 export function prospectWalls(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean){
+  return finish(wallSteps(city,walls,skip))
+}
+
+function* wallSteps(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean){
   const roads=segments(city).filter(([p,q])=>Math.max(p[0],q[0])>prospectStretch.from-60&&Math.min(p[0],q[0])<prospectStretch.to+60)
   const found:ProspectWall[]=[]
   const box=(p:Point[])=>p.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity])
   const reach=prospectReach+5
   const lanes=roads.map(([p,q])=>[Math.min(p[0],q[0])-reach,Math.min(p[1],q[1])-reach,Math.max(p[0],q[0])+reach,Math.max(p[1],q[1])+reach])
-  const near=city.buildings.map(b=>({b,box:box(b.p)}))
-    .filter(({box:[x0,z0,x1,z1]})=>lanes.some(([a0,b0,a1,b1])=>x0<a1&&x1>a0&&z0<b1&&z1>b0))
+  const near:{b:Building;box:number[]}[]=[]
+  for(const b of city.buildings){
+    yield
+    const bounds=box(b.p),[x0,z0,x1,z1]=bounds
+    if(lanes.some(([a0,b0,a1,b1])=>x0<a1&&x1>a0&&z0<b1&&z1>b0))near.push({b,box:bounds})
+  }
   for(const {b} of near){
+    yield
     // Kiosks, pavilions and low houses keep their own fronts.
     if(skip(b)||prospectExceptions.has(b.id)||[b.amenity,b.tourism,b.type].some(use=>civic.has(use??""))||buildingStyle(b).levels<3)continue
     for(const {a,end,length} of walls(b)){
@@ -122,7 +132,7 @@ export function fillBays(length:number,taken:Taken[]){
 
 export const prospectBays=new WeakMap<Building,Map<Point,Frontage[]>>()
 
-export function indexProspect(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean,
+export function* indexProspect(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean,
   named:(b:Building,a:Point)=>Frontage[]|undefined,partyWall:(b:Building,a:Point,end:Point,offset:number)=>boolean){
   for(const b of city.buildings)prospectBays.delete(b)
   const place=(b:Building,a:Point,end:Point,length:number,reserved:Taken[]=[],least=1)=>{
@@ -134,7 +144,7 @@ export function indexProspect(city:City,walls:(b:Building)=>{a:Point;end:Point;l
     fronts.set(a,bays.map(bay=>({...bay,name:'',source:b,unsigned:true})))
     prospectBays.set(b,fronts)
   }
-  const found=prospectWalls(city,walls,skip),fronting=new Set(found.map(w=>w.a))
+  const found=yield* wallSteps(city,walls,skip),fronting=new Set(found.map(w=>w.a))
   for(const {building:b,a,end,length} of found)place(b,a,end,length)
   // The shops turn the corner: 2009–2015 photos of 182, 190, 200 and 224
   // show the first bays of the side street glazed. The reach is estimated.

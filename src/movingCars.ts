@@ -52,6 +52,8 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
     if(!batch){
       batch=new T.InstancedMesh(g,m,(capacity+parkedLimit)*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      // Stage always supplies colour. Allocate before shader warmup to match the first visible draw.
+      batch.setColorAt(0,new T.Color())
       batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
       // 0 fresh .. 1 worn, per instance, for the car paint and trim shaders.
       // Each pool has its own geometry, so the attribute is per pool.

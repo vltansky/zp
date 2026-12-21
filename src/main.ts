@@ -1,3 +1,7 @@
+import {preparePalette} from './masonry.ts'
+import VehicleWorker from './vehicleWorker.ts?worker&inline'
+import {buildFleet} from './vehicleLod.ts'
+import {inSlices,finish,resumeLater} from './startupWork.ts'
 import {startup,progress,failed} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -83,9 +87,11 @@ async function start(){
   progress(20)
   data.remove()
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const drive=startup.drive
   const groundQueue=new GroundQueue(bytes)
+  if(drive)await resumeLater()
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
-  const world=new World(survey),city=world.city
+  const world=drive?await World.background(survey):new World(survey),city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
   // The sky joins them so lit materials compile once, with the environment.
@@ -96,12 +102,14 @@ async function start(){
     progress(30+5*++ready)
     return value
   }
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage()),track(walker(world.height)),track(roomTexture),track(riverHorizon(world)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage(!!drive)),track(walker(world.height,!!drive)),track(roomTexture),track(riverHorizon(world,!!drive)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
+  if(drive)await resumeLater()
   const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
+  if(drive)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   const budget=new FrameBudget()
   // A hidden tab may receive no animation callbacks until it resumes.
@@ -127,10 +135,13 @@ async function start(){
   const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
+  if(drive)await resumeLater()
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
+  if(drive)await resumeLater()
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
+  if(drive)await resumeLater()
   const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r))
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
@@ -141,8 +152,12 @@ async function start(){
   const movers=()=>crowd.following?undefined:pushers
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
-  const fleet=movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
+  if(drive)await resumeLater()
+  const assembleFleet=()=>movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
+  const fleet=drive?buildFleet(VehicleWorker,assembleFleet):assembleFleet()
+  if(drive)await resumeLater()
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
+  if(drive)await resumeLater()
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
   let session:ReturnType<typeof multiplayer>
@@ -208,12 +223,14 @@ async function start(){
   // landmarks. Behind the camera only the collision cells load before the
   // first frame. The rest streams in with the regular queue.
   const [first]=arrive(boot,view)
-  const drive=startup.drive
   const moving=drive?.player
-  const prepared=moving?district.prepare(moving.x,moving.z,moving.yaw,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
-  const sites=landmarks(world),reflectBasin=basinReflections(sites,renderer)
+  if(moving)await inSlices(preparePalette())
+  const prepared=moving?district.follow(moving,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
+  const sites=drive?await inSlices(landmarks(world)):finish(landmarks(world)),reflectBasin=basinReflections(sites,renderer)
   scene.add(sites,shore.mesh)
+  if(drive)await resumeLater()
   const showSpans=riverSpans(world,scene)
+  if(drive)await resumeLater()
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
@@ -227,23 +244,6 @@ async function start(){
     sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
-  }
-  if(moving&&!menu.open){
-    // Stream collision cells before accepting the driver's pose. Street furniture
-    // can occupy a spot that was clear in the low-detail survey.
-    district.update(moving.x,moving.z,moving.yaw,sky.quality)
-    district.load(Infinity,true)
-    player.drive=true;player.pitch=moving.pitch;player.yaw=moving.yaw
-    player.x=moving.x;player.z=moving.z;player.y=moving.y
-    if(player.free(player.x,player.z)){
-      player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
-    }else if(!player.recover()){
-      jump(boot,view);player.toggle('opening')
-    }
-    player.y=world.ground(player.x,player.z,player.y,true)
-  }else{
-    jump(boot,view)
-    if(!walk&&!view&&opening)player.toggle('opening')
   }
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -265,6 +265,29 @@ async function start(){
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
+  }
+  let releaseWarmup:(()=>void)|undefined
+  if(moving){
+    // Select the actual opening vehicle before collecting shader variants.
+    garageFleet.frame(moving,false,0,road)
+    releaseWarmup=await optic.warm(sky.quality)
+    progress(90)
+    await district.follow(moving,sky.quality)
+  }
+  if(moving&&!menu.open){
+    // Stream collision cells before accepting the driver's pose. Street furniture
+    // can occupy a spot that was clear in the low-detail survey.
+    player.drive=true;player.pitch=moving.pitch;player.yaw=moving.yaw
+    player.x=moving.x;player.z=moving.z;player.y=moving.y
+    if(player.free(player.x,player.z)){
+      player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
+    }else if(!player.recover()){
+      jump(boot,view);player.toggle('opening')
+    }
+    player.y=world.ground(player.x,player.z,player.y,true)
+  }else{
+    jump(boot,view)
+    if(!walk&&!view&&opening)player.toggle('opening')
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   if(drive){
@@ -383,6 +406,8 @@ async function start(){
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
       progress(95)
+      releaseWarmup?.()
+      releaseWarmup=undefined
       startup.drive?.finish()
       startup.drive=undefined
     }

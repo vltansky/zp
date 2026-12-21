@@ -50,9 +50,10 @@ function connect(w:World,a:Candidate,b:Candidate){
   b.pole.tie={mid,grips:second}
 }
 
-export function planSupports(w:World,edges:Edge[]){
+export function* planSupports(w:World,edges:Edge[]){
   const grid=new Map<number,Candidate[]>()
   for(const edge of edges){
+    yield
     const {a,b,len,start,r}=edge
     if(!edge.wires||r.bridge)continue
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
