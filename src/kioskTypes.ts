@@ -13,6 +13,9 @@ export const universityShawarma='osm/n442092766'
 // at the 6-та міська лікарня stop (622289887, 622289888, 622289896).
 // Values are the source nodes; qa/kiosks.spec.ts keeps the list complete.
 export const shawarmaKiosks=new Map([[universityShawarma,442092766],['ts/1301',622289887],['ts/1346',622289888],['ts/1259',622289896]])
+// The fourth counter already sold shawarma in the scene by seeded
+// assignment. It has no dated fast-food pin and keeps a generic map label.
+export const inferredGrill='ts/1324'
 export type KioskSetting={stop:boolean,row:number}
 
 export function kioskHash(id:string){
@@ -32,7 +35,7 @@ export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
   const surveyed=sobornyiTrades.get(r.id)
   if(surveyed)return surveyed
   if(r.id===coffeeBooth)return 'coffee'
-  if(shawarmaKiosks.has(r.id))return 'shawarma'
+  if(r.id===inferredGrill||shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'
   if(r.id==='osm/n1515188502')return 'press'
   const area=r.area??8,h=kioskHash(r.id)

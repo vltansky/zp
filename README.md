@@ -237,6 +237,8 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 
 ### Сталеваров · витрины
 
+21.12.2026. [Угол Сталеваров и Победы у 6-й больницы](docs/kiosks.md#ряд-у-6-й-больницы) — `#stalevariv-shawarma`, `#stalevariv-doner`, `#stalevariv-snack`, `#stalevariv-grill`. Вместо одинаковых витрин и разрывов мощения появились разные окна выдачи и общий тротуар. Расположение вывесок 2015 года приблизительное.
+
 20.12.2026. [Школа и мастерская на Сталеваров](docs/places/stalevariv.md#школа-и-мастерская) — `#stalevariv-shantaram`, `#stalevariv-repair`, `#stalevariv-furniture`, `#stalevariv-hospital`, `#stalevariv-dormitory`. На исходных видах были глухие окна и газон у дверей. Входы декоративные. Бар показан по июню 2016 года, мастерская по августу 2014 года, номер её дома предположительный.
 
 [Фасады обеих сторон улицы в 2014–2016 годах](docs/places/stalevariv.md#обе-стороны-улицы). У №12 — `#stalevariv-odyssey`, у №32 — `#stalevariv-weekend`. На снимках видны лишь части фасадов. У №24 и №25 (`#stalevariv-boroda`, `#stalevariv-asia`) оформление оценочное. Для бокового вида добавьте `-side` к хешу.

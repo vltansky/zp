@@ -1,3 +1,4 @@
+import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
 import {dkApron,dkWalk} from './dkCourt.ts'
 import {damYards13Walk} from './damYards13Court.ts'
 import {damYards05Aprons} from './damYards05Plan.ts'
@@ -378,6 +379,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.lineWidth=kind==='civic'?3.94:2.31
     g.strokeStyle='#320000';g.stroke()
     g.restore()
+  }
+  if(hospitalWalkCell(cell)){
+    g.beginPath();pointPath(g,hospitalWalk,true)
+    g.fillStyle='#003cae';g.fill()
   }
   // Paint before kerbs and roads. Edge tiles share the same coordinates so
   // the apron meets the ground even when only one page owns the model.

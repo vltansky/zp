@@ -1,9 +1,10 @@
+import {hospitalCounter} from './hospitalKiosks.ts'
 import {snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {inferredGrill,coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -45,7 +46,7 @@ function weathering(){
   return t
 }
 
-type Frame=ReturnType<typeof detailFrame>&{
+export type Frame=ReturnType<typeof detailFrame>&{
   face:(u:number,h:number,v:number,width:number,ht:number,mat:T.Material,color:number,rot?:number,geo?:T.BufferGeometry)=>void
   shell:(u:number,h:number,v:number,sx:number,sy:number,sz:number,mat:T.Material,color:number,geo:T.BufferGeometry)=>void
 }
@@ -181,8 +182,6 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     L.canopy=false
     L.awning=undefined
   }
-  // A dated pin names the trade, so the fascia reads ШАУРМА, not a variant.
-  else if(shawarmaKiosks.has(r.id))L.sign='shawarma'
   // These registry entries document a structure only. Keep the fitted
   // gaps and the boarding lane free of assumed outdoor merchandise.
   if(r.pavilion||r.id==='osm/n4287997928'){
@@ -396,5 +395,6 @@ export function drawKiosk(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,bloc
     blocks.push([...at(u,v),radius])
     return true
   }
+  if(r.id===inferredGrill||r.id!==universityShawarma&&shawarmaKiosks.has(r.id))return hospitalCounter(f,r,lod,place)
   modern(f,r,type,lod,free,place)
 }

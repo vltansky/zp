@@ -1,14 +1,14 @@
-import {frame} from '../src/mapDetail.ts'
+import {frame,kioskSize} from '../src/mapDetail.ts'
 import type {Point} from '../src/types.ts'
 import {kioskAtlas} from '../src/kioskAtlas.ts'
 import {round} from '../src/detailPlay.ts'
-import {kioskPlans} from '../src/kioskPlans.ts'
+import {hospitalWalk,kioskPlans} from '../src/kioskPlans.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {World,distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {drawKiosk,kioskSetting} from '../src/kiosk.ts'
 import {kioskType,shawarmaKiosks,type KioskType} from '../src/kioskTypes.ts'
 import type {Batch,Blocker} from '../src/street.ts'
@@ -220,4 +220,35 @@ test('Heroiv Krut kiosk leaves the walk, service lane and crossing open',()=>{
       assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+1.5)
   }
   assert.ok(!w.wall(-155.35,-127.96,.31))
+})
+
+test('the sixth hospital row keeps one clear hatch per grill at all distances',()=>{
+  const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const signs=new Map([['ts/1301','shawarma'],['ts/1346','doner'],['ts/1259','grill'],['ts/1324','shawarma-dog']] as const)
+  const row=booths.filter(({d})=>distance(d.p[0],[619,1035])<34)
+  assert.equal(row.length,7)
+  const counters=row.filter(({c,d})=>kioskType(d,kioskSetting(w,c,d))==='shawarma')
+  assert.deepEqual(new Set(counters.map(({d})=>d.id)),new Set(signs.keys()))
+  for(const [id,sign] of signs){
+    const {c,d}=counters.find(b=>b.d.id===id)!
+    const at=frame(d),v=kioskSize(d).depth/2
+    for(const lod of [0,1,2]){
+      let titles=0,slices=0
+      const batch={
+        block(...args:Parameters<Batch['block']>){if(args[8]===round&&args[4]<.25&&args[3]>.2&&args[3]<.52)slices++},
+        stamp(geo:unknown){if(geo===kioskAtlas().sign.get(sign))titles++},
+        shadow(){},rod(){}
+      }
+      const blocks:Blocker[]=[]
+      drawKiosk(batch as unknown as Batch,d,w,c,lod,blocks)
+      assert.ok(titles>0,id+' sign LOD '+lod)
+      assert.equal(slices,[9,4,0][lod],id)
+      for(const step of [1,1.5,2,2.5]){
+        const [x,z]=at(0,v+step)
+        assert.ok(inside(x,z,hospitalWalk)&&!w.wall(x,z,.32)&&!w.wet(x,z),id+' '+step)
+        assert.ok(blocks.every(([a,b,r])=>Math.hypot(a-x,b-z)>r+.32))
+      }
+    }
+  }
 })

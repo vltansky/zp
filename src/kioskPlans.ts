@@ -21,3 +21,10 @@ export function kioskPlans(cells:Iterable<Cell>){
   plans.set('ts/1890',corners(frame({kind:'kiosk',id:'ts/1890',p:[kiosk],angle:-2.469}),boothWidth,boothDepth))
   return plans
 }
+
+// Project the line of seven booth fronts onto the pavement in the
+// Peremohy photo. Both ground tiles and roadside planting use this strip.
+export const hospitalWalk:Point[]=[[594.85,1019.53],[645.65,1060.69],[650.12,1055.14],[599.35,1014.00]]
+export function hospitalWalkCell(c:Cell){
+  return (c.i===4||c.i===5)&&(c.j===7||c.j===8)
+}

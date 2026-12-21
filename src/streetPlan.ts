@@ -1,3 +1,4 @@
+import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
 import {towerBands} from './sobornyiYard.ts'
 import {blockBands} from './blockSidewalk.ts'
 import {kerbGap} from './stopPlan.ts'
@@ -18,7 +19,8 @@ import {yardEdges,type Strip} from './yardWalk.ts'
 export function streetLimits(c:Cell,w:World,shops=shopPlots(w,c)){
   const exits=stopWalks(w,c)
   const courtyard=c.i===1&&c.j===-2
-  const onWalk=(x:number,z:number)=>c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
+  const hospital=hospitalWalkCell(c)
+  const onWalk=(x:number,z:number)=>hospital&&inPolygon(x,z,hospitalWalk)||c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
     ||courtyard&&inPolygon(x,z,square)||onPaving(exits,x,z)||onShopPlot(shops,x,z)
   const onPlatform=(x:number,z:number)=>c.covers.some(d=>{
     if(!d.portal&&d.kind!=='bus_stop'&&d.kind!=='shelter')return false

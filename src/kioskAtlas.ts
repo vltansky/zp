@@ -1,3 +1,4 @@
+import {grillMenu} from './grillMenu.ts'
 import * as T from 'three'
 import {uploadOnce} from './uploadOnce.ts'
 
@@ -6,8 +7,8 @@ import {uploadOnce} from './uploadOnce.ts'
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
 export type Sign='pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
-  'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'
-export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'
+  'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'
+export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'|'green-menu'|'yellow-menu'|'wrap'|'prep'
 const signs:[Sign,string,string,string][]=[
   ['pressa','ПРЕССА','#f2c230','#173f86'],['presa','ПРЕСА','#f2c230','#173f86'],
   ['produkty','ПРОДУКТЫ','#2f7a3a','#ffffff'],['produkty-ua','ПРОДУКТИ','#efe6c8','#8b1e1e'],
@@ -19,11 +20,13 @@ const signs:[Sign,string,string,string][]=[
   ['red','','#d21a1f','#ffffff'],['blue','','#163f99','#ffffff'],
   // Liveries of two local meat chains, without their names.
   ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
-  // Last two slots before the display tiles begin at row 640.
+  ['doner','ДОНЕР','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],
   ['lavazza','LAVAZZA','#26275c','#ffffff'],['takeaway','COFFEE SHOP','#26275c','#ffffff']
 ]
-const displays:Display[]=['drinks','tobacco','press','snacks','flowers','kitchen','shutter','posters','cup','cola','balls','menu']
-const S=1024,SH=1408,signW=512,signH=64,tile=256,shelf=640
+const displays:Display[]=['drinks','tobacco','press','snacks','flowers','kitchen','shutter','posters','cup','cola','balls','menu','green-menu','yellow-menu','wrap','prep']
+// Pack full rows to keep all existing tiles disjoint as the signs grow.
+const S=1024,signW=512,signH=64,tile=256,shelf=Math.ceil(signs.length/2)*signH
+const SH=shelf+Math.ceil(displays.length/4)*tile
 
 let sheet:{material:T.MeshStandardMaterial,sign:Map<Sign,T.PlaneGeometry>,display:Map<Display,T.PlaneGeometry>}|undefined
 
@@ -141,6 +144,24 @@ function paint(){
         g.fillText(String(1+Math.floor(rnd()*49)),x+32+(k%4)*64,y+41+Math.floor(k/4)*60)
       }
       rect(x,y+212,tile,44,'#1d3f8f')
+    }else if(name==='green-menu'||name==='yellow-menu'||name==='wrap'){
+      grillMenu(g,x,y,name)
+    }else if(name==='prep'){
+      rect(x,y,256,256,'#433f39')
+      for(let j=0;j<6;j++)for(let i=0;i<6;i++)
+        rect(x+43*i,y+43*j,41,41,(j+i)%3?'#686158':'#615b52')
+      for(let j=0;j<2;j++){
+        const base=y+96+j*72
+        rect(x,base,256,11,'#a8a498')
+        rect(x,base+11,256,8,'#363330')
+        for(let i=0;i<5;i++){
+          const a=x+12+i*48
+          rect(a,base-42,33,42,['#795440','#afae99','#553e30','#929388','#b37748'][(i+j)%5])
+          rect(a-2,base-45,37,6,'#b8b5ab')
+          rect(a+3,base-31,6,23,'#ffffff30')
+        }
+      }
+      rect(x+21,y+38,207,6,'#fff1c7')
     }else if(name==='menu'){
       rect(x,y,tile,tile,'#1c1c1c')
       for(let k=0;k<9;k++){rect(x+16,y+20+k*25,120+rnd()*60,9,'#f2eee2');rect(x+206,y+20+k*25,34,9,'#ffd23f')}
