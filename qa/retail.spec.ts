@@ -1,3 +1,5 @@
+import {importSource} from './mount.mjs'
+import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -215,4 +217,41 @@ test('outer Stalevariv balcony rows face the street and preserve the market stal
     else assert.ok(plan.balconies.length>=4)
   }
   assert.equal(expected.size,0)
+})
+
+test('the two March 2016 signs at 216 share one tenant and leave the side staircase open',async()=>{
+  const building=world.city.buildings.find(b=>b.id===113812710)!
+  const p=building.p,fronts=shopfronts.get(building)!
+  const shop=fronts.get(p[0])!.find(s=>s.name==='Пижама всем')!
+  assert.equal(shop.width,6.4)
+  assert.equal(shops.filter(s=>s.name===shop.name).length,1)
+  assert.ok(![...fronts.values()].flat().some(s=>s.name==='KRISTEL'))
+  const {place,batches,Face,index}=await importSource(`
+    export {place} from './src/places/sobornyi216.ts'
+    export {batches,Face} from './src/masonry.ts'
+    export {shopfronts as index} from './src/storefronts.ts'`)
+  const [[id,{facade}]]=place.buildings
+  assert.equal(id,building.id)
+  index.set(building,fronts)
+  const elevation=world.height.bind(world)
+  const y=p.reduce((sum,a)=>sum+elevation(...a),0)/p.length
+  const player=new Player(world),side=new Face(p[1],p[0],batches())
+  for(let d=0;d<2.5;d+=.1){
+    const along=side.length*.72+d
+    assert.ok(player.free(side.x+side.u*along-side.v*.8,side.z+side.v*along+side.u*.8,false))
+  }
+  for(const lod of [0,1,2]){
+    const b=batches(),expected=batches()
+    assert.equal(facade({building,b,y,lod,elevation}),false)
+    const f=new Face(p[1],p[0],expected)
+    f.text(shop.name,0,0,1,0,0xfff6e5,true)
+    if(lod<2)f.text('НОТАРІУС',0,0,1,0)
+    assert.deepEqual(b.sign.uvs,expected.sign.uvs)
+    const pos=b.sign.positions
+    for(let i=0;i<120;i+=3){
+      const along=(pos[i]-side.x)*side.u+(pos[i+2]-side.z)*side.v
+      assert.ok(along>side.length-6&&along<side.length)
+      assert.ok(pos[i+1]>elevation(...p[0])+2.1)
+    }
+  }
 })

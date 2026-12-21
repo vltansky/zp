@@ -1,3 +1,5 @@
+import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
+import {railBlocked,railFloor} from './railCollision.ts'
 import {finish,inSlices} from './startupWork.ts'
 import {addKrutKiosk} from './krutPatriotychna.ts'
 import {addSobornyiKiosks} from './sobornyiKiosks.ts'
@@ -146,7 +148,7 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 const deferred=Symbol('deferred')
 export class World {
   formations:Boulder[]=[]
@@ -241,7 +243,7 @@ export class World {
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
-    const banks=bridgeApproaches(city.roads,this.originalHeight)
+    const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
     const surface=city.river?riverGrade(city.river,banks):banks
     // Use a single grade for walking, the mesh and the stone bases.
     const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface)
@@ -324,7 +326,7 @@ export class World {
     yield
     for(const [x,z,form,id,h] of city.trees?.nodes??[])this.treeNodes.set(x+','+z,[form,id,h])
     for(const o of city.items)this.near(...o.p).items.push(o)
-    const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[]
+    const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[],rails:Edge[]=[]
     for(const r of city.roads) {
       yield
       // Both OSM footways cover several bridges and the land between them.
@@ -358,6 +360,7 @@ export class World {
         if(r.trolley||r.w>=5.5&&isDrive(r))lit.push(edge)
         if(r.trolley)wired.push(edge)
         if(r.type==='tram')tracks.push(edge)
+        if(r.type==='rail')rails.push(edge)
         visit([a,b],c=>{
           c.edges.push(edge);touched.add(c)
           if(r.bridge&&isDrive(r))(c.guardEdges??=[]).push(edge)
@@ -368,6 +371,7 @@ export class World {
     // Check access after indexing every road, then share grip across the lot's cell seams.
     yield
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
+    seatVelycharaDeck(this.bridges,this.height)
     joinCableBridgeDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
     // River, dam and the three modern spans own their decks and floors.
@@ -375,6 +379,8 @@ export class World {
       this.riverBridges.has(r.id)||this.damCrossings.has(r.id)||modernBridgeIds.has(r.id)||onPoliakSpan(r)||r.name===damName)
     yield
     this.railApproaches=liftRailOverpasses(city.roads,this.bridges,this.height,this.ground)
+    for(const e of rails)if(e.r.bridge||this.railApproaches.has(e.r))
+      visit([e.a,e.b],c=>(c.railEdges??=[]).push(e),e.r.w/2+5)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
     if(spillway&&forebay){
       const triangles=[-1,1].flatMap(side=>{
@@ -554,6 +560,21 @@ export class World {
   }
   railHeight(e:Edge,t:number){
     const x=e.a[0]+(e.b[0]-e.a[0])*t,z=e.a[1]+(e.b[1]-e.a[1])*t
+    const span=this.riverBridges.get(e.r.id)
+    if(span&&e.r.type==='rail'){
+      const s=span.locate(x,z).s,top=span.railTop(s)
+      const d=e.start+e.len*t
+      for(const end of [0,1]){
+        const point=end?e.r.p.at(-1)!:e.r.p[0]
+        const station=span.locate(...point).s,tail=Math.max(-station,station-span.length)
+        const fromBank=end?e.total-d:d
+        if(tail>1.5&&fromBank<tail){
+          const u=1-fromBank/tail
+          return top+(this.height(...point)-top)*u*u*(3-2*u)
+        }
+      }
+      return top
+    }
     if(e.r.bridge)return Math.max(this.height(x,z),this.deck(e,t)+.14)
     return railElevation(this.railApproaches.get(e.r),this.height,e,t)
   }
@@ -579,8 +600,10 @@ export class World {
       const bridge=spanFloor(x,z,y)
       if(bridge!==undefined)return bridge
     }
+    const rails=this.near(x,z).railEdges
+    if(rails&&previous!==undefined)y=Math.max(y,railFloor(this,rails,x,z,previous))
     const crossing=this.crossingAt(x,z)
-    const floor=crossing?.floor(x,z),joint=this.forebayFloor?.(x,z)
+    const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
     const base=y
     for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&e.len>0){
@@ -693,6 +716,7 @@ export class World {
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
+    if(cell.railEdges&&level!==undefined&&railBlocked(this,cell.railEdges,x,z,radius,level,actor))return true
     if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,level))return true
     if(cell.boulders?.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r*.76+radius)**2&&
       (cameraY??s.y)<s.y+s.height+.1))return true

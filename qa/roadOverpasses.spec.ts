@@ -28,7 +28,6 @@ const exceptions=new Map([
   // Dnipro HES crest: the dam owns its floor.
   ['368431593/87141800',1.6],
   // Short spans the DEM puts at street level: no ramp room for 5.2 m.
-  ['263983534/949070054',-.4],
   ['387694544/387694545',-1.2],
   ['457855445/1171249041',-.1],
   ['457855448/1171249041',-.2],
@@ -117,4 +116,16 @@ test('stair bridges to a high bank clear each road and keep both stair approache
     }
   }
   assert.ok(checked.has('57035321/226883157')&&checked.has('57035321/57014793'))
+})
+
+test('Velychara ramp joins both banks and clears the full width of the lower road',()=>{
+  const r=w.city.roads.find(r=>r.id===263983534)!
+  const e=edges.get(r)![0],c=roadCrossings(w.city.roads,r).find(c=>c.under.id===949070054)!
+  for(const i of [0,1])assert.ok(Math.abs(w.height(...r.p[i])-w.deck(e,i)-.14)<.01)
+  for(let s=-5;s<=5;s++)for(let t=-4;t<=4;t++){
+    const x=c.x+s*.947-t*.322,z=c.z+s*.322+t*.947
+    const y=w.height(x,z),deck=w.deck(e,((x-e.a[0])*(e.b[0]-e.a[0])+(z-e.a[1])*(e.b[1]-e.a[1]))/e.len**2)
+    assert.ok(deck-roadSlab-y>=roadClear,`clearance ${deck-roadSlab-y} at ${s}, ${t}`)
+    assert.equal(w.ground(x,z,y,true),y)
+  }
 })

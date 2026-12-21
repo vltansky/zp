@@ -458,33 +458,12 @@ function build(c:RiverBridge,w:World){
     const cum=[0]
     for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]))
     const total=cum.at(-1)!
-    const sStart=c.locate(...pts[0]).s,sEnd=c.locate(...pts.at(-1)!).s
-    // Span distance along each overhanging rail tail outside the road bridge ends
-    const tail0=Math.max(1,sStart<0?-sStart:sStart>length?sStart-length:0)
-    const tail1=Math.max(1,sEnd<0?-sEnd:sEnd>length?sEnd-length:0)
-    // Match the exact terrain height where street.ts starts drawing the land
-    // railway tracks so the rails weld flush with zero floating step.
-    const land0=w.height(...pts[0]),land1=w.height(...pts.at(-1)!)
-    const smooth=(u:number)=>{const k=Math.max(0,Math.min(1,u));return k*k*(3-2*k)}
-
     for(let i=1;i<pts.length;i++){
       const [x,z]=pts[i-1],[x1,z1]=pts[i],len=Math.hypot(x1-x,z1-z)
       if(len<.01)continue
+      const edge={a:pts[i-1],b:pts[i],len,r:track,start:cum[i-1],total}
       const at=(f:number,d:number,h:number):XYZ=>{
-        const a=x+(x1-x)*f,b=z+(z1-z)*f
-        const s=c.locate(a,b).s
-        const dist0=cum[i-1]+len*f,dist1=total-dist0
-        const deckY=c.top(Math.max(0,Math.min(length,s)))+7.54
-        let y=deckY
-        // Ease smoothly across the overhanging rail tail outside the bridge mouth
-        // from deckY down to the exact terrain elevation of the land rail track.
-        if(dist0<tail0&&tail0>1.5){
-          const blend=smooth(1-dist0/tail0)
-          y=deckY+(land0-deckY)*blend
-        }else if(dist1<tail1&&tail1>1.5){
-          const blend=smooth(1-dist1/tail1)
-          y=deckY+(land1-deckY)*blend
-        }
+        const a=x+(x1-x)*f,b=z+(z1-z)*f,y=w.railHeight(edge,f)
         return [a-d*(z1-z)/len,y+h,b+d*(x1-x)/len]
       }
       const pieces=Math.ceil(len/8)

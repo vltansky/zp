@@ -52,14 +52,19 @@ export class RiverBridge{
     }
     return {s,t}
   }
-  floor(x:number,z:number){
+  railTop(s:number){return this.top(Math.max(0,Math.min(this.length,s)))+7.54}
+  floor(x:number,z:number,previous?:number){
     const {s,t}=this.locate(x,z)
     if(s<0||s>this.length||Math.abs(t)>this.profile.half)return
+    if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return this.railTop(s)
     return this.top(s)+(Math.abs(t)>this.profile.curb?.145:0)
   }
-  blocked(x:number,z:number,r:number,driving=false){
+  blocked(x:number,z:number,r:number,driving=false,previous?:number){
     const {half,curb,span,first,count}=this.profile,{s,t}=this.locate(x,z),side=Math.abs(t)
     if(s<0||s>this.length||side>half+r)return false
+    // On the continuous upper slab only the catwalk railing bounds the
+    // railway. Street kerbs and masonry uprights belong to the lower level.
+    if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return side>=5.84-.04-r
     if(driving&&side>curb-r||side>=half-.1-r)return true
     if(this.steel){
       const light=6+Math.round((s-6)/16)*16

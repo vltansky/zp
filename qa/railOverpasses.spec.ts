@@ -99,3 +99,36 @@ test('rail bridge approaches connect smoothly to lifted abutments without liftin
   const mid=nearest(-2580.3,1049.6,road.p[1],road.p[2])
   assert.ok(!w.wall(mid[0],mid[1],1.2),'underpass roadway is free of walls')
 })
+
+test('Khortytsia retaining walls stop a car at street level but carry it on top',()=>{
+  const x=-2580,z=1079,ground=w.height(x,z)
+  const edge=w.near(x,z).edges.find(e=>e.r.id===782612209&&e.b===e.r.p.at(-1))!
+  const p=nearest(x,z,edge.a,edge.b)
+  const top=w.railHeight(edge,distance(edge.a,p)/edge.len)
+  assert.ok(top>ground+5)
+  assert.ok(w.wall(x,z,.93,undefined,true,ground),'#150 car hull entered concrete')
+  assert.ok(!w.wall(...p,.93,undefined,true,top))
+  assert.ok(Math.abs(w.ground(...p,top,true)-top)<.01)
+})
+
+test('rail spans carry motion at rail level in both directions',()=>{
+  const checked=new Set<number>()
+  for(const r of w.city.roads)if(r.type==='rail'&&r.bridge){
+    for(const points of [r.p,[...r.p].reverse()]){
+      let y:number|undefined
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i],n=Math.ceil(distance(a,b)*4)
+        const e=w.near(...a).edges.find(e=>e.r===r&&(e.a===a&&e.b===b||e.b===a&&e.a===b))!
+        if(!e)continue
+        for(let j=0;j<=n;j++){
+          const t=j/n,x=a[0]+t*(b[0]-a[0]),z=a[1]+t*(b[1]-a[1])
+          const top=w.railHeight(e,e.a===a?t:1-t)
+          y=w.ground(x,z,y??top,true)
+          assert.ok(y>=top-.05,'lost deck on '+r.id+' at '+x+','+z+' '+y+' < '+top)
+          checked.add(r.id)
+        }
+      }
+    }
+  }
+  assert.equal(checked.size,w.city.roads.filter(r=>r.type==='rail'&&r.bridge).length)
+})

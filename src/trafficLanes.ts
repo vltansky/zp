@@ -1,3 +1,4 @@
+import {trafficRoad,islandTurn} from './places/traffic/cable.ts'
 import type {Point,Road} from './types.ts'
 
 export type Lane={
@@ -39,7 +40,8 @@ export function lanesFor(roads:Road[]){
     starts.get(key)!.push(lane)
     lanes.push(lane)
   }
-  for(const r of roads){
+  for(const source of roads){
+    const r=trafficRoad(source)
     const limit=classes.get(r.type)
     // The unnamed median crossing joins the two carriageways for the return of line 93.
     if(!limit||r.w<(r.oneway?2.9:5.4)||r.type==='residential'&&!r.name&&r.id!==379527269)continue
@@ -51,8 +53,9 @@ export function lanesFor(roads:Road[]){
   const incoming=new Map<Lane,Lane[]>()
   for(const l of lanes){
     const dot=(k:Lane)=>k.u*l.u+k.v*l.v
-    const score=(k:Lane)=>dot(k)+(k.road.name&&k.road.name===l.road.name?.23:0)
-    l.next=(starts.get(l.b.join(','))??[]).filter(k=>dot(k)>-.19).sort((a,b)=>score(b)-score(a))
+    const score=(k:Lane)=>islandTurn(l.road.id,k.road.id)?.5:dot(k)+(k.road.name&&k.road.name===l.road.name?.23:0)
+    l.next=(starts.get(l.b.join(','))??[]).filter(k=>dot(k)>-.19||islandTurn(l.road.id,k.road.id))
+      .sort((a,b)=>score(b)-score(a))
     for(const k of l.next){
       if(!incoming.has(k))incoming.set(k,[])
       incoming.get(k)!.push(l)

@@ -10,6 +10,7 @@ const file=process.argv[3]
 // Crossing points of the deck centreline with the street centreline, with the
 // street direction, from roadCrossings() in src/roadOverpasses.ts.
 const crossings=[
+  {id:'velychara',x:-1409.85,z:313.4,dir:[-.322,.947]},
   {id:'sichi',x:-2534.6,z:1107.2,dir:[.573,.819]},
   {id:'naukovoho-mistechka',x:-2342.9,z:974.9,dir:[.366,.931]},
   {id:'west-ramp-street',x:-2435,z:1008.4,dir:[-.597,-.802]},

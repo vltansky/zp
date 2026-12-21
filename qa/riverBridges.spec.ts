@@ -105,3 +105,20 @@ test('both lanes meet all six river landings without a step or a spike in the ra
   }
   assert.deepEqual(failures,[])
 })
+
+test('the upper railway has its own floor and parapets above both roadways',()=>{
+  for(const id of [57016216,29499474]){
+    const span=w.riverBridges.get(id)!
+    for(const side of [-1,1]){
+      const p=new Player(w)
+      for(let s=1;s<span.length-1;s+=1.25){
+        const [x,y,z]=span.pos(s,side*3.98)
+        p.y=y+7.54
+        assert.ok(Math.abs(w.ground(x,z,p.y,true)-p.y)<.1)
+        assert.ok(p.free(x,z,false),'upright blocks upper deck at '+s)
+        const [a,,b]=span.pos(s,side*5.7)
+        assert.ok(!p.free(a,b,false),'open upper railing at '+s)
+      }
+    }
+  }
+})

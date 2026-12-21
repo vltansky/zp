@@ -9,6 +9,9 @@ const stations=[
 
 // The same mute state follows the player between the modal and the city.
 export const sound={muted:false}
+// Read before the title starts, even when the settings panel has not loaded yet.
+let musicOn=true
+try{musicOn=localStorage.getItem('zp-music')!=='0'}catch{/* Storage may be unavailable. */}
 let intro:HTMLAudioElement|undefined
 export function titleMusic(menu:HTMLDialogElement){
   const button=menu.querySelector<HTMLButtonElement>('#theme')!
@@ -25,6 +28,7 @@ export function titleMusic(menu:HTMLDialogElement){
   }
   theme.onended=theme.onerror=finish
   theme.volume=0
+  theme.muted=sound.muted||!musicOn
   // One ramp at a time: a fade-in starts on first sound, a fade-out on leaving the menu.
   let ramp=0
   const fade=(to:number,seconds:number,done?:()=>void)=>{
@@ -74,7 +78,7 @@ export function titleMusic(menu:HTMLDialogElement){
   }
   button.onclick=()=>{
     sound.muted=!sound.muted
-    theme.muted=sound.muted
+    theme.muted=sound.muted||!musicOn
     play()
     show()
     button.dispatchEvent(new Event('soundchange'))
@@ -92,6 +96,8 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   button.hidden=false
   button.addEventListener('soundchange',()=>{if(stream)stream.muted=sound.muted})
   const select=document.querySelector<HTMLSelectElement>('#station')!
+  const music=document.querySelector<HTMLInputElement>('#musicSound')!
+  const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
   for(const [name] of stations)select.add(new Option(name))
   // Automated camera runs must remain deterministic and network-free.
@@ -108,6 +114,8 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   }
   const tune=(attempt=0)=>{
     stop()
+    select.disabled=toggle.disabled=!musicOn
+    if(!musicOn){status.textContent='Музику вимкнено в налаштуваннях';return}
     status.textContent=enabled?'Вимкнути радіо':'Увімкнути радіо'
     if(!enabled||menu.open||intro)return
     if(!navigator.onLine){status.textContent='Немає мережі · Вимкнути радіо';return}
@@ -147,8 +155,15 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   const retry=(event:Event)=>{
     window.removeEventListener('pointerup',retry)
     window.removeEventListener('keydown',retry)
-    if(event.target===document.getElementById("music")||(event as KeyboardEvent).code==='KeyB')return
+    if(!musicOn||event.target===toggle||(event as KeyboardEvent).code==='KeyB')return
     if(!stream&&!menu.open){enabled=true;tune()}
+  }
+  music.checked=musicOn
+  music.onchange=()=>{
+    musicOn=music.checked
+    try{localStorage.setItem('zp-music',musicOn?'1':'0')}catch{/* Keep the choice for this tab. */}
+    if(intro)intro.muted=sound.muted||!musicOn
+    tune()
   }
   button.addEventListener('introend',()=>tune())
   select.onchange=()=>{enabled=true;tune()}
@@ -158,6 +173,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   new MutationObserver(()=>tune()).observe(menu,{attributes:true,attributeFilter:['open']})
   tune()
   return ()=>{
+    if(!musicOn){notify(status.textContent!);return}
     enabled=!enabled
     tune()
     if(!enabled)notify('Радіо вимкнено')

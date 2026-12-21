@@ -85,6 +85,8 @@ interface PhotographedShop {
   fascia?:Item['fascia']
 }
 const photographed:PhotographedShop[]=[
+  // 12 March 2016, corner at Medvedieva. The return sign shares this shop.
+  {building:113812710,from:0,to:11,at:3.42,name:'Пижама всем',retail:'clothes',fascia:{width:6.4,tone:0xa82420}},
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},
   {building:143977979,from:4,to:5,at:24.5,name:'Продовольча крамниця',retail:'convenience'},
   {building:143977979,from:6,to:7,at:7.2,name:'Взуття',retail:'shoes'},
