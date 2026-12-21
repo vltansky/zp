@@ -13,6 +13,7 @@
     "verify": "node qa/browser.mjs destinations",
     "play": "node qa/play.mjs validation",
     "compare": "node qa/compare.mjs",
+    "realism": "node qa/realism.mjs",
     "avenue": "node qa/avenue.mjs",
     "links": "node qa/links.mjs",
     "traffic": "node qa/traffic.mjs",

@@ -18,6 +18,8 @@
 
 ## Навыки репозитория
 
+- Для проверки и улучшения внешнего вида городской сцены используйте [zp-realism](skills/zp-realism/SKILL.md). Команда `pnpm realism --views april` сохраняет ракурсы и отчёт в отдельной папке.
+
 - Запросы игроков из формы I (текст и голосовые записи) читайте и закрывайте по [skills/zp-change-requests/SKILL.md](skills/zp-change-requests/SKILL.md): `node skills/zp-change-requests/fetch.mjs` с ключом `$WIX_API_KEY` в окружении.
 - Голосовые записи в issue `player-request` расшифровывайте по [skills/zp-transcribe-voice/SKILL.md](skills/zp-transcribe-voice/SKILL.md): расшифровка заменяет ссылку на аудио.
 

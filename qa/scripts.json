@@ -1,5 +1,5 @@
 {
- "modules": ["harness","mount","passageGeometry","servers"],
+ "modules": ["harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["baseline","live","run","sobornyiPassages"],
  "scripts": {
   "archDrive": {},
@@ -87,6 +87,7 @@
   "portraits": {},
   "publicDrive": {"args":["{out}"]},
   "publicWalk": {"args":["{out}"]},
+  "realism": {},
   "recessWalk": {},
   "renderBudget": {"timing":true},
   "retailSurvey": {},
