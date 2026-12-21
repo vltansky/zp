@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {importSource} from './mount.mjs'
+
+const {Face,batches,matorinFront,storefront}=await importSource(`
+  export {Face,batches} from './src/masonry.ts'
+  export {matorinFront} from './src/matorin.ts'
+  export {storefront} from './src/facades.ts'`)
+
+test('the bank spans three bays at Sobornyi 153 without hiding SIVAK',()=>{
+  for(const lod of [0,1,2]){
+    const f=new Face([0,0],[99,0],batches())
+    const words=new Map<string,number>()
+    f.text=(name:string,x:number)=>words.set(name,x)
+    assert.equal(matorinFront(f,164367202,4,0,3.57,18,lod,[],()=>0),true)
+    const x=words.get('Банк Кредит Дніпро')!
+    assert.ok(x>0&&x+6<words.get('SIVAK')!)
+    assert.ok(words.get('Ювелірна майстерня')!>49.5&&words.get('Mode Yes')!>49.5)
+  }
+})
+
+test('long photographed stores keep the centre and both ends inside the glass atlas range',()=>{
+  for(const width of [30.5,37])for(const near of [false,true]){
+    const b=batches(),f=new Face([0,0],[60,0],b)
+    storefront(f,{name:'Лексика',source:{type:'shop',retail:'books',p:[30,0]},center:30,width},0,1,4,near)
+    const p=b.glass.positions,uv=b.glass.uvs
+    assert.equal(p.length,36)
+    assert.ok(Math.abs(p[0]-(30-width/2+.13))<.001)
+    assert.ok(Math.abs((p[12]+p[15])/2-30)<.001)
+    assert.ok(Math.abs(p[27]-(30+width/2-.13))<.001)
+    for(const i of [0,1,2]){
+      const span=p[12*i+3]-p[12*i]
+      assert.equal((Math.floor(uv[i*8])-2)%256,Math.round(span*10))
+    }
+  }
+})

@@ -6,7 +6,7 @@ import {uploadOnce} from './uploadOnce.ts'
 // window displays below. Each tile has its own plane geometry so all kiosks
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
-export type Sign='pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
+export type Sign='grass'|'services'|'mak'|'mall'|'pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
   'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'
 export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'|'green-menu'|'yellow-menu'|'wrap'|'prep'
 const signs:[Sign,string,string,string][]=[
@@ -21,6 +21,8 @@ const signs:[Sign,string,string,string][]=[
   // Liveries of two local meat chains, without their names.
   ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
   ['doner','ДОНЕР','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],
+  ['grass','Grass club','#37683b','#faf4db'],['services','Принтер • Обмін валют • Ремонт годин','#184882','#fff4ce'],
+  ['mak','Мак…','#b42820','#ffe0a4'],['mall','УНІВЕРМАГ «УКРАЇНА»','#e5b63d','#573420'],
   ['lavazza','LAVAZZA','#26275c','#ffffff'],['takeaway','COFFEE SHOP','#26275c','#ffffff']
 ]
 const displays:Display[]=['drinks','tobacco','press','snacks','flowers','kitchen','shutter','posters','cup','cola','balls','menu','green-menu','yellow-menu','wrap','prep']

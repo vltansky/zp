@@ -1,3 +1,4 @@
+import {avenueAds,type Ad} from './avenueAds.ts'
 import {pair,type TablePlan} from './cafeTable.ts'
 import {nearStem} from './stemClearance.ts'
 import {distance,inArea,inside,isDrive,isRail,key,nearest,random,size,type World} from './geography.ts'
@@ -12,6 +13,7 @@ import type {Point} from './types.ts'
 export type Artwork='ukrtelecom'|'travel'|'optics'
 type Shape=readonly [height:number,form:number,clearance:number,width:number]
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
+  {kind:'advert';ad:Ad}|
   {kind:'tree';shape:Shape;bed:boolean}|
   {kind:'table';plan:TablePlan}|
   {kind:'citylight'|'bench'|'board'|'planter'|'terrace-rail'|Artwork}
@@ -57,6 +59,11 @@ function plan(world:World){
     list.push(feature);pages.set(k,list)
   }
   const taken:Point[]=[]
+  for(const [seed,[ad,p]] of avenueAds.entries()){
+    const angle=ad==='banner'?-.868:ad==='bank'||ad==='miraton'?.68:.68-Math.PI/2
+    add({kind:'advert',ad,seed,p,angle})
+    if(ad!=='banner')taken.push(p)
+  }
   const clear=(p:Point,r:number)=>{
     const [x,z]=p,cell=world.near(x,z)
     return !world.wall(x,z,r)&&!world.wet(x,z)

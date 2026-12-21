@@ -6,9 +6,25 @@ import type {KioskType} from './kioskTypes.ts'
 // are metres along the frontage and towards traffic from each OSM node.
 // The footprint areas and offsets are estimates. See docs/kiosks.md.
 export const snackCounter='osm/n622289923'
+export const mallTent='sobornyi/147/tent'
+export const grassClub='ts/1100'
+export const serviceBooth='sobornyi/mayakovskoho/services'
+export const snackAwning='sobornyi/151/awning'
+export const mallCounters=new Set(['osm/n4287997928','sobornyi/147/circus','sobornyi/147/west','sobornyi/147/east'])
 const rows:[node:number,angle:number,units:[id:string,trade:KioskType,along:number,out:number,area:number][]][]=[
   [622289923,.68-Math.PI,[
-    [snackCounter,'grocery',0,0,7.5],['sobornyi/151/drinks','tobacco',-3.7,0,6]
+    [snackCounter,'grocery',0,0,7.5],['sobornyi/151/drinks','tobacco',-3.7,0,6],
+    [snackAwning,'grocery',-7.35,0,7.8]
+  ]],
+  // Opposite the circus. Leave the platform marker at +4.84 and the
+  // mapped through walk behind the kiosks clear on both banks.
+  [1054380481,.69487-Math.PI,[
+    ['sobornyi/147/west','tobacco',6.59,-.38,5.4],
+    ['sobornyi/147/east','grocery',9.9,-.38,7.2],
+    [mallTent,'pavilion',-67.1,-13.2,16]
+  ]],
+  [1054380500,.69404,[
+    ['sobornyi/147/circus','tobacco',6.58,-4.86,5.4]
   ]],
   [622289924,.67438,[
     ['sobornyi/190/left','legacy',-6.15,-.53,5.5],['sobornyi/190/right','legacy',6.9,-.53,5.5]
@@ -19,8 +35,18 @@ const rows:[node:number,angle:number,units:[id:string,trade:KioskType,along:numb
 ]
 export const sobornyiTrades=new Map(rows.flatMap(([,,units])=>units.map(([id,trade])=>[id,trade] as const)))
 
+sobornyiTrades.set(grassClub,'grocery')
+sobornyiTrades.set(serviceBooth,'tobacco')
+sobornyiTrades.set('osm/n4287997928','tobacco')
+
 export function addSobornyiKiosks(city:City){
   const details=city.details??[],added:MapDetail[]=[]
+  const grass=details.find(d=>d.id===grassClub)
+  if(grass){
+    const p=frame(grass)(4.1,0)
+    if(!details.some(d=>d.kind==='kiosk'&&Math.hypot(d.p[0][0]-p[0],d.p[0][1]-p[1])<3))
+      added.push({kind:'kiosk',id:serviceBooth,p:[p],angle:grass.angle,area:4.2,estimated:true})
+  }
   for(const [node,angle,units] of rows){
     const pin=city.items.find(i=>i.node===node)
     if(!pin)continue

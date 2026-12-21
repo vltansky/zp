@@ -1,0 +1,63 @@
+import type {Ad} from './avenueAds.ts'
+import {poster,type AdPrint} from './avenuePosters.ts'
+import {detailFrame,dome,round} from './detailPlay.ts'
+import type {Batch,Blocker} from './street.ts'
+import type {Elevation,Point} from './types.ts'
+
+const steel=0x62676c,green=0x224935
+
+export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad,p:Point,angle:number,height:Elevation,lod:number){
+  const [x,z]=p
+  const {block,shadow}=detailFrame(batch,p,angle,height)
+  if(ad==='banner'){
+    // Suspended above the contact wires between the two flower poles.
+    block([0,7.75,0],30,.024,.024,steel)
+    block([0,7.32,0],15,.86,.04,0xb5332a)
+    for(const u of [-5.9,5.9])block([u,7.32,0],3.12,.86,.05,0xffefcc)
+    return
+  }
+  const panel=(y:number,w:number,h:number,d:number,color:number,front:AdPrint,back=front)=>{
+    block([0,y,0],w,h,d,color)
+    if(typeof document==='undefined')return
+    for(const side of [-1,1]){
+      const a=angle+(side>0?0:Math.PI),out=d/2+.009
+      poster(batch,side>0?front:back,x-Math.sin(a)*out,height(x,z)+y,z+Math.cos(a)*out,a,w-.058,h-.058)
+    }
+  }
+  const radius=ad==='plain-demos'?.17:ad==='drum'?.65:.58
+  blocks.push([x,z,radius])
+  if(!lod)shadow(0,0,2.35*radius)
+  if(ad==='demos'||ad==='plain-demos'){
+    block([0,3.98,0],.26,8.06,.26,ad==='demos'?green:steel,0,round)
+    // The narrow ends read DEMOS from the pavement. Wider faces carry jewellery.
+    panel(4.1,1.16,2.17,.72,0x171418,'jewellery')
+    if(typeof document!=='undefined')for(const side of [-1,1]){
+      const a=angle+side*Math.PI/2
+      poster(batch,'demos',x-Math.sin(a)*.59,height(x,z)+4.1,z+Math.cos(a)*.59,a,.68,2.11)
+    }
+    if(ad==='plain-demos'){
+      for(const [i,color] of [0x3473ac,0xfbc747].entries())block([0,.48+i*.96,0],.27,.96,.27,color,0,round)
+      return
+    }
+    for(let i=0;i<3;i++){
+      const y=.42+i*.52,w=1.17-i*.16
+      block([0,y-.13,0],w*.88,.27,w*.88,green,0,round)
+      block([0,y,0],w,.44,w,0x467635,0,dome)
+      if(!lod)for(let j=0;j<9;j++){
+        const a=j*Math.PI*2/9+i
+        block([Math.sin(a)*w*.42,y+.12,Math.cos(a)*w*.42],.17,.14,.17,j%3?0xe66091:0xecde8e,0,dome)
+      }
+    }
+  }else if(ad==='drum'){
+    block([0,1.42,0],1.14,2.84,1.14,0x472e47,0,round)
+    for(const y of [.19,2.81])block([0,y,0],1.3,.4,1.3,steel,0,round)
+    for(const y of [.61,2.43])block([0,y,0],1.16,.11,1.16,0xd8b671,0,round)
+  }else if(ad==='bank'){
+    block([0,.45,0],1.16,.94,.54,steel)
+    panel(2.25,1.21,2.86,.41,steel,'bank')
+  }else{
+    block([0,.17,0],1.08,.39,.81,0xaaa395)
+    block([0,1.63,0],.39,3.21,.39,steel,0,round)
+    panel(4.05,4.53,2.27,.21,steel,ad==='landscape'?'skyline':ad,'field')
+  }
+}

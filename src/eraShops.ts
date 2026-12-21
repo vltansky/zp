@@ -80,14 +80,36 @@ export function buildingTenant(b:Building){
 // on the 2016 and 2017 views (Kon v ant; ЯдвигаВереск) and the view from the
 // aviators' memorial. 151: the «Стрекоза» pavilion on the 2014 view. Exact
 // positions along the walls are estimates.
-const photographed:{building:number;from:number;to:number;at:number;name:string;retail:string}[]=[
+interface PhotographedShop {
+  building:number;from:number;to:number;at:number;name:string;retail:string
+  fascia?:Item['fascia']
+}
+const photographed:PhotographedShop[]=[
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},
   {building:143977979,from:4,to:5,at:24.5,name:'Продовольча крамниця',retail:'convenience'},
   {building:143977979,from:6,to:7,at:7.2,name:'Взуття',retail:'shoes'},
   {building:143977979,from:7,to:0,at:6,name:'Елегант',retail:'clothes'},
-  {building:60908481,from:3,to:4,at:7,name:'Стрекоза',retail:'clothes'}
+  {building:60908481,from:3,to:4,at:7,name:'Стрекоза',retail:'clothes'},
+  // August 2016 panoramas, registered to the corners and carriage arches.
+  // Along-wall lengths are estimates. See docs/places/sobornyi-shopfronts.md.
+  {building:184431117,from:0,to:6,at:16.5,name:'Престиж',retail:'clothes',fascia:{width:7,tone:0x302d2b}},
+  {building:184431117,from:0,to:6,at:27,name:'Дешевая обувь',retail:'shoes',fascia:{width:13.4,tone:0xb73721}},
+  {building:184431117,from:0,to:6,at:39.2,name:'Одежда Скидки',retail:'clothes',fascia:{width:10.4,tone:0x544777}},
+  {building:184431117,from:0,to:6,at:48.6,name:'Салон штор',retail:'curtain',fascia:{width:7.8,tone:0xb93b69}},
+  {building:60908481,from:2,to:1,at:5.7,name:'Ювелирный Луидор',retail:'jewelry',fascia:{width:9,tone:0x243768}},
+  {building:60908481,from:2,to:1,at:25.95,name:'Лексика',retail:'books',fascia:{width:30.5,tone:0x47382c}},
+  {building:60908481,from:2,to:1,at:116,name:'Лотерея Золотий кубок',retail:'lottery',fascia:{width:10,tone:0x224682}},
+  {building:60908477,from:4,to:3,at:3.1,name:'IdeaBank',retail:'bank',fascia:{width:5.4,tone:0x204986}},
+  {building:60908477,from:4,to:3,at:10.6,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:9,tone:0x285987}},
+  {building:60908477,from:4,to:3,at:22.1,name:'FLEX',retail:'clothes',fascia:{width:13.4,tone:0x6e2623}},
+  {building:60908477,from:4,to:3,at:35.8,name:'Люксоптика',retail:'optician',fascia:{width:13.4,tone:0x327047}},
+  {building:60908477,from:4,to:3,at:48,name:'Аптека Знижки',retail:'pharmacy',fascia:{width:10.2,tone:0x388149}},
+  {building:60908477,from:4,to:3,at:59.4,name:'Art Service',retail:'yes',fascia:{width:5.6,tone:0x263e70}},
+  {building:60908477,from:4,to:3,at:70.3,name:'ARISTA',retail:'clothes',fascia:{width:5,tone:0x23201e}},
+  {building:60908477,from:4,to:3,at:80.8,name:'Штори Розпродаж',retail:'curtain',fascia:{width:11.4,tone:0x962e26}}
 ]
 
+const photographedBuildings=new Set(photographed.map(s=>s.building))
 const wallPoint=(p:Point[],from:number,to:number,at:number):Point=>{
   const [ax,az]=p[from],[bx,bz]=p[to],l=Math.hypot(bx-ax,bz-az)
   return [ax+(bx-ax)*at/l,az+(bz-az)*at/l]
@@ -105,10 +127,12 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   }:undefined
   const scope=buildings.filter(b=>eraBuildings.has(b.id))
   const counted=(i:Item)=>tenantAmenities.has(i.retail??'')||eraTrades.has(i.retail??'')||scope.some(b=>near(b,i.p,9))
+  // A documented sign alone does not date the neighbouring OSM pins.
+  const fronts=new Map(buildings.filter(b=>photographedBuildings.has(b.id)).map(b=>[b.id,b]))
   const added=photographed.flatMap(s=>{
-    const b=scope.find(o=>o.id===s.building)
+    const b=fronts.get(s.building)
     if(!b||b.p.length<=Math.max(s.from,s.to))return []
-    return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail} as Item]
+    return [{type:'shop',p:wallPoint(b.p,s.from,s.to,s.at),name:s.name,retail:s.retail,fascia:s.fascia} as Item]
   })
   // Player recollection at Героїв Крут 5 / Жаботинського 1. Only the
   // street side is known. See docs/places/heroiv-krut-shop.md.
@@ -118,9 +142,16 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   const twelve=buildings.find(b=>b.id===1297695760&&b.p.length===6)
   if(twelve)for(const [name,retail,at] of [['Грация','clothes',17.85],['Одиссей','books',24.05]] as const)
     added.push({type:'shop',p:wallPoint(twelve.p,5,4,at),name,retail})
+  // EVA occupies the wing from the cinema posters to the corner. Keep
+  // the mapped chain identity. The later pins would cover its windows.
+  const cinema=buildings.find(b=>b.id===52501585&&b.p.length===8)
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    if(cinema){
+      if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,78),fascia:{width:37,tone:0xf77921}}
+      if(i.node===13472915787||i.node===13472915789||i.node===13472915791)return {type:'frontage',p:i.p}
+    }
     if(stalevarivLater.has(i.node))return {type:'frontage',p:i.p,node:i.node}
     // The January 2015 photo at no. 23 shows only the trade, not today's brand.
     if(i.node===12739670636)return {...i,name:'СТОМАТОЛОГИЯ'}

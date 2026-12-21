@@ -1,3 +1,4 @@
+import {platform,underCanopy} from '../src/platforms.ts'
 import {frame,kioskSize} from '../src/mapDetail.ts'
 import type {Point} from '../src/types.ts'
 import {kioskAtlas} from '../src/kioskAtlas.ts'
@@ -173,7 +174,7 @@ test('photo rows at 151, 190 and 222 leave a continuous sidewalk and boarding la
   const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
   const rows:[number,number,string[]][]=[
-    [622289923,664585093,['osm/n622289923','sobornyi/151/drinks']],
+    [622289923,664585093,['osm/n622289923','sobornyi/151/awning','sobornyi/151/drinks']],
     [622289924,677624828,['sobornyi/190/left','sobornyi/190/right']],
     [4281115356,1436222617,['sobornyi/222/press','sobornyi/222/stall']]
   ]
@@ -185,7 +186,7 @@ test('photo rows at 151, 190 and 222 leave a continuous sidewalk and boarding la
     const extras:Blocker[]=[]
     for(const {d,c} of row){
       assert.ok(w.wall(...d.p[0],.3))
-      assert.equal(kioskSetting(w,c,d).row,1)
+      assert.equal(kioskSetting(w,c,d).row,ids.length-1)
       drawKiosk(batch,d,w,c,0,extras)
     }
     if(node===622289923)assert.equal(extras.length,2,'both parasol posts')
@@ -250,5 +251,59 @@ test('the sixth hospital row keeps one clear hatch per grill at all distances',(
         assert.ok(blocks.every(([a,b,r])=>Math.hypot(a-x,b-z)>r+.32))
       }
     }
+  }
+})
+
+test('August 2016 Sobornyi shops keep one footprint, a clear counter and their own signs',()=>{
+  const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const fronts=[
+    ['ts/1100','grass'],['sobornyi/mayakovskoho/services','services'],['sobornyi/151/awning','mak'],
+    ['osm/n4287997928','mall'],['sobornyi/147/circus','mall'],
+    ['sobornyi/147/west','mall'],['sobornyi/147/east','mall']
+  ] as const
+  for(const [id,sign] of fronts){
+    const row=booths.filter(({d})=>d.id===id)
+    assert.equal(row.length,1,id)
+    const [{d,c}]=row,at=frame(d)
+    const depth=kioskSize(d).depth
+    assert.ok(!w.wall(...at(0,depth/2+.5),.29),id)
+    for(const lod of [0,1]){
+      let signs=0
+      const batch={block(){},rod(){},shadow(){},stamp(geo:unknown){
+        if(geo===kioskAtlas().sign.get(sign))signs++
+      }} as unknown as Batch
+      const extras:Blocker[]=[]
+      drawKiosk(batch,d,w,c,lod,extras)
+      assert.equal(signs,3,id+' front and two returns')
+      assert.deepEqual(extras,[],id)
+    }
+  }
+  const [{c,d}]=booths.filter(({d})=>d.id==='sobornyi/147/tent')
+  const [x,z]=d.p[0],at=frame(d)
+  assert.ok(distance([x,z],[1639.5,829])<.5)
+  for(const side of [-1,1])for(let t=-3;t<=3;t+=.3){
+    assert.ok(!w.wall(...at(t,side*2.46),.3))
+    assert.ok(!w.wall(...at(side*2.8,t),.3))
+  }
+  for(const lod of [0,1,2]){
+    let peak=false
+    const batch={block(_x:number,y:number){if(y>w.height(x,z)+6)peak=true},rod(){},shadow(){}} as unknown as Batch
+    drawKiosk(batch,d,w,c,lod,[])
+    assert.ok(peak,'tent peak at LOD '+lod)
+  }
+})
+
+test('only the two Ukraina platforms extend their yellow fascias over the counters',()=>{
+  const platforms=[...w.cells.values()].flatMap(c=>c.details).filter(d=>platform(d.id)?.counterEnd)
+  assert.deepEqual(platforms.map(d=>d.id).sort(),['stop/1054380481','stop/1054380500'])
+  for(const stop of platforms){
+    const at=frame(stop)
+    assert.equal(platform(stop.id)?.style,'lemon')
+    const end=platform(stop.id)!.counterEnd!
+    assert.ok(underCanopy(stop,...at(end-.1,0)))
+    assert.ok(!underCanopy(stop,...at(end+1,0)))
+    for(let u=-2;u<=4;u+=.25)assert.ok(!w.wall(...at(u,.8),.3),stop.id)
+    for(let u=-6;u<12;u+=.25)assert.ok(!w.wall(...at(u,stop.id==='stop/1054380481'?-4.55:-2.64),.3),stop.id)
   }
 })

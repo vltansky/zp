@@ -1,3 +1,4 @@
+import {avenueAdvertising} from './avenueAdvertising.ts'
 import {ladderBack,tavernTable} from './tavernFurniture.ts'
 import {tableSurface,herbPot} from './cafeFurniture.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -131,6 +132,8 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
           block([u,ground(u,v)+.106,v],.33,.28+(i%2)*.077,.28,i%2?0x576e32:0x445526,0,dome)
         }
       }
+    }else if(kind==='advert'){
+      avenueAdvertising(batch,blocks,item.ad,p,angle,world.ground,lod)
     }else if(kind==='bench'){
       bench?.(x,z,-angle,{backrest:true,seats:4,material:'wood'})
     }else if(kind==='citylight'){

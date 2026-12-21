@@ -262,8 +262,11 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   const lowerFront=new Face(point(0,0),point(start,0),b)
   podium(lowerFront,y,lod,true)
   jointed(lowerFront,start*.5,y+4.66,start,podiumHeight-4.66,.05,cladding,0x677478,lod)
-  // Preserve the estimated eastern shops. Only the two readable names
-  // from walk126 move around the corner onto Zaitseva.
+  // The black Brocard panel sits on the low wing. Its lettering comes
+  // from the 2016 survey, its extent from the eastward panorama pair.
+  lowerFront.panel(start*.424,y+4.81,8.6,1.49,.076,0x24212a)
+  lowerFront.text('BROCARD',start*.424,y+5.08,.92,.102,0xf7f3eb)
+  // Preserve the estimated eastern shops.
   for(const [share,label,tint] of [[.63,'ВЗУТТЯ',0x745347],[.84,'ОДЯГ',0x585755]] as const){
     lowerFront.panel(start*share,y+4.81,start*.18,1.49,.076,tint)
     lowerFront.text(label,start*share,y+5.14,.72,.093,0xe6d8c2)

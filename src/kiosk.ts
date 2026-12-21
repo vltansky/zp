@@ -1,5 +1,5 @@
 import {hospitalCounter} from './hospitalKiosks.ts'
-import {snackCounter} from './sobornyiKiosks.ts'
+import {grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
@@ -171,7 +171,11 @@ type Spot=(u:number,v:number,radius:number)=>boolean
 function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,free:Spot,place:Spot){
   const {block,shadow,rod,face}=f
   const {width:w,depth:d}=kioskSize(r),v=d/2,h=kioskHash(r.id)
-  const L=look(type,h,r.area??8),H=L.height,top=H-L.fascia,glassTop=top-.1
+  const L=look(type,h,r.area??8)
+  // The July 2016 pin fits under the end of the existing circus roof.
+  const mall=mallCounters.has(r.id)
+  if(mall)L.height=r.id==='osm/n4287997928'?2.26:2.59
+  const H=L.height,top=H-L.fascia,glassTop=top-.1
   const university=r.id===universityShawarma
   // The historical pin identifies the trade. Keep the public approach
   // clear of inferred tables, parasols and freestanding canopy posts.
@@ -184,7 +188,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   }
   // These registry entries document a structure only. Keep the fitted
   // gaps and the boarding lane free of assumed outdoor merchandise.
-  if(r.pavilion||r.id==='osm/n4287997928'){
+  if(r.pavilion){
     L.extra=undefined
     L.sign='blue'
   }
@@ -196,6 +200,16 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   // does not identify a food chain or the 2026 tenant.
   const parasol=r.id===snackCounter||r.id==='sobornyi/151/drinks'
   if(parasol)Object.assign(L,{sign:'red',display:['drinks','snacks'],extra:'parasol',hatch:true,sill:.72})
+  const brow=r.id===grassClub||r.id===snackAwning
+  if(brow||r.id===serviceBooth||mall){
+    L.sign=mall?'mall':r.id===grassClub?'grass':r.id===snackAwning?'mak':'services'
+    L.display=mall?['drinks','snacks']:brow?['menu','drinks']:['posters']
+    L.hatch=true
+    L.extra=undefined
+    L.awning=undefined
+    L.canopy=false
+    L.sticker=false
+  }
   const steel=0x6b706e,dark=0x3a4144,c=L.chamfer??0,foot=L.base?.25:.18
   // Shell, plinth, fascia band and the thin overhanging roof. A faceted
   // front is a narrower block ahead of the main box.
@@ -208,6 +222,15 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if(L.hip)block([0,H+.08+L.hip/2,0],w+.34,L.hip,d+.34,0xa8261f,0,hip)
   const span=w-2*c-.16,glazed=glassTop-L.sill
   block([0,(L.sill+glassTop)/2,v+.006],span,glazed,.02,L.display[0]==='shutter'?0xb9bcb8:0x6a6660)
+  if(brow){
+    const reach=r.id===grassClub?1.62:1.01
+    block([0,top-.05,v+reach/2],w+.18,.1,reach,signColor(L.sign))
+    block([0,top-.119,v+reach],w+.18,.11,.044,0xf5eddb)
+    if(lod<2)for(const side of [-1,1]){
+      const u=side*(w/2-.06)
+      rod([u,top+.28,v+.05],[u,top,v+reach-.05],.032,steel)
+    }
+  }
   if(university){
     // Keep the blue brow below the lettering even from a car. The same
     // projected counter and canopy silhouette survive page transitions.
@@ -337,6 +360,32 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   }
 }
 
+// The 17 August view shows a low white stall and a stretched canvas
+// peak. Its four uprights stand on the same solid as the serving counter.
+const tentProfile=[new T.Vector2(3.14,2.56),new T.Vector2(1.947,3.344),
+  new T.Vector2(.816,4.625),new T.Vector2(.094,6.12)]
+const canvasPeak=new T.LatheGeometry(tentProfile,12)
+function tent({block,rod,shadow}:Frame,r:MapDetail,lod:number){
+  const {width:w,depth:d}=kioskSize(r),fabric=0xfff8e8,cream=0xe4dac9
+  block([0,.43,0],w,1.1,d,cream)
+  block([0,1,0],w+.18,.09,d+.18,0x87715d)
+  for(const u of [-1,1])for(const v of [-1,1]){
+    block([u*(w/2-.08),1.74,v*(d/2-.08)],.09,1.51,.09,cream)
+  }
+  block([0,2.47,0],6.24,.23,6.24,cream,0,round)
+  block([0,0,0],1,1,1,fabric,0,canvasPeak)
+  block([0,6.135,0],.14,.16,.14,cream,0,round)
+  if(lod>1)return
+  shadow(0,0,6.8,6.8)
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,x=Math.sin(a),z=Math.cos(a)
+    for(let j=1;j<tentProfile.length;j++){
+      const p=tentProfile[j-1],q=tentProfile[j]
+      rod([x*p.x,p.y,z*p.x],[x*q.x,q.y,z*q.x],.024,cream)
+    }
+  }
+}
+
 // The July street photo shows an octagonal end on a narrow pedestal.
 // Share one hull across LODs, keeping its bounds on the collision plan.
 const capsule=new T.CylinderGeometry(.5,.5,1,8,1,false,Math.PI/8).rotateX(Math.PI/2)
@@ -381,6 +430,7 @@ export function kioskSetting(w:World,c:Cell,r:MapDetail){
 
 export function drawKiosk(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Blocker[]){
   const f=frameFor(batch,r,w.height),at=frame(r)
+  if(r.id===mallTent)return tent(f,r,lod)
   if(r.id===coffeeBooth)return coffeeCapsule(f,r,lod)
   const setting=kioskSetting(w,c,r),type=kioskType(r,setting)
   if(type==='legacy')return legacy(f,r,lod)

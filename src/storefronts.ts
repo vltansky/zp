@@ -128,7 +128,7 @@ function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
       const offset=distance(projection,a)-(b.id===164033423&&item.node===4233401991?2.1:0)
       const score=d+Math.max(0,1.58-Math.min(offset,length-offset))
       // add() clamps the sign off the corners; test where the glass will stand.
-      const width=Math.min(length-.47,Math.max(3.3,Math.min(item.name!.length*.39+1.12,6.95)))
+      const width=Math.min(length-.47,item.fascia?.width??Math.max(3.3,Math.min(item.name!.length*.39+1.12,6.95)))
       const center=Math.max(width/2+.19,Math.min(length-width/2-.19,offset))
       if(best&&score>=best.score||partyWall(b,a,end,center,nearby))continue
       best={building:b,a,length,offset,score,source:item,name:item.name!}
@@ -181,7 +181,7 @@ export function indexShops(city:City,nearby:Nearby,roadDistance:(p:Point)=>numbe
     const leshchynskyi=b.id===leshchynskyiBuilding&&'node' in source?leshchynskyiShops.get(source.node!):undefined
     const portal=b.id===1297695760&&(name==='Грация'||name==='Одиссей')
     const venueWidth=portal?5.98:cafeFor(source)?.width
-    const surveyed=venueWidth??leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
+    const surveyed=('fascia' in source?source.fascia?.width:undefined)??venueWidth??leshchynskyi?.width??tower?.width??('node' in source&&source.node===bookshop.node?bookshop.width:isFlagman(source)?7.9:undefined)
     const width=bakery?length*(end-first)/total:Math.min(length-.47,surveyed??Math.max(3.3,Math.min(name.length*.39+1.12,6.95)))
     const center=bakery?length*(first+end)/(2*total):Math.max(width/2+.19,Math.min(length-width/2-.19,leshchynskyi?.center??tower?.center??offset))
     if(face.some(f=>Math.abs(f.center-center)<(f.width+width)/2+.18))return

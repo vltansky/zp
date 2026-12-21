@@ -3,12 +3,12 @@ import type {Point} from './types.ts'
 
 // Counts are fitted, not OSM attributes. Keys distinguish individual
 // boarding points at the junction, including the unroofed northbound pole.
-type Platform={bays:number,style:'lemon'|'ivory'|'steel'}
+type Platform={bays:number,counterEnd?:number,style:'lemon'|'ivory'|'steel'}
 const platforms=new Map<string,Platform>([
   ['stop/442086694',{bays:2,style:'steel'}],
   ['stop/622289924',{bays:2,style:'steel'}],
-  ['stop/1054380481',{bays:2,style:'ivory'}],
-  ['stop/1054380500',{bays:2,style:'ivory'}],
+  ['stop/1054380481',{bays:2,style:'lemon',counterEnd:11.64}],
+  ['stop/1054380500',{bays:2,style:'lemon',counterEnd:8.13}],
   ['stop/1738581407',{bays:2,style:'ivory'}],
   ['stop/3828659729',{bays:2,style:'lemon'}],
   ['stop/4126457164',{bays:4,style:'lemon'}],
@@ -71,8 +71,9 @@ export function underCanopy(r:MapDetail,x:number,z:number){
   const a=r.angle??0,u=x-r.p[0][0],v=z-r.p[0][1],spec=platform(r.id)
   const roof=r.portal??(spec?{length:bayWidth*spec.bays,depth:2.16}:shelterSize(r))
   const offset=spec||r.portal?0:.08
-  return Math.abs(u*Math.cos(a)+v*Math.sin(a))<roof.length/2+.21&&
-    Math.abs(v*Math.cos(a)-u*Math.sin(a)-offset)<roof.depth/2+.21
+  const along=u*Math.cos(a)+v*Math.sin(a),out=v*Math.cos(a)-u*Math.sin(a)
+  if(spec?.counterEnd&&along>roof.length/2-.21&&along<spec.counterEnd+.21&&Math.abs(out+.23)<1.36+.21)return true
+  return Math.abs(along)<roof.length/2+.21&&Math.abs(out-offset)<roof.depth/2+.21
 }
 
 // Identical kerb-side extension for the ground mask and street clutter.

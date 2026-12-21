@@ -104,6 +104,14 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
     }
   }
+  // A continuous yellow fascia carries past the marker and over the
+  // counters. No extra posts in the boarding lane.
+  if(spec?.counterEnd){
+    const span=spec.counterEnd-length/2,u=length/2+span/2
+    block([u,2.83,-.23],span,.104,2.72,0x928b7b)
+    block([span/2,2.61,1.17],length+span,.48,.09,paint)
+    block([span/2,2.857,1.17],length+span,.045,.105,frameColor)
+  }
   if(portal)entrance(batch,r,height,lod)
   if(lod>1)return
   if(!portal)shadow(0,0,length*1.27,depth*1.52)
@@ -111,8 +119,8 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const baburka=r.id==='stop/4126457164',count=bays>2?2:1
     for(let j=0;j<count;j++){
       const u=count===1?0:(j-.5)*length*(baburka?.74:.52)
-      const line=baburka?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':(r.name??'').toUpperCase()
-      label(u,baburka?2.806:2.668,depth/2+.067,baburka?3.79:3.47,baburka?.62:.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
+      const line=baburka?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':spec?.counterEnd?'УНІВЕРМАГ «УКРАЇНА»':(r.name??'').toUpperCase()
+      label(u,baburka?2.806:2.668,depth/2+(spec?.counterEnd?.185:.067),baburka?3.79:3.47,baburka?.62:.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
       for(const off of [-1.12,1.12])block([u+off,2.56,depth/2],.046,.4,.045,frameColor)
     }
     // Two empty dark frames between the signs are visible above the

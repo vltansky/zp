@@ -1,3 +1,4 @@
+import {avenueAdvertising} from '../src/avenueAdvertising.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -93,7 +94,7 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
 })
 
 test('the photographed ad placements stay on the street wall at 133',()=>{
-  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail','bench','citylight'].includes(f.kind))
+  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail','bench','citylight','advert'].includes(f.kind))
   assert.deepEqual(media.map(f=>f.kind).sort(),['optics','travel','ukrtelecom'])
   for(const {p:[x,z]} of media){
     assert.ok(x>=2327&&x<=2455)
@@ -277,4 +278,35 @@ test('only the six Dumka tables use linen runners and open wooden chair backs',(
     }
   }
   assert.equal(count,6)
+})
+
+test('Sobornyi advertising stays on its surveyed side with solid bases across LODs',()=>{
+  const ads=[...pages.values()].flat().filter(f=>f.kind==='advert')
+  const batch={block(){},shadow(){}} as unknown as Batch
+  const sides:string[][]=[[],[]]
+  for(const {p,angle,ad} of ads){
+    const [x,z]=p
+    const bounds:Blocker[]=[]
+    for(const lod of [2,1,0]){
+      const current:Blocker[]=[]
+      avenueAdvertising(batch,current,ad,p,angle,w.ground,lod)
+      if(lod===2)bounds.push(...current)
+      else assert.deepEqual(current,bounds)
+    }
+    if(ad==='banner'){
+      assert.deepEqual(bounds,[])
+      continue
+    }
+    assert.equal(bounds.length,1)
+    const [[u,v,r]]=bounds
+    assert.deepEqual([u,v],p)
+    assert.ok(!w.wall(x,z,r)&&!w.wet(x,z)&&!nearVergeTree(x,z,r+.4),ad+' '+p)
+    const c=w.near(x,z)
+    assert.ok(!c.crossings.some(q=>inCrossing(q,x,z,r)),ad+' '+p)
+    for(const e of c.edges)if(isDrive(e.r))assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,ad+' '+p)
+    sides[(z-.81*x)*.777 < -418?0:1].push(ad)
+  }
+  assert.equal(ads.filter(a=>a.ad==='banner').length,1)
+  assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','landscape','landscape','landscape','miraton'])
+  assert.deepEqual(sides[1].sort(),['demos','demos','demos','demos','drum','landscape','landscape','plain-demos','welcome'])
 })

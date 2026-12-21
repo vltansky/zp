@@ -9,7 +9,7 @@ const rose=0xb57160, light=0xe1ac91, shadow=0x784237, copper=0x64443c
 
 // Street photos give the signs in sequence, not exact shop boundaries.
 // These labels belong to the facade only and never create map destinations.
-const signs=new Map<number,string>([[-10,'FABIANI'],[-8,'БАГІРА'],[-6,'ЗОЛОТА КРАЇНА'],[-4,'SIVAK'],[4,'Мода']])
+const signs=new Map<number,string>([[-10,'FABIANI'],[-8,'БАГІРА'],[-4,'SIVAK'],[2,'Ювелірна майстерня'],[4,'Mode Yes']])
 
 function lantern(f:Face,x:number,y:number){
   f.box(x,y-.55,7.4,2.1,.09,7.4,0xe6c5a9,true)
@@ -92,6 +92,12 @@ export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top
     const base=grade(f.x+f.u*x,f.z+f.v*x)
     const h=y+r-.44-base
     if(h<1.5)continue
+    if(i===-6){
+      // One green strip bridges the two projecting bays around the bank door.
+      const width=3*pitch-.34
+      f.box(x,base+h-.22,width,.62,.64,.19,0x257348)
+      f.text('Банк Кредит Дніпро',x,base+h-.2,.56,.66,0xfff8e4,true)
+    }
     if(i===0){
       f.panel(x,base-.17,3.35,h+.71,.09,0xd9ad87)
       f.box(x,base,2.36,2.84,.26,.28,shadow)
@@ -108,8 +114,8 @@ export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top
     }
     const sign=signs.get(i)
     const width=projected?2.31:Math.abs(i)<=2?2.99:pitch-.38
-    const tone=i===-6?0x383885:i===-8?0x952e29:i%3?0x38292a:0x283f45
-    const room=interiors.indexOf(i===-6?'jewelry':i===1?'studio':i===-1?'office':i%2?'showroom':'clothes')
+    const tone=i===-6?0x257348:i===-8?0x952e29:i%3?0x38292a:0x283f45
+    const room=interiors.indexOf(i===-6?'bank':i===1?'studio':i===-1?'office':i%2?'showroom':'clothes')
     f.panel(x,base-.44,pitch-.02,h+.8,.068,projected?rose:0xc99479)
     f.panel(x,base+.12,width+.08,h-.26,.12,0x29272a)
     displayGlass(f,x,base+.17,width,h-.39,room)

@@ -357,7 +357,8 @@ export function facadeWalls(s:WallScope){
     const measured=(shell.shops??visibleFronts(building))?.get(a)
     const univers=(id===60905879||id===60905886)&&a===p[0]
     // Photographed frontages retain their silhouette when generic shops leave the far tier.
-    let shops=lod<2||streetRow||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
+    const signedRow=measured?.some(shop=>'fascia' in shop.source&&shop.source.fascia)
+    let shops=lod<2||signedRow||streetRow||id===47497952||id===leshchynskyiBuilding||univers?measured??(!gate?marketFronts(id,a,end):undefined)
       :id===bookshop.building?measured?.filter(s=>'node' in s.source&&s.source.node===bookshop.node):undefined
     if(blocks&&arcade(f,p.indexOf(a),y,top,lod,elevation,shops??[],gate))continue
     if(id===47497952&&a===p[0]&&shops&&avenueShops(f,shops,elevation(...end),rise,top,lod)){

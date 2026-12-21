@@ -186,13 +186,19 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     if(sides)for(const side of [-1,1])word('cafe',x+side*(name.length+2.8)*.28*size,size*.52)
     return true
   }
+  // A room width is packed in 8 bits at decimetre precision. Divide
+  // longer shop windows into three rooms, retaining the centre pane.
+  function glass(bottom:number,height:number){
+    const count=w-.26>25.5?3:1,span=(w-.26)/count
+    for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film)
+  }
   // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
   const awning=wood&&!chain&&d<.7
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.
     f.panel(x,y-.39,w,lintel+.39,.24,base)
-    displayGlass(f,x,y+.26,w-.26,lintel-.36,index,undefined,film)
+    glass(y+.26,lintel-.36)
     f.panel(left+1.5,y+.26,.115,lintel-.26,.32,metal)
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
@@ -211,7 +217,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const chrome=0xd3d0c6
   f.box(x,y-.86,w,lintel+.89,.231,.27,base)
   f.panel(x,y+.125,w-.14,lintel-.12,.246,0x1c1e1d)
-  displayGlass(f,x,y+.174,w-.26,lintel-.204,index,undefined,film)
+  glass(y+.174,lintel-.204)
   for(const s of [-1,1]){
     f.box(x+s*(w/2-.062),y+.08,.12,lintel-.08,.37,.161,base)
     f.panel(x+s*(w/2-.112),y+.09,.025,lintel-.1,.375,trim)

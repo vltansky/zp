@@ -6,7 +6,8 @@ import {uploadOnce} from './uploadOnce.ts'
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
-type Print=Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
+export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'skyline'|'field'
+type Print=AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -23,7 +24,42 @@ function print(kind:Print){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind==='red-ad'){
+  if(kind==='demos'){
+    rect(0,0,512,768,'#151315')
+    g.fillStyle='#eec577';g.textAlign='center'
+    g.save();g.scale(2,1);g.font='bold 126px Georgia, serif'
+    for(const [i,letter] of [...'DEMOS'].entries())g.fillText(letter,128,143+i*142)
+    g.restore()
+  }else if(kind==='jewellery'){
+    rect(0,0,512,768,'#151315')
+    oval(256,300,153,159,'#eec577')
+    oval(256,300,128,134,'#151315')
+    oval(256,145,53,52,'#f9eccf')
+    label('DEMOS',256,662,102,'#eec577')
+  }else if(kind==='bank'){
+    rect(0,0,512,768,'#fff8e4')
+    rect(0,0,512,172,'#255078')
+    label('Індустріалбанк',256,110,65)
+    label('25',256,485,316,'#255078')
+    label('років',256,622,117,'#ba812f')
+    rect(0,722,512,46,'#255078')
+  }else if(kind==='welcome'||kind==='miraton'||kind==='skyline'||kind==='field'){
+    // Horizontal prints share the stock sheet, with square lettering on a 2:1 face.
+    g.scale(1,3)
+    if(kind==='miraton'){
+      rect(0,0,512,256,'#bd2833')
+      label('Розпродаж',256,112,79)
+      rect(0,164,512,92,'#242125')
+      label('MIRATON',256,231,62)
+    }else{
+      rect(0,0,512,256,kind==='skyline'?'#f3cc51':'#619ccd')
+      for(let i=0;i<18;i++)rect(i*29,178+(i*41)%54,28,90,kind==='field'?'#456134':'#294867')
+      if(kind==='welcome'){
+        label('Вас вітає місто',256,85,43)
+        label('Запоріжжя!',256,155,70)
+      }
+    }
+  }else if(kind==='red-ad'){
     // Colour fields from the 2012 views. Avoid copying dated prices.
     rect(0,0,512,768,'#fff4e0')
     rect(0,0,512,413,'#ae2927')

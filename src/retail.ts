@@ -67,7 +67,7 @@ export function retailStyle(source:Building|Item,seed:number){
   const tag=merchandise(source)
   const citrus='node' in source&&source.node===4407435589&&source.name==='Цитрус'
   const interior=citrus?'devices':kind==='general'?layouts.get(tag??'')??kind:kind
-  return {chain,kind,index:interiors.indexOf(interior),tone:chain?.tone??swatches[seed%swatches.length],
+  return {chain,kind,index:interiors.indexOf(interior),tone:chain?.tone??('fascia' in source?source.fascia?.tone:undefined)??swatches[seed%swatches.length],
     metal:chain?.metal??(bright?0xd8d9ce:seed%3?0x414241:0xd5cebd),
     base:bright?0x867e70:0x55504b}
 }

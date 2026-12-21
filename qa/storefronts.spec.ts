@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inside} from '../src/geography.ts'
 import {indexShops,pavedFronts,shopfronts,snapReach} from '../src/storefronts.ts'
 import {buildingTenant,eraItems} from '../src/eraShops.ts'
+import {courtArches} from '../src/courtyardArchPlan.ts'
+import {retailStyle} from '../src/retail.ts'
 // @ts-expect-error -- plain ESM data script without declarations
 import {atCutoff} from '../data/eraTenants.mjs'
 import type {Building,City,Item,Point} from '../src/types.ts'
@@ -168,4 +170,31 @@ test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
     seen.add(node)
   }
   assert.deepEqual(seen,new Set(expected.keys()))
+})
+
+test('August 2016 shop rows follow the Sobornyi walls without spanning a carriage arch',()=>{
+  const rows:[number,number,string[]][]=[
+    [60908477,4,['IdeaBank','Аптека низьких цін','FLEX','Люксоптика','Аптека Знижки','Art Service','ARISTA','Штори Розпродаж']],
+    [60908481,2,['Ювелирный Луидор','Лексика','Золотий Вік','UkrSibbank','Лотерея Золотий кубок','ПриватБанк']],
+    [184431117,0,["Colin's",'Престиж','Дешевая обувь','Одежда Скидки','Салон штор']],
+    [52501585,2,['EVA']]
+  ]
+  for(const [id,start,order] of rows){
+    const building=world.city.buildings.find(b=>b.id===id)!
+    const a=building.p[start],end=building.p.at(start-1)!,length=distance(a,end)
+    const shops=shopfronts.get(building)?.get(a)??[]
+    const selected=shops.filter(s=>order.includes(s.name)).sort((a,b)=>a.center-b.center)
+    assert.deepEqual(selected.map(s=>s.name),order)
+    const gate=courtArches.get(building)
+    for(const shop of selected){
+      const {source,center,width}=shop
+      if(!('fascia' in source&&source.fascia))continue
+      assert.equal(width,source.fascia.width)
+      assert.equal(retailStyle(source,31).tone,source.fascia.tone)
+      assert.ok(center-width/2>0&&center+width/2<length)
+      if(gate)assert.ok(Math.abs(distance(a,[gate.x,gate.z])-center)>width/2+gate.half)
+      if(shop.name==='EVA')assert.ok(width>35&&center-width/2>58)
+      if(shop.name==='Лексика')assert.ok(width>30)
+    }
+  }
 })
