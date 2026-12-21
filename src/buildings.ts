@@ -56,7 +56,8 @@ import * as T from 'three'
 import {eastPowerhouseId} from './dniproHesPlan.ts'
 import type {Building,Elevation} from './types.ts'
 import {batches,Face} from './masonry.ts'
-import {cap,roofline} from './roofline.ts'
+import {metalBox,garageSections,garageTop} from './garageFronts.ts'
+import {cap,ridgedRoof,roofline} from './roofline.ts'
 import {buildingHooks} from './places/registry.ts'
 
 import {facadeWalls} from './facadeWalls.ts'
@@ -74,7 +75,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     b.brick.windows=new DistantWindows()
   }
   const plates:object[]=group.userData.plates=[]
-  for(const building of buildings){
+  for(const source of buildings)for(const building of source.garageEdges?garageSections(source,elevation):[source]){
     // The spanning dam landmark owns the machine hall mesh; the city index keeps its walls.
     if(building.id===eastPowerhouseId)continue
     const {id,p}=building
@@ -115,7 +116,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const roof=roofTint??(id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
-    const top=y+rise*levels+(small?.14:.66),bottom=Math.min(...heights)-1.2
+    const top=garageTop(building,elevation,y+rise*levels+(small?.14:.66)),bottom=Math.min(...heights)-1.2
     const mat=home?b.paint:brick?b.brick:b.stucco
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
     const shellStage=hooks&&{...base,ring,y,bottom,top,roof,tint}
@@ -171,6 +172,13 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     if(prospectBuilding(b,building,ring,bottom,top,elevation,lod))continue
     if(eduFacade(b,building,ring,bottom,top,elevation,lod))continue
     if(gymnasiumBuilding((a,end)=>new Face(a,end,b),building,ring,bottom,top,elevation,lod))continue
+    if(type==='garage'&&metalBox(building)&&ring.length===4&&!building.roof&&id%5!==0){
+      const sides=ring.map((a,i)=>new Face(a,ring[(i+1)%4],b))
+      const side=sides[0].length>sides[1].length?0:1
+      const f=sides[side],end=sides[side+1]
+      if(end.length<5&&Math.abs(f.length-sides[side+2].length)<.18&&Math.abs(f.u*end.u+f.v*end.v)<.06)
+        ridgedRoof(f,top,end.length,top+.34,0,roof,roof,.065)
+    }
     const hipped=id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
       :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)

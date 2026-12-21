@@ -47,6 +47,7 @@
   "frontGardens": {},
   "frustum": {},
   "gameClock": {},
+  "garageViews": {"args":["{out}"]},
   "gate": {"smoke":true},
   "glazing": {},
   "hairCards": {},

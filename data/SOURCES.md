@@ -118,3 +118,14 @@ Same local OSM extract, SHA-256 de062c835788efbf30358fc709ec1dd628273777d267987c
 ## Historic utility silhouettes · 2026-12-18
 
 The Barykadna water tower outline and the six positions for the historic river mast silhouettes derive from © OpenStreetMap contributors, ODbL 1.0, in the extract of 15 December 2026, SHA-256 `de062c835788efbf30358fc709ec1dd628273777d267987c8f0d0928f193d487`. The [reviewed outline](https://www.openstreetmap.org/way/1331463300) is one explicit addition. The tower height and exterior details are estimates from the [archival comparisons](../docs/utility-skyline.md).
+
+### Garage survey, 21 December 2026
+
+[Derived outlines, method and photographic references](../docs/places/garage-survey.md).
+The supplementary database `garageSurvey.json` is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © Microsoft [Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints).
+Pinned inputs and SHA-256 digests follow. The live region link changes.
+
+- [Zaporizhia Oblast](https://download.openstreetmap.fr/extracts/europe/ukraine/zaporizhia_oblast-latest.osm.pbf), 2026-12-21T02:56:23Z, `0cc80294ba725d5295d40519f9cf0b65687d274d8983050a1c5ec0c35904ccb2`.
+- [Ukraine 120330021](https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120330021/part-00036-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz), 2026-02-23, `d37a6f40fad77698840edad20e4de70737e4c945336ce54294dc8a3549227196`.
+- [Ukraine 120330030](https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120330030/part-00059-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz), 2026-02-23, `122415b3f6260c94b62afb8c9e146f5f09ffe066c55c70805956265af83e3021`.

@@ -115,7 +115,10 @@ export function buildingStyle(building:Building){
   const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:school?3:compact?1:guess??(type==='apartments'?5:2))
   const steel=id===steelId
   const centre=centres.get(id)
-  const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:levels<4?3.44:3.05))
+  // Typical eaves for standalone steel boxes and masonry lock-ups. Explicit
+  // heights and surveyed profiles still take precedence over this fallback.
+  const fallbackRise=type==='garage'?2.35:type==='garages'?2.85:levels<4?3.44:3.05
+  const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:fallbackRise))
   const tiled=!profile&&!heritage&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
   const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))

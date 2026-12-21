@@ -62,7 +62,7 @@ import {tenantSeed} from './wingGrade.ts'
 import {wornCorner} from './flaking.ts'
 import {downspout,basementWindow} from './downspout.ts'
 import {workshopWall} from './workshopWall.ts'
-import {garageFronts,garageDoors} from './garageFronts.ts'
+import {garageBays,garageDoors,garageWall} from './garageFronts.ts'
 import {clockBanks} from './clockPlan.ts'
 import {clockWing} from './clockWing.ts'
 import {schoolPorch,schoolDoor} from './schoolPorch.ts'
@@ -127,7 +127,9 @@ const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 export function facadeWalls(s:WallScope){
   const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
   let signed=false
-  const bays=lod<2&&(type==='garage'||type==='garages')?garageFronts(ring,blocked):undefined
+  const bays=type==='garage'||type==='garages'
+    ?garageBays(building,ring,blocked)
+    :undefined
   const centre=centres.has(id)||commercialWall(building)
   const plate=lod===0||home?plateEdge(building):undefined
   let finishWall:(()=>void)|undefined
@@ -147,6 +149,11 @@ export function facadeWalls(s:WallScope){
     const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
     if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
     const f=new Face(a,end,b),w=f.length
+    if(bays){
+      garageWall(f,building,bottom,top,lod,bays.has(edge))
+      if(bays.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
+      continue
+    }
     const street=streetEntries.get(id)
     if(street&&a===p[street.edge]){
       streetElevation(f,id,street.doors,bottom,y,top,lod,elevation)
@@ -341,7 +348,6 @@ export function facadeWalls(s:WallScope){
     const sportyBay=sportyPortal(f,id,elevation)
     if(home){homeFace(f,y,rise,elevation);continue}
     if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
-    if(bays?.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
     if(market)marketHall(f,building,top,bottom,lod,elevation,shopfronts.get(building)?.get(a)??[])
     if(stall){marketRow(f,id,edge,top,lod,elevation);continue}
     if(w<3.1)continue

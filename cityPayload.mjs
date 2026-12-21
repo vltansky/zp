@@ -64,6 +64,8 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   const city=read('city')
   // Interpolated storeys travel in their own field; city.json keeps only mapped counts.
   applyFloorGuesses(city.buildings)
+  // Surveyed roofs participate in the same World indices as mapped garages.
+  city.buildings.push(...read('garageSurvey'))
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
   const {plans,sites}=read('playgrounds')
