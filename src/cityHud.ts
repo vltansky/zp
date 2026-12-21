@@ -5,7 +5,7 @@ export function players(n:number){
   return n+' '+word
 }
 
-export type Link='connecting'|'reconnecting'|'online'|'tabs'|'friend'|'solo'|'friendLeft'|'outdated'|'full'|'noTabs'
+export type Link='connecting'|'reconnecting'|'online'|'tabs'|'solo'|'outdated'|'full'|'noTabs'
 export type Hud={status:string,action:string,tone:'online'|'pending'|'offline',online:boolean,name:string}
 
 // The status names the session, the button names what pressing it does.
@@ -14,10 +14,8 @@ export function hud(link:Link,count=0,name=''):Hud{
   switch(link){
   case 'online':return {status:'Онлайн · '+players(count),action:'У соло',tone:'online',online:true,name}
   case 'tabs':return {status:'Вкладки · '+players(count),action:'У соло',tone:count>1?'online':'pending',online:count>1,name}
-  case 'friend':return {status:'Вдвох',action:'Вийти',tone:'online',online:true,name}
   case 'connecting':return {status:'З’єднання…',action:'У соло',tone:'pending',online:false,name:''}
   case 'reconnecting':return {status:'Відновлення…',action:'У соло',tone:'pending',online:false,name:''}
-  case 'friendLeft':return off('Друг вийшов')
   case 'outdated':return off('Оновіть гру','Повторити')
   case 'full':return off('Місто зайняте','Повторити')
   case 'noTabs':return off('Вкладки недоступні','Повторити')

@@ -239,7 +239,7 @@ export class Controls{
       if(!this.touch&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
         canvas.requestPointerLock?.()?.catch(()=>this.toast('Огляд мишею обмежено вікном'))
     }
-    connectMenu(()=>{this.paused=false;this.last=0;capture()},()=>open(places),()=>pause('settings'))
+    connectMenu(()=>{this.paused=false;this.last=0;capture()})
     for(const dlg of [places,settings]){
       dlg.querySelector('button.close')?.addEventListener('click',()=>dlg.close())
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}

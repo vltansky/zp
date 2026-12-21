@@ -15,19 +15,23 @@ await withBrowser(async browser=>{
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
-  await page.locator('#playCity').tap()
+  // A first touch on the title starts the theme, which rises in gently.
+  await page.locator('.cityTitle').tap()
   await page.waitForFunction(()=>window.tracks[0].currentTime>.65)
-  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,false,false,.2]])
+  const rising=await page.evaluate(()=>window.tracks[0].volume)
+  assert.ok(rising>0&&rising<.4,`fade-in volume ${rising}`)
+  // Entering the city fades the theme out and hands over to the radio.
+  await page.locator('#playCity').tap()
+  await page.waitForFunction(()=>window.tracks[0].paused&&window.tracks[0].volume===0)
+  await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
+  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,true,false,0],[false,false,false,.35]])
   // In the city the speaker lives in the pause menu's settings tab.
   const toggle=async()=>{
     await page.locator('#menuBtn').tap();await page.locator('#tab-settings').tap()
     await mute.tap();await page.locator('#resume').tap()
   }
   await toggle()
-  assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
-  await page.evaluate(()=>{const t=window.tracks[0];t.currentTime=t.duration-.25})
-  await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
-  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.ended,t.muted,t.volume])),[[true,true,.2],[false,true,.35]])
+  assert.equal(await page.evaluate(()=>window.tracks[1].muted),true)
   await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),false)
   // The Esc pause menu after entry never reopens the title or replays the theme.
@@ -37,9 +41,9 @@ await withBrowser(async browser=>{
     await page.locator('#settings[open]').waitFor()
     await page.waitForTimeout(500)
     assert.equal(await page.locator('#cityMenu[open]').count(),0)
-    assert.equal(await page.evaluate(n=>window.tracks.length===n&&window.tracks[0].ended&&window.tracks[0].paused,count),true)
+    assert.equal(await page.evaluate(n=>window.tracks.length===n&&window.tracks[0].paused,count),true)
     await page.keyboard.press('Escape')
     await page.locator('#settings').waitFor({state:'hidden'})
-    assert.equal(await page.evaluate(()=>window.tracks[0].ended),true)
+    assert.equal(await page.evaluate(()=>window.tracks[0].paused),true)
   }
 },{args:['--autoplay-policy=user-gesture-required']})

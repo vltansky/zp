@@ -1,5 +1,3 @@
-import {invitePanel,invited} from './cityInvite.ts'
-import {cityPeer} from './cityPeer.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
@@ -27,11 +25,9 @@ type Event=
 export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args:Parameters<typeof cityActors>){
   const page=new URL(location.href)
   const host=configuredCity(page,document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
-  // The invitation fragment has already been removed. Never announce an invited guest to the public city.
-  const address=invited?undefined:endpoint(page,host)
-  if(!invited&&!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
+  const address=endpoint(page,host)
+  if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined
-  let friend=false
   const actors=cityActors(...args)
   const seats=ui.player.world?cafeSeats(ui.player.world):[]
   actors.seating(seats)
@@ -46,7 +42,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let timedOut=false
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
-  // A relay without `rate` still caps poses at 5/s. Tabs and private peers have no cap.
+  // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
   let interval=legacy
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
@@ -105,7 +101,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function send(text:string,retryDraft:boolean){
     if(tabs){
-      if(!tabs.chat(++request,text))return chat.finish(friend?'Немає зв’язку':'Немає інших вкладок')
+      if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
       chat.finish()
       chat.append(self,text,true)
@@ -123,8 +119,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ack=window.setTimeout(()=>chat.finish('Доставку не підтверджено',true),5000)
   }
   function toggle(){
-    // Ending a private ride does not opt this browser out of the public city.
-    if(friend)return stop('solo')
     solo=!!tabs||!!socket||!!retry
     try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
     if(solo){
@@ -142,7 +136,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     socket=undefined
     old?.close()
     tabs?.close()
-    friend=false
     tabs=undefined
     self=previous=''
     jump=true
@@ -153,8 +146,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     hosting=false
     crowd.follow(undefined)
     crowd.guests([])
-    // Keep outage timing through automatic retries only. Solo, pagehide,
-    // invitations and terminal refusals end the current public session.
+    // Keep outage timing through automatic retries only. Solo, pagehide
+    // and terminal refusals end the current public session.
     if(!reconnecting){
       telemetry?.connection.reset()
       chat.resetHistory()
@@ -265,34 +258,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   },10000)
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
-  window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!friend&&!invited&&!menu?.open)connect()})
-  // The title must not claim a public seat. Private invitations also close
-  // the menu on entry, after their peer has taken ownership of the session.
-  if(solo||invited){
+  window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!menu?.open)connect()})
+  // The title must not claim a public seat.
+  if(solo){
     stop('solo')
-    if(solo&&address)ui.toast('Збережено режим соло. «У місто» повертає до спільного міста.')
+    if(address)ui.toast('Збережено режим соло. «У місто» повертає до спільного міста.')
   }else if(address&&menu?.open)menu.addEventListener('close',()=>{
-    if(!friend&&!solo&&!socket)connect()
+    if(!solo&&!socket)connect()
   },{once:true})
   else connect()
-  invitePanel((code,joining,share,play,failed)=>
-    cityPeer(code,joining,share,peer=>{
-      // A private room replaces the local tab channel. Never forward its messages into other tabs.
-      stop('connecting')
-      tabs=peer
-      friend=true
-      solo=false
-      self=peer.name
-      interval=fast
-      peers.set(joining?'Водій':'Гість',0)
-      show('friend')
-      play()
-      ui.toast('Друг у місті. Рушайте, щоб побачити одне одного.')
-    },receive,connected=>{
-      if(!connected)return failed()
-      stop('friendLeft')
-      ui.toast('З’єднання з другом завершено')
-    }))
   return {
     group:actors.group,
     jump(){

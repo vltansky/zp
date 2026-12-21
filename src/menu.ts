@@ -1,4 +1,3 @@
-import {canInvite} from './cityInvite.ts'
 import {titleMusic} from './radio.ts'
 
 // Show the artwork while the city decodes. Controls take ownership once the
@@ -18,12 +17,12 @@ menu.innerHTML=`
     <div class="cityTitle" lang="uk">Запоріжжя</div>
     <div class="choices" hidden>
       <button id="playCity" disabled>Грати</button>
-      <button id="cityMap" disabled>Мапа</button>
-      <button id="citySettings" disabled>Налаштування</button>
-      ${canInvite?'<button id="inviteCity" disabled>Грати вдвох</button>':''}
       <button id="cityRequest" class="minor" disabled>Запросити зміни</button>
     </div>
   </div>
+  <a id="cityCode" href="https://github.com/vltansky/zp" target="_blank" rel="noopener" title="Код гри на GitHub" aria-label="Код гри на GitHub">
+    <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+  </a>
   <button id="theme" hidden>
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -41,22 +40,20 @@ titleMusic(menu)
 export function menuReady(){
   document.getElementById('loading')?.remove()
   choices.hidden=false
-  if(menu.open&&!document.querySelector('#friendCity[open]'))document.getElementById('playCity')!.focus()
+  if(menu.open)document.getElementById('playCity')!.focus()
 }
 
-export function connectMenu(play:()=>void,map:()=>void,settings:()=>void){
+// The title offers only entry and the change request. The map and settings live in the pause menu.
+export function connectMenu(play:()=>void){
   const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.choices button'))
-  const [start,places,options]=buttons
   for(const button of buttons){
     button.disabled=false
     button.onpointermove=()=>button.focus()
   }
-  start.onclick=()=>{
+  menu.querySelector<HTMLButtonElement>('#playCity')!.onclick=()=>{
     menu.close()
     play()
   }
-  places.onclick=map
-  options.onclick=settings
   menu.onkeydown=e=>{
     if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
     e.preventDefault()

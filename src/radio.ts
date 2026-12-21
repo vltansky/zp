@@ -1,5 +1,5 @@
 import themeUrl from '../assets/khorta-menu.mp3'
-import {MENU_THEME_VOLUME,menuThemeCue} from './menuTheme.ts'
+import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
 const stations=[
   ['Хіт FM · Українські хіти','https://online.hitfm.ua/HitFM_Ukr'],
@@ -24,32 +24,53 @@ export function titleMusic(menu:HTMLDialogElement){
     button.dispatchEvent(new Event('introend'))
   }
   theme.onended=theme.onerror=finish
-  theme.volume=MENU_THEME_VOLUME
+  theme.volume=0
+  // One ramp at a time: a fade-in starts on first sound, a fade-out on leaving the menu.
+  let ramp=0
+  const fade=(to:number,seconds:number,done?:()=>void)=>{
+    cancelAnimationFrame(ramp)
+    const from=theme.volume,start=performance.now()
+    const step=()=>{
+      theme.volume=fadeLevel(from,to,seconds,(performance.now()-start)/1000)
+      if(theme.volume===to)done?.()
+      else ramp=requestAnimationFrame(step)
+    }
+    step()
+  }
   // Autoplay permission and the player's mute preference are independent.
   const play=()=>{
-    if(intro!==theme||!theme.paused)return
-    void theme.play().catch(error=>{
+    if(intro!==theme||!theme.paused||!menu.open)return
+    void theme.play().then(()=>{if(intro===theme&&menu.open)fade(MENU_THEME_VOLUME,MENU_THEME_FADE_IN)},error=>{
       if(!theme.paused||error.name==='AbortError')return
-      if(error.name!=='NotAllowedError'||!menu.open)finish()
+      if(error.name!=='NotAllowedError')finish()
+    })
+  }
+  // Leaving the title menu ends the theme so the city's own sound takes over.
+  const stop=()=>{
+    if(intro!==theme)return
+    if(theme.paused)return finish()
+    fade(0,MENU_THEME_FADE_OUT,()=>{
+      theme.pause()
+      finish()
     })
   }
   const cue=menuThemeCue()
   const sync=()=>{
     show()
     const start=cue(menu.open)
-    // Closing the menu releases the loop but keeps the current pass alive.
     theme.loop=start
     if(menu.open){
       menu.append(button)
       button.hidden=false
-      if(start){
+      if(start&&!intro){
         intro=theme
         theme.src=themeUrl
       }
+      play()
     }else{
       document.getElementById('soundSlot')?.append(button)
+      stop()
     }
-    play()
   }
   button.onclick=()=>{
     sound.muted=!sound.muted
