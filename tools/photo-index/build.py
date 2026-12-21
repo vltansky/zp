@@ -18,18 +18,24 @@ TOPIC_NOTES = {'52978': 'sobornyi-damba-festyvalna.md', '71683': 'street-surface
                '72117': 'shevchenka-maiakovskoho.md', '53821': 'shevchenka-maiakovskoho.md',
                '52140': 'dnipro-khortytsia.md', '59445': 'dniprohes.md'}
 # Captioned landmarks in the 2015 walk. Key by image filename, not order on the page.
-LANDMARKS = {'116091': 'station', '1160ef': 'damba', '1160ff': 'festival',
-             '11610b': 'circus', '11612f': 'city-hall', '116131': 'bulvar',
+LANDMARKS = {'116090': 'station', '116091': 'station', '1160ef': 'damba',
+             '1160f0': 'damba', '1160ff': 'festival', '116108': 'dovzhenko',
+             '11610b': 'circus', '116126': 'college', '11612f': 'city-hall',
+             '116131': 'bulvar', '116132': 'bulvar', '116133': 'bulvar',
              '116136': 'bulvar', '116137': 'dk', '116138': 'city-hall'}
 KEYWORDS = {
     'dniprohes.md': r'днепрог[эе]с|дніпрогес|плотин[аеуы]',
     'teatralnyi-hotel.md': r'(?:гостиниц[ауеы]|готел[іюь]) [«"]?театральн',
-    'shevchenka-maiakovskoho.md': r'(?:бульвар\w*|б[.-]р|бул\.)\s*шевченк|маяковс',
+    'shevchenka-maiakovskoho.md': r'годинник закоханих|(?:бульвар\w*|б[.-]р|бул\.)\s*шевченк|маяковс',
     'rainbow-cascade.md': r'каскад.{0,6}ра(?:ду|йду)г',
     'round-house.md': r'кругл(?:ый|ого|ом) дом',
     'labour-fortress.md': r'трудовой славы.{0,60}городок-крепость',
     'labour-park.md': r'трудовой славы|трудової слави',
-    'dnipro-khortytsia.md': r'хортиц',
+    'dnipro-khortytsia.md': (
+        r'хортиц|\b(?:арочн(?:ый|ого|ом)|арков(?:ий|ого|ому)) м[оі]ст'
+        r'|\bм[оі]ст[аыи]? преображенс'
+    ),
+    'cafe-terrace-seats.md': r'шаховий клуб [«“"]Думка[»”"]',
     'krytyi-rynok.md': r'крыт(?:ый|ого|ом) рын',
     'puppet-theatre.md': r'театр[ае]? кукол',
     'borodynskyi.md': r'бородинс',
@@ -167,6 +173,12 @@ def records(folder):
             yield from walk(page)
 
 
+def citation_key(host_path):
+    # A card cited without a language suffix has the same numbered object.
+    key = host_path.split('#')[0]
+    return re.sub(r'^(wikimapia[.]org/[1-9][0-9]*)/(?:ru/)?$', r'\1/', key)
+
+
 def image_key(host_path):
     # The card links to the preview even when a note cites the full photograph.
     return re.sub(r'^(photos\.wikimapia\.org/p/(?:\d{2}/){4}\d{2})_full\.jpg$', r'\1_big.jpg', host_path)
@@ -197,7 +209,7 @@ def annotate(folder):
     links = {}
     for name, markdown in docs.items():
         for host_path in re.findall(r'https?://([^\s)<>]+)', markdown):
-            links.setdefault(host_path, set()).add(name)
+            links.setdefault(citation_key(host_path), set()).add(name)
             links.setdefault(image_key(host_path.split('#')[0]), set()).add(name)
 
     for provider, ident, title, url, image, stamp, kind, lat, lon, text in records(folder):
@@ -236,7 +248,7 @@ def annotate(folder):
         # matching image or local heading there, not a blanket post match.
         if not hits and provider != 'Vmylenko' and not (provider == 'ZaBor' and ident == '58529'):
             method = 'citation'
-            key = url.split('://')[1].split('#')[0]
+            key = citation_key(url.split('://', 1)[1])
             hits = sorted(links.get(key, ()))
         if not hits:
             method = 'keyword'

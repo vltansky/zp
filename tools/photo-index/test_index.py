@@ -91,6 +91,28 @@ class IndexTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
             self.assertFalse((Path(folder) / 'raw' / cache_name(url)).exists())
 
+    @patch('fetch.subprocess.run')
+    def test_source_batches_are_independent_and_resume(self, run):
+        url = 'https://photos.wikimapia.org/p/00/03/60/01/38_big.jpg'
+        run.return_value.returncode = 0
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / 'raw'
+            raw.mkdir()
+            (raw / cache_name(SIGHTS)).write_text('<a href="other">ignored</a>')
+            (raw / cache_name(WIKI + '12/ru/')).write_text(f'<a data-uploaded="10" href="{url}"></a>')
+            run.return_value.stdout = b'\n404\n'
+            fill(root, 1, 'forum')
+            self.assertEqual(run.call_args.args[0][-1], FORUM + '31768')
+            fill(root, 1, 'cards')
+            self.assertTrue(run.call_args.args[0][-1].startswith(WIKI))
+            run.return_value.stdout = b'Last-Modified: Mon, 20 Jun 2016 15:00:00 GMT\n200\n'
+            fill(root, 1, 'dates')
+            self.assertEqual(run.call_args.args[0][-2:], ['--head', url])
+            self.assertEqual(json.loads((root / 'dates.json').read_text()), {url: '2016-06-20'})
+            fill(root, 1, 'dates')
+            self.assertEqual(run.call_count, 3)
+
     def test_forum_fetch_plan_has_unambiguous_coverage(self):
         self.assertEqual(len(TOPICS), len(set(TOPICS)))
         self.assertEqual(len(SAMPLES), len(set(SAMPLES)))

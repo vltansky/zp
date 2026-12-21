@@ -1,8 +1,9 @@
 """Offline checks for place hints from local headings and card titles."""
+import re
 import unittest
 from unittest.mock import patch
 
-from build import HEADING_NOTES, annotate, image_key, local_note
+from build import HEADING_NOTES, KEYWORDS, LANDMARKS, annotate, citation_key, image_key, local_note
 from fetch import ROOT
 
 
@@ -19,6 +20,39 @@ class PlaceMatchingTests(unittest.TestCase):
         for other in ('example.org', 'photos.wikimapia.org.example', 'photos.wikimapia.org/p'):
             url = other + '/90_full.jpg'
             self.assertEqual(image_key(url), url)
+
+    def test_captions_with_specific_landmarks(self):
+        for name, caption in [
+            ('dnipro-khortytsia.md', 'Фото Арочного моста в Запорожье'),
+            ('dnipro-khortytsia.md', 'Арковий міст'),
+            ('dnipro-khortytsia.md', 'Мосты Преображенского'),
+            ('cafe-terrace-seats.md', 'Тут колись був шаховий клуб “Думка”.'),
+            ('shevchenka-maiakovskoho.md', 'Годинник закоханих.'),
+        ]:
+            self.assertTrue((ROOT / 'docs/places' / name).is_file())
+            self.assertRegex(caption, re.compile(KEYWORDS[name], re.I))
+        self.assertNotRegex('Арочный вход в парк', re.compile(KEYWORDS['dnipro-khortytsia.md'], re.I))
+
+    def test_card_citations_match_with_or_without_language(self):
+        card = 'wikimapia.org/11803394/'
+        self.assertEqual(citation_key(card + 'ru/#photo'), card)
+        self.assertEqual(citation_key(card), card)
+        for other in (card + 'ru/slug', card + 'ru/?id=2', 'example.org/11803394/ru/'):
+            self.assertEqual(citation_key(other), other)
+
+    @patch('build.records')
+    def test_walk_targets_are_keyed_by_photo_not_page_position(self, records):
+        records.return_value = [
+            ('Vmylenko', str(i), 'Прогулянка', 'https://example.org/article',
+             f'https://img-fotki.yandex.ru/get/0_{key}_x.jpg', '2015-12-30', 'published', '', '', '')
+            for i, key in enumerate([*reversed(LANDMARKS), '116fff'])
+        ]
+        *matched, unknown = annotate(None)
+        self.assertEqual([r[14] for r in matched], list(reversed(LANDMARKS.values())))
+        for row in matched:
+            self.assertEqual(row[13], 'caption_target')
+            self.assertTrue(all(isinstance(n, (int, float)) for n in row[11:13]))
+        self.assertEqual(unknown[11:15], ('', '', '', ''))
 
     def test_heading_variants(self):
         cases = {

@@ -70,17 +70,12 @@ def offsets(file, script, key, number, step):
     return range(step, min(end, 5000) + 1, step)
 
 
-def page_urls(raw):
-    yield WALK
+def forum_urls(raw):
     yield SIGHTS
     directory = raw / cache_name(SIGHTS)
     if directory.exists():
         for start in offsets(directory, 'viewforum.php', 'f', 115, 50):
             yield f'{SIGHTS}&start={start}'
-    for number in Path(__file__).with_name('places.txt').read_text().split():
-        yield WIKI + str(int(number)) + '/ru/'
-    for topic, offset in SAMPLES:
-        yield FORUM + str(topic) + (f'&start={offset}' if offset else '')
     for topic in TOPICS:
         url = FORUM + str(topic)
         yield url
@@ -88,6 +83,20 @@ def page_urls(raw):
         if page.exists():
             for offset in offsets(page, 'viewtopic.php', 't', topic, 25):
                 yield url + '&start=' + str(offset)
+
+    for topic, offset in SAMPLES:
+        yield FORUM + str(topic) + (f'&start={offset}' if offset else '')
+
+
+def wiki_urls():
+    for number in Path(__file__).with_name('places.txt').read_text().split():
+        yield WIKI + str(int(number)) + '/ru/'
+
+
+def page_urls(raw):
+    yield WALK
+    yield from wiki_urls()
+    yield from forum_urls(raw)
 
 
 def cache_name(url):
@@ -103,13 +112,23 @@ def image_urls(raw):
                 yield url
 
 
-def fill(folder, limit):
+def fill(folder, limit, source='all'):
     raw = folder / 'raw'
     raw.mkdir(parents=True, exist_ok=True)
     dates = folder / 'dates.json'
     known = json.loads(dates.read_text()) if dates.exists() else {}
     count = 0
-    for urls, head in [(page_urls(raw), False), (image_urls(raw), True)]:
+    # A slow card should not prevent resuming the forum or dating cached images.
+    batches = []
+    if source == 'all':
+        batches.append((page_urls(raw), False))
+    elif source == 'forum':
+        batches.append((forum_urls(raw), False))
+    elif source == 'cards':
+        batches.append((wiki_urls(), False))
+    if source in ('all', 'dates'):
+        batches.append((image_urls(raw), True))
+    for urls, head in batches:
         for url in urls:
             dest = raw / cache_name(url)
             if (url in known if head else dest.exists()):
@@ -125,7 +144,7 @@ def fill(folder, limit):
                 count += 1
                 print('HEAD' if head else 'GET', target, flush=True)
                 result = subprocess.run([
-                    'curl', '--disable', '--proto', '=https', '-sS', '--max-time', '20',
+                    'curl', '--disable', '--proto', '=https', '-sS', '--max-time', '60',
                     '--max-filesize', '3000000', '--write-out', '\n%{http_code}\n%{redirect_url}',
                     *(['--head'] if head else []), target
                 ], capture_output=True)
@@ -156,5 +175,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=external)
     parser.add_argument('--limit', type=int, choices=range(1, 26), default=10)
+    parser.add_argument('--source', choices=['all', 'forum', 'cards', 'dates'], default='all')
     args = parser.parse_args()
-    fill(args.folder, args.limit)
+    fill(args.folder, args.limit, args.source)
