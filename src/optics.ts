@@ -1,3 +1,4 @@
+import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
@@ -7,8 +8,9 @@ import * as T from 'three'
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road']){
   const supported=renderer.extensions.has('EXT_color_buffer_float')
+  // Keep subpixel wires visible. Some GPUs round two samples up to four.
   const target=new T.WebGLRenderTarget(1,1,{
-    type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
+    type:T.HalfFloatType,samples:device.mobile?2:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   })
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}

@@ -25,12 +25,13 @@ export const skyReady=new Promise<void>(resolve=>skyLoaded=resolve)
 // Three sizes the background cube by the image height and the PMREM cube by
 // a quarter of its width, past the upload cap. A 4096 sky on a phone costs a
 // 2048 cube, six 2048 depth buffers and two 1024 half-float cubes (350 MB).
-// Shrinking the source to the cap keeps it at 90 MB; qa/mobileMemory.mjs checks it.
+// A 1024-wide sky keeps the phone cube faces at 512 and PMREM faces at 256.
+const skyLimit=device.mobile?1024:device.textureSize
 const skyMap=new T.TextureLoader().load(sky,texture=>{
   const image=texture.image as HTMLImageElement
-  if(image.width>device.textureSize){
+  if(image.width>skyLimit){
     const canvas=document.createElement('canvas')
-    canvas.width=device.textureSize;canvas.height=Math.round(device.textureSize*image.height/image.width)
+    canvas.width=skyLimit;canvas.height=Math.round(skyLimit*image.height/image.width)
     canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height)
     const resized:T.Texture=texture
     resized.image=canvas

@@ -140,7 +140,7 @@ export class Controls{
     <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}<button id="Nitro" title="Нітро" aria-label="Нітро" hidden>${icon('nitro')}<span>Нітро</span></button>${button('Space','jump','Стрибок')}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}<button id="Nitro" title="Нітро" aria-label="Нітро" hidden>${icon('nitro')}<span>Нітро</span></button>${button('Space','jump','Стрибок')}<button id="Gas" aria-label="Газ" hidden>Газ</button></div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -645,13 +645,14 @@ export class Controls{
     }
     // The stick appears under the left thumb and returns to its rest place.
     const zone=el('stick'),base=el('base')
+    // Clamp only the artwork. Moving the input origin makes edge taps steer before a drag.
     zone.onpointerdown=e=>{
       const r=base.offsetWidth/2,box=zone.getBoundingClientRect()
       const x=clamp(e.clientX,box.left+r+4,box.right-r),y=clamp(e.clientY,box.top+r,box.bottom-r-4)
-      if(this.paused&&!this.photo.active||!this.thumb.down(e.pointerId,x,y))return
+      if(this.paused&&!this.photo.active||!this.thumb.down(e.pointerId,e.clientX,e.clientY))return
       zone.setPointerCapture(e.pointerId)
       base.style.left=x-box.left-r+'px';base.style.bottom=box.bottom-y-r+'px'
-      this.thumb.move(e.pointerId,e.clientX,e.clientY,r);this.stick()
+      this.stick()
     }
     zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
@@ -738,7 +739,7 @@ export class Controls{
     }
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
     el('KeyQ').hidden=!drive&&!photo
-    el('Nitro').hidden=!drive||photo
+    el('Gas').hidden=el('Nitro').hidden=!drive||photo
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
     document.body.classList.toggle('passenger',!!this.player.trip)
   }
@@ -787,7 +788,7 @@ export class Controls{
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
-    const {f,s,fast}=withPad(steer(keyDrive(this.keys,!this.photo.active),this.thumb.value),pad.drive)
+    const {f,s,fast}=withPad(steer(keyDrive(this.keys,!this.photo.active),this.thumb.value,p.drive&&!this.photo.active&&this.keys.has('Gas')),pad.drive)
     // In the car Shift, pad A and the touch button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)

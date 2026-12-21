@@ -71,7 +71,10 @@ import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
 import type {City,Place} from './types.ts'
 async function start(){
-  const bytes=Uint8Array.from(atob(document.getElementById('data')!.textContent!),ch=>ch.charCodeAt(0))
+  const data=document.getElementById('data')!
+  const encoded=atob(data.textContent!),bytes=new Uint8Array(encoded.length)
+  for(let i=0;i<encoded.length;i++)bytes[i]=encoded.charCodeAt(i)
+  data.remove()
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const groundQueue=new GroundQueue(bytes)
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()

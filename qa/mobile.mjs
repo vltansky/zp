@@ -79,17 +79,26 @@ try{
         const ui=await layout(page)
         report.layout=ui
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
-        assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Nitro','Space'],'stick, rear view, nitro and handbrake are visible in the car')
+        assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Nitro','Space','Gas'],'stick, rear view, nitro, handbrake and gas are visible in the car')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
         await dialFits(page,report)
         // A fresh launch sits in the car: the stick is throttle and wheel.
         const car=await state(page)
+        const [,y]=await centre(page)
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:7,x:8,y}]})
+        assert.equal(await page.evaluate(()=>sim.ui.thumb.value.power),0,'edge touches start at rest')
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
         // Driving integrates time, not frames. Hold long enough for a fast
         // renderer to cover the distance as well.
         await fingers(page,session,[[1,await centre(page),[40,-52]]],8,30)
         const drove=await state(page)
         report.drive={moved:Math.hypot(drove.x-car.x,drove.z-car.z),yaw:drove.yaw-car.yaw,drive:drove.drive}
         assert.ok(drove.drive&&report.drive.moved>.3&&report.drive.yaw>.005,'the stick drives and steers the car')
+        const gas=await page.locator('#Gas').boundingBox()
+        const pedal=[gas.x+gas.width/2,gas.y+gas.height/2]
+        await fingers(page,session,[[1,await centre(page),[-50,0]],[2,pedal,[0,0]]],3,8)
+        assert.ok((await state(page)).speed>drove.speed,'gas accelerates while steering sideways')
+        assert.equal(await page.evaluate(()=>sim.ui.keys.has('Gas')),false)
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
         assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','Space'],'rear view hides on foot')

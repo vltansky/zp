@@ -36,7 +36,17 @@ export function fitSize(width:number,height:number,max:number):[number,number]|u
 }
 
 export async function loadModel(url:string):Promise<GLTF>{
-  const gltf=await new GLTFLoader().loadAsync(url)
+  const loader=new GLTFLoader()
+  // Vite emits packed models. Development and the self-contained HTML
+  // still hand GLTFLoader the original URL or an embedded data URI.
+  const gltf=url.endsWith('.bin')?await unpack(loader,url):await loader.loadAsync(url)
   fitTextures(gltf.scene,device.modelTexture)
   return gltf
+}
+
+async function unpack(loader:GLTFLoader,url:string){
+  const response=await fetch(url)
+  if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+  return loader.parseAsync(await new Response(stream).arrayBuffer(),'')
 }

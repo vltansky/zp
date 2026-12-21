@@ -81,3 +81,12 @@ test('in a car the same axes are throttle and wheel',()=>{
   for(let i=0;i<300;i++)p.tick(.01,back,0,false,false,false)
   assert.ok(p.speed<1,'pulling back brakes')
 })
+
+test('touch pedal holds full throttle at full lock and ignores vertical drift',()=>{
+  for(const x of [-60,60]){
+    const turn=stick(x,5,60)
+    assert.equal(steer(still,turn,true).f,1)
+    assert.equal(steer(still,turn,true).s,turn.x)
+    assert.equal(steer(still,turn,false).f,turn.y)
+  }
+})

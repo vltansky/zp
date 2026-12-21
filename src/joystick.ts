@@ -27,8 +27,8 @@ export function keyDrive(keys:ReadonlySet<string>,arrows=true):Drive{
 }
 // Keys and the stick add up, so a keyboard on a tablet still works. The
 // outer ring runs on foot. A car uses the same axes as throttle and wheel.
-export function steer(keys:Drive,v:Stick):Drive{
-  return {f:clamp(keys.f+v.y,-1,1),s:clamp(keys.s+v.x,-1,1),fast:keys.fast||v.power>=sprint}
+export function steer(keys:Drive,v:Stick,pedal=false):Drive{
+  return {f:pedal?1:clamp(keys.f+v.y,-1,1),s:clamp(keys.s+v.x,-1,1),fast:keys.fast||v.power>=sprint}
 }
 // ?touch=1 and ?touch=0 override detection. A touch laptop with a mouse
 // keeps the desktop layout.
