@@ -106,6 +106,9 @@ export function shopPaving(w:World,b:Building):Apron[]{
   if(!fronts&&!street)return []
   const visible=visibleFronts(b)
   const result:Apron[]=[]
+  // Reserve a positive range above OSM IDs for photographed doors without
+  // a node. A single building can have several, even on the same wall.
+  let unmapped=2**48+b.id*1024
   const hand=custom.has(b.id)||hasRetailWall(b.id)
   for(const {a,end,length} of walls(b)){
     const shops=fronts?.get(a)
@@ -136,7 +139,7 @@ export function shopPaving(w:World,b:Building):Apron[]{
       if(!runs.some(([s,e])=>bay.center>=s&&bay.center<=e))add(bay.center-bay.width/2-.225,bay.width+.45,lip)
     if(shops.length>1&&b.id===47497952&&a===b.p[0])add(0,length,5.6)
     for(const shop of visible?.get(a)??[]){
-      const source='id' in shop.source?shop.source.id:shop.source.node??b.id
+      const source='id' in shop.source?shop.source.id:shop.source.node??unmapped++
       const door=b.id===194517341?shop.center:shopDoor(shop),width=shop.width+.45
       const p:Point=[a[0]+u*door,a[1]+v*door]
       // Preserve the walkways of hand-built arcades and period models.

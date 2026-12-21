@@ -39,7 +39,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // January photos identify La Rose and the dentist. The coffee booth is freestanding.
   // Two shops and Уик-энд replace seven undated shop labels on Stalevariv.
   // The shop at Heroiv Krut 5 adds one frontage without a tenant name.
-  assert.equal(shops.length,863)
+  // Fifteen photographed Sobornyi shops replace three later tenants in the EVA wing.
+  assert.equal(shops.length,875)
+  assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
     assert.equal(displayKind(r.source),kind,name)

@@ -37,6 +37,16 @@ test('link shop steps on Central Boulevard to the approach beyond the isolated a
 })
 
 
+test('photographed shops at Sobornyi 149 and 151 keep independent approaches',()=>{
+  for(const [id,minimum] of [[60908477,5],[60908481,2]]){
+    const b=w.city.buildings.find(b=>b.id===id)!
+    const links=shopPaving(w,b).flatMap(p=>p.link?[p.link]:[])
+    const surveyed=links.filter(l=>l.source>=2**48)
+    assert.ok(surveyed.length>=minimum,String(id))
+    assert.equal(new Set(surveyed.map(l=>l.source)).size,surveyed.length)
+  }
+})
+
 test('each projected link is owned by all intersecting pages, including diagonal seams',()=>{
   const owners=new Set<number>()
   let seams=0

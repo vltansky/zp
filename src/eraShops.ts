@@ -105,7 +105,7 @@ const photographed:PhotographedShop[]=[
   {building:60908477,from:4,to:3,at:35.8,name:'Люксоптика',retail:'optician',fascia:{width:13.4,tone:0x327047}},
   {building:60908477,from:4,to:3,at:48,name:'Аптека Знижки',retail:'pharmacy',fascia:{width:10.2,tone:0x388149}},
   {building:60908477,from:4,to:3,at:59.4,name:'Art Service',retail:'yes',fascia:{width:5.6,tone:0x263e70}},
-  {building:60908477,from:4,to:3,at:70.3,name:'ARISTA',retail:'clothes',fascia:{width:5,tone:0x23201e}},
+  {building:60908477,from:4,to:3,at:70.3,name:'ARISTA',retail:'jewelry',fascia:{width:5,tone:0x23201e}},
   {building:60908477,from:4,to:3,at:80.8,name:'Штори Розпродаж',retail:'curtain',fascia:{width:11.4,tone:0x962e26}}
 ]
 
