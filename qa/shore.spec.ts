@@ -51,3 +51,60 @@ test('railings and mooring posts block the body, leaving the shore entrance open
   assert.ok(!player.free(-811.43,1468.4))
   assert.ok(player.free(-822.54,1386.37))
 })
+
+test('open water admits motion, sinks the player and returns them to dry ground',()=>{
+  // Player report at the Central Beach, including the rear-first approach.
+  for(const drive of [false,true])for(const dir of [1,-1]){
+    const p=new Player(w)
+    p.x=-195;p.z=1763;p.yaw=220*Math.PI/180+(dir<0?Math.PI:0)
+    p.drive=drive;p.y=w.ground(p.x,p.z)
+    assert.ok(p.free(p.x,p.z))
+    let sank=false,rescued=false
+    for(let i=0;i<400;i++){
+      const result=p.tick(.01,dir,0,false,false,false)
+      if(p.y<w.height(p.x,p.z)-1){
+        assert.ok(w.wet(p.x,p.z))
+        assert.ok(!p.toggle())
+        sank=true
+      }
+      if(result==='rescued'){rescued=true;break}
+    }
+    assert.ok(sank&&rescued)
+    assert.equal(p.drive,drive)
+    assert.equal(p.speed,0)
+    assert.ok(p.free(p.x,p.z))
+    assert.ok(Math.hypot(p.x+195,p.z-1763)<2)
+    assert.equal(p.y,w.ground(p.x,p.z))
+  }
+})
+
+test('the water under piers and bridge decks never triggers a rescue',()=>{
+  for(const [x,z] of [[-850,1423],[-286.4,6267],[-3568.54,-1392.08]]){
+    const p=new Player(w)
+    p.x=x;p.z=z;p.y=w.ground(x,z)
+    for(let i=0;i<150;i++)assert.equal(p.tick(.01,i<10?1:0,0,false,false,false),undefined)
+    assert.ok(Math.hypot(p.x-x,p.z-z)>.1)
+    assert.ok(p.y>=w.ground(p.x,p.z))
+  }
+})
+
+test('a jump can clear open water at either pool level and still land on dry ground',()=>{
+  for(const level of w.city.river!.levels){
+    const p=new Player({
+      city:{river:w.city.river},ground:()=>level,height:()=>level,
+      crossingAt:()=>undefined,wall:()=>false,pierStep:()=>false,
+      wet:(_:number,z:number)=>z<-.15&&z> -1
+    } as unknown as World)
+    p.y=level
+    let crossed=false
+    for(let i=0;i<220;i++){
+      assert.equal(p.tick(.01,1,0,true,i<45,false),undefined)
+      if(p.world.wet(p.x,p.z)){
+        assert.ok(p.y>level)
+        crossed=true
+      }
+    }
+    assert.ok(crossed&&p.z< -1)
+    assert.equal(p.y,level)
+  }
+})

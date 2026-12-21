@@ -1,6 +1,15 @@
 import {buildLandmarkObstacles} from './landmark-collision.ts'
 import {boulevardLights} from './boulevard.ts'
 import type {World} from './geography.ts'
+import type {Road} from './types.ts'
+import {busRoads} from './busNetwork.ts'
+
+// A 7 m one-way primary already carries two 3.5 m lanes. The kerb row
+// would occupy both through lanes even without a scheduled bus route.
+// This applies only to inferred rows, never separately mapped parking.
+export function allowsKerbParking(r:Road){
+  return r.w>=6.9&&r.type!=='primary'&&r.type!=='secondary'&&r.type!=='tertiary'&&!busRoads.has(r.id)
+}
 
 export interface Lot {
   id:number

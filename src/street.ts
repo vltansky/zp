@@ -52,7 +52,7 @@ import {marketWalk} from './marketWalk.ts'
 import {drawBazaars} from './bazaars.ts'
 import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
-import {busRoads} from './busNetwork.ts'
+import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {sobornyiTrees} from './sobornyiTrees.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
@@ -713,7 +713,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
 
     if(lod<2&&isDrive(r)&&!r.bridge&&r.w>=5.4&&!looseRoad(r)){
-      const major=r.w>7,curb=r.w/2+.11
+      const major=r.w>7,curb=r.w/2+.11,parkable=allowsKerbParking(r)
       const blocked=(x:number,z:number)=>!inside(x,z)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(x,z,o.a,o.b),[x,z])<o.r.w*.5+.55)
       const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)||railCrossingCut(c,r,x,z)
       for(const stone of kerbStones(e)){
@@ -740,10 +740,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
               if(!w.wall(u,v,.3))grass(u,v,rnd()*.58+.38,lowered)
             }
           }
-          if(r.w<6.9||r.type==='tertiary'||r.type==='secondary'||d<3.7||d>len-3.7||n%4!==0||((Math.abs(r.id)+n/4+side*2)%7)>(major?1:3))continue
+          if(!parkable||d<3.7||d>len-3.7||n%4!==0||((Math.abs(r.id)+n/4+side*2)%7)>(major?1:3))continue
           const [cx,cz]=at(d,(curb-1.07)*side)
-          if(avoid(cx,cz,3.8)||w.wall(cx,cz,2)||w.wet(cx,cz)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(cx,cz,o.a,o.b),[cx,cz])<o.r.w*.5+3))continue
-          if(major&&r.type==='primary'||avoid(cx,cz,5.3)||busRoads.has(r.id))continue
+          if(avoid(cx,cz,5.3)||w.wall(cx,cz,2)||w.wet(cx,cz)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(cx,cz,o.a,o.b),[cx,cz])<o.r.w*.5+3))continue
           const finish=rnd()
           if(c.crossings.some(cross=>inCrossing(cross,cx,cz,4.2)))continue
           if(c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[cx,cz])<8.5))continue
@@ -758,7 +757,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
-    if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside,blocks)
+    if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside)
   }
   if(lod<2)parkedRow(batch,w,c,near,inside,parked)
   yield

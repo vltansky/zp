@@ -1,8 +1,9 @@
+import {railSupport,retainingWidth} from './railCollision.ts'
 import * as T from 'three'
 import {modernBridgeIds,preobWestStubs} from './bridgePlan.ts'
 import {bridgePalette} from './bridgeMaterials.ts'
 import {distance,isDrive,isRail,nearest,type Cell,type Edge,type World} from './geography.ts'
-import {Batch,box,metal,up,type Blocker} from './streetBatch.ts'
+import {Batch,box,metal,up} from './streetBatch.ts'
 import {bridgeShoulder} from './tramPlan.ts'
 import type {Point} from './types.ts'
 
@@ -10,7 +11,7 @@ import type {Point} from './types.ts'
 export const ownsDeck=(id:number)=>modernBridgeIds.has(id)
 
 // Rail beds and bridge decks along one street edge, stamped every ~6 m.
-export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,inside:(x:number,z:number)=>boolean,blocks?:Blocker[]){
+export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,inside:(x:number,z:number)=>boolean){
   const {a,b,len,r,start}=e
   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
   const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
@@ -139,23 +140,21 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
         const [px,pz]=mid
         const deckY=w.railHeight(e,(j+.5)/n)
         const terrY=w.height(px,pz),clear=deckY-terrY
-        if(clear>2.2&&!roadAt(mid,2.1)){
-          const atEnd=station<6.5||station>e.total-6.5
+        const support=railSupport(c,e,j,mid,clear)
+        if(support){
           const colH=clear+.9
-          if(atEnd){
+          if(support==='end'){
             // Solid concrete abutment wall + angled haunch wing anchoring the span.
             upright(px,terrY+colH*.5-.9,pz,segLen+.22,colH,r.w+1.1,0xb4aea4,pal.concrete)
             upright(px,deckY-.78,pz,segLen+.42,.46,r.w+1.35,0xc4beb4,pal.concrete)
             const inward=station<6.5?1:-1
             const [hx,hz]=at((j+.5)*segLen+inward*(segLen*.5+.55),0)
             upright(hx,deckY-1.14,hz,1.2,.68,r.w+.88,0xb0aaa0,pal.concrete)
-            if(blocks&&!roadAt(mid,2.6))blocks.push([px,pz,Math.max(1.2,r.w*.42),1])
-          }else if(j%3===1){
+          }else{
             // Intermediate concrete pier + haunched cap beam between carriageways.
             upright(px,deckY-1.12,pz,2.1,.72,r.w+1.0,0xc0bab0,pal.concrete)
             upright(px,deckY-1.64,pz,1.5,.46,r.w+.72,0xb4aea4,pal.concrete)
             upright(px,terrY+colH*.5-.9,pz,1.25,colH,r.w+.45,0xb0aaa0,pal.concrete)
-            if(blocks&&!roadAt(mid,2.6))blocks.push([px,pz,Math.max(1.0,r.w*.35),1])
           }
         }
       }else if(stairs&&j%4===0&&!roadAt(mid,1.6)){
@@ -188,7 +187,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
         // Stepped ballast & concrete retaining embankment under raised approaches.
         bar(0,-.04,.18,0x8c8376,r.w+.5,pal.ballast)
         bar(0,-lift*.3-.14,lift*.6+.25,0xb8b2a7,r.w+1.1+Math.min(1.6,lift*.26),pal.concrete)
-        if(lift>1.2)bar(0,-lift*.72-.18,lift*.6+.5,0xa7a296,r.w+2.0+Math.min(2.8,lift*.48),pal.concrete)
+        if(lift>1.2)bar(0,-lift*.72-.18,lift*.6+.5,0xa7a296,retainingWidth(r.w,lift),pal.concrete)
       }
     }
     if(r.type==='rail')for(const o of [-.76,.76])bar(o,.085,.12,0x787c80,.09,pal.galvanized)

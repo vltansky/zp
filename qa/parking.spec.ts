@@ -3,11 +3,23 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,distance,inArea} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
+import {allowsKerbParking} from '../src/parking.ts'
+import {busRoads} from '../src/busNetwork.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 city.details=JSON.parse(readFileSync(new URL('../data/details.json',import.meta.url),'utf8'))
 const world=new World(city)
+
+test('inferred kerb rows leave arterial roads and transit routes clear, including 7 m one-way roads',()=>{
+  const main=city.roads.filter(r=>['primary','secondary','tertiary'].includes(r.type)||busRoads.has(r.id))
+  for(const id of [57014793,226883157]){
+    const road=main.find(r=>r.id===id)!
+    assert.ok(road.oneway&&road.w===7)
+  }
+  assert.deepEqual(main.filter(allowsKerbParking).map(r=>r.id),[])
+  assert.ok(city.roads.some(r=>r.type==='residential'&&allowsKerbParking(r)))
+})
 
 test('mapped lots by Pravdy, the stadium and the boulevard have parked vehicles',()=>{
   for(const id of [1451573420,1441597770,1441597768,804240755]){

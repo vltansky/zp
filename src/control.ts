@@ -186,6 +186,7 @@ export class Controls{
     <label>Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
     <h4>Звук</h4>
     <label>Звук гри<span id="soundSlot"></span></label>
+    <label>Музика й радіо<input type="checkbox" id="musicSound" checked></label>
     <label>Звук двигуна<input type="checkbox" id="sound" checked></label>
     <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
     <h4>Миша й мова</h4>
@@ -862,7 +863,12 @@ export class Controls{
       const jump=this.jumpTap&&!p.drive
       if(n)this.jumpTap=false
       for(let i=0;i<n;i++){
-        p.tick(dt/n,f,s,p.drive?boost:fast,jump||!!has('Space')||pad.brake,this.sky.weather==='Rain')
+        if(p.tick(dt/n,f,s,p.drive?boost:fast,jump||!!has('Space')||pad.brake,this.sky.weather==='Rain')==='rescued'){
+          if(atlas.timed)atlas.goal=undefined
+          this.release()
+          this.toast(p.drive?'Авто затонуло. Вас повернуто на берег':'Ви потонули. Вас повернуто на берег')
+          break
+        }
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){

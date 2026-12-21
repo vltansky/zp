@@ -1,3 +1,4 @@
+import {cableDeck} from './places/traffic/cable.ts'
 import {BusNetwork,busLine,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {clamp,key,random,size,type World} from './geography.ts'
@@ -87,6 +88,8 @@ function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // Keep a lane preference for the whole trip. Only roads wide enough for
   // a separate through lane get parallel flows, never the home courtyards.
   let side=l.offset
+  // The cable span has two lanes towards the city, one to Khortytsia.
+  if(l.road.id===cableDeck&&l.sign===1&&seed%2===0)return 0
   if(l.road.oneway&&count>=2&&l.road.w/count>=3.05){
     const idx=count===2?seed%2:Math.floor((count-1)/2)+(seed%5===0?-1:seed%5===1?1:0)
     side=l.road.w*((idx+.5)/count-.5)

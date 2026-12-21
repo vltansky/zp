@@ -26,9 +26,10 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
   assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,true,false,0],[false,false,false,.35]])
   // In the city the speaker lives in the pause menu's settings tab.
-  const toggle=async()=>{
+  const music=page.locator('#musicSound')
+  const toggle=async(control=mute)=>{
     await page.locator('#menuBtn').tap();await page.locator('#tab-settings').tap()
-    await mute.tap();await page.locator('#resume').tap()
+    await control.tap();await page.locator('#resume').tap()
   }
   await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),true)
@@ -46,4 +47,26 @@ await withBrowser(async browser=>{
     await page.locator('#settings').waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>window.tracks[0].paused),true)
   }
+  // Disabling music stops the stream without changing the engine, city or master sound.
+  await toggle(music)
+  assert.equal(await page.evaluate(()=>window.tracks[1].paused),true)
+  assert.equal(await mute.getAttribute('aria-pressed'),'false')
+  for(const id of ['sound','citySound'])assert.equal(await page.locator('#'+id).isChecked(),true)
+  await page.keyboard.press('b')
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  assert.equal(await page.evaluate(()=>window.tracks.length),2)
+  // A saved choice silences the next title, even after cycling the master mute.
+  await page.reload()
+  await page.locator('#playCity').waitFor()
+  assert.equal(await music.isChecked(),false)
+  assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
+  await mute.tap()
+  await mute.tap()
+  assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
+  await page.locator('#playCity').tap()
+  await page.waitForFunction(()=>window.tracks[0].paused&&window.tracks[0].volume===0)
+  assert.equal(await page.evaluate(()=>window.tracks.length),1)
+  await toggle(music)
+  await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
+  assert.equal(await page.evaluate(()=>window.tracks[1].muted),false)
 },{args:['--autoplay-policy=user-gesture-required']})

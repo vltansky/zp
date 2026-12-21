@@ -31,6 +31,10 @@ export class Player extends Handling {
   private ledge=0
   private queued=0
   private rising=false
+  // Save a dry pose before the first bumper crosses the bank. A jump may
+  // also clear the water completely before the player's feet touch down.
+  private bank?:{x:number;z:number;y:number;yaw:number}
+  private sinking=0
   // Downward speed at the last touchdown on foot, read and cleared by the
   // camera for its landing dip.
   landed=0
@@ -62,6 +66,7 @@ export class Player extends Handling {
   }
   protected override resetHandling(){
     super.resetHandling()
+    this.bank=undefined;this.sinking=0
     this.impactDelay=0;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
   }
@@ -132,9 +137,18 @@ export class Player extends Handling {
       // sampling the upper surface gets to clear a boulder beneath it.
       // Deck rails test the actor's own level: the street under a raised
       // road deck stays open, the kerb beside its carriageway does not.
-      const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz)
-      if(span?.blocked(px,pz,r,driving)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving))||this.obstacle(px,pz,r,moving)||
-        (this.world.wet(px,pz)&&(driving||!this.world.pierStep(px,pz))))return false
+      const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz,this.y)
+      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving))||this.obstacle(px,pz,r,moving&&driving))return false
+      // Only real movement may enter the Dnipro. Spawns and lane recovery
+      // require solid footing. Keep ungraded pools and fountains solid.
+      if(this.world.wet(px,pz)){
+        if(!driving&&this.world.pierStep(px,pz))continue
+        if(!moving||!this.world.city?.river)return false
+        if(driving&&this.world.pierStep(px,pz))return false
+        // Match the two graded pools and the tolerance in data/river_grade.py.
+        const y=this.world.height(px,pz)
+        if(!this.world.city.river.levels.some(level=>Math.abs(level-y)<=.45))return false
+      }
     }
     return true
   }
@@ -157,7 +171,7 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle(start?:'opening') {
-    if(this.inClub||this.passage||this.trip)return false
+    if(this.inClub||this.passage||this.trip||this.bank)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -203,6 +217,19 @@ export class Player extends Handling {
     this.jumpHeld=brake
     if(this.trip||this.seat)return
     const w=this.world
+    if(this.sinking&&this.bank){
+      this.sinking+=dt
+      this.y-=dt*1.6
+      if(this.sinking<1.2)return
+      const {x,z,y,yaw}=this.bank
+      this.resetHandling()
+      this.x=x;this.z=z;this.yaw=yaw
+      this.y=w.ground(x,z,y,this.drive)
+      this.airJump=true;this.rear=false
+      if(this.drive&&!this.free(x,z))this.recover()
+      return 'rescued'
+    }
+    const x0=this.x,z0=this.z,y0=this.y,yaw0=this.yaw
     if(this.drive){
       const {edge,d}=w.street(this.x,this.z,false,true)
       const paved=edge&&d<=edge.r.w*.5+.4||
@@ -245,11 +272,11 @@ export class Player extends Handling {
     else{
       const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
       const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
-      if((dx||dz)&&this.free(this.x+dx,this.z+dz)){
+      if((dx||dz)&&this.free(this.x+dx,this.z+dz,false,this.yaw,true)){
         this.x+=dx;this.z+=dz
       }else if(dx||dz){
-        if(this.free(this.x+dx,this.z))this.x+=dx
-        else if(this.free(this.x,this.z+dz))this.z+=dz
+        if(this.free(this.x+dx,this.z,false,this.yaw,true))this.x+=dx
+        else if(this.free(this.x,this.z+dz,false,this.yaw,true))this.z+=dz
       }
       // The club has a level floor above the terrain and no street exits.
       if(this.inClub){this.vertical=0;return}
@@ -278,6 +305,17 @@ export class Player extends Handling {
     if(this.y<floor||this.drive){
       if(!this.drive&&this.vertical<-2.5)this.landed=-this.vertical
       this.vertical=0;this.y=floor
+    }
+    if(this.bank||x0!==this.x||z0!==this.z||this.drive&&yaw0!==this.yaw){
+      const overWater=w.wet(this.x,this.z)&&!w.pierStep(this.x,this.z)
+      const dx=1.17*Math.sin(this.yaw),dz=1.17*Math.cos(this.yaw)
+      if(overWater||this.drive&&(w.wet(this.x+dx,this.z-dz)||w.wet(this.x-dx,this.z+dz))){
+        this.bank??={x:x0,z:z0,y:y0,yaw:yaw0}
+        if(overWater&&this.y<=floor){
+          this.sinking=dt
+          this.speed=this.side=this.steer=this.view=this.vertical=this.landed=0
+        }
+      }else this.bank=undefined
     }
   }
 }
