@@ -22,3 +22,11 @@ const icons=new Map([
 ])
 export const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
+
+// Both driving scenes use the same pedal order and optional gesture alternative.
+export function extraTouchButtons(){
+  try{return localStorage.getItem('zp.extraButtons')==='1'}catch{return false}
+}
+export function pedals(extra=false){
+  return `<button id="Nitro" title="Нітро" aria-label="Нітро" ${extra?'':'hidden'}>${icon('nitro')}<span>Нітро</span></button>${button('Space','brake','Ручник')}<button id="Gas" aria-label="Газ. Проведіть угору для нітро">Газ</button>`
+}

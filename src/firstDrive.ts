@@ -1,4 +1,4 @@
-import {icon,button} from './controlIcons.ts'
+import {pedals,extraTouchButtons} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
@@ -63,7 +63,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
-    <div id="pad">${button('KeyQ','rear','Вид назад')}<button id="Nitro">${icon('nitro')}<span>Нітро</span></button>${button('Space','brake','Ручник')}<button id="Gas">Газ</button></div>
+    <div id="pad">${pedals(extraTouchButtons())}</div>
     <output></output>`
   hud.prepend(canvas)
   const meter=document.createElement('div')
@@ -72,21 +72,27 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
   const base=stick.querySelector<HTMLElement>('#base')!,knob=stick.querySelector<HTMLElement>('#knob')!
   const thumb=new Thumb(),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
-  const clear=()=>{held.clear();thumb.reset();base.style.left=base.style.bottom=''}
+  const clear=()=>{held.clear();thumb.gas=undefined;thumb.reset();base.style.left=base.style.bottom=''}
   window.addEventListener('blur',clear,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()},{signal})
   hud.onpointerdown=e=>{
     const button=(e.target as Element).closest('button')
-    if(button&&button.id)held.set(e.pointerId,button.id)
+    if(button&&button.id){
+      held.set(e.pointerId,button.id)
+      if(button.id==='Gas')thumb.gasDown(e.pointerId,e.clientY)
+    }
     else if(stick.contains(e.target as Node)&&thumb.down(e.pointerId,e.clientX,e.clientY)){
       base.style.left=e.clientX-base.offsetWidth/2+'px'
       base.style.bottom=innerHeight-e.clientY-base.offsetHeight/2+'px'
     }else return
     hud.setPointerCapture(e.pointerId)
   }
-  hud.onpointermove=e=>thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2)
+  hud.onpointermove=e=>{
+    thumb.gasMove(e.pointerId,e.clientY)
+    thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2)
+  }
   hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{
-    held.delete(e.pointerId)
+    held.delete(e.pointerId);thumb.gasUp(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
   let district=new T.Group(),cx=Infinity,cz=Infinity
@@ -97,10 +103,11 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     const p=player
     if(!menu.open){
       const active=new Set(held.values())
-      p.rear=active.has('KeyQ')
+      base.classList.toggle('held',thumb.id!==undefined)
+      hud.querySelector('#Gas')!.classList.toggle('boost',!!thumb.gas?.boost)
       const {f,s}=thumb.drive({f:0,s:0,fast:false},active.has('Gas'))
       const n=Math.ceil(dt/.02)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,active.has('Nitro'),active.has('Space'),false)
+      for(let i=0;i<n;i++)p.tick(dt/n,f,s,!!thumb.gas?.boost||active.has('Nitro'),active.has('Space'),false)
     }
     if(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80){
       scene.remove(district);release(district)
@@ -122,7 +129,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
     const [left,top,right,bottom]=city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
-    speed.value=edge<15?'Межа району':Math.round(Math.abs(p.speed)*3.6)+' км/год'
+    speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
     renderer.render(scene,camera)
     if(!menu.open)frame=requestAnimationFrame(render)

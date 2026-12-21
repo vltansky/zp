@@ -1,4 +1,4 @@
-import {icon,button} from './controlIcons.ts'
+import {icon,button,pedals,extraTouchButtons} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -75,11 +75,13 @@ export class Controls{
     const controller=new AbortController(),{signal}=controller
     const end=(e:PointerEvent)=>{
       if(!pending.delete(e.pointerId))return
+      this.thumb.gasUp(e.pointerId)
       this.lift(e.pointerId)
       if(this.thumb.up(e.pointerId))this.stick()
       if(!pending.size)controller.abort()
     }
     window.addEventListener('pointermove',e=>{
+      if(pending.has(e.pointerId))this.thumb.gasMove(e.pointerId,e.clientY)
       if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,el('base').offsetWidth/2))this.stick()
     },{signal})
     window.addEventListener('pointerup',end,{signal})
@@ -106,7 +108,9 @@ export class Controls{
   dragging=false
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   thumb=new Thumb()
-  look?:{id:number;at:Point}
+  look?:{id:number;at:Point;travel:number;start:number}
+  private jumpTap=false
+  private lastLocation=''
   drink?:CafeDrink
   // Other players seated at the same or the next table, from multiplayer.
   company:()=>string[]=()=>[]
@@ -139,7 +143,7 @@ export class Controls{
     <div id="hint"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Рух <kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>M</kbd> Мапа <kbd>/</kbd> Пошук <kbd>I</kbd> Зміни <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}<button id="Nitro" title="Нітро" aria-label="Нітро" hidden>${icon('nitro')}<span>Нітро</span></button>${button('Space','jump','Стрибок')}<button id="Gas" aria-label="Газ" hidden>Газ</button></div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -147,6 +151,7 @@ export class Controls{
     <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
     <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+t.label+'</button>').join('')}</div>
+    <button id="chatMenu" hidden>Чат і гравці</button>
     <button id="requestBtn">Запросити зміни<kbd>I</kbd></button></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
@@ -171,6 +176,9 @@ export class Controls{
     <label>Станція<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span><kbd>B</kbd></button></section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
+    <div class="touch"><p>Рухайте пальцем ліворуч на екрані, щоб іти або кермувати. Праворуч проведіть для огляду або торкніться для стрибка.</p>
+    <p>Утримуйте газ і проведіть угору для нітро. Поверніть палець до педалі, щоб їхати без нітро. Зупиніться, щоб вийти. Щоб сісти в авто, відкрийте «Транспорт».</p>
+    <label>Показувати кнопки нітро й стрибка<input type="checkbox" id="extraButtons"></label></div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
     <h4>Графіка</h4>
@@ -247,6 +255,19 @@ export class Controls{
       dlg.onclose=()=>{this.paused=menu.open||places.open||settings.open||search.dialog.open;this.last=0}
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
+    el('chatMenu').onclick=()=>{
+      resume(false)
+      const toggle=el('chatToggle')
+      if(toggle.getAttribute('aria-expanded')!=='true')toggle.click()
+    }
+    const extra=el<HTMLInputElement>('extraButtons')
+    if(this.touch){
+      extra.checked=extraTouchButtons()
+      extra.onchange=()=>{
+        try{localStorage.setItem('zp.extraButtons',extra.checked?'1':'0')}catch{}
+        this.mode()
+      }
+    }
     el('find').onclick=el('openSearch').onclick=()=>open(search.dialog)
     el('resume').onclick=()=>resume(true)
     settings.oncancel=e=>{e.preventDefault();resume(false)}
@@ -626,7 +647,7 @@ export class Controls{
     canvas.onpointerdown=e=>{
       if(e.pointerType==='mouse'){if(!this.photo.active)capture();else canvas.focus();return}
       if(this.look||this.paused&&!this.photo.active)return
-      this.dragging=true;this.look={id:e.pointerId,at:[e.clientX,e.clientY]};canvas.setPointerCapture(e.pointerId)
+      this.dragging=true;this.look={id:e.pointerId,at:[e.clientX,e.clientY],travel:0,start:e.timeStamp};canvas.setPointerCapture(e.pointerId)
     }
     canvas.onmousemove=e=>{
       if(this.photo.active&&!(e.buttons&1))return
@@ -637,7 +658,13 @@ export class Controls{
       const look=this.look
       if(look?.id!==e.pointerId||this.paused&&!this.photo.active||e.pointerType==='mouse')return
       this.turn((e.clientX-look.at[0])*.006*this.sensitivity,(look.at[1]-e.clientY)*.006*this.sensitivity)
+      look.travel+=Math.hypot(e.clientX-look.at[0],e.clientY-look.at[1])
       look.at=[e.clientX,e.clientY]
+    }
+    canvas.onpointerup=e=>{
+      const look=this.look
+      if(this.touch&&look?.id===e.pointerId&&!extra.checked&&!player.drive&&!player.trip&&!player.seat&&
+        !this.paused&&!this.photo.active&&look.travel<10&&e.timeStamp-look.start<300&&e.clientX>innerWidth/2)this.jumpTap=true
     }
     canvas.onpointercancel=canvas.onlostpointercapture=e=>{
       if(this.look?.id===e.pointerId){this.dragging=false;this.look=undefined}
@@ -656,8 +683,12 @@ export class Controls{
     zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
     for(const b of el('pad').querySelectorAll('button')){
-      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)}
-      b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
+      b.onpointerdown=e=>{
+        b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)
+        if(b.id==='Gas')this.thumb.gasDown(e.pointerId,e.clientY)
+      }
+      if(b.id==='Gas')b.onpointermove=e=>this.thumb.gasMove(e.pointerId,e.clientY)
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{this.thumb.gasUp(e.pointerId);this.lift(e.pointerId)}
     }
     window.addEventListener('resize',()=>{if(places.open)atlas.render();this.last=0})
     // Browsers expose a pad after its first button press. Until then the
@@ -737,10 +768,19 @@ export class Controls{
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
     }
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
-    el('KeyQ').hidden=!drive&&!photo
-    el('Gas').hidden=el('Nitro').hidden=!drive||photo
+    const extra=el<HTMLInputElement>('extraButtons').checked
+    el('KeyQ').hidden=!photo
+    el('Space').hidden=!photo&&!drive&&!extra
+    el('Gas').hidden=!drive||photo
+    el('Nitro').hidden=!drive||photo||!extra
+    this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
     document.body.classList.toggle('passenger',!!this.player.trip)
+  }
+  private touchExit(){
+    if(!this.touch)return
+    const p=this.player
+    el('mode').hidden=!p.trip&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
   }
   // Fill the speedometer bar and the ring of the touch button.
   nitroGauge(){
@@ -758,6 +798,7 @@ export class Controls{
     if(!held)base.style.left=base.style.bottom=''
   }
   release(){
+    this.jumpTap=false;this.thumb.gas=undefined
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }
@@ -788,9 +829,9 @@ export class Controls{
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
     const {f,s,fast}=withPad(this.thumb.drive(keyDrive(this.keys,!this.photo.active),p.drive&&!this.photo.active&&this.keys.has('Gas')),pad.drive)
-    // In the car Shift, pad A and the touch button request nitro. The rim
+    // Shift, pad A, sliding up from gas or the optional button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
-    const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
+    const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||this.thumb.gas?.boost||pad.drive.fast)
     this.engine?.frame({speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
@@ -818,8 +859,10 @@ export class Controls{
       this.sipHeld=pad.brake
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
+      const jump=this.jumpTap&&!p.drive
+      if(n)this.jumpTap=false
       for(let i=0;i<n;i++){
-        p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,this.sky.weather==='Rain')
+        p.tick(dt/n,f,s,p.drive?boost:fast,jump||!!has('Space')||pad.brake,this.sky.weather==='Rain')
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){
@@ -887,6 +930,18 @@ export class Controls{
     if(p.inClub){
       el('name').textContent='Ігротека'
       el('addr').textContent='Комп’ютерний клуб · спогад'
+    }
+    if(this.touch){
+      this.touchExit()
+      const location=el('name').textContent
+      if(location&&location!==this.lastLocation){
+        this.lastLocation=location
+        const place=el('place')
+        place.classList.remove('arrived')
+        void place.offsetWidth
+        place.classList.add('arrived')
+      }
+      el('Gas').classList.toggle('boost',!!this.thumb.gas?.boost)
     }
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(p.drive){

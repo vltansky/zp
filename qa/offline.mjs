@@ -65,7 +65,7 @@ try{
     }).map(b=>b.getAttribute('aria-label')||b.id)
   })))
   assert.ok(result.offline&&result.coarsePointer)
-  assert.deepEqual(result.controls,['base','Вид назад','Нітро','Ручник','Газ'])
+  assert.deepEqual(result.controls,['base','Ручник','Газ. Проведіть угору для нітро'])
   result.start=await here('Вулиця 12 Квітня')
   await page.screenshot({path:fileURLToPath(new URL('touch.png',output))})
   assert.match(await text('#mode'),/Вийти/)
@@ -82,6 +82,7 @@ try{
   }finally{
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   }
+  await page.locator('#mode').waitFor({state:'visible'})
   await tap('#mode')
   assert.match(await text('#mode'),/Сісти в авто/)
   await tap('#radar')

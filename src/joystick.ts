@@ -45,6 +45,19 @@ export class Thumb{
   value=rest
   // With a separate accelerator, only horizontal travel should turn the wheel.
   wheel=0
+  // Track the accelerator independently so lifting the steering finger
+  // never cancels boost. The same state crosses the opening drive handoff.
+  gas?:{id:number;y:number;boost:boolean}
+  gasDown(id:number,y:number){
+    this.gas??={id,y,boost:false}
+  }
+  gasMove(id:number,y:number){
+    const gas=this.gas
+    if(gas?.id===id)gas.boost=gas.y-y>=(gas.boost?26:46)
+  }
+  gasUp(id:number){
+    if(this.gas?.id===id)this.gas=undefined
+  }
   drive(keys:Drive,pedal:boolean){
     return steer(keys,pedal?{...this.value,x:this.wheel}:this.value,pedal)
   }

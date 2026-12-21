@@ -79,7 +79,7 @@ try{
         const ui=await layout(page)
         report.layout=ui
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
-        assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Nitro','Space','Gas'],'stick, rear view, nitro, handbrake and gas are visible in the car')
+        assert.deepEqual(ui.mine.map(m=>m.s),['base','Space','Gas'],'stick hit area and two pedals')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
         assert.ok(ui.mine.every(b=>b.r-b.l>=44&&b.b-b.t>=44),'touch targets fit a thumb')
         assert.ok(ui.mine.find(b=>b.s==='Gas').b>viewport.height-50,'gas is at the lower edge')
@@ -104,7 +104,7 @@ try{
         assert.equal(await page.evaluate(()=>sim.ui.keys.has('Gas')),false)
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
-        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','Space'],'rear view hides on foot')
+        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base'],'walking uses gestures by default')
         await page.screenshot({path:`${dir}/${name}.jpg`,type:'jpeg',quality:82})
       }
       if(part('move')){

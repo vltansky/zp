@@ -44,7 +44,9 @@ body:not(.touchUi) #ride{border-right:0}
 #requestHud:is(:hover,:focus-visible){background:oklch(.24 .01 160/.92)}
 #fullBtn[hidden]+#requestHud{right:var(--pad)}
 .touchUi #requestHud,body:has(dialog[open]) #requestHud,.photograph #requestHud{display:none}
-.touchUi #fullBtn{top:var(--pad);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:44px;height:44px;border-radius:50%}
+.touchUi :is(#fullBtn,#horn,.keymap){display:none}
+.touchUi #menuBtn{width:48px;height:48px}
+.touchUi #chatMenu:not([hidden]){flex:1;min-height:44px;background:var(--panel);border-radius:10px}
 body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
 #action button{padding:0 13px;font-weight:530;min-height:45px}
@@ -126,15 +128,18 @@ a{color:var(--accent)}
 .touchUi .touch{display:block!important}
 .touchUi #pad.touch{display:flex!important}
 .touchUi :is(#hint,kbd){display:none}
-.touchUi #radar{width:66px;height:66px;left:calc(var(--pad) + var(--safeL));top:var(--pad);bottom:auto;border-color:#fffa}
-.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 76px);right:calc(var(--pad) + var(--safeR) + 106px);max-width:none}
+.touchUi #radar{width:56px;height:56px;left:calc(var(--pad) + var(--safeL));top:var(--pad);bottom:auto;border-color:#fffa}
+.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 66px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
+.touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
+.touchUi.passenger #ui #place{opacity:1}
+@keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}
 .touchUi :is(#name,#addr){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .touchUi #name{font-size:1rem}
 .touchUi #addr{font-size:.78rem}
 .touchUi #ui #cityChat{top:calc(var(--pad) + 72px);left:calc(var(--pad) + var(--safeL))}
 .touchUi #cityChat .cityBar{background:var(--glass);border-radius:22px;flex-wrap:wrap}
 .touchUi #cityChat #chatToggle{position:relative;display:flex!important;width:44px;height:44px}
-.touchUi #cityChat #chatToggle[aria-expanded=false]~*{display:none}
+.touchUi #cityChat:has(#chatToggle[aria-expanded=false]){display:none}
 .touchUi #chatToggle[aria-expanded=true]{color:var(--accent)}
 .touchUi #chatToggle:has(~[data-tone=online])::after{content:"";position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .touchUi #cityChat #cityStatus{max-width:100%;overflow:hidden}
@@ -144,34 +149,33 @@ a{color:var(--accent)}
 .touchUi #cityChat:has([aria-expanded=true]){z-index:2}
 .touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--pad) + 166px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}
-.touchUi #action{bottom:calc(var(--edge) + 44px);left:48%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
-.touchUi #action button{min-width:44px;padding:0 8px}
+.touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
+.touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
 .touchUi:not(.clubAction,.passenger) #mode{font-size:0;gap:0}
 .touchUi #action:has(:is(#ride,#sit,#sip,#cheer):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--edge) + 132px);max-width:94vw}
-.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge);left:48%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;background:var(--glass);border-radius:18px;padding:6px 7px;line-height:1;font-variant-numeric:tabular-nums}
-.touchUi #speed :is(svg,#nitro){display:none}
-.touchUi #kmh{margin:0;font-size:1.1rem}
-.touchUi #speed small{margin:0}
-.touchUi #gear{width:auto;height:auto;border:none;font-size:.9rem}
+.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge);left:46%;transform:translateX(-50%);display:block;padding:6px 0;background:none;border:none;box-shadow:none;font:700 22px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
+.touchUi #speed :is(svg,#nitro,small,#gear){display:none}
+.touchUi #kmh{font:inherit;margin:0}
 #stick{position:absolute;left:0;bottom:0;width:50%;height:64%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
-#base{position:absolute;left:calc(var(--pad) + var(--safeL));bottom:var(--edge);width:var(--stick);height:var(--stick);display:grid;place-items:center;border-radius:50%;background:oklch(.16 .01 160/.34);border:2px solid oklch(1 0 0/.45);box-shadow:0 2px 8px #0004;opacity:.54;transition:opacity .15s,border-color .15s}
+#base{position:absolute;left:calc(var(--pad) + var(--safeL));bottom:var(--edge);width:var(--stick);height:var(--stick);display:grid;place-items:center;border-radius:50%;background:oklch(.16 .01 160/.34);border:2px solid oklch(1 0 0/.45);box-shadow:0 2px 8px #0004;opacity:0;transition:border-color .15s}
 #base.held{opacity:1}
 #base.run{border-color:var(--accent)}
 #knob{width:42%;height:42%;border-radius:50%;background:oklch(1 0 0/.76);box-shadow:0 1px 6px #0006}
 /* Shared by the opening drive and the full city. Keep the right thumb on gas. */
 #pad{position:absolute;right:calc(var(--pad) + var(--safeR));bottom:var(--edge);gap:8px;align-items:flex-end}
 #pad button{width:var(--pedal);height:var(--pedal);border-radius:50%;background:var(--glass);border:1px solid #fff5;touch-action:none}
-#pad:has(#Gas:not([hidden])) :is(#KeyQ,#Nitro){position:absolute;bottom:calc(var(--pedal) + 9px);width:48px;height:48px}
-#pad #KeyQ{left:calc(var(--pedal)/2 - 24px)}
-#pad #Nitro{right:calc(var(--pedal)/2 - 24px)}
-#pad #Gas{background:var(--accent);color:#10271d;font-size:1rem;font-weight:750}
+#pad #Nitro{position:absolute;bottom:calc(var(--pedal) + 22px);right:calc(var(--pedal)/2 - 18px);width:48px;height:48px}
+#pad #Gas{position:relative;width:calc(var(--pedal) + 12px);height:calc(var(--pedal) + 12px);background:var(--accent);color:#10271d;font-size:1rem;font-weight:750}
+#pad #Gas:active{background:oklch(.93 .12 151)}
+#pad #Gas.boost{background:#91eaff;box-shadow:0 0 14px #4ae5ff}
+#pad #Gas:active::before,#pad #Gas.boost::before{content:"↑ Нітро";position:absolute;bottom:calc(100% + 9px);color:white;text-shadow:0 1px 4px black;font-size:.85rem;white-space:nowrap}
+#pad #Gas.boost::before{content:"Нітро ✓"}
+#pad:has(#Nitro:not([hidden])) #Gas::before{display:none}
 @media(max-width:370px){
   .touchUi{--pad:9px;--pedal:50px}
-  .touchUi #speed,#driveStart output{padding:5px;font-size:.8rem}
-  .touchUi #speed small{display:none}
-  #driveStart output{max-width:88px;text-align:center}
+  .touchUi #action,.touchUi #speed,#driveStart output{left:44%}
+  #driveStart output{font-size:17px;max-width:60px;text-align:center}
 }
-#pad #Gas:active{background:oklch(.93 .12 151);transform:scale(.94)}
 #pad button:active{color:var(--accent)}#pad svg{width:26px;height:26px}
 
 #zoom #layer{width:auto;padding:0 12px}#zoom button+button{border-left:1px solid var(--line)}

@@ -52,6 +52,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     input.focus()
   }
   const chatToggle=button('chatToggle')
+  if(ui.touch)document.getElementById('chatMenu')!.hidden=false
   chatToggle.onclick=()=>{
     const expanded=chatToggle.getAttribute('aria-expanded')!=='true'
     chatToggle.setAttribute('aria-expanded',String(expanded))
