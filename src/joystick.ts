@@ -43,6 +43,11 @@ export class Thumb{
   origin:[number,number]=[0,0]
   offset:[number,number]=[0,0]
   value=rest
+  // With a separate accelerator, only horizontal travel should turn the wheel.
+  wheel=0
+  drive(keys:Drive,pedal:boolean){
+    return steer(keys,pedal?{...this.value,x:this.wheel}:this.value,pedal)
+  }
   down(id:number,x:number,y:number){
     if(this.id!==undefined)return false
     this.id=id;this.origin=[x,y];this.offset=[0,0];this.value=rest
@@ -51,6 +56,7 @@ export class Thumb{
   move(id:number,x:number,y:number,radius:number){
     if(id!==this.id)return false
     const dx=x-this.origin[0],dy=y-this.origin[1]
+    this.wheel=stick(dx,0,radius).x
     this.offset=knob(dx,dy,radius);this.value=stick(dx,dy,radius)
     return true
   }
@@ -59,5 +65,5 @@ export class Thumb{
     this.reset()
     return true
   }
-  reset(){this.id=undefined;this.offset=[0,0];this.value=rest}
+  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.wheel=0}
 }

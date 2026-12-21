@@ -5,7 +5,9 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
-    <div class="cityBar"><span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
+    <div class="cityBar">
+    <button id="chatToggle" class="touch" aria-label="Чат і гравці" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
+    <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
     <button id="speak">Чат <kbd>T</kbd></button><button id="silence" aria-label="Сховати чат">Сховати</button>
     <button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
@@ -43,10 +45,17 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     ui.release()
     relock=!!document.pointerLockElement
     if(relock)document.exitPointerLock()
+    chatToggle.setAttribute('aria-expanded','true')
     panel.classList.add('writing')
     form.hidden=false
     log.scrollTop=log.scrollHeight
     input.focus()
+  }
+  const chatToggle=button('chatToggle')
+  chatToggle.onclick=()=>{
+    const expanded=chatToggle.getAttribute('aria-expanded')!=='true'
+    chatToggle.setAttribute('aria-expanded',String(expanded))
+    if(!expanded)close(false)
   }
   button('connection').onclick=toggle
   button('speak').onclick=open
@@ -134,6 +143,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       log.hidden=!online||silent
       available=online
       const status=panel.querySelector<HTMLElement>('#cityStatus')!
+      chatToggle.setAttribute('aria-label','Чат і гравці · '+view.status)
       status.dataset.tone=view.tone
       status.querySelector('b')!.textContent=view.status
       status.querySelector('small')!.textContent=view.name

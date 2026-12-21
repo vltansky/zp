@@ -2,7 +2,7 @@ import {icon,button} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
-import {Thumb,steer} from './joystick.ts'
+import {Thumb} from './joystick.ts'
 import {loadModel} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menu,menuReady} from './menu.ts'
@@ -98,7 +98,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     if(!menu.open){
       const active=new Set(held.values())
       p.rear=active.has('KeyQ')
-      const {f,s}=steer({f:0,s:0,fast:false},thumb.value,active.has('Gas'))
+      const {f,s}=thumb.drive({f:0,s:0,fast:false},active.has('Gas'))
       const n=Math.ceil(dt/.02)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,active.has('Nitro'),active.has('Space'),false)
     }

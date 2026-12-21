@@ -81,7 +81,10 @@ try{
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
         assert.deepEqual(ui.mine.map(m=>m.s),['base','KeyQ','Nitro','Space','Gas'],'stick, rear view, nitro, handbrake and gas are visible in the car')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
-        await dialFits(page,report)
+        assert.ok(ui.mine.every(b=>b.r-b.l>=44&&b.b-b.t>=44),'touch targets fit a thumb')
+        assert.ok(ui.mine.find(b=>b.s==='Gas').b>viewport.height-50,'gas is at the lower edge')
+        assert.equal(await page.locator('#find,#transport,#nitro').filter({visible:true}).count(),0)
+        await page.screenshot({path:`${dir}/${name}-drive.jpg`,type:'jpeg',quality:82})
         // A fresh launch sits in the car: the stick is throttle and wheel.
         const car=await state(page)
         const [,y]=await centre(page)
@@ -160,7 +163,7 @@ try{
       result.viewports['desktop'+query]={touchUi:ui.touchUi,controls:ui.mine.length,hint:ui.hint}
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
-      if(!touch)await dialFits(page,result.viewports['desktop'+query])
+      if(!expect)await dialFits(page,result.viewports['desktop'+query])
       // The opening spawns in a car, where the speedometer replaces the
       // key hint. On foot the hint returns.
       if(!expect){

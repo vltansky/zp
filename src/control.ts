@@ -21,7 +21,7 @@ import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
-import {Thumb,keyDrive,sprint,steer,touchMode} from './joystick.ts'
+import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
@@ -80,7 +80,7 @@ export class Controls{
       if(!pending.size)controller.abort()
     }
     window.addEventListener('pointermove',e=>{
-      if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,58))this.stick()
+      if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,el('base').offsetWidth/2))this.stick()
     },{signal})
     window.addEventListener('pointerup',end,{signal})
     window.addEventListener('pointercancel',end,{signal})
@@ -787,7 +787,7 @@ export class Controls{
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
-    const {f,s,fast}=withPad(steer(keyDrive(this.keys,!this.photo.active),this.thumb.value,p.drive&&!this.photo.active&&this.keys.has('Gas')),pad.drive)
+    const {f,s,fast}=withPad(this.thumb.drive(keyDrive(this.keys,!this.photo.active),p.drive&&!this.photo.active&&this.keys.has('Gas')),pad.drive)
     // In the car Shift, pad A and the touch button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)

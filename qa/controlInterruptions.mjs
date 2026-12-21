@@ -11,14 +11,49 @@ await withBrowser(async browser=>{
     const place={id:'test',name:'Запоріжжя',p:[0,0]}
     const player={drive:true,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
     window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['car'],{},{})
-    cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
+    cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
     menuReady()
   `,{viewport:{width:844,height:390},hasTouch:true,query:'qa&touch=1'})
   assert.deepEqual(errors,[])
+  await page.evaluate(()=>{controls.mode();document.querySelector('#kmh').textContent='188'})
+  for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
+    await page.setViewportSize({width,height})
+    const blocked=await page.evaluate(()=>{
+      const ids=['base','Gas','Space','Nitro','KeyQ','mode','horn','radar','menuBtn','chatToggle','speed']
+      const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
+      return ids.filter((id,i)=>{
+        const b=boxes[i]
+        if(boxes.some((a,j)=>i!==j&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom))return true
+        if(id==='speed')return false
+        const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
+        return Math.min(b.width,b.height)<44||!hit?.closest('#'+id)
+      })
+    })
+    assert.deepEqual(blocked,[],'reachable controls at '+width)
+    assert.equal(await page.locator('#speak').isVisible(),false)
+    await page.locator('#chatToggle').tap()
+    assert.equal(await page.locator('#speak').isVisible(),true)
+    await page.locator('#chatToggle').tap()
+  }
   const session=await page.context().newCDPSession(page)
   const touch=(type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
   const keys=()=>page.evaluate(()=>[...controls.keys])
   const power=()=>page.evaluate(()=>controls.thumb.value.power)
+  const centre=async id=>{
+    const b=await page.locator('#'+id).boundingBox()
+    return {x:b.x+b.width/2,y:b.y+b.height/2}
+  }
+  const stick={id:1,...await centre('base')},gas={id:2,...await centre('Gas')}
+  await touch('touchStart',[stick,gas])
+  await touch('touchMove',[{...stick,x:stick.x+60,y:stick.y-80},gas])
+  assert.ok((await keys()).includes('Gas'))
+  assert.equal(await page.evaluate(()=>controls.thumb.wheel),1)
+  await touch('touchCancel')
+  assert.deepEqual(await keys(),[])
+  assert.equal(await power(),0)
+  await page.evaluate(()=>{controls.player.drive=false;controls.mode()})
+  assert.deepEqual(await page.locator('#pad button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['Space'])
+  await page.evaluate(()=>{controls.player.drive=true;controls.mode()})
   const k=page.keyboard
   const failures=[]
   await touch('touchStart',[{x:100,y:290}])

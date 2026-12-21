@@ -90,3 +90,17 @@ test('touch pedal holds full throttle at full lock and ignores vertical drift',(
     assert.equal(steer(still,turn,false).f,turn.y)
   }
 })
+
+test('pedal steering ignores vertical thumb travel and small lateral drift',()=>{
+  const t=new Thumb()
+  t.down(1,100,200)
+  for(const dy of [0,-80,120]){
+    t.move(1,105,200+dy,60)
+    assert.equal(t.drive(still,true).s,0)
+    t.move(1,160,200+dy,60)
+    assert.equal(t.drive(still,true).s,1)
+  }
+  assert.ok(t.drive(still,false).f<0)
+  t.up(1)
+  assert.equal(t.drive(still,true).s,0)
+})
