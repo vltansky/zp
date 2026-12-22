@@ -58,6 +58,7 @@ import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {followCamera} from './followCamera.ts'
+import {cabinView,inCabin} from './cabinView.ts'
 import {walker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
 import {garage} from './garage.ts'
@@ -271,6 +272,7 @@ async function start(){
   const drink=cafeDrink()
   scene.add(garageFleet.car,pedestrian.body,pedestrian.arms,tracks.mesh,drink.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  const frameCabin=cabinView(garageFleet.choices,glazing.road)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color()}
@@ -427,7 +429,9 @@ async function start(){
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
-    garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
+    const seated=inCabin(p,photo.active||referenceCapture||reference)
+    garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
+    frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
