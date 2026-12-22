@@ -107,6 +107,8 @@ test('a tram holds short of a player standing on the track',()=>{
   assert.ok(tram)
   tram.speed=8
   trams.trams=[tram]
+  assert.equal(trams.heard[0].tram,true)
+  assert.equal(trams.heard[0],tram,'each sound update keeps the same tram voice')
   for(let i=0;i<20*30;i++)trams.frame(p,.05)
   const gap=Math.hypot(tram.x-p.x,tram.z-p.z)
   assert.ok(tram.speed<.05,`still at ${tram.speed.toFixed(2)} m/s`)

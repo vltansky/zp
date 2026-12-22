@@ -14,7 +14,7 @@ const streaks=device.mobile?[1400,2600,3600]:[2000,4200,6400]
 const crowns=device.mobile?[0,70,110]:[0,170,260]
 const life=.34
 
-export const rainBlend={transparent:true,depthWrite:false,
+const rainBlend={transparent:true,depthWrite:false,
   // optics.ts keeps its wet-road and water masks in the HDR alpha channel.
   blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor} as const

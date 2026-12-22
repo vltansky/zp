@@ -1,9 +1,14 @@
+import {random as seeded,type World} from '../src/geography.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {birdHabitat,birdSamples,birdRate} from '../src/localBirds.ts'
-import {recordedBird,ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
+import {firstSparrow,birdHabitat,sparrowCalls,birdDurations,birdRate} from '../src/localBirds.ts'
+import {birdSchedule,birdInterval,recordedBird,ambientMix,birdCall,brakeHiss,footfall,streetClip,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
 import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 
+import {vehicleClips,cityClips,carHorns,busHorns,chatter,dogVoices} from '../src/streetClips.ts'
+import {horn,streetSchedule} from '../src/streetSounds.ts'
+
+const clips=cityClips()
 const listener={x:0,z:0,yaw:0}
 const city=[{type:'fountain',p:[-7,4]},{type:'tree',p:[2,-6]},{type:'bus_stop',p:[3,4]}] as const
 const bus={x:5,z:0,speed:11}
@@ -19,6 +24,7 @@ test('turning the listener reverses water and tyre direction without changing th
 })
 
 test('daylight bird calls follow trees, quiet in rain, at night and after leaving the source',()=>{
+  for(const hour of [5,14,20.5])assert.ok(Number.isFinite(birdInterval(hour)))
   assert.ok(ambientMix(listener,city,[],14,false).birds.gain>0)
   assert.equal(ambientMix(listener,city,[],1,false).birds.gain,0)
   assert.equal(ambientMix(listener,city,[],14,true).birds.gain,0)
@@ -33,6 +39,17 @@ test('all roads and destinations resolve to a footfall, benches and stops carry 
   const {gunzipSync}=await import('node:zlib')
   const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
   const sources=soundSources(w,[])
+  const chirp=sparrowCalls(w)
+  for(const {id,p:[x,z]} of w.city.places){
+    const items=sources({x,z,yaw:0})
+    const first=chirp(x,z,items,14,false,()=>.5)
+    const second=chirp(x,z,items,14,false,()=>.5)
+    assert.ok(first&&second,id)
+    assert.ok(Math.hypot(x-first.p[0],z-first.p[1])<=70,id)
+    assert.notEqual(first.clip,second.clip,id)
+    assert.equal(chirp(x,z,items,14,true,Math.random),undefined)
+    assert.equal(chirp(x,z,items,2,false,Math.random),undefined)
+  }
   const habitat=birdHabitat(w.city.areas)
   const rivers=w.city.areas.filter(a=>a.type==='water'&&a.p.length>=700)
   assert.equal(rivers.length,3)
@@ -136,9 +153,9 @@ test('the seat pool keeps a source on its seat and silences a dropped seat for o
 test('every shot class is finite, audible and short',()=>{
   let n=1
   const random=()=>(n=n*16807%2147483647)/2147483647
-  const car={x:3,z:4,speed:8},bus={...car,service:{coach:true}}
-  const all=[...Array.from({length:30},()=>birdCall(2,3,random)),distantCall(1,1,true,random),distantCall(1,1,false,random),
-    horn(car as never,random),horn(bus as never,random),brakeHiss(bus as never),footfall(.05,600,.03,.1,1,true,random)]
+  const bus={x:3,z:4,speed:8,service:{coach:true}}
+  const all=[...Array.from({length:30},()=>birdCall(2,3,random)),
+    brakeHiss(bus as never),footfall(.05,600,.03,.1,1,true,random)]
   for(const rows of all){
     assert.ok(rows.length&&rows.length%shotStride===0)
     for(let o=0;o<rows.length;o+=shotStride){
@@ -158,17 +175,18 @@ test('every shot class is finite, audible and short',()=>{
 
 // Runs the worklet processor in Node with the AudioWorkletGlobalScope names
 // stubbed, so the two-ear model is checked on real rendered samples.
-function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,blocks=60){
+function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,blocks=60,update?:(t:number)=>void,bank=clips){
   const scope=globalThis as Record<string,unknown>
   let Field:new(o:unknown)=>{port:{onmessage:(e:{data:unknown})=>void};process(i:unknown,o:Float32Array[][]):boolean}=undefined!
   scope.sampleRate=48000;scope.currentTime=0
   scope.AudioWorkletProcessor=class{port={onmessage:()=>{}}}
   scope.registerProcessor=(_:string,c:typeof Field)=>{Field=c}
   processor()
-  const field=new Field({processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+  const field=new Field({processorOptions:{firstSparrow,clips:bank,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   setup(field)
   const left:number[]=[],right:number[]=[]
   for(let b=0;b<blocks;b++){
+    if(b%40===0)update?.(b*128/48000)
     const out=[new Float32Array(128),new Float32Array(128)]
     field.process([],[out])
     left.push(...out[0]);right.push(...out[1])
@@ -242,7 +260,7 @@ test('street sounds carry through the cabin and crickets keep their rhythm acros
   assert.ok(voices.some(v=>v.layer==='crickets'))
   const first=ids()
   for(let i=0;i<5;i++)assert.deepEqual(ids(),first)
-  for(const shots of [birdCall(0,-10,()=>.3),brakeHiss({x:0,z:-10,speed:0}),distantCall(0,-8,false,()=>.3)]){
+  for(const shots of [birdCall(0,-10,()=>.3),brakeHiss({x:0,z:-10,speed:0}),streetClip([0,-8],chatter[0],1,.14)]){
     const rms=(cabin:number)=>energy(render(field=>{
       field.port.onmessage({data:{pose:[0,0,0,1,cabin],shots}})
     },32).left)
@@ -263,7 +281,7 @@ test('the minified processor runs without helpers from the game bundle',async()=
     sampleRate:48000,currentTime:0,
     registerProcessor(name:string,Field:new(options:unknown)=>{process(i:unknown,o:Float32Array[][]):boolean}){
       assert.equal(name,'zp-sound-field')
-      const field=new Field({processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+      const field=new Field({processorOptions:{firstSparrow,clips,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
       assert.ok(field.process([],[[new Float32Array(128),new Float32Array(128)]]))
       registered=true
     }
@@ -282,12 +300,199 @@ test('gulls stay by the river, swifts by flats, and all recordings respect the s
     assert.equal(habitat(x,z,flats,19,true,()=>0),undefined)
     assert.equal(habitat(x,z,flats,23,false,()=>0),undefined)
   }
-  for(let clip=0;clip<4;clip++){
-    const shots=recordedBird([12,0],clip,()=>.5)
+  for(let clip=0;clip<birdDurations.length;clip++){
+    const shots=recordedBird([clip>=firstSparrow?65:12,0],clip,()=>.5)
     const heard=(street:number)=>render(field=>{
       field.port.onmessage({data:{pose:[0,0,0,street,1],shots}})
     },300).right
     assert.ok(energy(heard(1))>.0001)
     assert.equal(energy(heard(0)),0)
+  }
+})
+
+test('a day of birds includes replies on different trees, quiet spells and a busier dawn',()=>{
+  const world={city:{areas:[]},cells:new Map()} as unknown as World
+  const birds=birdSchedule(world,seeded(173))
+  const trees=[{type:'tree',p:[25,0]},{type:'tree',p:[-25,0]}] as const
+  let end=-Infinity,previous=0,run=0,replies=0,rests=0,morning=0,noon=0
+  const gaps=new Set<number>()
+  for(let frame=0;frame<24*3600*9;frame++){
+    const t=frame/9,hour=t/3600,rain=hour>=15&&hour<16
+    const call=birds.tick(t,listener,trees,hour,rain)
+    if(!call)continue
+    assert.ok(hour>=5&&hour<21&&!rain)
+    const gap=t-end
+    assert.ok(gap>=.17)
+    if(gap<1.5){
+      assert.notEqual(call[shot.x],previous)
+      assert.ok(++run<=2)
+      replies++
+    }else{
+      run=0
+      if(gap>18&&gap<60)rests++
+    }
+    if(hour<9)morning++
+    if(hour>=10&&hour<14)noon++
+    gaps.add(Math.round(gap*10))
+    previous=call[shot.x]
+    const length=clips[call[shot.clip]].length/birdRate/call[shot.speed]
+    assert.ok(Math.abs(length-call[shot.length])<.001)
+    end=t+length
+  }
+  assert.ok(replies>100&&rests>100&&gaps.size>100)
+  assert.ok(morning>noon*1.3)
+})
+
+test('a pause or sudden change of weather drops pending replies without replaying missed calls',()=>{
+  const world={city:{areas:[]},cells:new Map()} as unknown as World
+  const birds=birdSchedule(world,()=>.1)
+  const trees=[{type:'tree',p:[25,0]},{type:'tree',p:[-25,0]}] as const
+  const tick=(t:number,rain=false)=>birds.tick(t,listener,trees,10,rain)
+  assert.equal(tick(0),undefined)
+  assert.ok(tick(1))
+  birds.reset()
+  assert.equal(tick(120),undefined)
+  assert.ok(tick(121))
+  assert.equal(tick(123,true),undefined)
+  assert.equal(tick(140),undefined)
+  assert.ok(tick(141))
+  assert.equal(tick(141.1),undefined)
+})
+
+test('all street clips play spatially, stay bounded and respect the underground mute',()=>{
+  for(const clip of [...dogVoices.flat(),...chatter,...carHorns,...busHorns]){
+    const shots=streetClip([5,0],clip,1,.35)
+    assert.equal(shots[shot.kind],4)
+    assert.ok(Math.abs(shots[shot.length]-clips[clip].length/birdRate)<1e-5)
+    const hear=(street:number)=>render(field=>{
+      field.port.onmessage({data:{pose:[0,0,0,street,0],shots}})
+    },140)
+    const {left,right}=hear(1)
+    assert.ok(energy(right)>energy(left)&&energy(right)>.0001,String(clip))
+    assert.ok(right.every(x=>Math.abs(x)<.5))
+    assert.equal(energy(hear(0).right),0)
+  }
+})
+
+test('yards, benches and stops have irregular exchanges, rests and no stale calls',()=>{
+  for(const type of ['yard','bench','bus_stop']){
+    const schedule=streetSchedule(seeded(77))
+    const items=[{type,p:[5,0]}] as const
+    const clipsUsed=new Set<number>()
+    let end=0,previous=-1,short=0,long=0
+    for(let frame=0;frame<9*3600;frame++){
+      const t=frame/9
+      const call=schedule.tick(t,listener,items,[],14,false)
+      if(!call)continue
+      const clip=call[shot.clip]
+      assert.equal(call[shot.x],5)
+      assert.notEqual(clip,previous)
+      assert.ok(t>=end)
+      if(t-end<2.5)short++
+      if(t-end>20)long++
+      previous=clip;clipsUsed.add(clip)
+      end=t+call[shot.length]
+    }
+    assert.ok(short>10&&long>10)
+    assert.ok((type==='yard'?dogVoices:[chatter]).some(group=>group.length===clipsUsed.size&&group.every(i=>clipsUsed.has(i))))
+    for(let t=3600;t<3700;t++)assert.equal(schedule.tick(t,listener,items,[],14,true),undefined)
+    for(let t=3700;t<3800;t++)assert.equal(schedule.tick(t,listener,items,[],1,false),undefined)
+    for(let t=3800;t<3900;t++)assert.equal(schedule.tick(t,listener,[],[],14,false),undefined)
+    schedule.reset()
+    assert.equal(schedule.tick(4000,listener,items,[],12,false),undefined)
+  }
+})
+
+test('traffic horns respond once to an incident, with separate driver and street cooldowns',()=>{
+  const schedule=streetSchedule(()=>.1)
+  const car={x:8,z:3,speed:12,braking:false,bumped:false}
+  const other={...car,x:15}
+  const tick=(t:number)=>schedule.tick(t,listener,[],[car,other],14,false)
+  for(let i=0;i<100;i++)assert.equal(tick(i/10),undefined)
+  car.braking=true;car.speed=0
+  const honk=tick(10)!
+  assert.ok(carHorns.includes(honk[shot.clip]))
+  assert.ok(honk[shotStride+shot.delay]>honk[shot.length])
+  other.bumped=true
+  assert.equal(tick(10.1),undefined)
+  assert.equal(tick(10.2),undefined)
+  other.bumped=false
+  for(let i=103;i<300;i++)assert.equal(tick(i/10),undefined)
+  car.bumped=true
+  assert.equal(tick(30),undefined)
+  other.bumped=true
+  assert.equal(tick(30.1)![shot.x],15)
+  for(let i=302;i<1000;i++)assert.equal(tick(i/10),undefined)
+  const bus=horn({...car,service:{coach:true}} as never,()=>.1)
+  assert.ok(busHorns.includes(bus[shot.clip]))
+  assert.equal(bus.length,shotStride)
+})
+
+test('a queue gets one delayed horn, with no horns from yielding cars or trams',()=>{
+  const queue=Array.from({length:40},(_,seed)=>({x:seed,z:3,speed:0,seed,waiting:{} as never}))
+  const run=(cars:typeof queue,hour:number)=>{
+    const schedule=streetSchedule(()=>.1)
+    const times:number[]=[]
+    for(let t=0;t<120;t+=.125)if(schedule.tick(t,listener,[],cars,hour,false))times.push(t)
+    return times
+  }
+  assert.deepEqual(run(queue,14),[4.125])
+  assert.deepEqual(run(queue.map(c=>({...c,courtesy:true})),14),[])
+  assert.deepEqual(run(queue.map(c=>({...c,tram:true})),14),[])
+  assert.deepEqual(run(queue,1),[])
+})
+
+test('recorded traffic crosses the stereo field and fades on both sides of the listener',()=>{
+  const {car,bus,trolley,tram}=vehicleClips
+  for(const [kind,expected] of [[{},car],[{service:{coach:true}},[bus]],[{service:{trolley:true}},[trolley]],
+    [{service:{trolleybus:true}},[trolley]],[{tram:true},[tram]]] as const){
+    const source={...kind,x:-48,z:-4,speed:12,u:1,v:0}
+    const pool=seatPool(seats,seatStride)
+    let post:(t:number)=>void
+    const {left,right}=render(field=>{
+      post=t=>{
+        source.x=t*12-48
+        const voice=soundVoices(listener,[],[source] as never,city0).find(v=>v.key===source)!
+        assert.ok(expected.includes(voice.row.clip!))
+        field.port.onmessage({data:{seats:pool([voice])}})
+      }
+    },3000,t=>post(t))
+    const at=(a:number[],t:number)=>energy(a.slice(t*48000,(t+.5)*48000))
+    assert.ok(at(left,3)>1.35*at(right,3))
+    assert.ok(at(right,5)>1.35*at(left,5))
+    for(const a of [left,right]){
+      assert.ok(a.every(Number.isFinite))
+      assert.ok(at(a,3.5)>4*Math.max(at(a,0),at(a,7)))
+    }
+    source.speed=0;source.x=0
+    assert.equal(soundVoices(listener,[],[source] as never,city0).some(v=>v.key===source),expected[0]===bus)
+  }
+})
+
+test('Doppler raises approaching pitch, lowers departing pitch and cancels aboard',()=>{
+  const bank=clips.slice()
+  bank[vehicleClips.bus]=Float32Array.from({length:birdRate*5},(_,i)=>Math.sin(2*Math.PI*500*i/birdRate))
+  const frequency=(vx:number,listenerSpeed:number)=>{
+    const {left}=render(field=>{
+      const rows=new Float32Array(seats*seatStride)
+      Object.assign(rows,{[seat.id]:1,[seat.x]:20,[seat.vx]:vx,[seat.level]:1,[seat.motor]:1,
+        [seat.clip]:vehicleClips.bus,[seat.playback]:1})
+      field.port.onmessage({data:{pose:[0,0,0,1,0,listenerSpeed,0],seats:rows}})
+    },150,undefined,bank)
+    return left.slice(4800).filter((x,i,a)=>x>0&&a[i-1]<=0).length/.3
+  }
+  assert.ok(frequency(-20,0)>525)
+  assert.ok(frequency(20,0)<480)
+  assert.ok(Math.abs(frequency(20,20)-500)<5)
+})
+
+test('walls attenuate both continuous sounds and short recordings without muting them',()=>{
+  for(const continuous of [true,false]){
+    const hear=(shadow:number)=>energy(render(field=>{
+      const rows=new Float32Array(seats*seatStride)
+      Object.assign(rows,{[seat.id]:1,[seat.z]:-3,[seat.level]:1,[seat.freq]:4200,[seat.noise]:1,[seat.q]:1,[seat.shadow]:shadow})
+      field.port.onmessage({data:continuous?{seats:rows}:{shots:streetClip([0,-3],carHorns[0],1,1),shadows:[shadow]}})
+    }).left)
+    assert.ok(hear(1)>0&&hear(1)<hear(0)*.45)
   }
 })

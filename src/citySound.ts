@@ -1,12 +1,18 @@
-import {birdHabitat} from './localBirds.ts'
+import {storm,type Strike} from './storm.ts'
+import {underCanopy} from './platforms.ts'
+import {roadWetness} from './engineSound.ts'
+import {damp} from './wetness.ts'
+import {streetLife} from './streetLife.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
-import {seatStride,seats,soundField} from './soundField.ts'
-import {ambientMix,birdCall,birdInterval,brakeHiss,distantCall,footfall,horn,lap,recordedBird,riverBank,seatPool,shipHorn,sirenPass,soundSources,
-  soundVoices,surroundings,thunder,worldVoices,type Vehicle} from './soundScene.ts'
-import {storm,type Strike} from './storm.ts'
-import {damp} from './wetness.ts'
+import {reflections,streetAcoustics} from './streetAcoustics.ts'
+import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundField.ts'
+import {streetSchedule} from './streetSounds.ts'
+import {transitSchedule} from './transitSound.ts'
+import {districtSound} from './districtSound.ts'
+import {birdSchedule,thunder,sirenPass,footfall,seatPool,soundSources,
+  soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
 function gusts(){
@@ -30,16 +36,19 @@ export async function citySound(world:World,trees:readonly number[][]){
   const audio=new AudioContext()
   // control.ts awaits a second resume() after setup and reports its failure.
   audio.resume().catch(()=>{})
-  const sources=soundSources(world,trees),around=surroundings(world),bank=riverBank(world)
+  const sources=soundSources(world,trees),around=surroundings(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
   const loudness=.82
   const master=audio.createGain()
   master.gain.value=0
   field.node.connect(master).connect(audio.destination)
+  const space=streetAcoustics(world),echo=reflections(audio,field.node,master)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
-  const habitat=birdHabitat(world.city.areas)
-  let nextFlock=0,nextCall=0,nextDog=0,nextVoices=0,nextLap=0,nextShip=0,playing=false,last=0
+  const birds=birdSchedule(world,Math.random)
+  const street=streetSchedule(Math.random),life=streetLife(Math.random)
+  let playing=false,last=0,wet=0
+  const transit=transitSchedule(Math.random,world),district=districtSound(world,Math.random)
   // Sound follows the flash at 343 m/s. Waiting here instead of in the worklet
   // keeps its voices free and drops a clap that was due in a menu.
   const claps:{at:number;strike:Strike}[]=[]
@@ -47,12 +56,12 @@ export async function citySound(world:World,trees:readonly number[][]){
   storm.onStrike=heardStrike
   // Rare on purpose: the first after four minutes, then every ten or so.
   let siren:ReturnType<typeof sirenPass>|undefined,sirenAt=240+Math.random()*240
-  const rolling=new WeakSet<Vehicle>()
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
     step(0,0)
-    playing=false
+    birds.reset();street.reset();life.reset();transit.reset();district.reset()
     claps.length=0
+    playing=false
   }
   // Frame callbacks stop in a background tab. Silence the output from
   // visibilitychange itself and release its listener with the context.
@@ -60,13 +69,17 @@ export async function citySound(world:World,trees:readonly number[][]){
   document.addEventListener('visibilitychange',silent,{signal:controller.signal})
   // The pose goes every frame, so turning the head is not tied to the HUD
   // rate. Underground the street is muted; inside a vehicle it is muffled.
-  const pose=(p:Player)=>field.pose([p.x,p.z,p.yaw,p.belowStreet?0:1,p.drive||p.trip?1:0])
+  const pose=(p:Player)=>{
+    const ride=p.trip?.car,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const vx=ride?ride.u*ride.speed:s*p.speed+c*p.side
+    const vz=ride?ride.v*ride.speed:-c*p.speed+s*p.side
+    field.pose([p.x,p.z,p.yaw,p.belowStreet?0:1,p.drive||p.trip?1:0,vx,vz])
+  }
   return {
     audio,
     close(){
-      controller.abort()
       if(storm.onStrike===heardStrike)storm.onStrike=undefined
-      field.node.disconnect();void audio.close()
+      controller.abort();field.node.disconnect();void audio.close()
     },
     walk(p:Player,metres:number,dt:number){
       if(playing)pose(p)
@@ -85,71 +98,52 @@ export async function citySound(world:World,trees:readonly number[][]){
       if(!playing){
         playing=true
         master.gain.setTargetAtTime(loudness,t,.14)
-        nextFlock=t+1+Math.random()*2
-        nextCall=t+4+Math.random()*3
-        nextVoices=t+1;nextDog=t+4
       }
       pose(p)
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
-      const shore=p.belowStreet?undefined:bank(p.x,p.z)
-      const voices=soundVoices(p,items,worldVoices.size?[...cars,...worldVoices]:cars,{hour,rain,open,traffic,height,
-        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt),wet:damp.value>.35,shore})
+      const room=space(p.x,p.z,p.y)
+      echo(p.belowStreet?1:room.reflection)
+      const wind=gust(t,dt)
+      const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
+      wet=roadWetness(wet,rain?1:damp.value,dt)
+      const canopy=rain&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))
+      const voices=soundVoices(p,items,cars,{hour,rain,open,traffic,height,
+        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind,wet,time:t,covered:room.covered,canopy})
+      if(local)voices.push(...local.voices)
+      const nearby=p.belowStreet?undefined:street.tick(t,p,items,cars,hour,rain)
+      const activity=p.belowStreet?undefined:life.tick(t,p,items,cars,hour,rain,voices,nearby)
       if(!siren&&t>sirenAt){siren=sirenPass(p,Math.random);sirenAt=t}
       const wail=siren?.at(t-sirenAt)
       if(wail)voices.push(wail)
       else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
-      field.post(pool(voices))
-      for(let i=claps.length;i--;)if(t>=claps[i].at)field.fire(thunder(p,claps.splice(i,1)[0].strike,Math.random))
-      if(p.belowStreet)return
-      if(t>nextFlock){
-        const bird=habitat(p.x,p.z,items,hour,rain,Math.random)
-        if(bird){
-          field.fire(recordedBird(bird.p,bird.clip,Math.random))
-          nextFlock=t+10+Math.random()*14
-          nextCall=t+4
-        }else nextFlock=t+3
+      const rows=pool(voices)
+      for(let i=0;i<rows.length;i+=seatStride){
+        if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])
+          rows[i+seat.shadow]=room.shadow(rows[i+seat.x],rows[i+seat.z])
       }
-      const mix=ambientMix(p,items,cars,hour,rain)
-      if(t>nextDog&&mix.dog.gain>.24){
-        const yard=items.find(s=>s.type==='yard'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<38)
-        if(yard)field.fire(distantCall(...yard.p,true,Math.random))
-        nextDog=t+26+Math.random()*28
+      field.post(rows)
+      const fire=(events:Float32Array)=>{
+        const shadows=new Float32Array(events.length/shotStride)
+        for(let i=0;i<events.length;i+=shotStride)if(events[i+shot.mode]===mode.world)
+          shadows[i/shotStride]=room.shadow(events[i+shot.x],events[i+shot.z])
+        field.fire(events,shadows)
       }
-      if(t>nextVoices&&mix.voices.gain>.16){
-        const seat=items.find(s=>(s.type==='bench'||s.type==='bus_stop')&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<13)
-        if(seat)field.fire(distantCall(...seat.p,false,Math.random))
-        nextVoices=t+4+Math.random()*7
+      for(let i=claps.length;i--;)if(t>=claps[i].at){
+        const {strike}=claps.splice(i,1)[0]
+        if(!p.belowStreet)fire(thunder(p,strike,Math.random))
       }
-      if(mix.birds.gain>.05&&t>nextCall){
-        const perches=items.filter(s=>s.type==='tree'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<22)
-        const perch=perches[Math.floor(Math.random()*perches.length)]
-        if(perch)field.fire(birdCall(...perch.p,Math.random))
-        nextCall=t+birdInterval(hour)*(.5+Math.random())
-      }
-      if(shore&&shore.d<45&&t>nextLap){
-        field.fire(lap(shore.x,shore.z,Math.random))
-        nextLap=t+.5+Math.random()*1.7
-      }
-      if(shore){
-        // Out over the water, straight past the nearest point of the bank.
-        const k=1/Math.max(1,shore.d),u=(shore.x-p.x)*k,v=(shore.z-p.z)*k
-        if(t>nextShip){
-          if(nextShip)field.fire(shipHorn(shore.x+u*220,shore.z+v*220,Math.random))
-          nextShip=t+100+Math.random()*200
-        }
-      }
-      // Horns grow with the number of moving cars in earshot; few at night.
-      const moving=cars.filter(c=>!c.kind&&Math.abs(c.speed)>2&&Math.hypot(c.x-p.x,c.z-p.z)<110)
-      const day=hour>=7&&hour<22?1:.3
-      if(moving.length&&Math.random()<dt*.0035*moving.length*day)
-        field.fire(horn(moving[Math.floor(Math.random()*moving.length)],Math.random))
-      for(const car of cars){
-        if(!car.service||Math.hypot(car.x-p.x,car.z-p.z)>60)continue
-        // Only a bus seen rolling hisses, not one already parked on arrival.
-        if(Math.abs(car.speed)>2)rolling.add(car)
-        else if(Math.abs(car.speed)<.6&&rolling.delete(car))field.fire(brakeHiss(car))
-      }
+      if(p.belowStreet){birds.reset();street.reset();life.reset();transit.reset();district.reset();return}
+      if(activity?.takeoff)fire(activity.takeoff)
+      if(activity?.latch)fire(activity.latch)
+      if(activity?.phrase)fire(activity.phrase)
+      if(activity?.quiet)birds.reset()
+      const call=activity?.quiet?undefined:birds.tick(t,p,items,hour,rain)
+      if(call)fire(call)
+      if(nearby)fire(nearby)
+      if(local?.shots)fire(local.shots)
+      const events=transit.tick(t,p,cars)
+      if(events)fire(events)
     }
   }
 }

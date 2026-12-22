@@ -97,8 +97,17 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       rect(870,0,154,80,'#4282ac')
     }else if(id==='gold'){
       rect(0,0,1024,80,'#d69237');oval(459,37,393,34,'#f8d679')
-      text('Майстер',383,61,58,430,'#794426')
-      figure(746,22,.59,navy);rect(837,22,157,14,red);rect(838,44,133,9,red)
+      // Original frame 200 resolves the black cat, not a human portrait.
+      text('Майстер, Маргарита',384,64,55,592,'#fff4dd')
+      text('Майстер, Маргарита',384,62,54,588,'#38243a')
+      const fur='#271c27'
+      oval(770,50,45,31,fur);oval(770,29,32,24,fur)
+      for(const side of [-1,1]){
+        shape(fur,770+side*32,2,770+side*29,29,770+side*10,17)
+        oval(770+side*14,27,5,3,sun)
+        oval(770+side*14,27,1.2,3,fur)
+      }
+      oval(717,58,11,25,fur,-.74);oval(770,38,4,2,paper)
     }else{
       rect(0,0,1024,80,id==='red'?red:paper)
       for(let i=0;i<8;i++)rect(33+i*120,30,103,21,id==='red'?paper:navy)
@@ -107,10 +116,9 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     if(id==='lease'){
       const blue='#194885'
       rect(0,0,192,288,'#edeff2')
-      text('МЕСТО',61,81,25,93,blue);text('ДЛЯ РЕКЛАМЫ',95,107,22,164,blue)
-      rect(11,116,170,59,blue)
-      for(let j=0;j<2;j++)for(let i=0;i<6;i++)rect(21+23*i,127+j*22,18,12,paper)
-      for(let j=0;j<2;j++)rect(88,221+j*12,79,6,navy)
+      text('МЕСТО',82,102,36,136,blue)
+      rect(11,116,170,77,blue)
+      text('ДЛЯ',55,147,28,78,paper);text('РЕКЛАМЫ',95,181,31,150,paper)
     }else if(id==='rose'){
       const glow=g.createRadialGradient(132,91,1,132,96,141)
       glow?.addColorStop(0,'#ecce8b');glow?.addColorStop(1,'#231e21')
@@ -128,12 +136,47 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       rect(0,0,192,288,'#56863d');text('ОСББ',96,46,47,177,paper)
       rect(0,59,192,175,'#9ccce1');oval(63,205,91,74,'#559868')
       rect(61,131,84,82,paper);shape('#495868',44,135,102,85,161,135)
+    }else if(id==='flights'){
+      // Mylenko 68 and 200, original-size frames. The small fare line
+      // at the bottom cannot be read reliably.
+      g.fillStyle=wash(g,0,288,'#14548b','#56a7d4','#d2e6ec','#5a96be')
+      g.fillRect(0,0,192,288)
+      for(let i=0;i<15;i++)oval((i*43)%202,181+(i*61)%97,37,16,'#ffffff35')
+      g.save();g.translate(105,66);g.rotate(-.36)
+      shape('#17477a',-68,1,-76,-33,-65,-33,-42,-3,23,-4,51,8,-46,11)
+      shape('#d7e9ef',-15,-2,-52,-34,-38,-34,16,0)
+      oval(0,1,69,8,'#f5f6ec')
+      shape('#456185',44,-5,57,-4,62,-1,44,-1)
+      for(let i=-10;i<=8;i++)oval(i*5,0,1.4,1.2,'#35516a')
+      shape('#b2c7d0',-8,4,28,4,-44,28,-57,27)
+      oval(3,11,10,5,'#24374a');g.restore()
+      for(const [i,line] of ['Киев','Ужгород','Москва'].entries()){
+        text(line,97,141+i*45,41,174,'#25567e')
+        text(line,95,139+i*45,41,174,'#ffe545')
+      }
+      rect(0,260,192,28,'#246999')
+    }else if(id==='independence'){
+      // Frame 172. The pedestrian covers the right edge of the greeting.
+      g.fillStyle=wash(g,0,288,'#132d68','#5078bb','#e6ad3d','#f8d359')
+      g.fillRect(0,0,192,288)
+      for(const [i,line] of ['З ДНЕМ','НЕЗАЛЕЖНОСТІ','УКРАЇНИ!'].entries())
+        text(line,96,34+33*i,26,173,paper)
+      shape(sun,55,114,137,114,137,191,96,213,55,191)
+      shape('#164482',59,118,133,118,133,188,96,209,59,188)
+      g.strokeStyle=sun;g.lineWidth=4
+      for(const side of [-1,1]){
+        g.save();g.translate(96,126);g.scale(side,1)
+        g.beginPath();g.moveTo(0,0);g.lineTo(0,70);g.lineTo(13,55)
+        g.lineTo(18,24);g.lineTo(26,10);g.lineTo(26,55);g.lineTo(0,55)
+        g.lineTo(10,43);g.lineTo(0,30);g.stroke();g.restore()
+        for(let i=0;i<9;i++){
+          oval(96+side*(14+i*5),222-i*i*.69,12,5,'#327349',side*(1-i*.24))
+          oval(96+side*(4+i*3),222-i%3*6,5,5,i%2?'#a72021':'#d43521')
+        }
+      }
     }else{
-      rect(0,0,192,288,id==='coast'?'#554b91':'#297aab')
-      oval(134,79,50,50,'#91cad5');oval(18,83,59,80,'#5096bf')
-      if(id==='coast'){rect(0,139,192,149,'#e79542');oval(105,152,55,69,sun)}
-      if(id==='night')rect(0,0,192,288,'#0d345b')
-      for(let i=0;i<3;i++)rect(19,106+i*36,147-i*11,18,id==='summer'?sun:paper)
+      rect(0,0,192,288,'#0d345b')
+      for(let i=0;i<3;i++)rect(19,106+i*36,147-i*11,18,paper)
       rect(0,241,192,47,navy)
     }
   }else if(id==='redCar'||id==='silverCar'){

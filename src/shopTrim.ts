@@ -99,4 +99,3 @@ export function windowSigns(f:Face,s:Dressing,win:Window){
   if(size<.12)return
   f.text(word,jamb+room/2,y+transom-size-.07,size,glass,s.roll(11)<.5?0xf6f4ea:0xffd84a)
 }
-

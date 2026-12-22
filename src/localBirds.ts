@@ -1,14 +1,21 @@
 import gull from '../assets/gull.json' with {type:'json'}
+import sparrow from '../assets/sparrow.json' with {type:'json'}
+import {decodeCrowns} from './treeSurvey.ts'
+import {key,size} from './grid.ts'
+import type {World} from './geography.ts'
 import swift from '../assets/swift.json' with {type:'json'}
-import {samples,recordingRate} from './recordings.ts'
+import {samples,recordingRate,clipDuration} from './recordings.ts'
 import {shoreline} from './shoreline.ts'
 import type {Area,Point} from './types.ts'
 
-// Both species appear in the Khortytsia reserve inventory. The recordings
+// All three species appear in the Khortytsia reserve inventory. The recordings
 // and the estimated summer calling windows are documented in audio-CREDITS.
-export const birdSamples=()=>[...gull,...swift].map(samples)
+const recordings=[...gull,...swift,...sparrow]
+export const birdSamples=()=>recordings.map(samples)
+export const birdDurations=recordings.map(clipDuration)
 export const birdRate=recordingRate
-const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21
+export const firstSparrow=gull.length+swift.length
+export const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21
 
 // The three large Dnipro polygons include the two arms around Khortytsia.
 // Test actual water, excluding island holes, small ponds and fountains.
@@ -31,5 +38,34 @@ export function birdHabitat(areas:readonly Area[]){
     if(!flats.length)return
     const {p}=flats[Math.floor(random()*flats.length)]
     return {p:[p[0],p[1]] as Point,clip:2+Math.floor(random()*2)}
+  }
+}
+
+// Scan only when a call is due. Most street and park trees live in the
+// canopy survey, separate from individually mapped trees and planted rows.
+export function sparrowCalls(world:World){
+  let last=-1
+  return (x:number,z:number,items:readonly {type:string;p:readonly number[]}[],hour:number,rain:boolean,random:()=>number,replyTo?:Point)=>{
+    if(!birdActive(hour,rain))return
+    let perch:Point|undefined,best=Infinity
+    const consider=(u:number,v:number)=>{
+      if(replyTo&&Math.hypot(u-replyTo[0],v-replyTo[1])<5)return
+      const distance=Math.hypot(u-x,v-z)
+      if(distance>70||distance>=best)return
+      const score=distance+random()*15
+      if(score<best){best=score;perch=[u,v]}
+    }
+    for(const item of items)if(item.type==='tree')consider(item.p[0],item.p[1])
+    for(let i=Math.floor((x-70)/size);i<=Math.floor((x+70)/size);i++){
+      for(let j=Math.floor((z-70)/size);j<=Math.floor((z+70)/size);j++){
+        const page=world.cells.get(key(i,j))?.crowns
+        if(page)for(const [u,v] of decodeCrowns(i,j,page))consider(u,v)
+      }
+    }
+    if(!perch)return
+    let index=Math.floor(random()*(sparrow.length-(last<0?0:1)))
+    if(last>=0&&index>=last)index++
+    last=index
+    return {p:perch,clip:firstSparrow+index}
   }
 }

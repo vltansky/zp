@@ -95,3 +95,69 @@ test('recorded bands cover the entire rev range with continuous equal-power fade
     assert.ok(gains.filter(g=>g>.001).length<=2)
   }
 })
+
+test('load follows grade and acceleration without detuning a locked gear',()=>{
+  for(let model=0;model<5;model++)for(const sign of [1,-1]){
+    const run={model,speed:sign*7,gear:1,throttle:.75}
+    const climb=mix({...run,grade:sign*.09}),down=mix({...run,grade:-sign*.09})
+    assert.equal(climb.rpm,down.rpm)
+    assert.ok(climb.level>down.level&&climb.intake>down.intake)
+    assert.ok(mix({...run,acceleration:sign*5}).level>mix(run).level)
+    assert.ok(mix({...run,throttle:0}).coast>.95)
+    assert.ok(mix({model}).rattle>mix(run).rattle)
+    assert.equal(mix({...run,audible:false}).wind,0)
+  }
+})
+
+test('overrun is seamless and wet tyres dry gradually',async()=>{
+  const {roadWetness}=await import('../src/engineSound.ts')
+  const {samples}=await import('../src/recordings.ts')
+  const {default:clip}=await import('../assets/overrun.json',{with:{type:'json'}})
+  const pcm=samples(clip.pcm)
+  assert.equal(pcm.length,clip.frames)
+  assert.ok(Math.abs(pcm[0]-pcm.at(-1)!)<.01)
+  const wetness=roadWetness(1,0,25)
+  assert.ok(wetness>.3&&wetness<.7)
+  assert.ok(mix({speed:12,wetness}).spray>0)
+  assert.equal(roadWetness(wetness,1,.1),1)
+  assert.ok(roadWetness(1,0,240)<.002)
+})
+
+test('wheelbase times suspension, gravel follows distance and pause clears impacts',async()=>{
+  const {cabinEvents}=await import('../src/cabinSound.ts')
+  const heard:string[]=[]
+  const frame=cabinEvents(part=>heard.push(part),()=>.5)
+  const run={...base,speed:9,distance:10,wheelbase:2.5}
+  frame({...run,iron:true},.1,0)
+  assert.deepEqual(heard,['suspension','metal'])
+  heard.length=0
+  frame({...run,distance:12.4},.1,0)
+  assert.equal(heard.length,0)
+  frame({...run,distance:12.5},.1,0)
+  assert.deepEqual(heard,['suspension'])
+  frame({...run,distance:13},.1,.2)
+  heard.length=0
+  frame({...run,audible:false},.1,0)
+  frame({...run,distance:23},.1,0)
+  assert.equal(heard.length,0)
+  for(let i=0;i<5;i++)frame({...run,surface:'gravel',distance:23},.1,0)
+  assert.deepEqual(heard,['stone','suspension'])
+  heard.length=0
+  frame({...run,handbrake:true,gear:2},.1,0)
+  assert.deepEqual(heard,['dash','relay'])
+})
+
+test('the starter fires once on entry, never on unmute or tab resume',async()=>{
+  const {ignition}=await import('../src/engineSound.ts')
+  const start=ignition()
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,true),true)
+  assert.equal(start(true,true),false)
+  assert.equal(start(true,false),false)
+  assert.equal(start(true,true),false)
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,false),false)
+  assert.equal(start(true,true),false)
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,true),true)
+})

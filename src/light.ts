@@ -16,7 +16,6 @@ import {damp,time} from './surface.ts'
 import {raining,settleWetness,soak} from './wetness.ts'
 import {Rain,type Shell} from './rain.ts'
 import {Lightning} from './storm.ts'
-import {inCabin} from './cabinView.ts'
 import {stormBolt} from './stormBolt.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
@@ -263,7 +262,7 @@ export class Atmosphere {
     if(p.trip){
       const {car}=p.trip
       c.x=car.x;c.z=car.z;c.yaw=Math.atan2(car.u,-car.v);c.half=1.32;c.length=car.service?.coach?6.2:3.3
-    }else if(inCabin(p,false)){
+    }else if(p.drive){
       c.x=p.x;c.z=p.z;c.yaw=p.yaw;c.half=.86;c.length=1.75
     }else return
     c.y=p.y+1.2

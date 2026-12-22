@@ -147,12 +147,12 @@ export function squarePosts(city:City){
   return posts
 }
 
-// Two faces are legible as a watch and a pink campaign in the May 2012
-// photograph. The street edge constrains their depth along each camera ray.
+// The positions use the May 2012 view. September 2015 frames 175 and 179
+// resolve the poster across the fountain on the right towards the station.
 // Campaigns and mounting heights varied. Leave the boarding apron free.
-export const plazaBoards:{p:Point;yaw:number;kind:'watch'|'rose'}[]=[
+export const plazaBoards:{p:Point;yaw:number;kind:'watch'|'arista'}[]=[
   {p:[202.87,-395.97],yaw:-2.017,kind:'watch'},
-  {p:[182.78,-373.17],yaw:-2.129,kind:'rose'}
+  {p:[182.78,-373.17],yaw:-2.129,kind:'arista'}
 ]
 export function squareMast(x:number,z:number){
   const u=x-98.36,v=z+462.125

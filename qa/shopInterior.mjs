@@ -10,7 +10,7 @@ await withBrowser(async browser=>{
     import * as T from 'three'
     import {shopAtlas} from './src/shopAtlas.ts'
     import {device} from './src/deviceProfile.ts'
-    import {displayColumns,shopProjection} from './src/shopGlass.ts'
+    import {displayColumns,displayScale,shopProjection} from './src/shopGlass.ts'
     import {interiors} from './src/retail.ts'
     const renderer=new T.WebGLRenderer()
     renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
@@ -43,7 +43,12 @@ await withBrowser(async browser=>{
         material.uniforms.shopRooms.value.dispose()
         const atlas=shopAtlas()
         material.uniforms.shopRooms.value=atlas
-        const g=atlas.image.getContext('2d')
+        // Handhelds upload raw pixels. Paint the same markers at the texture's native scale.
+        const canvas=atlas.isDataTexture?document.createElement('canvas'):atlas.image
+        canvas.width=atlas.image.width
+        canvas.height=atlas.image.height
+        const g=canvas.getContext('2d')
+        g.scale(displayScale,displayScale)
         g.clearRect(0,0,g.canvas.width,g.canvas.height)
         interiors.forEach((_,i)=>{
           g.fillStyle=i%2?'red':'blue'
@@ -51,6 +56,7 @@ await withBrowser(async browser=>{
           g.fillStyle='lime'
           g.fillRect(i%displayColumns*512+210,Math.floor(i/displayColumns)*256,80,256)
         })
+        if(atlas.isDataTexture)atlas.image.data.set(g.getImageData(0,0,canvas.width,canvas.height).data)
         atlas.needsUpdate=true
         material.uniforms.probe.value=true
       }

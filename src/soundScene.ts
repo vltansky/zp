@@ -1,42 +1,35 @@
+import type {Strike} from './storm.ts'
+import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
+import {durations,vehicleClips} from './streetClips.ts'
 import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
-import type {Strike} from './storm.ts'
 import type {Motorist} from './traffic.ts'
 import {estimatedFloors} from './residential.ts'
-import type {Building} from './types.ts'
+import type {Building,Point} from './types.ts'
 
 type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
-type Channel={gain:number;pan:number}
+type Channel={gain:number;pan:number;p?:Point}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
-// A boat or helicopter is heard through the same pool:
-//   const boat={kind:'boat' as const,x,z,u,v,speed,rev:0}
-//   worldVoices.add(boat)      // once, then mutate the same object each frame
-//   worldVoices.delete(boat)   // when it leaves the scene
-// The object is the key of its seat, so a fresh one every frame would restart
-// the sound. `u`,`v` is the unit heading, `speed` metres per second, `rev` the
-// throttle 0..1 and `up` metres above the listener. Vehicles the player
-// drives work the same way: put them at the player's own position.
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'>>&
-  {tram?:boolean;kind?:'boat'|'heli';rev?:number;up?:number}
-export const worldVoices=new Set<Vehicle>()
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
 export type Voice={key:unknown;layer:string;priority:number;row:Row}
-export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:boolean;shore?:Shore}
+export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
 
 // Limit each layer to its strongest nearby source. A queue of buses or
 // a whole avenue of fountains must not sum to an uncontrolled level.
 export function ambientMix(listener:Listener,items:readonly Source[],cars:readonly Vehicle[],hour:number,rain:boolean){
   const water={gain:0,pan:0},road={gain:0,pan:0},birds={gain:0,pan:0},leaves={gain:0,pan:0}
-  const voices={gain:0,pan:0},dog={gain:0,pan:0},transit={gain:0,pan:0}
+  const voices:Channel={gain:0,pan:0},dog:Channel={gain:0,pan:0},transit={gain:0,pan:0}
   const c=Math.cos(listener.yaw),s=Math.sin(listener.yaw)
   function hear(channel:Channel,x:number,z:number,radius:number,amount=1){
     const dx=x-listener.x,dz=z-listener.z,d=Math.hypot(dx,dz)
     const gain=(1-d/radius)*amount
     if(gain<=channel.gain)return
+    if(channel===dog||channel===voices)channel.p=[x,z]
     channel.gain=gain
     channel.pan=.81*(dx*c+dz*s)/Math.max(2,d)
   }
@@ -45,7 +38,7 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
     if(type==='fountain')hear(water,x,z,29)
     if(type==='tree'){
       hear(leaves,x,z,16)
-      if(daylight(hour)&&!rain)hear(birds,x,z,22)
+      if(birdActive(hour,rain))hear(birds,x,z,22)
     }
     if(!rain&&hour>=7&&hour<21){
       if(type==='bench'||type==='bus_stop')hear(voices,x,z,13)
@@ -54,7 +47,6 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
     if(type==='bus_stop'&&Math.hypot(x-listener.x,z-listener.z)<9)atStop=true
   }
   for(const car of cars){
-    if(car.kind)continue
     const moving=Math.min(1,Math.abs(car.speed)/11)
     hear(road,car.x,car.z,atStop?39:31,moving)
     if(car.service||car.tram)hear(transit,car.x,car.z,26,.48+.52*moving)
@@ -62,12 +54,11 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
   return {water,road,birds,leaves,voices,dog,transit}
 }
 
-const daylight=(hour:number)=>hour>5&&hour<20
 // Field crickets call through warm nights and stop in rain.
 const nightCalls=(hour:number,rain:boolean)=>!rain&&(hour>=21||hour<4.5)
 // Dawn chorus is densest; the city quietens at midday and again at dusk.
 export function birdInterval(hour:number){
-  if(!daylight(hour))return Infinity
+  if(!birdActive(hour,false))return Infinity
   return hour<9?1.3:hour<17?3.4:2.2
 }
 
@@ -183,60 +174,10 @@ export function surroundings(world:World){
   }
 }
 
-export type Shore={x:number;z:number;d:number}
-// Ponds and fountains stay out: only the Dnipro's own polygons are this big.
-const riverArea=1e6,bankStep=10
-// Nearest point of the Dnipro bank within about 90 m, from a one-time index.
-export function riverBank(world:World){
-  const bins=new Map<number,number[]>(),reachBins=96
-  for(const a of world.city.areas){
-    if(a.type!=='water')continue
-    let area=0
-    for(let k=0;k<a.p.length;k++){const [x0,z0]=a.p[k],[x1,z1]=a.p[(k+1)%a.p.length];area+=x0*z1-x1*z0}
-    if(Math.abs(area)/2<riverArea)continue
-    for(const ring of [a.p,...a.holes??[]])for(let k=0;k<ring.length;k++){
-      const [x0,z0]=ring[k],[x1,z1]=ring[(k+1)%ring.length],n=Math.ceil(Math.hypot(x1-x0,z1-z0)/bankStep)
-      for(let i=0;i<n;i++){
-        const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n,at=binKey(Math.floor(x/reachBins),Math.floor(z/reachBins))
-        const bin=bins.get(at)
-        if(bin)bin.push(x,z);else bins.set(at,[x,z])
-      }
-    }
-  }
-  const best={x:0,z:0,d:0}
-  return (x:number,z:number):Shore|undefined=>{
-    best.d=90
-    const i=Math.floor(x/reachBins),j=Math.floor(z/reachBins)
-    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
-      const bin=bins.get(binKey(a,b))
-      if(bin)for(let k=0;k<bin.length;k+=2){
-        const d=Math.hypot(bin[k]-x,bin[k+1]-z)
-        if(d<best.d){best.d=d;best.x=bin[k];best.z=bin[k+1]}
-      }
-    }
-    return best.d<90?best:undefined
-  }
-}
-
 // Stable per-position variation, so a cricket keeps its own pitch.
 function hash(x:number,z:number){
   const h=Math.sin(x*12.9898+z*78.233)*43758.5453
   return h-Math.floor(h)
-}
-
-// Different final drives keep passing cars from singing in unison.
-function passingTone(car:Vehicle){
-  const speed=Math.abs(car.speed),ratio=.87+.26*hash(car.seed??0,1)
-  return Math.max(29,speed*ratio*(speed<7?14:speed<14?8:5))
-}
-
-// One stable key per extra voice of a source. A key made on the spot would
-// look like a new source on every post and restart its seat nine times a second.
-const layers=new WeakMap<object,Record<string,object>>()
-function layerKey(source:object,layer:string){
-  let made=layers.get(source)
-  if(!made)layers.set(source,made={})
-  return made[layer]??={}
 }
 
 // All continuous sources around the listener, unsorted. The pool keeps the
@@ -267,66 +208,30 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   trees.sort((a,b)=>near(...a.p)-near(...b.p))
   for(const item of trees.slice(0,3)){
     const [x,z]=item.p
-    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.095*(.35+scene.gust),
+    const wave=scene.time===undefined?1:.85+.15*Math.sin(scene.time*2.2-x*.33-z*.14)
+    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.095*(.35+scene.gust)*wave,
       {colour:colour.pink,filter:filter.band,freq:2300+900*scene.gust,q:.45,noise:1})
     if(nightCalls(scene.hour,scene.rain)){
       const h=hash(x,z)
-      placed(layerKey(item,'cricket'),'crickets',x,z,.035,{tone:4100+900*h,toneLevel:1,noise:0,pulse:1.4+2.2*h,trill:34+22*hash(z,x)})
+      placed('cricket:'+x+','+z,'crickets',x,z,.035,{tone:4100+900*h,toneLevel:1,noise:0,pulse:1.4+2.2*h,trill:34+22*hash(z,x)})
     }
   }
-  // Louder machines carry further than the shared 3 m reference distance.
-  // Beyond `reach` metres they fall off as everything else does.
-  const carry=(car:Vehicle,reach:number)=>{
-    const flat=near(car.x,car.z),range=Math.max(.5,Math.hypot(flat,car.up??0))
-    return Math.min(1,reach/range)/Math.min(1,3/Math.max(flat,.5))
-  }
-  const motor=(car:Vehicle)=>{
-    const {x,z}=car,d=near(x,z),speed=Math.abs(car.speed),rev=Math.max(0,Math.min(1,car.rev??speed/14))
-    const way={vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed}
-    if(car.kind==='heli'){
-      if(d>900)return
-      const loud=carry(car,24)
-      // Three blades at about 250 turns a minute chop twelve times a second.
-      placed(car,'rotor',x,z,.3*loud,{...way,colour:colour.pink,filter:filter.band,freq:210+90*rev,q:.5,noise:1.5,
-        tone:25+5*rev,toneLevel:.35,harmonics:1,pulse:11+2*rev})
-      placed(layerKey(car,'turbine'),'turbine',x,z,.07*loud,{...way,colour:colour.white,filter:filter.band,freq:2300+700*rev,q:.7,
-        noise:.6,tone:560+190*rev,toneLevel:.3,harmonics:.4})
-      return
-    }
-    if(d>260)return
-    const loud=carry(car,8)
-    // An outboard putts at idle and its strokes run together at speed.
-    placed(car,'outboard',x,z,(.19+.13*rev)*loud,{...way,colour:colour.pink,filter:filter.band,freq:380+620*rev,q:.6,
-      noise:.6,tone:44+74*rev,toneLevel:.5,harmonics:1,pulse:6.5+24*rev})
-    if(speed>.5)placed(layerKey(car,'wash'),'wash',x,z,.13*Math.min(1,speed/10)*loud,{...way,colour:colour.white,
-      filter:filter.band,freq:700+45*speed,q:.4,noise:.8,crackle:420})
-  }
-  let trams=0
   for(const car of cars){
-    if(car.kind){motor(car);continue}
-    // trams.heard makes new objects every frame, so its order is the key.
-    const order=car.tram?trams++:0
-    const d=near(car.x,car.z),moving=Math.min(1,Math.abs(car.speed)/11)
-    if(d>75||(!car.service&&!car.tram&&moving<.04))continue
-    const speed=Math.abs(car.speed),u=car.u??0,v=car.v??0
-    const bus=!!car.service,tram=!!car.tram
-    if(car.service?.trolleybus){
-      // Traction motor whine and tyres; no diesel rumble.
-      placed(car,'transit',car.x,car.z,.17+.1*moving,{
-        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:300+40*speed,q:.6,
-        noise:.5*moving,tone:44+speed*7,toneLevel:.36,harmonics:.8})
-      continue
-    }
-    if(tram){
-      placed('tram'+order,'transit',car.x,car.z,.21+.11*moving,{
-        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:180+40*speed,q:.7,
-        noise:.85*moving,tone:30+speed*3.4,toneLevel:.5,harmonics:1})
-      continue
-    }
-    placed(car,bus?'transit':'tyres',car.x,car.z,(bus?.18+.09*moving:.22*(.25+moving))*(scene.wet?1.15:1),{
-      // On a wet street the tread throws water, which hisses above the roar.
-      vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:(240+34*speed)*(scene.wet?1.8:1),q:scene.wet?.4:.55,
-      noise:bus?.7*moving:1,tone:bus?38+speed*2:passingTone(car),toneLevel:bus?.38:.085,harmonics:bus?1:1.3})
+    const d=near(car.x,car.z),speed=Math.abs(car.speed),moving=Math.min(1,speed/11)
+    const trolley=car.service?.trolleybus||car.service?.trolley
+    const diesel=car.service&&!trolley,tram=car.tram
+    if(d>=75||(!diesel&&speed<.35))continue
+    const seed=car.seed??0,variant=Math.floor(hash(seed,2)*vehicleClips.car.length)
+    const clip=tram?vehicleClips.tram:trolley?vehicleClips.trolley:diesel?vehicleClips.bus:vehicleClips.car[variant]
+    // Rolling sound dies with wheel speed. A stopped diesel still idles.
+    const roll=Math.min(1,speed/4),fade=Math.min(1,(75-d)/20)
+    const level=tram?.41*roll:diesel?.14+.22*moving:trolley?.34*roll:.16*roll+.14*moving
+    const playback=(.94+.12*hash(seed,1))*(tram||trolley?
+      .52+.051*Math.min(speed,17):.75+.024*Math.min(speed,21))
+    placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
+      vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed,clip,playback,
+      motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
+      noise:tram?0:(.32+.38*(scene.wet??Number(scene.rain)))*moving})
   }
   // Head-locked beds come in pairs at mirrored angles with independent noise,
   // which reads as a wide field rather than a point.
@@ -338,18 +243,16 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     {colour:colour.brown,filter:filter.low,freq:260+520*gust,q:.9,noise:1})
   const night=scene.hour<5||scene.hour>=23?.45:1
   bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
-  if(scene.shore){
-    // Two spots of the bank, so the water has a width. Slaps are shots.
-    const {x,z,d}=scene.shore,fade=Math.min(1,(90-d)/30)
-    placed('bank','river',x,z,.14*(.6+.6*gust)*fade,{colour:colour.pink,filter:filter.band,freq:430+160*gust,q:.5,noise:1})
-    // Open water breathes even where the bank itself is out of reach.
-    out.push({key:'reach',layer:'river',priority:2,row:{x,z,mode:mode.world,level:.022*Math.max(1,d/6)*fade*(.5+gust),
-      colour:colour.brown,filter:filter.low,freq:330,q:.7,noise:1}})
-  }
   if(scene.rain){
-    bed('rain',1.1,3,.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
+    const leaves=trees.find(item=>item.type==='tree'&&near(...item.p)<4)
+    const sheltered=scene.covered||scene.canopy
+    bed('rain',1.1,3,sheltered?.045:leaves?.076:.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
+    if(scene.canopy&&!scene.roof)bed('canopy',1.6,3,.14,
+      {colour:colour.white,filter:filter.band,freq:1850,q:2.4,noise:.24,crackle:245})
+    else if(leaves&&!sheltered)placed('drips','drips',...leaves.p,.12,
+      {colour:colour.pink,filter:filter.band,freq:3200,q:1.1,noise:.29,crackle:43})
     if(scene.roof)out.push({key:'roof',layer:'roof',priority:20,
-      row:{x:0,z:1.2,mode:mode.cabin,level:.42,colour:colour.white,filter:filter.band,freq:1100,q:.8,noise:.25,crackle:380}})
+      row:{x:0,z:1.2,mode:mode.cabin,level:.2,colour:colour.white,filter:filter.band,freq:1100,q:.8,noise:.25,crackle:380}})
   }
   return out
 }
@@ -390,18 +293,19 @@ export function seatPool(count:number,stride:number){
 
 type Random=()=>number
 type Shot=Partial<Record<keyof typeof shot,number>>
-function rows(list:readonly Shot[]){
+export function rows(list:readonly Shot[]){
   const out=new Float32Array(list.length*shotStride)
   list.forEach((s,i)=>{for(const [name,value] of Object.entries(s))out[i*shotStride+shot[name as keyof typeof shot]]=value})
   return out
 }
-const tone=(delay:number,x:number,z:number,level:number,f0:number,f1:number,f2:number,bend:number,length:number,rich=0,attack=.012):Shot=>
+export const tone=(delay:number,x:number,z:number,level:number,f0:number,f1:number,f2:number,bend:number,length:number,rich=0,attack=.012):Shot=>
   ({kind:1,delay,x,z,mode:mode.world,level,f0,f1,f2,bend,attack,length,q:rich,street:1})
-const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,length:number,q:number,attack=.009):Shot=>
+export const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,length:number,q:number,attack=.009):Shot=>
   ({kind:2,delay,x,z,mode:mode.world,level,f0,f1,f2:f1,bend:length,attack,length,q,street:1})
 
 export function recordedBird([x,z]:readonly number[],clip:number,random:Random){
-  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:.4,street:1,clip,speed:.96+.08*random(),length:4}])
+  const speed=.96+.08*random()
+  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:clip<firstSparrow?.4:.58,street:1,clip,speed,length:birdDurations[clip]/speed}])
 }
 
 // Three common city calls: house sparrow chirps, great tit two-note
@@ -425,29 +329,65 @@ export function birdCall(x:number,z:number,random:Random){
   return rows(list)
 }
 
-// Short falling resonances suggest a bark or indistinct syllables.
-// Leave gaps so a whole row of sources never becomes a continuous loop.
-export function distantCall(x:number,z:number,dog:boolean,random:Random){
-  const list:Shot[]=[]
-  for(let i=0;i<(dog?2:6);i++){
-    const start=i*(dog?.29:.16)+random()*.05,pitch=(dog?540:290)*(1+random()*.42)
-    list.push(hiss(start,x,z,dog?.5:.2,pitch,pitch*.63,dog?.24:.31,7))
-    list.push(hiss(start,x,z,dog?.2:.06,pitch*(dog?1.8:3.2),pitch*(dog?1.8:3.2)*.63,.19,4))
+// One audio clock for all species. Choose the next phrase only when due,
+// so a change of location or weather cannot leave queued replies behind.
+export function birdSchedule(world:World,random:Random){
+  const habitat=birdHabitat(world.city.areas),chirp=sparrowCalls(world)
+  let due=0,flockDue=0,lastFlock=-1,lastFlockAt=-Infinity,replies=0
+  let replyTo:Point|undefined
+  function reset(){due=0;replyTo=undefined;replies=0}
+  function tick(t:number,p:Listener,items:readonly Source[],hour:number,rain:boolean){
+    if(!birdActive(hour,rain)){reset();return}
+    if(!due){due=t+.7+random()**2*5;return}
+    if(t<due)return
+    const {x,z}=p
+    const pace=birdInterval(hour)
+    if(replyTo&&(t-due>1||Math.hypot(x-replyTo[0],z-replyTo[1])>70))replyTo=undefined
+    const flock=!replyTo&&t>=flockDue?habitat(x,z,items,hour,rain,random):undefined
+    const recent=flock&&flock.clip===lastFlock&&t-lastFlockAt<35
+    if(recent)flockDue=t+4+random()*9
+    if(flock&&!recent){
+      lastFlock=flock.clip;lastFlockAt=t
+      const call=recordedBird(flock.p,flock.clip,random)
+      due=t+call[shot.length]+1+random()**2*7
+      flockDue=due+7+random()**2*30
+      return call
+    }
+    const bird=chirp(x,z,items,hour,rain,random,replyTo)
+    if(!bird){
+      due=t+(replyTo?2+random()*pace*3:1+random()*2)
+      replyTo=undefined
+      return
+    }
+    // An occasional tit or dove sings alone. Sparrows may answer from
+    // another tree, with at most two responses in a single exchange.
+    const solo=!replyTo&&Math.hypot(x-bird.p[0],z-bird.p[1])<22&&random()<.16
+    const call=solo?birdCall(...bird.p,random):recordedBird(bird.p,bird.clip,random)
+    let end=t
+    for(let i=0;i<call.length;i+=shotStride)
+      end=Math.max(end,t+call[i+shot.delay]+call[i+shot.length])
+    if(!replyTo)replies=0
+    if(!solo&&replies<2&&random()<(replies?.22:.39)){
+      replies++
+      replyTo=bird.p
+      due=end+.18+random()**2*1.1
+    }else{
+      replyTo=undefined
+      // Mostly short rests, with a long tail of quiet spells at midday.
+      due=end+1.8+pace*(.5+random()**2*3+(random()<.2?3+random()*4:0))
+    }
+    return call
   }
-  return rows(list)
+  return {tick,reset}
 }
 
-// Car horns are two detuned reeds; a bus horn sits lower and lasts longer.
-export function horn(car:Vehicle,random:Random){
-  const bus=!!car.service,base=bus?300:400+40*random(),length=bus?.62:.22+.2*random()
-  const list:Shot[]=[]
-  for(let i=0,n=bus||random()<.6?1:2;i<n;i++)for(const ratio of [1,1.26])
-    list.push(tone(i*(length+.08),car.x,car.z,.12,base*ratio,base*ratio,base*ratio*.99,.02,length,.85,.008))
-  return rows(list)
+export function streetClip([x,z]:Point,clip:number,speed:number,level:number,delay=0){
+  return rows([{kind:4,x,z,mode:mode.world,level,street:1,clip,speed,delay,length:durations[clip]/speed}])
 }
 
 // Air brakes of a bus settling at a stop.
-export const brakeHiss=(car:Vehicle)=>rows([hiss(0,car.x,car.z,.22,6400,3800,.85,.5,.04)])
+export const brakeHiss=(car:Vehicle,random:Random=Math.random)=>
+  rows([hiss(0,car.x,car.z,.16+random()*.08,5800+random()*900,3400+random()*600,.56+random()*.48,.5,.04)])
 
 // Footfalls are head-locked just below the listener and bypass the street
 // mute, so stairs and underpasses stay audible.
@@ -460,10 +400,6 @@ export function footfall(heel:number,frequency:number,gain:number,length:number,
   return rows(list)
 }
 
-// Thunder is a chain of low bursts from the length of the channel. Near
-// strikes open with a crack; far ones keep only the slow low end. It is
-// placed 200 m away on the right bearing, because a real distance of
-// kilometres would leave nothing after the air and the distance law.
 export function thunder(ear:{x:number;z:number},{distance,bearing,power}:Strike,random:Random){
   const place=200,far=Math.min(1,distance/5200),loud=power*place/3*(2.9-1.7*far)
   const list:Shot[]=[]
@@ -483,20 +419,6 @@ export function thunder(ear:{x:number;z:number},{distance,bearing,power}:Strike,
   return rows(list)
 }
 
-// A small wave falling back between the stones of the bank.
-export function lap(x:number,z:number,random:Random){
-  const f=520+520*random(),level=.14+.12*random()
-  return rows([hiss(0,x,z,level,f,f*.6,.5+.4*random(),.9,.09),hiss(.16+.1*random(),x,z,level*.6,f*2.3,f*1.2,.3,.6,.03)])
-}
-
-// A river ship far out: a fifth of low reeds, swelling and fading.
-export function shipHorn(x:number,z:number,random:Random){
-  const base=118+26*random(),length=3+random()
-  return rows([[1,1],[1.5,.6],[2.01,.35]].map(([ratio,level])=>tone(0,x,z,1.15*level,base*ratio*.97,base*ratio,base*ratio*.985,.5,length,.5,.9)))
-}
-
-// An ambulance crossing some distance away on a straight line. The two tones
-// alternate inside the worklet; the pool only carries it past the listener.
 export function sirenPass(ear:{x:number;z:number},random:Random){
   const heading=random()*Math.PI*2,u=Math.sin(heading),v=-Math.cos(heading),speed=16+4*random()
   const offset=(75+65*random())*(random()<.5?-1:1),span=430,length=span*2/speed,key={}
@@ -505,6 +427,6 @@ export function sirenPass(ear:{x:number;z:number},random:Random){
     if(t<0||t>length)return
     const fade=Math.min(1,t/6,(length-t)/6)
     return {key,layer:'siren',priority:5,row:{x:x0+u*speed*t,z:z0+v*speed*t,vx:u*speed,vz:v*speed,mode:mode.world,
-      level:1*fade,tone:452,second:1.335,pulse:.86,toneLevel:.55,harmonics:.8}}
+      level:1*fade,tone:452*(t*.86%1<.5?1:1.335),toneLevel:.55,harmonics:.8}}
   }}
 }

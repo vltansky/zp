@@ -22,7 +22,6 @@ const ring=new CylinderGeometry(.5,.5,1,24)
 export function septemberSign(batch:Batch,blocks:Blocker[],ad:Display,p:Point,a:number,height:Elevation,lod:number){
   const [x,z]=p,y=height(x,z),c=Math.cos(a),s=Math.sin(a)
   const {block,shadow}=detailFrame(batch,p,a,height)
-  // Photographed side only. Unseen backs keep the finish of the housing.
   function face(design:Design,u:number,h:number,d:number,w:number,t:number,turn=0){
     if(typeof document!=='undefined')poster(batch,`sep:${design}`,x+u*c-d*s,y+h,z+u*s+d*c,a+turn,w,t,ad.form==='span'?cloth:undefined)
   }
@@ -65,11 +64,12 @@ export function septemberSign(batch:Batch,blocks:Blocker[],ad:Display,p:Point,a:
       block([0,.27,0],.43,.59,.26,0x868686)
       block([0,1.49,0],1.02,1.91,.24,0xb1b0ab)
       if(lod<2){
-        block([0,1.49,.123],.952,1.83,.021,0x595651)
+        for(const side of [-1,1])block([0,1.49,side*.123],.952,1.83,.021,0x595651)
         for(const side of [-1,1])for(let i=0;i<8;i++)
           block([side*.17,.06+i*.059,.138],.047,.059,.013,i%2?0xa53431:0xf9efdc)
       }
       face(ad.art,0,1.49,.144,.9,1.77)
+      face(ad.reverse,0,1.49,-.144,.9,1.77,Math.PI)
       for(const u of [-.32,0,.32])blocks.push([x+u*c,z+u*s,.19])
       if(!lod)shadow(0,0,.93,.68)
       return
@@ -78,11 +78,12 @@ export function septemberSign(batch:Batch,blocks:Blocker[],ad:Display,p:Point,a:
     if(lod<2){
       block([0,.052,0],.58,.108,.35,steel)
       block([0,.52,0],.48,.074,.29,0x252729)
-      block([0,1.49,-.066],1.285,1.899,.146,0xbdbeb1)
-      for(const side of [-1,1])block([side*.602,1.49,.094],.051,1.86,.024,0x242321)
+      block([0,1.49,0],1.285,1.899,.146,0xbdbeb1)
+      for(const side of [-1,1])block([side*.602,1.49,0],.051,1.86,.212,0x242321)
     }
     block([0,1.49,0],1.26,1.88,.19,0x333332)
     face(ad.art,0,1.49,.107,1.14,1.76)
+    face(ad.reverse,0,1.49,-.107,1.14,1.76,Math.PI)
     for(const u of [-.44,0,.44])blocks.push([x+u*c,z+u*s,.22])
     if(!lod)shadow(0,0,1.1,.72)
     return

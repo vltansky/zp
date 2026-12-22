@@ -348,7 +348,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     for(const e of c.edges)if(isDrive(e.r))assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,ad+' '+p)
     sides[(z-.81*x)*.777 < -418?0:1].push(ad)
   }
-  assert.deepEqual(totals,{bracket:2,median:30,span:19,pole:12,billboard:4,ukravto:1})
+  assert.deepEqual(totals,{bracket:2,median:44,span:19,pole:12,billboard:4,ukravto:1})
   assert.equal(ads.filter(a=>a.ad==='banner').length,1)
   assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','landscape','landscape','landscape','miraton'])
   assert.deepEqual(sides[1].sort(),['demos','demos','demos','demos','drum','landscape','landscape','plain-demos','welcome'])

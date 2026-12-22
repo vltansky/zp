@@ -13,6 +13,7 @@ import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
 import * as ownStations from './radioOwn.ts'
+import {crossesIron} from './cabinSound.ts'
 import {engineSound} from './engineSound.ts'
 import {gauge} from './nitro.ts'
 import {nitroSound} from './nitroSound.ts'
@@ -25,7 +26,6 @@ import {Atlas} from './map.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
-import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
@@ -199,7 +199,6 @@ export class Controls{
     <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}Змінити транспорт<kbd>V</kbd></button><button id="photo">${icon('camera')}Фоторежим<kbd>P</kbd></button></div>
     <h4>Авто</h4>
     <label>Модель<select id="model"></select></label>
-    <label>Вид із салону <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
     <button id="recover">Повернути авто на дорогу <kbd>X</kbd></button>
     <h4>Місто</h4>
     <label>Дорожній рух і перехожі<input type="checkbox" id="traffic"></label>
@@ -489,8 +488,6 @@ export class Controls{
     el<HTMLSelectElement>('weather').value=sky.weather
     el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
-    const seat=el<HTMLInputElement>('cabinSeat')
-    seat.onchange=()=>{cabin.on=seat.checked}
     const traffic=el<HTMLInputElement>('traffic')
     traffic.checked=this.traffic
     traffic.onchange=()=>{
@@ -532,7 +529,7 @@ export class Controls{
     // The engine is on by default too and starts from the same first gesture.
     const engine=()=>{
       if(!this.audio){
-        try{this.audio=new AudioContext();this.engine=engineSound(this.audio)}
+        try{this.audio=new AudioContext();this.engine=engineSound(this.audio,player.world)}
         catch{engineBox.checked=false;return}// No WebAudio: a silent car, not a broken frame.
       }
       if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
@@ -696,7 +693,6 @@ export class Controls{
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
-        if(e.code==='KeyZ'&&player.drive){el('cabinSeat').click();return}
         if(e.code==='KeyE')el('mode').click()
         if(e.code==='KeyF')el('full').click()
         if(e.code==='KeyH')document.body.classList.toggle('clean')
@@ -927,6 +923,8 @@ export class Controls{
       }
     }
     this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+      grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
+      distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wet:this.sky.weather==='Rain',
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
