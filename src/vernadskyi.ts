@@ -1,3 +1,4 @@
+import {interiors} from './retail.ts'
 import type {Face} from './masonry.ts'
 import type {Mouth} from './courtyardArch.ts'
 import type {Elevation} from './types.ts'
@@ -28,6 +29,9 @@ const pier=0x6a574a,tile=0xd6cfc2,metal=0x403e3c
 
 export function universFront(f:Face,y:number,rise:number,top:number,lod:number,grade:Elevation,shops:Span[],mouth?:Mouth){
   const reserve=mouth?[...shops,{center:mouth.x,width:mouth.half*2+1.4}]:shops
+  // The short end of the press building has four bays, with the
+  // stationery store at the right (September 2015, frames 88–89).
+  const rooms=f.length<25&&!reserve.length?[0,8,11,interiors.indexOf('books')]:[0,8,11,3,8,0,0,11]
   const floor=y+rise+.26
   for(const [i,{center:x,width:w}] of freeBays(f.length,reserve).entries()){
     const base=grade(f.x+x*f.u,f.z+x*f.v)
@@ -40,7 +44,7 @@ export function universFront(f:Face,y:number,rise:number,top:number,lod:number,g
       if(lod===0)for(let j=0;j<4;j++)for(let k=0;k<8;k++)
         f.panel(x+(k-3.5)*w/8,base+.3+j*(h-.4)/4,w*.065,(h-.4)*.115,.22,0x756b62)
     }else{
-      displayGlass(f,x,base+.22,w-.28,h-.31,[0,8,11,3,8,0,0,11][i%8])
+      displayGlass(f,x,base+.22,w-.28,h-.31,rooms[i%rooms.length])
       f.panel(x,base+.19,.087,h-.22,.3,tile)
       if(lod<2)f.panel(x,lintel-.49,w-.18,.074,.31,tile)
     }

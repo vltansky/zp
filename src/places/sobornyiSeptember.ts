@@ -1,3 +1,5 @@
+import {academy226} from '../academy226Plan.ts'
+import {disc,strip} from '../fittings.ts'
 import {Face} from '../masonry.ts'
 import {blade} from '../septemberBlade.ts'
 import type {BuildingHooks,Place} from './place.ts'
@@ -13,13 +15,6 @@ function wall(from:number,to:number,draw:Decorate):BuildingHooks{
   }}
 }
 const cream=0xfff5df,green=0x198a53
-function disc(f:Face,x:number,y:number,r:number,ink:number,d:number){
-  for(let j=0;j<16;j++){
-    const a=j*Math.PI/8,b=(j+1)*Math.PI/8
-    f.poly([x,y,d],[x+r*Math.cos(a),y+r*Math.sin(a),d],
-      [x+r*Math.cos(b),y+r*Math.sin(b),d],[x,y,d],ink)
-  }
-}
 function atm(f:Face,x:number,y:number){
   const sign=blade(f,x,y,.62,.92,green,.56)
   disc(sign,.31,y+.68,.156,cream,.074)
@@ -31,6 +26,35 @@ function atm(f:Face,x:number,y:number){
   sign.text('0-24',.31,y+.11,.24,.07,cream,true)
 }
 export const place:Place={name:'sobornyi-september',buildings:[
+  // 15. Preserve the mapped doorway. Repeat the orange dividers on the
+  // seven fixed lights, keeping the shop sign above the paper film.
+  [214177913,wall(0,5,(f,grade)=>{
+    const y=grade(42.85),pitch=10.33/7
+    for(let i=0;i<7;i++){
+      const x=38.35+pitch*(i+.5),warm=i<3||i===4
+      f.panel(x,y+.52,pitch-.09,1.48,.277,warm?0xecca71:0xe4e0d4)
+      f.panel(x-pitch/2,y+.46,.132,1.85,.363,0xe56c26)
+      f.panel(x-pitch/2,y+1.35,.132,.032,.367,cream)
+      if(warm){
+        for(const side of [-1,1]){
+          const u=x+side*.34,h=y+1.03+side*.31
+          disc(f,u,h,.311,0xffe59b,.281)
+          disc(f,u,h,.266,side<0?0xe7a535:0xfaf1bb,.285)
+          strip(f,u,h+.23,u+.126,h+.32,.289,.054,0x6d973e)
+        }
+      }else f.text('Эконом',x-.23,y+1.69,.19,.29,0x18765d)
+    }
+    for(const x of [39.89,45.8])f.text('Мережа продуктових магазинів',x,y+2.57,.204,.54,cream)
+  })],
+  // 40. Only the pale green pattern is unobscured.
+  [279454653,wall(0,7,(f,grade)=>{
+    const y=grade(58.65)
+    f.panel(59.31,y+.56,.96,1.02,.28,0xe4eae0)
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      const x=58.95+i*.23,h=y+.635+j*.24
+      strip(f,x-.05,h,x+.045,h+.119,.285,.094,(i+j)%2?0x96c16a:0xc3d685)
+    }
+  })],
   // 50, Voli. Sign on the corner of the brick branch.
   [353774274,wall(0,3,(f,grade)=>atm(f,21.75,grade(21.75)+2.86))],
   // 60, Intrade. The athletic club wraps the tall glazed corner.
@@ -75,27 +99,83 @@ export const place:Place={name:'sobornyi-september',buildings:[
   })],
   // 77. Above the corner next to the electronics shop.
   [60905849,wall(6,5,(f,grade)=>{
+    const base=grade(4.3)+.53
+    f.panel(4.96,base,3.71,1.51,.351,0xecc92f)
+    f.panel(4.96,base+1.155,3.71,.355,.355,0x173964)
+    f.text('Цены радуют!',4.96,base+1.19,.285,.361,0xffe357)
+    // Phone, laptop, camera and TV. Price tags are too small to transcribe.
+    for(const side of [-1,1])for(const row of [0,1]){
+      const x=4.96+side*.86,h=base+.115+row*.52
+      f.panel(x-.41,h+.284,.53,.101,.357,0xc53423)
+      if(side<0&&!row){
+        f.panel(x,h,.62,.29,.362,0x29272c)
+        disc(f,x+.071,h+.14,.163,0xb8b7bb,.366)
+        disc(f,x+.071,h+.14,.127,0x252f42,.37)
+      }else{
+        const phone=side<0,w=phone?.21:.61
+        f.panel(x,h,w,.367,.362,0x202634)
+        f.panel(x,h+.041,w-.05,.3,.366,0x559bc1)
+        strip(f,x-w*.31,h+.05,x+w*.31,h+.31,.37,.057,0x92d9e2)
+        if(!phone)f.panel(x,h-.024,row?.765:.292,.046,.37,0x43404a)
+      }
+    }
+    f.panel(11.5,grade(10.9)+1.54,5.15,.26,.356,cream)
+    f.panel(11.5,grade(10.9)+1.8,5.15,.26,.36,0xb72b27)
+    f.text('КАПІТАЛ',11.5,grade(10.9)+1.816,.22,.366,cream)
+    f.text('ВАША ФІНАНСОВА ДОПОМОГА',11.5,grade(10.9)+1.57,.196,.36,0x972328)
     const y=grade(.65)+2.97,sign=blade(f,.65,y,.66,2.38,0x201c1c)
     for(const [i,c] of [...'DEMOS'].entries())sign.text(c,.33,y+1.93-i*.45,.41,.074,cream)
   })],
   // 80. The cinema was already closed. Posters in the lower showcase
   // are separate from the survivors of its marquee.
   [353755043,wall(2,1,(f,grade)=>{
-    for(const [x,w,line,color,ink] of [[42.3,2.27,'kodi',0xf4ece6,0xb72829],[45.4,1.85,'faberlic',0xbf485d,cream],
-      [53.5,2.45,'КАНЦЕЛЯРИЯ',cream,0xac2d2c]] as const){
-      const y=grade(x)+1.44
-      f.panel(x,y,w,.65,.395,color)
-      f.text(line,x,y+.16,Math.min(.35,w/(line.length*.6)),.41,ink)
+    const y=grade(44),red=0xb32832
+    // Two red stars flank the former cinema name on the blue fascia.
+    // The low canopy at this specific bay projects 1.31 m.
+    f.panel(44,y+2.238,3.37,.456,1.342,0x163984)
+    f.text('ЗІРКА',44,y+2.246,.448,1.355,red)
+    for(const x of [42.94,45.06]){
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*.4
+        const point=(t:number,r:number):[number,number,number]=>[x+r*Math.sin(t),y+2.47+r*Math.cos(t),1.356]
+        f.poly(point(a,0),point(a+.628,.091),point(a,.221),point(a-.628,.091),red)
+      }
     }
+    f.panel(43.42,y+1.56,1.63,.54,.35,cream)
+    f.text('kodi',43.42,y+1.71,.37,.355,red)
+    f.text('professional',43.42,y+1.59,.124,.355,0x222332)
+    f.panel(43.42,y+1.25,1.63,.236,.35,0xeccd37)
+    f.text('СПОРТИВНІ ТОВАРИ',43.42,y+1.285,.159,.355,0x521a26)
+    f.panel(44.79,y+1.27,1.04,.283,.35,0xe6ca52)
+    f.text('ОБМЕН ВАЛЮТ',44.79,y+1.33,.153,.355,0x181825)
+    f.panel(46.06,y+.54,1.4,1.55,.352,0xf2e8e4)
+    f.panel(46.06,y+1.39,1.4,.7,.356,0xb43b58)
+    f.text('faberlic',46.06,y+1.717,.261,.362,cream)
+    f.text('Felicia',46.06,y+1.461,.184,.362,cream)
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++)
+      f.panel(45.58+i*.32,y+.62+j*.248,.243,.164,.358,[0xc5a496,0xb17568,0x8a5251][(i+j)%3])
+    const h=grade(57)
+    f.panel(57.36,h+1.61,3.96,.44,.352,cream)
+    f.text('detka.zp.ua',56.63,h+1.677,.31,.358,red)
+    f.panel(56.24,h+.55,1.72,.97,.352,0xeae8dd)
+    for(const [i,line] of ['ПРЕСТИЖНАЯ','КАНЦЕЛЯРИЯ'].entries())
+      f.text(line,56.24,h+1.251-i*.234,.23,.36,red)
+    for(let i=0;i<9;i++)f.panel(55.59+i*.093,h+.56,.067,.22+.02*(i%3),.36,[red,0x26365a,0xe5af3a][i%3])
+    f.panel(58.29,h+1.03,2.09,.49,.35,0xeecf92)
+    f.text('АТЕЛЬЕ МОД',58.29,h+1.097,.335,.36,red)
   })],
   // 81. The branch is on the same glass frontage as Unex.
   [1498754240,wall(8,7,(f,grade)=>{
     atm(f,188,grade(188)+2.76)
     const y=grade(193)+.55
     f.box(193,y,1.08,1.38,.42,.13,0x211d21)
-    f.text('UNEX BANK',193,y+1.11,.18,.44,cream)
+    f.text('Unex',192.77,y+1.11,.19,.44,0xd83436)
+    f.text('Bank',193.22,y+1.11,.19,.44,cream)
+    f.panel(192.172,y+.686,.53,.638,.449,cream)
+    for(const [i,line] of ['Продажа-покупка','банковских','металлов','золото, серебро','Продажа монет'].entries())
+      f.text(line,192.172,y+1.202-i*.112,.057,.455,0x332e33)
     f.panel(193,y+1.05,1.04,.018,.44,0xb22832)
-    f.text('ОБМІН ВАЛЮТ',193,y+.82,.14,.44,cream)
+    f.text('ОБМЕН ВАЛЮТ',193,y+.82,.14,.44,cream)
     for(const [h,left,currency,right] of [[.5,'22.70','USD','23.40'],[.23,'25.40','EUR','26.20']] as const){
       for(const dir of [-1,1]){
         const x=193+dir*.309
@@ -108,6 +188,14 @@ export const place:Place={name:'sobornyi-september',buildings:[
   // 117, Khreshchatyk. The money transfer signs hang at different heights.
   [428986870,wall(0,5,(f,grade)=>{
     const y=grade(38)
+    // White campaign poster in a narrow metal frame beside the bank.
+    f.box(41.12,y+.81,.789,1.27,.374,.108,0x897f6a)
+    f.panel(41.12,y+.847,.723,1.195,.38,0xedead9)
+    f.text('КРАЩІ',41.12,y+1.819,.177,.388,0x8e6549)
+    disc(f,41.12,y+1.35,.196,0x5e91b3,.388)
+    disc(f,41.12,y+1.412,.165,cream,.392)
+    f.panel(41.12,y+.889,.636,.067,.388,0x154435)
+    f.panel(34.78,y+1.03,1.12,.171,.28,0xcfad47)
     const western=blade(f,36,y+2.35,1.09,.54,0xf6c718,.68)
     western.panel(.545,y+2.56,1.015,.285,.071,0x272223)
     for(const [i,line] of ['WESTERN','UNION','ГРОШОВІ ПЕРЕКАЗИ'].entries())
@@ -143,11 +231,48 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.text('РЕМОНТ',49.1,y+.29,.18,.44,0xb53728)
     f.text('ЧАСОВ',49.1,y+.1,.18,.44,0xb53728)
   })],
+  // 194. Blind upper end wall behind the ice-cream booth. The photograph
+  // stops above the ground floor. Keep the lower bays and both street doors.
+  [academy226,{facade:({b,building,top,lod})=>{
+    const f=new Face(building.p[24],building.p[23],b),x=f.length/2
+    const blue=0x237498,stone=0x9e8a73,plaster=0xede6da
+    f.box(x,top-11.93,f.length,11.62,.492,.51,stone)
+    if(!lod){
+      for(let i=0;i<16;i++)f.panel(x,top-11.85+i*.68,f.length,.016,.499,0x73634e)
+      for(let i=-4;i<=4;i++)f.panel(x+i*1.404,top-11.85,.017,10.29,.499,0x83725f)
+    }
+    f.box(x,top-1.61,f.length,1.21,.575,.15,plaster)
+    f.box(x,top-.44,f.length+.14,.18,.693,.41,cream)
+    f.box(x,top-11.93,4.36,9.96,.543,.072,plaster)
+    for(const side of [-1,1])f.box(x+side*2.146,top-11.93,.073,9.97,.59,.056,cream)
+    f.box(x,top-2.024,4.34,.067,.59,.056,cream)
+    // Simplified academy shield. No invented small lettering.
+    disc(f,x,top-4.18,.721,blue,.61)
+    f.panel(x,top-4.18,1.441,.784,.611,blue)
+    disc(f,x,top-4.094,.566,0xd8cd84,.615)
+    f.panel(x,top-4.094,1.13,.675,.616,0xd8cd84)
+    f.text('ЗДІА',x,top-3.959,.366,.633,0x154068)
+    for(const [i,line] of ['ЗАПОРІЗЬКА  ДЕРЖАВНА','ІНЖЕНЕРНА  АКАДЕМІЯ'].entries()){
+      const h=top-6.24-i*.94
+      f.text(line,x+.032,h-.062,.762,.621,0x3e4144)
+      f.text(line,x,h,.762,.696,blue)
+    }
+    return false
+  }}],
   // 192. Page, with a yellow side panel to the right of the black box.
   [430218954,wall(2,1,(f,grade)=>{
     const x=26.45,y=grade(x)+.59
     f.panel(x,y,1.58,1.73,.41,0xd8ad2e)
     f.text('ФОТО',x,y+1.12,.47,.43,0x22222b)
-    for(let i=0;i<6;i++)f.panel(x,y+.16+i*.14,1.19,.037,.43,0x3b3332)
+    f.text('лаборатория',x,y+.924,.206,.43,0x302725)
+    f.panel(x,y+.078,1.32,.776,.426,0x242226)
+    for(let i=0;i<6;i++)f.panel(x-.052,y+.16+i*.11,.88+.128*(i%3),.043,.43,0xb4aa94)
+    // Folded yellow sheet on the Page sign.
+    const gold=0xe4ba32,u=24.98,h=grade(24)+2.45
+    for(const side of [-1,1]){
+      f.panel(u+side*.19,h+(side>0?.13:0),.047,side>0?.29:.42,.548,gold)
+      f.panel(u+(side<0?-.065:0),h+(side>0?.38:0),side>0?.39:.26,.045,.548,gold)
+    }
+    strip(f,u+.06,h+.02,u+.19,h+.151,.549,.049,gold)
   })]
 ]}

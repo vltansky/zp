@@ -42,15 +42,19 @@ test('the September signs keep their column bays and projecting faces at all dis
     export {Face,batches} from './src/masonry.ts'
     export {arcade} from './src/sobornyi186.ts'`)
   const expected:[number,string[]][]=[
+    [214177913,['Эконом','Мережа продуктових магазинів']],
     [353774274,['otpbank','0-24']],
     [52500705,['ADRENALINE','S-TELL','lenovo']],
-    [60905849,[...'DEMOS']],
-    [353755043,['kodi','faberlic','КАНЦЕЛЯРИЯ']],
-    [1498754240,['0-24','ОБМІН ВАЛЮТ']],
+    [60905849,[...'DEMOS','Цены радуют!','КАПІТАЛ']],
+    [353755043,['ЗІРКА','kodi','faberlic','ОБМЕН ВАЛЮТ','КАНЦЕЛЯРИЯ','АТЕЛЬЕ МОД']],
+    // Frame 81 shows the Russian wording on the Unex rate board.
+    [1498754240,['0-24','ОБМЕН ВАЛЮТ','Продажа монет']],
+    [60905886,['ПРОДУКТЫ','СЫР','РЫБА','КАНЦТОВАРОВ','AVON','МІГ-ТУР','ОФІС 413']],
     [428986870,['WESTERN','MoneyGram','БАНКОМАТ']],
     [164362728,[...'АПТЕКА']],
     [114432057,['ДОВІРА','АЗБУКА','МАЛЕН','РЕМОНТ']],
-    [430218954,['ФОТО']]
+    [430218954,['ФОТО','лаборатория']],
+    [163553690,['ЗДІА','ІНЖЕНЕРНА  АКАДЕМІЯ']]
   ]
   const words:string[]=[]
   const original=Face.prototype.text
@@ -63,7 +67,7 @@ test('the September signs keep their column bays and projecting faces at all dis
       for(const [id,labels] of expected){
         const building=city.buildings.find((b:{id:number})=>b.id===id)
         words.length=0
-        const ctx={b:batches(),building,elevation:()=>0,lod}
+        const ctx={b:batches(),building,elevation:()=>0,lod,y:0,top:17}
         assert.equal(buildingHooks.get(id).facade(ctx),false)
         for(const label of labels)assert.ok(words.includes(label),id+' '+label)
         if(id===164362728)assert.equal(words.join(''),'АПТЕКА')

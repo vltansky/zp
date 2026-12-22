@@ -48,3 +48,20 @@ test('the office windows do not sample door, fan or house-number atlas cells at 
     assert.ok(cells.every(i=>i>=0&&i<12))
   }
 })
+
+test('the last bay under the stationery sign has book shelves at every distance',async()=>{
+  const {universFront}=await import('../src/vernadskyi.ts')
+  const {interiors}=await import('../src/retail.ts')
+  const {p}=block(60905886),length=Math.hypot(p[3][0]-p[0][0],p[3][1]-p[0][1])
+  for(const lod of [0,1,2]){
+    const rooms:number[]=[]
+    const face={
+      x:0,z:0,u:1,v:0,length,batches:{glass:{quad(){}}},
+      vertex(_buffer:unknown,_point:unknown,_color:number,_u:number,v:number){rooms.push(Math.floor(v))},
+      box(){},panel(){},pane(){}
+    }
+    universFront(face as unknown as Parameters<typeof universFront>[0],0,3.62,18.76,lod,()=>0,[])
+    assert.equal(rooms.length,16)
+    assert.ok(rooms.slice(-4).every(i=>interiors[i]==='books'))
+  }
+})

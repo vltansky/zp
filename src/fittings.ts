@@ -15,6 +15,13 @@ export function opening(f:Face,x:number,y:number,w:number,h:number,id:number,fin
   f.box(x+w/2+.03,y,.069,h,.115,.13,stone)
   f.box(x,y+h,w+.14,.069,.13,.15,stone)
 }
+export function disc(f:Face,x:number,y:number,r:number,ink:number,d:number){
+  for(let j=0;j<16;j++){
+    const a=j*Math.PI/8,b=(j+1)*Math.PI/8
+    f.poly([x,y,d],[x+r*Math.cos(a),y+r*Math.sin(a),d],
+      [x+r*Math.cos(b),y+r*Math.sin(b),d],[x,y,d],ink)
+  }
+}
 export function strip(f:Face,x:number,y:number,x2:number,y2:number,d:number,width:number,tint:number){
   const scale=width*.5/(Math.hypot(x2-x,y2-y)||1)
   const a=(y2-y)*scale,b=(x-x2)*scale
