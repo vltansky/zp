@@ -10,7 +10,7 @@ import {Thumb,keyDrive,touchMode} from './joystick.ts'
 import {loadModel} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
-import {progress,startup,type openingInput} from './startup.ts'
+import {progress,showCityProgress,startup,type openingInput} from './startup.ts'
 import {openingStreet,streetTextures} from './openingStreet.ts'
 import type {City} from './types.ts'
 
@@ -188,6 +188,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   function reveal(){
     revealed=true
     document.body.classList.toggle('touchUi',touch)
+    showCityProgress(meter)
     hud.append(meter)
     document.body.append(hud)
     menuReady(true)

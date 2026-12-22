@@ -6,21 +6,43 @@ export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
+function loadingStep(n:number){
+  if(stage==='street')return n<75?'Завантажуємо стартову вулицю…':'Готуємо машину…'
+  if(n<20)return 'Завантажуємо карту міста…'
+  if(n<30)return 'Обробляємо карту…'
+  if(n<75)return 'Завантажуємо моделі й текстури…'
+  if(n<95)return 'Будуємо вулиці й будинки…'
+  return n<100?'Готуємо перший кадр…':'Місто готове'
+}
+
+// Use one scale across the flight and the drive, including a mid-load skip.
+function percentage(n:number){
+  if(stage==='street')return Math.floor(n*.2)
+  if(stage==='city')return 20+Math.floor(n*.8)
+  return n
+}
+
+export function showCityProgress(meter:HTMLElement){
+  if(stage==='city')meter.textContent='Завантаження міста '+percentage(previous)+'%'
+}
+
 export function progress(n:number){
   if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
   previous=n
   const label=document.querySelector('.loadTrack span')
   if(label){
+    const step=document.querySelector('.loadTrack small')
+    const text=loadingStep(n)
+    if(step&&step.textContent!==text)step.textContent=text
     // The first street accounts for 20%. Keep the rest for the survey,
     // model uploads, shader warmup and the first full frames.
-    if(window.zpArrival&&stage==='street')n=Math.floor(n*.2)
-    else if(window.zpArrival&&stage==='city')n=20+Math.floor(n*.8)
+    n=percentage(n)
     label.textContent=n+'%'
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')
-    if(city)city.textContent='Місто '+n+'%'
+    if(city)showCityProgress(city)
   }
 }
 

@@ -90,7 +90,7 @@ try{
     const gap=worst[0]?.ms??Infinity
     console.log('Longest city loading frame (ms)',gap)
     assert.ok(!report.timeout,'full city did not reach six frames within 120 seconds')
-    assert.ok(report.progress.some(p=>/Місто [1-9]\d?%/.test(p.label)),'city loading progress missing')
+    assert.ok(report.progress.some(p=>/Завантаження міста [1-9]\d?%/.test(p.label)),'city loading progress missing')
     const full=report.frames.filter(f=>f.frame>0)
     assert.ok(full.some(f=>f.frame===1),'missed first full city frame')
     await page.locator('#speed').waitFor()

@@ -18,6 +18,8 @@ try{
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
       assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'1')
+      assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'loadingSpin')
+      assert.match(await page.locator('.loadTrack small').innerText(),/стартову вулицю/)
       const first=await canvas.screenshot()
       await page.waitForTimeout(650)
       assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
@@ -52,9 +54,12 @@ try{
       await p.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='20%')
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
+      assert.match(await p.locator('.loadTrack small').innerText(),/карту міста/)
       await p.mouse.click(175,350)
       await p.locator('#driveStart').waitFor()
       await p.locator('#loading').waitFor({state:'detached'})
+      await p.locator('#cityProgress').waitFor()
+      assert.match(await p.locator('#cityProgress').innerText(),/Завантаження міста 20%/)
       assert.deepEqual(waiting.errors,[])
     }finally{
       survey.resolve()
@@ -62,6 +67,7 @@ try{
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
       const {page}=await openGame(browser,{...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})
+      if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'none')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)
       await page.close()
