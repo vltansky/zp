@@ -11,14 +11,24 @@ function flight(port){
     if(m.width){width=m.width;height=m.height}
     if(m.canvas){
       canvas=m.canvas
-      init(m.data).catch(()=>port.postMessage('failed'))
+      init(m.data,m.layers).catch(()=>port.postMessage('failed'))
     }
   }
 
-  async function init(encoded){
+  async function init(encoded,layers){
+    // Never block the first frame on the network. The standalone file and
+    // poster generator have both sheets in memory and start at full detail.
+    const embedded=layers.every(([url])=>url.startsWith('data:'))
+    const maps=layers.map(async([url],i)=>{
+      try{
+        if(typeof createImageBitmap!=='function')return
+        const response=await fetch(url,{priority:i?'low':'auto'})
+        if(response.ok&&!stopped)return await createImageBitmap(await response.blob())
+      }catch{/* The inline cartography remains available offline. */}
+    })
     const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-    const {island,route,survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems}=await new Response(stream).json()
+    const {route,survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems,runway}=await new Response(stream).json()
     if(stopped)return
     const [cx,cy,cz,yaw]=pose
     const bitmap=data=>typeof createImageBitmap==='function'?createImageBitmap(
@@ -52,7 +62,9 @@ function flight(port){
     shader(gl.FRAGMENT_SHADER,`
       in vec3 rgb, uv, world;
       in float depth;
-      uniform sampler2D city, street, grain, canopy;
+      uniform sampler2D city, street, grain, canopy, river, avenue;
+      uniform vec3 riverBox, avenueBox;
+      uniform vec2 loaded;
       uniform vec3 extent;
       uniform vec2 centre;
       uniform float seconds;
@@ -68,35 +80,61 @@ function flight(port){
           vec2 nearUV=(world.xz-centre)/280.;
           vec3 road=texture(street,nearUV+.5).rgb;
           vec3 farLand=texture(city,(world.xz-extent.xy)/extent.z).rgb;
-          c*=mix(road,farLand,smoothstep(.41,.50,max(abs(nearUV.x),abs(nearUV.y))));
+          vec2 r=(world.xz-riverBox.xy)/riverBox.z;
+          vec2 v=(world.xz-avenueBox.xy)/avenueBox.z;
+          vec2 er=abs(r-.5),ev=abs(v-.5);
+          float west=loaded.x*(1.-smoothstep(.43,.50,max(er.x,er.y)));
+          float east=loaded.y*(1.-smoothstep(.43,.50,max(ev.x,ev.y)));
+          vec3 ground=mix(farLand,texture(river,r).rgb,west);
+          ground=mix(ground,texture(avenue,v).rgb,east);
+          float close=1.-smoothstep(.25,.495,max(abs(nearUV.x),abs(nearUV.y)));
+          c*=mix(ground,road,close*(1.-.42*east*smoothstep(70.,200.,depth)));
+          // Fine surface variation stays registered as the camera turns.
+          float fleck=texture(grain,world.zx/73.).r-.5;
           // Mipmapped, world-locked detail across the river and canopy.
           if(c.b>c.r+.12){
             vec2 p=world.xz*vec2(.0008,.004);
+            p.y+=.035*texture(grain,world.xz/3100.).r;
             float waves=texture(grain,p+vec2(.002,.008)*seconds).r;
             float ripple=texture(grain,p*2.5-vec2(.003,.009)*seconds).r;
             float glint=pow(max(0.,waves*.6+ripple*.4),5.);
             float deep=texture(grain,world.xz/6300.).r;
-            c=c*vec3(.73,.94,1.02)+vec3(.13,.15,.13)*(deep-.5)+.065*(waves-.5)+.25*glint;
+            c=c*vec3(.73,.94,1.02)+vec3(.13,.15,.13)*(deep-.5)+.045*(waves-.5)+.18*glint;
+            c+=vec3(.10,.115,.10)*(texture(grain,world.xz/12000.).r-.5);
           }else{
             float grove=smoothstep(.015,.12,c.g-c.r);
             float crown=texture(grain,world.xz/554.).r-.5;
             float coverTone=texture(grain,world.zx/1850.).r-.5;
             float amount=.32+.68*smoothstep(140.,800.,depth);
-            c*=1.+amount*((.14+.58*grove)*crown+(.13+.31*grove)*coverTone-.15*grove);
+            c*=1.+amount*((.10+.37*grove)*crown+(.10+.24*grove)*coverTone-.09*grove);
+            c+=(.05+.085*grove)*fleck;
           }
         }else if(uv.z<1.5){
           vec2 gap=abs(fract(uv.xy)-.5);
           float fade=1.-smoothstep(.35,1.4,length(fwidth(uv.xy)));
-          if(gap.x<.29&&gap.y<.34)c=mix(c,vec3(.19,.26,.31)+.22*noise(floor(uv.xy)),fade);
+          if(gap.x<.29&&gap.y<.34){
+            float pane=noise(floor(uv.xy));
+            vec3 glass=mix(vec3(.14,.18,.20),vec3(.50,.56,.58),pane);
+            float frame=step(.254,gap.x)+step(.30,gap.y)+1.-step(.021,gap.x);
+            c=mix(c,mix(glass,c*.84,min(frame,1.)),fade);
+          }
+          c*=.90+.10*smoothstep(.02,.15,fract(uv.y));
           c*=.76+.24*smoothstep(0.,5.,uv.y);
         }else if(uv.z<2.5){
-          // Local axes keep panel seams and stair housings aligned to each roof.
-          vec2 d=abs(fract(uv.xy)-.5);
-          float fade=1.-smoothstep(.08,.4,length(fwidth(uv.xy)));
-          float value=d.y>.46?.77:1.;
-          if(d.x<.18&&d.y<.21&&noise(floor(uv.xy)+rgb.xy)>.38)
-            value=d.x<.11&&d.y<.16?1.32:.69;
-          c*=mix(1.,value,fade);
+          // Roof coordinates are metres along the longest facade. Seams
+          // disappear before they get narrower than a screen pixel.
+          vec2 d=abs(fract(uv.xy/vec2(3.,1.2))-.5);
+          float fade=1.-smoothstep(.25,1.6,length(fwidth(uv.xy)));
+          float seam=smoothstep(.41,.49,max(d.x,d.y));
+          float wear=texture(grain,world.xz/260.).r-.5;
+          float sheet=noise(floor(uv.xy/vec2(3.,1.2)))-.5;
+          c*=1.+.21*wear+fade*(.09*sheet-.15*seam);
+          if(uv.z<2.1){
+            vec2 q=uv.xy/vec2(11.,7.);
+            vec2 box=abs(fract(q)-.5);
+            if(noise(floor(q)+rgb.xy)>.62&&box.x<.14&&box.y<.16)
+              c*=mix(1.,box.x<.10&&box.y<.12?1.32:.60,fade);
+          }
         }else if(uv.z<3.5){
           vec2 p=gl_PointCoord*2.-1.;
           float r=dot(p,p);
@@ -104,8 +142,15 @@ function flight(port){
           if(leaf.a<.44||r>1.1)discard;
           c*=mix(.55,1.88,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
         }
-        float haze=smoothstep(125.,1280.,depth);
-        colour=vec4(mix(c,vec3(.87,.88,.89),haze*.32)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        // A moving high cloud deck casts broad, slow penumbras. A slight
+        // veil at altitude fades out completely over the starting lane.
+        vec2 cloud=(world.xz+vec2(4.,-2.)*seconds)/42000.;
+        float mist=texture(grain,cloud).r*.68+texture(grain,cloud*2.9).r*.23+texture(grain,cloud*9.).r*.09;
+        float air=smoothstep(165.,640.,depth);
+        c*=1.-.135*smoothstep(.46,.72,mist)*air;
+        c=mix(c,vec3(.97,.96,.91),.31*smoothstep(.60,.84,mist)*air);
+        float haze=smoothstep(125.,1480.,depth);
+        colour=vec4(mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5),1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -118,17 +163,14 @@ function flight(port){
       for(let k=0;k<b.length;k+=3){
         const size=b.charCodeAt(k+2)
         const x=128*i+b.charCodeAt(k)*.5+.25,z=128*j+b.charCodeAt(k+1)*.5+.25
-        // Blend survey trees into the forest texture at the island tile edge.
-        const edge=Math.hypot(x-island[0],z-island[1])
-        const fade=x< -1800?Math.min(1,(390-edge)/145):1
-        if(fade>0)stems.push([x,z,(size&31)*fade,(3+(size>>5))*fade])
+        stems.push([x,z,size&31,3+(size>>5)])
       }
     }
 
     // Drape two mipmapped scales over the relief mesh. The close pass keeps
     // road markings, projected shadows and pavement edges crisp at street level.
     function surface(local){
-      const pixels=local?1536:Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE))
+      const pixels=local?1536:2048
       function layer(w){
         const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,w):document.createElement('canvas')
         c.width=c.height=w
@@ -138,7 +180,7 @@ function flight(port){
       if(local){
         c.fillStyle='#9b995e';c.fillRect(0,0,pixels,pixels)
       }else{
-        const survey=layer(n*2),img=survey.createImageData(n*2,n*2)
+        const survey=layer(n/2),img=survey.createImageData(n/2,n/2)
         cover.forEach((g,k)=>img.data.set([187-g*7,168-g*3.6,135-g*4.2,255],k*4))
         survey.putImageData(img,0,0)
         c.drawImage(survey.canvas,0,0,pixels,pixels)
@@ -224,7 +266,7 @@ function flight(port){
       c.fillStyle='rgba(26,31,43,.58)'
       for(const [h,,p] of buildings){
         if(local&&Math.hypot(p[0]-cx,p[1]-cz)>370)continue
-        c.beginPath();path(p,-h*.67,-h*.17);c.closePath()
+        c.beginPath();path(p,-h*.72,-h*.32);c.closePath()
         c.fill()
       }
       // Two soft overlapping silhouettes avoid detached black discs on the road.
@@ -232,7 +274,7 @@ function flight(port){
         c.fillStyle='rgba(21,29,25,.29)'
         c.beginPath()
         for(const [x,z,h,d] of stems){
-          const u=x-h*.39,v=z-h*.10
+          const u=x-h*.49,v=z-h*.22
           if(local&&Math.max(Math.abs(u-cx),Math.abs(v-cz))>160)continue
           c.moveTo(u+d*radius,v)
           c.ellipse(u,v,d*radius,d*radius*.84,0,0,Math.PI*2)
@@ -248,7 +290,17 @@ function flight(port){
       gl.uniform1i(location(local?'street':'city'),Number(local))
     }
     surface(false);surface(true)
-    if(photo)photo.close()
+    // Read the survey once. Sample roof neighbourhoods rather than
+    // assigning one of four paints by OSM identifier.
+    let photoData
+    if(photo){
+      const raster=typeof OffscreenCanvas==='function'?new OffscreenCanvas(photo.width,photo.height):document.createElement('canvas')
+      raster.width=photo.width;raster.height=photo.height
+      const ctx=raster.getContext('2d')
+      ctx.drawImage(photo,0,0)
+      photoData=ctx.getImageData(0,0,photo.width,photo.height)
+      photo.close()
+    }
     const grain=new Uint8Array(128*128)
     let seed=101
     for(let i=0;i<grain.length;i++){
@@ -271,6 +323,27 @@ function flight(port){
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.uniform1i(location('canopy'),3)
 
+    const loaded=location('loaded'),since=[Infinity,Infinity]
+    let elapsed=0
+    const uploads=layers.map(async([,x,z,span],i)=>{
+      const name=i?'avenue':'river',unit=4+i
+      gl.uniform3f(location(name+'Box'),x,z,span)
+      // Both samplers point at a complete texture until each sheet is ready.
+      gl.uniform1i(location(name),0)
+      const image=await maps[i]
+      if(!image)return
+      if(stopped||image.width>gl.getParameter(gl.MAX_TEXTURE_SIZE)){image.close();return}
+      gl.activeTexture(gl.TEXTURE0+unit)
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+      image.close()
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+      gl.uniform1i(location(name),unit)
+      since[i]=embedded||!elapsed?-1:elapsed
+    })
+    if(embedded)await Promise.all(uploads)
+    if(stopped)return
     const step=size/n
     function altitude(x,z){
       const a=Math.max(0,Math.min(n-.001,(x-x0)/step)),b=Math.max(0,Math.min(n-.001,(z-z0)/step))
@@ -279,7 +352,7 @@ function flight(port){
     }
     // One static vertex buffer and two draws. No geometry work while flying.
     const piers=areas.filter(([type])=>type==='pier').map(([,p])=>p)
-    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+roof.length,0)+stems.length+piers.length*30+128)*9)
+    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+Math.max(18,roof.length),0)+stems.length+piers.length*54+128)*9)
     let k=0
     function vertex(x,y,z,c,u=0,v=0,kind=2){
       buffer[k++]=x;buffer[k++]=y;buffer[k++]=z
@@ -316,18 +389,68 @@ function flight(port){
         face([p,q,base(q),base(p)],[.26,.30,.31])
       }
     }
+    // The raised deck and both rails follow the same stations as the
+    // crane track in dniproHesDetails. Omit sub-pixel braces at altitude.
+    const deck=runway.map(([x,z],i)=>{
+      const [a,b]=runway[Math.max(0,i-1)],[u,v]=runway[Math.min(i+1,runway.length-1)]
+      const length=Math.hypot(u-a,v-b),y=altitude(x,z)+5.81
+      return (t,h=0)=>[x+(v-b)*t/length,y+h,z+(a-u)*t/length]
+    })
+    for(let i=1;i<deck.length;i++){
+      const p=deck[i-1],q=deck[i]
+      face([p(-3),p(3),q(3),q(-3)],[.78,.76,.70])
+      face([p(-3),p(-3,-2),q(-3,-2),q(-3)],[.34,.32,.28])
+      for(const t of [-2.2,2.2])face([p(t-.23,.28),p(t+.23,.28),q(t+.23,.28),q(t-.23,.28)],[.23,.24,.25])
+    }
     for(const [h,t,p,roof] of buildings){
       const top=altitude(p[0],p[1])+h
-      const colour=[[.56,.51,.46],[.49,.46,.44],[.63,.53,.45],[.51,.53,.51]][t]
-      const dx=p[2]-p[0],dz=p[3]-p[1],len=Math.hypot(dx,dz)||1
-      for(const i of roof){
-        const x=p[2*i],z=p[2*i+1],a=x-p[0],b=z-p[1]
-        vertex(x,top,z,colour,(a*dx+b*dz)/(len*18),(b*dx-a*dz)/(len*9))
+      let dx=1,dz=0,len=0,mx=0,mz=0,area=0,edge=0
+      for(let i=0;i<p.length;i+=2){
+        const j=(i+2)%p.length,x=p[j]-p[i],z=p[j+1]-p[i+1],d=Math.hypot(x,z)
+        if(d>len){dx=x/d;dz=z/d;len=d;edge=i}
+        mx+=p[i];mz+=p[i+1];area+=p[i]*p[j+1]-p[i+1]*p[j]
       }
+      mx*=2/p.length;mz*=2/p.length
+      const variation=((t%256)/255-.5),warm=variation*.13
+      const colour=[.50+warm,.47+warm*.45,.43-warm*.55]
+      if(photoData){
+        const {width,height,data}=photoData
+        const a=Math.floor(((mx+4114)*1144/11445-26)*width/448)
+        const b=Math.floor(((mz+3336)*1056/10563-2)*height/448)
+        if(a>=0&&a<width&&b>=0&&b<height){
+          const k=(a+b*width)*4
+          const tone=(data[k]+data[k+1]+data[k+2])/765
+          for(let i=0;i<3;i++)colour[i]+=.38*(tone-.46)+.48*(data[k+i]/255-tone)
+        }
+      }
+      function cap(x,z,y,c,kind){
+        vertex(x,y,z,c,(x-mx)*dx+(z-mz)*dz,(z-mz)*dx-(x-mx)*dz,kind)
+      }
+      // Only form a ridge when the opposite eaves actually make a rectangle.
+      const breadth=Math.abs(area)/(2*len)
+      const pitched=t>=256&&p.length===8&&breadth>4
+      const corner=i=>[p[(edge+i*2)%8],p[(edge+i*2+1)%8]]
+      const rectangular=pitched&&[0,1,2,3].every(i=>{
+        const [x,z]=corner(i)
+        return Math.abs(Math.abs((x-mx)*dx+(z-mz)*dz)-len/2)<.8&&
+          Math.abs(Math.abs((z-mz)*dx-(x-mx)*dz)-breadth/2)<.8
+      })
+      if(rectangular){
+        const rise=Math.min(3.5,breadth*.22),run=(len-breadth)*.5
+        const ridge=side=>[mx+side*dx*run,mz+side*dz*run,top+rise]
+        const eave=i=>[...corner(i),top]
+        for(let i=0;i<4;i++){
+          const a=eave(i),b=eave(i+1),r=ridge(i===0||i===3?-1:1),s=ridge(i<2?1:-1)
+          const light=1+.24*Math.sign(area)*((b[1]-a[1])*.9-(b[0]-a[0])*.4)/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)
+          const tint=colour.map(v=>v*light)
+          for(const q of i%2?[a,b,r]:[a,b,r,b,s,r])cap(...q,tint,2.2)
+        }
+      }else for(const i of roof)cap(p[2*i],p[2*i+1],top,colour,2)
       for(let i=0;i<p.length;i+=2){
         const j=(i+2)%p.length,x=p[i],z=p[i+1],a=p[j],b=p[j+1]
         const length=Math.hypot(x-a,z-b),bottom=Math.min(altitude(x,z),altitude(a,b))-1
-        const wall=Math.abs(a-x)>length*.6?[.92,.82,.68]:[.67,.60,.54]
+        const sun=Math.max(0,Math.sign(area)*((b-z)*.91-(a-x)*.41)/(length||1))
+        const wall=[.88+warm,.80+warm*.62,.69-warm*.35].map(v=>v*(.66+.42*sun))
         for(const v of quad){
           const end=v===1||v===2
           vertex(end?a:x,v<2?bottom:top,end?b:z,wall,end?Math.round(length/3.1):0,v<2?0:Math.round(h/3.15),1)
@@ -365,7 +488,7 @@ function flight(port){
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
-    let last,t=0,landing=0,segment=0,elapsed=0
+    let last,t=0,landing=0,segment=0
     function frame(now){
       if(stopped)return
       // Save GPU time for the full renderer while hovering above the avenue.
@@ -380,6 +503,8 @@ function flight(port){
       last=now
       elapsed+=dt
       gl.uniform1f(seconds,elapsed)
+      const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
+      gl.uniform2f(loaded,blend(0),blend(1))
       const travel=Math.min(route[end][0]-t,dt)
       t+=travel
       if(finish)landing+=dt-travel

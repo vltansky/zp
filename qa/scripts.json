@@ -1,5 +1,5 @@
 {
- "modules": ["harness","mount","passageGeometry","realismReview","servers"],
+ "modules": ["arrivalSurface","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
   "firstDrive": {"args":["{out}"]},

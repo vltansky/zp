@@ -3,11 +3,19 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {gunzipSync} from 'node:zlib'
-import {previewData,previewScript} from '../aerialPreview.mjs'
+import {previewData,previewScript,sheets} from '../aerialPreview.mjs'
 import {cityPayload} from '../cityPayload.mjs'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
+import {shoreline} from '../src/shoreline.ts'
 import {Player} from '../src/motion.ts'
+
+function dimensions(bytes:Buffer){
+  const extended=bytes.toString('ascii',12,16)==='VP8X'
+  const width=extended?bytes.readUIntLE(24,3)+1:bytes.readUInt16LE(26)
+  const height=extended?bytes.readUIntLE(27,3)+1:bytes.readUInt16LE(28)
+  return [width,height]
+}
 
 const payload=cityPayload()
 test('aerial destination matches the starter lane and includes the river, terrain and solid roofs',()=>{
@@ -51,12 +59,42 @@ test('aerial destination matches the starter lane and includes the river, terrai
   }
 })
 
+test('the flight covers mapped paths and detail textures along the whole route',()=>{
+  const d=previewData(payload)
+  const city=JSON.parse(gunzipSync(Buffer.from(payload,'base64')))
+  const water=city.areas.filter(a=>a.type==='water').map(shoreline)
+  for(const [i,j,code] of d.trees){
+    const bytes=Buffer.from(code,'base64')
+    assert.equal(bytes.length%3,0)
+    for(let k=0;k<bytes.length;k+=3){
+      const x=i*128+bytes[k]*.5+.25,z=j*128+bytes[k+1]*.5+.25
+      assert.ok(!water.some(hit=>hit(x,z)),'tree in water at '+[x,z])
+    }
+  }
+  const packed=new Set(d.roads.map(([,,p])=>p.join(',')))
+  for(const [,x,z,h,angle,tilt] of d.route){
+    const u=x+h*Math.tan(tilt)*Math.sin(angle),v=z-h*Math.tan(tilt)*Math.cos(angle)
+    assert.ok(sheets.some(([,a,b,size])=>Math.max(Math.abs((u-a)/size-.5),Math.abs((v-b)/size-.5))<.43))
+    for(const {p,id} of city.roads){
+      if(!p.some(([a,b])=>Math.hypot(x-a,z-b)<400))continue
+      assert.ok(packed.has(p.flat().map(t=>Math.round(t*4)/4).join(',')),'missing road '+id)
+    }
+  }
+  assert.equal(d.runway.length,48)
+  assert.ok(d.runway.flat().every(Number.isFinite))
+  let total=0
+  for(const [name,,,,res] of sheets){
+    const bytes=readFileSync(new URL('../assets/'+name+'.webp',import.meta.url))
+    assert.deepEqual(dimensions(bytes),[res,res])
+    total+=bytes.length
+  }
+  assert.ok(total<2*1024*1024)
+})
+
 test('both posters retain the cover aspect ratios used by the opening lens',()=>{
   for(const [file,aspect] of [['arrival',2],['arrival-portrait',.75]]){
     const bytes=readFileSync(new URL('../assets/'+file+'.webp',import.meta.url))
-    const extended=bytes.toString('ascii',12,16)==='VP8X'
-    const width=extended?bytes.readUIntLE(24,3)+1:bytes.readUInt16LE(26)
-    const height=extended?bytes.readUIntLE(27,3)+1:bytes.readUInt16LE(28)
+    const [width,height]=dimensions(bytes)
     assert.equal(width/height,aspect)
     assert.ok(bytes.length>10000,'empty compositor frame')
   }

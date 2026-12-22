@@ -30,13 +30,13 @@ export default {
     buildStart() {
       if (this.meta.watchMode) return
       const payload=indexedPayload(),city=Buffer.from(payload,'base64')
-      arrival=previewScript(payload)
-      const emit=(name,source)=>{
+      const emit=(name,source,extension='bin')=>{
         const hash=createHash('sha256').update(source).digest('hex').slice(0,16)
-        const fileName='assets/'+name+'-'+hash+'.bin'
+        const fileName='assets/'+name+'-'+hash+'.'+extension
         this.emitFile({type:'asset',fileName,source})
         return '/zp/'+fileName
       }
+      arrival=previewScript(payload,(name,source)=>emit(name,source,'webp'))
       maps={full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {

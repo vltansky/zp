@@ -29,7 +29,7 @@ const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-
 // The single file has no asset folder beside it, so the icons travel as data URIs.
 const icon='data:image/svg+xml;base64,'+await readFile('assets/zaporizhzhia-arms.svg','base64')
 const touchIcon='data:image/png;base64,'+await readFile('assets/zaporizhzhia-arms-180.png','base64')
-const html=(await read('index.html')).replace('./assets/zaporizhzhia-arms.svg',()=>icon).replace('./assets/zaporizhzhia-arms-180.png',()=>touchIcon).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('<!--ARRIVAL-->',()=>'<script>'+previewScript(data).replaceAll('</script','<\\/script')+'</script>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/launch.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
+const html=(await read('index.html')).replace('./assets/zaporizhzhia-arms.svg',()=>icon).replace('./assets/zaporizhzhia-arms-180.png',()=>touchIcon).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('<!--ARRIVAL-->',()=>'<script>'+previewScript(data,'inline').replaceAll('</script','<\\/script')+'</script>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/launch.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})
 // Write beside the target and rename: QA runs in parallel sessions read this
 // file while another rebuilds it, and a partial 65 MB file fails to parse.

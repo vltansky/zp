@@ -3,7 +3,9 @@
 import {readFile,writeFile} from 'node:fs/promises'
 import {withBrowser} from './harness.mjs'
 import {mount} from './mount.mjs'
-import {previewScript} from '../aerialPreview.mjs'
+import {bakeSurface} from './arrivalSurface.mjs'
+import {cityPayload} from '../cityPayload.mjs'
+import {previewData,sheets,previewScript} from '../aerialPreview.mjs'
 
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,'',{css:false,query:'',html:'<div id="loading"></div>'})
@@ -19,7 +21,12 @@ await withBrowser(async browser=>{
   const photo=await readFile('assets/satellite.jpg','base64')
   const crop=await webp('data:image/jpeg;base64,'+photo,26,2,448,448,.76,304)
   await writeFile('assets/arrival-survey.webp',Buffer.from(crop,'base64'))
-  const content=previewScript().replaceAll('requestAnimationFrame(', '((fn)=>requestAnimationFrame(()=>fn(0)))(')
+  const payload=cityPayload(),data=previewData(payload)
+  for(const sheet of sheets){
+    const image=await page.evaluate(bakeSurface,{sheet,data,satellite:'data:image/jpeg;base64,'+photo})
+    await writeFile('assets/'+sheet[0]+'.webp',Buffer.from(image,'base64'))
+  }
+  const content=previewScript(payload,'inline').replaceAll('requestAnimationFrame(', '((fn)=>requestAnimationFrame(()=>fn(0)))(')
   await page.addStyleTag({content:'body{margin:0}canvas{display:block;width:100vw;height:100vh}'})
   for(const [name,width,height] of [['arrival',1280,640],['arrival-portrait',720,960]]){
     await page.setViewportSize({width,height})

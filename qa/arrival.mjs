@@ -7,8 +7,13 @@ try{
   await withBrowser(async browser=>{
     // Keep both maps pending. The flight must animate before either arrives.
     const opening=Promise.withResolvers(),city=Promise.withResolvers()
+    const textures=new Set()
     const {page,errors}=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:900,height:540},setup:async p=>{
+        p.on('response',r=>{
+          const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
+          if(name&&r.ok())textures.add(name)
+        })
         await p.route('**/opening-*.bin',async route=>{await opening.promise;await route.continue()})
         await p.route('**/city-*.bin',async route=>{await city.promise;await route.continue()})
       }})
@@ -23,6 +28,7 @@ try{
       const first=await canvas.screenshot()
       await page.waitForTimeout(650)
       assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
+      assert.deepEqual([...textures].sort(),['avenue','river'])
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
       await page.keyboard.down('w')
       opening.resolve()
@@ -41,9 +47,14 @@ try{
     }
     // A ready starter is not permission to fly down to its low-detail car.
     // Keep the survey pending until the user explicitly skips the flight.
-    const survey=Promise.withResolvers()
+    const survey=Promise.withResolvers(),blocked=new Set()
     const waiting=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},setup:async p=>{
+        // The phone must still show motion if both detail downloads fail.
+        await p.route('**/arrival-{river,avenue}-*.webp',route=>{
+          blocked.add(route.request().url())
+          return route.fulfill({status:503,body:''})
+        })
         await p.route('**/city-*.bin',async route=>{
           await survey.promise
           await route.continue()
@@ -52,6 +63,8 @@ try{
     try{
       const p=waiting.page
       await p.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='20%')
+      await p.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
+      assert.equal(blocked.size,2)
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       assert.match(await p.locator('.loadTrack small').innerText(),/карту міста/)
