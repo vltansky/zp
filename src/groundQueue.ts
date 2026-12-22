@@ -1,4 +1,4 @@
-import GroundWorker from './groundWorker.ts?worker&inline'
+import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
@@ -17,7 +17,7 @@ export function discard(result:GroundData){
 
 export class GroundQueue{
   private worker?:Worker
-  private started=performance.now()
+  private started=0
   private ready=false
   private serial=0
   private wanted:Tile[]=[]
@@ -25,7 +25,7 @@ export class GroundQueue{
   private jobs=new Map<string,Job>()
   private wake?:()=>void
   stats={used:0,failed:false}
-  constructor(bytes:Uint8Array){
+  constructor(){
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
     try{
       const worker=this.worker=new GroundWorker()
@@ -43,7 +43,14 @@ export class GroundQueue{
         else discard(data.result)
         this.pump()
       }
-      worker.postMessage(bytes,[bytes.buffer])
+    }catch(error){this.stop(error)}
+  }
+  // Download the script alongside the map. Only count time spent waiting
+  // for the worker once the main thread has handed over its copy of the map.
+  start(bytes:Uint8Array){
+    this.started=performance.now()
+    try{
+      this.worker?.postMessage(bytes,[bytes.buffer])
     }catch(error){this.stop(error)}
   }
   private stop(error:unknown){

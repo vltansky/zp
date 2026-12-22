@@ -83,13 +83,14 @@ function decodeMap(base64:string){
 }
 async function start(){
   const data=document.getElementById('data')!
+  const groundQueue=new GroundQueue()
   const bytes=startup.map?await startup.map:decodeMap(data.textContent!)
   startup.map=undefined
   progress(20)
   data.remove()
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const drive=startup.drive
-  const groundQueue=new GroundQueue(bytes)
+  groundQueue.start(bytes)
   if(drive)await resumeLater()
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
   const world=drive?await World.background(survey):new World(survey),city=world.city

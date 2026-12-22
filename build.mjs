@@ -6,9 +6,9 @@ import {browserTarget} from './browserTarget.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
 const profile=process.env.ZP_PROFILE==='1'
-// Match Vite's inline worker for file://, where a separate script cannot load.
+// Embed all workers for file://, including the web build’s separate terrain script.
 const inlineWorker={name:'inline-worker',setup(builder){
-  builder.onResolve({filter:/\?worker&inline$/},({path,resolveDir})=>({path:join(resolveDir,path.replace(/\?worker&inline$/,'')),namespace:'worker'}))
+  builder.onResolve({filter:/\?worker(?:&inline)?$/},({path,resolveDir})=>({path:join(resolveDir,path.replace(/\?worker(?:&inline)?$/,'')),namespace:'worker'}))
   builder.onLoad({filter:/.*/,namespace:'worker'},async({path})=>{
     const worker=await build({entryPoints:[path],loader:{'.webp':'empty','.png':'empty','.jpg':'empty'},bundle:true,minify:true,write:false,target:browserTarget})
     return {contents:`export default function InlineWorker(){

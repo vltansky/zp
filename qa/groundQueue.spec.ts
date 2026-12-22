@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+
+test('terrain can download before the map and fall back if the worker fails early',async t=>{
+  const messages:unknown[]=[]
+  class Worker{
+    static current:Worker
+    constructor(){Worker.current=this}
+    postMessage(data:unknown,transfer:Transferable[]=[]){messages.push(structuredClone(data,{transfer}))}
+    terminate(){}
+    onmessage!:(event:{data:unknown})=>void
+    onerror!:(event:{message:string;preventDefault:()=>void})=>void
+  }
+  const hooks=registerHooks({
+    resolve(specifier,context,next){
+      if(specifier==='./groundWorker.ts?worker')return {url:'data:text/javascript,export default globalThis.Worker',shortCircuit:true}
+      return next(specifier,context)
+    }
+  })
+  Object.assign(globalThis,{Worker,OffscreenCanvas:class{}})
+  t.after(()=>{
+    hooks.deregister()
+    Reflect.deleteProperty(globalThis,'Worker')
+    Reflect.deleteProperty(globalThis,'OffscreenCanvas')
+  })
+  const {GroundQueue}=await import('../src/groundQueue.ts')
+  const queue=new GroundQueue(),tile={i:0,j:0,lod:0 as const,priority:0}
+  assert.ok(Worker.current)
+  assert.deepEqual(messages,[])
+  const bytes=new Uint8Array([7,8])
+  queue.start(bytes)
+  assert.equal(bytes.byteLength,0)
+  queue.plan([tile])
+  assert.deepEqual(messages,[new Uint8Array([7,8])])
+  Worker.current.onmessage({data:'ready'})
+  assert.equal(queue.posted(tile),true)
+  assert.equal(messages.length,2)
+
+  const failed=new GroundQueue()
+  t.mock.method(console,'warn',()=>{})
+  Worker.current.onerror({message:'404',preventDefault(){}})
+  failed.start(new Uint8Array([9]))
+  assert.equal(failed.stats.failed,true)
+  assert.equal(failed.take(tile),undefined)
+  assert.equal(messages.length,2)
+})
