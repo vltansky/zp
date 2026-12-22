@@ -12,12 +12,12 @@ function flight(port){
     if(m.atlas&&atlas!=='off')atlas=m.atlas
     if(m.finish){
       finish=true
-      remaining=Math.min(remaining,4)
+      remaining=0
     }
     if(m.width){width=m.width;height=m.height;creditHeight=m.creditHeight||0}
     if(m.canvas){
       atlas=m.online?'waiting':'off'
-      remaining=finish?4:22
+      remaining=finish?0:16
       canvas=m.canvas
       init(m.data,m.layers).catch(()=>port.postMessage('failed'))
     }
@@ -512,19 +512,19 @@ function flight(port){
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
-    let last,t=0,landing=0,segment=0,opacity=0,started=false,waiting=0
+    let last,t=0,landing=0,segment=0,opacity=0,started=false,hold=0,rate=4
     function frame(now){
       if(stopped)return
       // Keep buildings in step with the globe, including on a busy UI
       // thread. A stalled or lost SDK frame must not block the local flight.
       if(atlas==='ready'&&pending){
-        if(!finish||now-last<4000){requestAnimationFrame(frame);return}
-        // A busy main thread can delay SDK acknowledgements. Keep its last
-        // image underneath the fade instead of exposing the proxy street.
-        port.postMessage('landed')
-        return
+        if(!finish||now-last<650){requestAnimationFrame(frame);return}
+        // If the SDK misses its deadline, submit the aligned final pose
+        // for both layers before fading, without waiting for another ack.
+        t=route[end][0]
+        landing=.55
       }
-      if(atlas==='waiting'&&now-last<150){requestAnimationFrame(frame);return}
+      if(atlas==='waiting'&&!finish&&now-last<100){requestAnimationFrame(frame);return}
       // Save GPU time for the full renderer while hovering above the avenue.
       if(t===route[end][0]&&!finish&&now-last<66){
         requestAnimationFrame(frame)
@@ -539,23 +539,27 @@ function flight(port){
       gl.uniform1f(seconds,elapsed)
       const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
       gl.uniform2f(loaded,blend(0),blend(1))
-      // Keep the first camera still until the historical layer has painted.
-      // Never let the network delay a ready car by more than the intro budget.
+      // Give the globe a head start, then fly while it loads. A ready
+      // district never has to wait for the imagery service.
       if(atlas==='waiting')remaining-=dt
       if(atlas==='failed'||(atlas==='waiting'&&remaining<=0)){
         if(atlas!=='off')port.postMessage('local')
         atlas='off'
       }
-      const holdStart=atlas==='waiting'||(atlas==='ready'&&opacity<1&&t===0)
-      if(holdStart)waiting+=dt
+      const holdStart=atlas==='waiting'&&elapsed<2.5
       opacity=atlas==='ready'?Math.min(1,opacity+dt/.65):0
       // Keep the satellite ground through the hover and the final descent.
       const mix=opacity
       gl.uniform1f(photoMix,mix)
       gl.uniform1f(creditBand,creditHeight)
-      const travel=holdStart?0:Math.min(route[end][0]-t,dt)
+      // Preserve the route and its tangents. Compress its remaining time
+      // once the GPU has actually completed the playable frame.
+      const left=route[end][0]-t
+      if(finish)rate=Math.max(rate,left/.6)
+      const travel=holdStart?0:Math.min(left,dt*rate)
       t+=travel
-      if(finish&&!holdStart)landing+=dt-travel
+      if(!holdStart)hold+=dt-travel/rate
+      if(finish)landing+=dt-travel/rate
       while(t>route[segment+1][0])segment++
       const prev=route[Math.max(0,segment-1)],from=route[segment]
       const to=route[segment+1],next=route[Math.min(end,segment+2)]
@@ -565,10 +569,9 @@ function flight(port){
         const stop=next===to?0:(next[i]-from[i])*span/(next[0]-from[0])
         return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
       }
-      const f=Math.min(1,landing/2.2),w=1-f*f*(3-2*f)
+      const f=Math.min(1,landing/.55),w=1-f*f*(3-2*f)
       // Hold a wide view while the full city finishes. Ease out of a
       // gentle pan rather than flying into the low-detail car proxy.
-      const hold=Math.max(0,elapsed-t-waiting)
       const drift=.14*(1-Math.cos(hold*.44))*w
       const aspect=width/height,angle=sample(4)+drift
       const finalHeight=54/Math.max(1,aspect/2)

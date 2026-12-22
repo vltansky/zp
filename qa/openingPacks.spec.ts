@@ -118,3 +118,21 @@ test('missing or cancelled strips never expand the playable bounds or block othe
   await wait(0)
   assert.equal(packs.update(p),undefined)
 })
+
+test('the full-detail April pack restores local surveys and omits other districts',()=>{
+  const raw=decode(survey),pack=openingCity(survey,undefined,true),area=decode(pack)
+  assert.ok(pack.length<survey.length/5)
+  assert.ok(area.buildings.length<raw.buildings.length)
+  assert.equal(area.places[0].id,'april')
+  const [x,z]=area.places[0].p
+  const near=([a,b]:number[])=>Math.abs(a-x)<300&&Math.abs(b-z)<300
+  for(const key of ['roads','buildings','areas','details','campuses']){
+    const local=(o:{p:number[][]})=>o.p.some(near)
+    assert.deepEqual(area[key].filter(local),raw[key].filter(local),key)
+  }
+  assert.deepEqual(area.trees.nodes.filter(near),raw.trees.nodes.filter(near))
+  assert.deepEqual(area.signals.filter((o:{p:number[]})=>near(o.p)),raw.signals.filter((o:{p:number[]})=>near(o.p)))
+  const w=new World(area),p=new Player(w)
+  p.place(w.city.places[0])
+  assert.ok(p.toggle('opening')&&p.free(p.x,p.z))
+})

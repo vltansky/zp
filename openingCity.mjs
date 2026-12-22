@@ -18,7 +18,7 @@ function strip(points,x,z){
 
 // Use the final survey so the starter and full World see the same outlines,
 // estimated storeys and height samples. Keep a margin beyond the playable edge.
-export function openingCity(bytes,emit){
+export function openingCity(bytes,emit,detailed=false){
   const city=JSON.parse(gunzipSync(bytes))
   const place=city.places.find(p=>p.id==='april')
   const [x,z]=place.p,r=850
@@ -34,6 +34,13 @@ export function openingCity(bytes,emit){
     roads:city.roads.filter(touches),buildings:city.buildings.filter(touches),
     areas:city.areas.filter(touches),items:city.items.filter(o=>near(o.p)),
     trees:{pages:city.trees.pages.filter(([a,b])=>near([a*128+64,b*128+64])),nodes:[]}}
+  // Gameplay needs the same surveyed facades, plantings and junctions as
+  // the full scene. Keep the overview's exact raster registration.
+  if(detailed){
+    district.trees.nodes=city.trees.nodes.filter(near)
+    return pack({...district,green2016:city.green2016,details:city.details.filter(touches),
+      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches)})
+  }
   // The inline aerial preview still has the whole district available.
   if(!emit)return pack(district)
   const sides=directions.map(()=>({})),order={}

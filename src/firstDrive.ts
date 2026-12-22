@@ -12,7 +12,7 @@ import {Thumb,keyDrive,touchMode} from './joystick.ts'
 import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
-import {progress,showCityProgress,startup,type openingInput} from './startup.ts'
+import {land,progress,startup,type openingInput} from './startup.ts'
 import {openingStreet,streetTextures} from './openingStreet.ts'
 import type {City} from './types.ts'
 
@@ -34,20 +34,23 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
   for(const texture of textures)texture.dispose()
 }
 
-export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void){
+export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:typeof import('./aprilDrive.ts')){
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
-  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City>,loadOpeningCar(tavria),streetTextures()])
+  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City&{green2016:string}>,loadOpeningCar(tavria),local?undefined:streetTextures()])
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
   player.place(place)
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
-  scene.background=textures.sky
-  scene.fog=new T.Fog(0xd4d9dd,46,207)
-  const sun=new T.DirectionalLight(0xffe0ae,2.1)
-  sun.position.set(4,6,1)
-  scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
+  const area=await local?.prepare(scene,camera,player,bytes,city.green2016)
+  if(textures){
+    scene.background=textures.sky
+    scene.fog=new T.Fog(0xd4d9dd,46,207)
+    const sun=new T.DirectionalLight(0xffe0ae,2.1)
+    sun.position.set(4,6,1)
+    scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
+  }
   const vehicle=new T.Group(),bounds=new T.Box3().setFromObject(car,true)
   const scale=3.71/(bounds.max.z-bounds.min.z)
   const center=bounds.getCenter(new T.Vector3())
@@ -58,22 +61,22 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   chassis.add(car)
   chassis.rotation.set(.007,-.023,-.032)
   vehicle.add(chassis)
-  dressVehicle(car,vehicle,textures.sky)
+  dressVehicle(car,vehicle,area?.sky??textures!.sky)
   scene.add(vehicle)
   const actors=new T.Group()
   scene.add(actors)
   let traffic=openingTraffic(actors,world,player)
-  const renderer=device.mobile?new T.WebGLRenderer({
+  const renderer=area?.renderer??(device.mobile?new T.WebGLRenderer({
     canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'
-  }):new T.WebGLRenderer({antialias:device.antialias})
+  }):new T.WebGLRenderer({antialias:device.antialias}))
   const canvas=renderer.domElement
-  if(!device.mobile)canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
+  if(!area&&!device.mobile)canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
     <div id="pad">${pedals()}</div>
     <output></output>`
-  const shared=device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas)):undefined
+  const shared=area||device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas),!!area):undefined
   if(!shared)hud.prepend(canvas)
   const meter=document.createElement('div')
   meter.id='cityProgress'
@@ -108,13 +111,16 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity
   // Keep polling input every frame. Limit traffic-only redraws when parked.
+  // Chassis springs converge asymptotically. Ignore subpixel changes once
+  // parked, especially on software GL where one redraw can take seconds.
+  const changed=(old:T.Matrix4,current:T.Matrix4)=>old.elements.some((v,i)=>Math.abs(v-current.elements[i])>.0001)
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
-  let last=performance.now(),frame=0,lastDraw=-Infinity,spareFrames=0
+  let last=performance.now(),lastCamera=last,frame=0,lastDraw=-Infinity,spareFrames=0
   function render(now:number){
     if(shared?.lost())return
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
-    if(!revealed&&early.skipped)reveal()
+
     const p=player
     const next=revealed?packs.update(p):undefined
     if(next){
@@ -135,7 +141,12 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
       const n=Math.ceil(dt/.02)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }
-    if(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80){
+    if(area&&!area.available()){
+      speed.value=String(Math.round(Math.abs(p.speed)*3.6))
+      frame=requestAnimationFrame(render)
+      return
+    }
+    if(textures&&(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80)){
       scene.remove(district);release(district,Object.values(textures))
       district=new T.Group()
       trees=openingStreet(district,world,cx=p.x,cz=p.z,textures)
@@ -154,17 +165,23 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     const slope=Math.atan((world.height(p.x+dx,p.z+dz)-world.height(p.x-dx,p.z-dz))/2)
     vehicle.rotation.set(slope,-p.yaw,0,'YXZ')
     chassis.rotation.set(.007+p.dive,-.023,-.032+p.lean)
-    const direction=p.rear?-1:1
-    camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
-    camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
-    // Keep leaf cards edge-on to the camera out of the overhead view.
-    const overhead=camera.position.y-p.y>16
-    for(const mesh of trees?.upright??[])mesh.visible=!overhead
-    for(const mesh of trees?.canopy??[])mesh.visible=overhead
-    // Sample a matching angular span of the panorama on narrow phones.
-    const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
-    textures.sky.repeat.set(span,.40)
-    textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.268)
+    if(area){
+      area.frame(dt,revealed,(now-lastCamera)/1000)
+      lastCamera=now
+    }
+    else if(textures){
+      const direction=p.rear?-1:1
+      camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
+      camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
+      // Keep leaf cards edge-on to the camera out of the overhead view.
+      const overhead=camera.position.y-p.y>16
+      for(const mesh of trees?.upright??[])mesh.visible=!overhead
+      for(const mesh of trees?.canopy??[])mesh.visible=overhead
+      // Sample a matching angular span of the panorama on narrow phones.
+      const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
+      textures.sky.repeat.set(span,.40)
+      textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.268)
+    }
     const [left,top,right,bottom]=world.city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
@@ -173,15 +190,16 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     // A busy GPU can take several input frames to present one street
     // frame. Wait for spare capacity before submitting traffic-only draws.
     // Steering, acceleration and the descent always bypass this gate.
-    spareFrames=revealed&&dt<.035?spareFrames+1:0
-    if(next||resized||spareFrames>=3&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+    spareFrames=revealed&&!area?.software&&dt<.035?spareFrames+1:0
+    if(next||resized||spareFrames>=3&&now-lastDraw>=66||changed(previousEye,camera.matrix)||changed(previousCar,vehicle.matrix)||changed(previousBody,chassis.matrix)){
       traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
       lastDraw=now;spareFrames=0
       if(shared)shared.draw()
       else renderer.render(scene,camera)
+      if(revealed)area?.submitted()
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
     }
-    frame=requestAnimationFrame(render)
+    if(revealed)frame=requestAnimationFrame(render)
   }
   const stop=()=>{
     cancelAnimationFrame(frame);input.abort();early.stop();packs.stop()
@@ -191,25 +209,32 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const finish=()=>{
     stop()
     hud.remove();meter.remove()
+    if(area){
+      area.dispose()
+      release(vehicle,[area.sky]);release(actors)
+      return
+    }
     if(scene.background instanceof T.Texture)scene.background.dispose()
     release(scene)
     if(!shared)renderer.dispose()
   }
-  // Only a driving key needs the lightweight street. The normal flight
-  // covers the full renderer until it has drawn the real car and district.
-  function reveal(){
-    revealed=true
-    document.body.classList.toggle('touchUi',touch)
-    showCityProgress(meter)
-    hud.append(meter)
-    document.body.append(hud)
-    menuReady(true)
-  }
-  try{render(last)}catch(error){finish();shared?.renderer.dispose();throw error}
-  progress(100)
+  // Render the real overhead view under the flight. The loader cannot be
+  // dismissed until the GPU has finished that frame.
+  try{
+    render(last)
+    await area?.ready()
+    progress(100)
+    await land()
+  }catch(error){finish();shared?.renderer.dispose();throw error}
+  revealed=true
+  document.body.classList.toggle('touchUi',touch)
+  hud.append(meter)
+  document.body.append(hud)
+  menuReady(true)
   startup.stage='city'
-  startup.drive={shared,player,thumb,held,keys,stop,finish}
-  if(!revealed&&!window.zpArrival)reveal()
+  startup.drive={player,thumb,held,keys,stop,finish,shared}
   progress(1)
+  last=lastCamera=performance.now()
+  frame=requestAnimationFrame(render)
   loadSurvey()
 }

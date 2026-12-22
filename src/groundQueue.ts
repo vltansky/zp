@@ -55,10 +55,13 @@ export class GroundQueue{
     }catch(error){this.stop(error)}
   }
   private stop(error:unknown){
-    this.worker?.terminate()
-    this.worker=undefined
     this.stats.failed=true
     console.warn('Using synchronous terrain',error)
+    this.dispose()
+  }
+  dispose(){
+    this.worker?.terminate()
+    this.worker=undefined
     for(const job of this.jobs.values())if(job.result)discard(job.result)
     this.jobs.clear()
     this.flight.clear()

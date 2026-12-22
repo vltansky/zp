@@ -31,7 +31,7 @@ async function visit(browser,{hash='',init=[visitor.init],setup,context={}}={}){
 }
 const size=list=>+(list.reduce((n,[,bytes])=>n+bytes,0)/1024).toFixed(1)
 const table=list=>Object.fromEntries(list.map(([n,b])=>[n,+(b/1024).toFixed(1)]))
-const requested=page=>page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>/\/(city|opening)-/.test(e.name)))
+const requested=page=>page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>/\/(city|opening|april)-/.test(e.name)))
 
 try{
   await withBrowser(async browser=>{
@@ -59,9 +59,9 @@ try{
       if(name!=='desktop')await page.touchscreen.tap(195,420)
       await page.keyboard.press('w')
       assert.equal(await page.locator('#driveStart').count(),0)
-      assert.ok(city().some(path=>/city-.*bin$/.test(path)))
+      assert.ok(city().some(path=>/april-.*bin$/.test(path)))
       assert.ok(!city().some(path=>/opening-.*bin$/.test(path)))
-      console.log(name,'city downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
+      console.log(name,'district downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
       await shot(page,dir,name+'-flight')
       if(name==='desktop'){
@@ -91,7 +91,7 @@ try{
     await hidden.page.close()
     // A failed download offers a retry, which loads at once.
     let broken=true
-    const failed=await visit(browser,{setup:page=>page.route(/\/(city|opening)-/,route=>broken?route.abort():route.continue())})
+    const failed=await visit(browser,{setup:page=>page.route(/\/(city|opening|april)-/,route=>broken?route.abort():route.continue())})
     await failed.page.mouse.move(300,300)
     const retry=failed.page.locator('#loading button,#cityProgress button')
     await retry.waitFor()

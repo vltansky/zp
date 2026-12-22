@@ -9,7 +9,7 @@ export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
 function loadingStep(n:number){
-  if(stage==='street')return n<75?'Завантажуємо стартову вулицю…':'Готуємо машину…'
+  if(stage==='street')return n<50?'Завантажуємо район 12 Квітня…':n<90?'Готуємо вулиці й машину…':n<100?'Готуємо перший кадр…':'Можна їхати'
   if(n<20)return 'Завантажуємо карту міста…'
   if(n<30)return 'Обробляємо карту…'
   if(n<75)return 'Завантажуємо моделі й текстури…'
@@ -17,15 +17,8 @@ function loadingStep(n:number){
   return n<100?'Готуємо перший кадр…':'Місто готове'
 }
 
-// Use one scale across the flight and the drive, including a mid-load skip.
-function percentage(n:number){
-  if(stage==='street')return Math.floor(n*.2)
-  if(stage==='city')return 20+Math.floor(n*.8)
-  return n
-}
-
-export function showCityProgress(meter:HTMLElement){
-  if(stage==='city')meter.textContent='Завантаження міста '+percentage(previous)+'%'
+function showCityProgress(meter:HTMLElement){
+  if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
 }
 
 export function progress(n:number){
@@ -37,9 +30,6 @@ export function progress(n:number){
     const step=document.querySelector('.loadTrack small')
     const text=loadingStep(n)
     if(step&&step.textContent!==text)step.textContent=text
-    // The first street accounts for 20%. Keep the rest for the survey,
-    // model uploads, shader warmup and the first full frames.
-    n=percentage(n)
     label.textContent=n+'%'
     label.parentElement?.classList.toggle('complete',n===100)
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
@@ -66,7 +56,7 @@ export function openingInput(){
   const controller=new AbortController(),{signal}=controller
   const keys=new Set<string>()
   let skipped=false
-  const skip=()=>{skipped=true;window.zpArrival?.skip()}
+  const skip=()=>{if(canSkipArrival()){skipped=true;window.zpArrival?.skip()}}
   window.addEventListener('pointerdown',()=>{if(canSkipArrival())skip()},{signal})
   window.addEventListener('keydown',e=>{
     if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
@@ -87,7 +77,7 @@ export async function land(){
   const input=openingInput()
   let timer:number|undefined
   try{
-    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,26500)})])
+    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,2800)})])
   }catch(error){console.warn('Aerial view unavailable',error)}
   finally{clearTimeout(timer);input.stop()}
 }

@@ -34,17 +34,16 @@ async function downloadMap(url:string,from:number,to:number){
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 async function launch(){
-  const {opening,full}=document.getElementById('data')!.dataset
-  // A flight already covers the wait. Give its destination the entire
-  // download budget and keep the playable starter for non-flight launches.
-  const street=directStart&&opening&&!window.zpArrival
+  const {opening,april,full}=document.getElementById('data')!.dataset
+  const detailed=!!window.zpArrival&&!!april
+  const street=directStart&&(detailed?april:opening)
   if(street)startup.stage='street'
   progress(5)
   // Prepare the full city behind the flight while keeping early input playable.
   function loadSurvey(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,street?1:5,19)
-      if(device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
+      if(detailed||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
       // launch awaits the same promise below, including failures.
       void startup.map.catch(()=>{})
     }
@@ -62,9 +61,10 @@ async function launch(){
   if(street){
     const input=openingInput()
     try{
-      const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])
+      const [module,bytes,local]=await Promise.all([import('./firstDrive.ts'),fetchMap(street,5,40),
+        detailed?import('./aprilDrive.ts'):undefined])
       progress(50)
-      await module.firstDrive(bytes,input,loadSurvey)
+      await module.firstDrive(bytes,input,loadSurvey,local)
       played()
       // Let the browser present the controls and service the first input
       // before evaluating the large main module. The survey is in flight.

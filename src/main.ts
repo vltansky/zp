@@ -321,7 +321,10 @@ async function start(){
     pedestrian.passers.update(foot,cam)
     sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision,true,false)
     await resumeLater()
-    releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio)
+    // The April scene already primed the real street materials. Compile
+    // remaining variants without drawing over the active driving canvas.
+    if(drive?.shared?.detailed)await renderer.compileAsync(scene,cam)
+    else releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio)
     traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)

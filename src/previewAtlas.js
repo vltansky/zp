@@ -33,7 +33,7 @@ function atlasScene(){
           return
         }
         const map=new Map({basemap:new Basemap({baseLayers:[layer]})})
-        view=new SceneView({map,camera,container:'scene',ui:{components:['attribution']},
+        view=new SceneView({map,camera,qualityProfile:'low',container:'scene',ui:{components:['attribution']},
           environment:{lighting:{type:'virtual'},atmosphereEnabled:false,starsEnabled:false}})
         await view.when()
         await view.whenLayerView(layer)
@@ -55,6 +55,7 @@ function previewAtlas(container,send){
   frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0.01'
   const sdk='https://js.arcgis.com/4.33/'
   frame.srcdoc='<!doctype html><meta charset="utf-8"><style>html,body,#scene{height:100%;margin:0}</style>'+
+    '<link rel="preconnect" href="https://wayback.maptiles.arcgis.com">'+
     '<link rel="stylesheet" href="'+sdk+'esri/themes/dark/main.css"><div id="scene"></div>'+
     '<script src="'+sdk+'"><\/script><script>('+atlasScene.toString()+')()<\/script>'
   let pose,connected=false

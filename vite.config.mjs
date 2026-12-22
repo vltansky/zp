@@ -3,6 +3,7 @@ import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity} from './openingCity.mjs'
 import {gzipSync} from 'node:zlib'
+import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
@@ -15,6 +16,18 @@ export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb'],
   plugins: [changelog, {
+    // Keep the original texture dimensions and alpha masks. Normal maps
+    // use a higher quality setting to preserve fine surface relief.
+    name:'street-textures',
+    apply:'build',
+    enforce:'pre',
+    async load(id){
+      if(!/_(diffuse|normal)\.png$/.test(id))return
+      const source=await sharp(id).webp({quality:id.endsWith('_normal.png')?94:90,alphaQuality:100,smartSubsample:true}).toBuffer()
+      const ref=this.emitFile({type:'asset',name:basename(id,'.png')+'.webp',source})
+      return 'export default import.meta.ROLLUP_FILE_URL_'+ref
+    }
+  }, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',
@@ -42,13 +55,13 @@ export default {
         return '/zp/'+fileName
       }
       arrival=previewScript(payload,(name,source)=>emit(name,source,'webp'))
-      maps={full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
+      maps={full:emit('city',city),april:emit('april',openingCity(city,undefined,true)),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+(arrival??previewScript(data)).replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
+      return html.replace('id="data">CITYDATA','id="data" data-full="'+maps.full+'" data-april="'+maps.april+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
       const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')

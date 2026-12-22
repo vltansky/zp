@@ -166,6 +166,11 @@ export class District{
     // A synchronous drain leaves the steady state, distant batches included.
     if(drain&&!this.queue.length)this.skyline?.flush()
   }
+  dispose(){
+    this.groundQueue.dispose()
+    for(const page of this.pages.values())release(page)
+    this.pages.clear()
+  }
   prime(x:number,z:number,yaw:number,quality:number){
     this.update(x,z,yaw,quality)
     this.groundQueue.plan(this.queue.filter(r=>r.priority<=urgent))
@@ -185,16 +190,16 @@ export class District{
   // priority order. The main thread builds tiles from the back, unposted ones
   // first, and yields between them so finished worker pages can be committed.
   // It never waits for the worker, so the worst case is the synchronous arrival.
-  async prepare(x:number,z:number,yaw:number,quality:number){
+  async prepare(x:number,z:number,yaw:number,quality:number,limit=urgent){
     this.update(x,z,yaw,quality)
     for(;;){
-      const list=this.queue.filter(r=>r.priority<=urgent)
+      const list=this.queue.filter(r=>r.priority<=limit)
       if(!list.length)break
       this.groundQueue.plan(list)
       let request:Request|undefined,data:GroundData|undefined
       for(const r of list)if((data=this.groundQueue.claim(r))){request=r;break}
       request??=list.filter(r=>!this.groundQueue.posted(r)).at(-1)??list.at(-1)!
-      this.commit(request,await inSlices(this.assemble(request,data)))
+      this.commit(request,await inSlices(this.assemble(request,data),limit<urgent))
       await this.groundQueue.settle(0)
     }
     this.refreshLights()

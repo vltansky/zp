@@ -8,7 +8,7 @@ function launch(data,sheets){
   // Begin narrowing the view on the first paint. The poster and the
   // first GPU frame share a camera, so both inherit the same crop.
   const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],
-    {duration:4200,easing:'ease-out',fill:'forwards'})
+    {duration:1500,easing:'ease-out',fill:'forwards'})
   let atlas,worker,canvas,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
@@ -41,7 +41,7 @@ function launch(data,sheets){
       if(!closed&&!requested){
         requested=true
         send({finish:true})
-        timer=setTimeout(skip,26000)
+        timer=setTimeout(skip,2400)
       }
       return done
     },
@@ -71,7 +71,7 @@ function launch(data,sheets){
       // Both cameras now look down from 54 m. Blend lighting and road
       // detail at a fixed pose before starting the live chase-camera descent.
       const fade=container.animate?.([{opacity:1},{opacity:0}],{
-        duration:750,easing:'ease-in-out',fill:'forwards'
+        duration:350,easing:'ease-in-out',fill:'forwards'
       })
       if(fade)fade.finished.then(resolve,resolve)
       else resolve()
