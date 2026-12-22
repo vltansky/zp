@@ -10,7 +10,7 @@ const rose=0xb57160, light=0xe1ac91, shadow=0x784237, copper=0x64443c
 
 // Street photos give the signs in sequence, not exact shop boundaries.
 // These labels belong to the facade only and never create map destinations.
-const signs=new Map<number,string>([[-10,'FABIANI'],[-8,'БАГІРА'],[-4,'SIVAK'],[2,'Ювелірна майстерня'],[4,'Mode Yes']])
+const signs=new Map<number,string>([[-10,'FABIANI'],[-8,'БАГІРА'],[-4,'SIVAK'],[2,'Ювелірна майстерня'],[4,'Mode Yes'],[6,'Perspective']])
 
 function lantern(f:Face,x:number,y:number){
   f.box(x,y-.55,7.4,2.1,.09,7.4,0xe6c5a9,true)
@@ -131,9 +131,17 @@ export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top
       f.box(x+u,base+.13,.079,h-.32,.337,.104,0x534541)
     }
     f.box(x,base+h-.56,width,.069,.34,.13,0x604d45)
-    if(sign||!projected)f.box(x,base+h-.22,width+.22,.62,.48,.43,tone)
+    // Frame 145, September 2015. Two adjacent white fascias, each
+    // with a separate hanging strip below it, divided by a projecting bay.
+    if(i===4||i===6){
+      const sale=i===6
+      f.box(x,base+h-.22,width+.22,.62,.48,.43,0xeee9de)
+      f.text(sign!,x,base+h-.15,sale?.38:.48,.5,0x892229)
+      f.box(x,base+h-.61,width-.16,.37,.45,.12,sale?0xf5c222:0x80211f,true)
+      f.text(sale?'СКИДКИ!':'САЛОН-МАГАЗИН',x,base+h-.59,sale?.34:.24,.47,sale?0xb12524:0xffefe2)
+    }else if(sign||!projected)f.box(x,base+h-.22,width+.22,.62,.48,.43,tone)
     else f.box(x,base+h-.21,width+.16,.18,.41,.38,light)
-    if(sign)f.text(sign,x,base+h-.17,Math.min(.51,width/(sign.length*.56)),.5,0xffefda,true)
+    if(sign&&i!==4&&i!==6)f.text(sign,x,base+h-.17,Math.min(.51,width/(sign.length*.56)),.5,0xffefda,true)
     if(lod===0){
       f.box(x,base+.08,width+.22,.1,.41,.37,light)
       if(sign)f.box(x+1.01-width/2,base+.94,.046,.46,.415,.1,0xc9bdb4)

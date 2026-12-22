@@ -34,3 +34,44 @@ test('long photographed stores keep the centre and both ends inside the glass at
     }
   }
 })
+
+test('the September signs keep their column bays and projecting faces at all distances',async()=>{
+  const {buildingHooks,city,Face,batches,arcade}=await importSource(`
+    export {buildingHooks} from './src/places/registry.ts'
+    export {default as city} from './data/city.json'
+    export {Face,batches} from './src/masonry.ts'
+    export {arcade} from './src/sobornyi186.ts'`)
+  const expected:[number,string[]][]=[
+    [353774274,['otpbank','0-24']],
+    [52500705,['ADRENALINE','S-TELL','lenovo']],
+    [60905849,[...'DEMOS']],
+    [353755043,['kodi','faberlic','КАНЦЕЛЯРИЯ']],
+    [1498754240,['0-24','ОБМІН ВАЛЮТ']],
+    [428986870,['WESTERN','MoneyGram','БАНКОМАТ']],
+    [164362728,[...'АПТЕКА']],
+    [114432057,['ДОВІРА','АЗБУКА','МАЛЕН','РЕМОНТ']],
+    [430218954,['ФОТО']]
+  ]
+  const words:string[]=[]
+  const original=Face.prototype.text
+  try{
+    Face.prototype.text=function(word:string,x:number,y:number,h:number){
+      assert.ok(x>=0&&x<=this.length&&Number.isFinite(y)&&h>0,word)
+      words.push(word)
+    }
+    for(const lod of [0,1,2]){
+      for(const [id,labels] of expected){
+        const building=city.buildings.find((b:{id:number})=>b.id===id)
+        words.length=0
+        const ctx={b:batches(),building,elevation:()=>0,lod}
+        assert.equal(buildingHooks.get(id).facade(ctx),false)
+        for(const label of labels)assert.ok(words.includes(label),id+' '+label)
+        if(id===164362728)assert.equal(words.join(''),'АПТЕКА')
+        if(id===52500705)assert.equal(words.filter(w=>w==='ADRENALINE').length,2)
+      }
+      words.length=0
+      arcade(new Face([0,0],[145,0],batches()),0,0,18,lod,()=>0,[])
+      for(const label of ['КНИГОМАНИЯ','CDMA','ВАНДА'])assert.ok(words.includes(label))
+    }
+  }finally{Face.prototype.text=original}
+})

@@ -1,3 +1,4 @@
+import {septemberStop,stationStop} from './septemberStops.ts'
 import {shelter} from './shelter.ts'
 import {paintStopSign,stopSign} from './stopSign.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -80,7 +81,10 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
   const avenue=covered?avenueShelter(r.id):undefined,pavilion=avenue==='frame'
   const bench=registry||!!r.stop?.bench
   if(special)arcade(batch,r,height,lod)
-  else if(covered)shelter(batch,r,height,lod,lamps,bench)
+  else if(covered){
+    shelter(batch,r,height,lod,lamps,bench)
+    septemberStop(batch,r,height)
+  }
   if(lod>1)return
   // The avenue frame carries its own steel seat.
   if(bench&&!pavilion)seat(batch,r,height,lod)
@@ -144,7 +148,7 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
     // a separate board, arcades keep their reviewed lettering.
     if(r.name&&covered&&!avenue)panel(0,2.33,1.083,2.57,.39,0,face(r.name))
     // Avenue boards hang below the front channel, left of centre.
-    if(r.name&&avenue)panel(-.45,2.1,.92,2.2,.32,0,face(r.name))
+    if(r.name&&avenue&&r.id!==stationStop)panel(-.45,2.1,.92,2.2,.32,0,face(r.name))
     if(!lod){
       for(const h of [2.81,3.35]){
         block([u+.036,dy+h,v+.037],.5,.042,.021,0x858982,.77)

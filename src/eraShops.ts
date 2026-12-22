@@ -86,7 +86,34 @@ interface PhotographedShop {
   building:number;from:number;to:number;at:number;name:string;retail:string
   fascia?:Item['fascia']
 }
+// September walk. Numbers refer to docs/places/sobornyi-september.md.
+// The long mapped slab at 146 also covers the bank row at 144.
+const september:PhotographedShop[]=[
+  {building:279454653,from:0,to:7,at:58.65,name:'Аптека',retail:'pharmacy',fascia:{width:2.8,tone:0x289652}},
+  {building:353774274,from:0,to:3,at:19,name:'otpbank',retail:'bank',fascia:{width:5.1,tone:0x15815a}},
+  {building:60905849,from:6,to:5,at:10.9,name:'Ломбард 24',retail:'pawnbroker',fascia:{width:7,tone:0xb72b27}},
+  {building:353755043,from:2,to:1,at:44,name:'Зірка',retail:'yes',fascia:{width:6,tone:0x163984}},
+  {building:353755043,from:2,to:1,at:50.4,name:'Мебельный салон',retail:'furniture',fascia:{width:6.4,tone:0xb18b40}},
+  {building:353755043,from:2,to:1,at:57,name:'Кінотеатр',retail:'yes',fascia:{width:6.4,tone:0x213e72}},
+  {building:1498754240,from:8,to:7,at:192,name:'Unex Bank',retail:'bank',fascia:{width:6.8,tone:0x28252b}},
+  {building:428986870,from:0,to:5,at:38,name:'Банк Хрещатик',retail:'bank',fascia:{width:8.1,tone:0x155444}}
+]
+// Existing pins identify these shops. Frame 192 puts Page on the left
+// of Kyivstar, the reverse of the two later pins in the same row.
+// The pin for Technostok is inside the corner, nearest the return.
+// Frame 77 locates its blue sign on the avenue beside the pawn shop.
+type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
+const septemberPins=new Map<number,[name:string,width:number,tone:number,wall?:ShopWall]>([
+  [2088778494,['Економ Продукти',12,0xea531a]],
+  [6328486889,['Алло',3.1,0xd41136]],
+  [6328503186,['EVA',3.5,0xf77921]],
+  [4965892942,['Техносток',5.5,0x215eb1,{building:60905849,from:6,to:5,at:4.3}]],
+  [1013328535,['Аптека',5,0x226348]],
+  [11169830108,['Page',7,0x232020,{building:430218954,from:2,to:1,at:24}]],
+  [11435610418,['Київстар',4.2,0x0088cd,{building:430218954,from:2,to:1,at:32}]]
+])
 const photographed:PhotographedShop[]=[
+  ...september,
   // 12 March 2016, corner at Medvedieva. The return sign shares this shop.
   {building:113812710,from:0,to:11,at:3.42,name:'Пижама всем',retail:'clothes',fascia:{width:6.4,tone:0xa82420}},
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},
@@ -114,6 +141,7 @@ const photographed:PhotographedShop[]=[
 ]
 
 const photographedBuildings=new Set(photographed.map(s=>s.building))
+for(const [,,,wall] of septemberPins.values())if(wall)photographedBuildings.add(wall.building)
 const wallPoint=(p:Point[],from:number,to:number,at:number):Point=>{
   const [ax,az]=p[from],[bx,bz]=p[to],l=Math.hypot(bx-ax,bz-az)
   return [ax+(bx-ax)*at/l,az+(bz-az)*at/l]
@@ -156,6 +184,13 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    const pin=septemberPins.get(i.node)
+    if(pin){
+      const [name,width,tone,wall]=pin
+      const b=wall&&fronts.get(wall.building)
+      const p=wall&&b&&b.p.length>Math.max(wall.from,wall.to)?wallPoint(b.p,wall.from,wall.to,wall.at):i.p
+      return {...i,name,fascia:{width,tone},p}
+    }
     if(cinema){
       if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,78),fascia:{width:37,tone:0xf77921}}
       if(i.node===13472915787||i.node===13472915789||i.node===13472915791)return {type:'frontage',p:i.p}

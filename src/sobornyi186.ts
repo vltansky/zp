@@ -78,6 +78,27 @@ function portico(f:Face,y:number,top:number,lod:Lod,ground:number){
   f.pane(m,landing+3.06,2.53,.61,.37,4)
   f.box(m,landing+3.78,3.79,.225,.78,.84,stone)
   f.box(m,landing+4.01,4.1,.095,.89,.93,ash)
+  // September 2015, frame 129. Three signs sit behind the four
+  // shafts. Keep both the plinths and the middle entry clear.
+  f.box(m-3.59,landing+3.04,2.62,.58,.92,.77,0xe98930,true)
+  f.panel(m-3.59,landing+3.13,2.35,.39,.94,0xfff5dd)
+  f.text('КНИГОМАНИЯ',m-3.59,landing+3.14,.36,.96,0x204584)
+  f.box(m+3.59,landing+3.05,2.22,.64,.68,.53,0xe8ddd0)
+  f.text('ВАНДА',m+3.59,landing+3.21,.4,.7,0x92372f)
+  f.text('САЛОН-МАГАЗИН',m+3.59,landing+3.06,.15,.7,bronze)
+  f.box(m,landing+3.61,3.04,.84,.95,.63,0xf9f3e6)
+  f.panel(m,landing+4.16,3.04,.18,.97,0xb72931)
+  f.box(m,landing+3.72,.98,.98,1.04,.11,0xb72931,true)
+  f.panel(m,landing+3.8,.82,.82,1.06,0x263830)
+  // Stepped white emblem to the left of the red numeral.
+  f.panel(m-.225,landing+3.97,.126,.47,1.08,0xf9f3e6)
+  for(const dy of [0,.17,.35])f.panel(m-.165,landing+3.97+dy,.235,.12,1.08,0xf9f3e6)
+  f.panel(m-.326,landing+4.23,.10,.12,1.08,0xf9f3e6)
+  f.text('1',m+.19,landing+3.87,.63,1.08,0xc03631)
+  f.text('ВЕЛТОН',m-1,landing+3.83,.18,.98,0x265d45)
+  f.text('CDMA',m-1,landing+3.64,.18,.98,0x265d45)
+  f.text('РОЗНИЦА',m+1,landing+3.83,.18,.98,0x265d45)
+  f.text('ОПТ',m+1,landing+3.64,.18,.98,0x265d45)
   for(const s of [-1,1])opening(f,m+3.58*s,y+13,1.27,2.71,3,lod===0)
   arch(f,m,y+13.19,2.84,2.78,2,lod)
 }

@@ -1,5 +1,5 @@
 import {hospitalCounter} from './hospitalKiosks.ts'
-import {stalevarivCounters,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
+import {stalevarivCounters,iceBooth,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
@@ -178,6 +178,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   const {block,shadow,rod,face}=f
   const {width:w,depth:d}=kioskSize(r),v=d/2,h=kioskHash(r.id)
   const L=look(type,h,r.area??8)
+  if(r.id===iceBooth)Object.assign(L,{height:2.66,fascia:.55,sign:'ice',body:0xf3f2df,frame:0x234485,display:['snacks','drinks'],extra:undefined,hip:undefined})
   // The July 2016 pin fits under the end of the existing circus roof.
   const mall=mallCounters.has(r.id)
   if(mall)L.height=r.id==='osm/n4287997928'?2.26:2.59
@@ -243,9 +244,14 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     // projected counter and canopy silhouette survive page transitions.
     block([0,top-.1,v+.45],w+.18,.13,.96,0x18538d)
     block([0,1.02,v+.18],1.14,.075,.4,0xbec5c7)
-    if(lod>1)face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,kioskAtlas().material,0xffffff,0,kioskAtlas().sign.get('shawarma')!)
   }
-  if(lod>1)return
+  if(lod>1){
+    if(university||r.id===iceBooth){
+      const atlas=kioskAtlas()
+      face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,atlas.material,0xffffff,0,atlas.sign.get(L.sign)!)
+    }
+    return
+  }
   shadow(0,0,w*1.5,d*1.5)
   coat.map??=weathering()
   const atlas=kioskAtlas()
@@ -261,7 +267,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
       face(s*(w/2+.05),stock,mid,flank-.18,glazed,glass,0x9ec0c8,s*Math.PI/2)
     }else if(s===(h>.5?1:-1)&&L.display[0]!=='shutter')
       face(s*(w/2+.01),1.25,-.05*d,Math.min(1.3,d*.6),.95,atlas.material,0xffffff,s*Math.PI/2,atlas.display.get('posters')!)
-    face(s*(w/2+.045),top+L.fascia/2,0,d+.08,L.fascia-.04,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get(L.sign)!)
+    if(r.id!==iceBooth)face(s*(w/2+.045),top+L.fascia/2,0,d+.08,L.fascia-.04,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get(L.sign)!)
     if(c){
       // Diagonal facets carry the same panel, stock and glass as the front.
       const u=s*(w/2-c/2+.012),vv=v-c/2+.012,turn=s*Math.PI/4,width=c*Math.SQRT2

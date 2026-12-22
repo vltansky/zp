@@ -1,3 +1,4 @@
+import {stationStop} from './septemberStops.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -54,8 +55,10 @@ export function advert(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const [px,pz]=at(u,v),a=turn-angle
     batch.stamp(plate,print(design),px,y0+1.18,pz,w,1.76,1,new T.Quaternion().setFromAxisAngle(up,a),0xffffff)
   }
-  face(0,back-.004,post*2-.2,0)
-  face(post+.037,back+.27,.46,Math.PI/2)
+  if(r.id!==stationStop){
+    face(0,back-.004,post*2-.2,0)
+    face(post+.037,back+.27,.46,Math.PI/2)
+  }
   if(lod===2)return
   block([0,rim,back],post*2,.06,.05,steel)
   block([0,rim,front],edge*2,.06,.05,steel)

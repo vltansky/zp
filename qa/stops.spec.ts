@@ -207,3 +207,23 @@ test('detached shelter aprons connect to nearby paved walks without crossing the
   }
   assert.deepEqual(connected.sort(),['ts/1080','ts/482','ts/707'])
 })
+
+test('September prints only attach to three covered boarding points and stay out of the walking lane',async()=>{
+  const {septemberStop}=await import('../src/septemberStops.ts')
+  const seen=new Map<string,number>()
+  for(const c of world.cells.values())for(const r of c.details){
+    if(r.kind!=='bus_stop'&&r.kind!=='shelter')continue
+    const blocks:number[][]=[]
+    septemberStop({block(...v:number[]){blocks.push(v)}} as unknown as import('../src/street.ts').Batch,r,()=>0)
+    if(!blocks.length)continue
+    assert.ok(r.stop?.shelter)
+    assert.ok(!seen.has(r.id))
+    seen.set(r.id,blocks.length)
+    for(const [x,y,z,,h] of blocks){
+      const a=r.angle??0
+      const v=(z-r.p[0][1])*Math.cos(a)-(x-r.p[0][0])*Math.sin(a)
+      assert.ok(y-h/2>=2.04||v<-.62,r.id)
+    }
+  }
+  assert.deepEqual(seen,new Map([['stop/2085527472',2],['stop/1738581410',3],['stop/1748616261',4]]))
+})

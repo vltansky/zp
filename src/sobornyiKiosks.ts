@@ -8,6 +8,7 @@ import type {KioskType} from './kioskTypes.ts'
 const parkBooth='sobornyi/pivdennoukrainska/booth'
 export const snackCounter='osm/n622289923'
 export const mallTent='sobornyi/147/tent'
+export const iceBooth='ts/1796'
 export const grassClub='ts/1100'
 export const serviceBooth='sobornyi/mayakovskoho/services'
 export const snackAwning='sobornyi/151/awning'
@@ -40,6 +41,7 @@ const rows:[node:number,angle:number,units:[id:string,trade:KioskType,along:numb
 export const sobornyiTrades=new Map(rows.flatMap(([,,units])=>units.map(([id,trade])=>[id,trade] as const)))
 
 sobornyiTrades.set(parkBooth,'legacy')
+sobornyiTrades.set(iceBooth,'coffee')
 sobornyiTrades.set(grassClub,'grocery')
 sobornyiTrades.set(serviceBooth,'tobacco')
 sobornyiTrades.set('osm/n4287997928','tobacco')

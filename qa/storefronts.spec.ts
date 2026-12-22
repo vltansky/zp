@@ -201,3 +201,25 @@ test('August 2016 shop rows follow the Sobornyi walls without spanning a carriag
     }
   }
 })
+
+test('September 2015 avenue signs keep their wall and their order between mapped doors',()=>{
+  const walls:[number,number,string[]][]=[
+    [214177913,0,['Економ Продукти']],
+    [279454653,0,['Алло','Аптека','EVA']],
+    [353774274,0,['otpbank']],
+    [60905849,6,['Техносток','Ломбард 24']],
+    [353755043,2,['Зірка','Мебельный салон','Кінотеатр']],
+    [1498754240,8,['Unex Bank']],
+    [428986870,0,['Банк Хрещатик']],
+    [164362728,2,['Аптека']],
+    [430218954,2,['Page','Київстар']]
+  ]
+  for(const [id,edge,order] of walls){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const shops=shopfronts.get(b)?.get(b.p[edge])??[]
+    const row=shops.filter(s=>'fascia' in s.source&&s.source.fascia).sort((a,b)=>a.center-b.center)
+    assert.deepEqual(row.map(s=>s.name),order,String(id))
+    if(id===60905849)assert.ok('node' in row[0].source&&row[0].source.node===4965892942)
+    for(const s of row)assert.ok(s.center>s.width/2&&s.center+s.width/2<distance(b.p[edge],b.p.at(edge-1)!))
+  }
+})

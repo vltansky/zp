@@ -1,3 +1,4 @@
+import {blade} from '../septemberBlade.ts'
 import {Face} from '../masonry.ts'
 import {sobornyi155} from '../quarter20.ts'
 import {displayGlass} from '../shopGlass.ts'
@@ -9,6 +10,19 @@ import type {Place} from './place.ts'
 // lies at the opposite end of the block and belongs to the cafe catalogue.
 export const place:Place={name:'sobornyi-155',buildings:[[sobornyi155,{
   facade:({b,building,elevation,lod})=>{
+    // Frame 147. Six separate white boxes and a green cross under them.
+    const front=new Face(building.p[2],building.p[1],b),at=15.37
+    const level=elevation(front.x+front.u*at,front.z+front.v*at)+2.52
+    const enamel=blade(front,at,level,.7,3.42,0x533930,.62)
+    for(let i=0;i<7;i++){
+      const h=level+.025+(6-i)*.48
+      enamel.panel(.35,h,.65,.438,.069,0xf1ead6)
+      if(i<6)enamel.text('АПТЕКА'[i],.35,h+.012,.41,.079,0x912e36)
+      else{
+        enamel.panel(.35,h+.14,.38,.13,.079,0x15684c)
+        enamel.panel(.35,h+.015,.13,.38,.08,0x15684c)
+      }
+    }
     const f=new Face(building.p[1],building.p[0],b)
     const point=(s:number,d:number):Point=>[f.x+s*f.u-d*f.v,f.z+s*f.v+d*f.u]
     const end=shopStart+shopWidth,c=shopStart+shopWidth/2

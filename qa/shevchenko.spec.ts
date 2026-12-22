@@ -66,8 +66,13 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // The photographed shops at 52, 58 and 220 have separate checks.
   const elsewhere=(list:typeof items)=>list.filter(i=>i.node!==bookshop.node&&i.node!==towerRetail.allo.node&&!leshchynskyiShops.has(i.node!)&&(i.type!=='shop'&&i.type!=='frontage'||Math.hypot(i.p[0]-1400,i.p[1]-520)>400&&Math.hypot(i.p[0]-200,i.p[1]-200)>500)).length
   // Героїв Крут 5, four photographed bays at 182, the corner shop at 216 and PROSTOR on Stalevariv lie outside both circles.
-  const extra=items.filter(i=>i.fascia&&elsewhere([i]))
-  assert.deepEqual(extra.map(i=>i.name).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR'].sort())
+  // Seven September 2015 fascias reuse mapped pins and add no new items.
+  const signed=items.filter(i=>i.fascia&&elsewhere([i]))
+  assert.deepEqual(signed.flatMap(i=>i.node?[i.node]:[]).sort(),
+    [1013328535,2088778494,4965892942,6328486889,6328503186,11169830108,11435610418].sort())
+  const extra=signed.filter(i=>i.node===undefined)
+  assert.deepEqual(extra.map(i=>i.name).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR',
+    'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик'].sort())
   assert.equal(elsewhere(items),elsewhere(city.items)+1+extra.length)
 })
 

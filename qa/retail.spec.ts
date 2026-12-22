@@ -42,7 +42,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Two shops and Уик-энд replace seven undated shop labels on Stalevariv.
   // The shop at Heroiv Krut 5 adds one frontage without a tenant name.
   // Fifteen photographed Sobornyi shops replace three later tenants in the EVA wing.
-  assert.equal(shops.length,875)
+  // Eight September 2015 frontages supplement seven existing shop pins.
+  assert.equal(shops.length,883)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
