@@ -108,8 +108,8 @@ await withBrowser(async browser=>{
   // The current era inventory has 101 marks before excluding the two
   // modern chain signs behind the single historic pavilion at 218.
   assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
-  // The 2013 PROSTOR at Stalevariv 32 adds a named mark without an OSM node.
-  assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.mark))
+  // The wide PROSTOR display has no OSM node or separate chain mark.
+  assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.width>9&&!t.mark&&t.node===undefined))
   assert.equal(report.brands,100)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
