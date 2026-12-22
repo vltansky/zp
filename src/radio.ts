@@ -155,7 +155,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
   const retry=(event:Event)=>{
     window.removeEventListener('pointerup',retry)
     window.removeEventListener('keydown',retry)
-    if(!musicOn||event.target===toggle||(event as KeyboardEvent).code==='KeyB')return
+    if(!musicOn||event.target===toggle||(event as KeyboardEvent).code==='KeyR')return
     if(!stream&&!menu.open){enabled=true;tune()}
   }
   music.checked=musicOn

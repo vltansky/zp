@@ -47,14 +47,23 @@ await withBrowser(async browser=>{
     await page.locator('#settings').waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>window.tracks[0].paused),true)
   }
+  const station=await page.evaluate(()=>window.tracks[1].src)
+  // Holding R pauses once. A second press rejoins the same live station.
+  await page.keyboard.down('r')
+  await page.keyboard.down('r')
+  await page.keyboard.up('r')
+  assert.equal(await page.evaluate(()=>window.tracks[1].paused&&window.tracks.length===2),true)
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>window.tracks[2]?.currentTime>0)
+  assert.equal(await page.evaluate(()=>window.tracks[2].src),station)
   // Disabling music stops the stream without changing the engine, city or master sound.
   await toggle(music)
-  assert.equal(await page.evaluate(()=>window.tracks[1].paused),true)
+  assert.equal(await page.evaluate(()=>window.tracks[2].paused),true)
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
   for(const id of ['sound','citySound'])assert.equal(await page.locator('#'+id).isChecked(),true)
-  await page.keyboard.press('b')
+  await page.keyboard.press('r')
   await page.evaluate(()=>window.dispatchEvent(new Event('online')))
-  assert.equal(await page.evaluate(()=>window.tracks.length),2)
+  assert.equal(await page.evaluate(()=>window.tracks.length),3)
   // A saved choice silences the next title, even after cycling the master mute.
   await page.reload()
   await page.locator('#playCity').waitFor()

@@ -200,7 +200,7 @@ export class Controls{
     <label>Дорожній рух і перехожі<input type="checkbox" id="traffic"></label>
     <h4>Радіо</h4>
     <label>Станція<select id="station"></select></label>
-    <button id="music"><span id="radioStatus" aria-live="polite"></span><kbd>B</kbd></button></section>
+    <button id="music"><span id="radioStatus" aria-live="polite"></span><kbd>R</kbd></button></section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
     <div class="touch"><p>Лівим пальцем рухайте джойстик, правим — озирайтеся. Пішки натисніть стрілку, щоб стрибнути.</p>
     <p>В авто рухайте джойстик уперед для розгону, назад для гальмування й заднього ходу. Утримуйте «Нітро» для повного газу з прискоренням і кермуйте ліворуч чи праворуч.</p>
@@ -653,11 +653,11 @@ export class Controls{
         else pause()
         return
       }
-      if(e.code==='KeyB'&&!e.repeat&&(!menu.open||settings.open)){music();return}
-      if(this.paused)return
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
+      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music();return}
+      if(this.paused)return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
@@ -681,7 +681,7 @@ export class Controls{
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
         if(e.code==='KeyY'){el('ride').click();return}
-        if(e.code==='KeyR'){el('sit').click();return}
+        if(e.code==='KeyB'){el('sit').click();return}
         if(e.code==='KeyK'&&player.seat){el('cheer').click();return}
         if(e.code==='Space'&&player.seat){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
@@ -947,7 +947,7 @@ export class Controls{
     if(!p.seat&&this.drink?.seat)this.drink.stand()
     const seat=p.drive||p.trip?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     el('sit').hidden=!seat
-    el('sit').innerHTML=!seat?'':p.seat?'Встати <kbd>R</kbd>':'Сісти за столик <kbd>R</kbd>'
+    el('sit').innerHTML=!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>'
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
     el('cheer').innerHTML=p.seat?'Будьмо! <kbd>K</kbd>':''

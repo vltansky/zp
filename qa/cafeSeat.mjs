@@ -1,4 +1,4 @@
-// Sits at a Dumka terrace chair with R, sips beer with Space and gets up
+// Sits at a Dumka terrace chair with B, sips beer with Space and gets up
 // with W. Pass an output folder to keep the seated and mid-sip frames.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -19,7 +19,7 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>!document.getElementById('sit').hidden,null,{timeout:5000})
   assert.match(await page.textContent('#sit'),/Сісти/)
   const approach=await page.evaluate(()=>[sim.player.x,sim.player.z])
-  await page.keyboard.press('KeyR')
+  await page.keyboard.press('KeyB')
   const seated=await page.evaluate(()=>({seat:sim.player.seat,y:sim.cam.position.y,drink:sim.drink.group.visible}))
   assert.equal(seated.seat?.venue,'Думка')
   assert.equal(seated.seat.x,seat.x)
