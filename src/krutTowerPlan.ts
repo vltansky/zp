@@ -27,6 +27,12 @@ export function krutSections(b:Building,height:Elevation){
 }
 export type KrutSection=NonNullable<ReturnType<typeof krutSections>>[number]
 
+export function krutRidge({top,depth,front}:KrutSection,length:number){
+  const a=front===9?.48:.32,b=length-(front===11?2.12:.44)
+  const e=top+.065,m=-depth/2,h=e+2.42,d=-depth+.21
+  return {a,b,e,m,h,d}
+}
+
 export function krutWall(parts:KrutSection[],part:KrutSection,i:number){
   const index=part.indices[i],next=part.indices[(i+1)%part.indices.length]
   const joint=(index===2&&next===10)||(index===3&&next===8)

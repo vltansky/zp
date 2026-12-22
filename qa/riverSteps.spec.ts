@@ -11,7 +11,8 @@ test('the river facade is stepped in the horizon mesh and fits a single footprin
   assert.equal(original.length,1)
   const {positions,indices}=skylineWalls(original,()=>0)
   const heights=new Set(Array.from(positions).filter((_,i)=>i%3===1))
-  assert.deepEqual([...heights].sort((a,b)=>a-b),[-1.37,43.36,49.46,61.66].map(Math.fround))
+  const expected=[-1.37,...[43.36,49.46,61.66].flatMap(y=>[y,y+.065,y+.065+2.42])]
+  assert.deepEqual([...heights].sort((a,b)=>a-b),expected.map(Math.fround))
   assert.ok(indices.length/3<70)
   assert.ok(positions.every(Number.isFinite))
 })

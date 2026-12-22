@@ -1,16 +1,15 @@
 import {Face,hash,type Batches} from './masonry.ts'
 import type {Elevation,Point} from './types.ts'
 import {condenser} from './fittings.ts'
-import {krutRise,krutWall,type KrutSection} from './krutTowerPlan.ts'
+import {krutRise,krutWall,krutRidge,type KrutSection} from './krutTowerPlan.ts'
 
 type Cap=(b:Batches,ring:Point[],top:number,tint:number)=>void
 type Lod=0|1|2
 const white=0xe8e6dd,iron=0x686d6b,slab=0xc4beb0,roof=0x973939
 
 function ridge(f:Face,part:KrutSection,lod:Lod){
-  const {top,depth}=part
-  const a=part.front===9?.48:.32,b=f.length-(part.front===11?2.12:.44)
-  const e=top+.065,m=-depth/2,h=e+2.42,d=-depth+.21
+  const {top}=part
+  const {a,b,e,m,h,d}=krutRidge(part,f.length)
   f.poly([a,e,-.12],[b,e,-.12],[b,h,m],[a,h,m],roof)
   f.poly([b,e,d],[a,e,d],[a,h,m],[b,h,m],0x773634)
   f.poly([a,e,d],[a,e,-.12],[a,h,m],[a,h,m],part.tint)

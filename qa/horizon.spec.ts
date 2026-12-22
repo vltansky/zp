@@ -54,6 +54,21 @@ test('far bank preserves measured footprints and omits unsupported heights',()=>
   assert.deepEqual(point(18),[7,13,30])
 })
 
+test('nearby towers shelter lower skyline corners without changing open rooflines or window codes',()=>{
+  const b:Building={id:100,type:'apartments',levels:9,p:[[0,0],[32,0],[32,12],[0,12]]}
+  const next:Building={...b,id:101,p:[[37,0],[59,0],[59,12],[37,12]]}
+  const plain=skylineWalls([b],()=>0),pair=skylineWalls([b,next],()=>0)
+  const reversed=skylineWalls([next,b],()=>0)
+  assert.deepEqual(pair.tint.slice(0,plain.tint.length),reversed.tint.slice(plain.tint.length))
+  assert.deepEqual(pair.positions.slice(0,plain.positions.length),plain.positions)
+  assert.deepEqual(pair.grid.slice(0,plain.grid.length),plain.grid)
+  assert.ok(pair.tint[4]<pair.tint[0]&&pair.tint[0]<plain.tint[0])
+  assert.deepEqual(pair.tint.slice(8,16),plain.tint.slice(8,16))
+  for(let i=3;i<plain.tint.length;i+=4)assert.equal(pair.tint[i],plain.tint[i])
+  const remote=skylineWalls([b,{...next,p:next.p.map(([x,z])=>[x+100,z])}],()=>0)
+  assert.deepEqual(remote.tint.slice(0,plain.tint.length),plain.tint)
+})
+
 test('the far bank keeps granite coverage without changing water, trees or elevation',()=>{
   const pixels=new Uint8Array(16).fill(71)
   const stone=new Uint8Array(1089)

@@ -1,24 +1,76 @@
 import {riverSteps,tileRed} from './riverSteps.ts'
-import {krutSections,krutWall,krutRise} from './krutTowerPlan.ts'
+import {krutSections,krutWall,krutRise,krutRidge} from './krutTowerPlan.ts'
 import {delegated} from './profiles.ts'
 import {buildingStyle,windowCount} from './buildingStyle.ts'
 import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
 import type {Building,Point} from './types.ts'
+import {key} from './grid.ts'
+
+type Block={first:number;ring:Point[];top:number}
+
+// Approximate blocked sky at the lower and upper corners of each wall.
+// Use the largest apparent elevation of a neighbouring roof, so a single
+// long wall and the same wall split at several nodes give identical shade.
+function shelter(blocks:Block[],positions:number[],tint:number[]){
+  if(blocks.length<2)return
+  const reach=64,bins=new Map<number,Block[]>()
+  for(const block of blocks){
+    let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity
+    for(const [x,z] of block.ring){
+      left=Math.min(x,left);right=Math.max(x,right)
+      near=Math.min(z,near);far=Math.max(z,far)
+    }
+    for(let i=Math.floor(left/reach)-1;i<=Math.floor(right/reach)+1;i++)
+      for(let j=Math.floor(near/reach)-1;j<=Math.floor(far/reach)+1;j++){
+        const k=key(i,j),bin=bins.get(k)
+        if(bin)bin.push(block)
+        else bins.set(k,[block])
+      }
+  }
+  for(let i=0;i<blocks.length;i++){
+    const owner=blocks[i],end=blocks[i+1]?.first??positions.length/3
+    for(let n=owner.first;n<end;n++){
+      const x=positions[3*n],y=positions[3*n+1],z=positions[3*n+2]
+      const nearby=bins.get(key(Math.floor(x/reach),Math.floor(z/reach)))
+      if(!nearby)continue
+      let loss=0
+      for(const block of nearby){
+        const h=block.top-y
+        if(block===owner||h<=0)continue
+        const p=block.ring
+        let d2=reach*reach
+        for(let a=0,b=p.length-1;a<p.length;b=a++){
+          const u=p[a][0]-p[b][0],v=p[a][1]-p[b][1]
+          const dx=x-p[b][0],dz=z-p[b][1]
+          const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(u*u+v*v||1)))
+          d2=Math.min(d2,(dx-t*u)**2+(dz-t*v)**2)
+        }
+        loss=Math.max(loss,h*h/(h*h+d2+36)*(1-d2/(reach*reach)))
+      }
+      // The shader linearises this colour. Keep a cooler diffuse fill at
+      // the foot of a block and leave the window emission codes untouched.
+      tint[4*n]*=1-.28*loss
+      tint[4*n+1]*=1-.25*loss
+      tint[4*n+2]*=1-.20*loss
+    }
+  }
+}
 
 // A seam at every corner keeps the local bay count independent of the
 // neighbouring wall. All faces, including the hotel, share one indexed draw.
 export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>number){
   const positions:number[]=[],indices:number[]=[],grid:number[]=[],tint:number[]=[]
+  const blocks:Block[]=[]
   function strip(a:Point,b:Point,low:number,high:number,start:number,end:number,count:number,
-    width:number,levels:number,rgb:number,style:number,tip?:Point){
+    width:number,levels:number,rgb:number,style:number,tip?:Point,ridge?:Point){
     const first=positions.length/3
-    const [x,z]=a,[u,v]=b,[p,q]=tip??b,[s,t]=tip??a
+    const [x,z]=a,[u,v]=b,[p,q]=tip??b,[s,t]=ridge??tip??a
     positions.push(x,low,z,u,low,v,p,high,q,s,high,t)
     grid.push(0,start,width,levels,count,start,width,levels,count,end,width,levels,0,end,width,levels)
     const red=(rgb>>16)/255,green=((rgb>>8)&255)/255,blue=(rgb&255)/255
     for(let k=0;k<4;k++)tint.push(red,green,blue,style)
     indices.push(first,first+1,first+2)
-    if(!tip)indices.push(first,first+2,first+3)
+    if(!tip||ridge)indices.push(first,first+2,first+3)
   }
   for(const b of buildings){
     if(b.p.length<3||delegated.has(b.id))continue
@@ -28,6 +80,7 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
     const ground=b.p.map(([x,z])=>height(x,z))
     const y=ground.reduce((sum,v)=>sum+v,0)/ground.length
     const bottom=Math.min(...ground)-2
+    blocks.push({first:positions.length/3,ring:b.p,top:y+levels*rise+.66})
     if(b.id===palaceId){
       const modes={tower:2,wing:3,podium:4,bridge:5,penthouse:6,crown:7}
       for(const {kind,ring,low,high,floors,tint} of palaceParts(b)){
@@ -68,6 +121,16 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
         const n=side.kind==='party'?0:windowCount(type,part.levels,w)
         strip(a,end,side.low,part.top,(side.low-part.base)/krutRise,part.levels+.66/krutRise,n,
           1.57*n/w,part.levels,part.tint,(w>17?16:0)+side.index%12)
+        if(side.index===part.front){
+          const {a:l,b:r,e,m,h,d}=krutRidge(part,w)
+          const u=(end[0]-a[0])/w,v=(end[1]-a[1])/w
+          const at=(x:number,z:number):Point=>[a[0]+u*x-v*z,a[1]+v*x+u*z]
+          const L=at(l,m),R=at(r,m),f=part.levels
+          strip(at(l,-.12),at(r,-.12),e,h,f,f+1,1,0,f,0x973939,0,R,L)
+          strip(at(r,d),at(l,d),e,h,f,f+1,1,0,f,0x773634,0,L,R)
+          strip(at(l,d),at(l,-.12),e,h,f,f+1,1,0,f,part.tint,0,L)
+          strip(at(r,-.12),at(r,d),e,h,f,f+1,1,0,f,part.tint,0,R)
+        }
       }
       continue
     }
@@ -85,6 +148,7 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
         levels,colour,(tall&&w>=17?16:0)+Math.abs(b.id+i*643)%12)
     }
   }
+  shelter(blocks,positions,tint)
   return {positions:new Float32Array(positions),indices:new Uint32Array(indices),
     grid:new Float32Array(grid),tint:new Float32Array(tint)}
 }
