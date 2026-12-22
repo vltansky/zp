@@ -54,10 +54,10 @@ try{
       else await page.touchscreen.tap(195,420)
       await requested(page)
       assert.equal(await page.locator('#invite').count(),0)
-      // The flight waits for the full city. A key or a second tap takes the wheel now.
+      // The flight waits for the full city. Only driving keys can start the street early.
       await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
-      if(name==='desktop')await page.keyboard.press('w')
-      else await page.touchscreen.tap(195,420)
+      if(name!=='desktop')await page.touchscreen.tap(195,420)
+      await page.keyboard.press('w')
       await page.locator('#driveStart').waitFor()
       console.log(name,'drives after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')

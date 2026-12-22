@@ -70,8 +70,8 @@ try{
     assert.match(await page.locator('.loadTrack span').innerText(),/^\d+%$/)
     await page.locator('#loading canvas').waitFor()
     await page.screenshot({path:dir+'/loading.png'})
-    // A driver who taps through the flight can take the wheel immediately.
-    await page.touchscreen.tap(185,325)
+    // A driver who uses the keyboard shortcut can take the wheel immediately.
+    await page.keyboard.press('ArrowUp')
     await page.locator('#driveStart').waitFor()
     console.log('Play ready',await page.evaluate(()=>[performance.now(),performance.getEntriesByType('resource').reduce((n,r)=>n+r.encodedBodySize,0)]))
     await page.locator('#loading').waitFor({state:'detached'})

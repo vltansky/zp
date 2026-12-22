@@ -183,7 +183,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     if(scene.background instanceof T.Texture)scene.background.dispose()
     release(scene);renderer.dispose()
   }
-  // Only an explicit skip needs the lightweight street. The normal flight
+  // Only a driving key needs the lightweight street. The normal flight
   // covers the full renderer until it has drawn the real car and district.
   function reveal(){
     revealed=true

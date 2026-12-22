@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PerspectiveCamera,Vector3} from 'three'
 import {arrivalCamera,descentWeight} from '../src/arrivalCamera.ts'
+import {land,openingInput} from '../src/startup.ts'
 
 test('arrival descends once, with a smooth stop and no overshoot',()=>{
   assert.equal(descentWeight(0),1)
@@ -41,4 +42,36 @@ test('entry tracks the car until input, normal chase or reduced motion takes ove
     arrivalCamera(enabled).frame(camera,p,0)
     assert.deepEqual(camera.position,eye)
   }
+})
+
+test('only a fresh pointer press after warmup skips the flight and descent',async t=>{
+  const events=new EventTarget(),done=Promise.withResolvers<void>()
+  let skips=0
+  const preview={ready:()=>done.promise,skip:()=>{skips++;done.resolve()}}
+  Object.assign(globalThis,{window:Object.assign(events,{zpArrival:preview,setTimeout}),
+    document:new EventTarget(),matchMedia:()=>({matches:false})})
+  t.after(()=>{
+    done.resolve()
+    for(const key of ['window','document','matchMedia'])Reflect.deleteProperty(globalThis,key)
+  })
+  const early=openingInput()
+  events.dispatchEvent(new Event('pointerdown'))
+  assert.equal(early.skipped,false)
+  early.stop()
+
+  const shot=arrivalCamera(true),camera=new PerspectiveCamera()
+  const player={x:0,y:0,z:0,speed:0}
+  events.dispatchEvent(new Event('pointerdown'))
+  const landing=land()
+  shot.frame(camera,player,0)
+  assert.equal(camera.position.y,54)
+  assert.equal(skips,0)
+
+  events.dispatchEvent(new Event('pointerdown'))
+  await landing
+  camera.position.y=3
+  shot.frame(camera,player,.1)
+  assert.equal(camera.position.y,3)
+  events.dispatchEvent(new Event('pointerdown'))
+  assert.equal(skips,1)
 })

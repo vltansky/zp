@@ -89,7 +89,7 @@ try{
     // Keep the survey pending until the user explicitly skips the flight.
     const survey=Promise.withResolvers(),blocked=new Set()
     const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
-      viewport:{width:390,height:844},setup:async p=>{
+      viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
         await stub(p,'')
         // The phone must still show motion if both detail downloads fail.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
@@ -111,6 +111,11 @@ try{
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       assert.match(await p.locator('.loadTrack small').innerText(),/карту міста/)
       await p.mouse.click(175,350)
+      await p.touchscreen.tap(175,350)
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+      assert.equal(await p.locator('#driveStart').count(),0)
+      assert.ok(await p.locator('#loading .loadTrack').isVisible())
+      await p.keyboard.press('w')
       await p.locator('#driveStart').waitFor()
       await p.locator('#loading').waitFor({state:'detached'})
       await p.locator('#cityProgress').waitFor()

@@ -50,8 +50,13 @@ export function progress(n:number){
 
 declare global{
   interface Window{
-    zpArrival?:{ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
+    zpArrival?:{pointerReady?:boolean;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
+}
+
+// Both the flight and the descent camera receive input during GPU warmup.
+export function pointerCanSkip(){
+  return !window.zpArrival||window.zpArrival.pointerReady===true
 }
 
 // Listen while the starter downloads so holding the accelerator on the
@@ -61,7 +66,7 @@ export function openingInput(){
   const keys=new Set<string>()
   let skipped=false
   const skip=()=>{skipped=true;window.zpArrival?.skip()}
-  window.addEventListener('pointerdown',skip,{signal})
+  window.addEventListener('pointerdown',()=>{if(pointerCanSkip())skip()},{signal})
   window.addEventListener('keydown',e=>{
     if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
       keys.add(e.code)
@@ -77,6 +82,7 @@ export function openingInput(){
 export async function land(){
   const preview=window.zpArrival
   if(!preview)return
+  preview.pointerReady=true
   const input=openingInput()
   let timer:number|undefined
   try{
