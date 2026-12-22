@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshStandardMaterial} from 'three'
-import {DistantWindows,skyline} from '../src/distantWindows.ts'
+import {apartmentPane,DistantWindows,occupied,skyline} from '../src/distantWindows.ts'
 
 test('distant panes align with floor and bay coordinates and leave adjacent quads untouched',()=>{
   const grids=new DistantWindows()
@@ -23,4 +23,21 @@ test('distant variants are shared across cells and isolated from near materials'
   assert.equal(skyline(brick),skyline(brick))
   assert.notEqual(skyline(brick),skyline(paint))
   assert.notEqual(skyline(brick).customProgramCacheKey(),brick.customProgramCacheKey())
+})
+
+test('regular apartment walls keep the lit fraction without lighting entire diagonals',()=>{
+  let lit=0
+  for(let seed=0;seed<12;seed++){
+    let changes=0
+    for(let bay=0;bay<24;bay++)for(let floor=1;floor<=12;floor++){
+      const index=apartmentPane(seed,bay,floor)
+      assert.ok(index>=0&&index<12)
+      assert.equal(apartmentPane(seed+120000000,bay,floor),index)
+      const on=occupied.has(index)
+      if(on)lit++
+      if(on!==occupied.has(apartmentPane(seed,bay+1,floor-1)))changes++
+    }
+    assert.ok(changes>24*12*.3,'seed '+seed+' has diagonal streaks')
+  }
+  assert.ok(Math.abs(lit/(12*24*12)-occupied.size/12)<.025)
 })

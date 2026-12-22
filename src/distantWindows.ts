@@ -3,6 +3,15 @@ import type {MeshStandardMaterial} from 'three'
 export const occupied=new Set([2,4,6,9,11])
 export const windowGlow={value:0}
 
+// Match the shader below. A linear step of 713 per bay and 89 per
+// floor advances both by five modulo twelve, lighting whole diagonals.
+// Mix the two coordinates before selecting one of the twelve atlas cells.
+export function apartmentPane(seed:number,bay:number,floor:number){
+  const point=bay+257*floor+65537*(seed%12)
+  const mixed=Math.imul(point,0x9e3779b1)
+  return ((mixed^(mixed>>>16))>>>0)%12
+}
+
 type Grid=[first:number,bays:number,bottom:number,top:number,width:number,seed:number]
 export class DistantWindows{
   private grids:Grid[]=[]
@@ -46,15 +55,31 @@ export function skyline(source:MeshStandardMaterial){
         // Above one bay per pixel converge to the area average to avoid shimmer.
         cover=mix(cover,size,smoothstep(vec2(.45),vec2(1.),span));
         float pane=cover.x*cover.y;
-        // Same atlas sequence as opening(): 713 and 89 both reduce to 5.
-        float idx=mod(floor(vGrid.w+.5)+5.*(cell.x+cell.y),12.);
+        // Keep lit rooms aligned with apartmentPane across page changes.
+        uint point=uint(cell.x)+257u*uint(cell.y)+65537u*uint(vGrid.w+.5);
+        uint hash=point*0x9e3779b1u;
+        hash^=hash>>16u;
+        float idx=float(hash%12u);
         float lit=(${[...occupied].map(i=>'idx=='+i+'.').join('||')})?1.:0.;
         float fade=smoothstep(.45,1.,max(span.x,span.y));
         lit=mix(lit,5./12.,fade);
-        vec3 glass=vec3(.072,.103,.125)+.024*mix(mod(idx,4.),1.5,fade);
+        // A darker reveal, brighter sill and centre mullion use the same
+        // pixel footprint as the opening. Let their average replace the
+        // small detail before it shimmers in motion.
+        vec2 offset=fract(vGrid.xy)-vec2(.5,.585);
+        float detail=1.-smoothstep(.13,.51,max(span.x,span.y));
+        float bar=clamp((.013+.5*span.x-delta.x)/span.x,0.,min(1.,.026/span.x));
+        float sill=1.-smoothstep(-.243-.5*span.y,-.202+.5*span.y,offset.y);
+        float frame=mix(.09,max(bar,sill),detail);
+        float sky=clamp(.5+offset.y*1.96,0.,1.);
+        float tone=mix(float((hash>>8u)&255u)/255.,.5,fade);
+        vec3 glass=mix(vec3(.041,.061,.072),vec3(.135,.199,.26),mix(.5,sky,detail));
+        glass*=(.64+.72*tone)*(1.-.51*detail*smoothstep(.73,1.,sky));
+        glass=mix(glass,vec3(.46,.421,.36),frame);
         diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
-        roughnessFactor=mix(roughnessFactor,.32,pane);
-        totalEmissiveRadiance+=vec3(.36,.133,.039)*pane*lit*windowGlow;
+        roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
+        vec3 glow=mix(vec3(.25,.078,.018),vec3(.54,.23,.083),tone);
+        totalEmissiveRadiance+=glow*pane*(1.-frame)*lit*windowGlow;
       }
     `)
   }

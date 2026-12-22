@@ -1,3 +1,4 @@
+import {apartmentPane} from './distantWindows.ts'
 import {residentialWear} from './residentialWear.ts'
 import {streetEntries} from './stalevarivApproaches.ts'
 import {streetElevation} from './stalevarivStreet.ts'
@@ -480,8 +481,9 @@ export function facadeWalls(s:WallScope){
     // Keep cut walls, surveyed openings and sloping foundations on the
     // geometry path. The grid assumes full rows above a level plinth.
     const raised=raisedYard(id)&&entrances.length>0
-    if(!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&mat.windows&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
-      levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36){
+    const regularGrid=!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+      levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36
+    if(mat.windows&&regularGrid){
       mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
       continue
     }
@@ -729,7 +731,7 @@ export function facadeWalls(s:WallScope){
           apartmentBalcony(f,x,floor+.14,Math.min(3.25,bay-.15),rise,idx,faces,false,courtyardBalcony)
           continue
         }
-        const windowSeed=school?1+3*(idx%4):idx
+        const windowSeed=school?1+3*(idx%4):regularGrid?apartmentPane(seed,index,j):idx
         opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
         if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
         if(frontage&&faces&&heritage[4]!=='block')historicLintel(f,id,x,sill,width,wh)
