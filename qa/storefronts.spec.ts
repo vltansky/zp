@@ -61,9 +61,12 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
 test('shopping centres face their photographed approaches instead of the nearest service lane',()=>{
   for(const [id,start] of [[162939766,3],[199519495,1],[300598215,2],[112577418,2],[785827982,1]]){
     const b=city.buildings.find(b=>b.id===id)!
-    const main=shopfronts.get(b)?.get(b.p[start])?.filter(s=>s.source===b)
+    const main=shopfronts.get(b)?.get(b.p[start])?.filter(s=>'id' in s.source&&s.source.id===id)
     assert.equal(main?.length,1,b.name)
-    if(id===112577418)assert.ok(Math.abs(main[0].center-distance(b.p[start],b.entrances![0]))<.1)
+    if(id===112577418){
+      assert.equal(main[0].name,'BILLA')
+      assert.ok(Math.abs(main[0].center-distance(b.p[start],b.entrances![0]))<.1)
+    }
   }
 })
 

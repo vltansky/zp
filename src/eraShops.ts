@@ -31,6 +31,8 @@ const eraTrades=new Set(['bakery','supermarket','hotel'])
 const dated=tenants as {later:string[];renamed:Record<string,string>}
 const laterTenants=new Set(dated.later)
 const renamed=new Map(Object.entries(dated.renamed))
+// Yatsenka 2, September 2015. The sale to VARUS came in 2017 (docs/places/billa.md).
+renamed.set('w112577418','BILLA')
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))

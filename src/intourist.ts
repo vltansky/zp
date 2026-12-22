@@ -3,7 +3,7 @@ import type {Point} from './types.ts'
 
 // The long east face looks onto Festival Square. The stepped return is only
 // mapped as a building part, so the glazing on the rear remains an estimate.
-export function intourist(b:Batches,ring:Point[],top:number,bottom:number,lod:number){
+export function intourist(b:Batches,ring:Point[],top:number,bottom:number,lod:number,flags:(f:Face,x:number,y:number,lod:number)=>void){
   const base=top-30,stone=0xdbc290
   for(const [i,a] of ring.entries()){
     const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length,m=w/2
@@ -29,6 +29,7 @@ export function intourist(b:Batches,ring:Point[],top:number,bottom:number,lod:nu
     for(let j=0;j<=count;j+=2)f.box(j*bay,base+26,.45,3.78,.43,.5,stone,true)
     f.box(m,top-.31,w+.83,.34,.94,1.05,stone,true)
     if(i===0){
+      flags(f,w-6,base,lod)
       f.box(w-9,top,12.3,4.32,-.32,4.88,0xbab9ad,true)
       f.panel(w-9,top+.42,10.81,3.49,-.29,0x252b30)
       f.text('HOTEL INTOURIST',m-4,top+.38,1.82,.13,0xe5e3dc)

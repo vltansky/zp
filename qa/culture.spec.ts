@@ -55,3 +55,20 @@ test('the 2015 courtyard mural fits one wall citywide and leaves the approach cl
   }
   assert.deepEqual(matches,[60908465])
 })
+
+test('the three cinema transoms retain their September lettering at each detail level',async()=>{
+  const {importSource}=await import('./mount.mjs')
+  const {buildingHooks,Face,batches}=await importSource(`
+    export {buildingHooks} from './src/places/registry.ts'
+    export {Face,batches} from './src/masonry.ts'`)
+  const building=city.buildings.find(b=>b.id===60908465)!
+  const replace=buildingHooks.get(building.id).replace
+  const expected=batches(),f=new Face([0,0],[1,0],expected)
+  for(const label of ['2D','DOLBY','D I G I T A L','SURROUND EX','3D'])f.text(label,0,0,1,0)
+  for(const lod of [0,1,2]){
+    const b=batches()
+    assert.equal(replace({building,b,lod,elevation:w.height,cap:()=>{}}),true)
+    const stream=b.sign.uvs.join(',')
+    assert.ok(stream.includes(expected.sign.uvs.join(',')))
+  }
+})

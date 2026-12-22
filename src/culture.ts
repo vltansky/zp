@@ -6,7 +6,6 @@ import {Face,hash,type Batches,type Vertex} from './masonry.ts'
 import type {Building,Elevation,Point} from './types.ts'
 
 const hallId=52501583
-const cinemaId=60908465
 const ivory=0xe8dfcd
 const trim=0xeee7d6
 const ashlar=0xc0a588
@@ -282,58 +281,6 @@ function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCa
   steps(front,m,16,y,ground,5)
 }
 
-function poster(f:Face,x:number,y:number,w:number,seed:number){
-  const warm=seed%2!==0
-  f.box(x,y,w,1.78,.335,.30,0xbab6a5)
-  f.panel(x,y+.065,w-.12,1.64,.344,warm?0x684039:0x314d60)
-  for(let i=0;i<27;i++){
-    const u=x+(hash(seed*751+i*353)-.5)*w*.76
-    const h=y+.22+hash(seed*1459+i*733)*1.29
-    const tones=warm?[0xda945c,0xd3a17b,0x965647,0x633430]:[0x536e86,0x799bab,0x383956,0x776389]
-    f.panel(u,h,.035+hash(i*419)*.29,.036+hash(i*383)*.31,.348+i*.0003,tones[i%tones.length])
-  }
-  f.text('КІНО',x,y+.27,.235,.37,warm?0xffd88f:0xe1ded2)
-  f.text('АФІША',x,y+.12,.109,.369,0xe9dfcf)
-}
-
-type ScriptPoint=[number,number]
-type ScriptLetter={width:number,strokes:ScriptPoint[][]}
-const marqueeLetters:ScriptLetter[]=[
-  {width:1.15,strokes:[[[.01,.08],[.21,.21],[.51,.24],[.85,.19],[1.00,.34],[.90,.58],[.72,.76],[.43,.83],[.19,.77],[.13,.67],[.35,.71],[.80,.72]],[[.68,.88],[.59,.64],[.46,.40],[.29,.13],[.18,.05],[.33,.03],[.73,.05],[1.08,.14]]]},
-  {width:.68,strokes:[[[0,.13],[.13,.38],[.38,.50],[.49,.37],[.48,.18],[.31,.05],[.13,.09],[.14,.29],[.33,.42],[.47,.37],[.51,.21],[.66,.20]]]},
-  {width:.67,strokes:[[[0,.19],[.15,.42],[.31,.69],[.46,.88],[.55,.83],[.52,.68],[.35,.48],[.15,.27],[.21,.40],[.45,.48],[.55,.35],[.41,.28],[.21,.28],[.43,.29],[.50,.13],[.34,.05],[.18,.10],[.21,.20],[.66,.18]]]},
-  {width:.95,strokes:[[[0,.14],[.20,.38],[.13,.53],[.04,.48],[.12,.36],[.40,.30]],[[.56,.49],[.43,.29],[.31,.05]],[[.84,.52],[.69,.43],[.53,.31],[.67,.24],[.68,.09],[.79,.09],[.93,.18]]]},
-  {width:.58,strokes:[[[0,.18],[.22,.26],[.43,.38],[.44,.49],[.34,.52],[.19,.37],[.14,.19],[.25,.08],[.38,.09],[.57,.19]]]},
-  {width:.67,strokes:[[[0,.16],[.17,.34],[.28,.49],[.10,.08]],[[.16,.23],[.42,.28],[.54,.46],[.41,.25],[.38,.11],[.49,.10],[.66,.18]]]},
-  {width:.67,strokes:[[[0,.17],[.20,.39],[.27,.49],[.13,.26],[.07,.07]],[[.56,.50],[.47,.43],[.24,.27],[.44,.29],[.44,.16],[.47,.10],[.66,.19]]]},
-  {width:.66,strokes:[[[0,.15],[.19,.37],[.38,.50],[.47,.42],[.37,.22],[.23,.10],[.11,.16],[.16,.33],[.31,.43]],[[.49,.48],[.40,.24],[.41,.12],[.52,.12],[.66,.28]]]},
-]
-
-function marquee(f:Face,x:number,y:number,lod:number){
-  const width=37.3,d=.95
-  f.box(x,y-.155,width+.22,.17,d+.036,1.12,0x49342d,true)
-  f.box(x,y,width,.88,d,1.12,0x7b2722,true)
-  f.box(x,y+.86,width+.2,.045,d+.02,1.16,0xbd7a58,true)
-  const color=0xead2a4,scale=1.99
-  let u=x-5.99
-  for(const letter of marqueeLetters){
-    for(const points of letter.strokes){
-      const path=new T.SplineCurve(points.map(([a,b])=>new T.Vector2(u+a*scale,y+.054+b*1.14)))
-      const smooth=path.getPoints(points.length*(lod===0?3:2))
-      for(let i=1;i<smooth.length;i++){
-        const a=smooth[i-1],b=smooth[i]
-        strip(f,a.x,a.y,b.x,b.y,d+.033,.135,0x4c2118)
-        strip(f,a.x,a.y+.018,b.x,b.y+.018,d+.052,.093,color)
-      }
-    }
-    u+=letter.width*scale
-  }
-  for(const side of [-1,1])f.text('К І Н О Т Е А Т Р',x+side*13.1,y+.21,.51,d+.02,color)
-  if(lod<2)for(let i=-6;i<=6;i++){
-    f.box(x+i*2.75,y-.10,.31,.048,d-.36,.16,0xdab994,true)
-  }
-}
-
 // An original faceted heart and a sample of multilingual greetings.
 // Dimensions from the July 2015 report, placement estimated in docs/culture.md.
 function paintLoveWall(f:Face,base:number,lod:number){
@@ -358,7 +305,7 @@ function paintLoveWall(f:Face,base:number,lod:number){
   }
 }
 
-function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
+export function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
   const p=building.p,sides=faces(b,p),facade=sides[1],mid=facade.length*.5
   const y=ground(facade.x+mid*facade.u,facade.z+mid*facade.v)+.72
   const top=y+18.04
@@ -396,28 +343,19 @@ function cinema(b:Batches,building:Building,ground:Elevation,lod:number,cap:Roof
       }
     }
   }
-  const transoms=['','ZIFF','КІНОКОНЦЕРТНИЙ ЗАЛ','VERTICAL','']
   for(let i=-2;i<=2;i++){
-    const x=mid+i*6.19
-    opening(facade,x,y,3.35,4.06,i,granite,0x403b34)
-    if(!transoms[i+2])continue
-    facade.box(x,y+2.60,3.63,1.53,.305,.10,0xc1a981)
-    facade.panel(x,y+2.71,3.39,1.31,.310,0x883d34)
-    facade.text(transoms[i+2],x,y+3.12,i===0?.226:.47,.319,0xf1d2a8)
+    const central=Math.abs(i)<=1
+    opening(facade,mid+i*6.19,y,3.35,4.06,i,central?0xe9cb87:granite,central?0xd5d3c8:0x403b34)
   }
-  if(lod<2)for(let i=-2;i<2;i++)poster(facade,mid+(i+.5)*6.19,y+.29,1.51,i+4)
   apron(facade,37,10.7,ground,lod)
   steps(facade,mid,32.0,y,ground,4)
-  marquee(facade,mid,y+4.61,lod)
+  return {facade,mid,y}
 }
 
 type RoofCap=(b:Batches,p:Point[],y:number,color:number)=>void
 
 export function culture(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){
-  // These landmarks own their full mapped shells. Additional apartment windows
-  // and balcony meshes would show through the cinema portals and hall portico.
-  if(building.id===hallId)hall(b,building,ground,lod,cap)
-  else if(building.id===cinemaId)cinema(b,building,ground,lod,cap)
-  else return false
+  if(building.id!==hallId)return false
+  hall(b,building,ground,lod,cap)
   return true
 }

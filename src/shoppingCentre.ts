@@ -151,21 +151,10 @@ function pyramid(f:Face,y:number,top:number,lod:number,front:boolean){
   for(const s of [-1,1])f.box(x+s*2.93,y-.12,.19,3.18,.63,.69,brown)
 }
 
-function varus(f:Face,x:number,y:number,top:number,lod:number){
+function supermarketGlass(f:Face,y:number,top:number,lod:number){
   const w=f.length
   curtain(f,w/2,y+.09,w,2.88,.13,Math.ceil(w/1.29),lod,0x4a555b)
   curtain(f,w/2,y+3.04,w,top-y-3.18,.17,Math.ceil(w/1.98),lod,0x677477)
-  f.box(w/2,top-.59,w,.48,4.55,4.69,dark,true)
-  if(lod<2)for(let i=1;i<w;i+=3.85)f.box(i,top-.8,.13,.23,4.54,4.61,steel)
-  for(let i=-5;i<=5;i++)f.box(x+i*2.2,top,.089,3.04,.43,.12,steel)
-  for(let j=0;j<4;j++)f.box(x,top+.86+j*.56,23,.12,.51,.16,steel)
-  letters(f,'VARUS',x-5.66,top+.36,11,3.18,.58,white)
-  letters(f,'07–23',x+5.66,top+.36,11,3.18,.58,white)
-  f.poly([x,top+.54,.61],[x+1.45,top+1.49,.61],[x+1.56,top+2.52,.61],[x,top+1.68,.61],0x8dc82a)
-  f.poly([x,top+.54,.61],[x,top+1.68,.61],[x-1.56,top+2.52,.61],[x-1.45,top+1.49,.61],0x8dc82a)
-  for(const side of [-1,1])f.box(x+side*2.91,y-.1,.32,2.95,.51,.53,0xe77624)
-  f.box(x,y+2.83,6.13,.62,.52,.56,0xe77624)
-  letters(f,'VARUS',x,y+2.86,4,.56,.56,white)
 }
 
 // The ring runs from edge 17 towards 12. Keep the glass courses level
@@ -204,7 +193,7 @@ function exhibition(f:Face,y:number,top:number,lod:number){
 }
 
 export function shoppingCentre(f:Face,b:Building,mean:number,top:number,bottom:number,lod:number,elevation:Elevation,shops:Frontage[],edge:number){
-  const w=f.length,m=w/2,main=shops.find(s=>s.source===b)
+  const w=f.length,m=w/2,main=shops.find(s=>'id' in s.source&&s.source.id===b.id)
   const grade=(x:number)=>elevation(f.x+f.u*x,f.z+f.v*x)
   const y=grade(main?.center??m)
   const expo=b.id===235295090
@@ -236,7 +225,7 @@ export function shoppingCentre(f:Face,b:Building,mean:number,top:number,bottom:n
   if(b.id===785827982)pyramid(f,y,top,lod,!!main)
   if(b.id===300598215&&(main||edge===4))aurora(f,y,top,lod,!main)
   if(b.id===112577418){
-    if(main)varus(f,main.center,y,top,lod)
+    if(main)supermarketGlass(f,y,top,lod)
     else{
       f.box(m,top-3.47,w,3.42,.14,.21,0xd9a036)
       f.box(m,top-3.62,w,.15,.79,.82,steel)

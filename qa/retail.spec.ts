@@ -276,3 +276,28 @@ test('the unnamed grocery on Stalevariv 25 has a solid projecting bay and a clea
     assert.ok(!wall(g.at+off,g.depth+.65))
   }
 })
+
+test('the September 2015 BILLA banner stays above the mapped door at every distance',async()=>{
+  const {place,batches,Face,index}=await importSource(`
+    export {place} from './src/places/billa.ts'
+    export {batches,Face} from './src/masonry.ts'
+    export {shopfronts as index} from './src/storefronts.ts'`)
+  const [[id,{facade}]]=place.buildings
+  const building=world.city.buildings.find(b=>b.id===id)!
+  const ring=building.p.slice().reverse(),elevation=world.height.bind(world)
+  index.set(building,shopfronts.get(building))
+  const [x,z]=building.entrances![0],y=elevation(x,z)
+  const f=new Face(building.p[2],building.p[1],batches())
+  const player=new Player(world)
+  assert.ok(player.free(x-f.v,z+f.u,false))
+  for(const lod of [0,1,2]){
+    const b=batches(),top=y+8.6
+    assert.equal(facade({building,ring,b,top,lod,elevation}),false)
+    assert.ok(b.sign.positions.length>5*12)
+    for(let i=0;i<b.sign.positions.length;i+=3){
+      const [u,v,w]=b.sign.positions.slice(i,i+3)
+      assert.ok(v>y+2.9&&v<y+4.3&&Math.hypot(u-x,w-z)<5)
+    }
+    assert.ok(Math.max(...b.plain.positions.filter((_:number,i:number)=>i%3===1))>top+3)
+  }
+})
