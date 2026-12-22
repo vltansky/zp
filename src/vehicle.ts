@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {WheelSupport,type Surface} from './vehiclePose.ts'
 import type {Batch} from './streetBatch.ts'
 import type {Cell,World} from './geography.ts'
 import {isReleased} from './looseCars.ts'
@@ -36,6 +37,32 @@ export function parkedPose(out:T.Matrix4,[x,y,z,yaw,grade,,roll=0]:Parked){
   return out.makeRotationFromEuler(euler.set(roll,yaw,grade,'YZX')).setPosition(x,y,z)
 }
 const euler=new T.Euler()
+
+// Most wheels settle almost straight. Cars left partway through the
+// last parking turn keep a visible steering angle, capped at ~17 degrees.
+export function parkedCurvature(seed:number){
+  const turn=2*seed-1
+  return .11*turn**3
+}
+
+// Cache the four road contacts per stationary car, independent of body
+// squat and lean. A released car mutates its pose and must resample.
+export function parkedSupport(road:Surface){
+  const cache=new WeakMap<Parked,{x:number;z:number;yaw:number;support:WheelSupport}>()
+  return (car:Parked,model:number,yaw:number)=>{
+    const [x,y,z]=car
+    let fit=cache.get(car)
+    if(!fit){
+      fit={x:NaN,z:NaN,yaw:NaN,support:new WheelSupport()}
+      cache.set(car,fit)
+    }
+    if(fit.x!==x||fit.z!==z||fit.yaw!==yaw){
+      fit.support.fit(road,x,y,z,Math.cos(yaw),-Math.sin(yaw),model)
+      fit.x=x;fit.z=z;fit.yaw=yaw
+    }
+    return fit.support
+  }
+}
 
 function shown(o:T.Object3D){
   for(let n:T.Object3D|null=o;n;n=n.parent){

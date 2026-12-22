@@ -118,3 +118,32 @@ test('parking grip follows the whole connected polygon across cells and excludes
   }
   assert.deepEqual(actual,expected)
 })
+
+test('parked wheel shadows follow the road and refresh after a shove without polling a stationary car',async()=>{
+  const {parkedSupport,parkedCurvature}=await import('../src/vehicle.ts')
+  const {tracks,markLift}=await import('../src/vehiclePose.ts')
+  let reads=0
+  const height=(x:number,z:number)=>x*.03-z*.08+x*z*.012
+  const support=parkedSupport((x,z)=>{reads++;return height(x,z)})
+  for(const [model,[front,rear,half]] of tracks.entries()){
+    const car:import('../src/vehicle.ts').Parked=[1,.017,2,.3,0,.7]
+    for(const [x,yaw] of [[1,.29],[1,.75],[2,.75]]){
+      car[0]=x
+      const start=reads
+      const floor=support(car,model,yaw)
+      assert.equal(support(car,model,yaw),floor)
+      assert.equal(reads-start,4)
+      for(const axle of [front,-rear])for(const side of [-1,1]){
+        const u=Math.cos(yaw),v=-Math.sin(yaw)
+        const y=height(x+u*axle-v*side*half,2+v*axle+u*side*half)
+        assert.ok(Math.abs(floor.contact(axle,side)-y-markLift)<1e-8)
+      }
+    }
+    for(let i=0;i<=100;i++){
+      const k=parkedCurvature(i/100)
+      assert.ok(Math.atan2((front+rear)*Math.abs(k),1-half*Math.abs(k))<.31)
+    }
+  }
+  assert.ok(parkedCurvature(0)<-.1&&parkedCurvature(1)>.1)
+  assert.equal(parkedCurvature(.5),0)
+})

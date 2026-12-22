@@ -13,7 +13,7 @@ import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
-import {eachParked,parkedModel,parkedPose,type Parked} from './vehicle.ts'
+import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
 import {released} from './looseCars.ts'
 import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 
@@ -43,7 +43,7 @@ function weathered(out:T.Color,color:T.Color,wear:number){
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
 export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group){
-  const support=new WheelSupport()
+  const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
   // Render meshes that keep receiving shadows may hand casting to a proxy.
@@ -89,10 +89,14 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   // Tyre prints and sill lines in the car's own frame (+X forward, +Z
   // right), lying on the plane the wheels rest on. Parked cars use this
   // whole set; their page keeps only the broad blob.
-  function tyres(pose:T.Matrix4,model:number,lift:number,core:boolean){
+  function tyres(pose:T.Matrix4,model:number,lift:number,core:boolean,floor:WheelSupport){
     const [front,rear,half]=tracks[model]
     for(const side of [-1,1]){
-      for(const axle of [front,-rear])stamp(pose,axle,lift,side*half,.62,.36,1)
+      for(const axle of [front,-rear]){
+        transform.makeScale(.62/6.45,1,.36/3.46).setPosition(axle,0,side*half).premultiply(pose)
+        transform.elements[13]=floor.contact(axle,side)
+        stage(shade,transform,alpha.setScalar(1))
+      }
       stamp(pose,(front-rear)/2,lift,side*(half+.06),front+rear-.35,.24,.62)
     }
     if(core)stamp(pose,(front-rear)/2,lift,0,front+rear+.75,half*2+.25,.5)
@@ -171,23 +175,7 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
       transform.setPosition(x,road(x,z,support.height)+markLift,z)
       stage(shade,transform,alpha.setScalar(blob))
-      if(range<55){
-        const [front,rear,half]=tracks[model]
-        tyres(pose,model,.012,true)
-        // Retarget the four tyre prints to the sampled ground under each
-        // wheel, as the body plane can sit a few cm off on a crown or kerb.
-        let k=shade.count-7
-        for(const side of [-1,1]){
-          for(const axle of [front,-rear]){
-            shade.getMatrixAt(k,transform)
-            transform.elements[12]=x+car.u*axle-car.v*side*half
-            transform.elements[13]=support.contact(axle,side)
-            transform.elements[14]=z+car.v*axle+car.u*side*half
-            shade.setMatrixAt(k++,transform)
-          }
-          k++
-        }
-      }
+      if(range<55)tyres(pose,model,.012,true,support)
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
       if(night>.03)for(const sign of [-1,1])stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
@@ -232,12 +220,12 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
       // A degree of yaw, a little roll and a centimetre of squat (tyre
       // pressure, load) so rows do not look stamped. Collision blocks
       // come from the page and stay put.
-      const h=hash(car[5],seed)
-      parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,(hash(seed,3)-.5)*.035,0)).setPosition(0,-.012*hash(seed,5),0))
+      const h=hash(car[5],seed),yawJitter=(hash(seed,3)-.5)*.035
+      parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,yawJitter,0)).setPosition(0,-.012*hash(seed,5),0))
       wear=carWear(model,car[5],seed)
-      fleet[model](pose,weathered(tint,colors[Math.floor(car[5]*colors.length)%colors.length],wear),0,tier)
+      fleet[model](pose,weathered(tint,colors[Math.floor(car[5]*colors.length)%colors.length],wear),h*2,tier,parkedCurvature(hash(seed,17)))
       wear=0
-      if(range<55)tyres(pose,model,.004,range<30||drift.has(car))
+      if(range<55)tyres(pose,model,.004,range<30||drift.has(car),resting(car,model,car[3]+yawJitter))
       if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
     }
     for(const m of pools.values()){
