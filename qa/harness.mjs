@@ -45,7 +45,7 @@ export async function withBrowser(fn,options){
 
 // Inputs of build.mjs. A file under these newer than the standalone means the
 // check would run against stale code, which passes or fails for the wrong reason.
-const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','indexedPayload.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs','inlineWorker.mjs']
+const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','indexedPayload.mjs','mobileModels.mjs','vite.config.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs','inlineWorker.mjs']
 async function newest(path){
   const info=await stat(path).catch(()=>undefined)
   if(!info)return 0

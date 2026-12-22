@@ -1,3 +1,4 @@
+import {cachedFetch,dropCached} from './streamCache.ts'
 import {fitSize,originalModel} from './mobileModelUrl.ts'
 export {fitSize} from './mobileModelUrl.ts'
 import * as T from 'three'
@@ -50,10 +51,15 @@ export async function loadModel(url:string):Promise<GLTF>{
 }
 
 async function unpack(loader:GLTFLoader,url:string){
-  const response=await fetch(url)
+  const response=device.mobile?await cachedFetch(url):await fetch(url)
   if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
-  return loader.parseAsync(await new Response(stream).arrayBuffer(),'')
+  try{
+    return await loader.parseAsync(await new Response(stream).arrayBuffer(),'')
+  }catch(error){
+    if(device.mobile)await dropCached(url)
+    throw error
+  }
 }
 
 // The opening scene modifies materials and disposes its own GPU resources.

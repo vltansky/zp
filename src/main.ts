@@ -1,3 +1,4 @@
+import {takeSurvey} from './streamSurvey.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
@@ -91,14 +92,14 @@ async function start(){
   startup.map=undefined
   progress(20)
   data.remove()
-  const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const input=takeSurvey(bytes)
   const drive=startup.drive
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
   groundQueue.start(bytes)
   if(gentle)await resumeLater()
-  const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
+  const {green2016,...survey}:City&{green2016:string}=await input
   const world=gentle?await World.background(survey):new World(survey),city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.

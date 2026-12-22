@@ -52,7 +52,7 @@ try{
     const gpuErrors=[]
     // As in driveReplay, expose sim without enabling the static QA camera
     // or skipping the playable opening street with the bare qa flag.
-    const {page,errors}=await openGame(browser,{base:server.game,query:'benchmark=qa',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{base:server.game,query:process.argv.includes('--low')?'benchmark=qa&graphics=low':'benchmark=qa',frames:false,waitUntil:'domcontentloaded',
       reducedMotion:'reduce',isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,
       setup:async page=>{
         page.on('console',msg=>{
@@ -72,6 +72,17 @@ try{
     // Reduced motion keeps the playable starter without a flight.
     assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
     await page.locator('#driveStart').waitFor()
+    // Creating another context for the full city duplicates GPU state during handoff.
+    await page.evaluate(()=>{
+      const get=HTMLCanvasElement.prototype.getContext
+      window.streetGL=document.querySelector('#game').getContext('webgl2')
+      window.extraContexts=0
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        const result=get.call(this,type,...args)
+        if(type==='webgl2'&&result&&result!==window.streetGL)window.extraContexts++
+        return result
+      }
+    })
     console.log('Play ready',await page.evaluate(()=>[performance.now(),performance.getEntriesByType('resource').reduce((n,r)=>n+r.encodedBodySize,0)]))
     await page.locator('#loading').waitFor({state:'detached'})
     await page.screenshot({path:dir+'/drive.png'})
@@ -103,6 +114,7 @@ try{
     assert.ok(await page.evaluate(()=>!sim.ui.keys.has('KeyW')),'W stuck after release')
     assert.ok(parseInt(speed)>0)
     await page.screenshot({path:dir+'/full.png'})
+    assert.ok(await page.evaluate(()=>window.streetGL===sim.renderer.getContext()&&!window.extraContexts))
     assert.deepEqual(gpuErrors,[])
     assert.deepEqual(errors,[])
     assert.ok(gap<1000,'no second-long freeze during the unthrottled city load or handoff')

@@ -1,3 +1,4 @@
+import {mobileModel} from './mobileModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity} from './openingCity.mjs'
@@ -19,11 +20,15 @@ export default {
     name: 'packed-models',
     apply: 'build',
     enforce: 'pre',
-    load(id) {
+    async load(id) {
       if (!id.endsWith('.glb')) return
       const source = gzipSync(readFileSync(id))
       const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
-      return 'export default import.meta.ROLLUP_FILE_URL_' + ref
+      const variant=await mobileModel(id)
+      if(!variant)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
+      const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:gzipSync(variant)})
+      return `import {modelUrl} from '/src/mobileModelUrl.ts'
+        export default modelUrl(import.meta.ROLLUP_FILE_URL_${ref},import.meta.ROLLUP_FILE_URL_${mobile})`
     }
   }, {
     name: 'city-survey',
