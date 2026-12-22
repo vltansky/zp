@@ -1,3 +1,5 @@
+import {cachedMap} from './streamCache.ts'
+import {device} from './deviceProfile.ts'
 import {prepareSobornyiTrees} from './sobornyiTrees.ts'
 import {inSlices} from './startupWork.ts'
 import {World} from './geography.ts'
@@ -34,19 +36,32 @@ function expand(city:Opening,packs:Packs,sides:(Strip|undefined)[]):City{
     items:rows('items'),areas:rows('areas'),trees:{pages:rows('pages'),nodes:[]}}
 }
 
-export function openingPacks(city:Opening){
+export function openingPacks(city:Opening,mobile=device.mobile){
   const packs=city.packs,controller=new AbortController()
   const {signal}=controller
   const sides:(Strip|undefined)[]=Array(4).fill(undefined)
   const requested=new Set<number>()
+  const prefetched=new Map<number,Promise<Uint8Array<ArrayBuffer>|undefined>>()
+  const predict=mobile&&!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData
+  async function request(url:string){
+    const response=await fetch(url,{signal})
+    if(!response.ok||!response.body)throw Error('Opening district HTTP '+response.status)
+    return response.body
+  }
+  function binary(url:string){
+    return cachedMap(url,async()=>new Uint8Array(await new Response(await request(url)).arrayBuffer()))
+  }
   let busy=false,ready:World|undefined
   async function load(i:number,manifest:Packs){
     busy=true
     requested.add(i)
     try{
-      const response=await fetch(manifest.urls[i],{signal})
-      if(!response.ok||!response.body)throw Error('Opening district HTTP '+response.status)
-      const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+      const url=manifest.urls[i]
+      const bytes=mobile?(await prefetched.get(i)??await binary(url)):undefined
+      prefetched.delete(i)
+      if(signal.aborted)return
+      const body=bytes?new Blob([bytes]).stream():await request(url)
+      const stream=body.pipeThrough(new DecompressionStream('gzip'))
       const strip=await new Response(stream).json()
       if(!strip)throw Error('Empty opening district')
       sides[i]=strip
@@ -82,7 +97,16 @@ export function openingPacks(city:Opening){
         side=i
       }
       if(side>=0)void load(side,packs)
+      else if(predict&&Math.abs(p.speed)>3){
+        // Fetch only compressed strips until the normal six-second boundary.
+        // At diagonal approaches both sides may be needed. A failed prediction
+        // gets one fresh attempt when the strip becomes necessary.
+        const ahead=[p.x-l+dx*10,p.z-t+dz*10,r-p.x-dx*10,b-p.z-dz*10]
+        for(let i=0;i<4;i++)if(ahead[i]<45&&!requested.has(i)&&!prefetched.has(i)){
+          prefetched.set(i,binary(packs.urls[i]).catch(()=>undefined))
+        }
+      }
     },
-    stop(){controller.abort();ready=undefined}
+    stop(){controller.abort();prefetched.clear();ready=undefined}
   }
 }

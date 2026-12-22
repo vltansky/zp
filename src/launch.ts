@@ -1,3 +1,6 @@
+import {device} from './deviceProfile.ts'
+import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
+import {prepareSurvey} from './streamSurvey.ts'
 import tavria from '../assets/tavria.glb'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
@@ -5,7 +8,11 @@ import {loadsAtOnce} from './launchPolicy.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import './telemetry.ts'
 
-async function fetchMap(url:string,from:number,to:number){
+function fetchMap(url:string,from:number,to:number){
+  const download=()=>downloadMap(url,from,to)
+  return device.mobile?cachedMap(url,download):download()
+}
+async function downloadMap(url:string,from:number,to:number){
   const response=await fetch(url)
   if(!response.ok)throw Error('Map HTTP '+response.status)
   const length=Number(response.headers.get('content-length'))
@@ -37,6 +44,7 @@ async function launch(){
   function loadSurvey(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,street?1:5,19)
+      if(device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
       // launch awaits the same promise below, including failures.
       void startup.map.catch(()=>{})
     }
@@ -44,9 +52,12 @@ async function launch(){
   if(directStart&&opening){
     // The viewer normally discovers the car only after Three.js has
     // downloaded and parsed. Request it alongside the street and renderer.
-    const car=document.createElement('link')
-    car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria;car.fetchPriority='high'
-    document.head.append(car)
+    if(device.mobile)preloadCar(tavria)
+    else{
+      const car=document.createElement('link')
+      car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria;car.fetchPriority='high'
+      document.head.append(car)
+    }
   }
   if(street){
     const input=openingInput()
@@ -62,6 +73,7 @@ async function launch(){
         requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}))
       })
     }catch(error){
+      clearPreload()
       input.stop()
       // An unavailable starter must never strand a player on the title.
       console.warn('Loading the full city directly',error)
