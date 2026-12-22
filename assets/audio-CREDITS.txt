@@ -56,3 +56,25 @@ https://commons.wikimedia.org/wiki/File:Car_Horn.wav
 MAN SG 220 bus horn by Work With Sounds / Technical Museum of Slovenia
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 https://commons.wikimedia.org/wiki/File:WWS_CityBusMANSG220horn.ogg
+
+assets/passing-vehicles.json
+These excerpts stand in for traffic in Zaporizhzhia. Each adaptation retains
+its source license. Playback varies speed, crossfades sections and applies
+distance filtering, Doppler shift and stereo positioning.
+
+1981 Lada 1500 Combi approaching and pulling away, by YleArkisto
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+https://commons.wikimedia.org/wiki/File:255126_ylearkisto_henkiloauto-tulo-asfaltilla-a-car-approaching-stopping-shutting-down-lada-1500-combi-a-1981-model.wav
+https://commons.wikimedia.org/wiki/File:255122_ylearkisto_henkiloauto-lahto-asfaltilla-a-car-pulling-away-on-asphalt-lada-1500-combi-a-1981-model.wav
+
+MAN SG 220 city bus engine by Work With Sounds / Technical Museum of Slovenia
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:WWS_CityBusMANSG220engine.ogg
+
+Gent trolleybus by Vitaly Volkov (Волков Виталий Сергеевич)
+CC BY 2.5 https://creativecommons.org/licenses/by/2.5/
+https://commons.wikimedia.org/wiki/File:Gent_trolleybus.ogv
+
+Kyiv Tatra tram by Rasal Hague
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:Пущатрамвай_17.ogv

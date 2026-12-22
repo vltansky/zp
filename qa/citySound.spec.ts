@@ -5,7 +5,7 @@ import {firstSparrow,birdHabitat,sparrowCalls,birdDurations,birdRate} from '../s
 import {birdSchedule,birdInterval,recordedBird,ambientMix,birdCall,brakeHiss,footfall,streetClip,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
 import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 
-import {cityClips,carHorns,busHorns,chatter,dogVoices} from '../src/streetClips.ts'
+import {vehicleClips,cityClips,carHorns,busHorns,chatter,dogVoices} from '../src/streetClips.ts'
 import {horn,streetSchedule} from '../src/streetSounds.ts'
 
 const clips=cityClips()
@@ -175,17 +175,18 @@ test('every shot class is finite, audible and short',()=>{
 
 // Runs the worklet processor in Node with the AudioWorkletGlobalScope names
 // stubbed, so the two-ear model is checked on real rendered samples.
-function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,blocks=60){
+function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,blocks=60,update?:(t:number)=>void,bank=clips){
   const scope=globalThis as Record<string,unknown>
   let Field:new(o:unknown)=>{port:{onmessage:(e:{data:unknown})=>void};process(i:unknown,o:Float32Array[][]):boolean}=undefined!
   scope.sampleRate=48000;scope.currentTime=0
   scope.AudioWorkletProcessor=class{port={onmessage:()=>{}}}
   scope.registerProcessor=(_:string,c:typeof Field)=>{Field=c}
   processor()
-  const field=new Field({processorOptions:{firstSparrow,clips,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+  const field=new Field({processorOptions:{firstSparrow,clips:bank,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   setup(field)
   const left:number[]=[],right:number[]=[]
   for(let b=0;b<blocks;b++){
+    if(b%40===0)update?.(b*128/48000)
     const out=[new Float32Array(128),new Float32Array(128)]
     field.process([],[out])
     left.push(...out[0]);right.push(...out[1])
@@ -439,4 +440,48 @@ test('a queue gets one delayed horn, with no horns from yielding cars or trams',
   assert.deepEqual(run(queue.map(c=>({...c,courtesy:true})),14),[])
   assert.deepEqual(run(queue.map(c=>({...c,tram:true})),14),[])
   assert.deepEqual(run(queue,1),[])
+})
+
+test('recorded traffic crosses the stereo field and fades on both sides of the listener',()=>{
+  const {car,bus,trolley,tram}=vehicleClips
+  for(const [kind,expected] of [[{},car],[{service:{coach:true}},[bus]],[{service:{trolley:true}},[trolley]],
+    [{service:{trolleybus:true}},[trolley]],[{tram:true},[tram]]] as const){
+    const source={...kind,x:-48,z:-4,speed:12,u:1,v:0}
+    const pool=seatPool(seats,seatStride)
+    let post:(t:number)=>void
+    const {left,right}=render(field=>{
+      post=t=>{
+        source.x=t*12-48
+        const voice=soundVoices(listener,[],[source] as never,city0).find(v=>v.key===source)!
+        assert.ok(expected.includes(voice.row.clip!))
+        field.port.onmessage({data:{seats:pool([voice])}})
+      }
+    },3000,t=>post(t))
+    const at=(a:number[],t:number)=>energy(a.slice(t*48000,(t+.5)*48000))
+    assert.ok(at(left,3)>1.35*at(right,3))
+    assert.ok(at(right,5)>1.35*at(left,5))
+    for(const a of [left,right]){
+      assert.ok(a.every(Number.isFinite))
+      assert.ok(at(a,3.5)>4*Math.max(at(a,0),at(a,7)))
+    }
+    source.speed=0;source.x=0
+    assert.equal(soundVoices(listener,[],[source] as never,city0).some(v=>v.key===source),expected[0]===bus)
+  }
+})
+
+test('Doppler raises approaching pitch, lowers departing pitch and cancels aboard',()=>{
+  const bank=clips.slice()
+  bank[vehicleClips.bus]=Float32Array.from({length:birdRate*5},(_,i)=>Math.sin(2*Math.PI*500*i/birdRate))
+  const frequency=(vx:number,listenerSpeed:number)=>{
+    const {left}=render(field=>{
+      const rows=new Float32Array(seats*seatStride)
+      Object.assign(rows,{[seat.id]:1,[seat.x]:20,[seat.vx]:vx,[seat.level]:1,[seat.motor]:1,
+        [seat.clip]:vehicleClips.bus,[seat.playback]:1})
+      field.port.onmessage({data:{pose:[0,0,0,1,0,listenerSpeed,0],seats:rows}})
+    },150,undefined,bank)
+    return left.slice(4800).filter((x,i,a)=>x>0&&a[i-1]<=0).length/.3
+  }
+  assert.ok(frequency(-20,0)>525)
+  assert.ok(frequency(20,0)<480)
+  assert.ok(Math.abs(frequency(20,20)-500)<5)
 })

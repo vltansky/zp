@@ -52,7 +52,12 @@ export async function citySound(world:World,trees:readonly number[][]){
   document.addEventListener('visibilitychange',silent,{signal:controller.signal})
   // The pose goes every frame, so turning the head is not tied to the HUD
   // rate. Underground the street is muted; inside a vehicle it is muffled.
-  const pose=(p:Player)=>field.pose([p.x,p.z,p.yaw,p.belowStreet?0:1,p.drive||p.trip?1:0])
+  const pose=(p:Player)=>{
+    const ride=p.trip?.car,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const vx=ride?ride.u*ride.speed:s*p.speed+c*p.side
+    const vz=ride?ride.v*ride.speed:-c*p.speed+s*p.side
+    field.pose([p.x,p.z,p.yaw,p.belowStreet?0:1,p.drive||p.trip?1:0,vx,vz])
+  }
   return {
     audio,
     close(){controller.abort();field.node.disconnect();void audio.close()},

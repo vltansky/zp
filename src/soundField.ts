@@ -9,8 +9,8 @@ export const shots=40
 // Seat layout, one Float32Array row per seat. Positions are world metres
 // with velocity for extrapolation, or head-locked azimuth and distance.
 export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:9,q:10,
-  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17} as const
-export const seatStride=18
+  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17,clip:18,playback:19,motor:20} as const
+export const seatStride=21
 // Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band,
 // kind 3 an overhead recording, kind 4 a street-level recording.
 export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13,clip:14,speed:15} as const
@@ -126,7 +126,13 @@ export function processor(){
     }
     reset(){this.a=this.b=0}
   }
+  function sample(clip:Float32Array,pos:number){
+    const i=Math.floor(pos)
+    return clip[i]+(pos-i)*(clip[i+1]-clip[i])
+  }
   class Seat{
+    declare pos:number;declare next:number;declare playback:number
+    declare low:number;declare motor:number
     declare ears:Ears;declare filter:Filter;declare id:number
     declare level:number;declare freq:number;declare tone:number
     declare p0:number;declare p1:number;declare p2:number
@@ -135,6 +141,7 @@ export function processor(){
     declare gate:number;declare clock:number;declare buffer:Float32Array
     constructor(){
       this.ears=new Ears();this.filter=new Filter();this.id=0
+      this.pos=this.next=this.playback=this.low=this.motor=0
       this.level=0;this.freq=0;this.tone=0
       this.p0=0;this.p1=0;this.p2=0
       this.brown=0;this.crack=0;this.phase=0
@@ -204,6 +211,7 @@ export function processor(){
           // The main thread silences a seat for one post before handing it
           // to another source. The new one fades in from its own place.
           v.until=v.open=v.clock=v.gate=0
+          v.playback=v.low=v.motor=0
           v.id=id;v.level=0;v.ears.reset();v.filter.reset();v.freq=rows[o+f.freq];v.tone=rows[o+f.tone]
         }
         if(!v.id||(target<1e-5&&v.level<1e-5))continue
@@ -262,14 +270,17 @@ export function processor(){
     voice(v:Seat,o:number,target:number,n:number,rate:number,street:number,cabin:number,ahead:number,lx:number,lz:number,left:Float32Array,right:Float32Array){
       const f=this.layout.seat,rows=this.rows
       const m=rows[o+f.mode]
-      let angle:number,d:number,doppler=1
+      let angle:number,d:number,doppler=1,away=0
       if(m===0){
         const x=rows[o+f.x]+rows[o+f.vx]*ahead,z=rows[o+f.z]+rows[o+f.vz]*ahead
         ;[angle,d]=this.place(x,z,false)
-        // Receding sources fall in pitch: the radial speed of the source
-        // relative to a listener that stays put within one block.
-        const radial=((x-lx)*rows[o+f.vx]+(z-lz)*rows[o+f.vz])/Math.max(d,1)
-        doppler=SOUND/(SOUND+Math.max(-60,Math.min(60,radial)))
+        // Project both velocities onto the sight line. A passenger moving
+        // with a bus hears its unshifted motor even when looking sideways.
+        const dx=(x-lx)/Math.max(d,1),dz=(z-lz)/Math.max(d,1)
+        const radial=dx*rows[o+f.vx]+dz*rows[o+f.vz]
+        const observer=dx*(this.pose[5]??0)+dz*(this.pose[6]??0)
+        doppler=(SOUND+Math.max(-60,Math.min(60,observer)))/(SOUND+Math.max(-60,Math.min(60,radial)))
+        away=Math.min(1,Math.max(0,(radial-observer)/12))
       }else{angle=rows[o+f.x];d=rows[o+f.z]}
       const glide=.2
       v.level+=(target-v.level)*glide
@@ -314,6 +325,37 @@ export function processor(){
           y*=a
         }
         out[k]=y
+      }
+      if(rows[o+f.clip]){
+        const clip=this.layout.clips[rows[o+f.clip]],end=clip.length-1
+        const speed=rows[o+f.playback]*doppler
+        if(!v.playback){
+          v.pos=(1+white())*.4*end
+          v.next=(1+white())*.2*end
+          v.playback=speed
+        }
+        v.playback+=(speed-v.playback)*(1-Math.exp(-n/(rate*.045)))
+        const advance=v.playback*this.layout.clipRate/rate,blend=.36*this.layout.clipRate
+        const cutoff=8500/(1+d/18+away*.85),alpha=1-Math.exp(-TAU*cutoff/rate)
+        const gain=(rows[o+f.motor]-v.motor)*glide/n
+        for(let k=0;k<n;k++){
+          let y=sample(clip,v.pos)
+          // Crossfade to a different section each time. Carry fractional
+          // phase through the splice, including during speed changes.
+          const overlap=v.pos-end+blend
+          if(overlap>0){
+            const t=overlap/blend
+            y=y*Math.sqrt(1-t)+sample(clip,v.next+overlap)*Math.sqrt(t)
+          }
+          v.pos+=advance
+          if(v.pos>=end){
+            v.pos=v.next+blend+(v.pos-end)
+            v.next=(1+white())*.2*end
+          }
+          v.motor+=gain
+          v.low+=alpha*(y*v.motor+out[k]-v.low)
+          out[k]=v.low
+        }
       }
       v.ears.run(out,left,right,n)
     }

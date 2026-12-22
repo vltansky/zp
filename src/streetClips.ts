@@ -1,3 +1,4 @@
+import vehicles from '../assets/passing-vehicles.json' with {type:'json'}
 import bank from '../assets/street-sounds.json' with {type:'json'}
 import {birdDurations,birdSamples} from './localBirds.ts'
 import {clipDuration,samples} from './recordings.ts'
@@ -10,5 +11,7 @@ function group(data:string[]){
 export const dogVoices=bank.dogs.map(group)
 export const chatter=group(bank.voices)
 export const carHorns=group(bank.cars),busHorns=group(bank.bus)
+const [bus,trolley,tram]=group([vehicles.bus,vehicles.trolley,vehicles.tram])
+export const vehicleClips={car:group(vehicles.car),bus,trolley,tram}
 export const cityClips=()=>[...birdSamples(),...street.map(samples)]
 export const durations=[...birdDurations,...street.map(clipDuration)]

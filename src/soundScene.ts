@@ -1,5 +1,5 @@
 import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
-import {durations} from './streetClips.ts'
+import {durations,vehicleClips} from './streetClips.ts'
 import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
@@ -179,12 +179,6 @@ function hash(x:number,z:number){
   return h-Math.floor(h)
 }
 
-// Different final drives keep passing cars from singing in unison.
-function passingTone(car:Vehicle){
-  const speed=Math.abs(car.speed),ratio=.87+.26*hash(car.seed??0,1)
-  return Math.max(29,speed*ratio*(speed<7?14:speed<14?8:5))
-}
-
 // All continuous sources around the listener, unsorted. The pool keeps the
 // loudest ones; positions stay in world metres so turning is done by ears.
 export function soundVoices(listener:Listener,items:readonly Source[],cars:readonly Vehicle[],scene:Scene):Voice[]{
@@ -221,26 +215,21 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     }
   }
   for(const car of cars){
-    const d=near(car.x,car.z),moving=Math.min(1,Math.abs(car.speed)/11)
-    if(d>75||(!car.service&&!car.tram&&moving<.04))continue
-    const speed=Math.abs(car.speed),u=car.u??0,v=car.v??0
-    const bus=!!car.service,tram=!!car.tram
-    if(car.service?.trolleybus){
-      // Traction motor whine and tyres; no diesel rumble.
-      placed(car,'transit',car.x,car.z,.17+.1*moving,{
-        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:300+40*speed,q:.6,
-        noise:.5*moving,tone:44+speed*7,toneLevel:.36,harmonics:.8})
-      continue
-    }
-    if(tram){
-      placed(car,'transit',car.x,car.z,.21+.11*moving,{
-        vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:180+40*speed,q:.7,
-        noise:.85*moving,tone:30+speed*3.4,toneLevel:.5,harmonics:1})
-      continue
-    }
-    placed(car,bus?'transit':'tyres',car.x,car.z,bus?.18+.09*moving:.22*(.25+moving),{
-      vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:240+34*speed,q:.55,
-      noise:bus?.7*moving:1,tone:bus?38+speed*2:passingTone(car),toneLevel:bus?.38:.085,harmonics:bus?1:1.3})
+    const d=near(car.x,car.z),speed=Math.abs(car.speed),moving=Math.min(1,speed/11)
+    const trolley=car.service?.trolleybus||car.service?.trolley
+    const diesel=car.service&&!trolley,tram=car.tram
+    if(d>=75||(!diesel&&speed<.35))continue
+    const seed=car.seed??0,variant=Math.floor(hash(seed,2)*vehicleClips.car.length)
+    const clip=tram?vehicleClips.tram:trolley?vehicleClips.trolley:diesel?vehicleClips.bus:vehicleClips.car[variant]
+    // Rolling sound dies with wheel speed. A stopped diesel still idles.
+    const roll=Math.min(1,speed/4),fade=Math.min(1,(75-d)/20)
+    const level=tram?.41*roll:diesel?.14+.22*moving:trolley?.34*roll:.16*roll+.14*moving
+    const playback=(.94+.12*hash(seed,1))*(tram||trolley?
+      .52+.051*Math.min(speed,17):.75+.024*Math.min(speed,21))
+    placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
+      vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed,clip,playback,
+      motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
+      noise:tram?0:(scene.rain?.7:.32)*moving})
   }
   // Head-locked beds come in pairs at mirrored angles with independent noise,
   // which reads as a wide field rather than a point.

@@ -31,6 +31,7 @@ type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowS
 const levelGap=3
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Tram={
+  tram:true
   seed:number;line?:TramLine
   // Front bogie: track and distance from its start.
   track:Track;at:number
@@ -77,7 +78,7 @@ function pivot(track:Track,at:number):Pivot{
 export class Trams {
   trams:Tram[]=[]
   // Sound sources for the city mix, in the shape the sound scene reads.
-  get heard(){return this.trams.map(t=>({x:t.x,z:t.z,u:t.u,v:t.v,speed:t.speed,tram:true}))}
+  get heard(){return this.trams}
   readonly tracks:Track[]
   private slots:{track:Track;at:number;seed:number}[]=[]
   private clock=0
@@ -117,7 +118,7 @@ export class Trams {
       if(!from)return
       trail.unshift(from);need-=from.len;k=from
     }
-    const t:Tram={seed,line:lineFor(track,seed),track,at,trail,speed:0,metres:0,braking:false,dwell:0,
+    const t:Tram={tram:true,seed,line:lineFor(track,seed),track,at,trail,speed:0,metres:0,braking:false,dwell:0,
       x:0,z:0,u:1,v:0,front:pivot(track,at),rear:pivot(track,at),yFront:0,yRear:0}
     this.place(t)
     return t
