@@ -22,7 +22,7 @@ for(const failure of [false,true])test('warm draws upload visible geometry and r
   const original=instances.children
   scene.fog=new T.FogExp2()
   const shadowMap={autoUpdate:true,needsUpdate:true}
-  const rect=new T.Vector4(10,21,99,123)
+  const rect=new T.Vector4(0,0,390,844),target=new T.WebGLRenderTarget(48,48)
   let calls=0,polls=0,deleted=0
   const renderer={
     shadowMap,info:{programs:[]},
@@ -31,12 +31,15 @@ for(const failure of [false,true])test('warm draws upload visible geometry and r
       clientWaitSync(_sync:unknown,flags:number,timeout:number){
         assert.equal(flags,0)
         assert.equal(timeout,0)
+        // A street frame and a device rotation can occur between polls.
+        assert.deepEqual(rect.toArray(),polls?[0,0,844,390]:[0,0,390,844])
+        rect.set(0,0,844,390)
         return ++polls
       },
       deleteSync(){deleted++}
     }),
     compileAsync:async()=>{},
-    getRenderTarget:()=>({}),getViewport:(r:T.Vector4)=>r.copy(rect),
+    getRenderTarget:()=>target,getViewport:(r:T.Vector4)=>r.copy(rect),
     setViewport:(...a:[number,number,number,number]|[T.Vector4])=>a.length===1?rect.copy(a[0]):rect.set(...a),
     render(pass:T.Scene){
       calls++
@@ -51,7 +54,8 @@ for(const failure of [false,true])test('warm draws upload visible geometry and r
       assert.equal(instances.children.length,0)
       assert.deepEqual(shape.drawRange,{start:3,count:21})
       assert.equal(sun.shadow.map,null)
-      assert.deepEqual(rect.toArray(),[0,0,48,48])
+      assert.deepEqual(target.viewport.toArray(),[0,0,48,48])
+      assert.deepEqual(rect.toArray(),[0,0,390,844])
       if(failure)throw Error('Interrupted draw')
     }
   }
@@ -67,7 +71,7 @@ for(const failure of [false,true])test('warm draws upload visible geometry and r
   assert.equal(instances.count,17)
   assert.deepEqual(shape.drawRange,{start:3,count:21})
   assert.deepEqual(shadowMap,{autoUpdate:true,needsUpdate:true})
-  assert.deepEqual(rect.toArray(),[10,21,99,123])
+  assert.deepEqual(rect.toArray(),failure?[0,0,390,844]:[0,0,844,390])
 })
 
 test('only an active shadow pass needs depth variants',async()=>{
@@ -105,7 +109,7 @@ test('direct warmup submits visible points and lines individually without shrink
     info:{programs:[]},shadowMap:{enabled:false},
     compileAsync:async()=>{},getContext:()=>({fenceSync:()=>null}),
     getRenderTarget:()=>null,getViewport:()=>viewport,
-    setViewport:(v:T.Vector4)=>assert.equal(v,viewport),
+    setViewport:()=>assert.fail('direct warmup must not override the screen viewport'),
     render:(pass:T.Scene)=>{
       assert.equal(pass.children.length,1)
       seen.push(pass.children[0])

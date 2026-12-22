@@ -55,12 +55,11 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
     }else if(o instanceof T.Light)pass.children.push(o)
     else if((o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line)&&o.layers.test(cam.layers)&&(!o.frustumCulled||view.intersectsObject(o)))visible.push(o)
   })
-  const viewport=renderer.getViewport(new T.Vector4()),lights=pass.children.length
+  const lights=pass.children.length
   try{
-    // On the direct-to-screen path the starter still covers this canvas.
-    // Keep native pixel coverage: a tiny viewport misses thin geometry.
+    // The HDR target owns its 48 px viewport. Changing the screen viewport
+    // across a yield would shrink the street or undo a device rotation.
     const hdr=renderer.getRenderTarget()
-    if(hdr)renderer.setViewport(0,0,48,48)
     // Avoid submitting a whole group of cold driver pipelines together.
     const budget=new WarmBudget(device.mobile,8)
     for(let i=0;i<visible.length;){
@@ -86,7 +85,6 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }
   }finally{
-    renderer.setViewport(viewport)
     for(const sun of suns)sun.dispose()
   }
 }
