@@ -7,6 +7,13 @@ export const lyceum79Campus='w164362735'
 export const lyceum79Gate:Point=[784.17,427.155]
 export const lyceum79Stair={edge:7,center:.094,width:3.28,landing:1.42,count:5,rise:0}
 
+// Fit the photographed cars between footway 1436222645 and road
+// 36933311. The mapped strip only fits a parallel row at this scale.
+const bay=(along:number,out:number):Point=>[lyceum79Gate[0]+.775*along-.632*out,lyceum79Gate[1]+.632*along+.775*out]
+const parkingId=-1643627351
+const parking:Area={id:parkingId,type:'parking',p:[bay(4,3.65),bay(31,3.65),bay(31,7.25),bay(4,7.25)],
+  parking:{id:parkingId,access:'permissive',surface:'asphalt',cars:[15,21,28].map(u=>[...bay(u,5.15),-.684])}}
+
 // The left bay in the street photo is offset from the central gate. The
 // separate courtyard route passes the northwest wing instead of the stairs.
 export const lyceum79FrontWalk:Point[]=[[782.62,429.1],lyceum79Gate,[786.8,423.9],[775.7,413.7],[776.1,400]]
@@ -67,10 +74,12 @@ const archGarden:MapDetail={id:'quarter20/sobornyi155-railing',kind:'fence',fenc
 
 export function addQuarter20(city:City):City{
   const has155=city.buildings.some(b=>b.id===sobornyi155),details=city.details??[]
+  const hasLyceum=city.buildings.some(b=>b.id===lyceum79)
+  const additions=[...(has155?grounds:[]),...(hasLyceum?[parking]:[])].filter(g=>!city.areas.some(a=>a.id===g.id))
   return {...city,
-    buildings:city.buildings.some(b=>b.id===lyceum79)&&!city.buildings.some(b=>b.id===lyceum79Annexes[0])
+    buildings:hasLyceum&&!city.buildings.some(b=>b.id===lyceum79Annexes[0])
       ?[...city.buildings,...annexes]:city.buildings,
-    areas:has155?[...city.areas,...grounds.filter(g=>!city.areas.some(a=>a.id===g.id))]:city.areas,
+    areas:additions.length?[...city.areas,...additions]:city.areas,
     roads:[...city.roads,...(has155&&!city.roads.some(r=>r.id===firstWalk)?walks:[]),
       ...(has155&&!city.roads.some(r=>r.id===honcharenkaDrive.id)?[honcharenkaDrive]:[])],
     details:has155&&!details.some(d=>d.id===archGarden.id)?[...details,archGarden]:city.details}

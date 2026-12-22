@@ -22,9 +22,12 @@ await withBrowser(async browser=>{
       // A parallel row of shops is only 4.6 m from the south market.
       // Scale the fallback to the bay, keeping the camera on this side.
       const close=Math.max(3.4,t.width*.81)
-      for(const distance of [6.6,5.3,8.1,close,close+.35]){
+      // Full-width displays such as PROSTOR exceed the horizontal field
+      // at 6.6 m. Frame them head-on with a margin before trying offsets.
+      const wide=t.width>9
+      for(const distance of [...(wide?[t.width*.8]:[]),6.6,5.3,8.1,close,close+.35]){
         const narrow=distance<5.3
-        for(const offset of narrow?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
+        for(const offset of narrow||wide?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
           const x=t.x-t.v*distance+t.u*offset,z=t.z+t.u*distance+t.v*offset
           if(world.wall(x,z,.5)||world.wet(x,z))continue
           const yaw=Math.atan2(t.x-x,z-t.z)

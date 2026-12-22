@@ -7,6 +7,10 @@ export function collegePoint(u:number,v:number):Point{
   return [956+c*u-s*v,205+s*u+c*v]
 }
 
+// Front edges 7, 9 and 11 of OSM 5674898 sit 20–23 m behind
+// the origin. Keep the street edge at +12 m when extending to the walls.
+export const collegeForecourt=[...collegePoint(0,-5.75),85,35.5,angle]
+
 const strips=[[-36,-4.6,6.1,9.6],[4.6,36,5.6,9.8]]
 export function collegeVerge(x:number,z:number){
   if(Math.abs(x-956)>42||Math.abs(z-205)>36)return false

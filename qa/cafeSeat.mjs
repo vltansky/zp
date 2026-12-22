@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {withBrowser,openGame,jumpTo,shot,settle} from './harness.mjs'
 import {World} from '../src/geography.ts'
-import {cafeSeats} from '../src/cafeSeats.ts'
+import {cafeSeats,nearestSeat} from '../src/cafeSeats.ts'
 
 const [out]=process.argv.slice(2)
 const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
@@ -22,7 +22,11 @@ await withBrowser(async browser=>{
   await page.keyboard.press('KeyB')
   const seated=await page.evaluate(()=>({seat:sim.player.seat,y:sim.cam.position.y,drink:sim.drink.group.visible}))
   assert.equal(seated.seat?.venue,'Думка')
-  assert.equal(seated.seat.x,seat.x)
+  // The diagonal approach can put the adjacent booth chair closer.
+  // Check the seat at the actual standing point after collision resolution.
+  const expected=nearestSeat(world,approach)
+  assert.equal(seated.seat.x,expected.x)
+  assert.equal(seated.seat.z,expected.z)
   assert.equal(seated.seat.drink,'beer')
   assert.ok(seated.drink)
   await page.waitForFunction(()=>/Ковток пива/.test(document.getElementById('sip').textContent),null,{timeout:5000})

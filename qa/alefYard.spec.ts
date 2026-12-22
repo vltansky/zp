@@ -32,3 +32,11 @@ test('Alef side yard reaches No. 12 without paving the boulevard or the next hou
   }
   assert.ok(!world.wall(929.14+.616*100.62+.788*11,1037.22-.788*100.62+.616*11,.32))
 })
+
+test('Alef parking follows the service lane without reaching the school or boulevard',()=>{
+  for(const p of [[907,1038],[896,1029],[912,1042]] as Point[]){
+    assert.ok(areaAt('parking',p),String(p))
+    assert.ok(!world.wall(...p,.4),String(p))
+  }
+  for(const p of [[929,1037],[932,1048],[904,1056],[890,1012]] as Point[])assert.ok(!areaAt('parking',p),String(p))
+})

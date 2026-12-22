@@ -87,7 +87,7 @@ test('both terrace runs keep the doors, arch ends and pedestrian aisles clear',(
   }
 })
 
-test('Dumka and the bars pour beer, the cafes coffee',()=>{
+test('Dumka, Weekend and the bars pour beer, the cafes coffee',()=>{
   const dumka=seats.filter(s=>s.venue==='Думка')
   assert.equal(dumka.length,32)
   assert.ok(dumka.every(s=>s.drink==='beer'))
@@ -95,7 +95,7 @@ test('Dumka and the bars pour beer, the cafes coffee',()=>{
   assert.equal(drinkFor(world),'coffee')
   for(const t of tables){
     const retail=world.city.items.find(i=>i.node===t.outdoor)?.retail
-    const want=t.outdoor===dumkaVenue||['bar','pub','biergarten'].includes(retail??'')?'beer':'coffee'
+    const want=t.outdoor===dumkaVenue||t.venue==='Уик-энд'||['bar','pub','biergarten'].includes(retail??'')?'beer':'coffee'
     assert.equal(drinkFor(world,t.outdoor),want,t.venue)
   }
 })
@@ -181,14 +181,28 @@ test('every toast closes without crossing and each rim touches a neighbour',()=>
 
 test('seats2 keeps ordinary chair IDs and ignores stale terrace positions',()=>{
   const wire=wireSeats(seats)
-  assert.equal(wire.length,164)
+  assert.equal(wire.length,164+seats.filter(s=>s.venue==='Уик-энд').length)
   for(let i=52;i<88;i++)assert.equal(wire[i],undefined)
   for(const chair of seats){
     const id=wire.indexOf(chair)
     assert.ok(id>=0)
-    assert.equal(id>=132,chair.venue==='Думка')
+    assert.equal(id>=132&&id<164,chair.venue==='Думка')
+    assert.equal(id>=164,chair.venue==='Уик-энд')
     assert.equal(seatAtPose(wire,{...chair,seat:id}),chair)
     assert.equal(seatAtPose(wire,{...chair,seat:id,x:chair.x+.25}),undefined)
     assert.equal(seatAtPose(wire,{...chair,seat:52}),undefined)
+  }
+})
+
+test('Weekend serves beer outside without renumbering established cafe seats',()=>{
+  const weekend=seats.filter(s=>s.venue==='Уик-энд')
+  assert.ok(weekend.length>=2)
+  const wire=wireSeats(seats)
+  const prior=wireSeats(seats.filter(s=>s.venue!=='Уик-энд'))
+  for(const [i,s] of prior.entries())assert.equal(wire[i],s)
+  for(const seat of weekend){
+    assert.equal(seat.drink,'beer')
+    assert.ok(Math.hypot(seat.x-699.5,seat.z-984.71)<9)
+    assert.equal(seatAtPose(wire,{...seat,seat:wire.indexOf(seat)}),seat)
   }
 })

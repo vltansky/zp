@@ -1,3 +1,4 @@
+import type {MapDetail} from './mapDetail.ts'
 import {Species} from './treeSurvey.ts'
 import type {Point} from './types.ts'
 
@@ -45,3 +46,17 @@ export const collegeRearBeds:Point[][]=[
   [[1006.9,141.7],[1009.1,139.1],[1012.1,141.6],[1009.9,144.2]],
   [[1035.1,121.2],[1038.4,117.1],[1040.25,118.65],[1036.9,122.7]],
 ]
+
+// OSM node 12531549876 is filtered out by access=no. Keep the mapped
+// fence ends as hinges and fold the leaves inward along the service road.
+// The same segments feed collision and every detail level.
+export function collegeGate(details:MapDetail[]){
+  const left=details.find(d=>d.id==='osm/w1354160776#0')?.p.at(-1)
+  const right=details.find(d=>d.id==='osm/w1354160776#1')?.p[0]
+  if(!left||!right||details.some(d=>d.id==='osm/n12531549876'||d.id==='college/gate/0'))return details
+  const dx=(left[1]-right[1])/2,dz=(right[0]-left[0])/2
+  return [...details,...[left,right].map((p,i):MapDetail=>({
+    id:'college/gate/'+i,kind:'fence',fenceType:'metal_bars',height:1.9,
+    p:[p,[p[0]-dx,p[1]-dz]]
+  }))]
+}

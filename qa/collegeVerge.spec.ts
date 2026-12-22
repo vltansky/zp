@@ -17,3 +17,13 @@ test('college grass strips flank the portico without planting on the measured si
     assert.ok(!w.wall(x,z,3))
   }
 })
+
+test('college forecourt runs continuously from each wing and the portico to the verge',async()=>{
+  const {importSource}=await import('./mount.mjs')
+  const {paved}=await importSource("export {paved} from './src/groundGrid.ts'")
+  assert.ok(paved(952,184),'reported gap beside the steps')
+  for(let u=-41;u<=41;u++){
+    for(let d=Math.abs(u)<13?-19:-22;d<=4;d++)assert.ok(paved(...collegePoint(u,d)),[u,d].join())
+  }
+  for(const [x,z] of collegeTrees)assert.ok(!paved(x,z))
+})

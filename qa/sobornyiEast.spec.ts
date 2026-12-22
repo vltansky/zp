@@ -83,6 +83,8 @@ for(const b of blocks)for(const lod of [0,1,2])test('street elevation '+b.number
     assert.ok(has(1,'sign',(_,y,d)=>d>.2&&y>base+5),'Timberland on the gabled end')
   }
   if(b.number==='208'){
+    assert.ok(has(1,'sign',(_,y,d)=>d>.65&&y>base+4),'cafe above the stair landing')
+    assert.ok(has(1,'plain',(_,y,d)=>d>2.5&&y>base+4),'awning over the terrace')
     assert.ok(has(0,'glass',(_,y,d)=>d>.065&&d<.42&&y>base+.3&&y<base+3.25),'arched storefronts facing Sobornyi')
     assert.ok(has(1,'glass',(_,y,d)=>d>.4&&y>base+12),'projecting bay overlooking the stair')
   }

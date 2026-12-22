@@ -72,6 +72,7 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
 // One clear run outside the road ribbon for each public hard-surface polygon
 // touching a drivable street in the OSM coverage audit or period imagery.
 const lots:[id:number,x:number,z:number,degrees:number][]=[
+  [-474971661,911.02,1044.3,308],[-1643627351,785.14,434.66,129],
   [-475839945,-3142,-2365,270],
   [87409263,-3181,-1071,90],[155940805,6265,4214,120],[156580015,5734,6140,-16],
   [743421159,-876,-1834,90],[768657792,2625,1634,270],[1232751807,-291,-1229,180],
@@ -146,4 +147,14 @@ test('parked wheel shadows follow the road and refresh after a shove without pol
   }
   assert.ok(parkedCurvature(0)<-.1&&parkedCurvature(1)>.1)
   assert.equal(parkedCurvature(.5),0)
+})
+
+test('the two college gate leaves meet the fence and keep the service lane clear',()=>{
+  const ends=city.details!.filter(d=>d.id.startsWith('osm/w1354160776#'))
+  assert.equal(ends.length,2)
+  const posts=[ends[0].p.at(-1)!,ends[1].p[0]]
+  for(const [x,z] of posts){
+    assert.ok(world.wall(x-1.4,z-1.16,.18),'folded gate')
+  }
+  for(let i=-4;i<=4;i++)assert.ok(!world.wall(1045.68+i*.77,184.5+i*.64,1.1))
 })

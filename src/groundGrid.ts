@@ -26,7 +26,7 @@ import {inPlantingIsland,onFrontage,paintFrontages,paintPlantingIslands} from '.
 import {paintStationApron,stationApron} from './stationApron.ts'
 import {hasUnionVerge,paintUnionVerge} from './unionTrees.ts'
 import {parkContacts,paintParkSoil,paintParkPaving,paintUpperCourt} from './parkPaving.ts'
-import {collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
+import {collegeForecourt,collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {memorialPaving} from './memorySites.ts'
@@ -80,7 +80,7 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
 // Link the uphill door to the mapped transverse path. Share the
 // rectangle with the vegetation test so the landing stays clear.
 const squares=[rainbowApron,[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
-  [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],[956,205,74,24,.675],[5763,6104,122,54,1.3],...institutePaving,
+  [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],collegeForecourt,[5763,6104,122,54,1.3],...institutePaving,
   [471,-108,17,27,.68]]
 export function onDkCourt(px:number,pz:number){
   return px>=351&&px<=451&&pz>=77&&pz<=170&&(inside(px,pz,dkApron)||inside(px,pz,dkWalk))

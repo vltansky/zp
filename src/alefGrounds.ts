@@ -11,9 +11,17 @@ const arc=(start:number,end:number,inner:number,outer:number):Point[]=>{
 // Local axes along the boulevard facade and out toward the footway.
 const forecourt=(along:number,out:number):Point=>[929.14+.616*along+.788*out,1037.22-.788*along+.616*out]
 
+// The report fixes the side of drive 529064346. Estimate one row
+// outside its 3.8 m running width and stop short of the bend at both ends.
+const bay=(along:number,out:number):Point=>[918.52-.785*along-.62*out,1044.49-.62*along+.785*out]
+const parkingId=-474971661
+const parking:Area={id:parkingId,type:'parking',p:[bay(3,1.5),bay(37,1.5),bay(37,7),bay(3,7)],
+  parking:{id:parkingId,access:'permissive',surface:'asphalt',cars:[18,21,27,32].map(u=>[...bay(u,4.45),.902])}}
+
 // The outline, paved arc and green field are registered against the 2020
 // aerial. Only the visible arc is modelled. Keep the crossing between beds.
 export const alefYardAreas:Area[]=[
+  parking,
   // Reported paved school yard, from the corner of No. 14 to No. 12.
   {type:'pedestrian',p:[forecourt(66.27,-12),forecourt(100.6,-12),forecourt(100.6,9),forecourt(66.27,9)]},
   // Short approach between the low wing stair and the path round the court.

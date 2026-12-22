@@ -31,7 +31,7 @@ import {withSchoolPitches} from './edu/schoolPitches.ts'
 import {addAlefPrimary} from './edu/alefPrimaryPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
-import {collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
+import {collegeGate,collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
 import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
@@ -214,7 +214,7 @@ export class World {
       city={...city,areas:[...city.areas,forecourt.paving]}
     }
     if(buildings.some(b=>b.id===5674898)){
-      city={...city,areas:[...city.areas,...collegeRearBeds.map(p=>({p,type:'flowerbed'}))]}
+      city={...city,details:collegeGate(city.details??[]),areas:[...city.areas,...collegeRearBeds.map(p=>({p,type:'flowerbed'}))]}
     }
     if(buildings.some(b=>b.id===osnovaId)){
       city={...city,areas:[...city.areas,...osnovaAreas]}

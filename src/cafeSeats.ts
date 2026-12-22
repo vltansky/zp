@@ -1,3 +1,4 @@
+import {cafeFor} from './cafes.ts'
 import {coasterTop} from './cafeTable.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
@@ -23,12 +24,12 @@ export type CafeSeat={
 const bars=new Set(['bar','pub','biergarten'])
 const seats=new WeakMap<World,CafeSeat[]>()
 
-// Dumka served beer on its terrace. Mapped bars do too; every other
+// Dumka and Weekend served beer. Mapped bars do too; every other
 // terrace, including the unnamed cafe bays, serves coffee.
 const drinks=new WeakMap<World,Map<number,Drink>>()
 export function drinkFor(world:World,node?:number):Drink{
   if(node===undefined)return 'coffee'
-  if(node===dumkaVenue)return 'beer'
+  if(node===dumkaVenue||cafeFor({node})?.id==='weekend')return 'beer'
   let known=drinks.get(world)
   if(!known)drinks.set(world,known=new Map())
   let drink=known.get(node)
@@ -73,10 +74,17 @@ export function nearestSeat(world:World,p:Point,reach=1.3,taken?:(seat:CafeSeat)
 // Older clients ignore seats beyond their list and show a standing guest.
 export function wireSeats(list:readonly CafeSeat[]){
   const result:CafeSeat[]=[]
-  let other=0,booth=132
+  let other=0,booth=132,weekend=164
+  const extra=164+list.filter(s=>s.venue==='Уик-энд').length
   for(const seat of list){
+    // New chairs can be discovered before older tables in the same cell.
+    // Append them after Dumka to keep seats2 poses stable across versions.
+    if(seat.venue==='Уик-энд'){
+      result[weekend++]=seat
+      continue
+    }
     if(other===52)other=88
-    if(other===132)other=164
+    if(other===132)other=extra
     result[seat.venue==='Думка'?booth++:other++]=seat
   }
   return result

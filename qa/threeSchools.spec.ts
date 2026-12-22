@@ -80,3 +80,14 @@ test('each courtyard retains its single portal and finite geometry at all distan
   const {inspect}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
   assert.deepEqual(inspect(JSON.parse(readFileSync('data/city.json','utf8'))),Array(9).fill(1))
 })
+
+test('the photographed lyceum parking bay leaves the footway and carriageway open',()=>{
+  const bay=world.city.areas.find(a=>a.id===-1643627351)
+  assert.equal(bay?.type,'parking')
+  assert.ok(bay?.parking?.cars.length)
+  for(const [x,z] of bay.parking.cars){
+    assert.ok(world.wall(x,z,.35))
+    assert.ok(!world.wall(x+2.4*.63,z-2.4*.78,.35))
+    assert.ok(!world.wall(x-3*.63,z+3*.78,.35))
+  }
+})
