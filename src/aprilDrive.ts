@@ -30,6 +30,9 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
     sky.reduce(true)
     scene.environment=null
   }
+  // This short scene always runs in clear daylight. Omit the five
+  // unlit night sources from the material programs.
+  if(sky.light===1)scene.remove(sky.headlights,...sky.lights)
   const ground=new GroundQueue()
   ground.start(bytes)
   const district=new District(p.world,scene,ground,false)
@@ -41,6 +44,22 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
     district.dispose()
     renderer.dispose()
     throw error
+  }
+  // Three sizes two cube maps and its reflection blur passes from the
+  // panorama, even for a camera pointing straight at the ground. Use a
+  // separate lighting probe here and retain the original car/sky texture.
+  let probe:T.CanvasTexture|undefined
+  if(sky.sky.image?.width>1024){
+    const canvas=document.createElement('canvas')
+    canvas.width=1024;canvas.height=512
+    const ctx=canvas.getContext('2d')
+    if(ctx){
+      ctx.drawImage(sky.sky.image,0,0,1024,512)
+      probe=new T.CanvasTexture(canvas,T.EquirectangularReflectionMapping)
+      probe.colorSpace=sky.sky.colorSpace
+      scene.background=probe
+      if(!software)scene.environment=probe
+    }
   }
   progress(90)
   p.obstacle=(x,z,r)=>district.obstacle(x,z,r)
@@ -71,6 +90,7 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
     ready:()=>completeWarmup(gl),
     dispose(){
       if(pending)gl.deleteSync(pending)
+      probe?.dispose()
       shot.stop()
       district.dispose()
       sky.sun.shadow.dispose()

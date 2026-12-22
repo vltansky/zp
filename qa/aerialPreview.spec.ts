@@ -103,7 +103,7 @@ test('both posters retain the cover aspect ratios used by the opening lens',()=>
 test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
   const script=previewScript(payload)
   assert.ok(script.length<350000)
-  assert.match(script,/MapServer\/tile\/4756\//)
+  assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   const standalone=previewScript(payload,'inline')
   assert.doesNotMatch(standalone,/js\.arcgis\.com|wayback\.maptiles/)
   assert.doesNotMatch(script,/<\/script/i)

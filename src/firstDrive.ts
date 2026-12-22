@@ -36,7 +36,10 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
 
 export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:typeof import('./aprilDrive.ts')){
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
-  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City&{green2016:string}>,loadOpeningCar(tavria),local?undefined:streetTextures()])
+  // Build the district while the model and its textures decode.
+  const assets=Promise.all([loadOpeningCar(tavria),local?undefined:streetTextures()])
+  void assets.catch(()=>{}) // awaited after the map, including early rejection
+  const city=await map.json() as City&{green2016:string}
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
@@ -44,6 +47,11 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
   const area=await local?.prepare(scene,camera,player,bytes,city.green2016)
+  const [{scene:car},textures]=await assets.catch(error=>{
+    area?.dispose()
+    area?.renderer.dispose()
+    throw error
+  })
   if(textures){
     scene.background=textures.sky
     scene.fog=new T.Fog(0xd4d9dd,46,207)
