@@ -105,7 +105,8 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  for(const [label,list] of [['Станції гри',ownStations.map(s=>[s.name,s.id])],['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])]] as const){
+  // Startup and R after power-off both use the first station (Хіт FM).
+  for(const [label,list] of [['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])],['Станції гри',ownStations.map(s=>[s.name,s.id])]] as const){
     const group=document.createElement('optgroup')
     group.label=label
     for(const [name,id] of list)group.append(new Option(name,id))
@@ -117,7 +118,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const now=document.createElement('small')
   now.id='radioNow'
   toggle.after(next,now)
-  select.value='live-0' // Start each session on Хіт FM.
+  select.selectedIndex=0
   const title=(id:string)=>[...select.options].find(o=>o.value===id)?.text??''
   const own=ownRadio(({kind,station,text})=>{
     if(kind==='track'){

@@ -49,7 +49,7 @@ await withBrowser(async browser=>{
     throw error
   })
   const mean=async(ms=2500)=>page.evaluate(async ms=>{let s=0,n=0;const end=performance.now()+ms;while(performance.now()<end){s+=level()**2;n++;await new Promise(r=>setTimeout(r,60))}return Math.sqrt(s/n)},ms)
-  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Станції гри',4],['Прямий ефір',3]])
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',3],['Станції гри',4]])
   assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
   await page.locator('#playCity').click()
   await until(()=>window.meter&&level()>.004)
@@ -129,7 +129,7 @@ await withBrowser(async browser=>{
   })
   const order=[]
   for(let i=0;i<9;i++)order.push(await cycle())
-  assert.deepEqual(order,['shovkovytsia','zmina','naberezhna','proizd','live-0','live-1','live-2','off','shovkovytsia'])
+  assert.deepEqual(order,['live-0','live-1','live-2','shovkovytsia','zmina','naberezhna','proizd','off','live-0'])
   assert.deepEqual(again.errors,[])
 })
 await withBrowser(async browser=>{
@@ -141,6 +141,9 @@ await withBrowser(async browser=>{
   await page.locator('#playCity').click()
   await page.waitForFunction(()=>tracks.at(-1)?.src.includes('hitfm')&&tracks.at(-1).currentTime>0)
   assert.equal((await stream()).volume,.14)
+  await page.evaluate(()=>{set.toggle();set.cycle()})
+  await page.waitForFunction(()=>tracks.length===2&&tracks[1].currentTime>0)
+  assert.match((await stream()).src,/hitfm/)
   await page.evaluate(()=>Object.assign(player,{drive:false,x:10}))
   await page.waitForFunction(()=>tracks.at(-1).volume<.1&&tracks.at(-1).volume>0)
   await page.evaluate(()=>{player.x=70})

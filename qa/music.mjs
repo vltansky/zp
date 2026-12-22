@@ -51,14 +51,13 @@ await withBrowser(async browser=>{
   }
   const station=await page.evaluate(()=>window.tracks[1].src)
   assert.match(station,/hitfm/)
-  // Holding R pauses once. A second press rejoins the same live station.
+  // Holding R advances only once, from Hit FM to KISS FM.
   await page.keyboard.down('r')
   await page.keyboard.down('r')
   await page.keyboard.up('r')
-  assert.equal(await page.evaluate(()=>window.tracks[1].paused&&window.tracks.length===2),true)
-  await page.keyboard.press('r')
+  assert.equal(await page.evaluate(()=>window.tracks[1].paused&&window.tracks.length===3),true)
   await page.waitForFunction(()=>window.tracks[2]?.currentTime>0)
-  assert.equal(await page.evaluate(()=>window.tracks[2].src),station)
+  assert.match(await page.evaluate(()=>window.tracks[2].src),/kissfm/)
   // Disabling music stops the stream without changing the engine, city or master sound.
   await toggle(music)
   assert.equal(await page.evaluate(()=>window.tracks[2].paused),true)
