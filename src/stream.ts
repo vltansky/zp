@@ -6,13 +6,14 @@ import {SkylineBatches} from './skylineBatches.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
-import {select,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {inView,select,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {inSlices} from './startupWork.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
 import * as T from 'three'
+import {size} from './grid.ts'
 import {World,key} from './geography.ts'
 import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
@@ -190,16 +191,22 @@ export class District{
   // priority order. The main thread builds tiles from the back, unposted ones
   // first, and yields between them so finished worker pages can be committed.
   // It never waits for the worker, so the worst case is the synchronous arrival.
-  async prepare(x:number,z:number,yaw:number,quality:number,limit=urgent){
+  async prepare(x:number,z:number,yaw:number,quality:number,opening?:{limit:number;lens?:number}){
+    // The opening district gates the first input. Use the same foreground
+    // scheduler as map indexing until the street can accept controls.
+    const {limit=urgent,lens}=opening??{}
     this.update(x,z,yaw,quality)
+    // A narrow linked lens sees distant blocks before the first turn. Pull
+    // the visible corridor forward without building the whole skyline.
+    const needed=(r:Request)=>r.priority<=limit||lens!==undefined&&inView((r.i+.5)*size-x,(r.j+.5)*size-z,yaw,lens)
     for(;;){
-      const list=this.queue.filter(r=>r.priority<=limit)
+      const list=this.queue.filter(needed)
       if(!list.length)break
       this.groundQueue.plan(list)
       let request:Request|undefined,data:GroundData|undefined
       for(const r of list)if((data=this.groundQueue.claim(r))){request=r;break}
       request??=list.filter(r=>!this.groundQueue.posted(r)).at(-1)??list.at(-1)!
-      this.commit(request,await inSlices(this.assemble(request,data),limit<urgent))
+      this.commit(request,await inSlices(this.assemble(request,data),!!opening))
       await this.groundQueue.settle(0)
     }
     this.refreshLights()

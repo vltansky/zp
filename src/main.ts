@@ -3,7 +3,7 @@ import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
 import {inSlices,finish,resumeLater} from './startupWork.ts'
-import {completeWarmup} from './warmScene.ts'
+import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -125,7 +125,7 @@ async function start(){
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const budget=new FrameBudget()
-  if(drive||flying){
+  if(drive?.player.drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
     if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
       budget.startReduced()
@@ -139,6 +139,7 @@ async function start(){
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   const lost=drive?.shared?.lost??lostContext(canvas)
+  const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale)
   let preset=sky.quality
@@ -307,6 +308,9 @@ async function start(){
   // opaque aerial canvas we can warm the two actual views in full draws.
   if(moving&&!window.zpArrival){
     // Select the actual opening vehicle before collecting shader variants.
+    // A shared photograph can have a much narrower lens than a walk.
+    // Match it before warming the visible materials and reflections.
+    if(!moving.drive){cam.fov=drive.shared?.lens()??62;cam.updateProjectionMatrix()}
     const obscured=frameCamera(moving,false,0)
     garageFleet.frame(moving,!obscured,0,road)
     cam.updateMatrixWorld()
@@ -323,23 +327,39 @@ async function start(){
     await resumeLater()
     // The April scene already primed the real street materials. Compile
     // remaining variants without drawing over the active driving canvas.
-    if(drive?.shared?.detailed)await renderer.compileAsync(scene,cam)
-    else releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio)
+    if(drive?.shared?.detailed&&moving.drive)await renderer.compileAsync(scene,cam)
+    else releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio,!moving.drive)
     traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)
+    // The car can travel several blocks during warmup. Compile the new
+    // pages against the actual output before relinquishing the controls.
+    if(device.mobile&&!sky.quality){
+      await renderer.compileAsync(scene,cam)
+      await inSlices(uniforms([...(renderer.info.programs??[])]))
+      await district.follow(moving,sky.quality)
+    }
   }
   if(moving&&!menu.open){
     // Stream collision cells before accepting the driver's pose. Street furniture
     // can occupy a spot that was clear in the low-detail survey.
-    player.drive=true;player.pitch=moving.pitch;player.yaw=moving.yaw
+    player.drive=moving.drive;player.pitch=moving.pitch;player.yaw=moving.yaw
     player.x=moving.x;player.z=moving.z;player.y=moving.y
     if(player.free(player.x,player.z)){
+      if(!moving.drive)player.resumeWalk(moving)
       player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
+    }else if(!moving.drive){
+      jump(boot,view)
     }else if(!player.recover()){
       jump(boot,view);player.toggle('opening')
     }
-    player.y=world.ground(player.x,player.z,player.y,true)
+    const floor=world.ground(player.x,player.z,player.y,player.drive)
+    player.y=player.drive?floor:Math.max(floor,player.y)
+    if(!moving.drive){
+      const lens=drive.shared?.lens()
+      if(lens){cam.fov=lens;cam.updateProjectionMatrix();reference=lens!==62}
+      pedestrian.resetHeading(player.yaw)
+    }
   }else{
     jump(boot,view)
     if(!walk&&!view&&opening)player.toggle('opening')
@@ -400,7 +420,9 @@ async function start(){
     const photo=ui.photo
     if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
-    district.load(1.2)
+    // Keep new uploads out of the controller swap. follow() already
+    // guaranteed the collision cells at the final pose.
+    if(!handoff||frames>0)district.load(1.2)
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)

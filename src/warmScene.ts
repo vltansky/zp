@@ -5,7 +5,7 @@ import {inSlices,resumeLater} from './startupWork.ts'
 
 // Three defers uniform and attribute lookups until the first draw, even
 // after compileAsync. Spread that driver work across the opening drive.
-function* uniforms(programs:NonNullable<T.WebGLRenderer['info']['programs']>){
+export function* uniforms(programs:NonNullable<T.WebGLRenderer['info']['programs']>){
   for(const program of programs){
     program.getUniforms()
     program.getAttributes()
@@ -89,7 +89,7 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
   }
 }
 
-export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera,prime=true){
+export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera,prime=true,visibleOnly=false){
   // A material on a parked instance needs a different program from the
   // same material on an ordinary mesh. Retain both without reparenting.
   const seen=new Set<string>(),meshes:T.Mesh[]=[]
@@ -99,8 +99,16 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   if(renderer.shadowMap.enabled)scene.traverseVisible(o=>{
     if(o instanceof T.Light&&o.castShadow)shadowPass=true
   })
-  scene.traverse(o=>{
-    if(!(o instanceof T.Mesh))return
+  // A linked walk already owns a lit street. Avoid uploading the whole
+  // city's off-camera textures on top of it while both scenes coexist.
+  let view:T.Frustum|undefined
+  if(visibleOnly){
+    scene.updateMatrixWorld()
+    cam.updateMatrixWorld()
+    view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  }
+  const collect=(o:T.Object3D)=>{
+    if(!(o instanceof T.Mesh)||view&&o.frustumCulled&&!view.intersectsObject(o))return
     const key=[o.type,shadowPass&&o.castShadow,shadowPass&&o.customDepthMaterial?.uuid,o instanceof T.InstancedMesh,o instanceof T.InstancedMesh&&!!o.instanceColor,!!o.geometry.attributes.color,!!o.geometry.attributes.tangent,
       ...(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.uuid)].join('/')
     if(seen.has(key))return
@@ -125,7 +133,9 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
       depth.alphaTest=m.alphaTest
       shadows.push(Object.assign(Object.create(o),{material:depth,children:[]}))
     }
-  })
+  }
+  if(view)scene.traverseVisible(collect)
+  else scene.traverse(collect)
   // Some drivers enqueue uploads much faster than they consume them.
   // Bound the number in flight as well as time spent on the UI thread.
   if(device.mobile){

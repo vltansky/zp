@@ -136,3 +136,22 @@ test('the full-detail April pack restores local surveys and omits other district
   p.place(w.city.places[0])
   assert.ok(p.toggle('opening')&&p.free(p.x,p.z))
 })
+
+test('every named link keeps its destination, terrain and collision in the opening district',async()=>{
+  const {sharedDistricts}=await import('../openingCity.mjs')
+  const full=new World(decode(survey))
+  const seen=new Set<string>()
+  for(const [id,packed] of sharedDistricts(survey)){
+    const city=decode(packed),w=new World(city),p=w.city.places[0]
+    assert.equal(p.id,id)
+    assert.deepEqual(p,full.city.places.find(place=>place.id===id))
+    assert.ok(packed.length<survey.length/3,id)
+    const [x,z]=p.p
+    for(const dx of [-100,0,100])for(const dz of [-100,0,100]){
+      assert.ok(Math.abs(w.height(x+dx,z+dz)-full.height(x+dx,z+dz))<1e-8,id)
+      assert.equal(new Player(w).free(x+dx,z+dz),new Player(full).free(x+dx,z+dz),id)
+    }
+    seen.add(id)
+  }
+  assert.deepEqual(seen,new Set(full.city.places.map(p=>p.id)))
+})

@@ -104,6 +104,13 @@ export class Player extends Handling {
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
   obstacle:(x:number,z:number,r:number,moving?:boolean)=>boolean=()=>false
+  // Carry a jump across the survey switch without treating a held
+  // button as another press or spending the remaining air jump.
+  resumeWalk(from:Player){
+    this.vertical=from.vertical;this.airJump=from.airJump
+    this.jumpHeld=from.jumpHeld;this.ledge=from.ledge
+    this.queued=from.queued;this.rising=from.rising
+  }
   constructor(w:World){super();this.world=w}
   inClub=false
   get clubAction(){

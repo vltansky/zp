@@ -37,9 +37,9 @@ export const driverStation=(service:{coach?:unknown;trolleybus?:unknown;trolley?
   service?.coach||service?.trolleybus||service?.trolley?'shovkovytsia':'proizd'
 
 export type Moment={kind:'track'|'host';station:string;text:string}
-// One audio context for all own stations. It is created inside a gesture,
+// One audio context for all own stations. It resumes inside a gesture,
 // suspends while silent or hidden and closes with the music switch.
-export function ownRadio(tell:(moment:Moment)=>void){
+export function ownRadio(tell:(moment:Moment)=>void,reserved?:AudioContext){
   // Matches the live streams, which play at a volume of 0.14.
   const loudness=.2
   let ctx:AudioContext|undefined,out:GainNode,muffle:BiquadFilterNode,side:StereoPannerNode,hiss:AudioBuffer
@@ -50,7 +50,7 @@ export function ownRadio(tell:(moment:Moment)=>void){
   }
   const unlock=()=>{
     if(!ctx){
-      try{ctx=new AudioContext()}catch{return}// No WebAudio leaves the live streams.
+      try{ctx=reserved??new AudioContext();reserved=undefined}catch{return}// No WebAudio leaves the live streams.
       out=ctx.createGain();muffle=ctx.createBiquadFilter();side=ctx.createStereoPanner()
       out.gain.value=0;muffle.frequency.value=14000;muffle.Q.value=.5
       muffle.connect(side).connect(out).connect(ctx.destination)
@@ -117,6 +117,7 @@ export function ownRadio(tell:(moment:Moment)=>void){
     close(){
       playing='';show?.stop();show=undefined;level=0
       clearTimeout(rest)
+      void reserved?.close();reserved=undefined
       void ctx?.close();ctx=undefined
     }
   }

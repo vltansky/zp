@@ -3,7 +3,7 @@ import * as T from 'three'
 // The phone's screen belongs to the street until the first city frame.
 // A warmup can yield with the HDR target bound. Never render the street
 // into it or leave the next city batch using the starter's lighting.
-export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,hud:HTMLElement,lost:()=>boolean,detailed=false){
+export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,hud:HTMLElement,lost:()=>boolean,detailed=false){
   const canvas=renderer.domElement,textureSize=renderer.capabilities.maxTextureSize
   let cover:CanvasRenderingContext2D|null=null
   function draw(){
@@ -43,5 +43,5 @@ export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
     hud.prepend(layer)
     return true
   }
-  return {renderer,lost,draw,coverScreen,detailed}
+  return {renderer,lost,draw,coverScreen,detailed,lens:()=>camera.fov}
 }

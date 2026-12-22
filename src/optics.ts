@@ -256,8 +256,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   }
   // Compile for the same framebuffer as the first draw. Compiling the
   // scene for the screen would miss the linear HDR shader variants.
-  render.warm=async(quality:number,shared:ReturnType<typeof streetRenderer>|undefined,ratio:()=>number)=>{
-    if(!quality||!supported)return warmScene(renderer,scene,cam,!shared||shared.coverScreen())
+  render.warm=async(quality:number,shared:ReturnType<typeof streetRenderer>|undefined,ratio:()=>number,visibleOnly=false)=>{
+    if(!quality||!supported)return warmScene(renderer,scene,cam,!shared||shared.coverScreen(),visibleOnly)
     try{
       target.setSize(48,48)
       renderer.setRenderTarget(ao)
@@ -265,7 +265,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(null)
       await Promise.all([ambientPass,renderer.compileAsync(post,ortho)])
       renderer.setRenderTarget(target)
-      const release=await warmScene(renderer,scene,cam)
+      const release=await warmScene(renderer,scene,cam,true,visibleOnly)
       // Touch both fullscreen pipelines while the street can still respond.
       dims.set(48,48)
       renderer.setRenderTarget(ao);renderer.render(ambient,ortho)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {urgent} from './streamPolicy.ts'
 import {District} from './stream.ts'
 import type {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
@@ -11,7 +12,19 @@ import {followCamera} from './followCamera.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {completeWarmup} from './warmScene.ts'
 import {progress} from './startup.ts'
+import {damArrival} from './damba.ts'
+import {embankment} from './embankment.ts'
+import quarterViews from '../qa/quarterViews.json'
+import captures from '../qa/cameras.json'
+import type {Place} from './types.ts'
 import type {Player} from './motion.ts'
+
+export function placeWalker(p:Player,place:Place){
+  const view=quarterViews.find(c=>c.id===place.id)??(place.id==='damba'?damArrival:captures.find(c=>c.id===place.id&&c.arrival&&c.x===place.p[0]&&c.z===place.p[1]))
+  p.place(view?{...place,p:[view.x,view.z]}:place)
+  if(view){p.yaw=view.yaw;p.pitch=view.pitch}
+  return view
+}
 
 // Use the gameplay page builder, collision geometry and shaders. The complete
 // survey later takes over the same canvas and its uploaded texture arrays.
@@ -25,14 +38,16 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize))
   const gl=renderer.getContext() as WebGL2RenderingContext,info=gl.getExtension('WEBGL_debug_renderer_info')
   const software=!!info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
-  if(software){
+  if(software&&p.drive){
     sky.quality=0
     sky.reduce(true)
     scene.environment=null
   }
   // This short scene always runs in clear daylight. Omit the five
   // unlit night sources from the material programs.
-  if(sky.light===1)scene.remove(sky.headlights,...sky.lights)
+  if(p.drive&&sky.light===1)scene.remove(sky.headlights,...sky.lights)
+  const deck=!p.drive&&p.world.city.places[0].id==='damba'?embankment():undefined
+  if(deck)scene.add(deck)
   const district=new District(p.world,scene,ground,false)
   // Queue immutable textures as they decode. Otherwise the first use
   // interleaves uploads and mip generation with shader compilation.
@@ -40,7 +55,12 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   const upload=(map:T.Texture)=>{if(!disposed&&map.image)renderer.initTexture(map)}
   // Finish the four pages around the arrival lane before streaming the outer blocks.
   try{
-    await Promise.all([district.prepare(p.x,p.z,p.yaw,sky.quality,125),
+    const lens=camera.fov<40?Math.atan(Math.tan(camera.fov*Math.PI/360)*innerWidth/innerHeight):undefined
+    const streets=district.prepare(p.x,p.z,p.yaw,sky.quality,{limit:p.drive?125:urgent,lens})
+    // Compile while layers decode. Walking immediately widens the lens,
+    // so off-axis materials must be ready for the first joystick input.
+    const compiled=!p.drive&&Promise.all([streets,skyReady]).then(()=>renderer.compileAsync(scene,camera))
+    await Promise.all([streets,compiled,
       skyReady.then(()=>upload(sky.sky)),roomTexture,
       localColor.ready.then(()=>upload(localColor.value)),
       localNormal.ready.then(()=>upload(localNormal.value)),
@@ -69,7 +89,7 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   }
   progress(90)
   p.obstacle=(x,z,r)=>district.obstacle(x,z,r)
-  const shot=arrivalCamera(true),follow=followCamera(camera)
+  const shot=arrivalCamera(p.drive),follow=followCamera(camera)
   // A software renderer may still be shading the previous street frame.
   // Do not fill the GPU queue or delay simulation and the background survey.
   let pending:WebGLSync|null=null
@@ -109,15 +129,21 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
         district.update(p.x,p.z,p.yaw,sky.quality)
         // The full renderer streams the skyline. Restrict this short-lived
         // queue to the occupied street and the next visible blocks.
-        district.load(2,false,true)
+        district.load(2,false,p.drive)
       }
       follow(p,false,playing?dt:0)
-      shot.frame(camera,p,playing?elapsed:0)
+      if(p.drive)shot.frame(camera,p,playing?elapsed:0)
       sky.frame(camera.position,performance.now()*.001,p,0,district.lamps,district.shadowRevision,true,false)
     },
     ready:()=>completeWarmup(gl),
     dispose(){
       if(pending)gl.deleteSync(pending)
+      // Retire only the opening deck's buffers. Its materials and
+      // instanced geometry are shared with the permanent city.
+      deck?.traverse(o=>{
+        if(o instanceof T.InstancedMesh)o.dispose()
+        else if(o instanceof T.Mesh)o.geometry.dispose()
+      })
       probe?.dispose()
       shot.stop()
       district.dispose()

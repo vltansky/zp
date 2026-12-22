@@ -1,3 +1,4 @@
+import {destination} from './src/blockLayout.ts'
 import {gunzipSync,gzipSync} from 'node:zlib'
 
 const pack=value=>gzipSync(JSON.stringify(value))
@@ -61,4 +62,28 @@ export function openingCity(bytes,emit,detailed=false){
   district.trees.pages=split('pages',district.trees.pages,([a,b])=>[[a*128,b*128],[a*128+128,b*128+128]])
   const urls=sides.map((side,k)=>emit('district-'+directions[k],pack(side)))
   return pack({...district,bounds:[x-drive,z-drive,x+drive,z+drive],packs:{bounds,urls,order}})
+}
+
+// Named links start on foot. Slice the indexed survey without changing record
+// order or clipping crossing roads. The long view down the dam needs both banks.
+export function* sharedDistricts(bytes){
+  const city=JSON.parse(gunzipSync(bytes))
+  for(const place of city.places.map(destination)){
+    const [x,z]=place.p,r=place.id==='damba'?1300:740
+    const near=([a,b])=>Math.abs(a-x)<r&&Math.abs(b-z)<r
+    const touches=({p})=>!p.every(([a])=>a<x-r)&&!p.every(([a])=>a>x+r)
+      &&!p.every(([,b])=>b<z-r)&&!p.every(([,b])=>b>z+r)
+    const t=city.terrain
+    const i=Math.max(0,Math.floor((x-r-t.x)/t.step)),j=Math.max(0,Math.floor((z-r-t.z)/t.step))
+    const nx=Math.min(t.nx-i,Math.ceil((x+r-t.x)/t.step)-i+1)
+    const nz=Math.min(t.nz-j,Math.ceil((z+r-t.z)/t.step)-j+1)
+    const terrain={x:t.x+i*t.step,z:t.z+j*t.step,nx,nz,step:t.step,
+      h:Array.from({length:nx*nz},(_,k)=>t.h[(j+Math.floor(k/nx))*t.nx+i+k%nx])}
+    yield [place.id,pack({places:[place],terrain,bounds:[x-240,z-240,x+240,z+240],
+      roads:city.roads.filter(touches),buildings:city.buildings.filter(touches),
+      areas:city.areas.filter(touches),items:city.items.filter(o=>near(o.p)),
+      trees:{pages:city.trees.pages.filter(([a,b])=>near([a*128+64,b*128+64])),nodes:city.trees.nodes.filter(near)},
+      green2016:city.green2016,details:city.details.filter(touches),
+      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches)})]
+  }
 }

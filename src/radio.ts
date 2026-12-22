@@ -14,6 +14,17 @@ export const sound={muted:false}
 // Read before the title starts, even when the settings panel has not loaded yet.
 let musicOn=true
 try{musicOn=localStorage.getItem('zp-music')!=='0'}catch{/* Storage may be unavailable. */}
+// Opening the first hardware audio device can block for hundreds of ms.
+// Reserve it while the phone is loading the driving controls. Leave playback
+// and gesture-based resume to the station that actually owns the context.
+let reserved:AudioContext|undefined
+export function prepareRadio(){
+  if(!musicOn||reserved)return
+  try{
+    reserved=new AudioContext()
+    void reserved.suspend().catch(()=>{})
+  }catch{/* The station can retry inside a gesture. */}
+}
 let intro:HTMLAudioElement|undefined
 export function titleMusic(menu:HTMLDialogElement){
   const button=menu.querySelector<HTMLButtonElement>('#theme')!
@@ -126,7 +137,8 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       if(place!=='parked')notify((place==='transit'?'У водія грає ':'')+station+' · «'+text+'»',3600)
     // The host never talks over a message the player needs.
     }else if(place!=='parked'&&!paused&&document.getElementById('toast')!.hidden)notify(station+': '+text,5200)
-  })
+  },reserved)
+  reserved=undefined
   // Automated camera runs must remain deterministic and network-free.
   const query=new URLSearchParams(location.search)
   let enabled=!query.has('qa')&&!query.has('reference')

@@ -1,7 +1,7 @@
 import {mobileModel} from './mobileModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
-import {openingCity} from './openingCity.mjs'
+import {openingCity,sharedDistricts} from './openingCity.mjs'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {basename} from 'node:path'
@@ -22,6 +22,16 @@ export default {
     apply:'build',
     enforce:'pre',
     async load(id){
+      // These scans are scaled to 512 or smaller at upload on phones.
+      // Keep the desktop bytes unchanged and avoid decoding oversized sources.
+      if(/\/(worn_asphalt|cracked_concrete|park_dirt|leafy_grass|rock_face|sand_01|grey_plaster_02|bark_willow|sky)\.webp$/.test(id)){
+        const source=readFileSync(id)
+        const small=await sharp(source).resize({width:512,height:512,fit:'inside'}).webp({quality:95,smartSubsample:true}).toBuffer()
+        const original=this.emitFile({type:'asset',name:basename(id),source})
+        const phone=this.emitFile({type:'asset',name:basename(id,'.webp')+'.mobile.webp',source:small})
+        return `import {device} from '/src/deviceProfile.ts'
+          export default device.mobile?import.meta.ROLLUP_FILE_URL_${phone}:import.meta.ROLLUP_FILE_URL_${original}`
+      }
       if(!/_(diffuse|normal)\.png$/.test(id))return
       const source=await sharp(id).webp({quality:id.endsWith('_normal.png')?94:90,alphaQuality:100,smartSubsample:true}).toBuffer()
       const ref=this.emitFile({type:'asset',name:basename(id,'.png')+'.webp',source})
@@ -55,13 +65,14 @@ export default {
         return '/zp/'+fileName
       }
       arrival=previewScript(payload,(name,source)=>emit(name,source,'webp'))
-      maps={full:emit('city',city),april:emit('april',openingCity(city,undefined,true)),opening:emit('opening',openingCity(city,emit))}
+      const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
+      maps={links:JSON.stringify(links),full:emit('city',city),april:emit('april',openingCity(city,undefined,true)),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+(arrival??previewScript(data)).replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-full="'+maps.full+'" data-april="'+maps.april+'" data-opening="'+maps.opening+'">')
+      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-full="'+maps.full+'" data-april="'+maps.april+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
       const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')

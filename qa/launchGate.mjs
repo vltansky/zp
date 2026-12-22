@@ -103,7 +103,7 @@ try{
     let broken=true
     const failed=await visit(browser,{setup:page=>page.route(/\/(city|opening|april)-/,route=>broken?route.abort():route.continue())})
     await failed.page.mouse.move(300,300)
-    const retry=failed.page.locator('#loading button,#cityProgress button')
+    const retry=failed.page.getByRole('button',{name:'Повторити',exact:true})
     await retry.waitFor()
     broken=false
     await Promise.all([failed.page.waitForEvent('load'),retry.click()])

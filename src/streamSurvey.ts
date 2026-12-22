@@ -9,8 +9,8 @@ export function decodeSurvey(bytes:Bytes):Promise<Survey>{
   return new Response(input).json()
 }
 
-// Linked views skip firstDrive. Overlap decoding with module download,
-// leaving all pose selection and walking routes to the full scene.
+// Overlap survey decoding with the full module download. Linked streets
+// have a separate local pack and never consume this promise.
 export function prepareSurvey(bytes:Bytes){
   const survey=decodeSurvey(bytes)
   pending={bytes,survey}

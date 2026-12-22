@@ -2,7 +2,10 @@ import {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
+import satellite from '../assets/satellite.jpg'
+import rooms from '../assets/window_rooms.webp'
 import tavria from '../assets/tavria.glb'
+import {prepareRadio} from './radio.ts'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
@@ -40,9 +43,20 @@ async function downloadMap(url:string,from:number,to:number){
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 async function launch(){
-  const {opening,april,full}=document.getElementById('data')!.dataset
-  const detailed=!!window.zpArrival&&!!april
-  const street=directStart&&(detailed?april:opening)
+  const {opening,april,full,links}=document.getElementById('data')!.dataset
+  // Only surveyed place ids start on foot. Curated photos, guided walks
+  // and unknown fragments keep the full scene's pose selection.
+  const linked=device.mobile&&links&&location.hash&&!new URLSearchParams(location.search).has('qa')
+    ?new Map<string,string>(JSON.parse(links)).get(location.hash.slice(1)):undefined
+  const detailed=!!linked||!!window.zpArrival&&!!april
+  const street=linked??(directStart&&(detailed?april:opening))
+  // These images gate the first terrain draw. Discover them before module
+  // evaluation starts the optional facade and vegetation downloads.
+  if(linked)for(const url of [satellite,rooms]){
+    const image=new Image()
+    image.fetchPriority='high'
+    image.src=url
+  }
   if(street)startup.stage='street'
   progress(5)
   // Prepare the full city behind the flight while keeping early input playable.
@@ -57,7 +71,7 @@ async function launch(){
   if(directStart&&opening){
     // The viewer normally discovers the car only after Three.js has
     // downloaded and parsed. Request it alongside the street and renderer.
-    if(device.mobile)preloadCar(tavria)
+    if(device.mobile){preloadCar(tavria);prepareRadio()}
     else{
       const car=document.createElement('link')
       car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria;car.fetchPriority='high'
@@ -78,7 +92,7 @@ async function launch(){
       const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
       progress(50)
-      await module.firstDrive(city,input,loadSurvey,local&&ground?{prepare:local.prepare,ground}:undefined)
+      await module.firstDrive(city,input,loadSurvey,local&&ground?{...local,ground,walking:!!linked}:undefined)
       played()
       // Let the browser present the controls and service the first input
       // before evaluating the large main module. The survey is in flight.

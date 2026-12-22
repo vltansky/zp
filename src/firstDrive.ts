@@ -5,8 +5,8 @@ import {streetRenderer} from './streetRenderer.ts'
 import {dressVehicle} from './openingVehicle.ts'
 import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
-import {device} from './deviceProfile.ts'
-import {pedals} from './controlIcons.ts'
+import {device,pixelRatio} from './deviceProfile.ts'
+import {button,pedals} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
@@ -35,17 +35,21 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
   for(const texture of textures)texture.dispose()
 }
 
-type DistrictStart={prepare:typeof import('./aprilDrive.ts').prepare;ground:GroundQueue}
+type DistrictStart=typeof import('./aprilDrive.ts') & {ground:GroundQueue;walking:boolean}
 export async function firstDrive(city:Survey,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:DistrictStart){
+  const walking=local?.walking??false
   // Build the district while the model and its textures decode.
-  const assets=Promise.all([loadOpeningCar(tavria),local?undefined:streetTextures()])
-  void assets.catch(()=>{}) // awaited after the district, including early rejection
+  const assets=Promise.all([walking?{scene:new T.Group()}:loadOpeningCar(tavria),local?undefined:streetTextures()])
+  void assets.catch(()=>{}) // awaited after the map, including early rejection
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
-  player.place(place)
-  if(!player.toggle('opening'))throw Error('No opening lane')
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
+  const view=local?.walking?local.placeWalker(player,place):undefined
+  if(!walking){
+    player.place(place)
+    if(!player.toggle('opening'))throw Error('No opening lane')
+  }
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(view?.fov??62,1,.1,walking?1580:370)
   const area=await local?.prepare(scene,camera,player,local.ground,city.green2016)
   const [{scene:car},textures]=await assets.catch(error=>{
     area?.dispose()
@@ -59,21 +63,28 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     sun.position.set(4,6,1)
     scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
   }
-  const vehicle=new T.Group(),bounds=new T.Box3().setFromObject(car,true)
-  const scale=3.71/(bounds.max.z-bounds.min.z)
-  const center=bounds.getCenter(new T.Vector3())
-  car.scale.multiplyScalar(scale)
-  car.position.sub(center.setY(bounds.min.y).multiplyScalar(scale))
-  // Rotate about the centred car, not the exporter's offset origin.
-  const chassis=new T.Group()
-  chassis.add(car)
-  chassis.rotation.set(.007,-.023,-.032)
-  vehicle.add(chassis)
-  dressVehicle(car,vehicle,area?.sky??textures!.sky)
-  scene.add(vehicle)
+  const vehicle=new T.Group(),chassis=new T.Group()
+  if(!walking){
+    const bounds=new T.Box3().setFromObject(car,true)
+    const scale=3.71/(bounds.max.z-bounds.min.z)
+    const center=bounds.getCenter(new T.Vector3())
+    car.scale.multiplyScalar(scale)
+    car.position.sub(center.setY(bounds.min.y).multiplyScalar(scale))
+    // Rotate about the centred car, not the exporter's offset origin.
+    chassis.add(car)
+    chassis.rotation.set(.007,-.023,-.032)
+    vehicle.add(chassis)
+    dressVehicle(car,vehicle,area?.sky??textures!.sky)
+    scene.add(vehicle)
+  }
   const actors=new T.Group()
   scene.add(actors)
+  const obstacle=player.obstacle
   let traffic=openingTraffic(actors,world,player)
+  if(walking){
+    const cars=player.obstacle
+    player.obstacle=(x,z,r,moving)=>obstacle(x,z,r,moving)||cars(x,z,r,moving)
+  }
   const renderer=area?.renderer??(device.mobile?new T.WebGLRenderer({
     canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'
   }):new T.WebGLRenderer({antialias:device.antialias}))
@@ -82,7 +93,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
-    <div id="pad">${pedals()}</div>
+    <div id="pad">${walking?button('Space','jump','Стрибок'):pedals()}</div>
     <output></output>`
   const shared=area||device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas),!!area):undefined
   if(!shared)hud.prepend(canvas)
@@ -91,12 +102,15 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const nitro=hud.querySelector('#Nitro')!
   const speed=hud.querySelector('output')!,stick=hud.querySelector<HTMLElement>('#stick')!
   const base=stick.querySelector<HTMLElement>('#base')!,knob=stick.querySelector<HTMLElement>('#knob')!
+  speed.hidden=walking
+  let look:PointerEvent|undefined
+  let lens=view?.fov??62
   const touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
   const {keys}=early
   const thumb=new Thumb(),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
-  const clear=()=>{held.clear();thumb.reset();base.style.left=base.style.bottom=''}
+  const clear=()=>{look=undefined;held.clear();thumb.reset();base.style.left=base.style.bottom=''}
   window.addEventListener('blur',clear,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()},{signal})
   hud.onpointerdown=e=>{
@@ -105,13 +119,20 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     else if(stick.contains(e.target as Node)&&thumb.down(e.pointerId,e.clientX,e.clientY)){
       base.style.left=e.clientX-base.offsetWidth/2+'px'
       base.style.bottom=innerHeight-e.clientY-base.offsetHeight/2+'px'
-    }else return
+    }else if(walking&&!look)look=e
+    else return
     hud.setPointerCapture(e.pointerId)
   }
   hud.onpointermove=e=>{
+    if(look?.pointerId===e.pointerId){
+      player.yaw+=(e.clientX-look.clientX)*.005
+      player.pitch=Math.max(-1.37,Math.min(1.41,player.pitch+(e.clientY-look.clientY)*.005))
+      look=e
+    }
     thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2)
   }
   hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{
+    if(look?.pointerId===e.pointerId)look=undefined
     held.delete(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
@@ -123,6 +144,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   // parked, especially on software GL where one redraw can take seconds.
   const changed=(old:T.Matrix4,current:T.Matrix4)=>old.elements.some((v,i)=>Math.abs(v-current.elements[i])>.0001)
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
+  const startX=player.x,startZ=player.z
+  let measuringWalk=walking
   let last=performance.now(),lastCamera=last,frame=0,lastDraw=-Infinity,spareFrames=0
   function render(now:number){
     if(shared?.lost())return
@@ -144,13 +167,13 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       base.classList.toggle('held',thumb.id!==undefined)
       const keyboard=keyDrive(keys),pedal=active.has('Nitro'),boost=pedal||keyboard.fast
       p.rear=keys.has('KeyQ')
-      nitro.classList.toggle('on',boost)
+      nitro?.classList.toggle('on',boost)
       const {f,s}=thumb.drive(keyboard,pedal)
       const n=Math.ceil(dt/.02)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }
     if(area&&!area.available()){
-      speed.value=String(Math.round(Math.abs(p.speed)*3.6))
+      if(!walking)speed.value=String(Math.round(Math.abs(p.speed)*3.6))
       frame=requestAnimationFrame(render)
       return
     }
@@ -160,12 +183,16 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       trees=openingStreet(district,world,cx=p.x,cz=p.z,textures)
       scene.add(district)
     }
-    const scale=Math.min(devicePixelRatio,1.65,Math.sqrt(device.pixels/(innerWidth*innerHeight)))
+    if(walking&&lens!==62&&Math.abs(p.speed)+Math.abs(p.side)+Math.abs(p.vertical)>.1){
+      lens=camera.fov=62
+      camera.updateProjectionMatrix()
+    }
+    const scale=walking?pixelRatio(device,devicePixelRatio,1,innerWidth,innerHeight):Math.min(devicePixelRatio,1.65,Math.sqrt(device.pixels/(innerWidth*innerHeight)))
     const resized=canvas.width!==Math.floor(innerWidth*scale)||canvas.height!==Math.floor(innerHeight*scale)
     if(resized){
       renderer.setSize(Math.floor(innerWidth*scale),Math.floor(innerHeight*scale),false)
       camera.aspect=innerWidth/innerHeight
-      camera.fov=62+Math.max(0,1-camera.aspect)*32
+      camera.fov=walking?lens:62+Math.max(0,1-camera.aspect)*32
       camera.updateProjectionMatrix()
     }
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
@@ -192,7 +219,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     }
     const [left,top,right,bottom]=world.city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
-    speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
+    if(!walking)speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
     camera.updateMatrix();vehicle.updateMatrix();chassis.updateMatrix()
     // A busy GPU can take several input frames to present one street
@@ -206,6 +233,12 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       else if(shared)shared.draw()
       else renderer.render(scene,camera)
       if(revealed)area?.submitted()
+      // Count the first submitted movement frame, even when city loading
+      // continues long after the touch controls appear.
+      if(measuringWalk&&revealed&&Math.hypot(p.x-startX,p.z-startZ)>.02){
+        measuringWalk=false
+        performance.mark('zp:walk')
+      }
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
     }
     if(revealed)frame=requestAnimationFrame(render)
