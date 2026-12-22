@@ -1,0 +1,29 @@
+Запоріжжя · Sound recordings adapted 2026-12-22
+All clips are trimmed, filtered, levelled and converted to mono 16 kHz PCM.
+The three engine recordings were obtained via https://opencarsounds.com/
+and pitch-stabilized, phase-aligned and crossfaded into four loops.
+They stand in for the garage cars. RPM bands are estimates.
+
+assets/engine-loops.json
+1. Citroën Berlingo 1.4i (LPG conversion) – engine and exhaust sound
+   by wuudu, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+   https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_Berlingo_1.4i_(LPG_conversion)_-_engine_and_exhaust_sound_(YouTube_RDTHLR9kQuY).opus
+2. Fiat 500 acceleration by martian, CC0 https://creativecommons.org/publicdomain/zero/1.0/
+   https://freesound.org/people/martian/sounds/648365/
+3–4. Fiat Panda with modified exhaust – engine and exhaust sound
+   by Filipe Duque, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+   https://commons.wikimedia.org/wiki/File:Fiat_Panda_with_modified_exhaust_-_engine_and_exhaust_sound_(YouTube_ptpK4J-d5zc).opus
+
+The following separate bird clips are faded and played with small speed
+variations. Each adapted clip retains its source license.
+assets/gull.json · Black-headed Gulls (Larus ridibundus) (W1CDR0001402 BD19)
+Lawrence Shove, © The British Library Board, Havergate Island, Suffolk, England
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:Black-headed_Gulls_(Larus_ridibundus)_(W1CDR0001402_BD19).ogg
+assets/swift.json · Mauersegler (Apus apus) by Jugrü
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Mauersegler.ogg
+
+Local species reference: https://hortica.zp.ua/ua/nature/fauna-flora/list
+The calls illustrate species present on Khortytsia. Summer calling times
+and locations around the river and apartment blocks are artistic estimates.

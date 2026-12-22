@@ -304,6 +304,10 @@ const tone=(delay:number,x:number,z:number,level:number,f0:number,f1:number,f2:n
 const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,length:number,q:number,attack=.009):Shot=>
   ({kind:2,delay,x,z,mode:mode.world,level,f0,f1,f2:f1,bend:length,attack,length,q,street:1})
 
+export function recordedBird([x,z]:readonly number[],clip:number,random:Random){
+  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:.4,street:1,clip,speed:.96+.08*random(),length:4}])
+}
+
 // Three common city calls: house sparrow chirps, great tit two-note
 // phrases and a collared dove coo. Each call is a short burst of tones.
 export function birdCall(x:number,z:number,random:Random){

@@ -46,7 +46,7 @@ export default {
       return html.replace('id="data">CITYDATA','id="data" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
-      const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')
+      const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
     }
   }]

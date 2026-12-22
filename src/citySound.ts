@@ -1,8 +1,9 @@
+import {birdHabitat} from './localBirds.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
 import {seatStride,seats,soundField} from './soundField.ts'
-import {ambientMix,birdCall,birdInterval,brakeHiss,distantCall,footfall,horn,seatPool,soundSources,
+import {ambientMix,birdCall,birdInterval,brakeHiss,distantCall,footfall,horn,recordedBird,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
@@ -35,7 +36,8 @@ export async function citySound(world:World,trees:readonly number[][]){
   master.gain.value=0
   field.node.connect(master).connect(audio.destination)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
-  let nextCall=0,nextDog=0,nextVoices=0,playing=false,last=0
+  const habitat=birdHabitat(world.city.areas)
+  let nextFlock=0,nextCall=0,nextDog=0,nextVoices=0,playing=false,last=0
   const rolling=new WeakSet<Vehicle>()
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
@@ -69,7 +71,8 @@ export async function citySound(world:World,trees:readonly number[][]){
       if(!playing){
         playing=true
         master.gain.setTargetAtTime(loudness,t,.14)
-        nextCall=t+1+Math.random()*3
+        nextFlock=t+1+Math.random()*2
+        nextCall=t+4+Math.random()*3
         nextVoices=t+1;nextDog=t+4
       }
       pose(p)
@@ -78,6 +81,14 @@ export async function citySound(world:World,trees:readonly number[][]){
       field.post(pool(soundVoices(p,items,cars,{hour,rain,open,traffic,height,
         inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})))
       if(p.belowStreet)return
+      if(t>nextFlock){
+        const bird=habitat(p.x,p.z,items,hour,rain,Math.random)
+        if(bird){
+          field.fire(recordedBird(bird.p,bird.clip,Math.random))
+          nextFlock=t+10+Math.random()*14
+          nextCall=t+4
+        }else nextFlock=t+3
+      }
       const mix=ambientMix(p,items,cars,hour,rain)
       if(t>nextDog&&mix.dog.gain>.24){
         const yard=items.find(s=>s.type==='yard'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<38)

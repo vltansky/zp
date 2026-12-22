@@ -1,3 +1,4 @@
+import {birdRate,birdSamples} from './localBirds.ts'
 // Procedural sound field: a fixed pool of continuous seats and short shots,
 // each heard through a two-ear model, mixed in an AudioWorklet so the main
 // thread only posts source descriptions at its own HUD rate.
@@ -9,9 +10,10 @@ export const shots=40
 export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:9,q:10,
   tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17} as const
 export const seatStride=18
-// Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band.
-export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13} as const
-export const shotStride=14
+// Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band,
+// kind 3 a recording with a clip index and playback speed.
+export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13,clip:14,speed:15} as const
+export const shotStride=16
 // World sources move with the listener frame. Head-locked beds stay at an
 // angle from the face. Cabin beds skip the window muffle (rain on the roof).
 export const mode={world:0,head:1,cabin:2} as const
@@ -30,7 +32,7 @@ declare const sampleRate:number
 // and constructor assignments throughout. Safari 15 builds lower field
 // initializers to a shared helper outside this function.
 export function processor(){
-  type Layout={seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
+  type Layout={clips:Float32Array[];clipRate:number;seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
   const TAU=Math.PI*2,SOUND=343
   // Maximum interaural delay of an adult head, about 0.26 ms.
   const ITD=.00026
@@ -211,6 +213,18 @@ export function processor(){
         if(age+n/rate<0)continue
         const head=row[s.mode]!==0
         const [angle,d]=this.place(row[s.x],row[s.z],head)
+        if(row[s.kind]===3){
+          const clip=this.layout.clips[row[s.clip]],speed=row[s.speed]*this.layout.clipRate
+          const out=v.buffer
+          for(let k=0;k<n;k++){
+            const pos=(age+k/rate)*speed,j=Math.floor(pos)
+            out[k]=j<0||j+1>=clip.length?0:clip[j]+(pos-j)*(clip[j+1]-clip[j])
+          }
+          // Calls from overhead never come as close as a street-level horn.
+          v.ears.aim(angle,Math.hypot(d,10),row[s.level]*street,cabin,rate)
+          v.ears.run(out,left,r,n)
+          continue
+        }
         const mute=row[s.street]?street:1
         v.ears.aim(angle,d,row[s.level]*mute,head?0:cabin,rate)
         const out=v.buffer,attack=Math.max(row[s.attack],.001),bend=Math.max(row[s.bend],.001)
@@ -306,7 +320,7 @@ export async function soundField(audio:AudioContext):Promise<Field>{
   catch{await audio.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(source))}
   finally{URL.revokeObjectURL(url)}
   const node=new AudioWorkletNode(audio,'zp-sound-field',{numberOfInputs:0,outputChannelCount:[2],
-    processorOptions:{seats,shots,seat,seatStride,shot,shotStride}})
+    processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   return {
     node,
     post(rows){node.port.postMessage({seats:rows})},

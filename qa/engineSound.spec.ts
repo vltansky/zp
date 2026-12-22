@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {engineMix,idleRpm,redline,type EngineInput} from '../src/engineSound.ts'
+import {engineBands,bandGain,engineMix,idleRpm,redline,type EngineInput} from '../src/engineSound.ts'
 
 const base:EngineInput={speed:0,gear:1,throttle:0,shifting:false,skid:0,drive:true,audible:true}
 const mix=(o:Partial<EngineInput>)=>engineMix({...base,...o})
@@ -76,4 +76,22 @@ test('garage cars have distinct resonances and launch without a sudden rpm dip',
     assert.equal(new Set(cars.map(m=>m[key])).size,cars.length)
   for(let speed=0;speed<4;speed+=.1)
     assert.ok(mix({speed,throttle:1}).rpm<=mix({speed:speed+.1,throttle:1}).rpm)
+})
+
+test('recorded bands cover the entire rev range with continuous equal-power fades',async()=>{
+  const {samples}=await import('../src/recordings.ts')
+  const {default:clips}=await import('../assets/engine-loops.json',{with:{type:'json'}})
+  assert.equal(engineBands.length,4)
+  for(const {pcm,frames} of clips){
+    const data=samples(pcm)
+    assert.equal(data.length,frames)
+    const rms=Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/frames)
+    assert.ok(rms>.12&&rms<.2)
+    assert.ok(Math.abs(data[0]-data[frames-1])<rms)
+  }
+  for(let rpm=idleRpm;rpm<=redline;rpm+=5){
+    const gains=engineBands.map((_,i)=>bandGain(i,rpm))
+    assert.ok(Math.abs(gains.reduce((sum,g)=>sum+g*g,0)-1)<1e-6)
+    assert.ok(gains.filter(g=>g>.001).length<=2)
+  }
 })
