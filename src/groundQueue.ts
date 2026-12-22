@@ -1,3 +1,4 @@
+import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 
@@ -72,7 +73,7 @@ export class GroundQueue{
       if(!job||job.start!==undefined)continue
       job.start=performance.now()
       this.flight.add(job.id)
-      this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id:job.id})
+      this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id:job.id,textureSize:device.textureSize})
     }
   }
   plan(queue:Tile[]){

@@ -1,7 +1,8 @@
+import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 
-type DriveStart={player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
+type DriveStart={shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
 export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint8Array<ArrayBuffer>>;began:number}={began:0}
 // Track two independent milestones: a drivable street, then the full city.

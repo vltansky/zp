@@ -1,3 +1,5 @@
+import {lostContext} from './contextLoss.ts'
+import {streetRenderer} from './streetRenderer.ts'
 import {dressVehicle} from './openingVehicle.ts'
 import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
@@ -21,7 +23,11 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
     if(o instanceof T.InstancedMesh)o.dispose()
     o.geometry.dispose()
     for(const m of Array.isArray(o.material)?o.material:[o.material]){
-      if(m.map&&!shared.includes(m.map))textures.add(m.map)
+      // A shared renderer outlives the street. Release every material
+      // map, keeping the district's reusable atlases until final teardown.
+      for(const value of Object.values(m)){
+        if(value instanceof T.Texture&&!shared.includes(value))textures.add(value)
+      }
       m.dispose()
     }
   })
@@ -57,15 +63,18 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const actors=new T.Group()
   scene.add(actors)
   let traffic=openingTraffic(actors,world,player)
-  const renderer=new T.WebGLRenderer({antialias:device.antialias})
+  const renderer=device.mobile?new T.WebGLRenderer({
+    canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'
+  }):new T.WebGLRenderer({antialias:device.antialias})
   const canvas=renderer.domElement
-  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
+  if(!device.mobile)canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
     <div id="pad">${pedals()}</div>
     <output></output>`
-  hud.prepend(canvas)
+  const shared=device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas)):undefined
+  if(!shared)hud.prepend(canvas)
   const meter=document.createElement('div')
   meter.id='cityProgress'
   const nitro=hud.querySelector('#Nitro')!
@@ -102,6 +111,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
   let last=performance.now(),frame=0,lastDraw=-Infinity,spareFrames=0
   function render(now:number){
+    if(shared?.lost())return
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
     if(!revealed&&early.skipped)reveal()
@@ -167,7 +177,8 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     if(next||resized||spareFrames>=3&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
       traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
       lastDraw=now;spareFrames=0
-      renderer.render(scene,camera)
+      if(shared)shared.draw()
+      else renderer.render(scene,camera)
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
     }
     frame=requestAnimationFrame(render)
@@ -181,7 +192,8 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     stop()
     hud.remove();meter.remove()
     if(scene.background instanceof T.Texture)scene.background.dispose()
-    release(scene);renderer.dispose()
+    release(scene)
+    if(!shared)renderer.dispose()
   }
   // Only a driving key needs the lightweight street. The normal flight
   // covers the full renderer until it has drawn the real car and district.
@@ -193,10 +205,10 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     document.body.append(hud)
     menuReady(true)
   }
-  try{render(last)}catch(error){finish();throw error}
+  try{render(last)}catch(error){finish();shared?.renderer.dispose();throw error}
   progress(100)
   startup.stage='city'
-  startup.drive={player,thumb,held,keys,stop,finish}
+  startup.drive={shared,player,thumb,held,keys,stop,finish}
   if(!revealed&&!window.zpArrival)reveal()
   progress(1)
   loadSurvey()

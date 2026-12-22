@@ -1,9 +1,10 @@
+import {plantingPixels} from './plantingPixels.ts'
 import {vergePlants} from './vergePlants.ts'
 import {vergeSpecies} from './herbaceous.ts'
 import * as T from 'three'
 import {key,size} from './geography.ts'
 import type {District} from './stream.ts'
-import {bladeCluster,coverAt,capacity,reach,lawnPoints,plantingMask,terrainStep,terrainY} from './lawnField.ts'
+import {bladeCluster,coverAt,capacity,reach,lawnPoints,terrainStep,terrainY} from './lawnField.ts'
 import {aerial} from './aerial.ts'
 import {upright} from './foliage.ts'
 
@@ -32,13 +33,10 @@ const cache=new WeakMap<Ground,Sample>()
 function sample(ground:Ground){
   const cached=cache.get(ground)
   if(cached)return cached
-  // Copy the final painted surface only when the camera first reaches it.
-  // A weak key lets page eviction reclaim the CPU mask along with its mesh.
-  const canvas=ground.material.map!.image as HTMLCanvasElement
-  if(canvas.width!==2*span||canvas.height!==2*span)throw Error('Unexpected near terrain resolution')
-  const raw=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height)
+  const pixels=plantingPixels(ground.material.map!.image as HTMLCanvasElement)
+  if(pixels.length!==span*span)throw Error('Unexpected near terrain resolution')
   const p=ground.geometry.getAttribute('position')
-  const value={pixels:plantingMask(raw.data,canvas.width),y:(i:number)=>p.getY(i)}
+  const value={pixels,y:(i:number)=>p.getY(i)}
   cache.set(ground,value)
   return value
 }

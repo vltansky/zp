@@ -1,3 +1,5 @@
+import {plantingPixels,rememberPlanting} from './plantingPixels.ts'
+import {device} from './deviceProfile.ts'
 import {skyLighting} from './skyLighting.ts'
 import {courtSurface} from './courtSurface.ts'
 import {landingRows} from './platformFinish.ts'
@@ -64,17 +66,19 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   const canvas=document.createElement('canvas')
   if(data){
-    // Grass reads the original mask in canvas coordinates, including its border.
+    if(data.planting)rememberPlanting(canvas,data.planting)
     canvas.width=data.mask.width;canvas.height=data.mask.height
-    const bitmap=lod>0&&canvas.getContext('bitmaprenderer')
+    const bitmap=(lod>0||data.planting)&&canvas.getContext('bitmaprenderer')
     if(bitmap)bitmap.transferFromImageBitmap(data.mask)
     else{
       try{canvas.getContext('2d')!.drawImage(data.mask,0,0)}
       finally{data.mask.close()}
     }
   }else paint(w,cell,lod,canvas)
-  // Grass samples only the near mask, which keeps its pixels.
-  const map=lod?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
+  // The synchronous fallback must retain grass coverage as well, even
+  // when this page is first seen from outside the lawn radius.
+  if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
+  const map=uploadOnce(new T.CanvasTexture(canvas))
   map.anisotropy=4
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true

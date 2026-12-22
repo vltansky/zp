@@ -115,7 +115,7 @@ async function start(){
   const params=new URLSearchParams(location.search)
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
-  const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
+  const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
@@ -138,7 +138,9 @@ async function start(){
   document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
-  const lost=lostContext(canvas)
+  const lost=drive?.shared?.lost??lostContext(canvas)
+  let streetOwnsSize=!!drive?.shared
+  const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale)
   let preset=sky.quality
   function resize(){
     if(preset!==sky.quality){
@@ -148,7 +150,14 @@ async function start(){
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-    renderer.setPixelRatio(pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale))
+    // Resizing clears the shared screen. Do it in the same callback
+    // as the first city draw, after the opening animation has stopped.
+    if(streetOwnsSize)return
+    if(device.mobile){
+      renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio())
+      return
+    }
+    renderer.setPixelRatio(ratio())
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
@@ -312,7 +321,7 @@ async function start(){
     pedestrian.passers.update(foot,cam)
     sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision,true,false)
     await resumeLater()
-    releaseWarmup=await optic.warm(sky.quality)
+    releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio)
     traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)
@@ -362,6 +371,7 @@ async function start(){
   function render(now:number){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
+    if(streetOwnsSize){streetOwnsSize=false;resize()}
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)

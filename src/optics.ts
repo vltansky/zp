@@ -1,3 +1,4 @@
+import type {streetRenderer} from './streetRenderer.ts'
 import {warmScene,completeWarmup} from './warmScene.ts'
 import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
@@ -255,8 +256,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   }
   // Compile for the same framebuffer as the first draw. Compiling the
   // scene for the screen would miss the linear HDR shader variants.
-  render.warm=async(quality:number)=>{
-    if(!quality||!supported)return warmScene(renderer,scene,cam)
+  render.warm=async(quality:number,shared:ReturnType<typeof streetRenderer>|undefined,ratio:()=>number)=>{
+    if(!quality||!supported)return warmScene(renderer,scene,cam,!shared||shared.coverScreen())
     try{
       target.setSize(48,48)
       renderer.setRenderTarget(ao)
@@ -278,7 +279,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         renderer.setScissor(rect)
         renderer.setScissorTest(test)
       }
-      renderer.getDrawingBufferSize(dims)
+      if(shared){
+        // The one-pixel post pass invalidates the presented street frame.
+        // Repaint before yielding and reserve the upcoming city resolution.
+        shared.draw()
+        dims.set(innerWidth,innerHeight).multiplyScalar(ratio()).floor()
+      }else renderer.getDrawingBufferSize(dims)
       for(const buffer of [target,ao]){
         buffer.setSize(dims.x,dims.y)
         renderer.initRenderTarget(buffer)

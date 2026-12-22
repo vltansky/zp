@@ -1,3 +1,5 @@
+import {device} from './deviceProfile.ts'
+import {WarmBudget} from './warmBudget.ts'
 import * as T from 'three'
 import {inSlices,resumeLater} from './startupWork.ts'
 
@@ -11,7 +13,7 @@ function* uniforms(programs:NonNullable<T.WebGLRenderer['info']['programs']>){
   }
 }
 
-// A large command queue can starve the separate street context. Let the
+// A large command queue can starve the street animation. Let the
 // browser process input before polling each batch, always with zero timeout.
 export async function completeWarmup(gl:WebGL2RenderingContext){
   const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
@@ -60,8 +62,10 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
     const hdr=renderer.getRenderTarget()
     if(hdr)renderer.setViewport(0,0,48,48)
     // Avoid submitting a whole group of cold driver pipelines together.
+    const budget=new WarmBudget(device.mobile,8)
     for(let i=0;i<visible.length;){
-      const end=i+(hdr?8:1)
+      const start=performance.now()
+      const end=i+(hdr||device.mobile?budget.size:1)
       const children=new Map<T.Object3D,T.Object3D[]>()
       try{
         for(const mesh of visible.slice(i,end)){
@@ -77,6 +81,7 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
         pass.children.length=lights
         for(const [mesh,original] of children)mesh.children=original
       }
+      budget.record(performance.now()-start)
       i=end
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }
@@ -86,7 +91,7 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
   }
 }
 
-export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera){
+export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera,prime=true){
   // A material on a parked instance needs a different program from the
   // same material on an ordinary mesh. Retain both without reparenting.
   const seen=new Set<string>(),meshes:T.Mesh[]=[]
@@ -123,8 +128,18 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
       shadows.push(Object.assign(Object.create(o),{material:depth,children:[]}))
     }
   })
-  // Small batches keep the compiler from starving the opening WebGL context.
-  await inSlices((function*(){
+  // Some drivers enqueue uploads much faster than they consume them.
+  // Bound the number in flight as well as time spent on the UI thread.
+  if(device.mobile){
+    const budget=new WarmBudget(true,16)
+    const pending=[...textures]
+    for(let i=0;i<pending.length;){
+      const start=performance.now(),end=Math.min(pending.length,i+budget.size)
+      do{renderer.initTexture(pending[i++])}while(i<end&&performance.now()-start<4)
+      budget.record(performance.now()-start)
+      await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
+    }
+  }else await inSlices((function*(){
     for(const texture of textures){
       renderer.initTexture(texture)
       yield
@@ -132,10 +147,15 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   })())
   const batch=new T.Group()
   let count=0
+  const budget=new WarmBudget(device.mobile,24)
   async function compile(list:T.Mesh[]){
-    for(let i=0;i<list.length;i+=24){
-      batch.children=list.slice(i,i+24)
-      await renderer.compileAsync(batch,cam,scene)
+    for(let i=0;i<list.length;){
+      batch.children=list.slice(i,i+budget.size)
+      i+=batch.children.length
+      const start=performance.now()
+      const ready=renderer.compileAsync(batch,cam,scene)
+      budget.record(performance.now()-start)
+      await ready
       const programs=renderer.info.programs??[]
       await inSlices(uniforms(programs.slice(count)))
       count=programs.length
@@ -148,7 +168,7 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   const fog=scene.fog
   scene.fog=null
   try{await compile(shadows)}finally{scene.fog=fog}
-  await primeVisible(renderer,scene,cam)
+  if(prime)await primeVisible(renderer,scene,cam)
   // Keep temporary depth programs alive until Three owns the real variants.
   return ()=>{for(const m of depths)m.dispose()}
 }

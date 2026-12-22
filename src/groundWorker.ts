@@ -1,3 +1,4 @@
+import {plantingPixels} from './plantingPixels.ts'
 import {pageSky} from './skyTransfer.ts'
 import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
@@ -10,6 +11,7 @@ import type {TypedArray} from 'three'
 export type GroundData={
   buildings:ReturnType<typeof packBuildings>
   street:ReturnType<typeof streetPlan>
+  planting?:Uint8Array
   mask:ImageBitmap
   // Wheel wear and finish map for near pages with roads, painted here too.
   wear?:ImageBitmap
@@ -18,7 +20,7 @@ export type GroundData={
   pool:TypedArray
   skyLoss?:TypedArray
 }
-export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number}
+export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number;textureSize?:number}
 let world:World
 self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
   try{
@@ -36,9 +38,20 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     const {i,j,lod,id}=data,cell=world.at(i,j)
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
+    // Read the native pixels before reproducing Three's drawImage resize.
+    // Keep path edges exact without sending a 1040 px canvas to the UI.
+    const limit=data.textureSize??Infinity
+    let image=canvas,planting:Uint8Array|undefined
+    if(lod===0&&limit<canvas.width){
+      planting=plantingPixels(canvas)
+      image=new OffscreenCanvas(limit,limit)
+      image.getContext('2d')!.drawImage(canvas,0,0,limit,limit)
+      canvas.width=canvas.height=0
+    }
     const geo=groundGrid(world,cell)
     const {position,normal,pool}=geo.attributes
     const transfer:Transferable[]=[]
+    if(planting)transfer.push(planting.buffer)
     const light=lod<2?pageSky(world,i,j,geo):undefined
     const skyLoss=geo.attributes.skyLoss?.array
     if(skyLoss)transfer.push(skyLoss.buffer)
@@ -50,7 +63,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
       paintWear(world,cell,lod,surface,street.walks)
       transfer.push(wear=surface.transferToImageBitmap())
     }
-    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,
+    const result:GroundData={buildings,street,planting,mask:image.transferToImageBitmap(),wear,
       position:position.array,normal:normal.array,pool:pool.array,skyLoss}
     self.postMessage({id,result},{transfer:[...transfer,result.mask,
       position.array.buffer,normal.array.buffer,pool.array.buffer]})
