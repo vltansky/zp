@@ -6,7 +6,6 @@ await withBrowser(async browser=>{
   const {page}=await openGame(browser,{query:'menu',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
     init:()=>{
       // This check follows the live streams. The game's own stations are in radio.mjs.
-      localStorage.setItem('zp-station','live-0')
       window.tracks=[]
       window.Audio=class extends Audio{
         constructor(...args){super(...args);window.tracks.push(this)}
@@ -51,6 +50,7 @@ await withBrowser(async browser=>{
     assert.equal(await page.evaluate(()=>window.tracks[0].paused),true)
   }
   const station=await page.evaluate(()=>window.tracks[1].src)
+  assert.match(station,/hitfm/)
   // Holding R pauses once. A second press rejoins the same live station.
   await page.keyboard.down('r')
   await page.keyboard.down('r')

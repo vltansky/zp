@@ -38,7 +38,7 @@ const profiles=[
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,model=2,surface,wet,joints=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
+export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
@@ -67,6 +67,8 @@ export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,model
     // The shared distance counter may advance several times in a slow
     // frame. Do not replay a backlog of knocks on resuming the game.
     knock:joints>lastJoints?.27*Math.sqrt(moving):0,
+    // Brake friction is audible even when the tyres have grip.
+    brake:handbrake?.095*Math.sqrt(clamp(moving*2,0,1)):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
     squeal:on?.05*clamp(skid,0,1)**1.5:0,
     squealBand:1250+900*clamp(skid,0,1)
@@ -146,7 +148,7 @@ export function engineSound(audio:AudioContext,world?:World){
     src.start(0,Math.random()*2)
     return {f,g}
   }
-  const squeal=loop(1400,9)
+  const squeal=loop(1400,9),brake=loop(720,1.8)
   const rolling=loop(360,.75),spray=loop(3150,.9),wind=loop(830,.52)
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
   // keep the attack sharp even at low frame rates.
@@ -210,6 +212,8 @@ export function engineSound(audio:AudioContext,world?:World){
       note.gain.setTargetAtTime(m.level*catchUp,t,.045)
       breath.gain.setTargetAtTime(m.intake*catchUp,t,.045)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
+      brake.g.gain.setTargetAtTime(m.brake,t,.025)
+      brake.f.frequency.setTargetAtTime(620+450*Math.min(Math.abs(input.speed)/16,1),t,.04)
       squeal.g.gain.setTargetAtTime(m.squeal,t,.04)
       squeal.f.frequency.setTargetAtTime(m.squealBand*(1+.04*Math.sin(wobble)),t,.03)
     }

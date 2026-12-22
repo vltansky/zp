@@ -105,7 +105,6 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  // Values are stable ids, so a saved choice survives a longer list.
   for(const [label,list] of [['Станції гри',ownStations.map(s=>[s.name,s.id])],['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])]] as const){
     const group=document.createElement('optgroup')
     group.label=label
@@ -118,9 +117,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const now=document.createElement('small')
   now.id='radioNow'
   toggle.after(next,now)
-  // Own stations come first: they need no network and cost no traffic.
-  try{select.value=localStorage.getItem('zp-station')??''}catch{/* Storage may be unavailable. */}
-  if(select.selectedIndex<0)select.selectedIndex=0
+  select.value='live-0' // Start each session on Хіт FM.
   const title=(id:string)=>[...select.options].find(o=>o.value===id)?.text??''
   const own=ownRadio(({kind,station,text})=>{
     if(kind==='track'){
@@ -205,7 +202,6 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const chosen=()=>{
     enabled=true;spare=''
     if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
-    try{localStorage.setItem('zp-station',select.value)}catch{/* Keep the choice for this tab. */}
     tune(0,true)
   }
   const step=()=>{

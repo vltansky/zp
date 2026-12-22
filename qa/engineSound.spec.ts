@@ -15,6 +15,16 @@ test('the engine is silent on foot, paused or muted, and idles in the car',()=>{
   assert.ok(idle.level>0)
 })
 
+test('handbrake friction follows speed on any surface and stops on release',()=>{
+  const braking={handbrake:true,speed:10,surface:'grass'}
+  const loud=mix(braking).brake
+  const slow=mix({...braking,speed:2}).brake
+  assert.ok(loud>slow&&slow>0)
+  assert.equal(mix({...braking,speed:-10}).brake,loud)
+  for(const o of [{speed:0},{handbrake:false},{drive:false},{audible:false}])
+    assert.equal(mix({...braking,...o}).brake,0)
+})
+
 test('revs climb through each gear to near 4500 rpm at the handling.ts upshifts and fall after it',()=>{
   for(const [gear,at] of [[1,9],[2,17],[3,26]] as const){
     const before=mix({speed:at-.01,gear,throttle:1}),after=mix({speed:at,gear:gear+1,throttle:1})

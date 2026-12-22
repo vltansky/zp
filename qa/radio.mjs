@@ -1,4 +1,4 @@
-// The radio in a real audio context without the 3D scene: groups and storage
+// The radio in a real audio context without the 3D scene: groups and defaults
 // of the station menu, sound in the cabin, from the parked car and in transit,
 // fallback of a dead live stream, mute, music switch and node cleanup.
 //   node qa/radio.mjs
@@ -53,6 +53,7 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
   await page.locator('#playCity').click()
   await until(()=>window.meter&&level()>.004)
+  assert.match(streams[0],/hitfm/)
   assert.equal(await page.evaluate(()=>contexts.length),1)
   await until(()=>toasts.some(t=>t.includes('«Шовковиця»')))
   await page.waitForTimeout(2500)
@@ -85,15 +86,14 @@ await withBrowser(async browser=>{
   await until(()=>toasts.some(t=>t.startsWith('У водія грає «Передайте за проїзд»')))
   await page.evaluate(()=>{delete player.trip;player.drive=true})
   // The next key walks through every station and wraps.
+  await page.locator('#station').selectOption('shovkovytsia')
   const walked=[]
   for(let i=0;i<4;i++){await page.evaluate(()=>set.next());walked.push(await page.locator('#station').inputValue())}
   assert.deepEqual(walked,['zmina','naberezhna','proizd','live-0'])
-  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-station')),'live-0')
   // All three streams answer 404 here, so the car falls back to its own music.
   await until(()=>toasts.some(t=>t.startsWith('Прямий ефір недоступний')))
   await until(()=>level()>.004)
   assert.equal(new Set(streams).size,3)
-  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-station')),'live-0','the choice itself is kept')
   await page.locator('#station').selectOption('naberezhna')
   await until(()=>toasts.some(t=>t.includes('Набережна')&&t.includes('·')))
   await page.waitForTimeout(3000)
@@ -117,10 +117,10 @@ await withBrowser(async browser=>{
   await until(()=>contexts.at(-1).state==='running'&&level()>.004)
   assert.equal(await page.evaluate(()=>contexts.length),2)
   assert.deepEqual(errors,[])
-  // The saved station returns on the next visit, and QA pages stay silent.
+  // Old saved stations are ignored on the next visit, and QA pages stay silent.
   const again=await mount(browser,source,{...options,query:'qa',init:()=>localStorage.setItem('zp-station','zmina')})
   await again.page.locator('#playCity').click()
-  assert.equal(await again.page.locator('#station').inputValue(),'zmina')
+  assert.equal(await again.page.locator('#station').inputValue(),'live-0')
   await again.page.waitForTimeout(800)
   assert.equal(await again.page.evaluate(()=>contexts.length),0)
   assert.deepEqual(again.errors,[])
@@ -132,7 +132,7 @@ await withBrowser(async browser=>{
     route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}:undefined})
   const stream=()=>page.evaluate(()=>{const t=tracks.at(-1);return {src:t.src,volume:t.volume,muted:t.muted}})
   await page.locator('#playCity').click()
-  await page.waitForFunction(()=>tracks.at(-1)?.src.includes('kissfm')&&tracks.at(-1).currentTime>0)
+  await page.waitForFunction(()=>tracks.at(-1)?.src.includes('hitfm')&&tracks.at(-1).currentTime>0)
   assert.equal((await stream()).volume,.14)
   await page.evaluate(()=>Object.assign(player,{drive:false,x:10}))
   await page.waitForFunction(()=>tracks.at(-1).volume<.1&&tracks.at(-1).volume>0)
