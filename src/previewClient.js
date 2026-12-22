@@ -5,6 +5,10 @@ function launch(data){
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
+  // Begin narrowing the view on the first paint. The poster and the
+  // first GPU frame share a camera, so both inherit the same crop.
+  const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.25)'}],
+    {duration:4200,easing:'ease-out',fill:'forwards'})
   let worker,canvas,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
@@ -15,6 +19,7 @@ function launch(data){
   function skip(){
     if(closed)return
     closed=true
+    approach?.cancel()
     clearTimeout(timer)
     removeEventListener('resize',resize)
     reduced.removeEventListener('change',skip)
@@ -43,7 +48,15 @@ function launch(data){
   function receive(message){
     if(closed)return
     if(message==='failed')return dispose()
-    if(message==='shown')canvas.style.opacity='1'
+    if(message==='shown'){
+      canvas.style.opacity='1'
+      if(approach){
+        const transform=getComputedStyle(container).transform
+        approach.cancel()
+        // Let the moving 3D camera take over the zoom before landing.
+        container.animate([{transform},{transform:'none'}],{duration:950,easing:'ease-in-out'})
+      }
+    }
     if(message==='landed'){
       clearTimeout(timer)
       resolve()
