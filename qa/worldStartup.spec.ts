@@ -15,3 +15,19 @@ test('background survey yields to input and preserves the synchronous collision 
   })
   assert.deepEqual(snapshot(background),snapshot(new World(JSON.parse(source))))
 })
+
+test('continuing the survey does not take priority over the next frame',async t=>{
+  const {resumeLater}=await import('../src/startupWork.ts')
+  const original=Object.getOwnPropertyDescriptor(globalThis,'scheduler')
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'scheduler',original)
+    else Reflect.deleteProperty(globalThis,'scheduler')
+  })
+  const calls:string[]=[]
+  Object.defineProperty(globalThis,'scheduler',{configurable:true,value:{
+    yield:async()=>calls.push('boosted'),
+    postTask:async(run:()=>void,options:{priority:string})=>{calls.push(options.priority);run()}
+  }})
+  await resumeLater()
+  assert.deepEqual(calls,['background'])
+})
