@@ -13,10 +13,8 @@ export type GroundData={
   mask:ImageBitmap
   // Wheel wear and finish map for near pages with roads, painted here too.
   wear?:ImageBitmap
-  index:TypedArray
   position:TypedArray
   normal:TypedArray
-  uv:TypedArray
   pool:TypedArray
   skyLoss?:TypedArray
 }
@@ -39,7 +37,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
     const geo=groundGrid(world,cell)
-    const {position,normal,uv,pool}=geo.attributes
+    const {position,normal,pool}=geo.attributes
     const transfer:Transferable[]=[]
     const light=lod<2?pageSky(world,i,j,geo):undefined
     const skyLoss=geo.attributes.skyLoss?.array
@@ -52,9 +50,9 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
       paintWear(world,cell,lod,surface,street.walks)
       transfer.push(wear=surface.transferToImageBitmap())
     }
-    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,index:geo.index!.array,
-      position:position.array,normal:normal.array,uv:uv.array,pool:pool.array,skyLoss}
-    self.postMessage({id,result},{transfer:[...transfer,result.mask,geo.index!.array.buffer,
-      position.array.buffer,normal.array.buffer,uv.array.buffer,pool.array.buffer]})
+    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,
+      position:position.array,normal:normal.array,pool:pool.array,skyLoss}
+    self.postMessage({id,result},{transfer:[...transfer,result.mask,
+      position.array.buffer,normal.array.buffer,pool.array.buffer]})
   }catch(error){self.postMessage({error:String(error)})}
 }

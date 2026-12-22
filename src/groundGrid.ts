@@ -75,7 +75,6 @@ import {terrainStep} from './lawnField.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
-const scale=terrainStep
 const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p[1])),
   Math.max(...farAlley.map(p=>p[0])),Math.max(...farAlley.map(p=>p[1]))]
 // Link the uphill door to the mapped transverse path. Share the
@@ -637,15 +636,39 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   parkContacts(g,cell)
   imprint(g,cell.casters,lod)
 }
-export function groundGrid(w:World,cell:Cell){
-  const s=size/scale,x0=size*cell.i,z0=size*cell.j
-  const geo=new T.PlaneGeometry(size,size,s,s).rotateX(-Math.PI/2)
-  const p=geo.attributes.position,uv=geo.attributes.uv
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i)+size/2,z=p.getZ(i)+size/2
-    p.setXYZ(i,x+x0,w.height(x+x0,z+z0),z+z0);uv.setXY(i,(x+1)/(size+2),1-(z+1)/(size+2))
+// The diagonal and one-metre mask gutter are identical on every terrain
+// page. Build their read-only arrays once per thread and never transfer
+// them. Each mesh still owns its attribute wrappers for WebGL disposal.
+function layout(){
+  const steps=size/terrainStep
+  const plane=new T.PlaneGeometry(size,size,steps,steps)
+  const uv=plane.attributes.uv
+  for(let j=0,k=0;j<=steps;j++)for(let i=0;i<=steps;i++){
+    uv.setXY(k++,(i*terrainStep+1)/(size+2),1-(j*terrainStep+1)/(size+2))
   }
-  geo.setAttribute('pool',new T.BufferAttribute(poolGrid(cell,s),1))
+  return {index:plane.index!.array,uv:uv.array}
+}
+let shared:ReturnType<typeof layout>|undefined
+export function terrainMesh(){
+  const {index,uv}=shared??=layout()
+  const geo=new T.BufferGeometry()
+  geo.setIndex(new T.BufferAttribute(index,1))
+  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+  return geo
+}
+
+export function groundGrid(w:World,cell:Cell){
+  const steps=size/terrainStep,x0=size*cell.i,z0=size*cell.j
+  const geo=terrainMesh()
+  const position=new Float32Array((steps+1)**2*3)
+  for(let j=0,k=0;j<=steps;j++)for(let i=0;i<=steps;i++){
+    const x=x0+i*terrainStep,z=z0+j*terrainStep
+    position[k++]=x
+    position[k++]=w.height(x,z)
+    position[k++]=z
+  }
+  geo.setAttribute('position',new T.BufferAttribute(position,3))
+  geo.setAttribute('pool',new T.BufferAttribute(poolGrid(cell,steps),1))
   geo.computeVertexNormals()
   return geo
 }

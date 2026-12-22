@@ -5,7 +5,7 @@ import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
 import {bankAngles,windCoordinates,riverWater,riverLight,blendRiver} from './riverWater.ts'
-import {groundGrid,paint} from './groundGrid.ts'
+import {groundGrid,paint,terrainMesh} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
 
@@ -42,11 +42,9 @@ const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),textu
 export {damp}
 export const time={value:0}
 function unpack(data:GroundData){
-  const geo=new T.BufferGeometry()
-  geo.setIndex(new T.BufferAttribute(data.index,1))
+  const geo=terrainMesh()
   geo.setAttribute('position',new T.BufferAttribute(data.position,3))
   geo.setAttribute('normal',new T.BufferAttribute(data.normal,3))
-  geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
   if(data.skyLoss)geo.setAttribute('skyLoss',new T.BufferAttribute(data.skyLoss,3,true))
   geo.setAttribute('pool',new T.BufferAttribute(data.pool,1))
   return geo
