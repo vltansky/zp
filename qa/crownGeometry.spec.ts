@@ -122,3 +122,15 @@ test('both wide and columnar crowns attach their leaf fans to the branch joints'
     }
   }
 })
+
+test('crown light reaches the same height on every species and both detail levels',()=>{
+  for(const cards of [canopyCards,backedCards])for(const g of cards){
+    const p=g.getAttribute('position'),rise=g.getAttribute('crownRise')
+    const heights=Array.from({length:p.count},(_,i)=>p.getY(i))
+    const foot=Math.min(...heights),tip=Math.max(...heights)
+    assert.equal(rise.count,p.count)
+    for(const [i,y] of heights.entries()){
+      assert.ok(Math.abs(rise.getX(i)-(y-foot)/(tip-foot))<1e-6)
+    }
+  }
+})

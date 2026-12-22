@@ -21,6 +21,10 @@ function card(base:number,bands:Band[]){
   // 6.4% keep the taper independent of the number of silhouette strips.
   const foot=Array.from({length:p.count},(_,i)=>1-(p.getY(i)-p.getY(p.count-1))/.064)
   g.setAttribute('crownFoot',new T.Float32BufferAttribute(foot,1))
+  // Different maps crop the crown at different UVs. Lighting spans the
+  // real silhouette, from the lowest foliage to the measured leader.
+  const rise=Array.from({length:p.count},(_,i)=>(uv.getY(i)-bottom)/(top-bottom))
+  g.setAttribute('crownRise',new T.Float32BufferAttribute(rise,1))
   g.setAttribute('backed',new T.Float32BufferAttribute(new Float32Array(p.count),1))
   g.name='survey-crown'
   return g

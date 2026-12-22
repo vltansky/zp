@@ -138,9 +138,9 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
     windUniforms(s)
-    s.vertexShader='attribute float crownFoot,backed; uniform float windTime; varying float rimFade,crownHue,coverage; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.vertexShader='attribute float crownFoot,crownRise,backed; uniform float windTime; varying float rimFade,crownHue,coverage,canopyLevel; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
-      rimFade=crownFoot;${windCode}
+      rimFade=crownFoot;canopyLevel=crownRise;${windCode}
       // Fade the whole image as one unit before the eye passes below it.
       // Keep the depth proxy independent of eye position for cached shadows.
       vec3 axisToEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
@@ -155,16 +155,22 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.fragmentShader=`uniform sampler2D crownNormal;
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
-      varying float rimFade,crownHue,coverage;
+      varying float rimFade,crownHue,coverage,canopyLevel;
       ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       vec3 leafClump=vec3(0.,0.,.3);
       #ifdef LEAF_CLUMPS
-        // Gaps fade out with distance, where they would only shimmer.
-        leafClump=clump(vMapUv);
+        // The gaps, normal tilt and scattering must lose detail together.
+        // Sample before branching to keep mip derivatives valid at 110 m.
+        vec3 hull=texture2D(crownNormal,vMapUv).rgb;
         float sharp=1.-smoothstep(45.,110.,length(vViewPosition));
-        diffuseColor.a*=1.-clumpGap(leafClump,vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b)*sharp;
+        leafClump.z=.41;
+        if(sharp>0.){
+          vec3 lobe=clump(vMapUv);
+          diffuseColor.a*=1.-clumpGap(lobe,vMapUv,diffuseColor.rgb,hull.b)*sharp;
+          leafClump=mix(leafClump,lobe,sharp);
+        }
         // Hollows between lobes are shaded by the leaves around them.
         diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
       #endif
@@ -190,7 +196,11 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
       vec3 branch=texture2D(leafNormal,vMapUv).rgb*2.-1.;
-      vec3 shape=texture2D(crownNormal,vMapUv).rgb*2.-1.;
+      #ifdef LEAF_CLUMPS
+        vec3 shape=hull*2.-1.;
+      #else
+        vec3 shape=texture2D(crownNormal,vMapUv).rgb*2.-1.;
+      #endif
       vec3 forward=normalize(cross(crownRight,up));
       // Each lobe bulges out of the crown: its sunward side brightens.
       vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
@@ -201,12 +211,16 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       // Survey crowns only: the upper and outer leaves hide the sky from the
       // lower and inner ones, so a crown is darker below and in its core.
       // Without it the whole card takes the same ambient and reads flat.
+      float leafAccess=1.;
       if(rimFade!=0.){
-        float rise=smoothstep(.12,.8,vMapUv.y);
+        float rise=smoothstep(.04,.88,canopyLevel);
         float inner=clamp(shape.z,0.,1.)*(1.-smoothstep(.2,.55,leafClump.z));
-        float crownAO=(.56+.44*rise)*(1.-.26*inner);
-        reflectedLight.indirectDiffuse*=crownAO;
-        reflectedLight.directDiffuse*=mix(1.,crownAO,.5);
+        float crownAO=(.42+.58*rise)*(1.-.32*inner);
+        // The lower skirt sees cooler sky through the gaps. Keep warm
+        // light on the tips and reduce transmission through the core.
+        reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
+        reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
+        leafAccess=mix(.43,1.,crownAO);
       }
       #if NUM_DIR_LIGHTS > 0
         // A leaf card represents several layers. Scatter some illumination
@@ -227,7 +241,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         float nearCrown=1.-smoothstep(7.,18.,length(vViewPosition));
         float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
         float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
-        vec3 light=diffuseColor.rgb*transmission*thin+
+        vec3 light=diffuseColor.rgb*transmission*thin*leafAccess+
           diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
         reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
       #endif

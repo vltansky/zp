@@ -36,6 +36,7 @@
   "council": {},
   "creativityPalace": {"args":["{out}"]},
   "coverageOsmChrome": {"args":["{game}","{out}"]},
+  "crownLight": {},
   "crownOffsets": {},
   "daylightContact": {},
   "driveReplay": {"timing":true},
