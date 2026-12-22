@@ -7,6 +7,7 @@ import {reflectCars} from '../src/carFinish.ts'
 import {cars,type Parked} from '../src/vehicle.ts'
 import {Atmosphere,skyReady} from '../src/light.ts'
 import {lodReady} from '../src/vehicleLod.ts'
+import type {Trams} from '../src/trams.ts'
 import type {Motorist,Traffic} from '../src/traffic.ts'
 import type {World} from '../src/geography.ts'
 import {Batch} from '../src/streetBatch.ts'
@@ -107,7 +108,9 @@ if(speed&&mode==='traffic'){
 }
 
 if(mode!=='player'){
-  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat)
+  // Fleet construction needs the real tram body even on a showroom floor without tracks.
+  const trams={trams:[]} as unknown as Trams
+  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat,trams,fleet.tram)
   scene.add(moving.group)
   // Distance tiers follow the camera as in the game: dist>35 and >86.
   addEventListener('frame',()=>moving.update(camera))
