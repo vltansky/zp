@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {birdHabitat,birdSamples,birdRate} from '../src/localBirds.ts'
-import {recordedBird,ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
+import {firstSparrow,birdHabitat,sparrowCalls,birdSamples,birdRate} from '../src/localBirds.ts'
+import {birdInterval,recordedBird,ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
 import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 
+const clips=birdSamples()
 const listener={x:0,z:0,yaw:0}
 const city=[{type:'fountain',p:[-7,4]},{type:'tree',p:[2,-6]},{type:'bus_stop',p:[3,4]}] as const
 const bus={x:5,z:0,speed:11}
@@ -19,6 +20,7 @@ test('turning the listener reverses water and tyre direction without changing th
 })
 
 test('daylight bird calls follow trees, quiet in rain, at night and after leaving the source',()=>{
+  for(const hour of [5,14,20.5])assert.ok(Number.isFinite(birdInterval(hour)))
   assert.ok(ambientMix(listener,city,[],14,false).birds.gain>0)
   assert.equal(ambientMix(listener,city,[],1,false).birds.gain,0)
   assert.equal(ambientMix(listener,city,[],14,true).birds.gain,0)
@@ -33,6 +35,17 @@ test('all roads and destinations resolve to a footfall, benches and stops carry 
   const {gunzipSync}=await import('node:zlib')
   const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
   const sources=soundSources(w,[])
+  const chirp=sparrowCalls(w)
+  for(const {id,p:[x,z]} of w.city.places){
+    const items=sources({x,z,yaw:0})
+    const first=chirp(x,z,items,14,false,()=>.5)
+    const second=chirp(x,z,items,14,false,()=>.5)
+    assert.ok(first&&second,id)
+    assert.ok(Math.hypot(x-first.p[0],z-first.p[1])<=70,id)
+    assert.notEqual(first.clip,second.clip,id)
+    assert.equal(chirp(x,z,items,14,true,Math.random),undefined)
+    assert.equal(chirp(x,z,items,2,false,Math.random),undefined)
+  }
   const habitat=birdHabitat(w.city.areas)
   const rivers=w.city.areas.filter(a=>a.type==='water'&&a.p.length>=700)
   assert.equal(rivers.length,3)
@@ -165,7 +178,7 @@ function render(setup:(field:{port:{onmessage:(e:{data:unknown})=>void}})=>void,
   scope.AudioWorkletProcessor=class{port={onmessage:()=>{}}}
   scope.registerProcessor=(_:string,c:typeof Field)=>{Field=c}
   processor()
-  const field=new Field({processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+  const field=new Field({processorOptions:{firstSparrow,clips,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   setup(field)
   const left:number[]=[],right:number[]=[]
   for(let b=0;b<blocks;b++){
@@ -263,7 +276,7 @@ test('the minified processor runs without helpers from the game bundle',async()=
     sampleRate:48000,currentTime:0,
     registerProcessor(name:string,Field:new(options:unknown)=>{process(i:unknown,o:Float32Array[][]):boolean}){
       assert.equal(name,'zp-sound-field')
-      const field=new Field({processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+      const field=new Field({processorOptions:{firstSparrow,clips,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
       assert.ok(field.process([],[[new Float32Array(128),new Float32Array(128)]]))
       registered=true
     }
@@ -282,8 +295,8 @@ test('gulls stay by the river, swifts by flats, and all recordings respect the s
     assert.equal(habitat(x,z,flats,19,true,()=>0),undefined)
     assert.equal(habitat(x,z,flats,23,false,()=>0),undefined)
   }
-  for(let clip=0;clip<4;clip++){
-    const shots=recordedBird([12,0],clip,()=>.5)
+  for(let clip=0;clip<clips.length;clip++){
+    const shots=recordedBird([clip>=firstSparrow?65:12,0],clip,()=>.5)
     const heard=(street:number)=>render(field=>{
       field.port.onmessage({data:{pose:[0,0,0,street,1],shots}})
     },300).right

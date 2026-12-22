@@ -1,4 +1,4 @@
-import {birdHabitat} from './localBirds.ts'
+import {birdHabitat,sparrowCalls} from './localBirds.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
@@ -36,7 +36,7 @@ export async function citySound(world:World,trees:readonly number[][]){
   master.gain.value=0
   field.node.connect(master).connect(audio.destination)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
-  const habitat=birdHabitat(world.city.areas)
+  const habitat=birdHabitat(world.city.areas),chirp=sparrowCalls(world)
   let nextFlock=0,nextCall=0,nextDog=0,nextVoices=0,playing=false,last=0
   const rolling=new WeakSet<Vehicle>()
   const silent=()=>{
@@ -71,8 +71,8 @@ export async function citySound(world:World,trees:readonly number[][]){
       if(!playing){
         playing=true
         master.gain.setTargetAtTime(loudness,t,.14)
-        nextFlock=t+1+Math.random()*2
-        nextCall=t+4+Math.random()*3
+        nextFlock=t+4+Math.random()*2
+        nextCall=t+.8+Math.random()
         nextVoices=t+1;nextDog=t+4
       }
       pose(p)
@@ -100,11 +100,14 @@ export async function citySound(world:World,trees:readonly number[][]){
         if(seat)field.fire(distantCall(...seat.p,false,Math.random))
         nextVoices=t+4+Math.random()*7
       }
-      if(mix.birds.gain>.05&&t>nextCall){
-        const perches=items.filter(s=>s.type==='tree'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<22)
-        const perch=perches[Math.floor(Math.random()*perches.length)]
-        if(perch)field.fire(birdCall(...perch.p,Math.random))
-        nextCall=t+birdInterval(hour)*(.5+Math.random())
+      if(t>nextCall){
+        const bird=chirp(p.x,p.z,items,hour,rain,Math.random)
+        if(bird){
+          if(mix.birds.gain>.05&&Math.random()<.25)field.fire(birdCall(...bird.p,Math.random))
+          else field.fire(recordedBird(bird.p,bird.clip,Math.random))
+          nextCall=t+3+birdInterval(hour)*(.5+Math.random())
+          nextFlock=Math.max(nextFlock,t+2.5)
+        }else nextCall=t+1.5
       }
       // Horns grow with the number of moving cars in earshot; few at night.
       const moving=cars.filter(c=>Math.abs(c.speed)>2&&Math.hypot(c.x-p.x,c.z-p.z)<110)

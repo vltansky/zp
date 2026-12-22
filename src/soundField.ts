@@ -1,4 +1,4 @@
-import {birdRate,birdSamples} from './localBirds.ts'
+import {birdRate,birdSamples,firstSparrow} from './localBirds.ts'
 // Procedural sound field: a fixed pool of continuous seats and short shots,
 // each heard through a two-ear model, mixed in an AudioWorklet so the main
 // thread only posts source descriptions at its own HUD rate.
@@ -32,7 +32,7 @@ declare const sampleRate:number
 // and constructor assignments throughout. Safari 15 builds lower field
 // initializers to a shared helper outside this function.
 export function processor(){
-  type Layout={clips:Float32Array[];clipRate:number;seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
+  type Layout={firstSparrow:number;clips:Float32Array[];clipRate:number;seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
   const TAU=Math.PI*2,SOUND=343
   // Maximum interaural delay of an adult head, about 0.26 ms.
   const ITD=.00026
@@ -221,7 +221,9 @@ export function processor(){
             out[k]=j<0||j+1>=clip.length?0:clip[j]+(pos-j)*(clip[j+1]-clip[j])
           }
           // Calls from overhead never come as close as a street-level horn.
-          v.ears.aim(angle,Math.hypot(d,10),row[s.level]*street,cabin,rate)
+          // Chirps carry across an open square from the surrounding trees.
+          const range=row[s.clip]>=this.layout.firstSparrow?Math.hypot(d*.55,9):Math.hypot(d,10)
+          v.ears.aim(angle,range,row[s.level]*street,cabin,rate)
           v.ears.run(out,left,r,n)
           continue
         }
@@ -320,7 +322,7 @@ export async function soundField(audio:AudioContext):Promise<Field>{
   catch{await audio.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(source))}
   finally{URL.revokeObjectURL(url)}
   const node=new AudioWorkletNode(audio,'zp-sound-field',{numberOfInputs:0,outputChannelCount:[2],
-    processorOptions:{clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+    processorOptions:{firstSparrow,clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   return {
     node,
     post(rows){node.port.postMessage({seats:rows})},

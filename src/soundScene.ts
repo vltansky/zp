@@ -1,3 +1,4 @@
+import {birdActive,firstSparrow} from './localBirds.ts'
 import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
@@ -34,7 +35,7 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
     if(type==='fountain')hear(water,x,z,29)
     if(type==='tree'){
       hear(leaves,x,z,16)
-      if(daylight(hour)&&!rain)hear(birds,x,z,22)
+      if(birdActive(hour,rain))hear(birds,x,z,22)
     }
     if(!rain&&hour>=7&&hour<21){
       if(type==='bench'||type==='bus_stop')hear(voices,x,z,13)
@@ -50,12 +51,11 @@ export function ambientMix(listener:Listener,items:readonly Source[],cars:readon
   return {water,road,birds,leaves,voices,dog,transit}
 }
 
-const daylight=(hour:number)=>hour>5&&hour<20
 // Field crickets call through warm nights and stop in rain.
 const nightCalls=(hour:number,rain:boolean)=>!rain&&(hour>=21||hour<4.5)
 // Dawn chorus is densest; the city quietens at midday and again at dusk.
 export function birdInterval(hour:number){
-  if(!daylight(hour))return Infinity
+  if(!birdActive(hour,false))return Infinity
   return hour<9?1.3:hour<17?3.4:2.2
 }
 
@@ -305,7 +305,7 @@ const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,leng
   ({kind:2,delay,x,z,mode:mode.world,level,f0,f1,f2:f1,bend:length,attack,length,q,street:1})
 
 export function recordedBird([x,z]:readonly number[],clip:number,random:Random){
-  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:.4,street:1,clip,speed:.96+.08*random(),length:4}])
+  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:clip<firstSparrow?.4:.58,street:1,clip,speed:.96+.08*random(),length:4}])
 }
 
 // Three common city calls: house sparrow chirps, great tit two-note
