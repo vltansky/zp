@@ -1,3 +1,4 @@
+import {checkApproach,notice,trafficLook,type Notice} from './trafficLook.ts'
 import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
@@ -12,10 +13,11 @@ import {footPaths,sample,heading,advance,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Player} from './motion.ts'
 
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   reaction?:Reaction
+  notice?:Notice
   pivot?:Pivot
   starting?:boolean
   ride?:Ride
@@ -166,6 +168,9 @@ export class FootTraffic{
       break
     }
   }
+  horn(p:Observer){
+    for(const w of this.people)notice(w,p,this.seconds,true)
+  }
   vehicleContact(p:Vehicle,x:number,z:number,r:number,y:number){
     return contact(this.people,p,x,z,r,y)
   }
@@ -223,17 +228,26 @@ export class FootTraffic{
       // Let the shoulders catch up with the head. Ease back to neutral
       // before mounting a vehicle instead of snapping to the boarding pose.
       if(w.lead)w.lead*=Math.exp(-dt*8)
+      const look=trafficLook(w,p,this.seconds)
       if(w.reaction){recover(w,this.world,dt,landing,occupied);continue}
       if(w.ride){board(w,this.world,dt,free);continue}
       if(w.waiting!==undefined){
         w.waiting-=dt
         if(w.waiting>0){
-          if(w.seated)continue
+          if(w.seated){
+            if(look!==undefined)w.lead=(w.lead??0)+look*(1-Math.exp(-dt*8))
+            continue
+          }
           const stop=this.platforms.get(w.stop!)!
-          const target=faceService(stop,w.x,w.z,doors(stop,this.cars()),w.look!)
+          const open=doors(stop,cars)
+          const target=faceService(stop,w.x,w.z,open,w.look!)
           const diff=target-w.heading
           const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
-          w.lead=(w.lead??0)+Math.max(-.46,Math.min(.46,angle*.71))*(1-Math.exp(-dt*8))
+          // Once a vehicle is at this stop, watch its doors even while
+          // they close. Only scan upstream when the berth is empty.
+          const served=open.length||cars.some(c=>c.service?.atStop===stop.id)
+          const head=served||Math.abs(angle)>.08?Math.max(-.46,Math.min(.46,angle*.71)):look??checkApproach(w)
+          w.lead=(w.lead??0)+head*(1-Math.exp(-dt*8))
           w.heading+=angle*(1-Math.exp(-dt*2.5))
           continue
         }
@@ -244,7 +258,9 @@ export class FootTraffic{
       const angle=Math.atan2(Math.sin(a),Math.cos(a))
       if(pivotStep(w,angle,dt))continue
       const turn=Math.sign(angle)*Math.min(Math.abs(angle)*(1-Math.exp(-dt*8)),dt*3.4)
-      if(w.pause<=0&&Math.abs(angle)>.025){
+      if(look!==undefined&&Math.abs(angle)<.35){
+        w.lead=(w.lead??0)+look*(1-Math.exp(-dt*8))
+      }else if(w.pause<=0&&Math.abs(angle)>.025){
         w.lead=(w.lead??0)+Math.max(-.41,Math.min(.41,angle*.57))*(1-Math.exp(-dt*8))
       }
       w.heading+=turn

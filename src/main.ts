@@ -290,6 +290,7 @@ async function start(){
     if(!walk&&!view&&opening)player.toggle('opening')
   }
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
+  ui.onHorn=()=>foot.horn(player)
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held)
     // Leave the last street frame in place until the full renderer draws.

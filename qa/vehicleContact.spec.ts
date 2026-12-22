@@ -92,3 +92,47 @@ test('a blocked landing stops short of scenery and a stationary overlap never re
   for(let i=0;i<300&&w.reaction;i++)flow.frame(car,1/60)
   assert.equal(w.reaction,undefined)
 })
+
+test('a horn draws a glance without changing the walk, pauses cleanly and cannot be spammed',()=>{
+  for(const fps of [30,60,120]){
+    const {flow,car,actor}=scenario(),control=scenario()
+    const w=actor(0),other=control.actor(0)
+    car.speed=0;car.x=-7
+    flow.horn(car)
+    const first=w.notice
+    assert.ok(first)
+    flow.frame(car,0)
+    assert.equal(w.lead,undefined)
+    for(let n=0;n<fps*3;n++){
+      flow.frame(car,1/fps);control.flow.frame(car,1/fps)
+      assert.deepEqual([w.x,w.z,w.heading,w.phase,w.metres],[other.x,other.z,other.heading,other.phase,other.metres])
+      if(n===Math.floor(fps*.4)){
+        assert.ok(w.lead!<-.5&&w.lead!>=-.78)
+        flow.horn(car)
+        assert.equal(w.notice,first)
+      }
+    }
+    assert.equal(w.notice,undefined)
+    assert.ok(Math.abs(w.lead!)<.01)
+    flow.horn(car)
+    assert.ok(w.notice&&w.notice!==first)
+  }
+})
+
+test('only an approaching close pass at street level draws the walker’s attention',()=>{
+  for(const [x,z,speed,expected] of [[-5,2,10,true],[5,2,-10,true],[5,2,10,false],[-5,4,10,false],[-2,2,2,false]] as const){
+    const {flow,car,actor}=scenario()
+    const w=actor(z)
+    Object.assign(car,{x,speed})
+    flow.frame(car,.04)
+    assert.equal(!!w.notice,expected)
+    assert.equal(w.reaction,undefined)
+  }
+  const {flow,car,actor}=scenario()
+  const far=actor(0),rider=actor(0),below=actor(0),stairs=actor(0),bench=actor(0)
+  far.x=24;rider.ride={phase:'climb'} as Person['ride'];below.y=-3
+  stairs.edge.crossing={} as Person['edge']['crossing']
+  bench.seated=true;bench.waiting=8;bench.edge.access=bench
+  flow.horn({...car,y:0})
+  assert.ok(!far.notice&&!rider.notice&&!below.notice&&!stairs.notice&&bench.notice)
+})

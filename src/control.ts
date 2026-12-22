@@ -147,6 +147,7 @@ export class Controls{
   ambience?:Awaited<ReturnType<typeof citySound>>
   private clock=gameClock()
   private showHour=()=>{}
+  onHorn?:()=>void
   audio?:AudioContext
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
@@ -533,6 +534,7 @@ export class Controls{
     el('horn').onclick=()=>{
       if(!player.drive||this.paused)return
       if(sound.muted){this.toast('Звук вимкнено');return}
+      this.onHorn?.()
       honk().catch(()=>this.toast('Сигнал недоступний'))
     }
     el('recover').onclick=()=>{

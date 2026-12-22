@@ -242,3 +242,22 @@ test('opposing walkers pass on open pavement and return to their route',()=>{
     assert.ok(Math.abs(a.x)+Math.abs(b.x)<.01)
   }
 })
+
+test('waiting passengers check upstream at different times, without moving their feet',()=>{
+  const flow=new FootTraffic(world)
+  const observer={x:-486.11253,z:-832.19822,yaw:0,drive:false}
+  flow.reset(observer)
+  const queue=flow.people.filter(w=>w.stop===4126457164&&!w.seated)
+  assert.ok(queue.length>=2)
+  const start=queue.map(w=>[w.x,w.z,w.heading])
+  const turns=queue.map(()=>[] as number[])
+  for(let n=0;n<150;n++){
+    flow.frame(observer,.04)
+    queue.forEach((w,i)=>{
+      assert.deepEqual([w.x,w.z,w.heading],start[i])
+      if((w.lead??0)>.18)turns[i].push(n)
+    })
+  }
+  assert.ok(turns.some(points=>points.length>5))
+  assert.ok(turns.some(points=>points[0]!==turns[0][0]))
+})
