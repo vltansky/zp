@@ -23,7 +23,10 @@ function launch(data){
     clearTimeout(timer)
     removeEventListener('resize',resize)
     reduced.removeEventListener('change',skip)
-    send?.({stop:true})
+    // If input arrives before the first draw, cancel the worker's
+    // texture and mesh preparation instead of queuing a stop behind it.
+    if(worker&&canvas.style.opacity==='0')worker.terminate()
+    else send?.({stop:true})
     resolve()
   }
   function dispose(){

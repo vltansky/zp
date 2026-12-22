@@ -38,13 +38,15 @@ const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)
 titleMusic(menu)
 
-export function menuReady(){
+export function menuReady(skipped=false){
   const loading=document.getElementById('loading'),preview=window.zpArrival
   if(loading&&preview){
     window.zpArrival=undefined
     loading.style.pointerEvents='none'
     loading.style.opacity='0'
-    setTimeout(()=>{loading.remove();preview.dispose()},220)
+    const finish=()=>{loading.remove();preview.dispose()}
+    if(skipped)finish()
+    else setTimeout(finish,220)
   }else loading?.remove()
   choices.hidden=false
   if(menu.open)document.getElementById('playCity')!.focus()

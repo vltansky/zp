@@ -1,3 +1,4 @@
+import {device} from './deviceProfile.ts'
 import {pedals} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
@@ -58,7 +59,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   shade.rotation.x=-Math.PI/2
   vehicle.add(chassis,shade)
   scene.add(vehicle)
-  const renderer=new T.WebGLRenderer({antialias:true})
+  const renderer=new T.WebGLRenderer({antialias:device.antialias})
   const canvas=renderer.domElement
   canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   const hud=document.createElement('div')
@@ -169,6 +170,6 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   document.body.classList.toggle('touchUi',touch)
   hud.append(meter)
   document.body.append(hud)
-  menuReady()
+  menuReady(early.skipped)
   progress(1)
 }

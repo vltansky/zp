@@ -1,3 +1,4 @@
+import tavria from '../assets/tavria.glb'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
 
@@ -35,6 +36,11 @@ async function launch(){
     }
   }
   if(directStart&&opening){
+    // The viewer normally discovers the car only after Three.js has
+    // downloaded and parsed. Request it alongside the street and renderer.
+    const car=document.createElement('link')
+    car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria
+    document.head.append(car)
     const input=openingInput()
     try{
       const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])
