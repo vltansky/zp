@@ -18,6 +18,7 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   reaction?:Reaction
   notice?:Notice
+  chat?:{partner:number;end:number;turn:number}
   pivot?:Pivot
   starting?:boolean
   ride?:Ride
@@ -76,7 +77,7 @@ export class FootTraffic{
     return !this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
   }
   private populate(p:Observer,initial:boolean){
-    const min=initial?7:72
+    const first=this.people.length,min=initial?7:72
     this.last=[p.x,p.z]
     const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint}[]=[]
     const radius=118
@@ -150,6 +151,40 @@ export class FootTraffic{
         if(w.edge.access)break
         w.sign*=-1
       }
+    }
+    this.pairWalkers(first,p,min)
+  }
+  // Only rearrange newly spawned walkers. Retain the queue, crossing
+  // demand, collision radius and existing instance budget.
+  private pairWalkers(first:number,p:Observer,min:number){
+    let slots=4-this.people.filter(w=>w.chat).length
+    if(slots<2)return
+    const free=this.people.slice(first).filter(w=>!w.waiting&&!w.edge.crossing&&!w.edge.access&&!w.edge.fromDoor)
+    const others=free.slice().reverse()
+    for(const w of free){
+      const {edge,at}=w
+      if(slots<2||free.length<2)break
+      if(w.chat||edge.r.w<2.7||edge.source&&edge.source!=='market'||at<4||edge.len-at<4)continue
+      const partner=others.find(o=>o!==w&&!o.chat)
+      if(!partner)break
+      // A metre of open space beside both people lets others pass.
+      // Check both departures before asking them to stand face to face.
+      const sign=w.sign,step={edge,at:at-sign*1.32,sign:-sign}
+      const [x,z]=sample(step),y=this.world.ground(x,z)
+      if(Math.hypot(x-p.x,z-p.z)<min||Math.abs(y-w.y)>.13||!this.clear(x,z,partner,edge))continue
+      const u=(edge.b[0]-edge.a[0])/edge.len,v=(edge.b[1]-edge.a[1])/edge.len
+      if(!this.clear(x-sign*u*2.4,z-sign*v*2.4,partner,edge))continue
+      if(![-1,1].some(k=>this.clear(x+v*k,z-u*k,partner,edge)&&this.clear(w.x+v*k,w.z-u*k,partner,edge)))continue
+      Object.assign(partner,step,{x,y,z})
+      const end=this.seconds+11+(w.seed%11)
+      for(const a of [w,partner]){
+        const turn=a.sign*.26
+        a.chat={partner:a===w?partner.seed:w.seed,end:end+(a===w?0:.65),turn}
+        a.speed=a.blend=0
+        a.heading=heading(a)+Math.PI-turn
+        a.lead=turn
+      }
+      slots-=2
     }
   }
   // Refill a platform from passing foot traffic without spawning anyone
@@ -229,6 +264,15 @@ export class FootTraffic{
       // before mounting a vehicle instead of snapping to the boarding pose.
       if(w.lead)w.lead*=Math.exp(-dt*8)
       const look=trafficLook(w,p,this.seconds)
+      if(w.chat){
+        const {partner,end,turn}=w.chat
+        if(!w.reaction&&this.seconds<end&&this.people.some(o=>o.seed===partner&&!o.reaction&&Math.hypot(w.x-o.x,w.z-o.z)<1.75)){
+          const aside=(this.seconds+(w.seed%37)*.13)%5.3<.85
+          w.lead=(w.lead??0)+(look??(aside?-turn:turn))*(1-Math.exp(-dt*8))
+          continue
+        }
+        w.chat=undefined
+      }
       if(w.reaction){recover(w,this.world,dt,landing,occupied);continue}
       if(w.ride){board(w,this.world,dt,free);continue}
       if(w.waiting!==undefined){

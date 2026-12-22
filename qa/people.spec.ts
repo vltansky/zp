@@ -261,3 +261,32 @@ test('waiting passengers check upstream at different times, without moving their
   assert.ok(turns.some(points=>points.length>5))
   assert.ok(turns.some(points=>points[0]!==turns[0][0]))
 })
+
+test('conversations leave a passing lane, use planted poses, then turn and walk apart',()=>{
+  const flow=new FootTraffic(world)
+  for(const [x,z] of [[458,1687],[479,734],[1255,141]]){
+    const observer={x,z,yaw:0,drive:false}
+    flow.reset(observer)
+    const pairs=flow.people.filter(w=>w.chat)
+    assert.ok(pairs.length===2||pairs.length===4)
+    assert.ok(flow.people.length<=pedestrianLimit)
+    for(const w of pairs){
+      const other=pairs.find(o=>o.seed===w.chat?.partner)!
+      assert.equal(other.chat!.partner,w.seed)
+      assert.ok(!w.waiting&&!w.edge.crossing&&!w.edge.access&&w.edge.r.w>=2.7)
+      assert.ok(Math.abs(Math.hypot(other.x-w.x,other.z-w.z)-1.32)<.001)
+      assert.ok(Math.sin(w.heading)*(other.x-w.x)+Math.cos(w.heading)*(other.z-w.z)>1.2)
+    }
+    const start=pairs.map(w=>[w.x,w.z,w.phase]),looks=pairs.map(()=>false)
+    for(let i=0;i<120;i++){
+      flow.frame(observer,.05)
+      pairs.forEach((w,j)=>{
+        assert.deepEqual([w.x,w.z,w.phase],start[j])
+        if(w.chat!.turn*w.lead!<0)looks[j]=true
+      })
+    }
+    assert.ok(looks.every(Boolean))
+    for(let i=0;i<390;i++)flow.frame(observer,.05)
+    for(const w of pairs)assert.ok(!w.chat&&w.metres>.5)
+  }
+})
