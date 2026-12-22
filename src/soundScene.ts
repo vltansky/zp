@@ -1,10 +1,10 @@
-import {birdActive,firstSparrow} from './localBirds.ts'
+import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
 import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
 import type {Motorist} from './traffic.ts'
 import {estimatedFloors} from './residential.ts'
-import type {Building} from './types.ts'
+import type {Building,Point} from './types.ts'
 
 type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
@@ -305,7 +305,8 @@ const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,leng
   ({kind:2,delay,x,z,mode:mode.world,level,f0,f1,f2:f1,bend:length,attack,length,q,street:1})
 
 export function recordedBird([x,z]:readonly number[],clip:number,random:Random){
-  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:clip<firstSparrow?.4:.58,street:1,clip,speed:.96+.08*random(),length:4}])
+  const speed=.96+.08*random()
+  return rows([{kind:3,x,z,mode:mode.world,level:clip<2?.57:clip<firstSparrow?.4:.58,street:1,clip,speed,length:birdDurations[clip]/speed}])
 }
 
 // Three common city calls: house sparrow chirps, great tit two-note
@@ -327,6 +328,58 @@ export function birdCall(x:number,z:number,random:Random){
       list.push(tone(t,x,z,.05,f*.92,f,f*.88,.08,l,.2,.06))
   }
   return rows(list)
+}
+
+// One audio clock for all species. Choose the next phrase only when due,
+// so a change of location or weather cannot leave queued replies behind.
+export function birdSchedule(world:World,random:Random){
+  const habitat=birdHabitat(world.city.areas),chirp=sparrowCalls(world)
+  let due=0,flockDue=0,lastFlock=-1,lastFlockAt=-Infinity,replies=0
+  let replyTo:Point|undefined
+  function reset(){due=0;replyTo=undefined;replies=0}
+  function tick(t:number,p:Listener,items:readonly Source[],hour:number,rain:boolean){
+    if(!birdActive(hour,rain)){reset();return}
+    if(!due){due=t+.7+random()**2*5;return}
+    if(t<due)return
+    const {x,z}=p
+    const pace=birdInterval(hour)
+    if(replyTo&&(t-due>1||Math.hypot(x-replyTo[0],z-replyTo[1])>70))replyTo=undefined
+    const flock=!replyTo&&t>=flockDue?habitat(x,z,items,hour,rain,random):undefined
+    const recent=flock&&flock.clip===lastFlock&&t-lastFlockAt<35
+    if(recent)flockDue=t+4+random()*9
+    if(flock&&!recent){
+      lastFlock=flock.clip;lastFlockAt=t
+      const call=recordedBird(flock.p,flock.clip,random)
+      due=t+call[shot.length]+1+random()**2*7
+      flockDue=due+7+random()**2*30
+      return call
+    }
+    const bird=chirp(x,z,items,hour,rain,random,replyTo)
+    if(!bird){
+      due=t+(replyTo?2+random()*pace*3:1+random()*2)
+      replyTo=undefined
+      return
+    }
+    // An occasional tit or dove sings alone. Sparrows may answer from
+    // another tree, with at most two responses in a single exchange.
+    const solo=!replyTo&&Math.hypot(x-bird.p[0],z-bird.p[1])<22&&random()<.16
+    const call=solo?birdCall(...bird.p,random):recordedBird(bird.p,bird.clip,random)
+    let end=t
+    for(let i=0;i<call.length;i+=shotStride)
+      end=Math.max(end,t+call[i+shot.delay]+call[i+shot.length])
+    if(!replyTo)replies=0
+    if(!solo&&replies<2&&random()<(replies?.22:.39)){
+      replies++
+      replyTo=bird.p
+      due=end+.18+random()**2*1.1
+    }else{
+      replyTo=undefined
+      // Mostly short rests, with a long tail of quiet spells at midday.
+      due=end+1.8+pace*(.5+random()**2*3+(random()<.2?3+random()*4:0))
+    }
+    return call
+  }
+  return {tick,reset}
 }
 
 // Short falling resonances suggest a bark or indistinct syllables.

@@ -10,7 +10,10 @@ import type {Area,Point} from './types.ts'
 
 // All three species appear in the Khortytsia reserve inventory. The recordings
 // and the estimated summer calling windows are documented in audio-CREDITS.
-export const birdSamples=()=>[...gull,...swift,...sparrow].map(samples)
+const recordings=[...gull,...swift,...sparrow]
+export const birdSamples=()=>recordings.map(samples)
+// Base64 encodes three bytes per four characters. Each mono frame is 16 bits.
+export const birdDurations=recordings.map(pcm=>Math.floor(pcm.replace(/=+$/,'').length*3/8)/recordingRate)
 export const birdRate=recordingRate
 export const firstSparrow=gull.length+swift.length
 export const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21
@@ -43,10 +46,11 @@ export function birdHabitat(areas:readonly Area[]){
 // canopy survey, separate from individually mapped trees and planted rows.
 export function sparrowCalls(world:World){
   let last=-1
-  return (x:number,z:number,items:readonly {type:string;p:readonly number[]}[],hour:number,rain:boolean,random:()=>number)=>{
+  return (x:number,z:number,items:readonly {type:string;p:readonly number[]}[],hour:number,rain:boolean,random:()=>number,replyTo?:Point)=>{
     if(!birdActive(hour,rain))return
     let perch:Point|undefined,best=Infinity
     const consider=(u:number,v:number)=>{
+      if(replyTo&&Math.hypot(u-replyTo[0],v-replyTo[1])<5)return
       const distance=Math.hypot(u-x,v-z)
       if(distance>70||distance>=best)return
       const score=distance+random()*15

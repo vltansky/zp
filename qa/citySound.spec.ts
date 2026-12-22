@@ -1,7 +1,8 @@
+import {random as seeded,type World} from '../src/geography.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {firstSparrow,birdHabitat,sparrowCalls,birdSamples,birdRate} from '../src/localBirds.ts'
-import {birdInterval,recordedBird,ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
+import {birdSchedule,birdInterval,recordedBird,ambientMix,birdCall,brakeHiss,distantCall,footfall,horn,seatPool,soundVoices,type Scene} from '../src/soundScene.ts'
 import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 
 const clips=birdSamples()
@@ -303,4 +304,53 @@ test('gulls stay by the river, swifts by flats, and all recordings respect the s
     assert.ok(energy(heard(1))>.0001)
     assert.equal(energy(heard(0)),0)
   }
+})
+
+test('a day of birds includes replies on different trees, quiet spells and a busier dawn',()=>{
+  const world={city:{areas:[]},cells:new Map()} as unknown as World
+  const birds=birdSchedule(world,seeded(173))
+  const trees=[{type:'tree',p:[25,0]},{type:'tree',p:[-25,0]}] as const
+  let end=-Infinity,previous=0,run=0,replies=0,rests=0,morning=0,noon=0
+  const gaps=new Set<number>()
+  for(let frame=0;frame<24*3600*9;frame++){
+    const t=frame/9,hour=t/3600,rain=hour>=15&&hour<16
+    const call=birds.tick(t,listener,trees,hour,rain)
+    if(!call)continue
+    assert.ok(hour>=5&&hour<21&&!rain)
+    const gap=t-end
+    assert.ok(gap>=.17)
+    if(gap<1.5){
+      assert.notEqual(call[shot.x],previous)
+      assert.ok(++run<=2)
+      replies++
+    }else{
+      run=0
+      if(gap>18&&gap<60)rests++
+    }
+    if(hour<9)morning++
+    if(hour>=10&&hour<14)noon++
+    gaps.add(Math.round(gap*10))
+    previous=call[shot.x]
+    const length=clips[call[shot.clip]].length/birdRate/call[shot.speed]
+    assert.ok(Math.abs(length-call[shot.length])<.001)
+    end=t+length
+  }
+  assert.ok(replies>100&&rests>100&&gaps.size>100)
+  assert.ok(morning>noon*1.3)
+})
+
+test('a pause or sudden change of weather drops pending replies without replaying missed calls',()=>{
+  const world={city:{areas:[]},cells:new Map()} as unknown as World
+  const birds=birdSchedule(world,()=>.1)
+  const trees=[{type:'tree',p:[25,0]},{type:'tree',p:[-25,0]}] as const
+  const tick=(t:number,rain=false)=>birds.tick(t,listener,trees,10,rain)
+  assert.equal(tick(0),undefined)
+  assert.ok(tick(1))
+  birds.reset()
+  assert.equal(tick(120),undefined)
+  assert.ok(tick(121))
+  assert.equal(tick(123,true),undefined)
+  assert.equal(tick(140),undefined)
+  assert.ok(tick(141))
+  assert.equal(tick(141.1),undefined)
 })
