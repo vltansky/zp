@@ -83,3 +83,42 @@ https://commons.wikimedia.org/wiki/File:Gent_trolleybus.ogv
 Kyiv Tatra tram by Rasal Hague
 CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 https://commons.wikimedia.org/wiki/File:Пущатрамвай_17.ogv
+
+assets/transit.json
+Door recordings shortened, filtered, levelled and time-compressed to
+approximate the simulated door travel. Both adaptations are CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+MAN SG 220 bus doors by Work With Sounds / Technical Museum of Slovenia
+Recorded by Boštjan Troha. Used for buses and trolleybuses.
+https://commons.wikimedia.org/wiki/File:WWS_CityBusMANSG220dooropeningclosing.ogg
+
+102N tram doors by Work With Sounds / Museum of Municipal Engineering
+Used as a stand-in for the local tram.
+https://commons.wikimedia.org/wiki/File:WWS_102Ntramdoors.ogg
+
+assets/districts.json · Trimmed, faded, filtered and levelled on 2026-12-22.
+Playback varies speed and position. Each clip retains its source license.
+The source locations differ from the simulated streets and riverbanks.
+
+Great Spotted Woodpecker drum by T.Voekler
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Great_Spotted_Woodpecker_drum.ogg
+
+Water on Rocks by Dsw4, Lake Ontario
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+https://commons.wikimedia.org/wiki/File:Water_on_Rocks.ogg
+
+Public domain recordings from PDSounds
+Open metallic door by hc
+https://commons.wikimedia.org/wiki/File:Open_metallic_door.ogg
+Rusty metal door clasp by stephan
+https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg
+Closing an old door by ezwa
+https://commons.wikimedia.org/wiki/File:Closing_an_old_door.ogg
+
+Ukrainian door warnings and terminus announcement in transit.json
+Synthetic speech generated offline with Piper uk_UA-ukrainian_tts-medium,
+filtered to approximate a public address speaker. Dataset marked CC0.
+https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/ukrainian_tts/medium
+https://creativecommons.org/publicdomain/zero/1.0/

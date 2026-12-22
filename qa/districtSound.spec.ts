@@ -1,0 +1,92 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {bazaars} from '../src/bazaarGrounds.ts'
+import {spillwayWay,lockWay,forebayWay} from '../src/dniproHesPlan.ts'
+import {districtSound} from '../src/districtSound.ts'
+import {random,type World} from '../src/geography.ts'
+import {key,size} from '../src/grid.ts'
+import {shot,shotStride} from '../src/soundField.ts'
+import {chatter,districtClips,cityClips} from '../src/streetClips.ts'
+import type {City,Point} from '../src/types.ts'
+
+const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const make=(p:Point,values={})=>{
+  const cells=new Map([[key(Math.floor(p[0]/size),Math.floor(p[1]/size)),{
+    edges:[],areas:[],walls:[],items:[],details:[],...values
+  }]])
+  return districtSound({city,cells} as World,random(500))
+}
+function hear(p:Point,values={},hour=12,rain=false,type=''){
+  const local=make(p,values),layers=new Set<string>(),clips:number[]=[],times:number[]=[]
+  const [x,z]=p,items=type?[{type,p}]:[]
+  let hits=0
+  for(let t=0;t<110;t+=.5){
+    const {voices,shots}=local.tick(t,{x,z},items,hour,rain)
+    for(const v of voices){
+      layers.add(v.layer)
+      assert.ok(Object.values(v.row).every(Number.isFinite))
+    }
+    if(!shots)continue
+    times.push(t)
+    assert.ok(shots.every(Number.isFinite))
+    assert.equal(shots.length%shotStride,0)
+    for(let i=0;i<shots.length;i+=shotStride){
+      if(shots[shot.kind+i]===4)clips.push(shots[shot.clip+i])
+      else hits++
+    }
+  }
+  local.reset()
+  assert.equal(local.tick(200,{x,z},items,hour,rain).shots,undefined)
+  return {layers,clips,times,hits}
+}
+test('the entire Dnipro bank and island holes play waves, with machinery at all three hydro spans',()=>{
+  const rivers=city.areas.filter(a=>a.type==='water'&&Math.abs(a.p.reduce((s,[x,z],i)=>{
+    const [u,v]=a.p[(i+1)%a.p.length]
+    return s+x*v-z*u
+  },0))>2e6)
+  assert.equal(rivers.length,3)
+  const local=make([0,0])
+  for(const a of rivers){
+    for(const ring of [a.p,...a.holes??[]])for(const [x,z] of ring)
+      assert.ok(local.tick(0,{x,z},[],10,false).voices.some(v=>v.layer==='river'))
+    const {clips}=hear(a.p[0])
+    assert.ok(districtClips.wave.every(c=>clips.includes(c)))
+  }
+  for(const id of [spillwayWay,lockWay,forebayWay]){
+    const r=city.roads.find(r=>r.id===id)!
+    const [a,b]=r.p
+    const layers=hear(a,{edges:[{a,b,r}]}).layers
+    assert.ok(layers.has('spillway')&&layers.has('spray'))
+  }
+})
+test('all market gates carry daytime conversations with irregular pauses and close at night',()=>{
+  for(const b of bazaars){
+    const p=b.gate?.at??b.ground[0]
+    const {clips,times}=hear(p)
+    assert.ok(clips.some(c=>chatter.includes(c)),b.name)
+    assert.ok(new Set(times.slice(1).map((t,i)=>t-times[i])).size>2)
+    assert.ok(!hear(p,{},2).clips.some(c=>chatter.includes(c)),b.name)
+  }
+})
+test('industrial and residential streets, playgrounds, woods and rail have separate local cues',()=>{
+  const p:Point=[100,100],q:Point=[116,100],r:Point=[100,116]
+  const woods={areas:[{type:'wood',p:[[80,80],[120,80],[120,120],[80,120]]}]}
+  const forest=hear(p,woods)
+  assert.ok(forest.layers.has('rustle')&&forest.layers.has('insects'))
+  assert.ok(districtClips.peck.every(c=>forest.clips.includes(c)))
+  assert.equal(hear(p,woods,12,true).clips.length,0)
+  assert.ok(hear(p,{edges:[{a:p,b:q,r:{type:'rail'}}]},2).layers.has('freight'))
+  const mill=hear(p,{walls:[{type:'industrial',p:[p,q,r]}]})
+  assert.ok(mill.layers.has('ventilation')&&mill.hits>0)
+  assert.ok(hear(p,{edges:[{a:p,b:q,r:{name:'Соборний проспект'}}]},8).hits>0)
+  assert.ok(hear(p,{details:[{kind:'playground',p:[p]}]}).hits>0)
+  assert.ok(hear(p,{},12,false,'yard').clips.some(c=>districtClips.gate.includes(c)))
+  assert.ok(hear(p,{},12,false,'flat').clips.includes(districtClips.door[0]))
+  const data=cityClips()
+  for(const c of Object.values(districtClips).flat()){
+    assert.ok(data[c].some(x=>Math.abs(x)>.2))
+    assert.equal(data[c][0],0)
+    assert.equal(data[c].at(-1),0)
+  }
+})

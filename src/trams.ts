@@ -42,7 +42,7 @@ export type Tram={
   // own speed control leaves it alone until the brakes take it out.
   drift?:number
   // Seconds left at the current stop, and the stop last served.
-  dwell:number;served?:[Track,number]
+  dwell:number;blocked?:boolean;served?:[Track,number]
   // Body centre, heading and the two bogie pivots, refreshed each step,
   // with the rail head height under each pivot.
   x:number;z:number;u:number;v:number
@@ -297,6 +297,7 @@ export class Trams {
       const stop=this.stopAhead(t,reach)
       if(stop)gap=stop.gap
       const clear=this.clearAhead(t,reach,p)
+      t.blocked=clear<gap&&clear<10
       gap=Math.min(gap,clear-1.5)
       if(Number.isFinite(gap))target=Math.min(target,Math.sqrt(2*brake*Math.max(0,gap)))
       t.braking=t.speed>target+.3

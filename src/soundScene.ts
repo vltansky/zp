@@ -285,14 +285,14 @@ export function seatPool(count:number,stride:number){
 
 type Random=()=>number
 type Shot=Partial<Record<keyof typeof shot,number>>
-function rows(list:readonly Shot[]){
+export function rows(list:readonly Shot[]){
   const out=new Float32Array(list.length*shotStride)
   list.forEach((s,i)=>{for(const [name,value] of Object.entries(s))out[i*shotStride+shot[name as keyof typeof shot]]=value})
   return out
 }
-const tone=(delay:number,x:number,z:number,level:number,f0:number,f1:number,f2:number,bend:number,length:number,rich=0,attack=.012):Shot=>
+export const tone=(delay:number,x:number,z:number,level:number,f0:number,f1:number,f2:number,bend:number,length:number,rich=0,attack=.012):Shot=>
   ({kind:1,delay,x,z,mode:mode.world,level,f0,f1,f2,bend,attack,length,q:rich,street:1})
-const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,length:number,q:number,attack=.009):Shot=>
+export const hiss=(delay:number,x:number,z:number,level:number,f0:number,f1:number,length:number,q:number,attack=.009):Shot=>
   ({kind:2,delay,x,z,mode:mode.world,level,f0,f1,f2:f1,bend:length,attack,length,q,street:1})
 
 export function recordedBird([x,z]:readonly number[],clip:number,random:Random){
