@@ -10,7 +10,7 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
-  surface?:string;wet?:boolean;joints?:number
+  model?:number;surface?:string;wet?:boolean;joints?:number
 }
 
 // Broadband tread noise and a higher spray layer. Loose surfaces absorb
@@ -23,23 +23,30 @@ const tread=new Map<string,readonly [level:number,band:number,spray:number]>([
   ['earth',[.047,265,.25]],['grass',[.037,560,.16]],['sand',[.042,385,.12]]
 ])
 
+// Approximate pipe and intake resonances in garage order (2107, 2109,
+// Tavria, Nexia, 968). The last car has a rougher air-cooled V4.
+const profiles=[
+  [115,510,.18],[140,660,.12],[165,780,.16],[125,560,.08],[105,880,.32]
+] as const
+
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,surface,wet,joints=0}:EngineInput,lastJoints=joints){
+export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,model=2,surface,wet,joints=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
+  const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
   // A gear change briefly frees the crank: revs fall and load drops.
   const turning=Math.abs(speed)*(rpmPerSpeed[gear]??rpmPerSpeed[1])*(shifting?.82:1)
-  const rpm=clamp(Math.max(idleRpm+load*650*(Math.abs(speed)<1?1:0),turning),idleRpm,redline)
+  const rpm=clamp(Math.max(idleRpm+load*650,turning),idleRpm,redline)
   const firing=rpm/30
   const effort=shifting?.15:load
   const moving=on?clamp(Math.abs(speed)/20,0,1):0
   const [level,band,spray]=tread.get(surface??'')??asphalt
   return {
-    rpm,firing,
-    level:on?.032+.026*effort+.012*(rpm-idleRpm)/(redline-idleRpm):0,
-    cutoff:380+firing*(2.6+5*effort),
-    intake:on?.006+.016*effort*Math.min(1,rpm/3000):0,
+    rpm,firing,pipe,air,roughness,
+    level:on?.026+.035*effort+.009*(rpm-idleRpm)/(redline-idleRpm):0,
+    cutoff:265+firing*(2.4+5*effort),
+    intake:on?.008+.038*effort*Math.min(1,rpm/3000):0,
     roll:level*Math.sqrt(moving),
     rollBand:band+moving*370,
     spray:wet?.024*spray*moving:0,
@@ -56,35 +63,48 @@ export function engineSound(audio:AudioContext){
   const out=audio.createGain()
   out.gain.value=1
   out.connect(audio.destination)
-  // Two detuned saws for the exhaust note and a sub at half crank order
-  // for the uneven beat of a small engine at idle.
-  const note=audio.createGain(),low=audio.createBiquadFilter()
-  low.type='lowpass';low.Q.value=1.6
+  // One two-revolution cycle, with four pressure pulses of slightly
+  // different strengths. Fixed phase keeps the exhaust orders together.
+  const real=new Float32Array(81),imag=new Float32Array(real.length)
+  for(let i=1;i<real.length;i++){
+    const weight=1/(1+(i/15)**2)
+    for(const [cylinder,strength] of [1,.77,.91,.7].entries()){
+      const phase=i*cylinder*Math.PI/2
+      real[i]+=weight*strength*Math.cos(phase)
+      imag[i]+=weight*strength*Math.sin(phase)
+    }
+  }
+  const crank=audio.createOscillator()
+  crank.setPeriodicWave(audio.createPeriodicWave(real,imag))
+  const note=audio.createGain(),low=audio.createBiquadFilter(),pipe=audio.createBiquadFilter()
+  low.type='lowpass';low.Q.value=-3
+  pipe.type='peaking';pipe.Q.value=1.25;pipe.gain.value=7
   note.gain.value=0
-  const saws=[1,1.006].map(detune=>{
-    const o=audio.createOscillator();o.type='sawtooth'
-    const g=audio.createGain();g.gain.value=.5
-    o.connect(g).connect(low)
-    return {o,detune}
-  })
-  const sub=audio.createOscillator(),subGain=audio.createGain()
-  sub.type='triangle';subGain.gain.value=.7
-  sub.connect(subGain).connect(low)
-  low.connect(note).connect(out)
+  crank.connect(pipe).connect(low).connect(note).connect(out)
+  crank.start()
   const noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=noise.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
-  const loop=(band:number,q:number)=>{
+  const loop=(band:number,q:number,destination:AudioNode=out)=>{
     const src=audio.createBufferSource();src.buffer=noise;src.loop=true
     const f=audio.createBiquadFilter();f.type='bandpass';f.frequency.value=band;f.Q.value=q
     const g=audio.createGain();g.gain.value=0
-    src.connect(f).connect(g).connect(out)
+    src.connect(f).connect(g).connect(destination)
     src.start(0,Math.random()*2)
     return {f,g}
   }
-  const intake=loop(900,.7),squeal=loop(1400,9)
+  // Each firing also pushes a burst of turbulent air through the intake.
+  const breath=audio.createGain()
+  breath.gain.value=.55
+  crank.connect(breath.gain)
+  breath.connect(out)
+  const intake=loop(900,.85,breath),squeal=loop(1400,9)
   const rolling=loop(360,.75),spray=loop(3150,.9),knock=loop(145,1.15)
-  for(const {o} of saws)o.start()
-  sub.start()
+  // Slow, irregular combustion variation is most apparent at idle.
+  const flutter=audio.createGain()
+  const drift=audio.createBufferSource()
+  drift.buffer=noise;drift.loop=true;drift.playbackRate.value=12/audio.sampleRate
+  drift.connect(flutter).connect(crank.detune)
+  drift.start()
   let wobble=0,lastJoints:number|undefined
   return {
     frame(input:EngineInput,dt:number){
@@ -101,12 +121,13 @@ export function engineSound(audio:AudioContext){
         gain.setTargetAtTime(0,t+.007,.018)
       }
       wobble+=dt*7.3
-      for(const {o,detune} of saws)o.frequency.setTargetAtTime(m.firing*detune,t,.05)
-      sub.frequency.setTargetAtTime(m.firing/2,t,.05)
+      crank.frequency.setTargetAtTime(m.firing/4,t,input.shifting?.09:.055)
+      flutter.gain.setTargetAtTime(m.roughness*(40+180*idleRpm/m.rpm),t,.08)
+      pipe.frequency.setTargetAtTime(m.pipe,t,.05)
       low.frequency.setTargetAtTime(m.cutoff,t,.06)
-      note.gain.setTargetAtTime(m.level,t,.12)
-      intake.g.gain.setTargetAtTime(m.intake,t,.1)
-      intake.f.frequency.setTargetAtTime(500+m.firing*4,t,.1)
+      note.gain.setTargetAtTime(m.level,t,.045)
+      intake.g.gain.setTargetAtTime(m.intake,t,.045)
+      intake.f.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       squeal.g.gain.setTargetAtTime(m.squeal,t,.04)
       squeal.f.frequency.setTargetAtTime(m.squealBand*(1+.04*Math.sin(wobble)),t,.03)
     }

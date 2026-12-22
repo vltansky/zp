@@ -9,7 +9,7 @@ type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
 type Channel={gain:number;pan:number}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'>>&{tram?:boolean}
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
@@ -177,6 +177,12 @@ function hash(x:number,z:number){
   return h-Math.floor(h)
 }
 
+// Different final drives keep passing cars from singing in unison.
+function passingTone(car:Vehicle){
+  const speed=Math.abs(car.speed),ratio=.87+.26*hash(car.seed??0,1)
+  return Math.max(29,speed*ratio*(speed<7?14:speed<14?8:5))
+}
+
 // All continuous sources around the listener, unsorted. The pool keeps the
 // loudest ones; positions stay in world metres so turning is done by ears.
 export function soundVoices(listener:Listener,items:readonly Source[],cars:readonly Vehicle[],scene:Scene):Voice[]{
@@ -205,11 +211,11 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   trees.sort((a,b)=>near(...a.p)-near(...b.p))
   for(const item of trees.slice(0,3)){
     const [x,z]=item.p
-    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.045*(.35+scene.gust),
+    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.095*(.35+scene.gust),
       {colour:colour.pink,filter:filter.band,freq:2300+900*scene.gust,q:.45,noise:1})
     if(nightCalls(scene.hour,scene.rain)){
       const h=hash(x,z)
-      placed({cricket:item},'crickets',x,z,.035,{tone:4100+900*h,toneLevel:1,noise:0,pulse:1.4+2.2*h,trill:34+22*hash(z,x)})
+      placed('cricket:'+x+','+z,'crickets',x,z,.035,{tone:4100+900*h,toneLevel:1,noise:0,pulse:1.4+2.2*h,trill:34+22*hash(z,x)})
     }
   }
   for(const car of cars){
@@ -219,20 +225,20 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     const bus=!!car.service,tram=!!car.tram
     if(car.service?.trolleybus){
       // Traction motor whine and tyres; no diesel rumble.
-      placed(car,'transit',car.x,car.z,.36+.22*moving,{
+      placed(car,'transit',car.x,car.z,.17+.1*moving,{
         vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:300+40*speed,q:.6,
         noise:.5*moving,tone:44+speed*7,toneLevel:.36,harmonics:.8})
       continue
     }
     if(tram){
-      placed(car,'transit',car.x,car.z,.5+.25*moving,{
+      placed(car,'transit',car.x,car.z,.21+.11*moving,{
         vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:180+40*speed,q:.7,
         noise:.85*moving,tone:30+speed*3.4,toneLevel:.5,harmonics:1})
       continue
     }
-    placed(car,bus?'transit':'tyres',car.x,car.z,bus?.42+.2*moving:.3*(.25+moving),{
+    placed(car,bus?'transit':'tyres',car.x,car.z,bus?.18+.09*moving:.22*(.25+moving),{
       vx:u*car.speed,vz:v*car.speed,colour:colour.pink,filter:filter.band,freq:240+34*speed,q:.55,
-      noise:bus?.7*moving:1,tone:bus?38+speed*2:26+speed*2.6,toneLevel:bus?.42:.1,harmonics:bus?1:.6})
+      noise:bus?.7*moving:1,tone:bus?38+speed*2:passingTone(car),toneLevel:bus?.38:.085,harmonics:bus?1:1.3})
   }
   // Head-locked beds come in pairs at mirrored angles with independent noise,
   // which reads as a wide field rather than a point.
@@ -240,10 +246,10 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     for(const side of [-1,1])out.push({key:layer+side,layer,priority:10+level,row:{x:side*angle,z:d,mode:m,level,...row}})
   }
   const gust=scene.gust
-  bed('wind',2,3,Math.min(.5,(.04+.3*scene.open+.3*scene.height)*(.3+.7*gust)*(scene.rain?1.3:1)),
+  bed('wind',2,3,Math.min(.5,(.065+.16*scene.open+.2*scene.height)*(.3+.7*gust)*(scene.rain?1.3:1)),
     {colour:colour.brown,filter:filter.low,freq:260+520*gust,q:.9,noise:1})
   const night=scene.hour<5||scene.hour>=23?.45:1
-  bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.low,freq:150,q:.7,noise:1})
+  bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
   if(scene.rain){
     bed('rain',1.1,3,.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
     if(scene.roof)out.push({key:'roof',layer:'roof',priority:20,

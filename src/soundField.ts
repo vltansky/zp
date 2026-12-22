@@ -26,24 +26,35 @@ declare const sampleRate:number
 
 // Runs inside AudioWorkletGlobalScope from its own source text. It must not
 // reference module bindings, because only Function.toString reaches the
-// worklet. Layout arrives through processorOptions instead.
+// worklet. Layout arrives through processorOptions instead. Use declare
+// and constructor assignments throughout. Safari 15 builds lower field
+// initializers to a shared helper outside this function.
 export function processor(){
   type Layout={seats:number;shots:number;seat:Record<string,number>;seatStride:number;shot:Record<string,number>;shotStride:number}
   const TAU=Math.PI*2,SOUND=343
   // Maximum interaural delay of an adult head, about 0.26 ms.
   const ITD=.00026
   class Ears{
-    line=new Float32Array(64);w=0
-    dl=0;dr=0;al=0;ar=0;gl=0;gr=0
-    lpl=0;lpr=0
-    tdl=0;tdr=0;tal=0;tar=0;tgl=0;tgr=0
-    fresh=true
+    declare line:Float32Array;declare w:number;declare dl:number
+    declare dr:number;declare al:number;declare ar:number
+    declare gl:number;declare gr:number;declare lpl:number
+    declare lpr:number;declare tdl:number;declare tdr:number
+    declare tal:number;declare tar:number;declare tgl:number
+    declare tgr:number;declare fresh:boolean
+    constructor(){
+      this.line=new Float32Array(64);this.w=0;this.dl=0
+      this.dr=0;this.al=0;this.ar=0
+      this.gl=0;this.gr=0;this.lpl=0
+      this.lpr=0;this.tdl=0;this.tdr=0
+      this.tal=0;this.tar=0;this.tgl=0
+      this.tgr=0;this.fresh=true
+    }
     // Angle is clockwise from the face (right is +pi/2), distance in metres.
     aim(angle:number,d:number,level:number,muffle:number,rate:number){
       const r=Math.sin(angle),f=Math.cos(angle),rear=Math.max(0,-f)
       const near=Math.max(d,.5)
-      const gain=level*Math.min(1,3/near)*(1-.2*rear)*(1-.65*muffle)
-      const air=Math.min(20000/(1+near/70),muffle>0?20000-19100*muffle:20000)
+      const gain=level*Math.min(1,3/near)*(1-.2*rear)*(1-.32*muffle)
+      const air=Math.min(20000/(1+near/70),muffle>0?20000-15800*muffle:20000)
       const bright=1-.45*rear
       const cut=(side:number)=>{
         const shade=Math.max(0,side)
@@ -93,8 +104,12 @@ export function processor(){
   }
   // Topology-preserving state variable filter; band output is unity at peak.
   class Filter{
-    a=0;b=0
-    g1=0;g2=0;g3=0;k=1
+    declare a:number;declare b:number;declare g1:number
+    declare g2:number;declare g3:number;declare k:number
+    constructor(){
+      this.a=0;this.b=0;this.g1=0
+      this.g2=0;this.g3=0;this.k=1
+    }
     set(freq:number,q:number,rate:number){
       const g=Math.tan(Math.PI*Math.min(freq,rate*.45)/rate)
       this.k=1/Math.max(q,.05)
@@ -109,24 +124,35 @@ export function processor(){
     reset(){this.a=this.b=0}
   }
   class Seat{
-    ears=new Ears();filter=new Filter()
-    id=0;level=0;freq=0;tone=0
-    p0=0;p1=0;p2=0;brown=0;crack=0;phase=0;gate=0;clock=0
-    buffer=new Float32Array(128)
+    declare ears:Ears;declare filter:Filter;declare id:number
+    declare level:number;declare freq:number;declare tone:number
+    declare p0:number;declare p1:number;declare p2:number
+    declare brown:number;declare crack:number;declare phase:number
+    declare gate:number;declare clock:number;declare buffer:Float32Array
+    constructor(){
+      this.ears=new Ears();this.filter=new Filter();this.id=0
+      this.level=0;this.freq=0;this.tone=0
+      this.p0=0;this.p1=0;this.p2=0
+      this.brown=0;this.crack=0;this.phase=0
+      this.gate=0;this.clock=0;this.buffer=new Float32Array(128)
+    }
   }
   class Shot{
-    ears=new Ears();filter=new Filter();buffer=new Float32Array(128)
-    row=new Float32Array(16);start=0;phase=0;live=false
+    declare ears:Ears;declare filter:Filter;declare buffer:Float32Array
+    declare row:Float32Array;declare start:number;declare phase:number
+    declare live:boolean
+    constructor(){
+      this.ears=new Ears();this.filter=new Filter();this.buffer=new Float32Array(128)
+      this.row=new Float32Array(16);this.start=0;this.phase=0
+      this.live=false
+    }
   }
   class Field extends AudioWorkletProcessor{
-    layout:Layout
-    rows:Float32Array
-    posted=0
-    seats:Seat[]
-    shots:Shot[]
-    pose=[0,0,0,1,0]
+    declare layout:Layout;declare rows:Float32Array;declare posted:number
+    declare seats:Seat[];declare shots:Shot[];declare pose:number[]
     constructor(options:{processorOptions:Layout}){
       super()
+      this.posted=0;this.pose=[0,0,0,1,0]
       const layout=this.layout=options.processorOptions
       this.rows=new Float32Array(layout.seats*layout.seatStride)
       this.seats=Array.from({length:layout.seats},()=>new Seat())

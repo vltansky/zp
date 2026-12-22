@@ -916,7 +916,7 @@ export class Controls{
         }
       }
     }
-    this.engine?.frame({speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+    this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
       surface:p.roadContact.surface,joints:p.roadContact.joints,wet:this.sky.weather==='Rain',
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined

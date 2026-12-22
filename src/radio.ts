@@ -121,7 +121,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
     if(!navigator.onLine){status.textContent='Немає мережі · Вимкнути радіо';return}
     const audio=stream=new Audio(stations[select.selectedIndex][1])
     audio.muted=sound.muted
-    audio.volume=.35
+    audio.volume=.14
     const failed=()=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return

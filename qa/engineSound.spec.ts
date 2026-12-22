@@ -69,3 +69,11 @@ test('joints trigger once per counter advance and no tyre layer sounds when stat
     assert.equal(m.spray,0)
   }
 })
+
+test('garage cars have distinct resonances and launch without a sudden rpm dip',()=>{
+  const cars=Array.from({length:5},(_,model)=>mix({model}))
+  for(const key of ['pipe','air','roughness'] as const)
+    assert.equal(new Set(cars.map(m=>m[key])).size,cars.length)
+  for(let speed=0;speed<4;speed+=.1)
+    assert.ok(mix({speed,throttle:1}).rpm<=mix({speed:speed+.1,throttle:1}).rpm)
+})

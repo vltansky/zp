@@ -226,3 +226,39 @@ test('city sound unlocks on an activation gesture and resumes before its first a
     await assert.rejects(started)
   }finally{g.AudioContext=saved}
 })
+
+test('street sounds carry through the cabin and crickets keep their rhythm across updates',()=>{
+  const pool=seatPool(seats,seatStride)
+  const voices=soundVoices(listener,city,[],{...city0,hour:23})
+  const ids=()=>Array.from(pool(soundVoices(listener,city,[],{...city0,hour:23}))).filter((_,i)=>i%seatStride===seat.id)
+  assert.ok(voices.some(v=>v.layer==='crickets'))
+  const first=ids()
+  for(let i=0;i<5;i++)assert.deepEqual(ids(),first)
+  for(const shots of [birdCall(0,-10,()=>.3),brakeHiss({x:0,z:-10,speed:0}),distantCall(0,-8,false,()=>.3)]){
+    const rms=(cabin:number)=>energy(render(field=>{
+      field.port.onmessage({data:{pose:[0,0,0,1,cabin],shots}})
+    },32).left)
+    const street=rms(0),inside=rms(1)
+    assert.ok(inside>street*.25&&inside<street,JSON.stringify({inside,street}))
+  }
+})
+
+test('the minified processor runs without helpers from the game bundle',async()=>{
+  const {transform}=await import('esbuild')
+  const {browserTarget}=await import('../browserTarget.mjs')
+  const {runInNewContext}=await import('node:vm')
+  const {code}=await transform('globalThis.worklet='+processor.toString(),{target:browserTarget,minify:true})
+  const source=runInNewContext(code).toString()
+  let registered=false
+  runInNewContext('('+source+')()',{
+    AudioWorkletProcessor:class{port={}},
+    sampleRate:48000,currentTime:0,
+    registerProcessor(name:string,Field:new(options:unknown)=>{process(i:unknown,o:Float32Array[][]):boolean}){
+      assert.equal(name,'zp-sound-field')
+      const field=new Field({processorOptions:{seats,shots,seat,seatStride,shot,shotStride}})
+      assert.ok(field.process([],[[new Float32Array(128),new Float32Array(128)]]))
+      registered=true
+    }
+  })
+  assert.ok(registered)
+})

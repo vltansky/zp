@@ -24,7 +24,7 @@ await withBrowser(async browser=>{
   await page.locator('#playCity').tap()
   await page.waitForFunction(()=>window.tracks[0].paused&&window.tracks[0].volume===0)
   await page.waitForFunction(()=>window.tracks[1]?.currentTime>0)
-  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,true,false,0],[false,false,false,.35]])
+  assert.deepEqual(await page.evaluate(()=>window.tracks.map(t=>[t.loop,t.paused,t.muted,t.volume])),[[false,true,false,0],[false,false,false,.14]])
   // In the city the speaker lives in the pause menu's settings tab.
   const music=page.locator('#musicSound')
   const toggle=async(control=mute)=>{

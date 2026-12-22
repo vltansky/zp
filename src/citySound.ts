@@ -30,9 +30,7 @@ export async function citySound(world:World,trees:readonly number[][]){
   const sources=soundSources(world,trees),around=surroundings(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
-  // The whole city sits under the car engine (0.048 in control.ts): measured
-  // peaks near 0.22 at unity would mask it, so the bed plays at about a third.
-  const loudness=.35
+  const loudness=.82
   const master=audio.createGain()
   master.gain.value=0
   field.node.connect(master).connect(audio.destination)
@@ -62,7 +60,7 @@ export async function citySound(world:World,trees:readonly number[][]){
       const kind=stairs?'stair':p.passage?'stone':stepSurface(world,p.x,p.z)
       const [frequency,gain,length]=scuff[kind]
       const strength=metres>dt*2.65?1.32:1
-      field.fire(footfall(gain*strength*1.65,frequency,gain*strength,length,kind==='metal'?6:1,kind==='gravel',Math.random))
+      field.fire(footfall(gain*strength*3,frequency,gain*strength*2,length,kind==='metal'?6:1,kind==='gravel',Math.random))
     },
     frame(p:Player,cars:readonly Vehicle[],hour:number,rain:boolean,enabled:boolean){
       if(!enabled||document.hidden){if(playing)silent();return}
@@ -78,7 +76,7 @@ export async function citySound(world:World,trees:readonly number[][]){
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
       field.post(pool(soundVoices(p,items,cars,{hour,rain,open,traffic,height,
-        inside:p.drive||!!p.trip,roof:!!p.trip,gust:gust(t,dt)})))
+        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})))
       if(p.belowStreet)return
       const mix=ambientMix(p,items,cars,hour,rain)
       if(t>nextDog&&mix.dog.gain>.24){
@@ -92,7 +90,7 @@ export async function citySound(world:World,trees:readonly number[][]){
         nextVoices=t+4+Math.random()*7
       }
       if(mix.birds.gain>.05&&t>nextCall){
-        const perches=items.filter(s=>s.type==='tree'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<30)
+        const perches=items.filter(s=>s.type==='tree'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<22)
         const perch=perches[Math.floor(Math.random()*perches.length)]
         if(perch)field.fire(birdCall(...perch.p,Math.random))
         nextCall=t+birdInterval(hour)*(.5+Math.random())
