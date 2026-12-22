@@ -9,7 +9,9 @@ const sha256=createHash('sha256').update(await readFile(new URL('../dist/Zaporiz
 const dir=fileURLToPath(new URL('../dist/'+(process.argv[2]||'checks')+'/',import.meta.url))
 await mkdir(dir,{recursive:true})
 const browser=await launch({throttle:true})
-const page=await browser.newPage({viewport:{width:1280,height:800}})
+// The no-teleport sweep presses R, which intentionally switches on live radio.
+// Simulate offline play so we still catch every attempted HTTP request.
+const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
 const events=[],errors=[]
 // Hold the bounded set of PNGs until Chrome releases its temporary
 // profile. Writing both at once can exhaust free space during a run.
