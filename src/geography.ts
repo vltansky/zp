@@ -659,12 +659,13 @@ export class World {
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d=Infinity,q:Point=[x,z]
-    for(const e of this.near(x,z).edges){
+    const cell=this.near(x,z)
+    for(const e of cell.edges){
       if((named&&!e.r.name)||(drive&&!isDrive(e.r)))continue
       const p=nearest(x,z,e.a,e.b),dd=distance(p,[x,z])
       if(dd<d){best=e;d=dd;q=p}
     }
-    return {edge:best,d,q}
+    return {edge:best,d,q,cell}
   }
   pierStep(x:number,z:number){
     const c=this.near(x,z)

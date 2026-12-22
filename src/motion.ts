@@ -2,6 +2,7 @@ import {club,clubClear} from './rossiyaPlan.ts'
 import {advance,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
+import {RoadContact} from './roadContact.ts'
 import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea} from './geography.ts'
@@ -21,6 +22,7 @@ export const jumpFeel={coyote:.12,buffer:.14,release:2.1,hang:.9,hangGravity:.55
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
+  readonly roadContact=new RoadContact()
   rear=false
   // One extra jump per airtime. A new press is required, so holding the
   // key still hops on the ground but never spends the air jump by itself.
@@ -231,12 +233,12 @@ export class Player extends Handling {
     }
     const x0=this.x,z0=this.z,y0=this.y,yaw0=this.yaw
     if(this.drive){
-      const {edge,d}=w.street(this.x,this.z,false,true)
-      const paved=edge&&d<=edge.r.w*.5+.4||
-        w.near(this.x,this.z).pavedLots?.some(a=>inArea(this.x,this.z,a))
+      const {edge,d,cell}=w.street(this.x,this.z,false,true)
+      const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+      const paved=!!road||!!cell?.pavedLots?.some(a=>inArea(this.x,this.z,a))
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
       // In the car the fast input is the nitro request, on foot it runs.
-      const {turn,grip}=this.driveStep(dt,f,s,brake,wet,!!paved,grade,fast)
+      const {turn,grip}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast)
       // Retain part of the old velocity across a turn. Rear grip recovers
       // gradually so releasing the handbrake doesn't snap the car straight.
       if(this.clear(this.x,this.z,this.yaw+turn)){
@@ -245,6 +247,8 @@ export class Player extends Handling {
       }
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
+      advance(this,dt)
+      this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0)
     }else{
       // Keep the walking cadence within the stair animation range. Scaling
       // by tread depth keeps the pace consistent on differently sized steps.
@@ -267,9 +271,6 @@ export class Player extends Handling {
         if(f||s){this.speed=f*factor;this.side=s*factor}
       }
       if(this.rising&&!brake){this.rising=false;this.vertical=Math.min(this.vertical,jumpFeel.release)}
-    }
-    if(this.drive)advance(this,dt)
-    else{
       const dx=(this.speed*Math.sin(this.yaw)+this.side*Math.cos(this.yaw))*dt
       const dz=(-this.speed*Math.cos(this.yaw)+this.side*Math.sin(this.yaw))*dt
       if((dx||dz)&&this.free(this.x+dx,this.z+dz,false,this.yaw,true)){

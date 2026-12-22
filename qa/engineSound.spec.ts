@@ -37,3 +37,35 @@ test('throttle opens the filter and lifts the level more than the pitch; squeal 
   const light=mix({speed:12,gear:2,skid:.3}),hard=mix({speed:12,gear:2,skid:1})
   assert.ok(light.squeal>0&&hard.squeal>light.squeal*3&&hard.squealBand>light.squealBand)
 })
+
+test('tyre timbre follows the surface and wet pavement adds spray in either direction',()=>{
+  const moving={speed:12,gear:2}
+  const dry=mix({...moving,surface:'asphalt'}),wet=mix({...moving,surface:'asphalt',wet:true})
+  assert.ok(dry.roll>0&&dry.spray===0&&wet.spray>0)
+  assert.equal(wet.roll,dry.roll)
+  assert.deepEqual(wet,mix({...moving,surface:'asphalt',wet:true,speed:-12}))
+  assert.deepEqual(dry,mix({...moving,surface:'unknown'}))
+  for(const surface of ['concrete','plates','bridge','metal','pavers','grass','earth','sand','compacted','gravel']){
+    const other=mix({...moving,surface,wet:true})
+    assert.notEqual(other.rollBand,dry.rollBand,surface)
+    assert.ok(other.roll>0&&other.spray>0&&other.spray<=wet.spray)
+    assert.equal(other.rpm,dry.rpm)
+  }
+  assert.ok(mix({...moving,surface:'gravel'}).roll>dry.roll)
+  assert.ok(mix({speed:5}).roll<dry.roll)
+})
+
+test('joints trigger once per counter advance and no tyre layer sounds when stationary or muted',()=>{
+  const plates={...base,speed:9,surface:'plates',wet:true,joints:4}
+  assert.ok(engineMix(plates,3).knock>0)
+  assert.equal(engineMix(plates,0).knock,engineMix(plates,3).knock)
+  assert.equal(engineMix(plates).knock,0)
+  assert.equal(engineMix(plates,4).knock,0)
+  assert.equal(engineMix(plates,5).knock,0)
+  for(const state of [{speed:0},{audible:false},{drive:false}]){
+    const m=engineMix({...plates,...state},3)
+    assert.equal(m.knock,0)
+    assert.equal(m.roll,0)
+    assert.equal(m.spray,0)
+  }
+})

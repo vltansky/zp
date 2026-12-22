@@ -876,18 +876,10 @@ export class Controls{
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
-    this.engine?.frame({speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
-      drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
-    this.whoosh??=p.tank.active?nitroSound():undefined
-    this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
-    if(this.photo.active){
-      this.ambience?.frame(p,[],this.sky.hour,false,false)
-      this.photo.frame(p,dt,f,s,fast);return
-    }
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
     const startX=p.x,startZ=p.z
-    if(!this.paused){
+    if(!this.paused&&!this.photo.active){
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
@@ -920,6 +912,15 @@ export class Controls{
           }
         }
       }
+    }
+    this.engine?.frame({speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+      surface:p.roadContact.surface,joints:p.roadContact.joints,wet:this.sky.weather==='Rain',
+      drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
+    this.whoosh??=p.tank.active?nitroSound():undefined
+    this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
+    if(this.photo.active){
+      this.ambience?.frame(p,[],this.sky.hour,false,false)
+      this.photo.frame(p,dt,f,s,fast);return
     }
     // The HUD runs at 9 Hz. Sample movement before its throttle so short
     // runs, blocked steps and stair landings keep their actual timing.

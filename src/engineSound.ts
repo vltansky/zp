@@ -8,11 +8,24 @@ import {clamp} from './geography.ts'
 const rpmPerSpeed=[0,500,265,173,118]
 export const idleRpm=850,redline=6000
 
-export type EngineInput={speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean}
+export type EngineInput={
+  speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
+  surface?:string;wet?:boolean;joints?:number
+}
+
+// Broadband tread noise and a higher spray layer. Loose surfaces absorb
+// most spray. The timbres and levels are estimates for the cabin.
+const asphalt=[.033,360,1] as const
+const tread=new Map<string,readonly [level:number,band:number,spray:number]>([
+  ['concrete',[.04,465,1]],['plates',[.046,405,1]],['pavers',[.064,295,.77]],
+  ['bridge',[.043,270,1]],['metal',[.048,710,1]],
+  ['gravel',[.064,830,.35]],['compacted',[.055,490,.42]],
+  ['earth',[.047,265,.25]],['grass',[.037,560,.16]],['sand',[.042,385,.12]]
+])
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,skid,drive,audible}:EngineInput){
+export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,surface,wet,joints=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const load=clamp(throttle,0,1)
   // A gear change briefly frees the crank: revs fall and load drops.
@@ -20,11 +33,19 @@ export function engineMix({speed,gear,throttle,shifting,skid,drive,audible}:Engi
   const rpm=clamp(Math.max(idleRpm+load*650*(Math.abs(speed)<1?1:0),turning),idleRpm,redline)
   const firing=rpm/30
   const effort=shifting?.15:load
+  const moving=on?clamp(Math.abs(speed)/20,0,1):0
+  const [level,band,spray]=tread.get(surface??'')??asphalt
   return {
     rpm,firing,
     level:on?.032+.026*effort+.012*(rpm-idleRpm)/(redline-idleRpm):0,
     cutoff:380+firing*(2.6+5*effort),
     intake:on?.006+.016*effort*Math.min(1,rpm/3000):0,
+    roll:level*Math.sqrt(moving),
+    rollBand:band+moving*370,
+    spray:wet?.024*spray*moving:0,
+    // The shared distance counter may advance several times in a slow
+    // frame. Do not replay a backlog of knocks on resuming the game.
+    knock:joints>lastJoints?.27*Math.sqrt(moving):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
     squeal:on?.05*clamp(skid,0,1)**1.5:0,
     squealBand:1250+900*clamp(skid,0,1)
@@ -61,12 +82,24 @@ export function engineSound(audio:AudioContext){
     return {f,g}
   }
   const intake=loop(900,.7),squeal=loop(1400,9)
+  const rolling=loop(360,.75),spray=loop(3150,.9),knock=loop(145,1.15)
   for(const {o} of saws)o.start()
   sub.start()
-  let wobble=0
+  let wobble=0,lastJoints:number|undefined
   return {
     frame(input:EngineInput,dt:number){
-      const m=engineMix(input),t=audio.currentTime
+      const m=engineMix(input,lastJoints),t=audio.currentTime
+      lastJoints=input.joints
+      rolling.g.gain.setTargetAtTime(m.roll,t,.055)
+      rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
+      spray.g.gain.setTargetAtTime(m.spray,t,.07)
+      // Envelope the low rumble at a joint without allocating a source
+      // per impact. Time the decay on the audio clock, even at low FPS.
+      if(m.knock){
+        const gain=knock.g.gain
+        gain.setTargetAtTime(m.knock,t,.002)
+        gain.setTargetAtTime(0,t+.007,.018)
+      }
       wobble+=dt*7.3
       for(const {o,detune} of saws)o.frequency.setTargetAtTime(m.firing*detune,t,.05)
       sub.frequency.setTargetAtTime(m.firing/2,t,.05)
