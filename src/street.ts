@@ -54,7 +54,7 @@ import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
-import {sobornyiTrees} from './sobornyiTrees.ts'
+import {prepareSobornyiTrees} from './sobornyiTrees.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
 import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
@@ -287,7 +287,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   let trees=0
   if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
     const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
-    if(++trees%24===0)yield
+    if(++trees%6===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const species=treeForm(row?.form??'unknown',row?row.id:Math.round(x*917+z*311),setting(x,z,!!row),h,diameter)
     // Keep mapped rows and previously corrected stems fixed. Only a
@@ -480,10 +480,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield* canopy(w,c,lod,batch,blocks,leaves,tufts)
   yield
   avenueStreet(w,c,batch,blocks,lod,tree,bench)
-  for(const [x,z] of sobornyiTrees(w).get(key(c.i,c.j))??[]){
+  yield
+  const rows=yield* prepareSobornyiTrees(w)
+  for(const [x,z] of rows.get(key(c.i,c.j))??[]){
     const vary=random(Math.round(x*917+z*311)),h=9.4+vary()*4.6
     tree(x,z,h,vary()<.5?Species.chestnut:Species.linden,3.1+vary(),h*(.55+vary()*.15))
   }
+  yield
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
   yield* drawBazaars(w,c,batch,blocks,lod)
   const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{
@@ -555,7 +558,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(c.i===3&&c.j===-1)for(const [x,z,a] of poolSeats){
       if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
     }
+    let fixtures=0
     for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
+      if(fixtures++%8===0)yield
       if(onDkCourt(x,z))continue
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){

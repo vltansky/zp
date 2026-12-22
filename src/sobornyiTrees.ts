@@ -1,4 +1,5 @@
 import {aprilSpacing} from './places/scenery/rememberedYards.ts'
+import {finish} from './startupWork.ts'
 import {walkWidth} from './pavement.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {distance,inArea,key,nearest,size,type World} from './geography.ts'
@@ -8,14 +9,33 @@ import {nearStem} from './stemClearance.ts'
 import type {Point} from './types.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 
-const cache=new WeakMap<World,Map<number,Point[]>>()
+type Rows=Map<number,Point[]>
+const cache=new WeakMap<World,{pages:Rows;work?:Generator<void>}>()
+
+// A camera turn can abandon the first page midway through this avenue-wide
+// search. Keep its cursor with the world so the next page resumes it. Never
+// publish partial rows: placement depends on the spacing of earlier trees.
+export function* prepareSobornyiTrees(w:World){
+  let state=cache.get(w)
+  if(!state){
+    const pages:Rows=new Map()
+    state={pages,work:placeRows(w,pages)}
+    cache.set(w,state)
+  }
+  while(state.work){
+    if(state.work.next().done)state.work=undefined
+    else yield
+  }
+  return state.pages
+}
+
+export function sobornyiTrees(w:World){
+  return finish(prepareSobornyiTrees(w))
+}
 
 // 2009–15 street views show continuous outside rows on this stretch only.
 // Infer missing stems, giving surveyed trees and all accesses first choice.
-export function sobornyiTrees(w:World){
-  const cached=cache.get(w)
-  if(cached)return cached
-  const pages=new Map<number,Point[]>()
+function* placeRows(w:World,pages:Rows){
   const furniture=avenueLayout(w)
   const existing=avenueCanopy(w)
   function clear(p:Point){
@@ -44,6 +64,7 @@ export function sobornyiTrees(w:World){
     }
     return !w.city.places.some(t=>distance(p,nearest(x,z,t.p,t.target))<2)
   }
+  let samples=0
   for(const r of w.city.roads){
     if(r.type!=='primary'||r.name!=='Соборний проспект'||!r.oneway)continue
     // In X-east, Z-south coordinates, the right normal points to the
@@ -55,6 +76,7 @@ export function sobornyiTrees(w:World){
       for(;step<len;step+=7){
         const x=a[0]+step*u,z=a[1]+step*v
         if(x< -1135||x>2200)continue
+        if(++samples%8===0)yield
         for(const d of [1.65,2.6,1.05,3.7,5.2,6.5]){
           const t=r.w/2+d,p:Point=[x-v*t,z+u*t]
           if(!clear(p))continue
@@ -67,6 +89,4 @@ export function sobornyiTrees(w:World){
       step-=len
     }
   }
-  cache.set(w,pages)
-  return pages
 }

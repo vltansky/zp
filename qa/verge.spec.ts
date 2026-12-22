@@ -1,4 +1,4 @@
-import {sobornyiTrees} from '../src/sobornyiTrees.ts'
+import {prepareSobornyiTrees,sobornyiTrees} from '../src/sobornyiTrees.ts'
 import {inCrossing} from '../src/crossings.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import type {Point} from '../src/types.ts'
@@ -111,5 +111,23 @@ test('both outer kerbs of Sobornyi retain rows per 100 m, away from traffic and 
     assert.ok(c.covers.every(d=>d.kind!=='bus_stop'||distance(p,d.p[0])>=8))
     assert.ok(c.crossings.every(t=>!inCrossing(t,x,z,1.8)))
     assert.ok(stems.every(q=>p===q||distance(p,q)>=5))
+  }
+})
+
+test('turning away mid-search preserves progress and publishes only complete avenue rows',()=>{
+  // Share immutable survey data, give the resumable search a fresh cache key.
+  const moving:World=Object.create(w)
+  const page=prepareSobornyiTrees(moving)
+  for(let i=0;i<10;i++)assert.equal(page.next().done,false)
+  const next=prepareSobornyiTrees(moving)
+  const remaining=[...next].length
+  assert.ok(remaining>0)
+  assert.equal(remaining+10,[...prepareSobornyiTrees(Object.create(w))].length)
+  const complete=sobornyiTrees(moving)
+  assert.deepEqual(complete,sobornyiTrees(w))
+  for(const request of [page,prepareSobornyiTrees(moving)]){
+    const result=request.next()
+    assert.equal(result.done,true)
+    assert.equal(result.value,complete)
   }
 })
