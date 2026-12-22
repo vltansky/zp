@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {raining} from './wetness.ts'
 
 const clamp01=(value:number)=>Math.max(0,Math.min(1,value))
 function smooth(min:number,max:number,value:number){
@@ -12,16 +13,16 @@ export function lightingProfile(hour:number,weather:string){
   const angle=(hour-5.35)*Math.PI/14.55
   const altitude=Math.sin(angle)
   const day=clamp01(altitude*3)
-  const wet=weather==='Rain',cloud=weather!=='Clear'
+  const wet=raining(weather),cloud=weather!=='Clear',storm=weather==='Storm'
   const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
   // Hot summer: a bleached, slightly dusty sky fill and sun-baked ground
   // bounce keep the shade warm instead of blue. Dusk leans lilac.
-  const skyColor=new Color(0x9aadd0).lerp(new Color(cloud?0xc5d3e4:0xdedfe6),day)
+  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:cloud?0xc5d3e4:0xdedfe6),day)
   skyColor.lerp(new Color(0xbcb6e2),twilight*(cloud?.25:.65))
   const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
   if(!cloud)groundColor.lerp(new Color(0xe2c8a0),day)
-  const fogColor=new Color(0x1d2b40).lerp(new Color(cloud?0xb7c3cd:0xe9d8bb),day)
-  fogColor.lerp(new Color(cloud?0x647287:0x7a789f),twilight*.82)
+  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:cloud?0xb7c3cd:0xe9d8bb),day)
+  fogColor.lerp(new Color(storm?0x3c4757:cloud?0x647287:0x7a789f),twilight*.82)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.
   const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
@@ -36,15 +37,17 @@ export function lightingProfile(hour:number,weather:string){
   // amber sunsets and the lilac twilight keep their existing colours.
   const air=cloud?0:smooth(.18,.66,altitude)
   const airTint=new Color(1-.11*air,1+.01*air,1+.20*air)
+  // A thunderhead takes about half the light of an ordinary rain cloud. The
+  // horizon stays a little brighter than the zenith, as under a squall line.
   // Clear sky fill is about a third of direct sun on open ground, so cast
   // shadows read at roughly 3:1 after tone mapping. A brighter fill washed
   // out portico, crown and kerb shadows; a weaker one turned the warm summer
   // palette's shaded plaster muddy. Overcast keeps its soft fill.
   return {
     glow,hazeScale,airTint,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
-    ambient:(.32+day*(cloud?2.21:1.1)+twilight*(cloud?.25:.36))*(wet?.78:1),
-    environment:.04+day*(wet?.35:cloud?.29:.4)+twilight*(cloud?.045:.075),
-    background:.045+day*(cloud?.699:1.539)+twilight*(cloud?.13:.24)
+    ambient:(.32+day*(cloud?2.21:1.1)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
+    environment:.04+day*(storm?.22:wet?.35:cloud?.29:.4)+twilight*(cloud?.045:.075),
+    background:.045+day*(storm?.27:cloud?.699:1.539)+twilight*(cloud?.13:.24)
   }
 }
 

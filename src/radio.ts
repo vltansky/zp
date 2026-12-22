@@ -1,6 +1,8 @@
 import themeUrl from '../assets/khorta-menu.mp3'
+import type {Player} from './motion.ts'
 import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
+// Live broadcasts on the internet. The game's own stations are in radioOwn.ts.
 const stations=[
   ['Хіт FM · Українські хіти','https://online.hitfm.ua/HitFM_Ukr'],
   ['KISS FM · Українська музика','https://online.kissfm.ua/KissFM_Ukr'],
@@ -90,19 +92,53 @@ export function titleMusic(menu:HTMLDialogElement){
   sync()
 }
 
-export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
+// Everything the radio needs to know about the player and the city.
+type Scene={hour:number;weather:string;paused:boolean}
+type Own=typeof import('./radioOwn.ts')
+
+export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=>void,{ownRadio,ownStations,hearing,driverStation}:Own){
   const button=document.getElementById('theme')!
   if(!menu.open)document.getElementById('soundSlot')!.append(button)
   button.hidden=false
-  button.addEventListener('soundchange',()=>{if(stream)stream.muted=sound.muted})
+  button.addEventListener('soundchange',()=>{if(stream)stream.muted=sound.muted||!volume})
   const select=document.querySelector<HTMLSelectElement>('#station')!
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  for(const [name] of stations)select.add(new Option(name))
+  // Values are stable ids, so a saved choice survives a longer list.
+  for(const [label,list] of [['Станції гри',ownStations.map(s=>[s.name,s.id])],['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])]] as const){
+    const group=document.createElement('optgroup')
+    group.label=label
+    for(const [name,id] of list)group.append(new Option(name,id))
+    select.append(group)
+  }
+  const next=document.createElement('button')
+  next.id='nextStation'
+  next.innerHTML='Наступна станція <kbd>N</kbd>'
+  const now=document.createElement('small')
+  now.id='radioNow'
+  toggle.after(next,now)
+  // Own stations come first: they need no network and cost no traffic.
+  try{select.value=localStorage.getItem('zp-station')??''}catch{/* Storage may be unavailable. */}
+  if(select.selectedIndex<0)select.selectedIndex=0
+  const title=(id:string)=>[...select.options].find(o=>o.value===id)?.text??''
+  const own=ownRadio(({kind,station,text})=>{
+    if(kind==='track'){
+      now.textContent=station+' · «'+text+'»'
+      if(place!=='parked')notify((place==='transit'?'У водія грає ':'')+station+' · «'+text+'»',3600)
+    // The host never talks over a message the player needs.
+    }else if(place!=='parked'&&!paused&&document.getElementById('toast')!.hidden)notify(station+': '+text,5200)
+  })
   // Automated camera runs must remain deterministic and network-free.
-  let enabled=!new URLSearchParams(location.search).has('qa')
+  const query=new URLSearchParams(location.search)
+  let enabled=!query.has('qa')&&!query.has('reference')
   let stream:HTMLAudioElement|undefined,timer=0
+  let volume=.14,place='none',paused=false,near=false,leaving=0
+  let parked:[number,number]|undefined,driving=false,earphones=false,onFoot=true
+  // What plays now: the driver's station in transit, an own station after a
+  // failed live stream, otherwise the player's choice.
+  let driver='',spare='',tuned=''
+  const wanted=()=>driver||spare||select.value
   const stop=()=>{
     clearTimeout(timer)
     if(!stream)return
@@ -112,34 +148,34 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
     stream.load()
     stream=undefined
   }
-  const tune=(attempt=0)=>{
+  const silence=()=>{stop();own.stop();tuned='';now.textContent=''}
+  const tune=(attempt=0,dial=false)=>{
     stop()
-    select.disabled=toggle.disabled=!musicOn
-    if(!musicOn){status.textContent='Музику вимкнено в налаштуваннях';return}
-    status.textContent=enabled?'Вимкнути радіо':'Увімкнути радіо'
-    if(!enabled||menu.open||intro)return
-    if(!navigator.onLine){status.textContent='Немає мережі · Вимкнути радіо';return}
-    const audio=stream=new Audio(stations[select.selectedIndex][1])
-    audio.muted=sound.muted
-    audio.volume=.14
+    select.disabled=toggle.disabled=next.disabled=!musicOn
+    if(!musicOn){own.close();tuned=now.textContent='';status.textContent='Музику вимкнено в налаштуваннях';return}
+    status.textContent=enabled&&(near||!onFoot)?'Вимкнути радіо':'Увімкнути радіо'
+    if(!enabled||menu.open||intro||!near){silence();return}
+    const id=wanted()
+    if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
+    if(!navigator.onLine){fallBack();return}
+    own.stop()
+    tuned=id;now.textContent=title(id)
+    const audio=stream=new Audio(stations[Number(id.slice(5))][1])
+    audio.muted=sound.muted||!volume
+    audio.volume=volume
     const failed=()=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
       if(attempt+1<stations.length){
-        select.selectedIndex=(select.selectedIndex+1)%stations.length
+        select.value='live-'+(Number(id.slice(5))+1)%stations.length
         tune(attempt+1)
-      }else{
-        stop()
-        enabled=false
-        status.textContent='Спробувати знову'
-        notify('Радіо недоступне')
-      }
+      }else fallBack()
     }
     audio.onerror=audio.onended=failed
     audio.onwaiting=()=>{clearTimeout(timer);timer=window.setTimeout(failed,12000)}
     audio.onplaying=()=>{
       clearTimeout(timer)
-      notify(select.value)
+      notify(title(id))
     }
     timer=window.setTimeout(failed,12000)
     void audio.play().catch(error=>{
@@ -152,11 +188,31 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
       window.addEventListener('keydown',retry,{once:true})
     })
   }
+  // A dead stream or no network leaves the car with the game's own station.
+  const fallBack=()=>{
+    stop()
+    spare=ownStations[0].id
+    notify('Прямий ефір недоступний · грає '+ownStations[0].name,3600)
+    tune()
+  }
   const retry=(event:Event)=>{
     window.removeEventListener('pointerup',retry)
     window.removeEventListener('keydown',retry)
     if(!musicOn||event.target===toggle||(event as KeyboardEvent).code==='KeyR')return
     if(!stream&&!menu.open){enabled=true;tune()}
+  }
+  // A choice made on foot, or against the driver's taste, goes to earphones.
+  const chosen=()=>{
+    enabled=true;spare=''
+    if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
+    try{localStorage.setItem('zp-station',select.value)}catch{/* Keep the choice for this tab. */}
+    tune(0,true)
+  }
+  const step=()=>{
+    if(!musicOn){notify(status.textContent!);return}
+    select.selectedIndex=(select.selectedIndex+1)%select.options.length
+    notify(title(select.value))
+    chosen()
   }
   music.checked=musicOn
   music.onchange=()=>{
@@ -166,16 +222,55 @@ export function radio(menu:HTMLDialogElement,notify:(message:string)=>void){
     tune()
   }
   button.addEventListener('introend',()=>tune())
-  select.onchange=()=>{enabled=true;tune()}
-  window.addEventListener('online',()=>tune())
-  window.addEventListener('offline',()=>tune())
+  select.onchange=chosen
+  next.onclick=step
+  // Only the live stations care about the network.
+  window.addEventListener('online',()=>{if(spare||tuned.startsWith('live-')){spare='';tune()}})
+  window.addEventListener('offline',()=>{if(tuned.startsWith('live-'))tune()})
   // Map arrival and resume close the same dialog as the play button.
   new MutationObserver(()=>tune()).observe(menu,{attributes:true,attributeFilter:['open']})
   tune()
-  return ()=>{
-    if(!musicOn){notify(status.textContent!);return}
-    enabled=!enabled
-    tune()
-    if(!enabled)notify('Радіо вимкнено')
+  return {
+    next:step,
+    toggle(){
+      if(!musicOn){notify(status.textContent!);return}
+      // On foot with nothing in earshot the key can only mean "on".
+      enabled=!(enabled&&(near||!onFoot))
+      if(enabled){
+        spare=''
+        if(onFoot&&!near)earphones=near=true
+      }else earphones=false
+      tune()
+      if(!enabled)notify('Радіо вимкнено')
+    },
+    // Called with the HUD, about nine times a second.
+    frame(p:Player,scene:Scene){
+      if(p.drive)parked=[p.x,p.z]
+      if(p.drive&&!driving)earphones=false
+      driving=p.drive
+      onFoot=!p.drive
+      paused=scene.paused
+      const heard=hearing(p,parked,earphones)
+      place=heard.place
+      volume=.14*heard.gain
+      if(stream){
+        const mute=sound.muted||volume<.003
+        if(stream.muted!==mute)stream.muted=mute
+        if(Math.abs(stream.volume-volume)>.002)stream.volume=volume
+      }
+      // Quieter behind the pause menu, where the stations are chosen by ear.
+      if(paused)heard.gain*=.6
+      own.place(heard,sound.muted||menu.open,scene)
+      // In a bus the driver chooses, unless the player listens alone.
+      const taste=p.trip&&place==='transit'?driverStation(p.trip.car.service):''
+      const audible=heard.gain>.002
+      if(audible){clearTimeout(leaving);leaving=0}
+      if(audible&&!near||taste!==driver){
+        near=audible;driver=taste
+        if(wanted()!==tuned||!enabled)tune()
+      }else if(!audible&&near&&!leaving)
+        // Walking back within a few seconds finds the same song.
+        leaving=window.setTimeout(()=>{leaving=0;near=false;tune()},8000)
+    }
   }
 }

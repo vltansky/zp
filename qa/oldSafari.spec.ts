@@ -16,15 +16,15 @@ test('sources contain no lookbehind', () => {
   assert.deepEqual(found,[])
 })
 
-test('game and terrain worker bundles for Safari 15 keep no lookbehind or static blocks', async () => {
+test('game and worker bundles for Safari 15 keep no lookbehind or static blocks', async () => {
   const empty={'.jpg':'empty','.webp':'empty','.png':'empty','.glb':'empty','.mp3':'empty'} as const
   const worker={name:'worker',setup(b:import('esbuild').PluginBuild){
     b.onResolve({filter:/\?worker(?:&inline)?$/},()=>({path:'worker',namespace:'worker'}))
     b.onLoad({filter:/.*/,namespace:'worker'},()=>({contents:'export default class{}'}))
   }}
-  const {outputFiles}=await build({entryPoints:['src/main.ts','src/groundWorker.ts'],plugins:[worker],bundle:true,minify:true,
+  const {outputFiles}=await build({entryPoints:['src/main.ts','src/groundWorker.ts','src/scanWorker.ts'],plugins:[worker],bundle:true,minify:true,
     write:false,outdir:'out',format:'iife',target:browserTarget,loader:empty,logLevel:'silent'})
-  assert.equal(outputFiles.length,2)
+  assert.equal(outputFiles.length,3)
   for(const {path,text} of outputFiles){
     assert.doesNotMatch(text,lookbehind,path)
     assert.doesNotMatch(text,/\bstatic\{/,path)

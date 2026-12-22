@@ -29,6 +29,14 @@ export function launch({args=[],throttle=false,...options}={}){
   return chromium.launch({channel:'chrome',headless:true,...options,args:[...base,...args]})
 }
 
+// Without ?qa the page keeps robots waiting for a gesture (src/launchPolicy.ts),
+// and headless Chrome names itself in the user agent. Spread this into openGame
+// to load the plain page as a person. Set zp-played as well to skip the gesture.
+export const visitor={
+  userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+  init:()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})
+}
+
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
 export async function withBrowser(fn,options){
   const browser=await launch(options)
@@ -37,7 +45,7 @@ export async function withBrowser(fn,options){
 
 // Inputs of build.mjs. A file under these newer than the standalone means the
 // check would run against stale code, which passes or fails for the wrong reason.
-const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs']
+const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','indexedPayload.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs','inlineWorker.mjs']
 async function newest(path){
   const info=await stat(path).catch(()=>undefined)
   if(!info)return 0

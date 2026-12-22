@@ -41,7 +41,7 @@ async function imports(name){
   return Object.keys(result?.metafile.inputs??{}).map(p=>relative(root,resolve(root,p)))
 }
 
-const gameInputs=/^(src|assets|data)\/|^(index\.html|build\.mjs|cityPayload\.mjs|browserTarget\.mjs)$/
+const gameInputs=/^(src|assets|data)\/|^(index\.html|build\.mjs|cityPayload\.mjs|browserTarget\.mjs|inlineWorker\.mjs)$/
 const stemOf=path=>path.split('/').pop().replace(/\.[^.]+$/,'')
 
 // Changed files since the merge base with `base`, plus uncommitted and untracked ones.

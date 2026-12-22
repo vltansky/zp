@@ -20,6 +20,12 @@ export const windowLight=`
     float dining=floor(vMapUv.y)==6.?smoothstep(3.,6.,span)*mix(.23,1.,smoothstep(2.25,2.75,height)):0.;
     frontReflectance+=.23*cabinet-.063*dining;
     vec3 insideShop=throughShop(shopUv,viewDelta,facing,level);
+    if(roomCode.z>.5&&day<1.){
+      // After closing a shop goes dark or leaves one night lamp at the back.
+      float habit=floor(roomCode.z/16.);
+      float spare=habit<1.5?.05:habit<2.5?.17:.34*smoothstep(1.,.1,abs(fract(vMapUv.x)-.72)*2.4);
+      insideShop*=mix(mix(spare,1.,shopLit(roomCode.z)),1.,day);
+    }
     if(filmBit>.5){
       // Leave the hinged door and upper transom clear. The film cuts
       // the view inside without erasing reflections on the outer pane.

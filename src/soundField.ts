@@ -8,8 +8,11 @@ export const shots=40
 // Seat layout, one Float32Array row per seat. Positions are world metres
 // with velocity for extrapolation, or head-locked azimuth and distance.
 export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:9,q:10,
-  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17} as const
-export const seatStride=18
+  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17,
+  // A second tone as a ratio of the first. With it, pulse alternates the two
+  // instead of gating the voice, which is a two-tone siren.
+  second:18} as const
+export const seatStride=19
 // Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band,
 // kind 3 a recording with a clip index and playback speed.
 export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13,clip:14,speed:15} as const
@@ -130,13 +133,13 @@ export function processor(){
     declare level:number;declare freq:number;declare tone:number
     declare p0:number;declare p1:number;declare p2:number
     declare brown:number;declare crack:number;declare phase:number
-    declare gate:number;declare clock:number;declare buffer:Float32Array
+    declare gate:number;declare clock:number;declare beat:number;declare buffer:Float32Array
     constructor(){
       this.ears=new Ears();this.filter=new Filter();this.id=0
       this.level=0;this.freq=0;this.tone=0
       this.p0=0;this.p1=0;this.p2=0
       this.brown=0;this.crack=0;this.phase=0
-      this.gate=0;this.clock=0;this.buffer=new Float32Array(128)
+      this.gate=0;this.clock=0;this.beat=0;this.buffer=new Float32Array(128)
     }
   }
   class Shot{
@@ -274,7 +277,7 @@ export function processor(){
       const out=v.buffer,type=rows[o+f.filter],tint=rows[o+f.colour]
       const noise=rows[o+f.noise],toneLevel=rows[o+f.toneLevel],harm=rows[o+f.harmonics]
       const crackle=rows[o+f.crackle]/rate,pulse=rows[o+f.pulse],trill=rows[o+f.trill]
-      const step=TAU*v.tone/rate
+      const step=TAU*v.tone/rate,second=rows[o+f.second]
       for(let k=0;k<n;k++){
         let x=white()
         if(tint===1){
@@ -287,18 +290,22 @@ export function processor(){
         }
         let y=noise?v.filter.step(x,type)*noise:0
         if(toneLevel){
-          v.phase+=step
+          v.phase+=second&&v.beat>.5?step*second:step
           if(v.phase>TAU*64)v.phase-=TAU*64
           const p=v.phase
           y+=toneLevel*(Math.sin(p)+harm*(.5*Math.sin(2*p)+.33*Math.sin(3*p)+.25*Math.sin(4*p)))
         }
         if(pulse){
           v.clock+=1/rate
-          const open=(v.clock*pulse)%1<.42?1:0
-          v.gate+=(open-v.gate)*.004
-          let a=v.gate
-          if(trill){const t=.5+.5*Math.sin(TAU*trill*v.clock);a*=t*t}
-          y*=a
+          // Accumulated, so a changing rate (an engine revving) never skips.
+          v.beat+=pulse/rate
+          if(v.beat>=1)v.beat-=1
+          if(!second){
+            v.gate+=((v.beat<.42?1:0)-v.gate)*.004
+            let a=v.gate
+            if(trill){const t=.5+.5*Math.sin(TAU*trill*v.clock);a*=t*t}
+            y*=a
+          }
         }
         out[k]=y
       }

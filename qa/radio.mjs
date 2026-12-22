@@ -1,0 +1,144 @@
+// The radio in a real audio context without the 3D scene: groups and storage
+// of the station menu, sound in the cabin, from the parked car and in transit,
+// fallback of a dead live stream, mute, music switch and node cleanup.
+//   node qa/radio.mjs
+import assert from 'node:assert/strict'
+import {mount} from './mount.mjs'
+import {withBrowser} from './harness.mjs'
+
+const html=`<canvas id="game"></canvas><div id="toast" hidden></div><dialog id="cityMenu"><button id="playCity">Грати</button><button id="theme" hidden></button></dialog>
+<span id="soundSlot"></span><select id="station"></select><input id="musicSound" type="checkbox"><button id="music"><span id="radioStatus"></span></button>`
+const source=`
+  import {radio,sound} from './src/radio.ts'
+  import * as own from './src/radioOwn.ts'
+  const connect=AudioNode.prototype.connect,Context=AudioContext
+  window.contexts=[]
+  window.AudioContext=class extends Context{constructor(){super();contexts.push(this)}}
+  AudioNode.prototype.connect=function(to,...rest){
+    if(to===this.context.destination){
+      const meter=window.meter=this.context.createAnalyser()
+      meter.fftSize=8192
+      connect.call(this,meter)
+    }
+    return connect.call(this,to,...rest)
+  }
+  window.level=()=>{const v=new Float32Array(8192);meter.getFloatTimeDomainData(v);return Math.sqrt(v.reduce((s,x)=>s+x*x,0)/v.length)}
+  const start=AudioBufferSourceNode.prototype.start
+  window.started=0
+  AudioBufferSourceNode.prototype.start=function(...a){started++;return start.apply(this,a)}
+  window.toasts=[];window.sound=sound
+  const menu=document.getElementById('cityMenu')
+  menu.showModal()
+  document.getElementById('playCity').onclick=()=>menu.close()
+  const player=window.player={x:0,z:0,yaw:0,view:0,drive:true,belowStreet:false}
+  const state=window.state={hour:14,weather:'Clear',paused:false}
+  window.set=radio(menu,m=>toasts.push(m),own)
+  setInterval(()=>set.frame(player,state),110)
+`
+await withBrowser(async browser=>{
+  const streams=[]
+  const options={html,css:false,query:'',route:request=>{
+    if(!/hitfm|kissfm|radioroks/.test(request.url()))return
+    streams.push(request.url())
+    return {status:404,body:''}
+  }}
+  const {page,errors}=await mount(browser,source,options)
+  const status=()=>page.locator('#radioStatus').innerText()
+  const until=(fn,arg)=>page.waitForFunction(fn,arg,{timeout:30000}).catch(async error=>{
+    console.error(await page.evaluate(()=>({states:contexts.map(c=>c.state+' '+c.currentTime),level:window.meter&&level(),started,toasts,status:document.querySelector('#radioStatus').innerText,player})))
+    throw error
+  })
+  const mean=async(ms=2500)=>page.evaluate(async ms=>{let s=0,n=0;const end=performance.now()+ms;while(performance.now()<end){s+=level()**2;n++;await new Promise(r=>setTimeout(r,60))}return Math.sqrt(s/n)},ms)
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Станції гри',4],['Прямий ефір',3]])
+  assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
+  await page.locator('#playCity').click()
+  await until(()=>window.meter&&level()>.004)
+  assert.equal(await page.evaluate(()=>contexts.length),1)
+  await until(()=>toasts.some(t=>t.includes('«Шовковиця»')))
+  await page.waitForTimeout(2500)
+  const cabin=await mean()
+  // Out of the car: the same song, muffled, from where it stands.
+  await page.evaluate(()=>{Object.assign(player,{drive:false,x:6})})
+  await page.waitForTimeout(700)
+  const kerb=await mean()
+  await page.evaluate(()=>{player.x=30})
+  await page.waitForTimeout(700)
+  const away=await mean()
+  console.log({cabin,kerb,away})
+  assert.ok(kerb<cabin*.55&&kerb>away*2&&away>0)
+  await page.evaluate(()=>{player.x=80})
+  await until(()=>contexts[0].state==='suspended')
+  // B with nothing in earshot turns the radio on in earphones, then off.
+  await page.waitForTimeout(8500)
+  assert.equal(await status(),'Увімкнути радіо')
+  await page.evaluate(()=>set.toggle())
+  await until(()=>contexts[0].state==='running'&&level()>.004)
+  assert.equal(await status(),'Вимкнути радіо')
+  await page.evaluate(()=>set.toggle())
+  await until(()=>contexts[0].state==='suspended')
+  // A bus driver has his own station; a minibus driver another.
+  await page.evaluate(()=>{toasts.length=0;set.toggle();set.toggle()})
+  await page.evaluate(()=>{player.drive=true})
+  await until(()=>level()>.004)
+  await page.evaluate(()=>{Object.assign(player,{drive:false,x:300,trip:{car:{service:{}}}})})
+  await page.evaluate(()=>{if(document.querySelector('#radioStatus').innerText==='Увімкнути радіо')set.toggle()})
+  await until(()=>toasts.some(t=>t.startsWith('У водія грає «Передайте за проїзд»')))
+  await page.evaluate(()=>{delete player.trip;player.drive=true})
+  // The next key walks through every station and wraps.
+  const walked=[]
+  for(let i=0;i<4;i++){await page.evaluate(()=>set.next());walked.push(await page.locator('#station').inputValue())}
+  assert.deepEqual(walked,['zmina','naberezhna','proizd','live-0'])
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-station')),'live-0')
+  // All three streams answer 404 here, so the car falls back to its own music.
+  await until(()=>toasts.some(t=>t.startsWith('Прямий ефір недоступний')))
+  await until(()=>level()>.004)
+  assert.equal(new Set(streams).size,3)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-station')),'live-0','the choice itself is kept')
+  await page.locator('#station').selectOption('naberezhna')
+  await until(()=>toasts.some(t=>t.includes('Набережна')&&t.includes('·')))
+  await page.waitForTimeout(3000)
+  const quietPause=mean()
+  assert.ok(await quietPause>.002)
+  // Scheduling load of the timer while two songs' worth of notes play.
+  const rate=await page.evaluate(async()=>{const from=started;await new Promise(r=>setTimeout(r,4000));return (started-from)/4})
+  console.log('notes a second',rate)
+  assert.ok(rate>1&&rate<60)
+  // Mute puts the context to sleep. The music switch closes it.
+  await page.evaluate(()=>{sound.muted=true})
+  await until(()=>contexts[0].state==='suspended')
+  await page.evaluate(()=>{sound.muted=false})
+  await until(()=>contexts[0].state==='running'&&level()>.004)
+  await page.locator('#musicSound').evaluate(box=>{box.checked=false;box.dispatchEvent(new Event('change'))})
+  await until(()=>contexts.every(c=>c.state==='closed'))
+  const before=await page.evaluate(()=>started)
+  await page.waitForTimeout(600)
+  assert.equal(await page.evaluate(()=>started),before,'no note after the switch')
+  await page.locator('#musicSound').evaluate(box=>{box.checked=true;box.dispatchEvent(new Event('change'))})
+  await until(()=>contexts.at(-1).state==='running'&&level()>.004)
+  assert.equal(await page.evaluate(()=>contexts.length),2)
+  assert.deepEqual(errors,[])
+  // The saved station returns on the next visit, and QA pages stay silent.
+  const again=await mount(browser,source,{...options,query:'qa',init:()=>localStorage.setItem('zp-station','zmina')})
+  await again.page.locator('#playCity').click()
+  assert.equal(await again.page.locator('#station').inputValue(),'zmina')
+  await again.page.waitForTimeout(800)
+  assert.equal(await again.page.evaluate(()=>contexts.length),0)
+  assert.deepEqual(again.errors,[])
+})
+await withBrowser(async browser=>{
+  // A live stream that answers plays as before and only changes its volume.
+  const {page,errors}=await mount(browser,source.replace("const menu=","window.tracks=[];window.Audio=class extends Audio{constructor(...a){super(...a);tracks.push(this)}};const menu="),{html,css:false,query:'',
+    init:()=>localStorage.setItem('zp-station','live-1'),
+    route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}:undefined})
+  const stream=()=>page.evaluate(()=>{const t=tracks.at(-1);return {src:t.src,volume:t.volume,muted:t.muted}})
+  await page.locator('#playCity').click()
+  await page.waitForFunction(()=>tracks.at(-1)?.src.includes('kissfm')&&tracks.at(-1).currentTime>0)
+  assert.equal((await stream()).volume,.14)
+  await page.evaluate(()=>Object.assign(player,{drive:false,x:10}))
+  await page.waitForFunction(()=>tracks.at(-1).volume<.1&&tracks.at(-1).volume>0)
+  await page.evaluate(()=>{player.x=70})
+  await page.waitForFunction(()=>tracks.at(-1).muted)
+  await page.evaluate(()=>{player.drive=true})
+  await page.waitForFunction(()=>!tracks.at(-1).muted&&tracks.at(-1).volume===.14)
+  assert.deepEqual(errors,[])
+})

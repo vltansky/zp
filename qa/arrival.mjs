@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import {withBrowser,openGame} from './harness.mjs'
+import {withBrowser,openGame,visitor} from './harness.mjs'
 import {previewServer} from './servers.mjs'
 
 const server=await previewServer()
+// A returning player's flight starts loading without a gesture.
+const player={...visitor,init:[visitor.init,()=>localStorage.setItem('zp-played','1')]}
 try{
   await withBrowser(async browser=>{
     // Keep both maps pending. The flight must animate before either arrives.
     const opening=Promise.withResolvers(),city=Promise.withResolvers()
     const textures=new Set()
-    const {page,errors}=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:900,height:540},setup:async p=>{
         p.on('response',r=>{
           const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
@@ -48,7 +50,7 @@ try{
     // A ready starter is not permission to fly down to its low-detail car.
     // Keep the survey pending until the user explicitly skips the flight.
     const survey=Promise.withResolvers(),blocked=new Set()
-    const waiting=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},setup:async p=>{
         // The phone must still show motion if both detail downloads fail.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
@@ -79,7 +81,7 @@ try{
       await waiting.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
-      const {page}=await openGame(browser,{...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})
+      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})
       if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'none')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)

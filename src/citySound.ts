@@ -3,8 +3,10 @@ import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
 import {seatStride,seats,soundField} from './soundField.ts'
-import {ambientMix,birdCall,birdInterval,brakeHiss,distantCall,footfall,horn,recordedBird,seatPool,soundSources,
-  soundVoices,surroundings,type Vehicle} from './soundScene.ts'
+import {ambientMix,birdCall,birdInterval,brakeHiss,distantCall,footfall,horn,lap,recordedBird,riverBank,seatPool,shipHorn,sirenPass,soundSources,
+  soundVoices,surroundings,thunder,worldVoices,type Vehicle} from './soundScene.ts'
+import {storm,type Strike} from './storm.ts'
+import {damp} from './wetness.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
 function gusts(){
@@ -28,7 +30,7 @@ export async function citySound(world:World,trees:readonly number[][]){
   const audio=new AudioContext()
   // control.ts awaits a second resume() after setup and reports its failure.
   audio.resume().catch(()=>{})
-  const sources=soundSources(world,trees),around=surroundings(world)
+  const sources=soundSources(world,trees),around=surroundings(world),bank=riverBank(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
   const loudness=.82
@@ -37,12 +39,20 @@ export async function citySound(world:World,trees:readonly number[][]){
   field.node.connect(master).connect(audio.destination)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const habitat=birdHabitat(world.city.areas)
-  let nextFlock=0,nextCall=0,nextDog=0,nextVoices=0,playing=false,last=0
+  let nextFlock=0,nextCall=0,nextDog=0,nextVoices=0,nextLap=0,nextShip=0,playing=false,last=0
+  // Sound follows the flash at 343 m/s. Waiting here instead of in the worklet
+  // keeps its voices free and drops a clap that was due in a menu.
+  const claps:{at:number;strike:Strike}[]=[]
+  const heardStrike=(strike:Strike)=>{if(playing)claps.push({at:audio.currentTime+strike.distance/343,strike})}
+  storm.onStrike=heardStrike
+  // Rare on purpose: the first after four minutes, then every ten or so.
+  let siren:ReturnType<typeof sirenPass>|undefined,sirenAt=240+Math.random()*240
   const rolling=new WeakSet<Vehicle>()
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
     step(0,0)
     playing=false
+    claps.length=0
   }
   // Frame callbacks stop in a background tab. Silence the output from
   // visibilitychange itself and release its listener with the context.
@@ -53,7 +63,11 @@ export async function citySound(world:World,trees:readonly number[][]){
   const pose=(p:Player)=>field.pose([p.x,p.z,p.yaw,p.belowStreet?0:1,p.drive||p.trip?1:0])
   return {
     audio,
-    close(){controller.abort();field.node.disconnect();void audio.close()},
+    close(){
+      controller.abort()
+      if(storm.onStrike===heardStrike)storm.onStrike=undefined
+      field.node.disconnect();void audio.close()
+    },
     walk(p:Player,metres:number,dt:number){
       if(playing)pose(p)
       if(!playing||document.hidden||p.trip||p.drive||p.vertical!==0||!metres){step(0,0);return}
@@ -78,8 +92,15 @@ export async function citySound(world:World,trees:readonly number[][]){
       pose(p)
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
-      field.post(pool(soundVoices(p,items,cars,{hour,rain,open,traffic,height,
-        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})))
+      const shore=p.belowStreet?undefined:bank(p.x,p.z)
+      const voices=soundVoices(p,items,worldVoices.size?[...cars,...worldVoices]:cars,{hour,rain,open,traffic,height,
+        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt),wet:damp.value>.35,shore})
+      if(!siren&&t>sirenAt){siren=sirenPass(p,Math.random);sirenAt=t}
+      const wail=siren?.at(t-sirenAt)
+      if(wail)voices.push(wail)
+      else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
+      field.post(pool(voices))
+      for(let i=claps.length;i--;)if(t>=claps[i].at)field.fire(thunder(p,claps.splice(i,1)[0].strike,Math.random))
       if(p.belowStreet)return
       if(t>nextFlock){
         const bird=habitat(p.x,p.z,items,hour,rain,Math.random)
@@ -106,8 +127,20 @@ export async function citySound(world:World,trees:readonly number[][]){
         if(perch)field.fire(birdCall(...perch.p,Math.random))
         nextCall=t+birdInterval(hour)*(.5+Math.random())
       }
+      if(shore&&shore.d<45&&t>nextLap){
+        field.fire(lap(shore.x,shore.z,Math.random))
+        nextLap=t+.5+Math.random()*1.7
+      }
+      if(shore){
+        // Out over the water, straight past the nearest point of the bank.
+        const k=1/Math.max(1,shore.d),u=(shore.x-p.x)*k,v=(shore.z-p.z)*k
+        if(t>nextShip){
+          if(nextShip)field.fire(shipHorn(shore.x+u*220,shore.z+v*220,Math.random))
+          nextShip=t+100+Math.random()*200
+        }
+      }
       // Horns grow with the number of moving cars in earshot; few at night.
-      const moving=cars.filter(c=>Math.abs(c.speed)>2&&Math.hypot(c.x-p.x,c.z-p.z)<110)
+      const moving=cars.filter(c=>!c.kind&&Math.abs(c.speed)>2&&Math.hypot(c.x-p.x,c.z-p.z)<110)
       const day=hour>=7&&hour<22?1:.3
       if(moving.length&&Math.random()<dt*.0035*moving.length*day)
         field.fire(horn(moving[Math.floor(Math.random()*moving.length)],Math.random))

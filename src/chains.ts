@@ -1,4 +1,5 @@
 import {fishingPrint} from './anglerMural.ts'
+import {shopPrints} from './shopPrints.ts'
 import type {Building,Item} from './types.ts'
 
 const profiles=[
@@ -41,8 +42,9 @@ export function chainFor(source:Building|Item){
 
 // Two padded cells per row immediately above the district plates. The same
 // ordering drives painting and sampling, including the night-light UV offset.
-// Keep two half rows for the window print and one for the small posters.
-export const chainRows=Math.ceil((profiles.length+3)/2)
+// Keep two half rows for the window print, one for the small posters and
+// two for the generic door and window prints.
+export const chainRows=Math.ceil((profiles.length+5)/2)
 export function cell(chain:Chain){
   const i=profiles.indexOf(chain)
   return {l:i%2*512+6,t:(Math.floor(i/2)-chainRows)*128+4}
@@ -104,6 +106,7 @@ function windowPrints(c:CanvasRenderingContext2D,plates:number){
 export function chainAtlas(c:CanvasRenderingContext2D,plates:number){
   windowPrints(c,plates)
   fishingPrint(c,plates)
+  shopPrints(c,plates)
   for(const chain of profiles){
     const {l,t}=cell(chain)
     c.save()

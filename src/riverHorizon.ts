@@ -1,3 +1,4 @@
+import {raining} from './wetness.ts'
 import {resumeLater} from './startupWork.ts'
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
@@ -91,7 +92,7 @@ export async function riverHorizon(world:World,background=false){
     const {x,z}=camera.position
     const fog=sky.scene.fog as T.FogExp2
     const strength=coastWeight(pixels,width,height,x-left,z-top)
-    const clear=sky.weather!=='Mist'&&sky.weather!=='Rain'
+    const clear=sky.weather!=='Mist'&&!raining(sky.weather)
     mesh.visible=towers.visible=clear
     uniforms.strength.value=clear?1:0
     const nearShore=clear&&strength>.002

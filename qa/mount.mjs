@@ -12,6 +12,7 @@ import {build} from 'esbuild'
 import {readFile} from 'node:fs/promises'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {inlineWorker} from '../inlineWorker.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
@@ -31,7 +32,7 @@ export function bundle(source,{globalName,name='qa-mount'}={}){
 }
 async function bundleOnce(source,globalName,name){
   const result=await build({stdin:{contents:source,resolveDir:root,sourcefile:name+'.ts',loader:'ts'},
-    plugins:[stubAssets],bundle:true,write:false,format:'iife',globalName})
+    plugins:[inlineWorker,stubAssets],bundle:true,write:false,format:'iife',globalName})
   return result.outputFiles[0].text
 }
 
@@ -63,7 +64,7 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
 // WeakMap indexes are the same ones the builders read.
 export async function importSource(source,{name='qa-import'}={}){
   const result=await build({stdin:{contents:source,resolveDir:root,sourcefile:name+'.ts',loader:'ts'},
-    bundle:true,write:false,format:'esm',platform:'node',footer:{js:`//# sourceURL=${name}.bundle.mjs`},
+    plugins:[inlineWorker],bundle:true,write:false,format:'esm',platform:'node',footer:{js:`//# sourceURL=${name}.bundle.mjs`},
     loader:{'.png':'empty','.webp':'empty','.jpg':'empty','.mp3':'empty','.glb':'empty'}})
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
 }

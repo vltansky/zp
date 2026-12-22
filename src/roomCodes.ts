@@ -27,6 +27,11 @@ export class RoomCodes{
   balcony(end:number,start:number,stop:number){
     this.cells.push(end,0,1+Math.round(start*254),1+Math.round(stop*254))
   }
+  // Shop glass keeps both room bytes at zero and stores its opening hours
+  // in the third one (src/shopHours.ts).
+  shop(end:number,hours:number){
+    this.cells.push(end,0,0,hours)
+  }
   pack(count:number){
     const data=new Uint8Array(count*3)
     for(let i=0;i<this.cells.length;i+=4){

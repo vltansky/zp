@@ -30,6 +30,7 @@ import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {damp} from './wetness.ts'
+import {puddleFunctions,puddleNormal,puddleSurface,puddleUniforms} from './puddles.ts'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
   const map=loader.load(path)
@@ -125,11 +126,12 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     }
     if(wear)shader.uniforms.streetWear={value:wear}
     if(near||wear||beach||rock){
-      shader.uniforms.scans={value:localColor.map}
-      shader.uniforms.normals={value:localNormal.map}
+      shader.uniforms.scans=localColor
+      shader.uniforms.normals=localNormal
     }
     names.forEach((name,i)=>shader.uniforms[name]={value:diffuse[i]})
     shader.uniforms.damp=damp;shader.uniforms.clockSec=time
+    Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
     const rockVarying=rock?'varying float stoneCover;\n':''
     shader.vertexShader=(rock?'attribute float mineral;\n'+rockVarying:'')+'attribute float pool;\n'+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; lightingPool = pool;'+(rock?'stoneCover = mineral;':''))
@@ -143,6 +145,7 @@ uniform float clockSec;
 ${windCoordinates}
 uniform float nightPower;
 ${groundNoise}
+${puddleFunctions}
 ${aerialSampling}
 `+shader.fragmentShader.replace('#include <map_fragment>',`
  vec4 groundMask=texture2D(map,vMapUv);
@@ -335,7 +338,8 @@ ${aerialSampling}
  float film=damp*asphaltMask*(1.-marking)*(1.-water)*polish;
  float tarFinish=mix(.96-.32*polish,.49-.31*polish,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
- roughnessFactor=mix(mix(pavingFinish,.64-.31*damp,marking),.12,water);`)
+ roughnessFactor=mix(mix(pavingFinish,.64-.31*damp,marking),.12,water);
+ ${puddleSurface(!!wear)}`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
@@ -375,7 +379,9 @@ ${aerialSampling}
      waterSlope+=capillary*.108+fronts*vec2(.07,.21);
    }`:''}
    bump=mix(mix(grain,grain*.28+ripple*.047,film),waterSlope,water);
- }
+   // Still water hides the aggregate completely.
+   bump=mix(bump,ripple*.012,pool);
+ }${puddleNormal}
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
  ${rock?bedrockNormal:''}`)
     if(river){

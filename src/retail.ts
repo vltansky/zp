@@ -6,13 +6,35 @@ export const kinds=['general','pharmacy','bank','clothes','market','bake','cafe'
 export type Display=typeof kinds[number]
 // Preserve the indices of the eight hand-authored rooms and the exterior
 // palette. The extra rooms change only what is visible behind the glass.
-export const interiors=[...kinds,'office','devices','jewelry','showroom'] as const
+export const interiors=[...kinds,'office','devices','jewelry','showroom',
+  'post','auto','tools','cosmetics','optics','books','toys','shoes','deli','drinks','flowers','salon'] as const
 export type Interior=typeof interiors[number]
 const layouts=new Map<string,Interior>([
   ['travel_agency','office'],['copyshop','office'],['pawnbroker','office'],
   ['mobile_phone','devices'],['mobile_phone_accessories','devices'],['computer','devices'],['internet_cafe','devices'],
   ['jewelry','jewelry'],['furniture','showroom']
 ])
+function stock(layout:Interior,...types:string[]){
+  for(const type of types)layouts.set(type,layout)
+}
+// Every trade tag of the snapshot with goods of its own. Mixed trades
+// (general, variety and department stores) keep the general shelves.
+stock('post','post_office','outpost')
+stock('auto','car_repair','car_parts','tyres','car','car_wash','fuel')
+stock('tools','hardware','doityourself','electrical','bathroom_furnishing','tiles','houseware')
+stock('cosmetics','cosmetics','chemist')
+stock('optics','optician')
+stock('books','books','art','craft','stationery')
+stock('toys','toys','baby_goods')
+stock('shoes','shoes','bag')
+stock('deli','butcher','seafood','cheese','frozen_food','deli','farm')
+stock('drinks','alcohol','wine','beverages')
+stock('flowers','florist','garden_centre')
+stock('salon','hairdresser','beauty')
+stock('devices','electronics','video_games')
+stock('clothes','second_hand','curtain','carpet','tailor')
+stock('bake','chocolate')
+stock('office','hotel','lottery','photo')
 const uses=new Map<string,Display>()
 function group(kind:Display,types:string[]){
   for(const type of types)uses.set(type,kind)
@@ -66,7 +88,7 @@ export function retailStyle(source:Building|Item,seed:number){
   const bright=kind==='pharmacy'||kind==='studio'||kind==='bank'
   const tag=merchandise(source)
   const citrus='node' in source&&source.node===4407435589&&source.name==='Цитрус'
-  const interior=citrus?'devices':kind==='general'?layouts.get(tag??'')??kind:kind
+  const interior=citrus?'devices':chain?.id==='eva'?'cosmetics':layouts.get(tag??'')??kind
   return {chain,kind,index:interiors.indexOf(interior),tone:chain?.tone??('fascia' in source?source.fascia?.tone:undefined)??swatches[seed%swatches.length],
     metal:chain?.metal??(bright?0xd8d9ce:seed%3?0x414241:0xd5cebd),
     base:bright?0x867e70:0x55504b}

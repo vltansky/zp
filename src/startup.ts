@@ -2,7 +2,8 @@ import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 
 type DriveStart={player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
-export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint8Array<ArrayBuffer>>}={}
+// Loading time counts from the gesture that asked for the city, or from navigation.
+export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint8Array<ArrayBuffer>>;began:number}={began:0}
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
@@ -92,7 +93,10 @@ export function failed(error:Error){
     loading.textContent='Не вдалося завантажити місто. '
     const retry=document.createElement('button')
     retry.textContent='Повторити'
-    retry.onclick=()=>location.reload()
+    retry.onclick=()=>{
+      try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
+      location.reload()
+    }
     loading.append(retry)
   }
   console.error(error)

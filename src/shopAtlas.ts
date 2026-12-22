@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {displayColumns} from './shopGlass.ts'
+import {displayColumns,displayScale} from './shopGlass.ts'
+import {bread,crates,goods,greenCross,mannequin} from './shopGoods.ts'
 import {interiors,type Interior} from './retail.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
@@ -8,9 +9,10 @@ import {uploadOnce} from './uploadOnce.ts'
 // behind independent panes of the same storefront.
 export function shopAtlas(){
   const atlas=document.createElement('canvas')
-  atlas.width=displayColumns*512
-  atlas.height=2048
+  atlas.width=displayColumns*512*displayScale
+  atlas.height=2048*displayScale
   const g=atlas.getContext('2d')!
+  g.scale(displayScale,displayScale)
   for(const [i,kind] of interiors.entries()){
     for(const front of [false,true]){
       g.save()
@@ -20,9 +22,20 @@ export function shopAtlas(){
       g.restore()
     }
   }
-  const map=uploadOnce(new T.CanvasTexture(atlas))
+  // The renderer would shrink a canvas wider than the handheld limit. The
+  // cells are already painted at that size, so hand over their pixels.
+  const map=displayScale<1?pixels(g,atlas):uploadOnce(new T.CanvasTexture(atlas))
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
+  return map
+}
+
+function pixels(g:CanvasRenderingContext2D,{width,height}:HTMLCanvasElement){
+  const map=new T.DataTexture(g.getImageData(0,0,width,height).data,width,height)
+  map.flipY=true;map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  g.canvas.width=g.canvas.height=0
   return map
 }
 
@@ -164,10 +177,11 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
       rect(a+39,105,2,30,'#312a23')
     }
   }
+  const trade=goods[kind],brush={g,roll,rect,ellipse,strip}
   if(!front){
     const wall=g.createLinearGradient(0,0,0,256)
-    wall.addColorStop(0,wood?'#514239':'#908f85')
-    wall.addColorStop(.27,wood?'#aa7952':medical?'#e6ece4':'#dad3c8')
+    wall.addColorStop(0,wood?'#514239':trade?.wall[1]??'#908f85')
+    wall.addColorStop(.27,wood?'#aa7952':medical?'#e6ece4':trade?.wall[0]??'#dad3c8')
     wall.addColorStop(1,'#453d38')
     rect(0,0,512,256,wall)
     for(let x=15;x<512;x+=84)rect(x,0,2,256,'#271d171a')
@@ -178,7 +192,8 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
     rect(277,162,4,15,'#30271e')
     rect(266,165,14,3,'#bcac91')
     for(const x of [13,316]){
-      if(kind==='cafe')dining(x)
+      if(trade)trade.back(brush,x)
+      else if(kind==='cafe')dining(x)
       else if(kind==='office')desk(x)
       else if(kind==='devices')electronics(x)
       else if(kind==='jewelry')cabinet(x)
@@ -190,12 +205,14 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
         for(let j=0;j<4;j++)rect(x+16,78+j*11,104-j*14,4,'#fff9')
       }else rack(x,53,179,5,31)
     }
+    if(kind==='pharmacy')greenCross(brush,249,78,22)
     for(const x of [81,252,432])light(x,21,78)
     rect(0,233,512,23,'#392e27')
     for(let i=0;i<4600;i++)rect(512*roll(),256*roll(),1.6,1.3,roll()<.5?'#0001':'#fff1')
     return
   }
-  if(kind==='devices'||kind==='jewelry'){
+  if(trade)trade.front(brush)
+  else if(kind==='devices'||kind==='jewelry'){
     const gold=kind==='jewelry'
     for(const x of [161,333]){
       const y=x===161?157:144
@@ -227,7 +244,9 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
       for(const a of [x+6,x+117])rect(a,224,7,13,'#322318')
     }
   }else if(kind==='clothes'){
-    rail(162,90,126);rail(333,115,161)
+    rail(228,118,92)
+    for(const [i,x] of [192,356,408,462].entries())
+      mannequin(brush,x,240-i%2*5,138+i%3*7,['#8a2333','#2c3f5c','#c7a46a','#3f5a48'][i],i%2===0)
   }else if(wood){
     for(const x of [87,258,418]){
       rect(x,0,2,54,'#242121')
@@ -262,6 +281,14 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
       rect(x-25,113,50,27,'#465357')
     }
   }else {
-    rack(181,132,130,3,29);rack(358,105,130,4,29)
+    if(kind==='market'){
+      // Bread over fruit crates by the door, bottles and jars further in.
+      rect(178,150,136,4,'#a97f4d');rect(178,176,136,4,'#a97f4d')
+      for(const x of [178,311])rect(x,146,3,96,'#6d4d2a')
+      bread(brush,181,150,130);bread(brush,181,176,130)
+      crates(brush,180,240,3);crates(brush,190,214,3)
+    }else rack(181,132,130,3,29)
+    rack(358,105,130,4,29)
+    if(kind==='pharmacy')greenCross(brush,424,84,15)
   }
 }

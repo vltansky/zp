@@ -70,7 +70,8 @@ test('interior displays use mapped product types independently of the sign palet
   }
   assert.deepEqual(interiors.slice(0,kinds.length),kinds)
   assert.equal(new Set(interiors).size,interiors.length)
-  assert.equal(interiors.length,12)
+  // Four furnished rooms and twelve trades with goods of their own.
+  assert.equal(interiors.length,24)
 })
 
 test('Sobornyi 149 bank keeps its full entrance clear on the uphill wall',()=>{

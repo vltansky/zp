@@ -58,6 +58,7 @@ import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {followCamera} from './followCamera.ts'
+import {cabinView,inCabin} from './cabinView.ts'
 import {walker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
 import {garage} from './garage.ts'
@@ -73,6 +74,7 @@ import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {filmCurve} from './filmCurve.ts'
+import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
@@ -91,10 +93,12 @@ async function start(){
   data.remove()
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const drive=startup.drive
+  // The street or the title must keep answering while the city is built.
+  const gentle=!!drive||menu.open
   groundQueue.start(bytes)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
-  const world=drive?await World.background(survey):new World(survey),city=world.city
+  const world=gentle?await World.background(survey):new World(survey),city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
   // The sky joins them so lit materials compile once, with the environment.
@@ -105,15 +109,17 @@ async function start(){
     progress(30+5*++ready)
     return value
   }
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage(!!drive)),track(walker(world.height,!!drive)),track(roomTexture),track(riverHorizon(world,!!drive)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage(gentle)),track(walker(world.height,gentle)),track(roomTexture),track(riverHorizon(world,gentle)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
+  const params=new URLSearchParams(location.search)
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const budget=new FrameBudget()
@@ -144,19 +150,18 @@ async function start(){
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
-  const params=new URLSearchParams(location.search)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
   const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r))
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
@@ -167,12 +172,12 @@ async function start(){
   const movers=()=>crowd.following?undefined:pushers
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const assembleFleet=()=>movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
-  const fleet=drive?buildFleet(VehicleWorker,assembleFleet):assembleFleet()
-  if(drive)await resumeLater()
+  const fleet=gentle?buildFleet(VehicleWorker,assembleFleet):assembleFleet()
+  if(gentle)await resumeLater()
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const grass=lawns(district)
   scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
   let session:ReturnType<typeof multiplayer>
@@ -239,13 +244,13 @@ async function start(){
   // first frame. The rest streams in with the regular queue.
   const [first]=arrive(boot,view)
   const moving=drive?.player
-  if(moving)await inSlices(preparePalette())
+  if(gentle)await inSlices(preparePalette())
   const prepared=moving?district.follow(moving,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
-  const sites=drive?await inSlices(landmarks(world)):finish(landmarks(world)),reflectBasin=basinReflections(sites,renderer)
+  const sites=gentle?await inSlices(landmarks(world)):finish(landmarks(world)),reflectBasin=basinReflections(sites,renderer)
   scene.add(sites,shore.mesh)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const showSpans=riverSpans(world,scene)
-  if(drive)await resumeLater()
+  if(gentle)await resumeLater()
   const showDam=dniproHes(world,scene)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
@@ -262,6 +267,7 @@ async function start(){
   }
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const frameCabin=cabinView(garageFleet.choices)
   const tracks=tyreTracks(road)
   const club=clubMemory(scene)
   const drink=cafeDrink()
@@ -279,7 +285,7 @@ async function start(){
     sun.air=sky.weather==='Clear'&&scene.fog instanceof T.FogExp2?sky.light*scene.fog.density:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
-    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
+    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare)
   }
   let releaseWarmup:(()=>void)|undefined
   // Only an active driver needs the tiny background batches. Under the
@@ -384,14 +390,14 @@ async function start(){
       if(!seeded){traffic.reset(p);foot.reset(p);trams.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
-        for(let i=0;i<n;i++)traffic.frame(p,dt/n,sky.weather==='Rain')
+        for(let i=0;i<n;i++)traffic.frame(p,dt/n,raining(sky.weather))
         foot.frame(p,dt)
         trams.frame(p,dt)
       }
     }else if(seeded){traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
-      for(let i=0;i<n;i++)loose.frame(p,dt/n,sky.weather==='Rain')
+      for(let i=0;i<n;i++)loose.frame(p,dt/n,raining(sky.weather))
     }
     if(p.trip&&!ui.paused){
       followService(p)
@@ -405,7 +411,7 @@ async function start(){
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
     if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
     const breeze=!ui.paused&&!referenceCapture&&!params.has('reference')
-    if(breeze)advanceWind(dt,sky.weather==='Rain')
+    if(breeze)advanceWind(dt,raining(sky.weather))
     if(world.signals){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
@@ -423,12 +429,15 @@ async function start(){
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
-    garageFleet.frame(p,!obscured,ui.paused?0:dt,road)
+    const seated=inCabin(p,photo.active||referenceCapture||reference)
+    garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
+    frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
+    sky.photo=photo.active
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
@@ -458,14 +467,14 @@ async function start(){
           progress(100)
           return land()
         }).then(()=>{
-          menuReady();telemetry?.ready()
+          menuReady();telemetry?.ready(startup.began)
           last=performance.now()
           requestAnimationFrame(render)
         })
         return
       }
       progress(100)
-      menuReady();telemetry?.ready()
+      menuReady();telemetry?.ready(startup.began)
     }
     requestAnimationFrame(render)
   }

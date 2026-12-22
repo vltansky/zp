@@ -5,6 +5,8 @@ await withBrowser(async browser=>{
   // Request the optional title and its theme.
   const {page}=await openGame(browser,{query:'menu',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
     init:()=>{
+      // This check follows the live streams. The game's own stations are in radio.mjs.
+      localStorage.setItem('zp-station','live-0')
       window.tracks=[]
       window.Audio=class extends Audio{
         constructor(...args){super(...args);window.tracks.push(this)}
@@ -15,9 +17,10 @@ await withBrowser(async browser=>{
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('.mp3'))),false,'the theme waits for a gesture')
   // A first touch on the title starts the theme, which rises in gently.
   await page.locator('.cityTitle').tap()
-  await page.waitForFunction(()=>window.tracks[0].currentTime>.65)
+  await page.waitForFunction(()=>window.tracks[0]?.currentTime>.65)
   const rising=await page.evaluate(()=>window.tracks[0].volume)
   assert.ok(rising>0&&rising<.4,`fade-in volume ${rising}`)
   // Entering the city fades the theme out and hands over to the radio.
@@ -67,6 +70,9 @@ await withBrowser(async browser=>{
   // A saved choice silences the next title, even after cycling the master mute.
   await page.reload()
   await page.locator('#playCity').waitFor()
+  // An automated browser needs a gesture on every visit.
+  await page.locator('.cityTitle').tap()
+  await page.waitForFunction(()=>window.tracks[0])
   assert.equal(await music.isChecked(),false)
   assert.equal(await page.evaluate(()=>window.tracks[0].muted),true)
   await mute.tap()
