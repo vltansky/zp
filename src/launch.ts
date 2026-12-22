@@ -46,6 +46,12 @@ async function launch(){
       const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])
       progress(50)
       await module.firstDrive(bytes,input,loadSurvey)
+      // Let the browser present the controls and service the first input
+      // before evaluating the large main module. The survey is in flight.
+      if(!document.hidden)await new Promise<void>(resolve=>{
+        const timer=setTimeout(resolve,500)
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}))
+      })
     }catch(error){
       input.stop()
       // An unavailable starter must never strand a player on the title.

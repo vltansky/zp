@@ -1,4 +1,3 @@
-import daylight from '../assets/sky.webp'
 import {dressVehicle} from './openingVehicle.ts'
 import {openingTraffic} from './openingTraffic.ts'
 import {device} from './deviceProfile.ts'
@@ -38,24 +37,6 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
   scene.background=textures.sky
-  // Refine the starter sky from the full game's panorama in parallel with
-  // the city download. The first visible street only needs the small sky.
-  const skyImage=new Image()
-  skyImage.decoding='async'
-  skyImage.onload=()=>{
-    const tile=document.createElement('canvas')
-    tile.width=2048;tile.height=1024
-    const ctx=tile.getContext('2d')!
-    ctx.drawImage(skyImage,0,0,2048,1024)
-    const haze=ctx.createLinearGradient(0,408,0,512)
-    haze.addColorStop(0,'rgba(212,217,221,0)')
-    haze.addColorStop(1,'#d4d9dd')
-    ctx.fillStyle=haze
-    ctx.fillRect(0,408,2048,616)
-    textures.sky.image=tile
-    textures.sky.needsUpdate=true
-  }
-  skyImage.src=daylight
   scene.fog=new T.Fog(0xd4d9dd,46,207)
   const sun=new T.DirectionalLight(0xffe0ae,2.1)
   sun.position.set(4,6,1)
@@ -117,7 +98,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   let district=new T.Group(),cx=Infinity,cz=Infinity
   // Keep polling input every frame. Limit traffic-only redraws when parked.
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
-  let last=performance.now(),frame=0,lastDraw=-Infinity
+  let last=performance.now(),frame=0,lastDraw=-Infinity,spareFrames=0
   function render(now:number){
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
@@ -168,9 +149,13 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
     camera.updateMatrix();vehicle.updateMatrix();chassis.updateMatrix()
-    if(resized||revealed&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+    // A busy GPU can take several input frames to present one street
+    // frame. Wait for spare capacity before submitting traffic-only draws.
+    // Steering, acceleration and the descent always bypass this gate.
+    spareFrames=revealed&&dt<.035?spareFrames+1:0
+    if(resized||spareFrames>=3&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
       traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
-      lastDraw=now
+      lastDraw=now;spareFrames=0
       renderer.render(scene,camera)
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
     }
@@ -183,7 +168,6 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   }
   const finish=()=>{
     stop()
-    skyImage.onload=null
     hud.remove();meter.remove()
     if(scene.background instanceof T.Texture)scene.background.dispose()
     release(scene);renderer.dispose()

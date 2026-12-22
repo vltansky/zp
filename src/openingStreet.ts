@@ -160,7 +160,7 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
   asphalt.finish(scene)
   const shops=batch(scene,windows(true))
   for(const {p,levels,guess,height,id,shop,abandoned} of w.city.buildings){
-    if(!p.some(([x,z])=>Math.hypot(x-cx,z-cz)<360))continue
+    if(!p.some(([x,z])=>Math.hypot(x-cx,z-cz)<300))continue
     const close=p.some(([x,z])=>near(x,z))
     const floors=levels??guess??Math.max(1,Math.round((height??10)/3))
     const top=w.height(...p[0])+(height??floors*3.15)
