@@ -37,7 +37,7 @@ export default {
         this.emitFile({type:'asset',fileName,source})
         return '/zp/'+fileName
       }
-      maps={full:emit('city',city),opening:emit('opening',openingCity(city))}
+      maps={full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()

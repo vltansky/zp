@@ -1,4 +1,5 @@
 import {dressVehicle} from './openingVehicle.ts'
+import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
 import {device} from './deviceProfile.ts'
 import {pedals} from './controlIcons.ts'
@@ -32,7 +33,8 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
   const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City>,loadModel(tavria),streetTextures()])
   progress(75)
-  const world=new World(city),player=new Player(world),place=world.city.places[0]
+  let world=new World(city)
+  const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
   player.place(place)
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
@@ -53,7 +55,9 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   vehicle.add(chassis)
   dressVehicle(car,vehicle,textures.sky)
   scene.add(vehicle)
-  const traffic=openingTraffic(scene,world,player)
+  const actors=new T.Group()
+  scene.add(actors)
+  let traffic=openingTraffic(actors,world,player)
   const renderer=new T.WebGLRenderer({antialias:device.antialias})
   const canvas=renderer.domElement
   canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
@@ -103,6 +107,15 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
     const p=player
+    const next=revealed?packs.update(p):undefined
+    if(next){
+      // Publish the new collision graph, meshes and safe bounds together.
+      // Keep the player object so held input and the final handoff survive.
+      world=p.world=next
+      release(actors);actors.clear()
+      traffic=openingTraffic(actors,world,p)
+      cx=Infinity
+    }
     if(revealed){
       const active=new Set(held.values())
       base.classList.toggle('held',thumb.id!==undefined)
@@ -144,7 +157,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
     textures.sky.repeat.set(span,.40)
     textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.268)
-    const [left,top,right,bottom]=city.bounds
+    const [left,top,right,bottom]=world.city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
@@ -153,7 +166,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     // frame. Wait for spare capacity before submitting traffic-only draws.
     // Steering, acceleration and the descent always bypass this gate.
     spareFrames=revealed&&dt<.035?spareFrames+1:0
-    if(resized||spareFrames>=3&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+    if(next||resized||spareFrames>=3&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
       traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
       lastDraw=now;spareFrames=0
       renderer.render(scene,camera)
@@ -162,7 +175,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     frame=requestAnimationFrame(render)
   }
   const stop=()=>{
-    cancelAnimationFrame(frame);input.abort();early.stop();shot.stop()
+    cancelAnimationFrame(frame);input.abort();early.stop();shot.stop();packs.stop()
     hud.onpointerdown=hud.onpointermove=hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=null
     hud.style.pointerEvents='none'
   }
