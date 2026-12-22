@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {finishFor,looseRoad,wheelOffsets} from '../src/roadFinish.ts'
+import {asphaltRepairs,finishFor,looseRoad,wheelOffsets} from '../src/roadFinish.ts'
 import type {Road} from '../src/types.ts'
 
 const roads:Road[]=JSON.parse(readFileSync('data/city.json','utf8')).roads
@@ -43,4 +43,32 @@ test('tyre tracks stay inside mapped lanes on narrow drives and multi-lane stree
       if(i>0)assert.ok(offsets[i]-offsets[i-1]>.48)
     }
   }
+})
+
+test('repairs replay across pages and fit the asphalt even at bends and short segment ends',()=>{
+  const counts={edge:0,rut:0,cut:0}
+  const plan=(r:Road)=>{
+    const result:Parameters<Parameters<typeof asphaltRepairs>[1]>[0][]=[]
+    asphaltRepairs(r,p=>result.push(p))
+    return result
+  }
+  for(const r of roads){
+    const repairs=plan(r)
+    if(!repairs.length)continue
+    assert.equal(finishFor(r),'asphalt')
+    assert.ok(!r.footway&&!r.bridge&&r.w>=3&&(r.type!=='service'||r.w>=5.4))
+    assert.deepEqual(plan(r),repairs)
+    for(const {kind,x,z,length,width,angle} of repairs){
+      counts[kind]++
+      const u=Math.cos(angle),v=Math.sin(angle)
+      assert.ok(r.p.some(([a,b],i)=>{
+        if(!i)return false
+        const [c,d]=r.p[i-1]
+        if(Math.abs((a-c)*v-(b-d)*u)>1e-6)return false
+        const along=(x-c)*u+(z-d)*v,across=(z-d)*u-(x-c)*v
+        return along>length/2+.1&&(a-x)*u+(b-z)*v>length/2+.1&&Math.abs(across)+width/2<r.w/2-.2
+      }),`repair crossed kerb or end of way ${r.id}`)
+    }
+  }
+  for(const n of Object.values(counts))assert.ok(n>1000)
 })

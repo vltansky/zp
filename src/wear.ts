@@ -6,7 +6,7 @@ import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
 import {random,isDrive,isRail,size,type World,type Cell} from './geography.ts'
-import {finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
+import {asphaltRepairs,finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
@@ -59,7 +59,42 @@ function yardWear(g:CanvasRenderingContext2D,r:Road){
   }
 }
 
-function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean){
+// Green controls aggregate exposure and the dark broken lip. Reuse the
+// existing wear texture at both resolutions, including the one metre gutter.
+function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell){
+  asphaltRepairs(r,({kind,x,z,angle,length,width,seed})=>{
+    const radius=Math.hypot(length,width)/2+1.2
+    if(Math.abs(x-(cell.i+.5)*size)>size/2+radius||Math.abs(z-(cell.j+.5)*size)>size/2+radius)return
+    const roll=random(seed)
+    g.save()
+    g.translate(x,z)
+    g.rotate(angle)
+    g.beginPath()
+    if(kind==='edge'){
+      // Broken shoulders taper in and out rather than ending in a saw cut.
+      for(let i=0;i<18;i++){
+        const t=i*Math.PI/9
+        g.lineTo(Math.cos(t)*length*.5,Math.sin(t)*width*(.12+roll()*.38))
+      }
+    }else{
+      // A saw cut crosses the lanes, a wheel-path repair runs along one.
+      const l=length/2,w=width/2
+      g.moveTo(-l,-w)
+      g.lineTo(l-roll()*.12,-w+roll()*.09)
+      g.lineTo(l,w)
+      g.lineTo(-l+roll()*.1,w-roll()*.1)
+    }
+    g.closePath()
+    g.fillStyle=kind==='edge'?'#00cd00':roll()<.5?'#007000':'#00ac00'
+    g.fill()
+    g.strokeStyle='#00fa00'
+    g.lineWidth=kind==='edge'?.12:.19
+    g.stroke()
+    g.restore()
+  })
+}
+
+function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cell){
   const finish=finishFor(r),w=r.w,drive=isDrive(r),soft=looseRoad(r)
   const line=(width:number,ink:string)=>{
     if(width<=0)return
@@ -87,14 +122,18 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean){
     g.setLineDash([])
     g.lineCap='round'
   }
-  if(!drive||lod>0||finish==='plates'||finish==='pavers')return
-  for(const shift of wheelOffsets(r)){
+  if(!drive||finish==='plates'||finish==='pavers')return
+  if(lod===0)for(const shift of wheelOffsets(r)){
     path(g,r.p,shift)
     // Retain the material channels under the worn bands.
     line(.87,(soft?'#72':'#48')+core.slice(3))
     line(.42,(soft?'#fb':'#ca')+core.slice(3))
   }
-  if(r.type==='service'&&finish==='asphalt'&&w>=3&&w<5.4)yardWear(g,r)
+  if(finish==='asphalt'){
+    if(r.type==='service'&&w>=3&&w<5.4){
+      if(lod===0)yardWear(g,r)
+    }else streetRepairs(g,r,cell)
+  }
 }
 
 // Pages without roads can still meet a street page inside the near field.
@@ -169,13 +208,13 @@ export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|
     const roads=cell.roads.filter(r=>!r.bridge&&!isRail(r)&&isDrive(r)===drive&&!r.footway)
     if(!drive&&plazas.length){
       outsidePlazas(g,plazas,cell.i*size,cell.j*size,size,()=>{
-        for(const r of roads)draw(g,r,lod,true)
-        for(const r of roads)if(inferredWalk(r))draw(g,r,lod,false)
+        for(const r of roads)draw(g,r,lod,true,cell)
+        for(const r of roads)if(inferredWalk(r))draw(g,r,lod,false,cell)
       })
-      for(const r of roads)if(!inferredWalk(r))draw(g,r,lod,false)
+      for(const r of roads)if(!inferredWalk(r))draw(g,r,lod,false,cell)
     }else{
-      for(const r of roads)draw(g,r,lod,true)
-      for(const r of roads)draw(g,r,lod,false)
+      for(const r of roads)draw(g,r,lod,true,cell)
+      for(const r of roads)draw(g,r,lod,false,cell)
     }
   }
 }
