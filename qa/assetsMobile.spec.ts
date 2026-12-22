@@ -46,4 +46,5 @@ test('mobile variants preserve every non-image byte, scene graph and phone textu
 test('desktop keeps original model, phone uses packed variant',()=>{
   assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(false)),'full.bin')
   assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(true)),'phone.bin')
+  assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(true,true)),'phone.bin')
 })

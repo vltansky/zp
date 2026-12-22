@@ -3,9 +3,10 @@ import {device,type DeviceBudget} from './deviceProfile.ts'
 const originals=new Map<string,string>()
 
 // Vite calls this once per textured asset. The preload and both scenes must
-// receive the same URL. Recovery retains its direct 128px resize.
+// receive the same URL. Recovery downsizes the phone images to 128px
+// in fitTextures without first decoding the original desktop images.
 export function modelUrl(original:string,packed:string,budget:DeviceBudget=device){
-  if(budget.modelTexture!==256)return original
+  if(!budget.mobile)return original
   originals.set(packed,original)
   return packed
 }
