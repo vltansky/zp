@@ -1,3 +1,4 @@
+import {sobornyiAds2015,type Display} from './sobornyiAds2015.ts'
 import {avenueAds,type Ad} from './avenueAds.ts'
 import {pair,type TablePlan} from './cafeTable.ts'
 import {nearStem} from './stemClearance.ts'
@@ -13,7 +14,7 @@ import type {Point} from './types.ts'
 export type Artwork='ukrtelecom'|'travel'|'optics'
 type Shape=readonly [height:number,form:number,clearance:number,width:number]
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
-  {kind:'advert';ad:Ad}|
+  {kind:'advert';ad:Ad|Display}|
   {kind:'tree';shape:Shape;bed:boolean}|
   {kind:'table';plan:TablePlan}|
   {kind:'citylight'|'bench'|'board'|'planter'|'terrace-rail'|Artwork}
@@ -230,6 +231,7 @@ function plan(world:World){
         add({kind:'bench',seed:230,p,angle:.695})
     }
   }
+  for(const [seed,site] of sobornyiAds2015.entries())add({kind:'advert',seed,...site})
   return pages
 }
 

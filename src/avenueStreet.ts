@@ -140,7 +140,9 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
         shadow(0,0,1,.65)
       }
       for(const side of [-1,1]){
-        const print=(seed===170)===(side===1)?'red-ad':'yellow-ad'
+        // 114 looks uphill at the SE-facing prints. Retain the reverse.
+        const print=side<0&&seed!==222?(seed===170?'sep:rose':'sep:coast'):
+          (seed===170)===(side===1)?'red-ad':'yellow-ad'
         poster(batch,print,x-side*.087*Math.sin(angle),world.ground(x,z)+1.49,z+side*.087*Math.cos(angle),
           side>0?angle:angle+Math.PI,1.14,1.76)
       }

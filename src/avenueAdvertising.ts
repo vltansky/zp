@@ -1,3 +1,5 @@
+import type {Display} from './sobornyiAds2015.ts'
+import {septemberSign} from './septemberSign.ts'
 import type {Ad} from './avenueAds.ts'
 import {poster,type AdPrint} from './avenuePosters.ts'
 import {detailFrame,dome,round} from './detailPlay.ts'
@@ -6,7 +8,8 @@ import type {Elevation,Point} from './types.ts'
 
 const steel=0x62676c,green=0x224935
 
-export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad,p:Point,angle:number,height:Elevation,lod:number){
+export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display,p:Point,angle:number,height:Elevation,lod:number){
+  if(typeof ad!=='string')return septemberSign(batch,blocks,ad,p,angle,height,lod)
   const [x,z]=p
   const {block,shadow}=detailFrame(batch,p,angle,height)
   if(ad==='banner'){

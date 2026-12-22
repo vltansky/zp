@@ -1,0 +1,78 @@
+import {axis,damContact,outside} from './damba.ts'
+import type {Point} from './types.ts'
+
+// September 2015. Frame numbers refer to the Mylenko walk, not to modern
+// OSM tenants. See docs/places/sobornyi-advertising.md for alignment limits.
+export const banners=['bmw','comedy','gold','red','white','school','gallery','blue'] as const
+export const lightboxes=['rose','summer','portrait','night','coast','osbb'] as const
+const boards=['redCar','silverCar','fashion','pink','yellowBlue','family','choice','tripway',
+  'athlete','suit','crimson','cream','yellow','sky','tower','clock'] as const
+type Banner=typeof banners[number]
+type Light=typeof lightboxes[number]
+type Board=typeof boards[number]
+export type Design=Banner|Light|Board
+export type Display={form:'span';art:Banner;wire:number}|{form:'median';art:Light}|{form:'billboard';art:Board}|
+  {form:'pole';art:Board;side:number;small:boolean}|{form:'ukravto'}
+type Site={p:Point;angle:number;ad:Display}
+const sites:Site[]=[]
+// Endpoints are existing trolley standards, not extra poles in the walkway.
+function span([x,z]:Point,[u,v]:Point,art:Banner){
+  sites.push({p:[(x+u)/2,(z+v)/2],angle:Math.atan2(v-z,u-x),ad:{form:'span',art,wire:Math.hypot(u-x,v-z)}})
+}
+const median=(p:Point,angle:number,art:Light)=>sites.push({p,angle,ad:{form:'median',art}})
+const avenue=.682-Math.PI/2
+
+// 17, 19. Two sides of one pylon, then the adjoining pair and the red
+// panel near the stop beyond the Metalistiv roundabout.
+sites.push({p:[5535,5235],angle:.23,ad:{form:'ukravto'}},
+  {p:[5537.7,5160.6],angle:.18,ad:{form:'billboard',art:'pink'}},
+  {p:[5544.1,5159.4],angle:.18,ad:{form:'billboard',art:'yellowBlue'}},
+  {p:[5572,5178],angle:.18,ad:{form:'billboard',art:'family'}},
+  {p:[5665,4791],angle:.24,ad:{form:'billboard',art:'fashion'}}) // 23, Mokra Moskovka bridge
+
+// 68. The housing and office blocks bracket the broad grass strip.
+median([4460,3041.45],-.68,'summer')
+median([4440,3017.09],-.68,'portrait')
+median([4420,2992.74],-.68,'night')
+median([4400,2968.39],-.68,'summer')
+
+// 92, 94. The road turns at the last yellow cloth before the incline.
+span([3586.62,2175.82],[3577.03,2148.64],'bmw')
+span([3549.44,2164.03],[3539.85,2136.87],'comedy')
+span([3512.27,2152.23],[3502.67,2125.1],'gold')
+span([3475.09,2140.44],[3465.49,2113.33],'red')
+span([3437.68,2129.41],[3428.3,2101.56],'white')
+span([3364.06,2103.53],[3356.09,2074.58],'gold')
+span([3326.88,2091.74],[3319,2062.5],'school')
+
+// 95. The large panels overhang the kerb from existing lamp standards.
+// Looking uphill, the positive transverse side is on the left.
+const pairs:[Board,Board][]=[['choice','tripway'],['athlete','suit'],['crimson','cream'],['yellow','sky']]
+for(const [i,pair] of pairs.entries()){
+  const s=damContact.first+(13-2*i)*damContact.step
+  for(const side of [1,-1]){
+    const p=axis(s,outside(s,side)-.28*side)
+    sites.push({p,angle:Math.atan2(-.804,.595),ad:{form:'pole',art:pair[side===1?0:1],side,small:i<2}})
+  }
+}
+
+// 107 and 114 overlap. Count the comedy banner once and keep the existing
+// lightboxes at 170 and 172 in this same row.
+span([2187.71,1253.01],[2193.82,1225.57],'school')
+span([2067.81,1153.5],[2072.12,1128.23],'comedy')
+for(const p of [[1985,1072.12],[1960,1051.83],[1935,1031.71]] as Point[])median(p,avenue,'rose')
+for(const p of [[1880,987.6],[1855,967.5]] as Point[])median(p,avenue,'coast')
+
+// 172. Looking towards the twin towers of Poliak Square.
+for(const p of [[260,-330.25],[230,-354.87],[200,-378.98]] as Point[])median(p,avenue,'coast')
+
+// 197 and 200. The common pair (Comedy, then ochre) ties both views
+// together. Further down, Gallery precedes the blue strip.
+span([-781.8,-1153.76],[-765.75,-1180.66],'gold')
+span([-812.01,-1178.41],[-795.51,-1205.88],'comedy')
+span([-872.45,-1227.72],[-855.53,-1255.7],'gold')
+span([-902.67,-1252.38],[-887.31,-1278.43],'gallery')
+span([-962.94,-1301.96],[-947.66,-1327.79],'blue')
+median([-840,-1220.62],avenue,'summer')
+median([-880,-1253.2],avenue,'summer')
+export const sobornyiAds2015:readonly Site[]=sites

@@ -1,3 +1,5 @@
+import type {Design} from './sobornyiAds2015.ts'
+import {archivePrint} from './sobornyiPrints.ts'
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Artwork} from './avenueLayout.ts'
@@ -7,7 +9,7 @@ const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
 export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'skyline'|'field'
-type Print=AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
+type Print=`sep:${Design}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -24,7 +26,9 @@ function print(kind:Print){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind==='demos'){
+  if(kind.startsWith('sep:')){
+    archivePrint(c,kind.slice(4) as Design)
+  }else if(kind==='demos'){
     rect(0,0,512,768,'#151315')
     g.fillStyle='#eec577';g.textAlign='center'
     g.save();g.scale(2,1);g.font='bold 126px Georgia, serif'
