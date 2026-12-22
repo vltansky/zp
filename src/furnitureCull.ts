@@ -30,6 +30,7 @@ export function subCells(geo:T.BufferGeometry,stamps:Stamp[]){
 // from flickering when the camera stops right at its range.
 export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[]):T.Object3D{
   mesh.computeBoundingSphere()
+  clipFurniture(mesh)
   const geo=mesh.geometry
   if(!geo.boundingSphere)geo.computeBoundingSphere()
   let scale=0
@@ -46,4 +47,38 @@ export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[]):T.Object3D{
   lod.addLevel(mesh,0)
   lod.addLevel(new T.Object3D(),reach,margin)
   return lod
+}
+
+const volume=new T.Frustum(),clip=new T.Matrix4(),instance=new T.Matrix4(),sphere=new T.Sphere()
+
+// Instanced draws always start at zero. Trim only a contiguous hidden tail
+// so the original instance colours and the shared geometry never move.
+function clipFurniture(mesh:T.InstancedMesh){
+  const {material,geometry,count}=mesh
+  if(!(material instanceof T.MeshStandardMaterial||material instanceof T.MeshBasicMaterial)||
+    material.transparent||material.onBeforeCompile!==T.Material.prototype.onBeforeCompile||
+    ('displacementMap' in material&&material.displacementMap))return
+  const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
+  if(count*triangles<768)return
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+    volume.setFromProjectionMatrix(clip)
+    let end=count
+    while(end){
+      mesh.getMatrixAt(end-1,instance)
+      const e=instance.elements
+      sphere.copy(geometry.boundingSphere!)
+      sphere.center.applyMatrix4(instance)
+      // The Frobenius norm also bounds sheared stamps on sloped roads.
+      // Pad for camera precision at the city limits.
+      sphere.radius=sphere.radius*Math.sqrt(
+        e[0]**2+e[1]**2+e[2]**2+e[4]**2+e[5]**2+e[6]**2+e[8]**2+e[9]**2+e[10]**2
+      )+.08
+      if(volume.intersectsSphere(sphere))break
+      end--
+    }
+    mesh.count=end
+  }
+  // Reflections get their own camera above. Shadows read the original count.
+  mesh.onAfterRender=()=>{mesh.count=count}
 }
