@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {World} from '../src/geography.ts'
 import {spans} from '../src/mapDetail.ts'
 import {shelterRoofs} from '../src/shelterRoofPlan.ts'
-import {planFuelForecourt} from '../src/fuelForecourtPlan.ts'
+import {avenueForecourts,planFuelForecourt} from '../src/fuelForecourtPlan.ts'
 import {cityPayload} from '../cityPayload.mjs'
 import {gunzipSync} from 'node:zlib'
 
@@ -16,8 +16,11 @@ import {gunzipSync} from 'node:zlib'
 // could hide absent, duplicated or displaced objects in the shipped game.
 function expectedEstimates(){
   const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-  const forecourt=planFuelForecourt(city.buildings)
-  assert.ok(forecourt)
+  const forecourts=avenueForecourts(city.buildings)
+  assert.deepEqual(forecourts.find(f=>f.building.id===1366547400)?.detail,planFuelForecourt(city.buildings)?.detail)
+  // Include every surveyed canopy and fail if a changed outline drops a known site.
+  const stations=new Set(forecourts.map(f=>f.building.id))
+  for(const id of [1366547400,162950535,354362946])assert.ok(stations.has(id),'Missing forecourt '+id)
   const w=new World(city)
   const details=[...w.cells.values()].flatMap(c=>c.details)
   const rails=details.filter(r=>r.id.startsWith('return/'))
@@ -25,7 +28,7 @@ function expectedEstimates(){
   assert.ok(rails.length>100&&rails.every(r=>r.kind==='fence'&&r.fenceType==='garden'))
   // 2480402 drops Bella Vita (442489297), the only terrace counter, from src/avenueLayout.ts.
   assert.ok(terraces.every(r=>r.kind==='kiosk'&&r.estimated))
-  const plans=[...rails,...terraces,...shelterRoofs,forecourt.detail,...w.campus.fences]
+  const plans=[...rails,...terraces,...shelterRoofs,...forecourts.map(f=>f.detail),...w.campus.fences]
   assert.equal(new Set(plans.map(r=>r.id)).size,plans.length)
   // A campus fence has one plan ID but several independently streamed spans.
   // Derive those spans from the plan before comparing the browser's cell owners.

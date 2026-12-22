@@ -27,7 +27,9 @@ const custom=new Map([[9430357523,60908531],[442087027,60908531]])
 // Market pavilions draw period stall rows instead of shop glass (8cf160a),
 // and Baida keeps its photographed glazed lobby (src/baida.ts, ca370a5).
 const surveyed=new Set([pliatskyNode,towerRetail.allo.node,towerRetail.gold.node,bookshop.node,...leshchynskyiShops.keys()])
-const ownFront=b=>b.id===9298377||buildingStyle(b).stall
+// The pavilion at 218 has one period COLIN’S facade across three modern
+// tenant pins. Its continuous glass is checked in sobornyi181.spec.ts.
+const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 // Bespoke fronts draw these tenants themselves, so the shop glass is absent or
 // off its pin by design. Keyed like custom; the value is the building.
 //   Нова Пошта №11: avenueEast easternBlock arch row replaces the shop renderer.
@@ -57,7 +59,9 @@ for(const b of city.buildings){
       const lettering=venue&&cafeFronts.get(venue.id)===b.id
       const own=lettering||surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
-      const room=source.id===60908531?2:index
+      // The photographed bookshop portal uses the fixed fourth-index pane
+      // in stalevarivWindows.ts, independently of the current retail tag.
+      const room=source.id===60908531?2:b.id===1297695760&&shop.name==='Одиссей'?4:index
       // Espressio has a raised display at the front of the stair landing.
       const depth=venue?.id==='espressio'?.39:.268
       targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})

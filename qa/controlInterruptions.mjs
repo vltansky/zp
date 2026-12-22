@@ -69,6 +69,7 @@ await withBrowser(async browser=>{
   await pc.keyboard.press('Escape')
   assert.ok(await pc.locator('#radar').isVisible(),'full HUD keeps the walking map')
   assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-full-hud')),'1')
+  await pc.locator('#fullHud').blur()
   await pc.keyboard.press('h')
   await pc.locator('#ui').waitFor({state:'hidden',timeout:2000})
   await pc.keyboard.press('h')

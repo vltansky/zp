@@ -105,7 +105,10 @@ await withBrowser(async browser=>{
   // Borodynskyi adds twenty (106). The period review removes the
   // lifecell mark at Sobornyi 179 from the generic renderer.
   // At 226 the electronics store replaces the later Апельмон logo.
-  assert.equal(report.brands,104)
+  // The current era inventory has 101 marks before excluding the two
+  // modern chain signs behind the single historic pavilion at 218.
+  assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
+  assert.equal(report.brands,99)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
