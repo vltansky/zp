@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Matrix4} from 'three'
-import {flashing,indicator,lampFits,lampSlots} from '../src/trafficLamps.ts'
+import {InstancedMesh,Matrix4} from 'three'
+import {flashing,indicator,lampFits,lampSlots,trafficLamps} from '../src/trafficLamps.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
@@ -58,4 +58,17 @@ test('indicators blink near 1.5 Hz with half duty', ()=>{
   }
   assert.ok(Math.abs(on/6000-.5)<.02)
   assert.ok(edges>=17&&edges<=19,`${edges} edges in 6 s`)
+})
+
+test('the lamp shader has per-instance colour before the first vehicle is staged',()=>{
+  const batches:InstancedMesh[]=[]
+  trafficLamps((geometry,material,parts)=>{
+    const batch=new InstancedMesh(geometry,material,parts)
+    batch.count=0
+    batches.push(batch)
+    return batch
+  },()=>assert.fail('warmup should not stage a vehicle'))
+  assert.equal(batches.length,1)
+  assert.equal(batches[0].count,0)
+  assert.equal(batches[0].instanceColor?.count,lampSlots)
 })

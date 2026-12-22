@@ -173,6 +173,9 @@ const blink=1.5
 export const lampSlots=24
 export function trafficLamps(pool:Pool,stage:Stage){
   const lamps=pool(new T.PlaneGeometry(),material,lampSlots,false)
+  // Warmup visits the player's empty lamp pool before its first frame.
+  // Three only declares instanceColor after the first colour is assigned.
+  if(!lamps.instanceColor)lamps.setColorAt(0,dark)
   lamps.name='Traffic lamps'
   // A beam not refreshed this frame belongs to a parked or left car.
   lamps.onBeforeRender=()=>{if(performance.now()-headBeam.stamp>250)headBeam.power.value=0}
