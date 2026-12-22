@@ -1,10 +1,10 @@
 import type {City} from './types.ts'
 
 type Bytes=Uint8Array<ArrayBuffer>
-type Survey=City&{green2016:string}
+export type Survey=City&{green2016:string}
 let pending:{bytes:Bytes;survey:Promise<Survey>}|undefined
 
-function decode(bytes:Bytes):Promise<Survey>{
+export function decodeSurvey(bytes:Bytes):Promise<Survey>{
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Response(input).json()
 }
@@ -12,7 +12,7 @@ function decode(bytes:Bytes):Promise<Survey>{
 // Linked views skip firstDrive. Overlap decoding with module download,
 // leaving all pose selection and walking routes to the full scene.
 export function prepareSurvey(bytes:Bytes){
-  const survey=decode(bytes)
+  const survey=decodeSurvey(bytes)
   pending={bytes,survey}
   void survey.catch(()=>{}) // takeSurvey forwards the error to startup.
 }
@@ -22,5 +22,5 @@ export function prepareSurvey(bytes:Bytes){
 export function takeSurvey(bytes:Bytes){
   const ready=pending
   pending=undefined
-  return ready?.bytes===bytes?ready.survey:decode(bytes)
+  return ready?.bytes===bytes?ready.survey:decodeSurvey(bytes)
 }

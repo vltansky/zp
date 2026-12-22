@@ -1,6 +1,7 @@
+import {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
-import {prepareSurvey} from './streamSurvey.ts'
+import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import tavria from '../assets/tavria.glb'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
@@ -60,11 +61,19 @@ async function launch(){
   }
   if(street){
     const input=openingInput()
+    // Start the terrain worker alongside Three.js. Snapshot the compressed
+    // bytes for the main thread before transferring their buffer.
+    const ground=detailed?new GroundQueue():undefined
     try{
-      const [module,bytes,local]=await Promise.all([import('./firstDrive.ts'),fetchMap(street,5,40),
-        detailed?import('./aprilDrive.ts'):undefined])
+      const pack=fetchMap(street,5,40).then(bytes=>{
+        const city=decodeSurvey(bytes)
+        ground?.start(bytes)
+        return city
+      })
+      const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
+        ground?import('./aprilDrive.ts'):undefined])
       progress(50)
-      await module.firstDrive(bytes,input,loadSurvey,local)
+      await module.firstDrive(city,input,loadSurvey,local&&ground?{prepare:local.prepare,ground}:undefined)
       played()
       // Let the browser present the controls and service the first input
       // before evaluating the large main module. The survey is in flight.
@@ -73,6 +82,7 @@ async function launch(){
         requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}))
       })
     }catch(error){
+      ground?.dispose()
       clearPreload()
       input.stop()
       // An unavailable starter must never strand a player on the title.

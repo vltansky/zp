@@ -13,7 +13,7 @@ function launch(data,sheets,mobileDevice){
   // first GPU frame share a camera, so both inherit the same crop.
   const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],
     {duration:2100,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
-  let worker,canvas,send,closed=false,requested=false,timer,resolve
+  let worker,canvas,drift,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
@@ -24,6 +24,7 @@ function launch(data,sheets,mobileDevice){
     if(closed)return
     closed=true
     approach?.cancel()
+    drift?.cancel()
     clearTimeout(timer)
     removeEventListener('resize',resize)
     reduced.removeEventListener('change',skip)
@@ -43,6 +44,11 @@ function launch(data,sheets,mobileDevice){
     ready(){
       if(!closed&&!requested){
         requested=true
+        if(drift){
+          const transform=getComputedStyle(canvas).transform
+          drift.cancel()
+          canvas.animate([{transform},{transform:'none'}],{duration:500,easing:'ease-in-out'})
+        }
         send({finish:true})
         timer=setTimeout(skip,2400)
       }
@@ -63,6 +69,13 @@ function launch(data,sheets,mobileDevice){
         // Let the moving 3D camera take over the zoom before landing.
         container.animate([{transform},{transform:'none'}],{duration:950,easing:'ease-in-out'})
       }
+    }
+    if(message==='hover'&&!requested){
+      // Move just the map, keeping the loading text still. Scale enough
+      // to cover the edges during the gentle pan.
+      drift=canvas.animate?.([{transform:'none'},{transform:'scale(1.08) translate(2%,1%)'},
+        {transform:'scale(1.10) translate(-2%,-1%)'}],
+        {duration:9000,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
     }
     if(message==='landed'){
       clearTimeout(timer)

@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {District} from './stream.ts'
-import {GroundQueue} from './groundQueue.ts'
+import type {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
 import {filmCurve} from './filmCurve.ts'
 import {Atmosphere,skyReady} from './light.ts'
-import {prepareAerial} from './aerial.ts'
+import {aerial,prepareAerial} from './aerial.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {roomTexture} from './roomLight.ts'
 import {followCamera} from './followCamera.ts'
@@ -15,7 +15,7 @@ import type {Player} from './motion.ts'
 
 // Use the gameplay page builder, collision geometry and shaders. The complete
 // survey later takes over the same canvas and its uploaded texture arrays.
-export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,bytes:Uint8Array<ArrayBuffer>,cover:string){
+export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,ground:GroundQueue,cover:string){
   const renderer=new T.WebGLRenderer({canvas:document.querySelector<HTMLCanvasElement>('#game')!,
     antialias:device.antialias,powerPreference:'high-performance'})
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
@@ -33,14 +33,20 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   // This short scene always runs in clear daylight. Omit the five
   // unlit night sources from the material programs.
   if(sky.light===1)scene.remove(sky.headlights,...sky.lights)
-  const ground=new GroundQueue()
-  ground.start(bytes)
   const district=new District(p.world,scene,ground,false)
+  // Queue immutable textures as they decode. Otherwise the first use
+  // interleaves uploads and mip generation with shader compilation.
+  let disposed=false
+  const upload=(map:T.Texture)=>{if(!disposed&&map.image)renderer.initTexture(map)}
   // Finish the four pages around the arrival lane before streaming the outer blocks.
   try{
-    await Promise.all([district.prepare(p.x,p.z,p.yaw,sky.quality,125),skyReady,roomTexture,
-      localColor.ready,localNormal.ready,prepareAerial(cover)])
+    await Promise.all([district.prepare(p.x,p.z,p.yaw,sky.quality,125),
+      skyReady.then(()=>upload(sky.sky)),roomTexture,
+      localColor.ready.then(()=>upload(localColor.value)),
+      localNormal.ready.then(()=>upload(localNormal.value)),
+      prepareAerial(cover).then(()=>upload(aerial))])
   }catch(error){
+    disposed=true
     district.dispose()
     renderer.dispose()
     throw error
@@ -68,6 +74,28 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   // Do not fill the GPU queue or delay simulation and the background survey.
   let pending:WebGLSync|null=null
   return {renderer,sky:sky.sky,software,
+    drawArrival(draw:()=>void){
+      // Page-sized bounding spheres frequently cross the overhead camera
+      // even when every triangle is behind it. Test a tighter box before
+      // Three uploads buffers and links a shader for an invisible batch.
+      camera.updateMatrixWorld()
+      const view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      const hidden:T.Mesh[]=[],box=new T.Box3()
+      for(const page of district.pages.values())page.group.traverseVisible(mesh=>{
+        if(!(mesh instanceof T.Mesh)||!mesh.frustumCulled||mesh.children.length||
+          !software&&mesh.castShadow||!view.intersectsObject(mesh))return
+        const geometry=mesh instanceof T.InstancedMesh?mesh:mesh.geometry
+        if(!geometry.boundingBox)geometry.computeBoundingBox()
+        if(!geometry.boundingBox||geometry.boundingBox.isEmpty())return
+        // Give animated vegetation and facade offsets room to move.
+        box.copy(geometry.boundingBox).applyMatrix4(mesh.matrixWorld).expandByScalar(3)
+        if(!view.intersectsBox(box)){
+          hidden.push(mesh)
+          mesh.visible=false
+        }
+      })
+      try{draw()}finally{for(const mesh of hidden)mesh.visible=true}
+    },
     available(){
       if(!pending)return true
       if(gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED)return false

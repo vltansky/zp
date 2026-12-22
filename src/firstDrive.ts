@@ -1,3 +1,5 @@
+import type {Survey} from './streamSurvey.ts'
+import type {GroundQueue} from './groundQueue.ts'
 import {lostContext} from './contextLoss.ts'
 import {streetRenderer} from './streetRenderer.ts'
 import {dressVehicle} from './openingVehicle.ts'
@@ -14,7 +16,6 @@ import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
 import {land,progress,startup,type openingInput} from './startup.ts'
 import {openingStreet,streetTextures} from './openingStreet.ts'
-import type {City} from './types.ts'
 
 function release(scene:T.Object3D,shared:T.Texture[]=[]){
   const textures=new Set<T.Texture>()
@@ -34,19 +35,18 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
   for(const texture of textures)texture.dispose()
 }
 
-export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:typeof import('./aprilDrive.ts')){
-  const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
+type DistrictStart={prepare:typeof import('./aprilDrive.ts').prepare;ground:GroundQueue}
+export async function firstDrive(city:Survey,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:DistrictStart){
   // Build the district while the model and its textures decode.
   const assets=Promise.all([loadOpeningCar(tavria),local?undefined:streetTextures()])
-  void assets.catch(()=>{}) // awaited after the map, including early rejection
-  const city=await map.json() as City&{green2016:string}
+  void assets.catch(()=>{}) // awaited after the district, including early rejection
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
   player.place(place)
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
-  const area=await local?.prepare(scene,camera,player,bytes,city.green2016)
+  const area=await local?.prepare(scene,camera,player,local.ground,city.green2016)
   const [{scene:car},textures]=await assets.catch(error=>{
     area?.dispose()
     area?.renderer.dispose()
@@ -202,7 +202,8 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     if(next||resized||spareFrames>=3&&now-lastDraw>=66||changed(previousEye,camera.matrix)||changed(previousCar,vehicle.matrix)||changed(previousBody,chassis.matrix)){
       traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
       lastDraw=now;spareFrames=0
-      if(shared)shared.draw()
+      if(shared&&area&&!revealed)area.drawArrival(shared.draw)
+      else if(shared)shared.draw()
       else renderer.render(scene,camera)
       if(revealed)area?.submitted()
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)

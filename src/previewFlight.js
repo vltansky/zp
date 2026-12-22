@@ -488,7 +488,7 @@ function flight(port){
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
-    let last,t=0,landing=0,segment=0,started=false,hold=0,rate=4
+    let last,t=0,landing=0,segment=0,started=false,hover=false,rate=4
     // Keep at most one aerial draw in flight. On a busy GPU stale
     // preview frames must not queue ahead of the actual game.
     let pending
@@ -502,8 +502,13 @@ function flight(port){
         gl.deleteSync(pending)
         pending=null
       }
-      // Save GPU time for the full renderer while hovering above the avenue.
-      if(t===route[end][0]&&!finish&&now-last<66){
+      // Once the route and detail fades are complete, the compositor
+      // moves the aerial view. Leave WebGL free for the street until the
+      // descent or a resize. Late textures still get their full fade.
+      if(t===route[end][0]&&!finish&&canvas.width===width&&canvas.height===height&&
+        since.every(at=>at===Infinity||elapsed-at>=.65)){
+        if(!hover){hover=true;port.postMessage('hover')}
+        last=now
         requestAnimationFrame(frame)
         return
       }
@@ -522,7 +527,6 @@ function flight(port){
       if(finish)rate=Math.max(rate,left/.6)
       const travel=Math.min(left,dt*rate)
       t+=travel
-      hold+=dt-travel/rate
       if(finish)landing+=dt-travel/rate
       while(t>route[segment+1][0])segment++
       const prev=route[Math.max(0,segment-1)],from=route[segment]
@@ -534,10 +538,7 @@ function flight(port){
         return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
       }
       const f=Math.min(1,landing/.55),w=1-f*f*(3-2*f)
-      // Hold a wide view while the district finishes. Ease out of a
-      // gentle pan rather than flying into the low-detail car proxy.
-      const drift=.14*(1-Math.cos(hold*.44))*w
-      const aspect=width/height,angle=sample(4)+drift
+      const aspect=width/height,angle=sample(4)
       const finalHeight=54/Math.max(1,aspect/2)
       const tilt=sample(5)*w+Math.atan(.18/finalHeight)*(1-w)
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)

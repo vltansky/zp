@@ -48,6 +48,11 @@ try{
       assert.ok(requests.some(url=>/april-.*bin$/.test(url)))
       assert.ok(requests.some(url=>/tavria\.glb-.*bin$/.test(url)))
       assert.ok(!requests.some(url=>/opening-.*bin$|city-.*bin$|main-.*js$/.test(url)))
+      // At the end of the route the compositor keeps the map moving
+      // while WebGL is reserved for the district's first frame.
+      await page.waitForFunction(()=>document.querySelector('#loading canvas')?.getAnimations()
+        .some(a=>a.playState==='running'),null,{timeout:60000})
+      assert.ok(requests.some(url=>/groundWorker-.*js$/.test(url)),'terrain worker loads alongside the map')
       await page.keyboard.press('w')
       assert.equal(await page.locator('#driveStart').count(),0)
       area.resolve()
