@@ -113,3 +113,23 @@ test('clear summer palette stays warm and the horizon glow follows low sun only'
   }
   assert.ok(lightingProfile(19.4,'Clear').glow>.5)
 })
+
+test('cooler distant air leaves nearby materials, low sun and wet streets intact',()=>{
+  for(const weather of weathers){
+    let previous=lightingProfile(0,weather).airTint
+    for(let minute=1;minute<=1440;minute++){
+      const {airTint,altitude}=lightingProfile(minute/60,weather)
+      if(weather!=='Clear'||altitude<=.18)assert.deepEqual(airTint.toArray(),[1,1,1])
+      for(const channel of ['r','g','b'])assert.ok(Math.abs(airTint[channel]-previous[channel])<.003)
+      previous=airTint
+    }
+  }
+  const p=lightingProfile(14,'Clear')
+  const air=p.fogColor.clone().multiply(p.airTint)
+  assert.ok(air.r<p.fogColor.r&&air.b>p.fogColor.b)
+  // FogExp2 at the highest density used for clear weather on mobile.
+  for(const c of ['r','g','b']){
+    const diff=Math.abs(air[c]-p.fogColor[c])
+    assert.ok(diff*(1-Math.exp(-((.0051*20)**2)))<.002)
+  }
+})

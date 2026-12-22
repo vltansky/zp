@@ -147,7 +147,7 @@ export class Atmosphere {
     scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
-    scene.fog=new T.FogExp2(profile.fogColor.clone(),weather==='Mist'?.013:wet?.0063:baseHaze[quality]*profile.hazeScale)
+    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weather==='Mist'?.013:wet?.0063:baseHaze[quality]*profile.hazeScale)
     this.drops.visible=wet
   }
   // Moving actors are redrawn over cached static shadows every frame.
@@ -169,7 +169,7 @@ export class Atmosphere {
       // Keep the low end of the 171A street front legible against the
       // sunlit 214 wing without erasing the twilight profile every frame.
       this.scene.fog.density=baseHaze[this.quality]*this.profile.hazeScale*haze*(1-.827*vista(p.x,p.z))
-      this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure)
+      this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure).multiply(this.profile.airTint)
       this.scene.backgroundIntensity=lighting.background
       this.scene.environmentIntensity=lighting.environment
       this.ambient.intensity=lighting.ambient

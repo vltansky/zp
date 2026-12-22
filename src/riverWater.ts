@@ -20,6 +20,9 @@ vec2 windRipples(sampler2D field,vec2 p,float seconds,float bias){
 // Share the same world-space ripples and haze through that overlap.
 export const riverLight={value:new Float32Array(4)}
 export const bankAngles={value:new Float32Array(128)}
+// Beyond this radius only the horizon is guaranteed to render water.
+// Its depth carries no reflection tag, so local reflections must end here.
+export const waterOverlapEnd=274
 export const riverWater=`
 uniform float bankAngles[${bankAngles.value.length}];
 float bankReflection(vec2 direction,float rise){
@@ -45,12 +48,14 @@ vec3 riverWater(vec2 p,float d,float seconds,float altitude){
 }
 vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   color*=mix(.065,1.,daylight)*(1.-.37*rain);
-  return mix(color,haze*vec3(.86,.84,.8),1.-exp(-.000235*d));
+  // Ease out of the near-water overlap before separating the far banks.
+  // Here rain is the overcast flag. Mist and rain use the local fog alone.
+  float farAir=daylight*smoothstep(${waterOverlapEnd}.,1700.,d);
+  float extinction=.000235+farAir*mix(.000035,.000115,rain);
+  vec3 tint=mix(vec3(.86,.84,.8),vec3(.8,.85,.98),farAir);
+  return mix(color,haze*tint,1.-exp(-extinction*d));
 }
 `
-// Beyond this radius only the horizon is guaranteed to render water.
-// Its depth carries no reflection tag, so local reflections must end here.
-export const waterOverlapEnd=274
 export const blendRiver=`
   float reach=length(cameraPosition.xz-st);
   float overlap=water*riverLight.x*smoothstep(115.,${waterOverlapEnd}.,reach);

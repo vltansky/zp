@@ -3,6 +3,7 @@
  "tools": ["baseline","live","run","sobornyiPassages"],
  "scripts": {
   "firstDrive": {"args":["{out}"]},
+  "airPerspective": {},
   "archDrive": {},
   "archPassage": {},
   "archiveGlazing": {},
