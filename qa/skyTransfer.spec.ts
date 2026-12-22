@@ -57,11 +57,25 @@ test('every populated page shares its sky transfer with adjacent populated pages
   const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
   const ground=new BufferGeometry()
   ground.setAttribute('position',new BufferAttribute(new Float32Array(row*row*3),3))
-  const pages=new Map<number,ArrayLike<number>>()
+  // Aim wall probes at every ground node, including both
+  // boundaries. Each page must agree on the directional component too.
+  const g=new BufferGeometry(),mat=new MeshStandardMaterial()
+  mat.userData.wallShade=true
+  const positions=new BufferAttribute(new Float32Array(row*row*3),3)
+  const normals=new BufferAttribute(new Float32Array(row*row*3),3)
+  g.setAttribute('position',positions)
+  g.setAttribute('normal',normals)
+  const probes=new Group().add(new Mesh(g,mat))
+  const pages=new Map<number,ArrayLike<number>[]>()
   for(const [id,cell] of world.cells){
     if(!cell.walls.length)continue
-    pageSky(world,cell.i,cell.j,ground)
-    pages.set(id,ground.attributes.skyLoss.array)
+    for(let n=0;n<row*row;n++){
+      const x=cell.i*size+n%row*terrainStep,z=cell.j*size+Math.floor(n/row)*terrainStep
+      normals.setXYZ(n,1,0,0)
+      positions.setXYZ(n,x-4,0,z)
+    }
+    pageSky(world,cell.i,cell.j,ground)(probes)
+    pages.set(id,[ground.attributes.skyLoss.array,g.attributes.skyLoss.array])
   }
   let edges=0
   for(const [id,a] of pages){
@@ -71,10 +85,36 @@ test('every populated page shares its sky transfer with adjacent populated pages
       if(!b)continue
       edges++
       const stride=dx?row:1,start=dx?row-1:row*(row-1)
-      for(let n=0;n<row;n++)for(let c=0;c<3;c++)
-        assert.equal(a[(start+n*stride)*3+c],b[n*stride*3+c],`page ${i},${j} edge ${dx} sample ${n}`)
+      for(const channel of [0,1])for(let n=0;n<row;n++)for(let c=0;c<3;c++)
+        assert.equal(a[channel][(start+n*stride)*3+c],b[channel][n*stride*3+c],`page ${i},${j} edge ${dx} sample ${n}`)
     }
   }
   assert.ok(edges>0)
   t.diagnostic(`${pages.size} pages, ${edges} shared edges`)
+})
+
+test('facades face the blocker or open sky and blend between ground samples',()=>{
+  const world=new World({
+    buildings:[{id:1,p:wall.p,type:'apartments',levels:6}],roads:[],places:[],areas:[],items:[],
+    terrain:{x:0,z:0,nx:2,nz:2,step:size,h:[0,0,0,0]}
+  } as ConstructorParameters<typeof World>[0])
+  const ground=new BufferGeometry()
+  ground.setAttribute('position',new BufferAttribute(new Float32Array(row*row*3),3))
+  const apply=pageSky(world,0,0,ground)
+  const g=new BufferGeometry(),mat=new MeshStandardMaterial()
+  mat.userData.wallShade=true
+  // First pair reads the same point (64,64) with opposite normals.
+  // The rest sample across the old nearest-neighbour jump at x=62.
+  const probes=[[64,1],[64,-1],[60,1],[61.99,1],[62.01,1],[128,-1]]
+  g.setAttribute('position',new BufferAttribute(new Float32Array(probes.flatMap(([x,n])=>[x-4*n,0,64])),3))
+  g.setAttribute('normal',new BufferAttribute(new Float32Array(probes.flatMap(([,n])=>[n,0,0])),3))
+  apply(new Group().add(new Mesh(g,mat)))
+  const loss=g.attributes.skyLoss.array
+  for(let c=0;c<3;c++){
+    const flat=ground.attributes.skyLoss.array[3*center/4+c]
+    assert.ok(loss[c]>flat&&flat>loss[3+c])
+    assert.ok(Math.abs(loss[9+c]-loss[12+c])<=1)
+    assert.ok(Math.abs(loss[9+c]-(loss[6+c]+loss[c])*.5)<=1)
+    assert.equal(loss[15+c],0)
+  }
 })
