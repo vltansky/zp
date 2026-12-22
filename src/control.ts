@@ -92,7 +92,8 @@ export class Controls{
   }
   // Pointer capture dies with the starter HUD. Keep the held inputs until
   // the original fingers lift, even if their last position misses the new HUD.
-  receiveDrive(thumb:Thumb,held:Map<number,string>){
+  receiveDrive(thumb:Thumb,held:Map<number,string>,keys:Set<string>){
+    for(const code of keys)this.press(code,code)
     const pending=new Set(held.keys())
     if(thumb.id!==undefined)pending.add(thumb.id)
     if(!pending.size)return

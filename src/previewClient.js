@@ -1,0 +1,83 @@
+// Runs inline before the game module. The poster remains underneath until
+// WebGL has painted, including when policy blocks workers or GPU access.
+function launch(data){
+  const container=document.getElementById('loading')
+  const params=new URLSearchParams(location.search)
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
+  let worker,canvas,send,closed=false,requested=false,timer,resolve
+  const done=new Promise(r=>resolve=r)
+  const bounds=()=>{
+    const scale=Math.min(devicePixelRatio,1536/Math.max(innerWidth,innerHeight))
+    return {width:Math.max(1,Math.round(innerWidth*scale)),height:Math.max(1,Math.round(innerHeight*scale))}
+  }
+  const resize=()=>send?.(bounds())
+  function skip(){
+    if(closed)return
+    closed=true
+    clearTimeout(timer)
+    removeEventListener('resize',resize)
+    reduced.removeEventListener('change',skip)
+    send?.({stop:true})
+    resolve()
+  }
+  function dispose(){
+    skip()
+    send?.({dispose:true})
+    worker?.terminate()
+    canvas?.remove()
+  }
+  window.zpArrival={
+    ready(){
+      if(!closed&&!requested){
+        requested=true
+        send({finish:true})
+        timer=setTimeout(skip,5000)
+      }
+      return done
+    },
+    skip,dispose
+  }
+  addEventListener('resize',resize)
+  reduced.addEventListener('change',skip)
+  function receive(message){
+    if(closed)return
+    if(message==='failed')return dispose()
+    if(message==='shown')canvas.style.opacity='1'
+    if(message==='landed'){
+      clearTimeout(timer)
+      resolve()
+    }
+  }
+  function start(threaded){
+    canvas?.remove()
+    canvas=document.createElement('canvas')
+    canvas.style.opacity='0'
+    container.prepend(canvas)
+    const initial={data,...bounds(),finish:requested}
+    if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
+      const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
+      try{
+        worker=new Worker(url)
+        worker.onmessage=e=>receive(e.data)
+        worker.onerror=e=>{
+          e.preventDefault()
+          worker.terminate()
+          if(!closed)start(false)
+        }
+        const offscreen=canvas.transferControlToOffscreen()
+        send=message=>worker.postMessage(message)
+        worker.postMessage({...initial,canvas:offscreen},[offscreen])
+        return
+      }catch{
+        worker?.terminate()
+        return start(false)
+      }finally{URL.revokeObjectURL(url)}
+    }
+    const local={postMessage:receive}
+    flight(local)
+    send=message=>local.onmessage({data:message})
+    send({...initial,canvas})
+  }
+  start(true)
+}

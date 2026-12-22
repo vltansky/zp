@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
+import {gunzipSync} from 'node:zlib'
+import {previewData,previewScript} from '../aerialPreview.mjs'
+import {cityPayload} from '../cityPayload.mjs'
+import {openingCity} from '../openingCity.mjs'
+import {World} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
+
+const payload=cityPayload()
+test('aerial destination matches the starter lane and includes the river, terrain and solid roofs',()=>{
+  const d=previewData(payload)
+  const w=new World(JSON.parse(gunzipSync(openingCity(Buffer.from(payload,'base64')))))
+  const player=new Player(w)
+  player.place(w.city.places[0])
+  assert.ok(player.toggle('opening'))
+  assert.deepEqual(d.pose,[player.x,player.y,player.z,player.yaw])
+  assert.equal(d.hills.length,(d.n+1)**2)
+  assert.ok(d.hills.every(Number.isFinite))
+  assert.ok(d.areas.some(([type,p])=>type==='water'&&p.length>100))
+  assert.ok(d.buildings.length>1000)
+  for(const [height,,outline,roof] of d.buildings){
+    assert.ok(height>0)
+    assert.ok(roof.length>=3&&roof.length%3===0)
+    assert.ok(roof.every(i=>i>=0&&2*i<outline.length))
+  }
+})
+
+test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
+  const script=previewScript(payload)
+  assert.ok(script.length<350000)
+  assert.doesNotMatch(script,/<\/script/i)
+  for(const option of ['?menu','?qa','#april','reduced']){
+    const {hash,search}=new URL(option,'https://example.org/')
+    const window={}
+    runInNewContext(script,{window,location:{hash,search},URLSearchParams,
+      matchMedia:()=>({matches:option==='reduced'}),document:{getElementById:()=>({})}})
+    assert.ok(!('zpArrival' in window))
+  }
+})

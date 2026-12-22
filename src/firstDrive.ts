@@ -2,12 +2,12 @@ import {pedals} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
-import {Thumb} from './joystick.ts'
+import {Thumb,keyDrive,touchMode} from './joystick.ts'
 import {loadModel} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {menuReady} from './menu.ts'
-import {progress,startup} from './startup.ts'
+import {progress,startup,land,type openingInput} from './startup.ts'
 import {openingStreet} from './openingStreet.ts'
 import type {City} from './types.ts'
 
@@ -25,7 +25,7 @@ function release(scene:T.Object3D){
   for(const texture of textures)texture.dispose()
 }
 
-export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
+export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void){
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
   const [city,{scene:car}]=await Promise.all([map.json() as Promise<City>,loadModel(tavria)])
   progress(75)
@@ -72,6 +72,9 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
   const nitro=hud.querySelector('#Nitro')!
   const speed=hud.querySelector('output')!,stick=hud.querySelector<HTMLElement>('#stick')!
   const base=stick.querySelector<HTMLElement>('#base')!,knob=stick.querySelector<HTMLElement>('#knob')!
+  const touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
+  stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
+  const {keys}=early
   const thumb=new Thumb(),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
   const clear=()=>{held.clear();thumb.reset();base.style.left=base.style.bottom=''}
@@ -93,24 +96,26 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     held.delete(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
-  const shot=arrivalCamera(true)
+  const shot=arrivalCamera(!early.skipped)
+  let revealed=false
   let district=new T.Group(),cx=Infinity,cz=Infinity
   // Keep polling controls and physics, but let the compositor retain the
   // last street image when the driver parks during the city download.
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
   let last=performance.now(),frame=0
   function render(now:number){
-    const dt=Math.min(.1,(now-last)/1000)
+    const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
     const p=player
-    if(frame){
+    if(revealed){
       const active=new Set(held.values())
       base.classList.toggle('held',thumb.id!==undefined)
-      const boost=active.has('Nitro')
+      const keyboard=keyDrive(keys),pedal=active.has('Nitro'),boost=pedal||keyboard.fast
+      p.rear=keys.has('KeyQ')
       nitro.classList.toggle('on',boost)
-      const {f,s}=thumb.drive({f:0,s:0,fast:false},boost)
+      const {f,s}=thumb.drive(keyboard,pedal)
       const n=Math.ceil(dt/.02)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space'),false)
+      for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }
     if(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80){
       scene.remove(district);release(district)
@@ -131,7 +136,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     const direction=p.rear?-1:1
     camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
     camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
-    shot.frame(camera,p,frame?dt:0)
+    shot.frame(camera,p,revealed?dt:0)
     const [left,top,right,bottom]=city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
@@ -144,7 +149,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     frame=requestAnimationFrame(render)
   }
   const stop=()=>{
-    cancelAnimationFrame(frame);input.abort();shot.stop()
+    cancelAnimationFrame(frame);input.abort();early.stop();shot.stop()
     hud.onpointerdown=hud.onpointermove=hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=null
     hud.style.pointerEvents='none'
   }
@@ -156,11 +161,14 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
   }
   try{render(last)}catch(error){finish();throw error}
   progress(100)
-  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-  startup.drive={player,thumb,held,stop,finish}
-  menuReady()
-  document.body.classList.add('touchUi')
+  loadSurvey()
+  await land()
+  revealed=true
+  last=performance.now()
+  startup.drive={player,thumb,held,keys,stop,finish}
+  document.body.classList.toggle('touchUi',touch)
   hud.append(meter)
   document.body.append(hud)
+  menuReady()
   progress(1)
 }

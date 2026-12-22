@@ -39,7 +39,13 @@ if(menu.open)choices.before(document.getElementById('loading')!)
 titleMusic(menu)
 
 export function menuReady(){
-  document.getElementById('loading')?.remove()
+  const loading=document.getElementById('loading'),preview=window.zpArrival
+  if(loading&&preview){
+    window.zpArrival=undefined
+    loading.style.pointerEvents='none'
+    loading.style.opacity='0'
+    setTimeout(()=>{loading.remove();preview.dispose()},220)
+  }else loading?.remove()
   choices.hidden=false
   if(menu.open)document.getElementById('playCity')!.focus()
 }

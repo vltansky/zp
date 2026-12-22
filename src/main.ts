@@ -2,7 +2,7 @@ import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
 import {inSlices,finish,resumeLater} from './startupWork.ts'
-import {startup,progress,failed} from './startup.ts'
+import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind} from './foliage.ts'
@@ -294,7 +294,7 @@ async function start(){
   const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
   ui.onHorn=()=>foot.horn(player)
   if(drive){
-    ui.receiveDrive(drive.thumb,drive.held)
+    ui.receiveDrive(drive.thumb,drive.held,drive.keys)
     // Leave the last street frame in place until the full renderer draws.
     // Removing it here would expose an empty canvas during shader compilation.
     drive.stop()
@@ -419,7 +419,18 @@ async function start(){
       startup.drive?.finish()
       startup.drive=undefined
     }
-    if(frames===2){progress(100);menuReady();telemetry?.ready()}
+    if(frames===2){
+      progress(100)
+      if(!drive&&window.zpArrival){
+        void land().then(()=>{
+          menuReady();telemetry?.ready()
+          last=performance.now()
+          requestAnimationFrame(render)
+        })
+        return
+      }
+      menuReady();telemetry?.ready()
+    }
     requestAnimationFrame(render)
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink}})
