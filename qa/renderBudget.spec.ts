@@ -130,3 +130,12 @@ test('distant shadow waits for settled tiles and switches off with the preset',(
   cascade.set(sun,false)
   assert.equal(far.visible,false)
 })
+
+test('a reduced start recovers resolution with stable fast frames',()=>{
+  const budget=new FrameBudget()
+  budget.startReduced()
+  assert.ok(budget.reduced&&budget.scale<1)
+  feed(budget,1000,1/60)
+  assert.equal(budget.scale,1)
+  assert.equal(budget.reduced,false)
+})

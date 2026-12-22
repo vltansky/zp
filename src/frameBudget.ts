@@ -14,6 +14,10 @@ export class FrameBudget{
   private resumed=false
   private trial=0
   private recovery=recoverySeconds
+  startReduced(){
+    this.reset()
+    this.step=scales.length-1
+  }
   get scale(){return scales[this.step]}
   get reduced(){return this.step>0}
 

@@ -113,7 +113,18 @@ async function start(){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   if(drive)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  // Software rasterizers spend seconds per shadowed HDR frame. Start
+  // with the existing low preset there; the quality selector stays live.
   const budget=new FrameBudget()
+  if(drive){
+    const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
+    if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
+      budget.startReduced()
+      sky.quality=0
+      sky.reduce(true)
+      scene.environment=null
+    }
+  }
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -124,6 +135,7 @@ async function start(){
     if(preset!==sky.quality){
       preset=sky.quality
       budget.reset()
+      scene.environment=sky.sky
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -271,8 +283,22 @@ async function start(){
   let releaseWarmup:(()=>void)|undefined
   if(moving){
     // Select the actual opening vehicle before collecting shader variants.
-    garageFleet.frame(moving,false,0,road)
+    const obscured=frameCamera(moving,false,0)
+    garageFleet.frame(moving,!obscured,0,road)
+    cam.updateMatrixWorld()
+    showSpans(moving.x,moving.z,sky.quality)
+    showDam(cam.position.x,cam.position.z,sky.quality)
+    grass.frame(cam.position)
+    shore.frame(cam,sky,0)
+    // Populate dynamic instance buffers for the warm camera. Reseed at
+    // the actual takeover point, which can be several blocks farther on.
+    traffic.reset(moving);foot.reset(moving);trams.reset(moving)
+    fleet.update(cam)
+    pedestrian.passers.update(foot,cam)
+    sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision,true,false)
+    await resumeLater()
     releaseWarmup=await optic.warm(sky.quality)
+    traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)
   }
@@ -421,7 +447,7 @@ async function start(){
     }
     if(frames===2){
       progress(100)
-      if(!drive&&window.zpArrival){
+      if(window.zpArrival){
         void land().then(()=>{
           menuReady();telemetry?.ready()
           last=performance.now()

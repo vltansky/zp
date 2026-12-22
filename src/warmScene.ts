@@ -6,7 +6,83 @@ import {inSlices,resumeLater} from './startupWork.ts'
 function* uniforms(programs:NonNullable<T.WebGLRenderer['info']['programs']>){
   for(const program of programs){
     program.getUniforms()
+    program.getAttributes()
     yield
+  }
+}
+
+// A large command queue can starve the separate street context. Let the
+// browser process input before polling each batch, always with zero timeout.
+export async function completeWarmup(gl:WebGL2RenderingContext){
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  if(!sync)return
+  try{
+    gl.flush()
+    do{
+      await new Promise(resolve=>setTimeout(resolve,4))
+    }while(gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+  }finally{gl.deleteSync(sync)}
+}
+
+// Driver pipelines can still be built lazily when the first fragments are
+// shaded. Render the actual visible triangles in batches into a tiny viewport,
+// keeping the original geometry and instance identities so Three reuses VAOs.
+async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera){
+  scene.updateMatrixWorld()
+  cam.updateMatrixWorld()
+  const view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  const pass=new T.Scene()
+  pass.matrixWorldAutoUpdate=false
+  pass.environment=scene.environment
+  pass.background=scene.background
+  pass.fog=scene.fog
+  const visible:T.Object3D[]=[],suns:T.DirectionalLight[]=[]
+  scene.traverseVisible(o=>{
+    if(o instanceof T.DirectionalLight&&o.castShadow){
+      // Never fill the real sun's cache with only one batch of buildings.
+      // A private depth target exercises Three's actual shadow materials.
+      const sun=o.clone()
+      sun.target.position.copy(cam.position)
+      sun.position.copy(cam.position).add(new T.Vector3(35,90,20))
+      sun.target.updateMatrixWorld()
+      sun.updateMatrixWorld()
+      sun.shadow.mapSize.set(48,48)
+      sun.shadow.autoUpdate=true
+      suns.push(sun)
+      pass.children.push(sun)
+    }else if(o instanceof T.Light)pass.children.push(o)
+    else if((o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line)&&o.layers.test(cam.layers)&&(!o.frustumCulled||view.intersectsObject(o)))visible.push(o)
+  })
+  const viewport=renderer.getViewport(new T.Vector4()),lights=pass.children.length
+  try{
+    // On the direct-to-screen path the starter still covers this canvas.
+    // Keep native pixel coverage: a tiny viewport misses thin geometry.
+    const hdr=renderer.getRenderTarget()
+    if(hdr)renderer.setViewport(0,0,48,48)
+    // Avoid submitting a whole group of cold driver pipelines together.
+    for(let i=0;i<visible.length;){
+      const end=i+(hdr?8:1)
+      const children=new Map<T.Object3D,T.Object3D[]>()
+      try{
+        for(const mesh of visible.slice(i,end)){
+          if(mesh.children.length){
+            children.set(mesh,mesh.children)
+            mesh.children=[]
+          }
+          pass.children.push(mesh)
+        }
+        renderer.render(pass,cam)
+        pass.background=null
+      }finally{
+        pass.children.length=lights
+        for(const [mesh,original] of children)mesh.children=original
+      }
+      i=end
+      await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
+    }
+  }finally{
+    renderer.setViewport(viewport)
+    for(const sun of suns)sun.dispose()
   }
 }
 
@@ -16,9 +92,13 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   const seen=new Set<string>(),meshes:T.Mesh[]=[]
   const depths:T.MeshDepthMaterial[]=[],shadows:T.Mesh[]=[]
   const textures=new Set<T.Texture>()
+  let shadowPass=false
+  if(renderer.shadowMap.enabled)scene.traverseVisible(o=>{
+    if(o instanceof T.Light&&o.castShadow)shadowPass=true
+  })
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
-    const key=[o.type,o instanceof T.InstancedMesh,o instanceof T.InstancedMesh&&!!o.instanceColor,!!o.geometry.attributes.color,!!o.geometry.attributes.tangent,
+    const key=[o.type,shadowPass&&o.castShadow,shadowPass&&o.customDepthMaterial?.uuid,o instanceof T.InstancedMesh,o instanceof T.InstancedMesh&&!!o.instanceColor,!!o.geometry.attributes.color,!!o.geometry.attributes.tangent,
       ...(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.uuid)].join('/')
     if(seen.has(key))return
     seen.add(key)
@@ -27,7 +107,7 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
       for(const map of [m.map,m.normalMap,m.aoMap,m.roughnessMap]){
         if(map?.isTexture&&!map.isRenderTargetTexture&&map.image)textures.add(map)
       }
-      if(!o.castShadow)continue
+      if(!shadowPass||!o.castShadow)continue
       // The shadow pass uses separate programs. Borrow the mesh layout
       // without changing the live material or taking ownership of its maps.
       if(o.customDepthMaterial){
@@ -68,6 +148,7 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   const fog=scene.fog
   scene.fog=null
   try{await compile(shadows)}finally{scene.fog=fog}
+  await primeVisible(renderer,scene,cam)
   // Keep temporary depth programs alive until Three owns the real variants.
   return ()=>{for(const m of depths)m.dispose()}
 }

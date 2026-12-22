@@ -1,4 +1,4 @@
-import {warmScene} from './warmScene.ts'
+import {warmScene,completeWarmup} from './warmScene.ts'
 import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
@@ -258,12 +258,33 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   render.warm=async(quality:number)=>{
     if(!quality||!supported)return warmScene(renderer,scene,cam)
     try{
+      target.setSize(48,48)
       renderer.setRenderTarget(ao)
       const ambientPass=renderer.compileAsync(ambient,ortho)
       renderer.setRenderTarget(null)
       await Promise.all([ambientPass,renderer.compileAsync(post,ortho)])
       renderer.setRenderTarget(target)
-      return await warmScene(renderer,scene,cam)
+      const release=await warmScene(renderer,scene,cam)
+      // Touch both fullscreen pipelines while the street can still respond.
+      dims.set(48,48)
+      renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
+      renderer.setRenderTarget(null)
+      const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()
+      try{
+        renderer.setScissor(0,0,1,1)
+        renderer.setScissorTest(true)
+        renderer.render(post,ortho)
+      }finally{
+        renderer.setScissor(rect)
+        renderer.setScissorTest(test)
+      }
+      renderer.getDrawingBufferSize(dims)
+      for(const buffer of [target,ao]){
+        buffer.setSize(dims.x,dims.y)
+        renderer.initRenderTarget(buffer)
+      }
+      await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
+      return release
     }finally{renderer.setRenderTarget(null)}
   }
   return render
