@@ -135,11 +135,27 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number){
   for(const item of w.city.items)if(item.type==='tree')plant(...item.p,9,5)
   const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({flatShading:true}),trees.length)
   const stems=new T.InstancedMesh(new T.CylinderGeometry(.09,.18,1,5),new T.MeshBasicMaterial({color:0x594639}),trees.length)
+  // Match the aerial sun. A single batch follows the terrain, including
+  // the strips of shade that reach across the carriageway.
+  const shade=new T.BufferGeometry(),points:number[]=[],indices:number[]=[]
   const matrix=new T.Matrix4()
   trees.forEach(([x,y,z,h,r],i)=>{
+    if(Math.abs(x-cx)<145&&Math.abs(z-cz)<145){
+      const sx=x-h*.44,sz=z-h*.11,k=points.length/3
+      points.push(...ground(sx,sz,.18))
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5
+        points.push(...ground(sx+Math.cos(a)*r*1.14,sz+Math.sin(a)*r,.18))
+        indices.push(k,k+1+(j+1)%10,k+1+j)
+      }
+    }
     stems.setMatrixAt(i,matrix.makeScale(1,h*.7,1).setPosition(x,y+h*.35,z))
     crowns.setMatrixAt(i,matrix.makeScale(r,h*.34,r).setPosition(x,y+h*.68,z))
     crowns.setColorAt(i,new T.Color([0x81823c,0x948b3c,0x5e7238,0xb09940][i%4]))
   })
-  scene.add(stems,crowns)
+  shade.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  shade.setIndex(indices)
+  scene.add(stems,crowns,new T.Mesh(shade,new T.MeshBasicMaterial({
+    color:0x1f231a,transparent:true,opacity:.29,depthWrite:false
+  })))
 }
