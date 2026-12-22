@@ -1,32 +1,54 @@
+import {finishPrint,wash} from './printSurface.ts'
+import {carPrint} from './metalistivPrint.ts'
 import {banners,lightboxes,type Design} from './sobornyiAds2015.ts'
 
 // Local redraws. No dates, telephone numbers or film titles inferred from
 // unreadable small print. Keep long lettering on a wide, shallow texture.
 export function archivePrint(c:HTMLCanvasElement,id:Design){
   const span=banners.some(k=>k===id),vertical=lightboxes.some(k=>k===id)
-  c.width=span?1024:vertical?192:512
-  c.height=span?80:vertical?288:256
+  const detail=vertical||id==='redCar'||id==='silverCar'?2:1
+  c.width=(span?1024:vertical?192:512)*detail
+  c.height=(span?80:vertical?288:256)*detail
   const g=c.getContext('2d')!
+  g.scale(detail,detail)
   const paper='#fff9e9',navy='#18243c',red='#ae2b30',sun='#f7d555'
   function rect(x:number,y:number,w:number,h:number,color:string){
     g.fillStyle=color;g.fillRect(x,y,w,h)
   }
-  function oval(x:number,y:number,w:number,h:number,color:string,angle=0){
+  function oval(x:number,y:number,w:number,h:number,color:string|CanvasGradient,angle=0){
     g.beginPath();g.ellipse(x,y,w,h,angle,0,2*Math.PI);g.fillStyle=color;g.fill()
   }
   function text(line:string,x:number,y:number,size:number,width:number,color=navy){
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(line,x,y,width)
   }
-  function shape(color:string,...points:number[]){
+  function shape(color:string|CanvasGradient,...points:number[]){
     g.beginPath()
     for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1])
     g.closePath();g.fillStyle=color;g.fill()
   }
   function figure(x:number,y:number,s:number,color:string){
-    oval(x,y+82*s,54*s,70*s,color)
-    oval(x,y,26*s,35*s,'#cc9871')
-    oval(x,y-22*s,27*s,15*s,'#533c33',-.2)
-    shape(paper,x-17*s,y+32*s,x+17*s,y+32*s,x,y+86*s)
+    g.save();g.translate(x,y);g.scale(s,s)
+    const ink='#2a2024'
+    // Only light, silhouette and the suit lapels survive at street scale.
+    // No attempt to identify the models in these adverts.
+    shape(wash(g,35,122,color,'#201e2399'),-62,133,-56,57,-46,45,-16,31,15,31,48,46,61,128)
+    shape(paper,-15,32,15,32,6,92)
+    shape('#201f24',-4,42,6,42,3,49,9,78,5,92,-1,78,0,49)
+    shape('#fff9e91c',-24,37,-32,52,-22,54,-28,59,-1,93)
+    shape('#fff9e92b',24,37,32,52,22,54,28,59,10,93)
+    oval(0,24,14,16,'#976149')
+    oval(1,-4,24,32,ink)
+    oval(-2,0,21,32,wash(g,-25,34,'#734434','#e8ad7f','#bd7c61','#75432e'))
+    shape('#431c164c',3,-23,19,-11,16,18,3,29,-4,30,2,18,-4,9)
+    oval(-2,-25,23,10,ink,-.17)
+    oval(18,-14,5,16,ink,-.26)
+    for(const u of [-11,6]){
+      oval(u,-5,7,2,ink,u*.024)
+      oval(u,-1,5,1.5,'#562b21')
+    }
+    shape('#643128',-3,1,-3,8,-8,9,-2,11)
+    oval(-3,17,8,1.6,'#6f342b')
+    g.restore()
   }
   if(span){
     rect(0,0,1024,80,sun)
@@ -45,8 +67,10 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     }else if(id==='bmw'){
       rect(0,0,1024,80,'#eaf2fb')
       text('УВАГА! ЗНИЖЕНИЙ КУРС НА ВСІ АВТОМОБІЛІ BMW',461,55,48,905)
-      oval(970,40,37,37,navy);oval(970,40,26,26,'#5999d6')
-      rect(944,14,26,26,paper);rect(970,40,26,26,paper)
+      oval(970,40,35,35,navy);oval(970,40,25,25,'#5999d6')
+      for(const a of [0,Math.PI]){
+        g.beginPath();g.moveTo(970,40);g.arc(970,40,25,a,a+Math.PI/2);g.fillStyle=paper;g.fill()
+      }
     }else if(id==='gallery'){
       rect(0,0,1024,80,paper);rect(330,62,694,18,'#754661')
       text('GALLERY',164,62,63,310)
@@ -64,9 +88,15 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     }
   }else if(vertical){
     if(id==='rose'){
-      rect(0,0,192,288,'#382829');oval(139,95,62,96,'#85603b')
-      figure(143,71,.53,'#5c3633');figure(68,97,1.22,'#28242b')
-      oval(144,210,36,31,'#993538')
+      const glow=g.createRadialGradient(132,91,1,132,96,141)
+      glow?.addColorStop(0,'#ecce8b');glow?.addColorStop(1,'#231e21')
+      g.fillStyle=glow;g.fillRect(0,0,192,288)
+      figure(145,66,.64,'#543733');figure(63,93,1.37,'#323036')
+      g.fillStyle=wash(g,152,241,'#2b252500','#1f1c1c');g.fillRect(0,152,192,136)
+      for(let i=0;i<16;i++){
+        const a=i*2.4,r=26-i*1.6
+        oval(133+Math.cos(a)*r,185+Math.sin(a)*r*.76,r*.55+4,7,wash(g,175,200,'#c58863','#712220','#471313'),a+1.2)
+      }
     }else if(id==='portrait'){
       rect(0,0,192,288,'#b0c9dd');figure(92,101,1.26,navy);rect(0,192,192,78,paper)
       rect(16,213,162,13,navy);rect(41,238,110,8,red)
@@ -83,26 +113,22 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       rect(0,241,192,47,navy)
     }
   }else if(id==='redCar'||id==='silverCar'){
-    const body=id==='redCar'?'#ca3725':'#bfc3bc'
-    rect(0,0,512,256,'#243045')
-    for(let i=0;i<6;i++)rect(0,15+i*33,512,6,'#38465a')
-    text('АВТОМОБІЛІ',128,43,36,237,paper);text('ДЛЯ ЖИТТЯ',119,76,26,216,paper)
-    oval(292,207,197,28,'#131924')
-    shape(body,94,194,106,148,211,111,282,55,390,55,445,100,467,177,394,204,142,213)
-    shape('#293540',217,118,289,66,349,66,320,116)
-    shape('#374252',332,116,360,66,390,67,428,104)
-    shape('#fc8767',116,151,210,118,311,121,244,150)
-    rect(105,171,110,21,'#181d22');rect(136,181,51,13,paper)
-    oval(240,156,27,9,paper,-.2);oval(126,159,17,6,paper)
-    for(const [x,y] of [[304,192],[420,174]]){
-      oval(x,y,27,35,'#131522');oval(x,y,17,23,'#b7c3c9');oval(x,y,9,14,'#52606b')
+    carPrint(g,id==='redCar')
+  }else if(id==='time'){
+    // Static capture of frame 19, not tied to the simulation clock.
+    rect(0,0,512,256,'#171317')
+    text('12.10',256,207,215,460,'#ef4a46')
+  }else if(id==='tower'){
+    rect(0,0,512,256,'#b8bdc0')
+    oval(256,109,145,78,wash(g,41,180,'#355476',navy))
+    for(let i=0;i<4;i++){
+      g.beginPath()
+      g.ellipse(236-i*22,91-i*11,131-i*19,49-i*6,-.27,.1,Math.PI)
+      g.lineWidth=7;g.strokeStyle='#bfc4c6';g.stroke()
     }
-  }else if(id==='tower'||id==='clock'){
-    rect(0,0,512,256,id==='tower'?'#b8bdc0':navy)
-    if(id==='tower'){
-      oval(256,126,136,113,navy)
-      for(let i=0;i<3;i++)oval(250-i*23,126-i*21,114-i*13,14,'#96acbe',-.54)
-    }else text('УКРАВТО',256,177,116,473,paper)
+  }else if(id==='clock'){
+    rect(0,0,512,256,'#203758')
+    g.save();g.scale(1,2.4);text('«УКРАВТО»',256,87,84,503,paper);g.restore()
   }else if(id==='choice'){
     rect(0,0,512,256,'#e6ecf0');rect(0,59,244,197,'#23222a');rect(0,71,112,39,red)
     text('ЧТО ТЫ ВЫБИРАЕШЬ?',256,44,41,491)
@@ -129,4 +155,5 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     for(let i=0;i<3;i++)rect(36,64+41*i,249-29*i,23,ink)
     rect(0,221,512,35,id==='yellowBlue'?sun:'#5b657a')
   }
+  finishPrint(g,c.width/detail,c.height/detail,span?'banner':vertical?'glass':'panel')
 }

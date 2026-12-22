@@ -148,14 +148,23 @@ export function avenueShops(f:Face,stores:Frontage[],y:number,rise:number,top:nu
     condenser(f,mid-2.52,y+2.1,true)
     condenser(f,mid,y+5.76,true)
   }
-  // Later photographs establish the sign boards, not the period tenants.
+  // The adjoining crockery shop still has no confirmed 2015 fascia.
   f.box(mid-.12,y+2.846,6.14,.926,.418,.42,0xd8d7cf)
   const door=beauty.center-1.21
   doorway(f,door,y,near)
   poster(f,door-1.91,y,1.12,0xe3bc7e,near)
   poster(f,door+1.99,y,1.31,0xb8b940,near)
   poster(f,door+4.17,y,1.12,0xb0be4f,near)
-  f.box(door+.33,y+2.846,5.93,.933,.501,.516,0xd8d7cf)
+  // Fotobus 2166154, February 2015. The house number is visible
+  // just past the red band. Preserve the existing opening and glass.
+  f.box(door+.33,y+2.846,5.93,.933,.501,.516,0xb90c34)
+  f.panel(door-.23,y+2.872,2.84,.869,.513,0xfff4ed)
+  f.text('PROSTOR',door-.23,y+2.937,.69,.528,0x361830)
+  f.text('O',door-.23-.69*.56,y+2.937,.69,.533,0xc5163b)
+  f.text('МЕРЕЖА МАГАЗИНІВ',door+2.2,y+3.362,.19,.52,0xffeee6)
+  f.text('КРАСИ ТА ДОГЛЯДУ',door+2.2,y+3.058,.19,.52,0xffeee6)
+  f.box(door,y+2.76,2.44,.055,1.02,.89,0x595457)
+  if(near)for(const side of [-1,1])f.box(door+side*1.09,y+2.784,.049,.055,.996,.62,0x3d3533)
   f.box(door,y+3.81,2.94,.14,.455,.47,0x9b8167)
   f.box(door,y+3.95,3.13,.093,.528,.541,0xd6bc96)
   f.box(door,y+4.05,3.28,.103,.614,.628,0xb19677)

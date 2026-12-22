@@ -1,3 +1,4 @@
+import {transportStop} from './transportStops.ts'
 import {septemberStop,stationStop} from './septemberStops.ts'
 import {shelter} from './shelter.ts'
 import {paintStopSign,stopSign} from './stopSign.ts'
@@ -84,6 +85,7 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
   else if(covered){
     shelter(batch,r,height,lod,lamps,bench)
     septemberStop(batch,r,height)
+    transportStop(batch,r,height)
   }
   if(lod>1)return
   // The avenue frame carries its own steel seat.

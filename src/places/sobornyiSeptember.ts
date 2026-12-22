@@ -13,9 +13,21 @@ function wall(from:number,to:number,draw:Decorate):BuildingHooks{
   }}
 }
 const cream=0xfff5df,green=0x198a53
+function disc(f:Face,x:number,y:number,r:number,ink:number,d:number){
+  for(let j=0;j<16;j++){
+    const a=j*Math.PI/8,b=(j+1)*Math.PI/8
+    f.poly([x,y,d],[x+r*Math.cos(a),y+r*Math.sin(a),d],
+      [x+r*Math.cos(b),y+r*Math.sin(b),d],[x,y,d],ink)
+  }
+}
 function atm(f:Face,x:number,y:number){
   const sign=blade(f,x,y,.62,.92,green,.56)
-  sign.text('otpbank',.31,y+.52,.14,.07,cream,true)
+  disc(sign,.31,y+.68,.156,cream,.074)
+  disc(sign,.31,y+.68,.111,green,.078)
+  sign.panel(.392,y+.7,.171,.143,.081,green)
+  disc(sign,.408,y+.778,.036,cream,.084)
+  disc(sign,.31,y+.68,.073,cream,.084)
+  sign.text('otpbank',.31,y+.373,.137,.07,cream,true)
   sign.text('0-24',.31,y+.11,.24,.07,cream,true)
 }
 export const place:Place={name:'sobornyi-september',buildings:[
@@ -27,15 +39,37 @@ export const place:Place={name:'sobornyi-september',buildings:[
     for(const edge of [f,previous()]){
       const x=edge.length/2,w=edge.length
       edge.box(x,y+3.28,w,4.49,1.19,1.22,0x213442)
-      for(let u=1.6;u<w;u+=1.6)edge.panel(u,y+3.28,.036,4.49,1.2,0x334959)
-      for(const h of [3.47,4.36,5.25,6.14,7.03,7.72])edge.box(x,y+h,w,.053,1.22,.06,0x7d9298)
-      edge.text('ADRENALINE',x,y+4.85,1.36,1.24,cream,true)
-      edge.text('athletic club',x,y+4.35,.48,1.24,cream)
-      edge.panel(x,y+4.82,8.1,.07,1.25,0xd03035)
+      const cols=Math.ceil(w/1.9),pane=w/cols
+      for(let j=0;j<cols;j++){
+        edge.pane((j+.5)*pane,y+3.29,pane-.026,4.47,1.202,j%4,0x8498ac)
+        if(j)edge.panel(j*pane,y+3.28,.028,4.49,1.21,0x334959)
+      }
+      // The heartbeat in 60 crosses the two lines behind the horizontal rails.
+      edge.panel(x,y+4.83,8.08,1.29,1.223,cream)
+      edge.panel(x,y+4.32,3.65,.61,1.223,cream)
+      edge.text('ADRENALINE',x,y+4.94,1.31,1.233,0x215996)
+      edge.text('athletic club',x,y+4.39,.44,1.233,0x215996)
+      edge.panel(x,y+4.85,8.1,.078,1.24,0xaf2433)
+      edge.poly([x-1,y+4.89,1.24],[x-.24,y+4.89,1.24],[x-.6,y+6.83,1.24],[x-.72,y+6.83,1.24],0xc5293d)
+      edge.poly([x-.2,y+4.13,1.241],[x-.16,y+4.13,1.241],[x+.28,y+6.14,1.241],[x-.56,y+6.14,1.241],0xb91e30)
+      edge.text('N',x-.367,y+4.94,1.31,1.248,cream)
+      for(const h of [3.47,4.36,5.25,6.14,7.03,7.72]){
+        edge.box(x,y+h,w,.067,1.27,.09,0x21252d)
+        edge.panel(x,y+h+.04,w,.021,1.276,0xaeb5bd)
+      }
     }
     f.box(-.57,y+3.28,1.19,4.49,1.19,1.23,0x1b2d39,true)
+    f.panel(-.57,y+3.28,.84,4.49,1.201,0xe1e5e2)
+    for(const h of [3.47,4.36,5.25,6.14,7.03,7.72])f.panel(-.57,y+h,1.19,.065,1.215,0x21252d)
     f.box(2.2,y+.34,2.32,2,.54,.58,0x171829)
     f.text('S-TELL',2.2,y+1.76,.49,.56,cream)
+    f.panel(2.2,y+.89,2.18,.82,.56,cream)
+    f.text('СУПЕР КАЧЕСТВО',2.2,y+1.484,.209,.573,0x242038)
+    for(const u of [1.7,2.7]){
+      f.panel(u-.19,y+.94,.33,.5,.573,0x232836)
+      f.panel(u-.19,y+1,.275,.4,.579,0x5b9cb3)
+      f.panel(u+.24,y+1.09,.46,.19,.573,0xb52622)
+    }
     f.panel(2.2,y+.39,2.25,.45,.56,0xc13230)
     f.text('lenovo',2.2,y+.41,.41,.57,cream)
   })],
@@ -62,18 +96,26 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.text('UNEX BANK',193,y+1.11,.18,.44,cream)
     f.panel(193,y+1.05,1.04,.018,.44,0xb22832)
     f.text('ОБМІН ВАЛЮТ',193,y+.82,.14,.44,cream)
-    f.text('22.70 USD 23.40',193,y+.51,.119,.44,cream)
-    f.text('25.40 EUR 26.20',193,y+.23,.119,.44,cream)
+    for(const [h,left,currency,right] of [[.5,'22.70','USD','23.40'],[.23,'25.40','EUR','26.20']] as const){
+      for(const dir of [-1,1]){
+        const x=193+dir*.309
+        f.panel(x,y+h-.017,.411,.188,.44,0x0e1217)
+        f.text(dir<0?left:right,x,y+h,.145,.448,cream,true)
+      }
+      f.text(currency,193,y+h+.025,.099,.448,cream)
+    }
   })],
   // 117, Khreshchatyk. The money transfer signs hang at different heights.
   [428986870,wall(0,5,(f,grade)=>{
     const y=grade(38)
     const western=blade(f,36,y+2.35,1.09,.54,0xf6c718,.68)
+    western.panel(.545,y+2.56,1.015,.285,.071,0x272223)
     for(const [i,line] of ['WESTERN','UNION','ГРОШОВІ ПЕРЕКАЗИ'].entries())
-      western.text(line,.545,y+2.71-i*.15,i===2?.105:.163,.074,0x282117)
+      western.text(line,.545,y+2.71-i*.15,i===2?.105:.163,.077,i===2?0x282117:0xf9cf29)
     const money=blade(f,39.9,y+2.59,1.23,.59,cream,.54)
     money.text('MoneyGram',.615,y+2.69,.218,.074,0x292525)
-    money.panel(.615,y+2.94,.24,.18,.074,0xe2b62c)
+    disc(money,.615,y+3.034,.098,0xe2b62c,.074)
+    for(const u of [.016,1.214])money.panel(u,y+2.59,.032,.59,.068,0xc13629)
     const cash=blade(f,41.2,y+2.24,.73,.79,0x154435,.39)
     cash.text('БАНКОМАТ',.365,y+2.8,.14,.074,cream)
     cash.text('ATM',.365,y+2.48,.27,.074,cream)

@@ -1,4 +1,5 @@
 import {along,across,damContact,midline,outside} from '../src/damba.ts'
+import {lampSite} from '../src/trolleySupports.ts'
 import {avenueAdvertising} from '../src/avenueAdvertising.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -285,7 +286,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
   const ads=[...pages.values()].flat().filter(f=>f.kind==='advert')
   const batch={block(){},shadow(){}} as unknown as Batch
   const sides:string[][]=[[],[]]
-  const totals={median:0,span:0,pole:0,billboard:0,ukravto:0}
+  const totals={bracket:0,median:0,span:0,pole:0,billboard:0,ukravto:0}
   const poles=[...new Set([...w.cells.values()].flatMap(c=>c.edges))]
     .filter(e=>e.r.name==='Соборний проспект').flatMap(e=>e.wires?.flatMap(s=>s.poles)??[])
   const placements=new Set<string>()
@@ -302,6 +303,11 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
       totals[ad.form]++
       assert.ok(!placements.has(p.join(',')))
       placements.add(p.join(','))
+      if(ad.form==='bracket'){
+        assert.deepEqual(bounds,[])
+        assert.ok(poles.some(m=>Math.hypot(m.x-x,m.z-z)<.015&&lampSite(w,m.x,m.z)))
+        continue
+      }
       if(ad.form==='span'){
         assert.deepEqual(bounds,[])
         for(const side of [-1,1]){
@@ -342,7 +348,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     for(const e of c.edges)if(isDrive(e.r))assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,ad+' '+p)
     sides[(z-.81*x)*.777 < -418?0:1].push(ad)
   }
-  assert.deepEqual(totals,{median:14,span:14,pole:8,billboard:4,ukravto:1})
+  assert.deepEqual(totals,{bracket:2,median:27,span:16,pole:8,billboard:4,ukravto:1})
   assert.equal(ads.filter(a=>a.ad==='banner').length,1)
   assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','landscape','landscape','landscape','miraton'])
   assert.deepEqual(sides[1].sort(),['demos','demos','demos','demos','drum','landscape','landscape','plain-demos','welcome'])

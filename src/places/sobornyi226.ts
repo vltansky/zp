@@ -51,6 +51,10 @@ function street(f:Face,grade:number,top:number,lod:number,shops:Frontage[]){
     for(const side of [-1,1])f.box(store.x+side*2.68,grade-.12,.32,2.84,.34,.29,red)
     f.box(store.x,grade+2.79,5.78,1.18,.34,.23,red)
     f.text(store.shop.name,store.x,grade+3.05,.76,.36,0xffffff,true)
+    // Hunter, 21 September 2015. A second continuous ribbon below
+    // the roof letters, with the steelwork visible between them.
+    f.box(m,top-1.37,20.4,1.28,.409,.21,0xde2824)
+    f.text('АУДІО - ВІДЕО - ПОБУТОВА ТЕХНІКА',m,top-1.17,.84,.433,0xfff6dd,true)
     f.text(store.shop.name,m,top+.09,1.85,.31,red,true)
     if(!lod)for(const offset of [-4,0,4])f.box(m+offset,top-.1,.09,1.68,.16,.14,0x544c46)
   }

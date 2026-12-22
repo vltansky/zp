@@ -1,3 +1,4 @@
+import {isTransportPrint,transportPrint,type StreetPrint} from './transportPrints.ts'
 import {stopPrint} from './stopPrints.ts'
 import type {StopPrint} from './septemberStops.ts'
 import type {Design} from './sobornyiAds2015.ts'
@@ -11,7 +12,7 @@ const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
 export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'skyline'|'field'
-type Print=StopPrint|`sep:${Design}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
+type Print=StreetPrint|StopPrint|`sep:${Design}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -28,7 +29,9 @@ function print(kind:Print){
   const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
     g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
   }
-  if(kind==='tea'||kind==='station'||kind==='lotos'||kind==='taxi'||kind==='notices'){
+  if(isTransportPrint(kind)){
+    transportPrint(c,kind)
+  }else if(kind==='tea'||kind==='station'||kind==='lotos'||kind==='taxi'||kind==='notices'){
     stopPrint(c,kind)
   }else if(kind.startsWith('sep:')){
     archivePrint(c,kind.slice(4) as Design)
@@ -159,6 +162,6 @@ export function menu(batch:Batch,x:number,y:number,z:number,q:T.Quaternion,width
   batch.stamp(plate,print('menu'),x,y,z,width,height,1,q,0xffffff)
 }
 
-export function poster(batch:Batch,kind:Print,x:number,y:number,z:number,angle:number,width:number,height:number){
-  batch.stamp(plate,print(kind),x,y,z,width,height,1,new T.Quaternion().setFromAxisAngle(up,-angle),0xffffff)
+export function poster(batch:Batch,kind:Print,x:number,y:number,z:number,angle:number,width:number,height:number,geometry:T.BufferGeometry=plate){
+  batch.stamp(geometry,print(kind),x,y,z,width,height,1,new T.Quaternion().setFromAxisAngle(up,-angle),0xffffff)
 }

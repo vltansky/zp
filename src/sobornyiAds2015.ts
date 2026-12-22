@@ -3,15 +3,15 @@ import type {Point} from './types.ts'
 
 // September 2015. Frame numbers refer to the Mylenko walk, not to modern
 // OSM tenants. See docs/places/sobornyi-advertising.md for alignment limits.
-export const banners=['bmw','comedy','gold','red','white','school','gallery','blue'] as const
-export const lightboxes=['rose','summer','portrait','night','coast','osbb'] as const
+export const banners=['bmw','comedy','gold','red','white','school','gallery','blue','birthday','lemon'] as const
+export const lightboxes=['rose','summer','portrait','night','coast','osbb','peace','work','distantRed','phone','tablet','laptop','redTop','darkPair'] as const
 const boards=['redCar','silverCar','fashion','pink','yellowBlue','family','choice','tripway',
-  'athlete','suit','crimson','cream','yellow','sky','tower','clock'] as const
+  'athlete','suit','crimson','cream','yellow','sky','tower','clock','time'] as const
 type Banner=typeof banners[number]
 type Light=typeof lightboxes[number]
 type Board=typeof boards[number]
 export type Design=Banner|Light|Board
-export type Display={form:'span';art:Banner;wire:number}|{form:'median';art:Light}|{form:'billboard';art:Board}|
+export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner;wire:number}|{form:'median';art:Light}|{form:'billboard';art:Board}|
   {form:'pole';art:Board;side:number;small:boolean}|{form:'ukravto'}
 type Site={p:Point;angle:number;ad:Display}
 const sites:Site[]=[]
@@ -75,4 +75,25 @@ span([-902.67,-1252.38],[-887.31,-1278.43],'gallery')
 span([-962.94,-1301.96],[-947.66,-1327.79],'blue')
 median([-840,-1220.62],avenue,'summer')
 median([-880,-1253.2],avenue,'summer')
+
+// Wadco2, 7 April. Three different Yabloki panels beside No. 200.
+median([824,128.28],avenue,'phone')
+median([799,108.39],avenue,'tablet')
+median([774,88.51],avenue,'laptop')
+
+// Fotobus 2097557. Separate faces in the direction of Metalurhiv.
+for(const p of [[-208,-710.6],[-236,-733.5],[-264,-756.5],[-292,-779.3],[-320,-801.9],[-348,-824.3]] as Point[]){
+  median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed')
+}
+span([-573.99,-984.26],[-546.52,-1001.86],'birthday')
+
+// Fotobus 1453341, looking the other way from Poliak.
+for(const p of [[104,-457.42],[124,-440.95],[148,-421.3],[172,-401.75]] as Point[]){
+  median(p,avenue+Math.PI,p[0]<148?'redTop':'darkPair')
+}
+span([416.78,-218.88],[406.38,-193.15],'lemon')
+
+// Fotobus 2019714. Short frames cantilevered off two existing standards.
+sites.push({p:[-201.26,-722.63],angle:avenue,ad:{form:'bracket',art:'pork'}},
+  {p:[-170.85,-698.31],angle:avenue,ad:{form:'bracket',art:'tagliata'}})
 export const sobornyiAds2015:readonly Site[]=sites

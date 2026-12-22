@@ -9,6 +9,18 @@ import type {Elevation,Point} from './types.ts'
 const steel=0x62676c,green=0x224935
 
 export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display,p:Point,angle:number,height:Elevation,lod:number){
+  if(typeof ad!=='string'&&ad.form==='bracket'){
+    const {block}=detailFrame(batch,p,angle,height)
+    // The trolley renderer omits masts at its farthest level.
+    if(lod===2)block([0,5.35,0],.197,10.7,.197,0xa8a69c,0,round)
+    const u=-2.52,center=8.55
+    for(const h of [center-.705,center+.705])block([u+.13,h,0],4.84,.052,.065,steel)
+    block([u,center,0],4.46,1.41,.06,0x807667)
+    if(!lod)for(const x of [-.31,-4.73])block([x,center,0],.055,1.44,.08,0x665848)
+    if(typeof document!=='undefined')poster(batch,ad.art,p[0]+u*Math.cos(angle)-.041*Math.sin(angle),
+      height(...p)+center,p[1]+u*Math.sin(angle)+.041*Math.cos(angle),angle,4.35,1.32)
+    return
+  }
   if(typeof ad!=='string')return septemberSign(batch,blocks,ad,p,angle,height,lod)
   const [x,z]=p
   const {block,shadow}=detailFrame(batch,p,angle,height)
