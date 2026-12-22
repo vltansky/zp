@@ -12,7 +12,7 @@ function launch(data){
   let worker,canvas,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
-    const scale=Math.min(devicePixelRatio,1536/Math.max(innerWidth,innerHeight))
+    const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
     return {width:Math.max(1,Math.round(innerWidth*scale)),height:Math.max(1,Math.round(innerHeight*scale))}
   }
   const resize=()=>send?.(bounds())
@@ -40,7 +40,7 @@ function launch(data){
       if(!closed&&!requested){
         requested=true
         send({finish:true})
-        timer=setTimeout(skip,5000)
+        timer=setTimeout(skip,21000)
       }
       return done
     },

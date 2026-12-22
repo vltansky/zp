@@ -2,6 +2,7 @@ import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
 import {inSlices,finish,resumeLater} from './startupWork.ts'
+import {completeWarmup} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -281,7 +282,9 @@ async function start(){
     optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&sky.weather==='Rain',sun,prepare)
   }
   let releaseWarmup:(()=>void)|undefined
-  if(moving){
+  // Only an active driver needs the tiny background batches. Under the
+  // opaque aerial canvas we can warm the two actual views in full draws.
+  if(moving&&!window.zpArrival){
     // Select the actual opening vehicle before collecting shader variants.
     const obscured=frameCamera(moving,false,0)
     garageFleet.frame(moving,!obscured,0,road)
@@ -341,7 +344,7 @@ async function start(){
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
-  const arrivalShot=arrivalCamera(directStart&&opening&&!drive&&player.drive)
+  const arrivalShot=arrivalCamera(directStart&&opening&&(!drive||!!window.zpArrival)&&player.drive)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
@@ -410,7 +413,9 @@ async function start(){
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
     if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
-    else arrivalShot.frame(cam,p,frames<2?0:dt)
+    // First warm the chase view behind the flight, then draw the matching
+    // overhead view. Keep the descent clock stopped until both are ready.
+    else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<2?0:dt)
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
@@ -446,15 +451,20 @@ async function start(){
       startup.drive=undefined
     }
     if(frames===2){
-      progress(100)
       if(window.zpArrival){
-        void land().then(()=>{
+        // Draw submission can precede visible pixels by several seconds on
+        // a busy GPU. Keep the aerial view until the full frame is complete.
+        void completeWarmup(renderer.getContext() as WebGL2RenderingContext).then(()=>{
+          progress(100)
+          return land()
+        }).then(()=>{
           menuReady();telemetry?.ready()
           last=performance.now()
           requestAnimationFrame(render)
         })
         return
       }
+      progress(100)
       menuReady();telemetry?.ready()
     }
     requestAnimationFrame(render)

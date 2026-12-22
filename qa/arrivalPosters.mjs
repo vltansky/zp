@@ -7,17 +7,17 @@ import {previewScript} from '../aerialPreview.mjs'
 
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,'',{css:false,query:'',html:'<div id="loading"></div>'})
-  const webp=async(src,x,y,w,h,quality)=>page.evaluate(async({src,x,y,w,h,quality})=>{
+  const webp=async(src,x,y,w,h,quality,size=w)=>page.evaluate(async({src,x,y,w,h,quality,size})=>{
     const image=new Image()
     image.src=src
     await image.decode()
     const canvas=document.createElement('canvas')
-    canvas.width=w;canvas.height=h
-    canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h)
+    canvas.width=size;canvas.height=h*size/w
+    canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height)
     return canvas.toDataURL('image/webp',quality).split(',')[1]
-  },{src,x,y,w,h,quality})
+  },{src,x,y,w,h,quality,size})
   const photo=await readFile('assets/satellite.jpg','base64')
-  const crop=await webp('data:image/jpeg;base64,'+photo,291,158,256,256,.78)
+  const crop=await webp('data:image/jpeg;base64,'+photo,26,2,448,448,.76,304)
   await writeFile('assets/arrival-survey.webp',Buffer.from(crop,'base64'))
   const content=previewScript().replaceAll('requestAnimationFrame(', '((fn)=>requestAnimationFrame(()=>fn(0)))(')
   await page.addStyleTag({content:'body{margin:0}canvas{display:block;width:100vw;height:100vh}'})

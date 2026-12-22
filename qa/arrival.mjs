@@ -17,7 +17,7 @@ try{
       await canvas.waitFor()
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
-      assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'0')
+      assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'1')
       const first=await canvas.screenshot()
       await page.waitForTimeout(650)
       assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
@@ -36,6 +36,29 @@ try{
     }finally{
       opening.resolve();city.resolve()
       await page.close()
+    }
+    // A ready starter is not permission to fly down to its low-detail car.
+    // Keep the survey pending until the user explicitly skips the flight.
+    const survey=Promise.withResolvers()
+    const waiting=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+      viewport:{width:390,height:844},setup:async p=>{
+        await p.route('**/city-*.bin',async route=>{
+          await survey.promise
+          await route.continue()
+        })
+      }})
+    try{
+      const p=waiting.page
+      await p.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='20%')
+      assert.equal(await p.locator('#driveStart').count(),0)
+      assert.ok(await p.locator('#loading .loadTrack').isVisible())
+      await p.mouse.click(175,350)
+      await p.locator('#driveStart').waitFor()
+      await p.locator('#loading').waitFor({state:'detached'})
+      assert.deepEqual(waiting.errors,[])
+    }finally{
+      survey.resolve()
+      await waiting.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
       const {page}=await openGame(browser,{...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})

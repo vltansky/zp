@@ -17,6 +17,27 @@ test('aerial destination matches the starter lane and includes the river, terrai
   player.place(w.city.places[0])
   assert.ok(player.toggle('opening'))
   assert.deepEqual(d.pose,[player.x,player.y,player.z,player.yaw])
+  // Follow the island, the mapped dam crest and both halves of Sobornyi in order.
+  const marks=[[-2620,-790],[-1974,-2203],[-1629,-2099],[-1410,-1797],[-1120,-1450],[-692,-1100],[-295,-774]]
+  const views=d.route.map(([time,x,z,h,angle,tilt],i)=>{
+    assert.ok(!i||time>d.route[i-1][0])
+    assert.ok(x>d.x0&&x<d.x0+d.size&&z>d.z0&&z<d.z0+d.size)
+    const reach=h*Math.tan(tilt)
+    return [x+reach*Math.sin(angle),z-reach*Math.cos(angle)]
+  })
+  const [sx,sz]=views[0], [ex,ez]=views.at(-1)!
+  assert.ok(Math.hypot(sx-marks[0][0],sz-marks[0][1])<30)
+  assert.ok(Math.hypot(ex-player.x,ez-player.z)<.01)
+  let index=0
+  for(const [,x,z] of d.route.slice(0,-1)){
+    const [a,b]=marks[index]
+    if(Math.hypot(x-a,z-b)<(index===0?350:65))index++
+  }
+  assert.equal(index,marks.length)
+  const [ax,az]=w.city.places[0].p
+  assert.ok(Math.hypot(ex-ax,ez-az)<25)
+  assert.ok(d.route.at(-1)[0]>=14&&d.route.at(-1)[3]>=150)
+  assert.equal(d.areas.filter(([type])=>type==='pier').length,48)
   assert.equal(d.hills.length,(d.n+1)**2)
   assert.ok(d.hills.every(Number.isFinite))
   assert.ok(d.areas.some(([type,p])=>type==='water'&&p.length>100))

@@ -2,16 +2,20 @@ import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 
 type DriveStart={player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
-export const startup:{drive?:DriveStart;map?:Promise<Uint8Array<ArrayBuffer>>}={}
+export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint8Array<ArrayBuffer>>}={}
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
-let previous=-1,stage=false
+let previous=-1,stage:typeof startup.stage
 export function progress(n:number){
-  if(stage!==!!startup.drive){stage=!!startup.drive;previous=-1}
+  if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
   previous=n
-  const label=startup.drive?null:document.querySelector('.loadTrack span')
+  const label=document.querySelector('.loadTrack span')
   if(label){
+    // The first street accounts for 20%. Keep the rest for the survey,
+    // model uploads, shader warmup and the first full frames.
+    if(window.zpArrival&&stage==='street')n=Math.floor(n*.2)
+    else if(window.zpArrival&&stage==='city')n=20+Math.floor(n*.8)
     label.textContent=n+'%'
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
@@ -49,11 +53,12 @@ export function openingInput(){
 export async function land(){
   const preview=window.zpArrival
   if(!preview)return
+  const input=openingInput()
   let timer:number|undefined
   try{
-    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,5500)})])
+    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,21500)})])
   }catch(error){console.warn('Aerial view unavailable',error)}
-  finally{clearTimeout(timer)}
+  finally{clearTimeout(timer);input.stop()}
 }
 
 export function failed(error:Error){

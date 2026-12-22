@@ -9,9 +9,8 @@ import {Player} from './motion.ts'
 import {Thumb,keyDrive,touchMode} from './joystick.ts'
 import {loadModel} from './models.ts'
 import tavria from '../assets/tavria.glb'
-import {arrivalCamera} from './arrivalCamera.ts'
 import {menuReady} from './menu.ts'
-import {progress,startup,land,type openingInput} from './startup.ts'
+import {progress,startup,type openingInput} from './startup.ts'
 import {openingStreet,streetTextures} from './openingStreet.ts'
 import type {City} from './types.ts'
 
@@ -96,7 +95,6 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     held.delete(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
-  const shot=arrivalCamera(!early.skipped)
   let revealed=false
   let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity
@@ -106,6 +104,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   function render(now:number){
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
+    if(!revealed&&early.skipped)reveal()
     const p=player
     const next=revealed?packs.update(p):undefined
     if(next){
@@ -148,7 +147,6 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     const direction=p.rear?-1:1
     camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
     camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
-    shot.frame(camera,p,revealed?dt:0)
     // Keep leaf cards edge-on to the camera out of the overhead view.
     const overhead=camera.position.y-p.y>16
     for(const mesh of trees?.upright??[])mesh.visible=!overhead
@@ -175,7 +173,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     frame=requestAnimationFrame(render)
   }
   const stop=()=>{
-    cancelAnimationFrame(frame);input.abort();early.stop();shot.stop();packs.stop()
+    cancelAnimationFrame(frame);input.abort();early.stop();packs.stop()
     hud.onpointerdown=hud.onpointermove=hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=null
     hud.style.pointerEvents='none'
   }
@@ -185,16 +183,20 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     if(scene.background instanceof T.Texture)scene.background.dispose()
     release(scene);renderer.dispose()
   }
+  // Only an explicit skip needs the lightweight street. The normal flight
+  // covers the full renderer until it has drawn the real car and district.
+  function reveal(){
+    revealed=true
+    document.body.classList.toggle('touchUi',touch)
+    hud.append(meter)
+    document.body.append(hud)
+    menuReady(true)
+  }
   try{render(last)}catch(error){finish();throw error}
   progress(100)
-  loadSurvey()
-  await land()
-  revealed=true
-  last=performance.now()
+  startup.stage='city'
   startup.drive={player,thumb,held,keys,stop,finish}
-  document.body.classList.toggle('touchUi',touch)
-  hud.append(meter)
-  document.body.append(hud)
-  menuReady(early.skipped)
+  if(!revealed&&!window.zpArrival)reveal()
   progress(1)
+  loadSurvey()
 }

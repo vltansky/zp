@@ -25,13 +25,13 @@ async function fetchMap(url:string,from:number,to:number){
 }
 async function launch(){
   const {opening,full}=document.getElementById('data')!.dataset
+  if(directStart&&opening)startup.stage='street'
   progress(5)
-  // Once the first street is rendered, use the flight time to transfer
-  // the full survey. Keep expensive decoding out of the landing frames.
+  // Prepare the full city behind the flight while keeping early input playable.
   function loadSurvey(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,directStart&&opening?1:5,19)
-      // launch awaits the same promise after the descent, including failures.
+      // launch awaits the same promise below, including failures.
       void startup.map.catch(()=>{})
     }
   }
@@ -58,6 +58,7 @@ async function launch(){
       console.warn('Loading the full city directly',error)
     }
   }
+  if(startup.stage)startup.stage='city'
   loadSurvey()
   await Promise.all([startup.map,import('./main.ts')])
 }

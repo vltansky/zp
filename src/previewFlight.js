@@ -18,7 +18,7 @@ function flight(port){
   async function init(encoded){
     const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-    const {survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems}=await new Response(stream).json()
+    const {island,route,survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems}=await new Response(stream).json()
     if(stopped)return
     const [cx,cy,cz,yaw]=pose
     const bitmap=data=>typeof createImageBitmap==='function'?createImageBitmap(
@@ -55,6 +55,7 @@ function flight(port){
       uniform sampler2D city, street, grain, canopy;
       uniform vec3 extent;
       uniform vec2 centre;
+      uniform float seconds;
       out vec4 colour;
       float noise(vec2 p){
         vec3 a=fract(vec3(p.xyx)*.1031);
@@ -70,7 +71,12 @@ function flight(port){
           c*=mix(road,farLand,smoothstep(.41,.50,max(abs(nearUV.x),abs(nearUV.y))));
           // Mipmapped, world-locked detail across the river and canopy.
           if(c.b>c.r+.12){
-            c+=.085*(texture(grain,world.xz*vec2(.0006,.003)).r-.5);
+            vec2 p=world.xz*vec2(.0008,.004);
+            float waves=texture(grain,p+vec2(.002,.008)*seconds).r;
+            float ripple=texture(grain,p*2.5-vec2(.003,.009)*seconds).r;
+            float glint=pow(max(0.,waves*.6+ripple*.4),5.);
+            float deep=texture(grain,world.xz/6300.).r;
+            c=c*vec3(.73,.94,1.02)+vec3(.13,.15,.13)*(deep-.5)+.065*(waves-.5)+.25*glint;
           }else{
             float grove=smoothstep(.015,.12,c.g-c.r);
             float crown=texture(grain,world.xz/554.).r-.5;
@@ -96,10 +102,10 @@ function flight(port){
           float r=dot(p,p);
           vec4 leaf=texture(canopy,vec2(p.x*.5+.5,p.y*.35+.64));
           if(leaf.a<.44||r>1.1)discard;
-          c*=mix(.52,2.26,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
+          c*=mix(.55,1.88,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
         }
         float haze=smoothstep(125.,1280.,depth);
-        colour=vec4(mix(c,vec3(.87,.88,.89),haze*.55)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        colour=vec4(mix(c,vec3(.87,.88,.89),haze*.32)+.018*(noise(gl_FragCoord.xy)-.5),1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -111,14 +117,18 @@ function flight(port){
       const b=atob(code)
       for(let k=0;k<b.length;k+=3){
         const size=b.charCodeAt(k+2)
-        stems.push([128*i+b.charCodeAt(k)*.5+.25,128*j+b.charCodeAt(k+1)*.5+.25,size&31,3+(size>>5)])
+        const x=128*i+b.charCodeAt(k)*.5+.25,z=128*j+b.charCodeAt(k+1)*.5+.25
+        // Blend survey trees into the forest texture at the island tile edge.
+        const edge=Math.hypot(x-island[0],z-island[1])
+        const fade=x< -1800?Math.min(1,(390-edge)/145):1
+        if(fade>0)stems.push([x,z,(size&31)*fade,(3+(size>>5))*fade])
       }
     }
 
     // Drape two mipmapped scales over the relief mesh. The close pass keeps
     // road markings, projected shadows and pavement edges crisp at street level.
     function surface(local){
-      const pixels=local?1536:2048
+      const pixels=local?1536:Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE))
       function layer(w){
         const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,w):document.createElement('canvas')
         c.width=c.height=w
@@ -137,16 +147,20 @@ function flight(port){
       c.translate(local?140-cx:-x0,local?140-cz:-z0)
       if(photo){
         c.globalAlpha=local ? .29 : .54
-        c.drawImage(photo,-4114+291*11445/1144,-3336+158*10563/1056,256*11445/1144,256*10563/1056)
+        c.drawImage(photo,-4114+26*11445/1144,-3336+2*10563/1056,448*11445/1144,448*10563/1056)
         c.globalAlpha=1
       }
       function path(p,dx=0,dz=0){
         c.moveTo(p[0]+dx,p[1]+dz)
         for(let i=2;i<p.length;i+=2)c.lineTo(p[i]+dx,p[i+1]+dz)
       }
-      const colours={sand:'#d5bd89',pedestrian:'#bbb09a',parking:'#918b81',water:'#407987',
+      const colours={concrete:'#a79c8c',sand:'#d5bd89',pedestrian:'#bbb09a',parking:'#918b81',water:'#407987',
         park:'#87904f',wood:'#516d40',grass:'#9ba060',pitch:'#949659'}
       for(const [type,...rings] of areas){
+        if(type==='pier'){
+          c.beginPath();path(rings[0]);c.strokeStyle='#635d55';c.lineWidth=5;c.stroke()
+          continue
+        }
         if(!colours[type])continue
         c.beginPath()
         for(const p of rings){path(p);c.closePath()}
@@ -213,12 +227,18 @@ function flight(port){
         c.beginPath();path(p,-h*.67,-h*.17);c.closePath()
         c.fill()
       }
-      c.fillStyle='rgba(21,29,25,.49)'
-      c.beginPath()
-      for(const [x,z,h,d] of stems){
-        c.moveTo(x-h*.44+d*.5,z-h*.11);c.arc(x-h*.44,z-h*.11,d*.5,0,Math.PI*2)
+      // Two soft overlapping silhouettes avoid detached black discs on the road.
+      for(const radius of [.54,.40]){
+        c.fillStyle='rgba(21,29,25,.29)'
+        c.beginPath()
+        for(const [x,z,h,d] of stems){
+          const u=x-h*.39,v=z-h*.10
+          if(local&&Math.max(Math.abs(u-cx),Math.abs(v-cz))>160)continue
+          c.moveTo(u+d*radius,v)
+          c.ellipse(u,v,d*radius,d*radius*.84,0,0,Math.PI*2)
+        }
+        c.fill()
       }
-      c.fill()
       const T=gl.TEXTURE_2D
       gl.activeTexture(local?gl.TEXTURE1:gl.TEXTURE0)
       gl.bindTexture(T,gl.createTexture())
@@ -258,7 +278,8 @@ function flight(port){
       return .5*((hills[k]*(1-u)+hills[k+1]*u)*(1-v)+(hills[k+n+1]*(1-u)+hills[k+n+2]*u)*v)
     }
     // One static vertex buffer and two draws. No geometry work while flying.
-    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+roof.length,0)+stems.length+128)*9)
+    const piers=areas.filter(([type])=>type==='pier').map(([,p])=>p)
+    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+roof.length,0)+stems.length+piers.length*30+128)*9)
     let k=0
     function vertex(x,y,z,c,u=0,v=0,kind=2){
       buffer[k++]=x;buffer[k++]=y;buffer[k++]=z
@@ -273,6 +294,26 @@ function flight(port){
       for(const v of quad){
         const a=Number(v===1||v===2),b=Number(v>=2)
         vertex(x0+step*(i+a),hills[index+a+b*(n+1)]*.5,z0+step*(j+b),c,0,0,0)
+      }
+    }
+    // Give each spillway pier a sunlit cap, shaded sides and a recessed gate.
+    function face(points,colour){
+      for(const i of quad)vertex(...points[i],colour,0,0,4)
+    }
+    for(const [i,[x,z,a,b]] of piers.entries()){
+      const length=Math.hypot(a-x,b-z),dx=(b-z)*2/length,dz=(x-a)*2/length
+      const y=Math.max(altitude(x,z),altitude(a,b))+5
+      const left=[x-dx,y,z-dz],right=[x+dx,y,z+dz]
+      const back=[a+dx,y,b+dz],far=[a-dx,y,b-dz]
+      const base=([u,,v])=>[u,y-18,v]
+      face([left,right,back,far],[.84,.78,.69])
+      face([left,far,base(far),base(left)],[.38,.34,.31])
+      face([right,back,base(back),base(right)],[.53,.49,.43])
+      face([left,right,base(right),base(left)],[.47,.42,.38])
+      if(i){
+        const [u,v,c,d]=piers[i-1]
+        const p=[x+(a-x)*.21,y-2,z+(b-z)*.21],q=[u+(c-u)*.21,y-2,v+(d-v)*.21]
+        face([p,q,base(q),base(p)],[.26,.30,.31])
       }
     }
     for(const [h,t,p,roof] of buildings){
@@ -308,7 +349,7 @@ function flight(port){
     const triangles=k/9
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
-      vertex(x,altitude(x,z)+h*.68,z,[.26+tone,.335+tone*.62,.17],d*1.1,0,3)
+      vertex(x,altitude(x,z)+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
@@ -320,29 +361,49 @@ function flight(port){
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
-    const lens=location('lens')
-    let last,t=0,ending,duration
+    const lens=location('lens'),seconds=location('seconds')
+    // Time-weighted Hermite tangents keep velocity continuous across the
+    // unevenly spaced bends. Come to rest above the lane if loading is slow.
+    const end=route.length-1
+    let last,t=0,landing=0,segment=0,elapsed=0
     function frame(now){
       if(stopped)return
-      last??=now
-      t+=Math.min(.085,(now-last)*.001)
-      last=now
-      if(finish&&ending===undefined){
-        ending=t
-        duration=1.05+Math.max(0,1.15-t)
+      // Save GPU time for the full renderer while hovering above the avenue.
+      if(t===route[end][0]&&!finish&&now-last<66){
+        requestAnimationFrame(frame)
+        return
       }
-      const f=ending===undefined?0:Math.min(1,(t-ending)/duration)
-      const w=1-f*f*(3-2*f)
-      // A shallow arc along the avenue gives way to the exact first
-      // arrivalCamera pose. Keep the optical axis on the starter car.
-      const aspect=width/height
-      const far=Math.exp(-t*.42)*w
-      const angle=yaw-(aspect<=1 ? .23 : .48)*far+.16*Math.sin(t*.64)*w
+      last??=now
+      // Follow elapsed time even on software renderers. Limit long stalls
+      // (for example returning from a background tab) to half a second.
+      const dt=Math.min(.5,(now-last)*.001)
+      last=now
+      elapsed+=dt
+      gl.uniform1f(seconds,elapsed)
+      const travel=Math.min(route[end][0]-t,dt)
+      t+=travel
+      if(finish)landing+=dt-travel
+      while(t>route[segment+1][0])segment++
+      const prev=route[Math.max(0,segment-1)],from=route[segment]
+      const to=route[segment+1],next=route[Math.min(end,segment+2)]
+      const span=to[0]-from[0],u=(t-from[0])/span
+      function sample(i){
+        const start=(to[i]-prev[i])*span/(to[0]-prev[0])
+        const stop=next===to?0:(next[i]-from[i])*span/(next[0]-from[0])
+        return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
+      }
+      const f=Math.min(1,landing/2.2),w=1-f*f*(3-2*f)
+      // Hold a wide view while the full city finishes. Ease out of a
+      // gentle pan rather than flying into the low-detail car proxy.
+      const hold=Math.max(0,elapsed-t)
+      const drift=.14*(1-Math.cos(hold*.44))*w
+      const aspect=width/height,angle=sample(4)+drift
       const finalHeight=54/Math.max(1,aspect/2)
-      const tilt=.46*far+.37*w+Math.atan(.18/finalHeight)*(1-w)
+      const tilt=sample(5)*w+Math.atan(.18/finalHeight)*(1-w)
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
-      const h=finalHeight+(115-finalHeight)*w+103*far
+      const h=sample(3)*w+finalHeight*(1-w)
       const setback=h*Math.tan(tilt)
+      const x=t===route[end][0]?cx-setback*s:sample(1),z=t===route[end][0]?cz+setback*c:sample(2)
       // Match the poster's cover crop on wide screens, then the starter FOV.
       const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
       const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)
@@ -352,7 +413,7 @@ function flight(port){
         gl.viewport(0,0,width,height)
         gl.uniform2f(screen,width,height)
       }
-      gl.uniform3f(eye,cx-setback*s,cy+h,cz+setback*c)
+      gl.uniform3f(eye,x,cy+h,z)
       gl.uniform3f(right,c,0,s)
       gl.uniform3f(up,s*b,a,-c*b)
       gl.uniform3f(forward,s*a,-b,-c*a)
