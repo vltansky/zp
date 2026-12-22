@@ -18,7 +18,7 @@ function capture(draw:(batch:Batch)=>void){
   return stamps
 }
 
-test('each September span hangs below both ties but clears the trolley line across all levels',()=>{
+test('each photographed span hangs below both ties but clears the trolley line across all levels',()=>{
   let count=0
   for(const {ad} of sobornyiAds2015){
     if(ad.form!=='span')continue
@@ -41,7 +41,7 @@ test('each September span hangs below both ties but clears the trolley line acro
       assert.ok(Math.max(...middle)+.09<Math.max(...edge))
     }
   }
-  assert.equal(count,16)
+  assert.equal(count,19)
 })
 
 test('Avtovokzal tea cloth clears the curved roof and ends above the boarding path',()=>{
@@ -79,5 +79,16 @@ test('both roadside frames sit above the trolley suspension at every detail leve
     const prints=capture(batch=>avenueAdvertising(batch,[],ad,[0,0],0,()=>0,lod))
     assert.equal(prints.length,1)
     assert.ok(prints[0].y-prints[0].h/2>6.12+1.53)
+  }
+})
+
+test('photographed stop placards stay on the four selected platforms',async()=>{
+  const {stopPlacards}=await import('../src/transportStops.ts')
+  for(const [id,top] of [
+    ['8254788187',3.45],['9406282399',2.005],['4281115356',1.975],['4282998690',4.4],['1012848663',0],
+  ] as const){
+    const prints=capture(batch=>stopPlacards(batch,{id:'stop/'+id,kind:'bus_stop',p:[[0,0]],angle:0},()=>0))
+    assert.equal(prints.length,top?1:0,id)
+    if(top)assert.ok(Math.abs(prints[0].y+prints[0].h/2-top)<.001,id)
   }
 })

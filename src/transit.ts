@@ -1,4 +1,4 @@
-import {transportStop} from './transportStops.ts'
+import {stopPlacards,transportStop} from './transportStops.ts'
 import {septemberStop,stationStop} from './septemberStops.ts'
 import {shelter} from './shelter.ts'
 import {paintStopSign,stopSign} from './stopSign.ts'
@@ -81,6 +81,7 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
   const covered=!special&&(registry||!!r.stop?.shelter)
   const avenue=covered?avenueShelter(r.id):undefined,pavilion=avenue==='frame'
   const bench=registry||!!r.stop?.bench
+  stopPlacards(batch,r,height)
   if(special)arcade(batch,r,height,lod)
   else if(covered){
     shelter(batch,r,height,lod,lamps,bench)

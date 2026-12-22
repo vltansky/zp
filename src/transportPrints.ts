@@ -1,7 +1,7 @@
 import {finishPrint,wash} from './printSurface.ts'
 
 // Fotobus and Transphoto. Small or obscured lettering stays as colour.
-const streetDesigns=['pork','tagliata','course','scraps','sep:birthday','sep:lemon','sep:peace',
+const streetDesigns=['pawn','playbills','moving','stationPaper','pork','tagliata','course','scraps','sep:birthday','sep:lemon','sep:peace',
   'sep:work','sep:distantRed','sep:phone','sep:tablet','sep:laptop','sep:redTop','sep:darkPair'] as const
 type TransportPrint=typeof streetDesigns[number]
 export type StreetPrint=Exclude<TransportPrint,`sep:${string}`>
@@ -10,7 +10,8 @@ export function isTransportPrint(id:string):id is TransportPrint{
 }
 export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
   const food=id==='pork'||id==='tagliata',span=id==='sep:birthday'||id==='sep:lemon'
-  const w=c.width=span?1280:food?768:384,h=c.height=span?80:food?232:576
+  const w=c.width=span?1280:food||id==='playbills'?768:384
+  const h=c.height=span?80:food?232:id==='playbills'?398:id==='pawn'?480:576
   const g=c.getContext('2d')!,paper='#fff9ee',navy='#10162b',wine='#872236'
   function rect(x:number,y:number,a:number,b:number,ink:string|CanvasGradient){
     g.fillStyle=ink;g.fillRect(x,y,a,b)
@@ -71,11 +72,47 @@ export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
       label(s,192,226+i*77,66,322)
     if(id==='sep:distantRed')rect(57,335,270,26,'#e5c6bb')
     rect(242,392,108,3,'#f1c9bb')
-  }else if(id==='scraps'){
-    rect(0,0,w,h,'#826c56')
+  }else if(id==='pawn'){
+    rect(0,0,w,h,'#c91f26');rect(11,10,362,246,paper);rect(11,425,362,45,paper)
+    g.strokeStyle='#aa4542';g.lineWidth=5
+    for(const radius of [52,64]){
+      g.beginPath();g.arc(192,89,radius,0,Math.PI*2);g.stroke()
+    }
+    label('К',192,122,88,100,'#c41a21')
+    label('ЛОМБАРД',192,221,69,338,'#c11c22')
+    label('ГРОШІ ПІД',126,318,43,198);label('ЗАСТАВУ',126,387,45,198)
+    rect(239,327,75,35,paper)
+    g.beginPath();g.moveTo(298,289);g.lineTo(363,345);g.lineTo(298,400);g.fill()
+    for(let i=0;i<6;i++)rect(52+i*48,441,38,10,'#584447')
+  }else if(id==='playbills'){
+    rect(0,0,w,h,'#584b41');rect(0,0,w,101,'#217c9f')
+    label('Запорізька обласна філармонія',384,43,43,696,'#ffcf4f')
+    label('Концертний зал ім. М.І. Глінки',384,86,39,671,'#ffcf4f')
+    for(const [i,color] of ['#164453','#634b4d','#89757a','#ece5d7','#241c36'].entries()){
+      g.save();g.translate(83+i*150,248);g.rotate((i-2)*.015)
+      rect(-72,-140,144,277,color)
+      const ink=i===3?navy:i===4?'#f4ca3a':paper
+      for(let k=0;k<4;k++)rect(-58,-121+k*12,118-k*8,6,ink)
+      g.fillStyle=wash(g,-60,69,'#3f2936','#956a48','#18212b');g.fillRect(-59,-61,118,133)
+      for(let k=0;k<3;k++)rect(-55,86+k*13,105-k*12,6,ink)
+      g.restore()
+    }
+  }else if(id==='moving'){
+    rect(0,0,w,h,paper);rect(0,0,w,168,'#1d1926')
+    label('ВІРСЬКОГО',192,111,63,354,'#ebc44e')
+    rect(10,173,364,46,'#a33135')
+    for(const [i,line] of ['ПЕРЕВОЗКИ','МЕБЕЛЬ','УСЛУГИ','СБОРКА'].entries())
+      label(line,192,304+i*56,i?50:76,356,navy)
+    for(let j=0;j<2;j++)for(let i=0;i<7;i++)rect(22+i*49,496+j*31,38,19,'#3d3b46')
+  }else if(id==='scraps'||id==='stationPaper'){
+    rect(0,0,w,h,id==='scraps'?'#826c56':'#848385')
+    if(id==='stationPaper')for(let i=0;i<19;i++){
+      rect(i*89%313,i*37%450,106,149,i%3?'#e0d6aa':'#b4cbdb')
+      for(let j=0;j<9;j++)rect(i*89%313+9,i*37%450+11+j*13,81,4,'#554849')
+    }
     let seed=697
     function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-    for(let i=0;i<2600;i++){
+    for(let i=0;i<(id==='scraps'?2600:780);i++){
       const x=rand()*w,y=rand()*h,a=2+rand()**4*44,b=2+rand()**3*29
       g.fillStyle=['#43382c91','#fff5d987','#becde9b8','#75453f95','#faf8edcb','#3a486881'][i%6]
       g.beginPath();g.moveTo(x,y);g.lineTo(x+a,y-rand()*6);g.lineTo(x+a*.7,y+b*.6)
@@ -105,5 +142,5 @@ export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
     }
     for(let i=0;i<4;i++)rect(64+12*i,243+i*26,252-24*i,11,'#d6cab4')
   }
-  finishPrint(g,w,h,span?'banner':food?'panel':id==='scraps'?'sheet':'glass')
+  finishPrint(g,w,h,span?'banner':food?'panel':id==='scraps'||id==='stationPaper'||id==='moving'?'sheet':'glass')
 }

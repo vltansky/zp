@@ -1,12 +1,12 @@
 import {axis,damContact,outside} from './damba.ts'
 import type {Point} from './types.ts'
 
-// September 2015. Frame numbers refer to the Mylenko walk, not to modern
+// Photographs from 2015. Frame numbers refer to the Mylenko walk, not to modern
 // OSM tenants. See docs/places/sobornyi-advertising.md for alignment limits.
-export const banners=['bmw','comedy','gold','red','white','school','gallery','blue','birthday','lemon'] as const
-export const lightboxes=['rose','summer','portrait','night','coast','osbb','peace','work','distantRed','phone','tablet','laptop','redTop','darkPair'] as const
+export const banners=['bmw','comedy','gold','red','white','school','gallery','blue','birthday','lemon','varus','localBank'] as const
+export const lightboxes=['rose','summer','portrait','night','coast','osbb','peace','work','distantRed','phone','tablet','laptop','redTop','darkPair','lease'] as const
 const boards=['redCar','silverCar','fashion','pink','yellowBlue','family','choice','tripway',
-  'athlete','suit','crimson','cream','yellow','sky','tower','clock','time'] as const
+  'athlete','suit','crimson','cream','yellow','sky','tower','clock','time','hotel','candidate','concert','basket'] as const
 type Banner=typeof banners[number]
 type Light=typeof lightboxes[number]
 type Board=typeof boards[number]
@@ -96,4 +96,21 @@ span([416.78,-218.88],[406.38,-193.15],'lemon')
 // Fotobus 2019714. Short frames cantilevered off two existing standards.
 sites.push({p:[-201.26,-722.63],angle:avenue,ad:{form:'bracket',art:'pork'}},
   {p:[-170.85,-698.31],angle:avenue,ad:{form:'bracket',art:'tagliata'}})
+// Voli, two distinct supports. Mylenko 51 is in the foreground of
+// the crossing. Transphoto 1005206 and 871837 show one changing slot.
+span([5038.22,3780.19],[5049.39,3752.88],'localBank')
+span([4965.05,3688.89],[4977.69,3660.42],'varus')
+
+// 916626, the three pale cases on the long grass strip.
+for(const p of [[4720,3365.4],[4700,3340.65],[4680,3315.89]] as Point[])median(p,-.68,'lease')
+
+// 868794 looks southeast past COLIN'S, away from the other yellow span.
+span([-231.05,-747.80],[-237.85,-714.72],'birthday')
+
+// 854016: bottom pair before the four September rows. 853533: red
+// concert board at the crest. The central suspension stays unobstructed.
+for(const [index,side,art] of [[17,1,'hotel'],[17,-1,'candidate'],[4,-1,'concert'],[4,1,'basket']] as const){
+  const s=damContact.first+index*damContact.step
+  sites.push({p:axis(s,outside(s,side)-.28*side),angle:Math.atan2(-.804,.595),ad:{form:'pole',art,side,small:false}})
+}
 export const sobornyiAds2015:readonly Site[]=sites

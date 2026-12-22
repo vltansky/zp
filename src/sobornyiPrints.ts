@@ -75,8 +75,25 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       rect(0,0,1024,80,paper);rect(330,62,694,18,'#754661')
       text('GALLERY',164,62,63,310)
       text('ЛЮСТРЫ • ДЕКОР • МЕБЕЛЬ',677,48,45,670)
+    }else if(id==='localBank'){
+      rect(0,0,1024,80,'#f2f2f6')
+      for(const y of [0,77])rect(0,y,1024,3,'#852448')
+      rect(0,2,175,75,'#441933');oval(175,40,33,37,'#441933')
+      text('БАНК',139,54,39,98,paper)
+      text('СТАБІЛЬНИЙ БАНК УЛЮБЛЕНОГО МІСТА',589,54,45,736,'#311c2d')
+      for(let j=0;j<9;j++)for(let i=0;i<7;i++)if((i+j)%4===0||(i-j)%4===0)
+        shape('#1b4569',972+i*7,j*9,976+i*7,j*9+5,972+i*7,j*9+10,968+i*7,j*9+5)
+    }else if(id==='varus'){
+      const orange='#ec6f17'
+      rect(0,0,1024,80,paper);rect(194,0,622,80,orange)
+      text('7–23',97,61,61,164,orange);text('ЗАВІТАЙТЕ ДО',370,56,44,324,paper)
+      oval(578,43,31,27,paper);shape(orange,545,8,571,22,578,40,584,24,611,8)
+      text('VARUS',709,59,57,186,paper)
+      for(let i=0;i<5;i++)rect(841+i*33,31,25,17,'#e4b083')
     }else if(id==='blue'){
-      rect(0,0,1024,80,'#72b9d9');text('ИЩИ СЕБЯ НА ОБЛОЖКАХ',432,58,57,831)
+      rect(0,0,1024,80,'#72b9d9')
+      for(let i=0;i<13;i++)oval(i*84,67,91,24+i%4*9,'#e3f0ef')
+      text('ИЩИ СЕБЯ НА ОБЛАКАХ',432,58,57,831)
       rect(870,0,154,80,'#4282ac')
     }else if(id==='gold'){
       rect(0,0,1024,80,'#d69237');oval(459,37,393,34,'#f8d679')
@@ -87,7 +104,14 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       for(let i=0;i<8;i++)rect(33+i*120,30,103,21,id==='red'?paper:navy)
     }
   }else if(vertical){
-    if(id==='rose'){
+    if(id==='lease'){
+      const blue='#194885'
+      rect(0,0,192,288,'#edeff2')
+      text('МЕСТО',61,81,25,93,blue);text('ДЛЯ РЕКЛАМЫ',95,107,22,164,blue)
+      rect(11,116,170,59,blue)
+      for(let j=0;j<2;j++)for(let i=0;i<6;i++)rect(21+23*i,127+j*22,18,12,paper)
+      for(let j=0;j<2;j++)rect(88,221+j*12,79,6,navy)
+    }else if(id==='rose'){
       const glow=g.createRadialGradient(132,91,1,132,96,141)
       glow?.addColorStop(0,'#ecce8b');glow?.addColorStop(1,'#231e21')
       g.fillStyle=glow;g.fillRect(0,0,192,288)
@@ -139,6 +163,34 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     rect(0,0,512,256,'#deeff7');text('tripway',112,66,54,196);text('.com',251,66,36,79,'#da9844')
     text('Купили Авиабилеты',161,121,29,302);text('Сэкономили 800 грн',161,169,29,302,red)
     figure(414,84,1.37,'#ad7150')
+  }else if(id==='hotel'){
+    rect(0,0,512,256,paper)
+    rect(0,0,189,256,'#acc4c8')
+    for(let i=0;i<6;i++){
+      rect(9+i*31,73,24,119,'#e3e9df')
+      for(let j=0;j<4;j++)rect(13+i*31,84+j*27,16,14,'#495b68')
+    }
+    shape('#404d5c',0,77,94,23,190,77)
+    for(let i=0;i<47;i++)oval(i*41%191,183+i*17%68,16,9,i%2?'#3b6850':'#627c6b')
+    text('Hotel',338,72,34,154)
+    g.fillStyle='#71394b';g.fillRect(232,116,213,11)
+    for(let i=0;i<3;i++)rect(227,182+16*i,231-i*20,5,'#755e66')
+  }else if(id==='candidate'){
+    rect(0,0,512,256,'#ccdfef');figure(111,85,1.88,'#323c51')
+    for(let i=0;i<3;i++)rect(238,55+i*42,228-i*31,23,'#355084')
+    rect(221,205,271,11,red)
+  }else if(id==='concert'){
+    rect(0,0,512,256,'#be2830')
+    for(let i=0;i<5;i++)figure(246+i*49,55+12*(i%2),.99,'#28232c')
+    text('ДЕНЬ',108,137,54,191,paper);text('С.К.А.Й.',341,226,68,252,paper)
+    for(let i=0;i<3;i++)rect(22,163+i*17,159-i*18,7,paper)
+  }else if(id==='basket'){
+    rect(0,0,512,256,'#f7f3ea')
+    figure(393,65,1.47,'#2a457a')
+    oval(287,97,50,50,'#bf6333')
+    rect(237,94,100,4,'#5c3425');rect(285,47,4,99,'#5c3425')
+    rect(0,197,512,59,'#1a3687')
+    text('БУРЯК',368,245,49,244,paper)
   }else if(id==='fashion'){
     rect(0,0,512,256,paper);figure(53,63,1.45,'#caa276');figure(447,53,1.52,red)
     text('НОВЫЕ',248,83,49,210);rect(115,145,282,42,'#348db2')
