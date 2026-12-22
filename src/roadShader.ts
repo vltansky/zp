@@ -48,6 +48,11 @@ export const roadShader=`
  float spall=smoothstep(.71,.89,wear.g+clamp(aggregate.g,-.08,.08))*(1.-smoothstep(22.,38.,length(cameraPosition.xz-st)));
  bitumen=mix(bitumen,bitumen*.48+exposed*.12,spall);
  bitumen+=gritEdge*roughPatch*vec3(.052,.042,.031);
+ // Blue describes the binder only on asphalt. Suppress it under painted
+ // lines and at paver/soil transitions. A continuous response keeps thin
+ // repairs visible through filtered mobile masks without a bright grit rim.
+ float resurfaced=wear.b*smoothstep(.51,.88,m.g-max(m.r,m.b));
+ bitumen*=1.-resurfaced*(1.-.17*roughPatch)*vec3(.63,.58,.54);
  road=mix(road,bitumen,fade*(1.-customBlock*.78));
  vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);
  float reserved=max(max(plaza,boulevard),poliak);

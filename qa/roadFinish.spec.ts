@@ -60,6 +60,9 @@ test('repairs replay across pages and fit the asphalt even at bends and short se
     assert.deepEqual(plan(r),repairs)
     for(const {kind,x,z,length,width,angle} of repairs){
       counts[kind]++
+      // Include both 1 m gutters when checking the mobile texture budget.
+      // A repaired wheel path must cover two samples before view filtering.
+      if(kind==='rut')assert.ok(width*256/130>=2,`sub-texel repair on way ${r.id}`)
       const u=Math.cos(angle),v=Math.sin(angle)
       assert.ok(r.p.some(([a,b],i)=>{
         if(!i)return false

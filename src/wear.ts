@@ -59,8 +59,8 @@ function yardWear(g:CanvasRenderingContext2D,r:Road){
   }
 }
 
-// Green controls aggregate exposure and the dark broken lip. Reuse the
-// existing wear texture at both resolutions, including the one metre gutter.
+// Inside asphalt the blue finish channel carries the age of the binder.
+// Keep it separate from the green grit channel, which can lighten the lip.
 function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell){
   asphaltRepairs(r,({kind,x,z,angle,length,width,seed})=>{
     const radius=Math.hypot(length,width)/2+1.2
@@ -76,18 +76,32 @@ function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell){
         const t=i*Math.PI/9
         g.lineTo(Math.cos(t)*length*.5,Math.sin(t)*width*(.12+roll()*.38))
       }
-    }else{
-      // A saw cut crosses the lanes, a wheel-path repair runs along one.
+    }else if(kind==='cut'){
+      // The two parallel saw cuts cross every lane.
       const l=length/2,w=width/2
       g.moveTo(-l,-w)
       g.lineTo(l-roll()*.12,-w+roll()*.09)
       g.lineTo(l,w)
       g.lineTo(-l+roll()*.1,w-roll()*.1)
+    }else{
+      // Milling follows the damaged wheel path. Offset the second pass
+      // along the carriageway to leave a short step at either end.
+      const l=length/2,w=width/2
+      const step=(.12+roll()*.42)*l,split=(roll()-.5)*w
+      if(roll()<.5)g.scale(1,-1)
+      g.moveTo(-l,-w)
+      g.lineTo(l-step,-w)
+      g.lineTo(l-step,split)
+      g.lineTo(l,split)
+      g.lineTo(l,w)
+      g.lineTo(-l+step,w)
+      g.lineTo(-l+step,split)
+      g.lineTo(-l,split)
     }
     g.closePath()
-    g.fillStyle=kind==='edge'?'#00cd00':roll()<.5?'#007000':'#00ac00'
+    g.fillStyle=kind==='edge'?'#000092':roll()<.5?'#0000a8':'#0000d6'
     g.fill()
-    g.strokeStyle='#00fa00'
+    g.strokeStyle='#0000ff'
     g.lineWidth=kind==='edge'?.12:.19
     g.stroke()
     g.restore()

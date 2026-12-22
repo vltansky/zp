@@ -56,7 +56,9 @@ export function asphaltRepairs(r:Road,visit:(repair:Repair)=>void){
       const length=kind==='cut'?.68+roll()*.7:kind==='edge'?2+roll()*4:1.2+roll()*2.6
       // Leave room for the tar seam on both ends, even beside a hairpin.
       if(Math.min(next,len-next)<length/2+.15)continue
-      const width=kind==='cut'?2*margin:kind==='edge'?.54+.42*roll():.82+.65*roll()
+      // Leave a filled core between sealed edges even when mobile scales
+      // the 130 m near mask down to 256 texels (just under 2 texels/m).
+      const width=kind==='cut'?2*margin:kind==='edge'?.64+.52*roll():1.18+.64*roll()
       const limit=margin-width/2
       const wheel=wheels[Math.floor(roll()*wheels.length)]
       const offset=kind==='cut'?0:kind==='edge'?Math.sign(wheel)*limit:Math.max(-limit,Math.min(limit,wheel))
