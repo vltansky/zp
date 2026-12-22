@@ -158,7 +158,7 @@ a{color:var(--accent)}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
 .touchUi:not(.clubAction,.passenger) #mode{font-size:0;gap:0}
 .touchUi #action:has(:is(#ride,#sit,#sip,#cheer):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--edge) + 132px);max-width:94vw}
-.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge);left:46%;transform:translateX(-50%);display:block;padding:6px 0;background:none;border:none;box-shadow:none;font:700 22px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
+.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge,var(--pad));left:46%;transform:translateX(-50%);display:block;padding:6px 0;background:none;border:none;box-shadow:none;font:700 22px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
 .touchUi #speed :is(svg,#nitro,small,#gear){display:none}
 .touchUi #kmh{font:inherit;margin:0}
 #stick{position:absolute;left:0;bottom:0;width:50%;height:64%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}

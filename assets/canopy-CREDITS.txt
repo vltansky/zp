@@ -15,3 +15,6 @@ _normal.png) are baked in this repository by data/crowns/bake.mjs with EZ-Tree
 The acacia sprig and the bark (birch bark for the birch) use leaf and bark textures shipped in that MIT
 package; their upstream photo source is not stated there. Chestnut, maple, elm,
 poplar, birch and mulberry sprigs are drawn procedurally in data/crowns/page.mjs.
+The opening view uses 192 px WebP reductions of linden0_diffuse.png and
+oak_diffuse.png from the same Streets GL collection, plus a 768 px copy of
+the game's sky.webp. Encoded with FFmpeg libwebp at quality 66.

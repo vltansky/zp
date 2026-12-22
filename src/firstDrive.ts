@@ -9,17 +9,17 @@ import tavria from '../assets/tavria.glb'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {menuReady} from './menu.ts'
 import {progress,startup,land,type openingInput} from './startup.ts'
-import {openingStreet} from './openingStreet.ts'
+import {openingStreet,streetTextures} from './openingStreet.ts'
 import type {City} from './types.ts'
 
-function release(scene:T.Object3D){
+function release(scene:T.Object3D,shared:T.Texture[]=[]){
   const textures=new Set<T.Texture>()
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     if(o instanceof T.InstancedMesh)o.dispose()
     o.geometry.dispose()
     for(const m of Array.isArray(o.material)?o.material:[o.material]){
-      if(m.map)textures.add(m.map)
+      if(m.map&&!shared.includes(m.map))textures.add(m.map)
       m.dispose()
     }
   })
@@ -28,20 +28,14 @@ function release(scene:T.Object3D){
 
 export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void){
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
-  const [city,{scene:car}]=await Promise.all([map.json() as Promise<City>,loadModel(tavria)])
+  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City>,loadModel(tavria),streetTextures()])
   progress(75)
   const world=new World(city),player=new Player(world),place=world.city.places[0]
   player.place(place)
   if(!player.toggle('opening'))throw Error('No opening lane')
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,220)
-  const sky=document.createElement('canvas')
-  sky.width=1;sky.height=256
-  const ctx=sky.getContext('2d')!,gradient=ctx.createLinearGradient(0,0,0,100)
-  gradient.addColorStop(0,'#84abc6');gradient.addColorStop(1,'#e6d7bd')
-  ctx.fillStyle=gradient;ctx.fillRect(0,0,1,256)
-  scene.background=new T.CanvasTexture(sky)
-  scene.background.colorSpace=T.SRGBColorSpace
-  scene.fog=new T.Fog(0xe6d7bd,25,155)
+  scene.background=textures.sky
+  scene.fog=new T.Fog(0xd2ccbf,38,176)
   const sun=new T.DirectionalLight(0xffe0ae,2.1)
   sun.position.set(4,6,1)
   scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
@@ -99,6 +93,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   }
   const shot=arrivalCamera(!early.skipped)
   let revealed=false
+  let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity
   // Keep polling controls and physics, but let the compositor retain the
   // last street image when the driver parks during the city download.
@@ -119,9 +114,9 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }
     if(Math.abs(cx-p.x)>80||Math.abs(cz-p.z)>80){
-      scene.remove(district);release(district)
+      scene.remove(district);release(district,Object.values(textures))
       district=new T.Group()
-      openingStreet(district,world,cx=p.x,cz=p.z)
+      trees=openingStreet(district,world,cx=p.x,cz=p.z,textures)
       scene.add(district)
     }
     const resized=canvas.width!==innerWidth||canvas.height!==innerHeight
@@ -138,6 +133,14 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
     camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
     shot.frame(camera,p,revealed?dt:0)
+    // Keep leaf cards edge-on to the camera out of the overhead view.
+    const overhead=camera.position.y-p.y>16
+    for(const mesh of trees?.upright??[])mesh.visible=!overhead
+    for(const mesh of trees?.canopy??[])mesh.visible=overhead
+    // Sample a matching angular span of the panorama on narrow phones.
+    const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
+    textures.sky.repeat.set(span,.32)
+    textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.29)
     const [left,top,right,bottom]=city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
@@ -158,7 +161,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     stop()
     hud.remove();meter.remove()
     if(scene.background instanceof T.Texture)scene.background.dispose()
-    release(scene);renderer.dispose();renderer.forceContextLoss()
+    release(scene);renderer.dispose()
   }
   try{render(last)}catch(error){finish();throw error}
   progress(100)
