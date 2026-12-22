@@ -54,6 +54,16 @@ try{
     // or skipping the playable opening street with the bare qa flag.
     const {page,errors}=await openGame(browser,{base:server.game,query:process.argv.includes('--low')?'benchmark=qa&graphics=low':'benchmark=qa',frames:false,waitUntil:'domcontentloaded',
       reducedMotion:'reduce',isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,
+      // Reduced motion can remove the poster between two Playwright calls.
+      // Sample it in the page before the street takes over, without delaying startup.
+      init:()=>document.addEventListener('DOMContentLoaded',()=>{
+        const poster=document.querySelector('#loading')
+        window.openingPoster={
+          visible:!!poster?.getClientRects().length,
+          image:poster&&getComputedStyle(poster).backgroundImage,
+          label:poster?.querySelector('.loadTrack span')?.innerText
+        }
+      },{once:true}),
       setup:async page=>{
         page.on('console',msg=>{
           if(msg.text().includes('GL_INVALID'))gpuErrors.push(msg.text())
@@ -64,10 +74,11 @@ try{
         await client.send('Network.enable')
         await client.send('Network.emulateNetworkConditions',{offline:false,latency:50,downloadThroughput:2500000,uploadThroughput:500000})
       }})
-    await page.locator('#loading').waitFor()
+    const poster=await page.evaluate(()=>window.openingPoster)
+    assert.ok(poster.visible)
     assert.equal(await page.locator('#cityMenu[open]').count(),0)
-    assert.match(await page.locator('#loading').evaluate(el=>getComputedStyle(el).backgroundImage),/arrival-/)
-    assert.match(await page.locator('.loadTrack span').innerText(),/^\d+%$/)
+    assert.match(poster.image,/arrival-/)
+    assert.match(poster.label,/^\d+%$/)
     await page.screenshot({path:dir+'/loading.png'})
     // Reduced motion keeps the playable starter without a flight.
     assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
