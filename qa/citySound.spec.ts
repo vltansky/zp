@@ -485,3 +485,14 @@ test('Doppler raises approaching pitch, lowers departing pitch and cancels aboar
   assert.ok(frequency(20,0)<480)
   assert.ok(Math.abs(frequency(20,20)-500)<5)
 })
+
+test('walls attenuate both continuous sounds and short recordings without muting them',()=>{
+  for(const continuous of [true,false]){
+    const hear=(shadow:number)=>energy(render(field=>{
+      const rows=new Float32Array(seats*seatStride)
+      Object.assign(rows,{[seat.id]:1,[seat.z]:-3,[seat.level]:1,[seat.freq]:4200,[seat.noise]:1,[seat.q]:1,[seat.shadow]:shadow})
+      field.port.onmessage({data:continuous?{seats:rows}:{shots:streetClip([0,-3],carHorns[0],1,1),shadows:[shadow]}})
+    }).left)
+    assert.ok(hear(1)>0&&hear(1)<hear(0)*.45)
+  }
+})

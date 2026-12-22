@@ -1,7 +1,8 @@
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
-import {seatStride,seats,soundField} from './soundField.ts'
+import {reflections,streetAcoustics} from './streetAcoustics.ts'
+import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundField.ts'
 import {streetSchedule} from './streetSounds.ts'
 import {birdSchedule,brakeHiss,footfall,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
@@ -35,6 +36,7 @@ export async function citySound(world:World,trees:readonly number[][]){
   const master=audio.createGain()
   master.gain.value=0
   field.node.connect(master).connect(audio.destination)
+  const space=streetAcoustics(world),echo=reflections(audio,field.node,master)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const birds=birdSchedule(world,Math.random)
   const street=streetSchedule(Math.random)
@@ -82,18 +84,32 @@ export async function citySound(world:World,trees:readonly number[][]){
       pose(p)
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
-      field.post(pool(soundVoices(p,items,cars,{hour,rain,open,traffic,height,
-        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})))
+      const room=space(p.x,p.z,p.y)
+      echo(p.belowStreet?1:room.reflection)
+      const voices=soundVoices(p,items,cars,{hour,rain,open,traffic,height,
+        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})
+      const rows=pool(voices)
+      for(let i=0;i<rows.length;i+=seatStride){
+        if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])
+          rows[i+seat.shadow]=room.shadow(rows[i+seat.x],rows[i+seat.z])
+      }
+      field.post(rows)
+      const fire=(events:Float32Array)=>{
+        const shadows=new Float32Array(events.length/shotStride)
+        for(let i=0;i<events.length;i+=shotStride)if(events[i+shot.mode]===mode.world)
+          shadows[i/shotStride]=room.shadow(events[i+shot.x],events[i+shot.z])
+        field.fire(events,shadows)
+      }
       if(p.belowStreet){birds.reset();street.reset();return}
       const call=birds.tick(t,p,items,hour,rain)
-      if(call)field.fire(call)
+      if(call)fire(call)
       const nearby=street.tick(t,p,items,cars,hour,rain)
-      if(nearby)field.fire(nearby)
+      if(nearby)fire(nearby)
       for(const car of cars){
         if(!car.service||Math.hypot(car.x-p.x,car.z-p.z)>60)continue
         // Only a bus seen rolling hisses, not one already parked on arrival.
         if(Math.abs(car.speed)>2)rolling.add(car)
-        else if(Math.abs(car.speed)<.6&&rolling.delete(car))field.fire(brakeHiss(car))
+        else if(Math.abs(car.speed)<.6&&rolling.delete(car))fire(brakeHiss(car))
       }
     }
   }

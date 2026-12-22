@@ -9,8 +9,8 @@ export const shots=40
 // Seat layout, one Float32Array row per seat. Positions are world metres
 // with velocity for extrapolation, or head-locked azimuth and distance.
 export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:9,q:10,
-  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17,clip:18,playback:19,motor:20} as const
-export const seatStride=21
+  tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17,clip:18,playback:19,motor:20,shadow:21} as const
+export const seatStride=22
 // Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band,
 // kind 3 an overhead recording, kind 4 a street-level recording.
 export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13,clip:14,speed:15} as const
@@ -53,15 +53,15 @@ export function processor(){
       this.tgr=0;this.fresh=true
     }
     // Angle is clockwise from the face (right is +pi/2), distance in metres.
-    aim(angle:number,d:number,level:number,muffle:number,rate:number){
+    aim(angle:number,d:number,level:number,muffle:number,rate:number,shadow=0){
       const r=Math.sin(angle),f=Math.cos(angle),rear=Math.max(0,-f)
       const near=Math.max(d,.5)
-      const gain=level*Math.min(1,3/near)*(1-.2*rear)*(1-.32*muffle)
+      const gain=level*Math.min(1,3/near)*(1-.2*rear)*(1-.32*muffle)*(1-.62*shadow)
       const air=Math.min(20000/(1+near/70),muffle>0?20000-15800*muffle:20000)
       const bright=1-.45*rear
       const cut=(side:number)=>{
         const shade=Math.max(0,side)
-        const fc=Math.min(air,18000*(1-.8*shade)*bright)
+        const fc=Math.min(19000/(1+16*shadow),air,18000*(1-.8*shade)*bright)
         return 1-Math.exp(-TAU*fc/rate)
       }
       this.tdl=1+ITD*rate*Math.max(0,r);this.tdr=1+ITD*rate*Math.max(0,-r)
@@ -152,11 +152,11 @@ export function processor(){
   class Shot{
     declare ears:Ears;declare filter:Filter;declare buffer:Float32Array
     declare row:Float32Array;declare start:number;declare phase:number
-    declare live:boolean
+    declare live:boolean;declare shadow:number
     constructor(){
       this.ears=new Ears();this.filter=new Filter();this.buffer=new Float32Array(128)
       this.row=new Float32Array(16);this.start=0;this.phase=0
-      this.live=false
+      this.live=false;this.shadow=0
     }
   }
   class Field extends AudioWorkletProcessor{
@@ -172,15 +172,16 @@ export function processor(){
       this.port.onmessage=({data})=>{
         if(data.pose)this.pose=data.pose
         if(data.seats){this.rows=data.seats;this.posted=currentTime}
-        if(data.shots)this.fire(data.shots)
+        if(data.shots)this.fire(data.shots,data.shadows)
       }
     }
-    fire(rows:Float32Array){
+    fire(rows:Float32Array,shadows?:Float32Array){
       const {shot:s,shotStride:stride}=this.layout
       for(let o=0;o+stride<=rows.length;o+=stride){
         // Reuse a finished voice, else the oldest one.
         let slot=this.shots.find(v=>!v.live)
         slot??=this.shots.reduce((a,b)=>a.start<b.start?a:b)
+        slot.shadow=shadows?.[o/stride]??0
         slot.row.set(rows.subarray(o,o+stride))
         slot.start=currentTime+rows[o+s.delay]
         slot.phase=0;slot.live=true
@@ -235,12 +236,12 @@ export function processor(){
           // Calls from overhead never come as close as a street-level horn.
           // Chirps carry across an open square from the surrounding trees.
           const range=row[s.kind]===4?d:row[s.clip]>=this.layout.firstSparrow?Math.hypot(d*.55,9):Math.hypot(d,10)
-          v.ears.aim(angle,range,row[s.level]*street,cabin,rate)
+          v.ears.aim(angle,range,row[s.level]*street,cabin,rate,v.shadow)
           v.ears.run(out,left,r,n)
           continue
         }
         const mute=row[s.street]?street:1
-        v.ears.aim(angle,d,row[s.level]*mute,head?0:cabin,rate)
+        v.ears.aim(angle,d,row[s.level]*mute,head?0:cabin,rate,v.shadow)
         const out=v.buffer,attack=Math.max(row[s.attack],.001),bend=Math.max(row[s.bend],.001)
         const decay=Math.max(length-attack,.001)
         const mid=Math.max(age+n/rate*.5,0)
@@ -286,7 +287,7 @@ export function processor(){
       v.level+=(target-v.level)*glide
       v.freq+=(rows[o+f.freq]*doppler-v.freq)*glide
       v.tone+=(rows[o+f.tone]*doppler-v.tone)*glide
-      v.ears.aim(angle,d,v.level*(m===2?1:street),m===2?0:cabin,rate)
+      v.ears.aim(angle,d,v.level*(m===2?1:street),m===2?0:cabin,rate,rows[o+f.shadow])
       v.filter.set(v.freq,rows[o+f.q],rate)
       const out=v.buffer,type=rows[o+f.filter],tint=rows[o+f.colour]
       const noise=rows[o+f.noise],toneLevel=rows[o+f.toneLevel],harm=rows[o+f.harmonics]
@@ -363,7 +364,7 @@ export function processor(){
   registerProcessor('zp-sound-field',Field)
 }
 
-export type Field={node:AudioWorkletNode;post(rows:Float32Array):void;fire(rows:Float32Array):void;pose(p:readonly number[]):void}
+export type Field={node:AudioWorkletNode;post(rows:Float32Array):void;fire(rows:Float32Array,shadows?:Float32Array):void;pose(p:readonly number[]):void}
 
 // The game ships as one offline file, so the worklet module is built from
 // the processor's own source rather than a separate asset. A Blob URL fails
@@ -379,7 +380,7 @@ export async function soundField(audio:AudioContext):Promise<Field>{
   return {
     node,
     post(rows){node.port.postMessage({seats:rows})},
-    fire(rows){if(rows.length)node.port.postMessage({shots:rows})},
+    fire(rows,shadows){if(rows.length)node.port.postMessage({shots:rows,shadows})},
     pose(p){node.port.postMessage({pose:p})}
   }
 }
