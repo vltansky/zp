@@ -2,7 +2,8 @@ import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
 import {seatStride,seats,soundField} from './soundField.ts'
-import {ambientMix,birdSchedule,brakeHiss,distantCall,footfall,horn,seatPool,soundSources,
+import {streetSchedule} from './streetSounds.ts'
+import {birdSchedule,brakeHiss,footfall,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
@@ -36,12 +37,13 @@ export async function citySound(world:World,trees:readonly number[][]){
   field.node.connect(master).connect(audio.destination)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const birds=birdSchedule(world,Math.random)
-  let nextDog=0,nextVoices=0,playing=false,last=0
+  const street=streetSchedule(Math.random)
+  let playing=false,last=0
   const rolling=new WeakSet<Vehicle>()
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
     step(0,0)
-    birds.reset()
+    birds.reset();street.reset()
     playing=false
   }
   // Frame callbacks stop in a background tab. Silence the output from
@@ -71,32 +73,17 @@ export async function citySound(world:World,trees:readonly number[][]){
       if(!playing){
         playing=true
         master.gain.setTargetAtTime(loudness,t,.14)
-        nextVoices=t+1;nextDog=t+4
       }
       pose(p)
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
       field.post(pool(soundVoices(p,items,cars,{hour,rain,open,traffic,height,
         inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:gust(t,dt)})))
-      if(p.belowStreet){birds.reset();return}
+      if(p.belowStreet){birds.reset();street.reset();return}
       const call=birds.tick(t,p,items,hour,rain)
       if(call)field.fire(call)
-      const mix=ambientMix(p,items,cars,hour,rain)
-      if(t>nextDog&&mix.dog.gain>.24){
-        const yard=items.find(s=>s.type==='yard'&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<38)
-        if(yard)field.fire(distantCall(...yard.p,true,Math.random))
-        nextDog=t+26+Math.random()*28
-      }
-      if(t>nextVoices&&mix.voices.gain>.16){
-        const seat=items.find(s=>(s.type==='bench'||s.type==='bus_stop')&&Math.hypot(s.p[0]-p.x,s.p[1]-p.z)<13)
-        if(seat)field.fire(distantCall(...seat.p,false,Math.random))
-        nextVoices=t+4+Math.random()*7
-      }
-      // Horns grow with the number of moving cars in earshot; few at night.
-      const moving=cars.filter(c=>Math.abs(c.speed)>2&&Math.hypot(c.x-p.x,c.z-p.z)<110)
-      const day=hour>=7&&hour<22?1:.3
-      if(moving.length&&Math.random()<dt*.0035*moving.length*day)
-        field.fire(horn(moving[Math.floor(Math.random()*moving.length)],Math.random))
+      const nearby=street.tick(t,p,items,cars,hour,rain)
+      if(nearby)field.fire(nearby)
       for(const car of cars){
         if(!car.service||Math.hypot(car.x-p.x,car.z-p.z)>60)continue
         // Only a bus seen rolling hisses, not one already parked on arrival.

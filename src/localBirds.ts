@@ -4,7 +4,7 @@ import {decodeCrowns} from './treeSurvey.ts'
 import {key,size} from './grid.ts'
 import type {World} from './geography.ts'
 import swift from '../assets/swift.json' with {type:'json'}
-import {samples,recordingRate} from './recordings.ts'
+import {samples,recordingRate,clipDuration} from './recordings.ts'
 import {shoreline} from './shoreline.ts'
 import type {Area,Point} from './types.ts'
 
@@ -12,8 +12,7 @@ import type {Area,Point} from './types.ts'
 // and the estimated summer calling windows are documented in audio-CREDITS.
 const recordings=[...gull,...swift,...sparrow]
 export const birdSamples=()=>recordings.map(samples)
-// Base64 encodes three bytes per four characters. Each mono frame is 16 bits.
-export const birdDurations=recordings.map(pcm=>Math.floor(pcm.replace(/=+$/,'').length*3/8)/recordingRate)
+export const birdDurations=recordings.map(clipDuration)
 export const birdRate=recordingRate
 export const firstSparrow=gull.length+swift.length
 export const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21

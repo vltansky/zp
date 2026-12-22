@@ -1,4 +1,5 @@
 import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
+import {durations} from './streetClips.ts'
 import {basinKind,poolJets} from './boulevard.ts'
 import {key,size,type World} from './geography.ts'
 import {colour,filter,mode,seat,shot,shotStride} from './soundField.ts'
@@ -8,9 +9,9 @@ import type {Building,Point} from './types.ts'
 
 type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
-type Channel={gain:number;pan:number}
+type Channel={gain:number;pan:number;p?:Point}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'>>&{tram?:boolean}
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
@@ -21,12 +22,13 @@ export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:nu
 // a whole avenue of fountains must not sum to an uncontrolled level.
 export function ambientMix(listener:Listener,items:readonly Source[],cars:readonly Vehicle[],hour:number,rain:boolean){
   const water={gain:0,pan:0},road={gain:0,pan:0},birds={gain:0,pan:0},leaves={gain:0,pan:0}
-  const voices={gain:0,pan:0},dog={gain:0,pan:0},transit={gain:0,pan:0}
+  const voices:Channel={gain:0,pan:0},dog:Channel={gain:0,pan:0},transit={gain:0,pan:0}
   const c=Math.cos(listener.yaw),s=Math.sin(listener.yaw)
   function hear(channel:Channel,x:number,z:number,radius:number,amount=1){
     const dx=x-listener.x,dz=z-listener.z,d=Math.hypot(dx,dz)
     const gain=(1-d/radius)*amount
     if(gain<=channel.gain)return
+    if(channel===dog||channel===voices)channel.p=[x,z]
     channel.gain=gain
     channel.pan=.81*(dx*c+dz*s)/Math.max(2,d)
   }
@@ -382,29 +384,13 @@ export function birdSchedule(world:World,random:Random){
   return {tick,reset}
 }
 
-// Short falling resonances suggest a bark or indistinct syllables.
-// Leave gaps so a whole row of sources never becomes a continuous loop.
-export function distantCall(x:number,z:number,dog:boolean,random:Random){
-  const list:Shot[]=[]
-  for(let i=0;i<(dog?2:6);i++){
-    const start=i*(dog?.29:.16)+random()*.05,pitch=(dog?540:290)*(1+random()*.42)
-    list.push(hiss(start,x,z,dog?.5:.2,pitch,pitch*.63,dog?.24:.31,7))
-    list.push(hiss(start,x,z,dog?.2:.06,pitch*(dog?1.8:3.2),pitch*(dog?1.8:3.2)*.63,.19,4))
-  }
-  return rows(list)
-}
-
-// Car horns are two detuned reeds; a bus horn sits lower and lasts longer.
-export function horn(car:Vehicle,random:Random){
-  const bus=!!car.service,base=bus?300:400+40*random(),length=bus?.62:.22+.2*random()
-  const list:Shot[]=[]
-  for(let i=0,n=bus||random()<.6?1:2;i<n;i++)for(const ratio of [1,1.26])
-    list.push(tone(i*(length+.08),car.x,car.z,.12,base*ratio,base*ratio,base*ratio*.99,.02,length,.85,.008))
-  return rows(list)
+export function streetClip([x,z]:Point,clip:number,speed:number,level:number,delay=0){
+  return rows([{kind:4,x,z,mode:mode.world,level,street:1,clip,speed,delay,length:durations[clip]/speed}])
 }
 
 // Air brakes of a bus settling at a stop.
-export const brakeHiss=(car:Vehicle)=>rows([hiss(0,car.x,car.z,.22,6400,3800,.85,.5,.04)])
+export const brakeHiss=(car:Vehicle,random:Random=Math.random)=>
+  rows([hiss(0,car.x,car.z,.16+random()*.08,5800+random()*900,3400+random()*600,.56+random()*.48,.5,.04)])
 
 // Footfalls are head-locked just below the listener and bypass the street
 // mute, so stairs and underpasses stay audible.

@@ -1,4 +1,5 @@
-import {birdRate,birdSamples,firstSparrow} from './localBirds.ts'
+import {cityClips} from './streetClips.ts'
+import {birdRate,firstSparrow} from './localBirds.ts'
 // Procedural sound field: a fixed pool of continuous seats and short shots,
 // each heard through a two-ear model, mixed in an AudioWorklet so the main
 // thread only posts source descriptions at its own HUD rate.
@@ -11,7 +12,7 @@ export const seat={id:0,x:1,z:2,vx:3,vz:4,mode:5,level:6,colour:7,filter:8,freq:
   tone:11,toneLevel:12,crackle:13,pulse:14,trill:15,harmonics:16,noise:17} as const
 export const seatStride=18
 // Shot layout: kind 1 is a gliding tone, kind 2 a gliding noise band,
-// kind 3 a recording with a clip index and playback speed.
+// kind 3 an overhead recording, kind 4 a street-level recording.
 export const shot={kind:0,delay:1,x:2,z:3,mode:4,level:5,f0:6,f1:7,f2:8,bend:9,attack:10,length:11,q:12,street:13,clip:14,speed:15} as const
 export const shotStride=16
 // World sources move with the listener frame. Head-locked beds stay at an
@@ -130,12 +131,14 @@ export function processor(){
     declare level:number;declare freq:number;declare tone:number
     declare p0:number;declare p1:number;declare p2:number
     declare brown:number;declare crack:number;declare phase:number
+    declare until:number;declare open:number
     declare gate:number;declare clock:number;declare buffer:Float32Array
     constructor(){
       this.ears=new Ears();this.filter=new Filter();this.id=0
       this.level=0;this.freq=0;this.tone=0
       this.p0=0;this.p1=0;this.p2=0
       this.brown=0;this.crack=0;this.phase=0
+      this.until=0;this.open=0
       this.gate=0;this.clock=0;this.buffer=new Float32Array(128)
     }
   }
@@ -200,6 +203,7 @@ export function processor(){
         if(id!==v.id){
           // The main thread silences a seat for one post before handing it
           // to another source. The new one fades in from its own place.
+          v.until=v.open=v.clock=v.gate=0
           v.id=id;v.level=0;v.ears.reset();v.filter.reset();v.freq=rows[o+f.freq];v.tone=rows[o+f.tone]
         }
         if(!v.id||(target<1e-5&&v.level<1e-5))continue
@@ -213,7 +217,7 @@ export function processor(){
         if(age+n/rate<0)continue
         const head=row[s.mode]!==0
         const [angle,d]=this.place(row[s.x],row[s.z],head)
-        if(row[s.kind]===3){
+        if(row[s.kind]===3||row[s.kind]===4){
           const clip=this.layout.clips[row[s.clip]],speed=row[s.speed]*this.layout.clipRate
           const out=v.buffer
           for(let k=0;k<n;k++){
@@ -222,7 +226,7 @@ export function processor(){
           }
           // Calls from overhead never come as close as a street-level horn.
           // Chirps carry across an open square from the surrounding trees.
-          const range=row[s.clip]>=this.layout.firstSparrow?Math.hypot(d*.55,9):Math.hypot(d,10)
+          const range=row[s.kind]===4?d:row[s.clip]>=this.layout.firstSparrow?Math.hypot(d*.55,9):Math.hypot(d,10)
           v.ears.aim(angle,range,row[s.level]*street,cabin,rate)
           v.ears.run(out,left,r,n)
           continue
@@ -296,8 +300,15 @@ export function processor(){
         }
         if(pulse){
           v.clock+=1/rate
-          const open=(v.clock*pulse)%1<.42?1:0
-          v.gate+=(open-v.gate)*.004
+          // Keep the trill inside a cricket call steady. Vary the rests
+          // between calls and the pauses in muffled television speech.
+          if(v.clock>=v.until){
+            v.open=1-v.open
+            const span=v.open?.42:.58
+            const pause=!v.open&&white()>.7?(trill?1.5:3):0
+            v.until=v.clock+(span*(1+white()*(trill?.18:.4))+pause)/pulse
+          }
+          v.gate+=(v.open-v.gate)*.004
           let a=v.gate
           if(trill){const t=.5+.5*Math.sin(TAU*trill*v.clock);a*=t*t}
           y*=a
@@ -322,7 +333,7 @@ export async function soundField(audio:AudioContext):Promise<Field>{
   catch{await audio.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(source))}
   finally{URL.revokeObjectURL(url)}
   const node=new AudioWorkletNode(audio,'zp-sound-field',{numberOfInputs:0,outputChannelCount:[2],
-    processorOptions:{firstSparrow,clips:birdSamples(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+    processorOptions:{firstSparrow,clips:cityClips(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   return {
     node,
     post(rows){node.port.postMessage({seats:rows})},

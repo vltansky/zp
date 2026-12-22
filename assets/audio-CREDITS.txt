@@ -33,3 +33,26 @@ QWerk, 17 June 2009. Six trimmed, high-pass filtered, faded and levelled
 excerpts, converted to mono 16 kHz PCM on 2026-12-22. Adapted clips licensed
 under CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
 https://commons.wikimedia.org/wiki/File:House_Sparrows_chirping.ogg
+
+assets/street-sounds.json · Adapted 2026-12-22. The clips below are separate
+recordings trimmed, filtered, faded, levelled and converted to 16 kHz mono.
+Playback speed varies in the game. Each excerpt retains its source license.
+These are illustrative sounds, not recordings made in Zaporizhzhia.
+
+Dogs · Barking of a dog and Barking of a dog 2 by Amada44
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg
+https://commons.wikimedia.org/wiki/File:Barking_of_a_dog_2.ogg
+
+Crowd · Another crowd by unfa
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/unfa/sounds/211146/
+https://commons.wikimedia.org/wiki/File:211146_unfa_another-crowd.flac
+
+Car Horn by 15HPanska_Ruttner_Jan
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:Car_Horn.wav
+
+MAN SG 220 bus horn by Work With Sounds / Technical Museum of Slovenia
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:WWS_CityBusMANSG220horn.ogg
