@@ -37,7 +37,7 @@ try{
   await withBrowser(async browser=>{
     for(const [name,context] of [['desktop',{}],['phone',{viewport:{width:390,height:844},hasTouch:true,isMobile:true}]]){
       if(only&&only!==name)continue
-      const {page,errors,city,loaded}=await visit(browser,{context})
+      const {page,errors,city,loaded}=await visit(browser,{context,hash:name==='phone'?'?fbclid=sample':''})
       // Scripted events must not count as a visitor.
       await page.evaluate(()=>{
         for(const type of ['pointermove','pointerdown','keydown'])window.dispatchEvent(new Event(type))
@@ -49,21 +49,31 @@ try{
       if(measure){await page.close();continue}
       assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
       assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
+      if(name==='phone'){
+        assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
+        assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
+        assert.ok(!loaded.some(([path])=>/arrival-(river|avenue)-/.test(path)))
+      }
       const start=Date.now()
       if(name==='desktop')await page.mouse.move(300,300)
       else await page.touchscreen.tap(195,420)
       await requested(page)
       assert.equal(await page.locator('#invite').count(),0)
-      // Further input during the flight must not activate a starter scene.
-      await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
-      if(name!=='desktop')await page.touchscreen.tap(195,420)
-      await page.keyboard.press('w')
-      assert.equal(await page.locator('#driveStart').count(),0)
-      assert.ok(city().some(path=>/april-.*bin$/.test(path)))
-      assert.ok(!city().some(path=>/opening-.*bin$/.test(path)))
+      if(name==='phone'){
+        assert.ok(city().some(path=>/opening-.*bin$/.test(path)))
+        assert.ok(!city().some(path=>/april-.*bin$/.test(path)))
+        await page.locator('#driveStart').waitFor()
+      }else{
+        // Further input during the flight must not activate a starter scene.
+        await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
+        await page.keyboard.press('w')
+        assert.equal(await page.locator('#driveStart').count(),0)
+        assert.ok(city().some(path=>/april-.*bin$/.test(path)))
+        assert.ok(!city().some(path=>/opening-.*bin$/.test(path)))
+      }
       console.log(name,'district downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
-      await shot(page,dir,name+'-flight')
+      await shot(page,dir,name==='phone'?'phone-street':'desktop-flight')
       if(name==='desktop'){
         // The next visit starts loading without any input.
         await page.reload({waitUntil:'domcontentloaded'})

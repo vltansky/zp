@@ -106,10 +106,10 @@ try{
     }
     // Without the SDK the local flight must still wait for the district.
     const survey=Promise.withResolvers(),blocked=new Set()
-    const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=0',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
         await stub(p,'')
-        // The phone must still show motion if both detail downloads fail.
+        // The portrait flight must still show motion if both detail downloads fail.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
           return route.fulfill({status:503,body:''})

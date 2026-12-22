@@ -1,10 +1,14 @@
 // Runs inline before the game module. The poster remains underneath until
 // WebGL has painted, including when policy blocks workers or GPU access.
-function launch(data,sheets){
+function launch(data,sheets,mobileDevice){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
+  // This runs before the game module. Use its detector before creating
+  // either the flight canvas or the satellite scene on shared-memory devices.
+  if(mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
+    matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))return
   // Begin narrowing the view on the first paint. The poster and the
   // first GPU frame share a camera, so both inherit the same crop.
   const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],

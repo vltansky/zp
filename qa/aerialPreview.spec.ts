@@ -137,3 +137,16 @@ test('the opening district supports moving traffic before the full map arrives',
   assert.notDeepEqual(positions(),start)
   assert.ok(positions().every(Number.isFinite))
 })
+
+test('handheld launches keep the poster without starting a second renderer',()=>{
+  for(const target of ['dev','inline']){
+    const script=previewScript(payload,target)
+    for(const [agent,points,search] of [['iPhone',5,'?fbclid=sample'],['Macintosh',5,''],['Android',1,'?graphics=low'],['Desktop',0,'?mobile=1']] as const){
+      const window={}
+      runInNewContext(script,{window,location:{hash:'',search},URLSearchParams,
+        navigator:{userAgent:agent,maxTouchPoints:points},matchMedia:()=>({matches:false}),
+        document:{getElementById:()=>({})},addEventListener:()=>assert.fail('flight started on '+agent)})
+      assert.ok(!('zpArrival' in window))
+    }
+  }
+})

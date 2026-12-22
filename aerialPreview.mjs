@@ -10,6 +10,7 @@ import {World,random} from './src/geography.ts'
 import {damFootprint} from './src/dniproHesFootprint.ts'
 import {eastPowerhouseId,indexDamCrossings,spillwaySections,spillwayWay} from './src/dniproHesPlan.ts'
 import {shoreline} from './src/shoreline.ts'
+import {mobileDevice} from './src/deviceProfile.ts'
 import {Player} from './src/motion.ts'
 import {avenueCanopy} from './src/poliakCanopy.ts'
 import {avenueLayout} from './src/avenueLayout.ts'
@@ -153,6 +154,6 @@ export function previewScript(payload=cityPayload(),target='dev'){
     return [url,x,z,size]
   })
   const read=name=>readFileSync(new URL('./src/'+name+'.js',import.meta.url),'utf8')
-  const source=(target==='inline'?'':read('previewAtlas')+'\n')+read('previewFlight')+'\n'+read('previewClient')+'\nlaunch("'+packed+'",'+JSON.stringify(sources)+')'
+  const source=(target==='inline'?'':read('previewAtlas')+'\n')+read('previewFlight')+'\n'+read('previewClient')+'\nlaunch("'+packed+'",'+JSON.stringify(sources)+','+mobileDevice.toString()+')'
   return transformSync(source,{minify:true,format:'iife',target:'es2020'}).code
 }
