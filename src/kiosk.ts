@@ -290,7 +290,8 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
       front(u,(.25+glassTop)/2,bay-.2,glassTop-.32,atlas.display.get(type==='flowers'?'flowers':'posters')!,v+.03)
       continue
     }
-    front(u,(L.sill+glassTop)/2,bay-.04,glazed,atlas.display.get(L.display[i%L.display.length])!)
+    const goods=L.display[i%L.display.length]
+    face(u,(L.sill+glassTop)/2,v+.05,bay-.04,glazed,goods==='shutter'?atlas.shut:atlas.material,0xffffff,0,atlas.display.get(goods)!)
   }
   face(0,(L.sill+glassTop)/2,v+.075,span,glazed,glass,0x9ec0c8)
   // The small serving hatch with its counter, in the bay nearest the middle.

@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {importSource} from './mount.mjs'
+import {Player} from '../src/motion.ts'
+import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {wrapSlices} from '../src/anglerMural.ts'
+import {chainRows,prints,printCell,tenantTag} from '../src/chains.ts'
+import {interiors,retailStyle} from '../src/retail.ts'
+import {boardRadius,shopBoards} from '../src/shopBoardPlan.ts'
+import {allDay,openAt,packHours,schedule,schedules} from '../src/shopHours.ts'
+import {hoursPlate,plaqueStep,printRects,shopPrint} from '../src/shopPrints.ts'
+import {shopfronts} from '../src/storefronts.ts'
+
+const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
+const room=(retail:string)=>interiors[retailStyle({type:'shop',p:[1,1],name:'x',retail},0).index]
+
+test('each trade with goods of its own leaves the general shelves',()=>{
+  for(const [tag,expected] of [['post_office','post'],['car_parts','auto'],['hardware','tools'],['chemist','cosmetics'],['optician','optics'],
+    ['books','books'],['toys','toys'],['shoes','shoes'],['butcher','deli'],['alcohol','drinks'],['florist','flowers'],['hairdresser','salon'],
+    ['clothes','clothes'],['pharmacy','pharmacy'],['bank','bank'],['convenience','market'],['bakery','bake'],['dentist','studio']])assert.equal(room(tag),expected,tag)
+  // The whole city class: only mixed or unclassifiable trades stay general.
+  const mixed=new Set(['general','-','mall','yes','variety_store','department_store','kiosk','pet','bicycle','erotic','second_hand','health_food',
+    'tattoo','massage','funeral_directors','repair','cinema','marketplace','trade','gift','fishing'])
+  const left=shops.filter(s=>interiors[retailStyle(s.source,0).index]==='general').map(s=>tenantTag(s.source)??'-')
+  for(const tag of left)assert.ok(mixed.has(tag),tag)
+  assert.ok(left.length<100,String(left.length))
+})
+
+test('door plate, door sign and window light share one schedule',()=>{
+  const market=schedule('supermarket',.9,true),bank=schedule('bank',.9,true)
+  assert.ok(openAt(market,20)&&!openAt(bank,20)&&openAt(bank,12))
+  assert.equal(schedule('pawnbroker',.1,true),allDay)
+  assert.notEqual(schedule('pawnbroker',.1,false),allDay,'chains keep the ordinary hours')
+  for(let row=1;row<schedules.length;row++)for(let habit=0;habit<4;habit++){
+    const code=packHours(row,habit)
+    assert.ok(code>0&&code<256)
+    assert.deepEqual([code%16,Math.floor(code/16)],[row,habit])
+  }
+  for(let hour=0;hour<24;hour+=.5)assert.ok(openAt(allDay,hour))
+})
+
+test('window prints fill free cells of the chain sheet without overlapping',()=>{
+  const taken=[...wrapSlices.map(({l,t})=>[l,t,500,120]),...prints.map(p=>{const {l,t}=printCell(p);return [l,t,76,120]}),
+    // The last chain mark, in the left half of its row.
+    [6,(10-chainRows)*128+4,500,120]]
+  const rects=printRects()
+  assert.equal(rects.length,Object.keys(schedules).length-2+14)
+  for(const [i,[l,t,w,h]] of rects.entries()){
+    assert.ok(l>=2&&l+w<=1022&&t>=-128*chainRows&&t+h<=-128,'inside the reserved rows')
+    for(const [a,b,c,d] of [...taken,...rects.slice(0,i)])assert.ok(l>=a+c||a>=l+w||t>=b+d||b>=t+h)
+  }
+  assert.equal(shopPrint('closed')[1]-shopPrint('open')[1],plaqueStep)
+  assert.equal(shopPrint('closed')[0],shopPrint('open')[0])
+  assert.notDeepEqual(hoursPlate(2),hoursPlate(7))
+})
+
+test('A-boards stand clear of walks, roads, doors and each other, and people pass them',()=>{
+  const player=new Player(world),boards=[...world.cells.values()].flatMap(c=>shopBoards(world,c))
+  assert.ok(boards.length>40&&boards.length<160,String(boards.length))
+  for(const [i,{p,door}] of boards.entries()){
+    assert.ok(!world.wall(...p,boardRadius))
+    assert.ok(distance(p,door)>boardRadius+.6)
+    assert.ok(player.free(...door,false),'the step stays reachable')
+    for(const {r,a,b} of world.near(...p).edges)if(isDrive(r)&&!r.bridge)assert.ok(distance(p,nearest(...p,a,b))>r.w/2+boardRadius)
+    for(const other of boards.slice(0,i))assert.ok(distance(p,other.p)>1.2)
+  }
+})
+
+test('generic fronts gain signs in the shared batches, photographed and unknown ones do not',async()=>{
+  const {Face,batches,storefront}=await importSource(`
+    export {Face,batches} from './src/masonry.ts'
+    export {storefront} from './src/facades.ts'`)
+  const draw=(extra:object,front:object,near:boolean)=>{
+    const b=batches()
+    storefront(new Face([0,0],[20,0],b),{name:'Крамниця',center:10,width:6,source:{type:'shop',retail:'bank',p:[10,0],...extra},...front},0,3,4,near)
+    return b
+  }
+  const repeats=(b:{sign:{uvs:number[]}})=>b.sign.uvs.filter((_,i)=>i%2===0).map(Math.floor)
+  const generic=draw({},{},true),dated=draw({fascia:{width:6,tone:1}},{},true),unknown=draw({},{unsigned:true},true)
+  assert.ok(repeats(generic).some(u=>u>=2&&u<32),'the door sign turns over')
+  assert.ok(!repeats(dated).some(u=>u>1))
+  assert.equal(unknown.sign.uvs.length,0)
+  // Hours travel in the third room byte. The pane code stays as it was.
+  for(const near of [true,false]){
+    const {glass}=draw({},{},near),codes=glass.rooms.pack(4)
+    assert.deepEqual([codes[0],codes[1]],[0,0])
+    assert.equal(codes[2]%16,schedule('bank',1,false))
+    assert.equal(Math.floor(glass.uvs[1]),interiors.indexOf('bank'))
+  }
+})

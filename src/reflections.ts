@@ -4,6 +4,7 @@ import {recessedGlass,recessedLights} from './windowRecess.ts'
 import {roomProjection} from './roomLight.ts'
 import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
+import {shopHour} from './shopHours.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
@@ -37,7 +38,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
-      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,roomStrip:{value:rooms}
+      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,shopHour,roomStrip:{value:rooms}
     })
     s.vertexShader='attribute vec3 aperture;varying vec4 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nfloat inset=step(144.,aperture.y)*step(1.,aperture.x);roomCode=vec4(aperture.x,aperture.y-144.*inset,aperture.z,inset);sitePos=(modelMatrix * vec4(position,1.)).xyz;')

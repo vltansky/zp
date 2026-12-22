@@ -1,6 +1,7 @@
 import {grillMenu} from './grillMenu.ts'
 import * as T from 'three'
 import {uploadOnce} from './uploadOnce.ts'
+import type {BoardLabel} from './shopBoardPlan.ts'
 
 // One painted sheet for every street kiosk: fascia signs at the top and
 // window displays below. Each tile has its own plane geometry so all kiosks
@@ -29,10 +30,13 @@ const signs:[Sign,string,string,string][]=[
 ]
 const displays:Display[]=['drinks','tobacco','press','snacks','flowers','kitchen','shutter','posters','cup','cola','balls','menu','green-menu','yellow-menu','wrap','prep']
 // Pack full rows to keep all existing tiles disjoint as the signs grow.
-const S=1024,signW=512,signH=64,tile=256,shelf=Math.ceil(signs.length/2)*signH
+// The slot after the last sign holds the short words of the shop A-boards.
+const boardLabels:Record<BoardLabel,[string,string]>={coffee:['КАВА','з собою'],sale:['ЗНИЖКИ','−20%'],cut:['СТРИЖКИ','без запису'],entry:['ВХІД','ласкаво просимо']}
+const S=1024,signW=512,signH=64,tile=256,shelf=Math.ceil((signs.length+1)/2)*signH
 const SH=shelf+Math.ceil(displays.length/4)*tile
 
-let sheet:{material:T.MeshStandardMaterial,sign:Map<Sign,T.PlaneGeometry>,display:Map<Display,T.PlaneGeometry>}|undefined
+let glow=0
+let sheet:{material:T.MeshStandardMaterial,shut:T.MeshStandardMaterial,sign:Map<Sign,T.PlaneGeometry>,display:Map<Display,T.PlaneGeometry>,label:Map<BoardLabel,T.PlaneGeometry>}|undefined
 
 function region(x:number,y:number,w:number,h:number){
   const g=new T.PlaneGeometry()
@@ -74,6 +78,13 @@ function paint(){
       g.fill()
     }
     rect(x,y,signW,3,'#00000055');rect(x,y+signH-3,signW,3,'#00000066')
+  })
+  Object.values(boardLabels).forEach(([title,note],i)=>{
+    const x=signs.length%2*signW+i*128,y=Math.floor(signs.length/2)*signH
+    rect(x,y,128,signH,'#f7f3e6')
+    g.textAlign='center';g.textBaseline='middle'
+    g.fillStyle='#1c1e22';g.font='bold 28px Arial';g.fillText(title,x+64,y+25,116)
+    g.fillStyle='#a3231f';g.font='bold 15px Arial';g.fillText(note,x+64,y+50,112)
   })
   displays.forEach((name,i)=>{
     const x=(i%4)*tile,y=shelf+Math.floor(i/4)*tile
@@ -193,12 +204,20 @@ function paint(){
 
 export function kioskAtlas(){
   if(!sheet){
-    const material=new T.MeshStandardMaterial({map:paint(),roughness:.62,metalness:.05})
-    sheet={material,sign:new Map(),display:new Map()}
+    const map=paint(),finish={map,roughness:.62,metalness:.05}
+    // The same sheet lights itself after dark. Shutters keep a plain copy.
+    const material=new T.MeshStandardMaterial({...finish,emissiveMap:map,emissive:0xfff0d2,emissiveIntensity:glow})
+    sheet={material,shut:new T.MeshStandardMaterial(finish),sign:new Map(),display:new Map(),label:new Map()}
     signs.forEach(([name],i)=>sheet!.sign.set(name,region((i%2)*signW+2,Math.floor(i/2)*signH+2,signW-4,signH-4)))
+    Object.keys(boardLabels).forEach((name,i)=>sheet!.label.set(name as BoardLabel,region(signs.length%2*signW+i*128+1,Math.floor(signs.length/2)*signH+1,126,signH-2)))
     displays.forEach((name,i)=>sheet!.display.set(name,region((i%4)*tile+1,shelf+Math.floor(i/4)*tile+1,tile-2,tile-2)))
   }
   return sheet
+}
+
+export function setKioskLight(night:number){
+  glow=.62*night
+  if(sheet)sheet.material.emissiveIntensity=glow
 }
 
 export const signColor=(name:Sign)=>parseInt(signs.find(s=>s[0]===name)![2].slice(1),16)

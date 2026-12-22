@@ -12,6 +12,7 @@ import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
+import * as ownStations from './radioOwn.ts'
 import {crossesIron} from './cabinSound.ts'
 import {engineSound} from './engineSound.ts'
 import {gauge} from './nitro.ts'
@@ -24,6 +25,7 @@ import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
+import {raining} from './wetness.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
@@ -153,6 +155,7 @@ export class Controls{
   audio?:AudioContext
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
+  private radio!:ReturnType<typeof radio>
   constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic){
     this.player=player;this.sky=sky
     document.body.classList.toggle('touchUi',this.touch)
@@ -281,7 +284,8 @@ export class Controls{
       if(lock&&!this.paused)capture()
     }
     const capture=()=>{
-      if(!this.touch&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
+      // A launch that finished long after the click cannot lock. The next click on the scene will.
+      if(navigator.userActivation?.isActive!==false&&!this.touch&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
         canvas.requestPointerLock?.()?.catch(()=>this.toast('Огляд мишею обмежено вікном'))
     }
     connectMenu(()=>{this.paused=false;this.last=0;capture()})
@@ -452,8 +456,8 @@ export class Controls{
     chooser.onclick=e=>{if(e.target===chooser)hide()}
     el('transport').onclick=choose
     el('chooseMenu').onclick=()=>{resume(false);choose()}
-    const music=radio(menu,message=>this.toast(message))
-    el('music').onclick=music
+    const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
+    el('music').onclick=music.toggle
     const time=el<HTMLInputElement>('time'),hour=el<HTMLInputElement>('hour')
     const paint=()=>{
       sky.set()
@@ -657,7 +661,8 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music();return}
+      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.toggle();return}
+      if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(this.paused)return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
@@ -867,9 +872,9 @@ export class Controls{
     this.sky.hour=next
     this.showHour()
   }
-  toast(s:string){
+  toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
-    this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},2400)
+    this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},ms)
   }
   frame(dt:number,now:number,cars:Motorist[]=[],trams:readonly Vehicle[]=[]){
     const p=this.player,atlas=this.atlas
@@ -900,7 +905,7 @@ export class Controls{
       if(f||s){el('hint').hidden=true}
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
-        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,this.sky.weather==='Rain')==='rescued'){
+        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,raining(this.sky.weather))==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
           this.toast(p.drive?'Авто затонуло. Вас повернуто на берег':'Ви потонули. Вас повернуто на берег')
@@ -934,8 +939,9 @@ export class Controls{
     if(now-this.last<110&&this.last)return
     if(this.clubAction!==p.clubAction)this.mode()
     this.last=now
-    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,this.sky.weather==='Rain',
+    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible)
+    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars)
     ride.hidden=!car
     if(car){

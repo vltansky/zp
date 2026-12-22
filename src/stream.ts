@@ -8,6 +8,7 @@ import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
 import {select,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
+import {inSlices} from './startupWork.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
@@ -189,10 +190,7 @@ export class District{
       let request:Request|undefined,data:GroundData|undefined
       for(const r of list)if((data=this.groundQueue.claim(r))){request=r;break}
       request??=list.filter(r=>!this.groundQueue.posted(r)).at(-1)??list.at(-1)!
-      const steps=this.assemble(request,data)
-      let step
-      while(!(step=steps.next()).done);
-      this.commit(request,step.value)
+      this.commit(request,await inSlices(this.assemble(request,data)))
       await this.groundQueue.settle(0)
     }
     this.refreshLights()

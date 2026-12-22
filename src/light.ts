@@ -1,6 +1,7 @@
 import {skyDay} from './skyLighting.ts'
 import {carQuality} from './carFinish.ts'
 import {setAvenueTime} from './clockHands.ts'
+import {setShopTime} from './shopTime.ts'
 import type {Player} from './motion.ts'
 import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.ts'
 import {ShadowCache} from './shadowCache.ts'
@@ -12,10 +13,14 @@ import {setWindowLight} from "./buildings.ts"
 import * as T from 'three'
 import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
+import {raining,settleWetness,soak} from './wetness.ts'
+import {Rain,type Shell} from './rain.ts'
+import {Lightning} from './storm.ts'
+import {stormBolt} from './stormBolt.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
-const openSky=new T.Color(0xbab4a6)
+const openSky=new T.Color(0xbab4a6),flashSky=new T.Color(0xc9d6f5)
 const baseHaze=[.0051,.00337,.00255]
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
 // every lit material without it, then again with it. Boot waits for the image
@@ -45,7 +50,22 @@ export class Atmosphere {
   sun=new T.DirectionalLight()
   ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)
   scene:T.Scene
-  drops:T.LineSegments
+  // Rain, splashes and lightning: everything a cached reflection must skip.
+  drops=new T.Group()
+  private rain=new Rain()
+  private bolt=stormBolt()
+  lightning=new Lightning()
+  // Frame-exact captures switch wetness at once and keep the sky quiet.
+  steady=false
+  // prefers-reduced-motion: one slow glow per strike instead of flicker.
+  calm=false
+  // The photo camera leaves the player, so his shelter does not apply to it.
+  photo=false
+  // Eased towards a downpour, so the wind does not turn in one frame.
+  private squall=0
+  private last=NaN
+  private lit=false
+  private rainTint=new T.Color()
   hour=8
   weather='Clear'
   quality=recovering?0:1
@@ -83,14 +103,7 @@ export class Atmosphere {
     shadow.autoUpdate=false
     shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
     castsProxyShadows(this.sun)
-    const vertices=[]
-    for(let j=0;j<2200;j++){
-      const x=Math.random()*36-18,y=Math.random()*25,z=Math.random()*36-18
-      vertices.push(x,y,z,x-.075,y+.43,z)
-    }
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    this.drops=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xcbe7f5,transparent:true,opacity:.45,depthWrite:false}))
+    this.drops.add(this.rain.group,this.bolt.mesh)
     scene.add(this.drops)
     this.set()
   }
@@ -108,8 +121,8 @@ export class Atmosphere {
       sun.shadow.camera.updateProjectionMatrix()
       sun.shadow.needsUpdate=true
     }
-    const wet=weather==='Rain',cloud=weather!=='Clear'
-    damp.value=wet?1:0
+    const wet=raining(weather),cloud=weather!=='Clear'
+    if(this.steady)settleWetness(weather)
     const profile=this.profile=lightingProfile(hour,weather)
     const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
@@ -127,10 +140,11 @@ export class Atmosphere {
     setWindowLight(day)
     streetTime(day)
     setAvenueTime(hour)
+    setShopTime(hour,day)
     sun.color.copy(profile.sunColor)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
-    sun.intensity=(cloud?.63:3.9)*day
+    sun.intensity=(weather==='Storm'?.24:cloud?.63:3.9)*day
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.shadowCache.dirty=true
@@ -147,8 +161,7 @@ export class Atmosphere {
     scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
-    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weather==='Mist'?.013:wet?.0063:baseHaze[quality]*profile.hazeScale)
-    this.drops.visible=wet
+    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weather==='Mist'?.013:weather==='Storm'?.0072:wet?.0063:baseHaze[quality]*profile.hazeScale)
   }
   // Moving actors are redrawn over cached static shadows every frame.
   cacheShadows(renderer:T.WebGLRenderer,actors:T.Object3D[]){
@@ -162,7 +175,7 @@ export class Atmosphere {
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
   }
-  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       const haze=aprilHaze(p.x,p.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
@@ -204,14 +217,55 @@ export class Atmosphere {
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
     this.cascade.frame(p,this.dir,streamRevision,settled)
-    if(this.drops.visible){
-      this.drops.position.set(p.x,p.y-8,p.z)
-      const attr=this.drops.geometry.attributes.position
-      for(let i=0;i<attr.count;i+=2){
-        const y=(i*35.473+25000-t*13)%25
-        attr.setY(i,y);attr.setY(i+1,y+.43)
+    this.weatherFrame(p,t,driver,lens,breeze)
+  }
+  private readonly floor=(x:number,z:number)=>{
+    const {world,y}=this.driver!
+    return world.wall(x,z,.08,y)?undefined:world.ground(x,z,y)
+  }
+  private driver?:Player
+  private weatherFrame(eye:T.Vector3,t:number,driver:Player,lens:number,breeze:boolean){
+    const {scene,weather,profile}=this
+    // Real time, also on slow devices; a hidden tab counts as one second.
+    const dt=Number.isNaN(this.last)?0:Math.min(1,Math.max(0,t-this.last))
+    this.last=t;this.driver=driver
+    if(!this.steady)soak(dt,weather)
+    const storm=weather==='Storm'
+    this.squall=this.steady?Number(storm):this.squall+(Number(storm)-this.squall)*(1-Math.exp(-dt*.5))
+    this.lightning.frame(dt,storm&&breeze&&!this.steady,this.calm)
+    const {flash}=this.lightning
+    // Lift the fill, sky and haze together. No light is added or removed,
+    // so a strike never recompiles a material.
+    if(flash||this.lit){
+      this.lit=flash>0
+      if(weather!=='Clear'){
+        this.ambient.intensity=profile.ambient+flash*2.1
+        scene.environmentIntensity=profile.environment+flash*.42
+        scene.backgroundIntensity=profile.background+flash*.95
+        if(scene.fog)(scene.fog as T.FogExp2).color.copy(profile.fogColor).lerp(flashSky,flash*.62)
       }
-      attr.needsUpdate=true
     }
+    const {struck}=this.lightning
+    if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
+    this.bolt.frame(flash)
+    const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
+    // Lighter than the air behind it. City glow keeps drops readable at night,
+    // even between the lamps.
+    this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.95*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
+    this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
+      this.lights,sheltered,lens,this.photo?undefined:this.shell(driver),this.floor)
+  }
+  private cabin:Shell={x:0,y:0,z:0,yaw:0,half:1.3,length:3.4}
+  // Keep drops out of the vehicle the eye sits in.
+  private shell(p:Player){
+    const c=this.cabin
+    if(p.trip){
+      const {car}=p.trip
+      c.x=car.x;c.z=car.z;c.yaw=Math.atan2(car.u,-car.v);c.half=1.32;c.length=car.service?.coach?6.2:3.3
+    }else if(p.drive){
+      c.x=p.x;c.z=p.z;c.yaw=p.yaw;c.half=.86;c.length=1.75
+    }else return
+    c.y=p.y+1.2
+    return c
   }
 }

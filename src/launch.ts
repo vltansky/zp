@@ -1,6 +1,9 @@
 import tavria from '../assets/tavria.glb'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
+import {loadsAtOnce} from './launchPolicy.ts'
+// Counts the visit itself, so it must not wait for the city bundle.
+import './telemetry.ts'
 
 async function fetchMap(url:string,from:number,to:number){
   const response=await fetch(url)
@@ -46,6 +49,7 @@ async function launch(){
       const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])
       progress(50)
       await module.firstDrive(bytes,input,loadSurvey)
+      played()
       // Let the browser present the controls and service the first input
       // before evaluating the large main module. The survey is in flight.
       if(!document.hidden)await new Promise<void>(resolve=>{
@@ -61,5 +65,56 @@ async function launch(){
   if(startup.stage)startup.stage='city'
   loadSurvey()
   await Promise.all([startup.map,import('./main.ts')])
+  played()
 }
-launch().catch(failed)
+
+// The next visit loads without waiting for a gesture.
+function played(){
+  try{localStorage.setItem('zp-played','1')}catch{/* The next visit waits for a gesture again. */}
+}
+function stored(area:()=>Storage,key:string){
+  try{return area().getItem(key)==='1'}catch{return false}
+}
+// Background tabs and prerendered pages may never be looked at.
+function visible(){
+  return new Promise<void>(resolve=>{
+    if(!document.hidden)return resolve()
+    const check=()=>{
+      if(document.hidden)return
+      document.removeEventListener('visibilitychange',check)
+      resolve()
+    }
+    document.addEventListener('visibilitychange',check)
+  })
+}
+// Scripted events are not trusted and must not count. A mouse moving over the
+// page is enough intent to preload; a finger only reports moves after touching.
+function gesture(){
+  const types=['pointerdown','touchstart','keydown','pointermove'] as const
+  return new Promise<void>(resolve=>{
+    const listen=(e:Event)=>{
+      if(!e.isTrusted)return
+      for(const type of types)window.removeEventListener(type,listen,true)
+      startup.began=performance.now()
+      resolve()
+    }
+    for(const type of types)window.addEventListener(type,listen,{capture:true,passive:true})
+  })
+}
+async function open(){
+  const retry=stored(()=>sessionStorage,'zp-retry')
+  if(retry)sessionStorage.removeItem('zp-retry')
+  const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
+    returning:retry||stored(()=>localStorage,'zp-played')})
+  if(!atOnce){
+    // The embedded flight keeps playing behind the invitation.
+    const invite=document.createElement('p')
+    invite.id='invite'
+    invite.textContent=matchMedia('(hover:hover)').matches?'Натисніть будь-яку клавішу, щоб поїхати':'Торкніться, щоб поїхати'
+    document.getElementById('loading')?.append(invite)
+    await gesture()
+    invite.remove()
+  }else if(!location.search.includes('qa'))await visible()
+  await launch()
+}
+open().catch(failed)

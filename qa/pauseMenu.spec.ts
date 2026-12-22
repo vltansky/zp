@@ -30,7 +30,7 @@ test('tab keys wrap and jump to the ends',()=>{
 
 test('time presets and forecasts stay within what the sky accepts',()=>{
   for(const [,hour] of presets)assert.ok(hour>=0&&hour<24)
-  assert.deepEqual(forecasts.map(f=>f[0]),['Clear','Overcast','Rain','Mist'])
+  assert.deepEqual(forecasts.map(f=>f[0]),['Clear','Overcast','Rain','Storm','Mist'])
 })
 
 test('the places reference advertises the map and address search',()=>{

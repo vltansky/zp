@@ -1,6 +1,8 @@
 import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
 import {chainRows,chainAtlas} from './chains.ts'
+import {hoursShader,shopHour} from './shopHours.ts'
+import {plaqueStep} from './shopPrints.ts'
 import {Sheets} from './cladding.ts'
 import type {Bond} from './bond.ts'
 import {bandRows,districtHeaders,digits} from './plateAtlas.ts'
@@ -253,9 +255,18 @@ function signAtlas(){
   const material=new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.72,vertexColors:true})
   material.onBeforeCompile=s=>{
     s.uniforms.signLight=signLight
-    s.fragmentShader='uniform float signLight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+    s.uniforms.shopHour=shopHour
+    // Repeats from 2 are door signs that turn over at closing time, from 32
+    // neon tubes and from 48 lightboxes (src/shopTrim.ts).
+    s.fragmentShader='uniform float signLight;\n'+hoursShader+s.fragmentShader.replace('#include <map_fragment>',`
+      float band=floor(vMapUv.x);
+      float trading=band<2.?1.:shopLit(band<32.?band-2.:band<48.?band-32.:band-48.);
+      vec2 printUv=vMapUv;
+      if(band>=2.&&band<32.)printUv.y-=(1.-trading)*${(plaqueStep/(128*rows)).toFixed(8)};
+      diffuseColor*=texture2D(map,printUv);
+    `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      totalEmissiveRadiance+=step(1.0001,vMapUv.x)*signLight*diffuseColor.rgb;
+      totalEmissiveRadiance+=(band<2.?step(1.0001,vMapUv.x):band<32.?.4*trading:band<48.?2.4*trading:.9*trading)*signLight*diffuseColor.rgb;
     `)
   }
   return material
@@ -446,8 +457,8 @@ export class Face {
       buf.quad()
     }
   }
-  lightStrip(x:number,y:number,w:number,h:number,d:number,tint:number){
-    const buf=this.batches.sign,u=1+992/1024,v=(bandRows+chainRows+.5)/rows
+  lightStrip(x:number,y:number,w:number,h:number,d:number,tint:number,band=1){
+    const buf=this.batches.sign,u=band+992/1024,v=(bandRows+chainRows+.5)/rows
     this.vertex(buf,[x-w/2,y,d],tint,u,v)
     this.vertex(buf,[x+w/2,y,d],tint,u,v)
     this.vertex(buf,[x+w/2,y+h,d],tint,u,v)

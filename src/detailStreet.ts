@@ -1,3 +1,4 @@
+import {drawShopBoards} from './shopBoards.ts'
 import {liftGates} from './liftGates.ts'
 import {drawSignal} from './signalHeads.ts'
 import {arcade} from './arcades.ts'
@@ -12,6 +13,7 @@ import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[],lamps:T.Vector3[]){
+  drawShopBoards(batch,w,c,lod,blocks)
   for(const r of c.details){
     if(r.shelterRoof)drawShelterRoof(batch,r,r.shelterRoof,w.height,lod)
     else if(r.fuel)drawFuelForecourt(batch,r.fuel,w.height,lod)

@@ -1,3 +1,4 @@
+import {storm,type Strike} from './storm.ts'
 import {underCanopy} from './platforms.ts'
 import {roadWetness} from './engineSound.ts'
 import {damp} from './wetness.ts'
@@ -10,7 +11,7 @@ import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundFiel
 import {streetSchedule} from './streetSounds.ts'
 import {transitSchedule} from './transitSound.ts'
 import {districtSound} from './districtSound.ts'
-import {birdSchedule,footfall,seatPool,soundSources,
+import {birdSchedule,thunder,sirenPass,footfall,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
@@ -48,10 +49,18 @@ export async function citySound(world:World,trees:readonly number[][]){
   const street=streetSchedule(Math.random),life=streetLife(Math.random)
   let playing=false,last=0,wet=0
   const transit=transitSchedule(Math.random,world),district=districtSound(world,Math.random)
+  // Sound follows the flash at 343 m/s. Waiting here instead of in the worklet
+  // keeps its voices free and drops a clap that was due in a menu.
+  const claps:{at:number;strike:Strike}[]=[]
+  const heardStrike=(strike:Strike)=>{if(playing)claps.push({at:audio.currentTime+strike.distance/343,strike})}
+  storm.onStrike=heardStrike
+  // Rare on purpose: the first after four minutes, then every ten or so.
+  let siren:ReturnType<typeof sirenPass>|undefined,sirenAt=240+Math.random()*240
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
     step(0,0)
     birds.reset();street.reset();life.reset();transit.reset();district.reset()
+    claps.length=0
     playing=false
   }
   // Frame callbacks stop in a background tab. Silence the output from
@@ -68,7 +77,10 @@ export async function citySound(world:World,trees:readonly number[][]){
   }
   return {
     audio,
-    close(){controller.abort();field.node.disconnect();void audio.close()},
+    close(){
+      if(storm.onStrike===heardStrike)storm.onStrike=undefined
+      controller.abort();field.node.disconnect();void audio.close()
+    },
     walk(p:Player,metres:number,dt:number){
       if(playing)pose(p)
       if(!playing||document.hidden||p.trip||p.drive||p.vertical!==0||!metres){step(0,0);return}
@@ -101,6 +113,10 @@ export async function citySound(world:World,trees:readonly number[][]){
       if(local)voices.push(...local.voices)
       const nearby=p.belowStreet?undefined:street.tick(t,p,items,cars,hour,rain)
       const activity=p.belowStreet?undefined:life.tick(t,p,items,cars,hour,rain,voices,nearby)
+      if(!siren&&t>sirenAt){siren=sirenPass(p,Math.random);sirenAt=t}
+      const wail=siren?.at(t-sirenAt)
+      if(wail)voices.push(wail)
+      else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
       const rows=pool(voices)
       for(let i=0;i<rows.length;i+=seatStride){
         if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])
@@ -112,6 +128,10 @@ export async function citySound(world:World,trees:readonly number[][]){
         for(let i=0;i<events.length;i+=shotStride)if(events[i+shot.mode]===mode.world)
           shadows[i/shotStride]=room.shadow(events[i+shot.x],events[i+shot.z])
         field.fire(events,shadows)
+      }
+      for(let i=claps.length;i--;)if(t>=claps[i].at){
+        const {strike}=claps.splice(i,1)[0]
+        if(!p.belowStreet)fire(thunder(p,strike,Math.random))
       }
       if(p.belowStreet){birds.reset();street.reset();life.reset();transit.reset();district.reset();return}
       if(activity?.takeoff)fire(activity.takeoff)

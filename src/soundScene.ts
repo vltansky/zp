@@ -1,3 +1,4 @@
+import type {Strike} from './storm.ts'
 import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
 import {durations,vehicleClips} from './streetClips.ts'
 import {basinKind,poolJets} from './boulevard.ts'
@@ -397,4 +398,35 @@ export function footfall(heel:number,frequency:number,gain:number,length:number,
   ]
   if(gravel)list.push({...hiss(.053,0,1,.039,2460,1550,.17,1),mode:mode.head,street:0})
   return rows(list)
+}
+
+export function thunder(ear:{x:number;z:number},{distance,bearing,power}:Strike,random:Random){
+  const place=200,far=Math.min(1,distance/5200),loud=power*place/3*(2.9-1.7*far)
+  const list:Shot[]=[]
+  const burst=(delay:number,level:number,f0:number,f1:number,length:number,q:number,attack:number)=>{
+    const angle=bearing+(random()-.5)*.7
+    list.push(hiss(delay,ear.x+place*Math.sin(angle),ear.z-place*Math.cos(angle),level*loud,f0,f1,length,q,attack))
+  }
+  if(distance<1900){
+    const close=1-distance/1900
+    burst(0,.5+.5*close,1300,260,.55,.5,.004)
+    burst(.09+.08*random(),.4+.3*close,700,170,.9,.5,.01)
+  }
+  for(let i=0,n=7+Math.floor(random()*4),t=0;i<n;i++){
+    burst(t,(1-.55*i/n)*(.65+.7*random()),(170-70*far)*(.8+.5*random()),62,1.9+2.6*random()+1.2*far,.8,.05+.3*random()+.2*far)
+    t+=.25+random()*(.7+.6*far)
+  }
+  return rows(list)
+}
+
+export function sirenPass(ear:{x:number;z:number},random:Random){
+  const heading=random()*Math.PI*2,u=Math.sin(heading),v=-Math.cos(heading),speed=16+4*random()
+  const offset=(75+65*random())*(random()<.5?-1:1),span=430,length=span*2/speed,key={}
+  const x0=ear.x-v*offset-u*span,z0=ear.z+u*offset-v*span
+  return {length,at(t:number):Voice|undefined{
+    if(t<0||t>length)return
+    const fade=Math.min(1,t/6,(length-t)/6)
+    return {key,layer:'siren',priority:5,row:{x:x0+u*speed*t,z:z0+v*speed*t,vx:u*speed,vz:v*speed,mode:mode.world,
+      level:1*fade,tone:452*(t*.86%1<.5?1:1.335),toneLevel:.55,harmonics:.8}}
+  }}
 }

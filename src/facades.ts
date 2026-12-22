@@ -12,6 +12,7 @@ import {cafeAwning,cafeBlade,cafeWindow,cloth} from './cafeFront.ts'
 import {cafeFor} from './cafes.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
+import {dressing,doorSigns,litCross,shopGlow,windowSigns} from './shopTrim.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
 import {isFlagman,shopDoor,type Frontage} from './storefronts.ts'
 import {anglerFront} from './anglerFront.ts'
@@ -165,6 +166,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   if(isFlagman(front.source))return anglerFront(f,front,y,index,near)
   const film=kind==='bank'&&!chain&&w>3.6
   const office=film&&'node' in front.source&&front.source.node===6635909072
+  const dress=dressing(front,seed,!!chain)
   const {tone,metal,base}=office?{tone:0x422c27,metal:0x4d302b,base:0xad8070}:style
   const wood=kind==='bake'||kind==='cafe'
   const {base:lintel,height:h,projection:d}=fascia(clearance)
@@ -190,7 +192,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   // longer shop windows into three rooms, retaining the centre pane.
   function glass(bottom:number,height:number){
     const count=w-.26>25.5?3:1,span=(w-.26)/count
-    for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film)
+    for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film,undefined,dress.hours)
   }
   // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
   const awning=wood&&!chain&&d<.7
@@ -204,6 +206,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,false)
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
+    shopGlow(f,dress,x,y+lintel,w,h,d,tone)
     if(!cafeSign()){
       const size=Math.min(h*.92,(w-.31)/(name.length*.56))
       f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
@@ -259,9 +262,15 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(door+.487,y+.83,.041,.59,.439,.045,chrome,true)
   for(const h of [.83,1.38])f.box(door+.487,y+h,.041,.04,.42,.146,chrome)
   for(const h of [.42,1.63])f.box(door-.566,y+h,.049,.15,.383,.061,chrome)
-  // A small notice behind the door glass. Do not invent opening hours.
-  f.panel(door-.27,y+1.24,.23,.297,.28,0xd7d3bf)
-  for(let i=0;i<5;i++)f.panel(door-.27,y+1.298+i*.04,.166,.011,.284,0x74746d)
+  // Trading hours are a game estimate (docs/shop-windows.md). A front whose
+  // tenant is unknown or photographed keeps the blank notice.
+  if(front.unsigned||'fascia' in front.source&&front.source.fascia){
+    f.panel(door-.27,y+1.24,.23,.297,.28,0xd7d3bf)
+    for(let i=0;i<5;i++)f.panel(door-.27,y+1.298+i*.04,.166,.011,.284,0x74746d)
+  }else{
+    doorSigns(f,dress,{door,y})
+    windowSigns(f,dress,{door,jamb,span,bays,y,sill,transom,name})
+  }
   f.box(x,y+lintel-.026,w+.09,.046,d+.023,d+.038,0x48433e)
   f.box(x,y+lintel,w+.062,h,d,.164,venue?.fascia??tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
@@ -273,6 +282,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     }
     return chainFront(f,chain,x,y+lintel,w,h,d,true)
   }
+  shopGlow(f,dress,x,y+lintel,w,h,d,tone)
   const cross=kind==='pharmacy'
   const font=Math.min(h*.92,(w-(cross?.85:.31))/(name.length*.56))
   const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5
@@ -282,8 +292,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   }
   if(cross){
     const cx=left+.32,cy=y+lintel+h/2
-    f.panel(cx,cy-.063,.37,.126,d+.021,0xf1ffed)
-    f.panel(cx,cy-.185,.126,.37,d+.022,0xf1ffed)
+    f.panel(cx,cy-.22,.45,.44,d+.018,0xf4f6ee)
+    litCross(f,dress,cx,cy,d+.024)
   }
   if(wood){
     cafeWindow(f,door,right,y,transom)

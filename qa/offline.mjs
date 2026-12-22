@@ -49,8 +49,9 @@ try{
   assert.equal(await mute.getAttribute('aria-pressed'),'true')
   await tap('#menuBtn')
   await tap('#tab-transport')
-  assert.equal(await page.locator('#station option').count(),3)
-  assert.equal(await text('#radioStatus'),'Немає мережі · Вимкнути радіо')
+  // Four of the game's own stations play without a network.
+  assert.equal(await page.locator('#station option').count(),7)
+  assert.equal(await text('#radioStatus'),'Вимкнути радіо')
   await tap('#music')
   assert.equal(await text('#radioStatus'),'Увімкнути радіо')
   await tap('#music')

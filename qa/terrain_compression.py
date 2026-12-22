@@ -15,13 +15,15 @@ def textures():
     # Read the same two arrays the material binds, in their declared order.
     source = (ROOT / 'src/surfaceLayers.ts').read_text()
     files = dict(re.findall(r"import (\w+) from '../assets/([^']+)'", source))
-    stacks = re.findall(r'stack\(\[([^\]]+)\],(\d+),(true|false)\)', source)
+    stacks = re.findall(r'stack\(\[([^\]]+)\],(.+),(true|false)\)', source)
     assert len(stacks) == 2, 'Check the surfaceLayers stack declarations'
     used = set()
-    for names, size, srgb in stacks:
+    for names, _, srgb in stacks:
+        # Desktop layer sizes from deviceProfile.ts and the relief cap.
+        size = 1024 if srgb == 'true' else 512
         for name in names.split(','):
             used.add(name.strip())
-            yield ROOT / 'assets' / files[name.strip()], int(size), srgb == 'true'
+            yield ROOT / 'assets' / files[name.strip()], size, srgb == 'true'
     assert used == files.keys(), 'Missing terrain asset in compression audit'
 
 

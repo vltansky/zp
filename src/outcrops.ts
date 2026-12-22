@@ -7,8 +7,8 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 
 export const granite=new T.MeshStandardMaterial({roughness:.93,color:0xffffff})
 granite.onBeforeCompile=s=>{
-  s.uniforms.cliffMap={value:localColor.map}
-  s.uniforms.fractures={value:localNormal.map}
+  s.uniforms.cliffMap=localColor
+  s.uniforms.fractures=localNormal
   s.vertexShader='varying vec3 stonePosition;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     stonePosition=(instanceMatrix*vec4(position,1.)).xyz;`)

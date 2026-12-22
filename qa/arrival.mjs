@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import {withBrowser,openGame} from './harness.mjs'
+import {withBrowser,openGame,visitor} from './harness.mjs'
 import {previewServer} from './servers.mjs'
 
 const server=await previewServer()
+// A returning player loads without a gesture. The sandboxed map frame has no storage.
+const player={...visitor,init:[visitor.init,()=>{if(window===top)localStorage.setItem('zp-played','1')}]}
 try{
   await withBrowser(async browser=>{
     // Keep both maps pending. The flight must animate before either arrives.
@@ -33,7 +35,7 @@ try{
         srcdoc.set.call(this,html)
       }})
     },code)
-    const {page,errors}=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:900,height:540},setup:async p=>{
         p.on('console',msg=>{
           if(msg.text().startsWith('atlas-view '))poses.push(JSON.parse(msg.text().slice(11)))
@@ -86,7 +88,7 @@ try{
     // A ready starter is not permission to fly down to its low-detail car.
     // Keep the survey pending until the user explicitly skips the flight.
     const survey=Promise.withResolvers(),blocked=new Set()
-    const waiting=await openGame(browser,{base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},setup:async p=>{
         await stub(p,'')
         // The phone must still show motion if both detail downloads fail.
@@ -119,11 +121,15 @@ try{
       await waiting.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
-      const {page}=await openGame(browser,{...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})
+      // Keep the spinner mounted until its computed style has been sampled.
+      const pending=Promise.withResolvers()
+      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
+        setup:async p=>{if(opts.reducedMotion)await p.route('**/opening-*.bin',()=>pending.promise)}})
       if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'none')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)
       await page.close()
+      pending.resolve()
     }
   })
 }finally{await server.stop()}

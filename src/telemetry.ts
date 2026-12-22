@@ -105,7 +105,7 @@ function connect(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)play.flush()})
   window.addEventListener('pagehide',play.flush)
   send('zp_open')
-  return {...play,fault,connection:connectionMeter(send),ready:()=>send('zp_ready',{load_ms:Math.round(performance.now())})}
+  return {...play,fault,connection:connectionMeter(send),ready:(began=0)=>send('zp_ready',{load_ms:Math.round(performance.now()-began)})}
 }
 
 function initialize(){

@@ -1,11 +1,13 @@
 import {interiors} from './retail.ts'
 import type {Face} from './masonry.ts'
+import {device} from './deviceProfile.ts'
+import {hoursShader} from './shopHours.ts'
 
 // Panes within a display share its width and consecutive intervals in U.
 // Frames stay on their individual chords, including on the curved corner.
 export type ShopBand=readonly [panel:number,count:number,span:number]
 
-export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:number,band?:ShopBand,film=false,depth=.268){
+export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:number,band?:ShopBand,film=false,depth=.268,hours=0){
   const [panel,count,span]=band??[0,1,w]
   // Keep V's integer part as the shop index. Reserve bit 14 of the
   // packed size for privacy film. Decode before computing parallax.
@@ -19,13 +21,18 @@ export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:nu
   f.vertex(buf,[x+w/2,y+h,depth],0xffffff,right,index+.996)
   f.vertex(buf,[x-w/2,y+h,depth],0xffffff,left,index+.996)
   buf.quad()
+  if(hours)buf.rooms?.shop(buf.positions.length/3,hours)
 }
 
 // Four rows of back walls and four corresponding transparent displays.
 export const displayColumns=Math.ceil(interiors.length/4)
+// Handheld budgets draw smaller cells instead of letting the renderer shrink
+// a wide sheet, so a shop keeps the resolution it had with three columns.
+export const displayScale=Math.min(1,device.textureSize/2048)
 export const shopProjection=`
   const float displayColumns=${displayColumns}.;
   uniform sampler2D shopRooms;
+  ${hoursShader}
   vec4 displaySample(vec2 uv,vec2 cell,float lod){
     // Cell numbers run down the canvas. Inside a cell +Y points up in the scene.
     // At fractional LOD the coarser mip still contributes. Keep its whole
