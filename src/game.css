@@ -10,6 +10,9 @@ button:active{color:var(--accent)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #game{display:block;width:100vw;height:100dvh;cursor:crosshair;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:24px;background:var(--bg);z-index:5}
+body>#loading{align-items:end;padding-bottom:max(8dvh,env(safe-area-inset-bottom));background:linear-gradient(transparent 50%,#06101cde),var(--bg) url('../assets/arrival.webp') center/cover no-repeat;text-shadow:0 1px 4px #06101c}
+body>#loading .loadTrack{font-size:14px;letter-spacing:.08em}
+body>#loading .loadTrack::before,body>#loading .loadTrack::after{height:4px}
 #lost{position:fixed;inset:0;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;font-size:20px;background:var(--bg);z-index:6}#lost button{padding:0 20px;background:var(--accent);color:#000}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}

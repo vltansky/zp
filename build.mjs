@@ -19,8 +19,11 @@ const inlineWorker={name:'inline-worker',setup(builder){
 }}
 const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
 const data=cityPayload()
-const poster=await readFile('assets/april-menu.webp','base64')
-const styles=(await read('src/game.css')).replaceAll('../assets/april-menu.webp','data:image/webp;base64,'+poster)
+let styles=await read('src/game.css')
+for(const file of ['april-menu.webp','arrival.webp']){
+  const image=await readFile('assets/'+file,'base64')
+  styles=styles.replaceAll('../assets/'+file,'data:image/webp;base64,'+image)
+}
 const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','node_modules/three/LICENSE','assets/garage-CREDITS.txt','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt','assets/zaporizhzhia-arms-CREDITS.txt'].map(read))
 // The single file has no asset folder beside it, so the icons travel as data URIs.
 const icon='data:image/svg+xml;base64,'+await readFile('assets/zaporizhzhia-arms.svg','base64')

@@ -23,6 +23,7 @@ try{
       }})
     await page.locator('#loading').waitFor()
     assert.equal(await page.locator('#cityMenu[open]').count(),0)
+    assert.match(await page.locator('#loading').evaluate(el=>getComputedStyle(el).backgroundImage),/arrival-/)
     assert.match(await page.locator('.loadTrack span').innerText(),/^\d+%$/)
     await page.screenshot({path:dir+'/loading.png'})
     await page.locator('#driveStart').waitFor()
