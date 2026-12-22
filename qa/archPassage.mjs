@@ -19,8 +19,9 @@ for(const b of city.buildings){
   }
 }
 // The shared arch at 192 is probed in both building tiles.
-// 47 surveyed openings minus the gated university passage (archDrive.spec.ts).
-assert.equal(passages.length,46)
+// 50 surveyed openings minus the gated university passage (archDrive.spec.ts).
+assert.equal(passages.length,49)
+assert.deepEqual(passages.filter(p=>p.id===92417267).map(p=>p.walkOnly).sort(),[false,true,true])
 
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:process.argv[2],frames:4})

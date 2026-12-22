@@ -56,7 +56,9 @@ export function clockFront(f:Face,cuts:Mouth[],top:number,lod:Lod,group:Group){
       for(let j=0;j<5;j++){
         const deck=i===1&&j!==0&&j!==3
         const floor=y+(deck?.31:.831)+j*3.52
-        opening(f,u,floor,1.41,deck?2.34:1.87,i+j,!lod)
+        // The September storefronts occupy the bottom of the bays beside the piers.
+        if(!i&&!j)opening(f,u,y+2.38,1.41,1.57,i+j,!lod)
+        else opening(f,u,floor,1.41,deck?2.34:1.87,i+j,!lod)
         if(deck)rail(f,u,floor,2.11,lod)
         else if(!lod&&i===0&&(j===1||j===4))condenser(f,u+s*1.04,floor+.22,true)
       }
