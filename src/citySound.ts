@@ -1,3 +1,7 @@
+import {underCanopy} from './platforms.ts'
+import {roadWetness} from './engineSound.ts'
+import {damp} from './wetness.ts'
+import {streetLife} from './streetLife.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
@@ -41,13 +45,13 @@ export async function citySound(world:World,trees:readonly number[][]){
   const space=streetAcoustics(world),echo=reflections(audio,field.node,master)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const birds=birdSchedule(world,Math.random)
-  const street=streetSchedule(Math.random)
-  let playing=false,last=0
+  const street=streetSchedule(Math.random),life=streetLife(Math.random)
+  let playing=false,last=0,wet=0
   const transit=transitSchedule(Math.random,world),district=districtSound(world,Math.random)
   const silent=()=>{
     master.gain.setTargetAtTime(0,audio.currentTime,.015)
     step(0,0)
-    birds.reset();street.reset();transit.reset();district.reset()
+    birds.reset();street.reset();life.reset();transit.reset();district.reset()
     playing=false
   }
   // Frame callbacks stop in a background tab. Silence the output from
@@ -90,9 +94,13 @@ export async function citySound(world:World,trees:readonly number[][]){
       echo(p.belowStreet?1:room.reflection)
       const wind=gust(t,dt)
       const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
+      wet=roadWetness(wet,rain?1:damp.value,dt)
+      const canopy=rain&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))
       const voices=soundVoices(p,items,cars,{hour,rain,open,traffic,height,
-        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind})
+        inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind,wet,time:t,covered:room.covered,canopy})
       if(local)voices.push(...local.voices)
+      const nearby=p.belowStreet?undefined:street.tick(t,p,items,cars,hour,rain)
+      const activity=p.belowStreet?undefined:life.tick(t,p,items,cars,hour,rain,voices,nearby)
       const rows=pool(voices)
       for(let i=0;i<rows.length;i+=seatStride){
         if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])
@@ -105,10 +113,13 @@ export async function citySound(world:World,trees:readonly number[][]){
           shadows[i/shotStride]=room.shadow(events[i+shot.x],events[i+shot.z])
         field.fire(events,shadows)
       }
-      if(p.belowStreet){birds.reset();street.reset();transit.reset();district.reset();return}
-      const call=birds.tick(t,p,items,hour,rain)
+      if(p.belowStreet){birds.reset();street.reset();life.reset();transit.reset();district.reset();return}
+      if(activity?.takeoff)fire(activity.takeoff)
+      if(activity?.latch)fire(activity.latch)
+      if(activity?.phrase)fire(activity.phrase)
+      if(activity?.quiet)birds.reset()
+      const call=activity?.quiet?undefined:birds.tick(t,p,items,hour,rain)
       if(call)fire(call)
-      const nearby=street.tick(t,p,items,cars,hour,rain)
       if(nearby)fire(nearby)
       if(local?.shots)fire(local.shots)
       const events=transit.tick(t,p,cars)

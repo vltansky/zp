@@ -16,7 +16,7 @@ export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
 export type Voice={key:unknown;layer:string;priority:number;row:Row}
-export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number}
+export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
 
 // Limit each layer to its strongest nearby source. A queue of buses or
 // a whole avenue of fountains must not sum to an uncontrolled level.
@@ -207,7 +207,8 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   trees.sort((a,b)=>near(...a.p)-near(...b.p))
   for(const item of trees.slice(0,3)){
     const [x,z]=item.p
-    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.095*(.35+scene.gust),
+    const wave=scene.time===undefined?1:.85+.15*Math.sin(scene.time*2.2-x*.33-z*.14)
+    if(item.type==='tree'&&near(x,z)<18)placed(item,'leaves',x,z,.095*(.35+scene.gust)*wave,
       {colour:colour.pink,filter:filter.band,freq:2300+900*scene.gust,q:.45,noise:1})
     if(nightCalls(scene.hour,scene.rain)){
       const h=hash(x,z)
@@ -229,7 +230,7 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
       vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed,clip,playback,
       motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
-      noise:tram?0:(scene.rain?.7:.32)*moving})
+      noise:tram?0:(.32+.38*(scene.wet??Number(scene.rain)))*moving})
   }
   // Head-locked beds come in pairs at mirrored angles with independent noise,
   // which reads as a wide field rather than a point.
@@ -242,7 +243,13 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   const night=scene.hour<5||scene.hour>=23?.45:1
   bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
   if(scene.rain){
-    bed('rain',1.1,3,.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
+    const leaves=trees.find(item=>item.type==='tree'&&near(...item.p)<4)
+    const sheltered=scene.covered||scene.canopy
+    bed('rain',1.1,3,sheltered?.045:leaves?.076:.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
+    if(scene.canopy&&!scene.roof)bed('canopy',1.6,3,.14,
+      {colour:colour.white,filter:filter.band,freq:1850,q:2.4,noise:.24,crackle:245})
+    else if(leaves&&!sheltered)placed('drips','drips',...leaves.p,.12,
+      {colour:colour.pink,filter:filter.band,freq:3200,q:1.1,noise:.29,crackle:43})
     if(scene.roof)out.push({key:'roof',layer:'roof',priority:20,
       row:{x:0,z:1.2,mode:mode.cabin,level:.2,colour:colour.white,filter:filter.band,freq:1100,q:.8,noise:.25,crackle:380}})
   }

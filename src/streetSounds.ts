@@ -94,14 +94,34 @@ function trafficHorns(random:Random){
 
 export function streetSchedule(random:Random){
   const barking=phrases(true,random),voices=phrases(false,random),traffic=trafficHorns(random)
-  let busyUntil=0
-  function reset(){barking.reset();voices.reset();traffic.reset();busyUntil=0}
+  let busyUntil=0,answerAt=0,answer:Point|undefined
+  function reset(){barking.reset();voices.reset();traffic.reset();busyUntil=0;answer=undefined}
   function tick(t:number,...args:Parameters<typeof ambientMix>){
-    const [p,,cars,hour]=args
+    const [p,items,cars,hour]=args
     const mix=ambientMix(...args)
     const honk=traffic.tick(t,p.x,p.z,cars,hour)
     const busy=!!honk||t<busyUntil
     const bark=barking.tick(t,mix.dog.gain>.24?mix.dog.p:undefined,busy)
+    // A second yard can answer a short burst. Keep it tied to that yard
+    // and drop the reply if the listener has moved or another sound wins.
+    if(answer&&(!mix.dog.p||honk||t-answerAt>1||Math.hypot(p.x-answer[0],p.z-answer[1])>38))answer=undefined
+    if(bark&&mix.dog.p){
+      if(answer)answerAt=t+bark[shot.length]+.5+random()
+      else if(random()<.3){
+        const [x,z]=mix.dog.p
+        const yards=items.filter(({type,p:[u,v]})=>type==='yard'&&Math.hypot(u-x,v-z)>12&&Math.hypot(u-p.x,v-p.z)<37)
+        if(yards.length){
+          answer=[...yards[Math.floor(random()*yards.length)].p]
+          answerAt=t+bark[shot.length]+.6+random()*1.9
+        }
+      }
+    }
+    if(answer&&t>=answerAt&&!busy&&!bark){
+      const group=dogVoices[Math.abs(Math.floor(answer[0]*13+answer[1]*7))%dogVoices.length]
+      const reply=streetClip(answer,group[Math.floor(random()*group.length)],.93+random()*.08,.32)
+      answer=undefined;busyUntil=t+reply[shot.length]
+      return reply
+    }
     const talk=voices.tick(t,mix.voices.gain>.16?mix.voices.p:undefined,busy||!!bark)
     const call=honk??bark??talk
     if(call)busyUntil=t+call[shot.length]+(honk?1:0)
