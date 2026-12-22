@@ -14,7 +14,7 @@ import sky from '../assets/sky.webp'
 import {damp,time} from './surface.ts'
 import {clearLighting,lightingProfile} from './lightingProfile.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
-import {device} from './deviceProfile.ts'
+import {device,recovering} from './deviceProfile.ts'
 const openSky=new T.Color(0xbab4a6)
 const baseHaze=[.0051,.00337,.00255]
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
@@ -25,8 +25,8 @@ export const skyReady=new Promise<void>(resolve=>skyLoaded=resolve)
 // Three sizes the background cube by the image height and the PMREM cube by
 // a quarter of its width, past the upload cap. A 4096 sky on a phone costs a
 // 2048 cube, six 2048 depth buffers and two 1024 half-float cubes (350 MB).
-// A 1024-wide sky keeps the phone cube faces at 512 and PMREM faces at 256.
-const skyLimit=device.mobile?1024:device.textureSize
+// Resize before Three sizes either cube, using the same cap as the upload.
+const skyLimit=device.textureSize
 const skyMap=new T.TextureLoader().load(sky,texture=>{
   const image=texture.image as HTMLImageElement
   if(image.width>skyLimit){
@@ -48,7 +48,7 @@ export class Atmosphere {
   drops:T.LineSegments
   hour=8
   weather='Clear'
-  quality=1
+  quality=recovering?0:1
   reduced=false
   reduce(value:boolean){
     if(value===this.reduced)return

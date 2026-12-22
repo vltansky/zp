@@ -24,7 +24,11 @@ export type DeviceBudget={
 }
 
 const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:2048,modelTexture:512,groundTexture:512,shadowMapSize:1024,nearPages:130}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130}
+
+// Keep retry settings on the current URL. A reload must pick them up before
+// the first model and the material arrays decode, even without web storage.
+const recovery:DeviceBudget={...handheld,pixels:480000,textureSize:256,modelTexture:128,groundTexture:128}
 
 // ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
 // user agent, so a Mac with touch points is a tablet. A touch laptop with
@@ -35,8 +39,8 @@ export function mobileDevice(search:string,agent:string,points:number,coarse:boo
   return /iPhone|iPad|iPod|Android|Mobile/i.test(agent)||/Macintosh/.test(agent)&&points>1||coarse&&!hover
 }
 
-export function deviceBudget(mobile:boolean):DeviceBudget{
-  return mobile?handheld:desktop
+export function deviceBudget(mobile:boolean,retry=false):DeviceBudget{
+  return mobile?(retry?recovery:handheld):desktop
 }
 
 export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:number,height:number,scale=1){
@@ -45,4 +49,5 @@ export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:n
 
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
 export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
-  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))
+  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&new URLSearchParams(location.search).get('graphics')==='low')
+export const recovering=device===recovery

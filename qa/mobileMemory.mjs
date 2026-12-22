@@ -44,8 +44,9 @@ function instrument(){
   const image3D=P.texImage3D
   P.texImage3D=function(t,level,f,w,h,d){add(binding(this,t),'3:'+level,w*h*d*(texel[f]??4),level?'':w+'x'+h+'x'+d);return image3D.apply(this,arguments)}
   const generate=P.generateMipmap
-  // Mipmaps add a third of the base level to each face.
-  P.generateMipmap=function(t){const r=textures.get(binding(this,t));if(r&&!r.levels.has('mips'))r.levels.set('mips',[...r.levels.values()].reduce((s,b)=>s+b,0)/3);return generate.apply(this,arguments)}
+  // Immutable storage already includes the mip chain. Only estimate it
+  // for mutable images, or large atlases count their lower levels twice.
+  P.generateMipmap=function(t){const r=textures.get(binding(this,t));if(r&&!r.levels.has('s0')&&!r.levels.has('mips'))r.levels.set('mips',[...r.levels.values()].reduce((s,b)=>s+b,0)/3);return generate.apply(this,arguments)}
   const drop=P.deleteTexture
   P.deleteTexture=function(t){textures.delete(t);return drop.apply(this,arguments)}
   const storage=P.renderbufferStorage
@@ -73,6 +74,17 @@ const report=await withBrowser(async browser=>{
       textures:list.sort((a,b)=>b.bytes-a.bytes),buffers:[...buffers.values()].sort((a,b)=>b.bytes-a.bytes),
       textureBytes:list.reduce((s,r)=>s+r.bytes,0),bufferBytes:[...buffers.values()].reduce((s,r)=>s+r.bytes,0)}
   })
+  // Exercise the real browser event and navigation. The original textures
+  // cannot be restored because uploadOnce releases the source canvases.
+  await page.evaluate(()=>sim.renderer.getContext().getExtension('WEBGL_lose_context').loseContext())
+  const retry=page.locator('#lost button')
+  await retry.waitFor({timeout:5000})
+  assert.equal(await retry.innerText(),'Запустити з нижчою якістю')
+  await retry.click()
+  await page.waitForURL(/graphics=low/)
+  await page.waitForFunction(()=>window.sim?.stats.frames>3,null,{timeout:120000})
+  assert.deepEqual(await page.evaluate(()=>[sim.sky.quality,sim.renderer.capabilities.maxTextureSize,
+    sim.renderer.getContext().isContextLost(),!!document.getElementById('lost')]),[0,256,false,false])
   return {errors,shots:shots.filter(Boolean),...gpu}
 },{args:['--enable-precise-memory-info']})
 
@@ -81,6 +93,9 @@ console.log(JSON.stringify({textureMB:MB(report.textureBytes),renderbufferMB:MB(
   largestTextures:report.textures.slice(0,6).map(t=>t.size+' '+MB(t.bytes)+' MB'),
   largestBuffers:report.buffers.slice(0,6).map(b=>b.w+'x'+b.h+' '+MB(b.bytes)+' MB'),shots:report.shots},null,1))
 assert.deepEqual(report.errors,[],'page errors')
+// Many small vehicle textures and street atlases can exhaust a tab even
+// when every individual texture passes the size checks.
+assert.ok(report.textureBytes+report.bufferBytes<256*2**20,'phone texture and renderbuffer budget')
 const side=Math.max(sideCap,...report.drawing)
 const wide=report.textures.filter(t=>t.bytes>textureCap)
 assert.deepEqual(wide.map(t=>t.size+' '+MB(t.bytes)+' MB'),[],'mobile textures above '+MB(textureCap)+' MB')

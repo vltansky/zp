@@ -32,9 +32,10 @@ function stack(paths:string[],size:number,srgb:boolean){
     ctx.translate(0,size);ctx.scale(1,-1)
     ctx.drawImage(image,0,0,size,size)
     pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
+    canvas.width=canvas.height=0
   })).then(()=>{map.needsUpdate=true})
   return {map,ready}
 }
 // Six 1024 layers hold 25 MB of pixels plus 34 MB with mipmaps on the GPU.
 export const localColor=stack([tar,cracks,earth,leaves,sand,cliff],device.groundTexture,true)
-export const localNormal=stack([grain,mortar,ripples,fracture],512,false)
+export const localNormal=stack([grain,mortar,ripples,fracture],Math.min(device.groundTexture,512),false)

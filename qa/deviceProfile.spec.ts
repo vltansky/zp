@@ -76,3 +76,14 @@ test('a handheld empties drawn-once canvases after their first upload, a desktop
   assert.equal(desktop.onUpdate,null)
   assert.deepEqual({width:desktop.image.width,height:desktop.image.height},{width:512,height:128})
 })
+
+test('phones limit image uploads and retry with a smaller budget after WebGL loss',()=>{
+  const phone=deviceBudget(true),retry=deviceBudget(true,true)
+  assert.equal(phone.textureSize,512)
+  assert.equal(phone.modelTexture,256)
+  assert.equal(phone.groundTexture,256)
+  assert.equal(retry.textureSize,256)
+  assert.equal(retry.modelTexture,128)
+  assert.ok(retry.pixels<phone.pixels)
+  assert.deepEqual(deviceBudget(false,true),deviceBudget(false))
+})

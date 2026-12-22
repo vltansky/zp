@@ -116,7 +116,7 @@ async function start(){
   document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
-  lostContext(canvas)
+  const lost=lostContext(canvas)
   let preset=sky.quality
   function resize(){
     if(preset!==sky.quality){
@@ -315,6 +315,8 @@ async function start(){
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
+    // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
+    if(lost())return
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)

@@ -479,6 +479,7 @@ export class Controls{
     hour.onblur=()=>{hour.value=clock(sky.hour)}
     for(const k of ['time','weather','quality'])el(k).oninput=lighting
     el<HTMLSelectElement>('weather').value=sky.weather
+    el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
     const traffic=el<HTMLInputElement>('traffic')
     traffic.checked=this.traffic
