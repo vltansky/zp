@@ -30,9 +30,13 @@ export const shopProjection=`
     // Cell numbers run down the canvas. Inside a cell +Y points up in the scene.
     // At fractional LOD the coarser mip still contributes. Keep its whole
     // bilinear footprint inside this shop, including the transparent layer.
-    vec2 inset=exp2(ceil(lod))*.5/vec2(512.,256.);
+    // The mobile upload cap shrinks each cell to 128×64 or 64×32.
+    // Keep the footprint in source texels when selecting a smaller mip.
+    vec2 pixels=vec2(textureSize(shopRooms,0))/vec2(displayColumns,8.);
+    float level=max(0.,lod+log2(pixels.y/256.));
+    vec2 inset=exp2(ceil(level))*.5/pixels;
     vec2 point=cell+clamp(vec2(uv.x,1.-uv.y),inset,1.-inset);
-    return textureLod(shopRooms,vec2(point.x/displayColumns,1.-point.y*.125),lod);
+    return textureLod(shopRooms,vec2(point.x/displayColumns,1.-point.y*.125),level);
   }
   vec3 throughShop(vec2 code,vec3 delta,vec3 n,float lod){
     float index=floor(code.y);

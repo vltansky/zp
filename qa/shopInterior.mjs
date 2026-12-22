@@ -9,9 +9,11 @@ await withBrowser(async browser=>{
   const source=`
     import * as T from 'three'
     import {shopAtlas} from './src/shopAtlas.ts'
+    import {device} from './src/deviceProfile.ts'
     import {displayColumns,shopProjection} from './src/shopGlass.ts'
     import {interiors} from './src/retail.ts'
     const renderer=new T.WebGLRenderer()
+    renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
     renderer.setSize(displayColumns*320,640)
     const scene=new T.Scene()
     const material=new T.ShaderMaterial({
@@ -65,10 +67,10 @@ await withBrowser(async browser=>{
       })
     }
   `
-  for(const mobile of [0,1]){
-    const {page,errors}=await mount(browser,source,{query:'qa&mobile='+mobile,hasTouch:!!mobile})
+  for(const query of ['mobile=0','mobile=1','mobile=1&graphics=low']){
+    const {page,errors}=await mount(browser,source,{query:'qa&'+query,hasTouch:query!=='mobile=0'})
     const image=await page.evaluate(()=>window.draw(false))
-    if(!mobile&&process.argv[2])await writeFile(process.argv[2],Buffer.from(image.split(',')[1],'base64'))
+    if(query==='mobile=0'&&process.argv[2])await writeFile(process.argv[2],Buffer.from(image.split(',')[1],'base64'))
     const displays=await page.evaluate(()=>window.draw(true))
     assert.deepEqual(errors,[])
     for(const [i,{kind,edges,sides,door}] of displays.entries()){
@@ -78,7 +80,7 @@ await withBrowser(async browser=>{
         assert.ok(rgb[i%2?0:2]>110&&rgb[i%2?2:0]<3,`${kind} outside its atlas cell: ${rgb}`)
       }
     }
-    console.log(displays.length,'shop interiors checked at both edges')
+    console.log(query,displays.length,'shop interiors checked at both edges')
     await page.close()
   }
 })
