@@ -122,3 +122,8 @@ Synthetic speech generated offline with Piper uk_UA-ukrainian_tts-medium,
 filtered to approximate a public address speaker. Dataset marked CC0.
 https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/ukrainian_tts/medium
 https://creativecommons.org/publicdomain/zero/1.0/
+
+assets/starter.json · YleArkisto, 1981 Lada 1500 Combi, starting excerpt
+Trimmed, filtered, faded and levelled. Playback speed varies slightly.
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+https://commons.wikimedia.org/wiki/File:255122_ylearkisto_henkiloauto-lahto-asfaltilla-a-car-pulling-away-on-asphalt-lada-1500-combi-a-1981-model.wav

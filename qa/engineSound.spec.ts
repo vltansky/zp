@@ -146,3 +146,18 @@ test('wheelbase times suspension, gravel follows distance and pause clears impac
   frame({...run,handbrake:true,gear:2},.1,0)
   assert.deepEqual(heard,['dash','relay'])
 })
+
+test('the starter fires once on entry, never on unmute or tab resume',async()=>{
+  const {ignition}=await import('../src/engineSound.ts')
+  const start=ignition()
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,true),true)
+  assert.equal(start(true,true),false)
+  assert.equal(start(true,false),false)
+  assert.equal(start(true,true),false)
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,false),false)
+  assert.equal(start(true,true),false)
+  assert.equal(start(false,true),false)
+  assert.equal(start(true,true),true)
+})

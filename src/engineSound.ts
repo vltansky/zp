@@ -1,6 +1,7 @@
 // Recorded petrol engines with procedural tyre noise. See assets/audio-CREDITS.txt.
 import recordings from '../assets/engine-loops.json' with {type:'json'}
 import {recordingRate,samples} from './recordings.ts'
+import starter from '../assets/starter.json' with {type:'json'}
 import overrun from '../assets/overrun.json' with {type:'json'}
 import {clamp,type World} from './geography.ts'
 import {reflections,streetAcoustics} from './streetAcoustics.ts'
@@ -87,6 +88,17 @@ export function roadWetness(previous:number,rain:number,dt:number){
   return Math.max(rain,previous*Math.exp(-dt/38))
 }
 
+// Consume a drive transition even if muted. Resuming a suspended context
+// or returning to the tab is never a second turn of the key.
+export function ignition(){
+  let driving=false
+  return (drive:boolean,audible:boolean)=>{
+    const start=drive&&!driving&&audible
+    driving=drive
+    return start
+  }
+}
+
 export function engineSound(audio:AudioContext,world?:World){
   const room=world&&streetAcoustics(world)
   const out=audio.createGain()
@@ -105,6 +117,11 @@ export function engineSound(audio:AudioContext,world?:World){
   dash.type='bandpass';dash.Q.value=4;rattle.gain.value=0
   motor.connect(dash).connect(rattle).connect(out)
   const start=audio.currentTime+.02
+  const turnKey=ignition(),crank=samples(starter),key=audio.createGain()
+  const clip=audio.createBuffer(1,crank.length,recordingRate)
+  clip.getChannelData(0).set(crank)
+  key.gain.value=.074;key.connect(out)
+  let starterVoice:AudioBufferSourceNode|undefined,started=-Infinity
   // A separate closed-throttle take fades in above idle. Match crank
   // speed throughout so a pedal lift never causes a sudden pitch step.
   const layers=[...recordings,overrun].map(({pcm,cycles,frames},i)=>{
@@ -148,6 +165,23 @@ export function engineSound(audio:AudioContext,world?:World){
     frame(input:EngineInput,dt:number){
       wetness=roadWetness(wetness,input.wet?1:damp.value,dt)
       const m=engineMix({...input,wetness},lastJoints),t=audio.currentTime
+      const active=input.audible&&audio.state==='running'
+      if(turnKey(input.drive,active)){
+        started=t
+        const source=audio.createBufferSource()
+        source.buffer=clip
+        source.playbackRate.value=.97+Math.random()*.06
+        source.connect(key)
+        source.start(t)
+        starterVoice=source
+      }
+      if(starterVoice&&(!input.drive||!active||t-started>2)){
+        starterVoice.stop()
+        starterVoice=undefined;started=-Infinity
+      }
+      // Bring in the running engine as the first cylinders catch. If the
+      // driver pulls away straight away, let the revs respond immediately.
+      const catchUp=clamp(Math.max((t-started-.38)/.45,Math.abs(input.speed)/2),0,1)
       if(room&&echo&&input.pose&&input.drive&&input.audible&&t>=nextProbe){
         const {x,z,y}=input.pose
         echo(room(x,z,y).reflection)
@@ -161,7 +195,7 @@ export function engineSound(audio:AudioContext,world?:World){
       wind.g.gain.setTargetAtTime(.035*m.wind,t,.19)
       wind.f.frequency.setTargetAtTime(620+700*m.wind,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)
-      rattle.gain.setTargetAtTime(m.rattle,t,.075)
+      rattle.gain.setTargetAtTime(m.rattle*catchUp,t,.075)
       wobble+=dt*7.3
       const response=input.shifting?.095:.065
       layers.forEach(({source,gain,rpm},i)=>{
@@ -173,8 +207,8 @@ export function engineSound(audio:AudioContext,world?:World){
       pipe.gain.setTargetAtTime(2+18*m.roughness,t,.05)
       pipe.frequency.setTargetAtTime(m.pipe,t,.05)
       low.frequency.setTargetAtTime(m.cutoff,t,.06)
-      note.gain.setTargetAtTime(m.level,t,.045)
-      breath.gain.setTargetAtTime(m.intake,t,.045)
+      note.gain.setTargetAtTime(m.level*catchUp,t,.045)
+      breath.gain.setTargetAtTime(m.intake*catchUp,t,.045)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       squeal.g.gain.setTargetAtTime(m.squeal,t,.04)
       squeal.f.frequency.setTargetAtTime(m.squealBand*(1+.04*Math.sin(wobble)),t,.03)
