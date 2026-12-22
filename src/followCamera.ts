@@ -58,8 +58,38 @@ export function landingDip(){
   }
 }
 
+// The road and sound systems count the same seams. The boom takes one
+// damped kick per crossing and follows longer undulations by metres driven.
+// No wheel contact, handling state or collision height is changed here.
+function roadRide(){
+  let last=0,joints=0,heave=0,age=0,impulse=0
+  return (road:Player['roadContact']|undefined,dt:number,reset:boolean)=>{
+    if(!road||reset){
+      last=road?.distance??0;joints=road?.joints??0
+      heave=age=impulse=0
+      return 0
+    }
+    if(dt>0){
+      const d=road.distance,pace=clamp((d-last)/(dt*9),0,1)
+      last=d
+      const s=road.surface
+      const amplitude=s==='gravel'||s==='earth'||s==='sand'||s==='grass'?.041:
+        s==='compacted'||s==='pavers'||s==='plates'||s==='metal'?.023:.005
+      const uneven=.65*Math.sin(d*1.53)+.35*Math.sin(d*2.68+.8)
+      heave+=(amplitude*pace*uneven-heave)*(1-Math.exp(-dt*17))
+      if(road.joints>joints){
+        impulse=.060*pace
+        age=0
+      }
+      joints=road.joints
+      age+=dt
+    }
+    return heave+(age<.6?impulse*Math.exp(-10*age)*Math.sin(22*age):0)
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
-  const bob=gait(),dip=landingDip()
+  const bob=gait(),dip=landingDip(),ride=roadRide()
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
@@ -109,10 +139,19 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const {boost,shake}=nitroCamera(p.tank.boost,pace)
     time+=dt
     lens(boost)
-    const length=6.2+pace*1.38+p.tank.boost*.85
+    const boom=6.2+pace*1.38+p.tank.boost*.85
     const elevation=clamp(.265-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+1.05,p.z)
-    offset.set(-forwardX*length*Math.cos(elevation),length*Math.sin(elevation),-forwardZ*length*Math.cos(elevation))
+    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
+    // Handling already smooths load transfer. Keep the lag along the car
+    // axes even while looking sideways, then test the displaced boom.
+    const dive=still?0:clamp(p.dive,-.048,.03)
+    const lean=still?0:clamp(p.lean,-.048,.048)
+    const u=Math.sin(p.yaw),v=Math.cos(p.yaw)
+    offset.x-=dive*5*u+lean*3*v
+    offset.z+=dive*5*v-lean*3*u
+    offset.y+=dive*1.45+(still?0:ride(p.roadContact,dt,reset))
+    const length=offset.length()
 
     // Shorten the boom at the first wall or rise so it cannot cross into a
     // courtyard facade or wind up below the road when following downhill.
@@ -134,6 +173,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const lookAhead=2.65+pace*2.4
     target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
     camera.lookAt(target)
+    if(lean)camera.rotateZ(lean*.26*clear*Math.cos(yaw-p.yaw))
     if(shake){
       camera.position.x+=Math.sin(time*37.1)*shake;camera.position.y+=Math.sin(time*43.7+1.3)*shake*.6
       camera.position.z+=Math.sin(time*31.3+2.1)*shake

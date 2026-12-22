@@ -10,13 +10,83 @@ import {rows} from '../src/passageRows.ts'
 
 const rates=[[1/30],[1/60],[1/120],[.009,.014,.045,.008,.024]]
 const boom=(c:PerspectiveCamera,p:Player)=>Math.hypot(c.position.x-p.x,c.position.z-p.z,c.position.y-p.y-1.05)
-function rig(){
-  const cam=new PerspectiveCamera(),follow=followCamera(cam)
+function rig(still=false){
+  const cam=new PerspectiveCamera(),follow=followCamera(cam,still)
   let limit=Infinity,ceiling=Infinity
   const p=new Player({ground:()=>0,wall:(_x:number,z:number,_r:number,y:number)=>z>limit||y>ceiling} as unknown as World)
   Object.assign(p,{drive:true,pitch:-.035,speed:10})
   return {cam,p,follow,wall:(z:number)=>{limit=z},roof:(y:number)=>{ceiling=y}}
 }
+
+test('load transfer pulls the boom forward on braking and outside turns before collision checks',()=>{
+  const {p,cam,follow,wall}=rig()
+  follow(p,false)
+  const rest=cam.position.clone()
+  p.dive=-.036
+  follow(p,false)
+  assert.ok(cam.position.z<rest.z-.15&&cam.position.y<rest.y)
+  p.dive=.022
+  p.lean=.04
+  follow(p,false)
+  assert.ok(cam.position.z>rest.z+.1&&cam.position.x<-.1)
+  p.lean=-.04
+  follow(p,false)
+  assert.ok(cam.position.x>.1)
+  wall(rest.z+.01)
+  follow(p,false)
+  assert.ok(cam.position.z<=rest.z+.01)
+  assert.deepEqual([p.x,p.z,p.yaw,p.dive,p.lean],[0,0,0,.022,-.04])
+})
+
+test('the same distance feels rougher on gravel, joint kicks settle and pause without replaying',()=>{
+  for(const steps of rates){
+    const {p,cam,follow}=rig()
+    const contact=p.roadContact
+    follow(p,false)
+    const y=cam.position.y
+    const peak=(surface:string)=>{
+      let max=0
+      contact.surface=surface
+      for(let i=0;i<120;i++){
+        const dt=steps[i%steps.length]
+        contact.distance+=10*dt
+        follow(p,false,dt)
+        max=Math.max(max,Math.abs(cam.position.y-y))
+      }
+      return max
+    }
+    assert.ok(peak('asphalt')<=.005)
+    const gravel=peak('gravel')
+    assert.ok(gravel>.015&&gravel<=.041)
+    contact.surface='concrete'
+    for(let k=0;k<60;k++)follow(p,false,1/60)
+    assert.ok(Math.abs(cam.position.y-y)<1e-6,'settled at rest')
+    contact.joints++
+    contact.distance+=steps[0]*10
+    follow(p,false,steps[0])
+    const hit=cam.position.y
+    assert.ok(hit-y>.007&&hit-y<.045)
+    follow(p,false,0)
+    assert.equal(cam.position.y,hit)
+    for(let k=0;k<60;k++)follow(p,false,1/60)
+    assert.ok(Math.abs(cam.position.y-y)<1e-6,'one strike per seam')
+    contact.joints++;contact.distance+=22;p.z-=22
+    follow(p,false)
+    assert.equal(cam.position.y,y,'teleport drops prior contact')
+  }
+})
+
+test('reduced motion keeps the chase lens steady through bumps and steering loads',()=>{
+  const {p,cam,follow}=rig(true)
+  follow(p,false)
+  const position=cam.position.clone(),rotation=cam.quaternion.clone(),fov=cam.fov
+  p.dive=-.038;p.lean=.042
+  Object.assign(p.roadContact,{surface:'gravel',distance:.25,joints:1})
+  follow(p,false)
+  assert.deepEqual(cam.position,position)
+  assert.ok(cam.quaternion.equals(rotation))
+  assert.equal(cam.fov,fov)
+})
 
 test('a wall or low ceiling retracts immediately and releases over time at every render rate',()=>{
   for(const steps of rates)for(const kind of ['wall','roof'] as const){
