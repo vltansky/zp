@@ -4,8 +4,8 @@ import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
-import {addLampMast,type HesMaterials} from '../src/dniproHesDetails.ts'
-import {damWalkRise,forebayWay,lockWay,spillwayWay} from '../src/dniproHesPlan.ts'
+import {addCraneRunway,addLampMast,type HesMaterials} from '../src/dniproHesDetails.ts'
+import {damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import type {Batch} from '../src/street.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -33,4 +33,34 @@ test('every DniproHES lamp-mast member stays next to its column',()=>{
       }
     }
   }
+})
+
+test('the elevated crane runway follows all 47 reservoir-side spans and supports both cranes',()=>{
+  const run=w.damCrossings.get(spillwayWay)!
+  const sections=spillwaySections(run)
+  const members:{x:number,z:number,t:number,h:number,len:number,height:number,width:number}[]=[]
+  const batch={stamp:(_g:unknown,_m:unknown,x:number,y:number,z:number,len:number,height:number,width:number)=>{
+    const {s,t}=run.locate(x,z)
+    members.push({x,z,t:t-run.profile.half,h:y-run.top(s),len,height,width})
+  }} as unknown as Batch
+  addCraneRunway(batch,run,sections,48.5,mats)
+  const piers=members.filter(m=>m.height>6&&m.width>5)
+  assert.equal(piers.length,48)
+  for(const [i,{s}] of sections.entries()){
+    const pier=piers[i]
+    const [x,,z]=run.pos(s,run.profile.half+3.4)
+    assert.ok(Math.hypot(pier.x-x,pier.z-z)<.01&&pier.t>pier.width/2&&pier.h+pier.height/2>3.9)
+    if(!i)continue
+    // On a bend the centre of a straight girder is off the curved road axis.
+    for(const offset of [1.2,5.6]){
+      const [a,,b]=run.pos(sections[i-1].s,run.profile.half+offset)
+      const [c,,d]=run.pos(s,run.profile.half+offset)
+      const span=members.filter(m=>Math.hypot(m.x-(a+c)/2,m.z-(b+d)/2)<.01&&m.len>=Math.hypot(c-a,d-b))
+      assert.ok(span.some(m=>m.height>1.5&&m.h>4))
+      assert.ok(span.some(m=>Math.abs(m.h+m.height/2-6.1)<.05))
+    }
+  }
+  const trucks=members.filter(m=>m.len>16&&m.height>.7&&m.width>.5)
+  assert.equal(trucks.length,4)
+  for(const m of trucks)assert.ok(Math.abs(m.h-m.height/2-6.1)<.1)
 })

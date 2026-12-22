@@ -16,7 +16,7 @@ import {
 import {
   addEastIntakeTerrace,
   addEntrancePylons,
-  addGantryCrane,
+  addCraneRunway,
   addLampMast,
   addLockCanalStructures,
   addPowerhouse,
@@ -362,15 +362,6 @@ function buildSpillway(
     for(let k=0;k<5;k++)shell.strip(run,apron(left,k),apron(right,k),
       apron(left,k+1),apron(right,k+1),k===4?0x847e73:i%5===0?0x999284:0xa19a8c)
 
-    // Twin steel gantry crane rails + sleeper pads running continuously along the
-    // upstream service apron (clearly visible from the pedestrian walkway).
-    for(const railOff of [1.2,5.6]){
-      const tRail=run.profile.half+railOff
-      const [lx,,lz]=run.pos(left.s,tRail), [rx,,rz]=run.pos(right.s,tRail)
-      const ly=Math.max(headwater+.24,w.height(lx,lz)+.24)
-      const ry=Math.max(headwater+.24,w.height(rx,rz)+.24)
-      stampBeam(fixtures,mats.darkSteel,[lx,ly,lz],[rx,ry,rz],.22,.20,0x3c4347)
-    }
     // Reservoir-edge steel safety rail & service bollards along the outer crane apron.
     const edgeT=Math.max(run.profile.half+6.8,Math.min(left.head-.6,right.head-.6))
     const [elx,,elz]=run.pos(left.s,edgeT), [erx,,erz]=run.pos(right.s,edgeT)
@@ -437,7 +428,7 @@ function buildSpillway(
     group.add(fm)
   }
 
-  for(const {s,toe,head} of sections){
+  for(const {s,toe} of sections){
     const top=run.top(s)
     // Tapered spillway piers proud of the curved concrete face + cantilevered deck corbels.
     const lip:[number,number][]=[[toe-.55,tailwater-1.2],[toe*.77-.75,24],[-7.75,38],
@@ -453,17 +444,10 @@ function buildSpillway(
     // Cantilevered Constructivist architectural corbel under the downstream sidewalk.
     const [cx,,cz]=run.pos(s,-(run.profile.half-.2),0)
     stampBox(fixtures,mats.concrete,cx,top-2.3,cz,3.36,2.4,2.6,yaw,0xc0b8aa)
-    // Upstream icebreaker concrete pier projecting into the reservoir.
-    const [ux,uy,uz]=run.pos(s,Math.min(head-1,run.profile.half+.9))
-    const bottom=headwater-.8,cap=uy-1.14
-    stampBox(fixtures,mats.concrete,ux,(bottom+cap)/2,uz,3.32,cap-bottom,2.6,yaw,0xaba395)
   }
 
   addSpillwayStele(fixtures,run,headwater,mats)
-  // Two richly detailed industrial portal gantry cranes straddling the upstream crane rails.
-  for(const s of [233,754]){
-    addGantryCrane(fixtures,run,s,run.profile.half+3.4,headwater+.24,mats)
-  }
+  addCraneRunway(fixtures,run,sections,headwater,mats)
   // Monumental concrete dam abutment monoliths framing the curved spillway ends.
   for(const s of [sections[0].s-4,sections.at(-1)!.s+4]){
     const [x,y,z]=run.pos(s,0)

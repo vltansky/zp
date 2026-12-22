@@ -101,20 +101,55 @@ export function addSpillwayStele(batch:Batch,run:DamCrossing,water:number,mats:H
   stampBox(batch,letters,a,y+3.6,b,7.8,1.55,1,yaw,0xffffff,new T.PlaneGeometry())
 }
 
+// Estimated from the October 2016 trolleybus views. Heights follow the
+// road grade so the girders, tracks and crane trucks share one datum.
+const trackRise=6.1,trackCentre=3.4,halfGauge=2.2
+
+export function addCraneRunway(batch:Batch,run:DamCrossing,sections:readonly {s:number}[],water:number,mats:HesMaterials){
+  const centre=run.profile.half+trackCentre
+  const line=(s:number,t:number,h:number)=>run.pos(s,centre+t,h)
+  for(const [i,{s}] of sections.entries()){
+    const [x,y,z]=line(s,0,0),[u,,v]=line(s+1,0,0)
+    const yaw=-Math.atan2(v-z,u-x)
+    const cap=y+4.05,base=water-.8
+    stampBox(batch,mats.concrete,x,(base+cap)/2,z,3.32,cap-base,6,yaw,0xaba395)
+    if(!i)continue
+    const start=sections[i-1].s
+    const beam=(t:number,h:number,depth:number,width:number,color:number,mat=mats.crane)=>
+      stampBeam(batch,mat,line(start,t,h),line(s,t,h),depth,width,color,.12)
+    for(const t of [-halfGauge,halfGauge]){
+      beam(t,4.96,1.86,.48,0xd8d4c7)
+      beam(t,trackRise-.09,.18,.19,0x45494a,mats.darkSteel)
+    }
+    beam(0,5.81,.18,5.84,0xbdb9ae)
+    beam(-halfGauge,4.1,.14,.76,0x907e69)
+    // The road-facing girder has vertical stiffeners and a fenced catwalk.
+    for(const h of [6.36,7.02])beam(-2.82,h,.055,.055,0x807f78)
+    for(let j=0;j<12;j++){
+      const station=start+(s-start)*j/12
+      const [a,b,c]=line(station,-2.5,4.96)
+      stampBox(batch,mats.crane,a,b,c,.085,1.8,.16,yaw,0xb5ad9b)
+      const [p,q,r]=line(station,-2.82,6.46)
+      stampBox(batch,mats.iron,p,q,r,.055,1.18,.055,yaw,0x93948d)
+    }
+  }
+  for(const s of [233,754])addGantryCrane(batch,run,s,centre,run.top(s)+trackRise,mats)
+}
+
 // Monumental industrial portal gantry crane straddling the upstream spillway rails.
-export function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,railHeight:number,mats:HesMaterials){
+function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,railHeight:number,mats:HesMaterials){
   const [x,,z]=run.pos(s,tCenter,0)
   const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
   const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
   const cos=Math.cos(yaw),sin=Math.sin(yaw)
   const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,railHeight+h,z-sin*u+cos*t]
-  const halfLen=6.8,halfSpan=2.2,height=12.4
+  const halfLen=6.8,halfSpan=halfGauge,height=12.4
   const bodyCol=0xc4c3b9,trimCol=0x777f84,warnCol=0xc99c2c,cabCol=0x47515a
 
   for(const side of [-1,1]){
     const dt=side*halfSpan
     // Heavy wheeled bogie trucks riding the crane rails.
-    stampBeam(batch,mats.darkSteel,at(-halfLen-1.5,dt,.45),at(halfLen+1.5,dt,.45),.78,.62,trimCol)
+    stampBeam(batch,mats.darkSteel,at(-halfLen-1.5,dt,.39),at(halfLen+1.5,dt,.39),.78,.62,trimCol)
     for(const ds of [-halfLen,halfLen]){
       const [bx,by,bz]=at(ds,dt,.86)
       stampBox(batch,mats.darkSteel,bx,by,bz,2.2,.24,.74,yaw,warnCol)
