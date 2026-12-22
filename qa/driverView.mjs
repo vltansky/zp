@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict'
+import {withBrowser,openGame,settle,shot} from './harness.mjs'
+import {playerFleet} from '../src/vehiclePose.ts'
+
+// Fixed reference captures deliberately disable the driver's camera.
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{query:'qa',hash:'april',viewport:{width:980,height:600},timeout:180000})
+  await page.evaluate(()=>{
+    const {player,sky}=sim
+    sky.hour=14;sky.weather='Clear';sky.set()
+    if(!player.drive)player.toggle('opening')
+  })
+  // Driving releases the curated April lens on the first simulation frame.
+  await settle(page,{glazing:false,timeout:120000})
+  const initial=await page.evaluate(()=>sim.cam.fov)
+  await page.keyboard.press('KeyZ')
+  assert.ok(await page.isChecked('#cabinSeat'))
+  const frame=async(name,frames=3)=>{
+    await settle(page,{frames,glazing:false,timeout:120000})
+    assert.ok(await page.evaluate(()=>sim.cam.fov===71&&!sim.renderer.getContext().isContextLost()))
+    await shot(page,process.argv[2],name)
+  }
+  for(let i=0;i<playerFleet.length;i++){
+    await page.selectOption('#model',{index:i},{force:true})
+    await frame('car'+i)
+  }
+  await page.selectOption('#model',{index:2},{force:true})
+  await page.evaluate(()=>{sim.sky.weather='Storm';sim.sky.set()})
+  await frame('storm',12)
+  await page.keyboard.press('KeyZ')
+  await settle(page,{glazing:false})
+  assert.equal(await page.evaluate(()=>sim.cam.fov),initial)
+  assert.deepEqual(errors,[])
+})

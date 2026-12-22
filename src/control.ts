@@ -26,6 +26,7 @@ import {Atlas} from './map.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
+import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
@@ -199,6 +200,7 @@ export class Controls{
     <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}Змінити транспорт<kbd>V</kbd></button><button id="photo">${icon('camera')}Фоторежим<kbd>P</kbd></button></div>
     <h4>Авто</h4>
     <label>Модель<select id="model"></select></label>
+    <label>Вид із салону <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
     <button id="recover">Повернути авто на дорогу <kbd>X</kbd></button>
     <h4>Місто</h4>
     <label>Дорожній рух і перехожі<input type="checkbox" id="traffic"></label>
@@ -488,6 +490,8 @@ export class Controls{
     el<HTMLSelectElement>('weather').value=sky.weather
     el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
+    const seat=el<HTMLInputElement>('cabinSeat')
+    seat.onchange=()=>{cabin.on=seat.checked}
     const traffic=el<HTMLInputElement>('traffic')
     traffic.checked=this.traffic
     traffic.onchange=()=>{
@@ -693,6 +697,7 @@ export class Controls{
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
+        if(e.code==='KeyZ'&&player.drive){el('cabinSeat').click();return}
         if(e.code==='KeyE')el('mode').click()
         if(e.code==='KeyF')el('full').click()
         if(e.code==='KeyH')document.body.classList.toggle('clean')
