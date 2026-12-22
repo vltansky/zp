@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clockwise,visibleFronts} from './storefronts.ts'
 import {openingAsphalt} from './openingAsphalt.ts'
 import linden from '../assets/open-linden0_diffuse.webp'
 import oak from '../assets/open-oak_diffuse.webp'
@@ -91,22 +92,23 @@ function batch(scene:T.Group,map:T.Texture|null=null,ground=false){
       }
       for(const [a,b,c] of faces)indices.push(offset+a,offset+b,offset+c)
     },
-    quad(a:number[],b:number[],c:number[],d:number[],color:number,u=1,v=1){
+    quad(a:number[],b:number[],c:number[],d:number[],color:number,u=1,v=1,left=0,low=0){
       const i=points.length/3
       points.push(...a,...b,...c,...d)
       tint.setHex(color)
       for(let k=0;k<4;k++)colors.push(tint.r,tint.g,tint.b)
       if(ground)for(const p of [a,b,c,d])uv.push(p[0]*.31,p[2]*.31)
-      else uv.push(0,0,u,0,u,v,0,v)
+      else uv.push(left,low,u,low,u,v,left,v)
       indices.push(i,i+1,i+2,i,i+2,i+3)
     },
-    finish(){
+    finish(opacity=1){
+      if(!points.length)return
       const geometry=new T.BufferGeometry()
       geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
       geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
       geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       geometry.setIndex(indices)
-      scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map})))
+      scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map,opacity,transparent:opacity<1,depthWrite:opacity===1})))
     }
   }
 }
@@ -159,31 +161,69 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
   }
   asphalt.finish(scene)
   const shops=batch(scene,windows(true))
-  for(const {p,levels,guess,height,id,shop,abandoned} of w.city.buildings){
+  // Keep names, widths and wall ownership from the full storefront survey.
+  // A single atlas avoids a draw and canvas upload per tenant.
+  const labels=document.createElement('canvas')
+  labels.width=labels.height=512
+  const ink=labels.getContext('2d')!,atlas=new T.CanvasTexture(labels)
+  atlas.colorSpace=T.SRGBColorSpace
+  const signs=batch(scene,atlas),shadows=batch(scene)
+  ink.font='bold 21px sans-serif';ink.textAlign='center'
+  let count=0
+  for(const building of w.city.buildings){
+    const {levels,guess,height,id,shop,abandoned}=building
+    const p=clockwise(building.p)
     if(!p.some(([x,z])=>Math.hypot(x-cx,z-cz)<300))continue
     const close=p.some(([x,z])=>near(x,z))
     const floors=levels??guess??Math.max(1,Math.round((height??10)/3))
     const top=w.height(...p[0])+(height??floors*3.15)
     const outline=p.map(([x,z])=>new T.Vector2(x,z))
-    const side=T.ShapeUtils.isClockWise(outline)?-1:1
+    const fronts=close&&!abandoned?visibleFronts(building):undefined
     if(close)street.roof(outline,top+.22)
     const tint=[0xf2d6b1,0xe3dcca,0xdcb7a0,0xe8c690][Math.abs(id)%4]
     for(let i=0;i<p.length;i++){
       const [x,z]=p[i],[a,b]=p[(i+1)%p.length],length=Math.hypot(x-a,z-b)
       if(length<.1)continue
       const bottom=Math.min(w.height(x,z),w.height(a,b))-.4
-      const nx=side*(b-z)/length,nz=side*(x-a)/length
+      const nx=(z-b)/length,nz=(a-x)/length
       const at=(t:number,y:number,d=0)=>[x+t*(a-x)+nx*d,y,z+t*(b-z)+nz*d]
       const lit=nx+.25*nz
       const tone=new T.Color(tint).multiplyScalar(.64+.36*Math.max(0,lit)).getHex()
       const bays=Math.max(1,Math.round(length/3.1))
-      const front=close&&length>9&&!abandoned&&(shop||floors>=3)&&nx*(cx-x)+nz*(cz-z)>0
+      const tenants=fronts?.get(p[i])
+      const front=!!tenants?.length||close&&length>9&&!abandoned&&(shop||floors>=3)&&nx*(cx-x)+nz*(cz-z)>0
+      if(close&&Math.hypot(x-cx,z-cz)<160){
+        // Bake the same sun vector as the flight into strips following the
+        // terrain. Contact shade also runs along the sunlit side of the wall.
+        const reach=Math.min(22,Math.max(0,top-bottom))
+        const cast=(t:number,f:number)=>ground(x+t*(a-x)-reach*.67*f,z+t*(b-z)-reach*.17*f,.169)
+        const edge=(t:number,d:number)=>ground(x+t*(a-x)+nx*d,z+t*(b-z)+nz*d,.171)
+        const pieces=Math.ceil(length/6)
+        for(let j=0;j<pieces;j++){
+          const l=j/pieces,r=(j+1)/pieces
+          if(lit<0)shadows.quad(cast(l,0),cast(r,0),cast(r,1),cast(l,1),0x252937)
+          shadows.quad(edge(l,0),edge(r,0),edge(r,.48),edge(l,.48),0x171821)
+        }
+      }
       const base=front?bottom+(top-bottom)/floors:bottom
       if(front){
         const paving=(t:number,d:number)=>ground(x+t*(a-x)+nx*d,z+t*(b-z)+nz*d,.035)
         for(let j=0;j<bays;j++){
           const l=j/bays,r=(j+1)/bays
           street.quad(paving(l,0),paving(r,0),paving(r,2.5),paving(l,2.5),0xc9bba8)
+        }
+        for(const tenant of tenants??[]){
+          if(!tenant.name||tenant.unsigned||tenant.portal||count>=32)continue
+          const col=count%2*256,row=Math.floor(count/2)*32
+          ink.fillStyle=['#84392a','#225352','#273e5c','#982d29'][Math.abs(id+tenant.name.length)%4]
+          ink.fillRect(col,row,256,32)
+          ink.fillStyle='#fff3d7'
+          ink.fillText(tenant.name,col+128,row+23,234)
+          const l=(tenant.center-tenant.width/2)/length,r=(tenant.center+tenant.width/2)/length
+          const y=base-.29
+          signs.quad(at(l,y-.56,.1),at(r,y-.56,.1),at(r,y,.1),at(l,y,.1),0xffffff,
+            (col+254)/512,1-(row+1)/512,(col+2)/512,1-(row+31)/512)
+          count++
         }
         shops.quad(at(0,bottom),at(1,bottom),at(1,base),at(0,base),tone,bays/4)
         street.quad(at(0,base),at(1,base),at(1,base,.65),at(0,base,.65),0x665248)
@@ -202,7 +242,7 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
       }
     }
   }
-  shops.finish()
+  shops.finish();signs.finish();shadows.finish(.31)
   for(const item of w.city.items){
     if(item.type!=='crossing'||!near(...item.p))continue
     const [x,z]=item.p,{edge}=w.street(x,z,false,true)
