@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {gunzipSync} from 'node:zlib'
@@ -19,11 +20,24 @@ test('aerial destination matches the starter lane and includes the river, terrai
   assert.equal(d.hills.length,(d.n+1)**2)
   assert.ok(d.hills.every(Number.isFinite))
   assert.ok(d.areas.some(([type,p])=>type==='water'&&p.length>100))
+  assert.ok(d.crossings.length>0&&d.crossings.every(c=>c.every(Number.isFinite)))
+  for(const encoded of [d.survey,d.foliage])assert.equal(Buffer.from(encoded,'base64').toString('ascii',8,12),'WEBP')
   assert.ok(d.buildings.length>1000)
   for(const [height,,outline,roof] of d.buildings){
     assert.ok(height>0)
     assert.ok(roof.length>=3&&roof.length%3===0)
     assert.ok(roof.every(i=>i>=0&&2*i<outline.length))
+  }
+})
+
+test('both posters retain the cover aspect ratios used by the opening lens',()=>{
+  for(const [file,aspect] of [['arrival',2],['arrival-portrait',.75]]){
+    const bytes=readFileSync(new URL('../assets/'+file+'.webp',import.meta.url))
+    const extended=bytes.toString('ascii',12,16)==='VP8X'
+    const width=extended?bytes.readUIntLE(24,3)+1:bytes.readUInt16LE(26)
+    const height=extended?bytes.readUIntLE(27,3)+1:bytes.readUInt16LE(28)
+    assert.equal(width/height,aspect)
+    assert.ok(bytes.length>10000,'empty compositor frame')
   }
 })
 

@@ -21,7 +21,7 @@ const inlineWorker={name:'inline-worker',setup(builder){
 const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
 const data=indexedPayload()
 let styles=await read('src/game.css')
-for(const file of ['april-menu.webp','arrival.webp']){
+for(const file of ['april-menu.webp','arrival.webp','arrival-portrait.webp']){
   const image=await readFile('assets/'+file,'base64')
   styles=styles.replaceAll('../assets/'+file,'data:image/webp;base64,'+image)
 }

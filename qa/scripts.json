@@ -1,6 +1,6 @@
 {
  "modules": ["harness","mount","passageGeometry","realismReview","servers"],
- "tools": ["baseline","live","run","sobornyiPassages"],
+ "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
   "firstDrive": {"args":["{out}"]},
   "arrival": {},

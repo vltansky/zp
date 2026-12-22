@@ -7,7 +7,7 @@ function launch(data){
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
   // Begin narrowing the view on the first paint. The poster and the
   // first GPU frame share a camera, so both inherit the same crop.
-  const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.25)'}],
+  const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],
     {duration:4200,easing:'ease-out',fill:'forwards'})
   let worker,canvas,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)

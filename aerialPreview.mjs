@@ -25,7 +25,7 @@ export function previewData(payload){
   const pack=p=>p.flatMap(([x,z])=>[Math.round(x*4)/4,Math.round(z*4)/4])
   const roads=[],buildings=[],areas=[],trees=[]
   for(const {p,w,lanes} of city.roads){
-    const r=w>6?3900:w>3?2400:550
+    const r=w>6?1950:w>3?1350:750
     if(p.some(v=>distance(v)<r))roads.push([w,lanes??Math.round(w/3.45),pack(p)])
   }
   for(const {p,type,holes=[]} of city.areas){
@@ -33,7 +33,7 @@ export function previewData(payload){
       areas.push([type,pack(p),...holes.map(pack)])
   }
   for(const {p,levels,guess,height,id} of city.buildings){
-    if(p.length<3||distance(p[0])>3400)continue
+    if(p.length<3||distance(p[0])>1900)continue
     const corners=p.map(([x,z])=>new Vector2(x,z))
     if(!near(p)&&Math.abs(ShapeUtils.area(corners))<125)continue
     const roof=ShapeUtils.triangulateShape(corners,[]).flat()
@@ -41,7 +41,7 @@ export function previewData(payload){
     buildings.push([Math.round(h*10)/10,Math.abs(id)%4,pack(p),roof])
   }
   for(const [i,j,code] of city.trees.pages){
-    if(distance([i*128+64,j*128+64])<560)trees.push([i,j,code])
+    if(distance([i*128+64,j*128+64])<1130)trees.push([i,j,code])
   }
   const stems=[]
   const add=(x,z,h,d)=>stems.push([x,z,h,d].map(n=>Math.round(n*10)/10))
@@ -57,7 +57,7 @@ export function previewData(payload){
   // Heights in half metres. Sample the 2016 vegetation survey at twice
   // the terrain resolution so the strip of gardens survives the first zoom.
   const {terrain:t}=city,green=Buffer.from(city.green2016,'base64')
-  const x0=-3900,z0=-3720,size=6400,n=128
+  const x0=-1900,z0=-2470,size=4000,n=80
   const hills=[],cover=[]
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
     const x=x0+i*size/n,z=z0+j*size/n
@@ -68,7 +68,17 @@ export function previewData(payload){
     const byte=green[z*572+(x>>1)]
     cover.push((z<0?0:x%2?byte&15:byte>>4)||7)
   }
-  return {pose:[cx,cy,cz,yaw],x0,z0,size,n,hills,cover,roads,buildings,areas,trees,stems}
+  // Sentinel-2 composite from assets/satellite.jpg, pixels (291,158) to
+  // (547,414). Registration matches aerial.ts. No fetch during the flight.
+  const survey=readFileSync(new URL('./assets/arrival-survey.webp',import.meta.url),'base64')
+  const foliage=readFileSync(new URL('./assets/open-oak_diffuse.webp',import.meta.url),'base64')
+  const crossings=[]
+  for(const item of world.city.items){
+    if(item.type!=='crossing'||distance(item.p)>200)continue
+    const {edge}=world.street(...item.p,false,true)
+    if(edge)crossings.push([...item.p,Math.atan2(edge.b[1]-edge.a[1],edge.b[0]-edge.a[0]),edge.r.w])
+  }
+  return {survey,foliage,crossings,pose:[cx,cy,cz,yaw],x0,z0,size,n,hills,cover,roads,buildings,areas,trees,stems}
 }
 
 export function previewScript(payload=cityPayload()){

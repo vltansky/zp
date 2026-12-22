@@ -11,6 +11,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #game{display:block;width:100vw;height:100dvh;cursor:crosshair;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:24px;background:var(--bg);z-index:5}
 body>#loading{align-items:end;padding-bottom:max(8dvh,env(safe-area-inset-bottom));background:#c5c7af url('../assets/arrival.webp') center/cover no-repeat;text-shadow:0 1px 4px #06101c}
+@media(orientation:portrait){body>#loading{background-image:url('../assets/arrival-portrait.webp')}}
 body>#loading canvas{position:absolute;inset:0;width:100%;height:100%}
 body>#loading{transition:opacity .2s}
 @keyframes slowLoad{from{opacity:0}to{opacity:1}}

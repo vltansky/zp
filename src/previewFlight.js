@@ -18,9 +18,14 @@ function flight(port){
   async function init(encoded){
     const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-    const {pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems}=await new Response(stream).json()
+    const {survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems}=await new Response(stream).json()
     if(stopped)return
     const [cx,cy,cz,yaw]=pose
+    const bitmap=data=>typeof createImageBitmap==='function'?createImageBitmap(
+      new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/webp'})
+    ).catch(()=>null):null
+    const [photo,oak]=await Promise.all([bitmap(survey),bitmap(foliage)])
+    if(stopped){photo?.close();oak?.close();return}
     gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
     const program=gl.createProgram()
     function shader(type,source){
@@ -33,20 +38,21 @@ function flight(port){
       in vec3 position, colour, detail;
       uniform vec3 eye, rightAxis, upAxis, forward;
       uniform vec2 screen;
+      uniform float lens;
       out vec3 rgb, uv, world;
       out float depth;
       void main(){
         world=position;
         vec3 d=position-eye;
         depth=dot(d,forward);
-        gl_Position=vec4(1.66428*vec2(dot(d,rightAxis)*screen.y/screen.x,dot(d,upAxis)),depth*1.00008-.5,depth);
-        gl_PointSize=detail.x*.83214*screen.y/max(1.,depth);
+        gl_Position=vec4(lens*vec2(dot(d,rightAxis)*screen.y/screen.x,dot(d,upAxis)),depth*1.00008-.5,depth);
+        gl_PointSize=detail.x*.5*lens*screen.y/max(1.,depth);
         rgb=colour;uv=detail;
       }`)
     shader(gl.FRAGMENT_SHADER,`
       in vec3 rgb, uv, world;
       in float depth;
-      uniform sampler2D city, street, grain;
+      uniform sampler2D city, street, grain, canopy;
       uniform vec3 extent;
       uniform vec2 centre;
       out vec4 colour;
@@ -88,13 +94,12 @@ function flight(port){
         }else if(uv.z<3.5){
           vec2 p=gl_PointCoord*2.-1.;
           float r=dot(p,p);
-          float leaf=noise(floor(p*16.));
-          float branch=noise(floor(p*6.+rgb.xy));
-          if(r>.63+leaf*.21+branch*.16)discard;
-          c*=.54+.55*sqrt(1.-r)-.22*p.y-.28*p.x+.46*(leaf-.5)+.35*branch;
+          vec4 leaf=texture(canopy,vec2(p.x*.5+.5,p.y*.35+.64));
+          if(leaf.a<.44||r>1.1)discard;
+          c*=mix(.52,2.26,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
         }
-        float haze=smoothstep(50.,3100.,depth);
-        colour=vec4(mix(c,vec3(.88,.87,.77),haze*.29)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        float haze=smoothstep(125.,1280.,depth);
+        colour=vec4(mix(c,vec3(.87,.88,.89),haze*.55)+.018*(noise(gl_FragCoord.xy)-.5),1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -130,6 +135,11 @@ function flight(port){
       }
       c.scale(scale,scale)
       c.translate(local?140-cx:-x0,local?140-cz:-z0)
+      if(photo){
+        c.globalAlpha=local ? .29 : .54
+        c.drawImage(photo,-4114+291*11445/1144,-3336+158*10563/1056,256*11445/1144,256*10563/1056)
+        c.globalAlpha=1
+      }
       function path(p,dx=0,dz=0){
         c.moveTo(p[0]+dx,p[1]+dz)
         for(let i=2;i<p.length;i+=2)c.lineTo(p[i]+dx,p[i+1]+dz)
@@ -140,7 +150,9 @@ function flight(port){
         if(!colours[type])continue
         c.beginPath()
         for(const p of rings){path(p);c.closePath()}
+        c.globalAlpha=photo&&['park','wood','grass'].includes(type) ? .47 : 1
         c.fillStyle=colours[type];c.fill('evenodd')
+        c.globalAlpha=1
       }
       c.lineJoin=c.lineCap='round'
       if(!local){
@@ -170,6 +182,12 @@ function flight(port){
           }
         }
         c.stroke()
+        c.fillStyle='#eae1cc'
+        for(const [x,z,angle,w] of crossings){
+          c.save();c.translate(x,z);c.rotate(angle)
+          for(let i=.2-w/2;i<w/2-.5;i++)c.fillRect(-1.6,i,3.2,.48)
+          c.restore()
+        }
       }
       // A few car-sized roofs and their offset shadows break up the
       // boulevard at aerial scale. Street-level motion uses the traffic sim.
@@ -210,6 +228,7 @@ function flight(port){
       gl.uniform1i(location(local?'street':'city'),Number(local))
     }
     surface(false);surface(true)
+    if(photo)photo.close()
     const grain=new Uint8Array(128*128)
     let seed=101
     for(let i=0;i<grain.length;i++){
@@ -222,6 +241,15 @@ function flight(port){
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
     gl.uniform1i(location('grain'),2)
+
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+    if(oak){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,oak)
+      oak.close()
+    }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([95,84,55,255]))
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.uniform1i(location('canopy'),3)
 
     const step=size/n
     function altitude(x,z){
@@ -280,7 +308,7 @@ function flight(port){
     const triangles=k/9
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
-      vertex(x,altitude(x,z)+h*.68,z,[.24+tone,.35+tone*.65,.16],d*.96,0,3)
+      vertex(x,altitude(x,z)+h*.68,z,[.26+tone,.335+tone*.62,.17],d*1.1,0,3)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
@@ -292,6 +320,7 @@ function flight(port){
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
+    const lens=location('lens')
     let last,t=0,ending,duration
     function frame(now){
       if(stopped)return
@@ -304,19 +333,26 @@ function flight(port){
       }
       const f=ending===undefined?0:Math.min(1,(t-ending)/duration)
       const w=1-f*f*(3-2*f)
-      const far=Math.exp(-t*.64)*w
-      const angle=yaw-1.13*far+.21*Math.sin(t*.57)*w
-      const tilt=.48*far+.26*w
+      // A shallow arc along the avenue gives way to the exact first
+      // arrivalCamera pose. Keep the optical axis on the starter car.
+      const aspect=width/height
+      const far=Math.exp(-t*.42)*w
+      const angle=yaw-(aspect<=1 ? .23 : .48)*far+.16*Math.sin(t*.64)*w
+      const finalHeight=54/Math.max(1,aspect/2)
+      const tilt=.46*far+.37*w+Math.atan(.18/finalHeight)*(1-w)
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
-      const finalHeight=54/Math.max(1,width/height/2)*Math.tan((31+Math.max(0,1-width/height)*16)*Math.PI/180)/.60086
-      const h=finalHeight+(144-finalHeight)*w+215*far
-      const arc=39*w*Math.sin(t*.7)
+      const h=finalHeight+(115-finalHeight)*w+103*far
+      const setback=h*Math.tan(tilt)
+      // Match the poster's cover crop on wide screens, then the starter FOV.
+      const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
+      const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)
+      gl.uniform1f(lens,endLens+(1.66428*zoom-endLens)*w)
       if(!t||canvas.width!==width||canvas.height!==height){
         canvas.width=width;canvas.height=height
         gl.viewport(0,0,width,height)
         gl.uniform2f(screen,width,height)
       }
-      gl.uniform3f(eye,cx+135*far-h*a*s+arc*c,cy+h,cz+95*far+h*a*c+arc*s)
+      gl.uniform3f(eye,cx-setback*s,cy+h,cz+setback*c)
       gl.uniform3f(right,c,0,s)
       gl.uniform3f(up,s*b,a,-c*b)
       gl.uniform3f(forward,s*a,-b,-c*a)
