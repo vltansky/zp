@@ -31,3 +31,20 @@ test('continuing the survey does not take priority over the next frame',async t=
   await resumeLater()
   assert.deepEqual(calls,['background'])
 })
+
+test('a busy starter cannot indefinitely starve full-city preparation',async t=>{
+  const {resumeLater}=await import('../src/startupWork.ts')
+  const original=Object.getOwnPropertyDescriptor(globalThis,'scheduler')
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'scheduler',original)
+    else Reflect.deleteProperty(globalThis,'scheduler')
+  })
+  let cancelled=0
+  Object.defineProperty(globalThis,'scheduler',{configurable:true,value:{
+    postTask:(_:()=>void,{signal}:{signal:AbortSignal})=>new Promise<void>((_,reject)=>{
+      signal.addEventListener('abort',()=>{cancelled++;reject(signal.reason)},{once:true})
+    })
+  }})
+  await resumeLater()
+  assert.equal(cancelled,1)
+})

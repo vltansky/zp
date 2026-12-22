@@ -1,9 +1,17 @@
 // Boosted scheduler.yield continuations can run ahead of animation callbacks
 // for 100 ms in Chrome. Queue each slice below input and rendering instead.
-type TaskQueue={postTask:(run:()=>void,options:{priority:'background'})=>Promise<void>}
+type TaskQueue={postTask:(run:()=>void,options:{priority:'background';signal:AbortSignal})=>Promise<void>}
 export function resumeLater():Promise<void>{
   const scheduler=(globalThis as {scheduler?:TaskQueue}).scheduler
-  return scheduler?.postTask?.(()=>{},{priority:'background'})??new Promise(resolve=>setTimeout(resolve,0))
+  if(!scheduler?.postTask)return new Promise(resolve=>setTimeout(resolve,0))
+  // Continuous slow frames can starve background work for minutes. Give
+  // rendering two 60 Hz frames, then resume a single slice via a normal
+  // timer. Cancel its queued task rather than accumulating stale callbacks.
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),34)
+  return scheduler.postTask(()=>{},{priority:'background',signal:controller.signal})
+    .catch(error=>{if(!controller.signal.aborted)throw error})
+    .finally(()=>clearTimeout(timer))
 }
 
 export function finish<T>(steps:Generator<void,T>){

@@ -95,6 +95,9 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
   }
   const shot=arrivalCamera(true)
   let district=new T.Group(),cx=Infinity,cz=Infinity
+  // Keep polling controls and physics, but let the compositor retain the
+  // last street image when the driver parks during the city download.
+  const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
   let last=performance.now(),frame=0
   function render(now:number){
     const dt=Math.min(.1,(now-last)/1000)
@@ -115,7 +118,8 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
       openingStreet(district,world,cx=p.x,cz=p.z)
       scene.add(district)
     }
-    if(canvas.width!==innerWidth||canvas.height!==innerHeight){
+    const resized=canvas.width!==innerWidth||canvas.height!==innerHeight
+    if(resized){
       renderer.setSize(innerWidth,innerHeight,false)
       camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     }
@@ -132,7 +136,11 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>){
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
-    renderer.render(scene,camera)
+    camera.updateMatrix();vehicle.updateMatrix();chassis.updateMatrix()
+    if(resized||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+      renderer.render(scene,camera)
+      previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
+    }
     frame=requestAnimationFrame(render)
   }
   const stop=()=>{
