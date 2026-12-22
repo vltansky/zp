@@ -18,7 +18,11 @@ try{
         await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:50,downloadThroughput:2500000,uploadThroughput:500000})
       }})
     for(const run of ['cold','warm']){
-      if(run==='warm')await loadGame(page,options)
+      if(run==='warm'){
+        // A fragment-only navigation keeps the previous document and timing entries.
+        await page.goto('about:blank')
+        await loadGame(page,options)
+      }
       const ms=await page.evaluate(()=>performance.now())
       await settle(page,{timeout:180000})
       const row=await page.evaluate(()=>{
