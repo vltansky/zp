@@ -1,7 +1,6 @@
 import {titleMusic} from './radio.ts'
 
-// Show the artwork while the city decodes. Controls take ownership once the
-// world exists so a slow launch cannot accept input against a partial scene.
+// Keep the original title available explicitly. Default launches go straight to the street.
 export const menu=document.createElement('dialog')
 menu.id='cityMenu'
 menu.setAttribute('aria-label','Запоріжжя')
@@ -32,7 +31,9 @@ menu.innerHTML=`
   </button>`
 document.body.append(menu)
 menu.oncancel=e=>e.preventDefault()
-if(!location.hash&&!new URLSearchParams(location.search).has('qa'))menu.showModal()
+const params=new URLSearchParams(location.search)
+export const directStart=!location.hash&&!params.has('qa')&&!params.has('menu')
+if(!location.hash&&!params.has('qa')&&params.has('menu'))menu.showModal()
 const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)
 titleMusic(menu)

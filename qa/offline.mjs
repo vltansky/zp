@@ -30,6 +30,7 @@ const here=async name=>{
 try{
   // Use the local file exactly as opened by the player. All observations
   // come from browser events, visible UI or the displayed map canvas.
+  file.search='menu'
   await page.goto(file.href)
   assert.equal(page.url(),file.href)
   await page.locator('#loading').waitFor({state:'detached'})

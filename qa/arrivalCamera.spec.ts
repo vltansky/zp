@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {PerspectiveCamera,Vector3} from 'three'
+import {arrivalCamera,descentWeight} from '../src/arrivalCamera.ts'
+
+test('arrival descends once, with a smooth stop and no overshoot',()=>{
+  assert.equal(descentWeight(0),1)
+  for(let i=1;i<=260;i++)assert.ok(descentWeight(i/100)<descentWeight((i-1)/100))
+  assert.equal(descentWeight(3),0)
+  assert.ok(descentWeight(2.59)<.0001)
+})
+
+test('entry tracks the car until input, normal chase or reduced motion takes over',t=>{
+  const events=new EventTarget()
+  let reduced=false
+  Object.assign(globalThis,{window:events,matchMedia:()=>({matches:reduced})})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'window');Reflect.deleteProperty(globalThis,'matchMedia')})
+  const camera=new PerspectiveCamera(),p={x:10,y:31,z:6,speed:0}
+  const eye=new Vector3(10,34,12)
+  function chase(){
+    camera.position.copy(eye)
+    camera.lookAt(10,32,1)
+  }
+  for(const end of ['pointerdown','keydown','speed','complete']){
+    chase()
+    const shot=arrivalCamera(true)
+    shot.frame(camera,p,0)
+    assert.equal(camera.position.y,85)
+    assert.ok(camera.getWorldDirection(new Vector3()).y<-.99)
+    if(end==='speed')p.speed=2
+    else events.dispatchEvent(new Event(end))
+    chase()
+    const rotation=camera.quaternion.clone()
+    shot.frame(camera,p,end==='complete'?2.6:.1)
+    assert.deepEqual(camera.position,eye)
+    assert.ok(camera.quaternion.equals(rotation))
+    p.speed=0
+  }
+  for(const enabled of [false,true]){
+    reduced=enabled
+    arrivalCamera(enabled).frame(camera,p,0)
+    assert.deepEqual(camera.position,eye)
+  }
+})

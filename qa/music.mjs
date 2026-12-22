@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {withBrowser,openGame} from './harness.mjs'
 
 await withBrowser(async browser=>{
-  // No query: the title menu and its theme only play outside ?qa.
-  const {page}=await openGame(browser,{query:'',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
+  // Request the optional title and its theme.
+  const {page}=await openGame(browser,{query:'menu',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
     init:()=>{
       window.tracks=[]
       window.Audio=class extends Audio{

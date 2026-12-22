@@ -19,7 +19,8 @@ import {fitDriver} from './driverSeat.ts'
 import {tyreSurface} from './vehiclePose.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
-import {menu,menuReady} from './menu.ts'
+import {arrivalCamera} from './arrivalCamera.ts'
+import {directStart,menu,menuReady} from './menu.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
@@ -313,6 +314,7 @@ async function start(){
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
+  const arrivalShot=arrivalCamera(directStart&&opening&&!drive&&player.drive)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
@@ -380,6 +382,8 @@ async function start(){
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
+    else arrivalShot.frame(cam,p,frames<2?0:dt)
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)

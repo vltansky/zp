@@ -61,7 +61,7 @@ await withBrowser(async browser=>{
   for(const rate of [1,throttle]){
     // The standalone exposes sim for a query containing "qa", but only a
     // parameter named qa disables adaptation. Keep the production loop intact.
-    const {page,errors:pageErrors}=await openGame(browser,{file,query:'benchmark=qa',viewport,deviceScaleFactor:1,offline:true,frames:false,
+    const {page,errors:pageErrors}=await openGame(browser,{file,query:'benchmark=qa&menu',viewport,deviceScaleFactor:1,offline:true,frames:false,
       setup:async page=>{
         page.setDefaultNavigationTimeout(180000)
         const cdp=await page.context().newCDPSession(page)

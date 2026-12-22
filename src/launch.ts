@@ -1,5 +1,5 @@
 import {device} from './deviceProfile.ts'
-import {menu} from './menu.ts'
+import {directStart} from './menu.ts'
 import {startup,progress,failed} from './startup.ts'
 
 async function fetchMap(url:string,from:number,to:number){
@@ -26,7 +26,7 @@ async function fetchMap(url:string,from:number,to:number){
 async function launch(){
   const {opening,full}=document.getElementById('data')!.dataset
   progress(5)
-  if(device.mobile&&menu.open&&opening){
+  if(device.mobile&&directStart&&opening){
     try{
       const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])
       progress(50)

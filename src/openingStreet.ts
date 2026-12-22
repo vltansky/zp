@@ -35,6 +35,16 @@ function batch(scene:T.Group,map:T.Texture|null=null){
   const points:number[]=[],colors:number[]=[],uv:number[]=[],indices:number[]=[]
   const tint=new T.Color()
   return {
+    roof(outline:T.Vector2[],height:number){
+      const offset=points.length/3
+      const faces=T.ShapeUtils.triangulateShape(outline,[])
+      tint.setHex(0x81756b)
+      for(const {x,y} of outline){
+        points.push(x,height,y);uv.push(0,0)
+        colors.push(tint.r,tint.g,tint.b)
+      }
+      for(const [a,b,c] of faces)indices.push(offset+a,offset+b,offset+c)
+    },
     quad(a:number[],b:number[],c:number[],d:number[],color:number,u=1,v=1){
       const i=points.length/3
       points.push(...a,...b,...c,...d)
@@ -86,6 +96,9 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number){
     if(!p.some(([x,z])=>near(x,z)))continue
     const floors=levels??guess??Math.max(1,Math.round((height??10)/3))
     const top=w.height(...p[0])+(height??floors*3.15)
+    // The overhead arrival exposes the roofs. Clip concave footprints
+    // with the same winding-independent triangulator Three uses for shapes.
+    street.roof(p.map(([x,z])=>new T.Vector2(x,z)),top+.22)
     for(let i=0;i<p.length;i++){
       const [x,z]=p[i],[a,b]=p[(i+1)%p.length],length=Math.hypot(x-a,z-b)
       if(length<.1)continue
