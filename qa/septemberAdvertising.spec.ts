@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import type {BufferGeometry} from 'three'
+import {Vector3,type Quaternion,type BufferGeometry} from 'three'
 import type {Batch} from '../src/street.ts'
 import {sobornyiAds2015} from '../src/sobornyiAds2015.ts'
 import {septemberSign} from '../src/septemberSign.ts'
 import {septemberStop,stationStop} from '../src/septemberStops.ts'
 
-type Stamp={geo:BufferGeometry;y:number;z:number;h:number}
+type Stamp={geo:BufferGeometry;y:number;z:number;h:number;normal:number}
 function capture(draw:(batch:Batch)=>void){
   const stamps:Stamp[]=[]
   const ctx=new Proxy({},{get:()=>()=>({addColorStop(){}})})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>ctx})}})
-  const batch={block(){},shadow(){},stamp(geo:BufferGeometry,_m:unknown,_x:number,y:number,z:number,_w:number,h:number){
-    stamps.push({geo,y,z,h})
+  const batch={block(){},shadow(){},stamp(geo:BufferGeometry,_m:unknown,_x:number,y:number,z:number,_w:number,h:number,_depth:number,q:Quaternion){
+    stamps.push({geo,y,z,h,normal:new Vector3(0,0,1).applyQuaternion(q).z})
   }} as unknown as Batch
   try{draw(batch)}finally{Reflect.deleteProperty(globalThis,'document')}
   return stamps
@@ -90,5 +90,20 @@ test('photographed stop placards stay on the four selected platforms',async()=>{
     const prints=capture(batch=>stopPlacards(batch,{id:'stop/'+id,kind:'bus_stop',p:[[0,0]],angle:0},()=>0))
     assert.equal(prints.length,top?1:0,id)
     if(top)assert.ok(Math.abs(prints[0].y+prints[0].h/2-top)<.001,id)
+  }
+})
+
+test('median prints face both approaches and clear the housing at all distances',()=>{
+  const signs=sobornyiAds2015.filter(({ad})=>ad.form==='median')
+  assert.equal(signs.length,44)
+  for(const {ad} of signs)for(const lod of [0,1,2]){
+    const prints=capture(batch=>septemberSign(batch,[],ad,[0,0],0,()=>0,lod))
+    assert.equal(prints.length,2)
+    const [front,back]=prints
+    assert.ok(front.z>.095&&back.z===-front.z)
+    assert.equal(front.normal,1)
+    assert.equal(back.normal,-1)
+    assert.equal(front.h,back.h)
+    assert.equal(front.y,back.y)
   }
 })

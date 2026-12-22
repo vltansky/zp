@@ -4,14 +4,14 @@ import type {Point} from './types.ts'
 // Photographs from 2015. Frame numbers refer to the Mylenko walk, not to modern
 // OSM tenants. See docs/places/sobornyi-advertising.md for alignment limits.
 export const banners=['bmw','comedy','gold','red','white','school','gallery','blue','birthday','lemon','varus','localBank'] as const
-export const lightboxes=['rose','summer','portrait','night','coast','osbb','peace','work','distantRed','phone','tablet','laptop','redTop','darkPair','lease'] as const
+export const lightboxes=['rose','flights','portrait','night','independence','osbb','peace','work','distantRed','phone','tablet','laptop','redTop','darkPair','lease'] as const
 const boards=['redCar','silverCar','fashion','pink','yellowBlue','family','choice','tripway',
   'athlete','suit','crimson','cream','yellow','sky','tower','clock','time','hotel','candidate','concert','basket'] as const
 type Banner=typeof banners[number]
 type Light=typeof lightboxes[number]
 type Board=typeof boards[number]
 export type Design=Banner|Light|Board
-export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner;wire:number}|{form:'median';art:Light}|{form:'billboard';art:Board}|
+export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner;wire:number}|{form:'median';art:Light;reverse:Light}|{form:'billboard';art:Board}|
   {form:'pole';art:Board;side:number;small:boolean}|{form:'ukravto'}
 type Site={p:Point;angle:number;ad:Display}
 const sites:Site[]=[]
@@ -19,7 +19,9 @@ const sites:Site[]=[]
 function span([x,z]:Point,[u,v]:Point,art:Banner){
   sites.push({p:[(x+u)/2,(z+v)/2],angle:Math.atan2(v-z,u-x),ad:{form:'span',art,wire:Math.hypot(u-x,v-z)}})
 }
-const median=(p:Point,angle:number,art:Light)=>sites.push({p,angle,ad:{form:'median',art}})
+// Unseen faces reuse a legible 2015 print from the avenue. This is a
+// reconstruction of the rotation, not evidence of a specific pairing.
+const median=(p:Point,angle:number,art:Light,reverse:Light=art)=>sites.push({p,angle,ad:{form:'median',art,reverse}})
 const avenue=.682-Math.PI/2
 
 // 17, 19. Two sides of one pylon, then the adjoining pair and the red
@@ -31,10 +33,10 @@ sites.push({p:[5535,5235],angle:.23,ad:{form:'ukravto'}},
   {p:[5665,4791],angle:.24,ad:{form:'billboard',art:'fashion'}}) // 23, Mokra Moskovka bridge
 
 // 68. The housing and office blocks bracket the broad grass strip.
-median([4460,3041.45],-.68,'summer')
-median([4440,3017.09],-.68,'portrait')
-median([4420,2992.74],-.68,'night')
-median([4400,2968.39],-.68,'summer')
+median([4460,3041.45],-.68,'flights')
+median([4440,3017.09],-.68,'portrait','flights')
+median([4420,2992.74],-.68,'night','lease')
+median([4400,2968.39],-.68,'flights')
 
 // 92, 94. The road turns at the last yellow cloth before the incline.
 span([3586.62,2175.82],[3577.03,2148.64],'bmw')
@@ -60,11 +62,11 @@ for(const [i,pair] of pairs.entries()){
 // lightboxes at 170 and 172 in this same row.
 span([2187.71,1253.01],[2193.82,1225.57],'school')
 span([2067.81,1153.5],[2072.12,1128.23],'comedy')
-for(const p of [[1985,1072.12],[1960,1051.83],[1935,1031.71]] as Point[])median(p,avenue,'rose')
-for(const p of [[1880,987.6],[1855,967.5]] as Point[])median(p,avenue,'coast')
+for(const p of [[1985,1072.12],[1960,1051.83],[1935,1031.71]] as Point[])median(p,avenue,'rose','independence')
+for(const p of [[1880,987.6],[1855,967.5]] as Point[])median(p,avenue,'independence')
 
 // 172. Looking towards the twin towers of Poliak Square.
-for(const p of [[260,-330.25],[230,-354.87],[200,-378.98]] as Point[])median(p,avenue,'coast')
+for(const p of [[260,-330.25],[230,-354.87],[200,-378.98]] as Point[])median(p,avenue,'independence')
 
 // 197 and 200. The common pair (Comedy, then ochre) ties both views
 // together. Further down, Gallery precedes the blue strip.
@@ -73,8 +75,29 @@ span([-812.01,-1178.41],[-795.51,-1205.88],'comedy')
 span([-872.45,-1227.72],[-855.53,-1255.7],'gold')
 span([-902.67,-1252.38],[-887.31,-1278.43],'gallery')
 span([-962.94,-1301.96],[-947.66,-1327.79],'blue')
-median([-840,-1220.62],avenue,'summer')
-median([-880,-1253.2],avenue,'summer')
+// Council decision 28 (05.11.2014), annexes 45 and 46, near the square.
+median([-1093,-1429.84],avenue,'lease','independence')
+median([-1043,-1388.1],avenue,'lease','flights')
+
+// Annex 47, marks 1–7 from Trehubenka. Includes the two airplane
+// panels in frame 200 (4 and 6), previously estimated at -840 and -880.
+median([-757,-1153.03],avenue,'independence','flights')
+median([-782,-1173.39],avenue,'independence','flights')
+median([-807,-1193.75],avenue,'flights','lease')
+median([-832,-1214.11],avenue,'flights','independence')
+median([-857,-1234.46],avenue,'flights','independence')
+median([-882,-1254.82],avenue,'flights','lease')
+median([-907,-1275.18],avenue,'lease','flights')
+
+// Annex 48, marks 1–8 from Metalurhiv. No. 4 is already the citylight
+// at Sobornyi 222 in avenueLayout. The wider gap between 6 and 7 is real.
+median([-477,-926.8],avenue,'lease','flights')
+median([-503,-947.77],avenue,'lease','flights')
+median([-528,-967.96],avenue,'independence','lease')
+median([-579,-1009.44],avenue,'independence','lease')
+median([-605,-1030.71],avenue,'independence','flights')
+median([-668,-1081.65],avenue,'flights','independence')
+median([-694,-1102.37],avenue,'flights','independence')
 
 // Wadco2, 7 April. Three different Yabloki panels beside No. 200.
 median([824,128.28],avenue,'phone')
@@ -83,13 +106,13 @@ median([774,88.51],avenue,'laptop')
 
 // Fotobus 2097557. Separate faces in the direction of Metalurhiv.
 for(const p of [[-208,-710.6],[-236,-733.5],[-264,-756.5],[-292,-779.3],[-320,-801.9],[-348,-824.3]] as Point[]){
-  median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed')
+  median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed','flights')
 }
 span([-573.99,-984.26],[-546.52,-1001.86],'birthday')
 
 // Fotobus 1453341, looking the other way from Poliak.
 for(const p of [[104,-457.42],[124,-440.95],[148,-421.3],[172,-401.75]] as Point[]){
-  median(p,avenue+Math.PI,p[0]<148?'redTop':'darkPair')
+  median(p,avenue+Math.PI,p[0]<148?'redTop':'darkPair','independence')
 }
 span([416.78,-218.88],[406.38,-193.15],'lemon')
 

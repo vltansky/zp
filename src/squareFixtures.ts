@@ -50,9 +50,9 @@ function sheet(kind:Board){
   canvas.width=640;canvas.height=460
   const g=canvas.getContext('2d')!,watch=kind==='watch',rnd=random(518)
   const bg=g.createLinearGradient(0,50,550,350)
-  bg.addColorStop(0,watch?'#0b101a':'#672444')
-  bg.addColorStop(.57,watch?'#292c35':'#b45078')
-  bg.addColorStop(1,watch?'#0d4453':'#f4bcc2')
+  bg.addColorStop(0,watch?'#0b101a':'#dddcd8')
+  bg.addColorStop(.57,watch?'#292c35':'#fcfaf5')
+  bg.addColorStop(1,watch?'#0d4453':'#cbc9c6')
   g.fillStyle=bg;g.fillRect(0,0,640,460)
   // Original vector artwork preserves the colour masses in the source
   // without embedding photographed advertisements, faces or contacts.
@@ -78,20 +78,27 @@ function sheet(kind:Board){
     g.font='49px Georgia';g.fillStyle='#e9dfc5';g.fillText('12   3   6   9',335,127)
     for(let i=0;i<50;i++)g.fillRect(349+i*4.52,347,2,i%5?6:18)
   }else{
-    g.save();g.translate(209,225)
-    for(let j=0;j<22;j++){
-      g.rotate(2.4)
-      const r=176-j*5.72
-      const petal=g.createRadialGradient(0,-.4*r,2,0,-.6*r,r)
-      petal.addColorStop(0,'#6f173c');petal.addColorStop(1,'#ffafb2')
-      g.fillStyle=petal;g.beginPath();g.ellipse(0,-r*.56,r*.44,r*.71,0,0,Math.PI*2);g.fill()
+    // ARISTA, Mylenko 175. Do not guess the small line at left.
+    g.fillStyle='#302d33';g.textAlign='center';g.font='56px Georgia, serif'
+    g.fillText('A R I S T A',452,64,307)
+    g.fillRect(282,74,337,2)
+    const silver=g.createLinearGradient(0,-102,0,102)
+    for(const [t,c] of [[0,'#35343d'],[.16,'#f7f4ed'],[.32,'#72747e'],[.43,'#fffefa'],[.72,'#45434a'],[.94,'#f6f4ea'],[1,'#48444a']] as const)
+      silver.addColorStop(t,c)
+    for(const [x,y,angle,scale] of [[395,233,.12,.9],[493,227,-.19,1]]){
+      g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale)
+      for(let i=0;i<26;i++){
+        g.fillStyle=i===25?'#aaa8a4':silver
+        g.beginPath();g.ellipse(i,0,44,104,0,0,Math.PI*2)
+        g.ellipse(i,0,39,96,0,0,Math.PI*2);g.fill('evenodd')
+      }
+      for(let i=-3;i<=3;i++){
+        const a=i*.41
+        g.fillStyle='#353441';g.beginPath()
+        g.ellipse(12-44*Math.cos(a),104*Math.sin(a),6,7*Math.cos(a),0,0,Math.PI*2);g.fill()
+      }
+      g.restore()
     }
-    g.restore()
-    g.fillStyle='#582a49';g.font='italic 60px Georgia'
-    g.fillText('Rosé',399,154)
-    g.fillStyle='#f3e5db';g.fillRect(406,177,145,3)
-    for(const [x,y,w] of [[402,235,150],[420,250,115],[440,268,75]])g.fillRect(x,y,w,4)
-    g.fillStyle='#722944';g.fillRect(0,389,640,71)
   }
   for(let i=0;i<6800;i++){
     g.fillStyle=i%2?'#dfbc9921':'#27272330'
@@ -109,7 +116,8 @@ export function plazaAdvertising(w:World,c:Cell,b:Batch,lod:number){
     if(w.near(x,z)!==c)continue
     const y=w.height(x,z),dx=Math.sin(yaw),dz=Math.cos(yaw)
     b.block(x,y+.212,z,1.079,.636,.748,0x827d71,yaw)
-    b.block(x,y+1.768,z,.41,3.535,.371,0x777977,yaw)
+    // End the upright at the lower rail so it cannot pierce the poster.
+    b.block(x,y+1.49,z,.41,2.98,.371,0x777977,yaw)
     b.block(x,y+4.513,z,4.11,3.074,.26,0x575756,yaw)
     b.stamp(pane,sheet(kind),x+dx*.145,y+4.513,z+dz*.145,3.953,2.89,1,
       new T.Quaternion().setFromAxisAngle(up,yaw),0xffffff)
