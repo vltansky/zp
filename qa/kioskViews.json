@@ -1,4 +1,5 @@
 [
+  {"id":"kiosk-pivdennoukrainska","ref":"sobornyi/pivdennoukrainska/booth","x":709.52,"z":65.93,"yaw":0.677,"pitch":-0.04,"fov":55,"hour":14},
   {"id":"kiosk-metal","ref":"ts/1871","x":-468.99,"z":-824.53,"yaw":2.011,"pitch":-0.04,"fov":55,"hour":14},
   {"id":"kiosk-sobornyi","ref":"ts/1100","x":1354.12,"z":504.23,"yaw":2.031,"pitch":-0.04,"fov":55,"hour":14},
   {"id":"kiosk-bulvar","ref":"ts/1839","x":380.21,"z":-53.93,"yaw":0.885,"pitch":-0.04,"fov":55,"hour":14}

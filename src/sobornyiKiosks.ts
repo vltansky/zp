@@ -5,6 +5,7 @@ import type {KioskType} from './kioskTypes.ts'
 // Only the visible sections of the photographed rows. Local coordinates
 // are metres along the frontage and towards traffic from each OSM node.
 // The footprint areas and offsets are estimates. See docs/kiosks.md.
+const parkBooth='sobornyi/pivdennoukrainska/booth'
 export const snackCounter='osm/n622289923'
 export const mallTent='sobornyi/147/tent'
 export const grassClub='ts/1100'
@@ -38,12 +39,23 @@ const rows:[node:number,angle:number,units:[id:string,trade:KioskType,along:numb
 ]
 export const sobornyiTrades=new Map(rows.flatMap(([,,units])=>units.map(([id,trade])=>[id,trade] as const)))
 
+sobornyiTrades.set(parkBooth,'legacy')
 sobornyiTrades.set(grassClub,'grocery')
 sobornyiTrades.set(serviceBooth,'tobacco')
 sobornyiTrades.set('osm/n4287997928','tobacco')
 
 export function addSobornyiKiosks(city:City){
   const details=city.details??[],added:MapDetail[]=[]
+  // #159. The report is from a car at the kerb. Face the park walk,
+  // leaving the gap between the traffic signal and the footpath open.
+  const avenue=city.roads.find(r=>r.id===213514944)
+  if(avenue&&avenue.p.length>=2){
+    const [a,b]=avenue.p.slice(-2),angle=Math.atan2(b[1]-a[1],b[0]-a[0])
+    const booth:MapDetail={kind:'kiosk',id:parkBooth,p:[b],angle,area:5.5,estimated:true}
+    const p=frame(booth)(-13,12.5)
+    if(!details.some(d=>d.id===parkBooth||d.kind==='kiosk'&&Math.hypot(d.p[0][0]-p[0],d.p[0][1]-p[1])<4))
+      added.push({...booth,p:[p]})
+  }
   const grass=details.find(d=>d.id===grassClub)
   if(grass){
     const p=frame(grass)(4.1,0)

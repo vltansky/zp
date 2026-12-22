@@ -334,3 +334,22 @@ test('Stalevariv stop retains its two steel booths with distinct food signs',()=
     }
   }
 })
+
+test('the park kiosk faces the walk and clears the Sobornyi stop line and both roads',()=>{
+  const local=booths.filter(({d})=>distance(d.p[0],[718,56])<19)
+  assert.equal(local.length,1)
+  const [{d,c}]=local
+  assert.equal(d.id,'sobornyi/pivdennoukrainska/booth')
+  assert.equal(kioskType(d,kioskSetting(w,c,d)),'legacy')
+  assert.ok(w.wall(...d.p[0],.32))
+  const at=frame(d),plans=kioskPlans(w.cells.values()).get(d.id)!
+  for(const p of plans)for(const e of c.edges)if(isDrive(e.r)||e.r.type==='footway'){
+    const gap=distance(p,nearest(...p,e.a,e.b))-e.r.w/2
+    assert.ok(gap>.65,d.id+' '+e.r.id+' '+gap)
+  }
+  for(let u=-2;u<=2;u+=.25)for(const v of [1.95,3,4.5]){
+    const [x,z]=at(u,v)
+    assert.ok(!w.wall(x,z,.34)&&!w.wet(x,z))
+  }
+  assert.ok(!w.wall(718,56,.94))
+})
