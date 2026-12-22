@@ -74,8 +74,9 @@ function flight(port){
           }
         }else if(uv.z<1.5){
           vec2 gap=abs(fract(uv.xy)-.5);
-          float fade=1.-smoothstep(.2,.9,length(fwidth(uv.xy)));
-          if(gap.x<.29&&gap.y<.34)c=mix(c,vec3(.30,.39,.43),.88*fade);
+          float fade=1.-smoothstep(.35,1.4,length(fwidth(uv.xy)));
+          if(gap.x<.29&&gap.y<.34)c=mix(c,vec3(.19,.26,.31)+.22*noise(floor(uv.xy)),fade);
+          c*=.76+.24*smoothstep(0.,5.,uv.y);
         }else if(uv.z<2.5){
           // Local axes keep panel seams and stair housings aligned to each roof.
           vec2 d=abs(fract(uv.xy)-.5);
@@ -88,11 +89,12 @@ function flight(port){
           vec2 p=gl_PointCoord*2.-1.;
           float r=dot(p,p);
           float leaf=noise(floor(p*16.));
-          if(r>.84+leaf*.16)discard;
-          c*=.77+.45*sqrt(1.-r)+.19*p.y-.28*p.x+.25*(leaf-.5);
+          float branch=noise(floor(p*6.+rgb.xy));
+          if(r>.63+leaf*.21+branch*.16)discard;
+          c*=.54+.55*sqrt(1.-r)-.22*p.y-.28*p.x+.46*(leaf-.5)+.35*branch;
         }
         float haze=smoothstep(50.,3100.,depth);
-        colour=vec4(mix(c,vec3(.88,.87,.77),haze*.39)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        colour=vec4(mix(c,vec3(.88,.87,.77),haze*.29)+.018*(noise(gl_FragCoord.xy)-.5),1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -169,13 +171,31 @@ function flight(port){
         }
         c.stroke()
       }
-      c.fillStyle='rgba(41,32,39,.43)'
+      // A few car-sized roofs and their offset shadows break up the
+      // boulevard at aerial scale. Street-level motion uses the traffic sim.
+      c.setLineDash([])
+      for(const [w,lanes,p] of roads)if(w>8&&lanes>=2){
+        for(let i=2;i<p.length;i+=2){
+          const x=p[i-2],z=p[i-1],a=p[i]-x,b=p[i+1]-z,len=Math.hypot(a,b)
+          if(len<24||Math.hypot(x-cx,z-cz)>850)continue
+          c.save();c.translate(x,z);c.rotate(Math.atan2(b,a))
+          for(let at=11+Math.abs(x%17);at<len-8;at+=33){
+            if(Math.hypot(x+a*at/len-cx,z+b*at/len-cz)<48)continue
+            const y=w*(.5-.5/lanes)*(Math.sin(at+x)>0?1:-1)
+            c.fillStyle='#343035';c.fillRect(at-.6,y-1,4.8,2.2)
+            c.fillStyle=['#dad6c9','#955749','#435570','#a5a2a0'][Math.floor(at)%4]
+            c.fillRect(at,y-.86,4,1.72)
+          }
+          c.restore()
+        }
+      }
+      c.fillStyle='rgba(26,31,43,.58)'
       for(const [h,,p] of buildings){
         if(local&&Math.hypot(p[0]-cx,p[1]-cz)>370)continue
         c.beginPath();path(p,-h*.67,-h*.17);c.closePath()
         c.fill()
       }
-      c.fillStyle='rgba(31,35,26,.36)'
+      c.fillStyle='rgba(21,29,25,.49)'
       c.beginPath()
       for(const [x,z,h,d] of stems){
         c.moveTo(x-h*.44+d*.5,z-h*.11);c.arc(x-h*.44,z-h*.11,d*.5,0,Math.PI*2)
@@ -256,11 +276,11 @@ function flight(port){
     car(.96,1.93,-2,.18,[.23,.21,.19])
     car(.79,1.855,-1.855,.86,[.81,.78,.68])
     car(.73,1.06,-1.55,1.04,[.21,.25,.28])
-    car(.67,.52,-.98,1.38,[.88,.84,.76])
+    car(.67,.52,-.98,1.38,[.44,.53,.45])
     const triangles=k/9
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
-      vertex(x,altitude(x,z)+h*.68,z,[.36+tone,.42+tone*.65,.19],d*.96,0,3)
+      vertex(x,altitude(x,z)+h*.68,z,[.24+tone,.35+tone*.65,.16],d*.96,0,3)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
@@ -286,17 +306,17 @@ function flight(port){
       const w=1-f*f*(3-2*f)
       const far=Math.exp(-t*.64)*w
       const angle=yaw-1.13*far+.21*Math.sin(t*.57)*w
-      const tilt=.28*far+.19*w
+      const tilt=.48*far+.26*w
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
-      const finalHeight=54/Math.max(1,width/height/2)
-      const h=finalHeight+(144-finalHeight)*w+1370*far
+      const finalHeight=54/Math.max(1,width/height/2)*Math.tan((31+Math.max(0,1-width/height)*16)*Math.PI/180)/.60086
+      const h=finalHeight+(144-finalHeight)*w+215*far
       const arc=39*w*Math.sin(t*.7)
       if(!t||canvas.width!==width||canvas.height!==height){
         canvas.width=width;canvas.height=height
         gl.viewport(0,0,width,height)
         gl.uniform2f(screen,width,height)
       }
-      gl.uniform3f(eye,cx-1700*far-h*a*s+arc*c,cy+h,cz+900*far+h*a*c+arc*s)
+      gl.uniform3f(eye,cx+135*far-h*a*s+arc*c,cy+h,cz+95*far+h*a*c+arc*s)
       gl.uniform3f(right,c,0,s)
       gl.uniform3f(up,s*b,a,-c*b)
       gl.uniform3f(forward,s*a,-b,-c*a)

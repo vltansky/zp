@@ -39,3 +39,25 @@ test('inline script fits the opening page and skips excluded launches without al
     assert.ok(!('zpArrival' in window))
   }
 })
+
+test('the opening district supports moving traffic before the full map arrives',async()=>{
+  const {Scene,InstancedMesh}=await import('three')
+  const {openingTraffic}=await import('../src/openingTraffic.ts')
+  const w=new World(JSON.parse(gunzipSync(openingCity(Buffer.from(payload,'base64')))))
+  const p=new Player(w)
+  p.place(w.city.places[0])
+  assert.ok(p.toggle('opening'))
+  const scene=new Scene(),step=openingTraffic(scene,w,p)
+  const pools=scene.children.filter(o=>o instanceof InstancedMesh)
+  function positions(){
+    return pools.flatMap(m=>Array.from(m.instanceMatrix.array.slice(0,m.count*16)))
+  }
+  step(0)
+  const start=positions()
+  assert.ok(start.length>0)
+  assert.ok(start.every(Number.isFinite))
+  assert.equal(p.obstacle(p.x,p.z,.93),false)
+  for(let i=0;i<30;i++)step(1/30)
+  assert.notDeepEqual(positions(),start)
+  assert.ok(positions().every(Number.isFinite))
+})

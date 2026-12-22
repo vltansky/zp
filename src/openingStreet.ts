@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {openingAsphalt} from './openingAsphalt.ts'
 import linden from '../assets/open-linden0_diffuse.webp'
 import oak from '../assets/open-oak_diffuse.webp'
 import sky from '../assets/open-sky.webp'
@@ -25,30 +26,51 @@ export async function streetTextures(){
   ctx.putImageData(pixels,0,0)
   const grain=new T.CanvasTexture(tile)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
-  return {sky:clouds,green,broad,grain}
+  return {sky:clouds as T.Texture,green,broad,grain}
 }
 type Textures=Awaited<ReturnType<typeof streetTextures>>
 
-// One repeating storey per facade. The full scene replaces these shared
-// windows with the surveyed shopfronts, entrances and balconies.
-function windows(){
+// Four bays share a tile. Whole bay counts keep recesses clear of corners.
+function windows(shop=false){
   const tile=document.createElement('canvas')
-  tile.width=tile.height=128
-  const c=tile.getContext('2d')!
+  tile.width=384;tile.height=shop?96:192
+  const c=tile.getContext('2d')!,rand=random(819)
   const rect=(colour:string,x:number,y:number,w:number,h:number)=>{
     c.fillStyle=colour;c.fillRect(x,y,w,h)
   }
-  rect('#fff6e9',0,0,128,128)
-  rect('#dfd4c2',0,121,128,3)
-  rect('#ae9b88',29,22,72,82)
-  rect('#faf4de',27,20,70,80)
-  for(const x of [31,63]){
-    rect('#36475a',x,24,28,72)
-    rect('#688194',x,28,26,21)
-    rect('#98a2a3',x,53,23,41)
-    rect('#475362',x,53,15,41)
+  rect('#fff9ee',0,0,384,tile.height)
+  for(let y=0;y<tile.height;y+=96){
+    rect('#d7cabb',0,y,384,2)
+    for(let x=0;x<384;x+=96){
+      if(shop){
+        rect('#87786a',x,0,96,96)
+        rect('#3c3938',x,12,96,71)
+        rect('#f6ebd3',x,0,96,4)
+        rect(x<192?'#914630':'#336363',x,4,96,15)
+        rect('#f7dda5',x+13,9,70,3)
+        for(let i=x+5;i<x+88;i+=29){
+          rect('#58707a',i,24,26,55)
+          rect('#32424a',i,38+rand()*14,26,31)
+          rect('#c59866',i+3,58,15,7)
+          rect('#fff4ba',i+4,30,18,2)
+          rect('#a7bcbc66',i,24,6,54)
+        }
+        rect('#d1bfa9',x,19,6,66)
+      }else{
+        rect('#bcae9e',x+18,y+17,57,61)
+        rect('#82786f',x+23,y+17,53,58)
+        rect('#fffbeb',x+25,y+22,49,51)
+        for(const i of [x+28,x+51]){
+          rect(rand()<.5?'#435466':'#2f3848',i,y+25,20,45)
+          rect('#7995ae',i,y+26,20,13)
+          rect('#eee2ce',i,y+39,20,2)
+          rect(rand()<.5?'#cbc3ae':'#8c8681',i,y+41,rand()*15,29)
+        }
+        rect('#a39889',x+14,y+75,60,7)
+        rect('#fffdf3',x+17,y+73,62,4)
+      }
+    }
   }
-  rect('#fffbf2',23,99,79,5)
   const texture=new T.CanvasTexture(tile)
   texture.colorSpace=T.SRGBColorSpace
   texture.wrapS=texture.wrapT=T.RepeatWrapping
@@ -95,10 +117,15 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
   const near=(x:number,z:number)=>Math.abs(x-cx)<200&&Math.abs(z-cz)<200
   for(let x=cx-210;x<cx+210;x+=6)for(let z=cz-210;z<cz+210;z+=6)
     street.quad(ground(x,z),ground(x+6,z),ground(x+6,z+6),ground(x,z+6),0x939452)
+  const asphalt=openingAsphalt(textures.grain)
   for(const road of w.city.roads){
     const {p,w:width}=road
+    const roll=random(road.id),laneStart=Math.floor(roll()*4)
+    let distance=roll()*54
     for(let i=1;i<p.length;i++){
       const [x,z]=p[i-1],[a,b]=p[i],len=Math.hypot(x-a,z-b)
+      const origin=distance
+      distance+=len
       if(!len||!near(x,z)&&!near(a,b)&&len<100)continue
       const dx=(a-x)/len,dz=(b-z)/len
       const at=(t:number,l:number,h:number)=>ground(x+t*dx-l*dz,z+t*dz+l*dx,h)
@@ -109,7 +136,13 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
         if(!near(x+s*dx,z+s*dz))continue
         const t=Math.min(len,s+5)
         if(width>4)ribbon(s,t,-half-1.6,half+1.6,.045,0xc5b6a0)
-        ribbon(s-.12,t+.12,-half,half,width>4?.105:.062,width>4?0x746d69:0xb3a796)
+        // Follow the whole way through bends and district rebuilds. Wear
+        // shares the road triangles, so there are no overlay depth conflicts.
+        if(width>4){
+          const left=s-.12,right=t+.12
+          asphalt.strip(at(left,-half,.105),at(right,-half,.105),at(right,half,.105),at(left,half,.105),
+            origin+left,origin+right,laneStart,Math.max(1,lanes))
+        }else ribbon(s-.12,t+.12,-half,half,.062,0xb3a796)
         // A raised kerb casts a fine dark line against the gutter.
         if(width>=5)for(const sign of [-1,1]){
           const edge=sign*half
@@ -124,22 +157,52 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
       }
     }
   }
-  for(const {p,levels,guess,height,id} of w.city.buildings){
-    if(!p.some(([x,z])=>near(x,z)))continue
+  asphalt.finish(scene)
+  const shops=batch(scene,windows(true))
+  for(const {p,levels,guess,height,id,shop,abandoned} of w.city.buildings){
+    if(!p.some(([x,z])=>Math.hypot(x-cx,z-cz)<360))continue
+    const close=p.some(([x,z])=>near(x,z))
     const floors=levels??guess??Math.max(1,Math.round((height??10)/3))
     const top=w.height(...p[0])+(height??floors*3.15)
-    // The overhead arrival exposes the roofs. Clip concave footprints
-    // with the same winding-independent triangulator Three uses for shapes.
-    street.roof(p.map(([x,z])=>new T.Vector2(x,z)),top+.22)
+    const outline=p.map(([x,z])=>new T.Vector2(x,z))
+    const side=T.ShapeUtils.isClockWise(outline)?-1:1
+    if(close)street.roof(outline,top+.22)
+    const tint=[0xf2d6b1,0xe3dcca,0xdcb7a0,0xe8c690][Math.abs(id)%4]
     for(let i=0;i<p.length;i++){
       const [x,z]=p[i],[a,b]=p[(i+1)%p.length],length=Math.hypot(x-a,z-b)
       if(length<.1)continue
       const bottom=Math.min(w.height(x,z),w.height(a,b))-.4
-      const tone=[0xe3c29f,0xe3dcca,0xcdb39e,0xe9cba7][Math.abs(id)%4]
-      walls.quad([x,bottom,z],[a,bottom,b],[a,top,b],[x,top,z],Math.abs(a-x)>length*.6?tone:0xb4a397,Math.max(1,Math.round(length/3.1)),floors)
-      street.quad([x,top,z],[a,top,b],[a,top+.38,b],[x,top+.38,z],0x735c53)
+      const nx=side*(b-z)/length,nz=side*(x-a)/length
+      const at=(t:number,y:number,d=0)=>[x+t*(a-x)+nx*d,y,z+t*(b-z)+nz*d]
+      const lit=nx+.25*nz
+      const tone=new T.Color(tint).multiplyScalar(.64+.36*Math.max(0,lit)).getHex()
+      const bays=Math.max(1,Math.round(length/3.1))
+      const front=close&&length>9&&!abandoned&&(shop||floors>=3)&&nx*(cx-x)+nz*(cz-z)>0
+      const base=front?bottom+(top-bottom)/floors:bottom
+      if(front){
+        const paving=(t:number,d:number)=>ground(x+t*(a-x)+nx*d,z+t*(b-z)+nz*d,.035)
+        for(let j=0;j<bays;j++){
+          const l=j/bays,r=(j+1)/bays
+          street.quad(paving(l,0),paving(r,0),paving(r,2.5),paving(l,2.5),0xc9bba8)
+        }
+        shops.quad(at(0,bottom),at(1,bottom),at(1,base),at(0,base),tone,bays/4)
+        street.quad(at(0,base),at(1,base),at(1,base,.65),at(0,base,.65),0x665248)
+        street.quad(at(0,base-.22,.65),at(1,base-.22,.65),at(1,base,.65),at(0,base,.65),0xe3d0b3)
+      }
+      if(base<top)walls.quad(at(0,base),at(1,base),at(1,top),at(0,top),tone,bays/4,(floors-Number(front))/2)
+      if(!close)continue
+      street.quad(at(0,top),at(1,top),at(1,top+.38),at(0,top+.38),0x735c53)
+      if(!front)continue
+      // Projecting solid balcony fronts and side returns catch the low sun.
+      for(let j=1;j<bays-1;j+=4)for(let f=1;f<floors;f++){
+        const y=bottom+(top-bottom)*f/floors+.16,l=j/bays,r=(j+1)/bays
+        street.quad(at(l,y),at(r,y),at(r,y,1),at(l,y,1),0x736052)
+        street.quad(at(l,y,1),at(r,y,1),at(r,y+.86,1),at(l,y+.86,1),f%3?0xd5bc9a:0xa59c8e)
+        for(const t of [l,r])street.quad(at(t,y),at(t,y,1),at(t,y+.86,1),at(t,y+.86),0x887767)
+      }
     }
   }
+  shops.finish()
   for(const item of w.city.items){
     if(item.type!=='crossing'||!near(...item.p))continue
     const [x,z]=item.p,{edge}=w.street(x,z,false,true)

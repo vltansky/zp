@@ -1,3 +1,6 @@
+import daylight from '../assets/sky.webp'
+import {dressVehicle} from './openingVehicle.ts'
+import {openingTraffic} from './openingTraffic.ts'
 import {device} from './deviceProfile.ts'
 import {pedals} from './controlIcons.ts'
 import * as T from 'three'
@@ -33,9 +36,27 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const world=new World(city),player=new Player(world),place=world.city.places[0]
   player.place(place)
   if(!player.toggle('opening'))throw Error('No opening lane')
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,220)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,370)
   scene.background=textures.sky
-  scene.fog=new T.Fog(0xd2ccbf,38,176)
+  // Refine the starter sky from the full game's panorama in parallel with
+  // the city download. The first visible street only needs the small sky.
+  const skyImage=new Image()
+  skyImage.decoding='async'
+  skyImage.onload=()=>{
+    const tile=document.createElement('canvas')
+    tile.width=2048;tile.height=1024
+    const ctx=tile.getContext('2d')!
+    ctx.drawImage(skyImage,0,0,2048,1024)
+    const haze=ctx.createLinearGradient(0,408,0,512)
+    haze.addColorStop(0,'rgba(212,217,221,0)')
+    haze.addColorStop(1,'#d4d9dd')
+    ctx.fillStyle=haze
+    ctx.fillRect(0,408,2048,616)
+    textures.sky.image=tile
+    textures.sky.needsUpdate=true
+  }
+  skyImage.src=daylight
+  scene.fog=new T.Fog(0xd4d9dd,46,207)
   const sun=new T.DirectionalLight(0xffe0ae,2.1)
   sun.position.set(4,6,1)
   scene.add(new T.HemisphereLight(0xfff9ee,0xcdbda6,1.8),sun)
@@ -48,11 +69,10 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   const chassis=new T.Group()
   chassis.add(car)
   chassis.rotation.set(.007,-.023,-.032)
-  const shade=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x241e1b,transparent:true,opacity:.42}))
-  shade.scale.set(.98,1.93,1)
-  shade.rotation.x=-Math.PI/2
-  vehicle.add(chassis,shade)
+  vehicle.add(chassis)
+  dressVehicle(car,vehicle,textures.sky)
   scene.add(vehicle)
+  const traffic=openingTraffic(scene,world,player)
   const renderer=new T.WebGLRenderer({antialias:device.antialias})
   const canvas=renderer.domElement
   canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
@@ -95,10 +115,9 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   let revealed=false
   let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity
-  // Keep polling controls and physics, but let the compositor retain the
-  // last street image when the driver parks during the city download.
+  // Keep polling input every frame. Limit traffic-only redraws when parked.
   const previousEye=new T.Matrix4(),previousCar=new T.Matrix4(),previousBody=new T.Matrix4()
-  let last=performance.now(),frame=0
+  let last=performance.now(),frame=0,lastDraw=-Infinity
   function render(now:number){
     const dt=Math.max(0,Math.min(.1,(now-last)/1000))
     last=now
@@ -119,10 +138,13 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
       trees=openingStreet(district,world,cx=p.x,cz=p.z,textures)
       scene.add(district)
     }
-    const resized=canvas.width!==innerWidth||canvas.height!==innerHeight
+    const scale=Math.min(devicePixelRatio,1.65,Math.sqrt(device.pixels/(innerWidth*innerHeight)))
+    const resized=canvas.width!==Math.floor(innerWidth*scale)||canvas.height!==Math.floor(innerHeight*scale)
     if(resized){
-      renderer.setSize(innerWidth,innerHeight,false)
-      camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+      renderer.setSize(Math.floor(innerWidth*scale),Math.floor(innerHeight*scale),false)
+      camera.aspect=innerWidth/innerHeight
+      camera.fov=62+Math.max(0,1-camera.aspect)*32
+      camera.updateProjectionMatrix()
     }
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
     vehicle.position.set(p.x,p.y+.17,p.z)
@@ -139,14 +161,16 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
     for(const mesh of trees?.canopy??[])mesh.visible=overhead
     // Sample a matching angular span of the panorama on narrow phones.
     const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
-    textures.sky.repeat.set(span,.32)
-    textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.29)
+    textures.sky.repeat.set(span,.40)
+    textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.268)
     const [left,top,right,bottom]=city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
     speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
     camera.updateMatrix();vehicle.updateMatrix();chassis.updateMatrix()
-    if(resized||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+    if(resized||revealed&&now-lastDraw>=66||!previousEye.equals(camera.matrix)||!previousCar.equals(vehicle.matrix)||!previousBody.equals(chassis.matrix)){
+      traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
+      lastDraw=now
       renderer.render(scene,camera)
       previousEye.copy(camera.matrix);previousCar.copy(vehicle.matrix);previousBody.copy(chassis.matrix)
     }
@@ -159,6 +183,7 @@ export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<
   }
   const finish=()=>{
     stop()
+    skyImage.onload=null
     hud.remove();meter.remove()
     if(scene.background instanceof T.Texture)scene.background.dispose()
     release(scene);renderer.dispose()
