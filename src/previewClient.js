@@ -9,11 +9,8 @@ function launch(data,sheets,mobileDevice){
   // the flight canvas on shared-memory devices.
   if(mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
     matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))return
-  // Begin narrowing the view on the first paint. The poster and the
-  // first GPU frame share a camera, so both inherit the same crop.
-  const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],
-    {duration:2100,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
   let worker,canvas,drift,send,closed=false,requested=false,timer,resolve
+  let progress=0
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
@@ -23,7 +20,6 @@ function launch(data,sheets,mobileDevice){
   function skip(){
     if(closed)return
     closed=true
-    approach?.cancel()
     drift?.cancel()
     clearTimeout(timer)
     removeEventListener('resize',resize)
@@ -41,6 +37,11 @@ function launch(data,sheets,mobileDevice){
     canvas?.remove()
   }
   window.zpArrival={
+    progress(n){
+      if(n<=progress)return
+      progress=n
+      if(!closed)send({progress})
+    },
     ready(){
       if(!closed&&!requested){
         requested=true
@@ -61,15 +62,7 @@ function launch(data,sheets,mobileDevice){
   function receive(message){
     if(closed)return
     if(message==='failed')return dispose()
-    if(message==='shown'){
-      canvas.style.opacity='1'
-      if(approach){
-        const transform=getComputedStyle(container).transform
-        approach.cancel()
-        // Let the moving 3D camera take over the zoom before landing.
-        container.animate([{transform},{transform:'none'}],{duration:950,easing:'ease-in-out'})
-      }
-    }
+    if(message==='shown')canvas.style.opacity='1'
     if(message==='hover'&&!requested){
       // Move just the map, keeping the loading text still. Scale enough
       // to cover the edges during the gentle pan.
@@ -94,7 +87,7 @@ function launch(data,sheets,mobileDevice){
     canvas.style.opacity='0'
     container.insertBefore(canvas,container.querySelector('.loadTrack'))
     const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,...bounds(),finish:requested}
+    const initial={data,layers,...bounds(),finish:requested,progress}
     if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
       const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
       try{

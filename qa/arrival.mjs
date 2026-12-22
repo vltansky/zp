@@ -18,6 +18,12 @@ try{
         })
         p.on('request',r=>requests.push(r.url()))
         await p.addInitScript(()=>{
+          const postMessage=Worker.prototype.postMessage
+          window.assemblyProgress=[]
+          Worker.prototype.postMessage=function(message,...options){
+            if(typeof message?.progress==='number')window.assemblyProgress.push(message.progress)
+            return postMessage.call(this,message,...options)
+          }
           const animate=Element.prototype.animate
           Element.prototype.animate=function(frames,options){
             if(this.id==='loading'&&options.duration===350){
@@ -36,9 +42,11 @@ try{
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
       assert.equal(await page.locator('#loading iframe').count(),0)
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
-      assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'1')
-      assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'loadingSpin')
-      assert.match(await page.locator('.loadTrack small').innerText(),/район|вулиці|кадр/)
+      const loading=page.locator('#loading .loadTrack')
+      assert.equal(await loading.innerText(),'Завантаження…')
+      const {x,y,width,height}=await loading.boundingBox()
+      assert.ok(Math.abs(x+width/2-450)<1&&Math.abs(y+height/2-270)<1,'loading label is centered')
+      assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
       const first=await canvas.screenshot()
       await page.waitForTimeout(1550)
       assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
@@ -58,6 +66,8 @@ try{
       area.resolve()
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
       assert.deepEqual(await page.evaluate(()=>window.handoff),{flight:'1',progress:'100%',starter:false})
+      const stages=await page.evaluate(()=>window.assemblyProgress)
+      assert.ok(stages.includes(50)&&stages.at(-1)===100,'preview receives street preparation and ready milestones')
       await page.locator('#driveStart').waitFor()
       assert.equal(await page.locator('#driveStart canvas').count(),0,'drive on gameplay canvas')
       console.log('April ready, full city blocked',await page.evaluate(()=>performance.now()))
@@ -91,7 +101,7 @@ try{
       assert.equal(blocked.size,2)
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
-      assert.match(await p.locator('.loadTrack small').innerText(),/район|вулиці|кадр/)
+      assert.equal(await p.locator('.loadTrack').innerText(),'Завантаження…')
       await p.mouse.click(175,350)
       await p.touchscreen.tap(175,350)
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
@@ -103,11 +113,11 @@ try{
       await waiting.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
-      // Keep the spinner mounted until its computed style has been sampled.
+      // Keep the loading label mounted until the fallback has been sampled.
       const pending=Promise.withResolvers()
       const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
         setup:async p=>{if(opts.reducedMotion)await p.route('**/opening-*.bin',()=>pending.promise)}})
-      if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'none')
+      if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack').innerText(),'Завантаження…')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)
       await page.close()

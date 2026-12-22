@@ -8,15 +8,6 @@ export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
-function loadingStep(n:number){
-  if(stage==='street')return n<50?'Завантажуємо район 12 Квітня…':n<90?'Готуємо вулиці й машину…':n<100?'Готуємо перший кадр…':'Можна їхати'
-  if(n<20)return 'Завантажуємо карту міста…'
-  if(n<30)return 'Обробляємо карту…'
-  if(n<75)return 'Завантажуємо моделі й текстури…'
-  if(n<95)return 'Будуємо вулиці й будинки…'
-  return n<100?'Готуємо перший кадр…':'Місто готове'
-}
-
 function showCityProgress(meter:HTMLElement){
   if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
 }
@@ -25,13 +16,10 @@ export function progress(n:number){
   if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
   previous=n
+  window.zpArrival?.progress(n)
   const label=document.querySelector('.loadTrack span')
   if(label){
-    const step=document.querySelector('.loadTrack small')
-    const text=loadingStep(n)
-    if(step&&step.textContent!==text)step.textContent=text
     label.textContent=n+'%'
-    label.parentElement?.classList.toggle('complete',n===100)
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')
@@ -41,7 +29,7 @@ export function progress(n:number){
 
 declare global{
   interface Window{
-    zpArrival?:{canSkip?:boolean;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
+    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
 }
 
@@ -85,7 +73,7 @@ export async function land(){
 export function failed(error:Error){
   window.zpArrival?.dispose()
   window.zpArrival=undefined
-  const loading=document.getElementById('cityProgress')??document.getElementById('loading')
+  const loading=document.getElementById('cityProgress')??document.querySelector<HTMLElement>('#loading .loadTrack')
   if(loading){
     loading.style.animation='none'
     loading.textContent='Не вдалося завантажити місто. '

@@ -1,6 +1,7 @@
 // Self-contained so the same renderer can run on a worker or the UI thread.
 function flight(port){
   let canvas,width,height,stopped=false,finish=false,gl
+  let target=0
   port.onmessage=({data:m})=>{
     if(m.stop){stopped=true;return}
     if(m.dispose){
@@ -8,6 +9,9 @@ function flight(port){
       return
     }
     if(m.finish)finish=true
+    // The inline map can fill in the first districts during the download.
+    // Reserve the rest of the reveal for the actual street-loading milestones.
+    if(m.progress>0)target=.48+.52*m.progress/100
     if(m.width){width=m.width;height=m.height}
     if(m.canvas){
       canvas=m.canvas
@@ -46,17 +50,20 @@ function flight(port){
     }
     shader(gl.VERTEX_SHADER,`
       in vec3 position, colour, detail;
+      in vec2 assembly;
       uniform vec3 eye, rightAxis, upAxis, forward;
       uniform vec2 screen;
-      uniform float lens;
+      uniform float lens, built;
       out vec3 rgb, uv, world;
       out float depth;
       void main(){
-        world=position;
-        vec3 d=position-eye;
+        float rise=assembly.y<0.?1.:smoothstep(assembly.y,assembly.y+.1,built);
+        world=vec3(position.x,mix(assembly.x,position.y,rise),position.z);
+        vec3 d=world-eye;
         depth=dot(d,forward);
         gl_Position=vec4(lens*vec2(dot(d,rightAxis)*screen.y/screen.x,dot(d,upAxis)),depth*1.00008-.5,depth);
-        gl_PointSize=detail.x*.5*lens*screen.y/max(1.,depth);
+        if(rise==0.)gl_Position=vec4(2.,2.,2.,1.);
+        gl_PointSize=rise*detail.x*.5*lens*screen.y/max(1.,depth);
         rgb=colour;uv=detail;
       }`)
     shader(gl.FRAGMENT_SHADER,`
@@ -350,14 +357,25 @@ function flight(port){
       const k=Math.floor(a)+Math.floor(b)*(n+1),u=a%1,v=b%1
       return .5*((hills[k]*(1-u)+hills[k+1]*u)*(1-v)+(hills[k+n+1]*(1-u)+hills[k+n+2]*u)*v)
     }
-    // One static vertex buffer and two draws. No geometry work while flying.
+    // One static vertex buffer and two draws. Only the shader changes the height.
     const piers=areas.filter(([type])=>type==='pier').map(([,p])=>p)
-    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+Math.max(18,roof.length),0)+stems.length+piers.length*54+128)*9)
+    const stride=11
+    const buffer=new Float32Array((n*n*6+buildings.reduce((sum,[,,p,roof])=>sum+p.length*3+Math.max(18,roof.length),0)+stems.length+piers.length*54+128)*stride)
     let k=0
-    function vertex(x,y,z,c,u=0,v=0,kind=2){
+    function vertex(x,y,z,c,u=0,v=0,kind=2,ground=0,buildAt=-1){
       buffer[k++]=x;buffer[k++]=y;buffer[k++]=z
       buffer[k++]=c[0];buffer[k++]=c[1];buffer[k++]=c[2]
       buffer[k++]=u;buffer[k++]=v;buffer[k++]=kind
+      buffer[k++]=ground;buffer[k++]=buildAt
+    }
+    function buildOrder(x,z){
+      const west=route[0][1]-280,east=cx+340
+      const sweep=Math.max(0,Math.min(1,(x-west+.20*(z-cz))/(east-west)))
+      // Stagger blocks across both banks so the camera still sees construction
+      // after it catches up with the streets that are waiting on the download.
+      const hash=Math.sin(Math.floor(x/64)*127.1+Math.floor(z/64)*311.7)*43758.5453
+      const stagger=hash-Math.floor(hash)
+      return .06+.26*sweep+.50*stagger
     }
     const quad=[0,1,2,0,2,3]
     for(let i=0;i<n;i++)for(let j=0;j<n;j++){
@@ -403,7 +421,7 @@ function flight(port){
       for(const t of [-2.2,2.2])face([p(t-.23,.28),p(t+.23,.28),q(t+.23,.28),q(t-.23,.28)],[.23,.24,.25])
     }
     for(const [h,t,p,roof] of buildings){
-      const top=altitude(p[0],p[1])+h
+      const ground=altitude(p[0],p[1]),top=ground+h
       let dx=1,dz=0,len=0,mx=0,mz=0,area=0,edge=0
       for(let i=0;i<p.length;i+=2){
         const j=(i+2)%p.length,x=p[j]-p[i],z=p[j+1]-p[i+1],d=Math.hypot(x,z)
@@ -411,6 +429,7 @@ function flight(port){
         mx+=p[i];mz+=p[i+1];area+=p[i]*p[j+1]-p[i+1]*p[j]
       }
       mx*=2/p.length;mz*=2/p.length
+      const buildAt=buildOrder(mx,mz)
       const variation=((t%256)/255-.5),warm=variation*.13
       const colour=[.50+warm,.47+warm*.45,.43-warm*.55]
       if(photoData){
@@ -424,7 +443,7 @@ function flight(port){
         }
       }
       function cap(x,z,y,c,kind){
-        vertex(x,y,z,c,(x-mx)*dx+(z-mz)*dz,(z-mz)*dx-(x-mx)*dz,kind)
+        vertex(x,y,z,c,(x-mx)*dx+(z-mz)*dz,(z-mz)*dx-(x-mx)*dz,kind,ground,buildAt)
       }
       // Only form a ridge when the opposite eaves actually make a rectangle.
       const breadth=Math.abs(area)/(2*len)
@@ -453,7 +472,7 @@ function flight(port){
         const wall=[.88+warm,.80+warm*.62,.69-warm*.35].map(v=>v*(.66+.42*sun))
         for(const v of quad){
           const end=v===1||v===2
-          vertex(end?a:x,v<2?bottom:top,end?b:z,wall,end?Math.round(length/3.1):0,v<2?0:Math.round(h/3.15),1)
+          vertex(end?a:x,v<2?bottom:top,end?b:z,wall,end?Math.round(length/3.1):0,v<2?0:Math.round(h/3.15),1,v<2?bottom:ground,buildAt)
         }
       }
     }
@@ -469,26 +488,27 @@ function flight(port){
     car(.79,1.855,-1.855,.86,[.81,.78,.68])
     car(.73,1.06,-1.55,1.04,[.21,.25,.28])
     car(.67,.52,-.98,1.38,[.44,.53,.45])
-    const triangles=k/9
+    const triangles=k/stride
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
-      vertex(x,altitude(x,z)+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3)
+      const ground=altitude(x,z)
+      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,buildOrder(x,z)+.07)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
-    for(const [i,name] of ['position','colour','detail'].entries()){
+    for(const [i,name] of ['position','colour','detail','assembly'].entries()){
       const a=gl.getAttribLocation(program,name)
       gl.enableVertexAttribArray(a)
-      gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,12*i)
+      gl.vertexAttribPointer(a,i===3?2:3,gl.FLOAT,false,stride*4,12*i)
     }
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
-    const lens=location('lens'),seconds=location('seconds')
+    const lens=location('lens'),seconds=location('seconds'),built=location('built')
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
-    let last,t=0,landing=0,segment=0,started=false,hover=false,rate=4
+    let last,t=0,landing=0,segment=0,started=false,hover=false,rate=4,reveal=0
     // Keep at most one aerial draw in flight. On a busy GPU stale
     // preview frames must not queue ahead of the actual game.
     let pending
@@ -505,7 +525,7 @@ function flight(port){
       // Once the route and detail fades are complete, the compositor
       // moves the aerial view. Leave WebGL free for the street until the
       // descent or a resize. Late textures still get their full fade.
-      if(t===route[end][0]&&!finish&&canvas.width===width&&canvas.height===height&&
+      if(t===route[end][0]&&!finish&&reveal===target&&canvas.width===width&&canvas.height===height&&
         since.every(at=>at===Infinity||elapsed-at>=.65)){
         if(!hover){hover=true;port.postMessage('hover')}
         last=now
@@ -538,6 +558,8 @@ function flight(port){
         return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
       }
       const f=Math.min(1,landing/.55),w=1-f*f*(3-2*f)
+      reveal=Math.min(finish?1:target,reveal+dt*(finish?2:.55))
+      gl.uniform1f(built,f===1?1:reveal)
       const aspect=width/height,angle=sample(4)
       const finalHeight=54/Math.max(1,aspect/2)
       const tilt=sample(5)*w+Math.atan(.18/finalHeight)*(1-w)
