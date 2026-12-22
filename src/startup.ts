@@ -45,9 +45,10 @@ export function openingInput(){
   const keys=new Set<string>()
   let skipped=false
   const skip=()=>{if(canSkipArrival()){skipped=true;window.zpArrival?.skip()}}
-  window.addEventListener('pointerdown',()=>{if(canSkipArrival())skip()},{signal})
+  const exploring=(e:Event)=>!!(e.target as Element|null)?.closest?.('[data-world-map],#worldMap')
+  window.addEventListener('pointerdown',e=>{if(!exploring(e)&&canSkipArrival())skip()},{signal})
   window.addEventListener('keydown',e=>{
-    if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
+    if(!exploring(e)&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
       keys.add(e.code)
       skip()
     }
@@ -61,6 +62,11 @@ export function openingInput(){
 export async function land(){
   const preview=window.zpArrival
   if(!preview)return
+  const map=()=>document.querySelector<HTMLDialogElement>('#worldMap[open]')
+  const waitForMap=(dialog:HTMLDialogElement)=>new Promise<void>(resolve=>{
+    dialog.addEventListener('close',()=>resolve(),{once:true})
+  })
+  for(let dialog=map();dialog;dialog=map())await waitForMap(dialog)
   preview.canSkip=true
   const input=openingInput()
   let timer:number|undefined
@@ -68,6 +74,7 @@ export async function land(){
     await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,2800)})])
   }catch(error){console.warn('Aerial view unavailable',error)}
   finally{clearTimeout(timer);input.stop()}
+  for(let dialog=map();dialog;dialog=map())await waitForMap(dialog)
 }
 
 export function failed(error:Error){

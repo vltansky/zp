@@ -40,6 +40,8 @@ function flight(port){
     ).catch(()=>null):null
     const [photo,oak]=await Promise.all([bitmap(survey),bitmap(foliage)])
     if(stopped){photo?.close();oak?.close();return}
+    const pixelX=11445/1144,pixelZ=10563/1056
+    const photoRect=[-4114+26*pixelX,-3336+2*pixelZ,448*pixelX,448*pixelZ]
     gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
     const program=gl.createProgram()
     function shader(type,source){
@@ -69,12 +71,13 @@ function flight(port){
     shader(gl.FRAGMENT_SHADER,`
       in vec3 rgb, uv, world;
       in float depth;
-      uniform sampler2D city, street, grain, canopy, river, avenue;
+      uniform sampler2D city, street, grain, canopy, river, avenue, satellite;
       uniform vec3 riverBox, avenueBox;
       uniform vec2 loaded;
       uniform vec3 extent;
+      uniform vec4 photoRect;
       uniform vec2 centre;
-      uniform float seconds;
+      uniform float seconds, photoBlend;
       out vec4 colour;
       float noise(vec2 p){
         vec3 a=fract(vec3(p.xyx)*.1031);
@@ -83,6 +86,17 @@ function flight(port){
       }
       void main(){
         vec3 c=rgb;
+        // The same crop used for roof colour, registered in game metres.
+        vec2 photoUV=(world.xz-photoRect.xy)/photoRect.zw;
+        vec2 edge=abs(photoUV-.5);
+        float aerial=photoBlend*(1.-smoothstep(.44,.50,max(edge.x,edge.y)));
+        // Let the photograph replace the rendered buildings and crowns as
+        // the view climbs. World-space noise keeps the transition stable.
+        if(uv.z>=.5&&aerial>noise(floor(world.xz*3.)))discard;
+        if(aerial>=1.){
+          colour=texture(satellite,photoUV);
+          return;
+        }
         if(uv.z<.5){
           vec2 nearUV=(world.xz-centre)/280.;
           vec3 road=texture(street,nearUV+.5).rgb;
@@ -157,7 +171,9 @@ function flight(port){
         c*=1.-.135*smoothstep(.46,.72,mist)*air;
         c=mix(c,vec3(.97,.96,.91),.31*smoothstep(.60,.84,mist)*air);
         float haze=smoothstep(125.,1480.,depth);
-        colour=vec4(mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        c=mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5);
+        if(aerial>0.)c=mix(c,texture(satellite,photoUV).rgb,aerial);
+        colour=vec4(c,1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -165,6 +181,7 @@ function flight(port){
     const location=name=>gl.getUniformLocation(program,name)
     gl.uniform3f(location('extent'),x0,z0,size)
     gl.uniform2f(location('centre'),cx,cz)
+    gl.uniform4fv(location('photoRect'),photoRect)
     for(const [i,j,code] of trees){
       const b=atob(code)
       for(let k=0;k<b.length;k+=3){
@@ -196,7 +213,7 @@ function flight(port){
       c.translate(local?140-cx:-x0,local?140-cz:-z0)
       if(photo){
         c.globalAlpha=local ? .29 : .54
-        c.drawImage(photo,-4114+26*11445/1144,-3336+2*10563/1056,448*11445/1144,448*10563/1056)
+        c.drawImage(photo,...photoRect)
         c.globalAlpha=1
       }
       function path(p,dx=0,dz=0){
@@ -306,6 +323,15 @@ function flight(port){
       const ctx=raster.getContext('2d')
       ctx.drawImage(photo,0,0)
       photoData=ctx.getImageData(0,0,photo.width,photo.height)
+      const T=gl.TEXTURE_2D
+      gl.activeTexture(gl.TEXTURE6)
+      gl.bindTexture(T,gl.createTexture())
+      gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo)
+      gl.generateMipmap(T)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.uniform1i(location('satellite'),6)
       photo.close()
     }
     const grain=new Uint8Array(128*128)
@@ -434,8 +460,8 @@ function flight(port){
       const colour=[.50+warm,.47+warm*.45,.43-warm*.55]
       if(photoData){
         const {width,height,data}=photoData
-        const a=Math.floor(((mx+4114)*1144/11445-26)*width/448)
-        const b=Math.floor(((mz+3336)*1056/10563-2)*height/448)
+        const a=Math.floor((mx-photoRect[0])*width/photoRect[2])
+        const b=Math.floor((mz-photoRect[1])*height/photoRect[3])
         if(a>=0&&a<width&&b>=0&&b<height){
           const k=(a+b*width)*4
           const tone=(data[k]+data[k+1]+data[k+2])/765
@@ -504,7 +530,7 @@ function flight(port){
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
-    const lens=location('lens'),seconds=location('seconds'),built=location('built')
+    const lens=location('lens'),seconds=location('seconds'),built=location('built'),photoBlend=location('photoBlend')
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
@@ -565,6 +591,8 @@ function flight(port){
       const tilt=sample(5)*w+Math.atan(.18/finalHeight)*(1-w)
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
       const h=sample(3)*w+finalHeight*(1-w)
+      const photoMix=photoData?Math.max(0,Math.min(1,(h-275)/175)):0
+      gl.uniform1f(photoBlend,photoMix*photoMix*(3-2*photoMix))
       const setback=h*Math.tan(tilt)
       const x=t===route[end][0]?cx-setback*s:sample(1),z=t===route[end][0]?cz+setback*c:sample(2)
       // Match the poster's cover crop on wide screens, then the starter FOV.

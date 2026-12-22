@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {gunzipSync} from 'node:zlib'
+import sharp from 'sharp'
 import {previewData,previewScript,sheets} from '../aerialPreview.mjs'
 import {cityPayload} from '../cityPayload.mjs'
 import {openingCity} from '../openingCity.mjs'
@@ -91,12 +92,13 @@ test('the flight covers mapped paths and detail textures along the whole route',
   assert.ok(total<2*1024*1024)
 })
 
-test('both posters retain the cover aspect ratios used by the opening lens',()=>{
+test('both posters retain the cover aspect ratios and photographic detail',async()=>{
   for(const [file,aspect] of [['arrival',2],['arrival-portrait',.75]]){
     const bytes=readFileSync(new URL('../assets/'+file+'.webp',import.meta.url))
     const [width,height]=dimensions(bytes)
     assert.equal(width/height,aspect)
-    assert.ok(bytes.length>10000,'empty compositor frame')
+    const {channels}=await sharp(bytes).stats()
+    assert.ok(channels.some(channel=>channel.stdev>12),'empty compositor frame')
   }
 })
 

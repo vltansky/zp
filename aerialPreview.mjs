@@ -20,8 +20,8 @@ import {sobornyiTrees} from './src/sobornyiTrees.ts'
 // The first bend follows the crest of DniproHES, then lines up with Sobornyi.
 function flightPath(x,z,yaw){
   return [
-    [0,-2760,-485,550,.40,.54],
-    [3.25,-2250,-1890,525,.86,.44],
+    [0,-2760,-485,900,.40,.35],
+    [3.25,-2250,-1890,600,.86,.39],
     [4.8,-1974,-2203,455,1.62,.38],
     [6.2,-1629,-2099,410,2.27,.40],
     [7.6,-1410,-1797,375,2.65,.42],
@@ -51,7 +51,7 @@ export function previewData(payload){
   const route=flightPath(cx,cz,yaw)
   // Include the view ahead of the eye on both banks, not just a radius
   // around the parked car. Overlapping discs also cover the curved turns.
-  const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,h*1.85)])
+  const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,Math.min(h,550)*1.85)])
   const visible=([x,z],margin=0)=>corridor.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+margin)**2)
   const pack=p=>p.flatMap(([x,z])=>[Math.round(x*4)/4,Math.round(z*4)/4])
   const roads=[],buildings=[],areas=[],trees=[]

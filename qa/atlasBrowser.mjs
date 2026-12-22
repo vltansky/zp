@@ -17,6 +17,13 @@ await withBrowser(async browser=>{
     if(mobile)await page.locator('#radar').tap()
     else await page.keyboard.press('m')
     await page.locator('#places').waitFor()
+    await page.locator('#atlasWorldMap').click()
+    const world=page.locator('#worldMap')
+    await world.locator('img').evaluate(img=>img.decode())
+    assert.ok(await world.isVisible())
+    await world.getByRole('button',{name:'Повернутися'}).click()
+    await world.waitFor({state:'detached'})
+    assert.ok(await page.locator('#places').isVisible(),'closing the world map returns to the atlas')
     const canvas=page.locator('#atlas')
     const frame=async(cx,cz,zoom)=>canvas.evaluate((c,{cx,cz,zoom})=>{
       const a=window.sim.ui.atlas
