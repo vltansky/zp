@@ -353,6 +353,10 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean){
     const i=institutions.get(b)
     if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
   }
+  return publishCampus(plan)
+}
+
+export function publishCampus(plan:CampusPlan){
   paving=campusPaving(plan).map(p=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1])),p])
   return plan
 }

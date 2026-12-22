@@ -20,13 +20,21 @@ export function finish<T>(steps:Generator<void,T>){
   return step.value
 }
 
-export async function inSlices<T>(steps:Generator<void,T>){
+// Indexing the playable world is on the critical path. Give input and
+// animation a turn between batches without waiting for an idle period
+// after every batch. Use a normal task, not a boosted continuation.
+function nextBatch(){
+  const scheduler=(globalThis as {scheduler?:{postTask:(run:()=>void)=>Promise<void>}}).scheduler
+  return scheduler?scheduler.postTask(()=>{}):new Promise<void>(resolve=>setTimeout(resolve,0))
+}
+
+export async function inSlices<T>(steps:Generator<void,T>,critical=false){
   for(;;){
-    const end=performance.now()+4
+    const end=performance.now()+(critical?8:4)
     do{
       const step=steps.next()
       if(step.done)return step.value
     }while(performance.now()<end)
-    await resumeLater()
+    await (critical?nextBatch():resumeLater())
   }
 }

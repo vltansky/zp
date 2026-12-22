@@ -5,7 +5,7 @@ import {gzipSync} from 'node:zlib'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
-import {cityPayload} from './cityPayload.mjs'
+import {indexedPayload} from './indexedPayload.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -29,7 +29,7 @@ export default {
     name: 'city-survey',
     buildStart() {
       if (this.meta.watchMode) return
-      const payload=cityPayload(),city=Buffer.from(payload,'base64')
+      const payload=indexedPayload(),city=Buffer.from(payload,'base64')
       arrival=previewScript(payload)
       const emit=(name,source)=>{
         const hash=createHash('sha256').update(source).digest('hex').slice(0,16)
@@ -40,7 +40,7 @@ export default {
       maps={full:emit('city',city),opening:emit('opening',openingCity(city))}
     },
     transformIndexHtml(html) {
-      const data=maps?'':cityPayload()
+      const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+(arrival??previewScript(data)).replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
       return html.replace('id="data">CITYDATA','id="data" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')

@@ -2,7 +2,7 @@ import {previewScript} from './aerialPreview.mjs'
 import {build} from 'esbuild'
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {cityPayload} from './cityPayload.mjs'
+import {indexedPayload} from './indexedPayload.mjs'
 import {browserTarget} from './browserTarget.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
@@ -19,7 +19,7 @@ const inlineWorker={name:'inline-worker',setup(builder){
   })
 }}
 const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
-const data=cityPayload()
+const data=indexedPayload()
 let styles=await read('src/game.css')
 for(const file of ['april-menu.webp','arrival.webp']){
   const image=await readFile('assets/'+file,'base64')

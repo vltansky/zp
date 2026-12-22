@@ -96,7 +96,7 @@ import {cafeItems} from './cafes.ts'
 import {interiors} from './places/entrances/registry.ts'
 import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
-import {planCampuses,bespoke,type CampusPlan} from './institutionPlan.ts'
+import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
 import type {Area,Building,City,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
@@ -151,6 +151,14 @@ function bounds(ps:Point[]) {
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
 export type Cell={railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 const deferred=Symbol('deferred')
+// References in the live plan are keyed by object identity. Only stable
+// array ordinals and geometry cross the build/browser boundary.
+export interface SurveyIndex {
+  tracks:[number,Point[]][]
+  campus:CampusPlan
+  hosts:[number,number,Omit<Institution,'campus'>][]
+}
+
 export class World {
   formations:Boulder[]=[]
   cells=new Map<number,Cell>()
@@ -184,10 +192,11 @@ export class World {
   }
   static async background(city:City){
     const world=new World(city,deferred)
-    await inSlices(world.build(city))
+    await inSlices(world.build(city),true)
     return world
   }
-  private *build(city:City){
+  static *prepare(city:City,changes?:SurveyIndex['tracks']){
+    const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}
     }
@@ -222,8 +231,15 @@ export class World {
       city={...city,items:city.items.filter(i=>i!==coffee),details:details.some(d=>d.id===coffeeBooth)?details:[...details,booth]}
     }
     yield
-    city={...city,buildings,roads:yield* spreadTracks(lassaliaRoads(city,courtRoads(city)).map(sobornyiRoute).map(labourParkRoad).flatMap(medvedevaRoads),
-        [...city.areas.filter(a=>a.use==='platform').map(a=>a.p),...shelterOutlines(city.details)]),items:eraItems(cafeItems(city.items,buildings),buildings)}
+    let roads=lassaliaRoads(city,courtRoads(city)).map(sobornyiRoute).map(labourParkRoad).flatMap(medvedevaRoads)
+    if(index){
+      for(const [i,p] of index.tracks)roads[i]={...roads[i],p}
+    }else{
+      const original=roads
+      roads=yield* spreadTracks(roads,[...city.areas.filter(a=>a.use==='platform').map(a=>a.p),...shelterOutlines(city.details)])
+      if(changes)roads.forEach((r,i)=>{if(r!==original[i])changes.push([i,r.p])})
+    }
+    city={...city,buildings,roads,items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
@@ -235,12 +251,21 @@ export class World {
     city=rememberedYards(withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city)))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     city=addAlefPrimary(withSchoolPitches(city))
-    this.city=city
+    if(index){
+      for(const [i,k,info] of index.hosts)institutions.set(city.buildings[i],{...info,campus:city.campuses?.[k]})
+      return {city,buildings,forecourts,campus:publishCampus(index.campus)}
+    }
     // Storeys of public buildings come from their purpose. Plan before the
     // first buildingStyle reader (entrances, doors, mesh and the audit).
     const ways=new Set(city.places.map(p=>p.way))
     yield
-    this.campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    return {city,buildings,forecourts,campus}
+  }
+  private *build(input:City){
+    const {city,buildings,forecourts,campus}=yield* World.prepare(input)
+    this.city=city
+    this.campus=campus
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
