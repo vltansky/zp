@@ -136,6 +136,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   // failed live stream, otherwise the player's choice.
   let driver='',spare='',tuned=''
   const wanted=()=>driver||spare||select.value
+  const isOn=()=>enabled&&(near||!onFoot)
   const stop=()=>{
     clearTimeout(timer)
     if(!stream)return
@@ -146,13 +147,12 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     stream=undefined
   }
   const silence=()=>{stop();own.stop();tuned='';now.textContent=''}
-  const tune=(attempt=0,dial=false)=>{
+  const tune=(attempt=0,dial=false,id=wanted())=>{
     stop()
     select.disabled=toggle.disabled=next.disabled=!musicOn
     if(!musicOn){own.close();tuned=now.textContent='';status.textContent='Музику вимкнено в налаштуваннях';return}
-    status.textContent=enabled&&(near||!onFoot)?'Вимкнути радіо':'Увімкнути радіо'
+    status.textContent=isOn()?'Вимкнути радіо':'Увімкнути радіо'
     if(!enabled||menu.open||intro||!near){silence();return}
-    const id=wanted()
     if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
     if(!navigator.onLine){fallBack();return}
     own.stop()
@@ -164,8 +164,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
       if(attempt+1<stations.length){
-        select.value='live-'+(Number(id.slice(5))+1)%stations.length
-        tune(attempt+1)
+        tune(attempt+1,false,'live-'+(Number(id.slice(5))+1)%stations.length)
       }else fallBack()
     }
     audio.onerror=audio.onended=failed
@@ -204,9 +203,16 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
     tune(0,true)
   }
-  const step=()=>{
+  const turnOff=()=>{
+    enabled=earphones=false
+    tune()
+    notify('Радіо вимкнено')
+  }
+  const step=(includeOff=false)=>{
     if(!musicOn){notify(status.textContent!);return}
-    select.selectedIndex=(select.selectedIndex+1)%select.options.length
+    const nextIndex=select.selectedIndex+1
+    if(includeOff&&isOn()&&nextIndex===select.options.length){turnOff();return}
+    select.selectedIndex=includeOff&&!isOn()?0:nextIndex%select.options.length
     notify(title(select.value))
     chosen()
   }
@@ -219,7 +225,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   }
   button.addEventListener('introend',()=>tune())
   select.onchange=chosen
-  next.onclick=step
+  next.onclick=()=>step()
   // Only the live stations care about the network.
   window.addEventListener('online',()=>{if(spare||tuned.startsWith('live-')){spare='';tune()}})
   window.addEventListener('offline',()=>{if(tuned.startsWith('live-'))tune()})
@@ -227,17 +233,14 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   new MutationObserver(()=>tune()).observe(menu,{attributes:true,attributeFilter:['open']})
   tune()
   return {
-    next:step,
+    next:()=>step(),
+    cycle:()=>step(true),
     toggle(){
       if(!musicOn){notify(status.textContent!);return}
-      // On foot with nothing in earshot the key can only mean "on".
-      enabled=!(enabled&&(near||!onFoot))
-      if(enabled){
-        spare=''
-        if(onFoot&&!near)earphones=near=true
-      }else earphones=false
+      if(isOn()){turnOff();return}
+      enabled=true;spare=''
+      if(onFoot&&!near)earphones=near=true
       tune()
-      if(!enabled)notify('Радіо вимкнено')
     },
     // Called with the HUD, about nine times a second.
     frame(p:Player,scene:Scene){

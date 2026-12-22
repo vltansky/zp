@@ -171,7 +171,7 @@ export class Controls{
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> Мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> Мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
@@ -206,7 +206,7 @@ export class Controls{
     <label>Дорожній рух і перехожі<input type="checkbox" id="traffic"></label>
     <h4>Радіо</h4>
     <label>Станція<select id="station"></select></label>
-    <button id="music"><span id="radioStatus" aria-live="polite"></span><kbd>R</kbd></button></section>
+    <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
     <div class="touch"><p>Лівим пальцем рухайте джойстик, правим — озирайтеся. Пішки натисніть стрілку, щоб стрибнути.</p>
     <p>В авто рухайте джойстик уперед для розгону, назад для гальмування й заднього ходу. Утримуйте «Нітро» для повного газу з прискоренням і кермуйте ліворуч чи праворуч.</p>
@@ -665,7 +665,7 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.toggle();return}
+      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(this.paused)return
       if(e.code==='Tab'){
@@ -907,7 +907,7 @@ export class Controls{
       if(p.seat&&(f||s))el('sit').click()
       if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
       this.sipHeld=pad.brake
-      if(f||s){el('hint').hidden=true}
+      if((f||s)&&!document.body.classList.contains('compactHud'))el('hint').hidden=true
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
         if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,raining(this.sky.weather))==='rescued'){

@@ -495,9 +495,14 @@ a{color:var(--accent)}
 .compactHud #speed:has(#nitro.on) #kmh{color:oklch(.9 .12 195)}
 #hint .moreKeys{display:contents}
 .compactHud #hint .moreKeys{display:none}
-.compactHud #hint{animation:streetName 4s both;background:#101917b8}
+.compactHud:not(.photograph,.clubAction) #hint{display:flex;animation:streetName 4s both;background:#101917eb}
+body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .compactHud #hint kbd{margin:0}
 .compactHud #toast{bottom:calc(var(--pad) + 48px)}
+@media(max-width:850px){
+  .compactHud.driving #hint{bottom:calc(var(--pad) + 40px)}
+  .compactHud.driving #toast{bottom:calc(var(--pad) + 86px)}
+}
 @media(max-width:650px){
   .compactHud #radar{width:76px;height:76px}
   .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 86px)}

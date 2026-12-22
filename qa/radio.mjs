@@ -69,7 +69,7 @@ await withBrowser(async browser=>{
   assert.ok(kerb<cabin*.55&&kerb>away*2&&away>0)
   await page.evaluate(()=>{player.x=80})
   await until(()=>contexts[0].state==='suspended')
-  // B with nothing in earshot turns the radio on in earphones, then off.
+  // The power button with nothing in earshot turns the radio on in earphones, then off.
   await page.waitForTimeout(8500)
   assert.equal(await status(),'Увімкнути радіо')
   await page.evaluate(()=>set.toggle())
@@ -123,6 +123,13 @@ await withBrowser(async browser=>{
   assert.equal(await again.page.locator('#station').inputValue(),'live-0')
   await again.page.waitForTimeout(800)
   assert.equal(await again.page.evaluate(()=>contexts.length),0)
+  const cycle=()=>again.page.evaluate(()=>{
+    set.cycle()
+    return document.querySelector('#radioStatus').textContent==='Увімкнути радіо'?'off':document.querySelector('#station').value
+  })
+  const order=[]
+  for(let i=0;i<9;i++)order.push(await cycle())
+  assert.deepEqual(order,['shovkovytsia','zmina','naberezhna','proizd','live-0','live-1','live-2','off','shovkovytsia'])
   assert.deepEqual(again.errors,[])
 })
 await withBrowser(async browser=>{
