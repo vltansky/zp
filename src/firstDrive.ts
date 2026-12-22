@@ -7,7 +7,7 @@ import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
 import {Thumb,keyDrive,touchMode} from './joystick.ts'
-import {loadModel} from './models.ts'
+import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
 import {progress,showCityProgress,startup,type openingInput} from './startup.ts'
@@ -30,7 +30,7 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
 
 export async function firstDrive(bytes:Uint8Array<ArrayBuffer>,early:ReturnType<typeof openingInput>,loadSurvey:()=>void){
   const map=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
-  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City>,loadModel(tavria),streetTextures()])
+  const [city,{scene:car},textures]=await Promise.all([map.json() as Promise<City>,loadOpeningCar(tavria),streetTextures()])
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]

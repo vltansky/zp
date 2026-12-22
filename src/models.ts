@@ -1,3 +1,5 @@
+import {fitSize,originalModel} from './mobileModelUrl.ts'
+export {fitSize} from './mobileModelUrl.ts'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {device} from './deviceProfile.ts'
@@ -28,18 +30,21 @@ function fitTextures(root:T.Object3D,max:number){
   })
 }
 
-// The scaled size, or undefined when the image already fits.
-export function fitSize(width:number,height:number,max:number):[number,number]|undefined{
-  if(!(width>0&&height>0)||Math.max(width,height)<=max)return
-  const k=max/Math.max(width,height)
-  return [Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k))]
-}
-
 export async function loadModel(url:string):Promise<GLTF>{
+  if(waiting?.url===url){
+    const {model}=waiting
+    waiting=undefined
+    return model
+  }
   const loader=new GLTFLoader()
   // Vite emits packed models. Development and the self-contained HTML
   // still hand GLTFLoader the original URL or an embedded data URI.
-  const gltf=url.endsWith('.bin')?await unpack(loader,url):await loader.loadAsync(url)
+  const gltf=url.endsWith('.bin')?await unpack(loader,url).catch(error=>{
+    const original=originalModel(url)
+    if(!original)throw error
+    console.warn('Retrying original model',error)
+    return unpack(new GLTFLoader(),original)
+  }):await loader.loadAsync(url)
   fitTextures(gltf.scene,device.modelTexture)
   return gltf
 }
@@ -49,4 +54,21 @@ async function unpack(loader:GLTFLoader,url:string){
   if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   return loader.parseAsync(await new Response(stream).arrayBuffer(),'')
+}
+
+// The opening scene modifies materials and disposes its own GPU resources.
+// Hand the pristine Tavria to the garage once, sharing only decoded pixels.
+let waiting:{url:string;model:GLTF}|undefined
+export async function loadOpeningCar(url:string){
+  const model=await loadModel(url)
+  if(!device.mobile)return model
+  const scene=model.scene.clone()
+  scene.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    o.geometry=o.geometry.clone()
+    o.material=o.material.clone()
+    if(o.material.map)o.material.map=o.material.map.clone()
+  })
+  waiting={url,model}
+  return {scene}
 }
