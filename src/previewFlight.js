@@ -46,7 +46,7 @@ function flight(port){
     shader(gl.FRAGMENT_SHADER,`
       in vec3 rgb, uv, world;
       in float depth;
-      uniform sampler2D city, street;
+      uniform sampler2D city, street, grain;
       uniform vec3 extent;
       uniform vec2 centre;
       out vec4 colour;
@@ -62,12 +62,29 @@ function flight(port){
           vec3 road=texture(street,nearUV+.5).rgb;
           vec3 farLand=texture(city,(world.xz-extent.xy)/extent.z).rgb;
           c*=mix(road,farLand,smoothstep(.41,.50,max(abs(nearUV.x),abs(nearUV.y))));
-          if(c.b>c.r+.12)c+=.035*noise(floor(world.xz*vec2(.12,.52)));
+          // Mipmapped, world-locked detail across the river and canopy.
+          if(c.b>c.r+.12){
+            c+=.085*(texture(grain,world.xz*vec2(.0006,.003)).r-.5);
+          }else{
+            float grove=smoothstep(.015,.12,c.g-c.r);
+            float crown=texture(grain,world.xz/554.).r-.5;
+            float coverTone=texture(grain,world.zx/1850.).r-.5;
+            float amount=.32+.68*smoothstep(140.,800.,depth);
+            c*=1.+amount*((.14+.58*grove)*crown+(.13+.31*grove)*coverTone-.15*grove);
+          }
         }else if(uv.z<1.5){
           vec2 gap=abs(fract(uv.xy)-.5);
           float fade=1.-smoothstep(.2,.9,length(fwidth(uv.xy)));
           if(gap.x<.29&&gap.y<.34)c=mix(c,vec3(.30,.39,.43),.88*fade);
-        }else if(uv.z>2.5){
+        }else if(uv.z<2.5){
+          // Local axes keep panel seams and stair housings aligned to each roof.
+          vec2 d=abs(fract(uv.xy)-.5);
+          float fade=1.-smoothstep(.08,.4,length(fwidth(uv.xy)));
+          float value=d.y>.46?.77:1.;
+          if(d.x<.18&&d.y<.21&&noise(floor(uv.xy)+rgb.xy)>.38)
+            value=d.x<.11&&d.y<.16?1.32:.69;
+          c*=mix(1.,value,fade);
+        }else if(uv.z<3.5){
           vec2 p=gl_PointCoord*2.-1.;
           float r=dot(p,p);
           float leaf=noise(floor(p*16.));
@@ -124,13 +141,23 @@ function flight(port){
         c.fillStyle=colours[type];c.fill('evenodd')
       }
       c.lineJoin=c.lineCap='round'
+      if(!local){
+        c.strokeStyle='#73804c'
+        for(const [w,,p] of roads)if(w>8&&Math.hypot(p[0]-cx,p[1]-cz)<1350){
+          c.beginPath();path(p);c.lineWidth=w+13;c.stroke()
+        }
+      }
       for(const shoulder of [true,false])for(const [w,,p] of roads){
         if(shoulder&&w<=4)continue
         c.beginPath();path(p)
         c.strokeStyle=shoulder?'#c5b6a0':w>4?'#746d69':'#b3a796'
         c.lineWidth=w+(shoulder?3.2:0);c.stroke()
       }
-      if(local){
+      if(!local){
+        c.beginPath()
+        for(const [w,lanes,p] of roads)if(w>8&&lanes>1)path(p)
+        c.lineWidth=.8;c.strokeStyle='#d0bd95';c.stroke()
+      }else{
         c.lineCap='butt';c.setLineDash([2,3]);c.lineWidth=.18;c.strokeStyle='#f1e6ce'
         c.beginPath()
         for(const [w,lanes,p] of roads)for(let i=2;i<p.length;i+=2){
@@ -163,6 +190,18 @@ function flight(port){
       gl.uniform1i(location(local?'street':'city'),Number(local))
     }
     surface(false);surface(true)
+    const grain=new Uint8Array(128*128)
+    let seed=101
+    for(let i=0;i<grain.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      grain[i]=seed>>>24
+    }
+    gl.activeTexture(gl.TEXTURE2)
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,128,128,0,gl.RED,gl.UNSIGNED_BYTE,grain)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    gl.uniform1i(location('grain'),2)
 
     const step=size/n
     function altitude(x,z){
@@ -191,7 +230,11 @@ function flight(port){
     for(const [h,t,p,roof] of buildings){
       const top=altitude(p[0],p[1])+h
       const colour=[[.56,.51,.46],[.49,.46,.44],[.63,.53,.45],[.51,.53,.51]][t]
-      for(const i of roof)vertex(p[2*i],top,p[2*i+1],colour)
+      const dx=p[2]-p[0],dz=p[3]-p[1],len=Math.hypot(dx,dz)||1
+      for(const i of roof){
+        const x=p[2*i],z=p[2*i+1],a=x-p[0],b=z-p[1]
+        vertex(x,top,z,colour,(a*dx+b*dz)/(len*18),(b*dx-a*dz)/(len*9))
+      }
       for(let i=0;i<p.length;i+=2){
         const j=(i+2)%p.length,x=p[i],z=p[i+1],a=p[j],b=p[j+1]
         const length=Math.hypot(x-a,z-b),bottom=Math.min(altitude(x,z),altitude(a,b))-1
@@ -207,7 +250,7 @@ function flight(port){
     function car(w,front,back,h,c){
       for(const i of quad){
         const l=i===1||i===2?w:-w,f=i<2?front:back
-        vertex(cx+C*l+S*f,base+h,cz+S*l-C*f,c)
+        vertex(cx+C*l+S*f,base+h,cz+S*l-C*f,c,0,0,4)
       }
     }
     car(.96,1.93,-2,.18,[.23,.21,.19])
