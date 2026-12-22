@@ -3,8 +3,8 @@ import {withBrowser,openGame,visitor} from './harness.mjs'
 import {previewServer} from './servers.mjs'
 
 const server=await previewServer()
-// A returning player's flight starts loading without a gesture.
-const player={...visitor,init:[visitor.init,()=>localStorage.setItem('zp-played','1')]}
+// A returning player loads without a gesture. The sandboxed map frame has no storage.
+const player={...visitor,init:[visitor.init,()=>{if(window===top)localStorage.setItem('zp-played','1')}]}
 try{
   await withBrowser(async browser=>{
     // Keep both maps pending. The flight must animate before either arrives.
@@ -121,11 +121,15 @@ try{
       await waiting.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
-      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded'})
+      // Keep the spinner mounted until its computed style has been sampled.
+      const pending=Promise.withResolvers()
+      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
+        setup:async p=>{if(opts.reducedMotion)await p.route('**/opening-*.bin',()=>pending.promise)}})
       if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'none')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)
       await page.close()
+      pending.resolve()
     }
   })
 }finally{await server.stop()}
