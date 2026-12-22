@@ -11,12 +11,16 @@ const cars=[
   {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true}
 ] as const
 export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
+const pitchPerAcceleration=.0027
 const shiftAt=[0,9,17,26,Infinity]
 // The player starts in the ЗАЗ-1102 Таврія, third in garage order.
 export const defaultModel=2
 
 export class Handling{
   speed=0;model=defaultModel;steer=0;side=0
+  grade=0
+  get acceleration(){return this.dive/pitchPerAcceleration}
+  get wheelbase(){return cars[this.model].wheelbase}
   gear=1
   shiftTime=0
   shiftDelay=0
@@ -30,12 +34,14 @@ export class Handling{
   tank=new NitroTank()
   private steerRate=0
   protected resetHandling(){
+    this.grade=0
     this.gear=1
     this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
     this.tank.reset()
   }
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
+    this.grade=grade
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
     const grip=(wet?.78:1)*(paved?1:.73)
     // Rough ground settles near 60 km/h, about half the paved top speed.
@@ -88,7 +94,7 @@ export class Handling{
     this.steerRate=(rate-k*v*dt)*decay
     const yawRate=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)*(1+.85*this.slip)
     const follow=1-Math.exp(-dt*9)
-    this.dive+=(clamp((this.speed-prior)/dt*.0027,-.038,.024)-this.dive)*follow
+    this.dive+=(clamp((this.speed-prior)/dt*pitchPerAcceleration,-.038,.024)-this.dive)*follow
     this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
     const rubber=brake?1:stopping?.84:0
     this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,clamp((Math.abs(this.side)-1.3)/3,0,1)):0

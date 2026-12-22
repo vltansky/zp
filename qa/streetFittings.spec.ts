@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,nearest} from '../src/geography.ts'
+import {crossesIron} from '../src/cabinSound.ts'
 import {streetFittings} from '../src/streetFittings.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -20,6 +21,12 @@ test('fittings stay on their own page and off crossing and entrance axes',()=>{
       assert.ok(!c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.9))
     }else if(kind!=='block'){
       const {edge,d}=w.street(x,z,false,true)
+      // Both directions, including wheel paths spanning an adjacent cell.
+      for(const side of [-1,1]){
+        const u=Math.cos(f.angle)*side,v=Math.sin(f.angle)*side
+        const a=x-.74*v,b=z+.74*u
+        assert.ok(crossesIron(w,a-u,b-v,a+u,b+v),id)
+      }
       assert.ok(edge&&!edge.r.bridge&&d<edge.r.w/2-.29,id)
     }
   }

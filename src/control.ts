@@ -12,6 +12,7 @@ import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
+import {crossesIron} from './cabinSound.ts'
 import {engineSound} from './engineSound.ts'
 import {gauge} from './nitro.ts'
 import {nitroSound} from './nitroSound.ts'
@@ -524,7 +525,7 @@ export class Controls{
     // The engine is on by default too and starts from the same first gesture.
     const engine=()=>{
       if(!this.audio){
-        try{this.audio=new AudioContext();this.engine=engineSound(this.audio)}
+        try{this.audio=new AudioContext();this.engine=engineSound(this.audio,player.world)}
         catch{engineBox.checked=false;return}// No WebAudio: a silent car, not a broken frame.
       }
       if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
@@ -917,6 +918,8 @@ export class Controls{
       }
     }
     this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+      grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
+      distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wet:this.sky.weather==='Rain',
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
