@@ -127,3 +127,13 @@ assets/starter.json · YleArkisto, 1981 Lada 1500 Combi, starting excerpt
 Trimmed, filtered, faded and levelled. Playback speed varies slightly.
 CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
 https://commons.wikimedia.org/wiki/File:255122_ylearkisto_henkiloauto-lahto-asfaltilla-a-car-pulling-away-on-asphalt-lada-1500-combi-a-1981-model.wav
+
+assets/neighbours.json · Ukrainian market calls and exchanges written for the
+game. Synthesized offline using Piper uk_UA-ukrainian_tts-medium, filtered
+and levelled. The source dataset is marked CC0.
+https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/ukrainian_tts/medium
+
+Children's playground far away Poland.wav by blukotek
+Three excerpts trimmed, filtered, faded and levelled on 2026-12-22.
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/blukotek/sounds/424944/

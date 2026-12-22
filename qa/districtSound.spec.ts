@@ -7,7 +7,7 @@ import {districtSound} from '../src/districtSound.ts'
 import {random,type World} from '../src/geography.ts'
 import {key,size} from '../src/grid.ts'
 import {shot,shotStride} from '../src/soundField.ts'
-import {chatter,districtClips,cityClips} from '../src/streetClips.ts'
+import {chatter,children,districtClips,cityClips,vendors} from '../src/streetClips.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -89,4 +89,27 @@ test('industrial and residential streets, playgrounds, woods and rail have separ
     assert.equal(data[c][0],0)
     assert.equal(data[c].at(-1),0)
   }
+})
+
+test('vendors offer only the goods of the local market, and never call all night',()=>{
+  for(const b of bazaars){
+    const p=b.gate!.at
+    const {clips}=hear(p)
+    const produce=b.trades.some(([trade])=>trade==='produce')
+    const clothes=b.trades.some(([trade])=>trade==='clothes'||trade==='secondhand')
+    const says=(lines:number[])=>clips.some(c=>lines.includes(c))
+    assert.ok(says(vendors.all),b.name)
+    assert.equal(says(vendors.produce),produce,b.name)
+    assert.equal(says(vendors.clothes),!produce&&clothes,b.name)
+    assert.ok(!hear(p,{},23).clips.some(c=>Object.values(vendors).flat().includes(c)),b.name)
+  }
+})
+
+test('distant playground voices vary during dry daylight and stop in rain or at night',()=>{
+  const p:Point=[100,100],site={details:[{kind:'playground',p:[p]}]}
+  const turns=hear(p,site,16).clips.filter(c=>children.includes(c))
+  assert.ok(turns.length>2)
+  assert.ok(turns.every((clip,i)=>!i||clip!==turns[i-1]))
+  assert.ok(!hear(p,site,16,true).clips.some(c=>children.includes(c)))
+  assert.ok(!hear(p,site,2).clips.some(c=>children.includes(c)))
 })

@@ -1,3 +1,4 @@
+import neighbours from '../assets/neighbours.json' with {type:'json'}
 import district from '../assets/districts.json' with {type:'json'}
 import transit from '../assets/transit.json' with {type:'json'}
 import vehicles from '../assets/passing-vehicles.json' with {type:'json'}
@@ -17,5 +18,7 @@ const [bus,trolley,tram]=group([vehicles.bus,vehicles.trolley,vehicles.tram])
 export const vehicleClips={car:group(vehicles.car),bus,trolley,tram}
 export const [busOpen,busClose,tramOpen,tramClose,doorWarning,doorCaution,terminus]=group(transit)
 export const districtClips={peck:group(district.peck),wave:group(district.wave),gate:group(district.gate),door:group(district.door)}
+export const children=group(neighbours.children)
+export const vendors={produce:group(neighbours.produce),clothes:group(neighbours.clothes),all:group(neighbours.all)}
 export const cityClips=()=>[...birdSamples(),...street.map(samples)]
 export const durations=[...birdDurations,...street.map(clipDuration)]

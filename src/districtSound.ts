@@ -4,7 +4,7 @@ import {inArea,nearest,type World} from './geography.ts'
 import {key,size} from './grid.ts'
 import {colour,filter,mode,shot,shotStride} from './soundField.ts'
 import {streetClip,type Row,type Voice} from './soundScene.ts'
-import {chatter,districtClips,vehicleClips} from './streetClips.ts'
+import {chatter,children,districtClips,vehicleClips,vendors} from './streetClips.ts'
 import type {Point} from './types.ts'
 
 type Random=()=>number
@@ -112,12 +112,23 @@ function shipHorn({p,d}:Source,ear:Listener,random:Random){
   return [[1,1],[1.5,.6],[2.01,.35]].map(([ratio,gain])=>strike(far,0,1.15*gain,base*ratio*.97,base*ratio,length,.9,true))
 }
 
+// Match what the market actually trades. At an untagged stall a shopper
+// can ask a price, but will never be offered vegetables at a parts counter.
+function marketCalls([x,z]:Point){
+  const market=bazaarAt(x,z)??bazaars.find(b=>b.gate?.at[0]===x&&b.gate.at[1]===z)
+  const trades=market?.trades
+  if(trades?.some(([type])=>type==='produce'))return vendors.produce
+  if(trades?.some(([type])=>type==='clothes'||type==='secondhand'))return vendors.clothes
+  return vendors.all
+}
+
 // Timings are estimates of a summer weekday. Each layer has an independent
 // clock. Leaving earshot cancels the pending turn, including when teleporting.
 export function districtSound(world:World,random:Random){
   const bank=riverBank(world),due=new Map<string,number>()
   let sites:ReturnType<typeof neighbourhood>={},cx=Infinity,cz=Infinity,quiet=0
   let freight:{p:Point;start:number;length:number}|undefined
+  let callAt=0,lastLine:readonly number[]|undefined
   const previous=new Map<readonly number[],number>()
   function pick(clips:readonly number[]){
     const choices=clips.filter(i=>i!==previous.get(clips))
@@ -186,7 +197,13 @@ export function districtSound(world:World,random:Random){
       if(random()<.42)events.push(streetClip(wood.p,pick(districtClips.peck),1,.2,1.6+random()))
     }
     if(ready('market',hour>=6&&hour<18?market:undefined,4,10,.6)&&market){
-      events.push(streetClip(market.p,pick(chatter),.94+random()*.13,.25))
+      events.push(streetClip(market.p,pick(chatter),.94+random()*.13,.21))
+      if(t>=callAt){
+        const lines=lastLine&&lastLine!==vendors.all?vendors.all:marketCalls(market.p)
+        lastLine=lines
+        events.push(streetClip(market.p,pick(lines),.97+.06*random(),.23,.28+random()*.67))
+        callAt=t+14+random()**2*40
+      }
       if(random()<.53)for(let i=0;i<3;i++)events.push(strike(market.p,i*.16,.06,4900,2400,.29,.055))
     }
     if(ready('entry',day?entry:undefined,busy?5:12,26)&&entry){
@@ -198,11 +215,14 @@ export function districtSound(world:World,random:Random){
       events.push(streetClip(yard.p,pick(districtClips.gate),.81+random()*.34,.22))
       if(!rain&&!busy&&random()<.4)for(let i=0;i<4;i++)events.push(strike(yard.p,1.9+i*.59,.14,3700,900,.27,.04))
     }
-    if(ready('play',!rain&&hour>=9&&hour<20?play:undefined,9,24)&&play){
+    const playing=!rain&&hour>=9&&hour<20?play:undefined
+    if(ready('children',playing,6,16,1.3)&&playing)
+      events.push(streetClip(playing.p,pick(children),.95+random()*.1,.15+random()*.06))
+    if(ready('play',playing,9,24)&&playing){
       // A dribble runs down between catches. The final bounces arrive faster.
       let delay=0
       for(let i=0;i<4;i++){
-        events.push(strike(play.p,delay,.16*.8**i,330,130,.23),strike(play.p,delay,.06*.8**i,164,98,.21,.01,true))
+        events.push(strike(playing.p,delay,.16*.8**i,330,130,.23),strike(playing.p,delay,.06*.8**i,164,98,.21,.01,true))
         delay+=(.46+random()*.1)*.8**i
       }
     }
