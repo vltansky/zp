@@ -39,6 +39,7 @@ export function progress(n:number){
     // model uploads, shader warmup and the first full frames.
     n=percentage(n)
     label.textContent=n+'%'
+    label.parentElement?.classList.toggle('complete',n===100)
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')
@@ -78,7 +79,7 @@ export async function land(){
   const input=openingInput()
   let timer:number|undefined
   try{
-    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,21500)})])
+    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,26500)})])
   }catch(error){console.warn('Aerial view unavailable',error)}
   finally{clearTimeout(timer);input.stop()}
 }
