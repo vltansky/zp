@@ -5,10 +5,35 @@ import type {Material} from 'three'
 export const skyDay={value:0}
 export function skyLighting(shader:Parameters<Material['onBeforeCompile']>[0]){
   shader.uniforms.skyDay=skyDay
-  shader.vertexShader='uniform float skyDay; attribute vec3 skyLoss; varying vec3 vSkyLight;\n'+shader.vertexShader.replace(
+  shader.vertexShader='uniform float skyDay; attribute vec3 skyLoss; varying vec4 vSkyLight;\n'+shader.vertexShader.replace(
     '#include <project_vertex>',`#include <project_vertex>
     float skyReach=1.-smoothstep(95.,190.,length(mvPosition.xyz));
-    vSkyLight=1.-skyLoss*(.91*skyDay*skyReach);`)
-  shader.fragmentShader='varying vec3 vSkyLight;\n'+shader.fragmentShader.replace(
-    '#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse*=vSkyLight;')
+    vec3 shelter=skyLoss;
+    #ifdef USE_AOMAP
+      // Sheltered facades receive less warm ground bounce. Keep the
+      // existing endpoints for open sky and completely enclosed samples.
+      shelter+=vec3(.53,.38,.16)*skyLoss*(1.-skyLoss);
+    #endif
+    vSkyLight=vec4(1.-shelter*(.91*skyDay*skyReach),skyDay*skyReach);`)
+  shader.fragmentShader=`
+    varying vec4 vSkyLight;
+    // Use the existing contact mask only on the direct diffuse term.
+    // When shadow maps cover the sun, retain just the tight contact core.
+    float daylightContact(float exposure){
+      float joint=(1.-exposure)*vSkyLight.a;
+      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        return 1.-.48*joint*joint;
+      #else
+        // The two masks can describe the same wall. Never stack them.
+        float enclosed=max(0.,.88-vSkyLight.g);
+        return 1.-max(.85*joint,.66*enclosed);
+      #endif
+    }
+  `+shader.fragmentShader.replace('#include <aomap_fragment>',`
+    #include <aomap_fragment>
+    reflectedLight.indirectDiffuse*=vSkyLight.rgb;
+    #ifdef USE_AOMAP
+      reflectedLight.directDiffuse*=daylightContact(ambientOcclusion);
+    #endif
+  `)
 }

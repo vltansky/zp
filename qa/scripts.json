@@ -37,6 +37,7 @@
   "creativityPalace": {"args":["{out}"]},
   "coverageOsmChrome": {"args":["{game}","{out}"]},
   "crownOffsets": {},
+  "daylightContact": {},
   "driveReplay": {"timing":true},
   "dvir": {},
   "excursions": {},

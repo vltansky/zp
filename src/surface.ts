@@ -315,7 +315,9 @@ ${aerialSampling}
  // Retain a contact core in direct light, including without a shadow map.
  if(st.x>452.&&st.x<572.&&st.y>174.&&st.y<806.){
    reflectedLight.directDiffuse*=mix(.34,1.,exposure);
- }
+ }${lod<2?`else{
+   reflectedLight.directDiffuse*=mix(daylightContact(groundMask.a),1.,water);
+ }`:''}
  // The baked footprint belongs to the street, independent of camera orbit
  // and which nearby fixtures currently shade moving traffic.
  float lamps=lightingPool*nightPower*(1.-water);
