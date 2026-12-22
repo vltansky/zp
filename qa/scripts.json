@@ -104,6 +104,7 @@
   "schoolWalk": {"args":["{out}"]},
   "shopCoverage": {},
   "shopGlass": {},
+  "shopInterior": {},
   "shopMovement": {},
   "shopWalkAudit": {},
   "shore": {},

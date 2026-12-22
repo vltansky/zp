@@ -28,7 +28,10 @@ export const shopProjection=`
   uniform sampler2D shopRooms;
   vec4 displaySample(vec2 uv,vec2 cell,float lod){
     // Cell numbers run down the canvas. Inside a cell +Y points up in the scene.
-    vec2 point=cell+clamp(vec2(uv.x,1.-uv.y),vec2(.009,.017),vec2(.991,.983));
+    // At fractional LOD the coarser mip still contributes. Keep its whole
+    // bilinear footprint inside this shop, including the transparent layer.
+    vec2 inset=exp2(ceil(lod))*.5/vec2(512.,256.);
+    vec2 point=cell+clamp(vec2(uv.x,1.-uv.y),inset,1.-inset);
     return textureLod(shopRooms,vec2(point.x/displayColumns,1.-point.y*.125),lod);
   }
   vec3 throughShop(vec2 code,vec3 delta,vec3 n,float lod){
@@ -48,14 +51,38 @@ export const shopProjection=`
     if(abs(stepUV.y)<.0001)hits.y=99.;
     float t=min(2.34,min(hits.x,hits.y));
     vec2 pos=uv+t*stepUV;
-    vec3 room=displaySample(pos,cell,lod).rgb;
-    if(t<2.34){
-      vec2 side=hits.x<hits.y?vec2(t/2.34,pos.y):vec2(pos.x,t/2.34);
-      vec3 returnWall=displaySample(side,cell,lod).rgb;
-      room=hits.x<hits.y?returnWall*.36:mix(vec3(.085,.072,.059),vec3(.37,.35,.30),step(.5,pos.y));
-      if(hits.y<hits.x&&pos.y>.5){
-        vec2 lamp=abs(fract(side*vec2(3.,2.))-.5);
+    // Distances to the closest side and the rear, in metres. Soften the
+    // join on both faces without baking shadows into the merchandise.
+    float wall=max(0.,min(pos.x,1.-pos.x)*size.x);
+    float rear=2.34-t;
+    vec3 room;
+    if(t==2.34){
+      room=displaySample(pos,cell,lod).rgb*(.62+.38*smoothstep(0.,.42,wall));
+    }else if(hits.x<hits.y){
+      // Each side borrows one rack, leaving the service door on the back
+      // wall. Reverse the right-hand rack so both face the aisle.
+      float rack=mix(.016,.379,t/2.34);
+      if(pos.x>.5)rack=1.-rack;
+      room=displaySample(vec2(rack,pos.y),cell,lod).rgb*(.23+.26*smoothstep(0.,.55,rear));
+    }else{
+      // Recessed light panels above a tiled aisle. Match the fixture spacing
+      // to the width of the room, even on a multi-pane shopfront.
+      float bays=max(1.,floor(size.x/1.8+.5));
+      vec2 lamp=abs(fract(vec2(pos.x*bays,t/1.17))-.5);
+      float corner=smoothstep(0.,.43,min(wall,rear));
+      if(pos.y>.5){
+        room=vec3(.37,.35,.30)*(.53+.47*corner);
         room+=vec3(1.7,1.6,1.37)*(1.-smoothstep(.032,.062,lamp.y))*(1.-smoothstep(.27,.31,lamp.x));
+      }else{
+        vec2 floorPos=vec2((pos.x-.5)*size.x,t);
+        vec2 joint=abs(fract(floorPos/.6)-.5);
+        float grout=(1.-smoothstep(.004,.027,min(joint.x,joint.y)))*(1.-smoothstep(1.,3.,lod));
+        float pool=1.-smoothstep(.0,.55,length(lamp));
+        room=vec3(.18,.16,.13)*(.55+.45*corner)*(.74+.37*pool-.19*grout);
+        // Sample the display base directly above this tile. The aisle
+        // stays bright between units, including gaps under tables.
+        float base=displaySample(vec2(pos.x,.06),cell+vec2(0.,4.),3.).a;
+        room*=1.-.68*base*(1.-smoothstep(.05,.51,abs(t-.53)));
       }
     }
     vec4 items=displaySample(uv+stepUV*.53,cell+vec2(0.,4.),lod);

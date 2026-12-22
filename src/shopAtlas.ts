@@ -173,7 +173,10 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
     for(let x=15;x<512;x+=84)rect(x,0,2,256,'#271d171a')
     rect(205,32,89,218,'#343637')
     rect(210,37,79,212,'#534941')
-    rect(213,39,68,120,'#433f39')
+    strip(213,39,68,120,'#373939','#615a4d')
+    rect(216,41,2,116,'#ded2b537')
+    rect(277,162,4,15,'#30271e')
+    rect(266,165,14,3,'#bcac91')
     for(const x of [13,316]){
       if(kind==='cafe')dining(x)
       else if(kind==='office')desk(x)
@@ -197,6 +200,7 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
     for(const x of [161,333]){
       const y=x===161?157:144
       strip(x,y,153,88,'#cbcabf77','#bcdcdc22')
+      rect(x+5,y+91,143,256-y-91,'#302c28')
       strip(x,y+46,153,53,gold?'#7c5341':'#cecfcc',gold?'#39271e':'#737c82')
       rect(x,y,153,3,'#ceccba')
       for(const k of [x,x+150])rect(k,y,3,47,'#575854')
@@ -238,7 +242,15 @@ function display(g:CanvasRenderingContext2D,kind:Interior,front:boolean,seed:num
       rect(x+14,147,34,86,'#583925');rect(x+17,151,28,28,'#bb815c')
     }
   }else if(kind==='bank'||kind==='studio'||kind==='office'){
-    rect(182,155,307,80,medical?'#a09385':'#abbbb1')
+    // Recessed kick plate, fascia joints and the shadow of the overhang.
+    rect(188,233,295,23,'#38332e')
+    strip(182,155,307,80,medical?'#b49578':'#b5c2bf',medical?'#745742':'#698587')
+    for(let i=1;i<4;i++){
+      const x=182+i*77
+      rect(x,159,2,76,'#272523aa')
+      rect(x+2,159,1,76,'#ffffff55')
+    }
+    strip(182,159,307,15,'#211c16a8','#211c1600')
     rect(174,152,318,7,'#eeeadd')
     if(kind==='office'){
       rect(300,150,48,2,'#eeeece');rect(294,146,47,4,'#dbccb0')
