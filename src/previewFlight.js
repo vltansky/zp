@@ -1,15 +1,23 @@
 // Self-contained so the same renderer can run on a worker or the UI thread.
 function flight(port){
-  let canvas,width,height,stopped=false,finish=false,gl
+  let canvas,width,height,creditHeight=0,stopped=false,finish=false,gl
+  let atlas='off',remaining=0,pending=false
   port.onmessage=({data:m})=>{
     if(m.stop){stopped=true;return}
     if(m.dispose){
       gl?.getExtension('WEBGL_lose_context')?.loseContext()
       return
     }
-    if(m.finish)finish=true
-    if(m.width){width=m.width;height=m.height}
+    if(m.painted)pending=false
+    if(m.atlas&&atlas!=='off')atlas=m.atlas
+    if(m.finish){
+      finish=true
+      remaining=Math.min(remaining,4)
+    }
+    if(m.width){width=m.width;height=m.height;creditHeight=m.creditHeight||0}
     if(m.canvas){
+      atlas=m.online?'waiting':'off'
+      remaining=finish?4:22
       canvas=m.canvas
       init(m.data,m.layers).catch(()=>port.postMessage('failed'))
     }
@@ -36,7 +44,7 @@ function flight(port){
     ).catch(()=>null):null
     const [photo,oak]=await Promise.all([bitmap(survey),bitmap(foliage)])
     if(stopped){photo?.close();oak?.close();return}
-    gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
+    gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:true})
     const program=gl.createProgram()
     function shader(type,source){
       const s=gl.createShader(type)
@@ -48,12 +56,16 @@ function flight(port){
       in vec3 position, colour, detail;
       uniform vec3 eye, rightAxis, upAxis, forward;
       uniform vec2 screen;
-      uniform float lens;
+      in float groundOffset;
+      uniform float lens,photoMix;
       out vec3 rgb, uv, world;
       out float depth;
       void main(){
         world=position;
         vec3 d=position-eye;
+        // The ArcGIS globe has no elevation service. Preserve height above
+        // each footprint while blending back to the local relief.
+        d.y-=groundOffset*photoMix;
         depth=dot(d,forward);
         gl_Position=vec4(lens*vec2(dot(d,rightAxis)*screen.y/screen.x,dot(d,upAxis)),depth*1.00008-.5,depth);
         gl_PointSize=detail.x*.5*lens*screen.y/max(1.,depth);
@@ -67,7 +79,7 @@ function flight(port){
       uniform vec2 loaded;
       uniform vec3 extent;
       uniform vec2 centre;
-      uniform float seconds;
+      uniform float seconds,photoMix,creditBand;
       out vec4 colour;
       float noise(vec2 p){
         vec3 a=fract(vec3(p.xyx)*.1031);
@@ -150,7 +162,10 @@ function flight(port){
         c*=1.-.135*smoothstep(.46,.72,mist)*air;
         c=mix(c,vec3(.97,.96,.91),.31*smoothstep(.60,.84,mist)*air);
         float haze=smoothstep(125.,1480.,depth);
-        colour=vec4(mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        // Leave the SDK attribution legible even when a roof crosses it.
+        bool surface=uv.z<.5||(uv.z>2.5&&uv.z<3.5);
+        float alpha=1.-photoMix*(surface?1.:1.-smoothstep(creditBand,creditBand+5.,gl_FragCoord.y));
+        colour=vec4(mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5),alpha);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -481,6 +496,14 @@ function flight(port){
       gl.enableVertexAttribArray(a)
       gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,12*i)
     }
+    const offsets=new Float32Array(k/9)
+    for(let i=0;i<offsets.length;i++)offsets[i]=altitude(buffer[i*9],buffer[i*9+2])-cy
+    const groundOffset=gl.getAttribLocation(program,'groundOffset')
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+    gl.bufferData(gl.ARRAY_BUFFER,offsets,gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(groundOffset)
+    gl.vertexAttribPointer(groundOffset,1,gl.FLOAT,false,4,0)
+    const photoMix=location('photoMix'),creditBand=location('creditBand')
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
@@ -488,9 +511,16 @@ function flight(port){
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1
-    let last,t=0,landing=0,segment=0
+    let last,t=0,landing=0,segment=0,opacity=0,started=false,waiting=0
     function frame(now){
       if(stopped)return
+      // Keep buildings in step with the globe, including on a busy UI
+      // thread. A stalled or lost SDK frame must not block the local flight.
+      if(atlas==='ready'&&pending){
+        if(now-last<1400){requestAnimationFrame(frame);return}
+        atlas='failed'
+      }
+      if(atlas==='waiting'&&now-last<150){requestAnimationFrame(frame);return}
       // Save GPU time for the full renderer while hovering above the avenue.
       if(t===route[end][0]&&!finish&&now-last<66){
         requestAnimationFrame(frame)
@@ -505,9 +535,23 @@ function flight(port){
       gl.uniform1f(seconds,elapsed)
       const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
       gl.uniform2f(loaded,blend(0),blend(1))
-      const travel=Math.min(route[end][0]-t,dt)
+      // Keep the first camera still until the historical layer has painted.
+      // Never let the network delay a ready car by more than the intro budget.
+      if(atlas==='waiting')remaining-=dt
+      if(atlas==='failed'||(atlas==='waiting'&&remaining<=0)||t>=14.9){
+        if(atlas!=='off')port.postMessage('local')
+        atlas='off'
+      }
+      const holdStart=atlas==='waiting'||(atlas==='ready'&&opacity<1&&t===0)
+      if(holdStart)waiting+=dt
+      opacity=atlas==='ready'?Math.min(1,opacity+dt/.65):0
+      const fade=Math.min(1,Math.max(0,(14.9-t)/1.85))
+      const mix=opacity*fade*fade*(3-2*fade)
+      gl.uniform1f(photoMix,mix)
+      gl.uniform1f(creditBand,creditHeight)
+      const travel=holdStart?0:Math.min(route[end][0]-t,dt)
       t+=travel
-      if(finish)landing+=dt-travel
+      if(finish&&!holdStart)landing+=dt-travel
       while(t>route[segment+1][0])segment++
       const prev=route[Math.max(0,segment-1)],from=route[segment]
       const to=route[segment+1],next=route[Math.min(end,segment+2)]
@@ -520,7 +564,7 @@ function flight(port){
       const f=Math.min(1,landing/2.2),w=1-f*f*(3-2*f)
       // Hold a wide view while the full city finishes. Ease out of a
       // gentle pan rather than flying into the low-detail car proxy.
-      const hold=Math.max(0,elapsed-t)
+      const hold=Math.max(0,elapsed-t-waiting)
       const drift=.14*(1-Math.cos(hold*.44))*w
       const aspect=width/height,angle=sample(4)+drift
       const finalHeight=54/Math.max(1,aspect/2)
@@ -532,8 +576,14 @@ function flight(port){
       // Match the poster's cover crop on wide screens, then the starter FOV.
       const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
       const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)
-      gl.uniform1f(lens,endLens+(1.66428*zoom-endLens)*w)
-      if(!t||canvas.width!==width||canvas.height!==height){
+      const focal=endLens+(1.66428*zoom-endLens)*w
+      gl.uniform1f(lens,focal)
+      if(atlas!=='off'&&(!started||atlas==='ready')){
+        const fov=360/Math.PI*Math.atan(Math.hypot(1,aspect)/focal)
+        pending=atlas==='ready'
+        port.postMessage({camera:[x,z,h,angle,tilt,fov]})
+      }
+      if(!started||canvas.width!==width||canvas.height!==height){
         canvas.width=width;canvas.height=height
         gl.viewport(0,0,width,height)
         gl.uniform2f(screen,width,height)
@@ -544,10 +594,10 @@ function flight(port){
       gl.uniform3f(forward,s*a,-b,-c*a)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES,0,triangles)
-      gl.drawArrays(gl.POINTS,triangles,stems.length)
+      if(mix<1)gl.drawArrays(gl.POINTS,triangles,stems.length)
       // Make visibility and handoff contingent on a completed GPU frame.
-      if(t===0||f===1)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
-      if(t===0)port.postMessage('shown')
+      if(!started||f===1)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+      if(!started){started=true;port.postMessage('shown')}
       if(f===1)port.postMessage('landed')
       else requestAnimationFrame(frame)
     }

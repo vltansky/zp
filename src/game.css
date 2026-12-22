@@ -19,6 +19,8 @@ body>#loading{transition:opacity .2s}
 .loadTrack i,#driveStart #cityProgress:not(:empty)::before{content:"";display:inline-block;vertical-align:middle;width:1.2em;height:1.2em;border:2px solid #ffbf6445;border-top-color:#ffbf64;border-right-color:#ffbf64;border-radius:50%;margin-right:.65em;animation:loadingSpin .85s linear infinite}
 @media(prefers-reduced-motion:reduce){.loadTrack i,#driveStart #cityProgress:not(:empty)::before{animation:none}}
 body>#loading .loadTrack{position:absolute;right:max(5vw,env(safe-area-inset-right));bottom:max(5dvh,env(safe-area-inset-bottom));z-index:1;width:min(296px,90vw);padding:16px 18px;background:#091523eb;border:1px solid #ffffff30;border-radius:12px;box-shadow:0 4px 20px #07101a44;font-size:clamp(12px,3.5vw,15px);letter-spacing:.05em}
+body>#loading .loadTrack.complete{opacity:0;transition:opacity .35s .75s}
+body>#loading .loadTrack.complete i{animation:none}
 body>#loading .loadTrack::before{bottom:16px;width:calc(100% - 36px)}
 body>#loading .loadTrack::after{margin-top:12px;transition:width .28s ease-out}
 body>#loading .loadTrack span{color:#ffbf64;font-size:1.12em}

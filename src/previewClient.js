@@ -9,16 +9,17 @@ function launch(data,sheets){
   // first GPU frame share a camera, so both inherit the same crop.
   const approach=container.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'}],
     {duration:4200,easing:'ease-out',fill:'forwards'})
-  let worker,canvas,send,closed=false,requested=false,timer,resolve
+  let atlas,worker,canvas,send,closed=false,requested=false,timer,resolve
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
-    return {width:Math.max(1,Math.round(innerWidth*scale)),height:Math.max(1,Math.round(innerHeight*scale))}
+    return {creditHeight:Math.ceil(22*scale),width:Math.max(1,Math.round(innerWidth*scale)),height:Math.max(1,Math.round(innerHeight*scale))}
   }
   const resize=()=>send?.(bounds())
   function skip(){
     if(closed)return
     closed=true
+    atlas?.dispose();atlas=undefined
     approach?.cancel()
     clearTimeout(timer)
     removeEventListener('resize',resize)
@@ -40,7 +41,7 @@ function launch(data,sheets){
       if(!closed&&!requested){
         requested=true
         send({finish:true})
-        timer=setTimeout(skip,21000)
+        timer=setTimeout(skip,26000)
       }
       return done
     },
@@ -50,6 +51,11 @@ function launch(data,sheets){
   reduced.addEventListener('change',skip)
   function receive(message){
     if(closed)return
+    if(message.camera)return atlas?.camera(message.camera)
+    if(message==='local'){
+      atlas?.dispose();atlas=undefined
+      return
+    }
     if(message==='failed')return dispose()
     if(message==='shown'){
       canvas.style.opacity='1'
@@ -62,16 +68,27 @@ function launch(data,sheets){
     }
     if(message==='landed'){
       clearTimeout(timer)
-      resolve()
+      // Both cameras now look down from 54 m. Blend lighting and road
+      // detail at a fixed pose before starting the live chase-camera descent.
+      const fade=container.animate?.([{opacity:1},{opacity:0}],{
+        duration:750,easing:'ease-in-out',fill:'forwards'
+      })
+      if(fade)fade.finished.then(resolve,resolve)
+      else resolve()
     }
   }
   function start(threaded){
     canvas?.remove()
+    atlas?.dispose()
+    atlas=undefined
+    if(typeof previewAtlas==='function'&&!sheets[0][0].startsWith('data:')&&!navigator.connection?.saveData){
+      try{atlas=previewAtlas(container,m=>send?.(m))}catch{/* A restrictive embed can disable srcdoc. */}
+    }
     canvas=document.createElement('canvas')
     canvas.style.opacity='0'
-    container.prepend(canvas)
+    container.insertBefore(canvas,container.querySelector('.loadTrack'))
     const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,...bounds(),finish:requested}
+    const initial={data,layers,online:!!atlas,...bounds(),finish:requested}
     if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
       const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
       try{

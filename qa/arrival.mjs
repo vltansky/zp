@@ -10,8 +10,37 @@ try{
     // Keep both maps pending. The flight must animate before either arrives.
     const opening=Promise.withResolvers(),city=Promise.withResolvers()
     const textures=new Set()
+    // Keep this test independent of Esri uptime. Exercise the real sandbox
+    // and flight clock, with an in-memory stand-in for the map SDK.
+    const poses=[]
+    const sdk=`window.require=(ids,start)=>{
+      const options=class{constructor(o){Object.assign(this,o)}}
+      class View{
+        constructor(o){this.camera=o.camera}
+        set camera(value){console.log('atlas-view '+JSON.stringify(value))}
+        async when(){}
+        async whenLayerView(){}
+      }
+      const config={request:{interceptors:[]}}
+      start(options,options,options,View,options,options,{whenOnce:async()=>{},when(){}},config)
+      config.request.interceptors[0].after()
+    }`
+    // Replace only the third-party script, before the opaque-origin iframe
+    // navigates. Requests in this sandbox can bypass Playwright page routes.
+    const stub=async(p,code)=>p.addInitScript(code=>{
+      const proto=HTMLIFrameElement.prototype
+      const srcdoc=Object.getOwnPropertyDescriptor(proto,'srcdoc')
+      Object.defineProperty(proto,'srcdoc',{...srcdoc,set(html){
+        if(html.includes('js.arcgis.com'))html=html.replace(/<link[^>]+>/,'').replace(/<script src=[^>]+>/,'<script>'+code)
+        srcdoc.set.call(this,html)
+      }})
+    },code)
     const {page,errors}=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:900,height:540},setup:async p=>{
+        p.on('console',msg=>{
+          if(msg.text().startsWith('atlas-view '))poses.push(JSON.parse(msg.text().slice(11)))
+        })
+        await stub(p,sdk)
         p.on('response',r=>{
           const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
           if(name&&r.ok())textures.add(name)
@@ -23,13 +52,22 @@ try{
       const canvas=page.locator('#loading canvas')
       await canvas.waitFor()
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
+      assert.equal(await page.locator('#loading iframe').getAttribute('sandbox'),'allow-scripts')
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
       assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'1')
       assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'loadingSpin')
       assert.match(await page.locator('.loadTrack small').innerText(),/стартову вулицю/)
+      await page.waitForFunction(()=>document.querySelector('#loading iframe')?.style.opacity==='1')
       const first=await canvas.screenshot()
-      await page.waitForTimeout(650)
+      await page.waitForTimeout(1550)
       assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
+      assert.ok(poses.length>1)
+      assert.ok(poses.some(p=>p.position.latitude>poses[0].position.latitude))
+      const {position,heading}=poses[0]
+      assert.ok(Math.abs(position.longitude-(35.11-2760/74800))<1e-6)
+      assert.ok(Math.abs(position.latitude-(47.85+485/111180))<1e-6)
+      assert.equal(position.z,550)
+      assert.ok(Math.abs(heading-.40*180/Math.PI)<.01)
       assert.deepEqual([...textures].sort(),['avenue','river'])
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
       await page.keyboard.down('w')
@@ -52,6 +90,7 @@ try{
     const survey=Promise.withResolvers(),blocked=new Set()
     const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},setup:async p=>{
+        await stub(p,'')
         // The phone must still show motion if both detail downloads fail.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
@@ -66,6 +105,7 @@ try{
       const p=waiting.page
       await p.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='20%')
       await p.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
+      await p.locator('#loading iframe').waitFor({state:'detached'})
       assert.equal(blocked.size,2)
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
