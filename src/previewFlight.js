@@ -474,6 +474,7 @@ function flight(port){
     }
 
     const C=Math.cos(yaw),S=Math.sin(yaw),base=altitude(cx,cz)
+    const beforeCar=k/9
     function car(w,front,back,h,c){
       for(const i of quad){
         const l=i===1||i===2?w:-w,f=i<2?front:back
@@ -517,8 +518,11 @@ function flight(port){
       // Keep buildings in step with the globe, including on a busy UI
       // thread. A stalled or lost SDK frame must not block the local flight.
       if(atlas==='ready'&&pending){
-        if(now-last<1400){requestAnimationFrame(frame);return}
-        atlas='failed'
+        if(!finish||now-last<4000){requestAnimationFrame(frame);return}
+        // A busy main thread can delay SDK acknowledgements. Keep its last
+        // image underneath the fade instead of exposing the proxy street.
+        port.postMessage('landed')
+        return
       }
       if(atlas==='waiting'&&now-last<150){requestAnimationFrame(frame);return}
       // Save GPU time for the full renderer while hovering above the avenue.
@@ -538,15 +542,15 @@ function flight(port){
       // Keep the first camera still until the historical layer has painted.
       // Never let the network delay a ready car by more than the intro budget.
       if(atlas==='waiting')remaining-=dt
-      if(atlas==='failed'||(atlas==='waiting'&&remaining<=0)||t>=14.9){
+      if(atlas==='failed'||(atlas==='waiting'&&remaining<=0)){
         if(atlas!=='off')port.postMessage('local')
         atlas='off'
       }
       const holdStart=atlas==='waiting'||(atlas==='ready'&&opacity<1&&t===0)
       if(holdStart)waiting+=dt
       opacity=atlas==='ready'?Math.min(1,opacity+dt/.65):0
-      const fade=Math.min(1,Math.max(0,(14.9-t)/1.85))
-      const mix=opacity*fade*fade*(3-2*fade)
+      // Keep the satellite ground through the hover and the final descent.
+      const mix=opacity
       gl.uniform1f(photoMix,mix)
       gl.uniform1f(creditBand,creditHeight)
       const travel=holdStart?0:Math.min(route[end][0]-t,dt)
@@ -593,7 +597,7 @@ function flight(port){
       gl.uniform3f(up,s*b,a,-c*b)
       gl.uniform3f(forward,s*a,-b,-c*a)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-      gl.drawArrays(gl.TRIANGLES,0,triangles)
+      gl.drawArrays(gl.TRIANGLES,0,mix===1?beforeCar:triangles)
       if(mix<1)gl.drawArrays(gl.POINTS,triangles,stems.length)
       // Make visibility and handoff contingent on a completed GPU frame.
       if(!started||f===1)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))

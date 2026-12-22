@@ -166,6 +166,10 @@ export class District{
     // A synchronous drain leaves the steady state, distant batches included.
     if(drain&&!this.queue.length)this.skyline?.flush()
   }
+  prime(x:number,z:number,yaw:number,quality:number){
+    this.update(x,z,yaw,quality)
+    this.groundQueue.plan(this.queue.filter(r=>r.priority<=urgent))
+  }
   // While driving, use the gameplay queue so the worker owns terrain and
   // buildings. Recheck the pose after each yield, including shader warmup.
   async follow(p:{x:number;z:number;yaw:number},quality:number){

@@ -53,7 +53,7 @@ try{
     // As in driveReplay, expose sim without enabling the static QA camera
     // or skipping the playable opening street with the bare qa flag.
     const {page,errors}=await openGame(browser,{base:server.game,query:'benchmark=qa',frames:false,waitUntil:'domcontentloaded',
-      isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,
+      reducedMotion:'reduce',isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,
       setup:async page=>{
         page.on('console',msg=>{
           if(msg.text().includes('GL_INVALID'))gpuErrors.push(msg.text())
@@ -68,10 +68,9 @@ try{
     assert.equal(await page.locator('#cityMenu[open]').count(),0)
     assert.match(await page.locator('#loading').evaluate(el=>getComputedStyle(el).backgroundImage),/arrival-/)
     assert.match(await page.locator('.loadTrack span').innerText(),/^\d+%$/)
-    await page.locator('#loading canvas').waitFor()
     await page.screenshot({path:dir+'/loading.png'})
-    // A driver who uses the keyboard shortcut can take the wheel immediately.
-    await page.keyboard.press('ArrowUp')
+    // Reduced motion keeps the playable starter without a flight.
+    assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
     await page.locator('#driveStart').waitFor()
     console.log('Play ready',await page.evaluate(()=>[performance.now(),performance.getEntriesByType('resource').reduce((n,r)=>n+r.encodedBodySize,0)]))
     await page.locator('#loading').waitFor({state:'detached'})

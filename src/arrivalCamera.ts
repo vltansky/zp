@@ -1,5 +1,5 @@
 import type {PerspectiveCamera} from 'three'
-import {pointerCanSkip} from './startup.ts'
+import {canSkipArrival} from './startup.ts'
 
 // Start above the actual car. Interpolate height logarithmically so the last
 // few metres get enough time, and finish at the live, collision-tested boom.
@@ -11,16 +11,16 @@ export function descentWeight(seconds:number){
 export function arrivalCamera(enabled:boolean){
   let active=enabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   let elapsed=0
-  const pointer=()=>{if(pointerCanSkip())stop()}
+  const interrupt=()=>{if(canSkipArrival())stop()}
   const stop=()=>{
     if(!active)return
     active=false
-    window.removeEventListener('keydown',stop)
-    window.removeEventListener('pointerdown',pointer)
+    window.removeEventListener('keydown',interrupt)
+    window.removeEventListener('pointerdown',interrupt)
   }
   if(active){
-    window.addEventListener('keydown',stop)
-    window.addEventListener('pointerdown',pointer)
+    window.addEventListener('keydown',interrupt)
+    window.addEventListener('pointerdown',interrupt)
   }
   return {stop,frame(camera:PerspectiveCamera,p:{x:number;y:number;z:number;speed:number},dt:number){
     if(!active)return

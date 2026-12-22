@@ -54,14 +54,16 @@ try{
       else await page.touchscreen.tap(195,420)
       await requested(page)
       assert.equal(await page.locator('#invite').count(),0)
-      // The flight waits for the full city. Only driving keys can start the street early.
+      // Further input during the flight must not activate a starter scene.
       await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
       if(name!=='desktop')await page.touchscreen.tap(195,420)
       await page.keyboard.press('w')
-      await page.locator('#driveStart').waitFor()
-      console.log(name,'drives after',((Date.now()-start)/1000).toFixed(1),'s')
+      assert.equal(await page.locator('#driveStart').count(),0)
+      assert.ok(city().some(path=>/city-.*bin$/.test(path)))
+      assert.ok(!city().some(path=>/opening-.*bin$/.test(path)))
+      console.log(name,'city downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
-      await shot(page,dir,name+'-street')
+      await shot(page,dir,name+'-flight')
       if(name==='desktop'){
         // The next visit starts loading without any input.
         await page.reload({waitUntil:'domcontentloaded'})

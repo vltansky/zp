@@ -28,12 +28,15 @@ async function fetchMap(url:string,from:number,to:number){
 }
 async function launch(){
   const {opening,full}=document.getElementById('data')!.dataset
-  if(directStart&&opening)startup.stage='street'
+  // A flight already covers the wait. Give its destination the entire
+  // download budget and keep the playable starter for non-flight launches.
+  const street=directStart&&opening&&!window.zpArrival
+  if(street)startup.stage='street'
   progress(5)
   // Prepare the full city behind the flight while keeping early input playable.
   function loadSurvey(){
     if(full&&!startup.map){
-      startup.map=fetchMap(full,directStart&&opening?1:5,19)
+      startup.map=fetchMap(full,street?1:5,19)
       // launch awaits the same promise below, including failures.
       void startup.map.catch(()=>{})
     }
@@ -42,8 +45,10 @@ async function launch(){
     // The viewer normally discovers the car only after Three.js has
     // downloaded and parsed. Request it alongside the street and renderer.
     const car=document.createElement('link')
-    car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria
+    car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria;car.fetchPriority='high'
     document.head.append(car)
+  }
+  if(street){
     const input=openingInput()
     try{
       const [module,bytes]=await Promise.all([import('./firstDrive.ts'),fetchMap(opening,5,25)])

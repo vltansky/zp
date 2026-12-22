@@ -7,8 +7,8 @@ const server=await previewServer()
 const player={...visitor,init:[visitor.init,()=>{if(window===top)localStorage.setItem('zp-played','1')}]}
 try{
   await withBrowser(async browser=>{
-    // Keep both maps pending. The flight must animate before either arrives.
-    const opening=Promise.withResolvers(),city=Promise.withResolvers()
+    // Hold the full map during the flight. No starter should be requested.
+    const city=Promise.withResolvers(),requests=[]
     const textures=new Set()
     // Keep this test independent of Esri uptime. Exercise the real sandbox
     // and flight clock, with an in-memory stand-in for the map SDK.
@@ -45,7 +45,17 @@ try{
           const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
           if(name&&r.ok())textures.add(name)
         })
-        await p.route('**/opening-*.bin',async route=>{await opening.promise;await route.continue()})
+        p.on('request',r=>requests.push(r.url()))
+        await p.addInitScript(()=>{
+          const animate=Element.prototype.animate
+          Element.prototype.animate=function(frames,options){
+            if(this.id==='loading'&&options.duration===750){
+              window.handoff={satellite:this.querySelector('iframe')?.style.opacity,
+                progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart')}
+            }
+            return animate.call(this,frames,options)
+          }
+        })
         await p.route('**/city-*.bin',async route=>{await city.promise;await route.continue()})
       }})
     try{
@@ -56,7 +66,7 @@ try{
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
       assert.equal(await page.locator('.loadTrack').evaluate(el=>getComputedStyle(el).opacity),'1')
       assert.equal(await page.locator('.loadTrack i').evaluate(el=>getComputedStyle(el).animationName),'loadingSpin')
-      assert.match(await page.locator('.loadTrack small').innerText(),/стартову вулицю/)
+      assert.match(await page.locator('.loadTrack small').innerText(),/карту міста/)
       await page.waitForFunction(()=>document.querySelector('#loading iframe')?.style.opacity==='1')
       const first=await canvas.screenshot()
       await page.waitForTimeout(1550)
@@ -70,23 +80,22 @@ try{
       assert.ok(Math.abs(heading-.40*180/Math.PI)<.01)
       assert.deepEqual([...textures].sort(),['avenue','river'])
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
-      await page.keyboard.down('w')
-      opening.resolve()
-      await page.waitForFunction(()=>Number(document.querySelector('#driveStart output')?.value)>2)
-      await page.locator('#loading').waitFor({state:'detached'})
-      assert.equal(await page.locator('#driveStart #pad').isVisible(),false)
-      await page.keyboard.up('w')
-      await page.keyboard.down('Space')
-      await page.waitForFunction(()=>document.querySelector('#driveStart output')?.value==='0')
-      await page.keyboard.up('Space')
+      assert.ok(requests.some(url=>/city-.*bin$/.test(url)))
+      assert.ok(requests.some(url=>/tavria\.glb-.*bin$/.test(url)))
+      assert.ok(!requests.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
+      await page.keyboard.press('w')
+      await page.waitForFunction(()=>document.querySelector('#loading iframe')?.style.opacity==='1')
+      city.resolve()
+      await page.locator('#loading').waitFor({state:'detached',timeout:240000})
+      assert.deepEqual(await page.evaluate(()=>window.handoff),{satellite:'1',progress:'100%',starter:false})
+      assert.ok(poses.some(p=>Math.abs(p.position.z-54)<.01),'satellite reaches the real overhead camera')
       assert.deepEqual(errors,[])
-      console.log('Accelerated and braked while full map pending')
+      console.log('Satellite remained through handoff to full scene')
     }finally{
-      opening.resolve();city.resolve()
+      city.resolve()
       await page.close()
     }
-    // A ready starter is not permission to fly down to its low-detail car.
-    // Keep the survey pending until the user explicitly skips the flight.
+    // Without the SDK the local flight must still wait for the full city.
     const survey=Promise.withResolvers(),blocked=new Set()
     const waiting=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
@@ -103,7 +112,6 @@ try{
       }})
     try{
       const p=waiting.page
-      await p.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='20%')
       await p.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
       await p.locator('#loading iframe').waitFor({state:'detached'})
       assert.equal(blocked.size,2)
@@ -115,11 +123,6 @@ try{
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
-      await p.keyboard.press('w')
-      await p.locator('#driveStart').waitFor()
-      await p.locator('#loading').waitFor({state:'detached'})
-      await p.locator('#cityProgress').waitFor()
-      assert.match(await p.locator('#cityProgress').innerText(),/Завантаження міста 20%/)
       assert.deepEqual(waiting.errors,[])
     }finally{
       survey.resolve()

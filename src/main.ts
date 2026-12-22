@@ -93,7 +93,8 @@ async function start(){
   const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const drive=startup.drive
   // The street or the title must keep answering while the city is built.
-  const gentle=!!drive||menu.open
+  const flying=!!window.zpArrival
+  const gentle=flying||!!drive||menu.open
   groundQueue.start(bytes)
   if(gentle)await resumeLater()
   const {green2016,...survey}:City&{green2016:string}=await new Response(input).json()
@@ -122,7 +123,7 @@ async function start(){
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const budget=new FrameBudget()
-  if(drive){
+  if(drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
     if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
       budget.startReduced()
@@ -149,6 +150,11 @@ async function start(){
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
+  const heading=(p:Place)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
+  // Start the worker on the actual arrival blocks while the main thread
+  // prepares traffic, props and materials. prepare() reuses these jobs.
+  const destination=flying&&city.places.find(p=>p.id==='april')
+  if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
   const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
@@ -188,7 +194,6 @@ async function start(){
     const {x,z,yaw}=damArrival
     return [{...p,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},damArrival]
   }
-  const heading=(p:Place)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   function jump(place:Place,pose?:View){
     const [p,arrival]=arrive(place,pose)
     let view=arrival
