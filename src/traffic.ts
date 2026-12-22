@@ -639,10 +639,11 @@ export class Traffic {
         }
         // Compare arrival where the two planned paths cross. Ties are
         // broken by the stable seed, so both drivers never claim priority.
-        // A car already inside the gated Tovaryska turn must clear it. The
-        // gate holds every other approach until it does, so yielding to one
-        // of them here would lock the junction for good.
-        if(tovaryskaCommitted(c)&&tovaryskaDistance(o)<28)continue
+        // Once inside the turn, clear it. After a long wait, the driver
+        // released by the gate must also ignore ETA priority for cars still
+        // held there, or the two rules can leave both sides stopped.
+        if(tovaryskaDistance(o)<28&&(tovaryskaCommitted(c)||
+          c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&tovaryskaGap(o,cars)<Infinity))continue
         const meet=crossing(paths,i,near[k])
         if(!meet)continue
         const {a,b}=meet
