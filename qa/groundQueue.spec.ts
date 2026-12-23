@@ -40,6 +40,7 @@ test('terrain can download before the map and fall back if the worker fails earl
   assert.equal(queue.posted(tile),true)
   assert.equal(messages.length,2)
 
+  const active=Worker.current
   const failed=new GroundQueue()
   t.mock.method(console,'warn',()=>{})
   Worker.current.onerror({message:'404',preventDefault(){}})
@@ -47,4 +48,23 @@ test('terrain can download before the map and fall back if the worker fails earl
   assert.equal(failed.stats.failed,true)
   assert.equal(failed.take(tile),undefined)
   assert.equal(messages.length,2)
+
+  // A blocked renderer must not cause an already posted tile to be lost.
+  t.mock.timers.enable({apis:['setTimeout']})
+  let now=performance.now()+5000
+  t.mock.method(performance,'now',()=>now)
+  assert.equal(queue.take(tile),null)
+  assert.equal(queue.take(tile),null)
+  assert.equal(queue.stats.failed,false)
+  const result={mask:{}}
+  // Deliver the worker reply that was waiting behind the frame.
+  active.onmessage({data:{id:1,result,cached:true}})
+  assert.equal(queue.take(tile),result)
+  assert.equal(queue.stats.cached,1)
+  queue.plan([tile])
+  now+=5000
+  assert.equal(queue.take(tile),null)
+  t.mock.timers.tick(101)
+  assert.equal(queue.take(tile),undefined)
+  assert.equal(queue.stats.failed,true)
 })

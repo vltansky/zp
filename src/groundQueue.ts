@@ -3,7 +3,7 @@ import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
-type Job={id:number;tile:Tile;result?:GroundData;start?:number}
+type Job={id:number;tile:Tile;result?:GroundData;start?:number;expired?:boolean}
 const address=({i,j,lod,architecture=lod}:Omit<Tile,'priority'>)=>i+','+j+','+lod+','+architecture
 // Like Godot's WorkerThreadPool low-priority queue, admit only a few jobs at
 // once. A reordered plan then reaches the worker within one job instead of
@@ -143,6 +143,14 @@ export class GroundQueue{
       // The first page also builds city-wide footpaths. On slower phones
       // allow that cold job to finish instead of repeating it on the UI thread.
       if(job.start===undefined||performance.now()-job.start<(starting?20000:4000))return null
+      // A long first WebGL draw can exceed this deadline while the
+      // worker's reply is already queued. Give the event loop a turn
+      // before abandoning that reply and rebuilding on the main thread.
+      if(job.expired===undefined){
+        job.expired=false
+        setTimeout(()=>{job.expired=true},100)
+      }
+      if(!job.expired)return null
       this.stop('Terrain worker timeout')
       return
     }
