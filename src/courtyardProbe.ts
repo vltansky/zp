@@ -15,7 +15,8 @@ export class CourtyardProbe{
   }
   get texture(){return this.target.texture}
   ready(key:string){return this.key===key&&this.face===6}
-  update(key:string,render:(face:number,camera:T.PerspectiveCamera)=>void){
+  // `render` returns false when the face is incomplete: draw it again later.
+  update(key:string,render:(face:number,camera:T.PerspectiveCamera)=>boolean|void){
     // Fixed probes overwrite a single texture. Invalidate the old sky before
     // the first write, even if the weather reverts or a render throws.
     if(this.key!==key){this.key=key;this.face=0}
@@ -23,7 +24,7 @@ export class CourtyardProbe{
     for(;this.face<end;this.face++){
       // Generate mips only when all six faces share the same sky.
       this.texture.mipmapsAutoUpdate=this.face===5
-      render(this.face,this.camera.children[this.face] as T.PerspectiveCamera)
+      if(render(this.face,this.camera.children[this.face] as T.PerspectiveCamera)===false)return
     }
   }
 }

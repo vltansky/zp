@@ -1,9 +1,10 @@
 {
- "modules": ["arrivalSurface","harness","mount","passageGeometry","realismReview","servers"],
+ "modules": ["arrivalSurface","freezeProbe","freezeTrace","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
   "craft": {"args":["{out}"]},
   "firstDrive": {"args":["{out}"],"timing":true},
+  "freezes": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},
   "arrival": {},
   "repeatStart": {"timing":true},

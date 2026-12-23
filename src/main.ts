@@ -37,6 +37,7 @@ import {Traffic} from './traffic.ts'
 import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
+import {programReady} from './programReady.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
 import beachViews from '../qa/beachViews.json'
@@ -155,6 +156,7 @@ async function start(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
+  const shaders=programReady(renderer,scene)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
@@ -179,10 +181,13 @@ async function start(){
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale)
-  let preset=sky.quality
+  // After the menu, a jump or another preset almost every mesh needs a new
+  // program. Waiting once looks better than a city that appears in pieces.
+  let preset=sky.quality,whole=false
   function resize(){
     if(preset!==sky.quality){
       preset=sky.quality
+      whole=true
       budget.reset()
       scene.environment=sky.sky
       sky.reduce(false)
@@ -255,7 +260,7 @@ async function start(){
   }
   let cameraCut=0
   function jump(place:Place,pose?:View,prepared=false){
-    cameraCut++
+    cameraCut++;whole=true
     const [p,arrival]=arrive(place,pose)
     let view=arrival
     // Populate the destination before resolving its street furniture collisions.
@@ -585,6 +590,7 @@ async function start(){
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
     const elapsed=(now-last)/1000;last=now
+    shaders.frame()
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt)
@@ -599,6 +605,7 @@ async function start(){
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
     if(menu.open&&!ui.overlook.active&&frames>=2){
+      whole=true
       telemetry?.flush();district.load(12)
       landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
       requestAnimationFrame(render);return
@@ -735,6 +742,9 @@ async function start(){
       const height=Math.max(0,cam.position.y-mapFocus.y)
       aerialFog.density*=80/Math.hypot(80,height)
     }
+    // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
+    shaders.active=!whole&&frames>=2&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    whole=false
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,
@@ -776,7 +786,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){

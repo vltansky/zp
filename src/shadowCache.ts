@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {leftOut} from './programReady.ts'
 
 // Streets, buildings and parked cars change only when pages stream, the sun
 // moves or the coverage snaps to the next grid cell. Keep their depth in a
@@ -19,7 +20,11 @@ export class ShadowCache{
     shadowMap.render=(lights,scene,camera)=>{
       if(!shadowMap.enabled||!shadowMap.autoUpdate||!light.shadow.needsUpdate||!lights.includes(light)){base(lights,scene,camera);return}
       const rest=lights.filter(l=>l!==light)
-      if(rest.length)base(rest,scene,camera)
+      if(rest.length){
+        const due=rest.filter(l=>(l as T.DirectionalLight).shadow?.needsUpdate),incomplete=leftOut(renderer)
+        base(rest,scene,camera)
+        if(incomplete())for(const l of due)(l as T.DirectionalLight).shadow.needsUpdate=true
+      }
       this.render(renderer,base,scene,camera,light,actors)
     }
   }
@@ -38,9 +43,12 @@ export class ShadowCache{
       const live=shadow.map
       shadow.map=this.cache
       actors.forEach(hide)
+      const incomplete=leftOut(renderer)
       pass()
       this.cache=shadow.map;shadow.map=live
-      this.dirty=false
+      // A mesh still waiting for its shader would lose its shadow until the
+      // next page arrives, so draw the static depth again next frame.
+      this.dirty=incomplete()
     }
     const still=scene.children.filter(o=>!(o instanceof T.Light)&&!actors.includes(o))
     // Let Three allocate the live target once, with nothing drawn into it.

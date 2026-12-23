@@ -6,6 +6,7 @@ import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
 import {shopHour} from './shopHours.ts'
 import * as T from 'three'
+import {leftOut} from './programReady.ts'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
 import {device} from './deviceProfile.ts'
@@ -123,8 +124,10 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       const probe=probes.find(q=>!q.ready(key))
       if(probe&&settled){
         capture(sky,()=>probe.update(key,(face,view)=>{
+          const incomplete=leftOut(renderer)
           renderer.setRenderTarget(probe.target,face)
           renderer.render(scene,view)
+          return !incomplete()
         }))
       }
       courtyardBusy=probes.some(q=>!q.ready(key))
@@ -140,21 +143,22 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       }
       // Generate mipmaps only when all faces belong to the new location.
       staging.texture.mipmapsAutoUpdate=face===5
+      const incomplete=leftOut(renderer)
       capture(sky,()=>{
         renderer.setRenderTarget(staging,face)
         renderer.render(scene,camera.children[face] as T.PerspectiveCamera)
       })
-      if(face===5){
-        const previous=active
-        active=staging
-        staging=previous
-        lastCenter.value.copy(streetCenter.value)
-        lastSky.value=previous.texture
-        streetSky.value=active.texture
-        streetCenter.value.copy(camera.position)
-        lastBox.value.copy(streetBox.value)
-        streetBox.value.copy(nextBox)
-      }
+      return !incomplete()
+    },()=>{
+      const previous=active
+      active=staging
+      staging=previous
+      lastCenter.value.copy(streetCenter.value)
+      lastSky.value=previous.texture
+      streetSky.value=active.texture
+      streetCenter.value.copy(camera.position)
+      lastBox.value.copy(streetBox.value)
+      streetBox.value.copy(nextBox)
     })
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)

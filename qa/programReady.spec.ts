@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import {CourtyardProbe} from '../src/courtyardProbe.ts'
+import {leftOut,programReady} from '../src/programReady.ts'
+import {StreetProbe} from '../src/streetProbe.ts'
+
+const program=(ready=false)=>({ready,usedTimes:1,lookups:0,isReady(){return this.ready},getUniforms(){this.lookups++;return this}})
+type Fake=ReturnType<typeof program>
+
+function setup(){
+  const drawn:Fake[]=[],programs:Fake[]=[]
+  const scene={}
+  const renderer={info:{programs},renderBufferDirect(_c:unknown,_s:unknown,_g:unknown,material:Fake){
+    if(!renderer.info.programs.includes(material))renderer.info.programs.push(material)
+    material.getUniforms()
+    drawn.push(material)
+  }}
+  const draw=(material:Fake,into:unknown=scene)=>renderer.renderBufferDirect(0,into,0,material)
+  return {renderer,drawn,draw,gate:programReady(renderer as unknown as T.WebGLRenderer,scene as T.Scene)}
+}
+
+test('a mesh waits for its shader instead of freezing the frame',()=>{
+  const {gate,draw,drawn}=setup(),p=program()
+  gate.active=true
+  draw(p);gate.frame();draw(p)
+  assert.equal(p.lookups,0)
+  assert.equal(gate.skipped,2)
+  p.ready=true
+  draw(p)
+  assert.equal(p.lookups,0,'the first lookup belongs to the start of a frame')
+  gate.frame();draw(p)
+  assert.deepEqual(drawn,[p])
+  assert.equal(gate.waiting,0)
+})
+
+test('loading and captures still draw everything at once',()=>{
+  const {gate,draw,drawn}=setup(),p=program()
+  draw(p)
+  assert.deepEqual(drawn,[p])
+  gate.active=true;draw(p)
+  assert.equal(gate.skipped,0)
+})
+
+test('a program outlives its last material',()=>{
+  const {gate,draw}=setup(),p=program(true)
+  draw(p)
+  assert.equal(--p.usedTimes,1)
+  assert.equal(gate.waiting,0)
+})
+
+test('first lookups share the frame budget',()=>{
+  const {renderer}=setup()
+  let clock=0
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>clock),many=[program(true),program(true),program(true)]
+  for(const p of many){const lookup=p.getUniforms;p.getUniforms=function(){clock+=2;return lookup.call(this)}}
+  renderer.info.programs.push(...many)
+  gate.active=true
+  gate.frame(3);assert.equal(gate.waiting,1)
+  gate.frame(3);assert.equal(gate.waiting,0)
+})
+
+test('a restored context is guarded again',()=>{
+  const {renderer,gate,draw}=setup()
+  gate.active=true
+  renderer.info.programs=[]
+  gate.frame()
+  const p=program()
+  draw(p)
+  assert.equal(gate.skipped,1)
+})
+
+test('real draw errors are not swallowed',()=>{
+  const {renderer}=setup()
+  renderer.renderBufferDirect=()=>{throw new Error('lost')}
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene)
+  gate.active=true
+  assert.throws(()=>(renderer.renderBufferDirect as (...a:unknown[])=>void)(0,null),/lost/)
+})
+
+test('full-screen passes always draw, shadows wait like the scene',()=>{
+  const {gate,draw,drawn}=setup(),post=program(),depth=program()
+  gate.active=true
+  draw(post,{});draw(depth,null)
+  assert.deepEqual(drawn,[post])
+  assert.equal(gate.skipped,1)
+})
+
+test('a pass knows whether a mesh was left out of it',()=>{
+  const {renderer,gate,draw}=setup(),p=program()
+  gate.active=true
+  const first=leftOut(renderer as unknown as T.WebGLRenderer)
+  draw(p)
+  assert.equal(first(),true)
+  p.ready=true;gate.frame()
+  const second=leftOut(renderer as unknown as T.WebGLRenderer)
+  draw(p)
+  assert.equal(second(),false)
+  assert.equal(leftOut({} as T.WebGLRenderer)(),false,'an unguarded renderer draws everything')
+})
+
+test('reflections draw an incomplete face again before the next one',()=>{
+  const faces:number[]=[],street=new StreetProbe()
+  let complete=false
+  const shoot=()=>street.update(0,0,'day',true,face=>{faces.push(face);return complete})
+  shoot();shoot()
+  assert.deepEqual(faces,[0,0])
+  complete=true
+  for(let i=0;i<6;i++)shoot()
+  assert.deepEqual(faces,[0,0,0,1,2,3,4,5])
+  assert.equal(street.available,true)
+  const yard=new CourtyardProbe(new T.WebGLCubeRenderTarget(4),T.WebGLCoordinateSystem,new T.Vector3())
+  yard.update('day',()=>false)
+  assert.equal(yard.ready('day'),false)
+  for(let i=0;i<3;i++)yard.update('day',()=>true)
+  assert.equal(yard.ready('day'),true)
+})
+
+test('a car gets its street reflection while shaders keep linking, then a complete one',()=>{
+  const street=new StreetProbe();let complete=false,shots=0,swaps=0
+  const frame=()=>street.update(0,0,'day',true,()=>{shots++;return complete},()=>{swaps++})
+  let frames=0
+  while(!street.available&&frames<100){frame();frames++}
+  assert.ok(frames<=18,`${frames} frames without a reflection`)
+  assert.equal(swaps,1)
+  complete=true
+  for(let i=0;i<40;i++)frame()
+  assert.equal(swaps,2,'the patchy picture is replaced once')
+  const settled=shots
+  for(let i=0;i<40;i++)frame()
+  assert.equal(shots,settled,'a complete picture stays')
+})

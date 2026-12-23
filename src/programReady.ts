@@ -1,0 +1,80 @@
+import * as T from 'three'
+
+type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]&{isReady():boolean}
+type Draw=T.WebGLRenderer['renderBufferDirect']
+
+// The driver links shaders on its own threads, but the first uniform lookup
+// waits for the link and freezes the frame for 30-500 ms. During play a mesh
+// whose program is still linking sits out a few frames instead.
+const counters=new WeakMap<T.WebGLRenderer,()=>number>()
+// Images kept for later frames (cached shadows, reflections) call this before
+// a pass; the result tells afterwards whether a mesh was left out of it.
+export function leftOut(renderer:T.WebGLRenderer){
+  const count=counters.get(renderer),before=count?.()
+  return ()=>count?.()!==before
+}
+export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now()){
+  const waiting=new Set<Program>(),linking=Symbol('linking')
+  let hooked:Program[]|undefined,holding=false,active=false,skipped=0
+  const adopt=(program:Program)=>{
+    // Three deletes a program with its last material. Streets come back with
+    // the same few hundred variants, so keep each one until the context dies.
+    program.usedTimes++
+    waiting.add(program)
+    const lookup=program.getUniforms
+    // Three asks for uniforms after it has started the link and before it
+    // touches GL state, so leaving here keeps the renderer consistent.
+    program.getUniforms=function(){
+      if(holding&&waiting.has(program))throw linking
+      program.getUniforms=lookup
+      waiting.delete(program)
+      return lookup.call(program)
+    }
+  }
+  // A restored context brings a new, empty program list.
+  const hook=()=>{
+    const programs=renderer.info.programs as Program[]|null
+    if(!programs||programs===hooked)return
+    hooked=programs
+    waiting.clear()
+    programs.forEach(adopt)
+    programs.push=(...added)=>{
+      added.forEach(adopt)
+      return Array.prototype.push.apply(programs,added)
+    }
+  }
+  hook()
+  const direct=renderer.renderBufferDirect as Draw
+  renderer.renderBufferDirect=((...args:Parameters<Draw>)=>{
+    // Three passes no scene for shadows and an empty one for full-screen
+    // effects. A picture without its last effect is black, so those wait.
+    if(!active||holding||(args[1]!==null&&args[1]!==scene)){direct.apply(renderer,args);return}
+    holding=true
+    try{direct.apply(renderer,args)}
+    catch(error){
+      if(error!==linking)throw error
+      skipped++
+    }finally{holding=false}
+  }) as Draw
+  counters.set(renderer,()=>skipped)
+  return {
+    get skipped(){return skipped},
+    get waiting(){return waiting.size},
+    // Loading screens and captures need complete pictures and may wait.
+    set active(value:boolean){active=value},
+    get active(){return active},
+    // Call before the frame's first draw. Even a linked program answers its
+    // first lookup only after the queued GPU commands, so do it on an empty
+    // queue and stop at the budget.
+    frame(budget=2){
+      hook()
+      if(!active)return
+      const stop=now()+budget
+      for(const program of [...waiting]){
+        if(!program.isReady())continue
+        program.getUniforms()
+        if(now()>=stop)return
+      }
+    }
+  }
+}
