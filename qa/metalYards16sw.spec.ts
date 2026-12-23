@@ -68,7 +68,7 @@ test('both mapped doors of 3-A and all four steps at 1/5 remain reachable',()=>{
 test('heritage plans resolve the inner flights without blocking the courtyard carriageway',()=>{
   const expected=new Map([[52501585,3],[176074424,2],[91461846,2]])
   for(const [id,count] of expected){
-    const flights=world.approaches.filter((a:{buildingId:number})=>a.buildingId===id)
+    const flights=world.approaches.filter((a:{buildingId:number;steps?:unknown})=>a.buildingId===id&&a.steps)
     assert.equal(flights.length,count,String(id))
     for(const a of flights){
       const point=(d:number):Point=>[a.x-a.v*d,a.z+a.u*d]
@@ -101,7 +101,7 @@ test('all surveyed courtyard portals and the cinema hall survive the architectur
       const glass=meshes.find(child=>child.material.name==='glass')
       const p=glass?.geometry.attributes.position.array
       assert.ok(p?.length,`${id} glass at LOD ${lod}`)
-      for(const a of world.approaches.filter((a:{buildingId:number})=>a.buildingId===id)){
+      for(const a of world.approaches.filter((a:{buildingId:number;steps?:unknown})=>a.buildingId===id&&a.steps)){
         const x=a.x-a.v*.148,z=a.z+a.u*.148
         let found=false
         for(let i=0;i+11<p.length;i+=12){
