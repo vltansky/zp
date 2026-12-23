@@ -1,3 +1,6 @@
+import * as T from 'three'
+import {CourtyardProbe} from '../src/courtyardProbe.ts'
+
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {StreetProbe} from '../src/streetProbe.ts'
@@ -57,4 +60,38 @@ test('neighbouring captures blend without overwriting a cube still in use',()=>{
   step(100)
   assert.equal(probe.available,false)
   assert.equal(probe.mix,1)
+})
+
+test('fixed probes capture two oriented faces per step and build one complete mip chain',()=>{
+  const target=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true})
+  const probe=new CourtyardProbe(target,T.WebGLCoordinateSystem,new T.Vector3(4,5,6))
+  const faces:number[]=[]
+  const directions=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
+  for(let step=1;step<=3;step++){
+    probe.update('sun',(face,camera)=>{
+      assert.equal(face,faces.length)
+      assert.ok(camera.getWorldDirection(new T.Vector3()).distanceTo(new T.Vector3(...directions[face]))<1e-6)
+      assert.ok(camera.getWorldPosition(new T.Vector3()).equals(new T.Vector3(4,5,6)))
+      assert.equal(target.texture.mipmapsAutoUpdate,face===5)
+      faces.push(face)
+    })
+    assert.equal(faces.length,2*step)
+    assert.equal(probe.ready('sun'),step===3)
+  }
+})
+
+test('a sky reversion cannot publish a partially overwritten courtyard cube',()=>{
+  const probe=new CourtyardProbe(new T.WebGLCubeRenderTarget(256),T.WebGLCoordinateSystem,new T.Vector3())
+  for(let i=0;i<3;i++)probe.update('day',()=>{})
+  assert.ok(probe.ready('day'))
+  probe.update('rain',()=>{})
+  assert.ok(!probe.ready('day')&&!probe.ready('rain'))
+  const faces:number[]=[]
+  for(let i=0;i<3;i++)probe.update('day',face=>faces.push(face))
+  assert.deepEqual(faces,[0,1,2,3,4,5])
+  assert.ok(probe.ready('day'))
+  assert.throws(()=>probe.update('rain',()=>{throw Error('interrupted')}))
+  assert.ok(!probe.ready('day'))
+  probe.update('rain',face=>faces.push(face))
+  assert.deepEqual(faces.slice(-2),[0,1])
 })

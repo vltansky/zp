@@ -8,6 +8,7 @@ import {shopHour} from './shopHours.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
+import {CourtyardProbe} from './courtyardProbe.ts'
 import {StreetProbe} from './streetProbe.ts'
 import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
@@ -19,12 +20,9 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   // existing face budget and mip chain still apply on both formats.
   const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
   const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-  const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>{
-    const rt=cube(256)
-    const camera=new T.CubeCamera(.32,105,rt)
-    camera.position.set(x,world.height(x,z)+4.15,z)
-    return {camera,texture:rt.texture,key:''}
-  })
+  const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>
+    new CourtyardProbe(cube(256),renderer.coordinateSystem,new T.Vector3(x,world.height(x,z)+4.15,z)))
+  let courtyardBusy=false
   const ready={value:0},streetReady={value:0}
   const roaming=new StreetProbe()
   let active=cube(128),staging=cube(128)
@@ -113,16 +111,20 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   }
   function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean){
     ready.value=streetReady.value=0
+    courtyardBusy=false
     if(!sky.quality){roaming.reset();return}
     const key=sky.weather+':'+Math.round(sky.hour*4)
     const radius=Math.hypot(eye.x,eye.z+145)
     if(radius<77){
-      const probe=probes.find(q=>q.key!==key)
+      const probe=probes.find(q=>!q.ready(key))
       if(probe&&settled){
-        capture(sky,()=>probe.camera.update(renderer,scene))
-        probe.key=key
+        capture(sky,()=>probe.update(key,(face,view)=>{
+          renderer.setRenderTarget(probe.target,face)
+          renderer.render(scene,view)
+        }))
       }
-      ready.value=probes.every(q=>q.key===key)?1:0
+      courtyardBusy=probes.some(q=>!q.ready(key))
+      ready.value=Number(!courtyardBusy)
       if(probe)settled=false
     }
     if(radius<23){roaming.reset();return}
@@ -153,5 +155,5 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }
-  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix,streetBox,lastBox},get busy(){return roaming.busy}}
+  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix,streetBox,lastBox},get busy(){return courtyardBusy||roaming.busy}}
 }
