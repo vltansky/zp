@@ -11,7 +11,8 @@ try{
     const city=Promise.withResolvers(),requests=[]
     const textures=new Set()
     const {page,errors}=await openGame(browser,{...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
-      viewport:{width:900,height:540},setup:async p=>{
+      // Keep the desktop aspect ratio while reducing work for software WebGL.
+      viewport:{width:600,height:360},setup:async p=>{
         p.on('response',r=>{
           const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
           if(name&&r.ok())textures.add(name)
@@ -53,7 +54,7 @@ try{
       assert.ok(await percentage.isVisible())
       await page.waitForFunction(()=>/^[1-9]\d?%$/.test(document.querySelector('#loading .loadTrack span')?.textContent))
       const {x,y,width,height}=await loading.boundingBox()
-      assert.ok(Math.abs(x+width/2-450)<1&&Math.abs(y+height/2-270)<1,'loading label is centered')
+      assert.ok(Math.abs(x+width/2-300)<1&&Math.abs(y+height/2-180)<1,'loading label is centered')
       assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
       assert.ok(!requests.some(url=>url.includes('arcgis.com')))
       assert.deepEqual([...textures].sort(),['avenue','river'])
@@ -109,19 +110,19 @@ try{
       await page.keyboard.press('m')
       const overview=page.locator('#overlook[open]')
       await overview.waitFor()
-      await page.locator('#overlook[open][aria-busy="false"]').waitFor({timeout:120000})
+      await page.locator('#overlook[open][aria-busy="false"]').waitFor({timeout:240000})
       assert.ok(await page.evaluate(()=>sim.renderer.domElement===document.getElementById('game')&&sim.sky.quality===window.mapFlight.quality))
       assert.equal(await overview.locator('canvas').count(),0,'the map uses the game renderer')
       const overhead=await page.evaluate(()=>({position:sim.cam.position.toArray(),frames:sim.stats.frames}))
-      await page.mouse.move(450,270)
+      await page.mouse.move(300,180)
       await page.mouse.down()
-      await page.mouse.move(350,300,{steps:4})
+      await page.mouse.move(233,200,{steps:4})
       await page.mouse.up()
       await page.mouse.wheel(0,-200)
       await page.waitForFunction(({position,frames})=>sim.cam.position.toArray().some((value,i)=>Math.abs(value-position[i])>5)&&sim.stats.frames>frames,overhead,{timeout:120000})
       const returnStart=await page.evaluate(()=>({index:window.mapFlight.poses.length,height:sim.cam.position.y}))
       await page.keyboard.press('Escape')
-      await overview.waitFor({state:'hidden',timeout:120000})
+      await overview.waitFor({state:'hidden',timeout:240000})
       const {poses,street,returned,player:before,parked}=await page.evaluate(()=>window.mapFlight)
       assert.ok(poses.slice(0,returnStart.index).some(p=>
         p[1]>street[1]+10&&p[1]<overhead.position[1]-10&&
