@@ -92,43 +92,38 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
   return {car,radius}
 }
 
-export async function garage(background=false,onAsset?:()=>void){
-  const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
-  const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
-    done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
-    done(importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)),
-    done(importCar('Daewoo Nexia',nexia,4.24,true)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
-  ])
-  classic.car.traverse(o=>{
-    if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
-  })
-  if(background)await resumeLater()
-  const compact=zaporozhets()
-  const models=[nine,zaz,daewoo,compact]
+type LoadedCar={car:T.Group;radius:number}
+type GarageRest={classic:T.Group;models:T.Group[];buses:T.Group;tram:T.Group}
+
+function createGarageController(
+  choices:T.Group[],
+  slots:(LoadedCar|undefined)[],
+  initialActive:number,
+  getClassic:()=>Awaited<ReturnType<typeof lada2107>>|undefined,
+  getNine:()=>LoadedCar|undefined
+){
   const car=new T.Group()
-  let active=0,roll=0,rearRoll=0
-  const choices=[classic.car,...models.map(model=>model.car)]
-  for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
-  if(background)await resumeLater()
-  occludeCars([...choices,...street])
+  let active=initialActive,roll=0,rearRoll=0
   const lights=driveLights(),flame=nitroFlame()
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
   const discs=playerDiscs()
-  car.add(classic.car,shade,lights.group,flame.group,discs.mesh)
+  car.add(choices[active],shade,lights.group,flame.group,discs.mesh)
   let lamps:ReturnType<typeof driverLamps>|undefined
-  return {car,buses:transit.scene,tram:tramcar.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices,
+  return {car,
     frame(p:Player,visible:boolean,dt:number,road:Surface){
-      if(active!==p.model){
+      const classic=getClassic()
+      const target=p.model===0?(classic?0:active):(slots[p.model-1]?p.model:active)
+      if(active!==target){
         // Keep inactive models out of the reflection and shadow passes.
-        car.remove(choices[active],shade,lights.group,flame.group);active=p.model;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0
+        car.remove(choices[active],shade,lights.group,flame.group);active=target;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
       // Blurred rims cover the capped spin at speed (wheelBlur.ts).
       const spin=spinSpeed(p.speed)
-      lamps??=driverLamps(nine.car)
-      lamps(p)
+      const nine=getNine()
+      if(nine){lamps??=driverLamps(nine.car);lamps(p)}
       const {x,y,z,yaw}=p
       support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),playerFleet[active])
       // Keep the existing grade limit at deck edges. A wheel on another
@@ -144,8 +139,8 @@ export async function garage(background=false,onAsset?:()=>void){
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
       flame.frame(p,dt)
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
-      if(!active){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
-      const {car:body,radius}=models[active-1]
+      if(!active&&classic){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
+      const {car:body,radius}=slots[active-1]!
       body.position.set(p.x,height,p.z)
       body.rotation.set(pitch+p.dive,-p.yaw,bank+p.lean,'YXZ')
       roll=(roll-spin*dt/radius)%(2*Math.PI)
@@ -160,4 +155,65 @@ export async function garage(background=false,onAsset?:()=>void){
       }
       discs.update(body,p.speed)
     }}
+}
+
+// Fast startup path: load only the starting Tavria (346 KB) and the procedural
+// ZAZ-968 before the first frame, then preload the remaining garage and traffic
+// models in the background once the city is playable.
+export async function starterGarage(background=false){
+  const zaz=await importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)
+  if(background)await resumeLater()
+  const compact=zaporozhets()
+  for(const model of [zaz.car,compact.car]){coachwork(model);fitFinish(model)}
+  if(background)await resumeLater()
+  occludeCars([zaz.car,compact.car])
+  const placeholder=(name:string)=>{const g=new T.Group();g.name=name;return g}
+  const choices=[placeholder('VAZ-2107'),placeholder('ВАЗ-2109'),zaz.car,placeholder('Daewoo Nexia'),compact.car]
+  const slots:(LoadedCar|undefined)[]=[undefined,zaz,undefined,compact]
+  let classic:Awaited<ReturnType<typeof lada2107>>|undefined
+  let nine:LoadedCar|undefined
+  const ctrl=createGarageController(choices,slots,2,()=>classic,()=>nine)
+  let rest:Promise<GarageRest>|undefined
+  function loadRest(gentle=true){
+    return rest??=(async()=>{
+      const [c,n,d,street,transit,tramcar]=await Promise.all([
+        lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
+        importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses),loadModel(tram)
+      ])
+      c.car.traverse(o=>{
+        if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
+      })
+      if(gentle)await resumeLater()
+      const loaded=[c.car,n.car,d.car,...street]
+      for(const model of loaded){coachwork(model);fitFinish(model)}
+      if(gentle)await resumeLater()
+      occludeCars(loaded)
+      classic=c;nine=n
+      choices[0]=c.car;choices[1]=n.car;choices[3]=d.car
+      slots[0]=n;slots[2]=d
+      return {classic:c.car,models:[n.car,zaz.car,d.car,...street,compact.car],buses:transit.scene,tram:tramcar.scene}
+    })()
+  }
+  return {...ctrl,choices,loadRest}
+}
+
+export async function garage(background=false,onAsset?:()=>void){
+  const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
+  const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
+    done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
+    done(importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)),
+    done(importCar('Daewoo Nexia',nexia,4.24,true)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
+  ])
+  classic.car.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
+  })
+  if(background)await resumeLater()
+  const compact=zaporozhets()
+  const models=[nine,zaz,daewoo,compact]
+  const choices=[classic.car,...models.map(model=>model.car)]
+  for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
+  if(background)await resumeLater()
+  occludeCars([...choices,...street])
+  const ctrl=createGarageController(choices,models,0,()=>classic,()=>nine)
+  return {...ctrl,buses:transit.scene,tram:tramcar.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices}
 }

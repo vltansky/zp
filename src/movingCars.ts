@@ -44,7 +44,7 @@ function weathered(out:T.Color,color:T.Color,wear:number){
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
 export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(fleetSteps(...args))}
-export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group){
+export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
   const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
@@ -115,7 +115,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     return r[1]
   }
   const lamps=trafficLamps(pool,stage)
-  const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
+  const glass=sharedGlass??new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w)
   // Keep the model order used by traffic indices, yielding between cars.
   const fleet:ReturnType<typeof trafficModel>[]=[]

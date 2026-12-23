@@ -37,7 +37,7 @@ import {Traffic} from './traffic.ts'
 import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
-import {fleetSteps} from './movingCars.ts'
+import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
 import beachViews from '../qa/beachViews.json'
 import reveals from '../qa/revealViews.json'
@@ -65,7 +65,7 @@ import {followCamera} from './followCamera.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
-import {garage} from './garage.ts'
+import {garage,starterGarage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon,preloadHorizon} from './riverHorizon.ts'
 import {landmarks} from './landmarks.ts'
@@ -92,19 +92,24 @@ function decodeMap(base64:string){
   return bytes
 }
 async function start(){
+  const params=new URLSearchParams(location.search)
   const data=document.getElementById('data')!
   const drive=startup.drive
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
+  // On a normal opening drive in the Tavria, load only the starting car and
+  // terrain before frame 1, then preload traffic, pedestrians and the rest of
+  // the garage in the background right after the game becomes playable.
+  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle)
   startup.prepared=undefined
   startup.map=undefined
   data.remove()
   // Start downloading vehicles and horizon/satellite imagery while the city
   // map downloads and indexes instead of waiting for World construction.
-  // Nine garage models + walker model + seven post-world tasks = 17 steps (30%..70%).
-  const assetSteps=17
+  // Deferred opening: 1 starter car + 6 texture tasks = 7 steps; full: 17 steps (30%..70%).
+  const assetSteps=deferTraffic?7:17
   let ready=0,assetsVisible=false
   const tick=()=>{
     ready++
@@ -115,12 +120,13 @@ async function start(){
     tick()
     return value
   }
-  const garageTask=garage(gentle,tick)
-  const walkerModel=track(preloadWalker())
+  const starterTask=deferTraffic?track(starterGarage(gentle)):undefined
+  const fullGarageTask=deferTraffic?undefined:garage(gentle,tick)
+  const walkerModel=deferTraffic?undefined:track(preloadWalker())
   const horizonImage=preloadHorizon()
   const aerialImage=preloadAerial()
   // Silence early rejections if `indexed` fails before Promise.all awaits these.
-  for(const task of [garageTask,walkerModel,horizonImage,aerialImage])void task.catch(()=>{})
+  for(const task of [starterTask,fullGarageTask,walkerModel,horizonImage,aerialImage])void task?.catch(()=>{})
   const {green2016,world,groundQueue}=await indexed
   progress(20)
   const city=world.city
@@ -130,12 +136,15 @@ async function start(){
   progress(30)
   assetsVisible=true
   if(ready)progress(30+Math.round(40*ready/assetSteps))
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([
-    garageTask,track(walker(world.height,gentle,walkerModel)),track(roomTexture),
+  const [starterFleet,fullGarage,initialPedestrian,rooms,shore]=await Promise.all([
+    starterTask,fullGarageTask,
+    deferTraffic?undefined:track(walker(world.height,gentle,walkerModel)),
+    track(roomTexture),
     track(riverHorizon(world,gentle,horizonImage)),track(localColor.ready),track(localNormal.ready),
     track(prepareAerial(green2016,aerialImage)),track(skyReady)
   ])
-  const params=new URLSearchParams(location.search)
+  const garageFleet=(starterFleet??fullGarage)!
+  let pedestrian=initialPedestrian
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
   const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
@@ -213,14 +222,23 @@ async function start(){
   const movers=()=>crowd.following?undefined:pushers
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
-  if(gentle)await resumeLater()
-  const assembly=fleetSteps(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
-  const fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
-  if(gentle)await resumeLater()
-  fitDriver(garageFleet.choices,pedestrian.riders.driver)
+  const vehicleGlass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
+  const fleetGroup=new T.Group(),passersGroup=new T.Group(),bodyGroup=new T.Group(),armsGroup=new T.Group()
+  let fleet:ReturnType<typeof movingCars>|undefined
+  if(fullGarage&&pedestrian){
+    if(gentle)await resumeLater()
+    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
+    fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
+    fleetGroup.add(fleet.group)
+    if(gentle)await resumeLater()
+    fitDriver(garageFleet.choices,pedestrian.riders.driver)
+    bodyGroup.add(pedestrian.body)
+    armsGroup.add(pedestrian.arms)
+    passersGroup.add(pedestrian.passers.group)
+  }
   if(gentle)await resumeLater()
   const grass=lawns(district)
-  scene.add(fleet.group,pedestrian.passers.group,grass.mesh)
+  scene.add(fleetGroup,passersGroup,grass.mesh)
   let session:ReturnType<typeof multiplayer>
   let seeded=false
   let reference=false
@@ -247,7 +265,7 @@ async function start(){
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     session?.jump()
-    pedestrian.resetHeading(player.yaw)
+    pedestrian?.resetHeading(player.yaw)
     reference=!!view
     if(!prepared){cam.fov=view?.fov??62;cam.updateProjectionMatrix()}
   }
@@ -324,9 +342,9 @@ async function start(){
   const tracks=tyreTracks(road)
   const club=clubMemory(scene)
   const drink=cafeDrink()
-  scene.add(garageFleet.car,pedestrian.body,pedestrian.arms,tracks.mesh,drink.group)
+  scene.add(garageFleet.car,bodyGroup,armsGroup,tracks.mesh,drink.group)
   const displays=handoff?await inSlices(shopDisplays()):undefined
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass,displays)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'))
@@ -361,8 +379,8 @@ async function start(){
     // the actual takeover point, which can be several blocks farther on.
     if(handoff)await resumeLater()
     traffic.reset(moving);foot.reset(moving);trams.reset(moving)
-    fleet.update(cam)
-    pedestrian.passers.update(foot,cam)
+    fleet?.update(cam)
+    pedestrian?.passers.update(foot,cam)
     sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.revision,true,false)
     await resumeLater()
     // The April scene already primed the real street materials. Compile
@@ -407,7 +425,7 @@ async function start(){
     if(!moving.drive){
       const lens=drive.shared?.lens()
       if(lens){cam.fov=lens;cam.updateProjectionMatrix();reference=lens!==62}
-      pedestrian.resetHeading(player.yaw)
+      pedestrian?.resetHeading(player.yaw)
     }
   }else{
     jump(boot,view)
@@ -484,7 +502,7 @@ async function start(){
     ui.photo.yaw=shot.yaw
     ui.photo.pitch=shot.pitch
   }
-  session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
+  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const games=gameHost(ui,world,scene,cam,jump)
@@ -494,7 +512,44 @@ async function start(){
   const vessels=craftScene(player,ui,scene,district,{obstacle:scenery,
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>renderer.compileAsync(g,cam,scene)})
-  sky.cacheShadows(renderer,[vessels.group,fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
+  const sessionGroup=new T.Group()
+  scene.add(sessionGroup)
+  if(session)sessionGroup.add(session.group)
+  sky.cacheShadows(renderer,[vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup])
+  // Preload the remaining garage cars, traffic fleet, pedestrians and multiplayer
+  // in the background once the opening frame is live. Compile shaders offscreen
+  // before revealing so driving stays smooth.
+  let preloading=false
+  function preloadCityLife(){
+    if(preloading||!starterFleet)return
+    preloading=true
+    void Promise.all([starterFleet.loadRest(true),walker(world.height,true)]).then(async([rest,ped])=>{
+      fitDriver(garageFleet.choices,ped.riders.driver)
+      const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
+      const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
+      fleetGroup.visible=false
+      bodyGroup.visible=false
+      passersGroup.visible=false
+      fleetGroup.add(built.group)
+      bodyGroup.add(ped.body)
+      armsGroup.add(ped.arms)
+      passersGroup.add(ped.passers.group)
+      ped.resetHeading(player.yaw)
+      await Promise.all([
+        renderer.compileAsync(fleetGroup,cam,scene),
+        renderer.compileAsync(bodyGroup,cam,scene),
+        renderer.compileAsync(passersGroup,cam,scene)
+      ]).catch(()=>{})
+      fleetGroup.visible=true
+      bodyGroup.visible=true
+      passersGroup.visible=true
+      pedestrian=ped
+      fleet=built
+      seeded=false
+      session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
+      if(session)sessionGroup.add(session.group)
+    }).catch(error=>console.warn('Background vehicle preload failed',error))
+  }
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
   let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1
@@ -557,10 +612,10 @@ async function start(){
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
-    if(ui.traffic&&crowd.following){
+    if(ui.traffic&&fleet&&pedestrian&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
       seeded=false
-    }else if(ui.traffic){
+    }else if(ui.traffic&&fleet&&pedestrian){
       if(!seeded){traffic.reset(p);foot.reset(p);trams.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
@@ -604,7 +659,7 @@ async function start(){
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
-    pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
+    pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
@@ -616,9 +671,9 @@ async function start(){
     const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
     sky.photo=photo.active||aerial>0
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision+landmarkStream.revision,
-      !!vessels.active||pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
-    fleet.update(cam)
-    pedestrian.passers.update(foot,cam)
+      !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
+    fleet?.update(cam)
+    pedestrian?.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
@@ -663,6 +718,7 @@ async function start(){
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
+          preloadCityLife()
           last=performance.now()
           requestAnimationFrame(render)
         }).catch(failStartup)
@@ -670,13 +726,14 @@ async function start(){
       }
       progress(100)
       menuReady();telemetry?.ready(startup.began)
+      preloadCityLife()
     }
     requestAnimationFrame(frames<2?firstFrame:render)
   }
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){
