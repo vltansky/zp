@@ -29,6 +29,7 @@ body>#loading:has(#invite) .loadTrack{visibility:hidden}
 #overlook::backdrop{background:transparent}
 body:has(#overlook[open]) #ui{visibility:hidden}
 #overlook:active{cursor:grabbing}
+#overlook .overlook-status{position:absolute;top:var(--pad);right:var(--pad);font-size:13px}
 #overlook footer{position:absolute;inset:auto var(--pad) max(var(--pad),env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:12px;align-items:flex-end;pointer-events:none;font-size:13px}
 #overlook p,#overlook button{margin:0;padding:8px 14px;border-radius:9px;background:var(--panel)}
 #overlook button{pointer-events:auto;flex-shrink:0;border:1px solid var(--line);font-weight:650}

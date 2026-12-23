@@ -120,7 +120,7 @@ const overlookFrustum=new Frustum(),overlookProjection=new Matrix4(),overlookBox
 // needs the actual frustum instead of the street's forward streaming cone.
 export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,camera:PerspectiveCamera,
   focus:Vector3,parked:readonly [number,number],quality:number){
-  const keep=new Set<number>(),queue:Request[]=[]
+  const keep=new Set<number>(),required=new Set<number>(),queue:Request[]=[]
   const detail=[130,168,194][quality]
   const {x,z}=camera.position
   const reach=camera.far*Math.max(1,camera.aspect)
@@ -137,11 +137,18 @@ export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,came
       if(!visible&&!parkedNearby)continue
       keep.add(k)
       if(!visible)continue
+      // Pages intersecting the actual view must be ready before the camera
+      // commits. The wider ring is prefetched for the next pan or zoom.
+      overlookBox.min.x=px;overlookBox.min.z=pz
+      overlookBox.max.x=px+size;overlookBox.max.z=pz+size
+      const inFrame=overlookFrustum.intersectsBox(overlookBox)
+      if(inFrame)required.add(k)
       const d=Math.hypot(px+size/2-focus.x,pz+size/2-focus.z)
       const lod=lodAt(d,detail,prev?.lod)
       // Keep full street detail around the paused player until play resumes.
       if(parkedNearby&&prev.lod<lod)continue
-      if(!prev||prev.lod!==lod||prev.architecture>lod)queue.push({i,j,lod,architecture:lod,priority:d})
+      if(!prev||prev.lod!==lod||prev.architecture>lod)
+        queue.push({i,j,lod,architecture:lod,priority:d+(inFrame&&!prev?0:camera.far)})
     }
-  return {keep,queue,ahead:[]}
+  return {keep,required,queue,ahead:[]}
 }

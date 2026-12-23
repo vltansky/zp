@@ -51,9 +51,6 @@ try{
       const {x,y,width,height}=await loading.boundingBox()
       assert.ok(Math.abs(x+width/2-450)<1&&Math.abs(y+height/2-270)<1,'loading label is centered')
       assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
-      const first=await canvas.screenshot()
-      await page.waitForTimeout(1550)
-      assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
       assert.ok(!requests.some(url=>url.includes('arcgis.com')))
       assert.deepEqual([...textures].sort(),['avenue','river'])
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
@@ -64,6 +61,8 @@ try{
       // while WebGL is reserved for the city's first frame.
       await page.waitForFunction(()=>document.querySelector('#loading canvas')?.getAnimations()
         .some(a=>a.playState==='running'),null,{timeout:60000})
+      const transform=await canvas.evaluate(el=>getComputedStyle(el).transform)
+      await page.waitForFunction(previous=>getComputedStyle(document.querySelector('#loading canvas')).transform!==previous,transform)
       await page.evaluate(()=>window.fireLoadingTimeout())
       await page.getByRole('button',{name:'Повторити',exact:true}).waitFor()
       await page.keyboard.press('w')

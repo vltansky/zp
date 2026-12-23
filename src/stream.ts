@@ -50,6 +50,9 @@ export class District{
   scene:T.Scene
   world:World
   private ahead:Request[]=[]
+  private overlookShown?:Set<number>
+  private overlookTarget?:Set<number>
+  private overlookRequired?:Set<number>
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
   private groundQueue:GroundQueue
@@ -63,6 +66,7 @@ export class District{
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
     if(this.last===id)return
     this.last=id
+    this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages))
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number){
@@ -71,7 +75,28 @@ export class District{
       Math.round(pitch*12),Math.round(yaw*12),Math.round(roll*12),Math.round(camera.aspect*30),quality].join(',')
     if(this.last===id)return
     this.last=id
-    this.schedule(selectOverlook(this.world,this.pages,camera,focus,parked,quality))
+    this.overlookShown??=new Set(this.pages.keys())
+    const selection=selectOverlook(this.world,this.pages,camera,focus,parked,quality)
+    this.overlookTarget=new Set(selection.keep)
+    this.overlookRequired=selection.required
+    // The visible camera stays put while the incoming view loads, so the
+    // pages under its last complete view must remain resident until the cut.
+    for(const k of this.overlookShown)selection.keep.add(k)
+    this.schedule(selection)
+  }
+  showOverlook(){
+    for(const k of this.overlookRequired??[])if(!this.pages.has(k))return false
+    if(this.overlookShown!==this.overlookTarget){
+      for(const k of this.overlookShown??[]){
+        if(this.overlookTarget?.has(k))continue
+        const page=this.pages.get(k)
+        if(!page)continue
+        release(page);this.pages.delete(k);this.shadowRevision++
+      }
+      this.overlookShown=this.overlookTarget
+      this.refreshLights()
+    }
+    return true
   }
   private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue

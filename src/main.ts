@@ -422,13 +422,18 @@ async function start(){
     // streams around its own free camera.
     const photo=ui.photo,overlook=ui.overlook.active?ui.overlook:undefined
     if(overlook){
-      overlook.frame()
-      district.updateOverlook(cam,overlook.focus,[p.x,p.z],sky.quality)
+      overlook.prepare()
+      district.updateOverlook(overlook.view,overlook.focus,[p.x,p.z],sky.quality)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
-    if(!handoff||frames>0)district.load(overlook?3:1.2)
+    if(!handoff||frames>0)district.load(overlook?5:1.2)
+    if(overlook){
+      const ready=district.showOverlook()
+      overlook.frame(ready)
+      if(!ready){requestAnimationFrame(render);return}
+    }
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
