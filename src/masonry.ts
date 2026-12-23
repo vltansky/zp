@@ -343,13 +343,36 @@ function stainedWood(){
   return material
 }
 // Material lifetime spans tiles. Only geometry is owned by the streamer's tile cache.
-let palette: {timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
+// A small repeated weave, mipmapped to keep the threads from flickering
+// when a whole curtain is only a few pixels across.
+function wovenLinen(){
+  const data=new Uint8Array(64*64*4)
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const i=4*(64*y+x)
+    const crossing=(x>>2 ^ y>>2)&1
+    const thread=[.73,.92,1,.89][(crossing?x:y)%4]
+    const value=255*thread*(.96+.04*Math.cos(x*3+y*5))
+    data.set([value,value,value,x%4||y%4?243:142],i)
+  }
+  const map=new T.DataTexture(data,64,64)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  const fabric=new T.MeshStandardMaterial({map,roughness:.94,vertexColors:true,
+    side:T.DoubleSide,transparent:true,opacity:.94,depthWrite:false})
+  fabric.forceSinglePass=true
+  return fabric
+}
+
+let palette: {linen:T.Material;timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
 export function* preparePalette(){
   // Worker batches need distinct material identities for vertex layouts,
   // but only the renderer can create the shared canvas and image textures.
   if(!palette&&typeof document==='undefined'){
     const slot=()=>new T.MeshStandardMaterial()
-    palette={timber:slot(),steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
+    palette={linen:slot(),timber:slot(),steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
       brick:slot(),paint:slot(),glass:glassMaterial,sign:slot(),ivy:slot()}
     plain.name='plain'
     for(const [key,m] of Object.entries(palette))m.name=key==='plaster'?'stucco':key
@@ -365,7 +388,7 @@ export function* preparePalette(){
     yield
     const sign=yield* signAtlas()
     yield
-    palette={timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial()}
+    palette={linen:wovenLinen(),timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial()}
     lightWall(plain,true)
     for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
       if(material instanceof T.MeshStandardMaterial)lightWall(material)
@@ -376,7 +399,7 @@ export function* preparePalette(){
 
 export function batches(){
   const materials=palette??complete(preparePalette())
-  return {timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
+  return {linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
     paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy)}
 }
 export type Batches=ReturnType<typeof batches>

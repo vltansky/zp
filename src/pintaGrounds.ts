@@ -27,10 +27,19 @@ export function pintaGarden(batch:Batch,w:World,lod:number,inside:(x:number,z:nu
       const t=(j+.5)/n,[x,z]=at(a+(b-a)*t,c+(d-c)*t)
       if(!inside(x,z))continue
       const y=w.height(x,z)
-      batch.block(x,y+.14,z,1,.47,.32,0xa18155,angle)
+      batch.block(x,y+.14,z,1,.47,.32,lod?0xa18155:0x89755c,angle)
       if(lod===2)continue
       batch.block(x,y+.404,z,.993,.065,.39,0xc1ac86,angle)
-      if(!lod)for(const h of [.1,.2,.3])batch.block(x,y+h,z,1,.012,.332,0x746451,angle)
+      if(!lod){
+        // Alternate half bricks at the ends of each metre of wall.
+        for(let row=0;row<4;row++)for(let k=0;k<4+row%2;k++){
+          const start=Math.max(0,k-.5*(row%2)),end=Math.min(4,k+1-.5*(row%2))
+          const shift=(start+end)/8-.5
+          const tint=[0xb4966a,0xb99b70,0xb09265,0xc2a476,0xb59665][(row*3+k+j*2+a)%5]
+          batch.block(x+shift*Math.cos(angle),y+.041+.094*row,z-shift*Math.sin(angle),
+            (end-start)/4-.009,.085,.337,tint,angle)
+        }
+      }
     }
     if(a===b)continue
     for(const u of [a,b]){
@@ -42,6 +51,9 @@ export function pintaGarden(batch:Batch,w:World,lod:number,inside:(x:number,z:nu
       if(lod===2)continue
       batch.block(x,y+.69,z,.09,.19,.09,0x343334,0,round)
       batch.block(x,y+.86,z,.18,.21,.18,0xe5dbbc,0,round)
+      if(!lod)for(const dx of [-.057,.057])for(const dz of [-.057,.057]){
+        batch.block(x+dx,y+.86,z+dz,.014,.226,.014,0x393735)
+      }
       batch.block(x,y+.99,z,.24,.07,.24,0x39383a,0,round)
       batch.block(x,y+1.05,z,.09,.1,.09,0x39383a,0,dome)
     }

@@ -1,5 +1,8 @@
 import {portalOffset} from './entrances/pinta.ts'
-import {Face} from '../masonry.ts'
+import {leaf} from '../climbers.ts'
+import {at,borders} from '../pintaPlan.ts'
+import type {Elevation} from '../types.ts'
+import {Face,hash} from '../masonry.ts'
 import {sobornyi169} from '../quarter16Entries.ts'
 import type {Place} from './place.ts'
 
@@ -18,6 +21,7 @@ function arch(f:Face,x:number,y:number,r:number,h:number,d:number,color:number,s
 
 export const place:Place={name:'pinta',buildings:[[sobornyi169,{
   facade:({building,b,elevation,lod})=>{
+    planting(new Face(at(0,0),at(1,0),b),elevation,lod)
     const f=new Face(building.p[2],building.p[1],b)
     // Project the historic pub pin onto the long wall towards the avenue.
     const x=portalOffset(building.p)
@@ -29,6 +33,15 @@ export const place:Place={name:'pinta',buildings:[[sobornyi169,{
     f.box(x-4.84,y+3.46,4.72,.78,.96,.99,cream,true)
     f.box(x+6.64,y+3.46,8.32,.78,.96,.99,cream,true)
     f.box(x+1.8,y+4.24,18.1,.07,1,.99,0x9d9587)
+    if(lod<2){
+      // Recessed plaster between the pilasters and a weathered base course.
+      f.panel(x+1.8,y+2.36,17.8,1.09,.495,cream,b.stucco,2.6)
+      for(const [u,w] of [[x-4.84,4.72],[x+6.64,8.32]]){
+        f.panel(u,y+3.46,w,.78,.965,cream,b.stucco,2.8)
+        f.box(u,y+3.44,w,.05,1,.14,0x98876c)
+        f.box(u,y-.18,w,.28,.6,.13,0x48433e)
+      }
+    }
     for(const side of [-1,1]){
       for(const offset of side<0?[3.32,4.94]:[3.32,4.94,6.98,8.6]){
         const u=x+side*offset
@@ -68,10 +81,36 @@ export const place:Place={name:'pinta',buildings:[[sobornyi169,{
     arch(f,x,y+1.98,.74,.63,.67,0x392d24,steps)
     if(lod<2)for(const side of [-1,1]){
       f.pane(x+.35*side,y+.27,.57,1.58,.68,1,0x625849)
+      for(const h of [.67,1.46])f.box(x+.35*side,y+h,.58,.035,.7,.04,oak)
+      f.box(x+side*.35,y+.08,.6,.16,.694,.046,0x523423)
       f.box(x+.09*side,y+.82,.034,.35,.76,.09,0xbb9454)
       f.box(x+side*1.14,y+1.08,.18,.5,.76,.16,iron)
+      for(const h of [1.05,1.57])f.box(x+side*1.14,y+h,.235,.052,.81,.22,iron)
       f.panel(x+side*1.14,y+1.15,.13,.36,.77,0xdec294)
     }
     return false
   }
 }]]}
+
+// Groups of low foliage behind the masonry. Keep the open walk and the
+// fountain sightline clear. Fewer, broader leaves carry the middle distance.
+function planting(f:Face,elevation:Elevation,lod:number){
+  if(lod===2)return
+  const palette=[0x627434,0x879844,0x3e5d31,0x92a853,0x516b35]
+  for(const [a,b,c,d] of borders){
+    if(c!==d)continue
+    const v=c+(c===11?.65:-.65)
+    for(let j=0;j<(b-a)*2-1;j++){
+      const u=a+.5+j*.5,seed=a*507+c*31+j*67
+      const y=elevation(...at(u,v)),h=.53+.36*hash(seed)
+      const count=lod?16:58
+      for(let i=0;i<count;i++){
+        const angle=i*2.39996,t=(i+.5)/count,r=.4*Math.sqrt(1-t*t)
+        const size=(.16+.12*hash(seed+i+14))*(lod?1.65:1)
+        const dx=r*Math.cos(angle),dz=r*Math.sin(angle)
+        leaf(f,[u+dx,y+.15+(h-.15)*t,v+dz],size*.83,size,
+          .35+hash(i+seed)*1.6,angle,palette[(i+seed)%palette.length],.37)
+      }
+    }
+  }
+}

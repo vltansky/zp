@@ -1,3 +1,4 @@
+import {importSource} from './mount.mjs'
 import {entrances} from '../src/entrances.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -46,11 +47,12 @@ test('there is no leftover Пинта sign on any generated shopfront',()=>{
 })
 
 function recorder(){
-  const texts:{str:string;y:number;d:number;face:number}[]=[],calls={plain:0,sign:0}
+  const texts:{str:string;y:number;d:number;face:number}[]=[],calls={plain:0,sign:0,timber:0,linen:0}
   let faces=0
   const face=(a:Point,b:Point)=>{
     const id=faces++,length=Math.hypot(b[0]-a[0],b[1]-a[1])
-    return {x:a[0],z:a[1],u:(b[0]-a[0])/length,v:(b[1]-a[1])/length,length,batches:{plain:'plain',sign:'sign'},
+    return {x:a[0],z:a[1],u:(b[0]-a[0])/length,v:(b[1]-a[1])/length,length,batches:{plain:'plain',sign:'sign',glass:{quad:()=>{}},linen:{quad:()=>calls.linen++},timber:{quad:()=>calls.timber++}},
+      glow:()=>calls.sign++,vertex:()=>{},pane:()=>calls.plain++,
       box:()=>calls.plain++,poly:()=>calls.plain++,panel:()=>calls.plain++,lightStrip:()=>calls.sign++,
       text:(str:string,_x:number,y:number,_h:number,d:number)=>{calls.sign++;texts.push({str,y,d,face:id})}
     } as unknown as Face
@@ -67,6 +69,10 @@ test('the brewery has one two-line sign at the entrance and uses shared facade b
   const far=recorder()
   pintaPavilion(pintaBuilding,far.face,world.height.bind(world),2)
   assert.equal(far.texts.length,2)
+  assert.ok(near.calls.timber>300)
+  assert.equal(far.calls.timber,0)
+  assert.ok(near.calls.linen>0)
+  assert.equal(far.calls.linen,0)
   assert.ok(far.calls.plain<near.calls.plain/4)
   const none=recorder()
   pintaPavilion(house.id+1,none.face,world.height.bind(world),0)
@@ -153,4 +159,24 @@ test('the historic pub at 169 faces a continuous paved aisle between solid borde
   assert.ok(approach)
   assert.ok(approach.blocked(...at(u,30.95),.2))
   assert.ok(!approach.blocked(...at(u,29),.2))
+})
+
+test('the streamed terrace keeps fabric and wood UVs only where they are visible',async()=>{
+  const {packBuildings,unpackBuildings}=await importSource(`
+    export {packBuildings,unpackBuildings} from './src/buildingBuffers.ts'
+  `)
+  for(const lod of [0,1,2]){
+    const transfer:ArrayBuffer[]=[]
+    const packed=packBuildings(world,{buildings:[house]},lod,transfer)
+    const group=unpackBuildings(structuredClone(packed,{transfer}))
+    for(const material of ['linen','timber']){
+      const mesh=group.children.find((m:{material?:{name:string}})=>m.material?.name===material)
+      if(lod===2||lod===1&&material==='linen'){assert.ok(!mesh);continue}
+      assert.ok(mesh,material)
+      const {position,uv}=mesh.geometry.attributes
+      assert.equal(uv.count,position.count)
+      assert.ok(uv.array.every(Number.isFinite))
+      assert.ok(uv.array.some((n:number)=>n>1))
+    }
+  }
 })
