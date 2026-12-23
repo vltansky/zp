@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Thumb,deadzone,knob,sprint,steer,stick,touchMode} from '../src/joystick.ts'
+import {Thumb,calm,deadzone,knob,sprint,steer,stick,touchMode} from '../src/joystick.ts'
+import {savedSteering,saveSteering,steering,steeringScale} from '../src/steeringSensitivity.ts'
 import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
 
@@ -96,24 +97,107 @@ test('pedal steering ignores vertical thumb travel and small lateral drift',()=>
   t.down(1,100,200)
   for(const dy of [0,-80,120]){
     t.move(1,105,200+dy,60)
-    assert.equal(t.drive(still,true).s,0)
+    assert.equal(t.drive(still,true,0).s,0)
     t.move(1,160,200+dy,60)
-    assert.equal(t.drive(still,true).s,1)
+    assert.equal(t.drive(still,true,0).s,1)
   }
-  assert.ok(t.drive(still,false).f<0)
+  assert.ok(t.drive(still,false,0).f<0)
   t.up(1)
-  assert.equal(t.drive(still,true).s,0)
+  assert.equal(t.drive(still,true,0).s,0)
 })
 
 test('nitro accelerates from rest without a stick and release restores normal throttle',()=>{
   const p=new Player(flat),t=new Thumb()
   p.drive=true
-  const {f,s}=t.drive(still,true)
+  const {f,s}=t.drive(still,true,0)
   assert.equal(f,1)
   for(let i=0;i<40;i++)p.tick(.01,f,s,true,false,false)
   assert.ok(p.tank.active&&p.speed>0)
-  const released=t.drive(still,false)
+  const released=t.drive(still,false,0)
   assert.equal(released.f,0)
   p.tick(.01,released.f,released.s,false,false,false)
   assert.equal(p.tank.active,false)
+})
+
+const radius=60
+const thumb=(dx:number,dy:number,sensitivity=1)=>{
+  const t=new Thumb(sensitivity)
+  t.down(1,0,0);t.move(1,dx,dy,radius)
+  return t
+}
+const input=(dx:number,dy:number,speed=0,sensitivity=1)=>thumb(dx,dy,sensitivity).drive(still,false,speed)
+test('sideways drift with the gas held keeps the car straight and the edge gives full lock',()=>{
+  for(const side of [-1,1]){
+    assert.deepEqual(input(side*6,-radius),{f:1,s:0,fast:false})
+    const small=input(side*10,-radius)
+    assert.ok(small.f===1&&small.s*side>0&&small.s*side<.05,`10 px steers ${small.s}`)
+    for(const dy of [-radius,0,5,radius])assert.equal(input(side*radius,dy).s,side,'full lock at any height')
+  }
+  // An 844x390 phone has a slightly smaller stick, radius 58.5 px.
+  const phone=new Thumb()
+  phone.down(1,0,0);phone.move(1,6,-58.5,58.5)
+  assert.ok(phone.drive(still,false,0).s<.001)
+  let last=0
+  for(let dx=7;dx<=radius;dx++){
+    const {s}=input(dx,-radius)
+    assert.ok(s>last,'steering grows with every pixel');last=s
+  }
+})
+test('gas is full from 70% of the way up and only a deliberate pull brakes',()=>{
+  assert.equal(input(0,-radius*.701).f,1)
+  const half=input(0,-radius*.43).f
+  assert.ok(half>.4&&half<.6,'half gas stays reachable')
+  for(const dy of [-5,0,5,radius*.35])for(const dx of [0,radius])assert.equal(input(dx,dy).f,0,'the car coasts')
+  assert.ok(input(0,radius*.4).f<0)
+  assert.equal(input(0,radius).f,-1,'full reverse at the edge')
+})
+test('a hard turn with the thumb 5 px low coasts instead of braking',()=>{
+  const p=new Player(flat)
+  p.drive=true;p.speed=60/3.6
+  for(let i=0;i<100;i++){
+    const {f,s}=input(radius,5,p.speed)
+    p.tick(.01,f,s,false,false,false)
+    assert.equal(p.braking,false)
+  }
+  assert.ok(p.speed*3.6>50,`still rolling at ${p.speed*3.6} km/h`)
+})
+test('touch lock shrinks with speed while keys keep theirs',()=>{
+  assert.equal(calm(0),1)
+  const v=50/3.6
+  assert.ok(near(input(radius,0,v).s,(1+.009*v**2)/(1+.018*v**2)))
+  assert.ok(input(radius,0,30).s<input(radius,0,v).s)
+  assert.equal(input(radius,0,-v).s,input(radius,0,v).s,'reverse matches')
+  assert.deepEqual(new Thumb().drive({f:1,s:1,fast:true},false,30),{f:1,s:1,fast:true})
+  assert.deepEqual(thumb(30,-30).walk(still),steer(still,stick(30,-30,radius)),'walking keeps the round stick')
+})
+test('sensitivity bends the curve and never moves the ends',()=>{
+  const at=(value:number)=>input(30,-radius,0,value).s
+  assert.ok(at(steering.min)<at(1)&&at(1)<at(steering.max))
+  for(const value of [steering.min,1,steering.max]){
+    assert.equal(input(5,-radius,0,value).s,0)
+    assert.equal(input(radius,-radius,0,value).s,1)
+  }
+})
+test('the sensitivity choice starts at 1 and survives a reload',()=>{
+  assert.deepEqual(steering,{min:.6,max:1.4,initial:1})
+  assert.equal(steeringScale(Number.NaN),1)
+  const own=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const store=new Map<string,string>()
+  const use=(get:()=>unknown)=>Object.defineProperty(globalThis,'localStorage',{configurable:true,get})
+  try{
+    use(()=>({getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v)}}))
+    assert.equal(savedSteering(),1)
+    saveSteering(1.3)
+    assert.equal(savedSteering(),1.3)
+    for(const [raw,value] of [['9',1.4],['0.1',.6],['junk',1],['',1]] as const){
+      store.set([...store.keys()][0],raw)
+      assert.equal(savedSteering(),value,raw)
+    }
+    use(()=>{throw Error('blocked')})
+    saveSteering(1.2)
+    assert.equal(savedSteering(),1,'a blocked store falls back to the default')
+  }finally{
+    if(own)Object.defineProperty(globalThis,'localStorage',own)
+    else Reflect.deleteProperty(globalThis,'localStorage')
+  }
 })

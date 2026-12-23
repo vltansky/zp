@@ -15,6 +15,7 @@ import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
 import {Thumb,keyDrive,touchMode} from './joystick.ts'
+import {savedSteering} from './steeringSensitivity.ts'
 import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
@@ -112,7 +113,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
   const {keys}=early
-  const thumb=new Thumb(),held=new Map<number,string>()
+  const thumb=new Thumb(savedSteering()),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
   const clear=()=>{look=undefined;held.clear();thumb.reset();base.style.left=base.style.bottom=''}
   window.addEventListener('blur',clear,{signal})
@@ -175,7 +176,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       const keyboard=keyDrive(keys),pedal=active.has('Nitro'),boost=pedal||keyboard.fast
       p.rear=keys.has('KeyQ')
       nitro?.classList.toggle('on',boost)
-      const {f,s}=thumb.drive(keyboard,pedal)
+      const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed):thumb.walk(keyboard)
       const n=Math.ceil(dt/.02)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }

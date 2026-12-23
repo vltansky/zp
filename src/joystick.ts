@@ -18,6 +18,22 @@ export function knob(dx:number,dy:number,radius:number):[number,number]{
   const d=Math.hypot(dx,dy),k=d>radius?radius/d:1
   return [dx*k,dy*k]
 }
+// In a car each axis of the stick has its own job, so sideways drift with the
+// gas held stays straight and a hard turn never falls into the brake. All
+// zones are shares of the stick radius.
+const wheelZone=.1,wheelCurve=1.5,gasZone=deadzone,fullGas=.7,brakeZone=.38
+const past=(v:number,from:number,to=1)=>clamp((v-from)/(to-from),0,1)
+// A higher sensitivity flattens the curve. The rim is full lock at any value.
+function wheel(x:number,sensitivity=1){
+  return Math.sign(x)*past(Math.abs(x),wheelZone)**(wheelCurve/sensitivity)
+}
+// Up is gas, a deliberate pull down is brake and reverse, between them the car coasts.
+function throttle(up:number){
+  return up>0?past(up,gasZone,fullGas):-past(-up,brakeZone)
+}
+// A thumb needs less lock at speed than handling allows. This equals raising
+// its speed coefficient from .009 to .018 without touching keys or gamepads.
+export const calm=(speed:number)=>(1+.009*speed**2)/(1+.018*speed**2)
 // WASD and the arrows hold the same axes. A direction stays held until
 // every key for it is released. The photo lens keeps the arrows for aiming.
 const axes=[['KeyW','ArrowUp'],['KeyS','ArrowDown'],['KeyD','ArrowRight'],['KeyA','ArrowLeft']]
@@ -26,7 +42,7 @@ export function keyDrive(keys:ReadonlySet<string>,arrows=true):Drive{
   return {f:f-b,s:r-l,fast:keys.has('ShiftLeft')||keys.has('ShiftRight')}
 }
 // Keys and the stick add up, so a keyboard on a tablet still works. The
-// outer ring runs on foot. A car uses the same axes as throttle and wheel.
+// outer ring runs on foot.
 export function steer(keys:Drive,v:Stick,pedal=false):Drive{
   return {f:pedal?1:clamp(keys.f+v.y,-1,1),s:clamp(keys.s+v.x,-1,1),fast:keys.fast||v.power>=sprint}
 }
@@ -43,20 +59,26 @@ export class Thumb{
   origin:[number,number]=[0,0]
   offset:[number,number]=[0,0]
   value=rest
-  // While holding nitro, only horizontal travel should turn the wheel.
-  wheel=0
-  drive(keys:Drive,pedal:boolean){
-    return steer(keys,pedal?{...this.value,x:this.wheel}:this.value,pedal)
+  // Travel right and up as shares of the radius, past the ring as well.
+  private travel:[number,number]=[0,0]
+  sensitivity:number
+  constructor(sensitivity=1){this.sensitivity=sensitivity}
+  get wheel(){return wheel(this.travel[0],this.sensitivity)}
+  walk(keys:Drive){return steer(keys,this.value)}
+  // The nitro pedal holds full gas, so the stick only steers.
+  drive(keys:Drive,pedal:boolean,speed:number){
+    return steer(keys,{x:this.wheel*calm(speed),y:throttle(this.travel[1]),power:0},pedal)
   }
   down(id:number,x:number,y:number){
     if(this.id!==undefined)return false
-    this.id=id;this.origin=[x,y];this.offset=[0,0];this.value=rest
+    this.reset()
+    this.id=id;this.origin=[x,y]
     return true
   }
   move(id:number,x:number,y:number,radius:number){
     if(id!==this.id)return false
     const dx=x-this.origin[0],dy=y-this.origin[1]
-    this.wheel=stick(dx,0,radius).x
+    this.travel=radius>0?[dx/radius,-dy/radius]:[0,0]
     this.offset=knob(dx,dy,radius);this.value=stick(dx,dy,radius)
     return true
   }
@@ -65,5 +87,5 @@ export class Thumb{
     this.reset()
     return true
   }
-  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.wheel=0}
+  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.travel=[0,0]}
 }

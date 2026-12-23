@@ -26,6 +26,7 @@ import {Atlas} from './map.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
+import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
 import {cabin} from './cabinView.ts'
@@ -144,7 +145,7 @@ export class Controls{
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
-  thumb=new Thumb()
+  thumb=new Thumb(savedSteering())
   look?:{id:number;at:Point}
   private lastLocation=''
   drink?:CafeDrink
@@ -233,8 +234,9 @@ export class Controls{
     <label>Музика й радіо<input type="checkbox" id="musicSound" checked></label>
     <label>Звук двигуна<input type="checkbox" id="sound" checked></label>
     <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
-    <h4>Миша й мова</h4>
+    <h4>Чутливість і мова</h4>
     <label>Чутливість миші<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
+    <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div></dialog>`
     const fullHud=el<HTMLInputElement>('fullHud')
@@ -547,6 +549,8 @@ export class Controls{
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting()}
     const look=el<HTMLInputElement>('sensitivity')
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
+    const wheel=el<HTMLInputElement>('steering')
+    wheel.oninput=()=>saveSteering(this.thumb.sensitivity=steeringScale(wheel.valueAsNumber))
     hour.oninput=()=>{
       if(!hour.value)return
       time.valueAsNumber=hour.valueAsNumber/3600000
@@ -971,7 +975,8 @@ export class Controls{
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
-    const {f,s,fast}=withPad(this.thumb.drive(keyDrive(this.keys,!this.photo.active&&!this.operator),p.drive&&!this.photo.active&&this.keys.has('Nitro')),pad.drive)
+    const keys=keyDrive(this.keys,!this.photo.active&&!this.operator),driving=p.drive&&!this.photo.active&&!this.operator
+    const {f,s,fast}=withPad(driving?this.thumb.drive(keys,this.keys.has('Nitro'),p.speed):this.thumb.walk(keys),pad.drive)
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
