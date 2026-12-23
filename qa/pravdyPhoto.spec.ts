@@ -14,10 +14,11 @@ const bundle=await build({stdin:{contents:`
   export {Face,batches} from './src/masonry.ts'
   export {planting} from './src/beds.ts'
   export {porch} from './src/terrace.ts'
+  export {place} from './src/places/pravdy6.ts'
   export {homeFace} from './src/house.ts'
   export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},bundle:true,
   write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,homeFace,buildBuildings,planting,porch}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {Face,batches,place,homeFace,buildBuildings,planting,porch}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 
 // Find similar paired wings independently of the rendering profiles and
 // address spelling. The sides come from the OSM outline, in either direction.
@@ -77,12 +78,40 @@ test('all matching L blocks render once per level and retain their physical wall
       assert.ok(geometry.some((m:{geometry:{attributes:{position:{count:number}}}})=>m.geometry.attributes.position.count>40),String(id))
       assert.equal(geometry.some((m:{material:{name:string}})=>m.material.name==='leaves'),id===HOME)
       const eyes=geometry.flatMap(catEyes)
-      assert.equal(eyes.length,id===HOME?108:0,`${id} LOD ${lod}`)
+      if(id!==HOME){
+        assert.equal(eyes.length,0,`${id} LOD ${lod}`)
+        continue
+      }
+      // Check two distinct irises at the expected spacing without assuming
+      // the same tessellation on the fine and distant meshes.
+      for(const center of [.089,.165]){
+        const iris=eyes.map(([along])=>along-length/2-center).filter(d=>Math.abs(d)<.025)
+        assert.ok(Math.min(...iris)<-.012&&Math.max(...iris)>.012,`iris ${center} LOD ${lod}`)
+      }
       for(const [along,outward] of eyes){
-        assert.ok(Math.abs(along-length/2)<.18&&outward>.46&&outward<.51)
+        assert.ok(Math.abs(along-length/2-.127)<.067&&outward>.52&&outward<.59)
         assert.equal(world.wall(a[0]+along*u-outward*v,a[1]+along*v+outward*u,.1),false)
       }
     }
+  }
+})
+
+test('the tabby rests both paws over the lip and retains its tufted silhouette within the facade budget',()=>{
+  const [,hooks]=[...place.buildings][0]
+  for(const lod of [0,1,2]){
+    const mesh:Batches=batches()
+    hooks.facade({b:mesh,building:home,ring:[a,b],y:0,top:11.31,lod})
+    const {positions:p,indices}=mesh.plain
+    assert.ok(indices.length/3<(lod===0?12000:4000))
+    const paws=[false,false],ears=[false,false]
+    for(let i=0;i<p.length;i+=3){
+      const x=p[i]-a[0],z=p[i+2]-a[1],d=z*u-x*v
+      const offset=x*u+z*v-length/2,h=p[i+1]-8.49
+      if(d>.59&&h<0&&h>-.025&&offset>.05&&offset<.25)paws[Number(offset>.15)]=true
+      if(d>.4&&h>.437&&h<.49)ears[Number(offset>.14)]=true
+    }
+    assert.deepEqual(paws,[true,true],`paws LOD ${lod}`)
+    assert.deepEqual(ears,[true,true],`ears LOD ${lod}`)
   }
 })
 
