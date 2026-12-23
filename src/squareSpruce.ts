@@ -39,7 +39,11 @@ function sprayTexture(){
   for(let j=0;j<22;j++)stroke(466+r()*28,128,501+r()*9,115+r()*27,3.2,'#81a980')
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  return new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.34,alphaToCoverage:true})
+  const material=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.34,alphaToCoverage:true})
+  // Paired backed fir cards already cast the silhouette shadow; skip 14 radial
+  // tiers of alpha-tested needle fans in shadow depth passes.
+  material.userData.thin=true
+  return material
 }
 
 // Boughs descend toward the outside, then rise at the tips. A pair of

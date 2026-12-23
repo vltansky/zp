@@ -118,16 +118,15 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
   // greener than the dusty olive of the baked crowns: drop a quarter of
   // their saturation.
   const lobed=i<4,dusty=i<5
+  // Shadow depth keeps the silhouette and wind sway without the 9-tap clump
+  // Voronoi loop or extra volume-normal fetch; sunflecks.ts renders canopy
+  // light spots separately, so all 12 species share one cheaper depth program.
   const depth=new T.MeshDepthMaterial({map:m.map,alphaTest:.5,side:T.DoubleSide})
   depth.onBeforeCompile=s=>{
-    if(lobed)s.uniforms.crownNormal={value:volume}
     windUniforms(s)
-    s.vertexShader='attribute float crownFoot; uniform float windTime; varying float clumpSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode+clumpSeedCode)
-    if(lobed)s.fragmentShader='uniform sampler2D crownNormal;\n'+clumpCode+s.fragmentShader.replace('#include <alphatest_fragment>',`
-      diffuseColor.a*=1.-clumpGap(clump(vMapUv),vMapUv,diffuseColor.rgb,texture2D(crownNormal,vMapUv).b);
-      #include <alphatest_fragment>`)
+    s.vertexShader='attribute float crownFoot; uniform float windTime;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode)
   }
-  depth.customProgramCacheKey=()=>lobed?'lobed-depth':'leaf-depth'
+  depth.customProgramCacheKey=()=>'leaf-depth'
   shadows.set(m,depth)
   // Every leaf material shares the onBeforeCompile source, Three's default
   // program key. Keep the lobed, dense and desaturated variants apart.
@@ -158,22 +157,12 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       varying float rimFade,crownHue,coverage,canopyLevel;
       ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
+      float viewDist=length(vViewPosition);
+      vec3 viewDir=vViewPosition/max(viewDist,1e-4);
+      // Gate clump Voronoi, spray noise, and leaf normal-map relief together
+      // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
+      float detailFade=1.-smoothstep(45.,110.,viewDist);
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
-      vec3 leafClump=vec3(0.,0.,.3);
-      #ifdef LEAF_CLUMPS
-        // The gaps, normal tilt and scattering must lose detail together.
-        // Sample before branching to keep mip derivatives valid at 110 m.
-        vec3 hull=texture2D(crownNormal,vMapUv).rgb;
-        float sharp=1.-smoothstep(45.,110.,length(vViewPosition));
-        leafClump.z=.41;
-        if(sharp>0.){
-          vec3 lobe=clump(vMapUv);
-          diffuseColor.a*=1.-clumpGap(lobe,vMapUv,diffuseColor.rgb,hull.b)*sharp;
-          leafClump=mix(leafClump,lobe,sharp);
-        }
-        // Hollows between lobes are shaded by the leaves around them.
-        diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
-      #endif
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -184,7 +173,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         float hue=crownHue*2.-1.;
         diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
-        float facing=abs(dot(axis,normalize(vViewPosition)));
+        float facing=abs(dot(axis,viewDir));
         diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
       }
       if(rimFade>0.){
@@ -192,12 +181,36 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         float fade=smoothstep(.02,.96,1.-rimFade+(gaps-.55)*.42);
         diffuseColor.a*=fade;
       }
+      vec3 leafClump=vec3(0.,0.,.3);
+      #ifdef LEAF_CLUMPS
+        vec3 hull=vec3(.5,.5,1.);
+        bool hasHull=false;
+        leafClump.z=.41;
+        // Skip the 9-tap Voronoi and 4-tap spray noise on transparent margins,
+        // edge-on cards, underfoot faded cards, and crowns past 110 m.
+        if(detailFade>0.&&diffuseColor.a>=alphaTest){
+          hull=texture2D(crownNormal,vMapUv).rgb;
+          hasHull=true;
+          vec3 lobe=clump(vMapUv);
+          diffuseColor.a*=1.-clumpGap(lobe,vMapUv,diffuseColor.rgb,hull.b)*detailFade;
+          leafClump=mix(leafClump,lobe,detailFade);
+        }
+        // Hollows between lobes are shaded by the leaves around them.
+        diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
+      #endif
       #include <alphatest_fragment>
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
-      vec3 branch=texture2D(leafNormal,vMapUv).rgb*2.-1.;
+      vec3 branch=vec3(0.,0.,1.);
+      if(detailFade>0.){
+        vec3 leafN=texture2D(leafNormal,vMapUv).rgb*2.-1.;
+        branch=mix(branch,leafN,detailFade);
+        // The existing leaf relief encodes smooth faces and rough twig edges.
+        // Reuse the sample so foliage responds to sky without another fetch.
+        roughnessFactor=clamp(roughnessFactor+(.11*length(leafN.xy)-.13*max(leafN.z,0.))*detailFade,.68,.98);
+      }
       #ifdef LEAF_CLUMPS
-        vec3 shape=hull*2.-1.;
+        vec3 shape=(hasHull?hull:texture2D(crownNormal,vMapUv).rgb)*2.-1.;
       #else
         vec3 shape=texture2D(crownNormal,vMapUv).rgb*2.-1.;
       #endif
@@ -205,10 +218,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       // Each lobe bulges out of the crown: its sunward side brightens.
       vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
       normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
-        forward*dot(forward,normalize(vViewPosition))*(.24+.2*shape.z));
-      // The existing leaf relief encodes smooth faces and rough twig edges.
-      // Reuse the sample so foliage responds to sky without another fetch.
-      roughnessFactor=clamp(roughnessFactor+.11*length(branch.xy)-.13*max(branch.z,0.),.68,.98);
+        forward*dot(forward,viewDir)*(.24+.2*shape.z));
     `).replace('#include <lights_fragment_end>',`
       #include <lights_fragment_end>
       // Survey crowns only: the upper and outer leaves hide the sky from the
@@ -227,27 +237,31 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         leafAccess=mix(.43,1.,crownAO);
       }
       #if NUM_DIR_LIGHTS > 0
-        // A leaf card represents several layers. Scatter some illumination
-        // through shaded leaves, with a stronger lobe when looking into the sun.
         vec3 sunDir=directionalLights[0].direction;
-        vec3 viewRay=-normalize(vViewPosition);
-        float through=max(0.,dot(viewRay,sunDir));
-        float warm=through*through*through*through;
-        // The rim of every lobe is thin, like the rim of the crown.
-        float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
         float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
-        float thin=smoothstep(.025,.19,diffuseColor.g);
-        // Backlit crown edges glow most: thin outer leaves pass the most sun.
-        vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
-        // The underside of a nearby canopy receives transmitted daylight
-        // even where its own upper cards occlude the directional shadow map.
-        float under=smoothstep(.09,.52,dot(viewRay,up));
-        float nearCrown=1.-smoothstep(7.,18.,length(vViewPosition));
-        float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
-        float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
-        vec3 light=diffuseColor.rgb*transmission*thin*leafAccess+
-          diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
-        reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
+        if(sunHeight>0.){
+          // A leaf card represents several layers. Scatter some illumination
+          // through shaded leaves, with a stronger lobe when looking into the sun.
+          vec3 viewRay=-viewDir;
+          float through=max(0.,dot(viewRay,sunDir));
+          float warm=through*through*through*through;
+          // The rim of every lobe is thin, like the rim of the crown.
+          float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
+          float thin=smoothstep(.025,.19,diffuseColor.g);
+          // Backlit crown edges glow most: thin outer leaves pass the most sun.
+          vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+          vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
+          // The underside of a nearby canopy receives transmitted daylight
+          // even where its own upper cards occlude the directional shadow map.
+          float nearCrown=1.-smoothstep(7.,18.,viewDist);
+          if(nearCrown>0.){
+            float under=smoothstep(.09,.52,dot(viewRay,up));
+            float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
+            float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
+            light+=diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
+          }
+          reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
+        }
       #endif
     `)
   }
@@ -256,17 +270,18 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
 
 // The outer shoots are inclined in every direction, including overhead.
 // Shade their leafy tips from above and scatter low sunlight through them.
+// Every shoot mesh is paired with two backed crown cards that already cast the
+// full silhouette shadow, so omit these 72 overlapping fans from shadow passes.
 export const shootLeaves=new T.MeshStandardMaterial({
   map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:true,roughness:.91
 })
-const shootDepth=new T.MeshDepthMaterial({map:shootLeaves.map,side:T.DoubleSide,alphaTest:.38})
-shadows.set(shootLeaves,shootDepth)
+shootLeaves.userData.thin=true
+shootLeaves.userData.noShadow=true
 const bendShoots:T.Material['onBeforeCompile']=s=>{
   windUniforms(s)
   s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot; uniform float windTime;\n'+s.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>'+windCode)
 }
-shootDepth.onBeforeCompile=bendShoots
 shootLeaves.onBeforeCompile=(s,renderer)=>{
   bendShoots(s,renderer)
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -277,13 +292,16 @@ shootLeaves.onBeforeCompile=(s,renderer)=>{
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     normal=normalize(up+.54*normal);
-  `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  `).replace('#include <lights_fragment_end>',`
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
       float light=smoothstep(0.,.32,dot(sun,up));
-      float glow=pow(max(0.,dot(-normalize(vViewPosition),sun)),4.);
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.95,1.,.51)*
-        directionalLights[0].color*light*(.11+.58*glow);
+      if(light>0.){
+        float through=max(0.,dot(-normalize(vViewPosition),sun));
+        float g2=through*through;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.95,1.,.51)*
+          directionalLights[0].color*light*(.11+.58*g2*g2);
+      }
     #endif
   `)
 }

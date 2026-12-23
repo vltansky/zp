@@ -348,7 +348,7 @@ async function start(){
   const frameCabin=cabinView(garageFleet.choices,glazing.road)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'))
-  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color()}
+  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color(),lut:sky.atmosphereLut}
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>renderer.compile(mesh,cam,scene))
   const draw=(prepare?:()=>void,frame?:TemporalFrame)=>{

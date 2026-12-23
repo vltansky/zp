@@ -33,7 +33,7 @@ export function skyLighting(shader:Parameters<Material['onBeforeCompile']>[0]){
     #include <aomap_fragment>
     reflectedLight.indirectDiffuse*=vSkyLight.rgb;
     #ifdef USE_AOMAP
-      reflectedLight.directDiffuse*=daylightContact(ambientOcclusion);
+      if(vSkyLight.a>.001)reflectedLight.directDiffuse*=daylightContact(ambientOcclusion);
     #endif
   `)
 }

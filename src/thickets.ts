@@ -39,7 +39,10 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
     const base=w.height(x,z)
     const shade=.24+r()*.23
     const tint=new T.Color(shade*(.76+r()*.22),shade,shade*(.81+r()*.46))
-    for(let i=0;i<2;i++){
+    // Distant LOD 2 woodland patches (>318 m) halve card overdraw with one
+    // card per patch while stems keep both crossed crown planes.
+    const cards=lod<2?2:1
+    for(let i=0;i<cards;i++){
       const q=new T.Quaternion().setFromAxisAngle(up,a+i*Math.PI*.5)
       batch.stamp(canopyCards[form],leaves[form],x,base+top-depth*.52,z,width*(1-i*.19),depth,1,q,tint)
     }

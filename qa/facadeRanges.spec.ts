@@ -118,3 +118,130 @@ test('preserve the final partial run on either side of the span change',()=>{
     assert.equal(range.start+range.count,count*3)
   }
 })
+
+function buildRuns(runs:Array<Array<[number,number,number,number,number,number,number,number,number]>>){
+  const points:number[]=[],indices:number[]=[]
+  for(const run of runs){
+    for(const tri of run){
+      const a=points.length/3
+      points.push(...tri)
+      indices.push(a,a+1,a+2)
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setIndex(indices)
+  return new T.Mesh(g,new T.MeshBasicMaterial({side:T.FrontSide}))
+}
+
+function repeatTri(tri:[number,number,number,number,number,number,number,number,number],n:number){
+  return Array.from({length:n},()=>tri)
+}
+
+test('cull backfacing clusters while keeping front-facing, grazing and mixed clusters',()=>{
+  const frontRun=repeatTri([-1,0,-8, 1,0,-8, 0,1,-8],24) // normal +Z
+  const backRun=repeatTri([1,0,-8, -1,0,-8, 0,1,-8],24)  // normal -Z
+  // Leading and trailing runs face away from camera at origin; middle faces camera.
+  const mesh=buildRuns([backRun,frontRun,backRun])
+  const bounds=facadeBounds(mesh.geometry)
+  assert.ok(bounds)
+  clipFacade(mesh,bounds)
+  const camera=new T.PerspectiveCamera(60,1,.1,50)
+  // Camera at origin looking toward -Z: only middle +Z run is front-facing.
+  assert.deepEqual(draw(mesh,camera),{start:72,count:72})
+
+  // Reflection camera behind the wall at z=-16 looking toward +Z sees the two -Z runs.
+  camera.position.set(0,0,-16)
+  camera.rotation.y=Math.PI
+  assert.deepEqual(draw(mesh,camera),{start:0,count:216})
+
+  // All-backfacing mesh is completely skipped (count 0).
+  const allBack=buildRuns([backRun,backRun,backRun])
+  clipFacade(allBack,facadeBounds(allBack.geometry)!)
+  camera.position.set(0,0,0)
+  camera.rotation.y=0
+  assert.equal(draw(allBack,camera).count,0)
+
+  // Grazing camera in the exact plane of the wall (z = -8) must NOT cull it.
+  const grazing=buildRuns([frontRun,frontRun,frontRun])
+  clipFacade(grazing,facadeBounds(grazing.geometry)!)
+  camera.position.set(10,0,-8)
+  camera.lookAt(0,0,-8)
+  assert.equal(draw(grazing,camera).count,216)
+
+  // Mixed-facing cluster (23 backfacing + 1 frontfacing) must NEVER be culled.
+  const mixedRun=[...repeatTri([1,0,-8, -1,0,-8, 0,1,-8],23), [-1,0,-8, 1,0,-8, 0,1,-8] as [number,number,number,number,number,number,number,number,number]]
+  const mixed=buildRuns([mixedRun,backRun,backRun])
+  clipFacade(mixed,facadeBounds(mixed.geometry)!)
+  camera.position.set(0,0,0)
+  camera.rotation.set(0,0,0)
+  assert.deepEqual(draw(mixed,camera),{start:0,count:72})
+})
+
+test('never backface-cull DoubleSide, BackSide or mirrored transforms',()=>{
+  const backRun=repeatTri([1,0,-8, -1,0,-8, 0,1,-8],24) // normal -Z
+  const mesh=buildRuns([backRun,backRun,backRun])
+  clipFacade(mesh,facadeBounds(mesh.geometry)!)
+  const camera=new T.PerspectiveCamera(60,1,.1,50)
+
+  // DoubleSide material (e.g. curtains, ivy) keeps all in-frustum clusters.
+  ;(mesh.material as T.MeshBasicMaterial).side=T.DoubleSide
+  assert.equal(draw(mesh,camera).count,216)
+
+  // BackSide material (e.g. shadow depth pass override) keeps all in-frustum clusters.
+  ;(mesh.material as T.MeshBasicMaterial).side=T.BackSide
+  assert.equal(draw(mesh,camera).count,216)
+
+  // Mirrored mesh (negative determinant flips winding) disables backface culling safely.
+  ;(mesh.material as T.MeshBasicMaterial).side=T.FrontSide
+  mesh.scale.set(-1,1,1)
+  assert.equal(draw(mesh,camera).count,216)
+})
+
+test('orthographic camera and non-uniformly scaled mesh cull backfaces conservatively',()=>{
+  const frontRun=repeatTri([-1,0,-8, 1,0,-8, 0,1,-8],24) // normal +Z
+  const backRun=repeatTri([1,0,-8, -1,0,-8, 0,1,-8],24)  // normal -Z
+  const mesh=buildRuns([backRun,frontRun,backRun])
+  clipFacade(mesh,facadeBounds(mesh.geometry)!)
+
+  const ortho=new T.OrthographicCamera(-20,20,20,-20,.1,50)
+  assert.deepEqual(draw(mesh,ortho),{start:72,count:72})
+
+  // Non-uniform positive scale preserves front/back orientation.
+  mesh.scale.set(2,.5,3)
+  assert.deepEqual(draw(mesh,ortho),{start:72,count:72})
+
+  const persp=new T.PerspectiveCamera(60,1,.1,100)
+  assert.deepEqual(draw(mesh,persp),{start:72,count:72})
+})
+
+test('normal-cone bounds are provably conservative for curved/corner clusters across view angles',()=>{
+  // Build a 90-degree convex corner cluster: +Z wall on z=0 and +X wall on x=0.
+  const wallZ:[number,number,number,number,number,number,number,number,number]=[-2,0,0, 0,0,0, -1,2,0]
+  const wallX:[number,number,number,number,number,number,number,number,number]=[0,0,0, 0,0,-2, 0,2,-1]
+  const cornerRun=[...repeatTri(wallZ,12),...repeatTri(wallX,12)]
+  const mesh=buildRuns([cornerRun,cornerRun,cornerRun])
+  clipFacade(mesh,facadeBounds(mesh.geometry)!)
+
+  const camera=new T.PerspectiveCamera(75,1,.1,100)
+  // Sample 36 camera positions on a ring around the corner (radius 8, y = 1).
+  let culledAngles=0
+  for(let deg=0;deg<360;deg+=10){
+    const rad=deg*Math.PI/180
+    const ex=Math.cos(rad)*8,ey=1,ez=Math.sin(rad)*8
+    camera.position.set(ex,ey,ez)
+    camera.lookAt(-1,1,-1)
+    const range=draw(mesh,camera)
+    // Exact check: is either wall front-facing from (ex, ey, ez)?
+    // wallZ plane is z=0, normal +Z -> front-facing iff ez > 0
+    // wallX plane is x=0, normal +X -> front-facing iff ex > 0
+    const anyFrontFacing=ez>0||ex>0
+    if(anyFrontFacing){
+      assert.equal(range.count,216,`false-positive cull at deg=${deg} (${ex.toFixed(2)}, ${ez.toFixed(2)})`)
+    }else if(range.count===0){
+      culledAngles++
+    }
+  }
+  // Behind both walls (third quadrant: ex < 0, ez < 0), the corner cluster MUST be culled for most angles.
+  assert.ok(culledAngles>=6,`expected back-quadrant angles to cull, got ${culledAngles}`)
+})

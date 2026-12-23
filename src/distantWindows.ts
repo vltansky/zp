@@ -36,6 +36,9 @@ export function skyline(source:MeshStandardMaterial){
   // The palette lives across page eviction. Borrow its maps and porch
   // lighting once per material, without allocating a texture per wall.
   const material=source.clone()
+  // Skyline facades render past 300 m where metre-scale normal relief is sub-pixel.
+  // Dropping normalMap also removes tangent-frame derivatives from the fragment shader.
+  material.normalMap=null
   variants.set(source,material)
   material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-skyline'
   material.onBeforeCompile=(s,r)=>{

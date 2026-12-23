@@ -158,7 +158,10 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  vec4 groundMask=texture2D(map,vMapUv);
  vec3 m=groundMask.rgb;
  vec2 st=terrainPosition.xz;
+ vec2 stDx=dFdx(st),stDy=dFdy(st);
  ${cuts}
+ float camDist=length(cameraPosition.xz-st);
+ float microFade=1.-smoothstep(65.,95.,camDist);
  float marking=smoothstep(.22,.81,min(min(m.r,m.g),m.b));
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
  vec3 noiseVal=texture2D(soil,st*.065).rgb;
@@ -168,6 +171,8 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
 
  vec3 foot=texture2D(paver,st*.26).rgb*.88;
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
+ vec2 camberDx=vec2(.78*stDx.x+.626*stDx.y,-.626*stDx.x+.78*stDx.y);
+ vec2 camberDy=vec2(.78*stDy.x+.626*stDy.y,-.626*stDy.x+.78*stDy.y);
  vec3 tile=texture2D(stonePath,camber/4.).rgb;
  vec2 address=aerialUV(st);
  vec4 sceneColor=texture2D(aerial,address);
@@ -189,14 +194,19 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  // Pale interlocking pavers run all the way across the lawn to the entrance.
  foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
  // Weathered light pavers on the clock apron and bare earth on the Sich square.
- vec2 grout=abs(fract(camber/.448)-.5);
- float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
- vec3 clockApron=texture2D(paver,camber*.394).rgb*vec3(1.48,1.37,1.24);
- clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
- foot=mix(foot,clockApron,1.-smoothstep(13.,16.,length(st-vec2(474.,-111.))));
+ float clockWeight=1.-smoothstep(13.,16.,length(st-vec2(474.,-111.)));
+ if(clockWeight>0.){
+   vec2 grout=abs(fract(camber/.448)-.5);
+   float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
+   vec3 clockApron=textureGrad(paver,camber*.394,camberDx*.394,camberDy*.394).rgb*vec3(1.48,1.37,1.24);
+   clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
+   foot=mix(foot,clockApron,clockWeight);
+ }
  float sich=1.-smoothstep(14.,19.,length((st-vec2(-2621.,-808.))*vec2(.83,1.)));
- vec3 sand=texture2D(soil,st*.31).rgb*vec3(3.51,3.84,3.93);
- ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
+ if(sich>0.){
+   vec3 sand=textureGrad(soil,st*.31,stDx*.31,stDy*.31).rgb*vec3(3.51,3.84,3.93);
+   ground=mix(ground,mix(sand,textureGrad(paver,st*.19,stDx*.19,stDy*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
+ }
  float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
  // The 2015 view across the 171A shop shows a pale stone strip between
  // a brick-red band toward the avenue and the neutral granite by the doors.
@@ -211,8 +221,10 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  float splash=min(length(st-vec2(102.39,-415.94)),length(st-vec2(144.34,-463.78)));
  float dampEdge=1.-smoothstep(4.34,5.33,splash+(noiseVal.r-.28)*.56);
  foot=mix(foot,slab*slabGrain*1.23*(1.-.36*dampEdge),poliak*.91);
- vec2 joint=abs(fract(camber/.64)-.5);
- foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
+ if(microFade>0.){
+   vec2 joint=abs(fract(camber/.64)-.5);
+   foot*=1.-.24*microFade*smoothstep(.466,.5,max(joint.x,joint.y));
+ }
 
  vec2 walk=camber-vec2(300.23,-383.7);
  float boulevard=(1.-smoothstep(9.,11.,abs(walk.x)))*smoothstep(11.,19.,walk.y)*(1.-smoothstep(173.,176.,walk.y));
@@ -293,7 +305,7 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
  ${aprilFinish?`
  vec2 aprilUV=aprilBlockUV(st);
- float apronDetail=1.-smoothstep(66.,121.,length(cameraPosition.xz-st));
+ float apronDetail=1.-smoothstep(66.,121.,camDist);
  float asphaltHere=smoothstep(.29,.66,m.g)*(1.-water)*(1.-marking);
  vec3 aprilLayers=aprilRoadLayer(aprilUV,noiseVal.r,min(.18,fwidth(aprilUV.x)*.5))*asphaltHere;
  aprilLayers.yz*=apronDetail;
@@ -359,12 +371,15 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  float pavedCover=${beach?'1.-beachWeight':'1.'};
  float asphaltMask=smoothstep(.35,.9,m.g)*pavedCover;
  float baseFinish=mix(.95-.21*damp,.82-.37*damp,m.b*pavedCover);
- // Tyres polish the bitumen while crumbled patches scatter highlights.
- // Both wear terms already fade before the LOD change. Use the same
- // broad variation for the rain film, ripples and reflection strength.
- float polish=clamp(.8-.65*(macro-.5)${wear?'+.22*bandWear-.36*spall':''}${aprilFinish?'+.23*aprilLayers.x+.23*aprilLayers.y-.67*aprilLayers.z':''},.25,1.);
+ // Tyres burnish bitumen while coarse aggregate and crumbled patches scatter
+ // highlights. Keep broad macro variation active past the wear fade so wet
+ // asphalt varies between smooth tracks/puddles and rougher damp aggregate.
+ ${wear?'float trackSheen=clamp(bandWear,0.,1.);':''}
+ float polish=clamp(.68-.52*(macro-.5)${wear?'+.32*trackSheen+.14*resurfaced*fade-.22*roughPatch*fade-.38*spall':''}${aprilFinish?'+.23*aprilLayers.x+.23*aprilLayers.y-.67*aprilLayers.z':''},.18,1.);
  float film=damp*asphaltMask*(1.-marking)*(1.-water)*polish;
- float tarFinish=mix(.96-.32*polish,.49-.31*polish,damp);
+ float dryTar=clamp(.92-.22*polish${wear?'-.19*trackSheen+.09*spall':''},.44,.96);
+ float wetTar=clamp(.58-.44*polish${wear?'-.10*trackSheen+.12*spall':''},.09,.62);
+ float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
  roughnessFactor=mix(mix(pavingFinish,.64-.31*damp,marking),.12,water);
  ${puddleSurface(!!wear)}`)
@@ -374,11 +389,16 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
  gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
+ vec2 grain=vec2(0.);
+ if(microFade>0.){
+   grain=(textureGrad(grit,st*.21,stDx*.21,stDy*.21).rg-.5)*.39*microFade;
+ }
  ${near?`
- vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;
- vec2 nPath=texture(normals,vec3(camber/3.94,1.)).rg-.5;
- grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b),block);
+ if(block>0.&&microFade>0.){
+   vec2 nTar=textureGrad(normals,vec3(ruv,0.),camberDx/3.24,camberDy/3.24).rg-.5;
+   vec2 nPath=textureGrad(normals,vec3(camber/3.94,1.),camberDx/3.94,camberDy/3.94).rg-.5;
+   grain=mix(grain,mix(nTar*.214,nPath*1.35,m.b)*microFade,block);
+ }
  `:''}
  ${wear?roadNormals+lawnRelief+'grain+=courtRelief;':''}
  ${slots?'grain+=padRelief;':''}
@@ -396,7 +416,8 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  vec2 frontUV=st*vec2(.095,.32)+vec2(.011,.052)*clockSec;
  vec2 capDx=dFdx(capUV),capDy=dFdy(capUV);
  vec2 frontDx=dFdx(frontUV),frontDy=dFdy(frontUV);`:''}
- if(film>0.||water>0.){
+ float filmRipple=film*microFade;
+ if(filmRipple>0.||water>0.){
    vec2 swell=textureGrad(waves,wind.xy,windDx.xy,windDy.xy).rg-.5;
    vec2 chop=textureGrad(waves,wind.zw,windDx.zw,windDy.zw).rg-.5;
    vec2 ripple=swell+chop;
@@ -407,7 +428,7 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
      vec2 fronts=textureGrad(waves,frontUV,frontDx,frontDy).rg-.5;
      waterSlope+=capillary*.108+fronts*vec2(.07,.21);
    }`:''}
-   bump=mix(mix(grain,grain*.28+ripple*.047,film),waterSlope,water);
+   bump=mix(mix(grain,grain*.28+ripple*.047,filmRipple),waterSlope,water);
    // Still water hides the aggregate completely.
    bump=mix(bump,ripple*.012,pool);
  }${puddleNormal}

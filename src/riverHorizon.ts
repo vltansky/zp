@@ -35,9 +35,12 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
   let lastX=Infinity,lastZ=Infinity
+  const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
+  fallbackLut.needsUpdate=true
   const uniforms={
     bankAngles,
     sunVector:{value:new T.Vector3()},
+    atmosphereLut:{value:fallbackLut},
     field:{value:field},aerial:{value:aerial},
     region:{value:new T.Vector4(left,top,width*10,height*10)},
     strength:{value:0},haze:{value:new T.Color()},daylight:{value:1},rain:{value:0},
@@ -116,6 +119,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     uniforms.edge.value=[315,475,640][sky.quality]
     uniforms.daylight.value=sky.light
     uniforms.sunVector.value.copy(sky.dir)
+    uniforms.atmosphereLut.value=sky.atmosphereLut
     uniforms.haze.value.copy(fog.color)
     uniforms.rain.value=sky.weather==='Overcast'?1:0
     if(!mesh.visible)return

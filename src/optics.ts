@@ -8,6 +8,7 @@ import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
+import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import * as T from 'three'
 const displayLook=`
   #include <tonemapping_fragment>
@@ -33,6 +34,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
+  const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
+  fallbackLut.needsUpdate=true
+  const atmosphereLut={value:fallbackLut}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
   const dims=new T.Vector2(),aoSize=new T.Vector2()
   const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
@@ -110,7 +114,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -127,7 +131,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform int raySteps;
     uniform vec3 horizon,sunDir;
     uniform float glow,disc,airDensity;
-    uniform sampler2D image,occlusion,bloomMap;
+    uniform sampler2D image,occlusion,bloomMap,atmosphereLut;
     uniform vec2 aoSize;
     uniform bool doBloom,useHistory;
     ${depthShader}
@@ -183,32 +187,34 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       return light/float(raySteps);
     }
+    // Sample the precomputed 256x64 directional atmosphere LUT (azimuth relative
+    // to sun x elevation). Replaces per-pixel Rayleigh/Mie/horizon math with 1 tap.
+    vec4 sampleAtmosphere(vec3 ray){
+      vec2 sunXZ=sunDir.xz;
+      float sunLen=length(sunXZ);
+      vec2 rayXZ=ray.xz;
+      float rayLen=length(rayXZ);
+      float cosAz=sunLen>.0001&&rayLen>.0001?clamp(dot(rayXZ/rayLen,sunXZ/sunLen),-1.,1.):0.;
+      float u=cosAz*.5+.5;
+      float v=sqrt(clamp(max(ray.y,0.),0.,1.));
+      return texture2D(atmosphereLut,vec2(u,v));
+    }
     // Recolour part of the existing exponential fog instead of applying
-    // a second veil. A broad cool sky term and warm forward scattering
-    // share the scene's visibility range, including the long river views.
+    // a second veil. Warmer golden haze toward the sun and cooler blue-slate
+    // haze away from the sun share the scene's visibility range.
     vec3 aerialLight(vec3 color,vec3 p){
       float opticalDepth=max(0.,length(p)-18.)*airDensity;
       vec3 ray=normalize(mat3(eyeWorld)*p);
-      float cosine=clamp(dot(ray,sunDir),-1.,1.);
-      float rayleigh=.75*(1.+cosine*cosine);
-      float forward=pow(max(cosine,0.),8.);
       float scatter=1.-exp(-opticalDepth*opticalDepth);
-      vec3 sky=vec3(.45,.63,.89)*rayleigh;
-      vec3 dust=sunTint*(.21+.64*forward);
-      vec3 tint=mix(sky+dust,horizon,glow*.7);
+      vec3 tint=sampleAtmosphere(ray).rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)};
       return max(vec3(0.),color+(tint-horizon)*(.42*scatter));
     }
-    // Summer haze: the open sky pales into the same warm dust as the fog, so
-    // the far streets and the sky meet without a cool grey seam. A low sun
-    // adds a broad amber glow along the horizon on its side.
+    // Summer haze: the open sky pales into the LUT's directional horizon band,
+    // with richer amber/rose sunset gradients toward the sun and cool slate away.
     vec3 skyHaze(vec3 color,vec3 p){
       vec3 ray=normalize(mat3(eyeWorld)*normalize(p));
-      float e=max(ray.y,0.);
-      float band=exp(-e*7.5)*.62+exp(-e*2.2)*.1;
-      vec3 tint=horizon*1.12;
-      float toward=max(dot(normalize(ray.xz),normalize(sunDir.xz+vec2(1e-5))),0.);
-      tint+=sunTint*glow*(.25+1.1*toward*toward*toward)*exp(-e*4.);
-      vec3 hazed=mix(color,tint,clamp(band+glow*.25*exp(-e*3.),0.,.9));
+      vec4 atm=sampleAtmosphere(ray);
+      vec3 hazed=mix(color,atm.rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)},atm.a);
       // The sun itself: a hot disc with a wide warm corona. Blue sky shows
       // it fully; the white cloud texture only lets the corona through.
       float c=dot(ray,normalize(sunDir));
@@ -278,13 +284,14 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
   }
   renderer.info.autoReset=false
-  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void,frame?:TemporalFrame)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
     sunRays.value=0
     glow.value=sun?.glow??0
     disc.value=sun?.disc??0
+    if(sun?.lut)atmosphereLut.value=sun.lut
     if(sun?.haze)horizon.value.copy(sun.haze)
     if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
     if(sun&&sun.rays>0){

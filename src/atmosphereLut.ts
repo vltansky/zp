@@ -1,0 +1,180 @@
+import * as T from 'three'
+import {initialAtmosphere,lightingProfile} from './lightingProfile.ts'
+
+export const ATMOSPHERE_LUT_WIDTH=256
+export const ATMOSPHERE_LUT_HEIGHT=64
+// Linear HDR upper bound encoded into 8-bit RGBA channels (shader multiplies by this).
+export const ATMOSPHERE_LUT_MAX=2.5
+
+const clamp01=(value:number)=>Math.max(0,Math.min(1,value))
+const smooth=(min:number,max:number,value:number)=>{
+  const t=clamp01((value-min)/(max-min))
+  return t*t*(3-2*t)
+}
+const toByte=(value:number)=>Math.round(clamp01(value)*255)
+
+// Precompute a 256x64 RGBA8 atmospheric lookup table:
+// - X (u in [0,1]): azimuth relative to sun via cosAz = 2u - 1 (0 = away, 1 = toward sun)
+// - Y (v in [0,1]): elevation via elev = v^2 (0 = horizon/far haze, 1 = zenith)
+// - RGB: linear HDR directional atmospheric haze color scaled by 1 / ATMOSPHERE_LUT_MAX
+// - A: horizon veil blend weight for sky pixels
+export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
+  const profile=lightingProfile(hour,weather)
+  const {altitude,day,twilight,glow,fogColor,airTint,sunColor,skyColor}=profile
+  const clear=weather==='Clear'?1:0
+  const overcast=weather==='Overcast'?1:0
+  const lowSun=clear*smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
+  const dusk=clear*Math.max(glow,twilight)
+
+  // Base horizon color in linear space (matches scene.fog.color at profile level).
+  const baseR=fogColor.r*airTint.r
+  const baseG=fogColor.g*airTint.g
+  const baseB=fogColor.b*airTint.b
+
+  // Warm sun glare tint (matches optics.ts glare lerp) and golden-amber scatter tint.
+  const sunR=sunColor.r*.5+.5
+  const sunG=sunColor.g*.5+.465
+  const sunB=sunColor.b*.5+.39
+  const goldR=sunR*.5+.5
+  const goldG=sunG*.5+.29
+  const goldB=sunB*.5+.10
+
+  // Zenith sky target for upper-elevation rows so high sky stays clean.
+  const zenithScale=.18+.82*day+.22*twilight
+  const zenR=skyColor.r*zenithScale
+  const zenG=skyColor.g*zenithScale
+  const zenB=skyColor.b*zenithScale
+
+  const invScale=1/ATMOSPHERE_LUT_MAX
+  const wMax=ATMOSPHERE_LUT_WIDTH-1
+  const hMax=ATMOSPHERE_LUT_HEIGHT-1
+
+  for(let y=0;y<ATMOSPHERE_LUT_HEIGHT;y++){
+    const v=y/hMax
+    const elev=v*v
+    const horizBand=Math.exp(-elev*4.2)
+    const midBand=Math.exp(-elev*1.9)
+    // Sunset/dusk rose-coral arch just above the horizon line.
+    const beltBand=Math.exp(-elev*2.2)*(1-Math.exp(-elev*11))
+    const skyMix=smooth(.12,.85,elev)*.55
+    const baseBand=Math.exp(-elev*7.5)*.62+Math.exp(-elev*2.2)*.1
+    const glowExp=Math.exp(-elev*3)
+
+    for(let x=0;x<ATMOSPHERE_LUT_WIDTH;x++){
+      const u=x/wMax
+      const cosAz=u*2-1
+      const toward=Math.max(0,cosAz)
+      const antiSolar=clamp01((.2-cosAz)/1.2)
+
+      // Start from calibrated base horizon radiance and ease toward zenith sky.
+      let r=baseR*1.08
+      let g=baseG*1.08
+      let b=baseB*1.08
+      r=r+(zenR-r)*skyMix
+      g=g+(zenG-g)*skyMix
+      b=b+(zenB-b)*skyMix
+
+      // Cooler blue-slate aerial haze looking away from the sun for foreground-to-skyline separation.
+      const coolStrength=clear*(day*.55+dusk*.45)*antiSolar*(.45+.55*midBand)
+      r*=1-.20*coolStrength
+      g*=1-.04*coolStrength
+      b*=1+.24*coolStrength
+      if(dusk>0&&antiSolar>0){
+        const shadowMix=.22*dusk*antiSolar*horizBand
+        r=r+(.24-r)*shadowMix
+        g=g+(.34-g)*shadowMix
+        b=b+(.58-b)*shadowMix
+      }
+
+      // Warmer golden/amber forward-scattered haze looking toward the sun.
+      if(clear>0){
+        const toward2=toward*toward
+        const toward3=toward2*toward
+        // Gentle daylight Mie forward scatter (preserves calibrated noon exposure).
+        const mieDay=day*(.07*toward+.15*toward3)*(.45+.55*horizBand)
+        r+=sunR*mieDay
+        g+=sunG*mieDay*.94
+        b+=sunB*mieDay*.74
+
+        // Rich golden/amber low-sun, sunrise and sunset horizon glow.
+        if(glow>0||lowSun>0){
+          const warmLow=(glow*.92+lowSun*.35)*(.20+.95*Math.pow(toward,2.4))*horizBand
+          r+=goldR*warmLow
+          g+=goldG*warmLow
+          b+=goldB*warmLow
+        }
+
+        // Richer sunset/dusk upper-horizon gradient: rose-apricot toward sun, lilac-blue away.
+        if(dusk>0){
+          const rose=dusk*(.25+.75*toward)*beltBand*.36
+          r+=.95*rose
+          g+=.44*rose
+          b+=.38*rose
+        }
+        if(twilight>0){
+          const lilac=twilight*(1-toward)*beltBand*.22
+          r+=.46*lilac
+          g+=.44*lilac
+          b+=.78*lilac
+        }
+      }else if(overcast>0&&day>0){
+        // Faint neutral forward brightening through thin overcast cloud.
+        const cloudGlow=.04*day*toward*toward*horizBand
+        r+=cloudGlow
+        g+=cloudGlow
+        b+=cloudGlow
+      }
+
+      const glowBand=(glow*.25+twilight*clear*.14)*(.55+.45*toward)*glowExp
+      const alpha=Math.min(.92,baseBand+glowBand)
+
+      const offset=(y*ATMOSPHERE_LUT_WIDTH+x)*4
+      data[offset]=toByte(r*invScale)
+      data[offset+1]=toByte(g*invScale)
+      data[offset+2]=toByte(b*invScale)
+      data[offset+3]=toByte(alpha)
+    }
+  }
+  return data
+}
+
+// Persistent 256x64 RGBA8 atmospheric LUT (64 KB). Recomputes only when hour
+// or weather changes so per-frame CPU cost is strictly zero.
+export class AtmosphereLut{
+  readonly width=ATMOSPHERE_LUT_WIDTH
+  readonly height=ATMOSPHERE_LUT_HEIGHT
+  readonly data=new Uint8Array(ATMOSPHERE_LUT_WIDTH*ATMOSPHERE_LUT_HEIGHT*4)
+  readonly texture:T.DataTexture
+  private lastHour=NaN
+  private lastWeather=''
+  private updates=0
+
+  constructor(hour=initialAtmosphere.hour,weather=initialAtmosphere.weather){
+    // RGBA8 UnsignedByteType with LinearFilter is core WebGL2 on every GPU.
+    this.texture=new T.DataTexture(this.data,this.width,this.height,T.RGBAFormat,T.UnsignedByteType)
+    this.texture.minFilter=T.LinearFilter
+    this.texture.magFilter=T.LinearFilter
+    this.texture.wrapS=T.ClampToEdgeWrapping
+    this.texture.wrapT=T.ClampToEdgeWrapping
+    this.texture.colorSpace=T.NoColorSpace
+    this.texture.generateMipmaps=false
+    this.texture.flipY=false
+    this.update(hour,weather)
+  }
+
+  get updateCount(){return this.updates}
+
+  update(hour:number,weather:string){
+    if(hour===this.lastHour&&weather===this.lastWeather)return false
+    this.lastHour=hour
+    this.lastWeather=weather
+    fillAtmosphereLut(this.data,hour,weather)
+    this.texture.needsUpdate=true
+    this.updates++
+    return true
+  }
+
+  dispose(){
+    this.texture.dispose()
+  }
+}

@@ -19,7 +19,7 @@ const functions=`
     return clamp((halfWidth+.5*span-delta)/span,vec2(0.),min(2.*halfWidth/span,vec2(1.)));
   }
 
-  void wallBond(inout vec3 colour,inout float rough,inout vec3 n){
+  void wallBond(inout vec3 colour,inout float rough,inout vec3 n,float dist){
     vec2 p=vBond.xy;
     vec2 pixel=fwidth(p);
     if(vBond.z<.5)return;
@@ -27,9 +27,11 @@ const functions=`
     bool ceramic=!stone&&vBond.z>1.5;
     vec2 start=p;
     if(stone)p.x+=.5*mod(floor(p.y),2.);
+    float distFade=1.-smoothstep(140.,190.,dist);
+    float fade=(1.-smoothstep(.26,.82,max(pixel.x,pixel.y)))*distFade;
+    if(fade<=.001)return;
     vec2 cell=floor(p);
     float grain=blockSeed(cell+vec2(29.,.5));
-    float fade=1.-smoothstep(.26,.82,max(pixel.x,pixel.y));
     vec2 halfWidth=stone?vec2(.0074,.014):ceramic?vec2(.008,.009):vec2(.0023,.006);
     // Patchy sealant follows the seam, without moving the panel grid.
     float wear=0.;
@@ -99,6 +101,6 @@ export function bondShader(program:Program){
     '#include <begin_vertex>', '#include <begin_vertex>\n vBond=bond;')
   program.fragmentShader=functions+program.fragmentShader.replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
-    wallBond(diffuseColor.rgb,roughnessFactor,normal);
+    wallBond(diffuseColor.rgb,roughnessFactor,normal,length(vViewPosition));
   `)
 }

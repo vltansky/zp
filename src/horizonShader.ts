@@ -1,5 +1,6 @@
-import {riverWater} from './riverWater.ts'
+import {riverWater,waterOverlapEnd} from './riverWater.ts'
 import {aerialSampling} from './aerial.ts'
+import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 
 export const sampling=`
 uniform sampler2D field;
@@ -11,6 +12,25 @@ uniform float rain;
 varying vec3 location;
 varying float crown,wet;
 vec2 survey(vec2 p){return (p-region.xy)/region.zw;}
+`
+
+// Fragment-only directional haze helper backed by the precomputed 256x64 LUT.
+// Blends smoothly past the near-water overlap so local fog transitions cleanly.
+export const directionalHaze=`
+uniform sampler2D atmosphereLut;
+uniform vec3 sunVector;
+vec3 horizonHaze(vec3 baseHaze,vec3 worldPos,float d){
+  vec2 ray=worldPos.xz-cameraPosition.xz;
+  float len=max(length(ray),1.);
+  vec2 sunXZ=sunVector.xz;
+  float sunLen=length(sunXZ);
+  float cosAz=sunLen>.0001?clamp(dot(ray/len,sunXZ/sunLen),-1.,1.):0.;
+  float u=cosAz*.5+.5;
+  float v=clamp(1.-d/4400.,0.,1.)*.45;
+  vec3 lutHaze=texture2D(atmosphereLut,vec2(u,v)).rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)};
+  float w=smoothstep(${waterOverlapEnd}.,1600.,d)*(1.-rain);
+  return mix(baseHaze,lutHaze,w*.72);
+}
 `
 
 export const project=`vec4 projectBank(vec3 world,float range){
@@ -53,7 +73,7 @@ void main(){
   gl_Position.z=mix(gl_Position.z,gl_Position.w*.999997,damWindow.x*damWindow.y);
 }`
 
-export const distantFragment=sampling+riverWater+aerialSampling+`
+export const distantFragment=sampling+directionalHaze+riverWater+aerialSampling+`
 uniform sampler2D aerial;
 uniform float seconds,aloft;
 void main(){
@@ -84,7 +104,7 @@ void main(){
   land=mix(land,land*vec3(1.75,1.45,1.05)+vec3(.012,.008,0.),aloft);
   vec3 lake=riverWater(p,d,seconds,location.y);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
-  color=aerialVeil(color,haze,daylight,rain,d*mix(1.,.55,aloft));
+  color=aerialVeil(color,horizonHaze(haze,location,d),daylight,rain,d*mix(1.,.55,aloft));
   gl_FragColor=vec4(color,visibility);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -102,9 +122,8 @@ void main(){
   gl_Position=projectBank(position,length(position.xz-cameraPosition.xz));
 }`
 
-export const blocksFragment=sampling+riverWater+buildingVaryings+`
+export const blocksFragment=sampling+directionalHaze+riverWater+buildingVaryings+`
 uniform float edge;
-uniform vec3 sunVector;
 
 // Area of a periodic strip inside a pixel. Beyond a single bay, use its
 // mean coverage so slow camera pans cannot make whole floors blink.
@@ -175,7 +194,7 @@ void main(){
   }
   float night=pow(1.-daylight,1.65);
   vec3 wall=paint*side*mix(.68,1.,smoothstep(-1.,4.,y));
-  vec3 color=aerialVeil(wall,haze,daylight,rain,d);
+  vec3 color=aerialVeil(wall,horizonHaze(haze,location,d),daylight,rain,d);
   color+=(light+vec3(.68,.319,.113)*pane*occupied)*night*exp(-.00042*d);
   gl_FragColor=vec4(color,visibility);
   #include <tonemapping_fragment>

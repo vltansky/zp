@@ -10,7 +10,8 @@ uniform float pools,rainfall;
 // 'low' lowers the rim along wheel ruts and kerbs, where water collects.
 float standingWater(vec2 p,float low,float reach){
   float basin=groundNoise(p*.23+11.)*.44+groundNoise(p*.71+5.)*.36;
-  basin+=reach<60.?groundNoise(p*2.3)*.2:.1;
+  float fine=1.-smoothstep(45.,65.,reach);
+  basin+=fine>0.?mix(.1,groundNoise(p*2.3)*.2,fine):.1;
   float rim=.86-.3*pools-low;
   float soft=.028+min(.1,reach*.0011);
   return smoothstep(rim,rim+soft,basin);
@@ -38,15 +39,18 @@ export const puddleSurface=(ruts:boolean)=>`
  float pool=0.;
  if(pools>0.){
    float reach=length(cameraPosition-terrainPosition);
-   // Water runs off slopes: full puddles up to 3 %, none past 12 %.
-   float level=smoothstep(.9925,.9995,transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix).y);
-   float low=${ruts?'.05*bandWear+.075*smoothstep(.25,.8,wear.g)':'0.'}-.045*m.b;
-   float hardCover=clamp(m.g+.9*m.b+.55*max(0.,1.-m.r-m.g-m.b),0.,1.)*pavedCover*(1.-water);
-   if(hardCover*level>.01)pool=standingWater(st,low,reach)*smoothstep(.45,.9,hardCover)*level;
-   film=max(film,pool*.96);
-   roughnessFactor=mix(roughnessFactor,.035,pool);
-   // A thin sheet of slightly silty water over soaked asphalt.
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5+vec3(.0045,.004,.003),pool);
+   float puddleFade=1.-smoothstep(65.,95.,reach);
+   if(puddleFade>0.){
+     // Water runs off slopes: full puddles up to 3 %, none past 12 %.
+     float level=smoothstep(.9925,.9995,transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix).y);
+     float low=${ruts?'.05*bandWear+.075*smoothstep(.25,.8,wear.g)':'0.'}-.045*m.b;
+     float hardCover=clamp(m.g+.9*m.b+.55*max(0.,1.-m.r-m.g-m.b),0.,1.)*pavedCover*(1.-water);
+     if(hardCover*level>.01)pool=standingWater(st,low,reach)*smoothstep(.45,.9,hardCover)*level*puddleFade;
+     film=max(film,pool*.96);
+     roughnessFactor=mix(roughnessFactor,.035,pool);
+     // A thin sheet of slightly silty water over soaked asphalt.
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5+vec3(.0045,.004,.003),pool);
+   }
  }`
 export const puddleNormal=`
  if(film>0.&&rainfall>0.){

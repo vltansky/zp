@@ -38,11 +38,18 @@ export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joint
     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float stain=1.-texture2D(aoMap,vAoMapUv).g;
-      float flow=texture2D(map,vMapUv*vec2(6.3,.44)).g;
-      float pore=texture2D(map,vMapUv*1.56).r;
-      float soil=clamp(stain*(1.24-.39*flow+.22*(.5-pore)),0.,1.);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.24,.28,.34),soil);
-      roughnessFactor=mix(roughnessFactor,.95,soil*.67);
+      if(stain>.004){
+        float soilMod=1.045;
+        if(dot(vViewPosition,vViewPosition)<36100.){
+          float flow=texture2D(map,vMapUv*vec2(6.3,.44)).g;
+          float pore=texture2D(map,vMapUv*1.56).r;
+          float nearSoil=1.-smoothstep(140.,190.,length(vViewPosition));
+          soilMod=mix(1.045,1.24-.39*flow+.22*(.5-pore),nearSoil);
+        }
+        float soil=clamp(stain*soilMod,0.,1.);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.24,.28,.34),soil);
+        roughnessFactor=mix(roughnessFactor,.95,soil*.67);
+      }
     `)
   }
   material.aoMap=texture

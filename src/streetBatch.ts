@@ -66,8 +66,10 @@ export class Batch {
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
-      const leafDepth=leafShadow(m)
-      if(leafDepth)mesh.customDepthMaterial=leafDepth
+      if(mesh.castShadow){
+        const leafDepth=leafShadow(m)
+        if(leafDepth)mesh.customDepthMaterial=leafDepth
+      }
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
     // Pages within shadow range light their tree shade with sunflecks.

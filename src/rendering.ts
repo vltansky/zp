@@ -23,30 +23,54 @@ export function finish(map:T.Texture){
   material.onBeforeCompile=s=>{
     s.uniforms.pigment={value:paint}
     s.uniforms.lime={value:lime}
-    s.fragmentShader='uniform sampler2D pigment;\nuniform sampler2D lime;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.vertexShader='varying float vPaintNear;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      vPaintNear=1.-smoothstep(140.,190.,length(mvPosition.xyz));`)
+    s.fragmentShader='uniform sampler2D pigment;\nuniform sampler2D lime;\nvarying float vPaintNear;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 uv=vMapUv;
-      vec3 coat=texture2D(pigment,uv).rgb;
-      vec3 stone=texture2D(lime,uv*1.37).rgb;
       vec3 grain=texture2D(map,uv*.71).rgb;
-      float splash=texture2D(lime,uv*vec2(1.03,.74)).b;
-      float worn=clamp((coat.g-.42*coat.r)*9.2+(stone.g-.2)*1.8+(grain.b-grain.r)*1.68+smoothstep(.14,.26,splash)*.26,0.,.93);
-      float drip=texture2D(lime,uv*vec2(4.8,.37)).r;
-      vec3 fresh=diffuseColor.rgb*mix(vec3(.78),coat*vec3(2.6,5.8,9.72),.71);
-      vec3 limewash=mix(vec3(.422,.426,.414),stone*vec3(1.66,1.72,1.83),.45);
-      vec3 faded=mix(diffuseColor.rgb*vec3(.84,.94,1.07),fresh,.47);
-      // Break the repeated six metre swatch with a larger, cooler layer of exposed lime.
-      vec3 mottling=texture2D(lime,uv*.29+grain.gb*.062).rgb;
-      float fadedArea=smoothstep(.08,.27,mottling.r*.7+stone.r*.3);
-      vec3 base=mix(faded*vec3(1.,1.094,1.27),limewash,worn*.56+.198*fadedArea);
-      float erosion=smoothstep(.635,.81,grain.b+.15*stone.b-.076*grain.r);
-      // Worn-through pigment exposes cool grey backing on the lime render.
-      // Rain follows a separate vertical scale from the underlying plaster.
-      float wash=smoothstep(.48,.83,.37*grain.b+.27*drip+.39*fadedArea+.24*erosion);
-      base=mix(base,limewash*vec3(.91,.99,1.07),.21*erosion+.47*wash);
-      diffuseColor.rgb=base*vec3(1.034,1.075,1.118)*(.923+.37*drip)*(.85+.218*grain);
+      vec3 farColor=mix(diffuseColor.rgb*vec3(.93,.97,1.03),vec3(.52,.54,.54),.34)*(.92+.18*grain);
+      float worn=0.,wash=0.;
+      if(vPaintNear>.001){
+        vec3 coat=texture2D(pigment,uv).rgb;
+        vec3 stone=texture2D(lime,uv*1.37).rgb;
+        float splash=texture2D(lime,uv*vec2(1.03,.74)).b;
+        worn=clamp((coat.g-.42*coat.r)*9.2+(stone.g-.2)*1.8+(grain.b-grain.r)*1.68+smoothstep(.14,.26,splash)*.26,0.,.93);
+        float drip=texture2D(lime,uv*vec2(4.8,.37)).r;
+        vec3 fresh=diffuseColor.rgb*mix(vec3(.78),coat*vec3(2.6,5.8,9.72),.71);
+        vec3 limewash=mix(vec3(.422,.426,.414),stone*vec3(1.66,1.72,1.83),.45);
+        vec3 faded=mix(diffuseColor.rgb*vec3(.84,.94,1.07),fresh,.47);
+        // Break the repeated six metre swatch with a larger, cooler layer of exposed lime.
+        vec3 mottling=texture2D(lime,uv*.29+grain.gb*.062).rgb;
+        float fadedArea=smoothstep(.08,.27,mottling.r*.7+stone.r*.3);
+        vec3 base=mix(faded*vec3(1.,1.094,1.27),limewash,worn*.56+.198*fadedArea);
+        float erosion=smoothstep(.635,.81,grain.b+.15*stone.b-.076*grain.r);
+        // Worn-through pigment exposes cool grey backing on the lime render.
+        // Rain follows a separate vertical scale from the underlying plaster.
+        wash=smoothstep(.48,.83,.37*grain.b+.27*drip+.39*fadedArea+.24*erosion);
+        base=mix(base,limewash*vec3(.91,.99,1.07),.21*erosion+.47*wash);
+        vec3 nearColor=base*vec3(1.034,1.075,1.118)*(.923+.37*drip)*(.85+.218*grain);
+        diffuseColor.rgb=mix(farColor,nearColor,vPaintNear);
+      }else{
+        diffuseColor.rgb=farColor;
+      }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(mix(roughnessFactor,.92,worn*.43)-wash*.07,.53,1.);
+      if(vPaintNear>.001){
+        roughnessFactor=clamp(mix(roughnessFactor,mix(roughnessFactor,.92,worn*.43)-wash*.07,vPaintNear),.53,1.);
+      }
+    `).replace('#include <normal_fragment_maps>',`
+      #ifdef USE_NORMALMAP_TANGENTSPACE
+        if(vPaintNear>.001){
+          vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
+          #if defined( USE_PACKED_NORMALMAP )
+            mapN=vec3(mapN.xy,sqrt(saturate(1.-dot(mapN.xy,mapN.xy))));
+          #endif
+          mapN.xy*=normalScale*vPaintNear;
+          normal=normalize(tbn*mapN);
+        }
+        #undef USE_NORMALMAP_TANGENTSPACE
+      #endif
+      #include <normal_fragment_maps>
     `)
   }
   return material

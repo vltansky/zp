@@ -152,6 +152,8 @@ export function facadeWalls(s:WallScope){
     const a=tower&&start===p[0]?tower.foot[3]:start,end=ring[(edge+1)%ring.length]
     if(Math.hypot(a[0]-end[0],a[1]-end[1])<.01)continue
     const f=new Face(a,end,b),w=f.length
+    const gradeA=elevation(...a),gradeEnd=elevation(...end)
+    f.setGrade(gradeA,gradeEnd,top)
     if(bays){
       garageWall(f,building,bottom,top,lod,bays.has(edge))
       if(bays.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
@@ -210,7 +212,7 @@ export function facadeWalls(s:WallScope){
     }
     if(shade&&w>1.4&&!small){
       const prev=ring[(edge+ring.length-1)%ring.length],next=ring[(edge+2)%ring.length]
-      f.wall=shade.face(w,bottom,top,elevation(...a),elevation(...end),corner(prev,a,end),corner(a,end,next))
+      f.wall=shade.face(w,bottom,top,gradeA,gradeEnd,corner(prev,a,end),corner(a,end,next))
       if(wear)f.wall.wear={finish:wear,seed:id+Math.round(a[0]*100)*317+Math.round(a[1]*100)}
       // Roof planes are drawn before the wall. Reserve the projection of
       // the continuous eave even when its narrow trim drops out at distance.

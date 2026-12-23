@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Survey} from './treeSurvey.ts'
 import {leaves} from './foliage.ts'
 import {layeredSummits,summits} from './woodland.ts'
-import {project,sampling} from './horizonShader.ts'
+import {directionalHaze,project,sampling} from './horizonShader.ts'
 import {riverWater} from './riverWater.ts'
 
 const vertex=sampling+project+`
@@ -35,7 +35,7 @@ void main(){
   gl_Position=projectBank(location,d-3.);
 }`
 
-const fragment=sampling+riverWater+`
+const fragment=sampling+directionalHaze+riverWater+`
 uniform sampler2D canopy;
 varying vec2 leaf;
 varying float fade,shade;
@@ -46,7 +46,7 @@ void main(){
   float d=length(cameraPosition.xz-location.xz);
   vec3 green=mix(vec3(.018,.034,.016),vec3(.14,.185,.071),clamp(c.g*1.7,0.,1.));
   green*=shade*(.48+.89*leaf.y);
-  gl_FragColor=vec4(aerialVeil(green,haze,daylight,rain,d),a);
+  gl_FragColor=vec4(aerialVeil(green,horizonHaze(haze,location,d),daylight,rain,d),a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`

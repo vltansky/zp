@@ -404,8 +404,32 @@ export function batches(){
 }
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]
+// Subtle ground-level dirt/splash darkening over 0..0.9 m above local grade.
+// Clamped below grade so buried foundation vertices match the ground contact line.
+function groundSplashShade(up:number){
+  if(up>=.9)return 1
+  const t=Math.max(0,up)/.9
+  return .86+.14*t*t*(3-2*t)
+}
+
+// Subtle cavity darkening directly beneath a roof overhang or cornice (0..0.6 m below eave).
+function eaveCavityShade(belowEave:number){
+  if(belowEave<0||belowEave>=.6)return 1
+  const t=belowEave/.6
+  return .92+.08*t*t*(3-2*t)
+}
+
+// Depth factor for baked wall-crease darkening on projecting boxes (cornices,
+// overhangs, balconies, window jambs/sills/lintels). Zero for thin flat strips.
+function boxCavity(thickness:number){
+  return Math.min(1,Math.max(0,thickness-.05)/.35)
+}
+
 export class Face {
   wall?:Wall
+  gradeBase?:number
+  gradeEnd?:number
+  eave?:number
   x:number;z:number;u:number;v:number;length:number
   constructor(a:Point,b:Point, readonly batches:Batches){
     this.x=a[0];this.z=a[1]
@@ -413,11 +437,23 @@ export class Face {
     this.length=Math.hypot(dx,dz)
     this.u=dx/this.length;this.v=dz/this.length
   }
+  setGrade(base:number,end:number,eave?:number){
+    this.gradeBase=base;this.gradeEnd=end;this.eave=eave
+  }
   vertex(buf:Batch,p:Vertex,c:number,u:number,v:number,shade=1){
     const [a,y,d]=p
-    if(this.wall&&d>=-.03&&d<.1){
-      const b=this.batches
-      if(buf===b.paint||buf===b.stucco||buf===b.brick||buf===b.basement)this.wall.vertex(buf,a,y,buf.positions.length)
+    const b=this.batches
+    const masonry=buf===b.paint||buf===b.stucco||buf===b.brick||buf===b.basement
+    if(this.wall&&d>=-.03&&d<.1&&masonry)this.wall.vertex(buf,a,y,buf.positions.length)
+    if(masonry){
+      const base=this.wall?this.wall.base:this.gradeBase
+      const end=this.wall?this.wall.end:this.gradeEnd
+      if(base!==undefined&&end!==undefined){
+        const t=this.length>0?Math.max(0,Math.min(1,a/this.length)):0
+        shade*=groundSplashShade(y-(base+(end-base)*t))
+      }
+      const top=this.wall?this.wall.top:this.eave
+      if(top!==undefined)shade*=eaveCavityShade(top-y)
     }
     buf.vertex(this.x+a*this.u-d*this.v,y,this.z+a*this.v+d*this.u,c,u,v,shade)
   }
@@ -528,14 +564,26 @@ export class Face {
     this.vertex(buf,[x-w/2,y+h,d],0xffffff,0,v+1/rows)
     buf.quad()
   }
+  private quadShade(a:Vertex,b:Vertex,c:Vertex,d:Vertex,col:number,sa:number,sb:number,sc:number,sd:number){
+    const buf=this.batches.plain
+    this.vertex(buf,a,col,0,0,sa);this.vertex(buf,b,col,0,0,sb)
+    this.vertex(buf,c,col,0,0,sc);this.vertex(buf,d,col,0,0,sd)
+    buf.quad()
+  }
   box(x:number,y:number,w:number,h:number,d:number,thickness:number,col:number,back=false) {
     this.wall?.box(x,y,w,h,d,thickness)
     const l=x-w/2,r=x+w/2,t=y+h,k=d-thickness
+    // Deep projections (overhangs, cornices, balconies, window jambs/lintels)
+    // darken subtly toward the wall-contact crease without adding triangles.
+    const cavity=boxCavity(thickness)
+    const sideIn=.82-.14*cavity,sideOut=.82+.02*cavity
+    const soffitIn=.52-.12*cavity,soffitOut=.52+.04*cavity
+    const topIn=1-.08*cavity
     this.panel(x,y,w,h,d,col)
-    this.poly([r,y,d],[r,y,k],[r,t,k],[r,t,d],col,.82)
-    this.poly([l,y,k],[l,y,d],[l,t,d],[l,t,k],col,.82)
-    this.poly([l,t,d],[r,t,d],[r,t,k],[l,t,k],col)
-    this.poly([l,y,k],[r,y,k],[r,y,d],[l,y,d],col,.52)
+    this.quadShade([r,y,d],[r,y,k],[r,t,k],[r,t,d],col,sideOut,sideIn,sideIn,sideOut)
+    this.quadShade([l,y,k],[l,y,d],[l,t,d],[l,t,k],col,sideIn,sideOut,sideOut,sideIn)
+    this.quadShade([l,t,d],[r,t,d],[r,t,k],[l,t,k],col,1,1,topIn,topIn)
+    this.quadShade([l,y,k],[r,y,k],[r,y,d],[l,y,d],col,soffitIn,soffitIn,soffitOut,soffitOut)
     if(back)this.poly([r,y,k],[l,y,k],[l,t,k],[r,t,k],col)
   }
 }

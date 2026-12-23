@@ -21,6 +21,7 @@ import {Lightning} from './storm.ts'
 import {inCabin} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
 import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,weatherFogDensity} from './lightingProfile.ts'
+import {AtmosphereLut} from './atmosphereLut.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
 const openSky=new T.Color(0xbab4a6),flashSky=new T.Color(0xc9d6f5)
@@ -97,6 +98,9 @@ export class Atmosphere {
   // bright patch through overcast, hidden by mist and rain.
   disc=0
   private profile=lightingProfile(this.hour,this.weather)
+  // Precomputed 256x64 directional haze LUT; updated only in set() on hour/weather changes.
+  private lut=new AtmosphereLut(this.hour,this.weather)
+  get atmosphereLut(){return this.lut.texture}
   private shadowRevision=-1
   private actorsShown=false
   private lastBreeze=0
@@ -137,6 +141,7 @@ export class Atmosphere {
     const wet=raining(weather),cloud=weather!=='Clear'
     if(this.steady)settleWetness(weather)
     const profile=this.profile=lightingProfile(hour,weather)
+    this.lut.update(hour,weather)
     const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
     this.light=day
