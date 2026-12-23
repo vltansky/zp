@@ -10,7 +10,7 @@ import {prepareSurvey,takeSurvey} from '../src/streamSurvey.ts'
 import {cachedMap,cachedFetch,dropCached,preloadCar} from '../src/streamCache.ts'
 
 const url=(name:string,bytes:Uint8Array)=>'/zp/assets/'+name+'-'+createHash('sha256').update(bytes).digest('hex').slice(0,16)+'.bin'
-test('mobile caches only immutable maps, replaces old versions, rejects corrupt bytes and tolerates storage denial',async t=>{
+test('both devices cache only immutable maps, replace old versions, reject corrupt bytes and tolerate storage denial',async t=>{
   const slots=new Map<string,Response>()
   const cache={
     match:async(key:string)=>slots.get(key)?.clone(),
@@ -60,6 +60,18 @@ test('mobile caches only immutable maps, replaces old versions, rejects corrupt 
   assert.equal(slots.size,1)
   assert.equal(await (await cachedFetch(car)).text(),'car')
   assert.equal(fetch.mock.callCount(),2)
+  await dropCached(car)
+  const desktop='/zp/assets/tavria.glb-CxZWH_lc.bin'
+  preloadCar(desktop)
+  assert.equal(await (await cachedFetch(desktop)).text(),'car')
+  const slot='/zp/model-cache/tavria'
+  for(let i=0;i<100&&!slots.has(slot);i++)await wait(5)
+  assert.equal(slots.get(slot)?.headers.get('x-map-url'),desktop)
+  preloadCar(desktop)
+  assert.equal(await (await cachedFetch(desktop)).text(),'car')
+  assert.equal(fetch.mock.callCount(),3,'desktop preload reads the saved model')
+  assert.equal(await (await cachedFetch(car)).text(),'car')
+  assert.equal(fetch.mock.callCount(),4,'the mobile variant requires its own bytes')
   await dropCached(car)
   t.mock.method(cache,'match',async()=>{throw Error('storage disabled')})
   assert.equal(gunzipSync(await load('city',3)).toString(),'3')

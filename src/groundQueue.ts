@@ -25,7 +25,7 @@ export class GroundQueue{
   private flight=new Set<number>()
   private jobs=new Map<string,Job>()
   private wake?:()=>void
-  stats={used:0,failed:false}
+  stats={used:0,cached:0,failed:false}
   constructor(mode:'worker'|'local'='worker'){
     if(mode==='local')return
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
@@ -37,6 +37,7 @@ export class GroundQueue{
         this.wake?.()
         if(data==='ready'){this.ready=true;this.pump();return}
         if(data.error){this.stop(data.error);return}
+        if(data.cached)this.stats.cached++
         this.flight.delete(data.id)
         // A teleport or promotion can retire a job while its bitmap is in flight.
         let job:Job|undefined

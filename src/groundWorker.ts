@@ -1,3 +1,4 @@
+import {groundCache} from './groundCache.ts'
 import {plantingPixels} from './plantingPixels.ts'
 import {pageSky} from './skyTransfer.ts'
 import {packBuildings} from './buildingBuffers.ts'
@@ -22,20 +23,32 @@ export type GroundData={
 }
 export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number;textureSize?:number}
 let world:World
+let cache:Awaited<ReturnType<typeof groundCache>>
+let spawn:number[]|undefined
 self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
   try{
     if(data instanceof Uint8Array){
+      void groundCache(data).then(value=>{cache=value}).catch(()=>{})
       // Rebuild the same spatial indexes once. Cells contain closures and cannot
       // be cloned, and shopfronts are keyed by the original building objects.
       const input=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
       const city:City&{green2016?:string}=await new Response(input).json()
       // The main thread owns the vegetation texture. Avoid retaining its base64 copy here.
       delete city.green2016
+      spawn=city.places.find(p=>p.id==='april')?.p
       world=new World(city)
       self.postMessage('ready')
       return
     }
     const {i,j,lod,id}=data,cell=world.at(i,j)
+    const slot=cache?.(data,spawn)
+    if(slot){
+      const hit=await slot.read()
+      if(hit){
+        self.postMessage({id,result:hit.result,cached:true},{transfer:hit.transfer})
+        return
+      }
+    }
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
     // Read the native pixels before reproducing Three's drawImage resize.
@@ -65,7 +78,8 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     }
     const result:GroundData={buildings,street,planting,mask:image.transferToImageBitmap(),wear,
       position:position.array,normal:normal.array,pool:pool.array,skyLoss}
-    self.postMessage({id,result},{transfer:[...transfer,result.mask,
-      position.array.buffer,normal.array.buffer,pool.array.buffer]})
+    transfer.push(result.mask,position.array.buffer,normal.array.buffer,pool.array.buffer)
+    slot?.write({result,transfer})
+    self.postMessage({id,result},{transfer})
   }catch(error){self.postMessage({error:String(error)})}
 }

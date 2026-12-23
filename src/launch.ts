@@ -14,9 +14,11 @@ import {loadsAtOnce} from './launchPolicy.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import './telemetry.ts'
 
-function fetchMap(url:string,from:number,to:number){
+async function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
-  return device.mobile?cachedMap(url,download):download()
+  const bytes=await cachedMap(url,download)
+  progress(to)
+  return bytes
 }
 async function downloadMap(url:string,from:number,to:number){
   const response=await fetch(url)
@@ -82,12 +84,8 @@ async function launch(){
   if(directStart&&opening){
     // The viewer normally discovers the car only after Three.js has
     // downloaded and parsed. Request it alongside the street and renderer.
-    if(device.mobile){preloadCar(tavria);prepareRadio()}
-    else{
-      const car=document.createElement('link')
-      car.rel='preload';car.as='fetch';car.crossOrigin='anonymous';car.href=tavria;car.fetchPriority='high'
-      document.head.append(car)
-    }
+    preloadCar(tavria)
+    if(device.mobile)prepareRadio()
   }
   if(street){
     const input=openingInput()

@@ -5,6 +5,7 @@
   "firstDrive": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},
   "arrival": {},
+  "repeatStart": {"timing":true},
   "airPerspective": {},
   "archDrive": {},
   "archPassage": {},

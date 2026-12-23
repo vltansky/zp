@@ -51,13 +51,13 @@ export async function loadModel(url:string):Promise<GLTF>{
 }
 
 async function unpack(loader:GLTFLoader,url:string){
-  const response=device.mobile?await cachedFetch(url):await fetch(url)
+  const response=await cachedFetch(url)
   if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   try{
     return await loader.parseAsync(await new Response(stream).arrayBuffer(),'')
   }catch(error){
-    if(device.mobile)await dropCached(url)
+    await dropCached(url)
     throw error
   }
 }
