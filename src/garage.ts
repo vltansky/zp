@@ -185,8 +185,10 @@ export async function starterGarage(background=false){
       })
       if(gentle)await resumeLater()
       const loaded=[c.car,n.car,d.car,...street]
-      for(const model of loaded){coachwork(model);fitFinish(model)}
-      if(gentle)await resumeLater()
+      for(const model of loaded){
+        coachwork(model);fitFinish(model)
+        if(gentle)await resumeLater()
+      }
       occludeCars(loaded)
       classic=c;nine=n
       choices[0]=c.car;choices[1]=n.car;choices[3]=d.car

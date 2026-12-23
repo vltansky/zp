@@ -81,11 +81,19 @@ const streetTextures={
   }
 }
 
+const workerTextures={
+  ...streetTextures,
+  name:'worker-textures',
+  // Rollup's default IIFE resolveFileUrl uses document.currentScript, which
+  // throws ReferenceError in Web Workers and forces synchronous main-thread fallback.
+  resolveFileUrl({fileName}){return JSON.stringify('/zp/'+fileName)}
+}
+
 let maps
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [streetTextures] },
+  worker: { plugins: () => [workerTextures] },
   plugins: [changelog, assetCache, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.

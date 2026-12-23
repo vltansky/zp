@@ -164,7 +164,8 @@ export class GroundQueue{
       // A stalled worker must never leave the district permanently unsettled.
       // The first page also builds city-wide footpaths. On slower phones
       // allow that cold job to finish instead of repeating it on the UI thread.
-      if(job.start===undefined||performance.now()-job.start<(starting?20000:4000))return null
+      const limit=starting?20000:device.mobile?12000:4000
+      if(job.start===undefined||performance.now()-job.start<limit)return null
       // A long first WebGL draw can exceed this deadline while the
       // worker's reply is already queued. Give the event loop a turn
       // before abandoning that reply and rebuilding on the main thread.

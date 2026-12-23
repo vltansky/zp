@@ -1,4 +1,4 @@
-import {cityClips} from './streetClips.ts'
+import {cityClipsAsync} from './streetClips.ts'
 import {birdRate,firstSparrow} from './localBirds.ts'
 // Procedural sound field: a fixed pool of continuous seats and short shots,
 // each heard through a two-ear model, mixed in an AudioWorklet so the main
@@ -375,8 +375,9 @@ export async function soundField(audio:AudioContext):Promise<Field>{
   try{await audio.audioWorklet.addModule(url)}
   catch{await audio.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(source))}
   finally{URL.revokeObjectURL(url)}
+  const clips=await cityClipsAsync()
   const node=new AudioWorkletNode(audio,'zp-sound-field',{numberOfInputs:0,outputChannelCount:[2],
-    processorOptions:{firstSparrow,clips:cityClips(),clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
+    processorOptions:{firstSparrow,clips,clipRate:birdRate,seats,shots,seat,seatStride,shot,shotStride}})
   return {
     node,
     post(rows){node.port.postMessage({seats:rows})},

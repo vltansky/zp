@@ -83,8 +83,11 @@ export function occludeCars(cars:T.Object3D[]){
     }
     setTimeout(next,0)
   }
-  const worker=early
+  let worker=early
   early=undefined
+  if(!worker&&typeof Worker!=='undefined'){
+    try{worker=new OcclusionWorker()}catch{worker=undefined}
+  }
   if(!worker){fallback(0);return}
   occlusionStats.worker=true
   // Queue every car at once: the worker keeps baking while the main thread

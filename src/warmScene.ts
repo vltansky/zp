@@ -17,7 +17,7 @@ export function* uniforms(programs:NonNullable<T.WebGLRenderer['info']['programs
 // browser process input before polling each batch, always with zero timeout.
 // Cap the wait so a stalled mobile GPU driver or backgrounded tab never hangs.
 export async function completeWarmup(gl:WebGL2RenderingContext){
-  if(gl.isContextLost())return
+  if(gl.isContextLost?.())return
   const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
   if(!sync)return
   const deadline=performance.now()+3000
@@ -25,7 +25,7 @@ export async function completeWarmup(gl:WebGL2RenderingContext){
     gl.flush()
     do{
       await new Promise(resolve=>setTimeout(resolve,4))
-      if(gl.isContextLost()||performance.now()>=deadline)break
+      if(gl.isContextLost?.()||performance.now()>=deadline)break
     }while(gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
   }finally{gl.deleteSync(sync)}
 }

@@ -11,6 +11,7 @@ import type {Area,Point} from './types.ts'
 // All three species appear in the Khortytsia reserve inventory. The recordings
 // and the estimated summer calling windows are documented in audio-CREDITS.
 const recordings=[...gull,...swift,...sparrow]
+export const birdRecordings:readonly string[]=recordings
 export const birdSamples=()=>recordings.map(samples)
 export const birdDurations=recordings.map(clipDuration)
 export const birdRate=recordingRate

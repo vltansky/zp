@@ -409,5 +409,19 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }finally{renderer.setRenderTarget(null)}
   }
+  // Match the active scene framebuffer so background precompilation builds
+  // the exact linear HDR shader variants used by draw(), not screen-target ones.
+  render.compile=(object:T.Object3D,quality:number)=>{
+    const prev=renderer.getRenderTarget()
+    renderer.setRenderTarget(quality&&supported?target:null)
+    try{renderer.compile(object,cam,scene)}
+    finally{renderer.setRenderTarget(prev)}
+  }
+  render.compileAsync=async(object:T.Object3D,quality:number)=>{
+    const prev=renderer.getRenderTarget()
+    renderer.setRenderTarget(quality&&supported?target:null)
+    try{await renderer.compileAsync(object,cam,scene)}
+    finally{renderer.setRenderTarget(prev)}
+  }
   return render
 }

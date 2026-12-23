@@ -350,7 +350,7 @@ async function start(){
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'))
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color(),lut:sky.atmosphereLut}
   const prepareTurn=turnShaders(district.pages.values(),scene,
-    material=>renderer.properties.has(material),mesh=>renderer.compile(mesh,cam,scene))
+    material=>renderer.properties.has(material),mesh=>optic.compile(mesh,sky.quality))
   const draw=(prepare?:()=>void,frame?:TemporalFrame)=>{
     sun.rays=sky.rays
     sun.glow=sky.glow
@@ -511,7 +511,7 @@ async function start(){
   // captures freeze them and other QA runs start from zero.
   const vessels=craftScene(player,ui,scene,district,{obstacle:scenery,
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
-    wait:params.has('qa'),compile:g=>renderer.compileAsync(g,cam,scene)})
+    wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality)})
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
@@ -537,10 +537,27 @@ async function start(){
       armsGroup.add(ped.arms)
       passersGroup.add(ped.passers.group)
       ped.resetHeading(player.yaw)
+      // Pre-upload textures and compile shaders in tiny slices against the
+      // active HDR render target before revealing, so the first traffic frame
+      // does not stall on getProgramInfoLog or texSubImage2D.
+      const meshes:T.Object3D[]=[],textures=new Set<T.Texture>()
       for(const group of [fleetGroup,bodyGroup,passersGroup]){
-        await renderer.compileAsync(group,cam,scene).catch(()=>{})
+        group.traverse(o=>{
+          if(!(o instanceof T.Mesh))return
+          meshes.push(o)
+          const mats=Array.isArray(o.material)?o.material:[o.material]
+          for(const m of mats)if(m)for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v)
+        })
+      }
+      for(const tex of textures){
+        renderer.initTexture(tex)
         await resumeLater()
       }
+      for(let i=0;i<meshes.length;i++){
+        await optic.compileAsync(meshes[i],sky.quality).catch(()=>{})
+        if(i%2===1)await resumeLater()
+      }
+      await resumeLater()
       fleetGroup.visible=true
       bodyGroup.visible=true
       passersGroup.visible=true
