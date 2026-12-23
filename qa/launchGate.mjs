@@ -75,7 +75,9 @@ try{
       if(name==='desktop'){
         // The next visit starts loading without any input.
         await page.reload({waitUntil:'domcontentloaded'})
-        await requested(page)
+        // CacheStorage can satisfy the whole survey without a resource timing
+        // entry. Wait for the city to replace the flight on either path.
+        await page.locator('#loading').waitFor({state:'detached'})
         assert.equal(await page.locator('#invite').count(),0,'a returning player is not asked again')
       }
       assert.deepEqual(errors,[])
