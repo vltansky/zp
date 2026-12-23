@@ -1,3 +1,4 @@
+import {paint} from './startupPaint.ts'
 import * as T from 'three'
 import {random} from './geography.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -7,6 +8,14 @@ import {uploadOnce} from './uploadOnce.ts'
 export function leafSpray(outer=false){
   const c=document.createElement('canvas')
   c.width=c.height=768
+  paint(draw(c,outer))
+  const map=uploadOnce(new T.CanvasTexture(c))
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+function* draw(c:HTMLCanvasElement,outer:boolean){
   const g=c.getContext('2d')!,r=random(8953)
   g.translate(384,768)
   g.lineCap='round'
@@ -51,6 +60,7 @@ export function leafSpray(outer=false){
     g.rotate((j/(count-1)-.5)*1.24+(r()-.5)*.18)
     shoot(278+r()*90,6+r()*4,3,12+r()*22)
     g.restore()
+    yield
   }
   const edge=g.createRadialGradient(0,-380,248,0,-380,378)
   edge.addColorStop(0,'#fff')
@@ -61,8 +71,4 @@ export function leafSpray(outer=false){
   g.clip()
   g.fillStyle=edge
   g.fillRect(-384,-768,768,682)
-  const map=uploadOnce(new T.CanvasTexture(c))
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
-  return map
 }

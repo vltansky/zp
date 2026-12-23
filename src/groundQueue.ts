@@ -26,7 +26,8 @@ export class GroundQueue{
   private jobs=new Map<string,Job>()
   private wake?:()=>void
   stats={used:0,failed:false}
-  constructor(){
+  constructor(mode:'worker'|'local'='worker'){
+    if(mode==='local')return
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
     try{
       const worker=this.worker=new GroundWorker()

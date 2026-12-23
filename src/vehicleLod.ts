@@ -99,13 +99,13 @@ export function lodGeometry(g:T.BufferGeometry,error:number){
 
 export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:g.attributes.position.count)/3
 
-// Register the whole fleet synchronously, then send one job at a time to
+// Keep the worker until registration finishes. Send one job at a time to
 // cap transient copies. A failed worker leaves the detailed tier in place.
 let worker:Worker|undefined
 let pending=lodReady
-export function buildFleet<T>(WorkerType:new()=>Worker,build:()=>T){
+export async function buildFleet<T>(WorkerType:new()=>Worker,build:()=>Promise<T>){
   try{worker=new WorkerType()}catch{return build()}
-  try{return build()}finally{
+  try{return await build()}finally{
     const active=worker
     worker=undefined
     pending=pending.catch(e=>console.warn('Keeping full vehicle meshes',e)).finally(()=>active.terminate())

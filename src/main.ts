@@ -1,3 +1,4 @@
+import {paintCity} from './startupPaint.ts'
 import {takeSurvey} from './streamSurvey.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
@@ -38,7 +39,7 @@ import {Traffic} from './traffic.ts'
 import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
-import {movingCars} from './movingCars.ts'
+import {fleetSteps} from './movingCars.ts'
 import {Trams} from './trams.ts'
 import beachViews from '../qa/beachViews.json'
 import reveals from '../qa/revealViews.json'
@@ -57,6 +58,7 @@ import layerViews from '../qa/layerViews.json'
 import {damArrival} from './damba.ts'
 import quarterViews from '../qa/quarterViews.json'
 import {glassMaterial} from './masonry.ts'
+import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
@@ -103,6 +105,7 @@ async function start(){
   groundQueue.start(bytes)
   if(gentle)await resumeLater()
   const {green2016,...survey}:City&{green2016:string}=await input
+  if(drive)await inSlices(paintCity())
   const world=gentle?await World.background(survey):new World(survey),city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
@@ -193,8 +196,8 @@ async function start(){
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
   if(gentle)await resumeLater()
-  const assembleFleet=()=>movingCars(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
-  const fleet=gentle?buildFleet(VehicleWorker,assembleFleet):assembleFleet()
+  const assembly=fleetSteps(world,traffic,garageFleet.classic,pedestrian.riders,garageFleet.models,garageFleet.buses,road,trams,garageFleet.tram)
+  const fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
   if(gentle)await resumeLater()
   fitDriver(garageFleet.choices,pedestrian.riders.driver)
   if(gentle)await resumeLater()
@@ -284,6 +287,7 @@ async function start(){
   player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
+  if(handoff)await resumeLater()
   if(view){
     sky.hour=view.hour??14
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
@@ -296,7 +300,8 @@ async function start(){
   const club=clubMemory(scene)
   const drink=cafeDrink()
   scene.add(garageFleet.car,pedestrian.body,pedestrian.arms,tracks.mesh,drink.group)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass)
+  const displays=handoff?await inSlices(shopDisplays()):undefined
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[pedestrian.body,pedestrian.arms,drink.group,garageFleet.car,sky.drops,fleet.group,pedestrian.passers.group],fleet.glass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road)
   reflectCars(glazing.road)
   const optic=optics(renderer,cam,scene,glazing.road)
@@ -329,6 +334,7 @@ async function start(){
     shore.frame(cam,sky,0)
     // Populate dynamic instance buffers for the warm camera. Reseed at
     // the actual takeover point, which can be several blocks farther on.
+    if(handoff)await resumeLater()
     traffic.reset(moving);foot.reset(moving);trams.reset(moving)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
@@ -343,6 +349,11 @@ async function start(){
     await district.follow(moving,sky.quality)
     // The car can travel several blocks during warmup. Compile the new
     // pages against the actual output before relinquishing the controls.
+    if(handoff&&sky.quality){
+      frameCamera(moving,false,0)
+      await optic.catchUp()
+      await district.follow(moving,sky.quality)
+    }
     if(device.mobile&&!sky.quality){
       await renderer.compileAsync(scene,cam)
       await inSlices(uniforms([...(renderer.info.programs??[])]))

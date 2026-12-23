@@ -225,7 +225,7 @@ function vineMaterial(){
 }
 const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯЁЭЫЪ.-/!&+,ʼ’"«»№—–|”‥\''
 const rows=4+chainRows+bandRows+Math.ceil(glyphs.length/16)
-function signAtlas(){
+function* signAtlas(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=rows*128
   const ctx=canvas.getContext('2d')!
@@ -244,7 +244,8 @@ function signAtlas(){
   // Reserve a white patch in the unused end of the last glyph row.
   // Light strips use the lit sign pass without allocating another material.
   ctx.fillRect(976,(rows-bandRows-chainRows)*128-96,32,64)
-  chainAtlas(ctx,(rows-bandRows)*128)
+  yield* chainAtlas(ctx,(rows-bandRows)*128)
+  yield
   districtHeaders(ctx,(rows-bandRows)*128)
   const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
@@ -356,13 +357,13 @@ export function* preparePalette(){
   if(!palette){
     const timber=stainedWood(),steel=paintedSteel(),leaves=leafMaterial()
     yield
-    const rain=weathering()
+    const rain=yield* weathering()
     yield
     const tags=marks(),basement=masonryMaterial(grey,'stone'),stucco=masonryMaterial(plaster,'plaster'),red=masonryMaterial(brick,'brick')
     yield
     const paint=weathered(),glass=atlas()
     yield
-    const sign=signAtlas()
+    const sign=yield* signAtlas()
     yield
     palette={timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial()}
     lightWall(plain,true)

@@ -14,7 +14,7 @@ import {projection,windowLight} from './windowLight.ts'
 
 // The three fixed cameras preserve the individual wings of No. 6. The rest
 // of the city shares one roaming capture with two renderer-owned buffers.
-export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,rooms:T.Texture,actors:T.Object3D[],vehicleGlass:T.MeshStandardMaterial){
+export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,rooms:T.Texture,actors:T.Object3D[],vehicleGlass:T.MeshStandardMaterial,displays=shopAtlas()){
   // Preserve unclipped lamp and sky radiance in local reflections. The
   // existing face budget and mip chain still apply on both formats.
   const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
@@ -36,7 +36,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   camera.coordinateSystem=renderer.coordinateSystem
   camera.updateCoordinateSystem()
   // One atlas survives material recompilation and page evictions.
-  const shopRooms={value:shopAtlas()}
+  const shopRooms={value:displays}
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,

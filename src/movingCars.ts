@@ -8,6 +8,7 @@ import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
+import {finish} from './startupWork.ts'
 import {trafficModel} from './streetFleet.ts'
 import {capacity,type Motorist,type Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
@@ -42,7 +43,8 @@ function weathered(out:T.Color,color:T.Color,wear:number){
   return out.copy(color).lerp(grey,wear*.32).multiplyScalar(1-wear*.13)
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
-export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group){
+export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(fleetSteps(...args))}
+export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group){
   const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
@@ -115,7 +117,13 @@ export function movingCars(w:World,traffic:Traffic,source:T.Group,riders:Riders,
   const lamps=trafficLamps(pool,stage)
   const glass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w)
-  const fleet=[source,...models].map(car=>trafficModel(car,pool,stage,riders.driver))
+  // Keep the model order used by traffic indices, yielding between cars.
+  const fleet:ReturnType<typeof trafficModel>[]=[]
+  for(const car of [source,...models]){
+    yield
+    fleet.push(trafficModel(car,pool,stage,riders.driver))
+  }
+  yield
   const drawTram=tramFleet(tram,pool,stage)
   const bounds=new T.Sphere()
   const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()

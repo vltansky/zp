@@ -114,7 +114,7 @@ try{
     assert.ok(report.progress.some(p=>/Завантаження міста [1-9]\d?%/.test(p.label)),'city loading progress missing')
     const full=report.frames.filter(f=>f.frame>0)
     assert.ok(full.some(f=>f.frame===1),'missed first full city frame')
-    assert.ok(full.find(f=>f.frame===1).ms<250,'full city handoff must stay under 250 ms')
+    assert.ok(full.find(f=>f.frame===1).ms<50,'full city handoff must stay under 50 ms')
     await page.locator('#speed').waitFor()
     const speed=await page.locator('#kmh').innerText()
     console.log('Full city',speed)

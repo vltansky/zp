@@ -116,12 +116,14 @@ function limeDeposit(x:number,y:number,grit:number){
   return deposit*(.16+.52*rough)*Math.min(1,x/70,(1024-x)/70,y/20,(256-y)/20)
 }
 
-export function weathering(){
+export function* weathering(){
   const c=document.createElement('canvas')
   c.width=1024;c.height=1024
   const g=c.getContext('2d')!
   const pix=g.createImageData(c.width,c.height)
   for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+    // Each row is independent. Yield without changing texel order.
+    if(x===0&&y%16===0)yield
     const i=(y*c.width+x)*4,t=(y%256)/256,row=y>>8
     const grit=hash(i),rain=hash((x>>3)+1947),zone=hash((x>>6)+52)
     let alpha=0,r=32,b=21,green=24

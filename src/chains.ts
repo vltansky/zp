@@ -103,11 +103,14 @@ function windowPrints(c:CanvasRenderingContext2D,plates:number){
   }
 }
 
-export function chainAtlas(c:CanvasRenderingContext2D,plates:number){
+export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
   windowPrints(c,plates)
+  yield
   fishingPrint(c,plates)
+  yield
   shopPrints(c,plates)
   for(const chain of profiles){
+    yield
     const {l,t}=cell(chain)
     c.save()
     c.translate(l,plates+t)

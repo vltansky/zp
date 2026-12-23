@@ -1,3 +1,4 @@
+import {deferPaint} from './startupPaint.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
@@ -76,15 +77,11 @@ async function launch(){
   }
   if(street){
     const input=openingInput()
-    // Start the terrain worker alongside Three.js. Snapshot the compressed
-    // bytes for the main thread before transferring their buffer.
-    const ground=linked?new GroundQueue():undefined
+    // The small linked district is already built in slices. Reserve the
+    // worker download and its world index for the full city.
+    const ground=linked?new GroundQueue('local'):undefined
     try{
-      const pack=fetchMap(street,5,40).then(bytes=>{
-        const city=decodeSurvey(bytes)
-        ground?.start(bytes)
-        return city
-      })
+      const pack=fetchMap(street,5,40).then(decodeSurvey)
       const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
       progress(50)
@@ -106,6 +103,7 @@ async function launch(){
   }
   if(startup.stage)startup.stage='city'
   loadSurvey()
+  if(startup.drive)deferPaint()
   await Promise.all([startup.map,import('./main.ts')])
   played()
 }

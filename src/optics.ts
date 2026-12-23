@@ -1,5 +1,6 @@
 import type {streetRenderer} from './streetRenderer.ts'
-import {warmScene,completeWarmup} from './warmScene.ts'
+import {inSlices} from './startupWork.ts'
+import {uniforms,warmScene,completeWarmup} from './warmScene.ts'
 import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
@@ -360,6 +361,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       for(const buffer of [target,ao])renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
       return release
+    }finally{renderer.setRenderTarget(null)}
+  }
+  // The driver may have crossed into another district during warmup.
+  // Compile the new pages for HDR, preserving the street canvas during yields.
+  render.catchUp=async()=>{
+    if(!supported)return
+    renderer.setRenderTarget(target)
+    try{
+      const programs=renderer.info.programs??[],start=programs.length
+      await renderer.compileAsync(scene,cam)
+      await inSlices(uniforms(programs.slice(start)))
+      await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }finally{renderer.setRenderTarget(null)}
   }
   return render

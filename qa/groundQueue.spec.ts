@@ -25,6 +25,9 @@ test('terrain can download before the map and fall back if the worker fails earl
     Reflect.deleteProperty(globalThis,'OffscreenCanvas')
   })
   const {GroundQueue}=await import('../src/groundQueue.ts')
+  const local=new GroundQueue('local')
+  assert.equal(Worker.current,undefined)
+  local.dispose()
   const queue=new GroundQueue(),tile={i:0,j:0,lod:0 as const,priority:0}
   assert.ok(Worker.current)
   assert.deepEqual(messages,[])

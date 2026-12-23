@@ -1,3 +1,4 @@
+import {paint} from './startupPaint.ts'
 import * as T from 'three'
 import {random,type World} from './geography.ts'
 import {slope} from './groundShade.ts'
@@ -73,12 +74,7 @@ function casting(lid:boolean,pair:boolean,slant:boolean){
 function ironAtlas(){
   const sheet=document.createElement('canvas')
   sheet.width=1536;sheet.height=640
-  const ctx=sheet.getContext('2d')!
-  for(let i=0;i<5;i++){
-    const tile=casting(i===4,i===2||i===3,i%2===1)
-    // Canvas rows start at the top. UV row zero samples the bottom row.
-    ctx.drawImage(tile,(i%3)*512,(1-Math.floor(i/3))*320,512,320)
-  }
+  paint(draw(sheet))
   const map=uploadOnce(new T.CanvasTexture(sheet))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const material=new T.MeshStandardMaterial({map,alphaTest:.48,roughness:.79,metalness:.23,polygonOffset:true,polygonOffsetFactor:-1})
@@ -104,4 +100,14 @@ export function ironwork(batch:Batch,w:World,{x,z,angle,kind,seed}:Fitting){
   // Match both axes to the terrain instead of hiding a flat lid on hills.
   const [u,v]=slope(w.height,x,z,-angle,width,depth)
   matrix.elements[1]=u;matrix.elements[5]=v
+}
+
+function* draw(sheet:HTMLCanvasElement){
+  const ctx=sheet.getContext('2d')!
+  for(let i=0;i<5;i++){
+    const tile=casting(i===4,i===2||i===3,i%2===1)
+    // Canvas rows start at the top. UV row zero samples the bottom row.
+    ctx.drawImage(tile,(i%3)*512,(1-Math.floor(i/3))*320,512,320)
+    yield
+  }
 }

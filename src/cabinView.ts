@@ -1,3 +1,5 @@
+import {inCabin} from './cabinMode.ts'
+export {inCabin,cabin} from './cabinMode.ts'
 import {engineMix} from './engineSound.ts'
 import * as T from 'three'
 import type {Player} from './motion.ts'
@@ -11,10 +13,6 @@ import {damp,rainfall} from './wetness.ts'
 // and transparent glass, so this adds what a chase camera never needed: a real
 // dashboard, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-export const cabin={on:false}
-// Looking back, photos and fixed reference frames keep the outside camera.
-export const inCabin=(p:Pick<Player,'drive'|'rear'>,still:boolean)=>cabin.on&&p.drive&&!p.rear&&!still
-
 type Fit={floor?:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry};parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0]){

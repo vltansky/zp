@@ -1,3 +1,4 @@
+import {finish} from './startupWork.ts'
 import * as T from 'three'
 import {displayColumns,displayScale} from './shopGlass.ts'
 import {bread,crates,goods,greenCross,mannequin} from './shopGoods.ts'
@@ -7,11 +8,13 @@ import {uploadOnce} from './uploadOnce.ts'
 // One 512 × 256 back wall and one transparent close display per use.
 // All cells face the same way so a moving camera sees a coherent shop
 // behind independent panes of the same storefront.
-export function shopAtlas(){
+export function shopAtlas(){return finish(shopDisplays())}
+export function* shopDisplays(){
   const atlas=document.createElement('canvas')
   atlas.width=displayColumns*512*displayScale
   atlas.height=2048*displayScale
-  const g=atlas.getContext('2d')!
+  // Mobile reads the pixels back for the exact atlas dimensions.
+  const g=atlas.getContext('2d',{willReadFrequently:displayScale<1})!
   g.scale(displayScale,displayScale)
   for(const [i,kind] of interiors.entries()){
     for(const front of [false,true]){
@@ -20,6 +23,7 @@ export function shopAtlas(){
       g.beginPath();g.rect(0,0,512,256);g.clip()
       display(g,kind,front,277+i*67)
       g.restore()
+      yield
     }
   }
   // The renderer would shrink a canvas wider than the handheld limit. The
