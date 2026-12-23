@@ -1,13 +1,22 @@
 // The pause menu groups controls by purpose. Settings keeps only technical
-// preferences. Weather, places and vehicles each have their own tab.
+// preferences. Weather, places and vehicles each have their own tab. Phones
+// caption the tiles with `short`, the label stays the accessible name.
 export const tabs=[
-  {id:'world',icon:'sun',label:'Погода і час'},
-  {id:'places',icon:'map',label:'Місця'},
-  {id:'transport',icon:'car',label:'Транспорт і камера'},
-  {id:'controls',icon:'keys',label:'Керування'},
-  {id:'settings',icon:'settings',label:'Налаштування'}
+  {id:'world',icon:'sun',label:'Погода і час',short:'Погода'},
+  {id:'places',icon:'map',label:'Місця',short:'Місця'},
+  {id:'transport',icon:'car',label:'Транспорт і камера',short:'Транспорт'},
+  {id:'controls',icon:'keys',label:'Керування',short:'Керування'},
+  {id:'settings',icon:'settings',label:'Налаштування',short:'Налаштування'}
 ] as const
 export type Tab=typeof tabs[number]['id']
+
+// Touch help in place of the key table: a heading and what the fingers do.
+export const gestures=[
+  ['walk','Пішки','Лівим пальцем рухайте джойстик, правим озирайтеся. Стрілка праворуч — стрибок.'],
+  ['car','За кермом','Джойстик уперед — розгін, назад — гальмо й задній хід. Утримуйте «Нітро» для повного газу з прискоренням і кермуйте ліворуч чи праворуч.'],
+  ['swap','Сісти й вийти','Зупиніться, щоб вийти. Щоб сісти в авто, відкрийте «Транспорт і камера».'],
+  ['heli','Човен і гелікоптер','Біля причалу чи майданчика натисніть «Сісти в човен» або «Сісти в гелікоптер». Джойстик керує рухом і поворотом, кнопки праворуч піднімають і опускають гелікоптер.']
+] as const
 
 export const presets=[['Світанок',6],['Ранок',9],['День',13],['Вечір',19.5],['Ніч',23]] as const
 export const forecasts=[['Clear','sun','Ясно'],['Overcast','cloud','Хмарно'],['Rain','rain','Дощ'],['Storm','storm','Гроза'],['Mist','mist','Туман']] as const

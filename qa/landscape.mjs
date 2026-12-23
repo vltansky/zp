@@ -148,8 +148,11 @@ await withBrowser(async browser=>{
   await p.setViewportSize(sideways)
   for(const id of ['settings','places']){
     await p.evaluate(id=>document.getElementById(id).showModal(),id)
-    const b=await p.locator('#'+id).boundingBox()
-    assert.ok(b.x>=59&&b.x+b.width<=785,id+' clears the cutout: '+JSON.stringify(b))
+    // The sheet fills the screen, its contents keep to the safe part.
+    const cut=await p.locator('#'+id).evaluate(e=>[...e.querySelectorAll('button,select,input,canvas')].filter(c=>c.checkVisibility()).filter(c=>{
+      const b=c.getBoundingClientRect();return b.left<59||b.right>785
+    }).map(c=>c.id||c.textContent))
+    assert.deepEqual(cut,[],id+' clears the cutout')
     await shot(p,dir,id)
     await p.evaluate(id=>document.getElementById(id).close(),id)
   }

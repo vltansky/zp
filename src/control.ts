@@ -33,7 +33,7 @@ import type {craftPlay} from './craftPlay.ts'
 import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
-import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {lockLandscape} from './landscape.ts'
@@ -192,10 +192,10 @@ export class Controls{
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
-    <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+t.label+'</button>').join('')}</div>
-    <button id="chatMenu" hidden>Чат і гравці</button>
-    <button id="gamesMenu">${icon('star')}Завдання<kbd>J</kbd></button>
-    <button id="requestBtn">Запросити зміни<kbd>I</kbd></button></nav>
+    <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" data-short="'+t.short+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
+    <div class="extras"><button id="chatMenu" data-short="Чат" aria-label="Чат і гравці" hidden>${icon('chat')}<span>Чат і гравці</span></button>
+    <button id="gamesMenu" data-short="Завдання">${icon('star')}<span>Завдання</span><kbd>J</kbd></button>
+    <button id="requestBtn" data-short="Зміни" aria-label="Запросити зміни">${icon('pencil')}<span>Запросити зміни</span><kbd>I</kbd></button></div></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
     <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="Точний час"></div>
@@ -220,10 +220,7 @@ export class Controls{
     <label>Станція<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
-    <div class="touch"><p>Лівим пальцем рухайте джойстик, правим — озирайтеся. Пішки натисніть стрілку, щоб стрибнути.</p>
-    <p>В авто рухайте джойстик уперед для розгону, назад для гальмування й заднього ходу. Утримуйте «Нітро» для повного газу з прискоренням і кермуйте ліворуч чи праворуч.</p>
-    <p>Зупиніться, щоб вийти. Щоб сісти в авто, відкрийте «Транспорт і камера».</p>
-    <p>Біля причалу чи майданчика натисніть «Сісти в човен» або «Сісти в гелікоптер». Джойстик керує рухом і поворотом, кнопки праворуч піднімають і опускають гелікоптер.</p></div>
+    <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
     <h4>Графіка</h4>
@@ -236,10 +233,11 @@ export class Controls{
     <label>Звук двигуна<input type="checkbox" id="sound" checked></label>
     <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
     <h4>Чутливість і мова</h4>
-    <label>Чутливість миші<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
+    <label>Чутливість ${this.touch?'огляду':'миші'}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
     <label>Мова<output>Українська</output></label>
-    <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div></dialog>`
+    <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div>
+    <button id="closeMenu" class="close touch" aria-label="Закрити меню">${icon('close')}</button></dialog>`
     const fullHud=el<HTMLInputElement>('fullHud')
     if(!this.touch){
       try{fullHud.checked=localStorage.getItem('zp-full-hud')==='1'}catch{}
@@ -302,6 +300,8 @@ export class Controls{
       current=tab
       for(const b of tabList){const on=b.dataset.tab===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
       for(const pane of panes)pane.hidden=pane.id!=='pane-'+tab
+      // Sections share one scroller, so each starts from its heading.
+      settings.querySelector('.panes')!.scrollTop=0
     }
     show('world')
     for(const b of tabList){

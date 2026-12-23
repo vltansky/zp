@@ -4,7 +4,8 @@ body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);user-select:
 button,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
 button,select{background:none;border:0;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:9px}
 button{min-height:42px;transition:background .16s,color .16s}
-button:hover,select:hover{background:oklch(1 0 0/.14)}
+/* A tap leaves :hover behind on touch screens. */
+@media(hover:hover){button:hover,select:hover{background:oklch(1 0 0/.14)}}
 button:active{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -253,7 +254,7 @@ a{color:var(--accent)}
 #detail .row{gap:6px;font-size:.9rem}
 #detail p{margin-bottom:7px}
 #detail a:hover{color:var(--ink)}
-@media(max-height:640px){#places[open]{grid-template-columns:1fr min(47%,315px);grid-template-rows:100%}#detail{padding:6px 12px}#list{min-height:80px}#creditRow{margin-bottom:5px}}
+@media(max-height:640px) and (min-aspect-ratio:1/1){#places[open]{grid-template-columns:1fr min(47%,315px);grid-template-rows:100%}#detail{padding:6px 12px}#list{min-height:80px}#creditRow{margin-bottom:5px}}
 
 #cityMenu{
   --poster:url('../assets/april-menu.webp');
@@ -455,13 +456,13 @@ a{color:var(--accent)}
 .rail{display:flex;flex-direction:column;gap:4px;padding:24px 14px;background:oklch(.13 .01 165/.9);border-right:1px solid var(--line)}
 .rail h2{font-size:.78rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding:0 12px}
 #resume{justify-content:flex-start;margin:14px 0 18px;padding:0 14px;min-height:50px;border-radius:11px;background:var(--accent);color:var(--bg);font-weight:680;font-size:1rem}
-#resume:hover{filter:brightness(1.08)}
+@media(hover:hover){#resume:hover{background:var(--accent);filter:brightness(1.08)}}
 #resume kbd,.actions kbd,#full kbd:first-of-type{margin-left:auto}
 #resume kbd{border-color:oklch(.18 .012 165/.45)}
 #resume svg{fill:currentColor;stroke:none}
 [role=tablist]{display:flex;flex-direction:column;gap:2px}
 [role=tab]{justify-content:flex-start;padding:0 12px;border-radius:9px;color:var(--muted);font-weight:540;text-align:left}
-[role=tab]:hover{background:oklch(1 0 0/.05);color:var(--ink)}
+@media(hover:hover){[role=tab]:hover{background:oklch(1 0 0/.05);color:var(--ink)}}
 [role=tab][aria-selected=true]{background:oklch(.3 .035 160);color:var(--ink);box-shadow:inset 3px 0 0 var(--accent)}
 [role=tab][aria-selected=true] svg{color:var(--accent)}
 .panes{overflow:auto;padding:28px 34px 26px;min-height:0}
@@ -491,7 +492,7 @@ a{color:var(--accent)}
 #soundSlot #theme{width:40px;height:40px;border:1px solid var(--line)}
 #pane-settings small{display:block;margin-top:26px;font-size:.74rem}
 @media(max-width:720px){
-  #settings[open]{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #settings[open]{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
   .rail{flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px;border-right:0;border-bottom:1px solid var(--line)}
   .rail h2{display:none}
   #resume{margin:0;min-height:42px;flex:1 1 100%}
@@ -502,8 +503,11 @@ a{color:var(--accent)}
 }
 #requestBtn kbd,#gamesMenu kbd{margin-left:auto}
 .rail :is(#requestBtn,#gamesMenu){display:flex;align-items:center;gap:8px;padding:0 12px;min-height:42px}
+/* On the desktop the buttons belong to the rail itself, phones line them up. */
+.extras{display:contents}
+body:not(.touchUi) .extras :is(#chatMenu,#requestBtn) svg{display:none}
 .rail #gamesMenu{margin-top:auto;color:var(--accent)}
-#gamesBtn{position:absolute;top:calc(var(--pad) + 56px);right:calc(var(--pad) + var(--safeR,0px) + 1px);width:46px;height:46px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid var(--line)}
+#gamesBtn{position:absolute;top:calc(var(--top) + 56px);right:calc(var(--pad) + var(--safeR,0px) + 1px);width:46px;height:46px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid var(--line)}
 .touchUi #gamesBtn.touch{display:inline-flex!important}
 .touchUi:is(.photograph,.passenger,.gaming) #gamesBtn.touch,.touchUi:has(dialog[open]) #gamesBtn.touch{display:none!important}
 #changeRequest form>*{min-width:0}
@@ -612,16 +616,6 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .touchUi #chooser .cards{max-height:100%;overflow-y:auto;touch-action:pan-y}
   .touchUi #chooser button{width:108px;min-height:78px;padding:7px 4px}
   .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
-  /* The rail keeps every section and the chat within a short screen. */
-  .touchUi #settings[open]{grid-template:1fr/208px 1fr}
-  .touchUi .rail{flex-flow:column;align-items:stretch;gap:2px;padding:8px 10px;overflow-y:auto;border-right:1px solid var(--line);border-bottom:0}
-  .touchUi .rail h2{display:none}
-  .touchUi .rail #resume{flex:none;min-height:42px;margin:0 0 2px}
-  .touchUi .rail [role=tablist]{flex:none;flex-direction:column;overflow:visible}
-  .touchUi .rail [role=tab]{min-height:36px}
-  .touchUi .rail #requestBtn{flex:none;min-height:38px}
-  .touchUi .rail #chatMenu:not([hidden]){flex:none;min-height:38px}
-  .touchUi .panes{padding:16px 20px}
 }
 
 /* Portrait phones are asked to turn. The poster and the loader stay visible behind. */
@@ -641,3 +635,102 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 /* A failed download needs its retry button, and an open menu comes first. */
 body:has(dialog[open],.loadTrack button,#cityProgress button) #rotate{display:none}
 @media(prefers-reduced-motion:reduce){#rotate,#rotate .phone{animation:none}#rotate .phone{transform:rotate(-90deg)}}
+
+/* Pause menu under thumbs. Tablets keep the desktop frame with larger targets,
+   phones get a sheet: full screen on their side, from the bottom edge upright. */
+.touchUi #settings{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.touchUi #settings::backdrop{background:oklch(.08 .01 165/.6);backdrop-filter:none}
+.touchUi :is(.panes,.rail,[role=tablist]){overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.touchUi #settings kbd{display:none}
+.touchUi #settings :is(button,select,input:not([type=checkbox])){min-height:44px}
+.touchUi #settings :is(select,#hour){font-size:16px}
+.touchUi #settings button{transition:background .12s,color .12s,transform .12s}
+.touchUi #settings button:active{transform:scale(.97);background:oklch(.38 .045 160);color:var(--ink)}
+.touchUi #settings :is(#resume,[aria-pressed=true]):active{background:oklch(.78 .11 160);color:var(--bg)}
+.touchUi .rail :is(#chatMenu,#gamesMenu,#requestBtn){flex:none;justify-content:flex-start;gap:9px;padding:0 12px;min-height:46px}
+.touchUi #settings #closeMenu{display:inline-flex!important;position:absolute;top:8px;right:10px;z-index:1;width:44px;height:44px;border-radius:50%;background:oklch(.27 .02 160)}
+/* The heading stays while its section scrolls, and the last row clears the fade. */
+.touchUi .panes{position:relative;padding:0 22px 34px;touch-action:pan-y;mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.touchUi [role=tabpanel] h3{position:sticky;top:0;z-index:1;margin:0 -22px 8px;padding:15px 66px 13px 22px;font-size:1.3rem;line-height:32px;background:oklch(.17 .012 165)}
+.touchUi [role=tabpanel] h4{margin:20px 0 6px}
+.touchUi [role=tabpanel] label{min-height:52px;padding:4px 0}
+.touchUi [role=tabpanel] label+label{border-top:1px solid oklch(1 0 0/.08)}
+.touchUi #settings select{max-width:62%}
+.touchUi #settings :is(#full,#soundSlot #theme){width:48px;height:44px;padding:0;border-radius:10px}
+.touchUi #settings input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:15px;background:oklch(1 0 0/.2);cursor:pointer;transition:background .16s}
+.touchUi #settings input[type=checkbox]::before{content:"";display:block;width:24px;height:24px;margin:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:transform .16s}
+.touchUi #settings input[type=checkbox]:checked{background:oklch(.66 .13 160)}
+.touchUi #settings input[type=checkbox]:checked::before{transform:translateX(20px)}
+.touchUi #pane-world #time{margin:4px 0 8px}
+.touchUi .actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.touchUi .actions button{flex-direction:column;gap:5px;min-height:70px;padding:9px 6px;font-size:.88rem;line-height:1.2}
+.touchUi :is(#presets,#forecasts){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.touchUi :is(#presets,#forecasts) button{flex-direction:column;gap:2px;min-height:54px;padding:6px 2px;border-radius:12px;font-size:clamp(.78rem,3.3vw,.9rem);line-height:1.25}
+.touchUi #presets small{font-size:.76rem}
+.touchUi .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.touchUi .grid button{min-height:48px;line-height:1.25}
+.gestures{color:var(--ink)}
+.gestures p{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;margin:0;padding:12px 0;color:oklch(.88 .01 165);font-size:.92rem}
+.gestures p+p{border-top:1px solid oklch(1 0 0/.08)}
+.gestures :is(svg,b){color:var(--accent)}
+.gestures b{align-self:center;font-weight:640}
+.gestures svg{grid-row:1/3}
+.touchUi #pane-settings small{line-height:1.9}
+/* The windows it opens: the map, the address search and the request form. */
+.touchUi :is(#list,#searchList,#changeRequest form){overscroll-behavior:contain;touch-action:pan-y}
+.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.send,.retry)){min-height:44px}
+.touchUi :is(#places,#search,#changeRequest) .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .02 160)}
+.touchUi #searchBar{padding:8px 8px 8px 16px}
+.touchUi :is(#searchBar kbd,#searchHint span:first-child){display:none}
+.touchUi #searchHint span+span{display:inline}
+.touchUi #changeRequest .row{position:sticky;bottom:-12px;margin-bottom:-12px;padding:6px 0 2px;background:var(--bg)}
+
+/* Phone on its side. Resume and the actions stay put, only the sections
+   between them scroll when the screen is shorter than about 350 px. */
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi #settings{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:oklch(.17 .012 165)}
+  .touchUi #settings[open]{grid-template:minmax(0,1fr)/calc(208px + max(10px,env(safe-area-inset-left,0px))) minmax(0,1fr)}
+  .touchUi .rail{flex-flow:column;align-items:stretch;gap:6px;padding:max(8px,env(safe-area-inset-top,0px)) 10px max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));border-right:1px solid var(--line);border-bottom:0}
+  .touchUi .rail h2{display:none}
+  .touchUi .rail #resume{flex:none;min-height:46px;margin:0}
+  .touchUi .rail [role=tablist]{flex:1 1 0;flex-direction:column;gap:0;min-height:0;overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}
+  .touchUi .rail [role=tab]{flex:none;font-size:.94rem;gap:10px;white-space:nowrap}
+  .touchUi .extras{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;flex:none}
+  .touchUi .rail :is(#chatMenu,#gamesMenu,#requestBtn){flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:0;min-height:50px;margin:0;padding:5px 0;border:0;border-radius:10px;background:oklch(1 0 0/.05);font-size:min(.74rem,2.9vw);font-weight:560;line-height:1.2;color:var(--accent)}
+  .touchUi .rail :is(#chatMenu,#gamesMenu,#requestBtn) span{display:none}
+  .touchUi .rail :is(#chatMenu,#gamesMenu,#requestBtn)::after{content:attr(data-short)}
+  .touchUi .panes{padding-right:max(22px,env(safe-area-inset-right,0px));padding-bottom:max(34px,env(safe-area-inset-bottom,0px) + 14px)}
+  .touchUi #settings #closeMenu{right:max(12px,env(safe-area-inset-right,0px))}
+  .touchUi #places{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);border:0;border-radius:0}
+  .touchUi #places :is(#walkRoute,#walkRoute:not([hidden])+#timedRoute){width:calc(50% - 3px);vertical-align:top;margin-top:6px;font-size:.84rem;line-height:1.2}
+  .touchUi #walkRoute:not([hidden])+#timedRoute{margin-left:6px}
+  .touchUi #zoom{bottom:max(16px,env(safe-area-inset-bottom,0px) + 4px)}
+  .touchUi #places header{padding:4px 8px 4px 16px}
+  .touchUi #places #detail{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))}
+  .touchUi #places #note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 4px}
+  .touchUi #search{margin-top:8px;max-height:calc(100dvh - 16px)}
+  .gestures{columns:2;column-gap:28px}
+  .gestures p{break-inside:avoid;border:0!important}
+}
+
+/* Phone upright: the section on top, tiles for every section and Resume at the
+   bottom edge. The city above the sheet is the way out as well. */
+@media(orientation:portrait) and (max-width:720px){
+  .touchUi :is(#settings,#places){width:100vw;max-width:none;height:min(100dvh - max(64px,env(safe-area-inset-top,0px) + 44px),780px);max-height:none;margin:auto 0 0;border-width:1px 0 0;border-radius:22px 22px 0 0;background:oklch(.17 .012 165);animation:sheetUp .22s cubic-bezier(.2,.8,.3,1)}
+  .touchUi #settings[open]{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+  .touchUi #places #detail{padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+  .touchUi .rail{grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 10px max(10px,env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line)}
+  .touchUi .rail h2{display:none}
+  .touchUi .rail :is([role=tablist],.extras){display:contents}
+  .touchUi .rail #resume{order:1;grid-column:1/-1;justify-content:center;min-height:50px;margin:4px 0 0}
+  .touchUi .rail :is([role=tab],#chatMenu,#gamesMenu,#requestBtn){flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:0;min-height:50px;margin:0;padding:5px 0;border:0;border-radius:10px;background:oklch(1 0 0/.05);font-size:min(.74rem,2.9vw);font-weight:560;line-height:1.2;color:var(--accent)}
+  .touchUi .rail :is([role=tab],#chatMenu,#gamesMenu,#requestBtn) span{display:none}
+  .touchUi .rail :is([role=tab],#chatMenu,#gamesMenu,#requestBtn)::after{content:attr(data-short)}
+  .touchUi #settings [role=tab]{color:oklch(.88 .01 165)}
+  .touchUi #settings [role=tab][aria-selected=true]{background:oklch(.36 .045 160);color:var(--ink)}
+  .touchUi .panes{padding-inline:18px;grid-row:1}
+  .touchUi [role=tabpanel] h3{margin-inline:-18px;padding-inline:18px 62px}
+  .touchUi .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@keyframes sheetUp{from{transform:translateY(60px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){.touchUi :is(#settings,#places),.touchUi #settings *{animation:none!important;transition:none!important}}

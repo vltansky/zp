@@ -94,6 +94,7 @@ export const style=`
 .operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}
 .touchUi.operating:not(:has(.kiosk)) #gameHud{margin:0;max-width:min(400px,50vw)}
 @media(max-aspect-ratio:1/1){.touchUi.operating:not(:has(.kiosk)) #gameHud{max-width:none}}
+.touchUi #gameDesk .close{flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .02 160)}
 .touchUi #gameHud .clock{font-size:1.05rem}
 .touchUi #gameHud .quit{width:44px;height:44px;margin:-4px 0}
 .touchUi #gameTip{max-width:88vw;bottom:auto;top:calc(var(--pad) + 104px)}
@@ -109,6 +110,8 @@ export const style=`
   #gameHud .meters>div:nth-child(n+4){display:none}
 }
 @media(max-height:520px){
+  #gameDesk>header{align-items:center;padding:8px 10px 8px 18px}#gameDesk .eyebrow{margin:0}#gameDesk .eyebrow~p:not(.eyebrow){font-size:.8rem;line-height:1.3;max-width:none}
+  #gameDesk .jar{padding-block:7px}
   #gameHud{padding-block:6px}
   #ui .kiosk{padding-top:calc(var(--pad) + 84px);gap:5px}
   .kiosk .guest{min-height:58px}.kiosk .guest em{display:none}

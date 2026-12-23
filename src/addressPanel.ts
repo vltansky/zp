@@ -3,6 +3,7 @@ import outside from '../data/outsideStreets.json' with {type:'json'}
 import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
 import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
 import {outsideStreets,type OutsideRow} from './outsideStreets.ts'
+import {icon} from './controlIcons.ts'
 import type {Player} from './motion.ts'
 import type {Place,Point} from './types.ts'
 
@@ -35,7 +36,7 @@ export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'
 export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(hit:Hit)=>void){
   ui.insertAdjacentHTML('beforeend',`<dialog id="search" aria-label="Пошук адреси">
     <div id="searchBar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21"/></svg>
-    <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd></div>
+    <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd><button class="close touch" aria-label="Закрити пошук">${icon('close')}</button></div>
     <ul id="searchList" role="listbox" aria-label="Результати"></ul>
     <p id="searchBeyond" role="status" hidden></p>
     <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рос · lat</span></footer></dialog>`)
@@ -112,6 +113,7 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
       if(!e.repeat)(list.children[selected] as HTMLElement|undefined)?.click()
     }
   })
+  dialog.querySelector<HTMLButtonElement>('.close')!.onclick=()=>dialog.close()
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
   return {dialog,opened(){render();input.focus();input.select()}}
 }
