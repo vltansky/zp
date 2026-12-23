@@ -230,7 +230,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
-      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb)*contactShade(p);':'vec3 color=pixel.rgb*filteredShade(p,normal);'}
+      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=pixel.rgb*filteredShade(p,normal);'}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
@@ -279,8 +279,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     target.samples=count
   }
   function resizePost(){
-    aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
-    ao.setSize(aoSize.x,aoSize.y)
+    if(!device.mobile){
+      aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
+      ao.setSize(aoSize.x,aoSize.y)
+    }
     if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
   }
   renderer.info.autoReset=false
@@ -319,7 +321,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     const active=mode!=='off'&&!!frame
     if(current)current.setSize(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
-    doBloom.value=!frame?.reduced
+    doBloom.value=!device.mobile&&!frame?.reduced
     setSamples(sampleCount(active))
     target.setSize(dims.x,dims.y)
     resizePost()
@@ -329,7 +331,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(target);renderer.render(scene,cam)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
-      renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
+      if(!device.mobile){renderer.setRenderTarget(ao);renderer.render(ambient,ortho)}
       if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){
@@ -348,20 +350,26 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(!quality||!supported)return warmScene(renderer,scene,cam,!shared||shared.coverScreen(),visibleOnly)
     try{
       target.setSize(48,48)
-      renderer.setRenderTarget(ao)
-      const ambientPass=renderer.compileAsync(ambient,ortho)
-      renderer.setRenderTarget(bloomTarget)
-      const bloomPass=renderer.compileAsync(bloomScene,ortho)
+      const compileList:Promise<unknown>[]=[]
+      if(!device.mobile){
+        renderer.setRenderTarget(ao)
+        compileList.push(renderer.compileAsync(ambient,ortho))
+        renderer.setRenderTarget(bloomTarget)
+        compileList.push(renderer.compileAsync(bloomScene,ortho))
+      }
       renderer.setRenderTarget(null)
-      await Promise.all([ambientPass,bloomPass,renderer.compileAsync(post,ortho)])
+      compileList.push(renderer.compileAsync(post,ortho))
+      await Promise.all(compileList)
       renderer.setRenderTarget(target)
       const release=await warmScene(renderer,scene,cam,true,visibleOnly)
-      // Touch both fullscreen pipelines while the street can still respond.
+      // Touch fullscreen pipelines while the street can still respond.
       dims.set(48,48)
       resizePost()
-      renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
-      bloomTarget.setSize(12,12)
-      renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
+      if(!device.mobile){
+        renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
+        bloomTarget.setSize(12,12)
+        renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
+      }
       renderer.setRenderTarget(null)
       const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()
       try{

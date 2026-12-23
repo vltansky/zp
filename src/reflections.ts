@@ -8,6 +8,7 @@ import {shopHour} from './shopHours.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Atmosphere} from './light.ts'
+import {device} from './deviceProfile.ts'
 import {CourtyardProbe} from './courtyardProbe.ts'
 import {StreetProbe} from './streetProbe.ts'
 import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
@@ -19,7 +20,10 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   // Preserve unclipped lamp and sky radiance in local reflections. The
   // existing face budget and mip chain still apply on both formats.
   const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
-  const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  // Phones skip dynamic cubemap probe renders to avoid tile-GPU flushes and
+  // save ~15 MB of VRAM; glass cleanly uses the sky environment instead.
+  const probesEnabled=!device.mobile
+  const cube=(size:number)=>new T.WebGLCubeRenderTarget(probesEnabled?size:1,{type,generateMipmaps:probesEnabled,minFilter:probesEnabled?T.LinearMipmapLinearFilter:T.LinearFilter})
   const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>
     new CourtyardProbe(cube(256),renderer.coordinateSystem,new T.Vector3(x,world.height(x,z)+4.15,z)))
   let courtyardBusy=false
@@ -112,7 +116,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean){
     ready.value=streetReady.value=0
     courtyardBusy=false
-    if(!sky.quality){roaming.reset();return}
+    if(!sky.quality||!probesEnabled){roaming.reset();return}
     const key=sky.weather+':'+Math.round(sky.hour*4)
     const radius=Math.hypot(eye.x,eye.z+145)
     if(radius<77){

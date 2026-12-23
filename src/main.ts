@@ -554,6 +554,9 @@ async function start(){
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
   let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1
+  // Skip redundant GPU renders after 45 static paused frames (idle pacing).
+  const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
+  let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
@@ -578,6 +581,15 @@ async function start(){
       landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
       requestAnimationFrame(render);return
     }
+    if(ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
+      idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+      const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather
+        &&canvas.width===idleWidth&&canvas.height===idleHeight
+      idleMatrix.copy(idleNow);idleHour=sky.hour;idleWeather=sky.weather
+      idleWidth=canvas.width;idleHeight=canvas.height
+      idleFrames=still?idleFrames+1:0
+      if(idleFrames>45&&idleFrames%12!==0){requestAnimationFrame(render);return}
+    }else idleFrames=0
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
