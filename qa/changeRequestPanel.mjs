@@ -5,6 +5,7 @@ import {mount as mountSource} from './mount.mjs'
 // Mount the controls, chat and change-request panel in Chrome without the renderer.
 // Usage: node qa/changeRequestPanel.mjs [screenshot folder]
 const source=`
+  import {PerspectiveCamera} from 'three'
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
@@ -12,7 +13,7 @@ const source=`
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
   const world={cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
   const player={drive:true,model:0,x:74.8,z:-111.18,yaw:Math.PI/2,world}
-  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],{},{})
+  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
   // A WebGL canvas like the game's: no preserved drawing buffer, so only a copy right after a draw holds the frame.
   const game=document.getElementById('game')
