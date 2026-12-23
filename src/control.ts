@@ -23,7 +23,7 @@ import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
-import {Overlook} from './overlook.ts'
+import {Overlook,type MapTravel} from './overlook.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
@@ -159,7 +159,7 @@ export class Controls{
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
   private radio!:ReturnType<typeof radio>
-  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,teleport?:ConstructorParameters<typeof Overlook>[3]){
+  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,navigation?:MapTravel){
     this.player=player;this.sky=sky
     document.body.classList.toggle('touchUi',this.touch)
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
@@ -301,7 +301,7 @@ export class Controls{
       dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
-    },teleport)
+    },navigation)
     const showOverlook=()=>{
       if(places.open){places.close();return}
       this.release();this.paused=true

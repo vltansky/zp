@@ -46,6 +46,10 @@ export class OverlookPlaces{
 
   hide(){this.layer.hidden=true}
 
+  at(element:Element){
+    for(const hint of this.visible)if(hint.button?.contains(element))return hint
+  }
+
   frame(camera:PerspectiveCamera,focus:Vector3){
     const {clientWidth:width,clientHeight:height}=this.dialog
     if(!width||!height)return
@@ -100,6 +104,7 @@ export class OverlookPlaces{
       hint.button!.hidden=true
     }
     this.visible=visible
+    return true
   }
 
   private hint(id:string,kind:Kind,label:string,point:Point,place?:Place):Hint{

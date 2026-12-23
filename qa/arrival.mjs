@@ -144,7 +144,17 @@ try{
       const pin=overview.locator('button[data-place="april"]')
       assert.ok(await pin.isVisible(),'the starting square has a place hint')
       const start=await page.evaluate(()=>[sim.player.x,sim.player.z])
+      await page.mouse.move(380,172)
+      const marker=overview.locator('.overlook-spawn')
+      await marker.waitFor()
+      const landing=await marker.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        return [rect.x,rect.y]
+      })
+      assert.equal(await marker.getAttribute('data-blocked'),null)
       await page.mouse.click(380,172)
+      await marker.waitFor({state:'hidden'})
+      assert.ok(Math.hypot(landing[0]-380,landing[1]-172)<100,'the marker previews the nearby landing')
       await overview.waitFor({state:'hidden',timeout:120000})
       assert.ok(await page.evaluate(([x,z])=>sim.player.drive&&sim.player.free(sim.player.x,sim.player.z)
         &&Math.hypot(sim.player.x-x,sim.player.z-z)>10&&sim.sky.weather==='Overcast',start))

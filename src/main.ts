@@ -373,7 +373,11 @@ async function start(){
     jump(boot,view)
     if(!walk&&!view&&opening)player.toggle('opening')
   }
-  function teleport(x:number,z:number,street:T.PerspectiveCamera,place?:Place){
+  // Preview against resident geometry. Only a committed click streams new
+  // collision pages, then repeats the clearance check before moving the player.
+  const probe=new Player(world)
+  probe.obstacle=(px,pz,r)=>district.obstacle(px,pz,r)||landmarkObstacle(px,pz,r,probe.y)||loose.obstacle(px,pz,r)
+  function landing(x:number,z:number,place?:Place,prepare=false){
     const [left,top,right,bottom]=city.bounds
     if(!(x>=left&&x<=right&&z>=top&&z<=bottom)||world.wet(x,z))return
     const driving=player.drive
@@ -385,17 +389,17 @@ async function start(){
       arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
         Math.hypot(px-x,pz-z)<=(clearTarget?28:120)&&clear(world,px,pz,d,a))
     if(!first)return
-    district.prepareLanding(first.x,first.z,first.yaw,sky.quality)
-    // A separate probe keeps a rejected click from releasing a seat, ending
-    // a trip or resetting the vehicle. Stay within the loaded collision area.
-    const probe=new Player(world)
-    probe.obstacle=(px,pz,r)=>district.obstacle(px,pz,r)||landmarkObstacle(px,pz,r,probe.y)||loose.obstacle(px,pz,r)
+    if(prepare)district.prepareLanding(first.x,first.z,first.yaw,sky.quality)
     const free=(px:number,pz:number,drive:boolean,angle:number)=>{
       if(Math.hypot(px-first.x,pz-first.z)>28||px<left||px>right||pz<top||pz>bottom)return false
       probe.y=world.ground(px,pz)
       return clear(world,px,pz,drive,angle)&&probe.free(px,pz,drive,angle)
     }
-    const spot=free(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,[x,z],driving,free)
+    return free(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,[x,z],driving,free)
+  }
+  function teleport(x:number,z:number,street:T.PerspectiveCamera,place?:Place){
+    const driving=player.drive
+    const spot=landing(x,z,place,true)
     if(!spot)return
     const {x:px,z:pz,yaw:angle}=spot
     arrivalShot.stop()
@@ -416,7 +420,7 @@ async function start(){
     }
     return {x:player.x,y:player.y,z:player.z}
   }
-  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,teleport)
+  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport})
   ui.onHorn=()=>foot.horn(player)
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held,drive.keys)

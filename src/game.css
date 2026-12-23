@@ -35,6 +35,13 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 #overlook p,#overlook button{margin:0;padding:8px 14px;border-radius:9px;background:var(--panel)}
 #overlook button{pointer-events:auto;flex-shrink:0;border:1px solid var(--line);font-weight:650}
 #overlook :is(footer,.overlook-status){z-index:2}
+#overlook .overlook-spawn{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;z-index:1;--pin:#94ffcf;filter:drop-shadow(0 2px 3px #08181299)}
+.overlook-spawn::before,.overlook-spawn::after{content:"";position:absolute;box-sizing:border-box}
+.overlook-spawn::before{width:30px;height:16px;left:-15px;top:-8px;border:2px solid var(--pin);border-radius:50%;background:#16372b66;box-shadow:0 0 0 1.5px #10291f,inset 0 0 0 1px #10291f}
+.overlook-spawn::after{width:23px;height:23px;left:-11.5px;top:-30px;transform:rotate(45deg);border-radius:50% 50% 2px 50%;border:2px solid #10291f;background:radial-gradient(circle,#10291f 0 4px,var(--pin) 4.5px)}
+#overlook .overlook-spawn[data-blocked]{--pin:#ff967f}
+.overlook-spawn[data-blocked]::before{width:22px;height:22px;left:-11px;top:-11px;background:#351c19cc}
+.overlook-spawn[data-blocked]::after{width:18px;height:3px;left:-9px;top:-1.5px;border:0;border-radius:2px;background:var(--pin)}
 .overlook-places{position:absolute;inset:0;pointer-events:none}
 #overlook .overlook-places button{--pin:#a8f1d4;position:absolute;top:0;left:0;display:block;height:34px;min-height:0;padding:0 10px;border:1px solid #cde9df52;border-radius:18px;background:#172421ed;color:#f3faf7;box-shadow:0 3px 12px #0a17125e;font:600 13px/1.15 system-ui;text-align:center;white-space:nowrap}
 #overlook .overlook-places button:not([data-kind=place]){--pin:#ffdc9c}

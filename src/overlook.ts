@@ -6,7 +6,10 @@ import type {Place,Point} from './types.ts'
 
 const lens=53
 const dragThreshold=6
-type Teleport=(x:number,z:number,street:PerspectiveCamera,place?:Place)=>{x:number;y:number;z:number}|undefined
+export interface MapTravel {
+  landing:(x:number,z:number,place?:Place)=>{x:number;z:number}|undefined
+  teleport:(x:number,z:number,street:PerspectiveCamera,place?:Place)=>{x:number;y:number;z:number}|undefined
+}
 type Pose={fov:number;position:Vector3;rotation:Quaternion}
 type Flight={from:Pose;focus:Vector3;aerial:number;duration:number;elapsed:number;returning:boolean}
 const pose=(camera:PerspectiveCamera):Pose=>({fov:camera.fov,position:camera.position.clone(),rotation:camera.quaternion.clone()})
@@ -27,6 +30,10 @@ export class Overlook{
   private status:HTMLElement
   private failureUntil=0
   private places?:OverlookPlaces
+  private marker=document.createElement('div')
+  private pointer?:Point
+  private pointerChanged=false
+  private projected=new Vector3()
   private saved?:Pose
   private flight?:Flight
   private next?:number
@@ -41,7 +48,7 @@ export class Overlook{
   private tilt=.55
   private altitude=215
 
-  constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private teleport?:Teleport){
+  constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
     const dialog=this.dialog=document.createElement('dialog')
     dialog.id='overlook'
     dialog.setAttribute('aria-label','Тривимірна мапа міста')
@@ -51,7 +58,21 @@ export class Overlook{
     this.view=camera.clone()
     document.body.append(dialog)
     dialog.querySelector('button')!.onclick=()=>this.close()
-    if(teleport)this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
+    if(navigation){
+      this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
+      this.marker.className='overlook-spawn'
+      this.marker.setAttribute('aria-hidden','true')
+      this.marker.hidden=true
+      dialog.append(this.marker)
+      const track=(e:PointerEvent)=>{
+        if(!e.isPrimary)return
+        this.pointer=[e.clientX,e.clientY]
+        this.pointerChanged=true
+      }
+      dialog.addEventListener('pointerdown',track)
+      dialog.addEventListener('pointermove',track)
+      dialog.onpointerleave=()=>{this.pointer=undefined;this.marker.hidden=true}
+    }
     dialog.oncancel=e=>{e.preventDefault();this.close()}
     dialog.onclose=()=>{if(!dialog.open)this.finish()}
     dialog.oncontextmenu=e=>e.preventDefault()
@@ -77,7 +98,7 @@ export class Overlook{
       const drag=this.drag
       if(!drag||drag.id!==e.pointerId)return
       this.drag=undefined
-      if(!teleport||this.flight||drag.moved||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
+      if(!navigation||this.flight||drag.moved||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=dragThreshold)return
       const rect=dialog.getBoundingClientRect()
       this.travel(overlookPick(world,camera,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
@@ -117,11 +138,35 @@ export class Overlook{
   get flying(){return !!this.flight}
   get nearStreet(){return !!this.saved&&this.camera.position.distanceToSquared(this.saved.position)<4}
 
+  private preview(){
+    this.pointerChanged=false
+    this.marker.hidden=true
+    if(!this.navigation||!this.pointer)return
+    const [x,y]=this.pointer
+    const element=document.elementFromPoint(x,y)
+    if(!element)return
+    const hint=this.places?.at(element)
+    if(!hint&&element!==this.dialog)return
+    const {width,height,left,top}=this.dialog.getBoundingClientRect()
+    const point=hint?.point??overlookPick(this.world,this.camera,(x-left)/width,(y-top)/height)
+    const spot=point&&this.navigation.landing(...point,hint?.place)
+    let px=x-left,py=y-top
+    if(spot){
+      const ground=this.world.ground(spot.x,spot.z)
+      const projected=this.projected.set(spot.x,ground,spot.z).project(this.camera)
+      px=(1+projected.x)*width/2
+      py=(1-projected.y)*height/2
+    }
+    this.marker.toggleAttribute('data-blocked',!spot)
+    this.marker.style.transform=`translate(${px}px,${py}px)`
+    this.marker.hidden=false
+  }
+
   private travel(point?:Point,place?:Place){
-    if(!this.saved||this.flight||!this.teleport)return
+    if(!this.saved||this.flight||!this.navigation)return
     const street=this.camera.clone()
     restore(street,this.saved)
-    const destination=point&&this.teleport(...point,street,place)
+    const destination=point&&this.navigation.teleport(...point,street,place)
     if(!destination){
       this.failureUntil=performance.now()+3000
       this.showStatus(true)
@@ -145,6 +190,8 @@ export class Overlook{
     this.next=undefined
     this.flight={from:this.saved,focus:this.parked.clone(),aerial:0,duration:1.35,elapsed:0,returning:false}
     this.dialog.setAttribute('aria-busy','true')
+    this.marker.hidden=true
+    this.pointer=undefined
     this.places?.hide()
     this.failureUntil=0
     this.status.hidden=true
@@ -154,6 +201,8 @@ export class Overlook{
   close(){
     const saved=this.saved
     if(!saved||this.flight?.returning)return
+    this.marker.hidden=true
+    this.pointer=undefined
     this.places?.hide()
     this.failureUntil=0
     if(!this.aerial||this.reduceMotion.matches){this.finish();return}
@@ -243,7 +292,8 @@ export class Overlook{
     }
     if(!this.flight){
       this.dialog.setAttribute('aria-busy','false')
-      this.places?.frame(camera,this.focus)
+      const moved=this.places?.frame(camera,this.focus)
+      if(moved||this.pointerChanged)this.preview()
     }
   }
 
