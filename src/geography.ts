@@ -85,6 +85,7 @@ import {shelterRoofs} from './shelterRoofPlan.ts'
 import {crossing,type Crossing} from './crossings.ts'
 import {liftGates} from './liftGates.ts'
 import {detailBlocked,frame,spans,type MapDetail} from './mapDetail.ts'
+import {approachGrid,barrierBoxes} from './collisionIndex.ts'
 import {stairGrade} from './culturePlan.ts'
 import {metalYardBlocked,metalYardGround} from './metalYards.ts'
 import {grounds} from './footballPlan.ts'
@@ -178,6 +179,7 @@ export class World {
   private waterWalks=new Set<Road>()
   // Raw surveys fill the footprint bounds on the first collision query.
   private wallBoxes=new WeakMap<Cell,Float64Array|number[]>()
+  private fenceBoxes=new WeakMap<Cell,Float64Array>()
   readonly recoveredTrees=new Set<string>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
@@ -189,6 +191,7 @@ export class World {
   steel?:CourtArch
   readonly rooms=new Map<Building,Interior>()
   approaches!:ReturnType<typeof entrances>
+  private approachesAt!:ReturnType<typeof approachGrid>
   campus!:CampusPlan
   // The opening district and the terrain worker need an immediately usable
   // world. Only the full survey behind a live drive can yield between batches.
@@ -365,6 +368,7 @@ export class World {
     if(steel)this.steel=courtArches.get(steel)
     yield
     this.approaches=entrances(baked?baked.entrances.map(i=>city.buildings[i]):city.buildings,this.height)
+    this.approachesAt=approachGrid(this.approaches)
     const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>this.visitBox(bounds(ps),fn,margin)
     // Keep collision data on both sides of seams after the render owner
     // streams out. The deck mesh itself has a single midpoint owner.
@@ -693,7 +697,7 @@ export class World {
     y=mayakGround(x,z,y,this.height)
     y=metalYardGround(x,z,y,this.height)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
-    for(const a of this.approaches)y=a.ground(x,z,y)
+    for(const a of this.approachesAt(x,z,0))y=a.ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.
     if(x>2730&&x<3190&&z>1640&&z<2020)y=damGround(x,z,y,previous)
@@ -804,6 +808,11 @@ export class World {
     this.wallBoxes.set(cell,boxes)
     return boxes
   }
+  private fences(cell:Cell){
+    let boxes=this.fenceBoxes.get(cell)
+    if(!boxes||boxes.length!==cell.solids.length*4)this.fenceBoxes.set(cell,boxes=barrierBoxes(cell.solids))
+    return boxes
+  }
   // `level` is the moving body's own height for deck rails, so a street
   // under a raised deck stays open. Camera rays pass it as cameraY.
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY) {
@@ -814,7 +823,7 @@ export class World {
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(...bed.p)+bed.height))return true
     }
-    for(const a of this.approaches)if(a.blocked(x,z,radius))return true
+    for(const a of this.approachesAt(x,z,radius))if(a.blocked(x,z,radius))return true
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
@@ -840,7 +849,11 @@ export class World {
       if(d.rails?.some(([a,b])=>distance([x,z],nearest(x,z,a,b))<radius+.029))return true
     }
     for(const car of cell.parked)if(carBlocked(car,x,z,radius)&&!isReleased(car.x,car.z))return true
-    for(const item of cell.solids)if(detailBlocked(item,x,z,radius))return true
+    const fences=this.fences(cell)
+    for(let n=0,k=0;n<cell.solids.length;n++,k+=4){
+      if(x<fences[k]-radius||z<fences[k+1]-radius||x>fences[k+2]+radius||z>fences[k+3]+radius)continue
+      if(detailBlocked(cell.solids[n],x,z,radius))return true
+    }
     const boxes=this.boxes(cell)
     for(let n=0;n<cell.walls.length;n++){
       const w=cell.walls[n]

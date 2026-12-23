@@ -303,6 +303,15 @@ class Approach {
     if(Math.abs(a)>(s.width+(s.flare??.14)*step)*.5)return y
     return Math.max(y,this.floor-step*riser)
   }
+  // Half side of a square around the door that holds everything ground() and
+  // blocked() can hit. The two long railings are measured from their solids.
+  get reach(){
+    let reach=Math.max(26,this.stairRadius)
+    if(this.buildingId===alefFront.id||this.buildingId===instituteId){
+      for(const [u,v,w,h] of this.solids)reach=Math.max(reach,Math.hypot(Math.abs(u)+w*.5,Math.abs(v)+h*.5))
+    }
+    return reach
+  }
   blocked(x:number,z:number,r:number) {
     // The school railing spans the entire frontage, beyond the ordinary
     // doorway radius. Test its full length even at the far corners.
