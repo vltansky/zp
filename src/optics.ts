@@ -6,7 +6,7 @@ import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
-import {accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
+import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import * as T from 'three'
 const displayLook=`
   #include <tonemapping_fragment>
@@ -22,7 +22,7 @@ const displayLook=`
 `
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
-export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road']){
+export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false){
   const supported=renderer.extensions.has('EXT_color_buffer_float')
   // Keep subpixel wires visible on desktop. Phones can round two samples
   // up to four, duplicating the full float colour and depth targets.
@@ -100,6 +100,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         +highlights(st+vec2(offset.x,-offset.y))+highlights(st+vec2(-offset.x,offset.y));
       gl_FragColor=vec4(color*.25,1.);
     }`
+  })))
+  const current=trial&&!device.mobile&&supported?new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}):null
+  const gather=new T.Scene()
+  if(current)gather.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{...depthUniforms,...temporal.uniforms,current:{value:current.texture}},
+    depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
     uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms},
@@ -238,7 +245,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
       color*=1.039-.35*dot(offset,offset);
-      if(useHistory) {gl_FragColor=accumulateHDR(color,p,depth,pixel.a);return;}
+      if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a)'};return;}
       gl_FragColor=vec4(color,1.);
       ${displayLook}
     }`
@@ -253,7 +260,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${reprojection}
     ${shutter}
     void main(){
-      gl_FragColor=vec4(expose(point(st),texture2D(depthMap,st).r),1.);
+      gl_FragColor=vec4(${current?'texture2D(resolved,st).rgb':'expose(point(st),texture2D(depthMap,st).r)'},1.);
       ${displayLook}
     }`
   })))
@@ -299,7 +306,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     renderer.info.reset()
     if(!quality||!supported){temporal.reset();renderer.render(scene,cam);prepare?.();return}
     renderer.getDrawingBufferSize(dims)
-    const active=quality>1&&!device.mobile&&!!frame&&!frame.reduced
+    const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
+    const active=mode!=='off'&&!!frame
+    if(current)current.setSize(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!frame?.reduced
     setSamples(sampleCount(active))
@@ -313,7 +322,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       prepare?.()
       renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
       if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
-      renderer.setRenderTarget(resolved);renderer.render(post,ortho)
+      renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
+      if(resolved&&current){
+        renderer.setRenderTarget(resolved)
+        renderer.render(gather,ortho)
+      }
       if(resolved){renderer.setRenderTarget(null);renderer.render(display,ortho)}
     }finally{
       if(resolved)temporal.end()

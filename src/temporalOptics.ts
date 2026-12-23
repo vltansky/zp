@@ -83,6 +83,47 @@ vec3 expose(vec3 p,float depth){
 }
 `
 
+// The experimental resolve reads the fully lit neighbourhood. Its history
+// shares the high preset's log depth encoding and camera cut policy.
+export const neighborhoodResolve=`
+uniform sampler2D current,history;
+uniform bool historyValid;
+void main(){
+  float depth=texture2D(depthMap,st).r;
+  bool sky=depth>.9999998;
+  vec3 p=point(st);
+  vec3 fresh=texture2D(current,st).rgb;
+  gl_FragColor=vec4(fresh,sky?0.:log2(1.-p.z));
+  if(!historyValid)return;
+  // Undo the lens shift for reprojection so stationary samples accumulate
+  // at pixel centres instead of repeatedly filtering a jittered history.
+  p.xy-=2.*jitterUV*vec2(invProjection[0].x,invProjection[1].y)*(-p.z);
+  vec3 old=reproject(p,sky);
+  if(old.z<=0.||any(greaterThanEqual(abs(old.xy-.5),vec2(.5))))return;
+  vec4 prior=texture2D(history,old.xy);
+  float motion=length((old.xy-st)*size);
+  float error=abs(prior.a-(sky?0.:log2(1.+old.z)));
+  // At a stationary silhouette jitter can alternate foreground and sky.
+  float reject=smoothstep(.014,.07,error)*smoothstep(.05,1.,motion);
+  if(reject>=1.)return;
+  vec3 lo=fresh,hi=fresh;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    if(x==0&&y==0)continue;
+    vec3 c=texture2D(current,st+vec2(float(x),float(y))/size).rgb;
+    lo=min(lo,c);
+    hi=max(hi,c);
+  }
+  float weight=mix(.875,.55,smoothstep(0.,12.,motion))*(1.-reject);
+  gl_FragColor.rgb=mix(fresh,clamp(prior.rgb,lo,hi),weight);
+}
+`
+
+export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial:boolean){
+  if(!quality||mobile||reduced)return 'off'
+  if(trial)return 'neighborhood'
+  return quality>1?'high':'off'
+}
+
 export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolean}
 
 // Render history is owned by the full city camera. Startup, probe and

@@ -8,6 +8,7 @@ import {withBrowser,openGame,freshStandalone} from './harness.mjs'
 import {driveGaps,sampleDrive} from './driveGaps.mjs'
 
 // Rebuild before hashing: the digest must stay equal through every pass.
+const taa=process.argv.includes('--taa')
 const file=process.argv[2]??await freshStandalone()
 const throttle=Number(process.argv[3]??4)
 assert.ok(Number.isFinite(throttle)&&throttle>1)
@@ -57,11 +58,11 @@ function prepare(duration){
 
 await withBrowser(async browser=>{
   const errors=[]
-  console.log(JSON.stringify({sha,chrome:browser.version(),viewport,duration,quality:1,traffic:true,metres:480}))
+  console.log(JSON.stringify({sha,taa,chrome:browser.version(),viewport,duration,quality:1,traffic:true,metres:480}))
   for(const rate of [1,throttle]){
     // The standalone exposes sim for a query containing "qa", but only a
     // parameter named qa disables adaptation. Keep the production loop intact.
-    const {page,errors:pageErrors}=await openGame(browser,{file,query:'benchmark=qa&menu',viewport,deviceScaleFactor:1,offline:true,frames:false,
+    const {page,errors:pageErrors}=await openGame(browser,{file,query:'benchmark=qa&menu'+(taa?'&taa':''),viewport,deviceScaleFactor:1,offline:true,frames:false,
       setup:async page=>{
         page.setDefaultNavigationTimeout(180000)
         const cdp=await page.context().newCDPSession(page)

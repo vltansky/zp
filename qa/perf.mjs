@@ -17,7 +17,7 @@ const profile=opt('profile')
 const diag=args.includes('--diag')
 // --frozen opens ?qa&reference: traffic and people stay at their seeded spots,
 // so screenshots of two builds can be compared pixel for pixel.
-const frozen=args.includes('--frozen')
+const frozen=args.includes('--frozen'),taa=args.includes('--taa')
 const html=opt('html')??new URL('../dist/Zaporizhzhia.html',import.meta.url).pathname
 const views=[
   ...(args.includes('--skyline')?[
@@ -40,7 +40,7 @@ const backend=args.includes('--default-gl')?[]:['--use-angle=swiftshader']
 // launch() adds SwiftShader and both background-throttling switches.
 const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
-const report={label,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
+const report={label,taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
 try{
   const page=await browser.newPage({deviceScaleFactor:1,viewport:{width:1280,height:800}})
   page.on('pageerror',e=>errors.push(e.message))
@@ -56,7 +56,14 @@ try{
     window.requestAnimationFrame=f=>raf(t=>{
       const a=performance.now()
       perf.acc=perf.sacc=0;perf.ext={calls:0,tris:0}
-      try{f(t)}finally{
+      try{
+        f(t)
+        // Read before Chrome discards the canvas at the end of this frame.
+        if(perf.capture&&window.sim){
+          perf.capture(sim.renderer.domElement.toDataURL())
+          perf.capture=null
+        }
+      }finally{
         const b=performance.now()
         if(!perf.first&&window.sim)perf.first={start:Math.round(a),ms:Math.round(b-a)}
         if(perf.on){
@@ -71,7 +78,7 @@ try{
     })
   })
   const t0=Date.now()
-  await page.goto('file://'+html+(frozen?'?qa&reference':'?qa'),{waitUntil:'load',timeout:300000})
+  await page.goto('file://'+html+(frozen?'?qa&reference':'?qa')+(taa?'&taa':''),{waitUntil:'load',timeout:300000})
   const loaded=Date.now()-t0
   // A loaded host can take minutes to compile the first frame; page errors
   // are printed so a crash is not mistaken for slowness.
@@ -239,8 +246,8 @@ try{
       await writeFile(`${out}/${label}-${v.id}.top.txt`,top.join('\n'))
     }
     if(shots){
-      const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:90})
-      await writeFile(`${shots}/${v.id}.jpg`,Buffer.from(data,'base64'))
+      const png=await page.evaluate(()=>new Promise(resolve=>{__perf.capture=resolve}))
+      await writeFile(`${shots}/${v.id}.png`,Buffer.from(png.split(',')[1],'base64'))
     }
   }
 }finally{await browser.close()}

@@ -260,3 +260,9 @@ Push в `main` запускает [сборку сайта](https://github.com/v
 [«Диван», Espressio и «Славутич»](docs/cafes.md#другие-заведения-на-сталеваров) — ракурсы `#stalevariv-divan`, `#stalevariv-espressio` и `#stalevariv-slavutych`. Оформление Espressio по снимку, два других фасада оценочные. У №30 теперь три подписанных заведения.
 
 [Снимки улицы за 2015 год](docs/places/stalevariv.md) — La Rose с надписями «За стеклом» у №30 (`#stalevariv-glass`), стоматология у №23 (`#stalevariv-dentist`), Индустриалбанк у №8А (`#stalevariv-bank-end`) и киоск Lavazza (`#stalevariv-coffee`). Низ витрины стоматологии, окна за пределами кадра у банка и точное положение киоска восстановлены приблизительно.
+
+### Експериментальне часове згладжування
+
+На комп’ютері відкрийте `/zp/?taa#home` на стандартній або високій якості. Для порівняння відкрийте `/zp/#home` з тією ж якістю. Експеримент накопичує колір після освітлення та обмежує його за дев’ятьма сусідніми вибірками без розмиття руху. На низькій якості, на телефонах і під час адаптивного зниження якості режим не працює.
+
+Для порівняння запустіть `node qa/perf.mjs temporal --default-gl --frozen --frames 120 --only sobornyi,courtyard --out dist/temporal --shots dist/temporal --taa` та `node qa/driveReplay.mjs dist/Zaporizhzhia.html 4 --taa`. Повторіть без `--taa` в іншому каталозі результатів.

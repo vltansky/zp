@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Matrix4,PerspectiveCamera,Vector2} from 'three'
-import {temporalOptics} from '../src/temporalOptics.ts'
+import {temporalMode,temporalOptics} from '../src/temporalOptics.ts'
 
 test('temporal optics keeps the game projection intact and never reads from its write target',()=>{
   const camera=new PerspectiveCamera(62,16/9,.12,3000)
@@ -55,4 +55,17 @@ test('history and shutter reset on camera cuts, lost frames, resize and deactiva
   taa.reset()
   assert.equal(target.width,1)
   enter(false)
+})
+
+test('the trial preserves desktop defaults and respects low, phone and budget fallbacks',()=>{
+  assert.equal(temporalMode(1,false,false,false),'off')
+  assert.equal(temporalMode(2,false,false,false),'high')
+  for(const quality of [1,2]){
+    assert.equal(temporalMode(quality,false,false,true),'neighborhood')
+    for(const trial of [false,true]){
+      assert.equal(temporalMode(quality,true,false,trial),'off')
+      assert.equal(temporalMode(quality,false,true,trial),'off')
+      assert.equal(temporalMode(0,false,false,trial),'off')
+    }
+  }
 })
