@@ -8,7 +8,7 @@ await mkdir(folder,{recursive:true})
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:source,query:'qa',hash:'alef',viewport:{width:1280,height:800},frames:6})
   await page.waitForFunction(()=>!sim.district.queue.length)
-  await page.keyboard.press('m')
+  await page.keyboard.press('Shift+m')
   await page.locator('#places').waitFor()
   await page.evaluate(()=>{
     const a=sim.ui.atlas

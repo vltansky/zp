@@ -1,18 +1,44 @@
 // Runs inline before the game module. The poster remains underneath until
 // WebGL has painted, including when policy blocks workers or GPU access.
 function launch(data,sheets,mobileDevice){
+  window.zpOpenOverlook=(point,onClose)=>{
+    const dialog=document.createElement('dialog')
+    dialog.id='overlook'
+    dialog.setAttribute('aria-label','Тривимірна мапа міста')
+    document.body.append(dialog)
+    dialog.showModal()
+    let failed=false
+    const view=aerialView(dialog,data,sheets,point,()=>{
+      failed=true
+      dialog.close()
+    })
+    dialog.addEventListener('close',()=>{
+      view.dispose()
+      dialog.remove()
+      onClose(failed)
+    },{once:true})
+    return dialog
+  }
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
   if(mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
     matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))return
+  window.zpArrival=aerialView(container,data,sheets)
+}
 
-  const controls=document.getElementById('arrivalControls')
+function aerialView(container,data,sheets,point,onFailure){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const hint=container.querySelector('#arrivalHint')
+  const template=document.getElementById('overlookTools')
+  const controls=template?.content.firstElementChild.cloneNode(true)
   const enter=controls?.querySelector('button')
+  if(enter)enter.textContent=point?'Повернутися до гри':'Продовжити проліт'
+  if(controls)container.append(controls)
   const input=new AbortController(),{signal}=input
   let worker,canvas,send,timer,resolve,drag
-  let closed=false,requested=!enter,streetReady=false,landing=false,fading=false
+  let closed=false,exploring=!!point,streetReady=false,landing=false,fading=false
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
@@ -26,6 +52,7 @@ function launch(data,sheets,mobileDevice){
     input.abort()
     container.classList.remove('arrival-map')
     if(controls)controls.hidden=true
+    if(hint)hint.hidden=true
     if(worker&&canvas.style.opacity==='0')worker.terminate()
     else send?.({stop:true})
     resolve()
@@ -37,11 +64,10 @@ function launch(data,sheets,mobileDevice){
     canvas?.remove()
   }
   function descend(){
-    if(closed||landing||!streetReady||!requested)return
+    if(closed||landing||exploring||!streetReady)return
     landing=true
     drag=undefined
-    if(controls)controls.hidden=true
-    canvas.tabIndex=-1
+    showControls()
     clearTimeout(timer)
     send({finish:true})
     timer=setTimeout(()=>{
@@ -49,29 +75,46 @@ function launch(data,sheets,mobileDevice){
       crossfade()
     },4500)
   }
-  enter?.addEventListener('click',()=>{
-    requested=true
-    enter.disabled=true
-    enter.textContent='Готуємо вулицю…'
+  function showControls(){
+    const active=exploring&&!closed&&!landing
+    container.classList.toggle('arrival-map',active||landing)
+    if(controls)controls.hidden=!active
+    if(hint)hint.hidden=active||landing||canvas.style.opacity==='0'
+    canvas.tabIndex=active?0:-1
+  }
+  function toggle(){
+    if(closed||landing)return
+    if(point)return container.close()
+    exploring=!exploring
+    drag=undefined
+    send({explore:exploring})
+    showControls()
     descend()
-  },{signal})
-  window.zpArrival={
-    get exploring(){return !closed&&!landing},
+  }
+  enter?.addEventListener('click',toggle,{signal})
+  const view={
+    get exploring(){return !closed&&exploring},
     ready(){
       streetReady=true
       descend()
-      // Let normal play resume if WebGL cannot draw the first map frame.
       if(!closed&&!landing&&canvas.style.opacity==='0')timer=setTimeout(skip,2900)
       return done
     },
     skip,dispose
   }
   addEventListener('resize',resize,{signal})
-  reduced.addEventListener('change',skip,{signal})
+  if(!point)reduced.addEventListener('change',skip,{signal})
   const move=(dx=0,dy=0,turn=0,pitch=0,zoom=0)=>send({move:[dx,dy,turn,pitch,zoom]})
   addEventListener('keydown',e=>{
-    if(!window.zpArrival?.exploring||e.metaKey||e.ctrlKey||e.altKey||
-      e.target!==canvas&&e.target!==document.body)return
+    if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||
+      (point&&(!(e.target instanceof Node)||!container.contains(e.target))&&e.target!==document.body)||
+      e.target instanceof Element&&e.target.closest('input,select,textarea,[contenteditable=true]'))return
+    if((e.code==='KeyM'&&!e.shiftKey&&!landing)||(e.code==='Escape'&&view.exploring)){
+      e.preventDefault()
+      if(!e.repeat)toggle()
+      return
+    }
+    if(!view.exploring||e.target!==canvas&&e.target!==document.body)return
     switch(e.key){
       case 'ArrowLeft':move(.048);break
       case 'ArrowRight':move(-.048);break
@@ -84,7 +127,7 @@ function launch(data,sheets,mobileDevice){
       default:return
     }
     e.preventDefault()
-  },{signal})
+  },{signal,capture:true})
 
   function crossfade(){
     if(closed||fading)return
@@ -98,14 +141,16 @@ function launch(data,sheets,mobileDevice){
   }
   function receive(message){
     if(closed)return
-    if(message==='failed')return dispose()
+    if(message==='failed'){
+      dispose()
+      onFailure?.()
+      return
+    }
     if(message==='shown'){
       canvas.style.opacity='1'
-      if(controls&&!landing){
-        clearTimeout(timer)
-        controls.hidden=false
-        container.classList.add('arrival-map')
-      }
+      if(exploring)clearTimeout(timer)
+      showControls()
+      if(point)canvas.focus()
     }
     // Match the game's high camera before fading to the live descent.
     if(message==='landed')crossfade()
@@ -114,12 +159,12 @@ function launch(data,sheets,mobileDevice){
     canvas?.remove()
     canvas=document.createElement('canvas')
     canvas.style.opacity='0'
-    canvas.tabIndex=0
+    canvas.tabIndex=exploring?0:-1
     canvas.setAttribute('aria-label','Тривимірна мапа міста')
     canvas.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру.')
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.onpointerdown=e=>{
-      if(!window.zpArrival?.exploring||!e.isPrimary||e.button!==0&&e.button!==2)return
+      if(!view.exploring||!e.isPrimary||e.button!==0&&e.button!==2)return
       canvas.focus()
       canvas.setPointerCapture(e.pointerId)
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,orbit:e.button===2}
@@ -133,14 +178,14 @@ function launch(data,sheets,mobileDevice){
     }
     canvas.onlostpointercapture=()=>{drag=undefined}
     canvas.addEventListener('wheel',e=>{
-      if(!window.zpArrival?.exploring)return
+      if(!view.exploring)return
       e.preventDefault()
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
       move(0,0,0,0,Math.max(-.25,Math.min(.25,delta*.0016)))
     },{passive:false})
     container.insertBefore(canvas,container.querySelector('.loadTrack'))
     const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,...bounds(),finish:landing}
+    const initial={data,layers,...bounds(),finish:landing,explore:exploring,point}
     if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
       const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
       try{
@@ -167,4 +212,6 @@ function launch(data,sheets,mobileDevice){
     send({...initial,canvas})
   }
   start(true)
+  if(point)showControls()
+  return view
 }

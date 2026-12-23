@@ -412,6 +412,11 @@ async function start(){
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
     if(menu.open&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
+    // The full-screen 3D map owns the GPU while the player is paused.
+    if(frames>=2&&(document.getElementById('overlook') as HTMLDialogElement|null)?.open){
+      requestAnimationFrame(render)
+      return
+    }
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false

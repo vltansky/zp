@@ -54,7 +54,7 @@ await withBrowser(async browser=>{
     await page.screenshot({path:'dist/site/'+label+'.png'})
     console.log(path,state,asset)
     if(id==='home'){
-      await page.keyboard.press('m')
+      await page.keyboard.press('Shift+m')
       await page.locator('#places').waitFor()
       assert.equal(await page.locator('#list button').count(),23)
       await page.keyboard.press('Escape')

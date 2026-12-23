@@ -170,8 +170,8 @@ export class Controls{
     <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
-    <button id="radar" title="Мапа (M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> Мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>Esc</kbd> Меню</div>
+    <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
+    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
@@ -193,7 +193,7 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
     <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
     <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
@@ -297,6 +297,19 @@ export class Controls{
     }
     for(const dlg of [places,settings,search.dialog])
       dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
+    let overlook:HTMLDialogElement|undefined
+    const showOverlook=()=>{
+      const show=window.zpOpenOverlook
+      if(!show||this.touch||places.open){open(places);return}
+      this.release();this.paused=true
+      document.body.classList.remove('clean')
+      if(document.pointerLockElement)document.exitPointerLock()
+      overlook=show([player.x,player.z],failed=>{
+        overlook=undefined
+        this.paused=!!document.querySelector('dialog[open]');this.last=0
+        if(failed)open(places)
+      })
+    }
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
     el('chatMenu').onclick=()=>{
@@ -630,7 +643,7 @@ export class Controls{
       roomNames.scrollTop+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?roomNames.clientHeight:1)
     },{passive:false})
     window.addEventListener('keydown',e=>{
-      if(e.metaKey||e.ctrlKey||e.altKey||document.getElementById('loading'))return
+      if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook?.open||document.getElementById('loading'))return
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()
@@ -649,7 +662,11 @@ export class Controls{
         this.keyDown(e)
         return
       }
-      if(e.code==='KeyM'&&!e.repeat&&!(e.target instanceof HTMLInputElement)){open(places);return}
+      if(e.code==='KeyM'&&!e.repeat&&!(e.target instanceof Element&&e.target.closest('input,select,textarea,[contenteditable=true]'))){
+        if(e.shiftKey)open(places)
+        else showOverlook()
+        return
+      }
       if(e.code==='KeyC'&&!places.open&&!e.repeat){pause('settings');return}
       if(e.code==='Escape'){
         const action=escapeAction({sub:places.open,pause:settings.open,title:menu.open,clean:document.body.classList.contains('clean')})

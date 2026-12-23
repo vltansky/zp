@@ -15,7 +15,7 @@ await withBrowser(async browser=>{
       setup:page=>page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
     })
     if(mobile)await page.locator('#radar').tap()
-    else await page.keyboard.press('m')
+    else await page.keyboard.press('Shift+m')
     await page.locator('#places').waitFor()
     const canvas=page.locator('#atlas')
     const frame=async(cx,cz,zoom)=>canvas.evaluate((c,{cx,cz,zoom})=>{

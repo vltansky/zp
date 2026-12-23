@@ -56,6 +56,7 @@ export function progress(n:number){
 
 declare global{
   interface Window{
+    zpOpenOverlook?:(point:[number,number],onClose:(failed:boolean)=>void)=>HTMLDialogElement
     zpArrival?:{canSkip?:boolean;readonly exploring?:boolean;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
 }
@@ -72,10 +73,10 @@ export function openingInput(){
   const keys=new Set<string>()
   let skipped=false
   const skip=()=>{if(canSkipArrival()){skipped=true;window.zpArrival?.skip()}}
-  const exploring=(e:Event)=>window.zpArrival?.exploring||!!(e.target as Element|null)?.closest?.('#arrivalControls')
+  const exploring=(e:Event)=>window.zpArrival?.exploring||!!(e.target as Element|null)?.closest?.('.overlook-controls')
   window.addEventListener('pointerdown',e=>{if(!exploring(e)&&canSkipArrival())skip()},{signal})
   window.addEventListener('keydown',e=>{
-    if(!exploring(e)&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
+    if(!e.defaultPrevented&&!exploring(e)&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
       keys.add(e.code)
       skip()
     }

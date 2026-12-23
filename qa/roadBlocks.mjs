@@ -30,7 +30,7 @@ await withBrowser(async browser=>{
       await page.screenshot({path:dir+'/'+id+'-'+side+'.png'})
       results.push({id,side,...approach})
     }
-    await page.keyboard.press('m')
+    await page.keyboard.press('Shift+m')
     await page.locator('#atlas').waitFor({state:'visible'})
     const markers=await page.evaluate(({x,z})=>{
       const a=sim.ui.atlas,p=sim.player

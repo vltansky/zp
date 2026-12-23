@@ -1,7 +1,7 @@
 // Self-contained so the same renderer can run on a worker or the UI thread.
 function flight(port){
   let canvas,width,height,stopped=false,finish=false,gl
-  let moves=[]
+  let exploring=false,moves=[]
   port.onmessage=({data:m})=>{
     if(m.stop){stopped=true;return}
     if(m.dispose){
@@ -9,15 +9,16 @@ function flight(port){
       return
     }
     if(m.finish)finish=true
+    if(typeof m.explore==='boolean'){exploring=m.explore;if(!exploring)moves.length=0}
     if(m.move&&!finish)moves.push(m.move)
     if(m.width){width=m.width;height=m.height}
     if(m.canvas){
       canvas=m.canvas
-      init(m.data,m.layers).catch(()=>port.postMessage('failed'))
+      init(m.data,m.layers,m.point).catch(()=>port.postMessage('failed'))
     }
   }
 
-  async function init(encoded,layers){
+  async function init(encoded,layers,point){
     // Never block the first frame on the network. The standalone file and
     // poster generator have both sheets in memory and start at full detail.
     const embedded=layers.every(([url])=>url.startsWith('data:'))
@@ -494,9 +495,12 @@ function flight(port){
     const lens=location('lens'),seconds=location('seconds')
     const [,startX,startZ,startHeight,startAngle,startTilt]=route[0]
     const startOffset=startHeight*Math.tan(startTilt)
-    let focusX=startX+startOffset*Math.sin(startAngle),focusZ=startZ-startOffset*Math.cos(startAngle)
+    let focusX=point?.[0]??startX+startOffset*Math.sin(startAngle)
+    let focusZ=point?.[1]??startZ-startOffset*Math.cos(startAngle)
     let angle=startAngle,tilt=startTilt,h=startHeight
     let last,landingStarted,started=false,pending
+    let time=0,segment=0,wasExploring=exploring,resume
+    const end=route.length-1,duration=route[end][0]
 
     const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
     // Keep the four corners over the baked terrain. Scale the footprint
@@ -517,6 +521,33 @@ function flight(port){
       focusZ=clamp(focusZ,z0+margin-north*h,z0+size-margin-south*h)
     }
 
+    function follow(dt){
+      time=Math.min(duration,time+dt*4)
+      while(segment<end-1&&time>route[segment+1][0])segment++
+      const from=route[segment],to=route[segment+1]
+      const prev=route[Math.max(0,segment-1)],next=route[Math.min(end,segment+2)]
+      const span=to[0]-from[0],u=(time-from[0])/span
+      function sample(i){
+        const a=(to[i]-prev[i])*span/(to[0]-prev[0])
+        const b=next===to?0:(next[i]-from[i])*span/(next[0]-from[0])
+        return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*a-u*b)
+      }
+      const height=sample(3),bearing=sample(4),pitch=sample(5)
+      const offset=height*Math.tan(pitch)
+      const x=sample(1)+offset*Math.sin(bearing),z=sample(2)-offset*Math.cos(bearing)
+      if(!resume){
+        focusX=x;focusZ=z;h=height;angle=bearing;tilt=pitch
+        return
+      }
+      resume.elapsed=Math.min(1,resume.elapsed+dt/.65)
+      const t=resume.elapsed,w=t*t*(3-2*t)
+      const mix=(a,b)=>a+(b-a)*w
+      const turn=Math.atan2(Math.sin(bearing-resume.angle),Math.cos(bearing-resume.angle))
+      focusX=mix(resume.x,x);focusZ=mix(resume.z,z);h=mix(resume.h,height)
+      angle=resume.angle+turn*w;tilt=mix(resume.tilt,pitch)
+      if(t===1)resume=undefined
+    }
+
     function frame(now){
       if(stopped)return
       // Keep at most one aerial draw in flight while the street is warming up.
@@ -533,7 +564,12 @@ function flight(port){
       last=now
       const blending=since.some(at=>at!==Infinity&&elapsed-at<.65)
       const resized=canvas.width!==width||canvas.height!==height
-      if(started&&!finish&&!moves.length&&!resized&&!blending){
+      if(wasExploring!==exploring){
+        resume=exploring?undefined:{x:focusX,z:focusZ,h,angle,tilt,elapsed:0}
+        wasExploring=exploring
+      }
+      const touring=!point&&!exploring&&(time<duration||!!resume)
+      if(started&&!finish&&!touring&&!moves.length&&!resized&&!blending){
         requestAnimationFrame(frame)
         return
       }
@@ -545,6 +581,7 @@ function flight(port){
       const aspect=width/height
       const focal=1.66428*Math.max(1,aspect/(aspect<=1?.75:2))
       if(!finish){
+        if(touring)follow(dt)
         for(const [dx,dy,turn,pitch,zoom] of moves){
           const s=Math.sin(angle),c=Math.cos(angle),scale=2*h/focal
           focusX+=(-dx*c+dy*s/Math.cos(tilt))*scale

@@ -28,7 +28,7 @@ await withBrowser(async browser=>{
     await page.screenshot({path:folder+'/'+hash+'.png'})
     await page.locator('#goal').click()
     await page.waitForFunction(()=>!sim.ui.atlas.walk&&!sim.ui.atlas.goal)
-    await page.keyboard.press('m')
+    await page.keyboard.press('Shift+m')
     const button=page.locator('#walkRoute')
     await button.waitFor()
     await page.screenshot({path:folder+'/'+hash+'-map.png'})

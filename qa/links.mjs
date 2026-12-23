@@ -35,7 +35,7 @@ await withBrowser(async browser=>{
     await loadGame(page,{file:game,query:'qa&view='+id,hash:id,frames:false})
     await check(id,cameras.find(c=>c.id===id))
   }
-  await page.keyboard.press('m')
+  await page.keyboard.press('Shift+m')
   await page.locator('#list button').nth(4).click()
   await page.locator('#go').click()
   await check('map',square)
