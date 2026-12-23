@@ -795,6 +795,8 @@ export class Controls{
           if(nav==='request'||nav==='confirm'&&!control)top.querySelector('form')?.requestSubmit()
           else if(nav==='back'||nav==='pause')dismiss(top)
           else if(nav!=='map'&&nav!=='chooser')padMenu(top,nav)
+        }else if(top===overlook.dialog&&(nav==='back'||nav==='pause')){
+          overlook.close()
         }else if(top){
           const own=top===menu||top===places||top===settings
           if(nav==='map'){if(own)open(places)}

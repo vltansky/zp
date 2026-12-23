@@ -391,8 +391,8 @@ async function start(){
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
-  const arrivalShot=arrivalCamera(directStart&&opening&&(!drive||!!window.zpArrival)&&player.drive)
-  let last=performance.now(),frames=0
+  const arrivalShot=arrivalCamera(directStart&&opening&&(!drive||!!window.zpArrival)&&player.drive,()=>ui.overlook.active)
+  let last=performance.now(),frames=0,streetObscured=false
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
@@ -422,8 +422,8 @@ async function start(){
     // streams around its own free camera.
     const photo=ui.photo,overlook=ui.overlook.active?ui.overlook:undefined
     if(overlook){
-      overlook.prepare()
-      district.updateOverlook(overlook.view,overlook.focus,[p.x,p.z],sky.quality)
+      overlook.prepare(dt)
+      district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     // Keep new uploads out of the controller swap. follow() already
@@ -469,11 +469,14 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
-    const obscured=overlook?false:photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
-    if(overlook||photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
-    // First warm the chase view behind the flight, then draw the matching
-    // overhead view. Keep the descent clock stopped until both are ready.
-    else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<2?0:dt)
+    if(!overlook&&!photo.active)streetObscured=frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip:streetObscured
+    if(!overlook){
+      if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
+      // First warm the chase view behind the flight, then draw the matching
+      // overhead view. Keep the descent clock stopped until both are ready.
+      else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<2?0:dt)
+    }
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
@@ -481,36 +484,38 @@ async function start(){
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
-    const seated=inCabin(p,!!overlook||photo.active||referenceCapture||reference)
+    const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
-    frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated)
+    frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
-    sky.photo=photo.active||!!overlook
+    const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
+    sky.photo=photo.active||aerial>0
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,overlook?.focus)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
-    glazing.refresh(overlook?.focus??cam.position,sky,district.queue.length===0&&!budget.reduced)
+    glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
-    const aerialFog=overlook&&scene.fog instanceof T.FogExp2?scene.fog:undefined
+    const aerialFog=aerial>0&&scene.fog instanceof T.FogExp2?scene.fog:undefined
     const streetHaze=aerialFog?.density??0
     // Keep each weather profile while compensating for the higher eye point.
-    if(aerialFog)aerialFog.density*=.55
+    if(aerialFog)aerialFog.density*=1-.45*aerial
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
-      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${!!overlook}`,
+      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,
       blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     })
     if(aerialFog)aerialFog.density=streetHaze
+    overlook?.drawn()
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){

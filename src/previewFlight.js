@@ -507,8 +507,9 @@ function flight(port){
     const lens=location('lens'),seconds=location('seconds'),built=location('built')
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
-    const end=route.length-1
-    let last,t=0,landing=0,segment=0,started=false,hover=false,rate=4,reveal=0
+    const end=route.length-1,endTime=route[end][0]
+    const ease=u=>u*u*(3-2*u)
+    let last,approach,t=0,landing=0,segment=0,started=false,hover=false,reveal=0
     // Keep at most one aerial draw in flight. On a busy GPU stale
     // preview frames must not queue ahead of the actual game.
     let pending
@@ -525,7 +526,7 @@ function flight(port){
       // Once the route and detail fades are complete, the compositor
       // moves the aerial view. Leave WebGL free for the street until the
       // descent or a resize. Late textures still get their full fade.
-      if(t===route[end][0]&&!finish&&reveal===target&&canvas.width===width&&canvas.height===height&&
+      if(t===endTime&&!finish&&reveal===target&&canvas.width===width&&canvas.height===height&&
         since.every(at=>at===Infinity||elapsed-at>=.65)){
         if(!hover){hover=true;port.postMessage('hover')}
         last=now
@@ -541,13 +542,15 @@ function flight(port){
       gl.uniform1f(seconds,elapsed)
       const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
       gl.uniform2f(loaded,blend(0),blend(1))
-      // Preserve the route and its tangents. Compress its remaining time
-      // once the GPU has actually completed the playable frame.
-      const left=route[end][0]-t
-      if(finish)rate=Math.max(rate,left/.6)
-      const travel=Math.min(left,dt*rate)
-      t+=travel
-      if(finish)landing+=dt-travel/rate
+      // Play the authored route at its natural pace while loading. When the
+      // playable frame is ready, ease through the extra distance so the
+      // camera accelerates from its current speed without a jump.
+      if(finish){
+        approach??={start:t,began:elapsed,duration:Math.min(endTime-t,1.1)}
+        const {start,began,duration}=approach,age=elapsed-began
+        if(age<duration)t=start+age+(endTime-start-duration)*ease(age/duration)
+        else{t=endTime;landing=age-duration}
+      }else t=Math.min(endTime,t+dt)
       while(t>route[segment+1][0])segment++
       const prev=route[Math.max(0,segment-1)],from=route[segment]
       const to=route[segment+1],next=route[Math.min(end,segment+2)]
@@ -557,7 +560,7 @@ function flight(port){
         const stop=next===to?0:(next[i]-from[i])*span/(next[0]-from[0])
         return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
       }
-      const f=Math.min(1,landing/.55),w=1-f*f*(3-2*f)
+      const f=Math.min(1,landing/.55),w=1-ease(f)
       reveal=Math.min(finish?1:target,reveal+dt*(finish?2:.55))
       gl.uniform1f(built,f===1?1:reveal)
       const aspect=width/height,angle=sample(4)
@@ -566,7 +569,7 @@ function flight(port){
       const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
       const h=sample(3)*w+finalHeight*(1-w)
       const setback=h*Math.tan(tilt)
-      const x=t===route[end][0]?cx-setback*s:sample(1),z=t===route[end][0]?cz+setback*c:sample(2)
+      const x=t===endTime?cx-setback*s:sample(1),z=t===endTime?cz+setback*c:sample(2)
       // Match the poster's cover crop on wide screens, then the starter FOV.
       const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
       const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)

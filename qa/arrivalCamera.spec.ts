@@ -37,6 +37,17 @@ test('entry tracks the car until input, normal chase or reduced motion takes ove
     assert.ok(camera.quaternion.equals(rotation))
     p.speed=0
   }
+  let mapActive=true
+  const pausedShot=arrivalCamera(true,()=>mapActive)
+  events.dispatchEvent(new Event('keydown'))
+  chase()
+  pausedShot.frame(camera,p,.1)
+  assert.ok(camera.position.y>eye.y,'opening the map keeps the descent available after returning')
+  mapActive=false
+  events.dispatchEvent(new Event('pointerdown'))
+  chase()
+  pausedShot.frame(camera,p,.1)
+  assert.deepEqual(camera.position,eye)
   for(const enabled of [false,true]){
     reduced=enabled
     arrivalCamera(enabled).frame(camera,p,0)

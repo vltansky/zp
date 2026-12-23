@@ -8,10 +8,10 @@ export function descentWeight(seconds:number){
   return Math.expm1(3*(1-t*t*(3-2*t)))/Math.expm1(3)
 }
 
-export function arrivalCamera(enabled:boolean){
+export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false){
   let active=enabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   let elapsed=0
-  const interrupt=()=>{if(canSkipArrival())stop()}
+  const interrupt=()=>{if(canSkipArrival()&&!isOverlookActive())stop()}
   const stop=()=>{
     if(!active)return
     active=false

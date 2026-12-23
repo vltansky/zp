@@ -1,4 +1,4 @@
-import {Box3,Frustum,Matrix4,type PerspectiveCamera,type Vector3} from 'three'
+import {Box3,Frustum,MathUtils,Matrix4,type PerspectiveCamera,type Vector3} from 'three'
 import {key,size} from './grid.ts'
 import {closeFacades,stride} from './frontageLod.ts'
 import {vista,across} from './damba.ts'
@@ -119,11 +119,16 @@ const overlookFrustum=new Frustum(),overlookProjection=new Matrix4(),overlookBox
 // The overhead camera looks down across both sides of the player, so it
 // needs the actual frustum instead of the street's forward streaming cone.
 export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,camera:PerspectiveCamera,
-  focus:Vector3,parked:readonly [number,number],quality:number){
+  focus:Vector3,parked:readonly [number,number],quality:number,flying=false){
   const keep=new Set<number>(),required=new Set<number>(),queue:Request[]=[]
   const detail=[130,168,194][quality]
   const {x,z}=camera.position
   const reach=camera.far*Math.max(1,camera.aspect)
+  // Until the top of the view tilts below the horizon, use the street's
+  // streaming radius for required pages. The wider frustum still prefetches.
+  const street=[315,475,640][quality]
+  const belowHorizon=Math.asin(MathUtils.clamp(camera.matrixWorld.elements[9],-1,1))-camera.fov*Math.PI/360
+  const range=flying?MathUtils.lerp(street,reach,MathUtils.clamp((belowHorizon-.12)/.38,0,1)):reach
   overlookFrustum.setFromProjectionMatrix(overlookProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(let i=Math.floor((x-reach)/size);i<=Math.floor((x+reach)/size);i++)
     for(let j=Math.floor((z-reach)/size);j<=Math.floor((z+reach)/size);j++){
@@ -142,13 +147,14 @@ export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,came
       overlookBox.min.x=px;overlookBox.min.z=pz
       overlookBox.max.x=px+size;overlookBox.max.z=pz+size
       const inFrame=overlookFrustum.intersectsBox(overlookBox)
-      if(inFrame)required.add(k)
+      const needed=inFrame&&(range===reach||rectDistance(x,z,i,j)<range)
+      if(needed)required.add(k)
       const d=Math.hypot(px+size/2-focus.x,pz+size/2-focus.z)
       const lod=lodAt(d,detail,prev?.lod)
       // Keep full street detail around the paused player until play resumes.
       if(parkedNearby&&prev.lod<lod)continue
       if(!prev||prev.lod!==lod||prev.architecture>lod)
-        queue.push({i,j,lod,architecture:lod,priority:d+(inFrame&&!prev?0:camera.far)})
+        queue.push({i,j,lod,architecture:lod,priority:d+(needed&&!prev?0:camera.far)})
     }
   return {keep,required,queue,ahead:[]}
 }

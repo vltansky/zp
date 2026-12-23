@@ -20,7 +20,8 @@ body>#loading{transition:opacity .2s}
 @media(prefers-reduced-motion:reduce){.loadTrack i,#driveStart #cityProgress:not(:empty)::before{animation:none}}
 body>#loading .loadTrack{z-index:1;width:max-content;max-width:calc(100vw - 32px);padding:clamp(16px,2.2vw,28px) clamp(24px,3.2vw,48px);background:rgba(17,21,23,.82);border-radius:clamp(18px,2.4vw,36px);color:var(--ink);text-align:center;font:550 clamp(23px,4vw,46px)/1.15 system-ui;letter-spacing:-.025em;text-transform:none}
 body>#loading .loadTrack strong{font:inherit}
-body>#loading .loadTrack :is(i,span),body>#loading .loadTrack::before,body>#loading .loadTrack::after{display:none}
+body>#loading .loadTrack span{display:block;float:none;margin-top:.3em;font-size:.56em}
+body>#loading .loadTrack i,body>#loading .loadTrack::before,body>#loading .loadTrack::after{display:none}
 body>#loading .loadTrack:has(button){font-size:20px}
 #loading .loadTrack button,#cityProgress button{display:flex;margin:8px auto 0;padding:0 16px;border:1px solid var(--line);border-radius:8px}
 #invite{position:absolute;left:0;right:0;bottom:max(8dvh,env(safe-area-inset-bottom));z-index:2;margin:0;padding:0 16px;text-align:center;font:700 18px Arial,sans-serif;color:#fff7df}

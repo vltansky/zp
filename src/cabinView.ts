@@ -51,13 +51,13 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
   }
   // Call after the garage has posed the car and before the sky follows the
   // camera: an eye taken from last frame's pose would swim inside the cabin.
-  return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean)=>{
+  return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false)=>{
     // Glass wets within seconds and clears soon after the last drop.
     glassWater=sky.steady?damp.value:Math.max(0,Math.min(1,glassWater+dt*(rainfall.value>.05?rainfall.value/4:-1/14)))
     const wiping=glassWater>.12&&p.drive
     if(!inside&&applied){
       // A jump may have set its own lens already.
-      if(camera.fov===applied){camera.fov=62;camera.updateProjectionMatrix()}
+      if(!lockCamera&&camera.fov===applied){camera.fov=62;camera.updateProjectionMatrix()}
       applied=0
     }
     if(!inside&&!wiping){
@@ -80,14 +80,16 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     for(const arm of arms)arm.rotation.z=angle
     if(!inside)return
     const c=cockpits[p.model],body=choices[p.model]
-    body.updateMatrixWorld()
-    camera.position.copy(eye.set(...c.eye)).applyMatrix4(body.matrixWorld)
-    // Turn the head within the car, so slopes and body roll tilt the view.
-    turn.set(p.pitch*.9-.138,-p.view,0)
-    camera.quaternion.copy(body.quaternion).multiply(look.setFromEuler(turn))
-    const wanted=lens+p.tank.boost*5
-    if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
-    applied=wanted
+    if(!lockCamera){
+      body.updateMatrixWorld()
+      camera.position.copy(eye.set(...c.eye)).applyMatrix4(body.matrixWorld)
+      // Turn the head within the car, so slopes and body roll tilt the view.
+      turn.set(p.pitch*.9-.138,-p.view,0)
+      camera.quaternion.copy(body.quaternion).multiply(look.setFromEuler(turn))
+      const wanted=lens+p.tank.boost*5
+      if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
+      applied=wanted
+    }
 
     uniforms.clock.value=time%4096;uniforms.phase.value=phase
     uniforms.beat.value.set(stroke,cycle)

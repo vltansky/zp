@@ -44,10 +44,14 @@ try{
       const canvas=page.locator('#loading canvas')
       await canvas.waitFor()
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
+      const firstAerialFrame=await page.evaluate(()=>performance.now())
       assert.equal(await page.locator('#loading iframe').count(),0)
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
       const loading=page.locator('#loading .loadTrack')
-      assert.equal(await loading.innerText(),'Завантаження…')
+      assert.equal(await loading.locator('strong').innerText(),'Завантаження…')
+      const percentage=loading.locator('span')
+      assert.ok(await percentage.isVisible())
+      await page.waitForFunction(()=>/^[1-9]\d?%$/.test(document.querySelector('#loading .loadTrack span')?.textContent))
       const {x,y,width,height}=await loading.boundingBox()
       assert.ok(Math.abs(x+width/2-450)<1&&Math.abs(y+height/2-270)<1,'loading label is centered')
       assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
@@ -61,6 +65,7 @@ try{
       // while WebGL is reserved for the city's first frame.
       await page.waitForFunction(()=>document.querySelector('#loading canvas')?.getAnimations()
         .some(a=>a.playState==='running'),null,{timeout:60000})
+      assert.ok(await page.evaluate(start=>performance.now()-start>11000,firstAerialFrame),'the flyover stays slow while the city download is blocked')
       const transform=await canvas.evaluate(el=>getComputedStyle(el).transform)
       await page.waitForFunction(previous=>getComputedStyle(document.querySelector('#loading canvas')).transform!==previous,transform)
       await page.evaluate(()=>window.fireLoadingTimeout())
@@ -75,16 +80,37 @@ try{
       const stages=await page.evaluate(()=>window.assemblyProgress)
       assert.ok(stages.includes(85)&&stages.at(-1)===100,'preview receives full-city preparation and ready milestones')
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
+      console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')
       await page.waitForFunction(()=>Number(document.querySelector('#kmh')?.textContent)>1)
       await page.keyboard.up('w')
       assert.ok(requests.some(url=>/groundWorker-.*js$/.test(url)))
-      const street=await page.evaluate(()=>({height:sim.cam.position.y,quality:sim.sky.quality,frames:sim.stats.frames}))
+      await page.evaluate(()=>{
+        const map=sim.ui.overlook.dialog
+        const pose=()=>[...sim.cam.position.toArray(),...sim.cam.quaternion.toArray(),sim.cam.fov]
+        window.mapFlight={poses:[]}
+        window.addEventListener('keydown',()=>{
+          window.mapFlight.street=pose()
+          window.mapFlight.quality=sim.sky.quality
+          window.mapFlight.player=[sim.player.x,sim.player.z]
+          function sample(){
+            window.mapFlight.poses.push(pose())
+            if(map.open)requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
+        },{capture:true,once:true})
+        const close=map.close.bind(map)
+        map.close=()=>{
+          window.mapFlight.returned=pose()
+          window.mapFlight.parked=[sim.player.x,sim.player.z]
+          close()
+        }
+      })
       await page.keyboard.press('m')
       const overview=page.locator('#overlook[open]')
       await overview.waitFor()
-      await page.waitForFunction(({height,frames})=>sim.cam.position.y>height+100&&sim.stats.frames>frames,street,{timeout:120000})
-      assert.ok(await page.evaluate(quality=>sim.renderer.domElement===document.getElementById('game')&&sim.sky.quality===quality,street.quality))
+      await page.locator('#overlook[open][aria-busy="false"]').waitFor({timeout:120000})
+      assert.ok(await page.evaluate(()=>sim.renderer.domElement===document.getElementById('game')&&sim.sky.quality===window.mapFlight.quality))
       assert.equal(await overview.locator('canvas').count(),0,'the map uses the game renderer')
       const overhead=await page.evaluate(()=>({position:sim.cam.position.toArray(),frames:sim.stats.frames}))
       await page.mouse.move(450,270)
@@ -93,8 +119,17 @@ try{
       await page.mouse.up()
       await page.mouse.wheel(0,-200)
       await page.waitForFunction(({position,frames})=>sim.cam.position.toArray().some((value,i)=>Math.abs(value-position[i])>5)&&sim.stats.frames>frames,overhead,{timeout:120000})
+      const returnStart=await page.evaluate(()=>({index:window.mapFlight.poses.length,height:sim.cam.position.y}))
       await page.keyboard.press('Escape')
-      await overview.waitFor({state:'hidden'})
+      await overview.waitFor({state:'hidden',timeout:120000})
+      const {poses,street,returned,player:before,parked}=await page.evaluate(()=>window.mapFlight)
+      assert.ok(poses.slice(0,returnStart.index).some(p=>
+        p[1]>street[1]+10&&p[1]<overhead.position[1]-10&&
+        Math.abs(p.slice(3,7).reduce((dot,value,i)=>dot+value*street[i+3],0))<.99999
+      ),'map camera rises and tilts through intermediate poses')
+      assert.ok(poses.slice(returnStart.index).some(p=>p[1]>street[1]+10&&p[1]<returnStart.height-10),'map camera descends through intermediate poses')
+      assert.deepEqual(returned,street,'the map restores the same camera position, rotation and lens')
+      assert.deepEqual(parked,before,'the player stays parked until the camera returns')
       await page.keyboard.press('Shift+m')
       await page.locator('#places[open]').waitFor()
       assert.deepEqual(errors,[])
@@ -123,7 +158,8 @@ try{
       assert.equal(blocked.size,2)
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
-      assert.equal(await p.locator('.loadTrack').innerText(),'Завантаження…')
+      assert.equal(await p.locator('#loading .loadTrack strong').innerText(),'Завантаження…')
+      assert.ok(await p.locator('#loading .loadTrack span').isVisible())
       await p.mouse.click(175,350)
       await p.touchscreen.tap(175,350)
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
@@ -139,7 +175,10 @@ try{
       const pending=Promise.withResolvers()
       const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
         setup:async p=>{if(opts.reducedMotion)await p.route('**/city-*.bin',()=>pending.promise)}})
-      if(opts.reducedMotion)assert.equal(await page.locator('.loadTrack').innerText(),'Завантаження…')
+      if(opts.reducedMotion){
+        assert.equal(await page.locator('#loading .loadTrack strong').innerText(),'Завантаження…')
+        assert.ok(await page.locator('#loading .loadTrack span').isVisible())
+      }
       assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
       assert.equal(await page.locator('#loading canvas').count(),0)
       await page.close()

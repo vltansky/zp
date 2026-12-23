@@ -122,6 +122,24 @@ test('the overhead frustum streams full-detail blocks around its focus and retai
   assert.equal(centre?.architecture,0)
 })
 
+test('the street horizon prefetches distant pages without blocking a map flight',()=>{
+  const [x,z]=world.city.places[0].p,parked=[x,z] as const
+  const camera=new PerspectiveCamera(62,1.6,.065,1580)
+  const focus=new Vector3(x,world.height(x,z),z),pages=new Map()
+  camera.position.set(x,focus.y+2,z)
+  camera.updateMatrixWorld()
+  const street=selectOverlook(world,pages,camera,focus,parked,1,true)
+  const far=street.queue.find(r=>rectDistance(x,z,r.i,r.j)>700)!
+  assert.ok(far,'the street horizon continues to prefetch distant terrain')
+  assert.ok(!street.required.has(key(far.i,far.j)),'only nearby terrain can hold the first flight frame')
+
+  camera.position.set(x,focus.y+215,z+120)
+  camera.lookAt(focus)
+  camera.updateMatrixWorld()
+  assert.deepEqual(selectOverlook(world,pages,camera,focus,parked,1,true).required,
+    selectOverlook(world,pages,camera,focus,parked,1).required,'both aerial poses require the full frustum')
+})
+
 // Replay a viewer through select(), committing every request at once. With
 // fresh=true each step forgets the loaded pages, which is the selection
 // without hysteresis. Thrash counts a page returning to a state it held

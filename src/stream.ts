@@ -50,6 +50,7 @@ export class District{
   scene:T.Scene
   world:World
   private ahead:Request[]=[]
+  private overlookStreet?:Set<number>
   private overlookShown?:Set<number>
   private overlookTarget?:Set<number>
   private overlookRequired?:Set<number>
@@ -66,23 +67,32 @@ export class District{
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
     if(this.last===id)return
     this.last=id
-    this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
+    this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages))
   }
-  updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number){
+  updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false){
     const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll}=camera.rotation
-    const id=['overlook',Math.round(x/16),Math.round(y/16),Math.round(z/16),
-      Math.round(pitch*12),Math.round(yaw*12),Math.round(roll*12),Math.round(camera.aspect*30),quality].join(',')
+    const id=(flying?['flight',x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,quality]:
+      ['overlook',Math.round(x/16),Math.round(y/16),Math.round(z/16),Math.round(pitch*12),Math.round(yaw*12),
+        Math.round(roll*12),Math.round(camera.fov),Math.round(camera.aspect*30),quality]).join(',')
     if(this.last===id)return
     this.last=id
-    this.overlookShown??=new Set(this.pages.keys())
-    const selection=selectOverlook(this.world,this.pages,camera,focus,parked,quality)
+    const street=this.overlookStreet??=new Set(this.pages.keys())
+    this.overlookShown??=street
+    const selection=selectOverlook(this.world,this.pages,camera,focus,parked,quality,flying)
+    // The parked street stays resident at its original detail or better.
+    for(const k of street)selection.keep.add(k)
+    const queue=selection.queue.filter(request=>{
+      const k=key(request.i,request.j)
+      const page=street.has(k)?this.pages.get(k):undefined
+      return !page||request.lod<=page.lod&&(request.architecture??request.lod)<=page.architecture
+    })
     this.overlookTarget=new Set(selection.keep)
     this.overlookRequired=selection.required
     // The visible camera stays put while the incoming view loads, so the
     // pages under its last complete view must remain resident until the cut.
     for(const k of this.overlookShown)selection.keep.add(k)
-    this.schedule(selection)
+    this.schedule({...selection,queue})
   }
   showOverlook(){
     for(const k of this.overlookRequired??[])if(!this.pages.has(k))return false
