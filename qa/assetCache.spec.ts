@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
+import {assetCache} from '../assetCache.mjs'
+
+const scope='https://example.org/zp/'
+const main=scope+'assets/main-12345678.js',old=scope+'assets/main-87654321.js'
+const year=365*24*60*60*1000
+
+function serveWorker(){
+  const bundle=Object.fromEntries([
+    'assets/main-12345678.js','assets/index-abcdefgh.css','assets/sky.mobile-__345678.webp',
+    'assets/sky.HzBz6QgW.hdr','assets/sky-HzBz6QgW.hdr','assets/radio-Jj4G8gW_.mp3',
+    'assets/tavria.glb-abcdefgh.bin','assets/city-abcdefedabcdefed.bin',
+    'assets/unchanged.webp','assets/logo.svg','index.html','changelog.json'
+  ].map(name=>[name,{}]))
+  let script=''
+  assetCache.generateBundle.handler.call({emitFile(asset:{fileName:string;source:string}){
+    assert.equal(asset.fileName,'asset-cache.js')
+    script=asset.source
+  }},{},bundle)
+  assert.doesNotMatch(script,/^(.*(?:\.bin|\.html|\.json|unchanged\.webp))\n/)
+  const stored=new Map<string,Response>(),calls:string[]=[],events=new Map<string,(event:unknown)=>void>()
+  const state={now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
+  let claimed=false
+  const cache={
+    match:async(request:Request)=>stored.get(request.url)?.clone(),
+    put:async(request:Request,response:Response)=>{stored.set(request.url,response)},
+    keys:async()=>Array.from(stored.keys(),url=>new Request(url)),
+    delete:async(request:Request)=>stored.delete(request.url)
+  }
+  runInNewContext(script,{
+    self:{registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
+    caches:{open:async()=>{if(state.failStorage)throw Error('storage disabled');return cache}},
+    Date:class extends Date{static now(){return state.now}},
+    fetch:async(request:Request)=>{
+      calls.push(request.url)
+      return new Response('asset '+calls.length,{status:state.failNetwork?404:200,headers:{
+        date:new Date(state.now).toUTCString(),'content-type':state.contentType,'cache-control':state.controls
+      }})
+    }
+  })
+  async function request(url:string,init?:RequestInit){
+    const tasks:Promise<void>[]=[],event={request:new Request(url,init),
+      waitUntil:(task:Promise<void>)=>tasks.push(task),respondWith:(value:Promise<Response>)=>response=value}
+    let response:Promise<Response>|undefined
+    events.get('fetch')!(event)
+    const result=await response
+    await Promise.all(tasks)
+    return result
+  }
+  const activate=()=>new Promise<void>(resolve=>events.get('activate')!({waitUntil:(task:Promise<void>)=>resolve(task)}))
+  return {activate,request,stored,calls,state,get claimed(){return claimed}}
+}
+
+test('only exact versioned build assets are cached, and activation never downloads them',async()=>{
+  const worker=serveWorker()
+  worker.stored.set(old,new Response('gone'))
+  await worker.activate()
+  assert.ok(worker.claimed)
+  assert.equal(worker.stored.size,0)
+  assert.deepEqual(worker.calls,[])
+  for(const url of [scope,scope+'index.html',scope+'changelog.json',scope+'assets/logo.svg',
+    scope+'assets/tavria.glb-abcdefgh.bin',scope+'assets/city-abcdefedabcdefed.bin',main+'?changed',old,
+    main.replace('example.org','elsewhere.org')])assert.equal(await worker.request(url),undefined,url)
+  for(const init of [{method:'HEAD'},{headers:{Range:'bytes=0-1'}},{headers:{Authorization:'local'}},{cache:'no-store'}] as RequestInit[]){
+    assert.equal(await worker.request(main,init),undefined)
+  }
+  assert.deepEqual(worker.calls,[])
+  for(const asset of [main,scope+'assets/sky.mobile-__345678.webp',scope+'assets/index-abcdefgh.css',
+    scope+'assets/sky-HzBz6QgW.hdr',scope+'assets/radio-Jj4G8gW_.mp3']){
+    assert.ok(await worker.request(asset),asset)
+    assert.ok(worker.stored.has(asset),asset)
+  }
+})
+
+test('a warm asset is served without revalidation until the one-year boundary',async()=>{
+  const worker=serveWorker()
+  assert.equal(await (await worker.request(main))!.text(),'asset 1')
+  worker.state.now+=year-1000
+  assert.equal(await (await worker.request(main))!.text(),'asset 1')
+  assert.equal(worker.calls.length,1)
+  worker.state.now+=1000
+  assert.equal(await (await worker.request(main))!.text(),'asset 2')
+  assert.equal(worker.calls.length,2)
+})
+
+test('unavailable storage, server errors and an HTML fallback are never cached',async()=>{
+  const worker=serveWorker()
+  worker.state.failStorage=true
+  assert.ok((await worker.request(main))!.ok)
+  worker.state.failStorage=false
+  worker.state.failNetwork=true
+  assert.equal((await worker.request(main))!.status,404)
+  worker.state.failNetwork=false
+  worker.state.controls='no-store'
+  assert.ok((await worker.request(main))!.ok)
+  worker.state.controls='public'
+  worker.state.contentType='text/html'
+  assert.ok((await worker.request(main))!.ok)
+  assert.equal(worker.stored.size,0)
+})

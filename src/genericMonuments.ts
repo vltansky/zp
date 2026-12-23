@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Site} from './landmarks.ts'
+import type {RegisterLandmark,Site} from './landmarks.ts'
 import type {World} from './geography.ts'
 import {genericMonuments,formOf,footprint,ring,type GenericMonument} from './genericMonumentPlan.ts'
 import {head} from './monuments.ts'
@@ -267,16 +267,15 @@ function plates(list:Plate[],cells:Map<string,number>){
 
 // One site per 256 m square keeps neighbouring memorials in shared draws
 // while distant squares stay frustum-culled.
-export function drawGenericMonuments(w:World,site:()=>Site,group:T.Group){
+export function genericMonumentSites(w:World,site:()=>Site,add:RegisterLandmark){
   const texts=[...new Set(genericMonuments.map(m=>m.plaque??m.name).filter((t):t is string=>!!t))]
   const cells=new Map(texts.map((t,i)=>[t,i]))
-  atlas??=lettering(texts)
   const squares=new Map<string,GenericMonument[]>()
   for(const m of genericMonuments){
     const k=Math.floor(m.p[0]/256)+','+Math.floor(m.p[1]/256)
     squares.set(k,[...squares.get(k)??[],m])
   }
-  for(const list of squares.values()){
+  for(const [square,list] of squares)add('memorials-'+square,list.map(m=>m.p),25,group=>{
     const s=site(),labels:Plate[]=[]
     for(const m of list){
       const form=formOf(m),y=w.ground(...m.p)
@@ -292,6 +291,6 @@ export function drawGenericMonuments(w:World,site:()=>Site,group:T.Group){
         .multiply(new T.Matrix4().makeTranslation(x,py,z+.002)).multiply(new T.Matrix4().makeRotationX(tilt)),w:pw,h:ph,text})
     }
     s.finish(group)
-    if(labels.length)group.add(plates(labels,cells))
-  }
+    if(labels.length){atlas??=lettering(texts);group.add(plates(labels,cells))}
+  })
 }

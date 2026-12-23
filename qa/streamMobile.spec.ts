@@ -73,9 +73,14 @@ test('both devices cache only immutable maps, replace old versions, reject corru
   assert.equal(await (await cachedFetch(car)).text(),'car')
   assert.equal(fetch.mock.callCount(),4,'the mobile variant requires its own bytes')
   await dropCached(car)
+  const region='region--1_2'
+  await load(region,1)
+  await stored('/zp/map-cache/'+region,1)
+  await load(region,1)
+  assert.equal(downloads,8,'negative district coordinates share a versioned slot')
   t.mock.method(cache,'match',async()=>{throw Error('storage disabled')})
   assert.equal(gunzipSync(await load('city',3)).toString(),'3')
-  assert.equal(downloads,8)
+  assert.equal(downloads,9)
 })
 
 test('linked survey decoded once across worker transfer, ordinary startup can still decode inline data',async t=>{

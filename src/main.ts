@@ -67,7 +67,8 @@ import {cafeDrink} from './cafeDrink.ts'
 import {garage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon} from './riverHorizon.ts'
-import {landmarks,landmarkObstacle} from "./landmarks.ts"
+import {landmarks} from './landmarks.ts'
+import {buildLandmarkObstacles} from './landmark-collision.ts'
 import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
@@ -167,6 +168,7 @@ async function start(){
   const destination=flying&&city.places.find(p=>p.id==='april')
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
+  const landmarkObstacle=buildLandmarkObstacles(world.city)
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
   const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
@@ -259,14 +261,22 @@ async function start(){
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?'april':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
     view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival
-  // Start the arrival on the worker while the main thread builds the
-  // landmarks. Behind the camera only the collision cells load before the
-  // first frame. The rest streams in with the regular queue.
+  // Build only the landmarks within sight of the current arrival while the
+  // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
   const moving=drive?.player
   if(gentle)await inSlices(preparePalette())
   const prepared=moving?district.follow(moving,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
-  const sites=gentle?await inSlices(landmarks(world)):finish(landmarks(world)),reflectBasin=basinReflections(sites,renderer)
+  const {group:sites,stream:landmarkStream}=landmarks(world),reflectBasin=basinReflections(sites,renderer)
+  function landmarkReach(lens:number,aspect=cam.aspect){
+    // Bound the far-plane corners even for wide FOVs and portrait/landscape switches.
+    const corner=Math.tan(lens*Math.PI/360)
+    return cam.far*Math.hypot(1,corner,corner*aspect)+18
+  }
+  const firstLandmarks=landmarkStream.prepare(moving?.x??first.p[0],moving?.z??first.p[1],
+    landmarkReach(Math.max(71,view?.fov??0)))
+  if(gentle)await inSlices(firstLandmarks)
+  else finish(firstLandmarks)
   scene.add(sites,shore.mesh)
   if(gentle)await resumeLater()
   const showSpans=riverSpans(world,scene)
@@ -330,7 +340,7 @@ async function start(){
     traffic.reset(moving);foot.reset(moving);trams.reset(moving)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
-    sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision,true,false)
+    sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.revision,true,false)
     await resumeLater()
     // The April scene already primed the real street materials. Compile
     // remaining variants without drawing over the active driving canvas.
@@ -342,6 +352,7 @@ async function start(){
     traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)
+    await inSlices(landmarkStream.prepare(moving.x,moving.z,landmarkReach(Math.max(71,cam.fov))))
     // The car can travel several blocks during warmup. Compile the new
     // pages against the actual output before relinquishing the controls.
     if(handoff&&sky.quality){
@@ -401,6 +412,7 @@ async function start(){
       arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
         Math.hypot(px-x,pz-z)<=(clearTarget?28:120)&&clear(world,px,pz,d,a))
     if(!first)return
+    if(district.prefetch(first.x,first.z))return
     if(prepare)district.prepareLanding(first.x,first.z,first.yaw,sky.quality)
     const free=(px:number,pz:number,drive:boolean,angle:number)=>{
       if(Math.hypot(px-first.x,pz-first.z)>28||px<left||px>right||pz<top||pz>bottom)return false
@@ -432,7 +444,7 @@ async function start(){
     }
     return {x:player.x,y:player.y,z:player.z}
   }
-  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport})
+  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport},district.prefetch)
   ui.onHorn=()=>foot.horn(player)
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held,drive.keys)
@@ -457,7 +469,7 @@ async function start(){
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
-  let last=performance.now(),frames=0,streetObscured=false
+  let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
@@ -476,7 +488,11 @@ async function start(){
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
-    if(menu.open&&!ui.overlook.active&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
+    if(menu.open&&!ui.overlook.active&&frames>=2){
+      telemetry?.flush();district.load(12)
+      landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
+      requestAnimationFrame(render);return
+    }
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
@@ -494,11 +510,16 @@ async function start(){
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
     if(!handoff||frames>0)district.load(overlook?5:1.2)
+    const sight=overlook?.view??cam,origin=overlook||photo.active?sight.position:p
+    const landmarkReady=landmarkStream.load(origin.x,origin.z,landmarkReach(sight.fov,sight.aspect),overlook?3:1.6,frames?250:0)
     if(overlook){
-      const ready=district.showOverlook()
+      const ready=landmarkReady&&district.showOverlook()
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
+    }else if(landmarkCut!==cameraCut&&!landmarkReady){
+      requestAnimationFrame(frames<2?firstFrame:render);return
     }
+    landmarkCut=cameraCut
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
@@ -557,7 +578,7 @@ async function start(){
       updateUnityFlag(now*.001)
     const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
     sky.photo=photo.active||aerial>0
-    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
+    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision+landmarkStream.revision,
       pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)

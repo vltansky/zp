@@ -1,3 +1,4 @@
+import {DistrictPacks} from './districtPacks.ts'
 import {pageSky} from './skyTransfer.ts'
 import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
@@ -57,10 +58,23 @@ export class District{
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
   private groundQueue:GroundQueue
+  private packs:DistrictPacks
+  prefetch=(x:number,z:number)=>this.packs.request({i:Math.floor(x/size),j:Math.floor(z/size)},5)
+  private plan(list:Request[]){
+    // GroundQueue admits at most twelve jobs. A patch must precede its
+    // first job in the worker message queue, even on a fast cache hit.
+    const ready:Request[]=[]
+    for(const tile of list){
+      if(this.packs.ready(tile))ready.push(tile)
+      if(ready.length===12)break
+    }
+    this.groundQueue.plan(ready)
+  }
   get workerStats(){return this.groundQueue.stats}
   constructor(w:World,scene:T.Scene,queue:GroundQueue,multiDraw:boolean){
     this.world=w;this.scene=scene
     this.groundQueue=queue
+    this.packs=new DistrictPacks(w,rows=>queue.district(rows))
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
   update(x:number,z:number,yaw:number,quality:number,travel=yaw){
@@ -120,6 +134,8 @@ export class District{
   private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue
     this.ahead=ahead
+    for(const tile of ahead)this.packs.request(tile)
+    for(const tile of queue)this.packs.request(tile)
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
@@ -132,7 +148,7 @@ export class District{
         this.pending=undefined
       }else this.queue[n].priority=-1
     }
-    if(!this.queue.length)this.groundQueue.plan(this.ahead)
+    if(!this.queue.length)this.plan(this.ahead)
     this.queue.sort((a,b)=>a.priority-b.priority)
   }
   private refreshLights(){
@@ -196,11 +212,21 @@ export class District{
     // An arrival still uses any tile the worker has already finished.
     // The next regular frame replans whatever the arrival leaves behind.
     const waiting=this.pending?this.queue.slice(1):this.queue
-    if(!arrival)this.groundQueue.plan(drain?[]:waiting.concat(this.ahead))
+    if(!arrival)this.plan(drain?[]:waiting.concat(this.ahead))
     let changed=false
     while(this.queue.length){
-      const request=this.queue[0]
+      let request=this.queue[0]
       if(!this.pending){
+        if(!this.packs.ready(request)){
+          this.packs.request(request)
+          const next=this.queue.findIndex(tile=>this.packs.ready(tile))
+          if(next<0)break
+          request=this.queue[next]
+          if((arrival||starting)&&request.priority>urgent)break
+          // Keep the in-progress generator first until commit or replan.
+          this.queue.splice(next,1)
+          this.queue.unshift(request)
+        }
         if((arrival||starting)&&request.priority>urgent)break
         const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request,starting)
         if(data===null)break
@@ -228,7 +254,7 @@ export class District{
   }
   prime(x:number,z:number,yaw:number,quality:number){
     this.update(x,z,yaw,quality)
-    this.groundQueue.plan(this.queue.filter(r=>r.priority<=urgent))
+    this.plan(this.queue.filter(r=>r.priority<=urgent))
   }
   // The opening car may snap to a different lane and heading. Prepare
   // the actual driving queue before the chase and overhead GPU draws.
@@ -247,6 +273,8 @@ export class District{
     for(;;){
       this.update(p.x,p.z,p.yaw,quality)
       if(!this.queue.length||this.queue[0].priority>urgent)return
+      const waiting=this.packs.request(this.queue[0])
+      if(waiting){await waiting;continue}
       this.load(3,false,true)
       await this.groundQueue.settle(this.pending?0:8)
     }
@@ -267,7 +295,9 @@ export class District{
     for(;;){
       const list=this.queue.filter(needed)
       if(!list.length)break
-      this.groundQueue.plan(list)
+      const waiting=list.map(tile=>this.packs.request(tile)).filter(Boolean)
+      if(waiting.length){await Promise.all(waiting);continue}
+      this.plan(list)
       let request:Request|undefined,data:GroundData|undefined
       for(const r of list)if((data=this.groundQueue.claim(r))){request=r;break}
       request??=list.filter(r=>!this.groundQueue.posted(r)).at(-1)??list.at(-1)!
@@ -276,7 +306,7 @@ export class District{
     }
     this.refreshLights()
     // Let the worker continue while the remaining landmarks are built.
-    if(!opening)this.groundQueue.plan(this.queue.concat(this.ahead))
+    if(!opening)this.plan(this.queue.concat(this.ahead))
   }
   obstacle=(x:number,z:number,r:number)=>overlapsBlock(this.pages,x,z,r)
 }

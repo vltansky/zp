@@ -1,3 +1,4 @@
+import {applyDistrict,type DistrictRows} from './districtPacks.ts'
 import {groundCache} from './groundCache.ts'
 import {plantingPixels} from './plantingPixels.ts'
 import {pageSky} from './skyTransfer.ts'
@@ -25,7 +26,7 @@ export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
-self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
+self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|{district:DistrictRows}})=>{
   try{
     if(data instanceof Uint8Array){
       void groundCache(data).then(value=>{cache=value}).catch(()=>{})
@@ -40,6 +41,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
       self.postMessage('ready')
       return
     }
+    if('district' in data){applyDistrict(world,data.district);return}
     const {i,j,lod,id}=data,cell=world.at(i,j)
     const slot=cache?.(data,spawn)
     if(slot){

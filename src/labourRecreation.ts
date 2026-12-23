@@ -3,7 +3,7 @@ import {fall,flaking,forged} from './parkFinish.ts'
 import {painted} from './playMaterials.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
-import type {Site} from './landmarks.ts'
+import type {RegisterLandmark,Site} from './landmarks.ts'
 import {equipment,type Equipment} from './labourRecreationPlan.ts'
 
 const red=0xd9382e,blue=0x275cba,yellow=0xffc934,green=0x189360,ink=0x263642,white=0xfff6df
@@ -149,17 +149,24 @@ function draw(s:Site,kind:Equipment,x:number){
   }
 }
 
-export function drawRecreation(w:World,make:()=>Site,group:T.Group){
+export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
   // Separate the clusters so the downhill courts can be culled independently.
-  const clusters=new Map<number,Site>()
-  for(const [kind,x,z] of equipment){
+  const clusters=new Map<number,(typeof equipment)[number][]>()
+  for(const piece of equipment){
+    const [,,z]=piece
     const key=Math.floor(z/128)
-    if(!clusters.has(key))clusters.set(key,make())
-    const s=clusters.get(key)!
-    s.coating=painted
-    s.at(x,w.ground(x,z),z,kind==='basketBack'||kind==='bench'&&x>510?Math.PI:0)
-    draw(s,kind,x)
-    if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
+    const cluster=clusters.get(key)
+    if(cluster)cluster.push(piece)
+    else clusters.set(key,[piece])
   }
-  for(const s of clusters.values())s.finish(group)
+  for(const [key,cluster] of clusters)add('labour-recreation-'+key,cluster.map(([,x,z])=>[x,z]),10,group=>{
+    const s=make()
+    s.coating=painted
+    for(const [kind,x,z] of cluster){
+      s.at(x,w.ground(x,z),z,kind==='basketBack'||kind==='bench'&&x>510?Math.PI:0)
+      draw(s,kind,x)
+      if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
+    }
+    s.finish(group)
+  })
 }

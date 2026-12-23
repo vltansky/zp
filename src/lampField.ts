@@ -6,18 +6,23 @@ import {roadsideLights} from './tramSupports.ts'
 import type {Point} from './types.ts'
 
 const radius=18
-export function* indexBulbs(w:World,edges:Edge[]){
+export function placeBulb(w:World,bulb:Point){
+  // Include the entire light footprint. Both tiles must evaluate shared
+  // border vertices from the same emitters, independently of load order.
+  for(let i=Math.floor((bulb[0]-radius)/size);i<=Math.floor((bulb[0]+radius)/size);i++){
+    for(let j=Math.floor((bulb[1]-radius)/size);j<=Math.floor((bulb[1]+radius)/size);j++){
+      const cell=w.at(i,j)
+      cell.bulbs??=[]
+      cell.bulbs.push(bulb)
+    }
+  }
+}
+
+export function* indexBulbs(w:World,edges:Edge[],record?:Point[]){
   function add(x:number,z:number,nx:number,nz:number){
     const bulb:Point=[x+nx*1.64,z+nz*1.64]
-    // Include the entire light footprint. Both tiles must evaluate shared
-    // border vertices from the same emitters, independently of load order.
-    for(let i=Math.floor((bulb[0]-radius)/size);i<=Math.floor((bulb[0]+radius)/size);i++){
-      for(let j=Math.floor((bulb[1]-radius)/size);j<=Math.floor((bulb[1]+radius)/size);j++){
-        const cell=w.at(i,j)
-        cell.bulbs??=[]
-        cell.bulbs.push(bulb)
-      }
-    }
+    record?.push(bulb)
+    placeBulb(w,bulb)
   }
   for(const a of w.city.areas){
     yield

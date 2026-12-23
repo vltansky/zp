@@ -30,6 +30,7 @@ const outdoor=new Set([
   14384468615,14384523599,...terraceKeys
 ])
 const plans=new WeakMap<World,Map<number,Feature[]>>()
+export type AvenuePlan=[number,Feature[]][]
 export function cafeBay(unit:{name?:string},seed:number){
   return !unit.name&&seed%7===0
 }
@@ -237,7 +238,16 @@ function plan(world:World){
 
 export function avenueLayout(world:World){
   let pages=plans.get(world)
-  if(!pages){pages=plan(world);plans.set(world,pages)}
+  if(!pages){
+    const baked=world.city.surveyIndex?.geometry?.avenue
+    if(baked){
+      pages=new Map()
+      // Furniture and its contact shadows share the two authored table plans.
+      for(const [id,row] of baked)pages.set(id,row.map(f=>f.kind==='table'
+        ?{...f,plan:f.outdoor===dumkaVenue?dumkaTable:pair}:f))
+    }else pages=plan(world)
+    plans.set(world,pages)
+  }
   return pages
 }
 

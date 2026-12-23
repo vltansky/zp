@@ -1,3 +1,4 @@
+import {registerAssetCache} from './assetCache.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -43,6 +44,7 @@ async function downloadMap(url:string,from:number,to:number){
 }
 async function launch(){
   const {opening,full,links}=document.getElementById('data')!.dataset
+  if(full)registerAssetCache()
   // Only surveyed place ids start on foot. Curated photos, guided walks
   // and unknown fragments keep the full scene's pose selection.
   const linked=device.mobile&&links&&location.hash&&!new URLSearchParams(location.search).has('qa')

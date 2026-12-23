@@ -8,9 +8,12 @@ import {kombat} from './kombat.ts'
 import {drawFortress} from './labourFortress.ts'
 import {drawIlyushin} from './ilyushin.ts'
 import * as T from 'three'
-import type {Site} from './landmarks.ts'
+import type {RegisterLandmark,Site} from './landmarks.ts'
 import type {World} from './geography.ts'
 import {monuments,secondarySites} from './monumentPlan.ts'
+import {pole,summit} from './unityPlan.ts'
+import {fortressRing} from './labourFortressPlan.ts'
+import {ilyushin} from './labourParkMemory.ts'
 
 const sphere=new T.SphereGeometry(.5,14,10)
 const stone=new T.DodecahedronGeometry(.55)
@@ -296,27 +299,32 @@ function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]|typeof
   }
 }
 
-export function drawMonuments(w:World,site:()=>Site,group:T.Group){
+export function monumentSites(w:World,site:()=>Site,add:RegisterLandmark){
   // Bound each site separately so distant sculptures outside the frustum
   // don't force the entire city's instances into every reflection pass.
   // Share the wall's batches so individual panels do not multiply draw calls.
-  unityHill(w,site(),group)
-  const fortress=site()
-  drawFortress(w,fortress)
-  fortress.finish(group)
-  const plane=site()
-  drawIlyushin(w,plane)
-  plane.finish(group)
-  const court=site()
-  for(const m of secondarySites){
-    court.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)
-    sculpture(court,m)
+  add('unity-hill',[summit,pole],52,out=>unityHill(w,site(),out))
+  add('labour-fortress',fortressRing,8,out=>{
+    const s=site();drawFortress(w,s);s.finish(out)
+  })
+  add('ilyushin',[ilyushin.p],25,out=>{
+    const s=site();drawIlyushin(w,s);s.finish(out)
+  })
+  for(const form of ['grave','register'] as const){
+    const sites=secondarySites.filter(m=>m.form===form)
+    add('monuments-'+form,sites.map(m=>m.p),12,out=>{
+      const court=site()
+      for(const m of sites){
+        court.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)
+        sculpture(court,m)
+      }
+      court.finish(out)
+    })
   }
-  court.finish(group)
-  for(const m of monuments){
+  for(const m of monuments)add('monument-'+m.node,[m.p],Math.hypot(m.width,m.depth)+6,group=>{
     const s=site()
     s.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)
     sculpture(s,m)
     s.finish(group)
-  }
+  })
 }

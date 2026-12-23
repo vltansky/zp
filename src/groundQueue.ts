@@ -1,3 +1,4 @@
+import type {DistrictRows} from './districtPacks.ts'
 import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
@@ -20,6 +21,12 @@ export class GroundQueue{
   private worker?:Worker
   private started=0
   private ready=false
+  private districts:DistrictRows[]=[]
+  district(rows:DistrictRows){
+    if(!this.worker)return
+    if(!this.ready)this.districts.push(rows)
+    else this.worker.postMessage({district:rows})
+  }
   private serial=0
   private wanted:Tile[]=[]
   private flight=new Set<number>()
@@ -35,7 +42,13 @@ export class GroundQueue{
       worker.onmessageerror=()=>this.stop('Invalid terrain response')
       worker.onmessage=({data})=>{
         this.wake?.()
-        if(data==='ready'){this.ready=true;this.pump();return}
+        if(data==='ready'){
+          this.ready=true
+          for(const rows of this.districts)this.district(rows)
+          this.districts=[]
+          this.pump()
+          return
+        }
         if(data.error){this.stop(data.error);return}
         if(data.cached)this.stats.cached++
         this.flight.delete(data.id)

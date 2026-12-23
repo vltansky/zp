@@ -2,7 +2,7 @@ type Bytes=Uint8Array<ArrayBuffer>
 
 // The geographic packs and the eleven GLBs have fixed slots. Rebuilding
 // replaces each version in place, even across tabs. Never cache inline URLs.
-const address=/^\/zp\/assets\/(city|opening|april|walk-[a-z-]+|district-(?:north|east|south|west))-([a-f0-9]{16})\.bin$/
+const address=/^\/zp\/assets\/(city|opening|april|region--?[0-9]+_-?[0-9]+|walk-[a-z-]+|district-(?:north|east|south|west))-([a-f0-9]{16})\.bin$/
 const model=/^\/zp\/assets\/(bogdan|lada2107|minibuses|nexia|octavia|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
 const MiB=1024*1024
 const writes=new Map<string,Promise<void>>()

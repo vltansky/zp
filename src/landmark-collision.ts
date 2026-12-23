@@ -36,7 +36,7 @@ type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
 import {apronLength,balkaCentre,radius,depth,dishes,fountainAngle} from './labourParkPlan.ts'
 
-// Landmarks stay resident, independent of the streaming district's lifetime.
+// Landmark collision stays resident independently of its meshes and district pages.
 // Include adjacent cells at the boundary so a vehicle cannot straddle a barrier.
 export function buildLandmarkObstacles(city:City){
   const cells=new Map<number,Capsule[]>()

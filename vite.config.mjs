@@ -1,3 +1,4 @@
+import {districtPayload} from './districtPayload.mjs'
 import {mobileModel} from './mobileModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
@@ -8,6 +9,7 @@ import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
 import {indexedPayload} from './indexedPayload.mjs'
+import {assetCache} from './assetCache.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -15,7 +17,7 @@ let maps
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  plugins: [changelog, {
+  plugins: [changelog, assetCache, {
     // Keep the original texture dimensions and alpha masks. Normal maps
     // use a higher quality setting to preserve fine surface relief.
     name:'street-textures',
@@ -65,7 +67,7 @@ export default {
         return '/zp/'+fileName
       }
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
-      maps={links:JSON.stringify(links),full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
+      maps={links:JSON.stringify(links),full:emit('city',districtPayload(city,emit)),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()

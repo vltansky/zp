@@ -51,7 +51,8 @@ import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
 import {avenueForecourts} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
-import {indexBulbs} from './lampField.ts'
+import {indexBulbs,placeBulb} from './lampField.ts'
+import {restoreDoors,restoreWires,type SurveyGeometry} from './surveyGeometry.ts'
 import {linkTrams,type TramTie} from './tramSupports.ts'
 import {planSupports} from './trolleySupports.ts'
 import {gardenRails} from './frontGardens.ts'
@@ -157,7 +158,9 @@ export interface SurveyIndex {
   tracks:[number,Point[]][]
   campus:CampusPlan
   hosts:[number,number,Omit<Institution,'campus'>][]
+  geometry?:SurveyGeometry
 }
+type SurveyCapture=Pick<SurveyIndex,'tracks'>&Pick<SurveyGeometry,'parked'|'gardens'|'counters'|'bulbs'>
 
 export class World {
   formations:Boulder[]=[]
@@ -172,8 +175,8 @@ export class World {
   damCrossings!:ReturnType<typeof indexDamCrossings>
   private forebayFloor?:(x:number,z:number)=>number|undefined
   private waterWalks=new Set<Road>()
-  // Footprint bounds per cell, filled on the first collision query there.
-  private wallBoxes=new WeakMap<Cell,Float64Array>()
+  // Raw surveys fill the footprint bounds on the first collision query.
+  private wallBoxes=new WeakMap<Cell,Float64Array|number[]>()
   readonly recoveredTrees=new Set<string>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
@@ -194,6 +197,12 @@ export class World {
     const world=new World(city,deferred)
     await inSlices(world.build(city),true)
     return world
+  }
+  static precompute(city:City){
+    const world=new World(city,deferred)
+    const capture:SurveyCapture={tracks:[],parked:[],gardens:[],counters:[],bulbs:[]}
+    const wired=finish(world.build(city,capture))
+    return {world,wired,rail:world.railApproaches,...capture}
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks']){
     const index=city.surveyIndex
@@ -262,10 +271,17 @@ export class World {
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
     return {city,buildings,forecourts,campus}
   }
-  private *build(input:City){
-    const {city,buildings,forecourts,campus}=yield* World.prepare(input)
+  private *build(input:City,capture?:SurveyCapture){
+    const {city,buildings,forecourts,campus}=yield* World.prepare(input,capture?.tracks)
+    const baked=input.surveyIndex?.geometry
     this.city=city
     this.campus=campus
+    // Planning may visit otherwise empty cells. Keep their stable iteration
+    // order even when decorative layers arrive later in separate packs.
+    if(baked)for(const [i,j] of baked.cells){
+      yield
+      this.at(i,j)
+    }
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
@@ -281,12 +297,12 @@ export class World {
     const steel=city.buildings.find(b=>b.id===steelId)
     if(steel)this.steel=courtArches.get(steel)
     yield
-    this.approaches=entrances(city.buildings,this.height)
-    const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>{
-      const [l,t,r,b]=bounds(ps)
+    this.approaches=entrances(baked?baked.entrances.map(i=>city.buildings[i]):city.buildings,this.height)
+    const visitBox=([l,t,r,b]:number[],fn:(cell:Cell)=>void,margin=3)=>{
       for(let i=Math.floor((l-margin)/size);i<=(r+margin)/size;i++)
         for(let j=Math.floor((t-margin)/size);j<=(b+margin)/size;j++)fn(this.at(i,j))
     }
+    const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>visitBox(bounds(ps),fn,margin)
     // Keep collision data on both sides of seams after the render owner
     // streams out. The deck mesh itself has a single midpoint owner.
     for(const d of city.shore?.piers??[]){
@@ -325,16 +341,26 @@ export class World {
         if(water)c.water.push(water)
       })
     }
-    for(const b of city.buildings){
+    for(const [i,b] of city.buildings.entries()){
       yield
-      const [l,t,r,h]=bounds(b.p)
+      // Four vertex ordinals retain the exact footprint extrema without
+      // duplicating coordinates for every wall in every collision cell.
+      const k=i*4,corners=baked?.corners
+      const box=corners?[b.p[corners[k]][0],b.p[corners[k+1]][1],b.p[corners[k+2]][0],b.p[corners[k+3]][1]]:bounds(b.p)
+      const [l,t,r,h]=box
       const owner=this.near((l+r)/2,(t+h)/2)
       const room=interiors.get(b.id)?.(b,this.height)
       if(room)this.rooms.set(b,room)
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
-      visit(b.p,c=>c.walls.push(b))
-      visit(b.p,c=>c.casters.push(b),casterMargin)
+      visitBox(box,c=>{
+        c.walls.push(b)
+        if(!baked)return
+        let boxes=this.wallBoxes.get(c)
+        if(!boxes)this.wallBoxes.set(c,boxes=[])
+        if(Array.isArray(boxes))boxes.push(l,t,r,h)
+      })
+      visitBox(box,c=>c.casters.push(b),casterMargin)
     }
     // Preserve OSM identity separately. Decode estimated crowns only when
     // their owning page streams, not during initial city deserialization.
@@ -401,10 +427,17 @@ export class World {
     joinCableBridgeDeck(this.bridges)
     this.riverBridges=indexBridges(this.bridges)
     // River, dam and the three modern spans own their decks and floors.
-    this.deckProfiles=yield* liftRoadOverpasses(city.roads,this.bridges,this.height,r=>
-      this.riverBridges.has(r.id)||this.damCrossings.has(r.id)||modernBridgeIds.has(r.id)||onPoliakSpan(r)||r.name===damName)
-    yield
-    this.railApproaches=liftRailOverpasses(city.roads,this.bridges,this.height,this.ground)
+    if(baked){
+      // Footway stairs and railway ramps can raise the original abutments.
+      for(const [i,ends] of baked.bridges)this.bridges.set(city.roads[i],ends)
+      for(const [i,deck] of baked.decks)this.deckProfiles.set(city.roads[i],deck)
+      for(const [i,ramp] of baked.rail)this.railApproaches.set(city.roads[i],ramp)
+    }else{
+      this.deckProfiles=yield* liftRoadOverpasses(city.roads,this.bridges,this.height,r=>
+        this.riverBridges.has(r.id)||this.damCrossings.has(r.id)||modernBridgeIds.has(r.id)||onPoliakSpan(r)||r.name===damName)
+      yield
+      this.railApproaches=liftRailOverpasses(city.roads,this.bridges,this.height,this.ground)
+    }
     for(const e of rails)if(e.r.bridge||this.railApproaches.has(e.r))
       visit([e.a,e.b],c=>(c.railEdges??=[]).push(e),e.r.w/2+5)
     const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
@@ -420,7 +453,8 @@ export class World {
       this.forebayFloor=(x,z)=>x>=left&&x<=right&&z>=top&&z<=bottom&&triangles.some(p=>inside(x,z,p))?level:undefined
     }
     yield
-    connectWires(wired)
+    if(baked)restoreWires(wired,baked.wires)
+    else connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
     // gutter, and a single crossing can affect both sides of a tile boundary.
     for(const o of city.items)if(o.type==='crossing'){
@@ -451,18 +485,20 @@ export class World {
     // planning so their posts cannot relocate existing signs or aprons.
     for(const roof of shelterRoofs)indexDetail(roof)
     // Anchor the vehicle once, but retain its collider across seams and tile eviction.
-    const academy=buildings.find(b=>b.id===academy226)
+    const academy=!baked&&buildings.find(b=>b.id===academy226)
     const plaza=academy&&academyApronExcludesCar(academy)
     yield
-    for(const car of parkingCandidates(this)){
+    for(const car of baked?.parked??parkingCandidates(this)){
       yield
-      if(!plaza?.(car.x,car.z))visit([[car.x,car.z]],c=>c.parked.push(car),5)
+      if(plaza&&plaza(car.x,car.z))continue
+      capture?.parked.push(car)
+      visit([[car.x,car.z]],c=>c.parked.push(car),5)
     }
     yield
     yield* shopSteps(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
     // Shop spans and parked car collisions must already be known. A drawn
     // approach belongs to every page it crosses, even without its building.
-    const {plans,walkPlans}=yield* planDoors(this)
+    const {plans,walkPlans}=baked?restoreDoors(city.buildings,baked.doors):yield* planDoors(this)
     this.doors=plans
     this.walkPlans=walkPlans
     for(const doors of walkPlans.values())for(const d of doors){
@@ -471,17 +507,29 @@ export class World {
     // Plot the short rails after all entrance routes are fixed. Only
     // their final segments belong in the spatial collision index.
     yield
-    yield* gardenRails(this,indexDetail)
+    if(baked)for(const d of baked.gardens){
+      yield
+      indexDetail(d)
+    }
+    else yield* gardenRails(this,d=>{capture?.gardens.push(d);indexDetail(d)})
     // Mapped and inferred entrances both take priority over end-wall finishes.
     yield
     indexAlleyEnds(this)
     // Pole positions depend on finished entry walks and parked cars.
     yield
-    yield* planSupports(this,wired)
-    yield
-    linkTrams(this,tracks)
-    yield
-    yield* indexBulbs(this,lit)
+    if(baked){
+      for(const [i,j,ties] of baked.trams)this.at(i,j).tramTies=ties
+      for(const bulb of baked.bulbs){
+        yield
+        placeBulb(this,bulb)
+      }
+    }else{
+      yield* planSupports(this,wired)
+      yield
+      linkTrams(this,tracks)
+      yield
+      yield* indexBulbs(this,lit,capture?.bulbs)
+    }
     // Sample after all paths and buildings are indexed. Nearby tiles keep
     // collision proxies when the owner of the visible boulder streams out.
     const blocks:Boulder[]=[]
@@ -505,7 +553,8 @@ export class World {
     if(city.signals)this.signals=new SignalNetwork(this,indexDetail)
     // Counters have last choice of space after every fixed street obstacle.
     yield
-    terraceCounters(this,indexDetail)
+    if(baked)baked.counters.forEach(indexDetail)
+    else terraceCounters(this,d=>{capture?.counters.push(d);indexDetail(d)})
     // Only rendering pages see the external strip. Keep clipped collision
     // walls, door indexes, destinations and traffic on the playable side.
     yield
@@ -545,6 +594,7 @@ export class World {
         for(const c of touched)c.roads.push(r)
       }
     }
+    return wired
   }
   at(i:number,j:number):Cell {
     const k=key(i,j)
@@ -718,9 +768,9 @@ export class World {
     return !c.edges.some(e=>e.r.bridge&&!this.riverBridges.has(e.r.id)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
   }
   private boxes(cell:Cell){
-    let boxes=this.wallBoxes.get(cell)
-    if(boxes?.length===cell.walls.length*4)return boxes
-    boxes=new Float64Array(cell.walls.length*4)
+    const cached=this.wallBoxes.get(cell)
+    if(cached?.length===cell.walls.length*4)return cached
+    const boxes=new Float64Array(cell.walls.length*4)
     cell.walls.forEach((w,n)=>{
       let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
       for(const [x,z] of w.p){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z)}

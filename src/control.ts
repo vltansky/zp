@@ -159,7 +159,7 @@ export class Controls{
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
   private radio!:ReturnType<typeof radio>
-  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,navigation?:MapTravel){
+  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,navigation?:MapTravel,prefetch?:(x:number,z:number)=>Promise<unknown>|undefined){
     this.player=player;this.sky=sky
     document.body.classList.toggle('touchUi',this.touch)
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
@@ -240,13 +240,35 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
-    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>{
+    let pendingArrival:{dialog?:HTMLDialogElement}|undefined
+    const cancelArrival=(dialog?:HTMLDialogElement)=>{
+      if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
+    }
+    // Keep the current view until its destination is ready. Closing that
+    // view or changing destination invalidates the deferred action.
+    const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void)=>{
+      cancelArrival()
+      const failure=()=>this.toast('Не вдалося завантажити місце')
+      let ready:Promise<unknown>|undefined
+      try{ready=prefetch?.(...p)}catch{failure();return}
+      if(!ready){action();return}
+      const pending=pendingArrival={dialog:dialog.open?dialog:undefined}
+      const settle=(complete:()=>void)=>{
+        if(pendingArrival!==pending)return
+        pendingArrival=undefined
+        if(!pending.dialog||pending.dialog.open)complete()
+      }
+      void ready.then(()=>settle(action),()=>settle(failure))
+    }
+    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>afterDestination(hit.target,search.dialog,()=>{
       const spot=arriveAt(player,jump,hit)
       search.dialog.close();menu.close()
       this.mode();atlas.goal=undefined
       this.toast(spot?hit.label:'Немає вільного місця поруч')
-    })
+    }))
+    search.dialog.addEventListener('input',()=>cancelArrival(search.dialog))
     const open=(dlg:HTMLDialogElement)=>{
+      cancelArrival()
       if(dlg.open){dlg.close();return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();this.paused=true
@@ -283,6 +305,7 @@ export class Controls{
       open(settings)
     }
     const resume=(lock:boolean)=>{
+      cancelArrival(settings)
       settings.close()
       this.paused=menu.open||places.open;this.last=0
       if(lock&&!this.paused)capture()
@@ -298,11 +321,12 @@ export class Controls{
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
     for(const dlg of [places,settings,search.dialog])
-      dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
+      dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
     const showOverlook=()=>{
+      cancelArrival()
       if(places.open){places.close();return}
       this.release();this.paused=true
       document.body.classList.remove('clean')
@@ -328,7 +352,7 @@ export class Controls{
     })
     // Arrivals leave every menu layer, including the pause menu under the map.
     const arrive=jump
-    jump=(p,view)=>{settings.close();arrive(p,view)}
+    jump=(p,view)=>{cancelArrival();settings.close();arrive(p,view)}
     // The corner icon offers fullscreen only where the page can take it,
     // and steps aside once the game fills the screen. Some browsers fire
     // the change event late, so the toggle and resizes recheck it too.
@@ -341,6 +365,7 @@ export class Controls{
     for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,fullBtn)
     window.addEventListener('resize',fullBtn)
     const select=(p:Place)=>{
+      cancelArrival()
       atlas.selection=p
       ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.city.places[i].id===p.id)))
       const timed=el('timedRoute')
@@ -368,28 +393,41 @@ export class Controls{
       b.onclick=()=>{select(p);el('go').click()}
       el('travel').append(b)
     }
-    el('go').onclick=()=>{jump(atlas.selection,atlas.selection.id==='april'?square:atlas.selection.id==='damba'?damArrival:undefined);this.mode();atlas.goal=undefined;places.close();menu.close()}
+    el('go').onclick=()=>{
+      const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
+      const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
+      afterDestination(target,places.open?places:settings,()=>{
+        jump(p,view);this.mode();atlas.goal=undefined;places.close();menu.close()
+      })
+    }
     el('pose').onclick=()=>{
-      const v=photos.get(atlas.selection.id)
+      const p=atlas.selection,v=photos.get(p.id)
       if(!v)return
-      jump({...atlas.selection,p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
-      this.mode();atlas.goal=undefined;places.close();menu.close()
+      afterDestination([v.x,v.z],places,()=>{
+        jump({...p,p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
+        this.mode();atlas.goal=undefined;places.close();menu.close()
+      })
     }
-    el('walkRoute').onclick=()=>{
-      const path=atlas.selection.id==='home'?polyakWalk:polyakWalk.slice().reverse()
-      jump({...atlas.selection,p:path[0],target:path[1]})
-      atlas.guideWalk(path)
-      this.mode();places.close();menu.close()
+    const startWalk=(timed:boolean)=>{
+      const p=atlas.selection,path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
+      afterDestination(path[0],places,()=>{
+        jump({...p,p:path[0],target:path[1]})
+        atlas.guideWalk(path)
+        if(timed&&atlas.walk)atlas.timed={drive:false,elapsed:0}
+        this.mode();places.close();menu.close()
+      })
     }
+    el('walkRoute').onclick=()=>startWalk(false)
     el('timedRoute').onclick=()=>{
-      const drive=atlas.selection.id==='damba'
-      if(drive){
-        jump({...atlas.selection,id:'descent',p:descent[0],target:descent[1]})
+      const p=atlas.selection
+      if(p.id!=='damba'){startWalk(true);return}
+      afterDestination(descent[0],places,()=>{
+        jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast('Немає місця для старту')}
+        if(atlas.walk)atlas.timed={drive:true,elapsed:0}
         this.mode();places.close();menu.close()
-      }else el('walkRoute').click()
-      if(atlas.walk)atlas.timed={drive,elapsed:0}
+      })
     }
     el('mark').onclick=()=>{atlas.goal=atlas.selection.p;places.close();settings.close();menu.close()}
     el('goal').onclick=()=>{atlas.goal=undefined}
@@ -626,13 +664,18 @@ export class Controls{
       b.onclick=()=>{
         const {x,z,yaw}=view
         const home=view===damArrival?atlas.city.places.find(p=>p.id==='damba')!:view===square?atlas.city.places.find(p=>p.id==='april')!:atlas.city.places[0]
-        select(home)
-        jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
-        this.release();this.mode();atlas.goal=undefined
+        afterDestination([x,z],settings,()=>{
+          select(home)
+          jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
+          this.release();this.mode();atlas.goal=undefined
+        })
       }
       el('views').append(b)
     }
-    el('goHome').onclick=()=>{select(atlas.city.places[0]);jump(atlas.city.places[0]);this.mode();atlas.goal=undefined}
+    el('goHome').onclick=()=>{
+      const home=atlas.city.places[0]
+      afterDestination(home.p,settings,()=>{select(home);jump(home);this.mode();atlas.goal=undefined})
+    }
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     el('photo').onclick=()=>{resume(false);this.photo.toggle()}
     const roomList=el('roomList'),roomNames=el('roomNames')

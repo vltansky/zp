@@ -1,4 +1,4 @@
-import {drawRecreation} from './labourRecreation.ts'
+import {recreationSites} from './labourRecreation.ts'
 import {handGeometry,boulevardHands} from './clockHands.ts'
 import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
@@ -13,8 +13,8 @@ import {fountainKind,mappedPool} from './basinPlan.ts'
 import {festivalYaw} from './civicGardenPlan.ts'
 import {festivalBasin,unionGarden} from './civicGardens.ts'
 import {lifeFountain,lifeLevel} from './lifeFountain.ts'
-import {drawMonuments} from './monuments.ts'
-import {drawGenericMonuments} from './genericMonuments.ts'
+import {monumentSites} from './monuments.ts'
+import {genericMonumentSites} from './genericMonuments.ts'
 import {rows} from './passageRows.ts'
 import {palisadeGate,timberGate} from './sichGates.ts'
 import {sichGateSites} from './sichGatePlan.ts'
@@ -29,12 +29,24 @@ import {pintaBasin} from './pintaBasin.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
-import {pavedAtPoliak,basinRadius} from './aprilPlan.ts'
+import {aprilKiosk,pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
 import {poliakBridge} from './poliakBridge.ts'
 import {riverMasts} from './riverMasts.ts'
-import {buildLandmarkObstacles} from './landmark-collision.ts'
-import {bankRise,wallTop,apronLength,balkaCentre,radius,depth,dishes,fountainAngle} from './labourParkPlan.ts'
+import {bankRise,wallTop,apronLength,balkaCentre,radius,depth,dishes,fountainAngle,jumpingCentre,roundGarden,medians,medianX,artFrames} from './labourParkPlan.ts'
+import {LandmarkStream,landmarkBounds,type LandmarkWork} from './landmarkStream.ts'
+import type {Area,Item,Point} from './types.ts'
+import {playSites,playTrees} from './labourParkMemory.ts'
+import {labourBeds} from './monumentPlan.ts'
+import {gardenArcs,gardenCenter} from './civicGardenPlan.ts'
+import {fields} from './footballPlan.ts'
+import {at as schoolAt,campus,gymnasiumId} from './gymnasiumPlan.ts'
+import {axis as damAxis} from './damba.ts'
+import {riverMastSites} from './riverMastPlan.ts'
+import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
+import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
+import {trailBoards} from './khortytsiaTrailPlan.ts'
+import {finish} from './startupWork.ts'
 import {random,type World} from './geography.ts'
 import {texture} from './surface.ts'
 import grass from '../assets/grass_diffuse.png'
@@ -84,7 +96,8 @@ export class Site {
     const delta=new T.Vector3(x2-x,y2-y,z2-z),len=delta.length()
     this.put((x+x2)/2,(y+y2)/2,(z+z2)/2,d,len,d,color,geo,this.coating,0,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
   }
-  finish(out:T.Group){
+  finish(out:T.Group){finish(this.finishSteps(out))}
+  *finishSteps(out:T.Group){
     for(const [m,bin] of this.bins)for(const [g,stamps] of bin){
       // A heavy bin spread along a boulevard or palisade has one bounding
       // sphere for the whole run and is never culled, not even by the sun.
@@ -114,13 +127,16 @@ export class Site {
         const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
         const {center,radius}=mesh.boundingSphere!
         const reach=Math.max(90,size*700)+radius
-        if(reach>1200){out.add(mesh);continue}
-        const lod=new T.LOD()
-        lod.position.copy(center)
-        mesh.position.copy(center).negate()
-        lod.addLevel(mesh,0)
-        lod.addLevel(new T.Object3D(),reach)
-        out.add(lod)
+        if(reach>1200)out.add(mesh)
+        else{
+          const lod=new T.LOD()
+          lod.position.copy(center)
+          mesh.position.copy(center).negate()
+          lod.addLevel(mesh,0)
+          lod.addLevel(new T.Object3D(),reach)
+          out.add(lod)
+        }
+        yield
       }
     }
   }
@@ -267,10 +283,10 @@ function clock(w:World,s:Site){
   }
 }
 
-function fountains(w:World,out:T.Group){
+function boulevardPools(w:World,out:T.Group,areas:Area[]){
   const s=new Site()
   const hearts=heart()
-  for(const a of w.city.areas){
+  for(const a of areas){
     const kind=basinKind(a)
     if(!kind)continue
     for(let i=0;i<a.p.length;i++){
@@ -319,11 +335,13 @@ function fountains(w:World,out:T.Group){
     s.at(0,0,0)
   }
   s.finish(out)
-  for(const f of w.city.items)if(f.type==='fountain'){
+}
+
+function fountain(w:World,out:T.Group,reflections:T.Group,f:Item){
     const [x,z]=f.p,b=new Site()
     b.at(x,w.height(x,z),z)
     const kind=fountainKind(w.city,f)
-    if(kind==='cascade')continue
+    if(kind==='cascade')return
     if(kind==='festival'){
       const level=festivalBasin(b,w,x,z,poolSurface,polishedGranite,mappedPool(f))
       out.add(fountainSpray(x,level,z,festivalJets(),festivalYaw,false,true))
@@ -375,24 +393,13 @@ function fountains(w:World,out:T.Group){
       b.put(0,.87,0,2.6,.95,2.6,0xffffff,bell,sheet)
       out.add(fountainSpray(x,w.height(x,z)+.395,z,bowlJets()))
     }
-    registerBasin(out,b,poolSurface)
+    registerBasin(reflections,b,poolSurface)
     b.finish(out)
-  }
 }
 
-// main.ts constructs the scene before the first jump so physics can use the same geometry.
-let blocked:ReturnType<typeof buildLandmarkObstacles>|undefined
-export function landmarkObstacle(x:number,z:number,r:number,height:number):boolean{
-  return blocked?.(x,z,r,height)??false
-}
-
-export function* landmarks(w:World) {
-  blocked=buildLandmarkObstacles(w.city)
-  const group=new T.Group()
-  const boulevard=new Site()
-  clock(w,boulevard)
+function* plantGlory(w:World,boulevard:Site,beds:ReturnType<typeof gloryBeds>){
   const globe=new T.SphereGeometry(.19,10,8),flower=new T.OctahedronGeometry(.19)
-  for(const {x,z,angle,length} of gloryBeds(w.city)){
+  for(const {x,z,angle,length} of beds){
     const a=Math.cos(angle),b=Math.sin(angle)
     const place=(u:number,v:number)=>{
       const px=x+a*u+b*v,pz=z-b*u+a*v
@@ -412,6 +419,7 @@ export function* landmarks(w:World) {
         for(let k=0;k<3;k++)boulevard.put((k-1)*.21,.176,.21*Math.sin(i+j+k*4),.74,.50,.84,
           stripe?0xf5bb42:k===0?0xa92e35:0xd94343,flower)
       }
+      if(i%4===3)yield
     }
     for(const side of [-1,1]){
       place(side*6.48,0)
@@ -420,48 +428,70 @@ export function* landmarks(w:World) {
       boulevard.put(0,4.19,0,1,1,1,0xf6f4de,globe)
     }
   }
-  boulevard.finish(group)
-  yield
-  drawMonuments(w,()=>new Site(),group)
-  yield
-  miTwo(w,new Site(),group)
-  yield
-  labourGarden(w,new Site(),group,plant)
-  yield
-  drawPlayground(w,new Site(),group)
-  yield
-  drawRecreation(w,()=>new Site(),group)
-  yield
-  drawGenericMonuments(w,()=>new Site(),group)
-  yield
-  fountains(w,group)
-  const garden=new Site()
-  yield
-  unionGarden(garden,w,plant)
-  garden.finish(group)
-  const grounds=new Site()
-  yield
-  football(grounds)
-  grounds.finish(group)
-  const school=new Site()
-  school.shadows=false
-  yield
-  gymnasiumFence(w,school)
-  school.finish(group)
-  yield
-  group.add(embankment(),buildAprilKiosk(w.height),...riverMasts(w))
-  yield
-  poliakBridge(w,new Site(),group)
-  for(const draw of [balka,sich,khortytsiaTrail,rainbow,lakeside]){
-    yield
-    const s=new Site()
-    draw(w,s,group)
-    s.finish(group)
-  }
-  return group
 }
 
-function concrete(){
+export type RegisterLandmark=(name:string,points:Point[],margin:number,draw:(group:T.Group)=>void|Generator<void>)=>void
+
+export function landmarks(w:World){
+  const group=new T.Group(),work:LandmarkWork[]=[]
+  group.name='landmarks'
+  const add:RegisterLandmark=(name,points,margin,draw)=>{
+    if(!points.length)return
+    work.push({bounds:landmarkBounds(points,margin),*build(){
+      const out=new T.Group()
+      out.name=name
+      const steps=draw(out)
+      if(steps)yield* steps
+      if(out.children.length)group.add(out)
+    }})
+  }
+  const stamp=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>)=>
+    add(name,points,margin,function*(out){
+      const site=new Site(),steps=draw(site,out)
+      if(steps)yield* steps
+      else yield
+      yield* site.finishSteps(out)
+    })
+  const clockPoint=w.city.items.find(i=>i.type==='clock')?.p
+  if(clockPoint)stamp('boulevard-clock',[clockPoint,...boulevardLights(clockPoint),...promenadeBeds],12,s=>clock(w,s))
+  const glory=gloryBeds(w.city)
+  stamp('glory-beds',glory.map(({x,z})=>[x,z]),Math.max(0,...glory.map(({length})=>length*.5))+10,s=>plantGlory(w,s,glory))
+  monumentSites(w,()=>new Site(),add)
+  genericMonumentSites(w,()=>new Site(),add)
+  const helicopters=w.city.items.filter(i=>i.type==='monument'&&i.name==='Мі-2').map(i=>i.p)
+  add('mi-two',helicopters,18,out=>miTwo(w,new Site(),out))
+  const upperPark=[jumpingCentre,roundGarden,...artFrames,...medians.flatMap(([a,b]):Point[]=>[[medianX,a],[medianX,b]]),
+    ...labourBeds.map(({p}):Point=>[...p])]
+  add('labour-garden',upperPark,18,out=>labourGarden(w,new Site(),out,plant))
+  add('labour-playground',[...Object.values(playSites),...playTrees,[473,797]],20,out=>drawPlayground(w,new Site(),out))
+  recreationSites(w,()=>new Site(),add)
+
+  const pools=w.city.areas.filter(a=>basinKind(a))
+  add('boulevard-pools',pools.flatMap(a=>a.p),7,out=>boulevardPools(w,out,pools))
+  for(const item of w.city.items)if(item.type==='fountain'&&parkFountain(...item.p)!=='cascade'){
+    add('fountain-'+item.p.join(','),[item.p,...(mappedPool(item)??[])],64,out=>fountain(w,out,group,item))
+  }
+  stamp('union-garden',[gardenCenter,...gardenArcs.flat()],10,s=>unionGarden(s,w,plant))
+  stamp('football-grounds',fields.map(({x,z})=>[x,z]),75,s=>football(s))
+  if(w.city.buildings.some(b=>b.id===gymnasiumId))stamp('gymnasium-fence',[
+    schoolAt(campus.west,campus.street),schoolAt(campus.east,campus.street),
+    schoolAt(campus.west,campus.back),schoolAt(campus.east,campus.back)
+  ],6,school=>{school.shadows=false;gymnasiumFence(w,school)})
+  add('damba-embankment',[damAxis(4,0),damAxis(779,0)],35,out=>{out.add(embankment())})
+  add('april-kiosk',[aprilKiosk.center],6,out=>{out.add(buildAprilKiosk(w.height))})
+  add('river-mast-crossing',riverMastSites.flatMap(shore=>shore.map(({p})=>p)),20,out=>{out.add(...riverMasts(w))})
+  if(hasPoliakSpan(w.city))add('poliak-bridge',[spanPoint(spanWest,0),spanPoint(spanEast,0)],24,out=>poliakBridge(w,new Site(),out))
+  stamp('balka',[balkaCentre],20,s=>balka(w,s))
+  const stockade=w.city.areas.find(a=>a.type==='palisade')?.p??[]
+  stamp('sich',[[-2603.96,-848.17],...stockade],120,s=>sich(w,s))
+  stamp('khortytsia-trail',trailBoards.map(({p})=>p),8,s=>khortytsiaTrail(w,s))
+  stamp('rainbow-cascade',[terrace(0,-bay),terrace(0,6*bay)],45,(s,out)=>rainbow(w,s,out))
+  const lake=w.city.areas.filter(a=>a.type==='water'&&a.p.some(([x,z])=>Math.hypot(x-570,z-1824)<50))
+  stamp('lakeside',[bridgePoint(0,0),...lake.flatMap(a=>a.p)],20,s=>lakeside(w,s))
+  return {group,stream:new LandmarkStream(work)}
+}
+
+function* concrete(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=256
   const ctx=canvas.getContext('2d')!,rnd=random(7943)
@@ -473,6 +503,7 @@ function concrete(){
     const g=ctx.createRadialGradient(x,y,0,x,y,r)
     g.addColorStop(0,['#31382950','#baba9635','#4951145c','#9a612b45'][i%4])
     g.addColorStop(1,'#66735500');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)
+    if(i%128===127)yield
   }
   for(let i=0;i<1000;i++){
     ctx.fillStyle=i%3?'#282b261e':'#decab31c'
@@ -502,12 +533,13 @@ function concrete(){
   for(let i=0;i<29000;i++){
     ctx.fillStyle=i%2?'#312f234f':'#c9c7af30'
     ctx.fillRect(rnd()*1536,rnd()*256,2,1)
+    if(i%2048===2047)yield
   }
   const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return new T.MeshStandardMaterial({map,side:T.DoubleSide,bumpMap:map,bumpScale:.13,roughness:.95})
 }
 
-function balka(w:World,s:Site){
+function* balka(w:World,s:Site){
   const rnd=random(441),[x,z]=balkaCentre
   s.at(x,w.height(x,z),z,fountainAngle)
   const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52)
@@ -517,7 +549,7 @@ function balka(w:World,s:Site){
   s.put(0,-.25,apronLength/2,radius*2,.66,apronLength,0x999486,bit,stone)
   // Matching inner face, coping, outer face and grass bank. The latter
   // meets the terrain below grade so the seam stays buried on the slope.
-  const lining=concrete()
+  const lining=yield* concrete()
   const bank=new T.MeshStandardMaterial({map:texture(grass),roughness:1,side:T.DoubleSide})
   function strip(inner:number,outer:number,y0:(a:number)=>number,y1:(a:number)=>number,material:T.Material,tint:number){
     const g=new T.PlaneGeometry(1,1,54,1)
@@ -554,7 +586,7 @@ function balka(w:World,s:Site){
     s.put(side*(radius+.36),0,apronLength/2,.8,1,apronLength,0xada48f,wing,lining)
   }
   const dish=new T.LatheGeometry([[.01,0],[.32,.02],[1.1,.12],[1.47,.33],[1.47,.44],[1.32,.43],[1.18,.29],[.72,.21],[.01,.2]].map(([a,b])=>new T.Vector2(a,b)),32)
-  const concreteBowl=concrete()
+  const concreteBowl=lining
   for(const [u,h,v] of dishes){
     s.put(u,h*.5+.12,v,.86,h+.22,.86,0x8a876c,rod,wall)
     s.put(u,h+.12,v,1,1,1,0xa3a07c,dish,concreteBowl)
