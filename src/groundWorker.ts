@@ -6,6 +6,7 @@ import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
 import {World} from './geography.ts'
 import {groundGrid,paint} from './groundGrid.ts'
+import {buildMapBlock,type MapBlockJob} from './mapBlockBuild.ts'
 import {paintWear,wearKind} from './wear.ts'
 import type {City} from './types.ts'
 import type {TypedArray} from 'three'
@@ -26,7 +27,7 @@ export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
-self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|{district:DistrictRows}})=>{
+self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|{district:DistrictRows}})=>{
   try{
     if(data instanceof Uint8Array){
       void groundCache(data).then(value=>{cache=value}).catch(()=>{})
@@ -42,6 +43,17 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|{district:Di
       return
     }
     if('district' in data){applyDistrict(world,data.district);return}
+    if('block' in data){
+      // A failed map block leaves its coarse relief. It must not stop streaming.
+      try{
+        const {result,transfer}=buildMapBlock(world,data)
+        self.postMessage({id:data.id,block:result},{transfer})
+      }catch(error){
+        console.warn('Map block failed',error)
+        self.postMessage({id:data.id,block:null})
+      }
+      return
+    }
     const {i,j,lod,id}=data,cell=world.at(i,j)
     const slot=cache?.(data,spawn)
     if(slot){

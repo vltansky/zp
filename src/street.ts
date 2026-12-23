@@ -197,8 +197,8 @@ function sign(text:string){
   }
   return signs.get(text)!
 }
-export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod)) {
-  const batch=new Batch(w.height),near=lod===0
+export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod),batch=new Batch(w.height)) {
+  const near=lod===0
   const x0=c.i*size,z0=c.j*size
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)

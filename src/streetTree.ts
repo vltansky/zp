@@ -6,7 +6,7 @@ import {leaves,shootLeaves} from './foliage.ts'
 import {wood} from './canopy.ts'
 import {rootSoil} from './rootSoil.ts'
 import {spruceTips} from './squareSpruce.ts'
-import {backedCards,canopyCards,columnSprays,crownSprays,crownWood,crownStem} from './crownGeometry.ts'
+import {backedCards,canopyCards,columnSprays,crownSprays,crownWood,crownStem,overheadColumn,overheadSprays} from './crownGeometry.ts'
 import {flaredTrunk,lime,limeBand,limeColor} from './rootFlare.ts'
 
 function birchTexture(){
@@ -69,5 +69,8 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
       batch.stamp(cards[species],leaves[species],x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,1,q,tint)
     }
   }
+  // Upright cards vanish edge-on under the map camera.
+  if(batch.overhead&&h>=2)batch.stamp(narrow||column?overheadColumn:overheadSprays,shootLeaves,
+    x,y+clearance+crown*.48,z,width,crown,width,new T.Quaternion().setFromAxisAngle(up,a+.7),tint)
   if(lod<2)batch.shadow(x,y,z,width*.96)
 }

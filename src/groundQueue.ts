@@ -2,6 +2,7 @@ import type {DistrictRows} from './districtPacks.ts'
 import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
+import type {MapBlockData,MapBlockJob} from './mapBlockBuild.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
 type Job={id:number;tile:Tile;result?:GroundData;start?:number;expired?:boolean}
@@ -32,6 +33,8 @@ export class GroundQueue{
   private flight=new Set<number>()
   private jobs=new Map<string,Job>()
   private wake?:()=>void
+  // One overhead block at a time, and only behind every wanted street tile.
+  private block?:{job:MapBlockJob;posted:boolean;done:(data:MapBlockData|null)=>void}
   stats={used:0,cached:0,failed:false}
   constructor(mode:'worker'|'local'='worker'){
     if(mode==='local')return
@@ -61,6 +64,13 @@ export class GroundQueue{
             next.expired=undefined
           }
         }
+        if('block' in data){
+          const done=this.block?.done
+          this.block=undefined
+          done?.(data.block)
+          this.pump()
+          return
+        }
         // A teleport or promotion can retire a job while its bitmap is in flight.
         let job:Job|undefined
         for(const j of this.jobs.values())if(j.id===data.id)job=j
@@ -89,6 +99,8 @@ export class GroundQueue{
     for(const job of this.jobs.values())if(job.result)discard(job.result)
     this.jobs.clear()
     this.flight.clear()
+    this.block?.done(null)
+    this.block=undefined
     this.wake?.()
   }
   // Post the most urgent planned tiles while fewer than depth are in flight.
@@ -102,6 +114,19 @@ export class GroundQueue{
       this.flight.add(job.id)
       this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id:job.id,textureSize:device.textureSize})
     }
+    const block=this.block
+    if(!block||block.posted||this.flight.size>=depth)return
+    block.posted=true
+    this.flight.add(block.job.id)
+    this.worker.postMessage(block.job)
+  }
+  get mapWorker(){return !!this.worker}
+  get mapIdle(){return !!this.worker&&this.ready&&!this.block}
+  // The caller owns the bitmap of the reply. Null means the block failed or
+  // the worker stopped.
+  mapBlock(job:Omit<MapBlockJob,'id'>,done:(data:MapBlockData|null)=>void){
+    this.block={job:{...job,id:++this.serial},posted:false,done}
+    this.pump()
   }
   plan(queue:Tile[]){
     if(!this.worker)return

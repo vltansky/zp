@@ -52,6 +52,14 @@ export class PageBatches{
     for(const mesh of cluster.merged){mesh.removeFromParent();mesh.dispose()}
     cluster.merged.length=cluster.hidden.length=0
   }
+  // The overhead map draws its own distant city. Hand the pages their own
+  // meshes back meanwhile, because it shows only a few of them.
+  show(joined:boolean){
+    for(const cluster of this.clusters.values()){
+      for(const mesh of cluster.merged)mesh.visible=joined
+      for(const mesh of cluster.hidden)mesh.visible=!joined
+    }
+  }
   // One geometry and material pair per step, within the streaming budget.
   flush(budget=Infinity){
     const stop=performance.now()+budget

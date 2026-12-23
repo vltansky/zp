@@ -9,7 +9,7 @@ import {PageBatches} from './pageBatches.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
-import {inView,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {inView,rectDistance,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {inSlices} from './startupWork.ts'
 import type {PorchLamp} from './porchLights.ts'
@@ -17,6 +17,7 @@ import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
 import * as T from 'three'
 import {size} from './grid.ts'
+import {MapLayer} from './mapLayer.ts'
 import {World,key} from './geography.ts'
 import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
@@ -43,6 +44,12 @@ function release({group,leave}:Page){
   })
   shade?.dispose()
 }
+// Below this height single trees and window frames fill enough pixels to show
+// the street's own pages. Above it the map blocks look the same.
+const pagesBelow=135,pagesReach=190
+// A flight hands the city over at this height. Drawing street pages and map
+// blocks together all the way up would make the opening the slowest part.
+const handover=70
 export class District{
   lamps:T.Vector3[]=[]
   porches:PorchLamp[]=[]
@@ -57,6 +64,14 @@ export class District{
   private overlookShown?:Set<number>
   private overlookTarget?:Set<number>
   private overlookRequired?:Set<number>
+  private map?:MapLayer
+  // At rest above the city the map layer draws it alone. During the flights
+  // the resident street pages share the picture.
+  private resting=false
+  // The layer keeps standing in for street pages after a landing.
+  private filling=false
+  private lifted=false
+  private here:readonly [number,number]=[0,0]
   private overlookLanding?:ReturnType<typeof landingPacks>
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
@@ -99,15 +114,84 @@ export class District{
     this.furniture=new PageBatches(scene)
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
+  // Without a worker the overhead view keeps drawing street pages.
+  overview(gl:T.WebGLRenderer,compile:(mesh:T.Object3D)=>Promise<void>){
+    if(this.groundQueue.mapWorker)this.map=new MapLayer(this.world,this.scene,this.groundQueue,this.packs,gl,compile)
+  }
+  // The overhead view has its own layer and never waits for street pages.
+  get mapped(){return !!this.map&&this.groundQueue.mapWorker}
+  get mapPending(){return this.map?.pending??0}
+  // Moves with every change of shadow casters, pages and map blocks alike.
+  get casters(){return this.shadowRevision+(this.map?.revision??0)}
+  private rest(on:boolean){
+    if(this.resting===on)return
+    this.resting=on
+    this.furniture.show(!on)
+    this.skyline?.show(!on)
+    if(!on)for(const page of this.pages.values())page.group.visible=true
+    this.shadowRevision++
+  }
+  private updateMap(map:MapLayer,camera:T.PerspectiveCamera,focus:T.Vector3,quality:number,flying:boolean,landing:boolean){
+    const height=camera.position.y-focus.y
+    // Once lifted, a block still on its way must not bring the pages back.
+    this.lifted=!flying||height>handover&&(this.lifted||map.complete)
+    const close=this.lifted&&height<pagesBelow
+    const street=this.overlookStreet??=new Set(this.pages.keys())
+    this.rest(this.lifted)
+    this.filling=true
+    if(this.lifted)for(const [k,page] of this.pages){
+      const i=Math.round(k/65536),visible=close&&page.lod<2&&rectDistance(focus.x,focus.z,i,k-i*65536)<pagesReach
+      if(page.group.visible!==visible){page.group.visible=visible;this.shadowRevision++}
+    }
+    const shown=(k:number)=>!!this.pages.get(k)?.group.visible
+    map.streets=this.lifted?[]:this.pages.keys()
+    map.frame(camera,focus,shown)
+    // Street pages stream only around the middle of a low view, and around
+    // the destination of a landing. An opening flight finds them all resident.
+    const id=['map',Math.floor(focus.x/stride),Math.floor(focus.z/stride),close,flying,landing,quality].join(',')
+    if(this.last===id)return
+    this.last=id
+    const keep=new Set(flying?this.pages.keys():street)
+    let queue:Request[]=[]
+    if(flying?!landing:close){
+      const selection=selectOverlook(this.world,this.pages,camera,focus,[focus.x,focus.z],quality,flying)
+      queue=selection.queue.filter(({i,j,lod})=>{
+        const distance=rectDistance(focus.x,focus.z,i,j)
+        return distance<(flying?315:pagesReach)&&(flying||lod<2)&&!this.pages.has(key(i,j))
+      })
+      if(!flying)for(const [k] of this.pages){
+        const i=Math.round(k/65536)
+        if(rectDistance(focus.x,focus.z,i,k-i*65536)<pagesReach*1.5)keep.add(k)
+      }
+    }
+    this.schedule({keep,queue,ahead:[]})
+  }
+  // Drop the overhead state once the street camera is back.
+  private leaveMap(){
+    this.overlookStreet=undefined
+    this.lifted=false
+    this.rest(false)
+    this.fill()
+  }
+  private fill(){
+    if(!this.filling)return
+    const missing=new Set<number>()
+    for(const {i,j} of this.queue)if(!this.pages.has(key(i,j)))missing.add(key(i,j))
+    this.map?.fill(missing)
+    this.filling=missing.size>0
+  }
   update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0){
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/32)].join(',')
     if(this.last===id)return
     this.last=id
+    this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
     this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude))
+    if(this.map)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
+    if(this.map&&this.mapped){this.updateMap(this.map,camera,focus,quality,flying,landing);return}
     const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll}=camera.rotation
     const id=['overlook',x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,quality,flying,landing].join(',')
     if(this.last===id)return
@@ -161,6 +245,8 @@ export class District{
     return this.collisionReady(x,z,landingCollisionReach,true)
   }
   showOverlook(){
+    // The map layer always has something to draw, so the camera never waits.
+    if(this.mapped)return true
     if(!this.landingPacksReady())return false
     for(const k of this.overlookRequired??[])if(!this.pages.has(k))return false
     if(this.overlookShown!==this.overlookTarget){
@@ -250,7 +336,12 @@ export class District{
   load(budget=1.2,arrival=false,starting:boolean|'warm'=false,arrivalLimit=urgent){
     const drain=budget===Infinity
     const stop=performance.now()+budget
-    if(!this.queue.length){this.batch(budget);return}
+    if(!this.queue.length){
+      if(!this.resting)this.batch(budget)
+      const rest=stop-performance.now()
+      if(rest>.3&&!drain&&!this.overlookStreet&&!this.filling&&this.mapped)this.map!.warm(...this.here,rest)
+      return
+    }
     // Arrival collision queries and synchronous survey scripts must finish
     // before yielding. Gameplay can keep the previous page until commit.
     // An arrival still uses any tile the worker has already finished.
@@ -287,7 +378,7 @@ export class District{
       }
       if(!arrival&&!drain&&performance.now()>=stop)break
     }
-    if(changed)this.refreshLights()
+    if(changed){this.refreshLights();if(!this.overlookStreet)this.fill()}
     // A synchronous drain leaves the steady state, distant batches included.
     if(drain&&!this.queue.length)this.batch(Infinity)
   }
@@ -298,6 +389,7 @@ export class District{
     if(rest>0)this.furniture.flush(rest)
   }
   dispose(){
+    this.map?.dispose()
     this.groundQueue.dispose()
     for(const page of this.pages.values())release(page)
     this.pages.clear()

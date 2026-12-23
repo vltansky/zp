@@ -64,6 +64,16 @@ function markFarCasters(scene:T.Object3D,texel:number){
   })
 }
 
+// The overhead map looks at whole neighbourhoods. While reach is set, the
+// distant map covers that many metres around the focus instead of 192, and
+// refreshes at most once per interval while blocks stream in.
+export const mapShadow={reach:0}
+const refreshInterval=350
+// Steps, so that a slow zoom redraws the shadows a few times and not every frame.
+export function mapReach(height:number){
+  return height<90?0:height<170?260:height<300?420:height<520?680:1050
+}
+
 export function sunCascade(scene:T.Scene){
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
@@ -81,20 +91,31 @@ export function sunCascade(scene:T.Scene){
   castsProxyShadows(far)
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
-  let revision=-1
+  let revision=-1,reach=192,refreshed=0,asked=2048
+  // Bias grows with the texel, or wide maps would stripe every flat roof.
+  const fit=()=>{
+    const texel=2*reach/shadow.mapSize.x
+    shadow.normalBias=reach>192?.68*texel:texel>.2?.194:.125
+    shadow.bias=texel>.2&&reach===192?-.00044:-.00032
+    shadow.radius=texel>.2&&reach===192?1.08:1.5
+    Object.assign(shadow.camera,{left:-reach,right:reach,bottom:-reach,top:reach,far:reach*2.5})
+    shadow.camera.updateProjectionMatrix()
+  }
+  // Changing the size invalidates the physical target. Resizing only
+  // mapSize would leave the old allocation alive until the next jump.
+  const resize=(resolution:number)=>{
+    if(shadow.mapSize.x===resolution)return
+    shadow.map?.dispose()
+    shadow.map=null
+    shadow.mapSize.set(resolution,resolution)
+    fit()
+  }
+  // Overhead, this map lights the whole picture and the close one is idle.
+  const sized=()=>mapShadow.reach>0?asked*2:asked
   return {
     set(sun:T.DirectionalLight,resolution:number){
       far.visible=far.castShadow=resolution>0&&supported
-      // Changing quality invalidates the physical target. Resizing only
-      // mapSize would leave the old allocation alive until the next jump.
-      if(far.visible&&shadow.mapSize.x!==resolution){
-        shadow.map?.dispose()
-        shadow.map=null
-        shadow.mapSize.set(resolution,resolution)
-        shadow.normalBias=resolution===1024?.194:.125
-        shadow.bias=resolution===1024?-.00044:-.00032
-        shadow.radius=resolution===1024?1.08:1.5
-      }
+      if(far.visible){asked=resolution;resize(sized())}
       far.color.copy(sun.color)
       far.intensity=sun.intensity
       shadow.needsUpdate=far.visible&&(far.intensity>0||!shadow.map)
@@ -106,17 +127,28 @@ export function sunCascade(scene:T.Scene){
     frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean){
       if(!far.visible)return
       const target=far.target.position
-      const x=Math.round(p.x/24)*24,y=Math.round(p.y/12)*12,z=Math.round(p.z/24)*24
+      const wide=mapShadow.reach>0
+      if(reach!==(mapShadow.reach||192)){
+        reach=mapShadow.reach||192
+        resize(sized())
+        fit()
+        shadow.needsUpdate=true
+      }
+      const grid=wide?reach/6:24,rise=wide?24:12
+      const x=Math.round(p.x/grid)*grid,y=Math.round(p.y/rise)*rise,z=Math.round(p.z/grid)*grid
+      const now=performance.now()
+      if(wide){settled=now-refreshed>refreshInterval}
       // Cache the distant streets through actor animation. Refresh once the
       // incoming pages settle, instead of redrawing them on every upload.
       if(far.intensity&&(target.x!==x||target.y!==y||target.z!==z||settled&&revision!==streamRevision)){
         shadow.needsUpdate=true
         revision=streamRevision
+        refreshed=now
       }
       target.set(x,y,z)
-      far.position.copy(target).addScaledVector(dir,240)
+      far.position.copy(target).addScaledVector(dir,reach*1.25)
       // Pages streamed since the last refresh join or leave the layer here.
-      if(shadow.needsUpdate)markFarCasters(scene,384/shadow.mapSize.x)
+      if(shadow.needsUpdate)markFarCasters(scene,2*reach/shadow.mapSize.x)
     }
   }
 }

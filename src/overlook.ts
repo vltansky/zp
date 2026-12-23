@@ -1,11 +1,11 @@
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
-import {entryAltitude,mapNear,mapTilt,maxAltitude} from './overlookZoom.ts'
+import {mapNear,mapTilt} from './overlookZoom.ts'
+import {mapLens,OverlookGlide} from './overlookGlide.ts'
 import {overlookPick} from './overlookPick.ts'
 import {OverlookPlaces} from './overlookPlaces.ts'
 import type {Place,Point} from './types.ts'
 
-const lens=53
 const dragThreshold=6
 export interface MapTravel {
   landing:(x:number,z:number,place?:Place)=>{x:number;z:number}|undefined
@@ -41,14 +41,13 @@ export class Overlook{
   private next?:number
   private nextAerial=0
   private target=new Vector3()
+  private glide:OverlookGlide
   private parked=new Vector3()
   private inverse=new Quaternion()
   private offset=new Vector3()
   private reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
-  private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean}
-  private heading=0
-  private tilt=.55
-  private altitude=entryAltitude
+  private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean;at:number}
+  private fingers=new Map<number,Point>()
 
   constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
     const dialog=this.dialog=document.createElement('dialog')
@@ -58,6 +57,7 @@ export class Overlook{
     dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer><div class="overlook-zoom" role="group" aria-label="Масштаб"><button aria-label="Наблизити">+</button><button aria-label="Віддалити">−</button></div>'
     this.status=dialog.querySelector('.overlook-status')!
     this.view=camera.clone()
+    this.glide=new OverlookGlide(world.city.bounds)
     document.body.append(dialog)
     dialog.querySelector('button')!.onclick=()=>this.close()
     const [closer,farther]=dialog.querySelectorAll<HTMLButtonElement>('.overlook-zoom button')
@@ -82,39 +82,47 @@ export class Overlook{
     dialog.onclose=()=>{if(!dialog.open)this.finish()}
     dialog.oncontextmenu=e=>e.preventDefault()
     dialog.onpointerdown=e=>{
+      if(e.pointerType==='touch'){
+        // A lost pointerup must not leave a ghost finger behind.
+        if(e.isPrimary)this.fingers.clear()
+        this.fingers.set(e.pointerId,[e.clientX,e.clientY])
+      }
       if(!e.isPrimary){this.drag=undefined;return}
+      this.glide.hold()
       if(this.flight||e.button!==0&&e.button!==2||e.target!==dialog||e.ctrlKey||e.altKey||e.metaKey)return
       dialog.setPointerCapture(e.pointerId)
-      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:false}
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:false,at:e.timeStamp}
     }
     dialog.onpointermove=e=>{
       const drag=this.drag
-      if(this.flight||!drag||drag.id!==e.pointerId)return
+      if(this.pinch(e)||this.flight||!drag||drag.id!==e.pointerId)return
       if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<dragThreshold)return
       drag.moved=true
       const dx=(e.clientX-drag.x)/dialog.clientHeight,dy=(e.clientY-drag.y)/dialog.clientHeight
-      drag.x=e.clientX;drag.y=e.clientY
+      const seconds=clamp((e.timeStamp-drag.at)/1000,.001,.1)
+      drag.x=e.clientX;drag.y=e.clientY;drag.at=e.timeStamp
       if(drag.rotate||e.shiftKey){
-        this.heading-=dx*3
-        this.tilt=clamp(this.tilt+dy*1.6,.25,.70)
-      }else this.pan(dx,dy)
+        this.glide.turn(-dx*3,dy*1.6,true)
+      }else this.glide.drag(dx,dy,seconds)
     }
     dialog.onpointerup=e=>{
       const drag=this.drag
+      this.fingers.delete(e.pointerId)
       if(!drag||drag.id!==e.pointerId)return
       this.drag=undefined
+      if(drag.moved&&!drag.rotate)this.glide.release((e.timeStamp-drag.at)/1000)
       if(!navigation||this.flight||drag.moved||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=dragThreshold)return
       const rect=dialog.getBoundingClientRect()
       this.travel(overlookPick(world,camera,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
     }
-    dialog.onpointercancel=dialog.onlostpointercapture=e=>{if(this.drag?.id===e.pointerId)this.drag=undefined}
+    dialog.onpointercancel=dialog.onlostpointercapture=e=>{this.fingers.delete(e.pointerId);if(this.drag?.id===e.pointerId)this.drag=undefined}
     dialog.addEventListener('wheel',e=>{
       e.preventDefault()
       if(this.flight)return
       if(this.drag)this.drag.moved=true
       const units=e.deltaMode===1?16:e.deltaMode===2?dialog.clientHeight:1
-      this.zoom(clamp(e.deltaY*units*.0016,-.25,.25))
+      this.glide.zoom(clamp(e.deltaY*units*.0016,-.25,.25),this.under(e.clientX,e.clientY),false)
     },{passive:false})
     dialog.onkeydown=e=>{
       if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -125,12 +133,12 @@ export class Overlook{
       }
       if(this.flight)return
       switch(e.key){
-        case 'ArrowLeft':this.pan(.065,0);break
-        case 'ArrowRight':this.pan(-.065,0);break
-        case 'ArrowUp':this.pan(0,.065);break
-        case 'ArrowDown':this.pan(0,-.065);break
-        case 'q':case 'Q':this.heading-=.105;break
-        case 'e':case 'E':this.heading+=.105;break
+        case 'ArrowLeft':this.glide.pan(.065,0);break
+        case 'ArrowRight':this.glide.pan(-.065,0);break
+        case 'ArrowUp':this.glide.pan(0,.065);break
+        case 'ArrowDown':this.glide.pan(0,-.065);break
+        case 'q':case 'Q':this.glide.turn(-.105,0,false);break
+        case 'e':case 'E':this.glide.turn(.105,0,false);break
         case '=':case '+':this.zoom(-.16);break
         case '-':this.zoom(.16);break
         default:return
@@ -154,7 +162,7 @@ export class Overlook{
     const hint=this.places?.at(element)
     if(!hint&&element!==this.dialog)return
     const {width,height,left,top}=this.dialog.getBoundingClientRect()
-    const point=hint?.point??overlookPick(this.world,this.camera,(x-left)/width,(y-top)/height)
+    const point=hint?.point??this.under(x,y)
     const spot=point&&this.navigation.landing(...point,hint?.place)
     let px=x-left,py=y-top
     if(spot){
@@ -189,9 +197,8 @@ export class Overlook{
     this.parked.set(x,this.world.height(x,z),z)
     this.focus.copy(this.parked);this.target.copy(this.parked)
     const direction=camera.getWorldDirection(this.viewFocus)
-    this.heading=Math.hypot(direction.x,direction.z)>.001?Math.atan2(direction.x,-direction.z):heading
-    this.tilt=.55
-    this.altitude=entryAltitude
+    this.glide.reset(x,z,Math.hypot(direction.x,direction.z)>.001?Math.atan2(direction.x,-direction.z):heading)
+    this.fingers.clear()
     this.aerial=0
     this.next=undefined
     this.flight={from:this.saved,focus:this.parked.clone(),aerial:0,duration:1.35,elapsed:0,returning:false}
@@ -239,11 +246,13 @@ export class Overlook{
       view.fov=saved.fov
       viewFocus.copy(this.parked)
     }else{
-      target.y=this.world.height(target.x,target.z)
-      const behind=this.altitude*Math.tan(mapTilt(this.tilt,this.altitude))
-      view.position.set(target.x-behind*Math.sin(this.heading),target.y+this.altitude,target.z+behind*Math.cos(this.heading))
+      this.glide.step(dt,this.reduceMotion.matches)
+      const {x,z,heading,tilt,altitude}=this.glide.now
+      target.set(x,this.world.height(x,z),z)
+      const behind=altitude*Math.tan(mapTilt(tilt,altitude))
+      view.position.set(x-behind*Math.sin(heading),target.y+altitude,z+behind*Math.cos(heading))
       view.lookAt(target)
-      view.fov=lens
+      view.fov=mapLens
       viewFocus.copy(target)
     }
     this.nextAerial=1
@@ -301,7 +310,10 @@ export class Overlook{
     if(!this.flight){
       this.dialog.setAttribute('aria-busy','false')
       const moved=this.places?.frame(camera,this.focus)
-      if(moved||this.pointerChanged)this.preview()
+      // Finding a landing spot walks the ground under the ray. Wait for the
+      // map to stop instead of repeating it on every frame of a drag.
+      if(moved){this.marker.hidden=true;this.pointerChanged=true}
+      else if(this.pointerChanged)this.preview()
     }
   }
 
@@ -310,17 +322,28 @@ export class Overlook{
     if(flight?.returning&&flight.elapsed===flight.duration)this.finish()
   }
 
-  private pan(dx:number,dy:number){
-    const {target,heading}=this
-    const [left,top,right,bottom]=this.world.city.bounds
-    const scale=2*this.altitude*Math.tan(lens*Math.PI/360)
-    const along=dy/Math.cos(mapTilt(this.tilt,this.altitude))
-    const s=Math.sin(heading),c=Math.cos(heading)
-    target.x=clamp(target.x+(-dx*c+along*s)*scale,left,right)
-    target.z=clamp(target.z+(-dx*s-along*c)*scale,top,bottom)
+  // Two fingers move, scale and turn the map together.
+  private pinch(e:PointerEvent){
+    const old=this.fingers.get(e.pointerId)
+    if(!old)return false
+    if(this.fingers.size!==2){this.fingers.set(e.pointerId,[e.clientX,e.clientY]);return false}
+    if(this.flight)return true
+    const other=[...this.fingers].find(([id])=>id!==e.pointerId)![1]
+    const span=(a:Point)=>[a[0]-other[0],a[1]-other[1]] as const
+    const [ax,ay]=span(old),[bx,by]=span([e.clientX,e.clientY])
+    const height=this.dialog.clientHeight
+    this.fingers.set(e.pointerId,[e.clientX,e.clientY])
+    this.glide.drag((e.clientX-old[0])/2/height,(e.clientY-old[1])/2/height,1)
+    this.glide.zoom(Math.log(Math.max(20,Math.hypot(ax,ay))/Math.max(20,Math.hypot(bx,by))),
+      this.under((e.clientX+other[0])/2,(e.clientY+other[1])/2),true)
+    this.glide.turn(Math.atan2(ax*by-ay*bx,ax*bx+ay*by)*-1,0,true)
+    return true
   }
 
-  private zoom(delta:number){
-    this.altitude=clamp(this.altitude*Math.exp(delta),60,maxAltitude)
+  private under(x:number,y:number){
+    const {width,height,left,top}=this.dialog.getBoundingClientRect()
+    return overlookPick(this.world,this.camera,(x-left)/width,(y-top)/height)
   }
+
+  private zoom(delta:number){this.glide.zoom(delta,undefined,false)}
 }

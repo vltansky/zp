@@ -29,6 +29,46 @@ export class DistantWindows{
   }
 }
 
+// Paint a bay by storey grid from vGrid after the lighting normal is known.
+// The overhead map shares it with the street's distant facades.
+export const windowGrid=`
+vec2 span=max(fwidth(vGrid.xy),vec2(.00001));
+if(vGrid.z>0.){
+  vec2 cell=floor(vGrid.xy);
+  vec2 delta=abs(fract(vGrid.xy)-vec2(.5,.585));
+  vec2 size=vec2(vGrid.z,.51);
+  vec2 cover=clamp((.5*(size+span)-delta)/span,vec2(0.),min(size/span,vec2(1.)));
+  // Above one bay per pixel converge to the area average to avoid shimmer.
+  cover=mix(cover,size,smoothstep(vec2(.45),vec2(1.),span));
+  float pane=cover.x*cover.y;
+  // Keep lit rooms aligned with apartmentPane across page changes.
+  uint point=uint(cell.x)+257u*uint(cell.y)+65537u*uint(vGrid.w+.5);
+  uint hash=point*0x9e3779b1u;
+  hash^=hash>>16u;
+  float idx=float(hash%12u);
+  float lit=(${[...occupied].map(i=>'idx=='+i+'.').join('||')})?1.:0.;
+  float fade=smoothstep(.45,1.,max(span.x,span.y));
+  lit=mix(lit,5./12.,fade);
+  // A darker reveal, brighter sill and centre mullion use the same
+  // pixel footprint as the opening. Let their average replace the
+  // small detail before it shimmers in motion.
+  vec2 offset=fract(vGrid.xy)-vec2(.5,.585);
+  float detail=1.-smoothstep(.13,.51,max(span.x,span.y));
+  float bar=clamp((.013+.5*span.x-delta.x)/span.x,0.,min(1.,.026/span.x));
+  float sill=1.-smoothstep(-.243-.5*span.y,-.202+.5*span.y,offset.y);
+  float frame=mix(.09,max(bar,sill),detail);
+  float sky=clamp(.5+offset.y*1.96,0.,1.);
+  float tone=mix(float((hash>>8u)&255u)/255.,.5,fade);
+  vec3 glass=mix(vec3(.041,.061,.072),vec3(.135,.199,.26),mix(.5,sky,detail));
+  glass*=(.64+.72*tone)*(1.-.51*detail*smoothstep(.73,1.,sky));
+  glass=mix(glass,vec3(.46,.421,.36),frame);
+  diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
+  roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
+  vec3 glow=mix(vec3(.25,.078,.018),vec3(.54,.23,.083),tone);
+  totalEmissiveRadiance+=glow*pane*(1.-frame)*lit*windowGlow;
+}
+`
+
 const variants=new WeakMap<MeshStandardMaterial,MeshStandardMaterial>()
 export function skyline(source:MeshStandardMaterial){
   const cached=variants.get(source)
@@ -49,42 +89,7 @@ export function skyline(source:MeshStandardMaterial){
     s.fragmentShader='varying vec4 vGrid; uniform float windowGlow;\n'+s.fragmentShader.replace(
       '#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
-      vec2 span=max(fwidth(vGrid.xy),vec2(.00001));
-      if(vGrid.z>0.){
-        vec2 cell=floor(vGrid.xy);
-        vec2 delta=abs(fract(vGrid.xy)-vec2(.5,.585));
-        vec2 size=vec2(vGrid.z,.51);
-        vec2 cover=clamp((.5*(size+span)-delta)/span,vec2(0.),min(size/span,vec2(1.)));
-        // Above one bay per pixel converge to the area average to avoid shimmer.
-        cover=mix(cover,size,smoothstep(vec2(.45),vec2(1.),span));
-        float pane=cover.x*cover.y;
-        // Keep lit rooms aligned with apartmentPane across page changes.
-        uint point=uint(cell.x)+257u*uint(cell.y)+65537u*uint(vGrid.w+.5);
-        uint hash=point*0x9e3779b1u;
-        hash^=hash>>16u;
-        float idx=float(hash%12u);
-        float lit=(${[...occupied].map(i=>'idx=='+i+'.').join('||')})?1.:0.;
-        float fade=smoothstep(.45,1.,max(span.x,span.y));
-        lit=mix(lit,5./12.,fade);
-        // A darker reveal, brighter sill and centre mullion use the same
-        // pixel footprint as the opening. Let their average replace the
-        // small detail before it shimmers in motion.
-        vec2 offset=fract(vGrid.xy)-vec2(.5,.585);
-        float detail=1.-smoothstep(.13,.51,max(span.x,span.y));
-        float bar=clamp((.013+.5*span.x-delta.x)/span.x,0.,min(1.,.026/span.x));
-        float sill=1.-smoothstep(-.243-.5*span.y,-.202+.5*span.y,offset.y);
-        float frame=mix(.09,max(bar,sill),detail);
-        float sky=clamp(.5+offset.y*1.96,0.,1.);
-        float tone=mix(float((hash>>8u)&255u)/255.,.5,fade);
-        vec3 glass=mix(vec3(.041,.061,.072),vec3(.135,.199,.26),mix(.5,sky,detail));
-        glass*=(.64+.72*tone)*(1.-.51*detail*smoothstep(.73,1.,sky));
-        glass=mix(glass,vec3(.46,.421,.36),frame);
-        diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
-        roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
-        vec3 glow=mix(vec3(.25,.078,.018),vec3(.54,.23,.083),tone);
-        totalEmissiveRadiance+=glow*pane*(1.-frame)*lit*windowGlow;
-      }
-    `)
+      ${windowGrid}`)
   }
   return material
 }

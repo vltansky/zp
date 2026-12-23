@@ -42,7 +42,7 @@ export function texture(path:string,srgb=true){
   return map
 }
 export const waterWaves=texture(waves,false)
-const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),waterWaves,texture(pavers),aerial]
+export const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),waterWaves,texture(pavers),aerial]
 export {damp}
 export const time={value:0}
 function unpack(data:GroundData){
@@ -55,7 +55,7 @@ function unpack(data:GroundData){
 }
 const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
 // Smooth value noise for metre-scale variation that no texture repeat shares.
-const groundNoise=`
+export const groundNoise=`
 float groundHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float groundNoise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);

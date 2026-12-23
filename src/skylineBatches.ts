@@ -40,6 +40,14 @@ export class SkylineBatches{
     for(const batch of cluster.batches){batch.removeFromParent();batch.dispose()}
     cluster.batches.length=cluster.hidden.length=0
   }
+  // The overhead map draws its own distant city. Hand the pages their own
+  // meshes back meanwhile, because it shows only a few of them.
+  show(joined:boolean){
+    for(const cluster of this.clusters.values()){
+      for(const mesh of cluster.batches)mesh.visible=joined
+      for(const mesh of cluster.hidden)mesh.visible=!joined
+    }
+  }
   // Rebuild dirty clusters one material bin at a time within the budget.
   // A bin not yet batched keeps drawing its original meshes meanwhile.
   flush(budget=Infinity){

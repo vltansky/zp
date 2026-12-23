@@ -88,7 +88,9 @@ function branch(from:T.Vector3,to:T.Vector3,base:number,tip:number){
 // The stem ends a third of the way up a tree. Continue it through the
 // crown and root the leaf fans at the same points as the tapered limbs.
 // One shared pair of meshes keeps all branches instanced across the tile.
-function branches(column=false){
+// `overhead` keeps a third of the fans and widens them. From the map the crown
+// shows its spread, not its twigs.
+function branches(column=false,overhead=false){
   const fans:T.BufferGeometry[]=[],wood:T.BufferGeometry[]=[]
   const center=(h:number)=>new T.Vector3(0,h-.48,0)
   wood.push(branch(center(.145),center(.91),.018,.0015))
@@ -103,13 +105,14 @@ function branches(column=false){
     wood.push(branch(base,joint,.011-.005*t,.006-.003*t).rotateY(a))
     wood.push(branch(joint,origin,.006-.003*t,0).rotateY(a))
     for(let k=0;k<6;k++){
+      if(overhead&&(k===1||k===3||k===5||k===4&&j%2))continue
       const inner=k>=3,side=k%3-1
       const phase=j*7+k*4
-      const fan=new T.PlaneGeometry(1,1,1,inner?1:2)
+      const fan=new T.PlaneGeometry(1,1,1,inner||overhead?1:2)
       const p=fan.getAttribute('position'),uv=fan.getAttribute('uv')
       const roll=(column?.047:.157)*Math.sin(phase+.7)
       const lean=.081*Math.cos(phase)
-      const width=(.305+.055*Math.cos(phase*3))*(1-.23*t)
+      const width=(.305+.055*Math.cos(phase*3))*(1-.23*t)*(overhead?1.55:1)
       const shade=[]
       const start=inner?joint:origin
       for(let i=0;i<p.count;i++){
@@ -124,7 +127,7 @@ function branches(column=false){
       }
       // A shoot starts at one twig. Collapse its transparent lower corners
       // into the joint, preserving the bend with three triangles per fan.
-      if(!inner){
+      if(!inner&&!overhead){
         p.setXYZ(4,0,0,0)
         uv.setXY(4,.5,0)
         fan.setIndex([0,2,1,2,3,1,2,4,3])
@@ -142,3 +145,5 @@ function branches(column=false){
 }
 export const {sprays:crownSprays,branches:crownWood}=branches()
 export const columnSprays=branches(true).sprays
+export const overheadSprays=branches(false,true).sprays
+export const overheadColumn=branches(true,true).sprays

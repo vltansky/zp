@@ -83,6 +83,7 @@
   "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "music": {},
   "offline": {},
+  "overlookPerf": {"args": ["--out", "{out}"], "timing": true},
   "palace": {},
   "passengerStreaming": {},
   "passengerViews": {},

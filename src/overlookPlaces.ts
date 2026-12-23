@@ -32,6 +32,7 @@ export class OverlookPlaces{
   private width=0
   private height=0
   private overlays:HTMLElement[]
+  private covered:Box[]=[]
 
   constructor(private dialog:HTMLDialogElement,private world:World,private navigate:(point:Point,place?:Place)=>void){
     this.layer.className='overlook-places'
@@ -55,6 +56,11 @@ export class OverlookPlaces{
     if(!width||!height)return
     this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(!this.layer.hidden&&width===this.width&&height===this.height&&this.clip.equals(this.last))return
+    // Reading these after moving the labels would force a layout every frame.
+    if(this.layer.hidden||width!==this.width||height!==this.height)this.covered=this.overlays.map(el=>{
+      const {left,top,right,bottom}=el.getBoundingClientRect()
+      return [left-6,top-6,right+6,bottom+6]
+    })
     this.width=width;this.height=height;this.last.copy(this.clip)
     this.layer.hidden=false
     const focalLength=height/(2*Math.tan(camera.fov*Math.PI/360))
@@ -72,10 +78,7 @@ export class OverlookPlaces{
       return [{hint,x,y,centre:(x-width/2)**2+(y-height/2)**2}]
     }).sort((a,b)=>rank[a.hint.kind]-rank[b.hint.kind]||a.centre-b.centre)
 
-    const blocked:Box[]=this.overlays.map(el=>{
-      const {left,top,right,bottom}=el.getBoundingClientRect()
-      return [left-6,top-6,right+6,bottom+6]
-    })
+    const blocked=[...this.covered]
     const visible=new Set<Hint>(),names=new Set<string>()
     const limit=Math.min(10,Math.max(3,Math.floor(width*height/43000)))
     const buttonHeight=this.coarse.matches?44:34

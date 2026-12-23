@@ -124,7 +124,7 @@ export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial
   return quality>1?'high':'off'
 }
 
-export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolean}
+export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolean,high?:boolean}
 
 // Render history is owned by the full city camera. Startup, probe and
 // shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.

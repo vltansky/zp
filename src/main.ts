@@ -79,6 +79,7 @@ import {Player} from './motion.ts'
 import {District} from './stream.ts'
 import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
+import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
 import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
@@ -156,6 +157,7 @@ async function start(){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
@@ -573,7 +575,7 @@ async function start(){
   }
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
-  let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1
+  let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
   let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
@@ -636,7 +638,7 @@ async function start(){
     const sight=overlook?.view??cam,origin=overlook||photo.active?sight.position:p
     const landmarkReady=landmarkStream.load(origin.x,origin.z,landmarkReach(sight.fov,sight.aspect),overlook?3:1.6,frames?250:0)
     if(overlook){
-      const ready=landmarkReady&&district.showOverlook()
+      const ready=district.showOverlook()&&(landmarkReady||district.mapped)
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
     }else if(landmarkCut!==cameraCut&&!landmarkReady){
@@ -703,15 +705,22 @@ async function start(){
     vessels.frame(cam,sky,ui.paused?0:dt,now)
     const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
     sky.photo=photo.active||aerial>0
-    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision+landmarkStream.revision,
+    const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
+    mapShadow.reach=mapReach(mapHeight)
+    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.revision,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
+    // The close sun fades out 80 m from the eye. Redraw its map for the street.
+    if(mapHeight>90)sky.sun.shadow.needsUpdate=false
+    else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
+    wasHigh=mapHeight>90
     fleet?.update(cam)
     pedestrian?.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
     vessels.group.visible=false
-    glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
+    // Map windows never sample the probes, and a pan would refresh them often.
+    if(!wasHigh)glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
     vessels.group.visible=true
     session?.frame(dt,now,!obscured)
@@ -729,7 +738,8 @@ async function start(){
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,
-      blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
+      blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture,
+      high:wasHigh
     })
     if(aerialFog)aerialFog.density=streetHaze
     overlook?.drawn()

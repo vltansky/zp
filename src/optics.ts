@@ -26,6 +26,15 @@ const displayLook=`
   float ditherT=sign(ditherU)*(1.-sqrt(max(0.,1.-abs(ditherU))));
   gl_FragColor.rgb+=ditherT*(.5/255.);
 `
+const keptColor=new T.Color()
+function clearWhite(renderer:T.WebGLRenderer){
+  const alpha=renderer.getClearAlpha()
+  renderer.getClearColor(keptColor)
+  renderer.setClearColor(0xffffff,1)
+  renderer.clear(true,false,false)
+  renderer.setClearColor(keptColor,alpha)
+}
+
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false){
@@ -282,9 +291,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     target.dispose()
     target.samples=count
   }
+  let unshaded=false
   function resizePost(){
     if(!device.mobile){
       aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
+      // A resize empties the target, and empty reads as full shade.
+      if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
     }
     if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
@@ -335,7 +347,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(target);renderer.render(scene,cam)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
-      if(!device.mobile){renderer.setRenderTarget(ao);renderer.render(ambient,ortho)}
+      if(!device.mobile){
+        // Contact shade ends 92 m from the eye. Overhead the map stays white.
+        if(!frame?.high||!unshaded){
+          renderer.setRenderTarget(ao)
+          if(frame?.high)clearWhite(renderer)
+          else renderer.render(ambient,ortho)
+        }
+        unshaded=!!frame?.high
+      }
       if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){

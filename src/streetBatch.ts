@@ -26,6 +26,8 @@ const ao=contact()
 type Stamp=[T.Matrix4,T.Color]
 export class Batch {
   constructor(private ground?:World['height']){}
+  // The map camera looks down on crowns, so its batch asks for fuller tops.
+  readonly overhead:boolean=false
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   group=new T.Group()
   stamp(geo:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,q:T.Quaternion,color:T.ColorRepresentation){
