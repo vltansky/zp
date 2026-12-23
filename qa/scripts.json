@@ -71,6 +71,7 @@
   "light": {},
   "links": {},
   "looseCourtyard": {},
+  "handheldResolve": {},
   "mobile": {},
   "mobileMemory": {"args":["{out}"]},
   "mobileShare": {"args":["{out}"],"timing":true},

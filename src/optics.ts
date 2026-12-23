@@ -1,3 +1,4 @@
+import {handheldResolve} from './handheldResolve.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import {inSlices} from './startupWork.ts'
 import {uniforms,warmScene,completeWarmup} from './warmScene.ts'
@@ -53,7 +54,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   `
   // One byte per pixel, no additional depth buffer or multisampling.
   const ao=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthBuffer:false,
-    minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+    ...(device.mobile?{}:{minFilter:T.NearestFilter,magFilter:T.NearestFilter})})
   const ambient=new T.Scene()
   ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:depthUniforms,depthTest:false,depthWrite:false,vertexShader,
@@ -133,6 +134,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${mirroredWater}
     ${reprojection}
     ${accumulate}
+    ${device.mobile?handheldResolve:''}
     // Upsample half-resolution contact occlusion along the local surface
     // plane. Far-side silhouettes must never put a dark halo on the road.
     float filteredShade(vec3 p,vec3 normal){
@@ -222,7 +224,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
-      vec3 color=pixel.rgb*filteredShade(p,normal);
+      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb)*contactShade(p);':'vec3 color=pixel.rgb*filteredShade(p,normal);'}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
