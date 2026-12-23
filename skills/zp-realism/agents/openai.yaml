@@ -1,4 +1,0 @@
-interface:
-  display_name: "ZP Realism"
-  short_description: "Review ZP scenes across revisions and in motion"
-  default_prompt: "Use $zp-realism to review a ZP street at eye level."

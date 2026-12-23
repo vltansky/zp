@@ -150,13 +150,23 @@ export async function settle(page,{frames=5,glazing=true,timeout=60_000}={}){
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))
 }
 
-// Jumps to a place by id (or a {p,target,...} place object), with an optional pose, then settles.
+// Jumps to a place by id, a {p,target,...} place object or a bare {x,z,yaw,pitch,fov}
+// pose such as an entry of qa/cameras.json, then settles. A second pose turns the camera only:
+// coordinates there would be ignored and the shot would show the place instead, so they throw.
+export function jumpTarget(place,pose){
+  if(pose&&('x' in pose||'z' in pose))throw Error('Coordinates belong in the first argument: jump {"x":..,"z":..,"yaw":..,"pitch":..}')
+  if(typeof place==='string'||place?.p)return {place,pose}
+  // Player requests give a compass heading in degrees; cameras and sim.player use yaw in radians.
+  const {x,z,heading=0,yaw=heading*Math.PI/180,pitch=0,fov=62}=place??{}
+  if(![x,z,yaw,pitch,fov].every(Number.isFinite))throw Error('Jump needs a place id or numeric x and z')
+  return {place:{p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},pose:{yaw,pitch,fov,...pose}}
+}
 export async function jumpTo(page,place,pose,settleOptions){
-  await page.evaluate(([place,pose])=>{
+  await page.evaluate(({place,pose})=>{
     const target=typeof place==='string'?sim.city.places.find(p=>p.id===place):place
-    if(!target)throw Error('Unknown place '+place)
-    sim.jump(target,pose)
-  },[place,pose])
+    if(!target)throw Error('Unknown place '+place+'. Known: '+sim.city.places.map(p=>p.id).join(', '))
+    sim.jump(target.name?target:{...sim.city.places[0],id:'probe',...target},pose)
+  },jumpTarget(place,pose))
   await settle(page,settleOptions)
 }
 
