@@ -6,7 +6,7 @@ import {SkylineBatches} from './skylineBatches.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
-import {inView,select,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {inView,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {inSlices} from './startupWork.ts'
 import type {PorchLamp} from './porchLights.ts'
@@ -63,7 +63,17 @@ export class District{
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
     if(this.last===id)return
     this.last=id
-    const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages)
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages))
+  }
+  updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number){
+    const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll}=camera.rotation
+    const id=['overlook',Math.round(x/16),Math.round(y/16),Math.round(z/16),
+      Math.round(pitch*12),Math.round(yaw*12),Math.round(roll*12),Math.round(camera.aspect*30),quality].join(',')
+    if(this.last===id)return
+    this.last=id
+    this.schedule(selectOverlook(this.world,this.pages,camera,focus,parked,quality))
+  }
+  private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue
     this.ahead=ahead
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}

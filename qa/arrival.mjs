@@ -7,10 +7,10 @@ const server=await previewServer()
 const player={...visitor,init:[visitor.init,()=>{if(window===top)localStorage.setItem('zp-played','1')}]}
 try{
   await withBrowser(async browser=>{
-    // Keep the map usable while the full city download is blocked.
+    // Slow or stuck downloads must never expose a temporary street.
     const city=Promise.withResolvers(),requests=[]
     const textures=new Set()
-    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:900,height:540},setup:async p=>{
         p.on('response',r=>{
           const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
@@ -22,6 +22,12 @@ try{
           window.setTimeout=(callback,ms,...args)=>{
             if(ms===60000)window.fireLoadingTimeout=()=>callback(...args)
             return timeout(callback,ms,...args)
+          }
+          const postMessage=Worker.prototype.postMessage
+          window.assemblyProgress=[]
+          Worker.prototype.postMessage=function(message,...options){
+            if(typeof message?.progress==='number')window.assemblyProgress.push(message.progress)
+            return postMessage.call(this,message,...options)
           }
           const animate=Element.prototype.animate
           Element.prototype.animate=function(frames,options){
@@ -40,78 +46,56 @@ try{
       await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
       assert.equal(await page.locator('#loading iframe').count(),0)
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
-      const enter=page.getByRole('button',{name:'Продовжити проліт'})
-      assert.equal(await enter.isVisible(),false)
+      const loading=page.locator('#loading .loadTrack')
+      assert.equal(await loading.innerText(),'Завантаження…')
+      const {x,y,width,height}=await loading.boundingBox()
+      assert.ok(Math.abs(x+width/2-450)<1&&Math.abs(y+height/2-270)<1,'loading label is centered')
+      assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
+      const first=await canvas.screenshot()
+      await page.waitForTimeout(1550)
+      assert.ok(!first.equals(await canvas.screenshot()),'city should move during the download')
+      assert.ok(!requests.some(url=>url.includes('arcgis.com')))
+      assert.deepEqual([...textures].sort(),['avenue','river'])
+      console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
       assert.ok(requests.some(url=>/city-.*bin$/.test(url)))
       assert.ok(requests.some(url=>/tavria\.glb-.*bin$/.test(url)))
       assert.ok(!requests.some(url=>/(april|opening)-.*bin$|firstDrive-.*js$/.test(url)))
-      const changesView=async action=>{
-        const before=await canvas.screenshot()
-        await action()
-        for(let attempt=0;attempt<8;attempt++){
-          if(!before.equals(await canvas.screenshot()))return
-          await page.waitForTimeout(150)
-        }
-        assert.fail('map input did not move the camera')
-      }
-      await changesView(()=>page.waitForTimeout(500))
-      await page.keyboard.press('m')
-      await enter.waitFor()
-      assert.equal(await page.locator('#loading .loadTrack').isVisible(),false)
-      for(let attempt=0;textures.size<2&&attempt<30;attempt++)await page.waitForTimeout(200)
-      assert.deepEqual([...textures].sort(),['avenue','river'])
-      let paused=false
-      for(let attempt=0;attempt<10&&!paused;attempt++){
-        const mapPose=await canvas.screenshot()
-        await page.waitForTimeout(250)
-        paused=mapPose.equals(await canvas.screenshot())
-      }
-      assert.ok(paused,'M pauses the fly-in')
-      await changesView(async()=>{
-        await page.mouse.move(450,240)
-        await page.mouse.down()
-        await page.mouse.move(320,310,{steps:5})
-        await page.mouse.up()
-      })
-      await changesView(()=>page.mouse.wheel(0,-380))
-      await changesView(async()=>{
-        await page.mouse.down({button:'right'})
-        await page.mouse.move(400,345,{steps:5})
-        await page.mouse.up({button:'right'})
-      })
-      await changesView(()=>page.keyboard.press('Escape'))
-      assert.equal(await enter.isVisible(),false)
-      await page.keyboard.press('m')
-      await enter.waitFor()
-      assert.ok(!requests.some(url=>url.includes('arcgis.com')))
+      // At the end of the route the compositor keeps the map moving
+      // while WebGL is reserved for the city's first frame.
+      await page.waitForFunction(()=>document.querySelector('#loading canvas')?.getAnimations()
+        .some(a=>a.playState==='running'),null,{timeout:60000})
       await page.evaluate(()=>window.fireLoadingTimeout())
       await page.getByRole('button',{name:'Повторити',exact:true}).waitFor()
-      assert.ok(await enter.isVisible())
-
+      await page.keyboard.press('w')
+      assert.equal(await page.locator('#driveStart').count(),0)
       city.resolve()
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
-      // The view stays interactive after the street is ready.
-      await page.waitForTimeout(3200)
-      assert.ok(await enter.isVisible())
-      assert.equal(await page.locator('#driveStart').count(),0)
-      await canvas.focus()
-      await changesView(()=>page.keyboard.press('ArrowLeft'))
-      await page.keyboard.press('m')
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
       assert.deepEqual(await page.evaluate(()=>window.handoff),{flight:'1',progress:'100%',starter:false})
+      const stages=await page.evaluate(()=>window.assemblyProgress)
+      assert.ok(stages.includes(85)&&stages.at(-1)===100,'preview receives full-city preparation and ready milestones')
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       await page.keyboard.down('w')
       await page.waitForFunction(()=>Number(document.querySelector('#kmh')?.textContent)>1)
       await page.keyboard.up('w')
       assert.ok(requests.some(url=>/groundWorker-.*js$/.test(url)))
+      const street=await page.evaluate(()=>({height:sim.cam.position.y,quality:sim.sky.quality,frames:sim.stats.frames}))
       await page.keyboard.press('m')
       const overview=page.locator('#overlook[open]')
       await overview.waitFor()
-      await overview.locator('canvas').waitFor()
-      await page.waitForFunction(()=>document.querySelector('#overlook canvas')?.style.opacity==='1')
+      await page.waitForFunction(({height,frames})=>sim.cam.position.y>height+100&&sim.stats.frames>frames,street,{timeout:120000})
+      assert.ok(await page.evaluate(quality=>sim.renderer.domElement===document.getElementById('game')&&sim.sky.quality===quality,street.quality))
+      assert.equal(await overview.locator('canvas').count(),0,'the map uses the game renderer')
+      const overhead=await page.evaluate(()=>({position:sim.cam.position.toArray(),frames:sim.stats.frames}))
+      await page.mouse.move(450,270)
+      await page.mouse.down()
+      await page.mouse.move(350,300,{steps:4})
+      await page.mouse.up()
+      await page.mouse.wheel(0,-200)
+      await page.waitForFunction(({position,frames})=>sim.cam.position.toArray().some((value,i)=>Math.abs(value-position[i])>5)&&sim.stats.frames>frames,overhead,{timeout:120000})
       await page.keyboard.press('Escape')
-      await overview.waitFor({state:'detached'})
+      await overview.waitFor({state:'hidden'})
       await page.keyboard.press('Shift+m')
       await page.locator('#places[open]').waitFor()
       assert.deepEqual(errors,[])
@@ -123,7 +107,7 @@ try{
     const survey=Promise.withResolvers(),blocked=new Set()
     const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=0',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
-        // The compact map still opens if both detail downloads fail.
+        // The portrait flight must still show motion if both detail downloads fail.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
           return route.fulfill({status:503,body:''})
@@ -139,15 +123,13 @@ try{
       await p.locator('#loading iframe').waitFor({state:'detached'})
       assert.equal(blocked.size,2)
       assert.equal(await p.locator('#driveStart').count(),0)
-      assert.equal(await p.locator('.overlook-exit').isVisible(),false)
+      assert.ok(await p.locator('#loading .loadTrack').isVisible())
+      assert.equal(await p.locator('.loadTrack').innerText(),'Завантаження…')
       await p.mouse.click(175,350)
       await p.touchscreen.tap(175,350)
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       assert.equal(await p.locator('#driveStart').count(),0)
-      await p.keyboard.press('m')
-      assert.ok(await p.locator('.overlook-exit').isVisible())
-      await p.locator('.overlook-exit').tap()
-      assert.equal(await p.locator('.overlook-exit').isVisible(),false)
+      assert.ok(await p.locator('#loading .loadTrack').isVisible())
       assert.deepEqual(waiting.errors,[])
     }finally{
       survey.resolve()

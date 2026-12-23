@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {PerspectiveCamera,Vector3} from 'three'
 import {World,key,size} from '../src/geography.ts'
-import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
 import type {City} from '../src/types.ts'
 
@@ -100,6 +101,25 @@ test('visible cells queue before offscreen ones at the same distance',()=>{
 })
 
 const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+
+test('the overhead frustum streams full-detail blocks around its focus and retains the parked street',()=>{
+  const parked=world.city.places[0].p
+  const at=(x:number,z:number)=>key(Math.floor(x/size),Math.floor(z/size))
+  const resident=at(...parked),unrelated=at(parked[0]+2600,parked[1]+2600)
+  const pages=new Map([[resident,{lod:0 as const,architecture:0 as const}],[unrelated,{lod:2 as const,architecture:2 as const}]])
+  const camera=new PerspectiveCamera(53,1.6,.065,1580)
+  const focus=new Vector3(parked[0]+670,0,parked[1]-240)
+  focus.y=world.height(focus.x,focus.z)
+  camera.position.copy(focus).add(new Vector3(95,200,85))
+  camera.lookAt(focus)
+  camera.updateMatrixWorld()
+  const {keep,queue}=selectOverlook(world,pages,camera,focus,parked,2)
+  assert.ok(keep.has(resident))
+  assert.ok(!keep.has(unrelated))
+  const centre=queue.find(r=>key(r.i,r.j)===at(focus.x,focus.z))
+  assert.equal(centre?.lod,0)
+  assert.equal(centre?.architecture,0)
+})
 
 // Replay a viewer through select(), committing every request at once. With
 // fresh=true each step forgets the loaded pages, which is the selection

@@ -48,8 +48,7 @@ try{
       await shot(page,dir,name+'-title')
       if(measure){await page.close();continue}
       assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
-      if(name==='phone')assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
-      else await page.locator('#arrivalHint').waitFor()
+      assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
       if(name==='phone'){
         assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
         assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
@@ -74,7 +73,6 @@ try{
       }
       console.log(name,'first map downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
-      if(name==='desktop')await page.locator('#loading').waitFor({state:'detached'})
       await shot(page,dir,name==='phone'?'phone-street':'desktop-flight')
       if(name==='desktop'){
         // The next visit starts loading without any input.

@@ -19,7 +19,7 @@ await withBrowser(async browser=>{
     return canvas.toDataURL('image/webp',quality).split(',')[1]
   },{src,x,y,w,h,quality,size})
   const photo=await readFile('assets/satellite.jpg','base64')
-  const crop=await webp('data:image/jpeg;base64,'+photo,26,2,448,448,.76,384)
+  const crop=await webp('data:image/jpeg;base64,'+photo,26,2,448,448,.76,304)
   await writeFile('assets/arrival-survey.webp',Buffer.from(crop,'base64'))
   const payload=cityPayload(),data=previewData(payload)
   for(const sheet of sheets){

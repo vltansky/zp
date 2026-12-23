@@ -1,4 +1,4 @@
-// Inline the terrain and geometry the opening map can explore. It has no dependencies
+// Inline only what the opening camera sees. The renderer has no dependencies
 // on external services, and the street scene never has to wait for a tile.
 import {readFileSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
@@ -20,8 +20,8 @@ import {sobornyiTrees} from './src/sobornyiTrees.ts'
 // The first bend follows the crest of DniproHES, then lines up with Sobornyi.
 function flightPath(x,z,yaw){
   return [
-    [0,-2760,-485,900,.40,.35],
-    [3.25,-2250,-1890,600,.86,.39],
+    [0,-2760,-485,550,.40,.54],
+    [3.25,-2250,-1890,525,.86,.44],
     [4.8,-1974,-2203,455,1.62,.38],
     [6.2,-1629,-2099,410,2.27,.40],
     [7.6,-1410,-1797,375,2.65,.42],
@@ -49,12 +49,10 @@ export function previewData(payload){
   const {x:cx,y:cy,z:cz,yaw}=player
   const distance=([x,z])=>Math.hypot(x-cx,z-cz)
   const route=flightPath(cx,cz,yaw)
-  const x0=-3850,z0=-3320,size=4500,n=180
-  // Cover the whole explorable surface. Keep the margins along the street
-  // approach so tall buildings and tree crowns can cross the terrain edge.
-  const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,Math.min(h,550)*1.85)])
-  const visible=([x,z],margin=0)=>(x>=x0-margin&&x<=x0+size+margin&&z>=z0-margin&&z<=z0+size+margin)||
-    corridor.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+margin)**2)
+  // Include the view ahead of the eye on both banks, not just a radius
+  // around the parked car. Overlapping discs also cover the curved turns.
+  const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,h*1.85)])
+  const visible=([x,z],margin=0)=>corridor.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+margin)**2)
   const pack=p=>p.flatMap(([x,z])=>[Math.round(x*4)/4,Math.round(z*4)/4])
   const roads=[],buildings=[],areas=[],trees=[]
   for(const {p,w,lanes,type} of city.roads){
@@ -118,6 +116,7 @@ export function previewData(payload){
   // Heights in half metres. Sample the 2016 vegetation survey at twice
   // the terrain resolution so the strip of gardens survives the first zoom.
   const {terrain:t}=city,green=Buffer.from(city.green2016,'base64')
+  const x0=-3850,z0=-3320,size=4500,n=180
   const hills=[],cover=[]
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
     const x=x0+i*size/n,z=z0+j*size/n

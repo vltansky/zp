@@ -189,7 +189,7 @@ export class Atmosphere {
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
   }
-  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       const haze=aprilHaze(p.x,p.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
@@ -211,12 +211,12 @@ export class Atmosphere {
     }
     // Keep the light count stable. Recompiling all materials every time a new
     // block streams in would otherwise cause a hitch on night drives.
-    updateLamps(this.lights,lamps,p,1-this.light)
+    updateLamps(this.lights,lamps,groundFocus,1-this.light)
     time.value=t
     fleckLight.clock.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
-    const x=Math.round(p.x/6)*6,y=Math.round(p.y/3)*3,z=Math.round(p.z/6)*6
+    const x=Math.round(groundFocus.x/6)*6,y=Math.round(groundFocus.y/3)*3,z=Math.round(groundFocus.z/6)*6
     // Visible actors can animate while stationary. Keep one dirty frame
     // after switching to first person to erase their last shadow. The near
     // depth cache includes leaves. Refresh at a lower cadence than actor
@@ -230,7 +230,7 @@ export class Atmosphere {
     this.shadowRevision=streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
-    this.cascade.frame(p,this.dir,streamRevision,settled)
+    this.cascade.frame(groundFocus,this.dir,streamRevision,settled)
     this.weatherFrame(p,t,driver,lens,breeze)
   }
   private readonly floor=(x:number,z:number)=>{

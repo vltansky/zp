@@ -23,6 +23,7 @@ import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
+import {Overlook} from './overlook.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
@@ -129,6 +130,7 @@ export class Controls{
     this.keys.delete(code)
   }
   atlas:Atlas
+  overlook:Overlook
   photo:Photo
   player:Player
   sky:Atmosphere
@@ -297,18 +299,15 @@ export class Controls{
     }
     for(const dlg of [places,settings,search.dialog])
       dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
-    let overlook:HTMLDialogElement|undefined
+    const overlook=this.overlook=new Overlook(camera,player.world,()=>{
+      this.paused=!!document.querySelector('dialog[open]');this.last=0
+    })
     const showOverlook=()=>{
-      const show=window.zpOpenOverlook
-      if(!show||this.touch||places.open){open(places);return}
+      if(places.open){places.close();return}
       this.release();this.paused=true
       document.body.classList.remove('clean')
       if(document.pointerLockElement)document.exitPointerLock()
-      overlook=show([player.x,player.z],failed=>{
-        overlook=undefined
-        this.paused=!!document.querySelector('dialog[open]');this.last=0
-        if(failed)open(places)
-      })
+      overlook.enter(player.x,player.z,player.yaw)
     }
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
@@ -643,7 +642,7 @@ export class Controls{
       roomNames.scrollTop+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?roomNames.clientHeight:1)
     },{passive:false})
     window.addEventListener('keydown',e=>{
-      if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook?.open||document.getElementById('loading'))return
+      if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()

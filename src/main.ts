@@ -411,12 +411,7 @@ async function start(){
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
     // the neighbourhood: play then starts on a complete view.
-    if(menu.open&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
-    // The full-screen 3D map owns the GPU while the player is paused.
-    if(frames>=2&&(document.getElementById('overlook') as HTMLDialogElement|null)?.open){
-      requestAnimationFrame(render)
-      return
-    }
+    if(menu.open&&!ui.overlook.active&&frames>=2){telemetry?.flush();district.load(12);requestAnimationFrame(render);return}
     // Curated photo angles stay fixed until gameplay resumes.
     if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
@@ -425,12 +420,15 @@ async function start(){
     // Stream for the camera's heading, which differs from the body when
     // looking around, riding transit or looking behind the car. Photo mode
     // streams around its own free camera.
-    const photo=ui.photo
-    if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
+    const photo=ui.photo,overlook=ui.overlook.active?ui.overlook:undefined
+    if(overlook){
+      overlook.frame()
+      district.updateOverlook(cam,overlook.focus,[p.x,p.z],sky.quality)
+    }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
-    if(!handoff||frames>0)district.load(1.2)
+    if(!handoff||frames>0)district.load(overlook?3:1.2)
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
@@ -466,8 +464,8 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
-    const obscured=photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
-    if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
+    const obscured=overlook?false:photo.active?!!p.trip:frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
+    if(overlook||photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
     // First warm the chase view behind the flight, then draw the matching
     // overhead view. Keep the descent clock stopped until both are ready.
     else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<2?0:dt)
@@ -478,31 +476,36 @@ async function start(){
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     pedestrian.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
-    const seated=inCabin(p,photo.active||referenceCapture||reference)
+    const seated=inCabin(p,!!overlook||photo.active||referenceCapture||reference)
     garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
-    sky.photo=photo.active
+    sky.photo=photo.active||!!overlook
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,overlook?.focus)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
-    glazing.refresh(cam.position,sky,district.queue.length===0&&!budget.reduced)
+    glazing.refresh(overlook?.focus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
+    const aerialFog=overlook&&scene.fog instanceof T.FogExp2?scene.fog:undefined
+    const streetHaze=aerialFog?.density??0
+    // Keep each weather profile while compensating for the higher eye point.
+    if(aerialFog)aerialFog.density*=.55
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
-      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}`,
+      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${!!overlook}`,
       seconds:elapsed,reduced:sky.reduced,
       blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     })
+    if(aerialFog)aerialFog.density=streetHaze
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){

@@ -73,10 +73,6 @@ test('the flight covers mapped paths and detail textures along the whole route',
     }
   }
   const packed=new Set(d.roads.map(([,,p])=>p.join(',')))
-  for(const {p,id} of city.roads){
-    if(!p.some(([x,z])=>x>=d.x0&&x<=d.x0+d.size&&z>=d.z0&&z<=d.z0+d.size))continue
-    assert.ok(packed.has(p.flat().map(t=>Math.round(t*4)/4).join(',')),'missing road in the explorable area '+id)
-  }
   for(const [,x,z,h,angle,tilt] of d.route){
     const u=x+h*Math.tan(tilt)*Math.sin(angle),v=z-h*Math.tan(tilt)*Math.cos(angle)
     assert.ok(sheets.some(([,a,b,size])=>Math.max(Math.abs((u-a)/size-.5),Math.abs((v-b)/size-.5))<.43))
@@ -108,7 +104,7 @@ test('both posters retain the cover aspect ratios and photographic detail',async
 
 test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
   const script=previewScript(payload)
-  assert.ok(script.length<530000)
+  assert.ok(script.length<350000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   const standalone=previewScript(payload,'inline')
   assert.doesNotMatch(standalone,/js\.arcgis\.com|wayback\.maptiles/)

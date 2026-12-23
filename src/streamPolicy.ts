@@ -1,3 +1,4 @@
+import {Box3,Frustum,Matrix4,type PerspectiveCamera,type Vector3} from 'three'
 import {key,size} from './grid.ts'
 import {closeFacades,stride} from './frontageLod.ts'
 import {vista,across} from './damba.ts'
@@ -111,4 +112,36 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     }
   }
   return {keep,queue,ahead}
+}
+
+const overlookFrustum=new Frustum(),overlookProjection=new Matrix4(),overlookBox=new Box3()
+
+// The overhead camera looks down across both sides of the player, so it
+// needs the actual frustum instead of the street's forward streaming cone.
+export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,camera:PerspectiveCamera,
+  focus:Vector3,parked:readonly [number,number],quality:number){
+  const keep=new Set<number>(),queue:Request[]=[]
+  const detail=[130,168,194][quality]
+  const {x,z}=camera.position
+  const reach=camera.far*Math.max(1,camera.aspect)
+  overlookFrustum.setFromProjectionMatrix(overlookProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  for(let i=Math.floor((x-reach)/size);i<=Math.floor((x+reach)/size);i++)
+    for(let j=Math.floor((z-reach)/size);j<=Math.floor((z+reach)/size);j++){
+      const k=key(i,j),prev=pages.get(k)
+      const border=prev?hold*1.5:hold,px=i*size,pz=j*size
+      const ground=world.height(px+size/2,pz+size/2)
+      overlookBox.min.set(px-border,ground-50,pz-border)
+      overlookBox.max.set(px+size+border,ground+175,pz+size+border)
+      const parkedNearby=!!prev&&rectDistance(...parked,i,j)<210
+      const visible=overlookFrustum.intersectsBox(overlookBox)
+      if(!visible&&!parkedNearby)continue
+      keep.add(k)
+      if(!visible)continue
+      const d=Math.hypot(px+size/2-focus.x,pz+size/2-focus.z)
+      const lod=lodAt(d,detail,prev?.lod)
+      // Keep full street detail around the paused player until play resumes.
+      if(parkedNearby&&prev.lod<lod)continue
+      if(!prev||prev.lod!==lod||prev.architecture>lod)queue.push({i,j,lod,architecture:lod,priority:d})
+    }
+  return {keep,queue,ahead:[]}
 }
