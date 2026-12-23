@@ -3,7 +3,7 @@ import {resumeLater} from './startupWork.ts'
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
-import {riverLight,bankAngles} from './riverWater.ts'
+import {riverLight,riverSun,riverSunColor,bankAngles,syncRiverSun} from './riverWater.ts'
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
 import {bankProfile,coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
@@ -39,6 +39,8 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   fallbackLut.needsUpdate=true
   const uniforms={
     bankAngles,
+    riverSun,
+    riverSunColor,
     sunVector:{value:new T.Vector3()},
     atmosphereLut:{value:fallbackLut},
     field:{value:field},aerial:{value:aerial},
@@ -116,6 +118,9 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     }
     const light=riverLight.value
     light[0]=coast.value
+    light[2]=sky.light
+    light[3]=sky.weather==='Overcast'?1:0
+    syncRiverSun(sky.dir,sky.sun.color,sky.light,sky.weather)
     uniforms.edge.value=[315,475,640][sky.quality]
     uniforms.daylight.value=sky.light
     uniforms.sunVector.value.copy(sky.dir)
@@ -129,8 +134,6 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
       lastX=x;lastZ=z
     }
     light[1]=seconds
-    light[2]=sky.light
-    light[3]=sky.weather==='Overcast'?1:0
     const q=sky.reduced||!nearShore?0:sky.quality
     mesh.geometry=geometry(q)
     camera.getWorldDirection(direction)

@@ -21,6 +21,10 @@ const displayLook=`
     mix(vec3(1.03,1.,.955),vec3(1.055,1.,.89),daylight),smoothstep(.04,.5,tone));
   gl_FragColor.rgb=graded*mix(.996,.99,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.007,.005,.002),daylight);
   #include <colorspace_fragment>
+  // Triangular IGN dither (±0.5/255 in display-sRGB) breaks 8-bit sky and fog banding.
+  float ditherU=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*2.-1.;
+  float ditherT=sign(ditherU)*(1.-sqrt(max(0.,1.-abs(ditherU))));
+  gl_FragColor.rgb+=ditherT*(.5/255.);
 `
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.

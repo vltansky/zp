@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import satellite from '../assets/satellite.jpg'
 import {applyCover} from './groundCover.ts'
 
@@ -28,7 +29,7 @@ export async function prepareAerial(cover:string|Uint8Array,ready?:Promise<HTMLI
   aerial.generateMipmaps=true
   aerial.minFilter=T.LinearMipmapLinearFilter
   aerial.magFilter=T.LinearFilter
-  aerial.anisotropy=4
+  aerial.anisotropy=Math.min(4,device.anisotropy)
   aerial.needsUpdate=true
 }
 

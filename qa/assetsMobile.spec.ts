@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {readdirSync,readFileSync} from 'node:fs'
+import {mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import test from 'node:test'
 import sharp from 'sharp'
@@ -8,16 +10,23 @@ import {deviceBudget} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
 import {modelUrl} from '../src/mobileModelUrl.ts'
 
+const mimeFormat:Record<string,string>={'image/jpeg':'jpeg','image/png':'png','image/webp':'webp'}
+
 function inspect(bytes:Buffer){
+  assert.equal(bytes.toString('ascii',0,4),'glTF')
+  assert.equal(bytes.readUInt32LE(4),2)
   assert.equal(bytes.readUInt32LE(8),bytes.length)
-  const end=20+bytes.readUInt32LE(12)
+  const jsonLength=bytes.readUInt32LE(12)
+  assert.equal(bytes.toString('ascii',16,20),'JSON')
+  const end=20+jsonLength
   const {buffers,bufferViews,images,...scene}=JSON.parse(bytes.toString('utf8',20,end))
   assert.equal(bytes.readUInt32LE(end),buffers[0].byteLength)
+  assert.equal(bytes.toString('ascii',end+4,end+8),'BIN\0')
   const parts=bufferViews.map(({byteOffset=0,byteLength}:any)=>bytes.subarray(end+8+byteOffset,end+8+byteOffset+byteLength))
   return {scene,parts,images}
 }
 
-test('mobile variants preserve every non-image byte, scene graph and phone texture size',async()=>{
+test('mobile variants are strictly smaller per model, preserve non-image bytes, and decode cleanly',async()=>{
   const limit=deviceBudget(true).modelTexture
   let fullBytes=0,phoneBytes=0,fullPixels=0,phonePixels=0
   for(const file of readdirSync('assets').filter(name=>name.endsWith('.glb'))){
@@ -25,22 +34,65 @@ test('mobile variants preserve every non-image byte, scene graph and phone textu
     const packed=await mobileModel(path)
     if(!original.images){assert.equal(packed,null);continue}
     assert.ok(packed,file)
-    fullBytes+=gzipSync(bytes).length
-    phoneBytes+=gzipSync(packed).length
+    const originalGz=gzipSync(bytes).length,mobileGz=gzipSync(packed).length
+    assert.ok(packed.length<bytes.length,`${file} raw mobile (${packed.length}) should be < desktop (${bytes.length})`)
+    assert.ok(mobileGz<originalGz,`${file} gzipped mobile (${mobileGz}) should be < desktop (${originalGz})`)
+    fullBytes+=originalGz
+    phoneBytes+=mobileGz
     const mobile=inspect(packed)
     assert.deepEqual(mobile.scene,original.scene)
-    const views=new Set(original.images.map((image:any)=>image.bufferView))
+    const allowWebp=Array.isArray(original.scene.extensionsUsed)&&original.scene.extensionsUsed.includes('EXT_texture_webp')
+    const imageByView=new Map<number,any>(mobile.images.map((image:any)=>[image.bufferView,image]))
     for(const [index,data] of original.parts.entries()){
-      if(!views.has(index)){assert.deepEqual(mobile.parts[index],data);continue}
+      const image=imageByView.get(index)
+      if(!image){assert.deepEqual(mobile.parts[index],data);continue}
       const {width,height}=await sharp(data).metadata()
       const result=await sharp(mobile.parts[index]).metadata()
       fullPixels+=width*height
       phonePixels+=result.width*result.height
       assert.deepEqual([result.width,result.height],fitSize(width,height,limit)??[width,height])
+      assert.equal(result.format,mimeFormat[image.mimeType],`${file} image ${index} mimeType ${image.mimeType} must match decoded format ${result.format}`)
+      assert.ok(image.mimeType==='image/jpeg'||image.mimeType==='image/png'||(allowWebp&&image.mimeType==='image/webp'),
+        `${file} image ${index} uses unsupported mimeType ${image.mimeType}`)
     }
   }
   assert.ok(phoneBytes<fullBytes)
   assert.ok(phonePixels<fullPixels/4)
+})
+
+test('mobileModel returns null if re-encoding would not shrink the GLB',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'zp-mobile-glb-'))
+  try{
+    // A 512x512 solid-color lossless WebP is ~44 B; re-encoding as lossy WebP at 256x256 is larger.
+    const webp=await sharp({create:{width:512,height:512,channels:3,background:{r:0,g:0,b:0}}}).webp({lossless:true}).toBuffer()
+    const align=(n:number)=>Math.ceil(n/4)*4
+    const binLen=align(webp.length)
+    const gltf={
+      asset:{version:'2.0'},
+      extensionsUsed:['EXT_texture_webp'],
+      buffers:[{byteLength:binLen}],
+      bufferViews:[{buffer:0,byteOffset:0,byteLength:webp.length}],
+      images:[{bufferView:0,mimeType:'image/webp'}],
+    }
+    const json=Buffer.from(JSON.stringify(gltf))
+    const jsonLen=align(json.length)
+    const glb=Buffer.alloc(20+jsonLen+8+binLen)
+    glb.write('glTF',0,'ascii')
+    glb.writeUInt32LE(2,4)
+    glb.writeUInt32LE(glb.length,8)
+    glb.writeUInt32LE(jsonLen,12)
+    glb.write('JSON',16,'ascii')
+    json.copy(glb,20)
+    glb.fill(32,20+json.length,20+jsonLen)
+    glb.writeUInt32LE(binLen,20+jsonLen)
+    glb.write('BIN\0',24+jsonLen,'ascii')
+    webp.copy(glb,28+jsonLen)
+    const file=join(dir,'tiny.glb')
+    writeFileSync(file,glb)
+    assert.equal(await mobileModel(file),null)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
 })
 
 test('desktop keeps original model, phone uses packed variant',()=>{

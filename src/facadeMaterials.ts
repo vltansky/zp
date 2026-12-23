@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {damp} from './wetness.ts'
 import {aprilBlockAxis,aprilFacadeFinish} from './places/terrain/aprilBlockFinish.ts'
 import brickNormal from '../assets/masonry_brick_n.webp'
@@ -28,7 +29,7 @@ function repeat(src:string,placeholder?:string){
     texture.needsUpdate=true
   }
   texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.anisotropy=8
+  texture.anisotropy=Math.min(8,device.anisotropy)
   return texture
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {Matrix4,PerspectiveCamera,Vector2} from 'three'
 import {temporalMode,temporalOptics} from '../src/temporalOptics.ts'
@@ -68,4 +69,38 @@ test('the trial preserves desktop defaults and respects low, phone and budget fa
       assert.equal(temporalMode(0,false,false,trial),'off')
     }
   }
+})
+
+test('displayLook applies zero-fetch triangular IGN dithering (±0.5/255) after sRGB conversion',()=>{
+  const source=readFileSync(new URL('../src/optics.ts',import.meta.url),'utf8')
+  const match=source.match(/const displayLook=`([\s\S]*?)`/)
+  assert.ok(match,'optics.ts must define displayLook')
+  const look=match[1]
+
+  const colorspaceIdx=look.indexOf('#include <colorspace_fragment>')
+  const ditherIdx=look.indexOf('ditherU')
+  const applyIdx=look.indexOf('gl_FragColor.rgb+=ditherT*(.5/255.)')
+  assert.ok(colorspaceIdx>=0,'displayLook must include colorspace_fragment')
+  assert.ok(ditherIdx>colorspaceIdx,'dithering must run in display-sRGB space after colorspace_fragment')
+  assert.ok(applyIdx>ditherIdx,'triangular IGN dither must be applied to gl_FragColor.rgb at ±0.5/255')
+  assert.equal(/texture(?:2D|Lod|Cube|Grad)?\s*\(/.test(look),false,'displayLook dithering must perform zero texture fetches')
+  assert.equal(source.match(/\$\{displayLook\}/g)?.length,2,'displayLook must be shared by both post and display passes')
+
+  // Verify the triangular IGN distribution over a 64x64 pixel grid.
+  const fract=(x:number)=>x-Math.floor(x)
+  let sum=0,inner=0,min=Infinity,max=-Infinity
+  const total=64*64
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const u=fract(52.9829189*fract((x+.5)*.06711056+(y+.5)*.00583715))*2-1
+    const t=Math.sign(u)*(1-Math.sqrt(Math.max(0,1-Math.abs(u))))
+    const delta=t*(.5/255)
+    sum+=delta
+    if(Math.abs(t)<=.5)inner++
+    if(delta<min)min=delta
+    if(delta>max)max=delta
+  }
+  assert.ok(min>=-.5/255-1e-12&&max<=.5/255+1e-12,'dither delta must stay within ±0.5/255')
+  assert.ok(Math.abs(sum/total)<.02/255,'dither mean should be near zero')
+  // TPDF concentrates 75% of mass within |t| <= 0.5 (vs 50% for uniform).
+  assert.ok(inner/total>.7&&inner/total<.8,`expected ~0.75 triangular central density, got ${inner/total}`)
 })

@@ -48,7 +48,9 @@ vec3 waterMirror(vec3 p,vec3 color){
       if(sampleColor.a<1.4&&dot(q-p,up)>.17&&-q.z> -p.z){
         vec2 border=min(uv,1.-uv);
         // Schlick Fresnel for an air/water interface (IOR 1.333).
-        float fresnel=.0204+.9796*pow(1.-slope,5.);
+        float om=1.-slope;
+        float om2=om*om;
+        float fresnel=.0204+.9796*(om2*om2*om);
         // Average along the ripple without bringing the water or sky
         // across a silhouette in full. Keep the centre hit dominant.
         vec2 offset=vec2(.43,1.32)/size;

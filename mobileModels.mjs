@@ -19,15 +19,25 @@ export async function mobileModel(id){
   for(const image of gltf.images){
     const index=image.bufferView
     if(index===undefined)continue
-    const input=sharp(parts[index])
-    const {width,height}=await input.metadata()
+    const raw=parts[index]
+    const {width,height,hasAlpha}=await sharp(raw).metadata()
     const size=fitSize(width,height,limit)
     if(!size)continue
-    const resized=input.resize(...size)
-    // Keep EXT_texture_webp where already declared. Core glTF accepts PNG.
-    const webp=image.mimeType==='image/webp'
-    parts[index]=await (webp?resized.webp({lossless:true}):resized.png()).toBuffer()
-    image.mimeType=webp?'image/webp':'image/png'
+    const transparent=hasAlpha&&((await sharp(raw).stats()).channels.at(-1)?.min??255)<255
+    const resized=sharp(raw).resize(...size)
+    // Keep EXT_texture_webp where already declared. Core glTF 2.0 supports JPEG
+    // and PNG natively without extensions; use JPEG for opaque textures and
+    // palette-quantized PNG for textures with actual transparency.
+    if(image.mimeType==='image/webp'){
+      parts[index]=await resized.webp({quality:85,alphaQuality:95,smartSubsample:true}).toBuffer()
+      image.mimeType='image/webp'
+    }else if(transparent){
+      parts[index]=await resized.png({compressionLevel:9,palette:true,quality:85}).toBuffer()
+      image.mimeType='image/png'
+    }else{
+      parts[index]=await resized.jpeg({quality:85,mozjpeg:true}).toBuffer()
+      image.mimeType='image/jpeg'
+    }
     changed=true
   }
   if(!changed)return null
@@ -48,5 +58,5 @@ export async function mobileModel(id){
   out.writeUInt32LE(length,bin)
   out.write('BIN\0',bin+4)
   parts.forEach((part,i)=>part.copy(out,bin+8+gltf.bufferViews[i].byteOffset))
-  return out
+  return out.length<bytes.length?out:null
 }

@@ -16,7 +16,7 @@ import {device} from './deviceProfile.ts'
 // A null source lets the browser drop the pixels once the GPU holds them.
 function sampling<X extends T.DataArrayTexture|T.CompressedArrayTexture>(map:X,release:()=>void){
   map.wrapS=map.wrapT=T.RepeatWrapping
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
   map.onUpdate=()=>{release();map.onUpdate=null}

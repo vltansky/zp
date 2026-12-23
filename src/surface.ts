@@ -6,7 +6,7 @@ import {landingRows} from './platformFinish.ts'
 import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
-import {bankAngles,windCoordinates,riverWater,riverLight,blendRiver} from './riverWater.ts'
+import {bankAngles,windCoordinates,riverWater,riverLight,riverSun,riverSunColor,blendRiver} from './riverWater.ts'
 import {groundGrid,paint,terrainMesh} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
@@ -37,7 +37,7 @@ import {aprilBlockAxis,aprilBlockTile,aprilRoadFinish} from './places/terrain/ap
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
   const map=loader.load(path)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=Math.min(4,device.anisotropy)
   if(srgb)map.colorSpace=T.SRGBColorSpace
   return map
 }
@@ -80,7 +80,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   // when this page is first seen from outside the lawn radius.
   if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
   const map=uploadOnce(new T.CanvasTexture(canvas))
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true
   // The stream releases the page material and its base mask on eviction.
@@ -436,6 +436,8 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  ${rock?bedrockNormal:''}`)
     if(river){
       shader.uniforms.riverLight=riverLight
+      shader.uniforms.riverSun=riverSun
+      shader.uniforms.riverSunColor=riverSunColor
       shader.uniforms.bankAngles=bankAngles
       shader.fragmentShader='uniform vec4 riverLight;\n'+riverWater+shader.fragmentShader
         .replace('#include <tonemapping_fragment>',blendRiver)

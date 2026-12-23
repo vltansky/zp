@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import aged from '../assets/red_plaster_weathered.webp'
 import textureNormal from '../assets/red_plaster_weathered_n.webp'
 import textureRoughness from '../assets/masonry_plaster_r.webp'
@@ -10,7 +11,7 @@ function plasterMap(src:string,albedo=true){
   const t=new T.TextureLoader().load(src)
   t.wrapS=t.wrapT=T.RepeatWrapping
   if(albedo)t.colorSpace=T.SRGBColorSpace
-  t.anisotropy=8
+  t.anisotropy=Math.min(8,device.anisotropy)
   return t
 }
 
@@ -121,7 +122,7 @@ export function marks(){
   const pix=c.getImageData(0,0,1024,768)
   for(let i=3;i<pix.data.length;i+=4)pix.data[i]*=.46+hash(i)*.56
   c.putImageData(pix,0,0)
-  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.93,transparent:true,depthWrite:false,opacity:.72,alphaTest:.13})
 }
 
@@ -176,6 +177,6 @@ export function* weathering(){
     pix.data.set([r,green,b,255*alpha*(.65+.4*grit)],i)
   }
   g.putImageData(pix,0,0)
-  const map=uploadOnce(new T.CanvasTexture(c));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(c));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,transparent:true,depthWrite:false,roughness:.97})
 }

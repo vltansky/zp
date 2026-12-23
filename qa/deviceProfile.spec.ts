@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {districtShadow,sunShadow} from '../src/sunCascade.ts'
 import {deviceBudget,mobileDevice,pixelRatio} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
@@ -24,7 +25,7 @@ test('phones and tablets use the handheld budget, desktops and touch laptops do 
 
 test('the desktop budget keeps the original renderer limits',()=>{
   const desktop=deviceBudget(false)
-  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity})
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8})
   // The previous inline formula in main.ts.
   for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
     assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
@@ -86,4 +87,20 @@ test('phones limit image uploads and retry with a smaller budget after WebGL los
   assert.equal(retry.modelTexture,128)
   assert.ok(retry.pixels<phone.pixels)
   assert.deepEqual(deviceBudget(false,true),deviceBudget(false))
+})
+
+test('anisotropy budget preserves desktop 8x, caps handheld at 2x and recovery at 1x',()=>{
+  assert.equal(deviceBudget(false).anisotropy,8)
+  assert.equal(deviceBudget(false,true).anisotropy,8)
+  assert.equal(deviceBudget(true).anisotropy,2)
+  assert.equal(deviceBudget(true,true).anisotropy,1)
+
+  for(const file of ['surface.ts','facadeMaterials.ts','rendering.ts','surfaceLayers.ts','aerial.ts']){
+    const source=readFileSync(new URL(`../src/${file}`,import.meta.url),'utf8')
+    const assignments=source.match(/\.anisotropy\s*=\s*[^;\n]+/g)??[]
+    assert.ok(assignments.length>0,`${file} should configure texture anisotropy`)
+    for(const line of assignments){
+      assert.match(line,/\.anisotropy=Math\.min\(\d+,device\.anisotropy\)/,`${file}: uncapped anisotropy "${line}"`)
+    }
+  }
 })

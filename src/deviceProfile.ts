@@ -21,14 +21,16 @@ export type DeviceBudget={
   // Radius of full-detail pages. Each holds a 1040 px ground mask, 4.3 MB
   // in its canvas and 5.8 MB with mipmaps on the GPU, plus its architecture.
   nearPages:number
+  // Maximum anisotropic filtering taps on ground, aerial and facade textures.
+  anisotropy:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2}
 
 // Keep retry settings on the current URL. A reload must pick them up before
 // the first model and the material arrays decode, even without web storage.
-const recovery:DeviceBudget={...handheld,pixels:480000,textureSize:256,modelTexture:128,groundTexture:128}
+const recovery:DeviceBudget={...handheld,pixels:480000,textureSize:256,modelTexture:128,groundTexture:128,anisotropy:1}
 
 // ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
 // user agent, so a Mac with touch points is a tablet. A touch laptop with

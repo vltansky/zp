@@ -13,33 +13,80 @@ import {assetCache} from './assetCache.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
+const encoded=new Map()
+const encode=(key,build)=>{
+  let pending=encoded.get(key)
+  if(!pending)encoded.set(key,pending=build())
+  return pending
+}
+
+const mobileScan=/\/(worn_asphalt|cracked_concrete|park_dirt|leafy_grass|rock_face|sand_01|grey_plaster_02|red_plaster_weathered|bark_willow|sky|complexions)\.webp$/
+const masonryMap=/\/masonry_(brick|plaster|stone)_[nr]\.webp$/
+
+// Shared between the main bundle and Web Workers (e.g. groundWorker.ts) so
+// worker builds emit the same WebP assets instead of raw PNG/JPEG duplicates.
+// Keep desktop dimensions and alpha masks intact; normal maps use higher quality.
+const streetTextures={
+  name:'street-textures',
+  apply:'build',
+  enforce:'pre',
+  async load(id){
+    // These scans are scaled to 512 or smaller at upload on phones.
+    // Keep the desktop bytes unchanged and avoid decoding oversized sources.
+    if(mobileScan.test(id)){
+      const {source,small}=await encode(id,async()=>{
+        const source=readFileSync(id)
+        const small=await sharp(source).resize({width:512,height:512,fit:'inside'}).webp({quality:95,smartSubsample:true}).toBuffer()
+        return {source,small}
+      })
+      const original=this.emitFile({type:'asset',name:basename(id),source})
+      const phone=this.emitFile({type:'asset',name:basename(id,'.webp')+'.mobile.webp',source:small})
+      return `import {device} from '/src/deviceProfile.ts'
+        export default device.mobile?import.meta.ROLLUP_FILE_URL_${phone}:import.meta.ROLLUP_FILE_URL_${original}`
+    }
+    // Baked masonry relief/roughness maps stay lossless on disk for qa/facadeBake.mjs
+    // parity checks, but ship as lossy WebP (512 px desktop, 256 px mobile).
+    if(masonryMap.test(id)){
+      const {source,small}=await encode(id,async()=>{
+        const quality=id.endsWith('_n.webp')?94:90
+        const source=await sharp(id).webp({quality,smartSubsample:true}).toBuffer()
+        const small=await sharp(id).resize({width:256,height:256,fit:'inside'}).webp({quality:92,smartSubsample:true}).toBuffer()
+        return {source,small}
+      })
+      const original=this.emitFile({type:'asset',name:basename(id),source})
+      const phone=this.emitFile({type:'asset',name:basename(id,'.webp')+'.mobile.webp',source:small})
+      return `import {device} from '/src/deviceProfile.ts'
+        export default device.mobile?import.meta.ROLLUP_FILE_URL_${phone}:import.meta.ROLLUP_FILE_URL_${original}`
+    }
+    if(/\/wood_table_001_diff_1k\.jpg$/.test(id)){
+      const {source,small}=await encode(id,async()=>{
+        const source=await sharp(id).webp({quality:90,smartSubsample:true}).toBuffer()
+        const small=await sharp(id).resize({width:512,height:512,fit:'inside'}).webp({quality:92,smartSubsample:true}).toBuffer()
+        return {source,small}
+      })
+      const original=this.emitFile({type:'asset',name:basename(id,'.jpg')+'.webp',source})
+      const phone=this.emitFile({type:'asset',name:basename(id,'.jpg')+'.mobile.webp',source:small})
+      return `import {device} from '/src/deviceProfile.ts'
+        export default device.mobile?import.meta.ROLLUP_FILE_URL_${phone}:import.meta.ROLLUP_FILE_URL_${original}`
+    }
+    if(/\/satellite\.jpg$/.test(id)){
+      const source=await encode(id,()=>sharp(id).webp({quality:90,smartSubsample:true}).toBuffer())
+      const ref=this.emitFile({type:'asset',name:basename(id,'.jpg')+'.webp',source})
+      return 'export default import.meta.ROLLUP_FILE_URL_'+ref
+    }
+    if(!/_(diffuse|normal)\.png$/.test(id))return
+    const source=await encode(id,()=>sharp(id).webp({quality:id.endsWith('_normal.png')?94:90,alphaQuality:100,smartSubsample:true}).toBuffer())
+    const ref=this.emitFile({type:'asset',name:basename(id,'.png')+'.webp',source})
+    return 'export default import.meta.ROLLUP_FILE_URL_'+ref
+  }
+}
+
 let maps
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  plugins: [changelog, assetCache, {
-    // Keep the original texture dimensions and alpha masks. Normal maps
-    // use a higher quality setting to preserve fine surface relief.
-    name:'street-textures',
-    apply:'build',
-    enforce:'pre',
-    async load(id){
-      // These scans are scaled to 512 or smaller at upload on phones.
-      // Keep the desktop bytes unchanged and avoid decoding oversized sources.
-      if(/\/(worn_asphalt|cracked_concrete|park_dirt|leafy_grass|rock_face|sand_01|grey_plaster_02|bark_willow|sky)\.webp$/.test(id)){
-        const source=readFileSync(id)
-        const small=await sharp(source).resize({width:512,height:512,fit:'inside'}).webp({quality:95,smartSubsample:true}).toBuffer()
-        const original=this.emitFile({type:'asset',name:basename(id),source})
-        const phone=this.emitFile({type:'asset',name:basename(id,'.webp')+'.mobile.webp',source:small})
-        return `import {device} from '/src/deviceProfile.ts'
-          export default device.mobile?import.meta.ROLLUP_FILE_URL_${phone}:import.meta.ROLLUP_FILE_URL_${original}`
-      }
-      if(!/_(diffuse|normal)\.png$/.test(id))return
-      const source=await sharp(id).webp({quality:id.endsWith('_normal.png')?94:90,alphaQuality:100,smartSubsample:true}).toBuffer()
-      const ref=this.emitFile({type:'asset',name:basename(id,'.png')+'.webp',source})
-      return 'export default import.meta.ROLLUP_FILE_URL_'+ref
-    }
-  }, {
+  worker: { plugins: () => [streetTextures] },
+  plugins: [changelog, assetCache, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',
@@ -50,8 +97,9 @@ export default {
       const source = gzipSync(readFileSync(id))
       const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
       const variant=await mobileModel(id)
-      if(!variant)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
-      const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:gzipSync(variant)})
+      const packed=variant&&gzipSync(variant)
+      if(!packed||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
+      const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
       return `import {modelUrl} from '/src/mobileModelUrl.ts'
         export default modelUrl(import.meta.ROLLUP_FILE_URL_${ref},import.meta.ROLLUP_FILE_URL_${mobile})`
     }
