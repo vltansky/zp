@@ -82,6 +82,10 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
   for(let i=0;i<10;i++){
     const step=stair.depth*(1-i/10),y=bottom+stair.rise*i/10
     wall.box(-stair.u,y,stair.width,stair.rise/10,step,step,0x8f8275)
+    if(!lod){
+      wall.box(-stair.u,y+stair.rise/10-.028,stair.width+.042,.028,step+.024,.445,0xb6a591)
+      for(const offset of [.026,.058])wall.box(-stair.u,y+stair.rise/10,stair.width-.1,.003,step-offset,.013,0x575248)
+    }
   }
   const landing=bottom+stair.rise
   wall.box(-stair.u,landing-.04,1.86,2.22,.44,.22,0x674f43)
@@ -95,10 +99,18 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
     }
   }
   if(lod===1)return
-  for(const [u,v] of pintaTables){
+  // Seat the mat on the local deck plane, including the uphill edge.
+  // A shallow ribbed mat follows the grade of the deck.
+  for(let j=0;j<18;j++){
+    const d=.57+j*.038
+    const row=(u:number,v:number):Vertex=>[-hallDoor.u-u,floor(hallDoor.u+u,-v)+.025,v]
+    wall.poly(row(.86,d+.035),row(-.86,d+.035),row(-.86,d),row(.86,d),j%17?0x38342e:0x6d5641)
+  }
+  for(const [index,[u,v]] of pintaTables.entries()){
     const x=-u,y=floor(u,v),z=-v
     wall.box(x,y+.72,1.96,.055,z+.36,.72,timber,true)
     slats(wall,x,y+.8,z,1.96,.72,4)
+    tableService(wall,x,y+.8,z,index)
     for(const k of [-.69,.69]){
       wall.box(x+k,y,.09,.72,z+.27,.54,timber,true)
       wall.box(x+k,y-.026,.13,.095,z+.3,.6,0x483324,true)
@@ -192,6 +204,7 @@ function entrance(f:Face,y:number,lod:Lod){
   f.box(x,y-.3,3.62,3.28,.38,.39,0x526168)
   f.box(x,y-.15,3.66,.52,.41,.06,0x674b43)
   f.box(x,y,2*r,1.18,.43,.07,glass)
+  if(!lod)breweryTrim(f,x,y,r)
   const steps=lod===0?16:8
   for(let i=0;i<steps;i++){
     const a=Math.PI*i/steps,b=Math.PI*(i+1)/steps
@@ -229,8 +242,8 @@ function entrance(f:Face,y:number,lod:Lod){
     for(const side of [-1,1])f.box(x+side*1.14,y+2.38,.02,.61,.487,.025,0xae8b4c)
     for(const h of [2.38,2.97])f.box(x,y+h,2.32,.023,.487,.025,0xae8b4c)
   }
-  f.text('ПИВОВАРНЯ',x,y+2.81,.20,.49,0xf2e9d7,true)
-  f.text('Пинта',x,y+2.42,.35,.49,0xffd247,true)
+  f.text('ПИВОВАРНЯ',x,y+2.767,.175,.49,0xf2e9d7,true)
+  f.text('Пинта',x,y+2.424,.32,.49,0xffd247,true)
 }
 
 function brace(f:Face,a:number,y:number,b:number,z:number,d:number,width:number,tint:number){
@@ -242,4 +255,81 @@ function brace(f:Face,a:number,y:number,b:number,z:number,d:number,width:number,
   plank(f,back(q),back(p),back(s),back(r),tint)
   plank(f,q,p,back(p),back(q),tint,.86)
   plank(f,s,r,back(r),back(s),tint,.75)
+}
+
+// Small turned shapes share the existing opaque facade batch. Dimensions
+// are in metres, with the origin on the table rather than the sloping deck.
+function turned(f:Face,x:number,y:number,z:number,profile:number[][]){
+  const ring=(i:number,r:number,h:number):Vertex=>[x+r*Math.sin(i*Math.PI/6),y+h,z+r*Math.cos(i*Math.PI/6)]
+  for(let j=1;j<profile.length;j++){
+    const [a,b]=profile[j-1],[r,h,tint]=profile[j]
+    for(let i=0;i<12;i++){
+      f.poly(ring(i,a,b),ring(i+1,a,b),ring(i+1,r,h),ring(i,r,h),tint)
+    }
+  }
+}
+
+function tableService(f:Face,x:number,y:number,z:number,index:number){
+  const oak=0x553526,edge=0x91633e,brass=0xb3945c
+  // A little slatted condiment carrier, folded paper and two glass shakers.
+  const u=x+[.62,-.27,-.57][index%3],v=z+(index%2?.06:-.04)
+  f.box(u,y,.29,.018,v+.084,.168,oak,true)
+  for(const s of [-1,1]){
+    f.box(u,y+.022,.284,.027,v+s*.077+.006,.012,edge,true)
+    f.box(u+s*.137,y+.016,.014,.067,v+.078,.156,oak,true)
+    const p=u+.063+s*.031
+    turned(f,p,y+.018,v,[[.027,0],[.027,.012,0x939b8d],[.025,.068,s<0?0xe6dac3:0x453628],
+      [.018,.081,0xbfc6b6],[.021,.082,brass],[.021,.096,0xb5ab91],[0,.098,0xd0c8ad]])
+  }
+  for(let j=0;j<5;j++){
+    const dx=u-.067+j*.004,d=v-.012+j*.007
+    const a:Vertex=[dx-.059,y+.022,d],b:Vertex=[dx+.059,y+.022,d],c:Vertex=[dx-.018+j*.008,y+.159-j*.005,d]
+    f.poly(a,b,c,c,0xf0e5cf)
+    f.poly(b,a,c,c,0xddd0b8)
+  }
+  // Only one table is in use. The others have empty cork coasters.
+  for(const s of [-1,1]){
+    const p=x+s*(.38+.04*index),d=z+s*.18
+    turned(f,p,y,d,[[.061,0],[.061,.006,oak],[.052,.007,0xd0b77d],[0,.007,0x784734]])
+    if(index!==1)continue
+    const amber=s>0?0xb66513:0x6d3417
+    turned(f,p,y+.007,d,[[.048,0],[.048,.013,0xc8c8ab],[.041,.021,0x978264],
+      [.044,.116,amber],[.046,.141,0xe7d5a7],[.047,.149,0xdadfd0],[.041,.15,0xffefce],[0,.146,0xe9d4a4]])
+    for(const h of [.034,.121])f.box(p+.059,y+h,.041,.012,d+.008,.016,0xb4b6a0,true)
+    f.box(p+.076,y+.04,.012,.085,d+.008,.016,0xd8d9be,true)
+    for(const k of [-1,1])f.box(p-.012,y+.032,.004,.098,d+k*.042+.002,.004,0xe1bb75,true)
+  }
+}
+
+function breweryTrim(f:Face,x:number,y:number,r:number){
+  const brass=0xc09a56,iron=0x302c29
+  for(const side of [-1,1]){
+    // Raised corner studs, fine brass rule and a tapered end to the rule.
+    for(const h of [2.46,2.9])f.box(x+side*1.065,y+h,.026,.026,.497,.02,brass)
+    f.box(x+side*.802,y+2.671,.359,.012,.489,.016,brass)
+    const tip=x+side*.604
+    f.poly([tip-.036,y+2.677,.493],[tip,y+2.644,.493],[tip+.036,y+2.677,.493],[tip,y+2.71,.493],brass)
+    const u=x+side*(r-.047)
+    // Hinge straps, pivot pins, lock plates and the scuffed kick panels.
+    for(const h of [.29,.99]){
+      f.box(u,y+h,.11,.055,.488,.036,iron)
+      f.box(u,y+h-.023,.023,.104,.508,.026,brass)
+      for(const k of [-1,1])f.box(u+.037*k,y+h+.019,.009,.009,.493,.006,brass)
+    }
+    f.box(x+side*.13,y+.69,.069,.411,.477,.033,0x544133)
+    f.box(x+side*.13,y+.826,.014,.026,.484,.01,0x201c19)
+    f.box(x+side*r/2,y+.065,r-.14,.087,.481,.016,0x92774e)
+    // A bronze lantern with a flared cap and four narrow panes.
+    const a=x+side*1.46
+    f.box(a,y+1.47,.096,.32,.448,.06,iron)
+    f.box(a,y+1.6,.036,.046,.61,.18,iron,true)
+    f.box(a,y+1.48,.192,.043,.716,.192,iron,true)
+    for(const k of [-1,1]){
+      f.box(a+k*.077,y+1.52,.014,.234,.711,.174,iron,true)
+      f.box(a,y+1.52,.15,.23,.626+k*.077,.009,0xe9c989,true)
+    }
+    f.lightStrip(a,y+1.53,.121,.206,.709,0xffe3a7)
+    f.box(a,y+1.753,.216,.038,.73,.216,iron,true)
+    turned(f,a,y+1.791,.622,[[.114,0],[.033,.069,0x65543d],[.024,.095,brass],[0,.108,iron]])
+  }
 }

@@ -52,6 +52,9 @@ export const gardenTrees:[number,number,number,number][]=[
 ]
 export const gardenSeats:Point[]=[[13,20.6],[23,20.6]]
 
+// Bowl on the left of the approach in the winter photograph.
+export const planter={u:24,v:12.5,r:.76}
+
 // Brick borders with short returns either side of the approach.
 export const borders:Rect[]=[
   [9,14,11,11],[14,14,11,16],[9,14,16,16],
@@ -72,5 +75,7 @@ export function pintaBarriers(line:(a:Point,b:Point,r:number)=>void){
   run(stair.u,-stair.width/2,stair.u,-stair.depth+stair.width/2,stair.width/2)
   run(plazaBoard[0]-.47,plazaBoard[1],plazaBoard[0]+.47,plazaBoard[1],.32)
   for(const [a,b,c,d] of borders)run(a,c,b,d,.2)
+  const bowl=at(planter.u,planter.v)
+  line(bowl,bowl,planter.r)
   line(fountain,fountain,fountainRadius+.12)
 }

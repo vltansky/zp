@@ -49,16 +49,26 @@ export function pintaGarden(batch:Batch,w:World,lod:number,inside:(x:number,z:nu
       batch.block(x,y+.22,z,.47,.62,.47,0xaf905f,yawU)
       batch.block(x,y+.56,z,.53,.08,.53,0xd1bf9e,yawU)
       if(lod===2)continue
-      batch.block(x,y+.69,z,.09,.19,.09,0x343334,0,round)
-      batch.block(x,y+.86,z,.18,.21,.18,0xe5dbbc,0,round)
+      const lampBase=y+(a===9&&c===11?.55:0)
+      batch.block(x,lampBase+.69,z,.09,.19,.09,0x343334,0,round)
+      batch.block(x,lampBase+.86,z,.18,.21,.18,0xe5dbbc,0,round)
       if(!lod)for(const dx of [-.057,.057])for(const dz of [-.057,.057]){
-        batch.block(x+dx,y+.86,z+dz,.014,.226,.014,0x393735)
+        batch.block(x+dx,lampBase+.86,z+dz,.014,.226,.014,0x393735)
       }
-      batch.block(x,y+.99,z,.24,.07,.24,0x39383a,0,round)
-      batch.block(x,y+1.05,z,.09,.1,.09,0x39383a,0,dome)
+      batch.block(x,lampBase+.99,z,.24,.07,.24,0x39383a,0,round)
+      batch.block(x,lampBase+1.05,z,.09,.1,.09,0x39383a,0,dome)
     }
   }
+  // Recessed earth under the planted strips. Short blocks follow the
+  // terrain and stop inside the wall ends, clear of both cross paths.
   if(lod>=2)return
+  for(const [a,b,c,d] of borders){
+    if(c!==d)continue
+    for(let i=a;i<b;i++){
+      const [x,z]=at(i+.5,c+(c===11?.69:-.69))
+      if(inside(x,z))batch.block(x,w.height(x,z)+.018,z,1,.153,1.04,0x514334,yawU)
+    }
+  }
   // The panorama shows red paver bands across the open paving. Stamp them
   // in short runs so they follow the slope without a new surface material.
   for(let v=-6;v<10;v++){

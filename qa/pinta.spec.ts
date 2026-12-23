@@ -12,7 +12,7 @@ import {paved} from '../src/groundGrid.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {pintaPavilion} from '../src/pintaPavilion.ts'
 import {pintaGarden} from '../src/pintaGrounds.ts'
-import {at,local,borders,pavilion,avenueDoor,hallDoor,stair,fountain,walks,gardenTrees,gardenSeats,pintaBuilding,pintaTables} from '../src/pintaPlan.ts'
+import {at,local,borders,planter,pavilion,avenueDoor,hallDoor,stair,fountain,walks,gardenTrees,gardenSeats,pintaBuilding,pintaTables} from '../src/pintaPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -101,6 +101,9 @@ test('the rails, stair, tables and basin are solid with free approaches on both 
   assert.ok(hit(pavilion.to,-2))
   assert.ok(hit(stair.u,-stair.depth/2))
   assert.ok(hit(...local(fountain)))
+  assert.ok(hit(planter.u,planter.v))
+  assert.ok(hit(planter.u+planter.r-.02,planter.v,.05))
+  assert.ok(!hit(planter.u+planter.r+.4,planter.v))
   for(const [u,v] of pintaTables)assert.ok(hit(u,v))
   const route=(points:Point[])=>{
     for(let i=1;i<points.length;i++){
@@ -174,6 +177,7 @@ test('the streamed terrace keeps fabric and wood UVs only where they are visible
       if(lod===2||lod===1&&material==='linen'){assert.ok(!mesh);continue}
       assert.ok(mesh,material)
       const {position,uv}=mesh.geometry.attributes
+      assert.ok(position.array.every(Number.isFinite))
       assert.equal(uv.count,position.count)
       assert.ok(uv.array.every(Number.isFinite))
       assert.ok(uv.array.some((n:number)=>n>1))
