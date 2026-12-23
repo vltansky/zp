@@ -1,6 +1,6 @@
 import {inCabin} from './cabinMode.ts'
 export {inCabin,cabin} from './cabinMode.ts'
-import {engineMix} from './engineSound.ts'
+import {engineMix} from './engineMix.ts'
 import * as T from 'three'
 import type {Player} from './motion.ts'
 import type {Atmosphere} from './light.ts'

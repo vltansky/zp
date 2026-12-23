@@ -2,7 +2,7 @@
 // the car left at the kerb, from the driver's seat of a bus or in earphones.
 // radio.ts owns the menu, the live streams and the choice of station. It gets
 // this module from control.ts, so the title screen does not load a composer.
-import {audioGestures} from './citySound.ts'
+import {audioGestures} from './audioGestures.ts'
 import {clamp} from './geography.ts'
 import {device} from './deviceProfile.ts'
 import {onAir} from './radioDeck.ts'

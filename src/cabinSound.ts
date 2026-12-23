@@ -1,6 +1,6 @@
 import {clamp,key,size,type World} from './geography.ts'
 import {streetFittings} from './streetFittings.ts'
-import type {EngineInput} from './engineSound.ts'
+import type {EngineInput} from './engineMix.ts'
 
 // Sweep both tyre paths over the same lids and grates drawn by ironwork.ts.
 // A crossing belongs to the frame that reaches the centre, in either direction.

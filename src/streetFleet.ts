@@ -66,8 +66,9 @@ async function load(url:string,length:number,name:string){
   return car
 }
 
-export function streetFleet(){
-  return Promise.all([load(estate,4.12,'VAZ-2104'),load(saloon,4.07,'VAZ-2101'),load(octavia,4.49,'Skoda Octavia')])
+export function streetFleet(onAsset?:()=>void){
+  const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
+  return Promise.all([done(load(estate,4.12,'VAZ-2104')),done(load(saloon,4.07,'VAZ-2101')),done(load(octavia,4.49,'Skoda Octavia'))])
 }
 
 const white=new T.Color()

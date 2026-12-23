@@ -4,12 +4,17 @@ import {applyCover} from './groundCover.ts'
 
 export const aerial=new T.DataTexture()
 
-// The embedded grid and the existing Sentinel color composite cover the same
-// rectangle. Upload them together to stay within the WebGL2 sampler limit.
-export async function prepareAerial(cover:string|Uint8Array){
+export async function preloadAerial(){
   const image=new Image()
   image.src=satellite
   await image.decode()
+  return image
+}
+
+// The embedded grid and the existing Sentinel color composite cover the same
+// rectangle. Upload them together to stay within the WebGL2 sampler limit.
+export async function prepareAerial(cover:string|Uint8Array,ready?:Promise<HTMLImageElement>){
+  const image=await (ready??preloadAerial())
   const {width,height}=image
   const canvas=document.createElement('canvas')
   canvas.width=width;canvas.height=height

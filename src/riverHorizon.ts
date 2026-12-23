@@ -12,11 +12,16 @@ import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
-export async function riverHorizon(world:World,background=false){
-  const {bounds}=world.city
+export async function preloadHorizon(){
   const image=new Image()
   image.src=raster
   await image.decode()
+  return image
+}
+
+export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
+  const {bounds}=world.city
+  const image=await (ready??preloadHorizon())
   const {width,height}=image,[left,top,right,bottom]=bounds
   if(width!==Math.ceil((right-left)/10)||height!==Math.ceil((bottom-top)/10))
     throw Error('Rebuild horizon.webp for current map bounds')

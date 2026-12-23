@@ -6,7 +6,8 @@ import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
-import {audioGestures,citySound} from './citySound.ts'
+import {audioGestures} from './audioGestures.ts'
+import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
@@ -14,7 +15,7 @@ import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
 import * as ownStations from './radioOwn.ts'
 import {crossesIron} from './cabinSound.ts'
-import {engineSound} from './engineSound.ts'
+import type {engineSound} from './engineSound.ts'
 import {gauge} from './nitro.ts'
 import {nitroSound} from './nitroSound.ts'
 import {connectMenu,menu} from './menu.ts'
@@ -575,12 +576,21 @@ export class Controls{
     let starting=0
     const start=async()=>{
       const token=++starting
+      // Create and resume the AudioContext synchronously inside the gesture
+      // before importing the audio chunk, so WebKit keeps user activation.
+      let audio:AudioContext|undefined
       try{
-        const ambience=await citySound(player.world,clusters)
+        audio=new AudioContext()
+        audio.resume().catch(()=>{})
+        const {citySound}=await import('./citySound.ts')
+        if(token!==starting||!city.checked){void audio.close();return}
+        const ambience=await citySound(player.world,clusters,audio)
+        audio=undefined
         if(token!==starting||!city.checked){ambience.close();return}
         this.ambience=ambience
         await ambience.audio.resume()
       }catch(error){
+        void audio?.close()
         console.error('city sound',error)
         if(token!==starting)return
         city.checked=false
@@ -602,10 +612,18 @@ export class Controls{
     const gesture=new AbortController()
     const engineBox=el<HTMLInputElement>('sound')
     // The engine is on by default too and starts from the same first gesture.
+    let engineLoading=false
     const engine=()=>{
       if(!this.audio){
-        try{this.audio=new AudioContext();this.engine=engineSound(this.audio,player.world)}
+        try{this.audio=new AudioContext()}
         catch{engineBox.checked=false;return}// No WebAudio: a silent car, not a broken frame.
+        if(!engineLoading){
+          engineLoading=true
+          const audio=this.audio
+          void import('./engineSound.ts').then(({engineSound})=>{
+            if(this.audio===audio)this.engine=engineSound(audio,player.world)
+          }).catch(error=>{console.error('engine sound',error);engineLoading=false})
+        }
       }
       if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
     }

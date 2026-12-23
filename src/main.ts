@@ -27,7 +27,7 @@ import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
-import {prepareAerial} from './aerial.ts'
+import {prepareAerial,preloadAerial} from './aerial.ts'
 import {updatePorches} from './porchShader.ts'
 import {roomTexture} from './roomLight.ts'
 import {FootTraffic} from './footTraffic.ts'
@@ -63,11 +63,11 @@ import {optics} from './optics.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {cabinView,inCabin} from './cabinView.ts'
-import {walker} from './walker.ts'
+import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
 import {garage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
-import {riverHorizon} from './riverHorizon.ts'
+import {riverHorizon,preloadHorizon} from './riverHorizon.ts'
 import {landmarks} from './landmarks.ts'
 import {buildLandmarkObstacles} from './landmark-collision.ts'
 import {updateUnityFlag} from "./unityHill.ts"
@@ -101,6 +101,26 @@ async function start(){
   startup.prepared=undefined
   startup.map=undefined
   data.remove()
+  // Start downloading vehicles and horizon/satellite imagery while the city
+  // map downloads and indexes instead of waiting for World construction.
+  // Nine garage models + walker model + seven post-world tasks = 17 steps (30%..70%).
+  const assetSteps=17
+  let ready=0,assetsVisible=false
+  const tick=()=>{
+    ready++
+    if(assetsVisible)progress(30+Math.round(40*ready/assetSteps))
+  }
+  const track=async<T>(task:Promise<T>)=>{
+    const value=await task
+    tick()
+    return value
+  }
+  const garageTask=garage(gentle,tick)
+  const walkerModel=track(preloadWalker())
+  const horizonImage=preloadHorizon()
+  const aerialImage=preloadAerial()
+  // Silence early rejections if `indexed` fails before Promise.all awaits these.
+  for(const task of [garageTask,walkerModel,horizonImage,aerialImage])void task.catch(()=>{})
   const {green2016,world,groundQueue}=await indexed
   progress(20)
   const city=world.city
@@ -108,13 +128,13 @@ async function start(){
   // before the first draw to avoid sampling uninitialised material layers.
   // The sky joins them so lit materials compile once, with the environment.
   progress(30)
-  let ready=0
-  const track=async<T>(task:Promise<T>)=>{
-    const value=await task
-    progress(30+5*++ready)
-    return value
-  }
-  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([track(garage(gentle)),track(walker(world.height,gentle)),track(roomTexture),track(riverHorizon(world,gentle)),track(localColor.ready),track(localNormal.ready),track(prepareAerial(green2016)),track(skyReady)])
+  assetsVisible=true
+  if(ready)progress(30+Math.round(40*ready/assetSteps))
+  const [garageFleet,pedestrian,rooms,shore]=await Promise.all([
+    garageTask,track(walker(world.height,gentle,walkerModel)),track(roomTexture),
+    track(riverHorizon(world,gentle,horizonImage)),track(localColor.ready),track(localNormal.ready),
+    track(prepareAerial(green2016,aerialImage)),track(skyReady)
+  ])
   const params=new URLSearchParams(location.search)
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()

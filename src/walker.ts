@@ -20,9 +20,13 @@ import type {Player} from './motion.ts'
 
 const motions:Gait[]=['Idle','Walk','Run']
 
-export async function walker(height:Elevation,background=false){
+export function preloadWalker(){
+  return loadModel(source)
+}
+
+export async function walker(height:Elevation,background=false,preloaded?:ReturnType<typeof preloadWalker>){
   const cuts=hairCards()
-  const {scene:body,animations:raw}=await loadModel(source)
+  const {scene:body,animations:raw}=await (preloaded??loadModel(source))
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })

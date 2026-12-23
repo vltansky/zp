@@ -92,11 +92,12 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
   return {car,radius}
 }
 
-export async function garage(background=false){
+export async function garage(background=false,onAsset?:()=>void){
+  const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
   const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
-    lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
-    importCar('ЗАЗ-1102 Таврія',tavria,3.71,false),
-    importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses),loadModel(tram)
+    done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
+    done(importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)),
+    done(importCar('Daewoo Nexia',nexia,4.24,true)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
