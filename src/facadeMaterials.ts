@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {damp} from './wetness.ts'
+import {aprilBlockAxis,aprilFacadeFinish} from './places/terrain/aprilBlockFinish.ts'
 import brickNormal from '../assets/masonry_brick_n.webp'
 import brickRoughness from '../assets/masonry_brick_r.webp'
 import plasterNormal from '../assets/masonry_plaster_n.webp'
@@ -60,6 +61,7 @@ type Program=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0]
 // Fine streaks converge to their mean once a pixel spans several of them.
 const weatherNoise=`
   varying vec3 facadeSite;
+  varying vec2 aprilWallUV;
   float facadeHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float facadeNoise(vec2 p){
     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -71,12 +73,13 @@ function weather(s:Program,kind:MasonryKind){
   // Porous render darkens most when soaked; fired brick and dense stone less.
   const soak=kind==='plaster'?.36:kind==='brick'?.3:.24
   s.uniforms.facadeDamp=damp
-  s.vertexShader='varying vec3 facadeSite;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+  s.vertexShader='varying vec3 facadeSite;\nvarying vec2 aprilWallUV;\n'+aprilBlockAxis+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec3 siteNormal=normalize(mat3(modelMatrix)*objectNormal);
     vec4 sitePoint=modelMatrix*vec4(transformed,1.);
     // x: metres along the wall, y: height, z: how vertical the face is.
-    facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));`)
-  s.fragmentShader='uniform float facadeDamp;\n'+weatherNoise+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));
+    aprilWallUV=aprilBlockUV(sitePoint.xz);`)
+  s.fragmentShader='uniform float facadeDamp;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     {
       vec2 site=facadeSite.xy;
       float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+facadeNoise(site*vec2(.73,.61)+17.)*.38);
@@ -94,5 +97,9 @@ function weather(s:Program,kind:MasonryKind){
       float soaked=facadeDamp*mix(.5,1.,broad)*mix(.75,1.,streak);
       diffuseColor.rgb*=1.-${soak.toFixed(2)}*soaked;
       roughnessFactor=clamp(roughnessFactor-.24*soaked,0.,1.);
+      float aprilFootprint=fwidth(aprilWallUV.x);
+      if(aprilWallUV.x>15.&&aprilWallUV.x<211.&&aprilWallUV.y>-15.&&aprilWallUV.y< -3.){
+        aprilWallFinish(aprilWallUV,site.y,wall,facadeDamp,aprilFootprint,diffuseColor.rgb,roughnessFactor);
+      }
     }`)
 }

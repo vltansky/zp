@@ -33,6 +33,7 @@ import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {damp} from './wetness.ts'
 import {puddleFunctions,puddleNormal,puddleSurface,puddleUniforms} from './puddles.ts'
+import {aprilBlockAxis,aprilBlockTile,aprilRoadFinish} from './places/terrain/aprilBlockFinish.ts'
 const loader=new T.TextureLoader()
 export function texture(path:string,srgb=true){
   const map=loader.load(path)
@@ -113,7 +114,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     }`:''
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
-  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}-${+(lod<2)}`
+  const aprilFinish=aprilBlockTile(cell.i,cell.j)
+  m.customProgramCacheKey=()=>`ground-${slots}-${+rock}-${+beach}-${+river}-${+bank}-${+near}-${Number(!!wear)}-${+festival}-${cutSlots}-${+(lod<2)}-${+aprilFinish}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     if(slots){
@@ -151,6 +153,7 @@ uniform float nightPower;
 ${groundNoise}
 ${puddleFunctions}
 ${aerialSampling}
+${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
 `+shader.fragmentShader.replace('#include <map_fragment>',`
  vec4 groundMask=texture2D(map,vMapUv);
  vec3 m=groundMask.rgb;
@@ -288,6 +291,27 @@ ${aerialSampling}
  road*=mix(.8,1.13,macro)*mix(.9,1.08,macroWide);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
+ ${aprilFinish?`
+ vec2 aprilUV=aprilBlockUV(st);
+ float apronDetail=1.-smoothstep(66.,121.,length(cameraPosition.xz-st));
+ float asphaltHere=smoothstep(.29,.66,m.g)*(1.-water)*(1.-marking);
+ vec3 aprilLayers=aprilRoadLayer(aprilUV,noiseVal.r,min(.18,fwidth(aprilUV.x)*.5))*asphaltHere;
+ aprilLayers.yz*=apronDetail;
+ float carriageway=1.-smoothstep(3.35,3.69,abs(aprilUV.y));
+ if(aprilUV.x>4.&&aprilUV.x<225.&&asphaltHere>0.&&abs(aprilUV.y)<4.25){
+   float roadStone=clamp(road.r*.92+.18,0.,1.);
+   float mottled=groundNoise(aprilUV*vec2(.42,.82))*.62+groundNoise(aprilUV*vec2(3.4,6.2))*.38;
+   vec3 oldAsphalt=road*vec3(.73,.84,1.03)*mix(.87,1.1,mottled);
+   vec3 newBinder=road*vec3(.44,.54,.71)+roadStone*vec3(.005,.007,.011);
+   road=mix(road,oldAsphalt,carriageway*asphaltHere*smoothstep(6.,16.,aprilUV.x)*(1.-smoothstep(212.,225.,aprilUV.x)));
+   road=mix(road,newBinder,aprilLayers.x*.96);
+   road=mix(road,road*vec3(.38,.42,.47),aprilLayers.y*.77);
+   road=mix(road,oldAsphalt*1.12+vec3(.047,.036,.025)*(1.-.5*damp),aprilLayers.z*.62);
+ }
+ float curbFoot=apronDetail*smoothstep(3.44,3.75,abs(aprilUV.y))
+   *(1.-smoothstep(4.58,5.24,abs(aprilUV.y)))*smoothstep(5.,18.,aprilUV.x)*(1.-smoothstep(212.,225.,aprilUV.x));
+ foot=mix(foot,foot*vec3(.87,.91,.98)+vec3(.035,.026,.016),curbFoot*(.26+.58*noiseVal.r));
+ `:''}
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
  ${bank?`
@@ -338,7 +362,7 @@ ${aerialSampling}
  // Tyres polish the bitumen while crumbled patches scatter highlights.
  // Both wear terms already fade before the LOD change. Use the same
  // broad variation for the rain film, ripples and reflection strength.
- float polish=clamp(.8-.65*(macro-.5)${wear?'+.22*bandWear-.36*spall':''},.25,1.);
+ float polish=clamp(.8-.65*(macro-.5)${wear?'+.22*bandWear-.36*spall':''}${aprilFinish?'+.23*aprilLayers.x+.23*aprilLayers.y-.67*aprilLayers.z':''},.25,1.);
  float film=damp*asphaltMask*(1.-marking)*(1.-water)*polish;
  float tarFinish=mix(.96-.32*polish,.49-.31*polish,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
@@ -359,6 +383,7 @@ ${aerialSampling}
  ${wear?roadNormals+lawnRelief+'grain+=courtRelief;':''}
  ${slots?'grain+=padRelief;':''}
  ${beach?beachRelief:''}
+ ${aprilFinish?'grain*=1.-.33*aprilLayers.x-.52*aprilLayers.y+.18*aprilLayers.z;':''}
  // Shallow films smooth asphalt grain at grazing angles. Keep the
  // reflected sky and point lights broken by the existing rain ripples.
  vec2 bump=grain;
