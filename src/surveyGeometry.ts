@@ -11,7 +11,7 @@ import type {Pole} from './trolleySupports.ts'
 import type {Building,Point} from './types.ts'
 
 type Tie=NonNullable<Pole['tie']>
-type IndexedPole=Omit<Pole,'tie'>&{tie?:{mid:number;grips:Tie['grips']}}
+export type IndexedPole=Omit<Pole,'tie'>&{tie?:{mid:number;grips:Tie['grips']}}
 type IndexedWire=Omit<WireSpan,'a'|'b'|'poles'>&{a:number;b:number;poles:IndexedPole[]}
 
 // Building and road ordinals refer to the prepared city. The wire index
@@ -31,6 +31,7 @@ export interface SurveyGeometry {
   wires:{pairs:WireSpan['a'][];joints:Tie['mid'][];edges:[number,IndexedWire[]][]}
   trams:[number,number,TramTie[]][]
   bulbs:Point[]
+  bulbRanks?:number[]
 }
 
 export function restoreDoors(buildings:Building[],records:SurveyGeometry['doors']){
@@ -43,13 +44,15 @@ export function restoreDoors(buildings:Building[],records:SurveyGeometry['doors'
   return {plans,walkPlans}
 }
 
+export function restorePole({x,z,t,tie}:IndexedPole,joints:Tie['mid'][]):Pole{
+  return tie?{x,z,t,tie:{mid:joints[tie.mid],grips:tie.grips}}:{x,z,t}
+}
+
 export function restoreWires(wired:Edge[],{pairs,joints,edges}:SurveyGeometry['wires']){
   for(const [i,spans] of edges){
     wired[i].wires=spans.map(span=>({
       ...span,a:pairs[span.a],b:pairs[span.b],
-      poles:span.poles.map(({x,z,t,tie})=>tie
-        ?{x,z,t,tie:{mid:joints[tie.mid],grips:tie.grips}}
-        :{x,z,t})
+      poles:span.poles.map(p=>restorePole(p,joints))
     }))
   }
 }

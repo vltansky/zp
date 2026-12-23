@@ -1,4 +1,5 @@
-import {DistrictPacks} from './districtPacks.ts'
+import {DistrictPacks,region} from './districtPacks.ts'
+import {landingCollisionReach,landingPackRadius,landingPacks,predictedTile} from './districtTravel.ts'
 import {pageSky} from './skyTransfer.ts'
 import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
@@ -55,17 +56,35 @@ export class District{
   private overlookShown?:Set<number>
   private overlookTarget?:Set<number>
   private overlookRequired?:Set<number>
+  private overlookLanding?:ReturnType<typeof landingPacks>
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
   private groundQueue:GroundQueue
   private packs:DistrictPacks
+  private predicting=false
+  private predictionAfter=0
   prefetch=(x:number,z:number)=>this.packs.request({i:Math.floor(x/size),j:Math.floor(z/size)},5)
+  prefetchTravel(x:number,z:number,vx:number,vz:number){
+    const now=performance.now()
+    if(this.predicting||now<this.predictionAfter)return
+    this.predictionAfter=now+200
+    const tile=predictedTile(x,z,vx,vz)
+    if(!tile||region(tile.i,tile.j)===region(Math.floor(x/size),Math.floor(z/size)))return
+    // A single speculative district leaves connections for the visible queue.
+    const waiting=this.packs.request(tile,0)
+    if(!waiting)return
+    this.predicting=true
+    const done=()=>{this.predicting=false}
+    void waiting.then(done,done)
+  }
   private plan(list:Request[]){
     // GroundQueue admits at most twelve jobs. A patch must precede its
     // first job in the worker message queue, even on a fast cache hit.
     const ready:Request[]=[]
+    let requested=false
     for(const tile of list){
       if(this.packs.ready(tile))ready.push(tile)
+      else if(!requested){this.packs.request(tile);requested=true}
       if(ready.length===12)break
     }
     this.groundQueue.plan(ready)
@@ -82,13 +101,12 @@ export class District{
     if(this.last===id)return
     this.last=id
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
+    this.overlookLanding=undefined
     this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages))
   }
-  updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false){
+  updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
     const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll}=camera.rotation
-    const id=(flying?['flight',x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,quality]:
-      ['overlook',Math.round(x/16),Math.round(y/16),Math.round(z/16),Math.round(pitch*12),Math.round(yaw*12),
-        Math.round(roll*12),Math.round(camera.fov),Math.round(camera.aspect*30),quality]).join(',')
+    const id=['overlook',x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,quality,flying,landing].join(',')
     if(this.last===id)return
     this.last=id
     const street=this.overlookStreet??=new Set(this.pages.keys())
@@ -103,21 +121,44 @@ export class District{
     })
     this.overlookTarget=new Set(selection.keep)
     this.overlookRequired=selection.required
+    this.overlookLanding=landing?landingPacks(selection.required,region):undefined
     // The visible camera stays put while the incoming view loads, so the
     // pages under its last complete view must remain resident until the cut.
     for(const k of this.overlookShown)selection.keep.add(k)
     this.schedule({...selection,queue})
+    if(this.queue[0])this.packs.request(this.queue[0])
+    this.landingPacksReady()
+  }
+  private landingPacksReady(){
+    let ready=true
+    for(const tile of this.overlookLanding??[]){
+      if(this.packs.ready(tile,0))continue
+      this.packs.request(tile,0)
+      ready=false
+    }
+    return ready
   }
   prepareLanding(x:number,z:number,yaw:number,quality:number){
     // Load collision geometry before checking a click. Keep the visible map
     // and the original street intact in case the destination is blocked.
+    const tile={i:Math.floor(x/size),j:Math.floor(z/size)}
+    if(!this.packs.ready(tile,landingPackRadius)){
+      this.packs.request(tile,landingPackRadius)
+      return false
+    }
     const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,device.nearPages)
+    for(const request of selection.queue){
+      if(request.i>=Math.floor((x-landingCollisionReach)/size)&&request.i<=Math.floor((x+landingCollisionReach)/size)&&
+        request.j>=Math.floor((z-landingCollisionReach)/size)&&request.j<=Math.floor((z+landingCollisionReach)/size))request.priority=-2
+    }
     for(const k of this.pages.keys())selection.keep.add(k)
     this.last=''
     this.schedule(selection)
-    this.load(Infinity,true)
+    this.load(Infinity,true,false,-1)
+    return this.collisionReady(x,z,landingCollisionReach,true)
   }
   showOverlook(){
+    if(!this.landingPacksReady())return false
     for(const k of this.overlookRequired??[])if(!this.pages.has(k))return false
     if(this.overlookShown!==this.overlookTarget){
       for(const k of this.overlookShown??[]){
@@ -134,8 +175,6 @@ export class District{
   private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue
     this.ahead=ahead
-    for(const tile of ahead)this.packs.request(tile)
-    for(const tile of queue)this.packs.request(tile)
     for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
@@ -146,7 +185,7 @@ export class District{
       if(n<0){
         if(this.pending.data)discard(this.pending.data)
         this.pending=undefined
-      }else this.queue[n].priority=-1
+      }else this.queue[n].priority=-Infinity // Keep its generator ahead of landing requests too.
     }
     if(!this.queue.length)this.plan(this.ahead)
     this.queue.sort((a,b)=>a.priority-b.priority)
@@ -203,7 +242,7 @@ export class District{
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room
   // for the last indivisible step, eviction and buffer uploads.
-  load(budget=1.2,arrival=false,starting:boolean|'warm'=false){
+  load(budget=1.2,arrival=false,starting:boolean|'warm'=false,arrivalLimit=urgent){
     const drain=budget===Infinity
     const stop=performance.now()+budget
     if(!this.queue.length){this.skyline?.flush(budget);return}
@@ -222,12 +261,12 @@ export class District{
           const next=this.queue.findIndex(tile=>this.packs.ready(tile))
           if(next<0)break
           request=this.queue[next]
-          if((arrival||starting===true)&&request.priority>urgent)break
+          if((arrival||starting===true)&&request.priority>arrivalLimit)break
           // Keep the in-progress generator first until commit or replan.
           this.queue.splice(next,1)
           this.queue.unshift(request)
         }
-        if((arrival||starting===true)&&request.priority>urgent)break
+        if((arrival||starting===true)&&request.priority>arrivalLimit)break
         const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request,!!starting)
         if(data===null)break
         this.pending={request,data,steps:this.assemble(request,data)}
@@ -310,4 +349,15 @@ export class District{
     if(!opening)this.plan(this.queue.concat(this.ahead))
   }
   obstacle=(x:number,z:number,r:number)=>overlapsBlock(this.pages,x,z,r)
+  private collisionReady(x:number,z:number,margin:number,requirePages=false){
+    for(let i=Math.floor((x-margin)/size);i<=Math.floor((x+margin)/size);i++){
+      for(let j=Math.floor((z-margin)/size);j<=Math.floor((z+margin)/size);j++){
+        if(!this.packs.ready({i,j})||requirePages&&!this.pages.has(key(i,j)))return false
+      }
+    }
+    return true
+  }
+  // Match the margin used by street collision owners across page seams.
+  // A failed download must not let the player enter approximate collision.
+  playerObstacle=(x:number,z:number,r:number)=>!this.collisionReady(x,z,r+2.8)||this.obstacle(x,z,r)
 }

@@ -136,6 +136,7 @@ export class Overlook{
 
   get active(){return !!this.saved}
   get flying(){return !!this.flight}
+  get landingCandidate(){return !this.flight||!this.flight.returning&&this.next===this.flight.duration}
   get nearStreet(){return !!this.saved&&this.camera.position.distanceToSquared(this.saved.position)<4}
 
   private preview(){

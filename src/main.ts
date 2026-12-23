@@ -76,6 +76,7 @@ import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
+import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {filmCurve} from './filmCurve.ts'
 import {damp,raining} from './wetness.ts'
@@ -287,7 +288,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving)=>district.playerObstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -410,12 +411,11 @@ async function start(){
     const clearTarget=clear(world,x,z,driving,yaw)
     const first=!driving&&clearTarget?{x,z,yaw}:
       arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
-        Math.hypot(px-x,pz-z)<=(clearTarget?28:120)&&clear(world,px,pz,d,a))
+        Math.hypot(px-x,pz-z)<=(clearTarget?landingTolerance:mapApproach)&&clear(world,px,pz,d,a))
     if(!first)return
-    if(district.prefetch(first.x,first.z))return
-    if(prepare)district.prepareLanding(first.x,first.z,first.yaw,sky.quality)
+    if(prepare&&!district.prepareLanding(first.x,first.z,first.yaw,sky.quality))return
     const free=(px:number,pz:number,drive:boolean,angle:number)=>{
-      if(Math.hypot(px-first.x,pz-first.z)>28||px<left||px>right||pz<top||pz>bottom)return false
+      if(Math.hypot(px-first.x,pz-first.z)>landingTolerance||px<left||px>right||pz<top||pz>bottom)return false
       probe.y=world.ground(px,pz)
       return clear(world,px,pz,drive,angle)&&probe.free(px,pz,drive,angle)
     }
@@ -504,9 +504,15 @@ async function start(){
     const photo=ui.photo,overlook=ui.overlook.active?ui.overlook:undefined
     if(overlook){
       overlook.prepare(dt)
-      district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying)
+      district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying,overlook.landingCandidate)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
-    else district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
+    else{
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
+      if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
+        const car=p.trip?.car
+        district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)
+      }
+    }
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
     if(!handoff||frames>0)district.load(overlook?5:1.2)

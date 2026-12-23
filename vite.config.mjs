@@ -59,7 +59,8 @@ export default {
     name: 'city-survey',
     buildStart() {
       if (this.meta.watchMode) return
-      const payload=indexedPayload(),city=Buffer.from(payload,'base64')
+      let world
+      const payload=indexedPayload(undefined,w=>{world=w}),city=Buffer.from(payload,'base64')
       const emit=(name,source,extension='bin')=>{
         const hash=createHash('sha256').update(source).digest('hex').slice(0,16)
         const fileName='assets/'+name+'-'+hash+'.'+extension
@@ -67,13 +68,14 @@ export default {
         return '/zp/'+fileName
       }
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
-      maps={links:JSON.stringify(links),full:emit('city',districtPayload(city,emit)),opening:emit('opening',openingCity(city,emit))}
+      const cover=emit('cover',gzipSync(readFileSync(new URL('./data/green-2016.bin',import.meta.url)),{level:9}))
+      maps={cover,links:JSON.stringify(links),full:emit('city',districtPayload(city,emit,world)),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+previewScript().replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
+      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
       const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')

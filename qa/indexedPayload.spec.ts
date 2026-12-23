@@ -4,6 +4,10 @@ import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {indexedPayload} from '../indexedPayload.mjs'
+import {districtPayload} from '../districtPayload.mjs'
+import {applyDistrict,type DistrictRows} from '../src/districtPacks.ts'
+import {alleyEnds} from '../src/alleyPlan.ts'
+import {pavedFronts} from '../src/storefronts.ts'
 import {World} from '../src/geography.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {institutions} from '../src/institutionPlan.ts'
@@ -24,6 +28,9 @@ function snapshot(w:World){
       if(i?.campus)assert.ok(city.campuses?.includes(i.campus))
       return i&&[b.id,i.kind,i.main,i.number,i.name,i.campus?.id,i.front]
     })]),
+    outlines:digest(cells.map(c=>c.buildings.map(b=>[b.id,b.p]))),
+    tenants:digest(city.buildings.map(b=>[b.id,...(pavedFronts(b)??[])])),
+    alleys:digest(city.buildings.map(b=>[b.id,...(alleyEnds.get(b)??[])])),
     cells:digest(cells.map(c=>[c.i,c.j])),
     entrances:digest(w.approaches),
     doors:digest(city.buildings.map(b=>[w.doors.get(b),w.walkPlans.get(b)])),
@@ -42,14 +49,29 @@ function snapshot(w:World){
   }
 }
 
-test('production survey restores static geography and collision even before tree packs arrive',async()=>{
-  let expected:ReturnType<typeof snapshot>|undefined
-  const encoded=indexedPayload(cityPayload(),(w:World)=>{expected=snapshot(w)})
-  const bytes=Buffer.from(encoded,'base64')
-  assert.ok(bytes.length<8*1024*1024)
-  const input=JSON.parse(gunzipSync(bytes).toString())
-  input.trees.pages=[]
-  input.trees.woodland=[]
-  input.trees.gardens=[]
-  assert.deepEqual(snapshot(await World.background(input)),expected)
+test('production districts restore all street and collision geometry in reverse load order',async()=>{
+  let reference!:World
+  const bytes=Buffer.from(indexedPayload(cityPayload(),(w:World)=>{reference=w}),'base64')
+  const files=new Map<string,Buffer>()
+  const core=districtPayload(bytes,(name:string,data:Buffer)=>{
+    assert.ok(data.length<1024*1024)
+    files.set(name,data)
+    return name
+  },reference)
+  assert.ok(core.length<bytes.length)
+  const expected=snapshot(reference)
+  const input=JSON.parse(gunzipSync(core).toString())
+  assert.ok(input.buildings.filter(Array.isArray).length>0)
+  const world=await World.background(input)
+  const layers=new Set<string>()
+  for(const file of [...files.values()].reverse()){
+    const rows:DistrictRows=JSON.parse(gunzipSync(file).toString())
+    for(const [,,field,data] of rows){
+      if(field==='geometry')for(const kind of Object.keys(data))layers.add(kind)
+      else layers.add(field)
+    }
+    applyDistrict(world,rows)
+  }
+  for(const field of ['bulbs','trams','poles','footprints','exterior'])assert.ok(layers.has(field))
+  assert.deepEqual(snapshot(world),expected)
 })

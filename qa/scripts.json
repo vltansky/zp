@@ -53,6 +53,7 @@
   "floorGuessViews": {"args":["{out}"]},
   "frontGardens": {},
   "frustum": {},
+  "groundCache": {},
   "gameClock": {},
   "garageViews": {"args":["{out}"]},
   "gate": {"smoke":true},

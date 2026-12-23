@@ -6,14 +6,20 @@ import {roadsideLights} from './tramSupports.ts'
 import type {Point} from './types.ts'
 
 const radius=18
-export function placeBulb(w:World,bulb:Point){
+export function placeBulb(w:World,bulb:Point,order?:WeakMap<Point,number>){
   // Include the entire light footprint. Both tiles must evaluate shared
   // border vertices from the same emitters, independently of load order.
   for(let i=Math.floor((bulb[0]-radius)/size);i<=Math.floor((bulb[0]+radius)/size);i++){
     for(let j=Math.floor((bulb[1]-radius)/size);j<=Math.floor((bulb[1]+radius)/size);j++){
       const cell=w.at(i,j)
       cell.bulbs??=[]
-      cell.bulbs.push(bulb)
+      if(!order)cell.bulbs.push(bulb)
+      else{
+        const bulbs=cell.bulbs,id=order.get(bulb)!
+        let slot=bulbs.length
+        while(slot&&order.get(bulbs[slot-1])!>id)slot--
+        if(!slot||order.get(bulbs[slot-1])!==id)bulbs.splice(slot,0,bulb)
+      }
     }
   }
 }

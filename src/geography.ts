@@ -1,3 +1,4 @@
+import {expandEnvelopes} from './districtBuildings.ts'
 import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
 import {railBlocked,railFloor} from './railCollision.ts'
 import {finish,inSlices} from './startupWork.ts'
@@ -184,6 +185,7 @@ export class World {
   signals?:SignalNetwork
   doors!:DoorPlan
   walkPlans!:DoorPlan
+  wiredEdges:Edge[]=[]
   steel?:CourtArch
   readonly rooms=new Map<Building,Interior>()
   approaches!:ReturnType<typeof entrances>
@@ -205,6 +207,7 @@ export class World {
     return {world,wired,rail:world.railApproaches,...capture}
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks']){
+    yield* expandEnvelopes(city)
     const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}
@@ -472,7 +475,10 @@ export class World {
       this.forebayFloor=(x,z)=>x>=left&&x<=right&&z>=top&&z<=bottom&&triangles.some(p=>inside(x,z,p))?level:undefined
     }
     yield
-    if(baked)restoreWires(wired,baked.wires)
+    if(baked){
+      if(baked.bulbRanks)this.wiredEdges=wired
+      restoreWires(wired,baked.wires)
+    }
     else connectWires(wired)
     // Project after all roads are indexed. Terrain textures have a one metre
     // gutter, and a single crossing can affect both sides of a tile boundary.

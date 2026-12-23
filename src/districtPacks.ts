@@ -1,15 +1,34 @@
+import {applyGeometry,type GeometryPatch} from './districtGeometry.ts'
+import type {Footprint} from './districtBuildings.ts'
+import type {Building} from './types.ts'
 import type {World} from './geography.ts'
 import {cachedMap} from './streamCache.ts'
 
 type Tile={i:number;j:number}
-export type DistrictRows=[number,number,'crowns'|'woodland'|'outerCrowns',string][]
-// 20 pages per district, centred on 12 April Street.
-const east=(i:number)=>Math.floor((i+10)/20)
-const south=(j:number)=>Math.floor((j+14)/20)
+export type DistrictRows=(
+  | [number,number,'crowns'|'woodland'|'outerCrowns',string]
+  | [number,number,'geometry',GeometryPatch]
+  | [number,number,'footprints',Footprint[]]
+  | [number,number,'exterior',Building[]]
+)[]
+// 8 pages per district, centred on 12 April Street.
+const east=(i:number)=>Math.floor((i+4)/8)
+const south=(j:number)=>Math.floor((j+8)/8)
 export const region=(i:number,j:number)=>east(i)+'_'+south(j)
 
 export function applyDistrict(world:World,rows:DistrictRows){
-  for(const [i,j,field,code] of rows)world.at(i,j)[field]=code
+  for(const [i,j,field,code] of rows){
+    if(field==='geometry')applyGeometry(world,i,j,code)
+    else if(field==='exterior')world.at(i,j).buildings.push(...code)
+    else if(field==='footprints'){
+      // The owner, wall, caster and route indexes share the same object.
+      for(const [ordinal,id,p] of code){
+        const building=world.city.buildings[ordinal]
+        if(building.id!==id)throw Error('Mismatched district building')
+        building.p=p
+      }
+    }else world.at(i,j)[field]=code
+  }
 }
 
 async function download(url:string):Promise<DistrictRows>{
@@ -37,8 +56,8 @@ export class DistrictPacks{
   }
   // The worker and renderer can keep building ready pages while one
   // district is still downloading. Do not allocate promises in that loop.
-  ready({i,j}:Tile){
-    for(let x=east(i-2);x<=east(i+2);x++)for(let z=south(j-2);z<=south(j+2);z++){
+  ready({i,j}:Tile,radius=2){
+    for(let x=east(i-radius);x<=east(i+radius);x++)for(let z=south(j-radius);z<=south(j+radius);z++){
       if(this.missing.has(x+'_'+z))return false
     }
     return true

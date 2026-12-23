@@ -43,7 +43,7 @@ async function downloadMap(url:string,from:number,to:number){
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 async function launch(){
-  const {opening,full,links}=document.getElementById('data')!.dataset
+  const {opening,full,links,cover}=document.getElementById('data')!.dataset
   if(full)registerAssetCache()
   // Only surveyed place ids start on foot. Curated photos, guided walks
   // and unknown fragments keep the full scene's pose selection.
@@ -65,6 +65,19 @@ async function launch(){
   function loadSurvey(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,street?1:5,19)
+      // The satellite mask is identical across city revisions. Only the
+      // renderer needs it, so fetch it alongside the worker's city graph.
+      if(cover){
+        startup.cover=cachedMap(cover,async()=>{
+          const response=await fetch(cover)
+          if(!response.ok)throw Error('Cover HTTP '+response.status)
+          return new Uint8Array(await response.arrayBuffer())
+        }).then(async bytes=>{
+          const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+          return new Uint8Array(await new Response(input).arrayBuffer())
+        })
+        void startup.cover.catch(()=>{})
+      }
       if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
       // prepareWorld reports failures when the full city takes over.
       void startup.map.catch(()=>{})

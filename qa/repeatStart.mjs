@@ -22,10 +22,10 @@ try{
         // routing so a repeat visit must use the persistent game cache.
         await page.waitForFunction(async()=>{
           const cache=await caches.open('zp-mobile-survey-v1')
-          return await cache.match('/zp/map-cache/city')&&!!await cache.match('/zp/model-cache/tavria')
+          return await cache.match('/zp/map-cache/city')&&await cache.match('/zp/map-cache/cover')&&!!await cache.match('/zp/model-cache/tavria')
         })
         const requests=[]
-        await page.route(phone?/\/(city-|opening-|tavria\.).*\.bin$/:/\/(city-|.*\.glb-).*\.bin$/,route=>{
+        await page.route(phone?/\/(city-|cover-|opening-|tavria\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
           requests.push(route.request().url())
           return route.abort()
         })

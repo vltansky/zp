@@ -14,6 +14,9 @@ test('the compiled summer mask covers the aerial grid and treats water as unknow
   const data=readFileSync(new URL('../data/green-2016.bin',import.meta.url))
   const pixels=new Uint8ClampedArray(1144*1056*4)
   applyCover(pixels,1144,1056,data.toString('latin1'))
+  const external=new Uint8ClampedArray(pixels.length)
+  applyCover(external,1144,1056,data)
+  assert.deepEqual(external,pixels)
   const sample=(x:number,z:number)=>{
     const j=1055-Math.floor((z+3336)*1056/10563)
     const i=Math.floor((x+4114)*1144/11445)

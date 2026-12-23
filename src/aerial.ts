@@ -6,7 +6,7 @@ export const aerial=new T.DataTexture()
 
 // The embedded grid and the existing Sentinel color composite cover the same
 // rectangle. Upload them together to stay within the WebGL2 sampler limit.
-export async function prepareAerial(cover:string){
+export async function prepareAerial(cover:string|Uint8Array){
   const image=new Image()
   image.src=satellite
   await image.decode()
@@ -17,7 +17,7 @@ export async function prepareAerial(cover:string){
   ctx.translate(0,height);ctx.scale(1,-1)
   ctx.drawImage(image,0,0)
   const {data}=ctx.getImageData(0,0,width,height)
-  applyCover(data,width,height,atob(cover))
+  applyCover(data,width,height,typeof cover==='string'?atob(cover):cover)
   aerial.image={data:new Uint8Array(data.buffer),width,height}
   aerial.colorSpace=T.SRGBColorSpace
   aerial.generateMipmaps=true

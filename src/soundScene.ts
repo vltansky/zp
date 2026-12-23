@@ -1,3 +1,4 @@
+import {acousticBin,acousticFootprints} from './districtBuildings.ts'
 import type {Strike} from './storm.ts'
 import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
 import {durations,vehicleClips} from './streetClips.ts'
@@ -124,7 +125,7 @@ export const televisionHours=(hour:number,rain:boolean)=>!rain&&hour>=18.5&&hour
 // Weight per metre of carriageway for the distant traffic bed.
 const carriage=new Map([['primary',3],['primary_link',2],['secondary',2.2],['secondary_link',1.6],['tertiary',1.4],
   ['tertiary_link',1],['unclassified',.5],['residential',.4],['living_street',.15],['tram',.8],['rail',.4]])
-const BIN=32
+const BIN=acousticBin
 // Normaliser for the road bed: the busiest one percent of road points
 // reach 1. Recalibrate qa/citySound.spec.ts if the weights above change.
 const busiest=4500
@@ -135,6 +136,12 @@ const binKey=(i:number,j:number)=>(i+32768)*65536+j+32768
 export function surroundings(world:World){
   const built=new Map<number,number>(),roads=new Map<number,number>()
   for(const b of world.city.buildings){
+    const saved=acousticFootprints.get(b)
+    if(saved){
+      const key=binKey(saved[0],saved[1])
+      built.set(key,(built.get(key)??0)+saved[2])
+      continue
+    }
     let area=0,cx=0,cz=0
     for(let k=0;k<b.p.length;k++){
       const [x0,z0]=b.p[k],[x1,z1]=b.p[(k+1)%b.p.length]

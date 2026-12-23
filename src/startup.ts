@@ -8,6 +8,7 @@ type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof
 export const startup:{
   stage?:'street'|'city'
   drive?:DriveStart
+  cover?:Promise<Uint8Array>
   map?:Promise<Uint8Array<ArrayBuffer>>
   prepared?:ReturnType<typeof import('./startupWorld.ts').prepareWorld>
   began:number
