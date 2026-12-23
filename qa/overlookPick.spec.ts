@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PerspectiveCamera,Vector3} from 'three'
+import {mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {overlookPick} from '../src/overlookPick.ts'
 import type {City} from '../src/types.ts'
 
@@ -31,4 +32,15 @@ test('a bridge intercepts the click before the lower terrain and out-of-bounds h
   camera.position.x=800
   camera.updateMatrixWorld()
   assert.equal(overlookPick({city,ground},camera,.5,.5),undefined)
+})
+
+test('the upper edge of the wide map can still reach lower terrain at maximum tilt',()=>{
+  const camera=new PerspectiveCamera(53,1.6,.065,1580)
+  const surface={city:{bounds:[-3000,-3000,3000,3000] as City['bounds']},ground:()=>-100}
+  for(let height=455;height<=maxAltitude;height+=5){
+    camera.position.set(0,height,height*Math.tan(mapTilt(.7,height)))
+    camera.lookAt(0,0,0)
+    camera.updateMatrixWorld()
+    assert.ok(overlookPick(surface,camera,.5,0),String(height))
+  }
 })

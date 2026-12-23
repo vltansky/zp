@@ -58,6 +58,9 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 #overlook p,#overlook button{margin:0;padding:8px 14px;border-radius:9px;background:var(--panel)}
 #overlook button{pointer-events:auto;flex-shrink:0;border:1px solid var(--line);font-weight:650}
 #overlook :is(footer,.overlook-status){z-index:2}
+#overlook .overlook-zoom{position:absolute;top:50%;right:calc(var(--pad) + var(--safeR,0px));transform:translateY(-50%);display:grid;gap:6px;z-index:2}
+#overlook .overlook-zoom button{width:44px;height:44px;padding:0;font-size:24px;line-height:1}
+#overlook .overlook-zoom button:hover{background:var(--bg);color:var(--accent)}
 #overlook .overlook-spawn{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;z-index:1;--pin:#94ffcf;filter:drop-shadow(0 2px 3px #08181299)}
 .overlook-spawn::before,.overlook-spawn::after{content:"";position:absolute;box-sizing:border-box}
 .overlook-spawn::before{width:30px;height:16px;left:-15px;top:-8px;border:2px solid var(--pin);border-radius:50%;background:#16372b66;box-shadow:0 0 0 1.5px #10291f,inset 0 0 0 1px #10291f}
@@ -74,6 +77,7 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 .overlook-places button[data-below]::after{top:auto;bottom:calc(100% + 6px)}
 @media(pointer:coarse){#overlook .overlook-places button{height:44px;border-radius:23px}}
 @media(max-width:650px){#overlook footer{flex-direction:column-reverse}#overlook p{text-align:right}}
+@media(max-width:650px) and (max-height:440px){#overlook footer p{display:none}}
 #lost{position:fixed;inset:0;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;font-size:20px;background:var(--bg);z-index:6}#lost button{padding:0 20px;background:var(--accent);color:#000}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}

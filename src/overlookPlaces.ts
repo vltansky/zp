@@ -38,7 +38,7 @@ export class OverlookPlaces{
     this.layer.setAttribute('role','group')
     this.layer.setAttribute('aria-label','Місця на мапі')
     this.layer.hidden=true
-    this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *')]
+    this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom')]
     this.hints=world.city.places.map(place=>this.hint(place.id,'place',place.name,place.p,place))
     if(this.measure)this.measure.font='600 13px system-ui'
     dialog.append(this.layer)

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Vector3} from 'three'
+import {entryAltitude,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {World,key,size} from '../src/geography.ts'
 import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
@@ -207,4 +208,25 @@ test('the handheld near band holds fewer full-detail pages and leaves desktop se
     for(const r of capped.queue)if(r.lod===0)assert.ok(rectDistance(x,z,r.i,r.j)<nearLimit)
   }
   assert.ok(handheld<desktop*.8,`${handheld} of ${desktop}`)
+})
+
+test('zooming out simplifies the focus at every destination and quality without losing coverage',()=>{
+  const camera=new PerspectiveCamera(53,1.6,.065,1580)
+  for(const {p:[x,z]} of world.city.places){
+    const focus=new Vector3(x,world.height(x,z),z)
+    const centre=key(Math.floor(x/size),Math.floor(z/size))
+    for(const [height,level] of [[entryAltitude,0],[455,1],[maxAltitude,2]] as const){
+      camera.position.set(x,focus.y+height,z+height*Math.tan(mapTilt(.7,height)))
+      camera.lookAt(focus)
+      camera.updateMatrixWorld()
+      for(const quality of [0,1,2]){
+        const {required,queue}=selectOverlook(world,new Map(),camera,focus,[x,z],quality)
+        assert.ok(required.has(centre))
+        const page=queue.find(r=>key(r.i,r.j)===centre)
+        assert.equal(page?.lod,level)
+        assert.equal(page?.architecture,level)
+        assert.ok(queue.every(r=>r.lod>=level))
+      }
+    }
+  }
 })

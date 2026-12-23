@@ -1,5 +1,6 @@
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
+import {entryAltitude,mapTilt,maxAltitude} from './overlookZoom.ts'
 import {overlookPick} from './overlookPick.ts'
 import {OverlookPlaces} from './overlookPlaces.ts'
 import type {Place,Point} from './types.ts'
@@ -46,18 +47,21 @@ export class Overlook{
   private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean}
   private heading=0
   private tilt=.55
-  private altitude=215
+  private altitude=entryAltitude
 
   constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
     const dialog=this.dialog=document.createElement('dialog')
     dialog.id='overlook'
     dialog.setAttribute('aria-label','Тривимірна мапа міста')
     dialog.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.')
-    dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer>'
+    dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer><div class="overlook-zoom" role="group" aria-label="Масштаб"><button aria-label="Наблизити">+</button><button aria-label="Віддалити">−</button></div>'
     this.status=dialog.querySelector('.overlook-status')!
     this.view=camera.clone()
     document.body.append(dialog)
     dialog.querySelector('button')!.onclick=()=>this.close()
+    const [closer,farther]=dialog.querySelectorAll<HTMLButtonElement>('.overlook-zoom button')
+    closer.onclick=()=>{if(!this.flight)this.zoom(-.25)}
+    farther.onclick=()=>{if(!this.flight)this.zoom(.25)}
     if(navigation){
       this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
       this.marker.className='overlook-spawn'
@@ -186,7 +190,7 @@ export class Overlook{
     const direction=camera.getWorldDirection(this.viewFocus)
     this.heading=Math.hypot(direction.x,direction.z)>.001?Math.atan2(direction.x,-direction.z):heading
     this.tilt=.55
-    this.altitude=215
+    this.altitude=entryAltitude
     this.aerial=0
     this.next=undefined
     this.flight={from:this.saved,focus:this.parked.clone(),aerial:0,duration:1.35,elapsed:0,returning:false}
@@ -235,7 +239,7 @@ export class Overlook{
       viewFocus.copy(this.parked)
     }else{
       target.y=this.world.height(target.x,target.z)
-      const behind=this.altitude*Math.tan(this.tilt)
+      const behind=this.altitude*Math.tan(mapTilt(this.tilt,this.altitude))
       view.position.set(target.x-behind*Math.sin(this.heading),target.y+this.altitude,target.z+behind*Math.cos(this.heading))
       view.lookAt(target)
       view.fov=lens
@@ -307,13 +311,13 @@ export class Overlook{
     const {target,heading}=this
     const [left,top,right,bottom]=this.world.city.bounds
     const scale=2*this.altitude*Math.tan(lens*Math.PI/360)
-    const along=dy/Math.cos(this.tilt)
+    const along=dy/Math.cos(mapTilt(this.tilt,this.altitude))
     const s=Math.sin(heading),c=Math.cos(heading)
     target.x=clamp(target.x+(-dx*c+along*s)*scale,left,right)
     target.z=clamp(target.z+(-dx*s-along*c)*scale,top,bottom)
   }
 
   private zoom(delta:number){
-    this.altitude=clamp(this.altitude*Math.exp(delta),60,455)
+    this.altitude=clamp(this.altitude*Math.exp(delta),60,maxAltitude)
   }
 }

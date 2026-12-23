@@ -1,4 +1,5 @@
 import {Box3,Frustum,MathUtils,Matrix4,type PerspectiveCamera,type Vector3} from 'three'
+import {entryAltitude} from './overlookZoom.ts'
 import {key,size} from './grid.ts'
 import {closeFacades,stride} from './frontageLod.ts'
 import {vista,across} from './damba.ts'
@@ -123,6 +124,9 @@ export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,came
   const keep=new Set<number>(),required=new Set<number>(),queue:Request[]=[]
   const detail=[130,168,194][quality]
   const {x,z}=camera.position
+  // Keep the entry view unchanged. Above it, even the central block
+  // recedes, moving through the same detail bands as distant streets.
+  const rise=Math.max(0,camera.position.y-focus.y-entryAltitude)
   const reach=camera.far*Math.max(1,camera.aspect)
   // Until the top of the view tilts below the horizon, use the street's
   // streaming radius for required pages. The wider frustum still prefetches.
@@ -149,7 +153,7 @@ export function selectOverlook(world:World,pages:ReadonlyMap<number,Loaded>,came
       const inFrame=overlookFrustum.intersectsBox(overlookBox)
       const needed=inFrame&&(range===reach||rectDistance(x,z,i,j)<range)
       if(needed)required.add(k)
-      const d=Math.hypot(px+size/2-focus.x,pz+size/2-focus.z)
+      const d=Math.hypot(px+size/2-focus.x,pz+size/2-focus.z,rise)
       const lod=lodAt(d,detail,prev?.lod)
       // Keep full street detail around the paused player until play resumes.
       if(parkedNearby&&prev.lod<lod)continue
