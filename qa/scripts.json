@@ -2,7 +2,7 @@
  "modules": ["arrivalSurface","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
-  "firstDrive": {"args":["{out}"]},
+  "firstDrive": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},
   "arrival": {},
   "airPerspective": {},
@@ -72,7 +72,7 @@
   "looseCourtyard": {},
   "mobile": {},
   "mobileMemory": {"args":["{out}"]},
-  "mobileShare": {"args":["{out}"]},
+  "mobileShare": {"args":["{out}"],"timing":true},
   "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "music": {},
   "offline": {},
