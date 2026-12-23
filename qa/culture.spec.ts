@@ -61,13 +61,41 @@ test('the three cinema transoms retain their September lettering at each detail 
   const {buildingHooks,Face,batches}=await importSource(`
     export {buildingHooks} from './src/places/registry.ts'
     export {Face,batches} from './src/masonry.ts'`)
+  const cinemas=city.items.filter(item=>item.retail==='cinema')
+  assert.deepEqual(cinemas.map(item=>item.node).sort((a,b)=>a!-b!),
+    [425678167,429161700,442087654,4291464958,14107172317])
+  assert.deepEqual(cinemas.filter(item=>item.name==='Довженко').map(item=>item.node),[425678167])
   const building=city.buildings.find(b=>b.id===60908465)!
+  const [a,b]=building.p.slice(1,3)
+  const width=Math.hypot(a[0]-b[0],a[1]-b[1])
+  const ux=(a[0]-b[0])/width,uz=(a[1]-b[1])/width
+  const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
+  for(const u of [-6.19,0,6.19]){
+    for(let d=.55;d<3;d+=.1){
+      const px=x+ux*u-uz*d,pz=z+uz*u+ux*d
+      assert.ok(!w.wall(px,pz,.32)&&!blocked(px,pz,.32))
+    }
+  }
   const replace=buildingHooks.get(building.id).replace
   const expected=batches(),f=new Face([0,0],[1,0],expected)
   for(const label of ['2D','DOLBY','D I G I T A L','SURROUND EX','3D'])f.text(label,0,0,1,0)
   for(const lod of [0,1,2]){
     const b=batches()
     assert.equal(replace({building,b,lod,elevation:w.height,cap:()=>{}}),true)
+    // Three narrow panes per doorway, measured along the street wall.
+    const panes=[]
+    const glass=b.glass.positions
+    for(let i=0;i<glass.length;i+=12){
+      const u=(glass[i]-x)*ux+(glass[i+2]-z)*uz
+      const d=(glass[i+2]-z)*ux-(glass[i]-x)*uz
+      if(Math.abs(d-.315)>.001||Math.abs(u)>8)continue
+      const span=Math.hypot(glass[i+3]-glass[i],glass[i+5]-glass[i+2])
+      assert.ok(Math.abs(span-.69)<.001)
+      panes.push(u+span/2)
+    }
+    const centers=[-6.19,0,6.19].flatMap(u=>[u-.84,u,u+.84])
+    assert.equal(panes.length,centers.length)
+    panes.forEach((u,i)=>assert.ok(Math.abs(u-centers[i])<.001))
     const stream=b.sign.uvs.join(',')
     assert.ok(stream.includes(expected.sign.uvs.join(',')))
   }

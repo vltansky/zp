@@ -327,25 +327,35 @@ export function cinema(b:Batches,building:Building,ground:Elevation,lod:number,c
         if(rnd>.61)f.panel(x+.27,h+.027,.42,.296,.036,rnd>.87?0xbca68c:0xac957c,b.paint,2.4,.88)
       }
     }
-    const n=Math.max(1,Math.round(w/(street?3.32:3.75))),bay=w/n
+    const n=street?50:Math.max(1,Math.round(w/3.75)),bay=w/n
     for(let j=0;j<n;j++){
-      const x=(j+.5)*bay
+      // On Sobornyi the windows are grouped in pairs over the portals.
+      const pair=Math.floor(j/2)-12
+      const axis=pair*2*bay+Math.max(-2,Math.min(2,pair))*(6.19-2*bay)
+      const x=street?center+axis+(j%2?1.24:-1.24):(j+.5)*bay
       const entrance=street&&Math.abs(x-center)<16.8
       if(!entrance&&!mural)window(f,x,y+1.33,Math.min(1.66,w*.52),1.49,j+3)
       for(let row=0;row<4;row++){
         const h=y+(row===0?5.62:4.68+row*3.12)
-        window(f,x,h,Math.min(street?1.91:1.66,w*.52),1.84,j+row*3)
+        window(f,x,h,Math.min(street?1.52:1.66,w*.52),1.84,j+row*3)
         if(lod===0&&street&&hash(j*249+row*17)>.72)condenser(f,x+.64,h-.17,true)
       }
       if(street&&j%2===0&&j){
-        f.box(x-bay/2,y+1.30,.59,16.12,.12,.14,0xa9937d)
-        f.box(x-bay/2,y+1.30,.14,16.12,.16,.16,0xb39a81)
+        const pier=center+axis-(pair>-2&&pair<=2?3.095:bay)
+        const base=Math.abs(pier-center)<18?5.55:1.30
+        f.box(pier,y+base,1.93,17.42-base,.115,.14,ashlar)
+        f.panel(pier,y+base,1.93,17.42-base,.119,ashlar,b.paint,4,.84)
+        if(lod<2){
+          for(const side of [-1,1])f.box(pier+side*.94,y+base,.074,17.42-base,.16,.16,0xa38a70)
+          for(let row=0;row<46;row++){
+            const h=1.33+row*.34
+            if(h<base)continue
+            f.panel(pier,y+h,1.87,.018,.123,0x827260)
+            for(const dx of [-.45,.45])f.panel(pier+dx+(row%2?.21:-.21),y+h,.015,.34,.124,0x97816a)
+          }
+        }
       }
     }
-  }
-  for(let i=-2;i<=2;i++){
-    const central=Math.abs(i)<=1
-    opening(facade,mid+i*6.19,y,3.35,4.06,i,central?0xe9cb87:granite,central?0xd5d3c8:0x403b34)
   }
   apron(facade,37,10.7,ground,lod)
   steps(facade,mid,32.0,y,ground,4)
