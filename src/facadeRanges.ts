@@ -2,13 +2,19 @@ import * as T from 'three'
 
 // Consecutive triangles in the facade generator usually describe adjacent
 // details. Keep the source order and all its material and UV associations.
-const span=96*3
+function rangeSpan(count:number){
+  // Use smaller runs on short facades without multiplying the scan cost
+  // or worker transfer size of the largest blocks.
+  return count<=1536*3?24*3:96*3
+}
+
 const stride=6
 const margin=.04
 
 export function facadeBounds(g:T.BufferGeometry){
   const index=g.index,position=g.getAttribute('position')
-  if(!index||index.count<span*3||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return
+  if(!index||index.count<72*3||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return
+  const span=rangeSpan(index.count)
   const result=new Float32Array(stride*Math.ceil(index.count/span))
   for(let start=0,k=0;start<index.count;start+=span){
     let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
@@ -37,6 +43,7 @@ function visible(bounds:Float32Array,k:number){
 // read the full mesh. A reflection camera computes its own range.
 export function clipFacade(mesh:T.Mesh,bounds:Float32Array){
   const g=mesh.geometry,count=g.index!.count
+  const span=rangeSpan(count)
   mesh.onBeforeRender=(_renderer,_scene,camera)=>{
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
     volume.setFromProjectionMatrix(clip)

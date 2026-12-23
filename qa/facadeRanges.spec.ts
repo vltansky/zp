@@ -95,3 +95,26 @@ test('respect index order, mesh transforms and a reflection looking back toward 
   assert.ok(last.start>0&&last.start<=662*3)
   assert.equal(last.start+last.count,ix.length)
 })
+
+test('clip both hidden ends of a short facade in a single draw',()=>{
+  const mesh=facade(),g=mesh.geometry
+  const indices=g.index!.array
+  g.setIndex([0,331,662].flatMap(start=>Array.from(indices.slice(start*3,(start+24)*3))))
+  const bounds=facadeBounds(g)
+  assert.ok(bounds)
+  clipFacade(mesh,bounds)
+  assert.deepEqual(draw(mesh,new T.PerspectiveCamera()),{start:72,count:72})
+})
+
+test('preserve the final partial run on either side of the span change',()=>{
+  for(const count of [1536,1537]){
+    const mesh=facade(),g=mesh.geometry
+    g.setIndex([...Array(count-1).fill([0,1,2]).flat(),993,994,995])
+    const bounds=facadeBounds(g)
+    assert.ok(bounds)
+    clipFacade(mesh,bounds)
+    const range=draw(mesh,new T.PerspectiveCamera())
+    assert.ok(range.start>0&&range.count>0)
+    assert.equal(range.start+range.count,count*3)
+  }
+})
