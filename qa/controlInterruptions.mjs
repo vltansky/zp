@@ -94,7 +94,7 @@ await withBrowser(async browser=>{
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
     assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space','menuBtn','radar'])
+    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space',...width>height?['fullBtn']:[],'menuBtn','radar'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)

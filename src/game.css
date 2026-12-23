@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:oklch(.18 .012 165);--ink:oklch(.98 0 0);--muted:oklch(.81 .012 165);--accent:oklch(.87 .11 160);--line:oklch(1 0 0/.15);--panel:oklch(.16 .01 160/.88);--pad:clamp(14px,2.5vw,34px);font:15px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{color-scheme:dark;--bg:oklch(.18 .012 165);--ink:oklch(.98 0 0);--muted:oklch(.81 .012 165);--accent:oklch(.87 .11 160);--line:oklch(1 0 0/.15);--panel:oklch(.16 .01 160/.88);--pad:clamp(14px,2.5vw,34px);--top:var(--pad);font:15px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);user-select:none;touch-action:none}
 button,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
@@ -78,7 +78,7 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}
 [hidden],.clean #ui,.touch{display:none!important}
-#place{position:absolute;top:var(--pad);left:var(--pad);text-shadow:0 1px 5px #0009;max-width:52%}
+#place{position:absolute;top:var(--top);left:var(--pad);text-shadow:0 1px 5px #0009;max-width:52%}
 #name{font-size:1.36rem;letter-spacing:-.02em;line-height:1.23;font-weight:650}
 #addr{font-size:.9rem;margin-top:4px}
 #action,.keys,#pad{display:flex;align-items:center}
@@ -90,13 +90,13 @@ body.clubAction #mode{display:inline-flex;color:var(--accent)}
 .clubAction :is(#transport,#hint){display:none}
 body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
 body:not(.touchUi) #ride{border-right:0}
-#menuBtn{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
+#menuBtn{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #menuBtn.touch{display:inline-flex!important}
-#find{position:absolute;top:var(--pad);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
+#find{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #find.touch,.touchUi #transport{display:none!important}
 /* Fullscreen offer: a quiet corner icon, keys on hover. Hidden in fullscreen,
    where the page cannot take it, and under menus. */
-#fullBtn{position:absolute;top:var(--pad);right:var(--pad);width:34px;height:34px;min-height:0;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+#fullBtn{position:absolute;top:var(--top);right:var(--pad);width:34px;height:34px;min-height:0;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
 #fullBtn:is(:hover,:focus-visible){background:oklch(.24 .01 160/.92);color:var(--ink)}
 #fullBtn svg{width:18px;height:18px}
 #fullBtn span{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding:4px 7px;background:var(--panel);border-radius:7px;color:var(--muted);font-size:.8rem;white-space:nowrap;opacity:0;transition:opacity .16s;pointer-events:none}
@@ -153,7 +153,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;padding:1px 6px;display:inline-block;border:1px solid oklch(1 0 0/.3);border-radius:4px}
 #hint kbd:not(:first-child){margin-left:7px}
 #goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81)}
-dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
+dialog{max-width:calc(100vw - 2*max(19px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
 dialog::backdrop{background:oklch(.08 0 0/.48)}
 #places{width:min(1100px,95vw);height:min(720px,91dvh)}
 #places[open]{display:grid;grid-template-columns:1fr 334px}
@@ -186,11 +186,11 @@ dd{margin:0;color:var(--muted)}
 a{color:var(--accent)}
 @media(max-width:790px){#hint{display:none}#radar{width:106px;height:106px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 49px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
 /* Touch layout. Detection or ?touch=1 sets the class in control.ts. */
-.touchUi{--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--safeB:env(safe-area-inset-bottom,0px);--stick:clamp(96px,27vw,116px);--edge:calc(var(--pad) + var(--safeB) + 10px);--pedal:clamp(52px,16vw,68px);--glass:oklch(.16 .01 160/.62);-webkit-touch-callout:none}
+.touchUi{--top:calc(var(--pad) + env(safe-area-inset-top,0px));--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--safeB:env(safe-area-inset-bottom,0px);--stick:clamp(96px,27vw,116px);--edge:calc(var(--pad) + var(--safeB) + 10px);--pedal:clamp(52px,16vw,68px);--glass:oklch(.16 .01 160/.62);-webkit-touch-callout:none}
 .touchUi .touch{display:block!important}
 .touchUi #pad.touch{display:flex!important}
 .touchUi :is(#hint,kbd){display:none}
-.touchUi #radar{width:56px;height:56px;left:calc(var(--pad) + var(--safeL));top:var(--pad);bottom:auto;border-color:#fffa}
+.touchUi #radar{width:56px;height:56px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 66px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
 .touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
 .touchUi.passenger #ui #place{opacity:1}
@@ -198,7 +198,7 @@ a{color:var(--accent)}
 .touchUi :is(#name,#addr){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .touchUi #name{font-size:1rem}
 .touchUi #addr{font-size:.78rem}
-.touchUi #ui #cityChat{top:calc(var(--pad) + 72px);left:calc(var(--pad) + var(--safeL))}
+.touchUi #ui #cityChat{top:calc(var(--top) + 72px);left:calc(var(--pad) + var(--safeL))}
 .touchUi #cityChat .cityBar{background:var(--glass);border-radius:22px;flex-wrap:wrap}
 .touchUi #cityChat #chatToggle{position:relative;display:flex!important;width:44px;height:44px}
 .touchUi #cityChat:has(#chatToggle[aria-expanded=false]){display:none}
@@ -207,9 +207,9 @@ a{color:var(--accent)}
 .touchUi #cityChat #cityStatus{max-width:100%;overflow:hidden}
 .touchUi #cityChat .cityBar button{min-height:44px}
 .touchUi #cityChat #connection{min-height:44px;margin:0}
-.touchUi #goal{top:calc(var(--pad) + 72px);max-width:calc(100vw - 110px)}
+.touchUi #goal{top:calc(var(--top) + 72px);max-width:calc(100vw - 110px)}
 .touchUi #cityChat:has([aria-expanded=true]){z-index:2}
-.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--pad) + 166px)}
+.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--top) + 166px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}
 .touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
@@ -256,7 +256,7 @@ a{color:var(--accent)}
   color:#fff7df;
 }
 #cityMenu[open]{display:flex;align-items:center}
-.menuContent{width:min(23vw,38vh,360px);margin-left:6vw}
+.menuContent{width:min(23vw,38vh,360px);margin-left:max(6vw,env(safe-area-inset-left,0px))}
 .menuContent svg{display:block;width:100%;height:auto;stroke:none}
 .cityTitle{
   margin:0 0 8vh;text-align:center;font:bold min(1.5vw,2.5vh,23px) Arial,sans-serif;
@@ -292,12 +292,12 @@ a{color:var(--accent)}
 #radioNow{display:block;min-height:1.4em}
 #station{max-width:74%}
 #theme{width:44px;height:44px;border-radius:50%;color:#fff7df}
-#cityMenu #theme{position:absolute;top:var(--pad);right:var(--pad);background:#06101cce;border:1px solid #fff7df66}
+#cityMenu #theme{position:absolute;top:var(--pad);right:max(var(--pad),env(safe-area-inset-right,0px));background:#06101cce;border:1px solid #fff7df66}
 #cityMenu #theme:hover{color:#ffb13f;border-color:currentColor}
 #theme[aria-pressed=true] .waves,#theme[aria-pressed=false] .silent{display:none}
 #theme[aria-pressed=true] .silent{stroke:#ffb13f}
 #cityMenu #loading{position:static;background:none;height:calc(clamp(44px,7.6vh,76px) + clamp(34px,5vh,50px) + clamp(4px,1vh,12px));align-items:start}
-#cityCode{position:absolute;top:var(--pad);right:calc(var(--pad) + 54px);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff7df;background:#06101cce;border:1px solid #fff7df66}
+#cityCode{position:absolute;top:var(--pad);right:calc(max(var(--pad),env(safe-area-inset-right,0px)) + 54px);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff7df;background:#06101cce;border:1px solid #fff7df66}
 #cityCode svg{width:22px;height:22px;fill:currentColor}
 #cityCode:is(:hover,:focus-visible){color:#ffb13f;border-color:currentColor;outline:none}
 .loadTrack{position:relative;width:min(75vw,300px);font:800 16px Arial,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#fff7df;overflow:hidden}
@@ -309,7 +309,7 @@ a{color:var(--accent)}
 #cityProgress{font-variant-numeric:tabular-nums;color:#fff7df;font-weight:650;font-size:14px;padding:10px 14px;background:#06101cbb;border-radius:22px}
 #cityProgress:empty{display:none}
 #driveStart{position:fixed;inset:0;z-index:3;touch-action:none}
-#driveStart #cityProgress{position:absolute;right:var(--pad);top:calc(var(--pad) + env(safe-area-inset-top,0px))}
+#driveStart #cityProgress{position:absolute;right:calc(var(--pad) + var(--safeR,0px));top:calc(var(--pad) + env(safe-area-inset-top,0px))}
 #driveStart #pad{display:flex}
 #driveStart canvas{pointer-events:none}
 @media(max-aspect-ratio:6/5){#cityMenu #loading{height:calc(clamp(44px,6.5vh,60px) + clamp(34px,5vh,46px) + clamp(4px,1vh,12px))}}
@@ -323,7 +323,7 @@ a{color:var(--accent)}
 #sit,#sip,#cheer{color:var(--accent)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
 .photograph :is(#cityChat,.cityTag,#menuBtn,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
-#photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
+#photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--top);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
 #photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
 #photoPanel select,#lightTime{border:1px solid var(--line);background:var(--bg);border-radius:6px}
 #photoPanel label{padding:0;gap:4px}
@@ -567,3 +567,51 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 #roomNames{margin:0;padding:0;max-height:60dvh;overflow-y:auto;scrollbar-width:thin}
 #roomNames li{padding-block:9px;border-top:1px solid var(--line);font-size:.95rem;overflow-wrap:anywhere}
 #roomNames small{margin-left:auto;color:var(--accent);font-weight:600}
+
+/* Phone on its side. The corners belong to the thumbs, the top edge to the
+   map and messages, and the road in the middle stays clear. A cutout replaces
+   the usual margin instead of adding to it. */
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi{--pad:clamp(12px,2.2vw,20px);--safeL:max(0px,env(safe-area-inset-left,0px) + 6px - var(--pad));--safeR:max(0px,env(safe-area-inset-right,0px) + 6px - var(--pad));--safeB:max(0px,env(safe-area-inset-bottom,0px) - var(--pad));--stick:clamp(100px,30vh,124px);--pedal:clamp(56px,17.5vh,72px)}
+  .touchUi #stick{width:42%;height:62%}
+  .touchUi:not(.photograph) #fullBtn:not([hidden]){display:inline-flex;right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--glass);color:var(--ink)}
+  .touchUi #ui #place{right:auto;max-width:min(34vw,300px)}
+  .touchUi #speed,#driveStart output{left:calc(var(--pad) + var(--safeL,0px) + var(--stick,116px) + 14px);transform:none}
+  .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
+  .touchUi.passenger #action{left:50%;max-width:80vw}
+  .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 112px);transform:none;max-width:none;white-space:nowrap}
+  .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
+  .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
+  .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
+  .touchUi #chooser .cards{max-height:100%;overflow-y:auto;touch-action:pan-y}
+  .touchUi #chooser button{width:108px;min-height:78px;padding:7px 4px}
+  .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
+  /* The rail keeps every section and the chat within a short screen. */
+  .touchUi #settings[open]{grid-template:1fr/208px 1fr}
+  .touchUi .rail{flex-flow:column;align-items:stretch;gap:2px;padding:8px 10px;overflow-y:auto;border-right:1px solid var(--line);border-bottom:0}
+  .touchUi .rail h2{display:none}
+  .touchUi .rail #resume{flex:none;min-height:42px;margin:0 0 2px}
+  .touchUi .rail [role=tablist]{flex:none;flex-direction:column;overflow:visible}
+  .touchUi .rail [role=tab]{min-height:36px}
+  .touchUi .rail #requestBtn{flex:none;min-height:38px}
+  .touchUi .rail #chatMenu:not([hidden]){flex:none;min-height:38px}
+  .touchUi .panes{padding:16px 20px}
+}
+
+/* Portrait phones are asked to turn. The poster and the loader stay visible behind. */
+#rotate{display:none}
+@media(orientation:portrait){
+  #rotate{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(18dvh + env(safe-area-inset-bottom,0px));text-align:center;background:linear-gradient(oklch(.13 .015 165/.84) 72%,oklch(.13 .015 165/.15) 86%);animation:rotateIn .25s ease-out}
+}
+#rotate svg{width:128px;height:128px;stroke-width:3.5}
+#rotate .phone{transform-origin:60px 60px;animation:rotatePhone 3.2s cubic-bezier(.6,0,.2,1) infinite}
+#rotate .phone rect{fill:oklch(1 0 0/.1)}
+#rotate .turn{color:var(--accent);stroke:var(--accent)}
+#rotate h2{margin:20px 0 0;max-width:15em;font-size:1.5rem;line-height:1.22;text-wrap:balance}
+#rotate p{margin:10px 0 0;font-size:.98rem;color:var(--ink);opacity:.8}
+#rotate button{margin-top:30px;min-height:46px;padding:0 20px;border:1px solid oklch(1 0 0/.28);border-radius:23px;font-size:.95rem;color:var(--ink)}
+@keyframes rotatePhone{0%,22%{transform:none}48%,84%{transform:rotate(-90deg)}100%{transform:none}}
+@keyframes rotateIn{from{opacity:0}}
+/* A failed download needs its retry button, and an open menu comes first. */
+body:has(dialog[open],.loadTrack button,#cityProgress button) #rotate{display:none}
+@media(prefers-reduced-motion:reduce){#rotate,#rotate .phone{animation:none}#rotate .phone{transform:rotate(-90deg)}}

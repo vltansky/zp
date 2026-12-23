@@ -41,7 +41,7 @@ const layout=page=>page.evaluate(()=>{
   const box=s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{
     const r=e.getBoundingClientRect();return {s:e.id||s,l:r.left,t:r.top,r:r.right,b:r.bottom}
   })
-  const hud=['#place','#menuBtn','#action','#speed','#radar','#goal','#toast','#hint'].flatMap(box)
+  const hud=['#place','#menuBtn','#fullBtn','#action','#speed','#radar','#goal','#toast','#hint'].flatMap(box)
   const mine=[...box('#base'),...box('#pad button')]
   const hit=(a,b)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b
   return {

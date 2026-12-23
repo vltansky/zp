@@ -1,3 +1,4 @@
+import {playLandscape} from './landscape.ts'
 import {titleMusic} from './radio.ts'
 
 // Keep the original title available explicitly. Default launches go straight to the street.
@@ -61,6 +62,7 @@ export function connectMenu(play:()=>void){
   }
   menu.querySelector<HTMLButtonElement>('#playCity')!.onclick=()=>{
     menu.close()
+    playLandscape()
     play()
   }
   menu.onkeydown=e=>{

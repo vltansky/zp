@@ -32,7 +32,8 @@ import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from '
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
-import {fullscreenLabel,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
+import {lockLandscape} from './landscape.ts'
+import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
 import {nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
@@ -358,7 +359,10 @@ export class Controls{
     // the change event late, so the toggle and resizes recheck it too.
     const fullBtn=()=>{el('fullBtn').hidden=!showFullscreenButton(document)}
     el('full').onclick=el('fullBtn').onclick=async()=>{
-      try{await toggleFullscreen()}catch{this.toast('У цьому вікні повноекранний режим недоступний')}
+      try{
+        await toggleFullscreen()
+        if(this.touch&&inFullscreen(document))await lockLandscape()
+      }catch{this.toast('У цьому вікні повноекранний режим недоступний')}
       fullBtn()
     }
     fullBtn()

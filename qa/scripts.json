@@ -65,6 +65,7 @@
   "islandCourt": {"smoke":true},
   "landmarkReach": {},
   "lampSleeves": {},
+  "landscape": {"args":["{out}"]},
   "lawns": {},
   "layerAudit": {},
   "layerLinks": {},
