@@ -33,8 +33,9 @@ test('time presets and forecasts stay within what the sky accepts',()=>{
   assert.deepEqual(forecasts.map(f=>f[0]),['Clear','Overcast','Rain','Storm','Mist'])
 })
 
-test('the places reference advertises the map and address search',()=>{
-  assert.deepEqual(bindings.find(([name])=>name==='Місця')?.[1],[['M','Мапа'],['/','Пошук адреси']])
+test('the places reference advertises both maps and address search',()=>{
+  assert.deepEqual(bindings.find(([name])=>name==='Місця')?.[1],
+    [['M','Тривимірна мапа'],['Shift+M','Мапа місць'],['/','Пошук адреси']])
 })
 
 test('the key reference lists the menu, transport and map keys',()=>{
