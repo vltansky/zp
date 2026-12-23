@@ -518,15 +518,22 @@ async function start(){
           menuReady();telemetry?.ready(startup.began)
           last=performance.now()
           requestAnimationFrame(render)
-        })
+        }).catch(failStartup)
         return
       }
       progress(100)
       menuReady();telemetry?.ready(startup.began)
     }
-    requestAnimationFrame(render)
+    requestAnimationFrame(frames<2?firstFrame:render)
+  }
+  function firstFrame(now:number){
+    try{render(now)}catch(error){failStartup(error)}
   }
   if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink}})
-  requestAnimationFrame(render)
+  requestAnimationFrame(firstFrame)
 }
-start().catch(err=>{telemetry?.fault('startup',err);failed(err)})
+function failStartup(error:unknown){
+  telemetry?.fault('startup',error)
+  failed(error)
+}
+start().catch(failStartup)

@@ -66,13 +66,13 @@ export default {
       }
       arrival=previewScript(payload,(name,source)=>emit(name,source,'webp'))
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
-      maps={links:JSON.stringify(links),full:emit('city',city),april:emit('april',openingCity(city,undefined,true)),opening:emit('opening',openingCity(city,emit))}
+      maps={links:JSON.stringify(links),full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+(arrival??previewScript(data)).replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-full="'+maps.full+'" data-april="'+maps.april+'" data-opening="'+maps.opening+'">')
+      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
       const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')

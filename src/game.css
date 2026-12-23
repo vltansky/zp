@@ -22,7 +22,7 @@ body>#loading .loadTrack{z-index:1;width:max-content;max-width:calc(100vw - 32px
 body>#loading .loadTrack strong{font:inherit}
 body>#loading .loadTrack :is(i,span),body>#loading .loadTrack::before,body>#loading .loadTrack::after{display:none}
 body>#loading .loadTrack:has(button){font-size:20px}
-body>#loading .loadTrack button{display:flex;margin:8px auto 0;padding:0 16px;border:1px solid var(--line);border-radius:8px}
+#loading .loadTrack button,#cityProgress button{display:flex;margin:8px auto 0;padding:0 16px;border:1px solid var(--line);border-radius:8px}
 #invite{position:absolute;left:0;right:0;bottom:max(8dvh,env(safe-area-inset-bottom));z-index:2;margin:0;padding:0 16px;text-align:center;font:700 18px Arial,sans-serif;color:#fff7df}
 body>#loading:has(#invite) .loadTrack{visibility:hidden}
 #skyMap,#atlasWorldMap,.worldMapClose,.worldMapZoom{background:#101c22f2;border:1px solid #ffffff35;border-radius:9px;color:#fff}

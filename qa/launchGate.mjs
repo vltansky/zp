@@ -68,10 +68,10 @@ try{
         await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
         await page.keyboard.press('w')
         assert.equal(await page.locator('#driveStart').count(),0)
-        assert.ok(city().some(path=>/april-.*bin$/.test(path)))
-        assert.ok(!city().some(path=>/opening-.*bin$/.test(path)))
+        assert.ok(city().some(path=>/city-.*bin$/.test(path)))
+        assert.ok(!city().some(path=>/(april|opening)-.*bin$/.test(path)))
       }
-      console.log(name,'district downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
+      console.log(name,'first map downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
       await shot(page,dir,name==='phone'?'phone-street':'desktop-flight')
       if(name==='desktop'){

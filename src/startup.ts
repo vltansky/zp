@@ -8,6 +8,31 @@ export const startup:{stage?:'street'|'city';drive?:DriveStart;map?:Promise<Uint
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
+let stalledTimer:number|undefined
+
+function loadingMeter(){
+  return document.getElementById('cityProgress')??document.querySelector<HTMLElement>('#loading .loadTrack')
+}
+
+function retryButton(){
+  const retry=document.createElement('button')
+  retry.textContent='Повторити'
+  retry.onclick=()=>{
+    try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
+    location.reload()
+  }
+  return retry
+}
+
+function showStalledLoading(){
+  const meter=loadingMeter()
+  if(!meter)return
+  const warning=document.createElement('div')
+  warning.id='loadingWarning'
+  warning.append('Завантаження триває довше, ніж зазвичай.',retryButton())
+  meter.append(warning)
+}
+
 function showCityProgress(meter:HTMLElement){
   if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
 }
@@ -16,6 +41,11 @@ export function progress(n:number){
   if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
   previous=n
+  clearTimeout(stalledTimer)
+  document.getElementById('loadingWarning')?.remove()
+  // Street readiness is followed by a new set of milestones for mobile.
+  // A completed city can spend time in the optional satellite map.
+  if(n<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
   window.zpArrival?.progress(n)
   const label=document.querySelector('.loadTrack span')
   if(label){
@@ -77,20 +107,14 @@ export async function land(){
   for(let dialog=map();dialog;dialog=map())await waitForMap(dialog)
 }
 
-export function failed(error:Error){
+export function failed(error:unknown){
+  clearTimeout(stalledTimer)
   window.zpArrival?.dispose()
   window.zpArrival=undefined
-  const loading=document.getElementById('cityProgress')??document.querySelector<HTMLElement>('#loading .loadTrack')
+  const loading=loadingMeter()
   if(loading){
     loading.style.animation='none'
-    loading.textContent='Не вдалося завантажити місто. '
-    const retry=document.createElement('button')
-    retry.textContent='Повторити'
-    retry.onclick=()=>{
-      try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
-      location.reload()
-    }
-    loading.append(retry)
+    loading.replaceChildren('Не вдалося завантажити місто. ',retryButton())
   }
   console.error(error)
 }

@@ -43,13 +43,14 @@ async function downloadMap(url:string,from:number,to:number){
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 async function launch(){
-  const {opening,april,full,links}=document.getElementById('data')!.dataset
+  const {opening,full,links}=document.getElementById('data')!.dataset
   // Only surveyed place ids start on foot. Curated photos, guided walks
   // and unknown fragments keep the full scene's pose selection.
   const linked=device.mobile&&links&&location.hash&&!new URLSearchParams(location.search).has('qa')
     ?new Map<string,string>(JSON.parse(links)).get(location.hash.slice(1)):undefined
-  const detailed=!!linked||!!window.zpArrival&&!!april
-  const street=linked??(directStart&&(detailed?april:opening))
+  // On desktop the aerial loader hands off to the full city. Running a
+  // starter renderer there delayed the city and required a second warmup.
+  const street=linked??(device.mobile&&directStart?opening:undefined)
   // These images gate the first terrain draw. Discover them before module
   // evaluation starts the optional facade and vegetation downloads.
   if(linked)for(const url of [satellite,rooms]){
@@ -63,7 +64,7 @@ async function launch(){
   function loadSurvey(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,street?1:5,19)
-      if(detailed||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
+      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
       // launch awaits the same promise below, including failures.
       void startup.map.catch(()=>{})
     }
@@ -82,7 +83,7 @@ async function launch(){
     const input=openingInput()
     // Start the terrain worker alongside Three.js. Snapshot the compressed
     // bytes for the main thread before transferring their buffer.
-    const ground=detailed?new GroundQueue():undefined
+    const ground=linked?new GroundQueue():undefined
     try{
       const pack=fetchMap(street,5,40).then(bytes=>{
         const city=decodeSurvey(bytes)
