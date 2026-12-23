@@ -1,6 +1,7 @@
 import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
+import type {previewLighting} from './lightingProfile.ts'
 
 type DriveStart={shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
@@ -58,7 +59,7 @@ export function progress(n:number){
 
 declare global{
   interface Window{
-    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
+    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;setLighting:(lighting:ReturnType<typeof previewLighting>)=>void;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
 }
 

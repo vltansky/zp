@@ -1,10 +1,22 @@
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
+import {overlookPick} from './overlookPick.ts'
+import {OverlookPlaces} from './overlookPlaces.ts'
+import type {Place,Point} from './types.ts'
 
 const lens=53
+const dragThreshold=6
+type Teleport=(x:number,z:number,street:PerspectiveCamera,place?:Place)=>{x:number;y:number;z:number}|undefined
 type Pose={fov:number;position:Vector3;rotation:Quaternion}
 type Flight={from:Pose;focus:Vector3;aerial:number;duration:number;elapsed:number;returning:boolean}
 const pose=(camera:PerspectiveCamera):Pose=>({fov:camera.fov,position:camera.position.clone(),rotation:camera.quaternion.clone()})
+function restore(camera:PerspectiveCamera,saved:Pose){
+  camera.position.copy(saved.position)
+  camera.quaternion.copy(saved.rotation)
+  camera.fov=saved.fov
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+}
 
 export class Overlook{
   readonly dialog:HTMLDialogElement
@@ -13,6 +25,8 @@ export class Overlook{
   readonly view:PerspectiveCamera
   aerial=0
   private status:HTMLElement
+  private failureUntil=0
+  private places?:OverlookPlaces
   private saved?:Pose
   private flight?:Flight
   private next?:number
@@ -22,32 +36,36 @@ export class Overlook{
   private inverse=new Quaternion()
   private offset=new Vector3()
   private reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
-  private drag?:{id:number;x:number;y:number;rotate:boolean}
+  private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean}
   private heading=0
   private tilt=.55
   private altitude=215
 
-  constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void){
+  constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private teleport?:Teleport){
     const dialog=this.dialog=document.createElement('dialog')
     dialog.id='overlook'
     dialog.setAttribute('aria-label','Тривимірна мапа міста')
-    dialog.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру.')
-    dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Перетягніть мапу · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer>'
+    dialog.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.')
+    dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer>'
     this.status=dialog.querySelector('.overlook-status')!
     this.view=camera.clone()
     document.body.append(dialog)
     dialog.querySelector('button')!.onclick=()=>this.close()
+    if(teleport)this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
     dialog.oncancel=e=>{e.preventDefault();this.close()}
     dialog.onclose=()=>{if(!dialog.open)this.finish()}
     dialog.oncontextmenu=e=>e.preventDefault()
     dialog.onpointerdown=e=>{
-      if(this.flight||!e.isPrimary||e.button!==0&&e.button!==2||e.target!==dialog)return
+      if(!e.isPrimary){this.drag=undefined;return}
+      if(this.flight||e.button!==0&&e.button!==2||e.target!==dialog||e.ctrlKey||e.altKey||e.metaKey)return
       dialog.setPointerCapture(e.pointerId)
-      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2}
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:false}
     }
     dialog.onpointermove=e=>{
       const drag=this.drag
       if(this.flight||!drag||drag.id!==e.pointerId)return
+      if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<dragThreshold)return
+      drag.moved=true
       const dx=(e.clientX-drag.x)/dialog.clientHeight,dy=(e.clientY-drag.y)/dialog.clientHeight
       drag.x=e.clientX;drag.y=e.clientY
       if(drag.rotate||e.shiftKey){
@@ -55,10 +73,20 @@ export class Overlook{
         this.tilt=clamp(this.tilt+dy*1.6,.25,.70)
       }else this.pan(dx,dy)
     }
-    dialog.onlostpointercapture=()=>{this.drag=undefined}
+    dialog.onpointerup=e=>{
+      const drag=this.drag
+      if(!drag||drag.id!==e.pointerId)return
+      this.drag=undefined
+      if(!teleport||this.flight||drag.moved||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=dragThreshold)return
+      const rect=dialog.getBoundingClientRect()
+      this.travel(overlookPick(world,camera,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
+    }
+    dialog.onpointercancel=dialog.onlostpointercapture=e=>{if(this.drag?.id===e.pointerId)this.drag=undefined}
     dialog.addEventListener('wheel',e=>{
       e.preventDefault()
       if(this.flight)return
+      if(this.drag)this.drag.moved=true
       const units=e.deltaMode===1?16:e.deltaMode===2?dialog.clientHeight:1
       this.zoom(clamp(e.deltaY*units*.0016,-.25,.25))
     },{passive:false})
@@ -89,6 +117,21 @@ export class Overlook{
   get flying(){return !!this.flight}
   get nearStreet(){return !!this.saved&&this.camera.position.distanceToSquared(this.saved.position)<4}
 
+  private travel(point?:Point,place?:Place){
+    if(!this.saved||this.flight||!this.teleport)return
+    const street=this.camera.clone()
+    restore(street,this.saved)
+    const destination=point&&this.teleport(...point,street,place)
+    if(!destination){
+      this.failureUntil=performance.now()+3000
+      this.showStatus(true)
+      return
+    }
+    this.saved=pose(street)
+    this.parked.copy(destination)
+    this.close()
+  }
+
   enter(x:number,z:number,heading:number){
     const camera=this.camera
     this.saved=pose(camera)
@@ -102,6 +145,8 @@ export class Overlook{
     this.next=undefined
     this.flight={from:this.saved,focus:this.parked.clone(),aerial:0,duration:1.35,elapsed:0,returning:false}
     this.dialog.setAttribute('aria-busy','true')
+    this.places?.hide()
+    this.failureUntil=0
     this.status.hidden=true
     this.dialog.showModal()
   }
@@ -109,6 +154,8 @@ export class Overlook{
   close(){
     const saved=this.saved
     if(!saved||this.flight?.returning)return
+    this.places?.hide()
+    this.failureUntil=0
     if(!this.aerial||this.reduceMotion.matches){this.finish();return}
     if(this.drag&&this.dialog.hasPointerCapture(this.drag.id))this.dialog.releasePointerCapture(this.drag.id)
     this.drag=undefined
@@ -122,11 +169,7 @@ export class Overlook{
   private finish(){
     const saved=this.saved
     if(!saved)return
-    this.camera.position.copy(saved.position)
-    this.camera.quaternion.copy(saved.rotation)
-    this.camera.fov=saved.fov
-    this.camera.updateProjectionMatrix()
-    this.camera.updateMatrixWorld()
+    restore(this.camera,saved)
     this.saved=this.flight=this.drag=undefined
     if(this.dialog.open)this.dialog.close()
     this.closed()
@@ -175,8 +218,15 @@ export class Overlook{
     view.updateMatrixWorld()
   }
 
+  private showStatus(ready:boolean){
+    const failed=this.failureUntil>performance.now()
+    this.status.hidden=ready&&!failed
+    const text=failed?'Тут немає вільного місця. Виберіть іншу точку.':'Завантажуємо квартали…'
+    if(this.status.textContent!==text)this.status.textContent=text
+  }
+
   frame(ready:boolean){
-    this.status.hidden=ready
+    this.showStatus(ready)
     if(!ready){this.dialog.setAttribute('aria-busy','true');return}
     const {camera,view,flight}=this
     camera.position.copy(view.position)
@@ -191,7 +241,10 @@ export class Overlook{
       this.next=undefined
       if(!flight.returning&&flight.elapsed===flight.duration)this.flight=undefined
     }
-    if(!this.flight)this.dialog.setAttribute('aria-busy','false')
+    if(!this.flight){
+      this.dialog.setAttribute('aria-busy','false')
+      this.places?.frame(camera,this.focus)
+    }
   }
 
   drawn(){

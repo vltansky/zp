@@ -15,6 +15,7 @@ import {Player} from './src/motion.ts'
 import {avenueCanopy} from './src/poliakCanopy.ts'
 import {avenueLayout} from './src/avenueLayout.ts'
 import {sobornyiTrees} from './src/sobornyiTrees.ts'
+import {initialAtmosphere,previewLighting} from './src/lightingProfile.ts'
 
 // Seconds, eye X/Z, height above the starter lane, bearing, tilt from vertical.
 // The first bend follows the crest of DniproHES, then lines up with Sobornyi.
@@ -154,6 +155,7 @@ export function previewScript(payload=cityPayload(),target='dev'){
     return [url,x,z,size]
   })
   const read=name=>readFileSync(new URL('./src/'+name+'.js',import.meta.url),'utf8')
-  const source=read('previewFlight')+'\n'+read('previewClient')+'\nlaunch("'+packed+'",'+JSON.stringify(sources)+','+mobileDevice.toString()+')'
+  const lighting=previewLighting(initialAtmosphere.hour,initialAtmosphere.weather)
+  const source=read('previewFlight')+'\n'+read('previewClient')+'\nlaunch("'+packed+'",'+JSON.stringify(sources)+','+mobileDevice.toString()+','+JSON.stringify(lighting)+')'
   return transformSync(source,{minify:true,format:'iife',target:'es2020'}).code
 }

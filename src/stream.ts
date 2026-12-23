@@ -94,6 +94,15 @@ export class District{
     for(const k of this.overlookShown)selection.keep.add(k)
     this.schedule({...selection,queue})
   }
+  prepareLanding(x:number,z:number,yaw:number,quality:number){
+    // Load collision geometry before checking a click. Keep the visible map
+    // and the original street intact in case the destination is blocked.
+    const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,device.nearPages)
+    for(const k of this.pages.keys())selection.keep.add(k)
+    this.last=''
+    this.schedule(selection)
+    this.load(Infinity,true)
+  }
   showOverlook(){
     for(const k of this.overlookRequired??[])if(!this.pages.has(k))return false
     if(this.overlookShown!==this.overlookTarget){

@@ -131,6 +131,31 @@ try{
       assert.ok(poses.slice(returnStart.index).some(p=>p[1]>street[1]+10&&p[1]<returnStart.height-10),'map camera descends through intermediate poses')
       assert.deepEqual(returned,street,'the map restores the same camera position, rotation and lens')
       assert.deepEqual(parked,before,'the player stays parked until the camera returns')
+      // Exercise the two travel targets with the same scene and a second weather preset.
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await page.evaluate(()=>{
+        sim.sky.hour=17
+        sim.sky.weather='Overcast'
+        sim.sky.set()
+      })
+      const readyMap=page.locator('#overlook[open][aria-busy="false"]')
+      await page.keyboard.press('m')
+      await readyMap.waitFor({timeout:120000})
+      const pin=overview.locator('button[data-place="april"]')
+      assert.ok(await pin.isVisible(),'the starting square has a place hint')
+      const start=await page.evaluate(()=>[sim.player.x,sim.player.z])
+      await page.mouse.click(380,172)
+      await overview.waitFor({state:'hidden',timeout:120000})
+      assert.ok(await page.evaluate(([x,z])=>sim.player.drive&&sim.player.free(sim.player.x,sim.player.z)
+        &&Math.hypot(sim.player.x-x,sim.player.z-z)>10&&sim.sky.weather==='Overcast',start))
+      await page.keyboard.press('m')
+      await readyMap.waitFor({timeout:120000})
+      await pin.click()
+      await overview.waitFor({state:'hidden',timeout:120000})
+      assert.ok(await page.evaluate(()=>{
+        const [x,z]=sim.city.places.find(place=>place.id==='april').p
+        return sim.player.drive&&Math.hypot(sim.player.x-x,sim.player.z-z)<30
+      }),'clicking a label returns the driver to that place')
       await page.keyboard.press('Shift+m')
       await page.locator('#places[open]').waitFor()
       assert.deepEqual(errors,[])

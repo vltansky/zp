@@ -21,6 +21,8 @@ import {fitDriver} from './driverSeat.ts'
 import {tyreSurface} from './vehiclePose.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
+import {previewLighting} from './lightingProfile.ts'
+import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -208,7 +210,7 @@ async function start(){
     return [{...p,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},damArrival]
   }
   let cameraCut=0
-  function jump(place:Place,pose?:View){
+  function jump(place:Place,pose?:View,prepared=false){
     cameraCut++
     const [p,arrival]=arrive(place,pose)
     let view=arrival
@@ -216,14 +218,17 @@ async function start(){
     // Clear the old region before finding a free arrival. Seed again
     // only after the player has settled, including the initial car toggle.
     traffic.cars=[];foot.people=[];trams.trams=[];seeded=false
-    district.update(...p.p,heading(p),sky.quality)
-    district.load(Infinity,true);player.place(p)
+    if(!prepared){
+      district.update(...p.p,heading(p),sky.quality)
+      district.load(Infinity,true)
+    }
+    player.place(p)
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     session?.jump()
     pedestrian.resetHeading(player.yaw)
     reference=!!view
-    cam.fov=view?.fov??62;cam.updateProjectionMatrix()
+    if(!prepared){cam.fov=view?.fov??62;cam.updateProjectionMatrix()}
   }
   // Load the arrival cell only after the static and streamed collision queries are live.
   // Gallery links refer to reviewed, walkable poses. Only use a known id
@@ -284,6 +289,7 @@ async function start(){
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
   }
+  window.zpArrival?.setLighting(previewLighting(sky.hour,sky.weather))
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
@@ -367,7 +373,50 @@ async function start(){
     jump(boot,view)
     if(!walk&&!view&&opening)player.toggle('opening')
   }
-  const ui=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic)
+  function teleport(x:number,z:number,street:T.PerspectiveCamera,place?:Place){
+    const [left,top,right,bottom]=city.bounds
+    if(!(x>=left&&x<=right&&z>=top&&z<=bottom)||world.wet(x,z))return
+    const driving=player.drive
+    const yaw=place?heading(place):player.yaw
+    // Large venues can be wider than the collision radius of a single
+    // landing. Centre the streamed area on the nearest usable approach.
+    const clearTarget=clear(world,x,z,driving,yaw)
+    const first=!driving&&clearTarget?{x,z,yaw}:
+      arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
+        Math.hypot(px-x,pz-z)<=(clearTarget?28:120)&&clear(world,px,pz,d,a))
+    if(!first)return
+    district.prepareLanding(first.x,first.z,first.yaw,sky.quality)
+    // A separate probe keeps a rejected click from releasing a seat, ending
+    // a trip or resetting the vehicle. Stay within the loaded collision area.
+    const probe=new Player(world)
+    probe.obstacle=(px,pz,r)=>district.obstacle(px,pz,r)||landmarkObstacle(px,pz,r,probe.y)||loose.obstacle(px,pz,r)
+    const free=(px:number,pz:number,drive:boolean,angle:number)=>{
+      if(Math.hypot(px-first.x,pz-first.z)>28||px<left||px>right||pz<top||pz>bottom)return false
+      probe.y=world.ground(px,pz)
+      return clear(world,px,pz,drive,angle)&&probe.free(px,pz,drive,angle)
+    }
+    const spot=free(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,[x,z],driving,free)
+    if(!spot)return
+    const {x:px,z:pz,yaw:angle}=spot
+    arrivalShot.stop()
+    player.y=probe.y
+    jump({id:'map',name:place?.name??'',current:'',note:'',p:[px,pz],
+      target:[px+Math.sin(angle),pz-Math.cos(angle)]},undefined,true)
+    player.drive=driving
+    player.rear=false
+    player.pitch=driving?-.035:.07
+    player.y=world.ground(player.x,player.z,probe.y,driving)
+    ui.atlas.goal=undefined
+    ui.mode()
+    street.fov=62
+    streetObscured=followCamera(street,true)(player,false,0)
+    if(inCabin(player,false)){
+      garageFleet.frame(player,true,0,road)
+      frameCabin(player,street,sky,0,performance.now()*.001,true)
+    }
+    return {x:player.x,y:player.y,z:player.z}
+  }
+  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,teleport)
   ui.onHorn=()=>foot.horn(player)
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held,drive.keys)
@@ -462,7 +511,7 @@ async function start(){
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
     if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
-    const breeze=!ui.paused&&!referenceCapture&&!params.has('reference')
+    const breeze=(!ui.paused||!!overlook)&&!referenceCapture&&!params.has('reference')
     if(breeze)advanceWind(dt,raining(sky.weather))
     if(world.signals){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
@@ -507,8 +556,12 @@ async function start(){
     // Leave the first two frames and the busy part of startup alone.
     const aerialFog=aerial>0&&scene.fog instanceof T.FogExp2?scene.fog:undefined
     const streetHaze=aerialFog?.density??0
-    // Keep each weather profile while compensating for the higher eye point.
-    if(aerialFog)aerialFog.density*=1-.45*aerial
+    // Keep the active weather's street contrast at the map focus. Extra
+    // camera altitude alone should not wash a neighbourhood out in dense fog.
+    if(aerialFog&&mapFocus){
+      const height=Math.max(0,cam.position.y-mapFocus.y)
+      aerialFog.density*=80/Math.hypot(80,height)
+    }
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,

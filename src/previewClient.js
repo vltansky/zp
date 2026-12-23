@@ -1,6 +1,6 @@
 // Runs inline before the game module. The poster remains underneath until
 // WebGL has painted, including when policy blocks workers or GPU access.
-function launch(data,sheets,mobileDevice){
+function launch(data,sheets,mobileDevice,lighting){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -41,6 +41,11 @@ function launch(data,sheets,mobileDevice){
       if(n<=progress)return
       progress=n
       if(!closed)send({progress})
+    },
+    setLighting(next){
+      if(closed||next.hour===lighting.hour&&next.weather===lighting.weather)return
+      lighting=next
+      send?.({lighting})
     },
     ready(){
       if(!closed&&!requested){
@@ -87,7 +92,7 @@ function launch(data,sheets,mobileDevice){
     canvas.style.opacity='0'
     container.insertBefore(canvas,container.querySelector('.loadTrack'))
     const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,...bounds(),finish:requested,progress}
+    const initial={data,layers,lighting,...bounds(),finish:requested,progress}
     if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
       const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
       try{

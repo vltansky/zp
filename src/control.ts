@@ -159,7 +159,7 @@ export class Controls{
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
   private radio!:ReturnType<typeof radio>
-  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic){
+  constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,teleport?:ConstructorParameters<typeof Overlook>[3]){
     this.player=player;this.sky=sky
     document.body.classList.toggle('touchUi',this.touch)
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
@@ -301,7 +301,7 @@ export class Controls{
       dlg.onclose=()=>{this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
-    })
+    },teleport)
     const showOverlook=()=>{
       if(places.open){places.close();return}
       this.release();this.paused=true

@@ -20,11 +20,10 @@ import {Rain,type Shell} from './rain.ts'
 import {Lightning} from './storm.ts'
 import {inCabin} from './cabinView.ts'
 import {stormBolt} from './stormBolt.ts'
-import {clearLighting,lightingProfile} from './lightingProfile.ts'
+import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,weatherFogDensity} from './lightingProfile.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
 const openSky=new T.Color(0xbab4a6),flashSky=new T.Color(0xc9d6f5)
-const baseHaze=[.0051,.00337,.00255]
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
 // every lit material without it, then again with it. Boot waits for the image
 // so the first frame compiles only the variants the game keeps using.
@@ -78,8 +77,8 @@ export class Atmosphere {
   private last=NaN
   private lit=false
   private rainTint=new T.Color()
-  hour=8
-  weather='Clear'
+  hour=initialAtmosphere.hour
+  weather=initialAtmosphere.weather
   quality=recovering?0:1
   reduced=false
   reduce(value:boolean){
@@ -157,7 +156,7 @@ export class Atmosphere {
     sun.color.copy(profile.sunColor)
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
-    sun.intensity=(weather==='Storm'?.24:cloud?.63:3.9)*day
+    sun.intensity=profile.sunIntensity
     sun.castShadow=quality>0
     sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
     this.shadowCache.dirty=true
@@ -175,7 +174,7 @@ export class Atmosphere {
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
     scene.environmentRotation.y=scene.backgroundRotation.y
-    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weather==='Mist'?.013:weather==='Storm'?.0072:wet?.0063:baseHaze[quality]*profile.hazeScale)
+    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale))
   }
   // Moving actors are redrawn over cached static shadows every frame.
   cacheShadows(renderer:T.WebGLRenderer,actors:T.Object3D[]){
@@ -185,17 +184,17 @@ export class Atmosphere {
   // request a clear view, so take the clearer one without compounding them.
   shoreHaze(weight:number){
     if(!(this.scene.fog instanceof T.FogExp2))return
-    const density=baseHaze[this.quality]*(1-.822*weight)
+    const density=hazeByQuality[this.quality]*(1-.822*weight)
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
-      const haze=aprilHaze(p.x,p.z)
+      const haze=aprilHaze(groundFocus.x,groundFocus.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
       // Keep the low end of the 171A street front legible against the
       // sunlit 214 wing without erasing the twilight profile every frame.
-      this.scene.fog.density=baseHaze[this.quality]*this.profile.hazeScale*haze*(1-.827*vista(p.x,p.z))
+      this.scene.fog.density=hazeByQuality[this.quality]*this.profile.hazeScale*haze*(1-.827*vista(groundFocus.x,groundFocus.z))
       this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure).multiply(this.profile.airTint)
       this.scene.backgroundIntensity=lighting.background
       this.scene.environmentIntensity=lighting.environment

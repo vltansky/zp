@@ -1,6 +1,13 @@
 import {Color} from 'three'
 import {raining} from './wetness.ts'
 
+export const initialAtmosphere={hour:8,weather:'Clear'}
+export const hazeByQuality=[.0051,.00337,.00255]
+
+export function weatherFogDensity(quality:number,weather:string,hazeScale:number){
+  return weather==='Mist'?.013:weather==='Storm'?.0072:raining(weather)?.0063:hazeByQuality[quality]*hazeScale
+}
+
 const clamp01=(value:number)=>Math.max(0,Math.min(1,value))
 function smooth(min:number,max:number,value:number){
   const t=clamp01((value-min)/(max-min))
@@ -45,9 +52,37 @@ export function lightingProfile(hour:number,weather:string){
   // palette's shaded plaster muddy. Overcast keeps its soft fill.
   return {
     glow,hazeScale,airTint,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
+    sunIntensity:(storm?.24:cloud?.63:3.9)*day,
     ambient:(.32+day*(cloud?2.21:1.1)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
     environment:.04+day*(storm?.22:wet?.35:cloud?.29:.4)+twilight*(cloud?.045:.075),
     background:.045+day*(storm?.27:cloud?.699:1.539)+twilight*(cloud?.13:.24)
+  }
+}
+
+function reflectedLight(profile:ReturnType<typeof lightingProfile>){
+  const {skyColor,groundColor,ambient,sunColor,sunIntensity}=profile
+  return skyColor.clone().lerp(groundColor,.25).multiplyScalar(.75*ambient)
+    .add(sunColor.clone().multiplyScalar(.4*sunIntensity))
+}
+
+const surveyLight=reflectedLight(lightingProfile(13,'Clear'))
+
+// The small flyover renderer starts from colour imagery. Apply the game's
+// relative illumination in display space without loading its scene or HDR sky.
+export function previewLighting(hour:number,weather:string){
+  const profile=lightingProfile(hour,weather)
+  const light=reflectedLight(profile)
+  // The survey already contains daylight. Apply only the change from
+  // clear afternoon light, so the baked colours are not warmed twice.
+  const tint:[number,number,number]=[
+    Math.pow(light.r/surveyLight.r,1/2.2),
+    Math.pow(light.g/surveyLight.g,1/2.2),
+    Math.pow(light.b/surveyLight.b,1/2.2)
+  ]
+  return {
+    hour,weather,tint,day:profile.day,wet:Number(raining(weather)),
+    fog:profile.fogColor.clone().multiply(profile.airTint).convertLinearToSRGB().toArray(),
+    density:weatherFogDensity(1,weather,profile.hazeScale)
   }
 }
 

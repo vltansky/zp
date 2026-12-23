@@ -1,6 +1,6 @@
 // Self-contained so the same renderer can run on a worker or the UI thread.
 function flight(port){
-  let canvas,width,height,stopped=false,finish=false,gl
+  let canvas,width,height,lighting,stopped=false,finish=false,gl
   let target=0
   port.onmessage=({data:m})=>{
     if(m.stop){stopped=true;return}
@@ -9,6 +9,7 @@ function flight(port){
       return
     }
     if(m.finish)finish=true
+    if(m.lighting)lighting=m.lighting
     // The inline map can fill in the first districts during the download.
     // Reserve the rest of the reveal for the actual street-loading milestones.
     if(m.progress>0)target=.48+.52*m.progress/100
@@ -74,6 +75,8 @@ function flight(port){
       uniform vec2 loaded;
       uniform vec3 extent;
       uniform vec2 centre;
+      uniform vec3 lightTint, fogTint;
+      uniform float day, wet, fogDensity;
       uniform float seconds;
       out vec4 colour;
       float noise(vec2 p){
@@ -83,6 +86,7 @@ function flight(port){
       }
       void main(){
         vec3 c=rgb;
+        float lamps=0.;
         if(uv.z<.5){
           vec2 nearUV=(world.xz-centre)/280.;
           vec3 road=texture(street,nearUV+.5).rgb;
@@ -106,7 +110,7 @@ function flight(port){
             float ripple=texture(grain,p*2.5-vec2(.003,.009)*seconds).r;
             float glint=pow(max(0.,waves*.6+ripple*.4),5.);
             float deep=texture(grain,world.xz/6300.).r;
-            c=c*vec3(.73,.94,1.02)+vec3(.13,.15,.13)*(deep-.5)+.045*(waves-.5)+.18*glint;
+            c=c*vec3(.73,.94,1.02)+vec3(.13,.15,.13)*(deep-.5)+.045*(waves-.5)+.18*glint*day*(1.-wet);
             c+=vec3(.10,.115,.10)*(texture(grain,world.xz/12000.).r-.5);
           }else{
             float grove=smoothstep(.015,.12,c.g-c.r);
@@ -115,6 +119,7 @@ function flight(port){
             float amount=.32+.68*smoothstep(140.,800.,depth);
             c*=1.+amount*((.10+.37*grove)*crown+(.10+.24*grove)*coverTone-.09*grove);
             c+=(.05+.085*grove)*fleck;
+            c*=1.-.11*wet;
           }
         }else if(uv.z<1.5){
           vec2 gap=abs(fract(uv.xy)-.5);
@@ -124,6 +129,7 @@ function flight(port){
             vec3 glass=mix(vec3(.14,.18,.20),vec3(.50,.56,.58),pane);
             float frame=step(.254,gap.x)+step(.30,gap.y)+1.-step(.021,gap.x);
             c=mix(c,mix(glass,c*.84,min(frame,1.)),fade);
+            lamps=.34*(1.-day)*step(.76,pane)*(1.-min(frame,1.))*fade;
           }
           c*=.90+.10*smoothstep(.02,.15,fract(uv.y));
           c*=.76+.24*smoothstep(0.,5.,uv.y);
@@ -149,15 +155,12 @@ function flight(port){
           if(leaf.a<.44||r>1.1)discard;
           c*=mix(.55,1.88,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
         }
-        // A moving high cloud deck casts broad, slow penumbras. A slight
-        // veil at altitude fades out completely over the starting lane.
-        vec2 cloud=(world.xz+vec2(4.,-2.)*seconds)/42000.;
-        float mist=texture(grain,cloud).r*.68+texture(grain,cloud*2.9).r*.23+texture(grain,cloud*9.).r*.09;
-        float air=smoothstep(165.,640.,depth);
-        c*=1.-.135*smoothstep(.46,.72,mist)*air;
-        c=mix(c,vec3(.97,.96,.91),.31*smoothstep(.60,.84,mist)*air);
-        float haze=smoothstep(125.,1480.,depth);
-        colour=vec4(mix(c,vec3(.78,.84,.88),haze*.35)+.018*(noise(gl_FragCoord.xy)-.5),1.);
+        c=c*lightTint+lamps*vec3(1.,.66,.34);
+        // Use the live weather's haze with the same altitude compensation
+        // as the game camera in its aerial overview.
+        float distanceInFog=fogDensity*depth;
+        float haze=1.-exp(-distanceInFog*distanceInFog);
+        colour=vec4(mix(c,fogTint,haze)+.012*(noise(gl_FragCoord.xy)-.5),1.);
       }`)
     gl.linkProgram(program)
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Aerial shader link')
@@ -502,9 +505,10 @@ function flight(port){
       gl.vertexAttribPointer(a,i===3?2:3,gl.FLOAT,false,stride*4,12*i)
     }
     gl.enable(gl.DEPTH_TEST)
-    gl.clearColor(.82,.83,.75,1)
     const eye=location('eye'),right=location('rightAxis'),up=location('upAxis'),forward=location('forward'),screen=location('screen')
     const lens=location('lens'),seconds=location('seconds'),built=location('built')
+    const lightTint=location('lightTint'),fogTint=location('fogTint'),fogDensity=location('fogDensity')
+    const day=location('day'),wet=location('wet')
     // Time-weighted Hermite tangents keep velocity continuous across the
     // unevenly spaced bends. Come to rest above the lane if loading is slow.
     const end=route.length-1,endTime=route[end][0]
@@ -512,7 +516,7 @@ function flight(port){
     let last,approach,t=0,landing=0,segment=0,started=false,hover=false,reveal=0
     // Keep at most one aerial draw in flight. On a busy GPU stale
     // preview frames must not queue ahead of the actual game.
-    let pending
+    let pending,appliedLighting
     function frame(now){
       if(stopped)return
       if(pending){
@@ -526,7 +530,7 @@ function flight(port){
       // Once the route and detail fades are complete, the compositor
       // moves the aerial view. Leave WebGL free for the street until the
       // descent or a resize. Late textures still get their full fade.
-      if(t===endTime&&!finish&&reveal===target&&canvas.width===width&&canvas.height===height&&
+      if(t===endTime&&!finish&&reveal===target&&lighting===appliedLighting&&canvas.width===width&&canvas.height===height&&
         since.every(at=>at===Infinity||elapsed-at>=.65)){
         if(!hover){hover=true;port.postMessage('hover')}
         last=now
@@ -540,6 +544,14 @@ function flight(port){
       last=now
       elapsed+=dt
       gl.uniform1f(seconds,elapsed)
+      if(lighting!==appliedLighting){
+        appliedLighting=lighting
+        gl.uniform3fv(lightTint,lighting.tint)
+        gl.uniform3fv(fogTint,lighting.fog)
+        gl.uniform1f(day,lighting.day)
+        gl.uniform1f(wet,lighting.wet)
+        gl.clearColor(...lighting.fog,1)
+      }
       const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
       gl.uniform2f(loaded,blend(0),blend(1))
       // Play the authored route at its natural pace while loading. When the
@@ -570,6 +582,9 @@ function flight(port){
       const h=sample(3)*w+finalHeight*(1-w)
       const setback=h*Math.tan(tilt)
       const x=t===endTime?cx-setback*s:sample(1),z=t===endTime?cz+setback*c:sample(2)
+      const heightAboveGround=Math.max(0,cy+h-altitude(x,z))
+      const aerialHaze=80/Math.hypot(80,heightAboveGround)
+      gl.uniform1f(fogDensity,lighting.density*(1+(aerialHaze-1)*w))
       // Match the poster's cover crop on wide screens, then the starter FOV.
       const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
       const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)

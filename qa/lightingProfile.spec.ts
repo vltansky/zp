@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {lightingProfile,clearLighting} from '../src/lightingProfile.ts'
+import {lightingProfile,clearLighting,initialAtmosphere,previewLighting,weatherFogDensity} from '../src/lightingProfile.ts'
 
 const weathers=['Clear','Overcast','Rain','Mist']
 const close=(actual:number,expected:number)=>assert.ok(Math.abs(actual-expected)<1e-8)
@@ -112,6 +112,23 @@ test('clear summer palette stays warm and the horizon glow follows low sun only'
     }
   }
   assert.ok(lightingProfile(19.4,'Clear').glow>.5)
+})
+
+test('the loading flyover starts in the game morning and uses the live weather palette',()=>{
+  const opening=previewLighting(initialAtmosphere.hour,initialAtmosphere.weather)
+  assert.equal(opening.hour,8)
+  assert.equal(opening.weather,'Clear')
+  assert.equal(opening.density,0)
+  assert.ok(opening.tint[0]>opening.tint[2])
+  for(const weather of [...weathers,'Storm'])for(const hour of [5.25,8,13,19.5,23]){
+    const live=lightingProfile(hour,weather),flight=previewLighting(hour,weather)
+    close(flight.density,weatherFogDensity(1,weather,live.hazeScale))
+    assert.deepEqual(flight.fog,live.fogColor.clone().multiply(live.airTint).convertLinearToSRGB().toArray())
+    assert.equal(flight.day,live.day)
+    assert.equal(flight.wet,Number(weather==='Rain'||weather==='Storm'))
+  }
+  assert.ok(previewLighting(13,'Storm').tint.every((value,i)=>value<previewLighting(13,'Rain').tint[i]))
+  assert.ok(previewLighting(23,'Clear').tint.every((value,i)=>value<opening.tint[i]))
 })
 
 test('cooler distant air leaves nearby materials, low sun and wet streets intact',()=>{
