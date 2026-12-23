@@ -222,8 +222,7 @@ export async function loadGame(){
     import('../src/massing.ts'),import('../src/genericMonumentPlan.ts'),import('../src/institutionPlan.ts')])
   const read=name=>JSON.parse(readFileSync(new URL('data/'+name+'.json',root),'utf8'))
   const raw=read('city')
-  const world=new World(raw)
-  const city=world.city
+  const city=World.storefrontSurvey(raw)
   // Ingest checks compare with city.json before outline fixes drop a shell.
   const rawById=new Map(raw.buildings.map(b=>[b.id,b]))
   const literals=sourceIds()

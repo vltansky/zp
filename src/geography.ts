@@ -271,6 +271,70 @@ export class World {
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
     return {city,buildings,forecourts,campus}
   }
+  // The audit needs the same campus decisions and tenant matches as play.
+  // Keep the partial spatial index private: it has no terrain or collision plan.
+  static storefrontSurvey(input:City){
+    const {city}=finish(World.prepare(input))
+    const world=new World(city,deferred)
+    for(const b of city.buildings)world.visitBox(bounds(b.p),c=>c.walls.push(b))
+    finish(world.indexRoads(city))
+    finish(world.indexStorefronts(city))
+    return city
+  }
+  private indexStorefronts(city:City){
+    return shopSteps(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
+  }
+  private visitBox([l,t,r,b]:number[],fn:(cell:Cell)=>void,margin=3){
+    for(let i=Math.floor((l-margin)/size);i<=(r+margin)/size;i++)
+      for(let j=Math.floor((t-margin)/size);j<=(b+margin)/size;j++)fn(this.at(i,j))
+  }
+  // The planar survey needs the same edge order and cell margins but has
+  // no elevation data for bridge anchors or pedestrian spans over water.
+  private *indexRoads(city:City,banks?:ReturnType<typeof velycharaBanks>){
+    const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[],rails:Edge[]=[]
+    for(const r of city.roads) {
+      yield
+      // Both OSM footways cover several bridges and the land between them.
+      // The custom decks and road verges own the pavement and support floor.
+      if(damWalks.has(r.id))continue
+      const last=r.p[r.p.length-1]
+      // Bridge grades were surveyed on the original approaches. Dropping a
+      // single anchor to water level changes the entire span over the channel.
+      if(banks&&r.bridge){
+        // The two short island links ride on the corrected bank of the first
+        // Preobrazhensky span. Subtract the deck lift added by both samplers.
+        const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:this.originalHeight
+        this.bridges.set(r,this.damCrossings.get(r.id)?.ends??[height(...r.p[0]),height(...last)])
+      }
+      let sum=0
+      const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
+      const touched=new Set<Cell>()
+      for(let i=1;i<r.p.length;i++){
+        const a=r.p[i-1],b=r.p[i],len=distance(a,b)
+        if(len<.01)continue
+        // Water is indexed before roads. Mark pedestrian spans once, so
+        // the approach ramp engages on land without capturing underpasses.
+        if(banks&&r.bridge&&!isDrive(r)&&!isRail(r)&&!this.waterWalks.has(r)){
+          const n=Math.ceil(len/3)
+          for(let k=0;k<n;k++){
+            const t=(k+.5)/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
+            if(this.near(x,z).water.some(hit=>hit(x,z))){this.waterWalks.add(r);break}
+          }
+        }
+        const edge={a,b,r,start:sum,len,total}
+        if(r.trolley||r.w>=5.5&&isDrive(r))lit.push(edge)
+        if(r.trolley)wired.push(edge)
+        if(r.type==='tram')tracks.push(edge)
+        if(r.type==='rail')rails.push(edge)
+        this.visitBox(bounds([a,b]),c=>{
+          c.edges.push(edge);touched.add(c)
+          if(r.bridge&&isDrive(r))(c.guardEdges??=[]).push(edge)
+        },Math.max(20,r.w*.6+8));sum+=len
+      }
+      touched.forEach(c=>c.roads.push(r))
+    }
+    return {wired,tracks,lit,rails}
+  }
   private *build(input:City,capture?:SurveyCapture){
     const {city,buildings,forecourts,campus}=yield* World.prepare(input,capture?.tracks)
     const baked=input.surveyIndex?.geometry
@@ -298,11 +362,7 @@ export class World {
     if(steel)this.steel=courtArches.get(steel)
     yield
     this.approaches=entrances(baked?baked.entrances.map(i=>city.buildings[i]):city.buildings,this.height)
-    const visitBox=([l,t,r,b]:number[],fn:(cell:Cell)=>void,margin=3)=>{
-      for(let i=Math.floor((l-margin)/size);i<=(r+margin)/size;i++)
-        for(let j=Math.floor((t-margin)/size);j<=(b+margin)/size;j++)fn(this.at(i,j))
-    }
-    const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>visitBox(bounds(ps),fn,margin)
+    const visit=(ps:Point[],fn:(cell:Cell)=>void,margin=3)=>this.visitBox(bounds(ps),fn,margin)
     // Keep collision data on both sides of seams after the render owner
     // streams out. The deck mesh itself has a single midpoint owner.
     for(const d of city.shore?.piers??[]){
@@ -353,14 +413,14 @@ export class World {
       if(room)this.rooms.set(b,room)
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
-      visitBox(box,c=>{
+      this.visitBox(box,c=>{
         c.walls.push(b)
         if(!baked)return
         let boxes=this.wallBoxes.get(c)
         if(!boxes)this.wallBoxes.set(c,boxes=[])
         if(Array.isArray(boxes))boxes.push(l,t,r,h)
       })
-      visitBox(box,c=>c.casters.push(b),casterMargin)
+      this.visitBox(box,c=>c.casters.push(b),casterMargin)
     }
     // Preserve OSM identity separately. Decode estimated crowns only when
     // their owning page streams, not during initial city deserialization.
@@ -378,48 +438,7 @@ export class World {
     yield
     for(const [x,z,form,id,h] of city.trees?.nodes??[])this.treeNodes.set(x+','+z,[form,id,h])
     for(const o of city.items)this.near(...o.p).items.push(o)
-    const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[],rails:Edge[]=[]
-    for(const r of city.roads) {
-      yield
-      // Both OSM footways cover several bridges and the land between them.
-      // The custom decks and road verges own the pavement and support floor.
-      if(damWalks.has(r.id))continue
-      const last=r.p[r.p.length-1]
-      // Bridge grades were surveyed on the original approaches. Dropping a
-      // single anchor to water level changes the entire span over the channel.
-      if(r.bridge){
-        // The two short island links ride on the corrected bank of the first
-        // Preobrazhensky span. Subtract the deck lift added by both samplers.
-        const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:this.originalHeight
-        this.bridges.set(r,this.damCrossings.get(r.id)?.ends??[height(...r.p[0]),height(...last)])
-      }
-      let sum=0
-      const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
-      const touched=new Set<Cell>()
-      for(let i=1;i<r.p.length;i++){
-        const a=r.p[i-1],b=r.p[i],len=distance(a,b)
-        if(len<.01)continue
-        // Water is indexed before roads. Mark pedestrian spans once, so
-        // the approach ramp engages on land without capturing underpasses.
-        if(r.bridge&&!isDrive(r)&&!isRail(r)&&!this.waterWalks.has(r)){
-          const n=Math.ceil(len/3)
-          for(let k=0;k<n;k++){
-            const t=(k+.5)/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
-            if(this.near(x,z).water.some(hit=>hit(x,z))){this.waterWalks.add(r);break}
-          }
-        }
-        const edge={a,b,r,start:sum,len,total}
-        if(r.trolley||r.w>=5.5&&isDrive(r))lit.push(edge)
-        if(r.trolley)wired.push(edge)
-        if(r.type==='tram')tracks.push(edge)
-        if(r.type==='rail')rails.push(edge)
-        visit([a,b],c=>{
-          c.edges.push(edge);touched.add(c)
-          if(r.bridge&&isDrive(r))(c.guardEdges??=[]).push(edge)
-        },Math.max(20,r.w*.6+8));sum+=len
-      }
-      touched.forEach(c=>c.roads.push(r))
-    }
+    const {wired,tracks,lit,rails}=yield* this.indexRoads(city,banks)
     // Check access after indexing every road, then share grip across the lot's cell seams.
     yield
     for(const lot of pavedParking(this))visit(lot.p,c=>(c.pavedLots??=[]).push(lot))
@@ -495,7 +514,7 @@ export class World {
       visit([[car.x,car.z]],c=>c.parked.push(car),5)
     }
     yield
-    yield* shopSteps(city,p=>this.near(...p).walls,p=>this.street(...p,false,true).d,(a,b)=>this.crossesRoad(a,b))
+    yield* this.indexStorefronts(city)
     // Shop spans and parked car collisions must already be known. A drawn
     // approach belongs to every page it crosses, even without its building.
     const {plans,walkPlans}=baked?restoreDoors(city.buildings,baked.doors):yield* planDoors(this)

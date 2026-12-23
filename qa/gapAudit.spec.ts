@@ -123,3 +123,14 @@ test('audit of the bundled snapshot is consistent', async () => {
   for(const id of ['n4296399400','w425071345','n1013330874'])
     assert.ok(['typed','custom'].includes(report.features.find(r=>r.id===id)!.status),id)
 })
+
+test('the storefront survey matches every playable wall and signed tenant',async()=>{
+  const {World}=await import('../src/geography.ts')
+  const {shopfronts}=await import('../src/storefronts.ts')
+  const raw=()=>JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+  const signs=(city:import('../src/types.ts').City)=>city.buildings.map(b=>[
+    b.id,[...shopfronts.get(b)??[]].map(([a,fronts])=>[a,fronts])
+  ])
+  const survey=World.storefrontSurvey(raw())
+  assert.deepEqual(signs(survey),signs(new World(raw()).city))
+})
