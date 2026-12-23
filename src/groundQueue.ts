@@ -52,6 +52,15 @@ export class GroundQueue{
         if(data.error){this.stop(data.error);return}
         if(data.cached)this.stats.cached++
         this.flight.delete(data.id)
+        // Two jobs can be in flight, but expensive terrain work is serial.
+        // Give the second job its own deadline once the first replies.
+        // Later replies must never extend an older, genuinely stalled job.
+        for(const next of this.jobs.values()){
+          if(next.id>data.id&&this.flight.has(next.id)){
+            next.start=performance.now()
+            next.expired=undefined
+          }
+        }
         // A teleport or promotion can retire a job while its bitmap is in flight.
         let job:Job|undefined
         for(const j of this.jobs.values())if(j.id===data.id)job=j
@@ -161,7 +170,8 @@ export class GroundQueue{
       // before abandoning that reply and rebuilding on the main thread.
       if(job.expired===undefined){
         job.expired=false
-        setTimeout(()=>{job.expired=true},100)
+        const start=job.start
+        setTimeout(()=>{if(job.start===start)job.expired=true},100)
       }
       if(!job.expired)return null
       this.stop('Terrain worker timeout')

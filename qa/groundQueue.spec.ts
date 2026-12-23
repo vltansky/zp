@@ -61,8 +61,22 @@ test('terrain can download before the map and fall back if the worker fails earl
   active.onmessage({data:{id:1,result,cached:true}})
   assert.equal(queue.take(tile),result)
   assert.equal(queue.stats.cached,1)
-  queue.plan([tile])
+  const second={...tile,i:1}
+  queue.plan([tile,second])
   now+=5000
+  assert.equal(queue.take(second),null)
+  active.onmessage({data:{id:2,result}})
+  assert.equal(queue.take(tile),result)
+  t.mock.timers.tick(101)
+  assert.equal(queue.take(second),null,'the preceding job accounted for the wait')
+  now+=4001
+  assert.equal(queue.take(second),null,'the earlier expiry timer was cancelled')
+  active.onmessage({data:{id:3,result}})
+  assert.equal(queue.take(second),result)
+  queue.plan([tile,second])
+  now+=5000
+  active.onmessage({data:{id:5,result}})
+  assert.equal(queue.take(second),result)
   assert.equal(queue.take(tile),null)
   t.mock.timers.tick(101)
   assert.equal(queue.take(tile),undefined)

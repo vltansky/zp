@@ -203,7 +203,7 @@ export class District{
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room
   // for the last indivisible step, eviction and buffer uploads.
-  load(budget=1.2,arrival=false,starting=false){
+  load(budget=1.2,arrival=false,starting:boolean|'warm'=false){
     const drain=budget===Infinity
     const stop=performance.now()+budget
     if(!this.queue.length){this.skyline?.flush(budget);return}
@@ -222,13 +222,13 @@ export class District{
           const next=this.queue.findIndex(tile=>this.packs.ready(tile))
           if(next<0)break
           request=this.queue[next]
-          if((arrival||starting)&&request.priority>urgent)break
+          if((arrival||starting===true)&&request.priority>urgent)break
           // Keep the in-progress generator first until commit or replan.
           this.queue.splice(next,1)
           this.queue.unshift(request)
         }
-        if((arrival||starting)&&request.priority>urgent)break
-        const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request,starting)
+        if((arrival||starting===true)&&request.priority>urgent)break
+        const data=arrival?this.groundQueue.claim(request):drain?undefined:this.groundQueue.take(request,!!starting)
         if(data===null)break
         this.pending={request,data,steps:this.assemble(request,data)}
       }
@@ -263,7 +263,8 @@ export class District{
     this.update(p.x,p.z,p.yaw,quality)
     const deadline=performance.now()+3000
     while(this.queue.length&&performance.now()<deadline){
-      this.load(8)
+      // Use the startup worker deadline without limiting warmup to urgent pages.
+      this.load(8,false,'warm')
       await this.groundQueue.settle(this.pending?0:8)
     }
   }
