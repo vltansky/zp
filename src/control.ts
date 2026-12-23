@@ -41,6 +41,7 @@ import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,
 import type {Player} from './motion.ts'
 import {nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
+import {hudText} from './hudText.ts'
 import type {cafeDrink} from './cafeDrink.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
@@ -67,6 +68,7 @@ const finalStop='Кінець маршруту · E — назад до поса
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
+  private readonly shown=hudText(el)
   private roomView={...hud('solo'),names:[] as string[]}
   set room(view:Hud & {names:string[]}){
     this.roomView=view
@@ -1067,29 +1069,29 @@ export class Controls{
       const line=service.line.stops.length?' '+service.line.ref:''
       const action=p.trip?p.trip.requested?'Вихід замовлено':'Вийти':name+line
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
-      ride.innerHTML=ride.hidden?'':action+' <kbd>Y</kbd>'
+      this.shown.html('ride',ride.hidden?'':action+' <kbd>Y</kbd>')
     }
     const offer=this.vessels?.offer
-    if(offer){ride.hidden=false;ride.innerHTML=offer+' <kbd>Y</kbd>'}
+    if(offer){ride.hidden=false;this.shown.html('ride',offer+' <kbd>Y</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
     const seat=p.drive||p.trip?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     el('sit').hidden=!seat
-    el('sit').innerHTML=!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>'
+    this.shown.html('sit',!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
-    el('cheer').innerHTML=p.seat?'Будьмо! <kbd>K</kbd>':''
-    el('sip').innerHTML=!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':'Ковток кави')+' <kbd>Пробіл</kbd>'
+    this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')
+    this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':'Ковток кави')+' <kbd>Пробіл</kbd>')
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30
     const street=p.world.street(p.x,p.z,true,true).edge?.r.name
-    el('name').textContent=atStop?'Площа ім. О.В. Поляка':place?.name||(nearHome?'Правди, 6':street||'Запоріжжя')
-    el('addr').textContent=atStop?'Зупинка · Соборний проспект':place?.current||(nearHome?atlas.city.places[0].current:street?'Запоріжжя':'')
+    let title=atStop?'Площа ім. О.В. Поляка':place?.name||(nearHome?'Правди, 6':street||'Запоріжжя')
+    let detail=atStop?'Зупинка · Соборний проспект':place?.current||(nearHome?atlas.city.places[0].current:street?'Запоріжжя':'')
     if(p.trip){
       const service=p.trip.car.service!
-      el('name').textContent=(service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
+      title=(service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
       if(service.trolley){
         if(!this.stopNames){
           this.stopNames=new Map()
@@ -1099,26 +1101,26 @@ export class Controls{
         const next=service.atStop??stops[stops.indexOf(service.last??-1)+1]
         const name=this.stopNames.get(next)??([1747507055,4282998690].includes(next)?'Філармонія':'Без назви')
         const prefix=service.atStop?'Зупинка':next===stops.at(-1)?'Кінцева в грі':'Далі'
-        el('addr').textContent=prefix+' · '+name
-        if(to)el('name').textContent+=' → '+to
-      }else el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
+        detail=prefix+' · '+name
+        if(to)title+=' → '+to
+      }else detail=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
     if(this.vessels?.active){
-      el('addr').textContent=el('name').textContent==='Запоріжжя'?'':el('name').textContent
-      el('name').textContent=this.vessels.name
+      detail=title==='Запоріжжя'?'':title
+      title=this.vessels.name
     }
     if(p.seat){
-      el('name').textContent=p.seat.venue??'Тераса кафе'
-      el('addr').textContent=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
+      title=p.seat.venue??'Тераса кафе'
+      detail=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
     }
     if(p.inClub){
-      el('name').textContent='Ігротека'
-      el('addr').textContent='Комп’ютерний клуб · спогад'
+      title='Ігротека'
+      detail='Комп’ютерний клуб · спогад'
     }
+    this.shown.text('name',title);this.shown.text('addr',detail)
     this.touchExit()
-    const location=el('name').textContent
-    if(location&&location!==this.lastLocation){
-      this.lastLocation=location
+    if(title&&title!==this.lastLocation){
+      this.lastLocation=title
       const place=el('place')
       place.classList.remove('arrived')
       void place.offsetWidth
@@ -1127,7 +1129,7 @@ export class Controls{
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     if(p.drive){
       const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
-      el('kmh').textContent=String(kmh);el('gear').textContent=gear
+      this.shown.text('kmh',String(kmh));this.shown.text('gear',gear)
       el('gear').classList.toggle('reverse',gear==='R')
       el('dial').style.strokeDasharray=dial*100+' 100'
       this.nitroGauge()
@@ -1140,7 +1142,7 @@ export class Controls{
     if(atlas.goal){
       const target=atlas.guide?.next??atlas.goal
       const angle=Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view
-      el('goal').innerHTML=icon('up')+Math.round(atlas.guide?.metres??distance(pos,atlas.goal))+' м'+(atlas.timed?' · '+duration(atlas.timed.elapsed):'')
+      this.shown.html('goal',icon('up')+Math.round(atlas.guide?.metres??distance(pos,atlas.goal))+' м'+(atlas.timed?' · '+duration(atlas.timed.elapsed):''))
       el('goal').querySelector('svg')!.style.transform='rotate('+angle+'rad)'
     }
     if(!document.body.classList.contains('clean'))atlas.render(true)

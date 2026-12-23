@@ -1,16 +1,34 @@
+import {MiniLayer} from './miniLayer.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {atlasPois,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
-import {isRail,isDrive,distance,clamp} from './geography.ts'
+import {isRail,isDrive,distance,clamp,type World} from './geography.ts'
 import type {Player} from './motion.ts'
 const TAU=Math.PI*2
 const draw=(g:CanvasRenderingContext2D,p:Point[],closed=false)=>{
   g.moveTo(...p[0]);for(let j=1;j<p.length;j++)g.lineTo(...p[j]);if(closed)g.closePath()
 }
+// Every cell the picture touches, so its edges hold the same streets as its middle.
+function nearbyStreets(world:World,x:number,z:number,across:number,down:number):Streets{
+  const roads=new Set<City['roads'][number]>(),areas=new Set<City['areas'][number]>()
+  const buildings=new Set<City['buildings'][number]>(),walks=new Set<{p:Point;to?:Point}>()
+  const step=(half:number)=>{const n=Math.ceil(half/64);return Array.from({length:2*n+1},(_,i)=>(i-n)*half/n)}
+  for(const dx of step(across))for(const dz of step(down)){
+    const cell=world.near(x+dx,z+dz)
+    for(const r of cell.roads)roads.add(r)
+    for(const a of cell.areas)areas.add(a)
+    for(const b of cell.walls)buildings.add(b)
+    for(const w of cell.walks)walks.add(w)
+  }
+  return {roads,areas,buildings,walks}
+}
+type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas'][number]>;buildings:Iterable<City['buildings'][number]>;walks:Iterable<{p:Point;to?:Point}>}
 export class Atlas{
+  private readonly streets:MiniLayer
+  private cone?:CanvasGradient
   private pois?:ReturnType<typeof atlasPois>
   private zoomTools:HTMLElement|null
   city:City
@@ -48,6 +66,10 @@ export class Atlas{
     this.map=document.querySelector('#atlas')!
     this.mini=document.querySelector('#mini')!
     this.zoomTools=document.querySelector('#zoom')
+    this.streets=new MiniLayer(document.createElement('canvas'),(g,{world,k},{x,z,across,down})=>{
+      g.fillStyle='#222d2b';g.fillRect(x-across,z-down,across*2,down*2)
+      this.ground(g,x,z,k,Math.hypot(across,down),nearbyStreets(world,x,z,across,down),true)
+    })
     this.fit()
   }
   fit(){
@@ -55,65 +77,72 @@ export class Atlas{
     this.cx=(l+r)/2;this.cz=(t+b)/2
     this.zoom=Math.min(this.map.clientWidth/(r-l),this.map.clientHeight/(b-t))*.96
   }
-  render(mini=false){
-    const canvas=mini?this.mini:this.map
-    if(!canvas.clientWidth)return
-    const ratio=Math.min(2,devicePixelRatio||1),width=canvas.clientWidth,height=canvas.clientHeight
-    canvas.width=width*ratio;canvas.height=height*ratio
-    const g=canvas.getContext('2d')!
-    g.scale(ratio,ratio)
-    g.fillStyle='#222d2b';g.fillRect(0,0,width,height)
-    const {x,z,yaw,view,world}=this.player
-    const cx=mini?x:this.cx,cz=mini?z:this.cz,k=mini?width/228:this.zoom
-    const radius=Math.hypot(width,height)*.5/k
-    const blocks=mini||k>.4?roadBlocks(world):[]
-    const visible=mini?[...new Set([-1,0,1].flatMap(i=>[-1,0,1].map(j=>world.near(x+128*i,z+128*j))))]:[]
-    const roads=mini?new Set(visible.flatMap(c=>c.roads)):this.city.roads
-    const areas=mini?new Set(visible.flatMap(c=>c.areas)):this.city.areas
-    const buildings=mini?new Set(visible.flatMap(c=>c.walls)):this.city.buildings
-    g.translate(width/2,height/2);g.scale(k,k);g.translate(-cx,-cz)
-    const photo=!mini&&this.satellite&&this.image.naturalWidth>0
-    if(photo){
-      const [l,t,r,b]=this.city.bounds
-      g.drawImage(this.image,l,t,r-l,b-t);g.globalAlpha=.23
-    }
+  // Everything that stays in place: water, parks, houses, streets and kiosks.
+  private ground(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,radius:number,streets:Streets,mini:boolean){
     g.lineCap='round';g.lineJoin='round'
-    for(const a of areas){
+    for(const a of streets.areas){
       if(!['water','wood','park','grass','parking'].includes(a.type))continue
       g.beginPath();draw(g,a.p,true);a.holes?.forEach(h=>draw(g,h,true))
       g.fillStyle=a.type==='water'?'#284d5b':a.type==='parking'?'#36403f':'#2e4839';g.fill('evenodd')
     }
     if(k>.085){
       g.beginPath()
-      for(const b of buildings){
+      for(const b of streets.buildings){
         if(Math.abs(b.p[0][0]-cx)>radius+160||Math.abs(b.p[0][1]-cz)>radius+160)continue
         draw(g,b.p,true)
       }
       g.fillStyle=mini?'#626c67':'#47524f';g.fill()
     }
     if(k>.4){
-      const approaches=mini?new Set(visible.flatMap(c=>c.walks)):[...world.walkPlans.values()].flat()
       g.beginPath()
-      for(const {p,to} of approaches){
+      for(const {p,to} of streets.walks){
         if(!to||Math.abs(p[0]-cx)>radius+16||Math.abs(p[1]-cz)>radius+16)continue
         g.moveTo(...p);g.lineTo(...to)
       }
       g.lineWidth=Math.max(.45/k,1.72);g.strokeStyle='#4e6056';g.stroke()
     }
-    for(const r of roads){
+    for(const r of streets.roads){
       const car=isDrive(r)
       if(!car&&k<.13||r.w<4.4&&k<.053)continue
       g.beginPath();draw(g,r.p)
       g.strokeStyle=isRail(r)?'#927c64':!car?'#4e6056':r.w<5?'#727c75':r.w<7?'#a1a59a':'#ded9c8'
       g.lineWidth=Math.max((car?.72:.45)/k,r.w*.87);g.stroke()
     }
-    g.globalAlpha=1
     if(k>.4){
       g.beginPath()
       for(const p of this.stalls){
         if(Math.abs(p[0][0]-cx)<=radius+8&&Math.abs(p[0][1]-cz)<=radius+8)draw(g,p,true)
       }
       g.fillStyle='#d6aa72';g.fill()
+    }
+  }
+  render(mini=false){
+    const canvas=mini?this.mini:this.map
+    if(!canvas.clientWidth)return
+    const ratio=Math.min(2,devicePixelRatio||1),width=canvas.clientWidth,height=canvas.clientHeight
+    // Setting the size drops the canvas memory, even to the same value.
+    const wide=Math.floor(width*ratio),high=Math.floor(height*ratio)
+    if(canvas.width!==wide)canvas.width=wide
+    if(canvas.height!==high)canvas.height=high
+    const g=canvas.getContext('2d')!
+    const {x,z,yaw,view,world}=this.player
+    const cx=mini?x:this.cx,cz=mini?z:this.cz,k=mini?width/228:this.zoom
+    const radius=Math.hypot(width,height)*.5/k
+    const blocks=mini||k>.4?roadBlocks(world):[]
+    g.setTransform(1,0,0,1,0,0)
+    if(mini)this.streets.draw(g,{world,x,z,width,height,k,ratio})
+    g.scale(ratio,ratio)
+    if(!mini){g.fillStyle='#222d2b';g.fillRect(0,0,width,height)}
+    g.translate(width/2,height/2);g.scale(k,k);g.translate(-cx,-cz)
+    g.lineCap='round';g.lineJoin='round'
+    if(!mini){
+      if(this.satellite&&this.image.naturalWidth>0){
+        const [l,t,r,b]=this.city.bounds
+        g.drawImage(this.image,l,t,r-l,b-t);g.globalAlpha=.23
+      }
+      const {roads,areas,buildings}=this.city
+      this.ground(g,cx,cz,k,radius,{roads,areas,buildings,walks:k>.4?[...world.walkPlans.values()].flat():[]},false)
+      g.globalAlpha=1
     }
     if(this.goal){
       g.beginPath()
@@ -169,8 +198,11 @@ export class Atlas{
     }
     g.save();g.translate(x,z);g.scale(1/k,1/k);g.rotate(yaw+view)
     if(mini){
-      const cone=g.createRadialGradient(0,0,0,0,0,60)
-      cone.addColorStop(0,'#ceffe788');cone.addColorStop(1,'#b3ffdc00');g.fillStyle=cone;g.beginPath();g.moveTo(0,0);g.arc(0,0,60,-2.24,-.9);g.fill()
+      if(!this.cone){
+        this.cone=g.createRadialGradient(0,0,0,0,0,60)
+        this.cone.addColorStop(0,'#ceffe788');this.cone.addColorStop(1,'#b3ffdc00')
+      }
+      g.fillStyle=this.cone;g.beginPath();g.moveTo(0,0);g.arc(0,0,60,-2.24,-.9);g.fill()
     }
     g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
