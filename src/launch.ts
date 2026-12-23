@@ -1,4 +1,5 @@
-import {deferPaint} from './startupPaint.ts'
+import {deferPaint,paintCity} from './startupPaint.ts'
+import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
@@ -61,9 +62,22 @@ async function launch(){
     if(full&&!startup.map){
       startup.map=fetchMap(full,street?1:5,19)
       if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
-      // launch awaits the same promise below, including failures.
+      // prepareWorld reports failures when the full city takes over.
       void startup.map.catch(()=>{})
     }
+  }
+  // Importing the scene parses several MB of code and creates materials.
+  // Keep the renderer and controls with the street until it hands them over.
+  let scene:Promise<typeof import('./main.ts')>|undefined
+  async function loadScene(){
+    if(street)deferPaint()
+    const module=await import('./main.ts')
+    if(street)await inSlices(paintCity())
+    return module
+  }
+  function prepareCity(){
+    loadSurvey()
+    return scene??=loadScene()
   }
   if(directStart&&opening){
     // The viewer normally discovers the car only after Three.js has
@@ -85,10 +99,9 @@ async function launch(){
       const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
       progress(50)
-      await module.firstDrive(city,input,loadSurvey,local&&ground?{...local,ground,walking:!!linked}:undefined)
+      await module.firstDrive(city,input,prepareCity,local&&ground?{...local,ground,walking:!!linked}:undefined)
       played()
-      // Let the browser present the controls and service the first input
-      // before evaluating the large main module. The survey is in flight.
+      // Present the controls before the full scene takes its first slice.
       if(!document.hidden)await new Promise<void>(resolve=>{
         const timer=setTimeout(resolve,500)
         requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}))
@@ -102,9 +115,8 @@ async function launch(){
     }
   }
   if(startup.stage)startup.stage='city'
-  loadSurvey()
-  if(startup.drive)deferPaint()
-  await Promise.all([startup.map,import('./main.ts')])
+  const module=await prepareCity()
+  module.startGame()
   played()
 }
 

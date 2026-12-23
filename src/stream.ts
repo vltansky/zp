@@ -230,6 +230,17 @@ export class District{
     this.update(x,z,yaw,quality)
     this.groundQueue.plan(this.queue.filter(r=>r.priority<=urgent))
   }
+  // The opening car may snap to a different lane and heading. Prepare
+  // the actual driving queue before the chase and overhead GPU draws.
+  // Leave any unfinished generator in place for the first live frame.
+  async warmStart(p:{x:number;z:number;yaw:number},quality:number){
+    this.update(p.x,p.z,p.yaw,quality)
+    const deadline=performance.now()+3000
+    while(this.queue.length&&performance.now()<deadline){
+      this.load(8)
+      await this.groundQueue.settle(this.pending?0:8)
+    }
+  }
   // While driving, use the gameplay queue so the worker owns terrain and
   // buildings. Recheck the pose after each yield, including shader warmup.
   async follow(p:{x:number;z:number;yaw:number},quality:number){
@@ -264,6 +275,8 @@ export class District{
       await this.groundQueue.settle(0)
     }
     this.refreshLights()
+    // Let the worker continue while the remaining landmarks are built.
+    if(!opening)this.groundQueue.plan(this.queue.concat(this.ahead))
   }
   obstacle=(x:number,z:number,r:number)=>overlapsBlock(this.pages,x,z,r)
 }

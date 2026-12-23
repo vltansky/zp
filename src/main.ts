@@ -1,5 +1,4 @@
-import {paintCity} from './startupPaint.ts'
-import {takeSurvey} from './streamSurvey.ts'
+import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
@@ -25,7 +24,6 @@ import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
-import {GroundQueue} from './groundQueue.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {prepareAerial} from './aerial.ts'
@@ -73,7 +71,7 @@ import {landmarks,landmarkObstacle} from "./landmarks.ts"
 import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
-import {World,clamp} from './geography.ts'
+import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
 import {District} from './stream.ts'
@@ -83,7 +81,7 @@ import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {lostContext} from './contextLoss.ts'
-import type {City,Place} from './types.ts'
+import type {Place} from './types.ts'
 function decodeMap(base64:string){
   const encoded=atob(base64),bytes=new Uint8Array(encoded.length)
   for(let i=0;i<encoded.length;i++)bytes[i]=encoded.charCodeAt(i)
@@ -91,21 +89,17 @@ function decodeMap(base64:string){
 }
 async function start(){
   const data=document.getElementById('data')!
-  const groundQueue=new GroundQueue()
-  const bytes=startup.map?await startup.map:decodeMap(data.textContent!)
-  startup.map=undefined
-  progress(20)
-  data.remove()
-  const input=takeSurvey(bytes)
   const drive=startup.drive
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
-  groundQueue.start(bytes)
-  if(gentle)await resumeLater()
-  const {green2016,...survey}:City&{green2016:string}=await input
-  if(drive)await inSlices(paintCity())
-  const world=gentle?await World.background(survey):new World(survey),city=world.city
+  const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle)
+  startup.prepared=undefined
+  startup.map=undefined
+  data.remove()
+  const {green2016,world,groundQueue}=await indexed
+  progress(20)
+  const city=world.city
   // The foreground and distant bank share the aerial texture. Finish decoding
   // before the first draw to avoid sampling uninitialised material layers.
   // The sky joins them so lit materials compile once, with the environment.
@@ -341,7 +335,10 @@ async function start(){
     // The April scene already primed the real street materials. Compile
     // remaining variants without drawing over the active driving canvas.
     if(drive?.shared?.detailed&&moving.drive)await renderer.compileAsync(scene,cam)
-    else releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio,!moving.drive)
+    // Both mobile scenes share GPU memory during handoff. Upload only
+    // textures in the chase view here. The catch-up pass below still
+    // compiles the whole scene against the final output target.
+    else releaseWarmup=await optic.warm(sky.quality,drive?.shared,ratio,true)
     traffic.cars=[];foot.people=[];trams.trams=[]
     progress(90)
     await district.follow(moving,sky.quality)
@@ -380,7 +377,13 @@ async function start(){
     }
   }else{
     jump(boot,view)
-    if(!walk&&!view&&opening)player.toggle('opening')
+    if(!walk&&!view&&opening){
+      player.toggle('opening')
+      if(directStart){
+        progress(90)
+        await district.warmStart(player,sky.quality)
+      }
+    }
   }
   // Preview against resident geometry. Only a committed click streams new
   // collision pages, then repeats the clearance check before moving the player.
@@ -620,4 +623,4 @@ function failStartup(error:unknown){
   telemetry?.fault('startup',error)
   failed(error)
 }
-start().catch(failStartup)
+export function startGame(){void start().catch(failStartup)}

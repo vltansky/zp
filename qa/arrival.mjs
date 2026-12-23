@@ -155,8 +155,20 @@ try{
       await page.close()
     }
     const survey=Promise.withResolvers(),blocked=new Set()
+    const holdCity=Promise.withResolvers(),downloads=[]
     const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
+        // Prepare the city behind the poster, but never require its
+        // download to finish before the player can use the starter.
+        p.on('request',r=>downloads.push(r.url()))
+        await p.addInitScript(()=>{
+          const fetch=window.fetch
+          window.fetch=(url,...options)=>{
+            if(/city-.*bin$/.test(url))window.cityUnderPoster=!!document.querySelector('#loading')
+            return fetch(url,...options)
+          }
+        })
+        await p.route('**/city-*.bin',()=>holdCity.promise)
         // Neither terrain sheet should be requested on a phone.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
@@ -193,9 +205,13 @@ try{
       await p.locator('#driveStart').waitFor({timeout:120000})
       assert.equal(await p.locator('#loading').count(),0)
       assert.deepEqual(await p.evaluate(()=>window.streetReady),['100%',4])
+      assert.ok(await p.evaluate(()=>window.cityUnderPoster))
+      assert.equal(downloads.filter(url=>/city-.*bin$/.test(url)).length,1)
+      assert.equal(downloads.filter(url=>/main-.*js$/.test(url)).length,1)
       assert.deepEqual(waiting.errors,[])
     }finally{
       survey.resolve()
+      holdCity.resolve()
       await waiting.page.close()
     }
     // A constrained phone uses the same sheets without separate crops or clouds.

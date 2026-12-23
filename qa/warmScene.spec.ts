@@ -119,3 +119,22 @@ test('direct warmup submits visible points and lines individually without shrink
   release()
   assert.deepEqual(seen,[points,lines])
 })
+
+test('street handoff warms visible textures once and leaves off-camera ones for later',async()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.1,100)
+  const front=new T.Texture({width:1,height:1}),rear=new T.Texture({width:1,height:1})
+  for(const [map,z] of [[front,-4],[front,-8],[rear,4]] as const){
+    const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({map}))
+    mesh.position.z=z
+    scene.add(mesh)
+  }
+  const uploads:T.Texture[]=[]
+  const renderer={
+    info:{programs:[]},shadowMap:{enabled:false},compileAsync:async()=>{},
+    initTexture:(texture:T.Texture)=>uploads.push(texture)
+  }
+  const release=await warmScene(renderer as unknown as T.WebGLRenderer,scene,camera,false,true)
+  release()
+  assert.deepEqual(uploads,[front])
+  assert.equal(scene.children.length,3)
+})

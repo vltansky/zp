@@ -101,8 +101,8 @@ export async function warmScene(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Cam
   if(renderer.shadowMap.enabled)scene.traverseVisible(o=>{
     if(o instanceof T.Light&&o.castShadow)shadowPass=true
   })
-  // A linked walk already owns a lit street. Avoid uploading the whole
-  // city's off-camera textures on top of it while both scenes coexist.
+  // Avoid uploading off-camera textures while the opening street and
+  // the full scene coexist on a phone.
   let view:T.Frustum|undefined
   if(visibleOnly){
     scene.updateMatrixWorld()

@@ -1,3 +1,4 @@
+import {prepareWorld} from './startupWorld.ts'
 import {arrivalFraming} from './arrivalFraming.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {completeWarmup} from './warmScene.ts'
@@ -39,7 +40,7 @@ function release(scene:T.Object3D,shared:T.Texture[]=[]){
 }
 
 type DistrictStart=typeof import('./aprilDrive.ts') & {ground:GroundQueue;walking:boolean}
-export async function firstDrive(city:Survey,early:ReturnType<typeof openingInput>,loadSurvey:()=>void,local?:DistrictStart){
+export async function firstDrive(city:Survey,early:ReturnType<typeof openingInput>,prepareCity:()=>Promise<unknown>,local?:DistrictStart){
   const walking=local?.walking??false
   // Build the district while the model and its textures decode.
   const assets=Promise.all([walking?{scene:new T.Group()}:loadOpeningCar(tavria),local?undefined:streetTextures()])
@@ -272,8 +273,24 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   // dismissed until the GPU has finished that frame.
   try{
     render(last)
+    // The street assets are ready. Use the remaining GPU wait and aerial
+    // view to decode and index the full city, even on a cache hit.
+    let warming:Promise<unknown>|undefined
+    if(!local){
+      const scene=prepareCity()
+      if(startup.map)startup.prepared=prepareWorld(startup.map,true)
+      // The full renderer reports failures. Keep the street available.
+      warming=Promise.all([scene,startup.prepared]).catch(()=>{})
+    }
     if(area)await area.ready()
     else if(window.zpArrival)await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
+    if(warming){
+      progress(90)
+      // A slow connection must still get a playable street.
+      let timer:number|undefined
+      await Promise.race([warming,new Promise(resolve=>{timer=window.setTimeout(resolve,2000)})])
+      clearTimeout(timer)
+    }
     progress(100)
     await land()
   }catch(error){shot.stop();finish();shared?.renderer.dispose();throw error}
@@ -287,5 +304,4 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   progress(1)
   last=lastCamera=performance.now()
   frame=requestAnimationFrame(render)
-  loadSurvey()
 }
