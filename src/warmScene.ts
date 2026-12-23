@@ -36,6 +36,8 @@ async function primeVisible(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.Camera)
   const pass=new T.Scene()
   pass.matrixWorldAutoUpdate=false
   pass.environment=scene.environment
+  pass.environmentRotation.copy(scene.environmentRotation)
+  pass.environmentIntensity=scene.environmentIntensity
   pass.background=scene.background
   pass.fog=scene.fog
   const visible:T.Object3D[]=[],suns:T.DirectionalLight[]=[]

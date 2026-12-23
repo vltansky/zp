@@ -17,7 +17,7 @@ test('sources contain no lookbehind', () => {
 })
 
 test('game and worker bundles for Safari 15 keep no lookbehind or static blocks', async () => {
-  const empty={'.jpg':'empty','.webp':'empty','.png':'empty','.glb':'empty','.mp3':'empty'} as const
+  const empty={'.jpg':'empty','.webp':'empty','.png':'empty','.glb':'empty','.mp3':'empty','.hdr':'empty'} as const
   const worker={name:'worker',setup(b:import('esbuild').PluginBuild){
     b.onResolve({filter:/\?worker(?:&inline)?$/},()=>({path:'worker',namespace:'worker'}))
     b.onLoad({filter:/.*/,namespace:'worker'},()=>({contents:'export default class{}'}))

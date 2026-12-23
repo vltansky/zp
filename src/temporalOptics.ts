@@ -1,0 +1,140 @@
+import * as T from 'three'
+
+export const fullscreenVertex=`
+varying vec2 st;
+void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}
+`
+
+// Shared by reprojection and the shutter. Sky has rotation but no parallax.
+export const reprojection=`
+uniform mat4 previousView,previousProjection;
+uniform vec2 jitterUV;
+vec3 reproject(vec3 p,bool sky){
+  vec3 old=(previousView*vec4(p,sky?0.:1.)).xyz;
+  vec4 clip=previousProjection*vec4(old,1.);
+  return vec3(clip.xy/max(clip.w,1e-5)*.5+.5,-old.z);
+}
+`
+
+export const accumulate=`
+uniform sampler2D history;
+uniform bool historyValid;
+vec4 accumulateHDR(vec3 color,vec3 p,float depth,float surface){
+  bool sky=depth>.9999998;
+  float encoded=sky?0.:log2(1.-p.z);
+  vec4 current=vec4(color,encoded);
+  // Water and wet reflections depend on rays in the current frame.
+  if(!historyValid||surface<.99||surface>1.94)return current;
+  vec3 old=reproject(p,sky);
+  vec2 border=min(old.xy,1.-old.xy)*size;
+  if(old.z<=0.||min(border.x,border.y)<1.)return current;
+  // Snap the history read to a texel. Linear filtering the floating-point
+  // history on every jittered frame repeatedly blurs already-resolved detail.
+  vec4 prior=texture2D(history,(floor(old.xy*size)+.5)/size);
+  float expected=sky?0.:log2(1.+old.z);
+  float velocity=length((old.xy-st-jitterUV)*size);
+  bool sameSurface=abs(prior.a-expected)<=.020&&sky==(prior.a==0.);
+  if(!sameSurface&&velocity>.55)return current;
+  // Limit history to the current pixel footprint. The colour test handles
+  // moving actors and lighting changes for which camera reprojection is invalid.
+  vec3 lo=color,hi=color;
+  for(int i=0;i<4;i++){
+    vec2 axis=i<2?vec2(1.,0.):vec2(0.,1.);
+    vec3 neighbor=texture2D(image,st+axis*(i%2==0?1.:-1.)/size).rgb;
+    lo=min(lo,neighbor);
+    hi=max(hi,neighbor);
+  }
+  vec3 margin=.018+.045*max(color,vec3(0.));
+  vec3 delta=abs(prior.rgb-color);
+  float contrast=max(delta.r,max(delta.g,delta.b))/(.16+max(color.r,max(color.g,color.b)));
+  float weight=.86*(1.-.88*smoothstep(.18,1.1,contrast))*(1.-.62*smoothstep(2.,22.,velocity));
+  // Subpixel coverage can alternate between a wire and the sky while the
+  // camera is still. Keep only locally bounded colour across that edge.
+  if(!sameSurface)weight=min(.68,weight+.36);
+  return vec4(mix(color,clamp(prior.rgb,lo-margin,hi+margin),weight),encoded);
+}
+`
+
+export const shutter=`
+uniform sampler2D resolved;
+uniform float shutterFraction;
+vec3 expose(vec3 p,float depth){
+  vec4 center=texture2D(resolved,st);
+  if(shutterFraction<=0.||p.z> -3.)return center.rgb;
+  bool sky=depth>.9999998;
+  vec3 old=reproject(p,sky);
+  if(old.z<=0.)return center.rgb;
+  vec2 velocity=(st+jitterUV-old.xy)*size;
+  float pixels=min(length(velocity)*shutterFraction,8.);
+  if(pixels<.6)return center.rgb;
+  vec2 spread=normalize(velocity)*pixels/size;
+  vec3 sum=center.rgb*2.;
+  float total=2.;
+  for(int i=0;i<4;i++){
+    float stepAlong=(float(i)+.5)*.25-.5;
+    vec2 uv=st+spread*stepAlong;
+    vec4 sampleColor=texture2D(resolved,uv);
+    // Keep foreground, skyline and roadside detail out of unrelated pixels.
+    float weight=(1.-smoothstep(.016,.065,abs(sampleColor.a-center.a)))*(1.-abs(stepAlong));
+    sum+=weight*sampleColor.rgb;
+    total+=weight;
+  }
+  return sum/total;
+}
+`
+
+export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolean}
+
+// Render history is owned by the full city camera. Startup, probe and
+// shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.
+export function temporalOptics(cam:T.PerspectiveCamera){
+  const buffer=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+  let read=buffer(),write=buffer(),key='',sequence=0
+  const previousProjection=new T.Matrix4(),lastView=new T.Matrix4(),currentProjection=new T.Matrix4()
+  const previousView=new T.Matrix4(),jitterUV=new T.Vector2()
+  const historyValid={value:false},history={value:read.texture},resolved={value:write.texture}
+  const shutterFraction={value:0}
+  const samples=[[-.25,-1/6],[.25,1/6],[-.375,7/18],[.375,-7/18],[-.125,5/18],[.125,-5/18],[-.4375,-1/18],[.4375,1/18]] as const
+  function reset(){
+    // Release both full-size buffers if the adaptive budget leaves the
+    // temporal path. A later promotion starts with an empty history.
+    if(sequence){read.setSize(1,1);write.setSize(1,1)}
+    key='';sequence=0
+  }
+  function begin(size:T.Vector2,frame:TemporalFrame){
+    const resized=read.width!==size.x||read.height!==size.y
+    if(resized){read.setSize(size.x,size.y);write.setSize(size.x,size.y)}
+    cam.updateMatrixWorld()
+    currentProjection.copy(cam.projectionMatrix)
+    previousView.multiplyMatrices(lastView,cam.matrixWorld)
+    const relative=previousView.elements
+    const moved=Math.hypot(relative[12],relative[13],relative[14])
+    // Cuts and long frames cannot produce useful velocity. Never reuse
+    // history across a resize, teleport, abrupt turn or lens change.
+    historyValid.value=sequence>0&&!resized&&key===frame.key&&frame.seconds>0&&frame.seconds<.12
+      &&moved<5&&relative[10]>.92&&currentProjection.elements[5]===previousProjection.elements[5]
+    if(!historyValid.value)sequence=0
+    key=frame.key
+    const [x,y]=samples[sequence%samples.length]
+    jitterUV.set(x/size.x,y/size.y)
+    cam.projectionMatrix.elements[8]+=2*jitterUV.x
+    cam.projectionMatrix.elements[9]+=2*jitterUV.y
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+    shutterFraction.value=historyValid.value&&frame.blur?Math.min(.65,1/(120*frame.seconds)):0
+    history.value=read.texture
+    resolved.value=write.texture
+    return write
+  }
+  function end(){
+    cam.projectionMatrix.copy(currentProjection)
+    cam.projectionMatrixInverse.copy(currentProjection).invert()
+    previousProjection.copy(currentProjection)
+    lastView.copy(cam.matrixWorldInverse)
+    const old=read
+    read=write
+    write=old
+    sequence++
+  }
+  return {begin,end,reset,uniforms:{previousProjection:{value:previousProjection},previousView:{value:previousView},
+    jitterUV:{value:jitterUV},historyValid,history,resolved,shutterFraction}}
+}

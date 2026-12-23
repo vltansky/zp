@@ -5,7 +5,20 @@ import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
+import {accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import * as T from 'three'
+const displayLook=`
+  #include <tonemapping_fragment>
+  // AgX handles the film shoulder. Keep the final summer grade in
+  // display-linear light, after temporal accumulation and the shutter.
+  float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+  float daylight=1.-night;
+  vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.18*smoothstep(.4,1.,tone));
+  graded*=mix(mix(vec3(.965,1.,1.05),vec3(1.015,.985,.94),daylight),
+    mix(vec3(1.03,1.,.955),vec3(1.055,1.,.89),daylight),smoothstep(.04,.5,tone));
+  gl_FragColor.rgb=graded*mix(.996,.99,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.007,.005,.002),daylight);
+  #include <colorspace_fragment>
+`
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road']){
@@ -19,10 +32,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
-  const dims=new T.Vector2(),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const dims=new T.Vector2(),aoSize=new T.Vector2()
+  const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const quad=new T.PlaneGeometry(2,2)
-  const vertexShader=`varying vec2 st;
-      void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`
+  const temporal=temporalOptics(cam),useHistory={value:false}
   const depthUniforms={depthMap:{value:target.depthTexture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse}}
   const depthShader=`
     uniform sampler2D depthMap;
@@ -49,13 +62,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
       if(fall<=0.)return 1.;
-      vec2 radius=min(40.,size.y*.51/max(-p.z,.3))/size;
+      vec2 radius=min(52.,size.y*.60/max(-p.z,.3))/size;
       float base=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*6.283;
       float ao=0.;
       for(int n=0;n<14;n++){
         float a=base+float(n)*2.39996;
         float dist=(1.+float(n))/14.;
-        vec3 ray=point(st+radius*vec2(cos(a),sin(a))*dist)-p;
+        vec2 uv=st+radius*vec2(cos(a),sin(a))*dist;
+        if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
+        vec3 ray=point(uv)-p;
         float l=length(ray);
         ao+=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
       }
@@ -63,8 +78,30 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }
     void main(){gl_FragColor=vec4(shade(point(st)),0.,0.,1.);}`
   })))
+  // Threshold once in linear HDR. Wide highlights now reuse a quarter-size
+  // texture instead of fetching eight full-resolution neighbours per pixel.
+  const bloomTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+  const bloomScene=new T.Scene(),doBloom={value:false}
+  bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`
+    uniform sampler2D image;
+    uniform vec2 size;
+    varying vec2 st;
+    vec3 highlights(vec2 uv){
+      vec3 rgb=texture2D(image,uv).rgb;
+      float brightness=max(rgb.r,max(rgb.g,rgb.b));
+      return rgb*min(1.,6./max(brightness,.001))*smoothstep(1.1,2.4,brightness);
+    }
+    void main(){
+      vec2 offset=1.35/size;
+      vec3 color=highlights(st+offset)+highlights(st-offset)
+        +highlights(st+vec2(offset.x,-offset.y))+highlights(st+vec2(-offset.x,offset.y));
+      gl_FragColor=vec4(color*.25,1.);
+    }`
+  })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture}},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -81,37 +118,39 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform int raySteps;
     uniform vec3 horizon,sunDir;
     uniform float glow,disc,airDensity;
-    uniform sampler2D image,occlusion;
+    uniform sampler2D image,occlusion,bloomMap;
+    uniform vec2 aoSize;
+    uniform bool doBloom,useHistory;
     ${depthShader}
     ${mirroredWater}
-    // Filter only ambient occlusion. Reject neighbours off the local
-    // surface plane, so tilted roads stay smooth without bleeding onto cars.
+    ${reprojection}
+    ${accumulate}
+    // Upsample half-resolution contact occlusion along the local surface
+    // plane. Far-side silhouettes must never put a dark halo on the road.
     float filteredShade(vec3 p,vec3 normal){
       if(-p.z>=92.||-p.z<=.8)return 1.;
-      float tolerance=max(.006,-p.z*.001);
-      float sum=2.*texture2D(occlusion,st).r,weight=2.;
+      float tolerance=max(.018,-p.z*.002);
+      vec2 samplePosition=st*aoSize-.5;
+      vec2 base=floor(samplePosition)+.5;
+      vec2 blend=fract(samplePosition);
+      float sum=.015,weight=.015;
       for(int i=0;i<4;i++){
-        vec2 axis=i<2?vec2(1.,0.):vec2(0.,1.);
-        vec2 uv=st+axis*(i%2==0?1.:-1.)/size;
+        vec2 axis=vec2(float(i%2),float(i/2));
+        vec2 uv=clamp(base+axis,vec2(.5),aoSize-.5)/aoSize;
         vec3 delta=point(uv)-p;
-        float w=1.-smoothstep(tolerance,3.*tolerance,abs(dot(normal,delta)));
-        w*=1.-smoothstep(.1,.4,abs(delta.z));
+        vec2 kernel=mix(1.-blend,blend,axis);
+        float w=kernel.x*kernel.y*(1.-smoothstep(tolerance,4.*tolerance,abs(dot(normal,delta))));
+        w*=1.-smoothstep(.17,.75,abs(delta.z));
         sum+=w*texture2D(occlusion,uv).r;
         weight+=w;
       }
       return sum/weight;
     }
-    // Threshold the linear HDR buffer before tone mapping. Reuse this pass
-    // so daytime views need neither a bloom target nor another draw.
     vec3 bloom(){
-      vec3 spill=vec3(0.);
-      for(int i=0;i<8;i++){
-        float a=float(i)*2.39996;
-        vec2 stepUV=vec2(cos(a),sin(a))*(1.5+float(i)*.69)/size;
-        vec3 light=texture2D(image,st+stepUV).rgb;
-        spill+=min(light,vec3(3.))*smoothstep(.6,1.6,max(light.r,max(light.g,light.b)));
-      }
-      return spill*.018;
+      vec2 offset=6./size;
+      vec3 spill=texture2D(bloomMap,st+vec2(offset.x,0.)).rgb+texture2D(bloomMap,st-vec2(offset.x,0.)).rgb
+        +texture2D(bloomMap,st+vec2(0.,offset.y)).rgb+texture2D(bloomMap,st-vec2(0.,offset.y)).rgb;
+      return spill*mix(.009,.021,night);
     }
     // Light shafts: march from the pixel toward the sun and count open sky.
     // Crowns, cornices and wires cut the bright halo around the sun into
@@ -138,7 +177,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     // a second veil. A broad cool sky term and warm forward scattering
     // share the scene's visibility range, including the long river views.
     vec3 aerialLight(vec3 color,vec3 p){
-      float opticalDepth=max(0.,-p.z-18.)*airDensity;
+      float opticalDepth=max(0.,length(p)-18.)*airDensity;
       vec3 ray=normalize(mat3(eyeWorld)*p);
       float cosine=clamp(dot(ray,sunDir),-1.,1.);
       float rayleigh=.75*(1.+cosine*cosine);
@@ -147,7 +186,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 sky=vec3(.45,.63,.89)*rayleigh;
       vec3 dust=sunTint*(.21+.64*forward);
       vec3 tint=mix(sky+dust,horizon,glow*.7);
-      return max(vec3(0.),color+(tint-horizon)*(.56*scatter));
+      return max(vec3(0.),color+(tint-horizon)*(.42*scatter));
     }
     // Summer haze: the open sky pales into the same warm dust as the fog, so
     // the far streets and the sky meet without a cool grey seam. A low sun
@@ -172,6 +211,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }
     void main(){
       vec4 pixel=texture2D(image,st);
+      float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
       vec3 color=pixel.rgb*filteredShade(p,normal);
@@ -182,41 +222,53 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),1.85).rgb;
         if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),1.85).rgb,street,streetMix);
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
-        color+=street*(1.-pixel.a)*(.055+.26*edge*edge)*(1.-smoothstep(15.,35.,-p.z));
+        float fresnel=.0204+.9796*pow(edge,5.);
+        float coverage=(1.-pixel.a)*(1.-smoothstep(15.,35.,-p.z));
+        color=mix(color,street*.74,.72*fresnel*coverage);
       }
-      if(texture2D(depthMap,st).r>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
+      if(depth>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
       else if(airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
-      if(night>.01)color+=night*bloom();
+      if(doBloom)color+=bloom();
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
-        float air=texture2D(depthMap,st).r>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
+        float air=depth>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
         color+=sunTint*shafts()*sunRays*air;
       }
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
       color*=1.039-.35*dot(offset,offset);
+      if(useHistory) {gl_FragColor=accumulateHDR(color,p,depth,pixel.a);return;}
       gl_FragColor=vec4(color,1.);
-      #include <tonemapping_fragment>
-      // Photographic response after ACES, in display-linear light: the
-      // brightest tones desaturate before clipping like a film shoulder,
-      // shadows lean cool and lift off pure black, highlights warm slightly.
-      // Keep it mild so measured facade colours still match the references.
-      float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-      vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.3*smoothstep(.4,1.,tone));
-      // Hot summer, slightly faded: sunlit tones run golden, shade stays
-      // neutral-warm and blacks lift into a soft sepia like old prints.
-      // Night keeps the earlier cool shade and neutral blacks, so the
-      // sky stays blue and the lamps read warm against it.
-      float sunlit=1.-night;
-      graded*=mix(mix(vec3(.965,1.,1.05),vec3(1.015,.985,.94),sunlit),
-        mix(vec3(1.03,1.,.955),vec3(1.11,1.,.8),sunlit),smoothstep(.04,.5,tone));
-      gl_FragColor.rgb=graded*mix(.996,.99,sunlit)+mix(vec3(.0021,.0025,.0032),vec3(.009,.006,.002),sunlit);
-      #include <colorspace_fragment>
+      ${displayLook}
     }`
   })
   post.add(new T.Mesh(quad,m))
+  const display=new T.Scene()
+  display.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{...depthUniforms,...temporal.uniforms,night},depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`
+    uniform float night;
+    ${depthShader}
+    ${reprojection}
+    ${shutter}
+    void main(){
+      gl_FragColor=vec4(expose(point(st),texture2D(depthMap,st).r),1.);
+      ${displayLook}
+    }`
+  })))
+  const sampleCount=(temporal:boolean)=>device.mobile||temporal?0:4
+  function setSamples(count:number){
+    if(target.samples===count)return
+    target.dispose()
+    target.samples=count
+  }
+  function resizePost(){
+    aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
+    ao.setSize(aoSize.x,aoSize.y)
+    if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
+  }
   renderer.info.autoReset=false
-  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color},prepare?:()=>void,frame?:TemporalFrame)=>{
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
@@ -244,15 +296,28 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){renderer.render(scene,cam);prepare?.();return}
+    if(!quality||!supported){temporal.reset();renderer.render(scene,cam);prepare?.();return}
     renderer.getDrawingBufferSize(dims)
+    const active=quality>1&&!device.mobile&&!!frame&&!frame.reduced
+    useHistory.value=active
+    doBloom.value=!frame?.reduced
+    setSamples(sampleCount(active))
     target.setSize(dims.x,dims.y)
-    renderer.setRenderTarget(target);renderer.render(scene,cam)
-    // Compile with the same output colour space and tone mapping as the city.
-    prepare?.()
-    ao.setSize(dims.x,dims.y)
-    renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
-    renderer.setRenderTarget(null);renderer.render(post,ortho)
+    resizePost()
+    const resolved=active?temporal.begin(dims,frame):null
+    if(!active)temporal.reset()
+    try{
+      renderer.setRenderTarget(target);renderer.render(scene,cam)
+      // Compile with the same output colour space and tone mapping as the city.
+      prepare?.()
+      renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
+      if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
+      renderer.setRenderTarget(resolved);renderer.render(post,ortho)
+      if(resolved){renderer.setRenderTarget(null);renderer.render(display,ortho)}
+    }finally{
+      if(resolved)temporal.end()
+      renderer.setRenderTarget(null)
+    }
   }
   // Compile for the same framebuffer as the first draw. Compiling the
   // scene for the screen would miss the linear HDR shader variants.
@@ -262,13 +327,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       target.setSize(48,48)
       renderer.setRenderTarget(ao)
       const ambientPass=renderer.compileAsync(ambient,ortho)
+      renderer.setRenderTarget(bloomTarget)
+      const bloomPass=renderer.compileAsync(bloomScene,ortho)
       renderer.setRenderTarget(null)
-      await Promise.all([ambientPass,renderer.compileAsync(post,ortho)])
+      await Promise.all([ambientPass,bloomPass,renderer.compileAsync(post,ortho)])
       renderer.setRenderTarget(target)
       const release=await warmScene(renderer,scene,cam,true,visibleOnly)
       // Touch both fullscreen pipelines while the street can still respond.
       dims.set(48,48)
+      resizePost()
       renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
+      bloomTarget.setSize(12,12)
+      renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
       renderer.setRenderTarget(null)
       const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()
       try{
@@ -285,10 +355,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         shared.draw()
         dims.set(innerWidth,innerHeight).multiplyScalar(ratio()).floor()
       }else renderer.getDrawingBufferSize(dims)
-      for(const buffer of [target,ao]){
-        buffer.setSize(dims.x,dims.y)
-        renderer.initRenderTarget(buffer)
-      }
+      target.setSize(dims.x,dims.y)
+      resizePost()
+      for(const buffer of [target,ao])renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
       return release
     }finally{renderer.setRenderTarget(null)}

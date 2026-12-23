@@ -1,6 +1,7 @@
 import * as T from 'three'
 import aged from '../assets/red_plaster_weathered.webp'
 import textureNormal from '../assets/red_plaster_weathered_n.webp'
+import textureRoughness from '../assets/masonry_plaster_r.webp'
 import aggregate from '../assets/grey_plaster_02.webp'
 import {hash} from './masonry.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -16,7 +17,8 @@ function plasterMap(src:string,albedo=true){
 // Coarse flecks, old lime render and rain marks use independent scales. Their
 // coordinates run along the measured wall, continuous behind the window trim.
 export function finish(map:T.Texture){
-  const material=new T.MeshStandardMaterial({map,normalMap:plasterMap(textureNormal,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
+  const material=new T.MeshStandardMaterial({map,normalMap:plasterMap(textureNormal,false),
+    roughnessMap:plasterMap(textureRoughness,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
   const paint=plasterMap(aged),lime=plasterMap(aggregate)
   material.onBeforeCompile=s=>{
     s.uniforms.pigment={value:paint}
@@ -42,6 +44,9 @@ export function finish(map:T.Texture){
       float wash=smoothstep(.48,.83,.37*grain.b+.27*drip+.39*fadedArea+.24*erosion);
       base=mix(base,limewash*vec3(.91,.99,1.07),.21*erosion+.47*wash);
       diffuseColor.rgb=base*vec3(1.034,1.075,1.118)*(.923+.37*drip)*(.85+.218*grain);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(mix(roughnessFactor,.92,worn*.43)-wash*.07,.53,1.);
     `)
   }
   return material

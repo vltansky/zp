@@ -14,7 +14,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 let maps,arrival
 export default {
   base: '/zp/',
-  assetsInclude: ['**/*.glb'],
+  assetsInclude: ['**/*.glb','**/*.hdr'],
   plugins: [changelog, {
     // Keep the original texture dimensions and alpha masks. Normal maps
     // use a higher quality setting to preserve fine surface relief.

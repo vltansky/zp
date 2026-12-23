@@ -58,6 +58,7 @@ import {glassMaterial} from './masonry.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
+import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {walker} from './walker.ts'
@@ -206,7 +207,9 @@ async function start(){
     const {x,z,yaw}=damArrival
     return [{...p,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},damArrival]
   }
+  let cameraCut=0
   function jump(place:Place,pose?:View){
+    cameraCut++
     const [p,arrival]=arrive(place,pose)
     let view=arrival
     // Populate the destination before resolving its street furniture collisions.
@@ -294,14 +297,14 @@ async function start(){
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color()}
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>renderer.compile(mesh,cam,scene))
-  const draw=(prepare?:()=>void)=>{
+  const draw=(prepare?:()=>void,frame?:TemporalFrame)=>{
     sun.rays=sky.rays
     sun.glow=sky.glow
     sun.disc=sky.disc
     sun.air=sky.weather==='Clear'&&scene.fog instanceof T.FogExp2?sky.light*scene.fog.density:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
-    optic(sky.quality,sky.reduced?0:1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare)
+    optic(sky.quality,1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined
   // Only an active driver needs the tiny background batches. Under the
@@ -490,7 +493,11 @@ async function start(){
     shore.frame(cam,sky,now*.001)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
-    draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined)
+    draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
+      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}`,
+      seconds:elapsed,reduced:sky.reduced,
+      blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
+    })
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){

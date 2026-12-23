@@ -7,7 +7,7 @@ import {inlineWorker} from './inlineWorker.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
 const profile=process.env.ZP_PROFILE==='1'
-const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl'},legalComments:'inline'})
+const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl','.hdr':'dataurl'},legalComments:'inline'})
 const data=indexedPayload()
 let styles=await read('src/game.css')
 for(const file of ['april-menu.webp','arrival.webp','arrival-portrait.webp']){

@@ -20,6 +20,7 @@ const pixel='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAO
 // WebGL scene. A 1x1 GIF keeps those loads succeeding and the bundle small.
 const stubAssets={name:'stub-assets',setup(b){
   b.onLoad({filter:/\.(jpg|png|webp|mp3|glb)$/},()=>({contents:pixel,loader:'text'}))
+  b.onLoad({filter:/\.hdr$/},()=>({contents:'',loader:'text'}))
 }}
 
 // Bundles `source` for the browser. `globalName` exposes its exports, as with format:'iife'.
@@ -65,6 +66,6 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
 export async function importSource(source,{name='qa-import'}={}){
   const result=await build({stdin:{contents:source,resolveDir:root,sourcefile:name+'.ts',loader:'ts'},
     plugins:[inlineWorker],bundle:true,write:false,format:'esm',platform:'node',footer:{js:`//# sourceURL=${name}.bundle.mjs`},
-    loader:{'.png':'empty','.webp':'empty','.jpg':'empty','.mp3':'empty','.glb':'empty'}})
+    loader:{'.png':'empty','.webp':'empty','.jpg':'empty','.mp3':'empty','.glb':'empty','.hdr':'empty'}})
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
 }

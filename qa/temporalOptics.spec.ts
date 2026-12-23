@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Matrix4,PerspectiveCamera,Vector2} from 'three'
+import {temporalOptics} from '../src/temporalOptics.ts'
+
+test('temporal optics keeps the game projection intact and never reads from its write target',()=>{
+  const camera=new PerspectiveCamera(62,16/9,.12,3000)
+  camera.setViewOffset(1920,1080,200,0,1520,1080)
+  const projection=camera.projectionMatrix.clone()
+  const inverse=camera.projectionMatrixInverse.clone()
+  const taa=temporalOptics(camera),size=new Vector2(960,540)
+  const frame={key:'street',seconds:1/60,blur:true,reduced:false}
+  const first=taa.begin(size,frame)
+  assert.equal(taa.uniforms.historyValid.value,false)
+  assert.notDeepEqual(camera.projectionMatrix.toArray(),projection.toArray())
+  const identity=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.projectionMatrixInverse)
+  assert.ok(identity.elements.every((v,i)=>Math.abs(v-Number(i%5===0))<1e-9))
+  taa.end()
+  assert.deepEqual(camera.projectionMatrix.toArray(),projection.toArray())
+  assert.deepEqual(camera.projectionMatrixInverse.toArray(),inverse.toArray())
+
+  camera.position.x+=.3
+  const second=taa.begin(size,frame)
+  assert.equal(taa.uniforms.historyValid.value,true)
+  assert.equal(taa.uniforms.history.value,first.texture)
+  assert.notEqual(second.texture,first.texture)
+  assert.equal(taa.uniforms.previousView.value.elements[12],.3)
+  assert.ok(taa.uniforms.shutterFraction.value>0)
+  taa.end()
+})
+
+test('history and shutter reset on camera cuts, lost frames, resize and deactivation',()=>{
+  const camera=new PerspectiveCamera()
+  const taa=temporalOptics(camera),size=new Vector2(640,480)
+  const frame={key:'street',seconds:1/60,blur:true,reduced:false}
+  const enter=(expected:boolean,style=frame)=>{
+    const target=taa.begin(size,style)
+    assert.equal(taa.uniforms.historyValid.value,expected)
+    assert.equal(taa.uniforms.shutterFraction.value>0,expected&&style.blur)
+    taa.end()
+    return target
+  }
+  enter(false)
+  enter(true,{...frame,blur:false})
+  enter(false,{...frame,key:'teleport'})
+  enter(false)
+  enter(false,{...frame,seconds:.15})
+  camera.rotation.y=.7
+  enter(false)
+  camera.fov=35
+  camera.updateProjectionMatrix()
+  enter(false)
+  size.set(800,600)
+  const target=enter(false)
+  taa.reset()
+  assert.equal(target.width,1)
+  enter(false)
+})

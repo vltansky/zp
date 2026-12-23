@@ -110,7 +110,7 @@ export const leafShadow=(m:T.Material)=>shadows.get(m)
 
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry].map((src,i)=>{
-  const m=new T.MeshLambertMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true})
+  const m=new T.MeshStandardMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86})
   const detail=texture(maps[i],false)
   // Lobes split the even leaf mass of the Streets GL broadleaf maps. The
   // baked local crowns already carry their own limbs, gaps and inner shade,
@@ -206,6 +206,9 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
       normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
         forward*dot(forward,normalize(vViewPosition))*(.24+.2*shape.z));
+      // The existing leaf relief encodes smooth faces and rough twig edges.
+      // Reuse the sample so foliage responds to sky without another fetch.
+      roughnessFactor=clamp(roughnessFactor+.11*length(branch.xy)-.13*max(branch.z,0.),.68,.98);
     `).replace('#include <lights_fragment_end>',`
       #include <lights_fragment_end>
       // Survey crowns only: the upper and outer leaves hide the sky from the
@@ -219,6 +222,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         // The lower skirt sees cooler sky through the gaps. Keep warm
         // light on the tips and reduce transmission through the core.
         reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
+        reflectedLight.indirectSpecular*=crownAO;
         reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
         leafAccess=mix(.43,1.,crownAO);
       }
@@ -252,8 +256,8 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
 
 // The outer shoots are inclined in every direction, including overhead.
 // Shade their leafy tips from above and scatter low sunlight through them.
-export const shootLeaves=new T.MeshLambertMaterial({
-  map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:true
+export const shootLeaves=new T.MeshStandardMaterial({
+  map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:true,roughness:.91
 })
 const shootDepth=new T.MeshDepthMaterial({map:shootLeaves.map,side:T.DoubleSide,alphaTest:.38})
 shadows.set(shootLeaves,shootDepth)

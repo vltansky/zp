@@ -11,7 +11,9 @@ import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
 import {setWindowLight} from "./buildings.ts"
 import * as T from 'three'
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import sky from '../assets/sky.webp'
+import radiance from '../assets/sky-light.hdr'
 import {damp,time} from './surface.ts'
 import {raining,settleWetness,soak} from './wetness.ts'
 import {Rain,type Shell} from './rain.ts'
@@ -27,7 +29,7 @@ const baseHaze=[.0051,.00337,.00255]
 // every lit material without it, then again with it. Boot waits for the image
 // so the first frame compiles only the variants the game keeps using.
 let skyLoaded=()=>{}
-export const skyReady=new Promise<void>(resolve=>skyLoaded=resolve)
+const skyImageReady=new Promise<void>(resolve=>skyLoaded=resolve)
 // Three sizes the background cube by the image height and the PMREM cube by
 // a quarter of its width, past the upload cap. A 4096 sky on a phone costs a
 // 2048 cube, six 2048 depth buffers and two 1024 half-float cubes (350 MB).
@@ -45,6 +47,15 @@ const skyMap=new T.TextureLoader().load(sky,texture=>{
   }
   skyLoaded()
 },undefined,()=>skyLoaded())
+// Wait before compiling either scene. A stable environment keeps the same
+// material variants through startup, weather changes and adaptive quality.
+let hdrEnvironment:T.DataTexture|undefined
+const imageLighting=radiance&&!recovering?new HDRLoader().loadAsync(radiance).then(texture=>{
+  texture.mapping=T.EquirectangularReflectionMapping
+  hdrEnvironment=texture
+  return texture
+},()=>null):Promise.resolve(null)
+export const skyReady=Promise.all([skyImageReady,imageLighting])
 export class Atmosphere {
   sky=skyMap
   private cascade:ReturnType<typeof sunCascade>
@@ -97,7 +108,8 @@ export class Atmosphere {
     this.maxShadowMapSize=maxShadowMapSize
     this.scene=scene
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
-    scene.background=this.sky;scene.environment=this.sky
+    scene.background=this.sky;scene.environment=hdrEnvironment??this.sky
+    if(!hdrEnvironment)void imageLighting.then(texture=>{if(texture)scene.environment=texture})
     scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
     this.cascade=sunCascade(scene)
     const shadow=this.sun.shadow
@@ -162,6 +174,7 @@ export class Atmosphere {
     scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
     scene.backgroundRotation.y=a-1.38
+    scene.environmentRotation.y=scene.backgroundRotation.y
     scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weather==='Mist'?.013:weather==='Storm'?.0072:wet?.0063:baseHaze[quality]*profile.hazeScale)
   }
   // Moving actors are redrawn over cached static shadows every frame.

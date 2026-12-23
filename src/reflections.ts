@@ -12,11 +12,13 @@ import {StreetProbe} from './streetProbe.ts'
 import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
 
-const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-
 // The three fixed cameras preserve the individual wings of No. 6. The rest
 // of the city shares one roaming capture with two renderer-owned buffers.
 export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,rooms:T.Texture,actors:T.Object3D[],vehicleGlass:T.MeshStandardMaterial){
+  // Preserve unclipped lamp and sky radiance in local reflections. The
+  // existing face budget and mip chain still apply on both formats.
+  const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
+  const cube=(size:number)=>new T.WebGLCubeRenderTarget(size,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>{
     const rt=cube(256)
     const camera=new T.CubeCamera(.32,105,rt)

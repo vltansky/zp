@@ -35,7 +35,7 @@ function crownMaterial(source:T.Material,shoots:boolean){
   const cached=materials.get(source)
   if(cached)return cached
   const m=source.clone()
-  if(shoots&&m instanceof T.MeshLambertMaterial)m.map=leafSpray()
+  if(shoots&&m instanceof T.MeshStandardMaterial)m.map=leafSpray()
   // The lower sprays keep the centerline attached at the root. Do not let
   // shader caching reuse the rounded edge of the upper canopy here.
   m.customProgramCacheKey=()=>shoots?'leaf-spray':'leaf-crown'
