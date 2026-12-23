@@ -83,6 +83,7 @@ import {filmCurve} from './filmCurve.ts'
 import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
+import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {lostContext} from './contextLoss.ts'
 import type {Place} from './types.ts'
@@ -148,6 +149,8 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
   const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
+  // A shared renderer was wrapped where the opening street created it.
+  if(!drive?.shared)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)

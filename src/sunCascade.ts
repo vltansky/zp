@@ -20,8 +20,11 @@ export function sunShadow(quality:number,reduced:boolean,limit:number){
 }
 // A distant cascade is cached while the camera stays in the same 24 m
 // cell. The low tier and the dynamic performance fallback keep one map.
-export function districtShadow(quality:number,reduced:boolean,limit:number){
-  return quality===0||reduced||limit<4096?0:quality===2?2048:1024
+// Phones keep a 1024 far map (4 MB) on medium and high: their near map ends
+// 49 m away, and without this one the streets beyond it have no shadows.
+export function districtShadow(quality:number,reduced:boolean,limit:number,handheld=false){
+  if(quality===0||reduced)return 0
+  return handheld?1024:limit<4096?0:quality===2?2048:1024
 }
 export function squareContrast(haze:number){
   const t=Math.max(0,Math.min(1,(1-haze)/.48))

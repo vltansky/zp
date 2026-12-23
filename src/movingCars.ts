@@ -8,6 +8,7 @@ import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
+import {recolor,uploadFrom0} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
 import {trafficModel} from './streetFleet.ts'
 import {capacity,type Motorist,type Traffic} from './traffic.ts'
@@ -80,9 +81,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   beamMaterial.setValues({...lightBlend,opacity:.68})
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
   let wear=0
+  // A car has about thirty parts and all but the paint stay white. Only
+  // changed colours go to the GPU, which spares an upload per pool and frame.
+  const tinted=new Set<T.InstancedMesh>()
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
-    (batch.geometry.getAttribute('carWear') as T.InstancedBufferAttribute).setX(batch.count,wear)
-    batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)
+    const i=batch.count++
+    ;(batch.geometry.getAttribute('carWear') as T.InstancedBufferAttribute).setX(i,wear)
+    batch.setMatrixAt(i,m)
+    if(recolor(batch.instanceColor!,i,color))tinted.add(batch)
   }
   const alpha=new T.Color()
   const stamp=(pose:T.Matrix4,x:number,y:number,z:number,length:number,width:number,a:number)=>{
@@ -239,11 +245,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     for(const m of pools.values()){
       m.visible=m.count>0
       if(m.count){
-        m.instanceMatrix.needsUpdate=true
-        m.instanceColor!.needsUpdate=true
+        uploadFrom0(m.instanceMatrix,m.count*16)
+        if(tinted.has(m))uploadFrom0(m.instanceColor!,m.count*3)
         m.geometry.getAttribute('carWear').needsUpdate=true
       }
     }
+    tinted.clear()
     group.visible=traffic.cars.length+nearby.length+trams.trams.length>0
   }
   return {group,update,glass}

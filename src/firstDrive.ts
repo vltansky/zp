@@ -10,6 +10,7 @@ import {dressVehicle} from './openingVehicle.ts'
 import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
+import {cacheArrayUniforms} from './uniformCache.ts'
 import {button,pedals} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
@@ -93,6 +94,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const renderer=area?.renderer??(device.mobile?new T.WebGLRenderer({
     canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'
   }):new T.WebGLRenderer({antialias:device.antialias}))
+  if(!area)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   const canvas=renderer.domElement
   if(!area&&!device.mobile)canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   const hud=document.createElement('div')

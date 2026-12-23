@@ -3,6 +3,7 @@ import {urgent} from './streamPolicy.ts'
 import {District} from './stream.ts'
 import type {GroundQueue} from './groundQueue.ts'
 import {device} from './deviceProfile.ts'
+import {cacheArrayUniforms} from './uniformCache.ts'
 import {filmCurve} from './filmCurve.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {aerial,prepareAerial} from './aerial.ts'
@@ -31,6 +32,7 @@ export function placeWalker(p:Player,place:Place){
 export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,ground:GroundQueue,cover:string){
   const renderer=new T.WebGLRenderer({canvas:document.querySelector<HTMLCanvasElement>('#game')!,
     antialias:device.antialias,powerPreference:'high-performance'})
+  cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap

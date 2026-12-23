@@ -168,7 +168,7 @@ export class Atmosphere {
     this.shadowCache.dirty=true
     // Keep the shadow light count fixed while driving. Removing a cascade
     // recompiles every receiver, causing a long stall on the first downgrade.
-    const farSize=districtShadow(quality,false,this.maxShadowMapSize)
+    const farSize=districtShadow(quality,false,this.maxShadowMapSize,device.mobile&&!recovering)
     this.cascade.set(sun,this.reduced?Math.min(farSize,1024):farSize)
     // Sky bounce, ground bounce and haze share a time/weather profile.
     // Artificial lights retain their existing schedule as daylight fades.
