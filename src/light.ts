@@ -35,16 +35,17 @@ const skyImageReady=new Promise<void>(resolve=>skyLoaded=resolve)
 // Resize before Three sizes either cube, using the same cap as the upload.
 const skyLimit=device.textureSize
 const skyMap=new T.TextureLoader().load(sky,texture=>{
-  const image=texture.image as HTMLImageElement
-  if(image.width>skyLimit){
-    const canvas=document.createElement('canvas')
-    canvas.width=skyLimit;canvas.height=Math.round(skyLimit*image.height/image.width)
-    canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height)
-    const resized:T.Texture=texture
-    resized.image=canvas
-    texture.needsUpdate=true
-  }
-  skyLoaded()
+  try{
+    const image=texture.image as HTMLImageElement
+    if(image.width>skyLimit){
+      const canvas=document.createElement('canvas')
+      canvas.width=skyLimit;canvas.height=Math.round(skyLimit*image.height/image.width)
+      canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height)
+      const resized:T.Texture=texture
+      resized.image=canvas
+      texture.needsUpdate=true
+    }
+  }finally{skyLoaded()}
 },undefined,()=>skyLoaded())
 // Wait before compiling either scene. A stable environment keeps the same
 // material variants through startup, weather changes and adaptive quality.

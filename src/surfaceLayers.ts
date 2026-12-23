@@ -28,7 +28,7 @@ function sampling<X extends T.DataArrayTexture|T.CompressedArrayTexture>(map:X,r
 async function decodeInWorker(paths:string[],size:number,compact:boolean):Promise<ScanLayers>{
   if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')throw Error('No worker canvas')
   const scans=await Promise.all(paths.map(async path=>{
-    const response=await fetch(path)
+    const response=await fetch(path,typeof AbortSignal!=='undefined'&&'timeout' in AbortSignal?{signal:AbortSignal.timeout(15000)}:undefined)
     if(!response.ok)throw Error('Scan HTTP '+response.status)
     return response.blob()
   }))
@@ -36,8 +36,9 @@ async function decodeInWorker(paths:string[],size:number,compact:boolean):Promis
   try{
     return await new Promise((resolve,reject)=>{
       // A stalled worker must not hold the first frame forever.
-      const timer=setTimeout(()=>reject(Error('Scan worker timeout')),20000)
+      const timer=setTimeout(()=>reject(Error('Scan worker timeout')),compact?15000:6000)
       worker.onerror=e=>{e.preventDefault();clearTimeout(timer);reject(Error(e.message))}
+      worker.onmessageerror=()=>{clearTimeout(timer);reject(Error('Scan worker message error'))}
       worker.onmessage=({data}:{data:ScanLayers|{error:string}})=>{
         clearTimeout(timer)
         if('error' in data)reject(Error(data.error))

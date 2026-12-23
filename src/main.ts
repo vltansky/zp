@@ -98,10 +98,10 @@ async function start(){
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
-  // On a normal opening drive in the Tavria, load only the starting car and
-  // terrain before frame 1, then preload traffic, pedestrians and the rest of
-  // the garage in the background right after the game becomes playable.
-  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
+  // On a normal opening drive in the Tavria (desktop or mobile handoff), load
+  // only the starting car and terrain before frame 1, then preload traffic,
+  // pedestrians and the rest of the garage in the background once playable.
+  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&(!drive||drive.player.drive)
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle)
   startup.prepared=undefined
   startup.map=undefined
@@ -524,9 +524,11 @@ async function start(){
     if(preloading||!starterFleet)return
     preloading=true
     void Promise.all([starterFleet.loadRest(true),walker(world.height,true)]).then(async([rest,ped])=>{
+      await resumeLater()
       fitDriver(garageFleet.choices,ped.riders.driver)
       const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
       const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
+      await resumeLater()
       fleetGroup.visible=false
       bodyGroup.visible=false
       passersGroup.visible=false
@@ -535,11 +537,10 @@ async function start(){
       armsGroup.add(ped.arms)
       passersGroup.add(ped.passers.group)
       ped.resetHeading(player.yaw)
-      await Promise.all([
-        renderer.compileAsync(fleetGroup,cam,scene),
-        renderer.compileAsync(bodyGroup,cam,scene),
-        renderer.compileAsync(passersGroup,cam,scene)
-      ]).catch(()=>{})
+      for(const group of [fleetGroup,bodyGroup,passersGroup]){
+        await renderer.compileAsync(group,cam,scene).catch(()=>{})
+        await resumeLater()
+      }
       fleetGroup.visible=true
       bodyGroup.visible=true
       passersGroup.visible=true

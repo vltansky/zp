@@ -289,7 +289,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       progress(90)
       // A slow connection must still get a playable street.
       let timer:number|undefined
-      await Promise.race([warming,new Promise(resolve=>{timer=window.setTimeout(resolve,2000)})])
+      await Promise.race([warming,new Promise(resolve=>{timer=window.setTimeout(resolve,800)})])
       clearTimeout(timer)
     }
     progress(100)
