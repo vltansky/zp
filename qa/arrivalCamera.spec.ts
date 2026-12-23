@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PerspectiveCamera,Vector3} from 'three'
+import {arrivalFraming} from '../src/arrivalFraming.ts'
 import {arrivalCamera,descentWeight} from '../src/arrivalCamera.ts'
 import {land,openingInput} from '../src/startup.ts'
 
@@ -27,7 +28,7 @@ test('entry tracks the car until input, normal chase or reduced motion takes ove
     const shot=arrivalCamera(true)
     shot.frame(camera,p,0)
     assert.ok(camera.position.y>110&&camera.position.y<160)
-    assert.ok(Math.abs(camera.getWorldDirection(new Vector3()).y+Math.cos(.72))<1e-6)
+    assert.ok(Math.abs(camera.getWorldDirection(new Vector3()).y+Math.cos(.86))<1e-6)
     if(end==='speed')p.speed=2
     else events.dispatchEvent(new Event(end))
     chase()
@@ -85,4 +86,24 @@ test('only a fresh pointer press after warmup skips the flight and descent',asyn
   assert.equal(camera.position.y,3)
   events.dispatchEvent(new Event('pointerdown'))
   assert.equal(skips,1)
+})
+
+test('portrait fly-in keeps the upper corners inside the mobile starter district',t=>{
+  Object.assign(globalThis,{window:new EventTarget(),matchMedia:()=>({matches:false})})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'window');Reflect.deleteProperty(globalThis,'matchMedia')})
+  for(const aspect of [.42,.53,.75]){
+    const camera=new PerspectiveCamera(62+(1-aspect)*32,aspect,.1,370)
+    const shot=arrivalCamera(true,undefined,arrivalFraming.streetTilt)
+    camera.position.set(0,3,6)
+    camera.lookAt(0,.8,-5)
+    shot.frame(camera,{x:0,y:0,z:0,speed:0},0)
+    camera.updateMatrixWorld()
+    for(const side of [-1,1]){
+      const ray=new Vector3(side,1,0).unproject(camera).sub(camera.position).normalize()
+      assert.ok(ray.y<0)
+      const hit=camera.position.clone().addScaledVector(ray,-camera.position.y/ray.y)
+      assert.ok(Math.hypot(hit.x,hit.z)<210)
+    }
+    shot.stop()
+  }
 })

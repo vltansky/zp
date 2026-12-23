@@ -9,7 +9,7 @@ export function descentWeight(seconds:number){
   return Math.expm1(3*(1-t*t*(3-2*t)))/Math.expm1(3)
 }
 
-export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false){
+export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false,tilt=arrivalFraming.tilt){
   let active=enabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   let elapsed=0
   const interrupt=()=>{if(canSkipArrival()&&!isOverlookActive())stop()}
@@ -36,7 +36,7 @@ export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false){
     // Match the angle and cover crop of the last poster frame. On phones
     // the wider vertical field of view needs less height for the same block.
     const crop=Math.max(1,camera.aspect/(camera.aspect<=1 ? .75 : 2))
-    const {height:altitude,tilt,lens,zoom}=arrivalFraming
+    const {height:altitude,lens,zoom}=arrivalFraming
     const height=altitude/(zoom*lens*crop*Math.tan(camera.fov*Math.PI/360))
     const offset=height*Math.tan(tilt)/Math.max(.001,Math.hypot(eye.x-aim.x,eye.z-aim.z))
     eye.x+=(p.x+(eye.x-aim.x)*offset-eye.x)*w

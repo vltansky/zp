@@ -184,9 +184,9 @@ try{
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       await p.evaluate(()=>{
         const preview=window.zpArrival,ready=preview.ready
-        preview.ready=()=>{
+        preview.ready=street=>{
           window.streetReady=[document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
-          return ready()
+          return ready(street)
         }
       })
       survey.resolve()
@@ -197,6 +197,22 @@ try{
     }finally{
       survey.resolve()
       await waiting.page.close()
+    }
+    // A constrained phone uses the same sheets without separate crops or clouds.
+    const slow=Promise.withResolvers()
+    const light=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,
+      waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
+        await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>2}))
+        await p.route('**/opening-*.bin',()=>slow.promise)
+      }})
+    try{
+      await light.page.locator('.aprilView.light .built').first().waitFor()
+      assert.equal(await light.page.locator('.aprilView i').count(),0)
+      assert.equal(await light.page.evaluate(()=>performance.getEntriesByType('resource')
+        .some(r=>r.name.includes('arrival-clouds'))),false)
+    }finally{
+      slow.resolve()
+      await light.page.close()
     }
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
       // Keep the loading label mounted until the fallback has been sampled.

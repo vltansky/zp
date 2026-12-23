@@ -118,7 +118,7 @@ test('both posters retain the cover aspect ratios and photographic detail',async
 
 test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
   const script=previewScript()
-  assert.ok(script.length<3000)
+  assert.ok(script.length<6000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   assert.doesNotMatch(script,/<\/script/i)
   for(const option of ['?menu','?qa','#april','reduced']){
@@ -154,17 +154,35 @@ test('the opening district supports moving traffic before the full map arrives',
 
 test('the opening uses four light building layers per orientation and no second renderer',async()=>{
   assert.doesNotMatch(previewScript(),/canvas|Worker|webgl|arrival-river|arrival-avenue/i)
-  for(const name of ['arrival','arrival-portrait']){
+  const layouts=JSON.parse(readFileSync(new URL('../assets/arrival-layout.json',import.meta.url),'utf8'))
+  for(const [orientation,name] of ['arrival','arrival-portrait'].entries()){
+    const {width,height,sheets}=layouts[orientation]
+    assert.equal(sheets.length,4)
+    assert.ok(sheets.flat().length>=50)
     const read=(suffix:string)=>readFileSync(new URL('../assets/'+name+suffix+'.webp',import.meta.url))
     const base=read('')
-    let total=base.length
+    assert.deepEqual(dimensions(base),[width,height])
+    let total=base.length+readFileSync(new URL('../assets/arrival-clouds.webp',import.meta.url)).length
     for(let i=1;i<=4;i++){
       const layer=read('-'+i)
       total+=layer.length
       assert.deepEqual(dimensions(layer),dimensions(base))
-      const alpha=(await sharp(layer).stats()).channels[3]
-      assert.equal(alpha.min,0)
-      assert.equal(alpha.max,255)
+      // An animated crop must never pick up a neighbour, and switching to
+      // the completed sheet must not reveal any missing walls.
+      const alpha=await sharp(layer).extractChannel(3).raw().toBuffer()
+      const used=new Uint8Array(width*height)
+      for(const [left,top,w,h] of sheets[i-1]){
+        assert.ok(left>=0&&top>=0&&left+w<=width&&top+h<=height)
+        let visible=false
+        for(let y=top;y<top+h;y++)for(let x=left;x<left+w;x++){
+          const k=y*width+x
+          assert.equal(used[k],0)
+          used[k]=1
+          visible||=alpha[k]>0
+        }
+        assert.ok(visible,'empty building '+[name,i,left,top])
+      }
+      assert.ok(alpha.every((a,k)=>!a||used[k]),'all pixels covered')
     }
     assert.ok(total<250*1024)
   }

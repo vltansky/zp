@@ -337,11 +337,28 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
       buffer[k++]=u;buffer[k++]=v;buffer[k++]=kind
       buffer[k++]=ground;buffer[k++]=buildAt
     }
-    function buildOrder(x,z){
-      // Build the junction first, then stagger neighbouring blocks.
-      const hash=Math.sin(Math.floor(x/40)*127.1+Math.floor(z/40)*311.7)*43758.5453
-      const radius=Math.min(1,Math.hypot(x-cx,z-cz)/520)
-      return 1+Math.min(3,Math.floor(2*radius+2*(hash-Math.floor(hash))))
+    const houses=[]
+    const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt)
+    const setback=h*Math.tan(tilt)
+    // Project the actual roof and wall vertices. Leave distant detail in the
+    // base image and keep the larger silhouettes separate for the compositor.
+    function house(start){
+      let left=width,top=height,right=0,bottom=0
+      for(let i=start;i<k;i+=stride){
+        const x=buffer[i]-cx,z=buffer[i+2]-cz,y=buffer[i+1]-cy-h
+        const along=x*s-z*c+setback,depth=along*a-y*b
+        if(depth<=0)return
+        const scale=height*.5*focal/depth
+        const u=width*.5+scale*(x*c+z*s),v=height*.5-scale*(along*b+y*a)
+        left=Math.min(left,u);right=Math.max(right,u)
+        top=Math.min(top,v);bottom=Math.max(bottom,v)
+      }
+      left=Math.max(0,Math.floor(left)-2);right=Math.min(width,Math.ceil(right)+2)
+      top=Math.max(0,Math.floor(top)-2);bottom=Math.min(height,Math.ceil(bottom)+2)
+      if(right-left<12||bottom-top<10)return
+      const area=(right-left)*(bottom-top)
+      const distance=Math.hypot(left+right-width,top+bottom-height)/height
+      houses.push({left,right,top,bottom,start,end:k,distance,score:area/(1+distance)})
     }
     const quad=[0,1,2,0,2,3]
     for(let i=0;i<n;i++)for(let j=0;j<n;j++){
@@ -395,7 +412,7 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
         mx+=p[i];mz+=p[i+1];area+=p[i]*p[j+1]-p[i+1]*p[j]
       }
       mx*=2/p.length;mz*=2/p.length
-      const buildAt=buildOrder(mx,mz)
+      const start=k,buildAt=-1
       const variation=((t%256)/255-.5),warm=variation*.13
       const colour=[.50+warm,.47+warm*.45,.43-warm*.55]
       if(photoData){
@@ -441,6 +458,19 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
           vertex(end?a:x,v<2?bottom:top,end?b:z,wall,end?Math.round(length/3.1):0,v<2?0:Math.round(h/3.15),1,v<2?bottom:ground,buildAt)
         }
       }
+      house(start)
+    }
+    // Each sheet doubles as a sprite atlas. No two crops on it may intersect.
+    const sheets=[[],[],[],[]]
+    const limit=width>height?104:72
+    const selected=houses.sort((x,y)=>y.score-x.score).slice(0,limit)
+    for(const box of selected.sort((x,y)=>x.distance-y.distance)){
+      const {left,right,top,bottom,start,end}=box
+      const index=sheets.findIndex(sheet=>sheet.length<limit/4&&sheet.every(([x,y,w,h])=>
+        x+w<left||x>right||y+h<top||y>bottom))
+      if(index<0)continue
+      sheets[index].push([left,top,right-left,bottom-top])
+      for(let i=start;i<end;i+=stride)buffer[i+10]=index+1
     }
 
     const C=Math.cos(yaw),S=Math.sin(yaw),base=altitude(cx,cz)
@@ -458,7 +488,7 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
       const ground=altitude(x,z)
-      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,buildOrder(x,z))
+      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,-1)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
@@ -472,8 +502,6 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
     const lens=location('lens'),seconds=location('seconds'),built=location('built')
     const lightTint=location('lightTint'),fogTint=location('fogTint'),fogDensity=location('fogDensity')
     const day=location('day'),wet=location('wet')
-    const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt)
-    const setback=h*Math.tan(tilt)
     gl.uniform1f(seconds,0)
     gl.uniform3fv(lightTint,lighting.tint)
     gl.uniform3fv(fogTint,lighting.fog)
@@ -488,11 +516,11 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
     gl.uniform3f(right,c,0,s)
     gl.uniform3f(up,s*b,a,-c*b)
     gl.uniform3f(forward,s*a,-b,-c*a)
-    return stage=>{
+    return {sheets,render(stage){
       gl.uniform1f(built,stage)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES,0,triangles)
       gl.drawArrays(gl.POINTS,triangles,stems.length)
       return canvas.toDataURL().split(',')[1]
-    }
+    }}
 }

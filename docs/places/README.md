@@ -39,7 +39,7 @@
 - [Пешеходный мост над Прибережной](footbridge.md)
 - [Правды, 6 и окрестности](pravdy-6.md)
 - [Прибережная магистраль, парковка у «Райдуги» и пляжа](embankment-parking.md)
-- [Пролёт от Хортицы до 12 Апреля](arrival-flight.md)
+- [Загрузка над 12 Апреля](arrival-flight.md)
 - [Скатные крыши](roof-geometry.md)
 - [Соборный от ДнепроГЭС до вокзала](sobornyi-dniprohes-festyvalna.md)
 - [Соборный по обе стороны проспекта · ещё 20 дворов](sobornyi-courts.md)

@@ -1,3 +1,4 @@
+import {arrivalFraming} from './arrivalFraming.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {completeWarmup} from './warmScene.ts'
 import type {Survey} from './streamSurvey.ts'
@@ -138,7 +139,9 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     held.delete(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
-  const shot=arrivalCamera(!!window.zpArrival&&!area&&player.drive)
+  // The mobile street only extends 210 m. Aim down before the live frame
+  // so the wide portrait lens cannot see past the edge of its ground mesh.
+  const shot=arrivalCamera(!!window.zpArrival&&!area&&player.drive,undefined,arrivalFraming.streetTilt)
   let revealed=false
   let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity

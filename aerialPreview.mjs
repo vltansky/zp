@@ -54,7 +54,7 @@ export function previewData(payload){
   // around the parked car. Overlapping discs also cover the curved turns.
   const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,h*1.85)])
   // The tilted April view includes distant blocks beyond the old flight corridor.
-  corridor.push([cx,cz,1800])
+  corridor.push([cx,cz,2350])
   const visible=([x,z],margin=0)=>corridor.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+margin)**2)
   const pack=p=>p.flatMap(([x,z])=>[Math.round(x*4)/4,Math.round(z*4)/4])
   const roads=[],buildings=[],areas=[],trees=[]
@@ -119,7 +119,7 @@ export function previewData(payload){
   // Heights in half metres. Sample the 2016 vegetation survey at twice
   // the terrain resolution so the strip of gardens survives the first zoom.
   const {terrain:t}=city,green=Buffer.from(city.green2016,'base64')
-  const x0=-3850,z0=-3320,size=5800,n=232
+  const x0=-3850,z0=-3320,size=6400,n=256
   const hills=[],cover=[]
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
     const x=x0+i*size/n,z=z0+j*size/n
@@ -162,5 +162,6 @@ export function posterScript(payload=cityPayload()){
 
 export function previewScript(){
   const source=readFileSync(new URL('./src/previewClient.js',import.meta.url),'utf8')
-  return transformSync(source+'\nlaunch('+arrivalFraming.zoom+')',{minify:true,format:'iife',target:'es2020'}).code
+  const layouts=readFileSync(new URL('./assets/arrival-layout.json',import.meta.url),'utf8')
+  return transformSync(source+'\nlaunch('+JSON.stringify(arrivalFraming)+','+layouts+')',{minify:true,format:'iife',target:'es2020'}).code
 }

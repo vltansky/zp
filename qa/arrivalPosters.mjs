@@ -9,6 +9,32 @@ import {cityPayload} from '../cityPayload.mjs'
 import {previewData,sheets,posterScript} from '../aerialPreview.mjs'
 
 await mkdir('dist',{recursive:true})
+// Generate soft cumulus banks once, outside the game. All browser movement is CSS.
+async function clouds(){
+  const width=512,height=320,data=Buffer.alloc(width*height*4)
+  const hash=(x,y)=>{
+    const n=Math.sin(x*127.1+y*311.7)*43758.5453
+    return n-Math.floor(n)
+  }
+  const mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t)
+  function noise(x,y){
+    const i=Math.floor(x),j=Math.floor(y)
+    return mix(mix(hash(i,j),hash(i+1,j),x-i),mix(hash(i,j+1),hash(i+1,j+1),x-i),y-j)
+  }
+  const field=(x,y)=>{
+    let sum=0
+    for(let i=0;i<6;i++)sum+=noise(x*2**i/86+9,y*2**i/58+7)*.53**i
+    return Math.max(0,Math.min(1,(sum-1.16)*2.3))
+  }
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const offset=(x+y*width)*4
+    const cloud=field(x,y),shadow=field(x-9,y-15)*(1-cloud)
+    const tone=cloud>0?255:44
+    data.set([tone,tone,cloud>0?250:65,Math.round(cloud>0?cloud*132:shadow*41)],offset)
+  }
+  await sharp(data,{raw:{width,height,channels:4}}).blur(1.1).resize(384).webp({quality:55,alphaQuality:50}).toFile('assets/arrival-clouds.webp')
+}
+await clouds()
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,'',{css:false,query:'',html:'<div id="loading"></div>'})
   const webp=async(src,x,y,w,h,quality,size=w)=>page.evaluate(async({src,x,y,w,h,quality,size})=>{
@@ -31,11 +57,16 @@ await withBrowser(async browser=>{
     }
   }
   await page.addScriptTag({content:posterScript()})
+  const layouts=[]
   for(const [name,width,height] of [['arrival',1440,720],['arrival-portrait',810,1080]]){
-    await page.evaluate(async({width,height})=>{
+    const sheets=await page.evaluate(async({width,height})=>{
       const canvas=Object.assign(document.createElement('canvas'),{width,height})
-      window.renderStage=await window.bake(canvas)
+      const {sheets,render}=await window.bake(canvas)
+      window.renderStage=render
+      return sheets
     },{width,height})
+    layouts.push({width,height,sheets})
+    console.log(sheets.map(sheet=>sheet.length))
     let previous
     for(let stage=0;stage<=4;stage++){
       const png=await page.evaluate(stage=>window.renderStage(stage),stage)
@@ -52,5 +83,6 @@ await withBrowser(async browser=>{
     }
     await sharp(previous,{raw:{width,height,channels:4}}).resize(720).png().toFile('dist/'+name+'-complete.png')
   }
+  await writeFile('assets/arrival-layout.json',JSON.stringify(layouts)+'\n')
   if(errors.length)throw Error(errors.join('\n'))
 })

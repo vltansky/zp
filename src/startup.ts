@@ -59,7 +59,7 @@ export function progress(n:number){
 
 declare global{
   interface Window{
-    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
+    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;ready:(street:boolean)=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
 }
 
@@ -95,7 +95,7 @@ export async function land(){
   const input=openingInput()
   let timer:number|undefined
   try{
-    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,2800)})])
+    await Promise.race([preview.ready(startup.stage==='street'),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,2800)})])
   }catch(error){console.warn('Aerial view unavailable',error)}
   finally{clearTimeout(timer);input.stop()}
 }
