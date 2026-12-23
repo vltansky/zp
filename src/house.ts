@@ -199,7 +199,8 @@ function laneFace(f:Face,y:number,rise:number){
     else barred(f,x,y+1.38,1.43,6+i*3)
     if(i!==5)for(let j=1;j<3;j++){
       const sy=y+rise*j
-      const door=i%4===2
+      const planterWindow=i===6&&j===2
+      const door=i%4===2&&!planterWindow
       const upper=door&&j===2
       opening(f,x,sy+(upper?1.08:door?.55:1.38),1.43,upper?2.11:door?2.64:1.81,i*5+j,true)
       if(i===6&&j===1){
@@ -209,7 +210,7 @@ function laneFace(f:Face,y:number,rise:number){
         else if(i===2)curvedIron(f,x,sy+.58)
         else bow(f,x,sy+.58)
       }
-      if(!door)rim(f,x,sy+1.38,1.43,1.81,0xc9bfae,i*5+j)
+      if(!door)rim(f,x,sy+1.38,1.43,1.81,planterWindow?0xe9e7de:0xc9bfae,i*5+j)
       if((i===2||i===10)&&j===1||i===7&&j===2)condenser(f,x-1.14,sy+3.08,true)
     }
     for(const j of [0,1,2])if(hash(988*i+j)<.61)f.patina(x,y+rise*j+.05,2.23,1.29,.026,2)

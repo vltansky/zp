@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
+import {Color,type Mesh} from 'three'
 import {World,distance,inside} from '../src/geography.ts'
 import {porches} from '../src/entrances.ts'
 import {HOME,quarterColors} from '../src/profiles.ts'
@@ -47,6 +48,18 @@ function panels(batch:Batches['plain'],origin=a,dx0=u,dz0=v){
   return rows
 }
 
+const iris=new Color(0xbac280)
+function catEyes(mesh:Mesh){
+  const {position,color}=mesh.geometry.attributes
+  const eyes:Point[]=[]
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(color.getX(i)-iris.r)>1e-6||Math.abs(color.getY(i)-iris.g)>1e-6||Math.abs(color.getZ(i)-iris.b)>1e-6)continue
+    const x=position.getX(i)-a[0],z=position.getZ(i)-a[1]
+    eyes.push([x*u+z*v,z*u-x*v])
+  }
+  return eyes
+}
+
 test('all matching L blocks render once per level and retain their physical walls',()=>{
   const confirmed=new Set([HOME,...quarterColors.keys()])
   const unresolved=new Set([138150861,138219151])
@@ -63,6 +76,12 @@ test('all matching L blocks render once per level and retain their physical wall
       const geometry=group.children.filter((m:{isMesh:boolean})=>m.isMesh)
       assert.ok(geometry.some((m:{geometry:{attributes:{position:{count:number}}}})=>m.geometry.attributes.position.count>40),String(id))
       assert.equal(geometry.some((m:{material:{name:string}})=>m.material.name==='leaves'),id===HOME)
+      const eyes=geometry.flatMap(catEyes)
+      assert.equal(eyes.length,id===HOME?108:0,`${id} LOD ${lod}`)
+      for(const [along,outward] of eyes){
+        assert.ok(Math.abs(along-length/2)<.18&&outward>.46&&outward<.51)
+        assert.equal(world.wall(a[0]+along*u-outward*v,a[1]+along*v+outward*u,.1),false)
+      }
     }
   }
 })
@@ -85,6 +104,14 @@ test('the lane has a rendered base, deep lower grille and distinct upper timber 
   const stack=panels(lane.plain).filter(t=>Math.abs(t.x-windowAt)<.9)
   assert.ok(stack.some(t=>t.y>8&&t.h>1.42&&t.w<.11&&t.red<.2))
   assert.ok(stack.some(t=>t.y>1.3&&t.y<2&&t.h>1.36&&t.w<.11&&t.d>.16))
+})
+
+test('the window-box bay has a raised casement above the enclosed balcony',()=>{
+  const panes=panels(lane.glass).filter(t=>Math.abs(t.x-length/2)<.02&&t.y>8)
+  assert.equal(panes.length,1)
+  assert.ok(Math.abs(panes[0].y-8.48)<.001)
+  const rail=panels(lane.plain).some(t=>Math.abs(t.x-length/2)<.1&&t.d>.27&&t.y>8&&t.y<10)
+  assert.equal(rail,false)
 })
 
 test('a curved reveal cannot sample the wall light atlas on only half its corners',()=>{
