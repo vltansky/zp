@@ -66,11 +66,14 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function unpackBuildings({parts,shade,clock,clockAt}:Buildings){
+export function* unpackBuildings({parts,shade,clock,clockAt}:Buildings){
   const group=new T.Group(),palette=batches()
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
   for(const [i,{material,cast,index,attributes,ranges,bounds,tower}] of parts.entries()){
+    // Return control to the page deadline between batches of material clones.
+    // The group stays private until every mesh and clock hand is attached.
+    if(i&&i%4===0)yield
     if(clock&&i===clockAt)clockHands(group,clock)
     const g=new T.BufferGeometry()
     g.setIndex(new T.BufferAttribute(index,1))

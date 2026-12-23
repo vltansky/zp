@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {finish} from '../src/startupWork.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
@@ -113,7 +114,7 @@ test('the clock anchor and the hour material survive worker transfer',()=>{
   const tower=blocks.find(b=>b.number==='171')!
   const transfer:Transferable[]=[]
   const packed=packBuildings(world,{buildings:[tower]},1,transfer)
-  const scene=unpackBuildings(structuredClone(packed,{transfer}))
+  const scene=finish(unpackBuildings(structuredClone(packed,{transfer})))
   const hands:number[][]=[]
   scene.traverse((mesh:Mesh&{position:{toArray:()=>number[]}})=>{
     if(mesh.isMesh&&mesh.material.name==='clock hands')hands.push(mesh.position.toArray())
@@ -130,5 +131,13 @@ test('worker pages keep the clock hands in the main-thread child order',()=>{
   const local=buildBuildings([tower],world.height,1,world.doors,[],(x:number,z:number,r:number)=>world.wall(x,z,r))
   const transfer:Transferable[]=[]
   const packed=packBuildings(world,{buildings:[tower]},1,transfer)
-  assert.deepEqual(names(unpackBuildings(structuredClone(packed,{transfer}))),names(local))
+  const steps=unpackBuildings(structuredClone(packed,{transfer}))
+  let step=steps.next(),pauses=0
+  while(!step.done){
+    pauses++
+    step=steps.next()
+  }
+  assert.ok(pauses>0)
+  assert.equal(pauses,Math.floor((packed.parts.length-1)/4))
+  assert.deepEqual(names(step.value),names(local))
 })

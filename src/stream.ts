@@ -203,14 +203,14 @@ export class District{
     const porches=data?.buildings.porches??[]
     const furniture=yield* street(this.world,cell,lod,blocks,lamps,data?.street)
     yield
-    // Each phase below is indivisible, so yield between them and let the
+    // Yield between phases and within building pages to let the
     // frame budget split a page across frames. An abandoned page was never
     // drawn and owns no GPU resources yet.
     const fences=enclosures(this.world,cell,lod,blocks)
     yield
     const court=courtyard(this.world,cell,lod,blocks)
     yield
-    const buildings=data?unpackBuildings(data.buildings):
+    const buildings=data?yield* unpackBuildings(data.buildings):
       buildBuildings(cell.buildings,this.world.height,architecture,this.world.doors,porches,(x,z,r)=>this.world.wall(x,z,r),(x,z)=>this.world.wet(x,z))
     yield
     // Worker pages already carry their bounds. Immediate arrivals build

@@ -1,6 +1,7 @@
 import {importSource} from './mount.mjs'
 import {entrances} from '../src/entrances.ts'
 import test from 'node:test'
+import {finish} from '../src/startupWork.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import type {Batch} from '../src/street.ts'
@@ -171,7 +172,7 @@ test('the streamed terrace keeps fabric and wood UVs only where they are visible
   for(const lod of [0,1,2]){
     const transfer:ArrayBuffer[]=[]
     const packed=packBuildings(world,{buildings:[house]},lod,transfer)
-    const group=unpackBuildings(structuredClone(packed,{transfer}))
+    const group=finish(unpackBuildings(structuredClone(packed,{transfer})))
     for(const material of ['linen','timber']){
       const mesh=group.children.find((m:{material?:{name:string}})=>m.material?.name===material)
       if(lod===2||lod===1&&material==='linen'){assert.ok(!mesh);continue}
