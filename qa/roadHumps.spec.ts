@@ -1,3 +1,4 @@
+import {RoadContact} from '../src/roadContact.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -9,9 +10,17 @@ test('five period bumps stop short of both gutters and have exactly one drawing 
   const all=[...w.cells.values()].flatMap(c=>roadHumps(w,c))
   assert.equal(all.length,5)
   assert.deepEqual(new Set(all.map(b=>b.id)),new Set(humps.map(([id])=>id)))
-  for(const {x,z,width,id} of all){
+  for(const {x,z,width,id,angle} of all){
     const {edge,d}=w.street(x,z,false,true)
     assert.ok(edge&&d<.1&&width<=edge.r.w-.6&&width>edge.r.w-1.2,String(id))
     assert.ok(!w.wall(x,z,.5))
+    const c=new RoadContact(),u=Math.cos(angle),v=Math.sin(angle)
+    for(const sign of [-1,1]){
+      c.update(edge,true,undefined,x-sign*u,z-sign*v,sign*2*u,sign*2*v,0,w)
+      assert.ok(c.kick>1)
+    }
+    c.update(edge,true,undefined,x-v,z+u,2*v,-2*u,0,w)
+    c.update(edge,true,undefined,x-u-v*width,z-v+u*width,2*u,2*v,0,w)
+    assert.equal(c.joints,2)
   }
 })

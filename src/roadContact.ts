@@ -1,4 +1,6 @@
-import type {Edge,Cell} from './geography.ts'
+import type {Edge,Cell,World} from './geography.ts'
+import {crossesHole} from './yardWear.ts'
+import {crossesHump} from './roadHumps.ts'
 import {finishFor} from './roadFinish.ts'
 
 // A tram line gives one short pulse as the car crosses the track centre.
@@ -27,11 +29,21 @@ export class RoadContact{
   surface='asphalt'
   distance=0
   joints=0
-  update(edge:Edge|undefined,paved:boolean,cell:Cell|undefined,x:number,z:number,dx:number,dz:number){
+  kick=1
+  update(edge:Edge|undefined,paved:boolean,cell:Cell|undefined,x:number,z:number,dx:number,dz:number,yaw=0,world?:World){
     this.surface=edge?(edge.r.surface==='metal'?'metal':finishFor(edge.r)):paved?'asphalt':'grass'
     if(!dx&&!dz)return
     this.distance+=Math.hypot(dx,dz)
+    if(edge&&this.surface==='asphalt'){
+      const hole=edge.r.type==='service'&&crossesHole(edge.r,x,z,dx,dz,yaw)
+      if(hole||world&&crossesHump(world,x,z,dx,dz)){
+        this.kick=hole?-1.25:1.65
+        this.joints++
+        return
+      }
+    }
     if(!edge?.r.bridge&&cell?.edges&&crossesTrack(cell,x,z,dx,dz)){
+      this.kick=1
       this.joints++
       return
     }
@@ -44,6 +56,8 @@ export class RoadContact{
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
     const from=start+(x-a[0])*u+(z-a[1])*v
     const to=from+dx*u+dz*v
-    this.joints+=Math.abs(Math.floor(to/spacing)-Math.floor(from/spacing))
+    const count=Math.abs(Math.floor(to/spacing)-Math.floor(from/spacing))
+    if(count)this.kick=1
+    this.joints+=count
   }
 }

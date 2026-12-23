@@ -78,7 +78,7 @@ function roadRide(){
       const uneven=.65*Math.sin(d*1.53)+.35*Math.sin(d*2.68+.8)
       heave+=(amplitude*pace*uneven-heave)*(1-Math.exp(-dt*17))
       if(road.joints>joints){
-        impulse=.060*pace
+        impulse=.060*pace*road.kick
         age=0
       }
       joints=road.joints

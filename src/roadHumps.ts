@@ -64,3 +64,25 @@ export function drawHumps(w:World,c:Cell,batch:Batch,material:T.Material){
     }
   }
 }
+
+// Read the same alignment and gutter clearance as the mesh, even when the
+// centre falls exactly on a bend between two segments.
+const profiles=new WeakMap<World,ReturnType<typeof roadHumps>>()
+export function crossesHump(w:World,x:number,z:number,dx:number,dz:number){
+  // Skip distant streets before querying the world or evaluating angles.
+  const reach=12+Math.abs(dx)+Math.abs(dz)
+  if(!humps.some(([,a,b])=>Math.abs(a-x)<reach&&Math.abs(b-z)<reach))return false
+  let strips=profiles.get(w)
+  if(!strips){
+    const cells=new Set(humps.map(([,a,b])=>w.near(a,b)))
+    strips=[...cells].flatMap(c=>roadHumps(w,c))
+    profiles.set(w,strips)
+  }
+  for(const strip of strips){
+    const u=Math.cos(strip.angle),v=Math.sin(strip.angle),along=u*dx+v*dz
+    if(Math.abs(along)<1e-9)continue
+    const a=x-strip.x,b=z-strip.z,t=-(a*u+b*v)/along
+    if(t>0&&t<=1&&Math.abs((b+t*dz)*u-(a+t*dx)*v)<=strip.width/2)return true
+  }
+  return false
+}

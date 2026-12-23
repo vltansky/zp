@@ -255,7 +255,7 @@ export class Player extends Handling {
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
       advance(this,dt)
-      this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0)
+      this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,this.yaw,w)
     }else{
       // Keep the walking cadence within the stair animation range. Scaling
       // by tread depth keeps the pace consistent on differently sized steps.

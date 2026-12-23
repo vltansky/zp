@@ -1,3 +1,4 @@
+import {yardMarks} from './yardWear.ts'
 import {paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {paintSurfaces} from './hardscape.ts'
@@ -23,39 +24,26 @@ function path(g:CanvasRenderingContext2D,p:Point[],offset=0){
   }
 }
 
-// Replay the full way on every overlapping page. Changing the random
-// sequence at a page border would split a repair or move its cracks.
 function yardWear(g:CanvasRenderingContext2D,r:Road){
-  const roll=random(r.id)
-  let next=2+roll()*7
-  for(let i=1;i<r.p.length;i++){
-    const [x,z]=r.p[i-1],[a,b]=r.p[i],len=Math.hypot(a-x,b-z)
-    for(;next<len;next+=6+roll()*15){
-      const u=(a-x)/len,v=(b-z)/len,shift=(roll()-.5)*(r.w-2.2)
-      g.save()
-      g.translate(x+next*u-shift*v,z+next*v+shift*u)
-      g.rotate(Math.atan2(v,u))
-      const patch=roll()<.34
-      g.fillStyle=patch?'#00a000':'#08f400'
-      if(patch)g.fillRect(-1,-.65,1.89,1.25)
-      else{
-        g.beginPath()
-        for(let j=0;j<13;j++){
-          const t=j*Math.PI*2/13,d=.35+roll()*.43
-          g.lineTo(Math.cos(t)*d*1.35,Math.sin(t)*d*.84)
-        }
-        g.fill()
-      }
-      g.strokeStyle='#00fa00'
-      g.lineWidth=.103
-      for(const side of [-1,1]){
-        g.beginPath()
-        for(let j=0;j<7;j++)g.lineTo(side*(.39+j*.248),side*j*.097+roll()*.38-.19)
-        g.stroke()
-      }
-      g.restore()
+  for(const {x,z,u,v,rim,cracks} of yardMarks(r)){
+    g.save()
+    g.translate(x,z)
+    g.rotate(Math.atan2(v,u))
+    g.fillStyle=rim.length?'#08f400':'#00a000'
+    if(!rim.length)g.fillRect(-1,-.65,1.89,1.25)
+    else{
+      g.beginPath()
+      for(const p of rim)g.lineTo(...p)
+      g.fill()
     }
-    next-=len
+    g.strokeStyle='#00fa00'
+    g.lineWidth=.103
+    for(const line of cracks){
+      g.beginPath()
+      for(const p of line)g.lineTo(...p)
+      g.stroke()
+    }
+    g.restore()
   }
 }
 

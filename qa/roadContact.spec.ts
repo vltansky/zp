@@ -1,3 +1,4 @@
+import {yardMarks} from '../src/yardWear.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {RoadContact} from '../src/roadContact.ts'
@@ -49,4 +50,16 @@ test('the player reports only resolved travel and stays silent against a wall',(
   for(let n=0;n<100;n++)p.tick(.01,1,0,false,false,false)
   assert.equal(p.roadContact.distance,d)
   assert.equal(p.roadContact.joints,1)
+})
+
+test('a tyre drops once at the broken core, then the next slab kicks up',()=>{
+  const lane:Edge={...plates,len:200,total:200,b:[200,0],r:{...plates.r,p:[[0,0],[200,0]],id:529213725,type:'service',surface:'asphalt',w:3.8}}
+  const {x,z}=yardMarks(lane.r).find(m=>m.rim.length)!
+  const c=new RoadContact()
+  for(let i=-4;i<=4;i++)c.update(lane,true,undefined,x+i*.25,z+.77,.25,0,Math.PI/2)
+  assert.equal(c.joints,1)
+  assert.ok(c.kick<0)
+  c.update(plates,true,undefined,2,0,1,0)
+  assert.equal(c.joints,2)
+  assert.equal(c.kick,1)
 })
