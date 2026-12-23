@@ -136,6 +136,9 @@ test('the unmapped counter is not generated from the historical cafe point at 16
 test('the historic pub at 169 faces a continuous paved aisle between solid borders',()=>{
   const pubs=city.items.filter(i=>i.retail==='pub'&&i.node===442085471)
   assert.equal(pubs.length,1)
+  const fronts=[...shopfronts.get(city.buildings.find(b=>b.id===176074424)!)!.values()].flat()
+  assert.ok(fronts.some(f=>f.name==="ПриватБанк"))
+  assert.ok(!fronts.some(f=>"node" in f.source&&f.source.node===442085471))
   const [u]=local(pubs[0].p)
   for(let v=1;v<=29;v+=.25){
     for(const offset of [-1,0,1]){

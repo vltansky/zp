@@ -10,7 +10,7 @@ export function portalOffset(p:Point[]){
 export const place:EntrancePlace={name:'pinta',approaches:[[sobornyi169,({p},push)=>{
   const mid=portalOffset(p)-Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2
   push(1,undefined,[
-    [mid,.3,21.4,.6],[mid,.37,3.12,.74],
+    [mid+1.8,.3,17.8,.6],[mid,.37,3.12,.74],
     [mid-2.02,.56,.92,1.12],[mid+2.02,.56,.92,1.12]
   ])
   return false

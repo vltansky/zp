@@ -43,7 +43,8 @@ export function cafeItems(items:Item[],buildings:readonly {id:number}[]):Item[]{
     // Unnamed cafe 442489217 (OSM amenity=cafe, 2016) sits on the north-east end
     // wall of 171 at the brewery corner. The record does not establish a
     // separate signed business, so the Pinta model owns this frontage.
-    if(i.node===pintaEndWallCafe)return {type:'frontage',p:i.p} as Item
+    // The former pub at 169 also has its own portal. Do not place a generic «Бар» over it.
+    if(i.node===pintaEndWallCafe||i.node===442085471)return {type:'frontage',p:i.p} as Item
     if(unnamedFood.has(i.node)){const {name:_,...rest}=i;return rest}
     if(!listed.has(i.node))return i
     const c=byKey.get(i.node)!

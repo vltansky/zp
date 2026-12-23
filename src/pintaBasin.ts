@@ -1,6 +1,6 @@
 import * as T from 'three'
-import type {Site} from '../landmarks.ts'
-import {fountainRadius as r,yawU} from '../pintaPlan.ts'
+import type {Site} from './landmarks.ts'
+import {fountainRadius as r,yawU} from './pintaPlan.ts'
 
 // Turned stone profiles traced from the winter photograph in ZaBor.
 // The lower pool has a recessed water plane, the two cups stay dry.

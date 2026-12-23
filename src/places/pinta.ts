@@ -23,12 +23,14 @@ export const place:Place={name:'pinta',buildings:[[sobornyi169,{
     const x=portalOffset(building.p)
     const y=elevation(f.x+f.u*x,f.z+f.v*x)
     const steps=lod===2?5:14
-    f.box(x,y-.67,21.4,3.03,.49,.52,ash)
-    f.box(x,y+2.36,21.4,1.32,.49,.52,cream)
-    for(const side of [-1,1])f.box(x+side*6.64,y+3.46,8.32,.78,.96,.99,cream,true)
-    f.box(x,y+4.24,21.7,.07,1,.99,0x9d9587)
+    // The bank occupies the first 5.85 m of this wall. Stop the left wing short of it.
+    f.box(x+1.8,y-.67,17.8,3.03,.49,.52,ash)
+    f.box(x+1.8,y+2.36,17.8,1.32,.49,.52,cream)
+    f.box(x-4.84,y+3.46,4.72,.78,.96,.99,cream,true)
+    f.box(x+6.64,y+3.46,8.32,.78,.96,.99,cream,true)
+    f.box(x+1.8,y+4.24,18.1,.07,1,.99,0x9d9587)
     for(const side of [-1,1]){
-      for(const offset of [3.32,4.94,6.98,8.6]){
+      for(const offset of side<0?[3.32,4.94]:[3.32,4.94,6.98,8.6]){
         const u=x+side*offset
         f.box(u,y+.1,1.56,2.4,.52,.04,iron)
         f.pane(u,y+.2,1.43,2.28,.54,3,0x88775b)
@@ -38,7 +40,7 @@ export const place:Place={name:'pinta',buildings:[[sobornyi169,{
         for(const h of [1.05,1.97,2.45])f.box(u,y+h,1.52,.052,.584,.05,iron)
         f.box(u,y+.11,1.61,.1,.66,.18,0x928777)
       }
-      if(lod<2)for(const offset of [3,5.5,8.2,10.3]){
+      if(lod<2)for(const offset of side<0?[3,6]:[3,5.5,8.2,10.3]){
         f.box(x+side*offset,y+4.1,.05,.13,1.23,.3,iron)
         f.box(x+side*offset,y+4.07,.19,.12,1.28,.14,ash,true)
       }

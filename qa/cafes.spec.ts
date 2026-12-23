@@ -53,8 +53,9 @@ test('later food tenants leave an unsigned frontage and catalogue venues keep th
     assert.ok(!items.some(i=>i.node===node))
   }
   // Landmark-drawn catalogue venues (Пинта's pavilion) also leave their mapped point unsigned,
-  // as does the unnamed cafe on the same end wall inside the pavilion.
-  assert.equal(items.filter(i=>i.type==='frontage').length-city.items.filter(i=>i.type==='frontage').length,lateFood.size+cafes.filter(c=>c.landmark&&c.node!==undefined).length+1)
+  // as do the unnamed cafe at 171 and the former pub at 169.
+  for(const node of [442489217,442085471])assert.ok(!items.some(i=>i.node===node))
+  assert.equal(items.filter(i=>i.type==='frontage').length-city.items.filter(i=>i.type==='frontage').length,lateFood.size+cafes.filter(c=>c.landmark&&c.node!==undefined).length+2)
   // Пинта's pavilion draws its own boards, so it adds no shop point.
   for(const c of cafes)assert.equal(items.filter(i=>i.node===cafeKey(c)&&i.name===c.name).length,c.landmark?0:1,c.id)
   // Anonymous 2015–2016 cafes keep their point (terrace, counter) but not the later name.
