@@ -155,84 +155,6 @@ function sign(s:Site,stop:boolean){
   })
 }
 
-function maze(s:Site){
-  s.put(0,.19,0,4.5,.37,3.5,blue)
-  for(const x of [-2.2,0,2.2])for(const z of [-1.66,1.66]){
-    s.bar(x,.22,z,x,3.25,z,.14,x?red:green)
-    s.bar(x,3.2,z,0,3.92,0,.08,white)
-  }
-  for(const z of sides){
-    s.bar(-2.2,3.18,z*1.66,2.2,3.18,z*1.66,.15,yellow)
-    for(let i=-11;i<=11;i++)if(z<0||i<2||i>8)s.bar(i*.19,.33,z*1.65,i*.19,3.15,z*1.65,.014,white)
-    for(let i=1;i<12;i++)s.bar(-2.2,i*.23+.33,z*1.65,z>0?.24:2.2,i*.23+.33,z*1.65,.012,white)
-  }
-  for(let i=0;i<6;i++)s.put(-1.7,.52+i*.2,1.27-i*.38,.87,.35,.39,i%2?red:yellow)
-  s.put(0,1.65,-.87,4.23,.21,1.28,green)
-  s.put(1,1.05,.32,1.12,.17,2.53,yellow,undefined,undefined,0,turn(.54))
-  s.put(0,3.58,0,4.69,.82,3.79,red,roof)
-  for(let i=-5;i<=5;i++)s.put(i*.415,3.08,1.8,.42,.39,.15,i%2?white:yellow,globe)
-}
-
-function fair(s:Site,kind:Equipment){
-  if(kind==='trampoline'){
-    s.put(0,.72,0,4,.16,4,blue,disk)
-    s.put(0,.81,0,3.53,.04,3.53,ink,disk)
-    for(let i=0;i<64;i++){
-      const a=i*tau/64,x=1.91*Math.cos(a),z=1.91*Math.sin(a)
-      const post=i%8===0
-      if(i<14||i>18)s.bar(x,post?-.07:.79,z,x,2.84,z,post?.084:.014,post?yellow:ink)
-    }
-    s.put(0,2.84,0,3.83,1.22,3.83,red,ring)
-    for(const d of sides){
-      s.bar(.335*d,-.06,2.51,.335*d,.8,1.83,.067,steel)
-      s.bar(.335*d,.12,2.36,.335*d,.91,2.36,.045,blue)
-      s.bar(.335*d,.91,2.36,.335*d,1.51,1.86,.045,blue)
-      s.bar(.335*d,1.51,1.86,.335*d,.76,1.86,.045,blue)
-    }
-    for(let i=0;i<3;i++)s.put(0,.14+i*.22,2.37-i*.18,.71,.1,.25,blue)
-  }else if(kind==='castle'){
-    for(let i=-4;i<=4;i++)s.put(i*.435,.37,0,.65,1.01,5.25,i%2?yellow:orange,globe)
-    for(const d of sides){
-      s.put(1.79*d,1.03,0,.52,1.61,5.02,red,globe)
-      s.put(d*.91,1.16,-1.71,2.86,2.28,.68,blue,globe)
-      for(const e of sides){
-        s.put(d*1.78,1.09,e*1.72,.84,2.49,.84,green,disk)
-        s.put(d*1.78,2.72,e*1.72,.95,.97,.95,yellow,roof)
-        s.put(d*1.78,3.18,e*1.72,.28,.28,.28,red,globe)
-      }
-    }
-  }else if(kind==='pond'){
-    s.put(0,.23,0,2.68,.5,2.68,blue,disk)
-    s.put(0,.49,0,2.59,.04,2.59,sea,disk)
-    s.put(0,.5,0,2.68,2.2,2.68,yellow,ring)
-    for(let i=0;i<16;i++){
-      const a=i*2.4,r=.28+.053*i,x=r*Math.cos(a),z=r*Math.sin(a)
-      s.put(x,.55,z,.23,.133,.14,i%3?yellow:red,globe,undefined,a)
-      s.put(x,.63,z,.093,.105,.093,white,globe)
-    }
-    s.bar(0,0,0,0,2.34,0,.06,white)
-    s.put(0,2.32,0,3.5,.59,3.5,red,roof)
-  }else if(kind==='hockey'){
-    s.put(0,.45,0,1.84,.86,.95,red)
-    s.put(0,.86,0,2.22,.19,1.24,blue)
-    s.put(0,.958,0,2.09,.017,1.11,white)
-    s.put(0,.97,0,.01,.01,1.1,red)
-    s.put(0,.97,0,.48,.25,.48,red,ring)
-    for(const d of sides){
-      s.put(0,1,d*.592,2.22,.12,.07,blue)
-      s.put(d*.72,.99,0,.17,.043,.17,d<0?red:blue,disk)
-      s.put(d*.72,1.035,0,.069,.09,.069,d<0?red:blue,disk)
-    }
-    s.put(.23,.99,.16,.091,.038,.091,ink,disk)
-  }else{
-    s.put(0,1.27,0,2.14,1.71,.29,blue)
-    for(const d of sides)s.put(d*.83,.33,0,.14,.8,.46,steel)
-    for(let i=0;i<5;i++)for(let j=0;j<4;j++)
-      s.put((i-2)*.38,.76+j*.36,.2,.31,.35,.19,[red,yellow,sea,orange,green][(i+j)%5],globe)
-    for(let i=-3;i<=3;i++)s.put(i*.32,2.18,0,.32,.17,.86,i%2?red:white)
-  }
-}
-
 function sports(s:Site,kind:Equipment){
   if(kind==='bars'){
     for(let i=-1;i<=1;i++){
@@ -395,8 +317,6 @@ function draw(s:Site,kind:Equipment,x:number){
     case 'rocker':return rocker(s)
     case 'car':return car(s,x)
     case 'crossing':case 'stop':return sign(s,kind==='stop')
-    case 'maze':return maze(s)
-    case 'castle':case 'pond':case 'darts':case 'hockey':case 'trampoline':return fair(s,kind)
     case 'basket':case 'basketBack':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
     default:return lower(s,kind,x)
   }

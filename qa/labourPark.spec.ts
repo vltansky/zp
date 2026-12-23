@@ -147,6 +147,17 @@ test('playground shade stays on the perimeter without closing the photo sightlin
   }
 })
 
+test('the former fair sites and trampoline steps stay open beside the promenade',()=>{
+  const blocked=buildLandmarkObstacles(world.city)
+  const sites:Point[]=[[514,182],[514,184.3],[520,181],[514,204],[519,206],
+    [484,207],[484,213],[480,207],[478,207]]
+  for(const [x,z] of sites){
+    assert.equal(blocked(x,z,.32),false,String([x,z]))
+    assert.ok(!recreationAreas.some(a=>inArea(x,z,a)))
+  }
+  assert.deepEqual(equipment.filter(([kind])=>kind==='car').map(([,x,z])=>[x,z]),[[536,302],[547,305]])
+})
+
 test('park recreation stays off mapped paths and has a solid core in every activity area',()=>{
   const blocked=buildLandmarkObstacles(world.city)
   for(const [kind,x,z,width,depth] of equipment){
@@ -167,7 +178,6 @@ test('park recreation stays off mapped paths and has a solid core in every activ
     const z=area.p.reduce((sum,p)=>sum+p[1],0)/area.p.length
     assert.ok(clearParkPlanting(x,z))
   }
-  assert.ok(blocked(514,184.3,.16),"trampoline stairs")
   const mini=world.city.areas.find(a=>a.type==='playground'&&inArea(551,301,a))
   assert.ok(mini)
   for(const [x,z] of [[536,295],[539,298],[543,302],[549,306],[546,559],[552,591],[479,791]]){

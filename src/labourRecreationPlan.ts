@@ -6,10 +6,6 @@ export const equipment=[
   ['fort',467,205,6.6,1.9],['slide',465,207.5,1,3.4],
   ['butterflies',473,206,4,1.65],['rocker',469,211,3,.5],
   ['mural',469,199,9,.22],['flowerRide',473,210,.61,.56],
-  ['trampoline',514,182,4,4],['castle',520,181,4,4],
-  ['maze',514,204,4.5,3.5],['darts',519,206,2,.7],
-  ['pond',484,207,2.7,2.7],['hockey',484,213,2.2,1.2],
-  ['car',480,207,1,1.65],['car',478,207,1,1.65],
   ['crossing',541,293,.13,.13],['stop',551,303,.13,.13],
   ['car',536,302,1,1.65],['car',547,305,1,1.65],
   ['vault',519,290,1.3,3.2],['vault',524,286,1.3,3.2],
@@ -24,9 +20,8 @@ export const equipment=[
 export type Equipment=typeof equipment[number][0]
 
 export function equipmentBarriers(line:(a:Point,b:Point,r:number)=>void){
-  for(const [kind,x,z,w,d] of equipment){
+  for(const [,x,z,w,d] of equipment){
     const r=Math.min(w,d)/2
-    if(kind==='trampoline')line([x,z+1.9],[x,z+2.25],.32)
     line([x-w/2+r,z-d/2+r],[x+w/2-r,z+d/2-r],r)
   }
 }
@@ -36,7 +31,7 @@ function pad(x:number,z:number,w:number,d:number):Point[]{
 }
 const driving:Point[]=[[533,289],[542,289],[563,307],[561,309],[533,309]]
 export const recreationAreas:Area[]=[
-  pad(469,206,9,8),pad(517,181.5,6.5,3.5),pad(516,205,5,3.5),pad(482,210,5,5),
+  pad(469,206,9,8),
   driving,pad(522,289,6,8),pad(476,788,1.8,1),
 ].map(p=>({type:'playground',surface:'ground',p}))
 
