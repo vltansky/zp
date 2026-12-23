@@ -26,8 +26,8 @@ test('entry tracks the car until input, normal chase or reduced motion takes ove
     chase()
     const shot=arrivalCamera(true)
     shot.frame(camera,p,0)
-    assert.equal(camera.position.y,85)
-    assert.ok(camera.getWorldDirection(new Vector3()).y<-.99)
+    assert.ok(camera.position.y>110&&camera.position.y<160)
+    assert.ok(Math.abs(camera.getWorldDirection(new Vector3()).y+Math.cos(.5))<1e-6)
     if(end==='speed')p.speed=2
     else events.dispatchEvent(new Event(end))
     chase()
@@ -75,7 +75,7 @@ test('only a fresh pointer press after warmup skips the flight and descent',asyn
   events.dispatchEvent(new Event('pointerdown'))
   const landing=land()
   shot.frame(camera,player,0)
-  assert.equal(camera.position.y,54)
+  assert.ok(camera.position.y>80)
   assert.equal(skips,0)
 
   events.dispatchEvent(new Event('pointerdown'))

@@ -1,3 +1,5 @@
+import {arrivalCamera} from './arrivalCamera.ts'
+import {completeWarmup} from './warmScene.ts'
 import type {Survey} from './streamSurvey.ts'
 import type {GroundQueue} from './groundQueue.ts'
 import {lostContext} from './contextLoss.ts'
@@ -136,6 +138,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     held.delete(e.pointerId)
     if(thumb.up(e.pointerId))base.style.left=base.style.bottom=''
   }
+  const shot=arrivalCamera(!!window.zpArrival&&!area&&player.drive)
   let revealed=false
   let trees:ReturnType<typeof openingStreet>|undefined
   let district=new T.Group(),cx=Infinity,cz=Infinity
@@ -208,6 +211,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       const direction=p.rear?-1:1
       camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
       camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
+      shot.frame(camera,p,revealed?dt:0)
       // Keep leaf cards edge-on to the camera out of the overhead view.
       const overhead=camera.position.y-p.y>16
       for(const mesh of trees?.upright??[])mesh.visible=!overhead
@@ -264,17 +268,18 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   // dismissed until the GPU has finished that frame.
   try{
     render(last)
-    await area?.ready()
+    if(area)await area.ready()
+    else if(window.zpArrival)await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     progress(100)
     await land()
-  }catch(error){finish();shared?.renderer.dispose();throw error}
+  }catch(error){shot.stop();finish();shared?.renderer.dispose();throw error}
   revealed=true
   document.body.classList.toggle('touchUi',touch)
   hud.append(meter)
   document.body.append(hud)
   menuReady(true)
   startup.stage='city'
-  startup.drive={player,thumb,held,keys,stop,finish,shared}
+  startup.drive={shot,player,thumb,held,keys,stop,finish,shared}
   progress(1)
   last=lastCamera=performance.now()
   frame=requestAnimationFrame(render)

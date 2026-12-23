@@ -147,7 +147,7 @@ async function open(){
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})
   if(!atOnce){
-    // The embedded flight keeps playing behind the invitation.
+    // The aerial poster drifts behind the invitation.
     const invite=document.createElement('p')
     invite.id='invite'
     invite.textContent=matchMedia('(hover:hover)').matches?'Натисніть будь-яку клавішу, щоб поїхати':'Торкніться, щоб поїхати'

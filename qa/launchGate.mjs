@@ -49,11 +49,9 @@ try{
       if(measure){await page.close();continue}
       assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
       assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
-      if(name==='phone'){
-        assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
-        assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
-        assert.ok(!loaded.some(([path])=>/arrival-(river|avenue)-/.test(path)))
-      }
+      assert.equal(await page.evaluate(()=>!!window.zpArrival),true)
+      assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
+      assert.ok(!loaded.some(([path])=>/arrival-(river|avenue)-/.test(path)))
       const start=Date.now()
       if(name==='desktop')await page.mouse.move(300,300)
       else await page.touchscreen.tap(195,420)

@@ -1,47 +1,16 @@
-// Self-contained so the same renderer can run on a worker or the UI thread.
-function flight(port){
-  let canvas,width,height,lighting,stopped=false,finish=false,gl
-  let target=0
-  port.onmessage=({data:m})=>{
-    if(m.stop){stopped=true;return}
-    if(m.dispose){
-      gl?.getExtension('WEBGL_lose_context')?.loseContext()
-      return
-    }
-    if(m.finish)finish=true
-    if(m.lighting)lighting=m.lighting
-    // The inline map can fill in the first districts during the download.
-    // Reserve the rest of the reveal for the actual street-loading milestones.
-    if(m.progress>0)target=.48+.52*m.progress/100
-    if(m.width){width=m.width;height=m.height}
-    if(m.canvas){
-      canvas=m.canvas
-      init(m.data,m.layers).catch(()=>port.postMessage('failed'))
-    }
-  }
-
-  async function init(encoded,layers){
-    // Never block the first frame on the network. The standalone file and
-    // poster generator have both sheets in memory and start at full detail.
-    const embedded=layers.every(([url])=>url.startsWith('data:'))
-    const maps=layers.map(async([url],i)=>{
-      try{
-        if(typeof createImageBitmap!=='function')return
-        const response=await fetch(url,{priority:i?'low':'auto'})
-        if(response.ok&&!stopped)return await createImageBitmap(await response.blob())
-      }catch{/* The inline cartography remains available offline. */}
-    })
+// Offline only. Bake the same geometry and lighting at successive stages.
+async function bakeApril(encoded,layers,lighting,canvas){
+    const {width,height}=canvas
+    const maps=layers.map(async([url])=>createImageBitmap(await (await fetch(url)).blob()))
     const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-    const {route,survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems,runway}=await new Response(stream).json()
-    if(stopped)return
+    const {survey,foliage,crossings,pose,x0,z0,size,n,hills,cover,roads,areas,buildings,trees,stems,runway}=await new Response(stream).json()
     const [cx,cy,cz,yaw]=pose
     const bitmap=data=>typeof createImageBitmap==='function'?createImageBitmap(
       new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/webp'})
     ).catch(()=>null):null
     const [photo,oak]=await Promise.all([bitmap(survey),bitmap(foliage)])
-    if(stopped){photo?.close();oak?.close();return}
-    gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
+    const gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
     const program=gl.createProgram()
     function shader(type,source){
       const s=gl.createShader(type)
@@ -58,7 +27,7 @@ function flight(port){
       out vec3 rgb, uv, world;
       out float depth;
       void main(){
-        float rise=assembly.y<0.?1.:smoothstep(assembly.y,assembly.y+.1,built);
+        float rise=assembly.y<0.?1.:step(assembly.y,built);
         world=vec3(position.x,mix(assembly.x,position.y,rise),position.z);
         vec3 d=world-eye;
         depth=dot(d,forward);
@@ -333,8 +302,7 @@ function flight(port){
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.uniform1i(location('canopy'),3)
 
-    const loaded=location('loaded'),since=[Infinity,Infinity]
-    let elapsed=0
+    const loaded=location('loaded')
     const uploads=layers.map(async([,x,z,span],i)=>{
       const name=i?'avenue':'river',unit=4+i
       gl.uniform3f(location(name+'Box'),x,z,span)
@@ -342,7 +310,7 @@ function flight(port){
       gl.uniform1i(location(name),0)
       const image=await maps[i]
       if(!image)return
-      if(stopped||image.width>gl.getParameter(gl.MAX_TEXTURE_SIZE)){image.close();return}
+      if(image.width>gl.getParameter(gl.MAX_TEXTURE_SIZE)){image.close();return}
       gl.activeTexture(gl.TEXTURE0+unit)
       gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
@@ -350,10 +318,8 @@ function flight(port){
       gl.generateMipmap(gl.TEXTURE_2D)
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
       gl.uniform1i(location(name),unit)
-      since[i]=embedded||!elapsed?-1:elapsed
     })
-    if(embedded)await Promise.all(uploads)
-    if(stopped)return
+    await Promise.all(uploads)
     const step=size/n
     function altitude(x,z){
       const a=Math.max(0,Math.min(n-.001,(x-x0)/step)),b=Math.max(0,Math.min(n-.001,(z-z0)/step))
@@ -372,13 +338,10 @@ function flight(port){
       buffer[k++]=ground;buffer[k++]=buildAt
     }
     function buildOrder(x,z){
-      const west=route[0][1]-280,east=cx+340
-      const sweep=Math.max(0,Math.min(1,(x-west+.20*(z-cz))/(east-west)))
-      // Stagger blocks across both banks so the camera still sees construction
-      // after it catches up with the streets that are waiting on the download.
-      const hash=Math.sin(Math.floor(x/64)*127.1+Math.floor(z/64)*311.7)*43758.5453
-      const stagger=hash-Math.floor(hash)
-      return .06+.26*sweep+.50*stagger
+      // Build the junction first, then stagger neighbouring blocks.
+      const hash=Math.sin(Math.floor(x/40)*127.1+Math.floor(z/40)*311.7)*43758.5453
+      const radius=Math.min(1,Math.hypot(x-cx,z-cz)/300)
+      return 1+Math.min(3,Math.floor(2*radius+2*(hash-Math.floor(hash))))
     }
     const quad=[0,1,2,0,2,3]
     for(let i=0;i<n;i++)for(let j=0;j<n;j++){
@@ -495,7 +458,7 @@ function flight(port){
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
       const ground=altitude(x,z)
-      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,buildOrder(x,z)+.07)
+      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,buildOrder(x,z))
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
@@ -509,108 +472,28 @@ function flight(port){
     const lens=location('lens'),seconds=location('seconds'),built=location('built')
     const lightTint=location('lightTint'),fogTint=location('fogTint'),fogDensity=location('fogDensity')
     const day=location('day'),wet=location('wet')
-    // Time-weighted Hermite tangents keep velocity continuous across the
-    // unevenly spaced bends. Come to rest above the lane if loading is slow.
-    const end=route.length-1,endTime=route[end][0]
-    const ease=u=>u*u*(3-2*u)
-    let last,approach,t=0,landing=0,segment=0,started=false,hover=false,reveal=0
-    // Keep at most one aerial draw in flight. On a busy GPU stale
-    // preview frames must not queue ahead of the actual game.
-    let pending,appliedLighting
-    function frame(now){
-      if(stopped)return
-      if(pending){
-        if(!finish&&gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED){
-          requestAnimationFrame(frame)
-          return
-        }
-        gl.deleteSync(pending)
-        pending=null
-      }
-      // Once the route and detail fades are complete, the compositor
-      // moves the aerial view. Leave WebGL free for the street until the
-      // descent or a resize. Late textures still get their full fade.
-      if(t===endTime&&!finish&&reveal===target&&lighting===appliedLighting&&canvas.width===width&&canvas.height===height&&
-        since.every(at=>at===Infinity||elapsed-at>=.65)){
-        if(!hover){hover=true;port.postMessage('hover')}
-        last=now
-        requestAnimationFrame(frame)
-        return
-      }
-      last??=now
-      // Follow elapsed time even on software renderers. Limit long stalls
-      // (for example returning from a background tab) to half a second.
-      const dt=Math.min(.5,(now-last)*.001)
-      last=now
-      elapsed+=dt
-      gl.uniform1f(seconds,elapsed)
-      if(lighting!==appliedLighting){
-        appliedLighting=lighting
-        gl.uniform3fv(lightTint,lighting.tint)
-        gl.uniform3fv(fogTint,lighting.fog)
-        gl.uniform1f(day,lighting.day)
-        gl.uniform1f(wet,lighting.wet)
-        gl.clearColor(...lighting.fog,1)
-      }
-      const blend=i=>Math.max(0,Math.min(1,(elapsed-since[i])/.65))
-      gl.uniform2f(loaded,blend(0),blend(1))
-      // Play the authored route at its natural pace while loading. When the
-      // playable frame is ready, ease through the extra distance so the
-      // camera accelerates from its current speed without a jump.
-      if(finish){
-        approach??={start:t,began:elapsed,duration:Math.min(endTime-t,1.1)}
-        const {start,began,duration}=approach,age=elapsed-began
-        if(age<duration)t=start+age+(endTime-start-duration)*ease(age/duration)
-        else{t=endTime;landing=age-duration}
-      }else t=Math.min(endTime,t+dt)
-      while(t>route[segment+1][0])segment++
-      const prev=route[Math.max(0,segment-1)],from=route[segment]
-      const to=route[segment+1],next=route[Math.min(end,segment+2)]
-      const span=to[0]-from[0],u=(t-from[0])/span
-      function sample(i){
-        const start=(to[i]-prev[i])*span/(to[0]-prev[0])
-        const stop=next===to?0:(next[i]-from[i])*span/(next[0]-from[0])
-        return from[i]+(to[i]-from[i])*u*u*(3-2*u)+u*(1-u)*((1-u)*start-u*stop)
-      }
-      const f=Math.min(1,landing/.55),w=1-ease(f)
-      reveal=Math.min(finish?1:target,reveal+dt*(finish?2:.55))
-      gl.uniform1f(built,f===1?1:reveal)
-      const aspect=width/height,angle=sample(4)
-      const finalHeight=54/Math.max(1,aspect/2)
-      const tilt=sample(5)*w+Math.atan(.18/finalHeight)*(1-w)
-      const s=Math.sin(angle),c=Math.cos(angle),a=Math.sin(tilt),b=Math.cos(tilt)
-      const h=sample(3)*w+finalHeight*(1-w)
-      const setback=h*Math.tan(tilt)
-      const x=t===endTime?cx-setback*s:sample(1),z=t===endTime?cz+setback*c:sample(2)
-      const heightAboveGround=Math.max(0,cy+h-altitude(x,z))
-      const aerialHaze=80/Math.hypot(80,heightAboveGround)
-      gl.uniform1f(fogDensity,lighting.density*(1+(aerialHaze-1)*w))
-      // Match the poster's cover crop on wide screens, then the starter FOV.
-      const zoom=Math.max(1,aspect/(aspect<=1 ? .75 : 2))
-      const endLens=1/Math.tan((31+Math.max(0,1-aspect)*16)*Math.PI/180)
-      const focal=endLens+(1.66428*zoom-endLens)*w
-      gl.uniform1f(lens,focal)
-      if(!started||canvas.width!==width||canvas.height!==height){
-        canvas.width=width;canvas.height=height
-        gl.viewport(0,0,width,height)
-        gl.uniform2f(screen,width,height)
-      }
-      gl.uniform3f(eye,x,cy+h,z)
-      gl.uniform3f(right,c,0,s)
-      gl.uniform3f(up,s*b,a,-c*b)
-      gl.uniform3f(forward,s*a,-b,-c*a)
+    const h=255,tilt=.50
+    const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt)
+    const setback=h*Math.tan(tilt)
+    gl.uniform1f(seconds,0)
+    gl.uniform3fv(lightTint,lighting.tint)
+    gl.uniform3fv(fogTint,lighting.fog)
+    gl.uniform1f(day,lighting.day)
+    gl.uniform1f(wet,lighting.wet)
+    gl.clearColor(...lighting.fog,1)
+    gl.uniform2f(loaded,1,1)
+    gl.uniform1f(fogDensity,lighting.density*80/Math.hypot(80,h))
+    gl.uniform1f(lens,1.66428)
+    gl.uniform2f(screen,width,height)
+    gl.uniform3f(eye,cx-setback*s,cy+h,cz+setback*c)
+    gl.uniform3f(right,c,0,s)
+    gl.uniform3f(up,s*b,a,-c*b)
+    gl.uniform3f(forward,s*a,-b,-c*a)
+    return stage=>{
+      gl.uniform1f(built,stage)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES,0,triangles)
       gl.drawArrays(gl.POINTS,triangles,stems.length)
-      // Make visibility and handoff contingent on a completed GPU frame.
-      if(!started||f===1)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
-      if(!started){started=true;port.postMessage('shown')}
-      if(f===1)port.postMessage('landed')
-      else{
-        pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
-        requestAnimationFrame(frame)
-      }
+      return canvas.toDataURL().split(',')[1]
     }
-    requestAnimationFrame(frame)
-  }
 }

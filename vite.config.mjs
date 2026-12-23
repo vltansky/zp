@@ -11,7 +11,7 @@ import {indexedPayload} from './indexedPayload.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-let maps,arrival
+let maps
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb','**/*.hdr'],
@@ -64,13 +64,12 @@ export default {
         this.emitFile({type:'asset',fileName,source})
         return '/zp/'+fileName
       }
-      arrival=previewScript(payload,(name,source)=>emit(name,source,'webp'))
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
       maps={links:JSON.stringify(links),full:emit('city',city),opening:emit('opening',openingCity(city,emit))}
     },
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
-      html=html.replace('<!--ARRIVAL-->',()=>'<script>'+(arrival??previewScript(data)).replaceAll('</script','<\\/script')+'</script>')
+      html=html.replace('<!--ARRIVAL-->',()=>'<script>'+previewScript().replaceAll('</script','<\\/script')+'</script>')
       if(!maps)return html.replace('CITYDATA',()=>data)
       return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },

@@ -10,7 +10,7 @@ const profile=process.env.ZP_PROFILE==='1'
 const result=await build({plugins:[inlineWorker],entryPoints:['src/main.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl','.hdr':'dataurl'},legalComments:'inline'})
 const data=indexedPayload()
 let styles=await read('src/game.css')
-for(const file of ['april-menu.webp','arrival.webp','arrival-portrait.webp']){
+for(const file of ['april-menu.webp','arrival.webp','arrival-portrait.webp',...[1,2,3,4].flatMap(n=>['arrival-'+n+'.webp','arrival-portrait-'+n+'.webp'])]){
   const image=await readFile('assets/'+file,'base64')
   styles=styles.replaceAll('../assets/'+file,'data:image/webp;base64,'+image)
 }
@@ -18,7 +18,7 @@ const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-
 // The single file has no asset folder beside it, so the icons travel as data URIs.
 const icon='data:image/svg+xml;base64,'+await readFile('assets/zaporizhzhia-arms.svg','base64')
 const touchIcon='data:image/png;base64,'+await readFile('assets/zaporizhzhia-arms-180.png','base64')
-const html=(await read('index.html')).replace('./assets/zaporizhzhia-arms.svg',()=>icon).replace('./assets/zaporizhzhia-arms-180.png',()=>touchIcon).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('<!--ARRIVAL-->',()=>'<script>'+previewScript(data,'inline').replaceAll('</script','<\\/script')+'</script>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/launch.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
+const html=(await read('index.html')).replace('./assets/zaporizhzhia-arms.svg',()=>icon).replace('./assets/zaporizhzhia-arms-180.png',()=>touchIcon).replace('<link rel="stylesheet" href="./src/game.css">',()=>'<style>'+styles+'</style>').replace('<!--ARRIVAL-->',()=>'<script>'+previewScript().replaceAll('</script','<\\/script')+'</script>').replace('CITYDATA',()=>data).replace('<script type="module" src="./src/launch.ts"></script>',()=>'<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})
 // Write beside the target and rename: QA runs in parallel sessions read this
 // file while another rebuilds it, and a partial 65 MB file fails to parse.

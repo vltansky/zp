@@ -10,7 +10,6 @@ import {World,random} from './src/geography.ts'
 import {damFootprint} from './src/dniproHesFootprint.ts'
 import {eastPowerhouseId,indexDamCrossings,spillwaySections,spillwayWay} from './src/dniproHesPlan.ts'
 import {shoreline} from './src/shoreline.ts'
-import {mobileDevice} from './src/deviceProfile.ts'
 import {Player} from './src/motion.ts'
 import {avenueCanopy} from './src/poliakCanopy.ts'
 import {avenueLayout} from './src/avenueLayout.ts'
@@ -141,7 +140,7 @@ export function previewData(payload){
   return {route,survey,foliage,crossings,pose:[cx,cy,cz,yaw],x0,z0,size,n,hills,cover,roads,buildings,areas,trees,stems,runway}
 }
 
-export function previewScript(payload=cityPayload(),target='dev'){
+export function posterScript(payload=cityPayload()){
   const data=previewData(payload)
   // Keep the fallback vegetation grid at 50 m. The baked sheets sample
   // the original vegetation and elevation grids at full resolution.
@@ -150,12 +149,15 @@ export function previewScript(payload=cityPayload(),target='dev'){
   const sources=sheets.map(([name,x,z,size])=>{
     const path='assets/'+name+'.webp'
     const bytes=()=>readFileSync(new URL('./'+path,import.meta.url))
-    const url=target==='inline'?'data:image/webp;base64,'+bytes().toString('base64'):
-      target==='dev'?path:target(name,bytes())
+    const url='data:image/webp;base64,'+bytes().toString('base64')
     return [url,x,z,size]
   })
   const read=name=>readFileSync(new URL('./src/'+name+'.js',import.meta.url),'utf8')
   const lighting=previewLighting(initialAtmosphere.hour,initialAtmosphere.weather)
-  const source=read('previewFlight')+'\n'+read('previewClient')+'\nlaunch("'+packed+'",'+JSON.stringify(sources)+','+mobileDevice.toString()+','+JSON.stringify(lighting)+')'
-  return transformSync(source,{minify:true,format:'iife',target:'es2020'}).code
+  return read('previewFlight')+'\nwindow.bake=canvas=>bakeApril("'+packed+'",'+JSON.stringify(sources)+','+JSON.stringify(lighting)+',canvas)'
+}
+
+export function previewScript(){
+  const source=readFileSync(new URL('./src/previewClient.js',import.meta.url),'utf8')
+  return transformSync(source+'\nlaunch()',{minify:true,format:'iife',target:'es2020'}).code
 }

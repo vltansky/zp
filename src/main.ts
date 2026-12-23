@@ -22,7 +22,6 @@ import {fitDriver} from './driverSeat.ts'
 import {tyreSurface} from './vehiclePose.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
-import {previewLighting} from './lightingProfile.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
@@ -293,7 +292,6 @@ async function start(){
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
   }
-  window.zpArrival?.setLighting(previewLighting(sky.hour,sky.weather))
   // QA captures and reduced motion keep the eye steady while walking.
   const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
   const tracks=tyreTracks(road)
@@ -455,7 +453,7 @@ async function start(){
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
-  const arrivalShot=arrivalCamera(directStart&&opening&&(!drive||!!window.zpArrival)&&player.drive,()=>ui.overlook.active)
+  const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
   let last=performance.now(),frames=0,streetObscured=false
   const stats={frames:0,dt:0,draws:0,triangles:0}
   function render(now:number){

@@ -9,14 +9,9 @@ try{
   await withBrowser(async browser=>{
     // Slow or stuck downloads must never expose a temporary street.
     const city=Promise.withResolvers(),requests=[]
-    const textures=new Set()
     const {page,errors}=await openGame(browser,{...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
       // Keep the desktop aspect ratio while reducing work for software WebGL.
       viewport:{width:600,height:360},setup:async p=>{
-        p.on('response',r=>{
-          const name=r.url().match(/arrival-(river|avenue)-[a-f0-9]+\.webp$/)?.[1]
-          if(name&&r.ok())textures.add(name)
-        })
         p.on('request',r=>requests.push(r.url()))
         await p.addInitScript(()=>{
           const timeout=window.setTimeout
@@ -24,16 +19,10 @@ try{
             if(ms===60000)window.fireLoadingTimeout=()=>callback(...args)
             return timeout(callback,ms,...args)
           }
-          const postMessage=Worker.prototype.postMessage
-          window.assemblyProgress=[]
-          Worker.prototype.postMessage=function(message,...options){
-            if(typeof message?.progress==='number')window.assemblyProgress.push(message.progress)
-            return postMessage.call(this,message,...options)
-          }
           const animate=Element.prototype.animate
           Element.prototype.animate=function(frames,options){
-            if(this.id==='loading'&&options.duration===350){
-              window.handoff={flight:this.querySelector('canvas')?.style.opacity,
+            if(this.id==='loading'){
+              window.handoff={blocks:this.querySelectorAll('.built').length,
                 progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart')}
             }
             return animate.call(this,frames,options)
@@ -42,10 +31,9 @@ try{
         await p.route('**/city-*.bin',async route=>{await city.promise;await route.continue()})
       }})
     try{
-      const canvas=page.locator('#loading canvas')
-      await canvas.waitFor()
-      await page.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
-      const firstAerialFrame=await page.evaluate(()=>performance.now())
+      const view=page.locator('#loading .aprilView')
+      await view.waitFor()
+      assert.equal(await page.locator('#loading canvas').count(),0)
       assert.equal(await page.locator('#loading iframe').count(),0)
       assert.equal(await page.locator('#cityMenu[open]').count(),0)
       const loading=page.locator('#loading .loadTrack')
@@ -54,21 +42,15 @@ try{
       assert.ok(await percentage.isVisible())
       await page.waitForFunction(()=>/^[1-9]\d?%$/.test(document.querySelector('#loading .loadTrack span')?.textContent))
       const {x,y,width,height}=await loading.boundingBox()
-      assert.ok(Math.abs(x+width/2-300)<1&&Math.abs(y+height/2-180)<1,'loading label is centered')
-      assert.ok((await page.evaluate(()=>window.assemblyProgress)).includes(5),'preview begins building during the download')
-      assert.ok(!requests.some(url=>url.includes('arcgis.com')))
-      assert.deepEqual([...textures].sort(),['avenue','river'])
+      assert.ok(Math.abs(x+width/2-300)<1&&y>180&&y+height<=360)
+      assert.equal(await view.locator('.built').count(),1)
+      assert.ok(!requests.some(url=>/arcgis.com|arrival-(river|avenue)/.test(url)))
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
       assert.ok(requests.some(url=>/city-.*bin$/.test(url)))
       assert.ok(requests.some(url=>/tavria\.glb-.*bin$/.test(url)))
       assert.ok(!requests.some(url=>/(april|opening)-.*bin$|firstDrive-.*js$/.test(url)))
-      // At the end of the route the compositor keeps the map moving
-      // while WebGL is reserved for the city's first frame.
-      await page.waitForFunction(()=>document.querySelector('#loading canvas')?.getAnimations()
-        .some(a=>a.playState==='running'),null,{timeout:60000})
-      assert.ok(await page.evaluate(start=>performance.now()-start>11000,firstAerialFrame),'the flyover stays slow while the city download is blocked')
-      const transform=await canvas.evaluate(el=>getComputedStyle(el).transform)
-      await page.waitForFunction(previous=>getComputedStyle(document.querySelector('#loading canvas')).transform!==previous,transform)
+      const transform=await view.evaluate(el=>getComputedStyle(el).transform)
+      await page.waitForFunction(previous=>getComputedStyle(document.querySelector('.aprilView')).transform!==previous,transform)
       await page.evaluate(()=>window.fireLoadingTimeout())
       await page.getByRole('button',{name:'Повторити',exact:true}).waitFor()
       await page.keyboard.press('w')
@@ -77,9 +59,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await page.evaluate(()=>window.handoff),{flight:'1',progress:'100%',starter:false})
-      const stages=await page.evaluate(()=>window.assemblyProgress)
-      assert.ok(stages.includes(85)&&stages.at(-1)===100,'preview receives full-city preparation and ready milestones')
+      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,progress:'100%',starter:false})
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')
@@ -175,23 +155,24 @@ try{
       await page.close()
     }
     const survey=Promise.withResolvers(),blocked=new Set()
-    const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=0',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
-        // The portrait flight must still show motion if both detail downloads fail.
+        // Neither terrain sheet should be requested on a phone.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
           return route.fulfill({status:503,body:''})
         })
-        await p.route('**/city-*.bin',async route=>{
+        await p.route('**/opening-*.bin',async route=>{
           await survey.promise
           await route.continue()
         })
       }})
     try{
       const p=waiting.page
-      await p.waitForFunction(()=>document.querySelector("#loading canvas")?.style.opacity==="1")
+      await p.locator('.aprilView .built').first().waitFor()
+      assert.equal(await p.locator('#loading canvas').count(),0)
       await p.locator('#loading iframe').waitFor({state:'detached'})
-      assert.equal(blocked.size,2)
+      assert.equal(blocked.size,0)
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       assert.equal(await p.locator('#loading .loadTrack strong').innerText(),'Завантаження…')
@@ -201,6 +182,17 @@ try{
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
+      await p.evaluate(()=>{
+        const preview=window.zpArrival,ready=preview.ready
+        preview.ready=()=>{
+          window.streetReady=[document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
+          return ready()
+        }
+      })
+      survey.resolve()
+      await p.locator('#driveStart').waitFor({timeout:120000})
+      assert.equal(await p.locator('#loading').count(),0)
+      assert.deepEqual(await p.evaluate(()=>window.streetReady),['100%',4])
       assert.deepEqual(waiting.errors,[])
     }finally{
       survey.resolve()

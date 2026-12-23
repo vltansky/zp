@@ -1,121 +1,42 @@
-// Runs inline before the game module. The poster remains underneath until
-// WebGL has painted, including when policy blocks workers or GPU access.
-function launch(data,sheets,mobileDevice,lighting){
+// All layers share the street crop. Only opacity and transforms change.
+function launch(){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
-  // This runs before the game module. Use its detector before creating
-  // the flight canvas on shared-memory devices.
-  if(mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
-    matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))return
-  let worker,canvas,drift,send,closed=false,requested=false,timer,resolve
-  let progress=0
+  const view=document.createElement('div')
+  view.className='aprilView'
+  view.setAttribute('aria-hidden','true')
+  const blocks=[5,14,35,68].map(at=>({at,layer:view.appendChild(document.createElement('div'))}))
+  container.prepend(view)
+  const drift=view.animate([{transform:'scale(1.01)'},{transform:'scale(1.075) translate(1%,.65%)'}],
+    {duration:13500,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
+  let closed=false,resolve
   const done=new Promise(r=>resolve=r)
-  const bounds=()=>{
-    const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
-    return {width:Math.max(1,Math.round(innerWidth*scale)),height:Math.max(1,Math.round(innerHeight*scale))}
-  }
-  const resize=()=>send?.(bounds())
   function skip(){
-    if(closed)return
     closed=true
-    drift?.cancel()
-    clearTimeout(timer)
-    removeEventListener('resize',resize)
     reduced.removeEventListener('change',skip)
-    // If input arrives before the first draw, cancel the worker's
-    // texture and mesh preparation instead of queuing a stop behind it.
-    if(worker&&canvas.style.opacity==='0')worker.terminate()
-    else send?.({stop:true})
+    drift.cancel()
     resolve()
   }
-  function dispose(){
-    skip()
-    send?.({dispose:true})
-    worker?.terminate()
-    canvas?.remove()
-  }
+  reduced.addEventListener('change',skip)
   window.zpArrival={
     progress(n){
-      if(n<=progress)return
-      progress=n
-      if(!closed)send({progress})
-    },
-    setLighting(next){
-      if(closed||next.hour===lighting.hour&&next.weather===lighting.weather)return
-      lighting=next
-      send?.({lighting})
+      for(const {at,layer} of blocks)if(n>=at)layer.classList.add('built')
     },
     ready(){
-      if(!closed&&!requested){
-        requested=true
-        if(drift){
-          const transform=getComputedStyle(canvas).transform
-          drift.cancel()
-          canvas.animate([{transform},{transform:'none'}],{duration:500,easing:'ease-in-out'})
-        }
-        send({finish:true})
-        timer=setTimeout(skip,2400)
+      if(!closed){
+        const transform=getComputedStyle(view).transform
+        drift.cancel()
+        view.animate([{transform},{transform:'scale(2.85)'}],
+          {duration:1120,easing:'cubic-bezier(.45,0,.35,1)',fill:'forwards'})
+        container.querySelector('.loadTrack').animate([{opacity:1},{opacity:0}],
+          {duration:300,delay:180,fill:'forwards'})
+        container.animate([{opacity:1},{opacity:0}],{delay:630,duration:490,easing:'ease-in-out',fill:'forwards'})
+          .finished.then(skip,skip)
       }
       return done
     },
-    skip,dispose
+    skip,dispose(){skip();view.remove()}
   }
-  addEventListener('resize',resize)
-  reduced.addEventListener('change',skip)
-  function receive(message){
-    if(closed)return
-    if(message==='failed')return dispose()
-    if(message==='shown')canvas.style.opacity='1'
-    if(message==='hover'&&!requested){
-      // Move just the map, keeping the loading text still. Scale enough
-      // to cover the edges during the gentle pan.
-      drift=canvas.animate?.([{transform:'none'},{transform:'scale(1.08) translate(2%,1%)'},
-        {transform:'scale(1.10) translate(-2%,-1%)'}],
-        {duration:9000,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
-    }
-    if(message==='landed'){
-      clearTimeout(timer)
-      // Both cameras now look down from 54 m. Blend lighting and road
-      // detail at a fixed pose before starting the live chase-camera descent.
-      const fade=container.animate?.([{opacity:1},{opacity:0}],{
-        duration:350,easing:'ease-in-out',fill:'forwards'
-      })
-      if(fade)fade.finished.then(resolve,resolve)
-      else resolve()
-    }
-  }
-  function start(threaded){
-    canvas?.remove()
-    canvas=document.createElement('canvas')
-    canvas.style.opacity='0'
-    container.insertBefore(canvas,container.querySelector('.loadTrack'))
-    const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,lighting,...bounds(),finish:requested,progress}
-    if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
-      const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
-      try{
-        worker=new Worker(url)
-        worker.onmessage=e=>receive(e.data)
-        worker.onerror=e=>{
-          e.preventDefault()
-          worker.terminate()
-          if(!closed)start(false)
-        }
-        const offscreen=canvas.transferControlToOffscreen()
-        send=message=>worker.postMessage(message)
-        worker.postMessage({...initial,canvas:offscreen},[offscreen])
-        return
-      }catch{
-        worker?.terminate()
-        return start(false)
-      }finally{URL.revokeObjectURL(url)}
-    }
-    const local={postMessage:receive}
-    flight(local)
-    send=message=>local.onmessage({data:message})
-    send({...initial,canvas})
-  }
-  start(true)
 }

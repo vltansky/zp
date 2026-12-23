@@ -32,9 +32,13 @@ export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false){
     // A point on the current optical axis gives a continuous handoff even
     // when the starter and the full city use different chase cameras.
     const aim=camera.getWorldDirection(eye.clone()).multiplyScalar(9).add(eye)
-    const height=54/Math.max(1,camera.aspect/2)
-    eye.x+=(p.x-eye.x)*w*.97
-    eye.z+=(p.z-eye.z)*w*.97
+    // Match the angle and cover crop of the last poster frame. On phones
+    // the wider vertical field of view needs less height for the same block.
+    const crop=Math.max(1,camera.aspect/(camera.aspect<=1 ? .75 : 2))
+    const height=255/(2.85*1.66428*crop*Math.tan(camera.fov*Math.PI/360))
+    const offset=height*Math.tan(.5)/Math.max(.001,Math.hypot(eye.x-aim.x,eye.z-aim.z))
+    eye.x+=(p.x+(eye.x-aim.x)*offset-eye.x)*w
+    eye.z+=(p.z+(eye.z-aim.z)*offset-eye.z)*w
     eye.y+=(p.y+height-eye.y)*w
     camera.lookAt(aim.x+(p.x-aim.x)*w,aim.y+(p.y-aim.y)*w,aim.z+(p.z-aim.z)*w)
   }}

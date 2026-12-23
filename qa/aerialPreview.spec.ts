@@ -103,11 +103,9 @@ test('both posters retain the cover aspect ratios and photographic detail',async
 })
 
 test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
-  const script=previewScript(payload)
-  assert.ok(script.length<350000)
+  const script=previewScript()
+  assert.ok(script.length<3000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
-  const standalone=previewScript(payload,'inline')
-  assert.doesNotMatch(standalone,/js\.arcgis\.com|wayback\.maptiles/)
   assert.doesNotMatch(script,/<\/script/i)
   for(const option of ['?menu','?qa','#april','reduced']){
     const {hash,search}=new URL(option,'https://example.org/')
@@ -140,15 +138,20 @@ test('the opening district supports moving traffic before the full map arrives',
   assert.ok(positions().every(Number.isFinite))
 })
 
-test('handheld launches keep the poster without starting a second renderer',()=>{
-  for(const target of ['dev','inline']){
-    const script=previewScript(payload,target)
-    for(const [agent,points,search] of [['iPhone',5,'?fbclid=sample'],['Macintosh',5,''],['Android',1,'?graphics=low'],['Desktop',0,'?mobile=1']] as const){
-      const window={}
-      runInNewContext(script,{window,location:{hash:'',search},URLSearchParams,
-        navigator:{userAgent:agent,maxTouchPoints:points},matchMedia:()=>({matches:false}),
-        document:{getElementById:()=>({})},addEventListener:()=>assert.fail('flight started on '+agent)})
-      assert.ok(!('zpArrival' in window))
+test('the opening uses four light building layers per orientation and no second renderer',async()=>{
+  assert.doesNotMatch(previewScript(),/canvas|Worker|webgl|arrival-river|arrival-avenue/i)
+  for(const name of ['arrival','arrival-portrait']){
+    const read=(suffix:string)=>readFileSync(new URL('../assets/'+name+suffix+'.webp',import.meta.url))
+    const base=read('')
+    let total=base.length
+    for(let i=1;i<=4;i++){
+      const layer=read('-'+i)
+      total+=layer.length
+      assert.deepEqual(dimensions(layer),dimensions(base))
+      const alpha=(await sharp(layer).stats()).channels[3]
+      assert.equal(alpha.min,0)
+      assert.equal(alpha.max,255)
     }
+    assert.ok(total<250*1024)
   }
 })
