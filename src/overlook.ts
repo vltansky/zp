@@ -1,6 +1,6 @@
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
-import {entryAltitude,mapTilt,maxAltitude} from './overlookZoom.ts'
+import {entryAltitude,mapNear,mapTilt,maxAltitude} from './overlookZoom.ts'
 import {overlookPick} from './overlookPick.ts'
 import {OverlookPlaces} from './overlookPlaces.ts'
 import type {Place,Point} from './types.ts'
@@ -11,12 +11,13 @@ export interface MapTravel {
   landing:(x:number,z:number,place?:Place)=>{x:number;z:number}|undefined
   teleport:(x:number,z:number,street:PerspectiveCamera,place?:Place)=>{x:number;y:number;z:number}|undefined
 }
-type Pose={fov:number;position:Vector3;rotation:Quaternion}
+type Pose={fov:number;near:number;position:Vector3;rotation:Quaternion}
 type Flight={from:Pose;focus:Vector3;aerial:number;duration:number;elapsed:number;returning:boolean}
-const pose=(camera:PerspectiveCamera):Pose=>({fov:camera.fov,position:camera.position.clone(),rotation:camera.quaternion.clone()})
+const pose=(camera:PerspectiveCamera):Pose=>({fov:camera.fov,near:camera.near,position:camera.position.clone(),rotation:camera.quaternion.clone()})
 function restore(camera:PerspectiveCamera,saved:Pose){
   camera.position.copy(saved.position)
   camera.quaternion.copy(saved.rotation)
+  camera.near=saved.near
   camera.fov=saved.fov
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
@@ -267,6 +268,7 @@ export class Overlook{
       }
       this.nextAerial=flight.aerial+((flight.returning?0:1)-flight.aerial)*ease
     }
+    view.near=mapNear(view.position.y-viewFocus.y,this.saved!.near)
     view.aspect=this.camera.aspect
     view.updateProjectionMatrix()
     view.updateMatrixWorld()
@@ -285,6 +287,7 @@ export class Overlook{
     const {camera,view,flight}=this
     camera.position.copy(view.position)
     camera.quaternion.copy(view.quaternion)
+    camera.near=view.near
     camera.fov=view.fov
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

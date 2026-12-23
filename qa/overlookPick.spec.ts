@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PerspectiveCamera,Vector3} from 'three'
-import {mapTilt,maxAltitude} from '../src/overlookZoom.ts'
+import {mapNear,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {overlookPick} from '../src/overlookPick.ts'
 import type {City} from '../src/types.ts'
 
@@ -38,9 +38,29 @@ test('the upper edge of the wide map can still reach lower terrain at maximum ti
   const camera=new PerspectiveCamera(53,1.6,.065,1580)
   const surface={city:{bounds:[-3000,-3000,3000,3000] as City['bounds']},ground:()=>-100}
   for(let height=455;height<=maxAltitude;height+=5){
+    camera.near=mapNear(height,.065)
+    camera.updateProjectionMatrix()
     camera.position.set(0,height,height*Math.tan(mapTilt(.7,height)))
     camera.lookAt(0,0,0)
     camera.updateMatrixWorld()
     assert.ok(overlookPick(surface,camera,.5,0),String(height))
+  }
+})
+
+test('the entire zoom range keeps the lowest terrain in front of the distant landscape',()=>{
+  // projectBank in horizonShader.ts starts the background at this NDC depth.
+  const horizon=.999899
+  const camera=new PerspectiveCamera(53,1.6,.065,1580)
+  assert.equal(mapNear(0,.065),.065)
+  assert.equal(mapNear(60,.065),.065)
+  for(let height=60;height<=maxAltitude;height++){
+    camera.near=mapNear(height,.065)
+    camera.updateProjectionMatrix()
+    // At maximum tilt the top edge is farthest from the camera. Allow
+    // the entire 128 m elevation range of the horizon survey below focus.
+    const tilt=mapTilt(.7,height)
+    const depth=(height+128)/(Math.cos(tilt)-Math.tan(camera.fov*Math.PI/360)*Math.sin(tilt))
+    const z=new Vector3(0,0,-depth).applyMatrix4(camera.projectionMatrix).z
+    assert.ok(z<horizon,`terrain at ${height} m is behind the horizon (${z})`)
   }
 })

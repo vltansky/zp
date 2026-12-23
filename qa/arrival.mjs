@@ -68,7 +68,7 @@ try{
       assert.ok(requests.some(url=>/groundWorker-.*js$/.test(url)))
       await page.evaluate(()=>{
         const map=sim.ui.overlook.dialog
-        const pose=()=>[...sim.cam.position.toArray(),...sim.cam.quaternion.toArray(),sim.cam.fov]
+        const pose=()=>[...sim.cam.position.toArray(),...sim.cam.quaternion.toArray(),sim.cam.fov,sim.cam.near]
         window.mapFlight={poses:[]}
         window.addEventListener('keydown',()=>{
           window.mapFlight.street=pose()
@@ -93,6 +93,8 @@ try{
       await page.locator('#overlook[open][aria-busy="false"]').waitFor({timeout:240000})
       assert.ok(await page.evaluate(()=>sim.renderer.domElement===document.getElementById('game')&&sim.sky.quality===window.mapFlight.quality))
       assert.equal(await overview.locator('canvas').count(),0,'the map uses the game renderer')
+      assert.ok(await page.evaluate(()=>sim.cam.near===sim.ui.overlook.view.near&&sim.cam.near>window.mapFlight.street.at(-1)),
+        'the drawn map uses the same raised near plane as the streaming camera')
       const overhead=await page.evaluate(()=>({position:sim.cam.position.toArray(),frames:sim.stats.frames}))
       await page.mouse.move(300,180)
       await page.mouse.down()
