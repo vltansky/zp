@@ -1,5 +1,5 @@
 // Offline only. Bake the same geometry and lighting at successive stages.
-async function bakeApril(encoded,layers,lighting,canvas){
+async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:focal}){
     const {width,height}=canvas
     const maps=layers.map(async([url])=>createImageBitmap(await (await fetch(url)).blob()))
     const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
@@ -340,7 +340,7 @@ async function bakeApril(encoded,layers,lighting,canvas){
     function buildOrder(x,z){
       // Build the junction first, then stagger neighbouring blocks.
       const hash=Math.sin(Math.floor(x/40)*127.1+Math.floor(z/40)*311.7)*43758.5453
-      const radius=Math.min(1,Math.hypot(x-cx,z-cz)/300)
+      const radius=Math.min(1,Math.hypot(x-cx,z-cz)/520)
       return 1+Math.min(3,Math.floor(2*radius+2*(hash-Math.floor(hash))))
     }
     const quad=[0,1,2,0,2,3]
@@ -472,7 +472,6 @@ async function bakeApril(encoded,layers,lighting,canvas){
     const lens=location('lens'),seconds=location('seconds'),built=location('built')
     const lightTint=location('lightTint'),fogTint=location('fogTint'),fogDensity=location('fogDensity')
     const day=location('day'),wet=location('wet')
-    const h=255,tilt=.50
     const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt)
     const setback=h*Math.tan(tilt)
     gl.uniform1f(seconds,0)
@@ -483,7 +482,7 @@ async function bakeApril(encoded,layers,lighting,canvas){
     gl.clearColor(...lighting.fog,1)
     gl.uniform2f(loaded,1,1)
     gl.uniform1f(fogDensity,lighting.density*80/Math.hypot(80,h))
-    gl.uniform1f(lens,1.66428)
+    gl.uniform1f(lens,focal)
     gl.uniform2f(screen,width,height)
     gl.uniform3f(eye,cx-setback*s,cy+h,cz+setback*c)
     gl.uniform3f(right,c,0,s)

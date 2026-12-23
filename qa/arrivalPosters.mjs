@@ -46,7 +46,7 @@ await withBrowser(async browser=>{
         if(pixels.readUInt32LE(i)===previous.readUInt32LE(i))layer.writeUInt32LE(0,i)
       }
       const out='assets/'+name+(stage?'-'+stage:'')+'.webp'
-      await sharp(layer,{raw}).webp({quality:82}).toFile(out)
+      await sharp(layer,{raw}).webp({quality:72}).toFile(out)
       console.log(out)
       previous=pixels
     }

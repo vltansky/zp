@@ -1,3 +1,4 @@
+import {arrivalFraming} from './arrivalFraming.ts'
 import type {PerspectiveCamera} from 'three'
 import {canSkipArrival} from './startup.ts'
 
@@ -35,8 +36,9 @@ export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false){
     // Match the angle and cover crop of the last poster frame. On phones
     // the wider vertical field of view needs less height for the same block.
     const crop=Math.max(1,camera.aspect/(camera.aspect<=1 ? .75 : 2))
-    const height=255/(2.85*1.66428*crop*Math.tan(camera.fov*Math.PI/360))
-    const offset=height*Math.tan(.5)/Math.max(.001,Math.hypot(eye.x-aim.x,eye.z-aim.z))
+    const {height:altitude,tilt,lens,zoom}=arrivalFraming
+    const height=altitude/(zoom*lens*crop*Math.tan(camera.fov*Math.PI/360))
+    const offset=height*Math.tan(tilt)/Math.max(.001,Math.hypot(eye.x-aim.x,eye.z-aim.z))
     eye.x+=(p.x+(eye.x-aim.x)*offset-eye.x)*w
     eye.z+=(p.z+(eye.z-aim.z)*offset-eye.z)*w
     eye.y+=(p.y+height-eye.y)*w

@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import {gunzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {previewData,previewScript,sheets} from '../aerialPreview.mjs'
+import {arrivalFraming} from '../src/arrivalFraming.ts'
 import {cityPayload} from '../cityPayload.mjs'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
@@ -26,6 +27,19 @@ test('aerial destination matches the starter lane and includes the river, terrai
   player.place(w.city.places[0])
   assert.ok(player.toggle('opening'))
   assert.deepEqual(d.pose,[player.x,player.y,player.z,player.yaw])
+  // The upper corners of the landscape poster see far beyond the car.
+  // Check both crops against the baked terrain, including lower ground.
+  const {height,tilt,lens}=arrivalFraming
+  const [cx,cy,cz,yaw]=d.pose
+  const setback=height*Math.tan(tilt)
+  for(const aspect of [2,.75])for(const y of [-1,1])for(const side of [-1,1]){
+    const depth=(height+cy-Math.min(...d.hills)/2)/(Math.cos(tilt)-y*Math.sin(tilt)/lens)
+    const ahead=depth*(Math.sin(tilt)+y*Math.cos(tilt)/lens)-setback
+    const lateral=side*depth*aspect/lens
+    const x=cx+Math.sin(yaw)*ahead+Math.cos(yaw)*lateral
+    const z=cz-Math.cos(yaw)*ahead+Math.sin(yaw)*lateral
+    assert.ok(x>d.x0&&x<d.x0+d.size&&z>d.z0&&z<d.z0+d.size,'terrain covers '+[x,z])
+  }
   // Follow the island, the mapped dam crest and both halves of Sobornyi in order.
   const marks=[[-2620,-790],[-1974,-2203],[-1629,-2099],[-1410,-1797],[-1120,-1450],[-692,-1100],[-295,-774]]
   const views=d.route.map(([time,x,z,h,angle,tilt],i)=>{

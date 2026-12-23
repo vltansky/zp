@@ -14,6 +14,7 @@ import {Player} from './src/motion.ts'
 import {avenueCanopy} from './src/poliakCanopy.ts'
 import {avenueLayout} from './src/avenueLayout.ts'
 import {sobornyiTrees} from './src/sobornyiTrees.ts'
+import {arrivalFraming} from './src/arrivalFraming.ts'
 import {initialAtmosphere,previewLighting} from './src/lightingProfile.ts'
 
 // Seconds, eye X/Z, height above the starter lane, bearing, tilt from vertical.
@@ -52,6 +53,8 @@ export function previewData(payload){
   // Include the view ahead of the eye on both banks, not just a radius
   // around the parked car. Overlapping discs also cover the curved turns.
   const corridor=route.map(([,x,z,h,a,t])=>[x+h*Math.tan(t)*Math.sin(a),z-h*Math.tan(t)*Math.cos(a),Math.max(510,h*1.85)])
+  // The tilted April view includes distant blocks beyond the old flight corridor.
+  corridor.push([cx,cz,1800])
   const visible=([x,z],margin=0)=>corridor.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+margin)**2)
   const pack=p=>p.flatMap(([x,z])=>[Math.round(x*4)/4,Math.round(z*4)/4])
   const roads=[],buildings=[],areas=[],trees=[]
@@ -116,7 +119,7 @@ export function previewData(payload){
   // Heights in half metres. Sample the 2016 vegetation survey at twice
   // the terrain resolution so the strip of gardens survives the first zoom.
   const {terrain:t}=city,green=Buffer.from(city.green2016,'base64')
-  const x0=-3850,z0=-3320,size=4500,n=180
+  const x0=-3850,z0=-3320,size=5800,n=232
   const hills=[],cover=[]
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
     const x=x0+i*size/n,z=z0+j*size/n
@@ -154,10 +157,10 @@ export function posterScript(payload=cityPayload()){
   })
   const read=name=>readFileSync(new URL('./src/'+name+'.js',import.meta.url),'utf8')
   const lighting=previewLighting(initialAtmosphere.hour,initialAtmosphere.weather)
-  return read('previewFlight')+'\nwindow.bake=canvas=>bakeApril("'+packed+'",'+JSON.stringify(sources)+','+JSON.stringify(lighting)+',canvas)'
+  return read('previewFlight')+'\nwindow.bake=canvas=>bakeApril("'+packed+'",'+JSON.stringify(sources)+','+JSON.stringify(lighting)+',canvas,'+JSON.stringify(arrivalFraming)+')'
 }
 
 export function previewScript(){
   const source=readFileSync(new URL('./src/previewClient.js',import.meta.url),'utf8')
-  return transformSync(source+'\nlaunch()',{minify:true,format:'iife',target:'es2020'}).code
+  return transformSync(source+'\nlaunch('+arrivalFraming.zoom+')',{minify:true,format:'iife',target:'es2020'}).code
 }

@@ -1,5 +1,5 @@
 // All layers share the street crop. Only opacity and transforms change.
-function launch(){
+function launch(zoom){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -28,11 +28,11 @@ function launch(){
       if(!closed){
         const transform=getComputedStyle(view).transform
         drift.cancel()
-        view.animate([{transform},{transform:'scale(2.85)'}],
-          {duration:1120,easing:'cubic-bezier(.45,0,.35,1)',fill:'forwards'})
+        view.animate([{transform},{transform:'scale('+zoom+')'}],
+          {duration:1360,easing:'cubic-bezier(.45,0,.35,1)',fill:'forwards'})
         container.querySelector('.loadTrack').animate([{opacity:1},{opacity:0}],
           {duration:300,delay:180,fill:'forwards'})
-        container.animate([{opacity:1},{opacity:0}],{delay:630,duration:490,easing:'ease-in-out',fill:'forwards'})
+        container.animate([{opacity:1},{opacity:0}],{delay:740,duration:620,easing:'ease-in-out',fill:'forwards'})
           .finished.then(skip,skip)
       }
       return done

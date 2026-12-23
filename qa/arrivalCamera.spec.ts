@@ -27,7 +27,7 @@ test('entry tracks the car until input, normal chase or reduced motion takes ove
     const shot=arrivalCamera(true)
     shot.frame(camera,p,0)
     assert.ok(camera.position.y>110&&camera.position.y<160)
-    assert.ok(Math.abs(camera.getWorldDirection(new Vector3()).y+Math.cos(.5))<1e-6)
+    assert.ok(Math.abs(camera.getWorldDirection(new Vector3()).y+Math.cos(.72))<1e-6)
     if(end==='speed')p.speed=2
     else events.dispatchEvent(new Event(end))
     chase()
