@@ -1,3 +1,4 @@
+import {entrances} from '../src/entrances.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ import {paved} from '../src/groundGrid.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {pintaPavilion} from '../src/pintaPavilion.ts'
 import {pintaGarden} from '../src/pintaGrounds.ts'
-import {at,local,pavilion,avenueDoor,hallDoor,stair,fountain,walks,gardenTrees,gardenSeats,pintaBuilding,pintaTables} from '../src/pintaPlan.ts'
+import {at,local,borders,pavilion,avenueDoor,hallDoor,stair,fountain,walks,gardenTrees,gardenSeats,pintaBuilding,pintaTables} from '../src/pintaPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -130,4 +131,23 @@ test('the grounds cull seats at distance and retain the trees in their owning ce
 test('the unmapped counter is not generated from the historical cafe point at 169',()=>{
   const details=[...world.cells.values()].flatMap(cell=>cell.details)
   assert.ok(!details.some(d=>d.id==='terrace/442489297'))
+})
+
+test('the historic pub at 169 faces a continuous paved aisle between solid borders',()=>{
+  const pubs=city.items.filter(i=>i.retail==='pub'&&i.node===442085471)
+  assert.equal(pubs.length,1)
+  const [u]=local(pubs[0].p)
+  for(let v=1;v<=29;v+=.25){
+    for(const offset of [-1,0,1]){
+      const p=at(u+offset,v)
+      assert.ok(paved(...p)&&!blocked(...p,.3)&&!world.wall(...p,.3),String(p))
+    }
+  }
+  for(const [a,b,c,d] of borders){
+    assert.ok(blocked(...at((a+b)/2,(c+d)/2),.2))
+  }
+  const approach=entrances(city.buildings,world.height.bind(world)).find(a=>a.buildingId===176074424&&a.solids.length===4)!
+  assert.ok(approach)
+  assert.ok(approach.blocked(...at(u,30.95),.2))
+  assert.ok(!approach.blocked(...at(u,29),.2))
 })

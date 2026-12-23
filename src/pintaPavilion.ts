@@ -33,15 +33,30 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
   for(const u of ends){
     const y=floor(u,-depth)
     wall.box(-u,y,.16,top-y,depth,.17,timber)
-    if(!lod)drape(wall,-u,y,top,depth+.025)
+    wall.box(-u,top-.26,.14,.14,d,d,timber,true)
+    if(!lod){
+      drape(wall,-u,y,top,depth+.075)
+      for(const k of [-1,1]){
+        if(k===1&&u===from||k===-1&&u===to)continue
+        brace(wall,-u,top-.8,-u+k*.65,top-.18,depth-.1,.095,timber)
+      }
+    }else wall.box(-u,y+.1,.36,top-y-.28,depth+.05,.045,cloth,true)
   }
   for(let i=1;i<ends.length;i++){
     const a=ends[i-1],b=ends[i]
+    if(!lod){
+      const x=-(a+b)/2
+      wall.box(x,top-.68,.026,.52,2.74,.026,0x382c25,true)
+      wall.box(x,top-.74,.35,.09,2.9,.35,0x4e382a,true)
+      wall.box(x,top-.88,.2,.14,2.82,.2,0xffe2ad,true)
+    }
     if(a===avenueDoor.from)continue
     rail(wall,-b+.08,-a-.08,floor(b,-depth),floor(a,-depth),depth,lod)
   }
   for(const [u,start,end] of [[to,0,-depth],[from,-depth,0]]){
     const side=face(at(u,start),at(u,end))
+    side.box(depth/2,floor(u,-depth/2),.15,top-floor(u,-depth/2),.08,.16,timber,true)
+    if(!lod)drape(side,depth/2,floor(u,-depth/2),top,.09)
     for(let i=0;i<2;i++){
       const fa=i/2,fb=(i+1)/2
       rail(side,depth*fa,depth*fb,floor(u,start+(end-start)*fa),floor(u,start+(end-start)*fb),.025,lod)
@@ -71,7 +86,11 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
     const x=-u,y=floor(u,v),z=-v
     wall.box(x,y+.72,1.96,.08,z+.36,.72,0x8b6a48)
     for(const k of [-.69,.69])wall.box(x+k,y,.09,.72,z+.27,.54,timber)
-    for(const k of [-.65,.65])wall.box(x,y+.43,1.9,.08,z+k+.15,.3,timber)
+    for(const k of [-.65,.65]){
+      wall.box(x,y+.43,1.9,.08,z+k+.15,.3,timber,true)
+      for(const dx of [-.69,.69])wall.box(x+dx,y-.07,.1,.5,z+k+.1,.2,timber,true)
+    }
+    for(const k of [-.18,0,.18])wall.box(x,y+.8,1.96,.009,z+k,.013,0x50392a)
   }
 }
 
@@ -86,9 +105,16 @@ function rail(f:Face,a:number,b:number,ay:number,by:number,d:number,lod:Lod){
 
 function drape(f:Face,x:number,y:number,top:number,d:number){
   const tie=y+1.25
-  f.poly([x-.19,y+.04,d],[x+.25,y+.04,d],[x+.14,tie,d],[x-.04,tie,d],cloth,.8)
-  f.poly([x-.04,tie,d],[x+.14,tie,d],[x+.47,top-.08,d],[x-.22,top-.08,d],cloth)
-  f.box(x+.04,tie,.2,.055,d+.03,.032,0xab987f)
+  // Narrow folds converge at the tie and spread again at the hem.
+  for(let i=0;i<8;i++){
+    const fold=(j:number,h:number,w:number):[number,number,number]=>
+      [x+.04+(j/8-.5)*w,h,d+(j%2)*.064]
+    const a=fold(i,tie,.21),b=fold(i+1,tie,.21)
+    const shade=i%2?.83:1
+    f.poly(fold(i,y+.04,.5),fold(i+1,y+.04,.5),b,a,cloth,shade)
+    f.poly(a,b,fold(i+1,top-.12,.74),fold(i,top-.12,.74),cloth,shade)
+  }
+  f.box(x+.04,tie,.24,.064,d+.08,.1,0xab987f,true)
 }
 
 function entrance(f:Face,y:number,lod:Lod){

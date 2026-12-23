@@ -22,8 +22,7 @@ export const stair={u:-5.15,width:2.45,depth:4.3,rise:1.65}
 export const plazaBoard:Point=[19.1,-8.45]
 export const pintaTables:Point[]=[[-24,-2.7],[-20,-2.7],[-11,-2.7]]
 
-// This pin was mapped in January 2017. Its location is firmer than the
-// inferred shape and operating state, so the model uses a low, still basin.
+// January 2017 OSM position. The two cups are visible in the winter photo.
 export const fountain:Point=[346.35,-217.03]
 export const fountainRadius=1.2
 export const pintaFountain=(x:number,z:number)=>Math.hypot(x-fountain[0],z-fountain[1])<.5
@@ -37,6 +36,8 @@ export const walks:Rect[]=[
   [pavilion.to,43,-5.4,10],
   [-1,12,10,31],
   [12,31,17,20],
+  [15,20,10,31],
+  [10,25,26,31],
   [25,31,10,17],
   [25,31,20,31]
 ]
@@ -49,7 +50,14 @@ export const gardenTrees:[number,number,number,number][]=[
   [-24,-8.4,10,1],[-8.4,-8.4,11,1],[4.9,-8.4,10,1],
   [7.5,24,12,4],[15.1,22.2,12,1],[22,24,11,1],[34,14,10,4]
 ]
-export const gardenSeats:Point[]=[[15,20.6],[21,20.6]]
+export const gardenSeats:Point[]=[[13,20.6],[23,20.6]]
+
+// Brick borders with short returns either side of the approach.
+export const borders:Rect[]=[
+  [9,14,11,11],[14,14,11,16],[9,14,16,16],
+  [22,26,11,11],[22,22,11,16],[22,26,16,16],
+  [8,14,25,25],[21,26,25,25]
+]
 
 // Use the same footprint for the visual rails and the collision runs so a
 // rebuilt cell cannot close a door or open a path through the stair base.
@@ -63,5 +71,6 @@ export function pintaBarriers(line:(a:Point,b:Point,r:number)=>void){
   for(const [u,v] of pintaTables)run(u-.95,v,u+.95,v,.82)
   run(stair.u,-stair.width/2,stair.u,-stair.depth+stair.width/2,stair.width/2)
   run(plazaBoard[0]-.47,plazaBoard[1],plazaBoard[0]+.47,plazaBoard[1],.32)
+  for(const [a,b,c,d] of borders)run(a,c,b,d,.2)
   line(fountain,fountain,fountainRadius+.12)
 }

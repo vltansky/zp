@@ -1,8 +1,8 @@
 import type {Batch} from './street.ts'
 import type {World} from './geography.ts'
 import type {Seat} from './types.ts'
-import {dome} from './detailPlay.ts'
-import {at,gardenTrees,gardenSeats,plazaBoard,yawU} from './pintaPlan.ts'
+import {dome,round} from './detailPlay.ts'
+import {at,borders,gardenTrees,gardenSeats,plazaBoard,yawU} from './pintaPlan.ts'
 
 // These trees and seats are owned by the forecourt cell. The open paved
 // frontage shown in 2016 does not get the old formal garden furniture.
@@ -19,6 +19,32 @@ export function pintaGarden(batch:Batch,w:World,lod:number,inside:(x:number,z:nu
     batch.block(x,y+3.88,z,5.5,2.35,.19,0x6c7374,yawU)
     batch.block(x,y+3.85,z,5.32,2.14,.225,0x7198ae,yawU)
     batch.block(x,y+4.77,z,5.31,.32,.235,0x943d36,yawU)
+  }
+  // Stepped brickwork follows the grade. One lantern per free end or corner.
+  for(const [a,b,c,d] of borders){
+    const n=Math.hypot(a-b,c-d),angle=yawU+(a===b?Math.PI/2:0)
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n,[x,z]=at(a+(b-a)*t,c+(d-c)*t)
+      if(!inside(x,z))continue
+      const y=w.height(x,z)
+      batch.block(x,y+.14,z,1,.47,.32,0xa18155,angle)
+      if(lod===2)continue
+      batch.block(x,y+.404,z,.993,.065,.39,0xc1ac86,angle)
+      if(!lod)for(const h of [.1,.2,.3])batch.block(x,y+h,z,1,.012,.332,0x746451,angle)
+    }
+    if(a===b)continue
+    for(const u of [a,b]){
+      const [x,z]=at(u,c)
+      if(!inside(x,z))continue
+      const y=w.height(x,z)
+      batch.block(x,y+.22,z,.47,.62,.47,0xaf905f,yawU)
+      batch.block(x,y+.56,z,.53,.08,.53,0xd1bf9e,yawU)
+      if(lod===2)continue
+      batch.block(x,y+.69,z,.09,.19,.09,0x343334,0,round)
+      batch.block(x,y+.86,z,.18,.21,.18,0xe5dbbc,0,round)
+      batch.block(x,y+.99,z,.24,.07,.24,0x39383a,0,round)
+      batch.block(x,y+1.05,z,.09,.1,.09,0x39383a,0,dome)
+    }
   }
   if(lod>=2)return
   // The panorama shows red paver bands across the open paving. Stamp them

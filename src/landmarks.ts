@@ -25,7 +25,7 @@ import {bloom} from './flowerbeds.ts'
 import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
-import {fountainRadius} from './pintaPlan.ts'
+import {pintaBasin} from './places/pintaBasin.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
 import {church} from './sich.ts'
@@ -331,13 +331,7 @@ function fountains(w:World,out:T.Group){
       lifeFountain(b,poolSurface)
       out.add(fountainSpray(x,w.height(x,z)+lifeLevel,z,lifeJets(),0,false,true))
     }else if(kind==='pinta'){
-      // The 2017 pin fixes the location. A low rim keeps the basin visible
-      // without inventing an operating jet or a pedestal from an undated model.
-      const r=fountainRadius,y=w.height(x,z)
-      b.at(x,y,z)
-      b.put(0,.03,0,2*r,.6,2*r,0x827c71,basinDrum,stone)
-      b.put(0,.34,0,2*r+.12,.07,2*r+.12,0xa39a8e,basinDrum,stone)
-      b.put(0,.381,0,2*r-.3,.02,2*r-.3,0x425557,basinDrum,poolSurface)
+      pintaBasin(b,x,w.height(x,z),z,stone,poolSurface,basinDrum)
     }else if(kind==='pond'){
       out.add(fountainSpray(x,w.height(x,z),z,pondJets(),0,false,true))
     }else if(kind==='mapped'){
