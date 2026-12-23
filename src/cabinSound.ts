@@ -69,7 +69,7 @@ export function cabinEvents(strike:Strike,random=Math.random){
       strike(input.iron?'metal':'dash',pace*(input.iron?.085:.04),input.iron?1470:540)
       // Pothole contacts already come from each axle. Only approximate
       // the rear crossing for centre-line events such as slab joints.
-      if(input.iron||!input.wheelStrike){
+      if(input.iron||!input.wheelImpact){
         if(rear)following=distance+wheelbase
         else rear=distance+wheelbase
       }

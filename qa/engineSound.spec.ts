@@ -176,9 +176,16 @@ test('physical axle impacts do not schedule a third suspension knock',async()=>{
   const {cabinEvents}=await import('../src/cabinSound.ts')
   const heard:string[]=[]
   const frame=cabinEvents(part=>heard.push(part),()=>.5)
-  const run={...base,speed:9,wheelStrike:true,wheelbase:2.5}
+  const run={...base,speed:9,wheelImpact:2,wheelbase:2.5}
   frame({...run,distance:10},.1,.2)
   frame({...run,distance:12.5},.1,.2)
   frame({...run,distance:15},.1,0)
   assert.deepEqual(heard,['suspension','dash','suspension','dash'])
+})
+
+test('the deeper wheel strike sounds stronger without replay on the next frame',()=>{
+  const run={...base,speed:10,joints:1}
+  const deep={...run,wheelImpact:3}
+  assert.ok(engineMix(deep,0).knock>engineMix({...run,wheelImpact:1},0).knock)
+  assert.equal(engineMix(deep,1).knock,0)
 })

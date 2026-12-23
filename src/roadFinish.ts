@@ -39,7 +39,7 @@ export function wheelOffsets(r:Road){
   return result
 }
 
-type Repair={kind:'rut'|'cut'|'edge';x:number;z:number;angle:number;length:number;width:number;seed:number}
+type Repair={kind:'rut'|'cut'|'edge';x:number;z:number;angle:number;length:number;width:number;seed:number;offset:number}
 
 // Inferred wear only. Keep narrow service drives on their existing yard
 // treatment. Walk the entire way before culling decals against a page so
@@ -63,7 +63,7 @@ export function asphaltRepairs(r:Road,visit:(repair:Repair)=>void){
       const wheel=wheels[Math.floor(roll()*wheels.length)]
       const offset=kind==='cut'?0:kind==='edge'?Math.sign(wheel)*limit:Math.max(-limit,Math.min(limit,wheel))
       visit({kind,x:x+(dx*next-dz*offset)/len,z:z+(dz*next+dx*offset)/len,
-        angle:Math.atan2(dz,dx),length,width,seed:Math.floor(roll()*0x100000000)})
+        angle:Math.atan2(dz,dx),length,width,offset,seed:Math.floor(roll()*0x100000000)})
     }
     next-=len
   }

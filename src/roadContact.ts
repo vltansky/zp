@@ -40,8 +40,9 @@ export class RoadContact{
       const {dt,model,yaw,turn}=motion
       const hits=this.suspension.update(edge?.r,model,dt,x,z,dx,dz,yaw,turn)
       if(hits&&(dx||dz)){
-        // Physical body motion already reaches the camera. Only play audio.
-        this.kick=0
+        // Negative kicks are resolved wheel strikes. Let the boom dip
+        // briefly on top of the slower physical pitch and roll.
+        this.kick=-Math.min(3.8,2.35*this.suspension.impact)
         this.joints+=hits
       }
     }

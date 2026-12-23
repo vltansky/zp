@@ -1,4 +1,5 @@
-import {bowls,depression,yardMarks} from '../src/yardWear.ts'
+import {Suspension} from '../src/suspension.ts'
+import {avenueWear,bowls,depression,yardMarks} from '../src/yardWear.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -108,4 +109,54 @@ test('yard wear stays on narrow asphalt drives and only broken cores catch a tyr
       assert.ok(depression(profile,x+a/2,z+b/2)>depth*.9)
     }
   }
+})
+
+test('each Sobornyi transverse repair reaches both axles from both directions',()=>{
+  let count=0
+  for(const r of roads){
+    if(!r.name?.includes('Соборн'))continue
+    asphaltRepairs(r,({kind,x,z,angle})=>{
+      if(kind!=='cut')return
+      count++
+      for(const sign of [-1,1]){
+        const u=sign*Math.cos(angle),v=sign*Math.sin(angle)
+        const ride=new Suspension()
+        let hits=0,peak=0
+        for(let i=0;i<30;i++){
+          const s=-3+i*.2
+          hits+=ride.update(r,2,1/60,x+s*u,z+s*v,.2*u,.2*v,Math.atan2(u,-v),0)
+          peak=Math.max(peak,ride.impact)
+        }
+        assert.equal(hits,4,String(r.id))
+        assert.ok(peak>.2&&peak<.4)
+      }
+    })
+  }
+  assert.equal(count,144)
+})
+
+test('Sobornyi holes stay sparse on existing wheel patches and catch one side of the car',()=>{
+  let count=0
+  for(const r of roads){
+    const profile=avenueWear(r)
+    if(!profile?.holes.length)continue
+    assert.ok(r.name?.includes('Соборн')&&finishFor(r)==='asphalt')
+    const patches=new Set<string>()
+    asphaltRepairs(r,m=>{if(m.kind==='rut')patches.add(m.x+','+m.z)})
+    for(const {x,z,u,v,depth} of profile.holes){
+      count++
+      assert.ok(patches.has(x+','+z)&&depth>=.025&&depth<=.065)
+      assert.equal(depression(profile.holes,x,z),depth)
+      const ride=new Suspension()
+      let hits=0,peak=0
+      for(let i=0;i<30;i++){
+        const s=-3+i*.2
+        hits+=ride.update(r,2,1/60,x+s*u+.69*v,z+s*v-.69*u,.2*u,.2*v,Math.atan2(u,-v),0)
+        peak=Math.max(peak,ride.impact)
+      }
+      assert.equal(hits,2,String(r.id))
+      assert.ok(peak>.7)
+    }
+  }
+  assert.equal(count,52)
 })

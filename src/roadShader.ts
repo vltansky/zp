@@ -53,6 +53,13 @@ export const roadShader=`
  // repairs visible through filtered mobile masks without a bright grit rim.
  float resurfaced=wear.b*smoothstep(.51,.88,m.g-max(m.r,m.b));
  bitumen*=1.-resurfaced*(1.-.17*roughPatch)*vec3(.63,.58,.54);
+ // The shared red and green mask survives minification. Blue separates
+ // the recessed core from chipped aggregate along the perimeter.
+ float broken=smoothstep(.49,.75,min(wear.r,wear.g))*(1.-smoothstep(22.,38.,length(cameraPosition.xz-st)));
+ float bowl=smoothstep(.10,.54,wear.b);
+ vec3 lip=bitumen*1.45+exposed*.38;
+ vec3 pit=bitumen*.18+aggregate*.017;
+ bitumen=mix(bitumen,mix(lip,pit,bowl),broken);
  road=mix(road,bitumen,fade*(1.-customBlock*.78));
  vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);
  float reserved=max(max(plaza,boulevard),poliak);

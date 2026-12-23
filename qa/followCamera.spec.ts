@@ -191,3 +191,24 @@ test('looking sideways out of every drivable arch keeps the camera clear without
   }
   assert.ok(sampled>1000)
 })
+
+test('pothole jolts remain distinct by speed and depth with a steady camera option',()=>{
+  function peak(kick:number,speed:number,still=false){
+    const {p,cam,follow}=rig(still)
+    follow(p,false)
+    const y=cam.position.y
+    p.roadContact.kick=kick
+    p.roadContact.joints++
+    let dip=0
+    for(let i=0;i<25;i++){
+      p.roadContact.distance+=speed/60
+      follow(p,false,1/60)
+      dip=Math.max(dip,y-cam.position.y)
+    }
+    return dip
+  }
+  const shallow=peak(-1.6,10),deep=peak(-3.4,10)
+  assert.ok(shallow>.04&&deep>.09&&deep<.14)
+  assert.ok(peak(-3.4,3)<shallow)
+  assert.equal(peak(-3.4,10,true),0)
+})

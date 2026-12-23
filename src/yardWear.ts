@@ -1,5 +1,5 @@
 import {isDrive,random} from './geography.ts'
-import {finishFor} from './roadFinish.ts'
+import {asphaltRepairs,finishFor} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
 
 type Mark={depth:number;x:number;z:number;u:number;v:number;rim:Point[];cracks:Point[][]}
@@ -70,4 +70,32 @@ export function depression(list:Bowl[],x:number,z:number){
     if(fraction<1)depth=Math.max(depth,m.depth*(1-fraction**4))
   }
   return depth
+}
+
+// Settlement follows the existing transverse cuts. Only a sparse subset
+// of the longitudinal wheel-path repairs have broken open in the game.
+type Cut={x:number;z:number;u:number;v:number;length:number;width:number;depth:number}
+const repairs=new WeakMap<Road,{cuts:Cut[];holes:Mark[]}>()
+export function avenueWear(r:Road){
+  if(r.name!=='Соборний проспект'&&r.name!=='проспект Соборний')return
+  const known=repairs.get(r)
+  if(known)return known
+  const cuts:Cut[]=[],holes:Mark[]=[]
+  asphaltRepairs(r,({kind,x,z,angle,length,width,offset,seed})=>{
+    const u=Math.cos(angle),v=Math.sin(angle)
+    if(kind==='cut')cuts.push({x,z,u,v,length,width,depth:.008+.012*seed/4294967296})
+    // Leave the gutter and median-side lane clear where carriageways converge.
+    if(kind!=='rut'||Math.abs(offset)>r.w*.5-1.1||(r.oneway&&offset< -1.1))return
+    const roll=random(seed)
+    if(roll()>=.26||holes.some(h=>Math.hypot(h.x-x,h.z-z)<60))return
+    const radius=Math.min(length*.42,.40+roll()*.34),rim:Point[]=[]
+    for(let j=0;j<13;j++){
+      const t=j*Math.PI*2/13,d=radius*(.72+roll()*.28)
+      rim.push([Math.cos(t)*d,Math.sin(t)*d*.62])
+    }
+    holes.push({x,z,u,v,rim,cracks:[],depth:.025+.04*roll()})
+  })
+  const profile={cuts,holes}
+  repairs.set(r,profile)
+  return profile
 }

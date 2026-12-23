@@ -76,7 +76,7 @@ test('both axles respond to a single-wheel strike and settle at rest',()=>{
   for(const model of [0,1,2,3,4])for(const speed of [8,-8]){
     const {c,heave,roll,pitch,hub}=traverse(large,speed,60,.69,model)
     assert.equal(c.joints,2)
-    assert.equal(c.kick,0)
+    assert.ok(c.kick<0)
     assert.ok(heave>.005&&roll>.005&&pitch>.005&&hub>.01&&hub<=.095)
     for(let i=0;i<150;i++)c.update(undefined,true,undefined,0,0,0,0,{yaw:0,dt:1/60,model,turn:0})
     assert.equal(c.suspension.height,0)
@@ -89,6 +89,7 @@ test('both axles respond to a single-wheel strike and settle at rest',()=>{
 
 test('depth, speed and tyre path change travel without skipping short holes',()=>{
   const shallow=traverse(small,8,120),deep=traverse(large,8,120)
+  assert.ok(deep.c.kick<shallow.c.kick&&shallow.c.kick<0)
   assert.ok(shallow.heave>0&&deep.heave>shallow.heave*2)
   assert.ok(traverse(large,2,120).heave>deep.heave)
   assert.equal(traverse(small,8,60,0).c.joints,0)

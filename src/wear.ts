@@ -1,4 +1,4 @@
-import {yardMarks} from './yardWear.ts'
+import {avenueWear,yardMarks} from './yardWear.ts'
 import {paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {paintSurfaces} from './hardscape.ts'
@@ -24,17 +24,27 @@ function path(g:CanvasRenderingContext2D,p:Point[],offset=0){
   }
 }
 
-function yardWear(g:CanvasRenderingContext2D,r:Road){
-  for(const {x,z,u,v,rim,cracks,depth} of yardMarks(r)){
+function paintMarks(g:CanvasRenderingContext2D,marks:ReturnType<typeof yardMarks>){
+  for(const {x,z,u,v,rim,cracks,depth} of marks){
     g.save()
     g.translate(x,z)
     g.rotate(Math.atan2(v,u))
-    g.fillStyle=depth?`rgb(8,250,${Math.round(depth*1450)})`:'#00a000'
+    g.fillStyle='#00a000'
     if(!rim.length)g.fillRect(-1,-.65,1.89,1.25)
     else{
       g.beginPath()
       for(const p of rim)g.lineTo(...p)
+      g.closePath()
+      // Reserve high red AND green for broken asphalt. Give the chipped
+      // surround a footprint even when the hole spans only one texel.
+      g.strokeStyle='#fffc00'
+      g.lineWidth=.48
+      g.stroke()
+      g.fillStyle=`rgb(255,252,${Math.round(185+depth*700)})`
       g.fill()
+      g.strokeStyle=g.fillStyle
+      g.lineWidth=.13
+      g.stroke()
     }
     g.strokeStyle='#00fa00'
     g.lineWidth=.103
@@ -133,7 +143,7 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
   }
   if(finish==='asphalt'){
     if(r.type==='service'&&w>=3&&w<5.4){
-      if(lod===0)yardWear(g,r)
+      if(lod===0)paintMarks(g,yardMarks(r))
     }else streetRepairs(g,r,cell)
   }
 }
@@ -217,6 +227,12 @@ export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|
     }else{
       for(const r of roads)draw(g,r,lod,true,cell)
       for(const r of roads)draw(g,r,lod,false,cell)
+    }
+    // Paint broken patches after overlapping carriageways at junctions.
+    // Otherwise a later road can erase the mark while the wheel still hits it.
+    if(drive&&lod===0)for(const r of roads){
+      const avenue=avenueWear(r)
+      if(avenue)paintMarks(g,avenue.holes)
     }
   }
 }

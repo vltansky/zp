@@ -15,7 +15,7 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
-  model?:number;surface?:string;wet?:boolean;joints?:number;wheelStrike?:boolean;wetness?:number
+  model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
 }
@@ -38,7 +38,7 @@ const profiles=[
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
+export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
@@ -66,7 +66,7 @@ export function engineMix({speed,gear,throttle,shifting,skid,drive,audible,handb
     spray:.024*spray*moving*(wet?1:clamp(wetness,0,1)),
     // The shared distance counter may advance several times in a slow
     // frame. Do not replay a backlog of knocks on resuming the game.
-    knock:joints>lastJoints?.27*Math.sqrt(moving):0,
+    knock:joints>lastJoints?(.27+.085*wheelImpact)*Math.sqrt(moving):0,
     // Brake friction is audible even when the tyres have grip.
     brake:handbrake?.095*Math.sqrt(clamp(moving*2,0,1)):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
