@@ -147,15 +147,19 @@ test('playground shade stays on the perimeter without closing the photo sightlin
   }
 })
 
-test('the former fair sites and trampoline steps stay open beside the promenade',()=>{
+test('the former fair, playground and miniature driving course stay clear',()=>{
   const blocked=buildLandmarkObstacles(world.city)
   const sites:Point[]=[[514,182],[514,184.3],[520,181],[514,204],[519,206],
-    [484,207],[484,213],[480,207],[478,207]]
+    [484,207],[484,213],[480,207],[478,207],
+    [467,205],[465,207.5],[473,206],[469,211],[469,199],[473,210],
+    [541,293],[551,303],[536,302],[547,305],[551,301]]
   for(const [x,z] of sites){
     assert.equal(blocked(x,z,.32),false,String([x,z]))
-    assert.ok(!recreationAreas.some(a=>inArea(x,z,a)))
+    assert.ok(!world.city.areas.some(a=>a.type==='playground'&&inArea(x,z,a)),String([x,z]))
   }
-  assert.deepEqual(equipment.filter(([kind])=>kind==='car').map(([,x,z])=>[x,z]),[[536,302],[547,305]])
+  for(const [x,z] of [[519,290],[524,286],[524,294],[518,284],[507,404],[517,417]]){
+    assert.ok(blocked(x,z,.32),String([x,z]))
+  }
 })
 
 test('park recreation stays off mapped paths and has a solid core in every activity area',()=>{
@@ -178,8 +182,6 @@ test('park recreation stays off mapped paths and has a solid core in every activ
     const z=area.p.reduce((sum,p)=>sum+p[1],0)/area.p.length
     assert.ok(clearParkPlanting(x,z))
   }
-  const mini=world.city.areas.find(a=>a.type==='playground'&&inArea(551,301,a))
-  assert.ok(mini)
   for(const [x,z] of [[536,295],[539,298],[543,302],[549,306],[546,559],[552,591],[479,791]]){
     assert.equal(blocked(x,z,.32),false,String([x,z]))
   }
@@ -203,10 +205,8 @@ test('every iron picture and both old seating bays cast a contact mask on their 
   assert.equal(impressions.length,0)
 })
 
-test('the flower seat is solid and the approach south of the fortress stays clear',()=>{
+test('the former spring ride and the approach south of the fortress stay clear',()=>{
   const blocked=buildLandmarkObstacles(world.city)
-  assert.ok(blocked(473,210,.28))
-  assert.ok(clearParkPlanting(473,210))
   assert.ok(!recreationAreas.some(a=>inArea(558,362,a)))
   for(const [x,z] of [[553,366],[558,358],[558,360.4],[558,362],[558,363.6],[474.7,211.35],[473,209]]){
     assert.ok(!blocked(x,z,.32)&&!world.wall(x,z,.32),String([x,z]))

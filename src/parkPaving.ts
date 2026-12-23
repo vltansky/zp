@@ -128,11 +128,6 @@ export function parkContacts(g:CanvasRenderingContext2D,c:Cell){
   }
   for(const [kind,x,z,w,d] of equipment){
     shade(x,z,w*.81+.27,d*.81+.27,.69)
-    if(kind==='butterflies'){
-      for(const u of [-1.9,0,1.9])for(const v of [-.82,.82])shade(x+u,z+v,.35,.38,.85)
-      for(const u of [-.95,.95])shade(x+u,z,.78,1.6,.55)
-    }
-    if(kind==='fort')for(const u of [-2,2])shade(x+u,z,1.65,1.75,.84)
     if(kind==='bench')for(const u of [-.82,.82])shade(x,z+u,.57,.34,.91)
   }
   g.restore()

@@ -1,13 +1,7 @@
 import type {Area,Point} from './types.ts'
 
 // Width and depth describe the solid core, leaving gaps between groups.
-// The 2015 driving school coexists with the older fortress by request.
 export const equipment=[
-  ['fort',467,205,6.6,1.9],['slide',465,207.5,1,3.4],
-  ['butterflies',473,206,4,1.65],['rocker',469,211,3,.5],
-  ['mural',469,199,9,.22],['flowerRide',473,210,.61,.56],
-  ['crossing',541,293,.13,.13],['stop',551,303,.13,.13],
-  ['car',536,302,1,1.65],['car',547,305,1,1.65],
   ['vault',519,290,1.3,3.2],['vault',524,286,1.3,3.2],
   ['rails',524,294,1.5,3],['bars',518,284,3.6,.22],
   ['bench',507,404,.65,2.15],['bin',507,405.7,.54,.54],
@@ -29,14 +23,10 @@ export function equipmentBarriers(line:(a:Point,b:Point,r:number)=>void){
 function pad(x:number,z:number,w:number,d:number):Point[]{
   return [[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]]
 }
-const driving:Point[]=[[533,289],[542,289],[563,307],[561,309],[533,309]]
 export const recreationAreas:Area[]=[
-  pad(469,206,9,8),
-  driving,pad(522,289,6,8),pad(476,788,1.8,1),
+  pad(522,289,6,8),pad(476,788,1.8,1),
 ].map(p=>({type:'playground',surface:'ground',p}))
 
-// Ground-mask strokes drape the course over the actual terrain. Internal
-// lanes belong to the miniature town and must stay out of the road graph.
 export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
   g.save()
   for(const a of recreationAreas){
@@ -44,39 +34,12 @@ export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
     g.beginPath()
     for(const p of a.p)g.lineTo(...p)
     g.closePath()
-    g.fillStyle=a.p===driving?'#940000':'#450016'
-    if(a.p!==driving){
-      g.lineJoin='round'
-      for(const width of [1.63,.97,.45]){
-        g.lineWidth=width;g.strokeStyle='#58001852';g.stroke()
-      }
+    g.fillStyle='#450016'
+    g.lineJoin='round'
+    for(const width of [1.63,.97,.45]){
+      g.lineWidth=width;g.strokeStyle='#58001852';g.stroke()
     }
     g.fill()
-  }
-  if(areas.some(a=>a.p===driving)){
-    g.beginPath()
-    g.moveTo(536,302)
-    g.lineTo(536,295)
-    g.quadraticCurveTo(536,289,542,294)
-    g.lineTo(554,304)
-    g.quadraticCurveTo(557,306,552,306)
-    g.lineTo(540,306)
-    g.quadraticCurveTo(536,306,536,302)
-    g.moveTo(536,298)
-    g.lineTo(547,298)
-    g.moveTo(543,298)
-    g.lineTo(543,306)
-    g.lineJoin='round'
-    for(const [width,color] of [[3.5,'#0000cf'],[3.12,'#009508']] as const){
-      g.lineWidth=width;g.strokeStyle=color;g.stroke()
-    }
-    g.lineWidth=.14;g.strokeStyle='#ffffff';g.setLineDash([.82,.56]);g.stroke()
-    g.setLineDash([])
-    g.fillStyle='#ffffff'
-    for(let i=0;i<6;i++){
-      g.fillRect(539.2,296.65+i*.46,1.12,.25)
-      g.fillRect(548.65,304.65+i*.46,1.12,.25)
-    }
   }
   // The two mapped pitch polygons are already part of the city.
   for(const a of areas){
