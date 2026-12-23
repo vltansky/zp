@@ -48,7 +48,8 @@ try{
       await shot(page,dir,name+'-title')
       if(measure){await page.close();continue}
       assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
-      assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
+      if(name==='phone')assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
+      else await page.getByRole('button',{name:'До вулиці'}).waitFor()
       if(name==='phone'){
         assert.equal(await page.evaluate(()=>!!window.zpArrival),false)
         assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
@@ -70,6 +71,7 @@ try{
         assert.equal(await page.locator('#driveStart').count(),0)
         assert.ok(city().some(path=>/city-.*bin$/.test(path)))
         assert.ok(!city().some(path=>/(april|opening)-.*bin$/.test(path)))
+        await page.getByRole('button',{name:'До вулиці'}).click()
       }
       console.log(name,'first map downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')

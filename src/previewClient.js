@@ -5,12 +5,14 @@ function launch(data,sheets,mobileDevice){
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
-  // This runs before the game module. Use its detector before creating
-  // the flight canvas on shared-memory devices.
   if(mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
     matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches))return
-  let worker,canvas,drift,send,closed=false,requested=false,timer,resolve
-  let progress=0
+
+  const controls=document.getElementById('arrivalControls')
+  const enter=controls?.querySelector('button')
+  const input=new AbortController(),{signal}=input
+  let worker,canvas,send,timer,resolve,drag
+  let closed=false,requested=!enter,streetReady=false,landing=false
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
@@ -20,12 +22,10 @@ function launch(data,sheets,mobileDevice){
   function skip(){
     if(closed)return
     closed=true
-    drift?.cancel()
     clearTimeout(timer)
-    removeEventListener('resize',resize)
-    reduced.removeEventListener('change',skip)
-    // If input arrives before the first draw, cancel the worker's
-    // texture and mesh preparation instead of queuing a stop behind it.
+    input.abort()
+    container.classList.remove('arrival-map')
+    if(controls)controls.hidden=true
     if(worker&&canvas.style.opacity==='0')worker.terminate()
     else send?.({stop:true})
     resolve()
@@ -36,44 +36,67 @@ function launch(data,sheets,mobileDevice){
     worker?.terminate()
     canvas?.remove()
   }
+  function descend(){
+    if(closed||landing||!streetReady||!requested)return
+    landing=true
+    drag=undefined
+    if(controls)controls.hidden=true
+    canvas.tabIndex=-1
+    clearTimeout(timer)
+    send({finish:true})
+    timer=setTimeout(skip,2900)
+  }
+  enter?.addEventListener('click',()=>{
+    requested=true
+    enter.disabled=true
+    enter.textContent='Готуємо вулицю…'
+    descend()
+  },{signal})
   window.zpArrival={
-    progress(n){
-      if(n<=progress)return
-      progress=n
-      if(!closed)send({progress})
-    },
+    get exploring(){return !closed&&!landing},
     ready(){
-      if(!closed&&!requested){
-        requested=true
-        if(drift){
-          const transform=getComputedStyle(canvas).transform
-          drift.cancel()
-          canvas.animate([{transform},{transform:'none'}],{duration:500,easing:'ease-in-out'})
-        }
-        send({finish:true})
-        timer=setTimeout(skip,2400)
-      }
+      streetReady=true
+      descend()
+      // Let normal play resume if WebGL cannot draw the first map frame.
+      if(!closed&&!landing&&canvas.style.opacity==='0')timer=setTimeout(skip,2900)
       return done
     },
     skip,dispose
   }
-  addEventListener('resize',resize)
-  reduced.addEventListener('change',skip)
+  addEventListener('resize',resize,{signal})
+  reduced.addEventListener('change',skip,{signal})
+  const move=(dx=0,dy=0,turn=0,pitch=0,zoom=0)=>send({move:[dx,dy,turn,pitch,zoom]})
+  addEventListener('keydown',e=>{
+    if(!window.zpArrival?.exploring||e.metaKey||e.ctrlKey||e.altKey||
+      e.target!==canvas&&e.target!==document.body)return
+    switch(e.key){
+      case 'ArrowLeft':move(.048);break
+      case 'ArrowRight':move(-.048);break
+      case 'ArrowUp':move(0,.048);break
+      case 'ArrowDown':move(0,-.048);break
+      case 'q':case 'Q':move(0,0,-.105);break
+      case 'e':case 'E':move(0,0,.105);break
+      case '+':case '=':move(0,0,0,0,-.16);break
+      case '-':move(0,0,0,0,.16);break
+      default:return
+    }
+    e.preventDefault()
+  },{signal})
+
   function receive(message){
     if(closed)return
     if(message==='failed')return dispose()
-    if(message==='shown')canvas.style.opacity='1'
-    if(message==='hover'&&!requested){
-      // Move just the map, keeping the loading text still. Scale enough
-      // to cover the edges during the gentle pan.
-      drift=canvas.animate?.([{transform:'none'},{transform:'scale(1.08) translate(2%,1%)'},
-        {transform:'scale(1.10) translate(-2%,-1%)'}],
-        {duration:9000,easing:'ease-in-out',direction:'alternate',iterations:Infinity})
+    if(message==='shown'){
+      canvas.style.opacity='1'
+      if(controls&&!landing){
+        clearTimeout(timer)
+        controls.hidden=false
+        container.classList.add('arrival-map')
+      }
     }
     if(message==='landed'){
       clearTimeout(timer)
-      // Both cameras now look down from 54 m. Blend lighting and road
-      // detail at a fixed pose before starting the live chase-camera descent.
+      // Match the game's high camera before fading to the live descent.
       const fade=container.animate?.([{opacity:1},{opacity:0}],{
         duration:350,easing:'ease-in-out',fill:'forwards'
       })
@@ -85,9 +108,33 @@ function launch(data,sheets,mobileDevice){
     canvas?.remove()
     canvas=document.createElement('canvas')
     canvas.style.opacity='0'
+    canvas.tabIndex=0
+    canvas.setAttribute('aria-label','Тривимірна мапа міста')
+    canvas.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру.')
+    canvas.oncontextmenu=e=>e.preventDefault()
+    canvas.onpointerdown=e=>{
+      if(!window.zpArrival?.exploring||!e.isPrimary||e.button!==0&&e.button!==2)return
+      canvas.focus()
+      canvas.setPointerCapture(e.pointerId)
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,orbit:e.button===2}
+    }
+    canvas.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return
+      const dx=(e.clientX-drag.x)/canvas.clientHeight,dy=(e.clientY-drag.y)/canvas.clientHeight
+      drag.x=e.clientX;drag.y=e.clientY
+      if(drag.orbit||e.shiftKey)move(0,0,-dx*3,dy*1.6)
+      else move(dx,dy)
+    }
+    canvas.onlostpointercapture=()=>{drag=undefined}
+    canvas.addEventListener('wheel',e=>{
+      if(!window.zpArrival?.exploring)return
+      e.preventDefault()
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
+      move(0,0,0,0,Math.max(-.25,Math.min(.25,delta*.0016)))
+    },{passive:false})
     container.insertBefore(canvas,container.querySelector('.loadTrack'))
     const layers=sheets.map(([url,...rect])=>[url.startsWith('data:')?url:new URL(url,document.baseURI).href,...rect])
-    const initial={data,layers,...bounds(),finish:requested,progress}
+    const initial={data,layers,...bounds(),finish:landing}
     if(threaded&&canvas.transferControlToOffscreen&&window.Worker){
       const url=URL.createObjectURL(new Blob(['('+flight.toString()+')(self)'],{type:'text/javascript'}))
       try{
@@ -107,6 +154,7 @@ function launch(data,sheets,mobileDevice){
         return start(false)
       }finally{URL.revokeObjectURL(url)}
     }
+    worker=undefined
     const local={postMessage:receive}
     flight(local)
     send=message=>local.onmessage({data:message})

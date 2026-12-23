@@ -49,7 +49,7 @@ test('only a fresh pointer press after warmup skips the flight and descent',asyn
   let skips=0
   const preview={ready:()=>done.promise,skip:()=>{skips++;done.resolve()}}
   Object.assign(globalThis,{window:Object.assign(events,{zpArrival:preview,setTimeout}),
-    document:Object.assign(new EventTarget(),{querySelector:()=>null}),matchMedia:()=>({matches:false})})
+    document:new EventTarget(),matchMedia:()=>({matches:false})})
   t.after(()=>{
     done.resolve()
     for(const key of ['window','document','matchMedia'])Reflect.deleteProperty(globalThis,key)

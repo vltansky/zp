@@ -9,13 +9,8 @@ import {prepareRadio} from './radio.ts'
 import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
-import {openWorldMap,worldMapOpen} from './worldMap.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import './telemetry.ts'
-
-const skyMap=document.getElementById('skyMap')
-skyMap?.addEventListener('click',()=>openWorldMap())
-if(skyMap&&window.zpArrival)skyMap.hidden=false
 
 function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
@@ -140,7 +135,7 @@ function gesture(){
   const types=['pointerdown','touchstart','keydown','pointermove'] as const
   return new Promise<void>(resolve=>{
     const listen=(e:Event)=>{
-      if(!e.isTrusted||worldMapOpen()||e.target instanceof Element&&e.target.closest('[data-world-map]'))return
+      if(!e.isTrusted)return
       for(const type of types)window.removeEventListener(type,listen,true)
       startup.began=performance.now()
       resolve()

@@ -23,7 +23,6 @@ import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
-import {openWorldMap,worldMapOpen} from './worldMap.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
@@ -176,7 +175,7 @@ export class Controls{
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
-    <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas><button id="atlasWorldMap" data-world-map aria-haspopup="dialog">Мапа світу</button>
+    <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
@@ -382,7 +381,6 @@ export class Controls{
     }
     el('mark').onclick=()=>{atlas.goal=atlas.selection.p;places.close();settings.close();menu.close()}
     el('goal').onclick=()=>{atlas.goal=undefined}
-    el('atlasWorldMap').onclick=()=>openWorldMap([atlas.cx,atlas.cz])
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Вулиці':'Супутник';atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
     el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
@@ -632,7 +630,7 @@ export class Controls{
       roomNames.scrollTop+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?roomNames.clientHeight:1)
     },{passive:false})
     window.addEventListener('keydown',e=>{
-      if(e.metaKey||e.ctrlKey||e.altKey||worldMapOpen()||document.getElementById('loading'))return
+      if(e.metaKey||e.ctrlKey||e.altKey||document.getElementById('loading'))return
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()

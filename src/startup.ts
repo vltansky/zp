@@ -43,10 +43,7 @@ export function progress(n:number){
   previous=n
   clearTimeout(stalledTimer)
   document.getElementById('loadingWarning')?.remove()
-  // Street readiness is followed by a new set of milestones for mobile.
-  // A completed city can spend time in the optional satellite map.
   if(n<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
-  window.zpArrival?.progress(n)
   const label=document.querySelector('.loadTrack span')
   if(label){
     label.textContent=n+'%'
@@ -59,13 +56,13 @@ export function progress(n:number){
 
 declare global{
   interface Window{
-    zpArrival?:{canSkip?:boolean;progress:(n:number)=>void;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
+    zpArrival?:{canSkip?:boolean;readonly exploring?:boolean;ready:()=>Promise<void>;skip:()=>void;dispose:()=>void}
   }
 }
 
 // Both the flight and the descent camera receive input during GPU warmup.
 export function canSkipArrival(){
-  return !window.zpArrival||window.zpArrival.canSkip===true
+  return !window.zpArrival||(window.zpArrival.canSkip===true&&!window.zpArrival.exploring)
 }
 
 // Listen while the starter downloads so holding the accelerator on the
@@ -75,7 +72,7 @@ export function openingInput(){
   const keys=new Set<string>()
   let skipped=false
   const skip=()=>{if(canSkipArrival()){skipped=true;window.zpArrival?.skip()}}
-  const exploring=(e:Event)=>!!(e.target as Element|null)?.closest?.('[data-world-map],#worldMap')
+  const exploring=(e:Event)=>window.zpArrival?.exploring||!!(e.target as Element|null)?.closest?.('#arrivalControls')
   window.addEventListener('pointerdown',e=>{if(!exploring(e)&&canSkipArrival())skip()},{signal})
   window.addEventListener('keydown',e=>{
     if(!exploring(e)&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
@@ -92,19 +89,11 @@ export function openingInput(){
 export async function land(){
   const preview=window.zpArrival
   if(!preview)return
-  const map=()=>document.querySelector<HTMLDialogElement>('#worldMap[open]')
-  const waitForMap=(dialog:HTMLDialogElement)=>new Promise<void>(resolve=>{
-    dialog.addEventListener('close',()=>resolve(),{once:true})
-  })
-  for(let dialog=map();dialog;dialog=map())await waitForMap(dialog)
   preview.canSkip=true
   const input=openingInput()
-  let timer:number|undefined
-  try{
-    await Promise.race([preview.ready(),new Promise<void>(resolve=>{timer=window.setTimeout(resolve,2800)})])
-  }catch(error){console.warn('Aerial view unavailable',error)}
-  finally{clearTimeout(timer);input.stop()}
-  for(let dialog=map();dialog;dialog=map())await waitForMap(dialog)
+  try{await preview.ready()}
+  catch(error){console.warn('Aerial view unavailable',error)}
+  finally{input.stop()}
 }
 
 export function failed(error:unknown){
