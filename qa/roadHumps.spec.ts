@@ -15,12 +15,13 @@ test('five period bumps stop short of both gutters and have exactly one drawing 
     assert.ok(edge&&d<.1&&width<=edge.r.w-.6&&width>edge.r.w-1.2,String(id))
     assert.ok(!w.wall(x,z,.5))
     const c=new RoadContact(),u=Math.cos(angle),v=Math.sin(angle)
+    const motion={world:w,dt:1/60,model:2,yaw:0,turn:0}
     for(const sign of [-1,1]){
-      c.update(edge,true,undefined,x-sign*u,z-sign*v,sign*2*u,sign*2*v,0,w)
+      c.update(edge,true,undefined,x-sign*u,z-sign*v,sign*2*u,sign*2*v,motion)
       assert.ok(c.kick>1)
     }
-    c.update(edge,true,undefined,x-v,z+u,2*v,-2*u,0,w)
-    c.update(edge,true,undefined,x-u-v*width,z-v+u*width,2*u,2*v,0,w)
+    c.update(edge,true,undefined,x-v,z+u,2*v,-2*u,motion)
+    c.update(edge,true,undefined,x-u-v*width,z-v+u*width,2*u,2*v,motion)
     assert.equal(c.joints,2)
   }
 })

@@ -948,7 +948,7 @@ export class Controls{
     this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
-      surface:p.roadContact.surface,joints:p.roadContact.joints,wet:this.sky.weather==='Rain',
+      surface:p.roadContact.surface,joints:p.roadContact.joints,wheelStrike:p.roadContact.kick===0,wet:this.sky.weather==='Rain',
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
     this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)

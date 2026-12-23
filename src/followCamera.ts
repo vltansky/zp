@@ -145,12 +145,13 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.
-    const dive=still?0:clamp(p.dive,-.048,.03)
-    const lean=still?0:clamp(p.lean,-.048,.048)
+    const suspension=p.roadContact.suspension
+    const dive=still?0:clamp(p.dive+suspension.pitch,-.048,.03)
+    const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)
     const u=Math.sin(p.yaw),v=Math.cos(p.yaw)
     offset.x-=dive*5*u+lean*3*v
     offset.z+=dive*5*v-lean*3*u
-    offset.y+=dive*1.45+(still?0:ride(p.roadContact,dt,reset))
+    offset.y+=dive*1.45+(still?0:suspension.height+ride(p.roadContact,dt,reset))
     const length=offset.length()
 
     // Shorten the boom at the first wall or rise so it cannot cross into a

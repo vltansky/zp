@@ -1,4 +1,4 @@
-import {crossesHole,yardMarks} from '../src/yardWear.ts'
+import {bowls,depression,yardMarks} from '../src/yardWear.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -78,24 +78,34 @@ test('repairs replay across pages and fit the asphalt even at bends and short se
 })
 
 test('yard wear stays on narrow asphalt drives and only broken cores catch a tyre',()=>{
-  let damaged=0,patched=0
+  let small=0,large=0,patched=0
   for(const r of roads){
     const marks=yardMarks(r)
     if(!marks.length)continue
     assert.equal(r.type,'service')
     assert.ok(!r.footway&&r.w>=3&&r.w<5.4&&finishFor(r)==='asphalt')
-    for(const m of marks)m.rim.length?damaged++:patched++
-  }
-  assert.deepEqual([damaged,patched],[20611,10338])
-  const lane={...byId(529213725),p:[[0,0],[200,0]] as Road['p']}
-  const marks=yardMarks(lane)
-  assert.ok(marks.some(m=>!m.rim.length)&&marks.some(m=>m.rim.length))
-  for(const {x,z,rim} of marks){
-    for(const side of [-1,1]){
-      const track=z+side*.77
-      assert.equal(crossesHole(lane,x-2,track,4,0,Math.PI/2),!!rim.length)
-      assert.equal(crossesHole(lane,x+2,track,-4,0,Math.PI/2),!!rim.length)
+    for(const {depth,rim,cracks} of marks){
+      if(!rim.length){
+        assert.equal(depth,0)
+        patched++
+      }else if(!cracks.length){
+        assert.ok(depth>=.012&&depth<=.032)
+        assert.ok(rim.every(([x,z])=>Math.abs(x)<=.36&&Math.abs(z)<=.288))
+        small++
+      }else{
+        assert.ok(depth>=.035&&depth<=.10)
+        large++
+      }
     }
-    assert.ok(!crossesHole(lane,x-2,z,4,0,Math.PI/2),'straddled')
+  }
+  assert.deepEqual([small,large,patched],[11993,20611,10338])
+  const lane={...byId(529213725),p:[[0,0],[200,0]] as Road['p']}
+  const profile=bowls(lane)
+  for(const {x,z,rim,depth} of yardMarks(lane)){
+    assert.equal(depression(profile,x,z),depth)
+    for(const [a,b] of rim){
+      assert.ok(depression(profile,x+a,z+b)<1e-10)
+      assert.ok(depression(profile,x+a/2,z+b/2)>depth*.9)
+    }
   }
 })

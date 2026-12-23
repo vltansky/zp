@@ -171,3 +171,14 @@ test('the starter fires once on entry, never on unmute or tab resume',async()=>{
   assert.equal(start(false,true),false)
   assert.equal(start(true,true),true)
 })
+
+test('physical axle impacts do not schedule a third suspension knock',async()=>{
+  const {cabinEvents}=await import('../src/cabinSound.ts')
+  const heard:string[]=[]
+  const frame=cabinEvents(part=>heard.push(part),()=>.5)
+  const run={...base,speed:9,wheelStrike:true,wheelbase:2.5}
+  frame({...run,distance:10},.1,.2)
+  frame({...run,distance:12.5},.1,.2)
+  frame({...run,distance:15},.1,0)
+  assert.deepEqual(heard,['suspension','dash','suspension','dash'])
+})

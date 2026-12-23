@@ -36,7 +36,7 @@ export async function lada2107(){
       // Wheel pivots are expressed in the source model's Z-up frame.
       for(const [index,wheel] of wheels.entries()){
         const {x,y,z}=axles[index]
-        wheel.position.z=y+p.dive*z-p.lean*x+Math.sign(x*z)*twist
+        wheel.position.z=y+p.roadContact.suspension.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         wheel.rotation.set(index<2?roll:rearRoll,0,index<2?-p.steer:0,'ZXY')
       }
     }

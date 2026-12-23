@@ -25,11 +25,11 @@ function path(g:CanvasRenderingContext2D,p:Point[],offset=0){
 }
 
 function yardWear(g:CanvasRenderingContext2D,r:Road){
-  for(const {x,z,u,v,rim,cracks} of yardMarks(r)){
+  for(const {x,z,u,v,rim,cracks,depth} of yardMarks(r)){
     g.save()
     g.translate(x,z)
     g.rotate(Math.atan2(v,u))
-    g.fillStyle=rim.length?'#08f400':'#00a000'
+    g.fillStyle=depth?`rgb(8,250,${Math.round(depth*1450)})`:'#00a000'
     if(!rim.length)g.fillRect(-1,-.65,1.89,1.25)
     else{
       g.beginPath()

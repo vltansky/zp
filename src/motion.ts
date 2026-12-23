@@ -68,6 +68,7 @@ export class Player extends Handling {
   }
   protected override resetHandling(){
     super.resetHandling()
+    this.roadContact.suspension.reset()
     this.bank=undefined;this.sinking=0
     this.impactDelay=0;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
@@ -255,7 +256,9 @@ export class Player extends Handling {
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
       advance(this,dt)
-      this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,this.yaw,w)
+      this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,{
+        yaw:this.yaw,world:w,dt,model:this.model,turn:this.yaw-yaw0
+      })
     }else{
       // Keep the walking cadence within the stair animation range. Scaling
       // by tread depth keeps the pace consistent on differently sized steps.

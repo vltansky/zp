@@ -1,4 +1,4 @@
-import {yardMarks} from '../src/yardWear.ts'
+import {bowls,yardMarks} from '../src/yardWear.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {RoadContact} from '../src/roadContact.ts'
@@ -52,14 +52,71 @@ test('the player reports only resolved travel and stays silent against a wall',(
   assert.equal(p.roadContact.joints,1)
 })
 
-test('a tyre drops once at the broken core, then the next slab kicks up',()=>{
-  const lane:Edge={...plates,len:200,total:200,b:[200,0],r:{...plates.r,p:[[0,0],[200,0]],id:529213725,type:'service',surface:'asphalt',w:3.8}}
-  const {x,z}=yardMarks(lane.r).find(m=>m.rim.length)!
-  const c=new RoadContact()
-  for(let i=-4;i<=4;i++)c.update(lane,true,undefined,x+i*.25,z+.77,.25,0,Math.PI/2)
-  assert.equal(c.joints,1)
-  assert.ok(c.kick<0)
-  c.update(plates,true,undefined,2,0,1,0)
-  assert.equal(c.joints,2)
-  assert.equal(c.kick,1)
+const lane:Edge={...plates,len:200,total:200,b:[200,0],
+  r:{...plates.r,p:[[0,0],[200,0]],id:529213725,type:'service',surface:'asphalt',w:3.8}}
+const marks=yardMarks(lane.r)
+const small=marks.find(m=>m.depth&&m.depth<.032)!
+const large=marks.find(m=>m.depth>.08)!
+
+function traverse(m:typeof large,speed:number,hz:number,offset=.69,model=2){
+  const c=new RoadContact(),ride=c.suspension
+  let heave=0,roll=0,pitch=0,hub=0
+  const dx=speed/hz
+  for(let i=0;i<6/Math.abs(dx);i++){
+    c.update(lane,true,undefined,m.x-3*Math.sign(dx)+i*dx,m.z+offset,dx,0,{yaw:Math.PI/2,dt:1/hz,model,turn:0})
+    heave=Math.max(heave,Math.abs(ride.height))
+    roll=Math.max(roll,Math.abs(ride.roll))
+    pitch=Math.max(pitch,Math.abs(ride.pitch))
+    hub=Math.max(hub,Math.abs(ride.hub(-.69,-1.17)))
+  }
+  return {c,heave,roll,pitch,hub}
+}
+
+test('both axles respond to a single-wheel strike and settle at rest',()=>{
+  for(const model of [0,1,2,3,4])for(const speed of [8,-8]){
+    const {c,heave,roll,pitch,hub}=traverse(large,speed,60,.69,model)
+    assert.equal(c.joints,2)
+    assert.equal(c.kick,0)
+    assert.ok(heave>.005&&roll>.005&&pitch>.005&&hub>.01&&hub<=.095)
+    for(let i=0;i<150;i++)c.update(undefined,true,undefined,0,0,0,0,{yaw:0,dt:1/60,model,turn:0})
+    assert.equal(c.suspension.height,0)
+    assert.equal(c.joints,2)
+    c.update(plates,true,undefined,2,0,1,0)
+    assert.equal(c.joints,3)
+    assert.equal(c.kick,1)
+  }
+})
+
+test('depth, speed and tyre path change travel without skipping short holes',()=>{
+  const shallow=traverse(small,8,120),deep=traverse(large,8,120)
+  assert.ok(shallow.heave>0&&deep.heave>shallow.heave*2)
+  assert.ok(traverse(large,2,120).heave>deep.heave)
+  assert.equal(traverse(small,8,60,0).c.joints,0)
+  assert.equal(traverse(marks[0],8,60).c.joints,0)
+  for(const hz of [30,60,120]){
+    assert.equal(traverse(small,36,hz).c.joints,2)
+    assert.ok(Math.abs(traverse(large,8,hz).heave-deep.heave)<.002)
+  }
+})
+
+test('same outline with greater depth deflects the wheel further, stopping leaves a static lean',()=>{
+  const {x,z}=large
+  function settle(scale:number){
+    const r={...lane.r}
+    const m=bowls(r).find(h=>h.x===x)!
+    m.depth*=scale
+    const c=new RoadContact()
+    for(let i=0;i<180;i++){
+      c.update({...lane,r},true,undefined,x-1.17,z+.69,0,0,{yaw:Math.PI/2,dt:1/60,model:2,turn:0})
+    }
+    assert.equal(c.joints,0)
+    const s=c.suspension
+    assert.ok(s.roll>0&&s.pitch<0)
+    const offset=s.height+s.pitch*1.17-s.roll*.69+s.hub(-.69,-1.17)
+    assert.ok(Math.abs(offset+m.depth)<.001)
+    s.reset()
+    assert.equal(s.hub(-.69,-1.17),0)
+    return offset
+  }
+  assert.ok(settle(1)<settle(.5))
 })

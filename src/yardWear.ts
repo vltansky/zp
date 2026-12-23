@@ -2,14 +2,15 @@ import {isDrive,random} from './geography.ts'
 import {finishFor} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
 
-type Mark={x:number;z:number;u:number;v:number;rim:Point[];cracks:Point[][]}
+type Mark={depth:number;x:number;z:number;u:number;v:number;rim:Point[];cracks:Point[][]}
 
 // Replay the original sequence including cracks. A repair has no broken rim.
 // Both the ground worker and the car use the full way, independent of tiles.
 export function yardMarks(r:Road){
   const marks:Mark[]=[]
   if(r.type!=='service'||r.w<3||r.w>=5.4||r.footway||!isDrive(r)||finishFor(r)!=='asphalt')return marks
-  const roll=random(r.id)
+  // Separate streams preserve the location and outline of every old patch.
+  const roll=random(r.id),small=random(r.id^0x3ac1562d),depth=random(r.id^0x726fab31)
   let next=2+roll()*7
   for(let i=1;i<r.p.length;i++){
     const [x,z]=r.p[i-1],[a,b]=r.p[i],len=Math.hypot(a-x,b-z)
@@ -25,42 +26,48 @@ export function yardMarks(r:Road){
         for(let j=0;j<7;j++)line.push([side*(.39+j*.248),side*j*.097+roll()*.38-.19])
         cracks.push(line)
       }
-      marks.push({x:x+next*u-shift*v,z:z+next*v+shift*u,u,v,rim,cracks})
+      marks.push({x:x+next*u-shift*v,z:z+next*v+shift*u,u,v,rim,cracks,
+        depth:rim.length?.035+depth()*.065:0})
+      // Place short spalls in the clear gap between two original marks.
+      if(small()<.42&&next+3.7<len){
+        const offset=(small()-.5)*Math.min(1.7,r.w-1.2),radius=.21+small()*.15
+        const lip:Point[]=[]
+        for(let j=0;j<13;j++){
+          const t=j*Math.PI*2/13,d=radius*(.84+small()*.16)
+          lip.push([Math.cos(t)*d,Math.sin(t)*d*.8])
+        }
+        marks.push({x:x+(next+3.2)*u-offset*v,z:z+(next+3.2)*v+offset*u,
+          u,v,rim:lip,cracks:[],depth:.012+depth()*.02})
+      }
     }
     next-=len
   }
   return marks
 }
 
-// Measure the broken core across its centre, excluding the hairline cracks.
-// The 13 samples start along +u. Edges 3–4 and 9–10 straddle the v axis.
-function intercept([a,b]:Point,[c,d]:Point){
-  return b-a*(d-b)/(c-a)
-}
-// Retain only contact intervals for roads actually driven on.
-function holes(r:Road){
-  return yardMarks(r).filter(m=>m.rim.length).map(({x,z,u,v,rim})=>({
-    x,z,u,v,left:intercept(rim[9],rim[10]),right:intercept(rim[3],rim[4])
-  }))
-}
-const cache=new WeakMap<Road,ReturnType<typeof holes>>()
-export function crossesHole(r:Road,x:number,z:number,dx:number,dz:number,yaw:number){
+// Cache only the broken rims for driven roads. Sample the same star-shaped
+// polygon as the ground mask, with a rounded bottom and a steep outer lip.
+type Bowl=Omit<Mark,'cracks'>
+const cache=new WeakMap<Road,Bowl[]>()
+export function bowls(r:Road){
   let list=cache.get(r)
   if(!list){
-    list=holes(r)
+    list=yardMarks(r).filter(m=>m.depth).map(({x,z,u,v,rim,depth})=>({x,z,u,v,rim,depth}))
     cache.set(r,list)
   }
-  const wx=.77*Math.cos(yaw),wz=.77*Math.sin(yaw)
-  for(const {x:cx,z:cz,u,v,left,right} of list){
-    const along=dx*u+dz*v
-    if(Math.abs(along)<1e-9)continue
-    for(const side of [-1,1]){
-      const a=x-cx+side*wx,b=z-cz+side*wz
-      const t=-(a*u+b*v)/along
-      if(t<=0||t>1)continue
-      const lateral=(b+t*dz)*u-(a+t*dx)*v
-      if(lateral>=left&&lateral<=right)return true
-    }
+  return list
+}
+
+export function depression(list:Bowl[],x:number,z:number){
+  let depth=0
+  for(const m of list){
+    const dx=x-m.x,dz=z-m.z
+    if(dx*dx+dz*dz>1.12)continue
+    const a=dx*m.u+dz*m.v,b=dz*m.u-dx*m.v
+    const n=m.rim.length,i=(Math.floor(Math.atan2(b,a)*n/(2*Math.PI))+n)%n
+    const [p,q]=m.rim[i],[s,t]=m.rim[(i+1)%n]
+    const fraction=(a*(t-q)-b*(s-p))/(p*t-q*s)
+    if(fraction<1)depth=Math.max(depth,m.depth*(1-fraction**4))
   }
-  return false
+  return depth
 }

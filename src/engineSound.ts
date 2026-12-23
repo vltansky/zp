@@ -15,7 +15,7 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
-  model?:number;surface?:string;wet?:boolean;joints?:number;wetness?:number
+  model?:number;surface?:string;wet?:boolean;joints?:number;wheelStrike?:boolean;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
 }

@@ -67,9 +67,12 @@ export function cabinEvents(strike:Strike,random=Math.random){
     if(knock||input.iron){
       strike('suspension',knock||.22*pace,137+random()*18)
       strike(input.iron?'metal':'dash',pace*(input.iron?.085:.04),input.iron?1470:540)
-      // Slabs can be shorter than the wheelbase. Keep both crossings.
-      if(rear)following=distance+wheelbase
-      else rear=distance+wheelbase
+      // Pothole contacts already come from each axle. Only approximate
+      // the rear crossing for centre-line events such as slab joints.
+      if(input.iron||!input.wheelStrike){
+        if(rear)following=distance+wheelbase
+        else rear=distance+wheelbase
+      }
     }
     const loose=surface==='gravel'||surface==='compacted'
     if(loose&&distance>=stone){

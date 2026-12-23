@@ -199,10 +199,11 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       camera.updateProjectionMatrix()
     }
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
-    vehicle.position.set(p.x,p.y+.17,p.z)
+    const ride=p.roadContact.suspension
+    vehicle.position.set(p.x,p.y+.17+ride.height,p.z)
     const slope=Math.atan((world.height(p.x+dx,p.z+dz)-world.height(p.x-dx,p.z-dz))/2)
     vehicle.rotation.set(slope,-p.yaw,0,'YXZ')
-    chassis.rotation.set(.007+p.dive,-.023,-.032+p.lean)
+    chassis.rotation.set(.007+p.dive+ride.pitch,-.023,-.032+p.lean+ride.roll)
     if(area){
       area.frame(dt,revealed,(now-lastCamera)/1000)
       lastCamera=now

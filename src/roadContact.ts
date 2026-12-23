@@ -1,5 +1,5 @@
 import type {Edge,Cell,World} from './geography.ts'
-import {crossesHole} from './yardWear.ts'
+import {Suspension} from './suspension.ts'
 import {crossesHump} from './roadHumps.ts'
 import {finishFor} from './roadFinish.ts'
 
@@ -29,18 +29,28 @@ export class RoadContact{
   surface='asphalt'
   distance=0
   joints=0
+  readonly suspension=new Suspension()
   kick=1
-  update(edge:Edge|undefined,paved:boolean,cell:Cell|undefined,x:number,z:number,dx:number,dz:number,yaw=0,world?:World){
+  update(edge:Edge|undefined,paved:boolean,cell:Cell|undefined,x:number,z:number,dx:number,dz:number,motion?:{
+    yaw:number;world?:World;dt:number;model:number;turn:number
+  }){
+    const world=motion?.world
     this.surface=edge?(edge.r.surface==='metal'?'metal':finishFor(edge.r)):paved?'asphalt':'grass'
+    if(motion){
+      const {dt,model,yaw,turn}=motion
+      const hits=this.suspension.update(edge?.r,model,dt,x,z,dx,dz,yaw,turn)
+      if(hits&&(dx||dz)){
+        // Physical body motion already reaches the camera. Only play audio.
+        this.kick=0
+        this.joints+=hits
+      }
+    }
     if(!dx&&!dz)return
     this.distance+=Math.hypot(dx,dz)
-    if(edge&&this.surface==='asphalt'){
-      const hole=edge.r.type==='service'&&crossesHole(edge.r,x,z,dx,dz,yaw)
-      if(hole||world&&crossesHump(world,x,z,dx,dz)){
-        this.kick=hole?-1.25:1.65
-        this.joints++
-        return
-      }
+    if(world&&this.surface==='asphalt'&&edge&&crossesHump(world,x,z,dx,dz)){
+      this.kick=1.65
+      this.joints++
+      return
     }
     if(!edge?.r.bridge&&cell?.edges&&crossesTrack(cell,x,z,dx,dz)){
       this.kick=1

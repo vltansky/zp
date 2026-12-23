@@ -133,9 +133,10 @@ export async function garage(background=false){
       // Keep the existing grade limit at deck edges. A wheel on another
       // level must not pull the player model away from its collision floor.
       const limit=Math.atan(.21)
-      const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)
-      const bank=T.MathUtils.clamp(support.bank,-limit,limit)
-      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)
+      const ride=p.roadContact.suspension
+      const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)+ride.pitch
+      const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height
       const {twist}=support
       lights.frame(p,pitch,bank)
       lights.group.position.y=height
@@ -151,9 +152,10 @@ export async function garage(background=false){
       // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
         wheel.userData.restY??=wheel.position.y
-        wheel.position.y=wheel.userData.restY+p.dive*wheel.position.z-p.lean*wheel.position.x+Math.sign(wheel.position.x*wheel.position.z)*twist
+        const {x,z}=wheel.position
+        wheel.position.y=wheel.userData.restY+ride.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         const front=wheel.name.startsWith('WheelFront')
-        wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean,'ZYX')
+        wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean-ride.roll,'ZYX')
       }
       discs.update(body,p.speed)
     }}
