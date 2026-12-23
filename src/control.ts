@@ -27,11 +27,13 @@ import {Overlook,type MapTravel} from './overlook.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {raining} from './wetness.ts'
+import type {craftPlay} from './craftPlay.ts'
 import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {bindings,escapeAction,forecasts,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
+import type {Operator} from './games/types.ts'
 import {lockLandscape} from './landscape.ts'
 import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
@@ -136,6 +138,9 @@ export class Controls{
   player:Player
   sky:Atmosphere
   paused=false
+  // A mini-game that has taken the controls, such as the port crane.
+  operator?:Operator
+  openGames?:()=>void
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
@@ -156,6 +161,7 @@ export class Controls{
   private clock=gameClock()
   private showHour=()=>{}
   onHorn?:()=>void
+  vessels?:ReturnType<typeof craftPlay>
   audio?:AudioContext
   engine?:ReturnType<typeof engineSound>
   whoosh?:ReturnType<typeof nitroSound>
@@ -168,13 +174,13 @@ export class Controls{
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
-    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
+    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Завдання" aria-label="Завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
     <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>J</kbd> Завдання <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
@@ -186,6 +192,7 @@ export class Controls{
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
     <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+t.label+'</button>').join('')}</div>
     <button id="chatMenu" hidden>Чат і гравці</button>
+    <button id="gamesMenu">${icon('star')}Завдання<kbd>J</kbd></button>
     <button id="requestBtn">Запросити зміни<kbd>I</kbd></button></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
@@ -213,7 +220,8 @@ export class Controls{
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
     <div class="touch"><p>Лівим пальцем рухайте джойстик, правим — озирайтеся. Пішки натисніть стрілку, щоб стрибнути.</p>
     <p>В авто рухайте джойстик уперед для розгону, назад для гальмування й заднього ходу. Утримуйте «Нітро» для повного газу з прискоренням і кермуйте ліворуч чи праворуч.</p>
-    <p>Зупиніться, щоб вийти. Щоб сісти в авто, відкрийте «Транспорт і камера».</p></div>
+    <p>Зупиніться, щоб вийти. Щоб сісти в авто, відкрийте «Транспорт і камера».</p>
+    <p>Біля причалу чи майданчика натисніть «Сісти в човен» або «Сісти в гелікоптер». Джойстик керує рухом і поворотом, кнопки праворуч піднімають і опускають гелікоптер.</p></div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
     <h4>Графіка</h4>
@@ -271,6 +279,8 @@ export class Controls{
     const open=(dlg:HTMLDialogElement)=>{
       cancelArrival()
       if(dlg.open){dlg.close();return}
+      // The map and the search would carry the operator off the job.
+      if(this.operator&&dlg!==settings)return
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();this.paused=true
       document.body.classList.remove('clean')
@@ -313,7 +323,7 @@ export class Controls{
     }
     const capture=()=>{
       // A launch that finished long after the click cannot lock. The next click on the scene will.
-      if(navigator.userActivation?.isActive!==false&&!this.touch&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
+      if(navigator.userActivation?.isActive!==false&&!this.touch&&!this.operator&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
         canvas.requestPointerLock?.()?.catch(()=>this.toast('Огляд мишею обмежено вікном'))
     }
     connectMenu(()=>{this.paused=false;this.last=0;capture()})
@@ -336,6 +346,8 @@ export class Controls{
     }
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
+    el('gamesBtn').onclick=()=>this.openGames?.()
+    el('gamesMenu').onclick=()=>{resume(false);this.openGames?.()}
     el('chatMenu').onclick=()=>{
       resume(false)
       const toggle=el('chatToggle')
@@ -481,7 +493,7 @@ export class Controls{
     const choose=()=>{
       if(this.paused||this.photo.active)return
       if(player.clubAction){this.toast(player.inClub?'Спершу вийдіть з ігротеки':'Спустіться сходами до алеї');return}
-      if(player.trip){this.toast('Спершу вийдіть: Y або E');return}
+      if(player.trip||player.craft?.active){this.toast('Спершу вийдіть: Y або E');return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
       const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
@@ -495,6 +507,7 @@ export class Controls{
       if(i===activeTransport(list,player))return
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
+      if(t.kind==='boat'||t.kind==='heli'){this.vessels?.guide(t.kind);return}
       // Every model shares one collision footprint, so a swap on the road
       // keeps position, heading and speed. From foot, E finds a free lane.
       const was=player.model
@@ -609,7 +622,7 @@ export class Controls{
       this.release();this.toast('Авто відновлено')
     }
     el('ride').onclick=()=>{
-      if(this.paused)return
+      if(this.paused||this.vessels?.use())return
       if(player.trip){
         const service=player.trip.car.service!
         if(service.outOfService||service.noMoreStops){this.toast(finalStop);return}
@@ -645,6 +658,7 @@ export class Controls{
       if(names.length)clink(this.audio,sound.muted)
     }
     el('mode').onclick=()=>{
+      if(this.vessels?.use())return
       if(player.visitClub()){
         this.release();this.mode()
         if(player.inClub)this.toast('Ігротека · спогад')
@@ -750,6 +764,7 @@ export class Controls{
       }
       if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+      if(this.operator){this.keyDown(e);return}
       if(!e.repeat){
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
@@ -853,6 +868,7 @@ export class Controls{
       }
       for(const action of input.actions){
         if(this.paused||!chooser.hidden)break
+        if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
         else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
         else if(action==='ride')el(el('ride').hidden&&(!el('sit').hidden||this.player.seat)?'sit':'ride').click()
@@ -881,6 +897,9 @@ export class Controls{
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
     if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>E</kbd>'
+    const craft=this.vessels?.active
+    if(craft)el('mode').innerHTML=icon(craft)+'Вийти <kbd>E</kbd>'
+    document.body.classList.toggle('sailing',!!craft)
     this.clubAction=this.player.clubAction
     document.body.classList.toggle('clubAction',!!this.clubAction)
     if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
@@ -888,7 +907,8 @@ export class Controls{
     el('horn').hidden=el('recover').hidden=!this.player.drive
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
-    const drive=this.player.drive,photo=this.photo.active
+    const drive=this.player.drive,photo=this.photo.active||craft==='heli'
+    el('Space').hidden=craft==='boat'&&!photo
     const action=(id:string,symbol:string,label:string)=>{
       const key=el(id)
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
@@ -903,7 +923,7 @@ export class Controls{
   private touchExit(){
     if(!this.touch)return
     const p=this.player
-    el('mode').hidden=!p.trip&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
+    el('mode').hidden=!p.trip&&!p.craft?.active&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
   }
   // Fill the speedometer bar and the ring of the touch button.
   nitroGauge(){
@@ -927,10 +947,10 @@ export class Controls{
   }
   turn(a:number,b:number){
     const p=this.player
-    if(!a&&!b)return
+    if(!a&&!b||this.operator)return
     if(this.photo.active){this.photo.turn(a,b);return}
     this.lookDelay=.85
-    if(p.drive||p.trip)p.view=Math.atan2(Math.sin(p.view+a),Math.cos(p.view+a))
+    if(p.drive||p.trip||p.craft?.active)p.view=Math.atan2(Math.sin(p.view+a),Math.cos(p.view+a))
     else p.yaw+=a
     p.pitch=clamp(p.pitch+b,-1.37,1.41)
   }
@@ -951,18 +971,20 @@ export class Controls{
     const has=(key:string)=>Number(this.keys.has(key))
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
-    const {f,s,fast}=withPad(this.thumb.drive(keyDrive(this.keys,!this.photo.active),p.drive&&!this.photo.active&&this.keys.has('Nitro')),pad.drive)
+    const {f,s,fast}=withPad(this.thumb.drive(keyDrive(this.keys,!this.photo.active&&!this.operator),p.drive&&!this.photo.active&&this.keys.has('Nitro')),pad.drive)
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
     const startX=p.x,startZ=p.z
-    if(!this.paused&&!this.photo.active){
+    if(this.operator&&!this.paused){
+      this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
+    }else if(!this.paused&&!this.photo.active){
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
-      if(p.drive&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
+      if((p.drive||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
         const follow=1-Math.exp(-dt*4)
         p.view*=1-follow
         p.pitch+=(-.035-p.pitch)*follow
@@ -973,6 +995,7 @@ export class Controls{
       if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
       this.sipHeld=pad.brake
       if((f||s)&&!document.body.classList.contains('compactHud'))el('hint').hidden=true
+      if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
         if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,raining(this.sky.weather))==='rescued'){
@@ -995,7 +1018,7 @@ export class Controls{
     this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
-      surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:this.sky.weather==='Rain',
+      surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
     this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
@@ -1005,7 +1028,8 @@ export class Controls{
     }
     // The HUD runs at 9 Hz. Sample movement before its throttle so short
     // runs, blocked steps and stair landings keep their actual timing.
-    this.ambience?.walk(p,audible?Math.hypot(p.x-startX,p.z-startZ):0,dt)
+    this.vessels?.hear()
+    this.ambience?.walk(p,audible&&!p.craft?.active?Math.hypot(p.x-startX,p.z-startZ):0,dt)
     if(now-this.last<110&&this.last)return
     if(this.clubAction!==p.clubAction)this.mode()
     this.last=now
@@ -1022,6 +1046,9 @@ export class Controls{
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
       ride.innerHTML=ride.hidden?'':action+' <kbd>Y</kbd>'
     }
+    const offer=this.vessels?.offer
+    if(offer){ride.hidden=false;ride.innerHTML=offer+' <kbd>Y</kbd>'}
+    this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
     const seat=p.drive||p.trip?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
@@ -1053,6 +1080,10 @@ export class Controls{
         if(to)el('name').textContent+=' → '+to
       }else el('addr').textContent=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
+    if(this.vessels?.active){
+      el('addr').textContent=el('name').textContent==='Запоріжжя'?'':el('name').textContent
+      el('name').textContent=this.vessels.name
+    }
     if(p.seat){
       el('name').textContent=p.seat.venue??'Тераса кафе'
       el('addr').textContent=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
@@ -1078,7 +1109,7 @@ export class Controls{
       el('dial').style.strokeDasharray=dial*100+' 100'
       this.nitroGauge()
     }
-    if(!this.paused&&!atlas.timed&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
+    if(!this.paused&&!atlas.timed&&!document.body.classList.contains('gaming')&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
       this.toast('Ви на місці')
       atlas.goal=undefined
     }

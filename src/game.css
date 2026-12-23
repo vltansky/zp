@@ -497,8 +497,12 @@ a{color:var(--accent)}
   .panes{padding:18px}
   .actions{grid-template-columns:1fr}
 }
-#requestBtn kbd{margin-left:auto}
-.rail #requestBtn{display:flex;align-items:center;gap:8px;margin-top:auto;padding:0 12px;min-height:42px}
+#requestBtn kbd,#gamesMenu kbd{margin-left:auto}
+.rail :is(#requestBtn,#gamesMenu){display:flex;align-items:center;gap:8px;padding:0 12px;min-height:42px}
+.rail #gamesMenu{margin-top:auto;color:var(--accent)}
+#gamesBtn{position:absolute;top:calc(var(--pad) + 56px);right:calc(var(--pad) + var(--safeR,0px) + 1px);width:46px;height:46px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid var(--line)}
+.touchUi #gamesBtn.touch{display:inline-flex!important}
+.touchUi:is(.photograph,.passenger,.gaming) #gamesBtn.touch,.touchUi:has(dialog[open]) #gamesBtn.touch{display:none!important}
 #changeRequest form>*{min-width:0}
 #changeRequest .where{display:flex;align-items:center;gap:8px;min-width:0}
 #changeRequest .where .spot{flex:1;min-width:0}
@@ -571,6 +575,21 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 #roomNames{margin:0;padding:0;max-height:60dvh;overflow-y:auto;scrollbar-width:thin}
 #roomNames li{padding-block:9px;border-top:1px solid var(--line);font-size:.95rem;overflow-wrap:anywhere}
 #roomNames small{margin-left:auto;color:var(--accent);font-weight:600}
+
+/* Boat and helicopter readout, in the place of the car dial. */
+#craftHud{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:0 14px;justify-content:center;padding:5px 12px 6px;max-width:min(560px,60vw);background:var(--panel);border-radius:9px;text-align:center;pointer-events:none}
+#craftHud[hidden],#craftHud [hidden]{display:none}
+#craftHud b{font-size:1.2rem;font-variant-numeric:tabular-nums;margin-right:5px}
+#craftHud small{color:var(--muted);font-size:.72rem}
+#craftHud p{grid-column:1/-1;margin:0;font-size:.76rem}
+#craftHud #craftNote{color:var(--accent);min-height:0}
+#craftHud #craftKeys{color:var(--muted)}
+.sailing #hint,.photograph #craftHud,.clean #craftHud{display:none!important}
+.sailing #toast{bottom:calc(var(--pad) + 118px)}
+.touchUi #craftHud{bottom:auto;top:calc(var(--pad) + 46px);padding:5px 12px;background:var(--glass)}
+.touchUi #craftHud #craftKeys{display:none}
+.touchUi.sailing #mode{font-size:.92rem;gap:6px}
+@media(max-width:560px){#craftHud #craftKeys{display:none}}
 
 /* Phone on its side. The corners belong to the thumbs, the top edge to the
    map and messages, and the road in the middle stays clear. A cutout replaces

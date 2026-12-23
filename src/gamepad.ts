@@ -7,6 +7,7 @@ import type {Drive} from './joystick.ts'
 //                       when the triggers rest (2-axis joysticks)
 //   right stick         look around, orbit the car
 //   RT / R2 (7)         throttle        LT / L2 (6)   brake, reverse
+//                       climb and descend in the helicopter
 //   RB / R1 (5), B (1)  handbrake       LB / L1 (4)   rear view
 //   A / Cross (0)       jump on foot (again in the air), nitro in the car (Shift)
 //   B / Circle (1)      bus on foot (Y)
@@ -23,7 +24,7 @@ type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'|'request'
 type PadNav='up'|'down'|'left'|'right'|'confirm'|'back'|'pause'|'map'|'chooser'|'request'
 // play moves the player, menu only navigates, off ignores the pad.
 export type PadMode='play'|'menu'|'off'
-export type PadFrame={drive:Drive;brake:boolean;rear:boolean;look:[number,number];actions:PadAction[];nav:PadNav[]}
+export type PadFrame={drive:Drive;lift:number;brake:boolean;rear:boolean;look:[number,number];actions:PadAction[];nav:PadNav[]}
 export const stickDeadzone=.15,triggerDeadzone=.05
 const steerCurve=1.7,lookCurve=1.5,yawRate=2.6,pitchRate=1.6
 // A standard pad steers on diagonals. Its stick throttles only past a wide
@@ -32,7 +33,7 @@ const throttleZone=.4
 const firstRepeat=.38,nextRepeat=.16
 const A=0,B=1,X=2,Y=3,LB=4,RB=5,LT=6,RT=7,BACK=8,START=9,L3=10,R3=11,UP=12,DOWN=13,LEFT=14,RIGHT=15
 const still:Drive={f:0,s:0,fast:false}
-const idle:PadFrame={drive:still,brake:false,rear:false,look:[0,0],actions:[],nav:[]}
+const idle:PadFrame={drive:still,lift:0,brake:false,rear:false,look:[0,0],actions:[],nav:[]}
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 
 // Restricted iframes and old browsers lack the API or throw on access.
@@ -116,7 +117,7 @@ export class GamepadInput{
       if(edge(START))actions.push('pause')
       if(edge(BACK))actions.push('map')
       if(edge(R3))actions.push('request')
-      let f:number,s:number,fast=false,brake:boolean,rear=false
+      let f:number,s:number,fast=false,brake:boolean,rear=false,lift=0
       if(drive){
         if(edge(L3))actions.push('horn')
         const gas=analog(RT),stop=analog(LT)
@@ -136,10 +137,12 @@ export class GamepadInput{
         if(!f&&!s)this.run=false
         fast=this.run
         brake=hold(A)
+        // The triggers climb and descend in the helicopter.
+        lift=analog(RT)-analog(LT)
       }
       const look:[number,number]=rx||ry?[response(rx,lookCurve)*yawRate*dt,-response(ry,lookCurve)*pitchRate*dt]:[0,0]
-      if(f||s||fast||brake||rear||look[0]||look[1]||actions.length)
-        out={drive:f||s||fast?{f,s,fast}:still,brake,rear,look,actions,nav:[]}
+      if(f||s||fast||brake||rear||lift||look[0]||look[1]||actions.length)
+        out={drive:f||s||fast?{f,s,fast}:still,lift,brake,rear,look,actions,nav:[]}
     }
     if(mode!=='play'){
       this.run=false

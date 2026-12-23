@@ -55,7 +55,7 @@ void main(){
 
 export const distantFragment=sampling+riverWater+aerialSampling+`
 uniform sampler2D aerial;
-uniform float seconds;
+uniform float seconds,aloft;
 void main(){
   vec2 p=location.xz;
   vec2 uv=survey(p);
@@ -79,9 +79,12 @@ void main(){
   float exposure=smoothstep(.28,.86,data.a)*smoothstep(.015,.21,1.-abs(n.y));
   float joints=.78+.16*sin(p.x*.71+p.y*.26)+.09*cos(p.y*1.13-p.x*.3);
   land=mix(land,vec3(.092,.084,.078)*joints*slope,exposure);
+  // From the air the ground fills the frame. Sunlit steppe green reads warm
+  // there, while the street view keeps its cool distant bank.
+  land=mix(land,land*vec3(1.75,1.45,1.05)+vec3(.012,.008,0.),aloft);
   vec3 lake=riverWater(p,d,seconds,location.y);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
-  color=aerialVeil(color,haze,daylight,rain,d);
+  color=aerialVeil(color,haze,daylight,rain,d*mix(1.,.55,aloft));
   gl_FragColor=vec4(color,visibility);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

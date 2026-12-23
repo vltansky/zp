@@ -1,0 +1,120 @@
+// Loaded with the games, so none of this reaches the start-up page. Colours
+// and radii are the tokens of game.css.
+export const style=`
+#gameDesk{--gold:oklch(.87 .13 83);width:min(760px,95vw);max-height:92dvh;border-radius:16px}
+#gameDesk[open]{display:flex;flex-direction:column}
+#gameDesk>header{align-items:flex-start;gap:14px;padding:18px 16px 14px 22px;border-bottom:1px solid var(--line)}
+#gameDesk header p{margin:4px 0 0;max-width:54ch}
+#gameDesk h2{font-size:1.35rem}
+#gameDesk .eyebrow{margin:0 0 3px;color:var(--gold);font-size:.78rem;font-weight:600}
+#gameDesk .body{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+#gameDesk .jar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:12px 22px;font-size:.88rem;font-variant-numeric:tabular-nums}
+#gameDesk .jar i{height:8px;border-radius:4px;background:oklch(1 0 0/.12);overflow:hidden}
+#gameDesk .jar i::before{content:"";display:block;height:100%;width:var(--fill);background:var(--gold);border-radius:4px}
+#gameDesk .jar small{white-space:nowrap}
+#gameDesk ol{list-style:none;margin:0;padding:0 12px 14px}
+#gameDesk li button{width:100%;display:grid;grid-template-columns:34px 1fr auto;gap:12px;justify-content:stretch;align-items:center;text-align:left;padding:9px 10px;border-radius:10px;min-height:54px}
+#gameDesk li .no{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums}
+#gameDesk li .no svg{width:16px;height:16px}
+#gameDesk li b{display:block;font-weight:600}
+#gameDesk li small{display:block;line-height:1.35}
+#gameDesk li button[aria-disabled=true]{cursor:default;color:var(--muted)}
+#gameDesk li button[aria-disabled=true]:hover{background:none}
+#gameDesk li .next{background:oklch(.34 .038 160)}
+#gameDesk li .next .no{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+#gameDesk .stars{color:var(--gold);letter-spacing:2px;white-space:nowrap}
+#gameDesk .stars i{font-style:normal;color:oklch(1 0 0/.24)}
+#gameDesk .talk{display:grid;gap:9px;padding:18px 22px 4px}
+#gameDesk .talk p{margin:0;color:var(--ink);font-size:1rem;line-height:1.5;max-width:58ch}
+#gameDesk .who{color:var(--accent);font-weight:600;font-size:.9rem}
+#gameDesk .rules{display:grid;gap:7px;margin:14px 22px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;list-style:none;font-size:.92rem}
+#gameDesk .rules li{display:flex;gap:10px;align-items:baseline}
+#gameDesk .rules .off{color:var(--muted)}
+#gameDesk .rules span:first-child{color:var(--gold)}#gameDesk .rules .off span:first-child{color:oklch(1 0 0/.3)}
+#gameDesk .help{margin:0 22px 16px}
+#gameDesk .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin:4px 22px 16px;padding:0;border:0}
+#gameDesk .sum div{display:grid;gap:1px}
+#gameDesk .sum dt{color:var(--muted);font-size:.78rem}
+#gameDesk .sum dd{color:var(--ink);font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+#gameDesk .big{padding:20px 22px 0;font-size:2.5rem;line-height:1}
+#gameDesk .big span{display:inline-block}
+#gameDesk .big .on{animation:gameStar .42s cubic-bezier(.2,.8,.3,1.25) backwards;animation-delay:calc(var(--i)*.16s)}
+@keyframes gameStar{from{transform:scale(.2) rotate(-40deg);opacity:0}}
+#gameDesk footer{display:flex;flex-wrap:wrap;gap:9px;padding:13px 22px 16px;border-top:1px solid var(--line)}
+#gameDesk footer button{flex:1 1 140px;padding:0 16px;border-radius:9px;background:oklch(.29 .012 155);font-weight:560}
+#gameDesk footer button:hover{filter:brightness(1.2)}
+#gameDesk footer .main{background:var(--accent);color:var(--bg)}
+#gameHud{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:min(500px,46vw);display:grid;gap:7px;padding:10px 12px 10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 12px #0005}
+#gameHud .top{display:flex;align-items:center;gap:10px}
+#gameHud .line{flex:1;min-width:0;font-weight:600;line-height:1.25}
+#gameHud .clock{font-size:1.25rem;font-weight:680;font-variant-numeric:tabular-nums}
+#gameHud .clock.low,#gameHud .low b{color:oklch(.82 .14 55)}
+#gameHud .quit{width:36px;min-height:36px;height:36px;border-radius:8px;flex:none}
+#gameHud .meters{display:flex;gap:12px}
+#gameHud .meters>div{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 6px;font-size:.74rem;color:var(--muted)}
+#gameHud .meters span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gameHud .meters b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+#gameHud .meters i{grid-column:1/3;height:5px;border-radius:3px;background:oklch(1 0 0/.14);overflow:hidden}
+#gameHud .meters i::before{content:"";display:block;height:100%;background:var(--accent);transform:scaleX(var(--v,0));transform-origin:left}
+#gameHud .meters .low i::before{background:oklch(.78 .15 55)}
+#gameTip{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);width:max-content;max-width:min(620px,100vw - 280px);margin:0;padding:9px 13px;border-radius:9px;background:var(--panel);color:var(--ink);text-align:center}
+.gaming #ui #goal{top:calc(var(--pad) + 104px);bottom:auto;left:50%;right:auto;transform:translateX(-50%)}
+.gaming :is(#hint,#requestHud,#fullBtn),.operating :is(#place,#radar,#speed,#goal,#action,#pad.touch,#cityChat){display:none!important}
+.gaming.operating #toast{bottom:auto;top:calc(var(--pad) + 112px)}
+#gameKeys{position:absolute;right:calc(var(--pad) + var(--safeR,0px));bottom:var(--edge,var(--pad));display:grid;gap:9px;grid-template-columns:auto auto;align-items:center}
+#gameKeys button{width:64px;height:64px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid #fff5;font-weight:650;touch-action:none}
+#gameKeys [data-key=act]{grid-area:1/1/3/2;width:78px;height:78px;border:2px solid oklch(.87 .13 83/.9)}
+#gameKeys button:active{color:var(--accent)}
+#ui .kiosk{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(var(--pad) + 92px) var(--pad) var(--pad);pointer-events:none}
+.kiosk .guests,.kiosk .counter{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;width:min(860px,100%)}
+.kiosk .guests{margin-bottom:auto}
+.kiosk button{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.kiosk kbd{position:absolute;top:6px;right:7px;color:var(--muted);font-size:.68rem}
+.kiosk button>i{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--accent);transform:scaleX(0);transform-origin:left}
+.kiosk .guest{display:grid;justify-content:start;justify-items:start;align-content:start;gap:3px;min-height:84px;padding:9px 11px 13px;text-align:left;font-size:.84rem;line-height:1.25}
+.kiosk .guest em{color:var(--muted);font-style:normal;font-size:.76rem}
+.kiosk .guest:disabled{visibility:hidden}
+.kiosk .guest.can{border-color:var(--accent);background:oklch(.3 .045 160/.94)}
+.kiosk .guest.late>i{background:oklch(.72 .17 40)}
+.kiosk .order{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.kiosk .order span{padding:1px 7px;border-radius:9px;background:oklch(.87 .13 83);color:#1d1607;font-weight:600;font-size:.78rem}
+.kiosk .order .got{background:oklch(1 0 0/.12);color:var(--muted);text-decoration:line-through}
+.kiosk .cook{display:grid;gap:1px;min-height:62px;padding:8px 10px 11px}
+.kiosk .cook b{font-size:.95rem;font-weight:620}
+.kiosk .cook small{font-size:.76rem}
+.kiosk .cook[data-state=ready]{border-color:oklch(.87 .13 83);background:oklch(.36 .07 83/.95)}.kiosk .cook[data-state=ready] small{color:oklch(.92 .1 83)}.kiosk .cook[data-state=ready]>i{background:oklch(.87 .13 83)}
+.kiosk .cook[data-state=burnt]{border-color:oklch(.7 .18 35);background:oklch(.3 .07 35/.95)}.kiosk .cook[data-state=burnt]>i{background:oklch(.7 .18 35)}
+.kiosk .tray{display:flex;gap:6px;min-height:38px;margin:0;padding:4px 8px;list-style:none;align-items:center;background:var(--panel);border-radius:10px;font-size:.84rem;color:var(--muted)}
+/* The 3D tray shows that it is empty. The words stay for screen readers. */
+.kiosk .tray:not(:has(button)){opacity:0}
+.kiosk .tray button{min-height:30px;padding:0 10px;border-radius:15px;color:var(--ink);background:oklch(1 0 0/.1)}
+.touchUi #gameHud{left:calc(var(--pad) + var(--safeL,0px) + 66px);right:calc(var(--pad) + var(--safeR,0px) + 58px);width:auto;max-width:460px;margin:auto;transform:none;padding:7px 7px 8px 11px;gap:5px;font-size:.86rem;background:var(--glass)}
+.touchUi.operating #gameHud{left:calc(var(--pad) + var(--safeL,0px))}
+/* The crane's load hangs in the middle, so its strip keeps to the left. */
+.operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}
+.touchUi.operating:not(:has(.kiosk)) #gameHud{margin:0;max-width:min(400px,50vw)}
+@media(max-aspect-ratio:1/1){.touchUi.operating:not(:has(.kiosk)) #gameHud{max-width:none}}
+.touchUi #gameHud .clock{font-size:1.05rem}
+.touchUi #gameHud .quit{width:44px;height:44px;margin:-4px 0}
+.touchUi #gameTip{max-width:88vw;bottom:auto;top:calc(var(--pad) + 104px)}
+.touchUi #ui .kiosk{padding-bottom:calc(var(--pad) + var(--safeB,0px))}
+.touchUi .kiosk .tray button{min-height:40px}
+.touchUi.operating:has(.kiosk) #stick{display:none!important}
+@media(max-width:560px){
+  #gameDesk>header{padding:14px 10px 12px 16px}#gameDesk ol{padding-inline:6px}
+  #gameDesk .talk{padding-inline:16px}#gameDesk :is(.rules,.help,.sum){margin-inline:16px}#gameDesk .jar{padding-inline:16px}#gameDesk footer{padding-inline:16px}#gameDesk .big{padding-inline:16px}
+  .kiosk .guest em{display:none}
+  .kiosk .guests{grid-auto-columns:minmax(0,1fr)}.kiosk .guest{padding:8px 7px 12px}
+  .kiosk .counter{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  #gameHud .meters>div:nth-child(n+4){display:none}
+}
+@media(max-height:520px){
+  #gameHud{padding-block:6px}
+  #ui .kiosk{padding-top:calc(var(--pad) + 84px);gap:5px}
+  .kiosk .guest{min-height:58px}.kiosk .guest em{display:none}
+  .kiosk .cook{min-height:50px;padding-block:5px 9px}
+  #gameKeys button{width:56px;height:56px}#gameKeys [data-key=act]{width:68px;height:68px}
+  .gaming #ui #goal{top:calc(var(--pad) + 84px)}
+}
+@media(prefers-reduced-motion:reduce){#gameDesk .big .on{animation:none}}
+`

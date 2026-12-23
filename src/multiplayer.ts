@@ -281,7 +281,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
-        const state={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),model:p.drive?p.model:-1,
+        // Others see the person where they boarded a boat or the helicopter.
+        const at=p.craft?.presence??p
+        const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive?p.model:-1,
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.

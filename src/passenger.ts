@@ -29,7 +29,7 @@ function clearPath(p:Player,c:Motorist,x:number,z:number){
 }
 
 export function boardable(p:Player,cars:Motorist[]){
-  if(p.drive||p.passage||p.trip||Math.abs(p.vertical)>.1)return
+  if(p.drive||p.passage||p.trip||p.craft?.active||Math.abs(p.vertical)>.1)return
   let best=6.35,bus:Motorist|undefined
   for(const c of cars){
     if(!open(c)||c.service?.terminal)continue

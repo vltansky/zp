@@ -3,6 +3,7 @@ import {advance,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
 import {RoadContact} from './roadContact.ts'
+import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea} from './geography.ts'
@@ -75,11 +76,14 @@ export class Player extends Handling {
   }
   world:World
   trip?:Trip
+  // The boat or helicopter the player steers, and its climb input, -1 to 1.
+  craft?:ReturnType<typeof createCraft>
+  lift=0
   // A terrace chair the player sits on, and the free spot to stand up to.
   seat?:CafeSeat
   private rise?:Point
   sit(seat:CafeSeat){
-    if(this.drive||this.trip||this.passage||this.seat)return false
+    if(this.drive||this.trip||this.passage||this.seat||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]
     this.seat=seat
@@ -116,7 +120,7 @@ export class Player extends Handling {
   inClub=false
   get clubAction(){
     if(this.inClub)return 'Вийти з ігротеки'
-    if(this.drive||this.trip||this.seat||this.passage)return
+    if(this.drive||this.trip||this.seat||this.passage||this.craft?.active)return
     const [x,z]=club.landing
     if(Math.abs(this.x-x)<1.25&&Math.abs(this.z-z)<1.24&&this.y>this.world.height(x,z)+3)return 'Увійти в ігротеку'
   }
@@ -164,6 +168,7 @@ export class Player extends Handling {
   }
   place(p:Place) {
     this.inClub=false
+    this.craft?.abandon()
     releaseSeat(this)
     this.seat=this.rise=undefined
     this.resetHandling()
@@ -181,7 +186,7 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle(start?:'opening') {
-    if(this.inClub||this.passage||this.trip||this.bank)return false
+    if(this.inClub||this.passage||this.trip||this.bank||this.craft?.active)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -222,6 +227,7 @@ export class Player extends Handling {
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
     if(dt<=0)return
+    if(this.craft?.active){this.craft.tick(this,dt,{f,s,up:this.lift},wet);return}
     if(this.inClub)brake=false
     const press=brake&&!this.jumpHeld
     this.jumpHeld=brake

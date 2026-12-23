@@ -77,19 +77,24 @@ export function wanted(d:number,facing:number,across:number,radius:number,reach:
 export interface Request {i:number;j:number;lod:Lod;architecture?:Lod;priority:number}
 type Loaded={lod:Lod;architecture:Lod}
 
+const none:ReadonlySet<number>=new Set()
+
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the full-detail band, as on handheld devices.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const radius=[315,475,640][quality]
   // Keep the opposite skyline visible through a narrow strip. Loading a
   // full 1 km disc would needlessly stream the entire valley behind us.
   const reach=radius+vista(x,z)*(quality===0?680:852)
-  const close=closeFacades(world,x,z)
+  // From the air the slant range picks the detail, and no single street
+  // front deserves full architecture any more.
+  const low=altitude<40
+  const close=low?closeFacades(world,x,z):none
   // A promoted frontage keeps full architecture until we are clearly past it.
-  const wide=closeFacades(world,x,z,hold)
+  const wide=low?closeFacades(world,x,z,hold):none
   const detail=Math.min([130,168,194][quality],nearLimit),edge=reach+hold
   for(let i=Math.floor((x-edge)/size);i<=(x+edge)/size;i++)for(let j=Math.floor((z-edge)/size);j<=(z+edge)/size;j++){
     const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
@@ -97,7 +102,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     const k=key(i,j),prev=pages.get(k)
     const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
     if(!near&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
-    const lod=lodAt(d,detail,prev?.lod)
+    const lod=lodAt(altitude?Math.hypot(d,altitude):d,detail,prev?.lod)
     // A passenger looking sideways still needs the next strip along
     // the bus route. Only worker prefetch uses the travel direction.
     const forward=(dx*east-dz*north)/(d||1)

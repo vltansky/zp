@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Crane,barge,box,crane,shifts} from '../src/games/crane.ts'
+import {Kiosk,days,menu} from '../src/games/kiosk.ts'
+import {Cargo,Trip,rounds} from '../src/games/delivery.ts'
+import {missions} from '../src/games/missions.ts'
+import {Progress,parse,payOf,starsOf,storageKey} from '../src/games/progress.ts'
+import {gameHost} from '../src/games/host.ts'
+import {createDesk} from '../src/games/index.ts'
+import {yards} from '../src/games/valet.ts'
+import type {Game,Kind,Result} from '../src/games/types.ts'
+import {cranePilot,kioskPilot} from './gamePilots.ts'
+
+const still={x:0,y:0,lift:0,act:false}
+
+test('the free load swings, dies down and never gains energy at 20 to 120 Hz',()=>{
+  for(const hz of [20,30,60,120])for(const base of shifts){
+    const c=new Crane({...base,wind:0}),peaks:number[]=[]
+    c.u+=2.5
+    let max=0
+    for(let t=0;t<40;t+=1/hz){
+      c.frame(1/hz,still)
+      max=Math.max(max,c.sway)
+      if(Math.floor((t+1/hz)/8)>Math.floor(t/8)){peaks.push(max);max=0}
+    }
+    assert.ok(peaks.every((p,i)=>!i||p<peaks[i-1]),hz+' Hz '+peaks)
+    assert.ok(peaks[0]<=2.5+1e-9&&c.sway<.35)
+  }
+})
+test('the same hands move the load the same way at every frame rate',()=>{
+  const run=(hz:number)=>{
+    const c=new Crane(shifts[1])
+    for(let i=0;i<20*hz;i++){const t=i/hz;c.frame(1/hz,{x:t<4?-1:0,y:t>3&&t<6?1:0,lift:t>5&&t<6?-1:0,act:false})}
+    return c
+  }
+  const fine=run(120)
+  for(const hz of [20,30,60]){
+    const c=run(hz)
+    assert.ok(Math.hypot(c.u-fine.u,c.v-fine.v)<.12,hz+' Hz drifts '+Math.hypot(c.u-fine.u,c.v-fine.v))
+    assert.ok(Math.abs(c.hook-fine.hook)<.2)
+  }
+})
+test('hard and jerky input keeps the crane finite and inside its limits',()=>{
+  const c=new Crane({...shifts[2],limit:1e6,wind:1})
+  let n=0
+  for(let i=0;i<60*240;i++){
+    const k=Math.floor(i/37)
+    c.frame(i%11?1/60:.25,{x:k%3-1,y:k%5>2?1:-1,lift:k%2?1:-1,act:i%53===0})
+    n=Math.max(n,c.sway)
+    assert.ok([c.u,c.v,c.du,c.dv,c.hook,c.phi,c.radius].every(Number.isFinite))
+    assert.ok(c.radius>=crane.near&&c.radius<=crane.far)
+  }
+  assert.ok(n<14,'swing '+n)
+  const total=c.pileMass+c.bucket+c.loaded+c.spilled
+  assert.ok(total>=shifts[2].target*1.5-1e-6,'cargo vanished')
+})
+test('a container cannot be dropped from height, off its slot or through the hull',()=>{
+  const c=new Crane(shifts[0]),l=c.loads[0]
+  l.state='held';c.held=l;c.hook=6;c.u=0;c.v=barge.v
+  assert.deepEqual(c.frame(0,{...still,act:true}),['high'])
+  for(let i=0;i<600;i++)c.frame(1/60,{...still,lift:-1})
+  assert.ok(c.hook-box.h>=barge.floor-1e-9)
+  // Resting across the rim it lies higher than on the hold floor.
+  assert.equal(c.support(0,barge.v+3),barge.rim)
+})
+test('a careful operator earns three stars on every shift',()=>{
+  for(const [i,s] of shifts.entries())for(const hz of [20,60])for(const keys of [false,true]){
+    const c=new Crane(s),pilot=cranePilot(c,keys)
+    while(!c.finished)c.frame(1/hz,pilot(1/hz))
+    assert.deepEqual(c.result().met,[true,true,true],'shift '+i+' at '+hz+' Hz'+(keys?' on keys: ':': ')+JSON.stringify(c.result().rows))
+  }
+})
+test('one heap amidships is not an even load',()=>{
+  const c=new Crane(shifts[2])
+  c.hold=[0,0,30,0,0]
+  assert.equal(c.trim,0);assert.ok(c.uneven)
+  c.hold=[6,6,6,6,6];assert.ok(!c.uneven)
+  c.hold=[12,9,6,3,0];assert.ok(c.uneven)
+})
+
+test('a calm hand serves every day in full, and an idle one fails without errors',()=>{
+  for(const [i,d] of days.entries()){
+    for(const pace of [.6,1.1]){
+      const k=new Kiosk(d),pilot=kioskPilot(k,pace)
+      while(!k.finished){pilot(1/30);k.frame(1/30)}
+      assert.deepEqual(k.result().met,[true,true,true],'day '+i+' at '+pace+' s: '+JSON.stringify(k.result().rows))
+    }
+    const idle=new Kiosk(d)
+    let t=0
+    while(!idle.finished&&t<900){idle.frame(.1);t+=.1}
+    assert.ok(idle.finished&&idle.lost===d.guests&&!idle.result().met[0])
+  }
+})
+test('kiosk days are seeded, solvable from their menu and paid at the listed prices',()=>{
+  for(const d of days){
+    const play=()=>{const k=new Kiosk(d),p=kioskPilot(k,.8),log:string[]=[];while(!k.finished){p(1/60);for(const e of k.frame(1/60))log.push(e+k.elapsed.toFixed(2));}return {log,k}}
+    const a=play(),b=play()
+    assert.deepEqual(a.log,b.log)
+    assert.ok(a.k.sales>=d.guests*Math.min(...d.foods.map(f=>menu[f].price)))
+    assert.ok(d.need<=d.guests)
+  }
+})
+test('the grill burns what is forgotten and serving takes only what was ordered',()=>{
+  const k=new Kiosk({...days[1],guests:1,likes:{shawarma:1,pie:0,kvass:0,coffee:0}})
+  while(!k.queue[0]&&!k.queue[1]&&!k.queue[2])k.frame(.1)
+  k.cook('shawarma');k.cook('shawarma');k.cook('shawarma')
+  assert.ok(k.frame(.01).includes('busy'))
+  for(let t=0;t<5.6;t+=.1)k.frame(.1)
+  k.cook('shawarma');assert.deepEqual(k.tray,['shawarma'])
+  for(let t=0;t<7;t+=.1)k.frame(.1)
+  assert.equal(k.burnt,1)
+  k.cook('pie');for(let t=0;t<1;t+=.1)k.frame(.1)
+  k.serve(k.nextGuest)
+  assert.deepEqual(k.tray,['pie']);assert.equal(k.served,1)
+  k.frame(.1);assert.ok(k.finished)
+})
+
+test('a crash costs the same at 10 and 120 frames a second and hard braking costs nothing',()=>{
+  const hit=(dt:number)=>{const c=new Cargo(rounds[0]);c.ride(12,0,3,0,dt);return c}
+  assert.equal(hit(1/120).condition,hit(.1).condition)
+  assert.equal(hit(.1).crashes,1)
+  for(const dt of [1/120,1/60,.05,.1]){
+    const c=new Cargo(rounds[0])
+    let v=30
+    while(v>0){const u=Math.max(0,v-15*dt);c.ride(v,0,u,0,dt);v=u}
+    assert.equal(c.condition,1,'braking at '+dt)
+  }
+})
+test('a cake minds hard corners, pies do not',()=>{
+  const bend=(r:number)=>{
+    const c=new Cargo(rounds[r]),dt=1/60
+    for(let i=0;i<240;i++){const a=i*dt*.8,b=a+.8*dt;c.ride(16*Math.sin(a),16*Math.cos(a),16*Math.sin(b),16*Math.cos(b),dt)}
+    return c.condition
+  }
+  assert.equal(bend(0),1);assert.ok(bend(2)<1&&bend(2)>.5,String(bend(2)))
+})
+test('a round ends delivered, late or with its cargo gone',()=>{
+  const r=rounds[0],trip=new Trip(r)
+  const [x,z]=r.stops[0].p
+  assert.equal(trip.frame(.5,x,z,9),undefined)
+  assert.equal(trip.frame(.5,x,z,0),undefined)
+  assert.equal(trip.frame(.5,x,z,0),'delivered')
+  const [u,v]=r.stops[1].p
+  trip.frame(.5,u,v,0);assert.equal(trip.frame(.5,u,v,0),'done')
+  assert.deepEqual(trip.result().met,[true,true,true])
+  const late=new Trip(r);assert.equal(late.frame(r.limit+1,0,0,5),'late');assert.equal(starsOf(late.result()),0)
+  const lost=new Trip(r);lost.cargo.condition=0;assert.equal(lost.frame(.1,x,z,0),'spoiled')
+})
+
+const result=(a:boolean,b:boolean,c:boolean):Result=>({met:[a,b,c],rows:[]})
+const memory=(start?:string)=>{
+  const data=new Map(start===undefined?[]:[[storageKey,start]])
+  return {data,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}}
+}
+test('damaged, foreign and newer records are safe',()=>{
+  for(const text of [null,'','{','null','[]','{"v":1}','{"v":1,"best":7}','{"v":1,"best":{"yard-1":null,"port-1":{"stars":"3"}}}']){
+    const p=new Progress(missions,()=>memory(text??undefined))
+    assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(p.unlocked(missions[0].id)&&!p.unlocked(missions[1].id))
+  }
+  assert.deepEqual(parse('{"v":1,"best":{"a":{"stars":99,"pay":-4,"plays":2.7}}}').best.a,{stars:3,pay:0,plays:2})
+  // Another tab may already run a later release. Its record stays untouched.
+  const store=memory('{"v":2,"best":{}}'),p=new Progress(missions,()=>store)
+  p.record(missions[0],result(true,true,true))
+  assert.equal(p.stars(missions[0].id),3);assert.ok(!p.saved)
+  assert.equal(store.data.get(storageKey),'{"v":2,"best":{}}')
+})
+test('the campaign plays on without storage and when it fills up',()=>{
+  const blocked=new Progress(missions,()=>{throw Error('denied')})
+  blocked.record(missions[0],result(true,false,false))
+  assert.ok(blocked.unlocked(missions[1].id)&&!blocked.saved)
+  const full=new Progress(missions,()=>({getItem:()=>null,setItem(){throw Error('quota')}}))
+  full.record(missions[0],result(true,true,false))
+  assert.equal(full.stars(missions[0].id),2)
+})
+test('stars open the next step, replays keep the best and money never grows by grinding',()=>{
+  const store=memory(),p=new Progress(missions,()=>store),[a,b]=missions
+  assert.equal(p.record(a,result(false,true,true)).stars,0)
+  assert.ok(!p.unlocked(b.id))
+  p.record(a,result(true,false,false))
+  const once=p.money
+  assert.equal(once,payOf(a,1));assert.ok(p.unlocked(b.id))
+  p.record(a,result(true,false,false));assert.equal(p.money,once)
+  p.record(a,result(true,true,true));p.record(a,result(false,false,false))
+  assert.equal(p.stars(a.id),3);assert.equal(p.money,a.pay)
+  const again=new Progress(missions,()=>store)
+  assert.equal(again.money,a.pay);assert.equal(again.best(a.id)?.plays,5)
+  for(const m of missions)again.record(m,result(true,false,false))
+  assert.ok(again.complete&&!again.next)
+})
+
+test('every step of the campaign points at a playable level with its own text',async()=>{
+  const games:{[k in Kind]:{game:Game}}={delivery:await import('../src/games/deliveryRun.ts'),valet:await import('../src/games/valetRun.ts'),
+    crane:await import('../src/games/craneRun.ts'),kiosk:await import('../src/games/kioskRun.ts')}
+  const levels={delivery:rounds,valet:yards,crane:shifts,kiosk:days}
+  assert.equal(new Set(missions.map(m=>m.id)).size,missions.length)
+  assert.equal(missions.length,Object.values(levels).reduce((s,l)=>s+l.length,0))
+  assert.equal(new Set(missions.map(m=>m.kind+m.level)).size,missions.length)
+  for(const m of missions){
+    assert.ok(levels[m.kind][m.level],m.id)
+    const {game}=games[m.kind],goals=game.goals(m.level)
+    assert.equal(new Set(goals).size,3)
+    const text=[m.title,m.who,m.place,m.win,m.lose,...m.intro,...goals,game.help(true),game.help(false)]
+    assert.ok(text.every(t=>t.length>2&&!/[ыэъё—]/i.test(t)),m.id)
+    // A dialogue is read on a phone between two games.
+    assert.ok(m.intro.join(' ').length<330,m.id+' talks too long')
+    assert.ok(m.pay>0&&m.pay%10===0)
+  }
+  assert.equal(typeof gameHost,'function');assert.equal(typeof createDesk,'function')
+})

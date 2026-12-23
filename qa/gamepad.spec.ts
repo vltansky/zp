@@ -55,7 +55,7 @@ test('the steering curve is fine near centre, monotonic and reaches full lock',(
 test('no pad, or a pad at rest, leaves keys and touch untouched',()=>{
   const g=new GamepadInput()
   const none=g.poll(undefined,dt,'play',true)
-  assert.deepEqual(none,{drive:{f:0,s:0,fast:false},brake:false,rear:false,look:[0,0],actions:[],nav:[]})
+  assert.deepEqual(none,{drive:{f:0,s:0,fast:false},lift:0,brake:false,rear:false,look:[0,0],actions:[],nav:[]})
   for(const drive of [false,true]){
     const idle=g.poll(rest,dt,'play',drive)
     assert.equal(idle,none,'a resting pad returns the same idle frame')

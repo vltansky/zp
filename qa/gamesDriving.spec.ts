@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World,distance,isDrive} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
+import {rounds,Trip} from '../src/games/delivery.ts'
+import {length,route} from '../src/games/route.ts'
+import {Parking,fit,hitsCone,yards} from '../src/games/valet.ts'
+import {berth} from '../src/games/craneScene.ts'
+import {barge,quay} from '../src/games/crane.ts'
+import {booth,boothPoint} from '../src/games/kioskScene.ts'
+import {parkPilot,planPark,roadPilot,yardFree} from './gamePilots.ts'
+
+const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const world=new World(city)
+
+test('every delivery point is a free kerb on a mapped road and the legs are joined legally',()=>{
+  const p=new Player(world)
+  for(const [i,r] of rounds.entries()){
+    let from=r.start,total=0
+    for(const s of r.stops){
+      const {edge,d}=world.street(...s.p,false,true)
+      assert.ok(edge&&d<edge.r.w/2,s.name+' is '+d+' m off the road')
+      const yaw=Math.atan2(edge.b[0]-edge.a[0],edge.a[1]-edge.b[1])
+      assert.ok(p.free(...s.p,true,yaw),s.name+' is blocked')
+      const path=route(world,from,s.p)
+      assert.ok(path,'no way to '+s.name)
+      for(let k=2;k<path.length-1;k++){
+        const legal=world.near(...path[k]).edges.some(e=>isDrive(e.r)&&(on(path[k-1],e.a,e.b)&&on(path[k],e.a,e.b))&&
+          (!e.r.oneway||distance(path[k-1],e.a)<=distance(path[k],e.a)))
+        assert.ok(legal,s.name+': step '+k+' is not a road')
+      }
+      // The mark must lie on the side the driver arrives on, not across a
+      // median fence where only its glow is within reach.
+      const kerb=path.at(-1)===s.p?path.at(-2)!:path.at(-1)!
+      assert.ok(distance(kerb,s.p)<3.2,s.name+' lies '+distance(kerb,s.p)+' m from the end of its route')
+      const m=length(path)
+      assert.ok(m<distance(from,s.p)*2.2+400,s.name+' detours '+m)
+      total+=m;from=s.p
+    }
+    // 13 m/s is 47 km/h. The limit forgives a slow driver, gold wants a
+    // steady one, and neither asks for more than the car can do in town.
+    const pace=total/r.gold,slow=total/r.limit
+    console.log('round',i,Math.round(total),'m, gold',pace.toFixed(1),'m/s, limit',slow.toFixed(1),'m/s')
+    assert.ok(pace<17&&pace>8&&slow<11,'round '+i+' pace '+pace+' / '+slow)
+  }
+})
+const on=(q:[number,number],a:[number,number],b:[number,number])=>distance(q,a)+distance(q,b)-distance(a,b)<.01
+
+test('the real car delivers every round over the mapped streets, wet or dry',()=>{
+  for(const [i,r] of rounds.entries()){
+    const p=new Player(world),trip=new Trip(r),dt=1/60,log:string[]=[]
+    const first=route(world,r.start,r.stops[0].p)!,a=first[0],b=first.find(q=>distance(q,a)>3)!
+    // The same entry as the game: stand at the kerb, take the nearest lane.
+    p.place({id:'game',name:'',current:'',note:'',p:r.start,target:b})
+    assert.ok(p.toggle('opening'),'round '+i+' has no lane to start in')
+    let leg=0,drive=roadPilot(world,route(world,[p.x,p.z],trip.stop.p)!,r.calm?4:5.5)
+    let vx=0,vz=0,event:string|undefined
+    while(!event||event==='delivered'){
+      const {f,s}=drive(p,dt)
+      assert.notEqual(p.tick(dt,f,s,false,false,r.weather==='Rain'),'rescued','round '+i+' left the bank')
+      const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
+      const hit=trip.cargo.ride(vx,vz,ux,uz,dt)
+      if(hit)log.push('hit '+hit.toFixed(1)+' at '+p.x.toFixed(0)+','+p.z.toFixed(0))
+      vx=ux;vz=uz
+      event=trip.frame(dt,p.x,p.z,p.speed)
+      if(trip.stop&&trip.leg!==leg){leg=trip.leg;log.push('leg '+trip.elapsed.toFixed(0)+' s');drive=roadPilot(world,route(world,[p.x,p.z],trip.stop.p)!,r.calm?4:5.5)}
+    }
+    console.log('drive',i,event,trip.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'cargo',trip.cargo.condition.toFixed(2),log.join('; '),'end',p.x.toFixed(0),p.z.toFixed(0))
+    assert.equal(event,'done','round '+i)
+    assert.deepEqual(trip.result().met,[true,true,true],'round '+i)
+  }
+})
+test('the real car parks in every yard without a touch, within the gold time',()=>{
+  for(const [i,y] of yards.entries()){
+    const p=new Player(world),{start,bay}=y
+    Object.assign(p,{drive:true,x:start.x,z:start.z,yaw:start.yaw,y:world.ground(start.x,start.z)})
+    assert.ok(p.free(p.x,p.z),'yard '+i+' start')
+    assert.ok(p.free(bay.x,bay.z,true,bay.yaw),'yard '+i+' bay')
+    assert.ok(!y.cones.some(c=>hitsCone(bay,c)||hitsCone(start,c)))
+    const plan=planPark(yardFree(world,p),y)
+    assert.ok(plan,'yard '+i+' has no way in')
+    const park=new Parking(y),drive=parkPilot(plan)
+    let event:string|undefined
+    for(let t=0;t<y.limit&&event!=='done'&&event!=='late';t+=1/60){
+      const {f,s}=drive(p)
+      p.tick(1/60,f,s,false,false,false)
+      event=park.frame(1/60,p,p.speed,[[.02,0],[-.02,0],[0,.02],[0,-.02]].some(([a,b])=>!p.free(p.x+a,p.z+b)))
+    }
+    assert.deepEqual(park.result().met,[true,true,true],'yard '+i+' '+JSON.stringify([event,park.result().rows,fit(bay,p)]))
+  }
+})
+test('the bays lie between surveyed parked cars, so the squeeze is real',()=>{
+  for(const {bay} of yards){
+    const cars=world.near(bay.x,bay.z).parked.filter(c=>Math.hypot(c.x-bay.x,c.z-bay.z)<5)
+    assert.ok(cars.length>=1)
+  }
+})
+test('the port scene floats on the mapped Dnipro beside the wharf',()=>{
+  const c=Math.cos(berth.angle),s=Math.sin(berth.angle)
+  const at=(u:number,v:number):[number,number]=>[berth.x+u*c+v*s,berth.z-u*s+v*c]
+  for(const u of [-barge.half,0,barge.half])for(const v of [-barge.beam,barge.beam])assert.ok(world.wet(...at(u,barge.v+v)),'barge corner '+u+','+v)
+  const back=at(0,quay.back)
+  assert.ok(!world.wet(...back)&&world.height(...back)<berth.level+.05,'the bank pokes through the slab')
+  for(const u of [-quay.half,quay.half])assert.ok(!world.wall(...at(u,quay.back),.5))
+  assert.ok(world.city.roads.some(r=>/Портова/.test(r.name??'')&&r.p.some(q=>distance(q,[berth.x,berth.z])<400)))
+})
+test('the counter stands at a kiosk of the register with room for a queue',()=>{
+  const kiosk=[...world.cells.values()].flatMap(c=>c.details).find(d=>d.id==='ts/1346')
+  assert.ok(kiosk)
+  assert.ok(distance(kiosk.p[0],[booth.x,booth.z])<.01&&Math.abs(kiosk.angle!-booth.angle)<1e-4)
+  for(const u of [-1,0,1])for(const v of [2.35,3.4,4.4,5.5])assert.ok(!world.wall(...boothPoint(u,v),.32),u+','+v)
+})

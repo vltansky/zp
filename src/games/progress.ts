@@ -1,0 +1,73 @@
+import type {Mission,Result} from './types.ts'
+
+// One versioned record. Money and unlocks are derived from the stars, so a
+// partial write or a replay can never make them disagree.
+export const storageKey='zp-games'
+const version=1
+interface Best{stars:number;pay:number;plays:number}
+export type Record1={v:1;best:{[id:string]:Best}}
+type Store=Pick<Storage,'getItem'|'setItem'>
+
+const count=(v:unknown,max:number)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0
+
+// Anything unknown becomes an empty record. Entries are checked one by one,
+// so a single damaged result does not cost the player the others.
+export function parse(text:string|null|undefined):Record1{
+  const empty:Record1={v:version,best:{}}
+  if(!text)return empty
+  let data:unknown
+  try{data=JSON.parse(text)}catch{return empty}// Hand-edited or truncated storage starts afresh.
+  if(!data||typeof data!=='object')return empty
+  const {v,best}=data as {v?:unknown;best?:unknown}
+  // A future version migrates here. A newer record from another tab is not
+  // understood, and is left alone by `save` below.
+  if(v!==version||!best||typeof best!=='object')return empty
+  for(const [id,b] of Object.entries(best as {[id:string]:unknown})){
+    if(!b||typeof b!=='object'||id==='__proto__')continue
+    const {stars,pay,plays}=b as {[k:string]:unknown}
+    empty.best[id]={stars:count(stars,3),pay:count(pay,1e5),plays:count(plays,1e6)}
+  }
+  return empty
+}
+function newer(text:string|null){
+  try{return Number((JSON.parse(text??'{}') as {v?:unknown}).v)>version}catch{return false}// Damaged text may be replaced.
+}
+
+export const starsOf=(r:Result)=>r.met[0]?r.met.filter(Boolean).length:0
+// A first star already pays well, so a hard level still moves the story on.
+export const payOf=(m:Pick<Mission,'pay'>,stars:number)=>stars?Math.round(m.pay*[0,.6,.8,1][stars]/5)*5:0
+
+export class Progress{
+  private store?:Store
+  private data:Record1
+  private missions:readonly Mission[]
+  constructor(missions:readonly Mission[],store?:()=>Store|undefined){
+    this.missions=missions
+    let text:string|null=null
+    // Private windows and blocked cookies throw on access or on read. The
+    // campaign then lives until the page closes.
+    try{this.store=store?.();text=this.store?.getItem(storageKey)??null}catch{this.store=undefined}
+    if(newer(text))this.store=undefined
+    this.data=parse(text)
+  }
+  best(id:string){return this.data.best[id]}
+  stars(id:string){return this.data.best[id]?.stars??0}
+  get money(){return this.missions.reduce((s,m)=>s+(this.best(m.id)?.pay??0),0)}
+  get total(){return this.missions.reduce((s,m)=>s+this.stars(m.id),0)}
+  get complete(){return this.missions.every(m=>this.stars(m.id)>0)}
+  // Steps open one after another. Anything finished stays open for replay.
+  unlocked(id:string){
+    const i=this.missions.findIndex(m=>m.id===id)
+    return i>=0&&(i===0||this.stars(id)>0||this.stars(this.missions[i-1].id)>0)
+  }
+  get next(){return this.missions.find(m=>!this.stars(m.id))}
+  // Returns what this attempt changed. A replay adds only the improvement.
+  record(m:Mission,r:Result){
+    const stars=starsOf(r),pay=payOf(m,stars),old=this.best(m.id)
+    const improved=stars>(old?.stars??0)
+    this.data.best[m.id]={stars:Math.max(stars,old?.stars??0),pay:Math.max(pay,old?.pay??0),plays:(old?.plays??0)+1}
+    try{this.store?.setItem(storageKey,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
+    return {stars,pay,improved,first:!!stars&&!old?.stars}
+  }
+  get saved(){return !!this.store}
+}

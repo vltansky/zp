@@ -1,0 +1,275 @@
+import {raining} from './wetness.ts'
+import * as T from 'three'
+import type {Player} from './motion.ts'
+import type {Boats} from './boats.ts'
+import {swell,type Swell} from './boats.ts'
+import {Motorboat} from './boating.ts'
+import {ceiling,Helicopter} from './flight.ts'
+import {findSpots,type Spot,type Spots} from './craftSpots.ts'
+import {finish} from './startupWork.ts'
+import {boatShape,helmSeat,outboard,outboardPivot,rider} from './boatModel.ts'
+import {boatWakes} from './boatWake.ts'
+import {craftFinish,Parts} from './craftParts.ts'
+import {helicopterModel} from './helicopterModel.ts'
+import {clamp} from './geography.ts'
+
+export type CraftKind='boat'|'heli'
+// The part of Player a craft moves. The body stays with the craft so that
+// streaming, the map, sound and the HUD keep reading one position.
+type Rider=Pick<Player,'world'|'x'|'y'|'z'|'yaw'|'pitch'|'view'|'speed'|'side'|'vertical'|'drive'|'free'>&
+  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'>>
+export type CraftInput={f:number;s:number;up:number}
+export type CraftSky={hour:number;weather:string;light:number}
+type Vessel={spot:Spot;x:number;z:number;yaw:number}
+type Refusal='speed'|'air'|'shore'
+export type Offer={kind:CraftKind;index:number}
+
+const boardReach={boat:3.1,heli:4.6}
+// A craft left behind returns to its berth once nobody can see it.
+const forgotten=700,shownBoats=420,shownHeli=1500
+const boatPaints=[0x3f7fa8,0xe9ebe6,0x5d8f6b,0xb84a3b]
+
+export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(findSpots(w))}:{
+  fleet?:Boats;mobile?:boolean;spots?:Spots
+}={}){
+  const {water,air}=spots
+  const vessels=(list:Spot[]):Vessel[]=>list.map(spot=>({spot,x:spot.x,z:spot.z,yaw:spot.yaw}))
+  const boats=vessels(spots.boats),helis=vessels(spots.helis)
+  let following=false,active:Offer|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
+  const boat=new Motorboat(water,(x,z,r)=>!!fleet?.obstacle(x,z,r)||
+    boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r))
+  const heli=new Helicopter(air)
+  const list=(kind:CraftKind)=>kind==='boat'?boats:helis
+
+  // Capsule along the keel or the cabin.
+  function hullGap(v:{x:number;z:number;yaw:number},x:number,z:number,half:number,wide:number){
+    const dx=x-v.x,dz=z-v.z,u=Math.sin(v.yaw),n=-Math.cos(v.yaw),k=clamp(dx*u+dz*n,-half,half)
+    return Math.max(0,Math.hypot(dx-u*k,dz-n*k)-wide)
+  }
+  const onFoot=(p:Rider)=>!p.drive&&!p.trip&&!p.seat&&!p.passage&&!p.inClub&&Math.abs(p.vertical)<.1
+  // The closest boat or helicopter within reach of a player on foot.
+  function nearby(p:Rider):Offer|undefined{
+    if(active||!onFoot(p))return
+    let best:Offer|undefined,range=Infinity
+    for(const kind of ['boat','heli'] as const)for(const [index,v] of list(kind).entries()){
+      const d=hullGap(v,p.x,p.z,1.5,.9)
+      if(d>boardReach[kind]-.9||d>=range)continue
+      const level=kind==='boat'?water.level(v.x,v.z)??w.height(v.x,v.z):w.height(v.x,v.z)
+      if(Math.abs(p.y-level)>1.9)continue
+      best={kind,index};range=d
+    }
+    return best
+  }
+  function settle(p:Rider){
+    const c=active!.kind==='boat'?boat:heli
+    p.x=c.x;p.z=c.z;p.y=c.y;p.yaw=c.yaw;p.speed=c.speed;p.side=0;p.vertical=0
+  }
+  function board(offer:Offer|undefined,p:Rider){
+    if(!offer||active||!onFoot(p))return false
+    const v=list(offer.kind)[offer.index]
+    anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
+    active=offer;following=false
+    if(offer.kind==='boat')boat.place(v.x,v.z,v.yaw)
+    else{heli.place(v.x,v.z,v.yaw);heli.running=true}
+    p.view=0;p.pitch=-.06
+    settle(p)
+    return true
+  }
+  // A free, dry place to step out onto. The deck may stand above the gunwale.
+  function footing(p:Rider,c:{x:number;z:number;y:number;yaw:number},near:number,far:number,drop:number){
+    for(let r=near;r<=far;r+=.35)for(let k=0;k<20;k++){
+      // Sides first, bow and stern last.
+      const a=c.yaw+(k%2?-1:1)*(Math.PI/2+(k>>2)*.31*(k&2?1:-1))
+      const x=c.x+Math.sin(a)*r,z=c.z-Math.cos(a)*r
+      if(w.wet(x,z)&&!w.pierStep(x,z)||!p.free(x,z,false))continue
+      const y=w.ground(x,z)
+      if(y-c.y<drop&&c.y-y<drop)return {x,z,y}
+    }
+  }
+  function exit(p:Rider):{x:number;z:number;y:number}|Refusal{
+    if(active?.kind==='boat'){
+      if(Math.hypot(boat.speed,boat.side)>1.6)return 'speed'
+      return footing(p,boat,1.2,4.6,1.9)??'shore'
+    }
+    if(!heli.landed)return 'air'
+    return footing(p,heli,2.7,6,1.2)??'air'
+  }
+  // Returns why leaving is refused, or undefined after stepping out.
+  function leave(p:Rider):Refusal|undefined{
+    if(!active)return
+    const to=exit(p)
+    if(typeof to==='string')return to
+    const c=active.kind==='boat'?boat:heli,v=list(active.kind)[active.index]
+    v.x=c.x;v.z=c.z;v.yaw=c.yaw
+    boat.speed=boat.side=0;boat.moored=true;heli.running=false
+    active=anchor=undefined
+    p.x=to.x;p.z=to.z;p.y=to.y
+    p.speed=p.side=p.vertical=p.view=0;p.pitch=0
+    return
+  }
+  // A teleport or a return home drops the craft at once.
+  function abandon(){
+    if(!active)return
+    const v=list(active.kind)[active.index]
+    v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw
+    heli.running=false;heli.rotor=0
+    active=anchor=undefined
+  }
+  function tick(p:Rider,dt:number,input:CraftInput,rain:boolean){
+    if(!active){
+      if(heli.rotor>0)heli.tick(dt,{f:0,s:0,up:0})
+      return
+    }
+    if(active.kind==='boat')boat.tick(dt,input,rain)
+    else heli.tick(dt,input,rain)
+    settle(p)
+  }
+  // Parked craft are solid for walkers and cars.
+  const solid=(x:number,z:number,r:number)=>
+    boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r)||
+    helis.some((h,i)=>!(active?.kind==='heli'&&active.index===i)&&hullGap(h,x,z,1.6,.95)<r)
+
+  // Everything below draws. Models are built on first use.
+  const group=new T.Group(),sway:Swell={y:0,pitch:0,roll:0}
+  group.name='player-craft'
+  const tilt=new T.Euler(0,0,0,'YZX'),pose=new T.Matrix4(),tint=new T.Color()
+  let fleetMesh:ReturnType<typeof buildBoats>|undefined,machine:ReturnType<typeof helicopterModel>|undefined
+  function buildBoats(){
+    const finish=craftFinish(),{paint,trim}=boatShape('motorboat',false,false),motor=outboard()
+    const moored=[paint,trim,motor].map(g=>{
+      const m=new T.InstancedMesh(g,finish,boats.length)
+      m.frustumCulled=false;m.count=0;m.receiveShadow=true
+      return m
+    })
+    for(let i=0;i<boats.length;i++)moored[0].setColorAt(i,tint.set(0xffffff))
+    const own=new T.Group(),parts=new Parts(),hull=finish.clone()
+    rider(parts,helmSeat[0]-.06,helmSeat[1]+.03,helmSeat[2],0x2f5d7e)
+    const steer=new T.Mesh(motor,finish)
+    steer.position.set(...outboardPivot)
+    own.add(new T.Mesh(paint,hull),new T.Mesh(trim,finish),new T.Mesh(parts.merge(),finish),steer)
+    for(const m of own.children)m.castShadow=m.receiveShadow=true
+    const wake=boatWakes(1)
+    group.add(...moored,own,wake.mesh)
+    return {moored,own,steer,wake,hull,finish}
+  }
+  // `seconds` is the clock shared with the water shader.
+  function frame(p:Rider,dt:number,seconds:number,sky:CraftSky){
+    const chop=raining(sky.weather)?1.8:1
+    for(const kind of ['boat','heli'] as const)for(const [i,v] of list(kind).entries())
+      if(!(active?.kind===kind&&active.index===i)&&(v.x!==v.spot.x||v.z!==v.spot.z)&&
+        Math.hypot(v.x-p.x,v.z-p.z)>forgotten&&Math.hypot(v.spot.x-p.x,v.spot.z-p.z)>forgotten){
+        v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw
+      }
+    const close=boats.some(b=>Math.abs(b.x-p.x)<shownBoats&&Math.abs(b.z-p.z)<shownBoats)
+    if(close||active?.kind==='boat')fleetMesh??=buildBoats()
+    if(fleetMesh){
+      const {moored,own,steer,wake,hull}=fleetMesh
+      let n=0
+      for(const [i,b] of boats.entries()){
+        if(active?.kind==='boat'&&active.index===i||Math.hypot(b.x-p.x,b.z-p.z)>shownBoats)continue
+        const y=w.height(b.x,b.z)
+        swell(b.x,b.z,seconds,4.7,chop*.7,sway)
+        tilt.set(sway.roll,Math.PI/2-b.yaw,sway.pitch)
+        pose.makeRotationFromEuler(tilt).setPosition(b.x,y+sway.y,b.z)
+        moored[0].setMatrixAt(n,pose);moored[1].setMatrixAt(n,pose)
+        moored[0].setColorAt(n,tint.set(boatPaints[i%boatPaints.length]))
+        moored[2].setMatrixAt(n,pose.multiply(place.makeTranslation(...outboardPivot)))
+        n++
+      }
+      for(const m of moored){m.count=n;m.instanceMatrix.needsUpdate=n>0}
+      moored[0].instanceColor!.needsUpdate=n>0
+      own.visible=active?.kind==='boat'
+      wake.begin(seconds)
+      if(own.visible){
+        hull.color.set(boatPaints[active!.index%boatPaints.length])
+        swell(boat.x,boat.z,seconds,4.7,chop*(1+Math.min(1,Math.abs(boat.speed)/9)),sway)
+        const v=Math.max(0,boat.speed)
+        // Bow up over the hump, flatter once planing, and heeled into a turn.
+        const trim=.085*Math.exp(-(((v-5.5)/2.6)**2))+.03*Math.min(1,v/9)
+        own.rotation.order='YZX'
+        own.rotation.set(sway.roll+clamp(boat.turn*boat.speed*.045,-.3,.3),Math.PI/2-boat.yaw,sway.pitch+trim)
+        own.position.set(boat.x,boat.y+sway.y+.09*Math.min(1,v/9),boat.z)
+        steer.rotation.y=boat.rudder*.5
+        if(v>.4)wake.add(place.makeRotationY(Math.PI/2-boat.yaw).setPosition(boat.x,boat.y,boat.z),v,boat.turn/Math.max(2,v),.85,2.35)
+      }
+      wake.end()
+    }
+    const near=active?.kind==='heli'?undefined:helis.reduce<Vessel|undefined>((a,b)=>
+      Math.hypot(b.x-p.x,b.z-p.z)<Math.min(shownHeli*(mobile?.5:1),a?Math.hypot(a.x-p.x,a.z-p.z):Infinity)?b:a,undefined)
+    if(active?.kind==='heli'||near)machine??=attach()
+    if(machine){
+      const {group:g}=machine,own=active?.kind==='heli'
+      g.visible=own||!!near
+      if(g.visible){
+        const x=own?heli.x:near!.x,z=own?heli.z:near!.z
+        g.rotation.order='YZX'
+        g.rotation.set(own?heli.roll:0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:0)
+        g.position.set(x,own?heli.y:w.height(x,z),z)
+        // The rotor of the machine just left keeps winding down.
+        machine.frame(dt,own||near&&near.x===heli.x&&near.z===heli.z?heli.rotor:0,seconds,sky.light)
+      }
+    }
+  }
+  function attach(){
+    const m=helicopterModel()
+    group.add(m.group)
+    return m
+  }
+
+  // Chase camera. Yaw eases after the hull, looking around stays immediate.
+  const eye=new T.Vector3(),aim=new T.Vector3()
+  let heading=0
+  function view(camera:T.PerspectiveCamera,p:Rider,dt:number){
+    if(!active){following=false;return false}
+    const air=active.kind==='heli',c=air?heli:boat
+    const turn=Math.atan2(Math.sin(c.yaw-heading),Math.cos(c.yaw-heading))
+    heading=following?heading+turn*(1-Math.exp(-dt*(air?3.2:4.6))):c.yaw
+    following=true
+    const pace=Math.min(1,Math.abs(c.speed)/(air?50:11)),yaw=heading+p.view
+    const length=air?17+pace*5:7.6+pace*1.8,rise=clamp((air?.24:.25)-p.pitch*.7,air?-.12:.09,1.3)
+    const fx=Math.sin(yaw),fz=-Math.cos(yaw),up=air?2.2:.95
+    aim.set(c.x,c.y+up,c.z)
+    // Shorten the boom before it enters a wall, a deck or the ground.
+    let clear=length
+    for(let d=1.5;d<=length;d+=.5){
+      const x=c.x-fx*d*Math.cos(rise),z=c.z-fz*d*Math.cos(rise),y=aim.y+d*Math.sin(rise)
+      if(y<w.height(x,z)+.55||w.wall(x,z,.25,y)&&blockedAt(x,y,z)){clear=Math.max(2.4,d-.5);break}
+    }
+    eye.set(c.x-fx*clear*Math.cos(rise),aim.y+clear*Math.sin(rise),c.z-fz*clear*Math.cos(rise))
+    eye.y=Math.max(eye.y,w.height(eye.x,eye.z)+.5)
+    camera.position.copy(eye)
+    aim.x+=fx*(air?6:3.2);aim.z+=fz*(air?6:3.2);aim.y+=clamp(p.pitch,-1,1)*(air?5:2)
+    camera.up.set(0,1,0);camera.lookAt(aim)
+    return true
+  }
+  // Walls carry no height, so confirm against the roofs when flying above.
+  const blockedAt=(x:number,y:number,z:number)=>air.probe(x,y,z,.4).blocked
+
+  return {
+    group,water,air,boat,heli,
+    get active(){return active?.kind},
+    // What other players should see: the person stays where they boarded.
+    get presence(){return anchor},
+    get readout(){
+      if(!active)return
+      const c=active.kind==='boat'?boat:heli
+      return {kind:active.kind,kmh:Math.round(Math.hypot(c.speed,c.side)*3.6),
+        altitude:active.kind==='heli'?Math.round(heli.height):0,ceiling,
+        landed:active.kind==='heli'&&heli.landed,open:active.kind==='heli'&&heli.open}
+    },
+    nearby,board,leave,abandon,tick,frame,view,solid,
+    // Map markers.
+    markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],
+    dispose(){
+      if(fleetMesh){
+        const {moored,own,wake,hull,finish}=fleetMesh
+        for(const m of moored){m.geometry.dispose();m.dispose()}
+        own.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
+        wake.dispose();hull.dispose();finish.dispose()
+      }
+      machine?.dispose()
+      group.removeFromParent()
+    }
+  }
+}
+const place=new T.Matrix4()

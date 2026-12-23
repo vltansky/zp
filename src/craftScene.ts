@@ -1,0 +1,92 @@
+import type * as T from 'three'
+import {Group} from 'three'
+import {finish,inSlices} from './startupWork.ts'
+import {findSpots} from './craftSpots.ts'
+import {boatRoutes} from './boatRoutes.ts'
+import type {Player} from './motion.ts'
+import type {Controls} from './control.ts'
+import type {Atmosphere} from './light.ts'
+import type {District} from './stream.ts'
+import {AerialCity} from './aerialCity.ts'
+import {Boats} from './boats.ts'
+import {createCraft} from './craft.ts'
+import {craftPlay} from './craftPlay.ts'
+import {device} from './deviceProfile.ts'
+import {clamp} from './geography.ts'
+
+const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
+
+// Everything main.ts needs for the river and the air, behind one object:
+// passing boats, the player's craft, and the simplified city seen from above.
+export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:District,
+  {obstacle,clock,wait,compile}:{obstacle:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
+    wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>}){
+  const {world}=player,group=new Group()
+  group.name='vessels'
+  scene.add(group)
+  let craft:ReturnType<typeof createCraft>|undefined,fleet:Boats|undefined
+  // Nobody needs the river before the first streets are on screen. Build in
+  // idle slices then, and compile before the first boat comes into view.
+  function *build():Generator<void>{
+    const spots=yield* findSpots(world,obstacle)
+    boatRoutes()
+    yield
+    fleet=new Boats(spots.water,device.mobile)
+    yield
+    craft=createCraft(world,{fleet,mobile:device.mobile,spots})
+  }
+  function ready(){
+    player.craft=craft
+    ui.vessels=craftPlay(ui,craft!,fleet!)
+    ui.atlas.craft=craft!.markers
+    group.add(fleet!.group,craft!.group)
+  }
+  let begun=wait
+  if(wait){finish(build());ready()}
+  const start=async()=>{
+    begun=true
+    await inSlices(build())
+    // A driver fails only the warm-up here. The first draw compiles instead.
+    await compile(fleet!.group).catch(error=>console.warn('boat materials',error))
+    ready()
+  }
+  let aerial:AerialCity|undefined,grounded=0,strength=0,frames=0
+  // Cars and people below must not brake for, or bump into, a craft that only
+  // shares their map position. They read it as someone on another level.
+  const above={x:0,y:0,z:0,yaw:0,drive:false,belowStreet:true}
+  return {
+    group,
+    get craft(){return craft},
+    get fleet(){return fleet},
+    get active(){return craft?.active},
+    seen(p:Player){
+      if(!craft?.active)return p
+      above.x=p.x;above.y=p.y;above.z=p.z;above.yaw=p.yaw
+      return above
+    },
+    // Height that relaxes streaming detail and haze. Zero except in flight.
+    get altitude(){return craft?.active==='heli'?craft.heli.height:0},
+    get covered(){return strength>.5},
+    get stats(){return aerial?.stats},
+    frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
+      if(!begun&&++frames>40&&!district.queue.length)void start().catch(error=>console.error('boats',error))
+      if(!craft||!fleet)return
+      const seconds=clock(now),flying=craft.active==='heli'
+      craft.frame(player,dt,seconds,sky)
+      fleet.frame(camera.position,seconds,sky)
+      if(flying&&!aerial){aerial=new AerialCity(world);scene.add(aerial.group)}
+      const height=flying?camera.position.y-world.height(camera.position.x,camera.position.z):0
+      sky.aloft=smooth((height-14)/130)
+      if(!aerial)return
+      // The rotor needs five seconds to spin up, enough to build the mesh.
+      aerial.load(dt?2:0)
+      grounded=flying?0:grounded+dt
+      // Phones give the memory back soon after the flight.
+      if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;strength=0;return}
+      const open=sky.weather==='Clear'||sky.weather==='Overcast'
+      strength=aerial.ready&&open?smooth((height-16)/30):0
+      aerial.frame(camera,district.pages,district.shadowRevision,
+        {dir:sky.dir,haze:(sky.scene.fog as T.FogExp2).color,density:.00022,gloom:Number(sky.weather!=='Clear')},strength,device.mobile?2400:4390)
+    }
+  }
+}

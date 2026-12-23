@@ -21,6 +21,8 @@ export class Atlas{
   private readonly stalls:Point[][]
   private pin?:Point
   walk?:Point[]
+  // Boats and helicopters the player can take.
+  craft?:()=>readonly {kind:string;x:number;z:number}[]
   timed?:{drive:boolean;elapsed:number}
   guide?:ReturnType<typeof walkGuide>
   get goal(){return this.pin}
@@ -145,6 +147,14 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       })
+    }
+    for(const m of this.craft?.()??[]){
+      if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
+      g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
+      g.beginPath();g.arc(0,0,mini?6:7,0,TAU);g.fillStyle=m.kind==='heli'?'#ffd27a':'#8fd8ff';g.fill()
+      g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+      g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?'Г':'Ч',0,3.2)
+      g.restore()
     }
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.

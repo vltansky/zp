@@ -12,6 +12,7 @@ import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
+import {gameHost} from './games/host.ts'
 import parkViews from '../qa/parkViews.json'
 import monumentViews from '../qa/monumentViews.json'
 import prospectViews from '../qa/prospectViews.json'
@@ -82,6 +83,7 @@ import {filmCurve} from './filmCurve.ts'
 import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
+import {craftScene} from './craftScene.ts'
 import {lostContext} from './contextLoss.ts'
 import type {Place} from './types.ts'
 function decodeMap(base64:string){
@@ -288,7 +290,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving)=>district.playerObstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving)=>district.playerObstacle(x,z,r)||landmarkObstacle(x,z,r,player.y)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -465,8 +467,14 @@ async function start(){
   session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
+  const games=gameHost(ui,world,scene,cam,jump)
   // Everything else in the scene is static between streaming updates.
-  sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
+  // Boats follow the wall clock, so everyone sees the same river. Fixed
+  // captures freeze them and other QA runs start from zero.
+  const vessels=craftScene(player,ui,scene,district,{obstacle:scenery,
+    clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
+    wait:params.has('qa'),compile:g=>renderer.compileAsync(g,cam,scene)})
+  sky.cacheShadows(renderer,[vessels.group,fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
   let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1
@@ -478,6 +486,7 @@ async function start(){
     const elapsed=(now-last)/1000;last=now
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
+    games.frame(dt)
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
     const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
@@ -507,7 +516,7 @@ async function start(){
       district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying,overlook.landingCandidate)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
-      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined)
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined,vessels.altitude)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
         const car=p.trip?.car
         district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)
@@ -526,6 +535,7 @@ async function start(){
       requestAnimationFrame(frames<2?firstFrame:render);return
     }
     landmarkCut=cameraCut
+    const seen=vessels.seen(p)
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
@@ -534,21 +544,21 @@ async function start(){
       if(!seeded){traffic.reset(p);foot.reset(p);trams.reset(p);seeded=true}
       else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
-        for(let i=0;i<n;i++)traffic.frame(p,dt/n,raining(sky.weather))
-        foot.frame(p,dt)
-        trams.frame(p,dt)
+        for(let i=0;i<n;i++)traffic.frame(seen,dt/n,raining(sky.weather))
+        foot.frame(seen,dt)
+        trams.frame(seen,dt)
       }
     }else if(seeded){traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
-      for(let i=0;i<n;i++)loose.frame(p,dt/n,raining(sky.weather))
+      for(let i=0;i<n;i++)loose.frame(seen,dt/n,raining(sky.weather))
     }
     if(p.trip&&!ui.paused){
       followService(p)
       ui.checkExit()
     }
     telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
-      Math.hypot(p.x-x,p.z-z),p.trip?'ride':p.drive?'drive':'walk')
+      Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk')
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -561,8 +571,8 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
-    if(!overlook&&!photo.active)streetObscured=frameCamera(p,referenceCapture||reference,ui.paused?0:dt)
-    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip:streetObscured
+    if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt))
+    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active:streetObscured
     if(!overlook){
       if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
       // First warm the chase view behind the flight, then draw the matching
@@ -582,19 +592,22 @@ async function start(){
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
+    vessels.frame(cam,sky,ui.paused?0:dt,now)
     const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
     sky.photo=photo.active||aerial>0
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision+landmarkStream.revision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
+      !!vessels.active||pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
+    vessels.group.visible=false
     glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
+    vessels.group.visible=true
     session?.frame(dt,now,!obscured)
-    shore.frame(cam,sky,now*.001)
+    shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
     const aerialFog=aerial>0&&scene.fog instanceof T.FogExp2?scene.fog:undefined
@@ -643,7 +656,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,fleet,foot,passers:pedestrian.passers,glazing,city,district,world,player,ui,jump,cam,renderer,stats,sky,resize,car:garageFleet.car,walker:pedestrian,drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){

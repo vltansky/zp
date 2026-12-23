@@ -2,6 +2,7 @@
  "modules": ["arrivalSurface","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
+  "craft": {"args":["{out}"]},
   "firstDrive": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},
   "arrival": {},
@@ -55,6 +56,7 @@
   "frustum": {},
   "groundCache": {},
   "gameClock": {},
+  "games": {"args":["{out}","{game}"]},
   "garageViews": {"args":["{out}"]},
   "gate": {"smoke":true},
   "glazing": {},

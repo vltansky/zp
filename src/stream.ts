@@ -5,6 +5,7 @@ import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
 import {SkylineBatches} from './skylineBatches.ts'
+import {PageBatches} from './pageBatches.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
@@ -59,6 +60,7 @@ export class District{
   private overlookLanding?:ReturnType<typeof landingPacks>
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
+  private furniture:PageBatches
   private groundQueue:GroundQueue
   private packs:DistrictPacks
   private predicting=false
@@ -94,15 +96,16 @@ export class District{
     this.world=w;this.scene=scene
     this.groundQueue=queue
     this.packs=new DistrictPacks(w,rows=>queue.district(rows))
+    this.furniture=new PageBatches(scene)
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
-  update(x:number,z:number,yaw:number,quality:number,travel=yaw){
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality].join(',')
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0){
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/32)].join(',')
     if(this.last===id)return
     this.last=id
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude))
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
     const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll}=camera.rotation
@@ -229,7 +232,9 @@ export class District{
     group.updateMatrixWorld(true)
     group.traverse(o=>{o.matrixAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
-    const leave=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const apart=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
+    const leave=()=>{apart?.();alone?.()}
     return {leave,group,ground,lod,architecture,blocks,lamps,porches}
   }
   private commit(request:Request,page:Page){
@@ -245,7 +250,7 @@ export class District{
   load(budget=1.2,arrival=false,starting:boolean|'warm'=false,arrivalLimit=urgent){
     const drain=budget===Infinity
     const stop=performance.now()+budget
-    if(!this.queue.length){this.skyline?.flush(budget);return}
+    if(!this.queue.length){this.batch(budget);return}
     // Arrival collision queries and synchronous survey scripts must finish
     // before yielding. Gameplay can keep the previous page until commit.
     // An arrival still uses any tile the worker has already finished.
@@ -284,7 +289,13 @@ export class District{
     }
     if(changed)this.refreshLights()
     // A synchronous drain leaves the steady state, distant batches included.
-    if(drain&&!this.queue.length)this.skyline?.flush()
+    if(drain&&!this.queue.length)this.batch(Infinity)
+  }
+  private batch(budget:number){
+    const start=performance.now()
+    this.skyline?.flush(budget)
+    const rest=budget-(performance.now()-start)
+    if(rest>0)this.furniture.flush(rest)
   }
   dispose(){
     this.groundQueue.dispose()

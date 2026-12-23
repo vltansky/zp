@@ -1,0 +1,80 @@
+import type {PerspectiveCamera,Scene} from 'three'
+import type {World} from '../geography.ts'
+import type {Player} from '../motion.ts'
+import type {Place,Point} from '../types.ts'
+
+// Raw axes from Controls while a game has the controls. `keys` are held codes.
+export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
+
+export type Kind='delivery'|'valet'|'crane'|'kiosk'
+
+// One frame of input for a game that takes the controls away from the
+// player. x is right, y is forward, both -1..1. `act` is true only on the
+// frame of the press, so a held key never repeats an action.
+export interface Input{x:number;y:number;lift:number;act:boolean}
+
+// What the city lends to a running game. The host builds it once and every
+// game goes through it, so none of them reaches into Controls or main.ts.
+export interface Stage{
+  player:Player
+  world:World
+  scene:Scene
+  camera:PerspectiveCamera
+  touch:boolean
+  mobile:boolean
+  // The system asks for reduced motion: no camera sway, no pulsing marks.
+  calm:boolean
+  jump:(place:Place)=>void
+  toast:(text:string)=>void
+  // The dashed line on the minimap and the arrow chip. Nothing clears it.
+  guide:(pos:Point,path?:Point[])=>void
+  // The first call remembers the player's own hour and weather.
+  weather:(hour:number,weather:string)=>void
+  restoreWeather:()=>void
+  // Stops the city behind a dialog, or lets it run again.
+  hold:(on:boolean)=>void
+  // Routes movement keys, the stick and the pad to a game instead of the player.
+  operate:(on:boolean)=>void
+  root:HTMLElement
+}
+
+interface Meter{label:string;value:number;text?:string;low?:boolean}
+export interface Hud{
+  // Seconds left. Undefined hides the clock.
+  left?:number
+  line:string
+  meters:Meter[]
+}
+// Three stars, three plain rules. The first one is also the pass mark.
+export type Goals=[string,string,string]
+export interface Result{met:[boolean,boolean,boolean];rows:[string,string][]}
+export interface TouchKey{id:'up'|'down'|'act';label:string;text:string}
+
+export interface Run{
+  // True takes movement, the camera and the action keys from the player.
+  readonly captures:boolean
+  readonly keys?:TouchKey[]
+  // Extra controls of the game, shown inside the HUD.
+  readonly panel?:HTMLElement
+  // Returns the outcome once, on the frame the game ends.
+  frame(dt:number,input:Input):Result|undefined
+  hud():Hud
+  look?(camera:PerspectiveCamera,dt:number):void
+  // The rules object behind the scene, for the scripted players in qa.
+  probe():unknown
+  dispose():void
+}
+export interface Game{goals(level:number):Goals;help(touch:boolean):string;create(stage:Stage,level:number):Run}
+
+export interface Mission{
+  id:string
+  kind:Kind
+  level:number
+  title:string
+  who:string
+  place:string
+  intro:string[]
+  win:string
+  lose:string
+  pay:number
+}

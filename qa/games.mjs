@@ -1,0 +1,347 @@
+// Plays the mini-games in the built game: the campaign on desktop by keys
+// and mouse, the crane and the kiosk by touch, and a gamepad through the menu.
+//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,touch,pad]
+// Software WebGL draws about one frame a second, so the script advances the
+// game between drawn frames through the same ui.frame and games.frame calls
+// as the render loop. Every input is a DOM event or a real touch. Traffic is
+// switched off: the scripted driver does not look out for other cars.
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {openGame,withBrowser} from './harness.mjs'
+import {bundle} from './mount.mjs'
+
+const [out,file,parts='campaign,round,port,rain,saved,cones,touch,pad']=process.argv.slice(2)
+if(out)await mkdir(out,{recursive:true})
+const pilots=await bundle(`
+  export {cranePilot,kioskPilot,parkPilot,planPark,roadPilot,yardFree} from './qa/gamePilots.ts'
+  export {route} from './src/games/route.ts'`,{globalName:'pilots',name:'game-pilots'})
+
+function install(){
+  const {sim}=window,{ui,player:p,world}=sim
+  const held=new Set(),debt={}
+  // Synthetic pointers cannot be captured. Real touches still are.
+  const capture=Element.prototype.setPointerCapture
+  Element.prototype.setPointerCapture=function(id){if(id<900)capture.call(this,id)}
+  const key=(code,on)=>{
+    if(on===held.has(code))return
+    if(on)held.add(code);else held.delete(code)
+    ;(document.activeElement??document.body).dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
+  }
+  // Half pressure on a stick becomes half the frames on a key.
+  const press=(name,plus,minus,v)=>{
+    debt[name]=Math.max(-1.5,Math.min(1.5,(debt[name]??0)+v))
+    const on=Math.abs(v)>.02&&Math.abs(debt[name])>=.5?Math.sign(debt[name]):0
+    debt[name]-=on
+    key(plus,on>0);key(minus,on<0)
+  }
+  const pointer=(el,type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true}))
+  const zone=()=>document.querySelector('#stick').getBoundingClientRect()
+  let stick=false
+  const thumb=(x,y)=>{
+    const el=document.querySelector('#stick'),b=zone(),cx=b.left+90,cy=b.bottom-90,on=Math.hypot(x,y)>.03
+    const r=document.querySelector('#base').offsetWidth/2,d=Math.hypot(x,y),k=on?r*(.16+.84*Math.min(1,d))/d:0
+    if(on&&!stick){pointer(el,'pointerdown',901,cx,cy);stick=true}
+    if(on)pointer(el,'pointermove',901,cx+x*k,cy-y*k)
+    else if(stick){pointer(el,'pointerup',901,cx,cy);stick=false}
+  }
+  const finger={}
+  const hold=(id,on,n)=>{
+    if(!!finger[id]===on)return
+    finger[id]=on
+    pointer(document.querySelector('#gameKeys [data-key='+id+']'),on?'pointerdown':'pointerup',n,0,0)
+  }
+  const lift=v=>{
+    debt.lift=Math.max(-1.5,Math.min(1.5,(debt.lift??0)+v))
+    const on=Math.abs(v)>.02&&Math.abs(debt.lift)>=.5?Math.sign(debt.lift):0
+    debt.lift-=on;hold('up',on>0,902);hold('down',on<0,903)
+  }
+  const letGo=()=>{
+    for(const c of [...held])key(c,false)
+    if(stick)thumb(0,0)
+    if(document.querySelector('#gameKeys')){hold('up',false,902);hold('down',false,903)}
+    for(const k in debt)delete debt[k]
+  }
+  let now=performance.now(),mind,mine,loaded=[1e9,0]
+  const stream=()=>{
+    if(Math.hypot(p.x-loaded[0],p.z-loaded[1])<45)return
+    loaded=[p.x,p.z];sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
+  }
+  // Plays up to `seconds`, or until `until` holds or the game is over.
+  window.play=(seconds,{idle=false,until}={})=>{
+    const {games}=sim,desk=games.desk,run=desk.play
+    if(!run)return {running:false}
+    const g=run.play.probe(),kind=run.mission.kind,dt=1/30,when=until&&new Function('g','p','return '+until)
+    if(mine!==g){
+      mine=g;mind=undefined
+      if(!idle){
+        if(kind==='crane')mind=pilots.cranePilot(g,true)
+        if(kind==='kiosk')mind=pilots.kioskPilot(g,.9)
+        if(kind==='valet'){
+          stream()
+          const plan=pilots.planPark(pilots.yardFree(world,p),{...g.yard,start:{x:p.x,z:p.z,yaw:p.yaw}})
+          if(!plan)throw Error('no way into the bay in the live city')
+          mind=pilots.parkPilot(plan)
+        }
+      }
+    }
+    let t=0,leg=-1
+    for(;t<seconds&&desk.running&&!ui.paused;t+=dt){
+      if(kind==='delivery'||kind==='valet')stream()
+      if(!idle){
+        if(kind==='crane'){
+          const o=mind(dt)
+          if(ui.touch){thumb(o.x,o.y);lift(o.lift);if(o.act)pointer(document.querySelector('#gameKeys [data-key=act]'),'pointerdown',904,0,0)}
+          else{for(const [v,a,b] of [[o.x,'KeyD','KeyA'],[o.y,'KeyW','KeyS'],[o.lift,'ArrowUp','ArrowDown']]){key(a,v>0);key(b,v<0)};key('Space',!!o.act)}
+        }else if(kind==='kiosk'){
+          const day=g.day.foods
+          mind(dt,ui.touch?{cook:f=>document.querySelectorAll('.kiosk .cook')[day.indexOf(f)].click(),serve:i=>document.querySelectorAll('.kiosk .guest')[i].click()}:
+            {cook:f=>{key('Digit'+(day.indexOf(f)+1),true);key('Digit'+(day.indexOf(f)+1),false)},serve:i=>{key('Digit'+(day.length+i+1),true);key('Digit'+(day.length+i+1),false)}})
+        }else{
+          if(kind==='delivery'&&g.stop&&leg!==g.leg){
+            leg=g.leg
+            const calm=g.round.calm?4:5
+            if(!mind||mind.leg!==leg){mind=pilots.roadPilot(world,pilots.route(world,[p.x,p.z],g.stop.p),calm,20);mind.leg=leg}
+          }
+          const {f,s}=mind(p,dt)
+          press('f','KeyW','KeyS',f);press('s','KeyD','KeyA',s)
+        }
+      }
+      now+=dt*1000
+      ui.frame(dt,now,[],[]);sim.games.frame(dt)
+      if(when?.(g,p)){t+=dt;break}
+    }
+    if(!desk.running||ui.paused)letGo()
+    return {running:desk.running,t:+t.toFixed(1),left:g.left,x:+p.x.toFixed(1),z:+p.z.toFixed(1),speed:+p.speed.toFixed(1)}
+  }
+  window.rest=letGo
+  window.look=async(frames=3)=>{
+    letGo();sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
+    const paused=ui.paused;ui.paused=true
+    for(let i=0;i<frames;i++)await new Promise(requestAnimationFrame)
+    ui.paused=paused
+  }
+}
+
+// A software frame can take longer than the harness allows for a picture.
+async function shot(page,dir,name){
+  await page.screenshot({path:dir+'/'+name+'.png',timeout:200000})
+}
+const card=page=>page.evaluate(()=>({open:document.querySelector('#gameDesk')?.open,title:document.querySelector('#gameDeskTitle')?.textContent,
+  stars:document.querySelectorAll('#gameDesk .big .on').length,rows:[...document.querySelectorAll('#gameDesk .sum div')].map(d=>d.textContent)}))
+const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('zp-games')??'null'))
+// Playwright waits for two drawn frames before a click. One real click
+// proves the mouse, the rest go straight to the button.
+const press=(page,name)=>page.evaluate(name=>{
+  const b=[...document.querySelectorAll('#gameDesk footer button')].find(b=>b.textContent.includes(name))
+  if(!b)throw Error('no button '+name)
+  b.click()
+},name)
+async function pick(page,id){
+  await page.evaluate(id=>document.querySelector('#gameDesk li button[data-id="'+id+'"]').click(),id)
+  await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати',undefined,{polling:100})
+}
+async function next(page){
+  await press(page,'Далі')
+  await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати',undefined,{polling:100})
+  await press(page,'Почати')
+}
+const steps=['yard-1','kiosk-1','round-1','port-1','yard-2','round-2','kiosk-2','port-2','yard-3']
+const seed=n=>({script:([ids,mark])=>{
+  // The script runs again on reload and must not undo what the run saved.
+  if(sessionStorage.getItem(mark))return
+  sessionStorage.setItem(mark,'1')
+  localStorage.setItem('zp-games',JSON.stringify({v:1,best:Object.fromEntries(ids.map(id=>[id,{stars:1,pay:50,plays:1}]))}))
+},arg:[steps.slice(0,n),'zp-games-seeded']})
+async function begin(browser,n,id){
+  const {page,errors}=await open(browser,{viewport:{width:720,height:450},init:seed(n)})
+  await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+  await pick(page,id);await press(page,'Почати')
+  return {page,errors}
+}
+async function snap(page,name,frames){
+  if(!out)return
+  await page.evaluate(n=>look(n),frames)
+  await shot(page,out,name)
+}
+async function finish(page,name,stars=1){
+  const s=await page.evaluate(()=>play(900))
+  assert.equal(s.running,false,name+' never ended '+JSON.stringify(s))
+  const c=await card(page)
+  console.log(name,JSON.stringify(c))
+  assert.ok(c.open&&c.stars>=stars,name+' got '+c.stars+' stars')
+  await page.waitForTimeout(900)
+  if(out)await shot(page,out,name+'-result')
+  return c
+}
+async function open(browser,options){
+  const {page,errors}=await openGame(browser,{file,query:'qa&traffic=off'+(options.hasTouch?'&touch=1':''),console:true,maxLength:500,timeout:600000,setup:p=>p.setDefaultTimeout(600000),...options})
+  await page.addScriptTag({content:pilots});await page.evaluate(install)
+  return {page,errors}
+}
+
+await withBrowser(async browser=>{
+  if(parts.includes('campaign')){
+    const {page,errors}=await open(browser,{viewport:{width:720,height:450}})
+    assert.equal(await page.locator('#gameDesk').count(),0,'the games loaded before anyone asked')
+    await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),1)
+    await page.locator('#gameDesk li button').nth(3).click({force:true})
+    assert.equal(await page.locator('#gameDesk ol').count(),1,'a locked step opened')
+    if(out)await shot(page,out,'list')
+
+    await pick(page,'yard-1');await press(page,'Почати')
+    await page.evaluate(()=>play(40,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<9'}));await snap(page,'yard-1')
+    // Escape pauses the game under the regular menu.
+    await page.keyboard.press('Escape')
+    assert.ok(await page.evaluate(()=>document.querySelector('#settings').open&&sim.ui.paused&&sim.games.running))
+    if(out)await shot(page,out,'pause')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.evaluate(()=>sim.ui.paused),false)
+    await finish(page,'yard-1',2)
+    assert.ok((await saved(page)).best['yard-1'].stars>=2)
+
+    await next(page)
+    await page.evaluate(()=>play(30,{until:'g.queue.filter(Boolean).length>1&&g.tray.length'}));await snap(page,'kiosk-1')
+    await finish(page,'kiosk-1',2)
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('campaign ok')
+  }
+  if(parts.includes('round')){
+    const {page,errors}=await begin(browser,2,'round-1')
+    await snap(page,'round-1-start')
+    await page.evaluate(()=>play(200,{until:'Math.hypot(p.x-g.stop.p[0],p.z-g.stop.p[1])<45'}));await snap(page,'round-1-stop')
+    await finish(page,'round-1')
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('round ok')
+  }
+  if(parts.includes('port')){
+    const {page,errors}=await begin(browser,3,'port-1')
+    await page.evaluate(()=>play(30,{until:'g.held&&g.hook>4'}));await snap(page,'port-1')
+    await page.evaluate(()=>play(40,{until:'Math.abs(g.phi)<.5&&g.held'}));await snap(page,'port-1-barge')
+    await finish(page,'port-1',2)
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('port ok')
+  }
+  if(parts.includes('rain')){
+    const {page,errors}=await open(browser,{viewport:{width:720,height:450},init:seed(4)})
+    const before=await page.evaluate(()=>[sim.sky.hour,sim.sky.weather])
+    await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+    await pick(page,'yard-2');await press(page,'Почати')
+    await page.evaluate(()=>play(40,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<9'}));await snap(page,'yard-2')
+    await finish(page,'yard-2',2)
+
+    // A rainy round lost to the clock, tried again, then abandoned.
+    await next(page)
+    assert.equal(await page.evaluate(()=>sim.sky.weather),'Rain')
+    await page.evaluate(()=>play(12));await snap(page,'round-2-rain',4)
+    await page.evaluate(()=>play(400,{idle:true}))
+    let c=await card(page)
+    assert.ok(c.open&&c.stars===0&&c.title==='Не цього разу',JSON.stringify(c))
+    if(out)await shot(page,out,'round-2-lost')
+    assert.equal((await saved(page)).best['round-2'].stars,0)
+    await press(page,'Ще раз')
+    assert.ok(await page.evaluate(()=>sim.games.running&&sim.games.desk.play.play.probe().elapsed<1))
+    await page.keyboard.press('j');await press(page,'Завершити')
+    assert.equal(await page.evaluate(()=>sim.games.running),false)
+    await page.keyboard.press('Escape')
+    const after=await page.evaluate(()=>[sim.sky.hour,sim.sky.weather,sim.ui.paused,sim.ui.operator===undefined,sim.cam.fov,document.body.className])
+    assert.ok(Math.abs(after[0]-before[0])<.02&&after[1]===before[1],'weather '+before+' became '+after)
+    assert.ok(!after[2]&&after[3]&&!/gaming|operating/.test(after[5]),JSON.stringify(after))
+
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('rain ok')
+  }
+  if(parts.includes('saved')){
+    const {page,errors}=await begin(browser,5,'round-2')
+    await page.evaluate(()=>play(500,{idle:true}))
+    assert.equal((await saved(page)).best['round-2'].plays,1)
+    await page.keyboard.press('Escape');await page.keyboard.press('Escape')
+    // The close event resumes the city a task later. Until then J is ignored.
+    await page.waitForFunction(()=>!sim.ui.paused,undefined,{polling:100})
+    // A jump across the city drops the job, and nothing of it stays behind.
+    await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor();await pick(page,'yard-1');await press(page,'Почати')
+    const props=()=>page.evaluate(()=>sim.car.parent.children.filter(o=>/^(Parking marks|Delivery mark|River port game|Kiosk game)$/.test(o.name)).length)
+    assert.equal(await props(),1)
+    await page.evaluate(()=>{sim.jump(sim.city.places[0]);play(.1,{idle:true})})
+    assert.equal(await page.evaluate(()=>sim.games.running),false);assert.equal(await props(),0)
+    assert.equal(await page.evaluate(()=>document.querySelectorAll('#gameHud,#gameTip,#gameKeys,.kiosk').length),0)
+
+    const money=await page.evaluate(()=>sim.games.desk.progress.money)
+    await page.reload();await page.waitForFunction(()=>window.sim?.stats.frames>2,undefined,{timeout:240000})
+    await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+    assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),6)
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'round-2')
+    if(out)await shot(page,out,'list-saved')
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('saved ok')
+  }
+  if(parts.includes('cones')){
+    const {page,errors}=await begin(browser,8,'yard-3')
+    await page.evaluate(()=>play(60,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<8'}));await snap(page,'yard-3')
+    await finish(page,'yard-3',2)
+    // Leave the bay across the cones: they fall, and the fall is counted.
+    await press(page,'Ще раз')
+    const fell=await page.evaluate(()=>{
+      const g=sim.games.desk.play.play.probe(),{bay}=g.yard,s=Math.sin(bay.yaw),c=Math.cos(bay.yaw)
+      Object.assign(sim.player,{x:bay.x-c*.75,z:bay.z-s*.75,yaw:bay.yaw})
+      sim.player.y=sim.world.ground(sim.player.x,sim.player.z);play(.2,{idle:true})
+      return [g.down.size,g.contacts]
+    })
+    assert.ok(fell[0]>0&&fell[1]>0,'cones stood through the car: '+fell)
+    await page.evaluate(()=>{const {bay}=sim.games.desk.play.play.probe().yard;Object.assign(sim.player,{x:bay.x+5*Math.sin(bay.yaw),z:bay.z-5*Math.cos(bay.yaw),yaw:bay.yaw+Math.PI})})
+    await snap(page,'yard-3-fallen')
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('cones ok')
+  }
+  if(parts.includes('touch')){
+    const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(7)})
+    if(out)await shot(page,out,'touch-city')
+    await page.locator('#gamesBtn').tap();await page.locator('#gameDesk[open]').waitFor()
+    await page.locator('#gameDesk li button[data-id="port-1"]').tap();await page.locator('#gameDesk footer .main').tap()
+    // Real fingers first: hold the arrow and drag the stick over several drawn frames.
+    const cdp=await page.context().newCDPSession(page),spot=async s=>{const b=await page.locator(s).boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2}}
+    const up=await spot('#gameKeys [data-key=up]'),base=await spot('#base'),from=await page.evaluate(()=>{const g=sim.games.desk.play.play.probe();return [g.hook,g.phi]})
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...up,id:1},{...base,id:2}]})
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...up,id:1},{x:base.x+45,y:base.y,id:2}]})
+    await page.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame)})
+    const to=await page.evaluate(()=>{const g=sim.games.desk.play.play.probe();return [g.hook,g.phi]})
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    assert.ok(to[0]>from[0]+.2&&to[1]<from[1]-.005,'touch moved nothing: '+from+' -> '+to)
+    await page.evaluate(()=>play(60,{until:'g.held&&g.hook>4.5'}));await snap(page,'touch-port-1')
+    await finish(page,'touch-port-1',1)
+    await page.setViewportSize({width:390,height:760})
+    await press(page,'До списку')
+    await page.locator('#gameDesk li button[data-id="kiosk-2"]').tap();if(out)await shot(page,out,'touch-brief')
+    await page.locator('#gameDesk footer .main').tap()
+    await page.locator('.kiosk .cook').nth(1).tap()
+    assert.equal(await page.evaluate(()=>sim.games.desk.play.play.probe().burners[0]?.food),'kvass')
+    await page.evaluate(()=>play(40,{until:'g.queue.filter(Boolean).length>1&&g.tray.length'}));await snap(page,'touch-kiosk-2')
+    await finish(page,'touch-kiosk-2',1)
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('touch ok')
+  }
+  if(parts.includes('pad')){
+    const {page,errors}=await open(browser,{viewport:{width:640,height:400},init:[seed(4),()=>{
+      const pad={connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+      window.pad=pad;navigator.getGamepads=()=>[pad]
+    }]})
+    await page.bringToFront()
+    // One tick with the button down, one with it up, as a thumb would.
+    await page.evaluate(()=>{let t=performance.now()+1e6;window.tick=(n=1)=>{for(let i=0;i<n;i++){t+=40;sim.ui.frame(.04,t,[],[]);sim.games.frame(.04)}}
+      window.tap=i=>{pad.buttons[i]={pressed:true,value:1};tick();pad.buttons[i]={pressed:false,value:0};tick()}})
+    const settle=()=>page.waitForTimeout(400)
+    await page.evaluate(()=>tap(9));assert.ok(await page.evaluate(()=>document.querySelector('#settings').open),'Start opens the menu')
+    await page.evaluate(()=>{for(let i=0;i<30&&document.activeElement?.id!=='gamesMenu';i++)tap(13);tap(0)})
+    await page.locator('#gameDesk[open]').waitFor()
+    await page.evaluate(()=>{for(let i=0;i<30&&document.activeElement?.dataset.id!=='port-1';i++)tap(13);tap(0)})
+    await page.locator('#gameDesk footer .main',{hasText:'Почати'}).waitFor();await settle()
+    await page.evaluate(()=>tap(0));assert.ok(await page.evaluate(()=>sim.games.running),'A starts the job')
+    const moved=await page.evaluate(()=>{const g=sim.games.desk.play.play.probe(),a=[g.phi,g.radius,g.hook];pad.axes=[.9,-.9,0,-.9];tick(40);pad.axes=[0,0,0,0];tick();return [g.phi-a[0],g.radius-a[1],g.hook-a[2]]})
+    assert.ok(moved[0]<-.05&&moved[1]>.5&&moved[2]>.5,'sticks '+moved)
+    await page.evaluate(()=>{tap(9)});assert.ok(await page.evaluate(()=>document.querySelector('#settings').open&&sim.ui.paused))
+    await page.evaluate(()=>{tap(1)});assert.equal(await page.evaluate(()=>sim.ui.paused),false)
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('pad ok')
+  }
+},{args:['--mute-audio']})

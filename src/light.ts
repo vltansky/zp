@@ -180,6 +180,8 @@ export class Atmosphere {
   cacheShadows(renderer:T.WebGLRenderer,actors:T.Object3D[]){
     this.shadowCache.install(renderer,this.sun,actors)
   }
+  // Share of the ground haze left behind while climbing, 0 on the street.
+  aloft=0
   // Recompute from the base every frame. Both the bridge and the river can
   // request a clear view, so take the clearer one without compounding them.
   shoreHaze(weight:number){
@@ -187,6 +189,8 @@ export class Atmosphere {
     const density=hazeByQuality[this.quality]*(1-.822*weight)
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
+    if(this.aloft&&(this.weather==='Clear'||this.weather==='Overcast'))
+      this.scene.fog.density=Math.min(this.scene.fog.density,hazeByQuality[this.quality]*(1-.88*this.aloft))
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){

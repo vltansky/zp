@@ -36,7 +36,7 @@ export async function riverHorizon(world:World,background=false){
     field:{value:field},aerial:{value:aerial},
     region:{value:new T.Vector4(left,top,width*10,height*10)},
     strength:{value:0},haze:{value:new T.Color()},daylight:{value:1},rain:{value:0},
-    bearing:{value:0},arc:{value:1},seconds:{value:0},edge:{value:475}
+    bearing:{value:0},arc:{value:1},aloft:{value:0},seconds:{value:0},edge:{value:475}
   }
   const material=new T.ShaderMaterial({
     uniforms,vertexShader:distantVertex,fragmentShader:distantFragment,
@@ -88,12 +88,14 @@ export async function riverHorizon(world:World,background=false){
   group.name='distant-horizon'
   group.add(mesh,towers,permanentGranite(world))
   const direction=new T.Vector3()
-  function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number){
+  // `covered` hides the tall blocks while aerialCity.ts draws every building.
+  function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number,covered=false){
     const {x,z}=camera.position
     const fog=sky.scene.fog as T.FogExp2
     const strength=coastWeight(pixels,width,height,x-left,z-top)
     const clear=sky.weather!=='Mist'&&!raining(sky.weather)
-    mesh.visible=towers.visible=clear
+    mesh.visible=clear
+    towers.visible=clear&&!covered
     uniforms.strength.value=clear?1:0
     const nearShore=clear&&strength>.002
     woods.mesh.visible=nearShore
@@ -126,6 +128,7 @@ export async function riverHorizon(world:World,background=false){
     uniforms.bearing.value=Math.atan2(direction.x,-direction.z)
     uniforms.arc.value=Math.min(Math.PI,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)+Math.abs(direction.y)*1.2+.12)
     uniforms.seconds.value=seconds
+    uniforms.aloft.value=sky.aloft
     if(nearShore)woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
   }
   return {mesh:group,frame}

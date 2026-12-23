@@ -1,0 +1,113 @@
+import type {Controls} from './control.ts'
+import type {createCraft,CraftKind} from './craft.ts'
+import type {Boats} from './boats.ts'
+import {craftSound} from './craftSound.ts'
+import {hulls} from './boatRoutes.ts'
+import {sound} from './radio.ts'
+import {clamp,distance} from './geography.ts'
+
+// Player-facing side of the boat and the helicopter: prompts, the speed and
+// height readout, help for the current device and sound. Controls calls it
+// through ui.vessels; the simulation itself lives in craft.ts.
+type Craft=ReturnType<typeof createCraft>
+const names:Record<CraftKind,string>={boat:'Моторний човен',heli:'Гелікоптер'}
+const el=(id:string)=>document.getElementById(id)!
+const keys=(...list:[string,string][])=>list.map(([k,what])=>'<kbd>'+k+'</kbd> '+what).join(' ')
+
+export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
+  const p=ui.player
+  const panel=document.createElement('div')
+  panel.id='craftHud';panel.hidden=true
+  panel.innerHTML='<div><b id="craftSpeed">0</b><small>км/год</small></div><div id="craftHeight"><b id="craftAltitude">0</b><small>м над землею</small></div><p id="craftNote" role="status"></p><p id="craftKeys"></p>'
+  el('ui').append(panel)
+  let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0
+  function leave(){
+    const refused=craft.leave(p)
+    ui.toast(refused==='speed'?'Спершу зупиніть човен':refused==='shore'?'Підійдіть до причалу або вільного берега':
+      refused==='air'?'Спершу посадіть гелікоптер на рівне місце':'Ви вийшли на берег')
+    if(!refused)ui.release()
+    ui.mode()
+    return true
+  }
+  // One button boards, the same one steps off.
+  function use(){
+    if(ui.paused)return false
+    if(craft.active)return leave()
+    const offer=craft.nearby(p)
+    if(!offer||!craft.board(offer,p))return false
+    ui.atlas.goal=undefined
+    ui.release();ui.mode()
+    if(offer.kind==='heli')ui.toast('Гвинт розкручується. Зачекайте кілька секунд',3200)
+    return true
+  }
+  // Picked in the chooser from afar: point the map at the closest one.
+  function guide(kind:CraftKind){
+    if(craft.nearby(p)?.kind===kind){use();return}
+    const near=craft.markers().filter(m=>m.kind===kind).sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
+    if(!near)return
+    ui.atlas.goal=[near.x,near.z]
+    ui.toast(kind==='boat'?'Найближчий човен позначено на мапі':'Найближчий гелікоптер позначено на мапі',3200)
+  }
+  function status(){
+    const r=craft.readout
+    if(r?.kind!=='heli')return r&&craft.boat.shallow>.35?'Мілина':''
+    if(r.landed)return craft.heli.rotor<.94?'Розкручування гвинта':'Готовий до зльоту'
+    if(r.altitude>r.ceiling-110)return 'Гранична висота близько'
+    return r.altitude<16?r.open?'Можна сідати':'Для посадки потрібне рівне відкрите місце':''
+  }
+  // Runs with the 9 Hz interface refresh.
+  function hud(){
+    const {active,readout}=craft
+    panel.hidden=!active
+    if(!readout||!active){shown='';return}
+    if(shown!==active){
+      since=performance.now()
+      shown=active
+      el('craftHeight').hidden=active==='boat'
+      el('craftKeys').innerHTML=active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):
+        keys(['Пробіл','Вище'],['Q','Нижче'],['W S','Вперед · назад'],['A D','Поворот'],['E','Вийти'])
+    }
+    // The keys are a reminder, not a permanent panel over the view.
+    el('craftKeys').hidden=performance.now()-since>14000
+    el('craftSpeed').textContent=String(readout.kmh)
+    el('craftAltitude').textContent=String(readout.altitude)
+    const next=status()
+    if(next!==note)el('craftNote').textContent=note=next
+  }
+  // The closest vessel within earshot, quieter with distance.
+  function passing(){
+    let best=170,found:{gain:number;pan:number;pace:number;big:boolean}|undefined
+    for(const b of fleet.boats){
+      if(!b.shown)continue
+      const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz)
+      if(d>=best)continue
+      best=d
+      const yaw=p.yaw+p.view
+      found={gain:(1-d/170)**2*.8,pan:clamp((dx*Math.cos(yaw)+dz*Math.sin(yaw))/Math.max(d,12),-.8,.8),
+        pace:Math.min(1,b.speed/9),big:hulls[b.route.kind].length>5}
+    }
+    return found&&{kind:found.big?'vessel' as const:'boat' as const,power:.55,pace:found.pace,gain:found.gain,pan:found.pan}
+  }
+  function hear(){
+    const other=passing(),{boat,heli,active}=craft
+    if(!ui.audio||!sounds&&!active&&!other)return
+    sounds??=craftSound(ui.audio)
+    const far=active==='heli'||heli.rotor<=.02?0:Math.max(0,1-Math.hypot(heli.x-p.x,heli.z-p.z)/150)
+    sounds.frame(active==='boat'?{kind:'boat',power:Math.min(1,.12+Math.abs(boat.throttle)*.88),pace:Math.min(1,Math.abs(boat.speed)/11),gain:1,pan:0}:
+      active==='heli'||far?{kind:'heli',power:heli.rotor,pace:Math.min(1,Math.abs(heli.speed)/50),gain:active==='heli'?1:far,pan:0}:undefined,
+    other,!ui.paused&&!ui.photo.active&&!sound.muted)
+    if(boat.hit>1.2||heli.hit>1.2)ui.toast(active==='heli'?'Обережно: перешкода':'Обережно: берег',1200)
+    boat.hit=heli.hit=0
+  }
+  return {
+    use,guide,hud,hear,
+    get active(){return craft.active},
+    get name(){return craft.active?names[craft.active]:''},
+    get offer(){
+      const kind=craft.nearby(p)?.kind
+      return kind&&(kind==='boat'?'Сісти в човен':'Сісти в гелікоптер')
+    },
+    get presence(){return craft.presence},
+    markers:craft.markers
+  }
+}

@@ -1,0 +1,203 @@
+import {craftMix} from '../src/craftSound.ts'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {PerspectiveCamera,Mesh} from 'three'
+import {cityPayload} from '../cityPayload.mjs'
+import {World} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
+import {Waterway} from '../src/waterway.ts'
+import {Airspace,ceiling,Helicopter,type Stick} from '../src/flight.ts'
+import {createCraft} from '../src/craft.ts'
+import {Boats} from '../src/boats.ts'
+import {AerialCity} from '../src/aerialCity.ts'
+import {helicopterModel} from '../src/helicopterModel.ts'
+import {roofTop} from '../src/roofTops.ts'
+
+const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const water=new Waterway(w),air=new Airspace(water)
+const still={f:0,s:0,up:0},noon={hour:13,weather:'Clear',light:1}
+const markers=createCraft(w).markers()
+const pad=markers.find(m=>m.kind==='heli')!
+
+function airborne(x=pad.x,z=pad.z,y?:number){
+  const h=new Helicopter(air)
+  h.place(x,z,0);h.running=true;h.rotor=1;h.landed=false
+  h.y=y??w.height(x,z)+80
+  return h
+}
+const fly=(h:Helicopter,seconds:number,stick:Stick|((t:number)=>Stick),hz=60)=>{
+  for(let i=0;i<seconds*hz;i++)h.tick(1/hz,typeof stick==='function'?stick(i/hz):stick)
+  return h
+}
+
+test('the helicopter flies the same from 20 to 120 frames a second',()=>{
+  const plan=(t:number)=>({f:t+1e-9<10?1:.3,s:t+1e-9<5?0:.4,up:t+1e-9<3?1:0})
+  const runs=[20,30,60,120].map(hz=>fly(airborne(pad.x,pad.z,170),16,plan,hz))
+  for(const h of runs){
+    assert.ok(Math.hypot(h.x-runs[3].x,h.z-runs[3].z)<.2)
+    assert.ok(Math.abs(h.y-runs[3].y)<.05)
+  }
+})
+test('it needs rotor speed to lift, then holds its height and position hands off',()=>{
+  const h=new Helicopter(air)
+  h.place(pad.x,pad.z,0);h.running=true
+  fly(h,2,{...still,up:1})
+  assert.ok(h.landed)
+  fly(h,7,{...still,up:1})
+  assert.ok(!h.landed&&h.height>10)
+  fly(h,6,still)
+  const {x,y,z}=h
+  fly(h,20,still)
+  assert.ok(Math.hypot(h.x-x,h.z-z)<.5&&Math.abs(h.y-y)<.05)
+})
+test('a descent over open ground ends in a gentle landing',()=>{
+  const h=airborne()
+  let touch=0
+  for(let i=0;i<60*60&&!h.landed;i++){touch=h.climb;h.tick(1/60,{...still,up:-1})}
+  assert.ok(h.landed&&touch> -1.2,'touchdown '+touch)
+  assert.equal(h.y,w.height(h.x,h.z))
+})
+test('it hovers above water and never lands there, and the ceiling is soft',()=>{
+  const h=fly(airborne(-700,1900,60),40,{...still,up:-1})
+  assert.ok(!h.landed&&h.y>14.5+1.8&&h.y<14.5+3.2,String(h.y))
+  const top=fly(airborne(),200,{...still,up:1})
+  assert.ok(top.y>ceiling-25&&top.y<=ceiling+.5,String(top.y))
+})
+test('map edges stop the flight without a wall hit',()=>{
+  const [l,t,r,b]=w.city.bounds
+  for(let k=0;k<4;k++){
+    const h=airborne(k===0?r-900:k===2?l+900:0,k===1?b-900:k===3?t+900:0,390)
+    h.yaw=[Math.PI/2,Math.PI,-Math.PI/2,0][k]
+    fly(h,60,{...still,f:1})
+    assert.ok(h.x>l+40&&h.x<r-40&&h.z>t+40&&h.z<b-40)
+    assert.equal(h.hit,0)
+  }
+})
+test('low flight across the city never enters a roof, a bridge, a mast or the dam',()=>{
+  const starts:[number,number,number][]=[[80,-472,22],[500,-124,30],[-1900,520,30],[-1800,820,25],[-3560,-1320,25],[-1700,-1700,70],[1842,491,40],[-1540,-300,50],[-2500,3400,30]]
+  let contacts=0
+  for(const [i,[x,z,up]] of starts.entries())for(let a=0;a<5;a++){
+    const h=airborne(x,z,w.height(x,z)+up)
+    h.yaw=a*1.256
+    if(air.probe(h.x,h.y,h.z,6).blocked)continue
+    for(let k=0;k<20*35;k++){
+      h.tick(.05,{f:1,s:Math.sin(k*.02+i*2+a)*.7,up:Math.sin(k*.011+a)*.5})
+      const p=air.probe(h.x,h.y,h.z,5.6)
+      assert.ok(!p.blocked,'inside something at '+[h.x,h.y,h.z].map(Math.round))
+      assert.ok(h.y>=w.height(h.x,h.z)-.01)
+    }
+    if(h.hit)contacts++
+  }
+  assert.ok(contacts>4,'no wall was exercised')
+})
+test('a landing needs level, dry, open ground clear of roads and trees',()=>{
+  assert.ok(air.landable(pad.x,pad.z))
+  const road=w.city.roads.find(r=>r.type==='primary'&&!r.bridge)!
+  assert.ok(!air.landable(...road.p[1]))
+  assert.ok(!air.landable(-700,1900))
+  const b=w.city.buildings.find(o=>(o.levels??0)>8)!
+  assert.ok(!air.landable(...b.p[0]))
+  for(const m of markers)if(m.kind==='heli')assert.ok(air.landable(m.x,m.z),'pad '+m.index)
+})
+
+test('the player can board every berth from its pier and step off again',()=>{
+  const all=markers.filter(m=>m.kind==='boat')
+  assert.ok(all.length>=15)
+  for(const m of all){
+    const craft=createCraft(w),p=new Player(w)
+    // Look for a spot on foot within reach, on the deck beside the hull.
+    let stood=false
+    for(let r=.9;r<2.8&&!stood;r+=.2)for(let k=0;k<24&&!stood;k++){
+      const x=m.x+r*Math.cos(k*Math.PI/12),z=m.z+r*Math.sin(k*Math.PI/12)
+      if(w.wet(x,z)&&!w.pierStep(x,z)||!p.free(x,z,false))continue
+      p.x=x;p.z=z;p.y=w.ground(x,z)
+      stood=craft.nearby(p)?.index===m.index
+    }
+    assert.ok(stood,'no access to berth '+m.index)
+    const from=[p.x,p.z]
+    assert.ok(craft.board(craft.nearby(p),p))
+    assert.equal(craft.active,'boat')
+    assert.deepEqual([craft.presence!.x,craft.presence!.z],from)
+    assert.equal(craft.nearby(p),undefined)
+    assert.equal(craft.leave(p),undefined)
+    assert.equal(craft.active,undefined)
+    assert.ok(p.free(p.x,p.z,false)&&(!w.wet(p.x,p.z)||w.pierStep(p.x,p.z)))
+  }
+})
+test('leaving is refused at speed, offshore and in the air',()=>{
+  const craft=createCraft(w),p=new Player(w),m=markers[0]
+  p.x=m.x;p.z=m.z;p.y=water.level(m.x,m.z)!
+  assert.ok(craft.board(craft.nearby(p),p))
+  craft.boat.place(1200,2950,1.87)
+  assert.equal(craft.leave(p),'shore')
+  for(let i=0;i<200;i++)craft.tick(p,.05,{f:1,s:0,up:0},false)
+  assert.equal(craft.leave(p),'speed')
+  assert.ok(p.x===craft.boat.x&&p.speed>5)
+  craft.abandon()
+  p.x=pad.x+2;p.z=pad.z;p.y=w.height(p.x,p.z);p.speed=0
+  const offer=craft.nearby(p)
+  assert.equal(offer?.kind,'heli')
+  assert.ok(craft.board(offer,p))
+  for(let i=0;i<200;i++)craft.tick(p,.05,{f:0,s:0,up:1},false)
+  assert.equal(craft.leave(p),'air')
+  for(let i=0;i<2000&&!craft.heli.landed;i++)craft.tick(p,.05,{f:0,s:0,up:-1},false)
+  assert.equal(craft.leave(p),undefined)
+  assert.ok(p.free(p.x,p.z,false)&&!craft.solid(p.x,p.z,.3))
+})
+test('drawing and the chase camera work for both craft without a browser',()=>{
+  const fleet=new Boats(water),craft=createCraft(w,{fleet}),p=new Player(w),camera=new PerspectiveCamera()
+  for(const m of [markers[0],pad]){
+    p.x=m.x+(m.kind==='heli'?2:0);p.z=m.z;p.y=w.height(m.x,m.z)
+    assert.ok(craft.board(craft.nearby(p),p))
+    for(let i=0;i<40;i++){
+      craft.tick(p,.05,{f:.2,s:.1,up:.5},false);craft.frame(p,.05,i*.05,noon);fleet.frame(p,i*.05,noon)
+      assert.ok(craft.view(camera,p,.05))
+      assert.ok(camera.position.toArray().every(Number.isFinite)&&camera.position.y>w.height(camera.position.x,camera.position.z)+.4)
+    }
+    craft.abandon()
+  }
+  assert.equal(craft.view(camera,p,.05),false)
+  craft.dispose();fleet.dispose()
+})
+test('the helicopter mesh is finite, stands on its wheels and stays light',()=>{
+  const m=helicopterModel()
+  let triangles=0
+  m.group.traverse(o=>{
+    if(!(o instanceof Mesh)||o.name==='navigation-lights')return
+    const {position}=o.geometry.attributes
+    assert.ok(position.array.every(Number.isFinite))
+    triangles+=(o.geometry.index?.count??position.count)/3
+  })
+  assert.ok(triangles<9000,String(triangles))
+  m.dispose()
+})
+test('the aerial city keeps every building, inside a fixed budget',()=>{
+  const city=new AerialCity(w)
+  let slices=0
+  while(!city.ready&&slices++<1e5)city.load(2)
+  const {buildings,triangles,bytes,chunks}=city.stats
+  assert.ok(buildings>=w.city.buildings.length)
+  assert.ok(triangles<420000&&bytes<17e6&&chunks<190,JSON.stringify(city.stats))
+  for(const m of city.group.children)if(m instanceof Mesh)
+    assert.ok(m.geometry.index!.array.length%3===0)
+  city.dispose()
+  assert.equal(city.group.children.length,0)
+  const tower=w.city.buildings.find(b=>(b.levels??0)>=16)!
+  assert.ok(roofTop(w,tower).top-roofTop(w,tower).base>45)
+})
+test('landmarks without an outline are solid in the air: lock, arch, floodlights, masts and stays',()=>{
+  for(const [x,y,z] of [[-1550,50,-1480],[490,40,1635],[-174,85,-301],[-2918,95,-1213],[-2382,100,-414],[-2054,55,-2328]])
+    assert.ok(air.probe(x,y,z,3).blocked,[x,y,z].join())
+  // Under the middle of an arch of the Preobrazhensky bridge there is room.
+  assert.ok(!air.probe(-1836,17,474,3).blocked)
+  assert.ok(air.probe(-1836,38,474,3).blocked)
+})
+
+test('engine levels rise with power, fall with distance and rest in silence',()=>{
+  for(const kind of ['boat','heli','vessel'] as const){
+    const mix=(power:number,gain:number)=>{const m=craftMix({kind,power,pace:power,gain});return m.toneGain+m.whineGain+m.chop+m.wash}
+    assert.equal(mix(1,0),0)
+    assert.ok(mix(1,1)>mix(.3,1)&&mix(1,1)>mix(1,.4)&&mix(1,1)<.6)
+  }
+})
