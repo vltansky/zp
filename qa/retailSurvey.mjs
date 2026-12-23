@@ -25,7 +25,8 @@ await withBrowser(async browser=>{
       // Full-width displays such as PROSTOR exceed the horizontal field
       // at 6.6 m. Frame them head-on with a margin before trying offsets.
       const wide=t.width>9
-      for(const distance of [...(wide?[t.width*.8]:[]),6.6,5.3,8.1,close,close+.35]){
+      // Deep forecourts such as Шиноман need a final position behind the parked row.
+      for(const distance of [...(wide?[t.width*.8]:[]),6.6,5.3,8.1,close,close+.35,9.5]){
         const narrow=distance<5.3
         for(const offset of narrow||wide?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
           const x=t.x-t.v*distance+t.u*offset,z=t.z+t.u*distance+t.v*offset

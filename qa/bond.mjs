@@ -113,7 +113,12 @@ await withBrowser(async browser=>{
   assert(report.stairLights.includes(164164444))
   // Stone owners: the arcade blocks (90ab11e), the Stalevariv steel front
   // (99cb86c), the clock wing (c55116a) and the Vegman ensemble (26757e7).
-  assert.deepEqual(ids(3),new Set([112577435,112577440,92417267,60908481,60908477,1383635459]))
+  // The nine street-facing bases surveyed in avenueHeritage also use
+  // stone courses. Keep the expected owners independent of the renderer.
+  assert.deepEqual(ids(3),new Set([
+    112577435,112577440,92417267,60908481,60908477,1383635459,
+    162775560,163552839,47497954,163552835,163553755,184431115,428987215,60908517,167771403,
+  ]))
   // Four arcade courses plus 186a's ensemble wall on the edge it shares
   // with the arcade (p[1]-p[2]); the first matching building takes it.
   assert.equal(report.near.filter(r=>r[0]===112577435&&r[1]===3).length,5)
