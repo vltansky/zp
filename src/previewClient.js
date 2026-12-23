@@ -12,7 +12,7 @@ function launch(data,sheets,mobileDevice){
   const enter=controls?.querySelector('button')
   const input=new AbortController(),{signal}=input
   let worker,canvas,send,timer,resolve,drag
-  let closed=false,requested=!enter,streetReady=false,landing=false
+  let closed=false,requested=!enter,streetReady=false,landing=false,fading=false
   const done=new Promise(r=>resolve=r)
   const bounds=()=>{
     const scale=Math.min(devicePixelRatio,1920/Math.max(innerWidth,innerHeight))
@@ -44,7 +44,10 @@ function launch(data,sheets,mobileDevice){
     canvas.tabIndex=-1
     clearTimeout(timer)
     send({finish:true})
-    timer=setTimeout(skip,2900)
+    timer=setTimeout(()=>{
+      send({stop:true})
+      crossfade()
+    },4500)
   }
   enter?.addEventListener('click',()=>{
     requested=true
@@ -83,6 +86,16 @@ function launch(data,sheets,mobileDevice){
     e.preventDefault()
   },{signal})
 
+  function crossfade(){
+    if(closed||fading)return
+    fading=true
+    clearTimeout(timer)
+    const fade=container.animate?.([{opacity:1},{opacity:0}],{
+      duration:350,easing:'ease-in-out',fill:'forwards'
+    })
+    if(fade)fade.finished.then(resolve,resolve)
+    else resolve()
+  }
   function receive(message){
     if(closed)return
     if(message==='failed')return dispose()
@@ -94,15 +107,8 @@ function launch(data,sheets,mobileDevice){
         container.classList.add('arrival-map')
       }
     }
-    if(message==='landed'){
-      clearTimeout(timer)
-      // Match the game's high camera before fading to the live descent.
-      const fade=container.animate?.([{opacity:1},{opacity:0}],{
-        duration:350,easing:'ease-in-out',fill:'forwards'
-      })
-      if(fade)fade.finished.then(resolve,resolve)
-      else resolve()
-    }
+    // Match the game's high camera before fading to the live descent.
+    if(message==='landed')crossfade()
   }
   function start(threaded){
     canvas?.remove()

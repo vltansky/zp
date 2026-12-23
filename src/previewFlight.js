@@ -496,7 +496,7 @@ function flight(port){
     const startOffset=startHeight*Math.tan(startTilt)
     let focusX=startX+startOffset*Math.sin(startAngle),focusZ=startZ-startOffset*Math.cos(startAngle)
     let angle=startAngle,tilt=startTilt,h=startHeight
-    let last,landing=0,started=false,pending
+    let last,landingStarted,started=false,pending
 
     const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
     // Keep the four corners over the baked terrain. Scale the footprint
@@ -521,7 +521,7 @@ function flight(port){
       if(stopped)return
       // Keep at most one aerial draw in flight while the street is warming up.
       if(pending){
-        if(!finish&&gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED){
+        if(gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED){
           requestAnimationFrame(frame)
           return
         }
@@ -556,7 +556,9 @@ function flight(port){
         moves.length=0
         fit(aspect,focal)
       }
-      if(finish)landing=Math.min(1,landing+dt/1.45)
+      // Follow wall time even if the GPU can only present a few frames.
+      if(finish)landingStarted??=now
+      const landing=landingStarted===undefined?0:Math.min(1,(now-landingStarted)/1450)
       const f=landing*landing*(3-2*landing),mix=(a,b)=>a+(b-a)*f
       const bearing=angle+Math.atan2(Math.sin(yaw-angle),Math.cos(yaw-angle))*f
       const finalHeight=54/Math.max(1,aspect/2)
