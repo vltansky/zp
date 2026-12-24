@@ -167,7 +167,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   }
   // One shared pool of blurred rims for every model, 4 per car.
   const blurred=pool(discGeometry,discMaterial,4,false,false)
-  const slots=(discGeometry.getAttribute('spinBlur') as T.InstancedBufferAttribute|undefined)??blurSlots(discGeometry,blurred.instanceMatrix.count)
+  if(!discGeometry.hasAttribute('spinBlur'))blurSlots(discGeometry,blurred.instanceMatrix.count)
   const hubs=[...wheels.values()].map(w=>w.hub.z)
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
@@ -197,6 +197,8 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     }
     if(blur>.01)for(const {spin,disc} of wheels.values()){
       stage(blurred,local.multiplyMatrices(spin,disc).premultiply(align).premultiply(pose),white)
+      // Read it after staging: a full pool has just replaced its attributes.
+      const slots=discGeometry.getAttribute('spinBlur')
       slots.setX(blurred.count-1,blur)
       slots.needsUpdate=true
     }

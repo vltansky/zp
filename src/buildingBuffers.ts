@@ -17,6 +17,7 @@ type Part={
   ranges?:Float32Array
   attributes:[string,T.TypedArray,number,boolean][]
   bounds:[number,number,number,number]
+  box:[number,number,number,number,number,number]
   tower?:{t:Tower;y:number}
 }
 type Buildings={
@@ -59,9 +60,11 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
     const ranges=lod<2?facadeBounds(g):undefined
     if(ranges)transfer.push(ranges.buffer)
     g.computeBoundingSphere()
-    const {center,radius}=g.boundingSphere!
+    g.computeBoundingBox()
+    const {center,radius}=g.boundingSphere!,{min,max}=g.boundingBox!
     result.parts.push({material:mesh.material.name,cast:mesh.castShadow,index,attributes,ranges,
-      bounds:[center.x,center.y,center.z,radius],tower:mesh.parent?.userData.tower})
+      bounds:[center.x,center.y,center.z,radius],
+      box:[min.x,min.y,min.z,max.x,max.y,max.z],tower:mesh.parent?.userData.tower})
   })
   return result
 }
@@ -70,7 +73,7 @@ export function* unpackBuildings({parts,shade,clock,clockAt}:Buildings){
   const group=new T.Group(),palette=batches()
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
-  for(const [i,{material,cast,index,attributes,ranges,bounds,tower}] of parts.entries()){
+  for(const [i,{material,cast,index,attributes,ranges,bounds,box,tower}] of parts.entries()){
     // Return control to the page deadline between batches of material clones.
     // The group stays private until every mesh and clock hand is attached.
     if(i&&i%4===0)yield
@@ -79,6 +82,7 @@ export function* unpackBuildings({parts,shade,clock,clockAt}:Buildings){
     g.setIndex(new T.BufferAttribute(index,1))
     for(const [key,array,size,normalized] of attributes)g.setAttribute(key,new T.BufferAttribute(array,size,normalized))
     g.boundingSphere=new T.Sphere(new T.Vector3(bounds[0],bounds[1],bounds[2]),bounds[3])
+    g.boundingBox=new T.Box3().setFromArray(box)
     let m=palette[material].material
     if(texture&&g.hasAttribute('uv1')&&m instanceof T.MeshStandardMaterial)m=shaded(m,texture,g.hasAttribute('bond'))
     if(g.hasAttribute('windows')&&m instanceof T.MeshStandardMaterial)m=skyline(m)

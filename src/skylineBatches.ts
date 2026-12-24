@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {dropVertices} from './uploadOnce.ts'
 
 type Cluster={members:Set<T.Group>;batches:T.BatchedMesh[];hidden:T.Mesh[]}
 const identity=new T.Matrix4()
@@ -71,12 +72,15 @@ export class SkylineBatches{
       const batch=new T.BatchedMesh(meshes.length,vertices,indices,material)
       batch.receiveShadow=true
       for(const mesh of meshes){
+        // Culling reads these spheres after the merged vertices are gone.
+        if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
         batch.addInstance(batch.addGeometry(mesh.geometry))
         mesh.visible=false
         cluster.hidden.push(mesh)
         // Keep CPU buffers for later splits, release redundant GPU storage.
         mesh.geometry.dispose()
       }
+      dropVertices(batch.geometry)
       cluster.batches.push(batch)
       this.scene.add(batch)
     }while(performance.now()<stop)

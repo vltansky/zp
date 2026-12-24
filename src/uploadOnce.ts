@@ -13,3 +13,17 @@ export function uploadOnce<X extends T.Texture>(texture:X,mobile=device.mobile):
   }
   return texture
 }
+
+// Vertex arrays stay in memory after the GPU copy as well. Near buildings are
+// drawn once uploaded and never edited, so a phone keeps only the GPU copy.
+// The empty array keeps its type and the attribute keeps its count. Culling
+// may read the bounds later, so compute them first. Do not use this where a
+// later step reads the vertices or uploads the geometry again.
+export function dropVertices(geometry:T.BufferGeometry,mobile=device.mobile){
+  if(!mobile)return
+  const attributes:(T.BufferAttribute|T.InterleavedBufferAttribute|null)[]=[...Object.values(geometry.attributes),geometry.index]
+  for(const attribute of attributes){
+    if(!attribute||'isInterleavedBufferAttribute' in attribute)continue
+    attribute.onUpload(()=>{attribute.array=attribute.array.slice(0,0)})
+  }
+}

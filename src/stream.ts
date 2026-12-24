@@ -11,6 +11,7 @@ import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
 import {inView,rectDistance,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
+import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
@@ -311,6 +312,13 @@ export class District{
     }
     const ground=terrain(this.world,cell,lod,data)
     if(!data&&lod<2)pageSky(this.world,i,j,ground.geometry)(buildings)
+    // Distant buildings are joined again as pages come and go. Keep theirs.
+    if(architecture<2)buildings.traverse(o=>{
+      if(!(o instanceof T.Mesh))return
+      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      dropVertices(o.geometry)
+    })
     yield
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
     // A page never moves after assembly. Bake its world matrices once so

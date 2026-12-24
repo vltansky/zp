@@ -8,10 +8,10 @@ import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
-import {recolor,uploadFrom0} from './instanceTint.ts'
+import {growPool,recolor,uploadFrom0} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
 import {trafficModel} from './streetFleet.ts'
-import {capacity,type Motorist,type Traffic} from './traffic.ts'
+import type {Motorist,Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,screenRange} from './vehicleLod.ts'
@@ -24,6 +24,8 @@ import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 // Parked cars drawn at once and their reach; pages farther out keep only
 // their contact shadows.
 const parkedLimit=120,parkedRange=220
+// Cars of one kind that a pool holds before it first grows.
+const firstCars=4
 const colors=[0xe9e7df,0xe9e7df,0xa9adb0,0xa9adb0,0x4a4d52,0x1d1e21,0x3b2437,0x6e1a22,
   0x8a2a28,0x1f2f4a,0x2b5a63,0xc9b991,0x3d4a32,0x5d84a3,0xb2451f,0xd8c88a].map(n=>new T.Color(n))
 const warm=new T.Color(1,.81,.47)
@@ -53,7 +55,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true,receive=shadow){
     let batch=pools.get(g)
     if(!batch){
-      batch=new T.InstancedMesh(g,m,(capacity+parkedLimit)*parts)
+      batch=new T.InstancedMesh(g,m,firstCars*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
       // Stage always supplies colour. Allocate before shader warmup to match the first visible draw.
       batch.setColorAt(0,new T.Color())
@@ -89,6 +91,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     ;(batch.geometry.getAttribute('carWear') as T.InstancedBufferAttribute).setX(i,wear)
     batch.setMatrixAt(i,m)
     if(recolor(batch.instanceColor!,i,color))tinted.add(batch)
+    // Keep one slot free: a bus writes its stripe before it is staged.
+    if(batch.count===batch.instanceMatrix.count)growPool(batch)
   }
   const alpha=new T.Color()
   const stamp=(pose:T.Matrix4,x:number,y:number,z:number,length:number,width:number,a:number)=>{
