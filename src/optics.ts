@@ -2,6 +2,7 @@ import {handheldResolve} from './handheldResolve.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import {inSlices} from './startupWork.ts'
 import {uniforms,warmScene,completeWarmup} from './warmScene.ts'
+import {SmoothScreen} from './smoothScreen.ts'
 import {device} from './deviceProfile.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
@@ -44,6 +45,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const target=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,samples:device.mobile?0:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   })
+  const screen=new SmoothScreen(renderer,device.antialias)
   const night={value:0},rain={value:false}
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
@@ -331,7 +333,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();renderer.render(scene,cam);prepare?.();return}
+    if(!quality||!supported){temporal.reset();screen.render(scene,cam);prepare?.();return}
+    screen.release()
     renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
     const active=mode!=='off'&&!!frame

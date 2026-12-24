@@ -4,8 +4,8 @@
 // shadow depth and the drawing buffer. Desktop keeps the original limits.
 export type DeviceBudget={
   mobile:boolean
-  // The scene renders into the multisampled optics target. The default
-  // framebuffer only shows that image, except on the low preset.
+  // Four samples per pixel for views drawn straight to the screen. The other
+  // presets smooth the scene in the optics target. See smoothScreen.ts.
   antialias:boolean
   // Drawing-buffer pixels before the preset and frame-budget scales.
   pixels:number

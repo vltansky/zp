@@ -38,13 +38,18 @@ import {streetRenderer} from '../src/streetRenderer.ts'
 
 for(const fail of [false,true])test('shared renderer restores city state after a street '+(fail?'error':'frame'),()=>{
   const target=new T.WebGLRenderTarget(48,48)
-  let active:T.WebGLRenderTarget|null=target
+  let active:T.WebGLRenderTarget|null=target,copies=0
   const renderer={
     capabilities:{maxTextureSize:8192},shadowMap:{enabled:true},
     toneMapping:T.CustomToneMapping,toneMappingExposure:1.42,
     getRenderTarget:()=>active,setRenderTarget:(next:typeof active)=>{active=next},
+    getDrawingBufferSize:(size:T.Vector2)=>size.set(48,48),properties:{get:()=>({})},
+    state:{setScissorTest(){},bindFramebuffer(){}},getContext:()=>({blitFramebuffer(){copies++}}),
     render(){
-      assert.equal(active,null)
+      // Smoothed like the canvas itself, never into the city's HDR target.
+      assert.notEqual(active,target)
+      assert.equal(active?.samples,4)
+      assert.equal(active?.texture.colorSpace,T.SRGBColorSpace)
       assert.equal(this.toneMapping,T.NoToneMapping)
       assert.equal(this.toneMappingExposure,1)
       assert.equal(this.shadowMap.enabled,false)
@@ -56,6 +61,7 @@ for(const fail of [false,true])test('shared renderer restores city state after a
   renderer.capabilities.maxTextureSize=512
   if(fail)assert.throws(street.draw,/WebGL interrupted/)
   else street.draw()
+  assert.equal(copies,Number(!fail))
   assert.equal(active,target)
   assert.equal(renderer.toneMapping,T.CustomToneMapping)
   assert.equal(renderer.toneMappingExposure,1.42)

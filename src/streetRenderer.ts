@@ -1,10 +1,13 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
+import {SmoothScreen} from './smoothScreen.ts'
 
 // The phone's screen belongs to the street until the first city frame.
 // A warmup can yield with the HDR target bound. Never render the street
 // into it or leave the next city batch using the starter's lighting.
 export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,hud:HTMLElement,lost:()=>boolean,detailed=false){
   const canvas=renderer.domElement,textureSize=renderer.capabilities.maxTextureSize
+  const screen=new SmoothScreen(renderer,device.antialias)
   let cover:CanvasRenderingContext2D|null=null
   function draw(){
     const target=renderer.getRenderTarget(),tone=renderer.toneMapping,exposure=renderer.toneMappingExposure
@@ -17,7 +20,7 @@ export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.P
         renderer.shadowMap.enabled=false
       }
       renderer.capabilities.maxTextureSize=textureSize
-      renderer.render(scene,camera)
+      screen.render(scene,camera)
       if(cover){
         if(cover.canvas.width!==canvas.width)cover.canvas.width=canvas.width
         if(cover.canvas.height!==canvas.height)cover.canvas.height=canvas.height
@@ -43,5 +46,5 @@ export function streetRenderer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.P
     hud.prepend(layer)
     return true
   }
-  return {renderer,lost,draw,coverScreen,detailed,lens:()=>camera.fov}
+  return {renderer,lost,release:()=>screen.release(),draw,coverScreen,detailed,lens:()=>camera.fov}
 }

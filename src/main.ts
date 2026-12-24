@@ -151,7 +151,7 @@ async function start(){
   let pedestrian=initialPedestrian
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
-  const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
+  const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
   // A shared renderer was wrapped where the opening street created it.
   if(!drive?.shared)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -764,6 +764,7 @@ async function start(){
       releaseWarmup?.()
       releaseWarmup=undefined
       startup.drive?.finish()
+      startup.drive?.shared?.release()
       startup.drive=undefined
       sky.releasePanorama()
     }

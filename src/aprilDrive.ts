@@ -31,7 +31,7 @@ export function placeWalker(p:Player,place:Place){
 // survey later takes over the same canvas and its uploaded texture arrays.
 export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,ground:GroundQueue,cover:string){
   const renderer=new T.WebGLRenderer({canvas:document.querySelector<HTMLCanvasElement>('#game')!,
-    antialias:device.antialias,powerPreference:'high-performance'})
+    powerPreference:'high-performance'})
   cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   renderer.shadowMap.enabled=true
