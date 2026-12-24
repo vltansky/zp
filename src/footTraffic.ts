@@ -32,6 +32,14 @@ export type Person=Step & {
   waited?:boolean;seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
 }
 export const pedestrianLimit=device.pedestrians
+// On the move new walkers start behind buildings or out of view, and in the
+// open only this far away, where a person is a few pixels tall.
+const openArrival=125,arrivalReach=140,retireAt=150
+// Outside the view the limited crowd stays close to the player.
+const asideArrival=80,retireAside=92
+// A passenger may look anywhere.
+const ahead=(p:Observer,x:number,z:number)=>!!p.trip||
+  (x-p.x)*Math.sin(p.yaw)-(z-p.z)*Math.cos(p.yaw)>Math.hypot(x-p.x,z-p.z)*.5
 // Walkers per mapped station. Yards, trails and paths keep their quiet pace.
 const crowding=(e:FootEdge)=>e.source==='verge'?3:e.source==='courtyard'||e.source==='subway'||e.r.type==='path'?1:2
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
@@ -99,11 +107,18 @@ export class FootTraffic{
     }
     return last.open?!this.world.wet(x,z):clearFootway(this.world,x,z)
   }
+  // Whether a new walker ahead would appear out of nowhere, with no
+  // building between them and the observer.
+  private exposed(p:Observer,x:number,z:number){
+    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
+    for(let s=6;s<d-3;s+=4)if(this.world.wall(p.x+dx*s/d,p.z+dz*s/d,.3))return false
+    return true
+  }
   private populate(p:Observer,initial:boolean){
-    const first=this.people.length,min=initial?7:72
+    const first=this.people.length,min=initial?7:50
     this.last=[p.x,p.z]
     const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint;post?:Post}[]=[]
-    const radius=118
+    const radius=initial?118:arrivalReach
     const paths=footPaths(this.world,this.last,radius),tight:Point[]=[]
     for(const {step,seed} of this.crossings){
       const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
@@ -163,8 +178,9 @@ export class FootTraffic{
     // This changes order only, never the cap or collision constraints.
     const rank=(s:typeof starts[number])=>s.step.edge.crossing ? s.d*.23 : s.post ? s.d*.5 : s.stop ? s.d-3.4 : s.d
     starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
-    for(const {step,seed,x,z,face,stop,look,seated,jersey,post} of starts){
+    for(const {step,seed,x,z,d,face,stop,look,seated,jersey,post} of starts){
       if(this.people.length>=pedestrianLimit)break
+      if(!initial&&(ahead(p,x,z)?d<openArrival&&this.exposed(p,x,z):d>asideArrival))continue
       if(post){
         if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<.7**2))continue
         const rnd=random(seed)
@@ -283,9 +299,7 @@ export class FootTraffic{
     if(Math.hypot(p.x-this.last[0],p.z-this.last[1])>15){
       this.people=this.people.filter(w=>{
         if(w.ride)return true
-        const dx=w.x-p.x,dz=w.z-p.z
-        const behind=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<-42
-        return Math.hypot(dx,dz)<(behind?85:128)
+        return Math.hypot(w.x-p.x,w.z-p.z)<(ahead(p,w.x,w.z)?retireAt:retireAside)
       })
       this.populate(p,false)
     }

@@ -23,7 +23,8 @@ try{
           Element.prototype.animate=function(frames,options){
             if(this.id==='loading'){
               window.handoff={blocks:this.querySelectorAll('.built').length,
-                progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart')}
+                progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart'),
+                life:sim.traffic.cars.length>0&&sim.foot.people.length>0}
             }
             return animate.call(this,frames,options)
           }
@@ -59,7 +60,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,progress:'100%',starter:false})
+      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,progress:'100%',starter:false,life:true})
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')
@@ -196,12 +197,13 @@ try{
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
-      // The zoom waits for the map itself, however long the download takes.
+      // The zoom waits for the map itself, however long the download takes,
+      // then for two frames of the city and two with people and cars in it.
       await p.waitForTimeout(4000)
       assert.equal(await p.evaluate(()=>window.landing),undefined)
       holdCity.resolve()
       await p.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await p.evaluate(()=>window.landing),[2,'100%',4])
+      assert.deepEqual(await p.evaluate(()=>window.landing),[4,'100%',4])
       assert.equal(await p.evaluate(()=>window.sawStarter),undefined)
       assert.ok(!downloads.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
       assert.ok(await p.evaluate(()=>window.cityUnderPoster))

@@ -105,10 +105,12 @@ async function start(){
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
-  // On a normal opening drive in the Tavria (desktop or mobile handoff), load
-  // only the starting car and terrain before frame 1, then preload traffic,
-  // pedestrians and the rest of the garage in the background once playable.
-  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&(!drive||drive.player.drive)
+  // On a normal opening in the Tavria the city needs only the starting car and
+  // terrain. Traffic, pedestrians and the rest of the garage load beside it and
+  // the opening view waits for them, up to `lifePatience`. The starter street
+  // stays playable while the city loads, so there everything loads together.
+  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
+  const mapped=startup.map
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle)
   startup.prepared=undefined
   startup.map=undefined
@@ -130,10 +132,13 @@ async function start(){
   const starterTask=deferTraffic?track(starterGarage(gentle)):undefined
   const fullGarageTask=deferTraffic?undefined:garage(gentle,tick)
   const walkerModel=deferTraffic?undefined:track(preloadWalker())
+  // The map comes first on a slow connection: nothing can be built without it.
+  const lifeModels=starterTask&&Promise.all([starterTask,mapped]).then(([starter])=>
+    Promise.all([starter.loadRest(true),preloadWalker()]))
   const horizonImage=preloadHorizon()
   const aerialImage=preloadAerial()
   // Silence early rejections if `indexed` fails before Promise.all awaits these.
-  for(const task of [starterTask,fullGarageTask,walkerModel,horizonImage,aerialImage])void task?.catch(()=>{})
+  for(const task of [starterTask,fullGarageTask,walkerModel,lifeModels,horizonImage,aerialImage])void task?.catch(()=>{})
   const {green2016,world,groundQueue}=await indexed
   progress(20)
   const city=world.city
@@ -539,60 +544,64 @@ async function start(){
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
   sky.cacheShadows(renderer,[vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup])
-  // Preload the remaining garage cars, traffic fleet, pedestrians and multiplayer
-  // in the background once the opening frame is live. Compile shaders offscreen
-  // before revealing so driving stays smooth.
-  let preloading=false
-  function preloadCityLife(){
-    if(preloading||!starterFleet)return
-    preloading=true
-    void Promise.all([starterFleet.loadRest(true),walker(world.height,true)]).then(async([rest,ped])=>{
+  // Build the traffic fleet, pedestrians and multiplayer beside the first city
+  // frames. Compile shaders offscreen before revealing, so that a connection too
+  // slow for the opening view still gets them without a stall while driving.
+  async function cityLife(models:NonNullable<typeof lifeModels>){
+    const [rest,sam]=await models
+    const ped=await walker(world.height,true,Promise.resolve(sam))
+    await resumeLater()
+    fitDriver(garageFleet.choices,ped.riders.driver)
+    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
+    const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
+    await resumeLater()
+    fleetGroup.visible=false
+    bodyGroup.visible=false
+    passersGroup.visible=false
+    fleetGroup.add(built.group)
+    bodyGroup.add(ped.body)
+    armsGroup.add(ped.arms)
+    passersGroup.add(ped.passers.group)
+    ped.resetHeading(player.yaw)
+    // Pre-upload textures and compile shaders in tiny slices against the
+    // active HDR render target before revealing, so the first traffic frame
+    // does not stall on getProgramInfoLog or texSubImage2D.
+    const meshes:T.Object3D[]=[],textures=new Set<T.Texture>()
+    for(const group of [fleetGroup,bodyGroup,passersGroup]){
+      group.traverse(o=>{
+        if(!(o instanceof T.Mesh))return
+        meshes.push(o)
+        const mats=Array.isArray(o.material)?o.material:[o.material]
+        for(const m of mats)if(m)for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v)
+      })
+    }
+    for(const tex of textures){
+      renderer.initTexture(tex)
       await resumeLater()
-      fitDriver(garageFleet.choices,ped.riders.driver)
-      const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
-      const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
-      await resumeLater()
-      fleetGroup.visible=false
-      bodyGroup.visible=false
-      passersGroup.visible=false
-      fleetGroup.add(built.group)
-      bodyGroup.add(ped.body)
-      armsGroup.add(ped.arms)
-      passersGroup.add(ped.passers.group)
-      ped.resetHeading(player.yaw)
-      // Pre-upload textures and compile shaders in tiny slices against the
-      // active HDR render target before revealing, so the first traffic frame
-      // does not stall on getProgramInfoLog or texSubImage2D.
-      const meshes:T.Object3D[]=[],textures=new Set<T.Texture>()
-      for(const group of [fleetGroup,bodyGroup,passersGroup]){
-        group.traverse(o=>{
-          if(!(o instanceof T.Mesh))return
-          meshes.push(o)
-          const mats=Array.isArray(o.material)?o.material:[o.material]
-          for(const m of mats)if(m)for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v)
-        })
-      }
-      for(const tex of textures){
-        renderer.initTexture(tex)
-        await resumeLater()
-      }
-      for(let i=0;i<meshes.length;i++){
-        await optic.compileAsync(meshes[i],sky.quality).catch(()=>{})
-        if(i%2===1)await resumeLater()
-      }
-      await resumeLater()
-      fleetGroup.visible=true
-      bodyGroup.visible=true
-      passersGroup.visible=true
-      pedestrian=ped
-      fleet=built
-      seeded=false
-      session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
-      if(session)sessionGroup.add(session.group)
-    }).catch(error=>console.warn('Background vehicle preload failed',error))
+    }
+    for(let i=0;i<meshes.length;i++){
+      await optic.compileAsync(meshes[i],sky.quality).catch(()=>{})
+      if(i%2===1)await resumeLater()
+    }
+    await resumeLater()
+    fleetGroup.visible=true
+    bodyGroup.visible=true
+    passersGroup.visible=true
+    pedestrian=ped
+    fleet=built
+    seeded=false
+    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
+    if(session)sessionGroup.add(session.group)
   }
+  const life=lifeModels&&cityLife(lifeModels).catch(error=>console.warn('Background vehicle preload failed',error))
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
+  // People and cars belong to the first view, so it waits for them. The city
+  // behind the opening picture is already playable: when a slow connection
+  // needs longer than this, open without them.
+  const lifePatience=10_000
+  // The frame that opens the city. While life is pending only two are drawn.
+  let opens=life?Infinity:2
   let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -662,7 +671,7 @@ async function start(){
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
     }else if(landmarkCut!==cameraCut&&!landmarkReady){
-      requestAnimationFrame(frames<2?firstFrame:render);return
+      requestAnimationFrame(frames<opens?firstFrame:render);return
     }
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
@@ -707,7 +716,7 @@ async function start(){
       if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
       // First warm the chase view behind the flight, then draw the matching
       // overhead view. Keep the descent clock stopped until both are ready.
-      else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<2?0:dt)
+      else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<opens?0:dt)
     }
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
@@ -760,7 +769,7 @@ async function start(){
       aerialFog.density*=80/Math.hypot(80,height)
     }
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
-    shaders.active=!whole&&frames>=2&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    shaders.active=!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
     draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
@@ -781,7 +790,18 @@ async function start(){
       startup.drive=undefined
       sky.releasePanorama()
     }
-    if(frames===2){
+    if(frames===2&&life){
+      let timer:number|undefined
+      void Promise.race([life,new Promise(resolve=>{timer=window.setTimeout(resolve,lifePatience)})]).then(()=>{
+        clearTimeout(timer)
+        // Draw the arrivals twice behind the picture, like the city itself.
+        opens=frames+2
+        last=performance.now()
+        requestAnimationFrame(firstFrame)
+      })
+      return
+    }
+    if(frames===opens){
       if(window.zpArrival){
         // Draw submission can precede visible pixels by several seconds on
         // a busy GPU. Keep the aerial view until the full frame is complete.
@@ -790,7 +810,6 @@ async function start(){
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
-          preloadCityLife()
           last=performance.now()
           requestAnimationFrame(render)
         }).catch(failStartup)
@@ -798,9 +817,8 @@ async function start(){
       }
       progress(100)
       menuReady();telemetry?.ready(startup.began)
-      preloadCityLife()
     }
-    requestAnimationFrame(frames<2?firstFrame:render)
+    requestAnimationFrame(frames<opens?firstFrame:render)
   }
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
