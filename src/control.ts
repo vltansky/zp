@@ -5,6 +5,7 @@ import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
+import {bestTime,finishLine} from './bestTime.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
 import {audioGestures} from './audioGestures.ts'
 import type {citySound} from './citySound.ts'
@@ -150,6 +151,8 @@ export class Controls{
   // A mini-game that has taken the controls, such as the port crane.
   operator?:Operator
   openGames?:()=>void
+  // Someone nearby with a task.
+  talk?:{readonly offer:string|undefined;use():void}
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
@@ -403,6 +406,8 @@ export class Controls{
       const timed=el('timedRoute')
       timed.hidden=p.id!=='home'&&p.id!=='april'&&p.id!=='damba'
       timed.textContent=p.id==='damba'?'Заїзд на час · Спуск Дамбою':'Пройти на час'
+      const best=bestTime(p.id)
+      if(best!==undefined)timed.textContent+=' · рекорд '+duration(best)
       const walk=el('walkRoute')
       walk.hidden=p.id!=='home'&&p.id!=='april'
       walk.innerHTML=icon('walk')+(p.id==='home'?'Від під’їзду до зупинки':'Від зупинки до Правди, 6')
@@ -445,7 +450,7 @@ export class Controls{
       afterDestination(path[0],places,()=>{
         jump({...p,p:path[0],target:path[1]})
         atlas.guideWalk(path)
-        if(timed&&atlas.walk)atlas.timed={drive:false,elapsed:0}
+        if(timed&&atlas.walk)atlas.timed={route:p.id,drive:false,elapsed:0}
         this.mode();places.close();menu.close()
       })
     }
@@ -457,7 +462,7 @@ export class Controls{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast('Немає місця для старту')}
-        if(atlas.walk)atlas.timed={drive:true,elapsed:0}
+        if(atlas.walk)atlas.timed={route:p.id,drive:true,elapsed:0}
         this.mode();places.close();menu.close()
       })
     }
@@ -478,8 +483,13 @@ export class Controls{
     atlas.map.onpointerup=e=>{
       pan=undefined
       if(travel>4)return
-      const p=atlas.point(e),place=atlas.hit(p)
+      const p=atlas.point(e),place=atlas.hit(p),caller=atlas.caller(p)
       if(place){select(place);return}
+      if(caller){
+        const [x,z]=caller.p
+        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:'Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.'})
+        return
+      }
       const [l,t,r,b]=atlas.city.bounds
       if(p[0]<l||p[0]>r||p[1]<t||p[1]>b||player.world.wall(...p,.4)||player.world.wet(...p)){
         el('note').textContent='Виберіть вільне місце на суші. Попередня точка залишається вибраною.';return
@@ -667,6 +677,7 @@ export class Controls{
         if(!this.checkExit())this.toast('Вихід на наступній зупинці')
       }else{
         const car=boardable(player,flow.cars)
+        if(!car&&this.talk?.offer){this.talk.use();return}
         if(!car||!boardPlayer(player,car)){this.toast('Підійдіть до відчинених дверей на зупинці');return}
         atlas.goal=undefined;this.release()
       }
@@ -1048,7 +1059,7 @@ export class Controls{
         if(atlas.timed&&atlas.goal){
           atlas.timed.elapsed+=dt/n
           if(atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
-            this.toast('Фініш · '+duration(atlas.timed.elapsed))
+            this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
             atlas.goal=undefined;this.last=0
           }
         }
@@ -1088,7 +1099,8 @@ export class Controls{
       this.shown.html('ride',ride.hidden?'':action+' <kbd>Y</kbd>')
     }
     const offer=this.vessels?.offer
-    if(offer){ride.hidden=false;this.shown.html('ride',offer+' <kbd>Y</kbd>')}
+    const said=offer??(car?undefined:this.talk?.offer)
+    if(said){ride.hidden=false;this.shown.html('ride',said+' <kbd>Y</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()

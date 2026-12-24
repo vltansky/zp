@@ -89,7 +89,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   const cars=new Map<string,Track<Motorist>>()
   const people=new Map<string,Track<Person>>()
   const latest=new Map<string,{packet:Npc,at:number}>()
-  let host:string|undefined,seq=0,time=0,received=0
+  let solo=false,host:string|undefined,seq=0,time=0,received=0
   function apply(packet:Npc,now:number){
     if(packet.seq<=seq)return
     seq=packet.seq;time=packet.time;received=now
@@ -154,12 +154,19 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     // Changing hosts restarts the mirror. Leaving one hands control back to
     // the local simulation, which reseeds on its next frame.
     follow(name:string|undefined){
+      if(solo)name=undefined
       if(name===host)return
       host=name
       clear()
       if(name===undefined){traffic.cars=[];foot.people=[];return}
       const last=latest.get(name)
       if(last)apply(last.packet,last.at)
+    },
+    // A chase brings its own cars, which nobody else's traffic holds. Leave the
+    // shared traffic for as long as it runs.
+    alone(on:boolean){
+      solo=on
+      if(on)this.follow(undefined)
     },
     guests(list:readonly Guest[]){
       traffic.guests=list

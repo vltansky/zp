@@ -1,6 +1,6 @@
 import {icon} from '../controlIcons.ts'
 import {campaign,missions} from './missions.ts'
-import {Progress,starsOf} from './progress.ts'
+import {Progress,before,starsOf} from './progress.ts'
 import {gameHud} from './hud.ts'
 import {style} from './style.ts'
 import {teleported} from './drive.ts'
@@ -44,29 +44,32 @@ export function createDesk(stage:Stage){
   const rules=(goals:readonly string[],met?:readonly boolean[])=>'<ul class="rules">'+goals.map((g,i)=>
     '<li'+(met&&!met[i]?' class="off"':'')+'><span aria-hidden="true">★</span><span>'+esc(g)+(met?'<span hidden> '+(met[i]?'виконано':'не виконано')+'</span>':'')+'</span></li>').join('')+'</ul>'
 
-  function list(){
-    const next=progress.next
-    page({eyebrow:campaign.season,title:campaign.title,lead:progress.complete?campaign.done:campaign.lead,back:()=>dlg.close(),focus:next?'.next':'li button',foot:[],
+  // `who` narrows the list to the tasks of one person met in the street.
+  function list(who?:string){
+    const shown=who?missions.filter(m=>m.who===who):missions
+    const next=who?shown.find(m=>!progress.stars(m.id)&&progress.unlocked(m.id)):progress.next
+    page({eyebrow:campaign.season,title:who??campaign.title,lead:who?undefined:progress.complete?campaign.done:campaign.lead,back:()=>dlg.close(),focus:next?'.next':'li button',
+      foot:who?[['Усі завдання',()=>list()]]:[],
       body:'<div class="jar"><b>'+money(progress.money)+'</b><i style="--fill:'+Math.round(progress.money/sum*100)+'%"></i><small>з '+money(sum)+' · '+progress.total+' з '+missions.length*3+' ★</small></div>'+
         (progress.saved?'':'<p class="help">Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.</p>')+
-        '<ol>'+missions.map((m,i)=>{
+        '<ol>'+shown.map(m=>{
           const open=progress.unlocked(m.id),n=progress.stars(m.id)
-          return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'><span class="no">'+(i+1)+'</span><span><b>'+esc(m.title)+'</b><small>'+
-            esc(open?m.place:'Відкриється після кроку '+i)+'</small></span>'+(open?stars(n):'')+'</button></li>'
+          return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'><span class="no">'+(missions.indexOf(m)+1)+'</span><span><b>'+esc(m.title)+'</b><small>'+
+            esc(open?m.place:'Спершу «'+missions.find(o=>o.id===before(m.id))!.title.replace('«','„').replace('»','“')+'»')+'</small></span>'+(open?stars(n):'')+'</button></li>'
         }).join('')+'</ol>'})
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(missions.find(m=>m.id===b.dataset.id)!)
     }
   }
-  async function brief(m:Mission){
+  async function brief(m:Mission,met=false){
     let game:Game
     try{({game}=await load[m.kind]())}catch{stage.toast('Не вдалося завантажити гру. Перевірте з’єднання');return}// Offline before the first visit. The list stays open.
-    if(!dlg.open)return
+    if(!met&&!dlg.open)return
     const best=progress.best(m.id)
-    page({eyebrow:m.place,title:m.title,back:list,
+    page({eyebrow:m.place,title:m.title,back:met?()=>dlg.close():()=>list(),
       body:'<div class="talk"><span class="who">'+esc(m.who)+'</span>'+m.intro.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+rules(game.goals(m.level))+
         '<p class="help">'+esc(game.help(stage.touch))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
-      foot:[['Почати',()=>start(m,game)],['До списку',list]]})
+      foot:[['Почати',()=>start(m,game)],[met?'Усі завдання':'До списку',()=>list()]]})
   }
   function start(m:Mission,game:Game){
     if(starting)return
@@ -100,8 +103,8 @@ export function createDesk(stage:Stage){
       foot:[['Продовжити',()=>dlg.close()],['Почати знову',()=>start(m,game)],['Завершити',()=>{stop();list()}]]})
   }
   function finish(m:Mission,game:Game,result:Result){
-    const wasDone=progress.complete,n=starsOf(result),gain=progress.record(m,result),next=missions[missions.indexOf(m)+1]
-    const again:[string,()=>void]=['Ще раз',()=>start(m,game)],lists:[string,()=>void]=['До списку',list]
+    const wasDone=progress.complete,n=starsOf(result),gain=progress.record(m,result),next=progress.after(m.id)
+    const again:[string,()=>void]=['Ще раз',()=>start(m,game)],lists:[string,()=>void]=['До списку',()=>list()]
     const finale=progress.complete&&!wasDone
     page({eyebrow:m.title,title:finale?'Їдемо на море!':n===3?'Бездоганно!':n?'Готово!':'Не цього разу',back:list,
       body:'<div class="big stars" role="img" aria-label="'+n+' з 3 зірок">'+[0,1,2].map(i=>i<n?'<span class="on" style="--i:'+i+'">★</span>':'<i>★</i>').join('')+'</div>'+
@@ -132,6 +135,13 @@ export function createDesk(stage:Stage){
     get play(){return run},
     progress,
     open(){if(run)pause();else list()},
+    // Someone in the street has a word. A single task goes straight to its card.
+    meet(who:string,host=false){
+      const open=missions.filter(m=>m.who===who&&!progress.stars(m.id)&&progress.unlocked(m.id))
+      if(host)list()
+      else if(open.length===1)void brief(open[0],true)
+      else list(who)
+    },
     frame(dt:number,input:{x:number;y:number;lift:number;act:boolean}){
       if(!run)return
       const {mission,game,play,hud}=run,p=stage.player

@@ -37,6 +37,14 @@ export const starsOf=(r:Result)=>r.met[0]?r.met.filter(Boolean).length:0
 // A first star already pays well, so a hard level still moves the story on.
 export const payOf=(m:Pick<Mission,'pay'>,stars:number)=>stars?Math.round(m.pay*[0,.6,.8,1][stars]/5)*5:0
 
+// Every kind of task opens by itself, one level after another: port-2 waits
+// for port-1 and for nothing else.
+export const before=(id:string)=>{
+  const [,kind,n]=/^(.+)-(\d+)$/.exec(id)!
+  return +n>1?kind+'-'+(+n-1):undefined
+}
+export type Stars=(id:string)=>number
+
 export class Progress{
   private store?:Store
   private data:Record1
@@ -55,12 +63,18 @@ export class Progress{
   get money(){return this.missions.reduce((s,m)=>s+(this.best(m.id)?.pay??0),0)}
   get total(){return this.missions.reduce((s,m)=>s+this.stars(m.id),0)}
   get complete(){return this.missions.every(m=>this.stars(m.id)>0)}
-  // Steps open one after another. Anything finished stays open for replay.
+  // Anything finished stays open for replay.
   unlocked(id:string){
-    const i=this.missions.findIndex(m=>m.id===id)
-    return i>=0&&(i===0||this.stars(id)>0||this.stars(this.missions[i-1].id)>0)
+    if(!this.missions.some(m=>m.id===id))return false
+    const earlier=before(id)
+    return !earlier||this.stars(id)>0||this.stars(earlier)>0
   }
-  get next(){return this.missions.find(m=>!this.stars(m.id))}
+  get next(){return this.missions.find(m=>!this.stars(m.id)&&this.unlocked(m.id))}
+  // The task to offer when this one is done: the next open one down the list.
+  after(id:string){
+    const i=this.missions.findIndex(m=>m.id===id)+1
+    return [...this.missions.slice(i),...this.missions.slice(0,i)].find(m=>!this.stars(m.id)&&this.unlocked(m.id))
+  }
   // Returns what this attempt changed. A replay adds only the improvement.
   record(m:Mission,r:Result){
     const stars=starsOf(r),pay=payOf(m,stars),old=this.best(m.id)

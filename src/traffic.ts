@@ -22,7 +22,8 @@ export type Motorist=Start&Body&{
   knock?:Knock
   // A car in a chase: runs the lights along the crown of the road. `pace` is
   // its top speed. Others pull over for it by `drift` metres to the right.
-  dash?:{pace:number;siren?:boolean}
+  // `way` names the streets it takes, in order, each once.
+  dash?:{pace:number;siren?:boolean;way?:readonly string[]}
   drift?:number
   // When the car reached a Tovaryska approach; the gate serves it in turn.
   gated?:number
@@ -78,8 +79,13 @@ export function hits(c:Body,x:number,z:number,r:number){
   }
   return false
 }
-function exit(lane:Lane,seed:number,service?:Service){
+function exit(lane:Lane,seed:number,service?:Service,way?:readonly string[]){
   if(service)return through(lane,service)
+  if(way){
+    // Turn off at the first corner with the next street, else keep straight.
+    const i=way.indexOf(lane.road.name??'')
+    return i>=0&&lane.next.find(l=>l.road.name===way[i+1])||lane.next[0]
+  }
   const preferred=lane.next[0],other=lane.next[1]
   // Branch occasionally at a genuine junction. A fixed choice per car
   // and approach keeps previewing a turn independent of render cadence.
@@ -123,7 +129,7 @@ function steering(c:Motorist,end:number,start:number){
   let l=c.lane,d=c.at+4.7
   if(d>end){
     d+=start-end;l=c.exit
-    while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service)}
+    while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service,c.dash?.way)}
   }
   const side=lateral(l,c.seed,c.service,d)
   let tx=l.a[0]+l.u*d-l.v*side,tz=l.a[1]+l.v*d+l.u*side
@@ -156,7 +162,7 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
       return gap
     }
     d+=lane.len
-    lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service)
+    lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service,c.dash?.way)
   }
   return Infinity
 }
@@ -552,14 +558,14 @@ export class Traffic {
   }
   // Put a chase car on the lane nearest to a point, or undefined when none is
   // free there. The farthest ordinary car makes room for it.
-  dash(x:number,z:number,u:number,v:number,pace:number,shape:number,paint:number,seed:number){
+  dash(x:number,z:number,u:number,v:number,pace:number,shape:number,paint:number,seed:number,way?:readonly string[]){
     let best=30,found:Motorist|undefined
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const {lane,at} of this.bins.get(key(Math.floor(x/size)+i,Math.floor(z/size)+j))??[]){
       const on=clamp(at+(x-lane.a[0]-lane.u*at)*lane.u+(z-lane.a[1]-lane.v*at)*lane.v,0,lane.len)
       const pt=position(lane,on,seed),d=Math.hypot(pt.x-x,pt.z-z)
       if(d>=best||lane.u*u+lane.v*v<.5)continue
       best=d
-      found={lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed),paint,shape,metres:0,braking:false,dash:{pace}}
+      found={lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way}}
     }
     if(!found)return
     const car=found
@@ -907,7 +913,7 @@ export class Traffic {
       if(c.at>=end-.05||onExit&&c.at>end-3.6){
         c.lane=c.exit
         if(c.service&&!c.service.line.roads.has(c.lane.road.id))c.service.outOfService=true
-        c.exit=exit(c.lane,c.seed,c.service)
+        c.exit=exit(c.lane,c.seed,c.service,c.dash?.way)
         c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
       }
     }

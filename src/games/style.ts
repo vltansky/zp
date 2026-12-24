@@ -66,6 +66,7 @@ export const style=`
 #gameKeys [data-key=act]{grid-area:1/1/3/2;width:78px;height:78px;border:2px solid oklch(.87 .13 83/.9)}
 #gameKeys button:active{color:var(--accent)}
 #ui .kiosk{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(var(--pad) + 92px) var(--pad) var(--pad);pointer-events:none}
+.kiosk #gameTip{position:static;transform:none;max-width:min(620px,100%)}
 .kiosk .guests,.kiosk .counter{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;width:min(860px,100%)}
 .kiosk .guests{margin-bottom:auto}
 .kiosk button{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:11px;background:var(--panel)}

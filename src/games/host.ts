@@ -1,4 +1,4 @@
-import type {PerspectiveCamera,Scene} from 'three'
+import type {Object3D,PerspectiveCamera,Scene} from 'three'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
@@ -7,6 +7,9 @@ import {device} from '../deviceProfile.ts'
 import {walkGuide} from '../polyakWalk.ts'
 import {along} from '../navigation.ts'
 import type {createDesk} from './index.ts'
+import {giverMark} from './giverMark.ts'
+import {givers,waiting,type Giver} from './givers.ts'
+import {parse,storageKey} from './progress.ts'
 import type {Operator,Stage} from './types.ts'
 
 // The only part of the games that ships with the start-up code. It lends
@@ -14,13 +17,14 @@ import type {Operator,Stage} from './types.ts'
 interface Panel{
   player:Player
   sky:{hour:number;weather:string}
-  atlas:{goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
+  atlas:{callers?:()=>readonly Pick<Giver,'who'|'p'>[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
   paused:boolean
   traffic:boolean
   last:number
   touch:boolean
   operator?:Operator
   openGames?:()=>void
+  talk?:{readonly offer:string|undefined;use():void}
   toast(text:string):void
   release():void
   mode():void
@@ -31,7 +35,9 @@ function guideTo(pos:Point,path:Point[]){
   return {...guide,next:along(guide.path,28)}
 }
 
-export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic){
+// The voice carries further to someone at the wheel by the kerb.
+const earshot=(drive:boolean)=>drive?8.5:3.6
+export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
   let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
   const input={x:0,y:0,lift:0,act:false}
   let down=false
@@ -62,13 +68,14 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     weather(hour,name){saved??={hour:ui.sky.hour,weather:ui.sky.weather};weather(hour,name)},
     restoreWeather(){if(saved)weather(saved.hour,saved.weather);saved=undefined},
     moving(on){
+      alone(on)
       if(on){quiet=!ui.traffic;ui.traffic=true}else if(quiet){quiet=false;ui.traffic=false}
     },
     hold(on){
       if(on){
         if(document.pointerLockElement)document.exitPointerLock()
         ui.release();ui.paused=true
-      }else{ui.paused=!!document.querySelector('dialog[open]');ui.last=0}
+      }else{ui.paused=!!document.querySelector('dialog[open]');ui.last=0;ask()}
     },
     operate(on){
       ui.operator=on?operator:undefined
@@ -77,10 +84,37 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       if(!on&&camera.fov!==62){camera.fov=62;camera.updateProjectionMatrix()}
     }
   }
-  const open=async()=>{
+  // The people in the street need only the stars. Until the games load,
+  // those come from the saved record.
+  let saved0:ReturnType<typeof parse>|undefined
+  const stars=(id:string)=>desk?desk.progress.stars(id):saved0?.best[id]?.stars??0
+  let callers:Giver[]=[],near:Giver|undefined,since=1
+  const ask=()=>{callers=givers.filter(g=>waiting(g,stars))}
+  try{saved0=parse(localStorage.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
+  ask()
+  ui.atlas.callers=()=>callers
+  const mark=giverMark(scene,world,stage.calm,compile)
+  const listen=()=>{
+    const p=ui.player,at=(g:Giver)=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)
+    near=undefined
+    let first:Giver|undefined
+    for(const g of callers)if(!first||at(g)<at(first))first=g
+    mark.at(first&&at(first)<170?first.p:undefined)
+    if(p.trip||p.craft?.active||p.belowStreet||p.seat||p.inClub||p.drive&&Math.abs(p.speed)>2.5)return
+    for(const g of givers)if(at(g)<earshot(p.drive)&&(!near||at(g)<at(near)))near=g
+  }
+  ui.talk={
+    get offer(){return near&&!desk?.running?'Поговорити · '+near.who:undefined},
+    use(){if(near)void open(near)}
+  }
+  const open=async(who?:Giver)=>{
     if(loading)return
     loading=true
-    try{desk??=(await import('./index.ts')).createDesk(stage);desk.open()}
+    try{
+      desk??=(await import('./index.ts')).createDesk(stage)
+      if(who&&!desk.running)desk.meet(who.who,who.host)
+      else desk.open()
+    }
     catch(error){console.error('games',error);ui.toast('Завдання не завантажилися. Перевірте з’єднання')}
     finally{loading=false}
   }
@@ -92,10 +126,15 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     void open()
   })
   return {
-    open,
+    open:()=>open(),
     get desk(){return desk},
     get running(){return !!desk?.running},
     frame(dt:number){
+      if(!ui.paused){
+        since+=dt
+        if(since>.2){since=0;if(desk?.running){near=undefined;mark.at(undefined)}else listen()}
+        mark.frame(dt,camera)
+      }
       if(!desk?.running||ui.paused)return
       desk.frame(dt,input)
       input.act=false

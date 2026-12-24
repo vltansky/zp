@@ -184,8 +184,8 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(browser,{viewport:{width:720,height:450}})
     assert.equal(await page.locator('#gameDesk').count(),0,'the games loaded before anyone asked')
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),1)
-    await page.locator('#gameDesk li button').nth(3).click({force:true})
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),5)
+    await page.locator('#gameDesk li button[data-id="port-2"]').click({force:true})
     assert.equal(await page.locator('#gameDesk ol').count(),1,'a locked step opened')
     if(out)await shot(page,out,'list')
 
@@ -270,7 +270,7 @@ await withBrowser(async browser=>{
     await page.reload();await page.waitForFunction(()=>window.sim?.stats.frames>2,undefined,{timeout:240000})
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
     assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),6)
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),11)
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'round-2')
     if(out)await shot(page,out,'list-saved')
     assert.deepEqual(errors,[]);await page.close()
@@ -303,8 +303,8 @@ await withBrowser(async browser=>{
       for(let n=0;n<60&&!run()?.thief;n++){await new Promise(requestAnimationFrame);sim.games.frame(dt)}
       if(!run()?.police)throw Error('no chase cars')
       for(let i=0;i<seconds*30&&sim.games.running;i++){
-        const c=run().police
-        p.x=c.x-c.u*12;p.z=c.z-c.v*12;p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
+        const {thief,police,chase}=run(),c=chase.stopped?thief:police,back=chase.stopped?9:12
+        p.x=c.x-c.u*back;p.z=c.z-c.v*back;p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
         sim.traffic.frame(p,dt);sim.games.frame(dt)
       }
       return {running:sim.games.running,closed:run()?.chase.closed,moving:sim.ui.traffic}

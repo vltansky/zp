@@ -128,7 +128,7 @@ await withBrowser(async browser=>{
       Object.assign(p,{x,z,y:sim.world.ground(x,z),speed:0})
       ui.last=now
       ui.frame(.05,now+50)
-      const finished=!a.timed&&toast.textContent==='Фініш · 0:59'
+      const finished=!a.timed&&toast.textContent.startsWith('Фініш · 0:59 · ')
       document.getElementById('radar').click()
       const message=toast.textContent
       ui.frame(.1,now+200)

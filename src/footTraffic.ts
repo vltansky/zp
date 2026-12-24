@@ -3,6 +3,7 @@ import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {bustle} from './bustle.ts'
+import {giverPosts,givers} from './games/givers.ts'
 import {curbTrade,type Post} from './curbPlan.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
@@ -139,7 +140,7 @@ export class FootTraffic{
     for(let i=Math.floor((p.x-radius)/size);i<=Math.floor((p.x+radius)/size);i++){
       for(let j=Math.floor((p.z-radius)/size);j<=Math.floor((p.z+radius)/size);j++){
         const cell=this.world.cells.get(key(i,j))
-        if(cell)for(const post of curbTrade(this.world,cell).posts){
+        if(cell)for(const post of [...giverPosts(cell),...curbTrade(this.world,cell).posts]){
           const {x,z,seed,edge}=post,d=Math.hypot(x-p.x,z-p.z)
           if(d>=(initial?2.2:min)&&d<=radius&&!post.stall?.taken)starts.push({step:{edge,at:0,sign:1},seed,x,z,d,face:post.heading,post})
         }
@@ -187,10 +188,13 @@ export class FootTraffic{
     // Preserve subway demand. Give passengers the departure distance
     // plus one person's clearance before nearby walkers fill that space.
     // This changes order only, never the cap or collision constraints.
-    const rank=(s:typeof starts[number])=>s.step.edge.crossing ? s.d*.23 : s.post ? s.d*.5 : s.stop ? s.d-3.4 : s.d
+    const rank=(s:typeof starts[number])=>s.post?.named?-1:s.step.edge.crossing ? s.d*.23 : s.post ? s.d*.5 : s.stop ? s.d-3.4 : s.d
+    // Someone with a task must be there when the player arrives, so walkers
+    // leave places free for them a little before they come into range.
+    const room=pedestrianLimit-givers.filter(g=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)<220&&!this.people.some(w=>w.seed===g.seed)).length
     starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
     for(const {step,seed,x,z,d,face,stop,look,seated,jersey,post} of starts){
-      if(this.people.length>=pedestrianLimit)break
+      if(this.people.length>=(post?.named?pedestrianLimit:room))break
       if(!initial&&(ahead(p,x,z)?d<openArrival&&this.exposed(p,x,z):d>asideArrival))continue
       if(post){
         if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<.7**2))continue

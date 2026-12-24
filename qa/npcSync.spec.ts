@@ -115,3 +115,14 @@ test('followers preserve trolley equipment and the direction of a scheduled run'
   assert.equal(traffic.cars[0].service?.trolley,true)
   assert.equal(traffic.cars[0].service?.line.to,'пл. Запорізька')
 })
+
+test('a chase keeps its own traffic while another player leads',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  mirror.receive('7',snapshot(sim([car(1,20)]),crowd(),12,1),1000)
+  mirror.follow('7');mirror.frame(.016,1016)
+  assert.equal(traffic.cars.length,1)
+  mirror.alone(true)
+  assert.ok(!mirror.following&&!traffic.cars.length)
+  mirror.follow('7');assert.ok(!mirror.following,'the leader took over again')
+  mirror.alone(false);mirror.follow('7');assert.ok(mirror.following)
+})

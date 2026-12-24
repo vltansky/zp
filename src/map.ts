@@ -41,7 +41,9 @@ export class Atlas{
   walk?:Point[]
   // Boats and helicopters the player can take.
   craft?:()=>readonly {kind:string;x:number;z:number}[]
-  timed?:{drive:boolean;elapsed:number}
+  // People with a task for the player.
+  callers?:()=>readonly {who:string;p:Point}[]
+  timed?:{route:string;drive:boolean;elapsed:number}
   // A driving route follows the streets and is drawn as a solid line.
   guide?:ReturnType<typeof walkGuide>&{road?:true}
   get goal(){return this.pin}
@@ -189,6 +191,7 @@ export class Atlas{
       g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?'Г':'Ч',0,3.2)
       g.restore()
     }
+    if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -211,10 +214,29 @@ export class Atlas{
     g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
   }
+  // On the minimap the closest caller outside the circle waits at its rim.
+  private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean){
+    const rim=mini?this.mini.clientWidth/2/k-9/k:Infinity
+    const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
+    for(const [i,{who,p,d}] of list.entries()){
+      if(d>rim&&i)break
+      const t=Math.min(1,rim/d)
+      g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
+      g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle='#ffc64d';g.fill()
+      g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+      g.fillStyle='#112521';g.font='bold '+(mini?10:12)+'px Arial';g.textAlign='center';g.fillText('★',0,mini?3.6:4.3)
+      if(!mini){
+        g.font='600 12px system-ui';g.lineWidth=3;g.strokeText(who,0,23)
+        g.fillStyle='#ffe2a3';g.fillText(who,0,23)
+      }
+      g.restore()
+    }
+  }
   point(e:MouseEvent):Point{
     const {left,top,width,height}=this.map.getBoundingClientRect()
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
+  caller(p:Point){return this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   hit(p:Point){
     return this.city.places.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }

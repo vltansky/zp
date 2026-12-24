@@ -5,7 +5,7 @@ import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,hits} from '../src/traffic.ts'
-import {Chase,away,close,patience,pursuits} from '../src/games/chase.ts'
+import {Chase,away,blocked,bump,close,patience,pursuits} from '../src/games/chase.ts'
 import type {Point} from '../src/types.ts'
 import {roadPilot} from './gamePilots.ts'
 
@@ -14,8 +14,11 @@ const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))
 test('a chase ends in a catch, a loss or a timeout',()=>{
   const r=pursuits[0]
   const won=new Chase(r);let e
-  while(!(e=won.frame(.1,close-1)));
-  assert.equal(e,'caught');assert.deepEqual(won.result().met,[true,true,true])
+  while(!won.stopped)assert.equal(won.frame(.1,close-1),undefined)
+  assert.equal(won.pace(20),0,'it gives up once the road is closed')
+  assert.equal(won.frame(.1,8,12,0),undefined,'the player has to stop')
+  assert.equal(won.frame(.1,30,0,0),undefined,'and stop beside it')
+  assert.equal(won.frame(.1,8,0,0),'caught');assert.deepEqual(won.result().met,[true,true,true])
   const lost=new Chase(r);let t=0
   while(!(e=lost.frame(.1,away+1)))t+=.1
   assert.equal(e,'lost');assert.ok(Math.abs(t-patience)<.3);assert.equal(lost.result().met[0],false)
@@ -24,12 +27,27 @@ test('a chase ends in a catch, a loss or a timeout',()=>{
   assert.equal(e,'late');assert.deepEqual(late.result().met,[false,false,false])
 })
 
+test('a bump brings the road block nearer and standing in the way ends the chase',()=>{
+  const c=new Chase(pursuits[0]);c.ram();assert.equal(c.closed,bump)
+  for(let i=0;i<50;i++)c.frame(.1,20,14,14)
+  const before=c.closed
+  // Sliding after a bump is not being blocked.
+  for(let i=0;i<30;i++)c.frame(.1,5,5,Infinity,true)
+  assert.ok(!c.stopped)
+  for(let i=0;i<30;i++)c.frame(.1,5,0,0,false)
+  assert.ok(!c.stopped,'a queue stopped it')
+  let t=0
+  while(!c.stopped){c.frame(.1,5,0,.2,true);t+=.1}
+  assert.ok(Math.abs(t-blocked)<.3);assert.ok(before<.5)
+  assert.equal(c.frame(.1,5,0,0),'caught');assert.deepEqual(c.result().met,[true,true,true])
+})
+
 function start(level:number){
   const r=pursuits[level],p=new Player(world),[x,z]=r.start
   p.place({id:'game',name:'',current:'',note:'',p:[x,z],target:[x+r.way[0]*10,z+r.way[1]*10]})
   assert.ok(p.toggle('opening'),'no lane to start in')
   const t=new Traffic(world,()=>false);t.reset(p)
-  const go=(d:number)=>t.dash(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,Math.sin(p.yaw),-Math.cos(p.yaw),r.pace,.3,.5,7)
+  const go=(d:number)=>t.dash(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,Math.sin(p.yaw),-Math.cos(p.yaw),r.pace,.3,.5,7,r.streets)
   const thief=go(48)!,police=go(24)!
   assert.ok(thief&&police,'level '+level+' has no lane ahead')
   return {r,p,t,thief,police}
@@ -38,7 +56,7 @@ function start(level:number){
 test('the runaway keeps moving through live traffic without touching a car, and the patrol stays with it',()=>{
   for(const level of pursuits.keys()){
     const {p,t,thief,police}=start(level),trail:string[]=[]
-    let still=0,apart=0
+    let still=0,apart=0,corners=0,lane=thief.lane
     for(let i=0;i<30*pursuits[level].gold;i++){
       p.x=police.x-police.u*22;p.z=police.z-police.v*22;p.yaw=Math.atan2(police.u,-police.v)
       t.frame(p,1/30)
@@ -47,11 +65,14 @@ test('the runaway keeps moving through live traffic without touching a car, and 
       const o=t.cars.find(c=>c!==thief&&hits(c,thief.x,thief.z,.6))
       assert.ok(!o,'level '+level+' drove through a car at '+thief.x+','+thief.z)
       apart=Math.max(apart,Math.hypot(police.x-thief.x,police.z-thief.z))
+      if(lane!==thief.lane){if(lane.u*thief.lane.u+lane.v*thief.lane.v<.6)corners++;lane=thief.lane}
       const name=thief.lane.road.name??''
       if(trail.at(-1)!==name)trail.push(name)
     }
-    console.log('chase',level,Math.round(thief.metres),'m',trail.join(' > '),'patrol fell back',Math.round(apart),'m')
-    assert.ok(thief.metres>pursuits[level].gold*9)
+    console.log('chase',level,Math.round(thief.metres),'m',trail.join(' > '),'corners',corners,'patrol fell back',Math.round(apart),'m')
+    assert.ok(corners>=3,'level '+level+' is a straight road')
+    assert.deepEqual(trail.filter(Boolean),pursuits[level].streets.slice(0,trail.filter(Boolean).length))
+    assert.ok(thief.metres>pursuits[level].gold*8)
     assert.ok(apart<130)
     assert.ok(t.cars.includes(thief)&&t.cars.includes(police))
   }
@@ -70,6 +91,7 @@ test('ordinary drivers pull over for the siren and return to their lane',()=>{
   assert.ok(t.cars.every(c=>!c.drift))
 })
 
+// It only follows. Bumping and blocking are quicker, so this is the slow way.
 test('a steady driver in the real car wins every chase',()=>{
   for(const level of pursuits.keys()){
     const {r,p,t,thief}=start(level),chase=new Chase(r),dt=1/60,crumbs:Point[]=[[p.x,p.z],[thief.x,thief.z]]
@@ -87,10 +109,25 @@ test('a steady driver in the real car wins every chase',()=>{
       const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
       chase.car.ride(vx,vz,ux,uz,dt);vx=ux;vz=uz
       const gap=Math.hypot(p.x-thief.x,p.z-thief.z)
-      far=Math.max(far,gap);thief.dash!.pace=chase.pace(gap);event=chase.frame(dt,gap)
+      far=Math.max(far,gap);thief.dash!.pace=chase.pace(gap);event=chase.frame(dt,gap,p.speed,thief.speed)
     }
     console.log('pilot',level,event,chase.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'far',far.toFixed(0),'crashes',chase.car.crashes)
     assert.equal(event,'caught','level '+level)
     assert.ok(chase.result().met[1],'level '+level+' gold is out of reach')
   }
+})
+
+test('a bumped runaway recovers its lane and drives on, a blocked one waits',()=>{
+  const {p,t,thief}=start(0)
+  const follow=()=>{p.x=thief.x-thief.u*20;p.z=thief.z-thief.v*20;p.yaw=Math.atan2(thief.u,-thief.v);t.frame(p,1/30)}
+  for(let i=0;i<30*8;i++)follow()
+  for(let n=0;n<3;n++){
+    t.shove(thief,thief.u*4-thief.v*2,thief.v*4+thief.u*2,thief.x-thief.u*2,thief.z-thief.v*2)
+    const from=thief.metres
+    for(let i=0;i<30*12;i++)follow()
+    assert.ok(!thief.knock&&thief.metres-from>50,'bump '+n+' ended the drive after '+(thief.metres-from).toFixed(0)+' m')
+  }
+  p.x=thief.x+thief.u*24;p.z=thief.z+thief.v*24;p.yaw=Math.atan2(thief.v,thief.u)
+  for(let i=0;i<30*5;i++)t.frame(p,1/30)
+  assert.ok(thief.speed<.5&&Math.hypot(p.x-thief.x,p.z-thief.z)<12,'it drove round or through the player')
 })

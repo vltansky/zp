@@ -19,7 +19,7 @@ export interface CurbStall {x:number;z:number;angle:number;goods:Goods;seed:numb
   taken?:boolean}
 // Somebody who stays at a spot: a seller or a customer. `heading` is the
 // walking direction angle of footPaths.ts, atan2(dx,dz).
-export interface Post {x:number;z:number;heading:number;seed:number;edge:FootEdge;stall?:CurbStall}
+export interface Post {x:number;z:number;heading:number;seed:number;edge:FootEdge;stall?:CurbStall;named?:true}
 export interface CurbTrade {stalls:CurbStall[];posts:Post[]}
 
 export const stallSize={width:1.5,depth:.62}

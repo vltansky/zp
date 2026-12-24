@@ -156,7 +156,7 @@ const memory=(start?:string)=>{
 test('damaged, foreign and newer records are safe',()=>{
   for(const text of [null,'','{','null','[]','{"v":1}','{"v":1,"best":7}','{"v":1,"best":{"yard-1":null,"port-1":{"stars":"3"}}}']){
     const p=new Progress(missions,()=>memory(text??undefined))
-    assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(p.unlocked(missions[0].id)&&!p.unlocked(missions[1].id))
+    assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(p.unlocked('yard-1')&&!p.unlocked('yard-2'))
   }
   assert.deepEqual(parse('{"v":1,"best":{"a":{"stars":99,"pay":-4,"plays":2.7}}}').best.a,{stars:3,pay:0,plays:2})
   // Another tab may already run a later release. Its record stays untouched.
@@ -168,13 +168,13 @@ test('damaged, foreign and newer records are safe',()=>{
 test('the campaign plays on without storage and when it fills up',()=>{
   const blocked=new Progress(missions,()=>{throw Error('denied')})
   blocked.record(missions[0],result(true,false,false))
-  assert.ok(blocked.unlocked(missions[1].id)&&!blocked.saved)
+  assert.ok(blocked.unlocked('yard-2')&&!blocked.saved)
   const full=new Progress(missions,()=>({getItem:()=>null,setItem(){throw Error('quota')}}))
   full.record(missions[0],result(true,true,false))
   assert.equal(full.stars(missions[0].id),2)
 })
-test('stars open the next step, replays keep the best and money never grows by grinding',()=>{
-  const store=memory(),p=new Progress(missions,()=>store),[a,b]=missions
+test('stars open the next level of the same kind, replays keep the best and money never grows by grinding',()=>{
+  const store=memory(),p=new Progress(missions,()=>store),a=missions.find(m=>m.id==='yard-1')!,b=missions.find(m=>m.id==='yard-2')!
   assert.equal(p.record(a,result(false,true,true)).stars,0)
   assert.ok(!p.unlocked(b.id))
   p.record(a,result(true,false,false))

@@ -25,7 +25,9 @@ export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:(
       keys.append(b)
     }
   }
-  root.append(box,...run.panel?[run.panel]:[],...keys?[keys]:[],help)
+  root.append(box,...run.panel?[run.panel]:[],...keys?[keys]:[],...run.panel?[]:[help])
+  // Buttons along the lower edge would lie under the tip.
+  run.panel?.children[0].after(help)
   const cells:{row:HTMLElement;name:HTMLElement;value:HTMLElement}[]=[]
   const paint=(h:Hud)=>{
     put(line,h.line)
