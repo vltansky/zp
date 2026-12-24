@@ -1,6 +1,8 @@
 import {clamp,distance,inside,isDrive,isRail,nearest,type Cell,type World} from './geography.ts'
 import {damGap,solidGap,type Waterway} from './waterway.ts'
 import {roofTop} from './roofTops.ts'
+import {decodeCrowns} from './treeSurvey.ts'
+import {patches} from './woodland.ts'
 import type {Building} from './types.ts'
 
 // The player's helicopter and the air it moves in. Arcade rules: it holds its
@@ -14,6 +16,10 @@ const reach=6,tailAt=-7.2,tailReach=1.7,tall=4.2
 const damTop=84
 // Hovering room over water, trees, roofs and uneven ground.
 const hover=2.4
+// A woodland sample marks a 4 m square with trees somewhere inside it, not a
+// trunk. Half its diagonal covers the whole square. With the disc added it
+// stays under the 10 m that landable() looks across cell borders.
+const patchReach=2*Math.SQRT2
 export const ceiling=400
 
 export class Airspace{
@@ -66,17 +72,14 @@ export class Airspace{
     }
     return {floor,blocked}
   }
-  // The streamed trees come from these packed pages: half-metre position,
-  // height in five bits, crown width in three.
+  // Position and clearance radius of every tree in a streamed page: measured
+  // crowns by their width, woodland by the square it was sampled on.
   private trees(cell:Cell){
     let list=this.crowns.get(cell)
     if(!list){
       const rows:number[]=[]
-      for(const code of [cell.crowns,cell.woodland])if(code){
-        const bytes=atob(code)
-        for(let k=0;k+2<bytes.length;k+=3)
-          rows.push(cell.i*128+bytes.charCodeAt(k)*.5+.25,cell.j*128+bytes.charCodeAt(k+1)*.5+.25,((bytes.charCodeAt(k+2)>>>5)+3)/2)
-      }
+      if(cell.crowns)for(const [x,z,,d] of decodeCrowns(cell.i,cell.j,cell.crowns))rows.push(x,z,d/2)
+      if(cell.woodland)for(const [x,z] of patches(cell.i,cell.j,cell.woodland))rows.push(x,z,patchReach)
       this.crowns.set(cell,list=Float32Array.from(rows))
     }
     return list

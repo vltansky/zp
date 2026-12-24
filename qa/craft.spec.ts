@@ -1,6 +1,7 @@
 import {craftMix} from '../src/craftSound.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {cityPayload} from '../cityPayload.mjs'
@@ -14,6 +15,7 @@ import {AerialCity} from '../src/aerialCity.ts'
 import {helicopterModel} from '../src/helicopterModel.ts'
 import {boatShape,outboard} from '../src/boatModel.ts'
 import {roofTop} from '../src/roofTops.ts'
+import {patches} from '../src/woodland.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const water=new Waterway(w),air=new Airspace(water)
@@ -102,6 +104,18 @@ test('a landing needs level, dry, open ground clear of roads and trees',()=>{
   for(const m of markers)if(m.kind==='heli')assert.ok(air.landable(m.x,m.z),'pad '+m.index)
 })
 
+test('woodland samples block a landing on them and leave the glade beside them open',()=>{
+  const pages:[number,number,string][]=JSON.parse(readFileSync(new URL('../data/woodland.json',import.meta.url),'utf8'))
+  const [i,j,page]=pages.find(p=>p[0]===19&&p[1]===20)!
+  const wood=[...patches(i,j,page)],cell=w.near(2542,2562)
+  assert.equal(cell.woodland,page)
+  // Level dry ground away from roads: only the trees rule it out.
+  assert.ok(wood.some(([x,z])=>x===2542&&z===2562))
+  assert.ok(!air.landable(2542,2562))
+  for(const [x,z] of wood)assert.ok(!air.landable(x,z),x+','+z)
+  assert.equal(w.near(2444,2640),cell)
+  assert.ok(air.landable(2444,2640))
+})
 test('the player can board every berth from its pier and step off again',()=>{
   const all=markers.filter(m=>m.kind==='boat')
   assert.ok(all.length>=15)
