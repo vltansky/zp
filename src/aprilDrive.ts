@@ -1,3 +1,4 @@
+import {updateLampGrid} from './lampGrid.ts'
 import * as T from 'three'
 import {urgent} from './streamPolicy.ts'
 import {District} from './stream.ts'
@@ -135,6 +136,7 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
       }
       follow(p,false,playing?dt:0)
       if(p.drive)shot.frame(camera,p,playing?elapsed:0)
+      updateLampGrid(district.heads,camera.position.x,camera.position.z)
       sky.frame(camera.position,performance.now()*.001,p,0,district.lamps,district.shadowRevision,true,false)
     },
     ready:()=>completeWarmup(gl),

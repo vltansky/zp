@@ -1,4 +1,5 @@
 import {leafSpray} from './leafSpray.ts'
+import {crownLamps} from './lampGrid.ts'
 import * as T from 'three'
 import {texture} from './surface.ts'
 import oak from '../assets/oak_diffuse.png'
@@ -265,6 +266,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
         }
       #endif
     `)
+    crownLamps(s)
   }
   return m
 })
@@ -305,4 +307,5 @@ shootLeaves.onBeforeCompile=(s,renderer)=>{
       }
     #endif
   `)
+  crownLamps(s)
 }

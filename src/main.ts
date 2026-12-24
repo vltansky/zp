@@ -38,6 +38,7 @@ import {Traffic} from './traffic.ts'
 import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
+import {updateLampGrid} from './lampGrid.ts'
 import {programReady} from './programReady.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
@@ -396,6 +397,7 @@ async function start(){
     traffic.reset(moving);foot.reset(moving);trams.reset(moving)
     fleet?.update(cam)
     pedestrian?.passers.update(foot,cam)
+    updateLampGrid(district.heads,cam.position.x,cam.position.z)
     sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.revision,true,false)
     await resumeLater()
     // The April scene already primed the real street materials. Compile
@@ -720,6 +722,7 @@ async function start(){
     sky.photo=photo.active||aerial>0
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
+    updateLampGrid(district.heads,cam.position.x,cam.position.z)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.revision,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.
