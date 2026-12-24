@@ -2,6 +2,7 @@ import {checkApproach,notice,trafficLook,type Notice} from './trafficLook.ts'
 import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
+import {bustle} from './bustle.ts'
 import {curbTrade,type Post} from './curbPlan.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
@@ -54,6 +55,9 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
   const t=Math.max(-1.45,Math.min(1.45,dx*s-dz*c))
   return (dx-t*s)**2+(dz+t*c)**2<2.6
 }
+// Quiet streets keep a third of the mapped stations and none of the extra
+// walkers. Both grow towards the busy places, see bustle.ts.
+const present=(seed:number,extra:boolean,busy:number)=>(Math.imul(seed^(seed>>>15),0x2c1b3c6d)>>>0)/2**32<(extra?busy**1.5:.36+.64*busy)
 // Where each walker last had the ground around it checked.
 const surveyed=new WeakMap<Person,{x:number;z:number;open:boolean}>()
 export class FootTraffic{
@@ -176,7 +180,7 @@ export class FootTraffic{
           const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
           // Boarding queues and tunnel mouths need their free gap.
           if(n&&tight.some(([a,b])=>Math.abs(x-a)<22&&Math.abs(z-b)<22))continue
-          if(d>=min&&d<=radius)starts.push({step,seed,d,x,z})
+          if(d>=min&&d<=radius&&present(seed,n>0,bustle(this.world,x,z)))starts.push({step,seed,d,x,z})
         }
       }
     }

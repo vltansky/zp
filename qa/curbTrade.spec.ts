@@ -15,7 +15,7 @@ const roadGap=(x:number,z:number)=>Math.min(...world.near(x,z).edges.filter(e=>i
   .map(e=>distance([x,z],nearest(x,z,e.a,e.b))-e.r.w/2))
 
 test('pavement sellers across the city keep off roads, walls and water',()=>{
-  assert.ok(stalls.length>200&&stalls.length<400,'stalls '+stalls.length)
+  assert.ok(stalls.length>60&&stalls.length<160,'stalls '+stalls.length)
   for(const s of stalls){
     assert.ok(roadGap(s.x,s.z)>.3,`on a road ${s.x},${s.z}`)
     assert.ok(!world.wall(s.x,s.z,.3)&&!world.wet(s.x,s.z))

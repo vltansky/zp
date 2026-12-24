@@ -1,5 +1,6 @@
 import {bazaars} from './bazaarGrounds.ts'
 import {hash} from './bazaarPlan.ts'
+import {bustle} from './bustle.ts'
 import {inCrossing} from './crossings.ts'
 import {footPaths,type FootEdge} from './footPaths.ts'
 import {distance,isDrive,isRail,key,nearest,size,type Cell,type World} from './geography.ts'
@@ -80,10 +81,11 @@ function row(w:World,at:Point,reach:number,count:number,seed:number,goods:readon
   return out
 }
 
-// About half the booths have somebody at the hatch.
+// In a busy place about half the booths have somebody at the hatch, one in
+// twelve in a quiet street.
 function customer(w:World,r:MapDetail):Post|undefined{
   const h=kioskHash(r.id+'/customer')
-  if(h>.5)return
+  if(h>.08+.42*bustle(w,...r.p[0]))return
   const at=frame(r),v=kioskSize(r).depth/2+.86,[x,z]=at((h-.25)*.8,v),p=r.p[0]
   if(w.wall(x,z,.34)||w.wet(x,z))return
   const c=w.near(x,z)
@@ -127,7 +129,8 @@ export function* curbSteps(w:World,c:Cell):Generator<void,CurbTrade>{
     for(const s of w.cells.get(key(i,j))?.details??[]){
       if(s.kind!=='bus_stop')continue
       const h=kioskHash(s.id+'/trade'),[x,z]=s.p[0]
-      if(h>.34||x<x0-20||x>x0+size+20||z<z0-20||z>z0+size+20)continue
+      // No trade at a stop in a quiet street.
+      if(h>.4*bustle(w,x,z)||x<x0-20||x>x0+size+20||z<z0-20||z>z0+size+20)continue
       take(source(w,s.id,()=>row(w,s.p[0],19,1+Math.floor(h*8)%3,Math.floor(h*1e7),stopGoods)))
       yield
     }
