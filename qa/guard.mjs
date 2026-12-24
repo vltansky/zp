@@ -135,8 +135,10 @@ async function measure(part){
         if(n>30)throw Error(id+' did not settle')
         await new Promise(r=>setTimeout(r,700))
         await run(page,2)
-        const {busy,revision}=await page.evaluate(()=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0,
-          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}))
+        // The overview map prepares its trees in idle frames. The held clock lets
+        // it finish them all in one, and that frame must not be measured.
+        const {busy,revision}=await page.evaluate(n=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0||n<20&&!sim.district.mapRested,
+          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}),n)
         quiet=busy||revision!==last?0:quiet+1
         last=revision
       }

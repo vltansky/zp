@@ -649,7 +649,7 @@ async function start(){
   // them one by one, so draw what is ready behind the loading picture, wait
   // for the rest to build side by side and draw the same frame again.
   const buildingEnds=performance.now()+60_000
-  let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
+  let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
   let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
@@ -668,8 +668,10 @@ async function start(){
     if(rehearsal)shaders.active=true
     // Release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
-    // Behind the loading screen nobody sees that flush, so take them all.
-    if(rehearsal)shaders.frame(Infinity)
+    // Behind the loading screen or right after a jump nobody minds that flush.
+    // Take them all: while one is missing, the full shadow map is drawn again.
+    if(whole)settling=10
+    if(rehearsal||settling-->0)shaders.frame(Infinity)
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)

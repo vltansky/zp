@@ -57,8 +57,11 @@ export class MapLayer{
   private arrived:Arrival[]=[]
   private failed=new Set<number>()
   private relief?:ReturnType<typeof mapRelief>
+  // True once everything around the visitor is prepared.
+  rested=false
   private tick=0
   private open=false
+  private unseen=0
   private warmed=0
   private compiled=false
   private last=new T.Matrix4()
@@ -70,14 +73,19 @@ export class MapLayer{
     this.trees=new MapTrees(world,this.group)
     scene.add(this.group)
   }
-  // Grows whenever a caster appears or disappears.
-  get revision(){return this.built+this.trees.revision}
+  // Grows whenever a caster appears or disappears. Trees planted while the
+  // layer is hidden cast nothing yet: counting them redrew every street shadow.
+  get revision(){return this.built+this.trees.revision-this.unseen}
+  private show(on:boolean){
+    if(on&&!this.group.visible)this.built++
+    this.group.visible=on
+  }
   get pending(){return this.wanted.length+this.arrived.length}
   get blocks(){return this.slots.size}
 
   // Draw every cell that has no street page of its own on screen.
   frame(camera:T.PerspectiveCamera,focus:T.Vector3,covered:(k:number)=>boolean){
-    this.open=this.group.visible=true
+    this.open=true;this.show(true)
     this.tick++
     const height=camera.position.y-focus.y
     this.choose(camera,focus,height)
@@ -111,7 +119,7 @@ export class MapLayer{
     this.open=false
     this.wanted=[]
     if(this.relief)this.relief.mesh.visible=false
-    this.group.visible=missing.size>0
+    this.show(missing.size>0)
     if(!missing.size){this.trim(kept);return}
     for(const slot of this.slots.values())this.hide(slot,k=>!missing.has(k))
     this.trees.frame(missing,false,0)
@@ -129,6 +137,7 @@ export class MapLayer{
       else if(!this.failed.has(k)&&!this.arrived.some(a=>a.wanted.k===k))near.push({k,bi,bj,lod:2,maskOnly:false,priority})
     }
     if(this.arrived.length){
+      this.rested=false
       if(stop-this.warmed<warmEvery)return
       this.warmed=stop
       this.upload(1)
@@ -138,9 +147,12 @@ export class MapLayer{
     this.wanted=near.sort((a,b)=>a.priority-b.priority)
     this.request()
     const cells=this.cells(x,z,()=>false)
-    if(!this.trees.prepare(cells,stop)||near.length||this.compiled)return
+    this.rested=this.trees.prepare(cells,stop)&&!near.length
+    if(!this.rested||this.compiled)return
     this.compiled=true
+    const planted=this.trees.revision
     this.trees.frame(new Set(cells),false,0)
+    if(!this.group.visible)this.unseen+=this.trees.revision-planted
     void this.precompile()
   }
   // One program at a time, so that no frame of play waits for the driver.

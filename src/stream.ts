@@ -133,6 +133,7 @@ export class District{
   }
   // The overhead view has its own layer and never waits for street pages.
   get mapped(){return !!this.map&&this.groundQueue.mapWorker}
+  get mapRested(){return this.map?.rested??true}
   get mapPending(){return this.map?.pending??0}
   // Moves with every change of shadow casters, pages and map blocks alike.
   get casters(){return this.shadowRevision+(this.map?.revision??0)}
