@@ -13,7 +13,7 @@ import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundFiel
 import {streetSchedule} from './streetSounds.ts'
 import {transitSchedule} from './transitSound.ts'
 import {districtSound} from './districtSound.ts'
-import {birdSchedule,thunder,sirenPass,footfall,seatPool,soundSources,
+import {birdSchedule,thunder,sirenPass,patrolSiren,footfall,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
@@ -115,6 +115,8 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const wail=siren?.at(t-sirenAt)
       if(wail)voices.push(wail)
       else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
+      // A patrol car in a chase sounds from where it drives.
+      if(!p.belowStreet)for(const c of cars)if(c.dash?.siren)voices.push(patrolSiren(c,t))
       const rows=pool(voices)
       for(let i=0;i<rows.length;i+=seatStride){
         if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])

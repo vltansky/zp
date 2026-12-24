@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
+import {World} from '../src/geography.ts'
+import {Player} from '../src/motion.ts'
+import {Traffic,hits} from '../src/traffic.ts'
+import {Chase,away,close,patience,pursuits} from '../src/games/chase.ts'
+import type {Point} from '../src/types.ts'
+import {roadPilot} from './gamePilots.ts'
+
+const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+
+test('a chase ends in a catch, a loss or a timeout',()=>{
+  const r=pursuits[0]
+  const won=new Chase(r);let e
+  while(!(e=won.frame(.1,close-1)));
+  assert.equal(e,'caught');assert.deepEqual(won.result().met,[true,true,true])
+  const lost=new Chase(r);let t=0
+  while(!(e=lost.frame(.1,away+1)))t+=.1
+  assert.equal(e,'lost');assert.ok(Math.abs(t-patience)<.3);assert.equal(lost.result().met[0],false)
+  const late=new Chase(r)
+  while(!(e=late.frame(.1,close+5)));
+  assert.equal(e,'late');assert.deepEqual(late.result().met,[false,false,false])
+})
+
+function start(level:number){
+  const r=pursuits[level],p=new Player(world),[x,z]=r.start
+  p.place({id:'game',name:'',current:'',note:'',p:[x,z],target:[x+r.way[0]*10,z+r.way[1]*10]})
+  assert.ok(p.toggle('opening'),'no lane to start in')
+  const t=new Traffic(world,()=>false);t.reset(p)
+  const go=(d:number)=>t.dash(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,Math.sin(p.yaw),-Math.cos(p.yaw),r.pace,.3,.5,7)
+  const thief=go(48)!,police=go(24)!
+  assert.ok(thief&&police,'level '+level+' has no lane ahead')
+  return {r,p,t,thief,police}
+}
+
+test('the runaway keeps moving through live traffic without touching a car, and the patrol stays with it',()=>{
+  for(const level of pursuits.keys()){
+    const {p,t,thief,police}=start(level),trail:string[]=[]
+    let still=0,apart=0
+    for(let i=0;i<30*pursuits[level].gold;i++){
+      p.x=police.x-police.u*22;p.z=police.z-police.v*22;p.yaw=Math.atan2(police.u,-police.v)
+      t.frame(p,1/30)
+      still=thief.speed<.5&&i>60?still+1/30:0
+      assert.ok(still<8,'level '+level+' stuck at '+thief.x+','+thief.z)
+      const o=t.cars.find(c=>c!==thief&&hits(c,thief.x,thief.z,.6))
+      assert.ok(!o,'level '+level+' drove through a car at '+thief.x+','+thief.z)
+      apart=Math.max(apart,Math.hypot(police.x-thief.x,police.z-thief.z))
+      const name=thief.lane.road.name??''
+      if(trail.at(-1)!==name)trail.push(name)
+    }
+    console.log('chase',level,Math.round(thief.metres),'m',trail.join(' > '),'patrol fell back',Math.round(apart),'m')
+    assert.ok(thief.metres>pursuits[level].gold*9)
+    assert.ok(apart<130)
+    assert.ok(t.cars.includes(thief)&&t.cars.includes(police))
+  }
+})
+
+test('ordinary drivers pull over for the siren and return to their lane',()=>{
+  const {p,t,thief,police}=start(1)
+  let moved=0
+  for(let i=0;i<30*40;i++){
+    p.x=police.x-police.u*22;p.z=police.z-police.v*22
+    t.frame(p,1/30);moved=Math.max(moved,...t.cars.map(c=>c.dash?0:c.drift??0))
+  }
+  assert.ok(moved>.5,'nobody moved over: '+moved)
+  t.cars=t.cars.filter(c=>c!==thief&&c!==police)
+  for(let i=0;i<30*20;i++)t.frame(p,1/30)
+  assert.ok(t.cars.every(c=>!c.drift))
+})
+
+test('a steady driver in the real car wins every chase',()=>{
+  for(const level of pursuits.keys()){
+    const {r,p,t,thief}=start(level),chase=new Chase(r),dt=1/60,crumbs:Point[]=[[p.x,p.z],[thief.x,thief.z]]
+    let event,vx=0,vz=0,drive=roadPilot(world,crumbs),planned=0,far=0
+    while(!event){
+      const last=crumbs.at(-1)!
+      if(Math.hypot(last[0]-thief.x,last[1]-thief.z)>6)crumbs.push([thief.x,thief.z])
+      if(chase.elapsed-planned>.6){
+        planned=chase.elapsed
+        while(crumbs.length>3&&Math.hypot(crumbs[1][0]-p.x,crumbs[1][1]-p.z)<12)crumbs.shift()
+        drive=roadPilot(world,[[p.x,p.z],...crumbs.slice(1)])
+      }
+      const {f,s}=drive(p,dt)
+      p.tick(dt,f,s,false,false,false);t.frame(p,dt)
+      const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
+      chase.car.ride(vx,vz,ux,uz,dt);vx=ux;vz=uz
+      const gap=Math.hypot(p.x-thief.x,p.z-thief.z)
+      far=Math.max(far,gap);thief.dash!.pace=chase.pace(gap);event=chase.frame(dt,gap)
+    }
+    console.log('pilot',level,event,chase.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'far',far.toFixed(0),'crashes',chase.car.crashes)
+    assert.equal(event,'caught','level '+level)
+    assert.ok(chase.result().met[1],'level '+level+' gold is out of reach')
+  }
+})

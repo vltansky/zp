@@ -9,7 +9,7 @@ import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 // Each game loads on its first start. The single-file build inlines them.
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   delivery:()=>import('./deliveryRun.ts'),valet:()=>import('./valetRun.ts'),
-  crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts')
+  crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts')
 }
 const sum=missions.reduce((s,m)=>s+m.pay,0)
 const money=(n:number)=>String(n).replace(/\B(?=(\d{3})+$)/g,' ')+' грн'

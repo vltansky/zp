@@ -13,7 +13,7 @@ type Listener={x:number;z:number;yaw:number}
 type Source={type:string;p:readonly [number,number]}
 type Channel={gain:number;pan:number;p?:Point}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'>>&{tram?:boolean}
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'|'dash'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
@@ -426,6 +426,9 @@ export function thunder(ear:{x:number;z:number},{distance,bearing,power}:Strike,
   return rows(list)
 }
 
+const twoTone=(t:number)=>({tone:452*(t*.86%1<.5?1:1.335),toneLevel:.55,harmonics:.8})
+export const patrolSiren=(c:Vehicle,t:number):Voice=>({key:c,layer:'siren',priority:5,
+  row:{x:c.x,z:c.z,vx:(c.u??0)*c.speed,vz:(c.v??0)*c.speed,mode:mode.world,level:.7,...twoTone(t)}})
 export function sirenPass(ear:{x:number;z:number},random:Random){
   const heading=random()*Math.PI*2,u=Math.sin(heading),v=-Math.cos(heading),speed=16+4*random()
   const offset=(75+65*random())*(random()<.5?-1:1),span=430,length=span*2/speed,key={}
@@ -434,6 +437,6 @@ export function sirenPass(ear:{x:number;z:number},random:Random){
     if(t<0||t>length)return
     const fade=Math.min(1,t/6,(length-t)/6)
     return {key,layer:'siren',priority:5,row:{x:x0+u*speed*t,z:z0+v*speed*t,vx:u*speed,vz:v*speed,mode:mode.world,
-      level:1*fade,tone:452*(t*.86%1<.5?1:1.335),toneLevel:.55,harmonics:.8}}
+      level:1*fade,...twoTone(t)}}
   }}
 }

@@ -1,6 +1,7 @@
 import type {PerspectiveCamera,Scene} from 'three'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
+import type {Traffic} from '../traffic.ts'
 import type {Place,Point} from '../types.ts'
 import {distance} from '../geography.ts'
 import {device} from '../deviceProfile.ts'
@@ -15,6 +16,7 @@ interface Panel{
   sky:{hour:number;weather:string}
   atlas:{goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
   paused:boolean
+  traffic:boolean
   last:number
   touch:boolean
   operator?:Operator
@@ -36,8 +38,8 @@ function guideTo(pos:Point,path:Point[]){
   return {...guide,next}
 }
 
-export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void){
-  let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined
+export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic){
+  let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
   const input={x:0,y:0,lift:0,act:false}
   let down=false
   const operator:Operator=({f,s,lift,act,keys})=>{
@@ -54,7 +56,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     field('time').dispatchEvent(new Event('input'))
   }
   const stage:Stage={
-    player:ui.player,world,scene,camera,touch:ui.touch,mobile:device.mobile,root:document.getElementById('ui')!,
+    player:ui.player,world,scene,camera,traffic,touch:ui.touch,mobile:device.mobile,root:document.getElementById('ui')!,
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches,
     jump(place){jump(place);ui.release();ui.mode();ui.atlas.goal=undefined},
     toast:text=>ui.toast(text),
@@ -66,6 +68,9 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     },
     weather(hour,name){saved??={hour:ui.sky.hour,weather:ui.sky.weather};weather(hour,name)},
     restoreWeather(){if(saved)weather(saved.hour,saved.weather);saved=undefined},
+    moving(on){
+      if(on){quiet=!ui.traffic;ui.traffic=true}else if(quiet){quiet=false;ui.traffic=false}
+    },
     hold(on){
       if(on){
         if(document.pointerLockElement)document.exitPointerLock()

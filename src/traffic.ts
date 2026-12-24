@@ -20,6 +20,10 @@ export type Motorist=Start&Body&{
   // Set while a collision shoves the car: a sliding velocity and yaw rate,
   // then a short pause before the driver steers back to the lane.
   knock?:Knock
+  // A car in a chase: runs the lights along the crown of the road. `pace` is
+  // its top speed. Others pull over for it by `drift` metres to the right.
+  dash?:{pace:number;siren?:boolean}
+  drift?:number
   // When the car reached a Tovaryska approach; the gate serves it in turn.
   gated?:number
 }
@@ -117,6 +121,7 @@ function steering(c:Motorist,end:number,start:number){
     while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service)}
   }
   const target=position(l,d,c.seed,c.service)
+  if(c.drift){target.x-=l.v*c.drift;target.z+=l.u*c.drift}
   const a=Math.atan2(target.z-c.z,target.x-c.x)
   const angle=Math.atan2(c.v,c.u)
   return Math.atan2(Math.sin(a-angle),Math.cos(a-angle))
@@ -278,6 +283,18 @@ function tovaryskaGap(c:Motorist,cars:Motorist[]){
       return Math.max(0,d-stop)
   }
   return Infinity
+}
+
+// Metres off the usual line: a chase takes the crown, everyone near it the kerb.
+function sidestep(c:Motorist,chase:readonly Motorist[]){
+  const l=c.lane,half=l.road.w/2,side=lateral(l,c.seed,c.service,c.at)
+  if(c.dash)return (l.road.oneway?-Math.max(0,half-1.35):Math.min(side,.35))-side
+  if(c.service)return 0
+  for(const d of chase){
+    const dx=c.x-d.x,dz=c.z-d.z,along=dx*d.u+dz*d.v
+    if(along>-9&&along<75&&Math.abs(dx*d.v-dz*d.u)<13&&Math.abs(dot(c,d))>.7)return Math.max(0,half-1.2-side)
+  }
+  return 0
 }
 
 export class Traffic {
@@ -459,6 +476,24 @@ export class Traffic {
       this.cars.push(c)
     }
   }
+  // Put a chase car on the lane nearest to a point, or undefined when none is
+  // free there. The farthest ordinary car makes room for it.
+  dash(x:number,z:number,u:number,v:number,pace:number,shape:number,paint:number,seed:number){
+    let best=30,found:Motorist|undefined
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const {lane,at} of this.bins.get(key(Math.floor(x/size)+i,Math.floor(z/size)+j))??[]){
+      const on=clamp(at+(x-lane.a[0]-lane.u*at)*lane.u+(z-lane.a[1]-lane.v*at)*lane.v,0,lane.len)
+      const pt=position(lane,on,seed),d=Math.hypot(pt.x-x,pt.z-z)
+      if(d>=best||lane.u*u+lane.v*v<.5)continue
+      best=d
+      found={lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed),paint,shape,metres:0,braking:false,dash:{pace}}
+    }
+    if(!found)return
+    const car=found
+    this.cars=this.cars.filter(c=>distance(c,car)>9)
+    if(this.cars.length>=capacity)this.cars=this.cars.sort((a,b)=>Number(!!b.dash)-Number(!!a.dash)||distance(a,car)-distance(b,car)).slice(0,capacity-1)
+    this.cars.push(car)
+    return car
+  }
   // Apply a velocity change (ix, iz) at the point (px, pz). The driver lets go
   // of the lane: the car slides and turns until tyre friction stops it.
   shove=(c:Motorist,ix:number,iz:number,px:number,pz:number)=>{
@@ -567,7 +602,7 @@ export class Traffic {
       this.clock%=1
       // Replenish from incoming streets beyond the close pedestrian views.
       // Retain outgoing vehicles well beyond that ring to avoid border flicker.
-      this.cars=this.cars.filter(c=>distance(p,c)<338)
+      this.cars=this.cars.filter(c=>c.dash||distance(p,c)<338)
       this.wave++
       this.seed(p,false)
     }
@@ -576,20 +611,26 @@ export class Traffic {
     if(this.paths.length<cars.length*stride)this.paths=new Float64Array(cars.length*2*stride)
     const paths=this.paths
     for(let i=0;i<cars.length;i++)plan(cars[i],paths,i)
+    const chase=cars.filter(c=>c.dash)
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       if(c.knock){this.slide(c,i,dt,p,wet);continue}
       const berth=(c.service?.trolley?this.trolleys:this.buses).advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
+      if(chase.length||c.drift){
+        const drift=sidestep(c,chase),step=dt*(c.dash?3.2:1.9)
+        c.drift=(c.drift??0)+Math.max(-step,Math.min(step,drift-(c.drift??0)))
+        if(!c.dash&&Math.abs(c.drift)<.01)c.drift=undefined
+      }
       const {end,start}=corner(c)
       const turn=steering(c,end,start)
       const remaining=end-c.at
       const bend=1-(c.lane.u*c.exit.u+c.lane.v*c.exit.v)
-      const limit=c.lane.limit*c.cruise*(wet?.79:1)
+      const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*1.6):c.lane.limit*c.cruise*(c.drift?.55:1))*(wet?.79:1)
       let target=Math.min(limit,limit/(1+Math.abs(turn)*1.8))
       if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
-      const brake=wet?3.8:5.2
-      const line=Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars))
+      const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
+      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
@@ -644,6 +685,7 @@ export class Traffic {
         // held there, or the two rules can leave both sides stopped.
         if(tovaryskaDistance(o)<28&&(tovaryskaCommitted(c)||
           c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&tovaryskaGap(o,cars)<Infinity))continue
+        if(c.dash)continue
         const meet=crossing(paths,i,near[k])
         if(!meet)continue
         const {a,b}=meet
@@ -652,7 +694,7 @@ export class Traffic {
         // Never stop inside the conflict: halting there blocks the very
         // car that was given priority, and neither can then move.
         if(a-4.8<c.speed*c.speed/(2*brake))continue
-        if(t-s<1.8&&(t-s>.23||Math.abs(t-s)<=.23&&c.seed>o.seed)&&a-4.8<gap&&!waitsOn(c,o)){
+        if((o.dash?Math.abs(t-s)<2.6:t-s<1.8&&(t-s>.23||Math.abs(t-s)<=.23&&c.seed>o.seed))&&a-4.8<gap&&!waitsOn(c,o)){
           gap=a-4.8;lead=0;waiting=o;courtesy=true
         }
       }
@@ -663,7 +705,7 @@ export class Traffic {
       }
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
-      c.speed+=Math.max(-dt*brake,Math.min(dt*2.34,target-c.speed))
+      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?4.4:2.34),target-c.speed))
       c.gated=tovaryskaDistance(c)<28&&!tovaryskaCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue

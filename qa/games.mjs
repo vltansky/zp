@@ -1,6 +1,6 @@
 // Plays the mini-games in the built game: the campaign on desktop by keys
 // and mouse, the crane and the kiosk by touch, and a gamepad through the menu.
-//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,touch,pad]
+//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,chase,touch,pad]
 // Software WebGL draws about one frame a second, so the script advances the
 // game between drawn frames through the same ui.frame and games.frame calls
 // as the render loop. Every input is a DOM event or a real touch. Traffic is
@@ -10,7 +10,7 @@ import {mkdir} from 'node:fs/promises'
 import {openGame,withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 
-const [out,file,parts='campaign,round,port,rain,saved,cones,touch,pad']=process.argv.slice(2)
+const [out,file,parts='campaign,round,port,rain,saved,cones,chase,touch,pad']=process.argv.slice(2)
 if(out)await mkdir(out,{recursive:true})
 const pilots=await bundle(`
   export {cranePilot,kioskPilot,parkPilot,planPark,roadPilot,yardFree} from './qa/gamePilots.ts'
@@ -145,7 +145,7 @@ async function next(page){
   await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати',undefined,{polling:100})
   await press(page,'Почати')
 }
-const steps=['yard-1','kiosk-1','round-1','port-1','yard-2','round-2','kiosk-2','port-2','yard-3']
+const steps=['yard-1','kiosk-1','round-1','port-1','yard-2','round-2','kiosk-2','port-2','yard-3','kiosk-3','port-3','round-3']
 const seed=n=>({script:([ids,mark])=>{
   // The script runs again on reload and must not undo what the run saved.
   if(sessionStorage.getItem(mark))return
@@ -293,6 +293,32 @@ await withBrowser(async browser=>{
     await snap(page,'yard-3-fallen')
     assert.deepEqual(errors,[]);await page.close()
     console.log('cones ok')
+  }
+  if(parts.includes('chase')){
+    const {page,errors}=await begin(browser,12,'chase-1')
+    // The chase needs street traffic, which this script switches off. The
+    // player is towed behind the patrol: qa/gamesChase.spec.ts drives it.
+    const tow=seconds=>page.evaluate(async seconds=>{
+      const p=sim.player,dt=1/30,run=()=>sim.games.desk.play?.play.probe()
+      for(let n=0;n<60&&!run()?.thief;n++){await new Promise(requestAnimationFrame);sim.games.frame(dt)}
+      if(!run()?.police)throw Error('no chase cars')
+      for(let i=0;i<seconds*30&&sim.games.running;i++){
+        const c=run().police
+        p.x=c.x-c.u*12;p.z=c.z-c.v*12;p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
+        sim.traffic.frame(p,dt);sim.games.frame(dt)
+      }
+      return {running:sim.games.running,closed:run()?.chase.closed,moving:sim.ui.traffic}
+    },seconds)
+    const half=await tow(15)
+    assert.ok(half.running&&half.closed>.2&&half.moving,JSON.stringify(half))
+    await snap(page,'chase-1')
+    assert.equal((await tow(90)).running,false)
+    const c=await card(page)
+    assert.ok(c.open&&c.stars===3,JSON.stringify(c))
+    const left=await page.evaluate(()=>[sim.car.parent.children.some(o=>o.name==='Chase marks'),sim.ui.traffic,sim.traffic.cars.some(c=>c.dash)])
+    assert.deepEqual(left,[false,false,false])
+    assert.deepEqual(errors,[]);await page.close()
+    console.log('chase ok')
   }
   if(parts.includes('touch')){
     const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(7)})

@@ -1,12 +1,13 @@
 import type {PerspectiveCamera,Scene} from 'three'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
+import type {Traffic} from '../traffic.ts'
 import type {Place,Point} from '../types.ts'
 
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
 export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
 
-export type Kind='delivery'|'valet'|'crane'|'kiosk'
+export type Kind='delivery'|'valet'|'crane'|'kiosk'|'chase'
 
 // One frame of input for a game that takes the controls away from the
 // player. x is right, y is forward, both -1..1. `act` is true only on the
@@ -19,6 +20,7 @@ export interface Stage{
   player:Player
   world:World
   scene:Scene
+  traffic:Traffic
   camera:PerspectiveCamera
   touch:boolean
   mobile:boolean
@@ -31,6 +33,8 @@ export interface Stage{
   // The first call remembers the player's own hour and weather.
   weather:(hour:number,weather:string)=>void
   restoreWeather:()=>void
+  // Switches street traffic on for a game that needs it, then back.
+  moving:(on:boolean)=>void
   // Stops the city behind a dialog, or lets it run again.
   hold:(on:boolean)=>void
   // Routes movement keys, the stick and the pad to a game instead of the player.
