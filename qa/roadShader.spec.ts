@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {roadNormals,roadShader,scanSampling} from '../src/roadShader.ts'
+import {lawnDetail} from '../src/lawnShader.ts'
 import {puddleFunctions,puddleNormal,puddleSurface,puddleUniforms} from '../src/puddles.ts'
 
 const surfaceSource=readFileSync(new URL('../src/surface.ts',import.meta.url),'utf8')
@@ -99,4 +100,15 @@ test('roughness transitions smoothly across distance cutoffs without seams',()=>
     }
     assert.equal(sampleAt(95,damp),sampleAt(110,damp))
   }
+})
+
+test('the ground reads a surface scan only where its mask channel shows it',()=>{
+  // The grass and paving colours are multiplied by m.r and m.b at the end.
+  assert.match(surfaceSource,/bool grassy=m\.r>\.002.*,walkway=m\.b>\.002/)
+  assert.match(surfaceSource,/if\(grassy\)ground=textureGrad\(sod,/)
+  assert.match(surfaceSource,/if\(walkway\)\{\s*foot=textureGrad\(paver,/)
+  // Gated reads need explicit gradients: neighbours may skip the branch.
+  assert.doesNotMatch(surfaceSource,/texture2D\((sod|paver|stonePath),/)
+  assert.doesNotMatch(lawnDetail,/\btexture2D\(/)
+  assert.match(roadNormals,/if\(m\.b>\.002\)stone=sampleScanGrad\(/)
 })

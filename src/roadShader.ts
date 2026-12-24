@@ -56,8 +56,11 @@ export const roadShader=`
  // Skip fine road/paving scan lookups once high-frequency wear sub-pixels out.
  if(fade>0.){
    wear=textureGrad(streetWear,vMapUv,mapUvDx,mapUvDy).rgb;
-   aggregate=sampleScanGrad(scans,laneUV,0.,laneDx,laneDy)*vec3(1.52,2.07,2.87);
-   exposed=sampleScanGrad(scans,stoneUV,1.,stoneDx,stoneDy)*vec3(.79,1.,1.34);
+   // Clean turf shows neither scan. The worn yard mixes both into its verges.
+   if(m.g+m.b>.002||wear.r+wear.g>0.||(camDist<38.&&length(st-vec2(80.,-300.))<320.)){
+     aggregate=sampleScanGrad(scans,laneUV,0.,laneDx,laneDy)*vec3(1.52,2.07,2.87);
+     exposed=sampleScanGrad(scans,stoneUV,1.,stoneDx,stoneDy)*vec3(.79,1.,1.34);
+   }
    float gritVar=clamp(.42+aggregate.g*5.,.48,1.46);
    roughPatch=smoothstep(.123,.221,noiseVal.g*.8+.37*earth.g);
    float gritEdge=wear.g*clamp(.32+7.*earth.b,.39,1.);
@@ -97,7 +100,7 @@ export const roadShader=`
    vec2 shopAxis=(st-vec2(840.29,111.81))*mat2(.7947,.607,-.607,.7947);
    float retailWalk=1.-smoothstep(0.,.42,max(abs(shopAxis.x-37.43)-37.4,abs(shopAxis.y-2.85)-2.88));
    float blocks=max(retailWalk,wear.r*plainWalk);
-   if(blocks>0.||poliak>0.){
+   if(walkway&&(blocks>0.||poliak>0.)){
      vec3 smallTile=textureGrad(stonePath,camber/2.65,camberDx/2.65,camberDy/2.65).rgb;
      vec3 paving=vec3(dot(smallTile,vec3(.34,.55,.11)))*vec3(1.29,1.23,1.16);
      agedPaving=mix(paving,exposed*1.22,.28+.14*roughPatch);
@@ -141,7 +144,8 @@ export const roadNormals=`
    vec2 chips=sampleScanGrad(normals,laneUV,0.,laneDx,laneDy).rg-.5;
    // Worn tire tracks burnish micro-aggregate peaks, sharpening grazing highlights.
    chips*=1.-.35*clamp(bandWear,0.,1.);
-   vec2 stone=sampleScanGrad(normals,stoneUV,1.,stoneDx,stoneDy).rg-.5;
+   vec2 stone=vec2(0.);
+   if(m.b>.002)stone=sampleScanGrad(normals,stoneUV,1.,stoneDx,stoneDy).rg-.5;
    vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*.34,stone*.75,m.b);
    grain=mix(grain,rough,roadWeight);
  }`

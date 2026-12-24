@@ -166,15 +166,22 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  float marking=smoothstep(.22,.81,min(min(m.r,m.g),m.b));
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
  vec3 noiseVal=texture2D(soil,st*.065).rgb;
- vec3 ground=texture2D(sod,st*.18).rgb*vec3(1.85,1.33,1.5);
+ // Every surface below is weighted by its own mask channel. Read the grass
+ // and paving scans only where that channel is present.
+ bool grassy=m.r>.002${near?'||length(st-vec2(55.,-170.))<200.':''},walkway=m.b>.002${near?'||length(st-vec2(55.,-170.))<200.':''};
+ vec3 ground=vec3(0.);
+ if(grassy)ground=textureGrad(sod,st*.18,stDx*.18,stDy*.18).rgb*vec3(1.85,1.33,1.5);
  vec3 road=texture2D(asphalt,st*.21).rgb*3.48;
  road*=.82+.4*texture2D(grit,st*.061).r;
 
- vec3 foot=texture2D(paver,st*.26).rgb*.88;
+ vec3 foot=vec3(0.),tile=vec3(0.);
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
  vec2 camberDx=vec2(.78*stDx.x+.626*stDx.y,-.626*stDx.x+.78*stDx.y);
  vec2 camberDy=vec2(.78*stDy.x+.626*stDy.y,-.626*stDy.x+.78*stDy.y);
- vec3 tile=texture2D(stonePath,camber/4.).rgb;
+ if(walkway){
+   foot=textureGrad(paver,st*.26,stDx*.26,stDy*.26).rgb*.88;
+   tile=textureGrad(stonePath,camber/4.,camberDx/4.,camberDy/4.).rgb;
+ }
  vec2 address=aerialUV(st);
  vec4 sceneColor=texture2D(aerial,address);
  float photoWeight=aerialWeight(address);
@@ -196,7 +203,7 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
  foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
  // Weathered light pavers on the clock apron and bare earth on the Sich square.
  float clockWeight=1.-smoothstep(13.,16.,length(st-vec2(474.,-111.)));
- if(clockWeight>0.){
+ if(clockWeight>0.&&walkway){
    vec2 grout=abs(fract(camber/.448)-.5);
    float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
    vec3 clockApron=textureGrad(paver,camber*.394,camberDx*.394,camberDy*.394).rgb*vec3(1.48,1.37,1.24);

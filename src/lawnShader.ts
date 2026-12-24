@@ -11,13 +11,18 @@ export const lawnTone=`
 // The ground mask has eight or three texels per metre. Read a common
 // world-space footprint in the mip chain for the soft edge of a walkway.
 export const lawnDetail=`
+ float cover=turf*(1.-smoothstep(37.,105.,camDist));
+ float campusGrass=lawn*smoothstep(.55,.86,m.r)*(1.-smoothstep(.03,.25,max(m.g,m.b)));
+ float living=0.;
+ // Roads and walks take nothing from the turf detail. Keep the pixels beside
+ // it, because lawnRelief reads the slope of 'living' across neighbours.
+ if(fwidth(cover)>0.||cover>0.||campusGrass>0.){
  float density=float(textureSize(map,0).x)/130.;
  vec3 nearby=textureLod(map,vMapUv,log2(density)+.86).rgb;
  float edge=smoothstep(.06,.51,max(nearby.g,nearby.b));
- vec3 clods=texture2D(soil,vec2(st.x*.353-st.y*.24,st.x*.24+st.y*.353)).rgb;
+ vec3 clods=textureGrad(soil,st*mat2(.353,-.24,.24,.353),stDx*mat2(.353,-.24,.24,.353),stDy*mat2(.353,-.24,.24,.353)).rgb;
  float sodMix=(noiseVal.g-.068)*8.6+(clods.r-.088)*3.3+(earth.g-.112)*.91;
- float living=smoothstep(.23,.76,.59+greenIndex*.4+sodMix-edge*.31);
- float cover=turf*(1.-smoothstep(37.,105.,length(cameraPosition.xz-st)));
+ living=smoothstep(.23,.76,.59+greenIndex*.4+sodMix-edge*.31);
  vec3 grassColor=mix(ground*vec3(.77,1.02,.78),leafDust*vec3(.84,1.14,.82),.32);
  vec3 dust=mix(earth*vec3(.93,1.04,1.12),leafDust*vec3(1.29,.94,.83),.33);
  ground=mix(ground,mix(dust,grassColor,living)*clamp(.60+clods.g*5.9,.6,1.5),cover*.83);
@@ -36,9 +41,8 @@ export const lawnDetail=`
  ground=mix(ground,dust*vec3(.83,.78,.71),cover*soilRim*(.71-.24*verdure));
  // Preserve the tended institute lawn. Its archived photo shows bright
  // blades along the stairs even though this pixel includes the portico.
- float campusGrass=lawn*smoothstep(.55,.86,m.r)*(1.-smoothstep(.03,.25,max(m.g,m.b)));
  ground*=mix(vec3(1.),vec3(1.32,1.68,.96)*(.78+.37*growth+.16*thatch),campusGrass);
-
+ }
 `
 
 // Follow the high-frequency leaf and earth relief in view space. Bound
