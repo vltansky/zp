@@ -15,7 +15,7 @@ const paint=(edit=(rgb:number[],_x:number)=>rgb)=>{
 test('recorded limits accept themselves and say why they were set',()=>{
   assert.ok(saved.reason.length>10)
   assert.deepEqual(compareGuard(saved.views,saved.views),{failures:[],gains:[]})
-  for(const part of ['files','desktop','phone'])assert.ok(Object.keys(saved.views).some(v=>v.startsWith(part)),part)
+  for(const part of ['files','day','dark','phone'])assert.ok(Object.keys(saved.views).some(v=>v.startsWith(part)),part)
 })
 
 test('every recorded number fails once it grows past its allowance',()=>{

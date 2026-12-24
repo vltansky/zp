@@ -1,7 +1,7 @@
 // Catches a slower, heavier or worse-looking game without anyone watching: CI
 // runs it on every push (.github/workflows/site.yml), limits are in qa/guard.json.
 //   pnpm build && pnpm guard                         all parts
-//   pnpm guard phone desktop files                   only these parts
+//   pnpm guard phone day files                       only these parts
 //   pnpm guard --update --reason "why it may grow"   record the current numbers
 //   --html file   a prepared standalone build   --out dir   pictures and report
 // The game runs on a clock that moves only when this script asks for a frame,
@@ -18,15 +18,17 @@ import {compareGuard,pictureStats} from './guardRules.mjs'
 const root=resolve(import.meta.dirname,'..'),limitsFile=join(root,'qa/guard.json')
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   html:{type:'string'},out:{type:'string',default:join(root,'dist/qa/guard')},update:{type:'boolean'},reason:{type:'string'}}})
-const parts=positionals.length?positionals:['files','phone','desktop']
+const parts=positionals.length?positionals:['files','phone','day','dark']
 if(opt.update&&!opt.reason?.trim()){console.error('--update needs --reason "why these numbers are right"');process.exit(2)}
 
 // Each view covers a different path: leaves and yard props, the busy avenue,
 // wet ground and fog, lit windows and lamps. `drive` crosses streamed cells.
 const views={
-  desktop:[
+  day:[
     {id:'courtyard',x:-19,z:-162,yaw:1.64,pitch:.175,fov:62},
     {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,drive:true},
+  ],
+  dark:[
     {id:'rain',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,weather:'Rain'},
     {id:'night',x:2448,z:1407,yaw:-.15,pitch:.17,fov:65,hour:21.5},
   ],
@@ -35,8 +37,9 @@ const views={
     {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54},
   ],
 }
+const desktop={query:'qa',viewport:{width:640,height:400}}
 const devices={
-  desktop:{query:'qa',viewport:{width:640,height:400}},
+  day:desktop,dark:desktop,
   phone:{query:'qa&mobile=1',viewport:{width:400,height:800},hasTouch:true,isMobile:true,deviceScaleFactor:1},
 }
 
@@ -116,26 +119,39 @@ async function measure(part){
     const pixels=on=>page.evaluate(on=>{const gl=sim.renderer.getContext();on?gl.disable(gl.RASTERIZER_DISCARD):gl.enable(gl.RASTERIZER_DISCARD)},on)
     for(const [i,v] of views[part].entries()){
       const id=`${part} ${v.id}`,started=Date.now()
-      await page.evaluate(({v,i})=>{
-        __held.reset(1e5*(i+1));__held.rows=[]
+      const arrive=time=>page.evaluate(({v,time})=>{
+        __held.reset(time);__held.rows=[]
         const {sky,city,jump,district}=sim
         sky.hour=v.hour??14;sky.weather=v.weather??'Clear';sky.set()
         jump({...city.places[0],id:'probe',p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
         document.body.classList.add('clean')
         district.load(Infinity)
-      },{v,i})
-      await run(page,10)
-      for(let n=0;await page.evaluate(()=>sim.glazing.busy||sim.bounce?.busy||sim.district.queue.length>0);n++){
-        if(n>15)throw Error(id+' did not settle')
+      },{v,time})
+      await arrive(1e5*(2*i+1))
+      await run(page,6)
+      // Workers and image decoding answer in real time, so a slow machine needs
+      // fewer frames for it than a fast one. Two quiet looks end the wait.
+      for(let quiet=0,n=0,last;quiet<2;n++){
+        if(n>30)throw Error(id+' did not settle')
+        await new Promise(r=>setTimeout(r,700))
         await run(page,2)
+        const {busy,revision}=await page.evaluate(()=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0,
+          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}))
+        quiet=busy||revision!==last?0:quiet+1
+        last=revision
       }
+      const arrival=summary(await rows(page),'arrival')
+      // Arrive again now that everything is loaded: cars and people start from
+      // the same places however long the wait took.
+      await arrive(1e5*(2*i+2))
+      await run(page,6)
       await page.evaluate(()=>{__held.want=true})
       await run(page,2)
       const png=Buffer.from((await page.evaluate(()=>__held.png)).split(',')[1],'base64')
       const file=join(opt.out,id.replace(' ','-')+'.png')
       await writeFile(file,png)
       const {data,info}=await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true})
-      const arrival=summary(await rows(page),'arrival')
+      await rows(page)
 
       await pixels(false)
       await cdp.send('Profiler.startPreciseCoverage',{callCount:true,detailed:false})

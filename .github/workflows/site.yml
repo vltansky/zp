@@ -162,9 +162,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [desktop, phone files]
+        part: [day, dark, phone files]
+        take: [1, 2, 3]
     concurrency:
-      group: zp-guard-${{ github.ref }}-${{ matrix.part }}
+      group: zp-guard-${{ github.ref }}-${{ matrix.part }}-${{ matrix.take }}
       cancel-in-progress: true
     permissions:
       contents: read
