@@ -13,7 +13,7 @@ import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundFiel
 import {streetSchedule} from './streetSounds.ts'
 import {transitSchedule} from './transitSound.ts'
 import {districtSound} from './districtSound.ts'
-import {birdSchedule,thunder,sirenPass,patrolSiren,footfall,seatPool,soundSources,
+import {birdSchedule,deckRumble,thunder,sirenPass,patrolSiren,footfall,seatPool,soundSources,
   soundVoices,surroundings,type Vehicle} from './soundScene.ts'
 
 // Wind gusts as a slow random walk between calm and a strong gust.
@@ -109,6 +109,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const voices=soundVoices(p,items,cars,{hour,rain,open,traffic,height,
         inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind,wet,time:t,covered:room.covered,canopy})
       if(local)voices.push(...local.voices)
+      voices.push(...deckRumble(p.tremor))
       const nearby=p.belowStreet?undefined:street.tick(t,p,items,cars,hour,rain)
       const activity=p.belowStreet?undefined:life.tick(t,p,items,cars,hour,rain,voices,nearby)
       if(!siren&&t>sirenAt){siren=sirenPass(p,Math.random);sirenAt=t}

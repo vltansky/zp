@@ -23,3 +23,18 @@ export function crashHaptics(strength:number,pad:PadState|undefined,phone:Phone|
   if(phone?.userActivation?.hasBeenActive===false)return
   try{phone?.vibrate?.(Math.round(pulse.duration*.45))}catch{/* Blocked by the embedding page. */}
 }
+// A shaking bridge deck, as short pulses while it lasts. A pad fades with the
+// deck; a phone motor has one strength, so it only ticks for heavy vehicles.
+export function deckHaptics(){
+  let wait=0
+  return (tremor:{level:number;slow:boolean},dt:number,pad:PadState|undefined,phone:Phone|undefined)=>{
+    wait-=dt
+    if(wait>0||tremor.level<.12)return
+    wait=.25
+    const k=clamp(tremor.level,0,1)
+    rumble(pad,{duration:280,strong:tremor.slow?.22*k:0,weak:tremor.slow?.06*k:.3*k})
+    if(k<.4||phone?.userActivation?.hasBeenActive===false)return
+    wait=.4
+    try{phone?.vibrate?.(Math.round(8+14*k))}catch{/* Blocked by the embedding page. */}
+  }
+}

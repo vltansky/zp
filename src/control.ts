@@ -35,7 +35,8 @@ import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
 import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
-import {crashHaptics,savedHaptics,saveHaptics} from './haptics.ts'
+import {deckTremor} from './deckTremor.ts'
+import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {bindings,escapeAction,forecasts,gestures,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
@@ -171,6 +172,8 @@ export class Controls{
   private hits=impacts()
   private haptics=savedHaptics()
   private feel!:(strength:number)=>void
+  private deck!:ReturnType<typeof deckTremor>
+  private pulse!:(dt:number)=>void
   sensitivity=sensitivity.initial
   last=0;clearToast=0
   ambience?:Awaited<ReturnType<typeof citySound>>
@@ -250,7 +253,7 @@ export class Controls{
     <h4>Чутливість і мова</h4>
     <label>Чутливість ${this.touch?'огляду':'миші'}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
-    <label>Вібрація при зіткненнях<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
+    <label>Вібрація при зіткненнях і на мостах<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div>
     <button id="closeMenu" class="close touch" aria-label="Закрити меню">${icon('close')}</button></dialog>`
@@ -884,6 +887,9 @@ export class Controls{
     window.addEventListener('gamepadconnected',()=>{pads=true;this.toast('Геймпад підключено')})
     window.addEventListener('gamepaddisconnected',()=>{this.pad.reset();this.toast('Геймпад відключено')})
     this.feel=strength=>crashHaptics(strength,pads?connectedPad(navigator):undefined,this.touch?navigator:undefined)
+    this.deck=deckTremor(this.player.world)
+    const pulse=deckHaptics()
+    this.pulse=dt=>pulse(this.player.tremor!,dt,pads?connectedPad(navigator):undefined,this.touch?navigator:undefined)
     this.gamepad=dt=>{
       const pad=pads?connectedPad(navigator):undefined
       if(!pad)return this.pad.poll(undefined,dt,'off',false)
@@ -1077,6 +1083,10 @@ export class Controls{
     if(this.photo.active){
       this.ambience?.frame(p,[],this.sky.hour,false,false)
       this.photo.frame(p,dt,f,s,fast);return
+    }
+    if(!this.paused){
+      p.tremor=this.deck(p,cars,trams,Math.hypot(p.x-startX,p.z-startZ),dt)
+      if(this.haptics)this.pulse(dt)
     }
     // The HUD runs at 9 Hz. Sample movement before its throttle so short
     // runs, blocked steps and stair landings keep their actual timing.

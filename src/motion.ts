@@ -3,6 +3,7 @@ import {advance,type Impact,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
 import {RoadContact} from './roadContact.ts'
+import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
@@ -41,6 +42,8 @@ export class Player extends Handling {
   // Downward speed at the last touchdown on foot, read and cleared by the
   // camera for its landing dip.
   landed=0
+  // The deck of a bridge shaking underfoot, set once a frame by the controls.
+  tremor?:Tremor
   impactDelay=0
   // The latest hard hit, see impacts() for reading it once.
   impact?:Impact

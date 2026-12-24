@@ -155,8 +155,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const sink=dip(fixed||still||p.trip||p.seat?0:p.landed,dt);p.landed=0
       sitting=clamp(sitting+(p.seat?dt:-dt)/.28,0,1)
       const stand=p.y+1.64+(walking?y:0)+sink,sit=(p.seat?.y??p.y+cushion)+seatedEye
-      camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting),p.z)
-      camera.rotation.set(p.pitch,-yaw,walking?roll:0,'YXZ')
+      const deck=fixed||still||p.drive||p.trip?undefined:p.tremor
+      camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting)+(deck?.y??0),p.z)
+      camera.rotation.set(p.pitch+(deck?.pitch??0),-yaw,(walking?roll:0)+(deck?.roll??0),'YXZ')
       return true
     }
 

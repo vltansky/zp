@@ -264,6 +264,15 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   return out
 }
 
+// A bridge deck shaking underfoot, a low sound from all around. Slow long
+// spans move more than they sound; the short spans of the dam drone.
+export function deckRumble(tremor?:{level:number;slow:boolean}):Voice[]{
+  if(!tremor||tremor.level<.02)return []
+  const level=(tremor.slow?.2:.34)*tremor.level
+  return [-1,1].map(side=>({key:'deck'+side,layer:'deck',priority:10+level,
+    row:{x:side*.9,z:2,mode:mode.head,level,colour:colour.brown,filter:filter.low,freq:tremor.slow?95:140,q:1.2,noise:1}}))
+}
+
 // Assigns voices to a fixed seat pool. A seat keeps its source while that
 // source stays among the loudest; a dropped one is posted silent once
 // before the seat is reused, so the worklet can fade it without a click.
