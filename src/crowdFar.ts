@@ -1,7 +1,7 @@
 import * as T from 'three'
 import figure from '../data/crowdFar.json'
 import {pedestrianLimit} from './footTraffic.ts'
-import {uploadFrom0,writeMatrix} from './instanceTint.ts'
+import {rematrix} from './instanceTint.ts'
 
 // Beyond this distance a walker is under 50 px tall on a 1080p screen.
 export const farWalker=32
@@ -43,13 +43,22 @@ function write4(attribute:T.InstancedBufferAttribute,index:number,x:number,y:num
   a[i]=fx;a[i+1]=fy;a[i+2]=fz;a[i+3]=fw
   return true
 }
+function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
+  for(const r of attribute.updateRanges){
+    start=Math.min(start,r.start)
+    end=Math.max(end,r.start+r.count)
+  }
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(start,end-start)
+  attribute.needsUpdate=true
+}
 
 // Background walkers share the pose atlas with the close ones, so the same
 // person keeps the same step across the switch. All of them, clothes and
 // hair included, are one draw call. `pose` adds the atlas lookup.
 export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>void){
   const g=farFigure()
-  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*pedestrianLimit),size)
+  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*pedestrianLimit),size).setUsage(T.DynamicDrawUsage)
   const phase=pool(3),slope=pool(2),top=pool(4),legs=pool(3),hair=pool(3)
   g.setAttribute('stepPhase',phase);g.setAttribute('walkSlope',slope)
   g.setAttribute('dyeTop',top);g.setAttribute('dyeLegs',legs);g.setAttribute('dyeHair',hair)
@@ -75,6 +84,7 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
     s.fragmentShader='varying vec3 dye;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=dye;')
   }
   const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   pose(depth)
   mesh.customDepthMaterial=depth
@@ -83,30 +93,36 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
   mesh.matrixAutoUpdate=false
   mesh.matrixWorldAutoUpdate=false
   mesh.count=0
-  let slopeEnd=0,topEnd=0,legsEnd=0,hairEnd=0
+  let matStart=Infinity,matEnd=0,phaseStart=Infinity,phaseEnd=0
+  let slopeStart=Infinity,slopeEnd=0,topStart=Infinity,topEnd=0
+  let legsStart=Infinity,legsEnd=0,hairStart=Infinity,hairEnd=0
   return {
     mesh,
-    start(){mesh.count=0;slopeEnd=topEnd=legsEnd=hairEnd=0},
+    start(){
+      mesh.count=0
+      matStart=phaseStart=slopeStart=topStart=legsStart=hairStart=Infinity
+      matEnd=phaseEnd=slopeEnd=topEnd=legsEnd=hairEnd=0
+    },
     add(root:T.Matrix4,t:number,blend:number,rest:number,grade:T.Vector2,shirt:T.Color,short:boolean,trousers:T.Color,cut:T.Color){
       const i=mesh.count++
-      writeMatrix(mesh.instanceMatrix,i,root)
-      phase.setXYZ(i,t,blend,rest)
-      if(write2(slope,i,grade.x,grade.y))slopeEnd=i+1
+      if(rematrix(mesh.instanceMatrix,i,root)){if(i<matStart)matStart=i;matEnd=i+1}
+      if(write3(phase,i,t,blend,rest)){if(i<phaseStart)phaseStart=i;phaseEnd=i+1}
+      if(write2(slope,i,grade.x,grade.y)){if(i<slopeStart)slopeStart=i;slopeEnd=i+1}
       // Knit, seams and folds darken the close garments by about a third.
-      if(write4(top,i,shirt.r*.66,shirt.g*.66,shirt.b*.66,short?1:0))topEnd=i+1
-      if(write3(legs,i,trousers.r*.62,trousers.g*.62,trousers.b*.62))legsEnd=i+1
-      if(write3(hair,i,cut.r*.5,cut.g*.5,cut.b*.5))hairEnd=i+1
+      if(write4(top,i,shirt.r*.66,shirt.g*.66,shirt.b*.66,short?1:0)){if(i<topStart)topStart=i;topEnd=i+1}
+      if(write3(legs,i,trousers.r*.62,trousers.g*.62,trousers.b*.62)){if(i<legsStart)legsStart=i;legsEnd=i+1}
+      if(write3(hair,i,cut.r*.5,cut.g*.5,cut.b*.5)){if(i<hairStart)hairStart=i;hairEnd=i+1}
     },
     finish(){
       const n=mesh.count
       mesh.visible=n>0
       if(!n)return
-      uploadFrom0(mesh.instanceMatrix,n*16)
-      uploadFrom0(phase,n*3)
-      if(slopeEnd){uploadFrom0(slope,slopeEnd*2);slopeEnd=0}
-      if(topEnd){uploadFrom0(top,topEnd*4);topEnd=0}
-      if(legsEnd){uploadFrom0(legs,legsEnd*3);legsEnd=0}
-      if(hairEnd){uploadFrom0(hair,hairEnd*3);hairEnd=0}
+      if(matEnd){uploadSlice(mesh.instanceMatrix,matStart*16,matEnd*16);matEnd=0}
+      if(phaseEnd){uploadSlice(phase,phaseStart*3,phaseEnd*3);phaseEnd=0}
+      if(slopeEnd){uploadSlice(slope,slopeStart*2,slopeEnd*2);slopeEnd=0}
+      if(topEnd){uploadSlice(top,topStart*4,topEnd*4);topEnd=0}
+      if(legsEnd){uploadSlice(legs,legsStart*3,legsEnd*3);legsEnd=0}
+      if(hairEnd){uploadSlice(hair,hairStart*3,hairEnd*3);hairEnd=0}
     }
   }
 }

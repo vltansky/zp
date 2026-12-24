@@ -43,6 +43,8 @@ function numberBoard(ref:string){
 // Wire pair centre to the right of a trolleybus at its pole shoes, or nothing.
 export type WireAt=(c:Motorist)=>number|undefined
 const up=new T.Vector3(0,1,0),dir=new T.Vector3(),turn=new T.Quaternion(),scale=new T.Vector3(),at=new T.Vector3()
+const sides=[-1,1] as const,shuttleAxles=[-1.78,1.78] as const,coachAxles=[2.17,-1.35] as const
+const trolleyWheelSlots=[[trolleyAxles[0],.19],[trolleyAxles[1],.19],[trolleyAxles[1],.52]] as const
 
 export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World){
   const roof=w&&trolleyRoof(w,pool,stage),ivory=new T.Color(0xf3f1e7)
@@ -52,39 +54,44 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const ruta=busBody(buses,'Ruta',glass,pool,stage)
   const drawCabin=cabin(pool,stage,riders)
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
-  const trim=pool(new T.BoxGeometry(),detail,128)
+  // Trim, trolleybus door leaves, and far-distance (>58 m) wheel drums sit inside
+  // the bus/trolleybus shadowProxy hull; keep receiving shadows without casting.
+  const trim=pool(new T.BoxGeometry(),detail,128,false,true)
   const wheel=busWheels(pool,stage),lights=busLamps(buses,pool,stage)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   const trolley=trolleyBody(glass,pool,stage)
   const trolleyWheel=pool(crosswise(wheelGeometry('coach',wheelRadius,.3)),fittingMaterial(),6)
-  const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8)
-  const leaf=pool(trolleyLeaf(),fittingMaterial(),6)
+  const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
+  const leaf=pool(trolleyLeaf(),fittingMaterial(),6,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)
   const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2)
-  // From the hinge at `from` to `to`, both in the vehicle frame.
-  const rod=(pose:T.Matrix4,from:readonly number[],to:readonly number[],r:number,color:number)=>{
-    dir.set(to[0]-from[0],to[1]-from[1],to[2]-from[2])
+  // From the hinge at (fx,fy,fz) to (tx,ty,tz), both in the vehicle frame.
+  const rod=(pose:T.Matrix4,fx:number,fy:number,fz:number,tx:number,ty:number,tz:number,r:number,color:number)=>{
+    dir.set(tx-fx,ty-fy,tz-fz)
     const len=dir.length()
     turn.setFromUnitVectors(up,dir.normalize())
-    local.compose(at.set(from[0],from[1],from[2]),turn,scale.set(r,len,r)).premultiply(pose)
+    local.compose(at.set(fx,fy,fz),turn,scale.set(r,len,r)).premultiply(pose)
     stage(pole,local,tint.setHex(color))
+  }
+  let curPose:T.Matrix4,curRef=''
+  const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
+    local.makeScale(w,h,d).setPosition(x,y,z).premultiply(curPose)
+    stage(batch,local,tint.setHex(color))
+  }
+  const sign=(x:number,y:number,z:number,angle:number,w:number,tilt=0)=>{
+    let board=boards.get(curRef)
+    if(!board)boards.set(curRef,board=pool(new T.PlaneGeometry(),numberBoard(curRef),4,false))
+    local.makeScale(w,w*.43,1).premultiply(rotate.makeRotationY(angle))
+    if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
+    local.setPosition(x,y,z).premultiply(curPose)
+    stage(board,local,white)
   }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
     const service=c.service!
+    curPose=pose
+    curRef=service.line.stops.length?service.line.ref:''
     const near=range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
-    const panel=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,batch=trim)=>{
-      local.makeScale(w,h,d).setPosition(x,y,z).premultiply(pose)
-      stage(batch,local,tint.setHex(color))
-    }
-    const sign=(x:number,y:number,z:number,angle:number,w:number,tilt=0)=>{
-      const ref=service.line.stops.length?service.line.ref:''
-      if(!boards.has(ref))boards.set(ref,pool(new T.PlaneGeometry(),numberBoard(ref),4,false))
-      local.makeScale(w,w*.43,1).premultiply(rotate.makeRotationY(angle))
-      if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
-      local.setPosition(x,y,z).premultiply(pose)
-      stage(boards.get(ref)!,local,white)
-    }
     if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger)
     const display=near&&!service.outOfService
     if(service.trolleybus){
@@ -98,15 +105,15 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       // Poles on the pair when it is in reach, else hooked down on the roof.
       const lateral=range<140?wireAt(c):undefined
       const tip=lateral===undefined?undefined:poleTip(lateral)
-      for(const k of [-1,1]){
-        const base=[poleBase[0],poleBase[1],k*poleGauge]
-        const end=tip?[tip[0],tip[1],tip[2]+k*poleGauge]:[-half+.2,3.22,k*poleGauge]
-        rod(pose,base,end,.028,0x3a3d3f)
-        if(near)panel(end[0],end[1]-.04,end[2],.22,.08,.07,0x202224)
+      const ex=tip?tip[0]:-half+.2,ey=tip?tip[1]:3.22,ezBase=tip?tip[2]:0
+      for(const k of sides){
+        const ez=ezBase+k*poleGauge
+        rod(pose,poleBase[0],poleBase[1],k*poleGauge,ex,ey,ez,.028,0x3a3d3f)
+        if(near)panel(ex,ey-.04,ez,.22,.08,.07,0x202224)
       }
-      for(const side of [-1,1]){
+      for(const side of sides){
         // The rear axle carries twin tyres.
-        for(const [x,inset] of [[trolleyAxles[0],.19],[trolleyAxles[1],.19],[trolleyAxles[1],.52]]){
+        for(const [x,inset] of trolleyWheelSlots){
           const r=wheelRadius,z=side*(1.25-inset)
           if(near){
             local.makeRotationY(side<0?Math.PI:0).premultiply(rotate.makeRotationZ(-c.metres/r)).setPosition(x,r,z).premultiply(pose)
@@ -122,7 +129,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       for(const [x,w] of trolleyDoors){
         // Two leaves fold inward to the opening edges as the door opens.
         const width=(w-.02)*(.5-.42*service.door)
-        for(const side of [-1,1]){
+        for(const side of sides){
           const dx=x+side*(w-width)/2
           if(!near){
             panel(dx,1.37,trolleyDoorSide-.03,width,1.98,.04,0xe7e2d2)
@@ -152,8 +159,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         if(service.line.stops.length)sign(-.57,1.61,-.955,Math.PI,.48)
         sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
-      for(const side of [-1,1]){
-        for(const axle of [-1.78,1.78])wheel(pose,axle,side,false,near,c.metres)
+      for(const side of sides){
+        for(const axle of shuttleAxles)wheel(pose,axle,side,false,near,c.metres)
       }
       lights(motion.ruta?'Ruta':'Sprinter',pose,near,night,c.braking)
       return
@@ -167,13 +174,13 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       sign(1.35,1.58,1.115,0,.49)
       sign(-3.566,1.63,.61,-Math.PI/2,.43)
     }
-    for(const side of [-1,1]){
-      for(const axle of [2.17,-1.35])wheel(pose,axle,side,true,near,c.metres)
+    for(const side of sides){
+      for(const axle of coachAxles)wheel(pose,axle,side,true,near,c.metres)
     }
     lights('Bogdan',pose,near,night,c.braking)
     for(const [x,w] of doorOpenings){
       const width=(w-.02)*(.5-.43*service.door)
-      for(const side of [-1,1]){
+      for(const side of sides){
         const dx=x+side*(w-width)/2
         if(!near||width<.09)panel(dx,1.426,1.12,width,1.93,.052,seal)
         else{
@@ -181,7 +188,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
           panel(dx,2.316,1.12,width,.151,.052,seal)
           panel(dx,.838,1.151,width*.9,.68,.022,paint)
           panel(dx,2.306,1.151,width*.9,.076,.022,paint)
-          for(const edge of [-1,1]){
+          for(const edge of sides){
             panel(dx+edge*width*.448,1.72,1.12,width*.106,1.051,.052,seal)
             panel(dx+edge*width*.449,1.72,1.151,width*.057,1.051,.022,paint)
           }

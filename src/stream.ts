@@ -339,12 +339,13 @@ export class District{
     }
     const ground=terrain(this.world,cell,lod,data)
     if(!data&&lod<2)pageSky(this.world,i,j,ground.geometry)(buildings)
-    // Distant buildings are joined again as pages come and go. Keep theirs.
+    // Distant buildings and non-shadow-casting mid-ring meshes joined into
+    // SkylineBatches keep CPU vertices for batch appends and rebuilds.
     if(architecture<2)buildings.traverse(o=>{
       if(!(o instanceof T.Mesh))return
       if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
       if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
-      dropVertices(o.geometry)
+      if(architecture===0||!this.skyline||o.castShadow||!o.receiveShadow||Array.isArray(o.material)||o.material.transparent)dropVertices(o.geometry)
     })
     yield
     coalesceInstanced(furniture)
@@ -359,7 +360,7 @@ export class District{
     group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
     group.updateMatrixWorld=()=>{}
-    const apart=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const apart=architecture>=1?this.skyline?.join(i,j,buildings):undefined
     const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
     const leave=()=>{apart?.();alone?.()}
     return {leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}

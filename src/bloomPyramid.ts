@@ -59,6 +59,18 @@ const up=`
 
 export function bloomPyramid(top:T.WebGLRenderTarget){
   const levels=Array.from({length:count},()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
+  // Bloom levels only store non-negative RGB radiance; packed R11F_G11F_B10F
+  // (4 B/px) halves VRAM and TBDR tile bandwidth vs RGBA16F when supported.
+  let configured=false
+  const configure=(renderer:T.WebGLRenderer)=>{
+    if(configured)return
+    configured=true
+    if(!renderer.extensions.has('EXT_color_buffer_float'))return
+    for(const level of levels){
+      level.texture.format=T.RGBFormat
+      level.texture.type=T.UnsignedInt101111Type
+    }
+  }
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1),plane=new T.PlaneGeometry(2,2)
   const pass=(fragmentShader:string,uniforms:Record<string,T.IUniform>,blending:T.Blending)=>{
     const scene=new T.Scene(),shared={image:{value:null as T.Texture|null},texel:{value:new T.Vector2()},...uniforms}
@@ -85,9 +97,8 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
     },
     // `wide` is the share of the halo added to the tight glow.
     render(renderer:T.WebGLRenderer,wide:number){
-      levels.forEach((level,i)=>{
-        draw(renderer,i?shrinkFast:shrinkKaris,i?levels[i-1]:top,level)
-      })
+      configure(renderer)
+      for(let i=0;i<count;i++)draw(renderer,i?shrinkFast:shrinkKaris,i?levels[i-1]:top,levels[i])
       // Adding to a level must not clear what it already holds.
       const clearing=renderer.autoClear
       renderer.autoClear=false
@@ -99,6 +110,7 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
       }finally{renderer.autoClear=clearing}
     },
     compile(renderer:T.WebGLRenderer){
+      configure(renderer)
       renderer.setRenderTarget(levels[0])
       return [shrinkKaris,shrinkFast,grow].map(({scene})=>renderer.compileAsync(scene,ortho))
     }

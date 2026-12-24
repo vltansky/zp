@@ -13,7 +13,7 @@ import type {Elevation} from './types.ts'
 import {portraitIndex,portraitShader,portraitPart,features,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
 import {farCrowd,farWalker} from './crowdFar.ts'
-import {recolor,uploadFrom0,writeMatrix} from './instanceTint.ts'
+import {recolor,rematrix} from './instanceTint.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
@@ -48,12 +48,28 @@ function write2(attribute:T.InstancedBufferAttribute,index:number,x:number,y:num
   a[i]=fx;a[i+1]=fy
   return true
 }
+function write3(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number){
+  const a=attribute.array,i=index*3
+  const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z)
+  if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz)return false
+  a[i]=fx;a[i+1]=fy;a[i+2]=fz
+  return true
+}
 function write4(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number,w:number){
   const a=attribute.array,i=index*4
   const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z),fw=Math.fround(w)
   if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz&&a[i+3]===fw)return false
   a[i]=fx;a[i+1]=fy;a[i+2]=fz;a[i+3]=fw
   return true
+}
+function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
+  for(const r of attribute.updateRanges){
+    start=Math.min(start,r.start)
+    end=Math.max(end,r.start+r.count)
+  }
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(start,end-start)
+  attribute.needsUpdate=true
 }
 
 // Sample the actual walk once before the playable character starts its
@@ -192,11 +208,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const levels=['street','distant','skin','portrait','long','short','longFar','shortFar','hair','hairFar'].map(mode=>{
     const summer=mode.startsWith('short'),outfit=summer||mode.startsWith('long')
     const far=mode==='distant'||mode.endsWith('Far')
-    const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
-    const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
-    const slopes=new T.InstancedBufferAttribute(new Float32Array(2*pedestrianLimit),2)
-    const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3)
-    const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4)
+    const matrices=new T.InstancedBufferAttribute(new Float32Array(16*pedestrianLimit),16).setUsage(T.DynamicDrawUsage)
+    const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+    const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+    const slopes=new T.InstancedBufferAttribute(new Float32Array(2*pedestrianLimit),2).setUsage(T.DynamicDrawUsage)
+    const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3).setUsage(T.DynamicDrawUsage)
+    const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+    let hasPortrait=false,hasStyle=false
     const batches=skins.flatMap((o,i)=>{
       const part=parts[i]
       if(o.material.name!==part.name||o.geometry.index?.count!==part.count)throw Error('Regenerate pedestrian LODs')
@@ -213,9 +231,6 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         mode==='portrait'?portraitIndex(o.geometry):part.lod[far?1:0]
       if(Array.isArray(indices)&&indices.length===0)return []
       const g=arm?forearms(far):new T.BufferGeometry()
-      // Split the original hair into its own batch. The new head meshes
-      // replace Sam's hair completely, including in the shadow pass.
-      if(mode.startsWith('hair')!==(profile==='hair'))return []
       if(!arm){
         for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a)
         g.setIndex(indices??o.geometry.index)
@@ -230,34 +245,51 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         if(model.count!==g.attributes.position.count)throw Error('Regenerate crowd shapes')
         g.setAttribute('modelDelta',model)
         g.setAttribute('style',styles)
+        hasStyle=true
       }
       if(summer&&!arm)m.side=T.DoubleSide
       const dye=name.endsWith('top')?tops:name.endsWith('bottom')?pants:name.endsWith('short01')?hair:name.endsWith('shoes01')?shoes:undefined
       if(profile){
         g.setAttribute('features',faces)
         g.setAttribute('expression',expressions)
+        hasPortrait=true
       }
       if(profile==='eyes')m.roughness=.29
       if(profile==='brows')m.alphaTest=.16
       animated(m,texture,!!dye,profile,garment,atlas)
-      const key=profile+garment
-      // The shadow pass must apply the same pre-skinning deformation.
-      if(!shadows.has(key)){
-        const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
-        animated(depth,texture,false,profile,garment)
-        shadows.set(key,depth)
-      }
+      // Eyes, eyebrows and inner ankle linings are enclosed by the head/legs
+      // and never contribute a shadow pixel; skip casting and depth shaders.
+      const castsShadow=profile!=='eyes'&&profile!=='brows'&&name!=='Original dark ankle lining'
       const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
-      if(dye)mesh.setColorAt(0,new T.Color())
-      mesh.customDepthMaterial=shadows.get(key)
+      // All parts of one level share identical instance transforms; one upload feeds every batch.
+      mesh.instanceMatrix=matrices
+      if(dye){
+        mesh.setColorAt(0,new T.Color())
+        mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+      }
+      if(castsShadow){
+        const key=profile+garment
+        // The shadow pass must apply the same pre-skinning deformation.
+        if(!shadows.has(key)){
+          const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+          animated(depth,texture,false,profile,garment)
+          shadows.set(key,depth)
+        }
+        mesh.customDepthMaterial=shadows.get(key)
+      }
       mesh.frustumCulled=false
-      mesh.castShadow=mesh.receiveShadow=true
+      mesh.castShadow=castsShadow
+      mesh.receiveShadow=true
       mesh.matrixAutoUpdate=false
       mesh.matrixWorldAutoUpdate=false
       group.add(mesh)
-      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops,colorEnd:0}]
+      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops,colorStart:Infinity,colorEnd:0}]
     })
-    return {batches,slopes,phases,styles,faces,expressions,n:0,slopesEnd:0,facesEnd:0,stylesEnd:0}
+    return {
+      batches,matrices,slopes,phases,styles,faces,expressions,hasPortrait,hasStyle,
+      n:0,mStart:Infinity,mEnd:0,pStart:Infinity,pEnd:0,eStart:Infinity,eEnd:0,
+      slopesStart:Infinity,slopesEnd:0,facesStart:Infinity,facesEnd:0,stylesStart:Infinity,stylesEnd:0
+    }
   })
   const background=farCrowd(m=>animated(m,texture,false))
   group.add(background.mesh)
@@ -275,8 +307,10 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     cam.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     for(const level of levels){
-      level.n=0;level.slopesEnd=0;level.facesEnd=0;level.stylesEnd=0
-      for(const b of level.batches)b.colorEnd=0
+      level.n=0
+      level.mStart=level.pStart=level.eStart=level.slopesStart=level.facesStart=level.stylesStart=Infinity
+      level.mEnd=level.pEnd=level.eEnd=level.slopesEnd=level.facesEnd=level.stylesEnd=0
+      for(const b of level.batches){b.colorStart=Infinity;b.colorEnd=0}
     }
     effects.start()
     cuts.start()
@@ -302,12 +336,12 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       support.copy(mat)
       support.elements[1]+=grade.x*w.scale
       support.elements[9]+=grade.y*w.scale
-      const cycle=w.stride.length,offset=strides.indexOf(w.stride)*(frames+1)
+      const si=strides.indexOf(w.stride),cycle=w.stride.length,offset=si*(frames+1)
       let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
       let r=restStart+w.rest*restFrames
       if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
       else if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
-      else if(w.starting)t=startRow+strides.indexOf(w.stride)*startFrames+(firstStepSample(w)-.25)*frames
+      else if(w.starting)t=startRow+si*startFrames+(firstStepSample(w)-.25)*frames
       else if(climbing)r=(w.ride!.exit?exitStart:w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
       else if(w.seated){
         const remaining=w.waiting!-riseDuration
@@ -357,16 +391,39 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         const level=levels[index],id=level.n++
         // Original hair owns a separate batch. Reuse its length slot on
         // the other meshes so the atlas doesn't cost another attribute.
-        if(write4(level.faces,id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile))level.facesEnd=id+1
-        level.expressions.setXYZW(id,lid,sin,cos,f.age)
-        if(write4(level.styles,id,style,fit,f.frame,f.tile<4?1:0))level.stylesEnd=id+1
-        if(write2(level.slopes,id,grade.x,grade.y))level.slopesEnd=id+1
-        level.phases.setXYZ(id,t,blend,r)
+        if(level.hasPortrait){
+          if(write4(level.faces,id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile)){
+            if(id<level.facesStart)level.facesStart=id
+            level.facesEnd=id+1
+          }
+          if(write4(level.expressions,id,lid,sin,cos,f.age)){
+            if(id<level.eStart)level.eStart=id
+            level.eEnd=id+1
+          }
+        }
+        if(level.hasStyle&&write4(level.styles,id,style,fit,f.frame,f.tile<4?1:0)){
+          if(id<level.stylesStart)level.stylesStart=id
+          level.stylesEnd=id+1
+        }
+        if(write2(level.slopes,id,grade.x,grade.y)){
+          if(id<level.slopesStart)level.slopesStart=id
+          level.slopesEnd=id+1
+        }
+        if(write3(level.phases,id,t,blend,r)){
+          if(id<level.pStart)level.pStart=id
+          level.pEnd=id+1
+        }
+        if(rematrix(level.matrices,id,mat)){
+          if(id<level.mStart)level.mStart=id
+          level.mEnd=id+1
+        }
         for(const batch of level.batches){
-          writeMatrix(batch.mesh.instanceMatrix,id,mat)
           if(batch.colors){
             const colorIndex=batch.jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%batch.colors.length
-            if(recolor(batch.mesh.instanceColor!,id,batch.colors[colorIndex]))batch.colorEnd=id+1
+            if(recolor(batch.mesh.instanceColor!,id,batch.colors[colorIndex])){
+              if(id<batch.colorStart)batch.colorStart=id
+              batch.colorEnd=id+1
+            }
           }
         }
       }
@@ -375,21 +432,21 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     cuts.finish()
     background.finish()
     for(const level of levels){
-      const {batches,slopes,phases,styles,faces,expressions,n}=level
+      const {batches,matrices,slopes,phases,styles,faces,expressions,n}=level
       if(n){
-        uploadFrom0(expressions,n*4)
-        uploadFrom0(phases,n*3)
-        if(level.slopesEnd)uploadFrom0(slopes,level.slopesEnd*2)
-        if(level.facesEnd)uploadFrom0(faces,level.facesEnd*4)
-        if(level.stylesEnd)uploadFrom0(styles,level.stylesEnd*4)
+        if(level.mEnd)uploadSlice(matrices,level.mStart*16,level.mEnd*16)
+        if(level.pEnd)uploadSlice(phases,level.pStart*3,level.pEnd*3)
+        if(level.eEnd)uploadSlice(expressions,level.eStart*4,level.eEnd*4)
+        if(level.slopesEnd)uploadSlice(slopes,level.slopesStart*2,level.slopesEnd*2)
+        if(level.facesEnd)uploadSlice(faces,level.facesStart*4,level.facesEnd*4)
+        if(level.stylesEnd)uploadSlice(styles,level.stylesStart*4,level.stylesEnd*4)
       }
       for(const batch of batches){
         const {mesh}=batch
         mesh.count=n
         mesh.visible=n>0
         if(!n)continue
-        uploadFrom0(mesh.instanceMatrix,n*16)
-        if(batch.colorEnd)uploadFrom0(mesh.instanceColor!,batch.colorEnd*3)
+        if(batch.colorEnd)uploadSlice(mesh.instanceColor!,batch.colorStart*3,batch.colorEnd*3)
       }
     }
   }

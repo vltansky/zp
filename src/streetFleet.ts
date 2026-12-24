@@ -8,6 +8,7 @@ import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
+import {rewear,uploadFrom0} from './instanceTint.ts'
 import {blurSlots,discFit,discGeometry,discMaterial} from './wheelBlur.ts'
 import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
@@ -282,14 +283,15 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     }
     addPart(merged,bin.material,bin.solid,new T.Matrix4(),bin.paint)
   }
-  for(const {hub,box,disc} of wheels.values()){
+  const wheelList=[...wheels.values()]
+  for(const {hub,box,disc} of wheelList){
     const {x,r}=discFit(box,hub.x)
     disc.makeScale(r,r,r).setPosition(x,hub.y,hub.z)
   }
   // One shared pool of blurred rims for every model, 4 per car.
   const blurred=pool(discGeometry,discMaterial,4,false,false)
   if(!discGeometry.hasAttribute('spinBlur'))blurSlots(discGeometry,blurred.instanceMatrix.count)
-  const hubs=[...wheels.values()].map(w=>w.hub.z)
+  const hubs=wheelList.map(w=>w.hub.z)
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
   const proxy=shadowProxy(pool,shadowHull(hull))
@@ -316,7 +318,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)occSyncs.length=0
     }
     stage(proxy,pose,white)
-    for(const {hub,spin} of wheels.values()){
+    for(const {hub,spin} of wheelList){
       // Local +X is right. The inside wheel travels a shorter arc and
       // steers more sharply. Steer around the hub after rolling the tyre.
       spin.makeRotationX(-(metres-hub.x*sweep)/Math.max(.24,hub.y))
@@ -330,12 +332,11 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(wheel)local.premultiply(wheel.spin)
       stage(tiers[tier],local.premultiply(align).premultiply(pose),paint?color:white)
     }
-    if(blur>.01)for(const {spin,disc} of wheels.values()){
+    if(blur>.01)for(const {spin,disc} of wheelList){
       stage(blurred,local.multiplyMatrices(spin,disc).premultiply(align).premultiply(pose),white)
       // Read it after staging: a full pool has just replaced its attributes.
-      const slots=discGeometry.getAttribute('spinBlur')
-      slots.setX(blurred.count-1,blur)
-      slots.needsUpdate=true
+      const slots=discGeometry.getAttribute('spinBlur') as T.InstancedBufferAttribute
+      if(rewear(slots,blurred.count-1,blur))uploadFrom0(slots,blurred.count)
     }
   }
 }

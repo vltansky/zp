@@ -26,13 +26,16 @@ function discardDepth(renderer:T.WebGLRenderer){
 // The three fixed cameras preserve the individual wings of No. 6. The rest
 // of the city shares one roaming capture with two renderer-owned buffers.
 export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,material:T.MeshStandardMaterial,rooms:T.Texture,actors:T.Object3D[],vehicleGlass:T.MeshStandardMaterial,displays=shopAtlas()){
-  // Preserve unclipped lamp and sky radiance in local reflections. The
-  // existing face budget and mip chain still apply on both formats.
-  const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
+  // Preserve unclipped lamp and sky radiance in local reflections. Packed
+  // R11F_G11F_B10F (4 B/px) halves probe VRAM and TBDR tile bandwidth vs RGBA16F
+  // since every consumer only samples .rgb.
+  const packedFloat=renderer.extensions.has('EXT_color_buffer_float')
+  const format=packedFloat?T.RGBFormat:T.RGBAFormat
+  const type=packedFloat?T.UnsignedInt101111Type:T.UnsignedByteType
   // Phones skip dynamic cubemap probe renders to avoid tile-GPU flushes and
-  // save ~15 MB of VRAM; glass cleanly uses the sky environment instead.
+  // save ~7 MB of VRAM; glass cleanly uses the sky environment instead.
   const probesEnabled=!device.mobile
-  const cube=(size:number)=>new T.WebGLCubeRenderTarget(probesEnabled?size:1,{type,generateMipmaps:probesEnabled,minFilter:probesEnabled?T.LinearMipmapLinearFilter:T.LinearFilter})
+  const cube=(size:number)=>new T.WebGLCubeRenderTarget(probesEnabled?size:1,{format,type,generateMipmaps:probesEnabled,minFilter:probesEnabled?T.LinearMipmapLinearFilter:T.LinearFilter})
   const probes=[[18,-133],[-10,-141],[14,-167]].map(([x,z])=>
     new CourtyardProbe(cube(256),renderer.coordinateSystem,new T.Vector3(x,world.height(x,z)+4.15,z)))
   let courtyardBusy=false

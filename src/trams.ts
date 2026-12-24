@@ -70,6 +70,11 @@ function behind(trail:Track[],track:Track,at:number,d:number):[Track,number]{
 function pivot(track:Track,at:number):Pivot{
   return {x:track.a[0]+track.u*at,z:track.a[1]+track.v*at,u:track.u,v:track.v,track,at}
 }
+function setPivot(out:Pivot,track:Track,at:number){
+  out.x=track.a[0]+track.u*at;out.z=track.a[1]+track.v*at
+  out.u=track.u;out.v=track.v;out.track=track;out.at=at
+}
+const stopHit={gap:0,track:null! as Track,at:0}
 function tramHit(t:Tram,x:number,z:number,r:number,y?:number){
   if(y!==undefined&&Math.abs((t.yFront+t.yRear)/2-y)>levelGap)return false
   const dx=x-t.x,dz=z-t.z,lim=halfLength+r+1
@@ -110,9 +115,13 @@ export class Trams {
     this.call(p,true)
   }
   private place(t:Tram){
-    const back=behind(t.trail,t.track,t.at,bogieBase)
-    t.front=pivot(t.track,t.at)
-    t.rear=pivot(...back)
+    let backTrack=t.track,backAt=t.at-bogieBase,i=t.trail.length
+    while(backAt<0&&i>0){
+      backTrack=t.trail[--i]
+      backAt+=backTrack.len
+    }
+    setPivot(t.front,t.track,t.at)
+    setPivot(t.rear,backTrack,Math.max(0,backAt))
     const dx=t.front.x-t.rear.x,dz=t.front.z-t.rear.z,len=Math.hypot(dx,dz)||1
     t.u=dx/len;t.v=dz/len
     t.x=(t.front.x+t.rear.x)/2;t.z=(t.front.z+t.rear.z)/2
@@ -222,7 +231,8 @@ export class Trams {
       for(const s of track.stops){
         const gap=d+s-nose
         if(gap<-.5||t.served?.[0]===track&&Math.abs(t.served[1]-s)<1)continue
-        return {gap,track,at:s}
+        stopHit.gap=gap;stopHit.track=track;stopHit.at=s
+        return stopHit
       }
       if(track.exit)break
       d+=track.len
@@ -335,8 +345,9 @@ export class Trams {
       this.seed(p,false)
       this.call(p,false)
     }
+    let exited=false
     for(const t of this.trams){
-      if(t.drift&&!this.slip(t,dt,p)){t.speed=-1;continue}
+      if(t.drift&&!this.slip(t,dt,p)){t.speed=-1;exited=true;continue}
       if(t.dwell>0){
         t.dwell-=dt;t.speed=0;t.braking=true
         continue
@@ -365,7 +376,7 @@ export class Trams {
       if(stop&&stop.gap>=0)d=Math.min(d,stop.gap)
       d=Math.min(d,Math.max(0,clear))
       if(d<1e-4)continue
-      if(!this.roll(t,d)){t.speed=-1;continue}
+      if(!this.roll(t,d)){t.speed=-1;exited=true;continue}
       // Keep only the tracks the rear bogie and tail still cover.
       let need=bogieBase+halfLength-t.at
       let keep=0
@@ -373,6 +384,6 @@ export class Trams {
       if(keep<t.trail.length)t.trail.splice(0,t.trail.length-keep)
     }
     // Past a map exit the tram leaves with the line.
-    this.trams=this.trams.filter(t=>t.speed>=0)
+    if(exited)this.trams=this.trams.filter(t=>t.speed>=0)
   }
 }
