@@ -9,6 +9,7 @@ type Mount=(x:number,z:number,dx:number,dz:number,h:number,avenue:boolean,grey:b
 export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:number,z:number)=>boolean,mount:Mount){
   if(!e.wires)return
   const {a,b,len,r}=e,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+  // Rods under wireLimit keep a pixel of width at any distance (thinWires.ts).
   const steel=0x464441
   const hydro=w.damCrossings.get(r.id)
   const deck=wireDeck(w,e)

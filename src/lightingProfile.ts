@@ -66,6 +66,13 @@ function reflectedLight(profile:ReturnType<typeof lightingProfile>){
 }
 
 const surveyLight=reflectedLight(lightingProfile(13,'Clear'))
+const luminance=({r,g,b}:Color)=>.2126*r+.7152*g+.0722*b
+
+// Stops between this hour and weather and a clear afternoon. The metered
+// exposure subtracts them, so rain and dusk stay as dark as they are lit.
+export function lightStops(profile:ReturnType<typeof lightingProfile>){
+  return Math.log2(luminance(reflectedLight(profile))/luminance(surveyLight))
+}
 
 // The small flyover renderer starts from colour imagery. Apply the game's
 // relative illumination in display space without loading its scene or HDR sky.

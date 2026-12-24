@@ -50,6 +50,7 @@
   "driveReplay": {"timing":true},
   "dvir": {},
   "excursions": {},
+  "eyeAdaptation": {},
   "facadeBake": {},
   "facadeReview": {"manual":"needs a facade sweep in dist/facades first"},
   "firstSteps": {"timing":true},

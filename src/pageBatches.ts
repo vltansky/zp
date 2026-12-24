@@ -95,6 +95,7 @@ export class PageBatches{
       source.visible=false
       cluster.hidden.push(source)
     }
+    mesh.renderOrder=sources[0].renderOrder
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     mesh.updateMatrixWorld=skipStaticMatrixWorld
     cluster.merged.push(mesh)

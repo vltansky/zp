@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
+import {mount} from './mount.mjs'
+
+// Run the production meter and wire shaders on a real WebGL context.
+await withBrowser(async browser=>{
+  const {page,errors}=await mount(browser,`
+    import * as T from 'three'
+    import {eyeAdaptation} from './src/eyeAdaptation.ts'
+    import {wireMaterial,wireRows} from './src/thinWires.ts'
+    const renderer=new T.WebGLRenderer(),camera=new T.Camera()
+    const data=new Float32Array(4),image=new T.DataTexture(data,1,1,T.RGBAFormat,T.FloatType)
+    const eye=eyeAdaptation(image)
+    // Exposure in stops after the given number of frames, starting with a cut
+    // only when the cut number changes.
+    window.meter=(light,cut,frames,fps,darkness=0)=>{
+      data.set([light,light,light,1]);image.needsUpdate=true
+      let target
+      for(let i=0;i<frames;i++){
+        target=eye.begin(cut,1/fps,darkness)
+        renderer.setRenderTarget(target);renderer.render(eye.scene,camera)
+      }
+      const out=new Uint16Array(4)
+      renderer.readRenderTargetPixels(target,0,0,1,1,out)
+      renderer.setRenderTarget(null)
+      return T.DataUtils.fromHalfFloat(out[0])
+    }
+    // A black wire on white, seen across 64 rows: darkness summed over a
+    // column, and the number of columns in which the wire vanished.
+    window.wire=(distance,shift)=>{
+      const size=64,target=new T.WebGLRenderTarget(size,size)
+      const view=new T.PerspectiveCamera(20,1,.1,500),scene=new T.Scene()
+      scene.background=new T.Color(1,1,1)
+      wireRows.value=size
+      const mesh=new T.InstancedMesh(new T.BoxGeometry(),wireMaterial(new T.MeshStandardMaterial({color:0})),1)
+      mesh.setMatrixAt(0,new T.Matrix4().compose(new T.Vector3(0,shift,-distance),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2),new T.Vector3(.021,200,.021)))
+      mesh.frustumCulled=false
+      scene.add(mesh)
+      renderer.setRenderTarget(target);renderer.render(scene,view)
+      const px=new Uint8Array(size*size*4)
+      renderer.readRenderTargetPixels(target,0,0,size,size,px)
+      renderer.setRenderTarget(null);target.dispose()
+      let gaps=0,dark=0,alpha=255
+      for(let x=0;x<size;x++){
+        let column=0
+        for(let y=0;y<size;y++){
+          const i=(y*size+x)*4
+          column+=1-px[i]/255
+          alpha=Math.min(alpha,px[i+3])
+        }
+        if(column<.01)gaps++
+        dark+=column/size
+      }
+      return {gaps,dark,alpha,width:.021*size/(2*distance*Math.tan(Math.PI/18))}
+    }
+  `)
+  const result=await page.evaluate(()=>{
+    const bright=meter(6,1,1,60),dim=meter(.01,2,1,60)
+    const night=meter(.01,3,1,60,1)
+    // Same start, one second towards each end.
+    meter(.01,4,1,60);const closed=meter(6,4,60,60)
+    meter(6,5,1,60);const opened=meter(.01,5,60,60)
+    // Six seconds at 1000 frames a second must still arrive.
+    meter(6,6,1,60);const patient=meter(.01,6,6000,1000)
+    const wires=[]
+    for(const distance of [2,6,20,45])for(const shift of [0,.004,.011])wires.push({distance,...wire(distance,shift)})
+    return {bright,dim,night,closed,opened,patient,wires}
+  })
+  console.log(JSON.stringify(result))
+  assert.deepEqual(errors,[])
+  const near=(a,b,by=.002)=>assert.ok(Math.abs(a-b)<by,`${a} is not ${b}`)
+  near(result.bright,-.5);near(result.dim,.7);near(result.night,0)
+  near(result.closed,-.5+1.2*Math.exp(-2.4),.01)
+  near(result.opened,.7-1.2*Math.exp(-1.1),.01)
+  near(result.patient,.7-1.2*Math.exp(-6.6),.004)
+  for(const w of result.wires){
+    assert.equal(w.gaps,0,`wire broken at ${w.distance} m`)
+    // The mask in alpha must stay an ordinary dry surface.
+    assert.equal(w.alpha,255)
+    // Under a pixel the line keeps the weight of the true wire.
+    if(w.width<1)assert.ok(Math.abs(w.dark-w.width)<.01,JSON.stringify(w))
+  }
+})
+console.log('eye adaptation and wires ok')

@@ -7,6 +7,7 @@ import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
 import {leafShadow} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
+import {wireMaterial,wiresLast} from './thinWires.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -15,6 +16,7 @@ export const up=new T.Vector3(0,1,0)
 const depth=new T.Vector3(0,0,1)
 export const box=new T.BoxGeometry(),plane=new T.PlaneGeometry()
 export const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
+const wired=wireMaterial(metal)
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
   const g=c.getContext('2d')!,grad=g.createRadialGradient(64,64,1,64,64,64)
@@ -63,8 +65,12 @@ export class Batch {
   // keep one draw per material and geometry.
   finish(near:boolean,cull=false,flecks=near){
     for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
-      const mesh=new T.InstancedMesh(geo,m,stamps.length)
-      stamps.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
+      // Every page draws its boxes with the wire material, so distant pages
+      // still merge them into one draw.
+      const lines=cull&&m===metal&&geo===box
+      const mesh=new T.InstancedMesh(geo,lines?wired:m,stamps.length)
+      if(lines)mesh.renderOrder=1
+      ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin

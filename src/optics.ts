@@ -9,6 +9,7 @@ import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
+import {eyeAdaptation,eyeOpen,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import * as T from 'three'
 const displayLook=`
@@ -28,17 +29,18 @@ const displayLook=`
   gl_FragColor.rgb+=ditherT*(.5/255.);
 `
 const keptColor=new T.Color()
-function clearWhite(renderer:T.WebGLRenderer){
+// Occlusion lives in alpha, so an open sky is black with full alpha.
+function clearShade(renderer:T.WebGLRenderer){
   const alpha=renderer.getClearAlpha()
   renderer.getClearColor(keptColor)
-  renderer.setClearColor(0xffffff,1)
+  renderer.setClearColor(0x000000,1)
   renderer.clear(true,false,false)
   renderer.setClearColor(keptColor,alpha)
 }
 
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
-export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false){
+export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false,qa=false){
   const supported=renderer.extensions.has('EXT_color_buffer_float')
   // Keep subpixel wires visible on desktop. Phones can round two samples
   // up to four, duplicating the full float colour and depth targets.
@@ -47,6 +49,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })
   const screen=new SmoothScreen(renderer,device.antialias)
   const night={value:0},rain={value:false}
+  const eye=supported&&eyeOpen(device.mobile,qa)?eyeAdaptation(target.texture):null
+  const eyeUniforms=eye?.uniforms??{},eyeSampler=eye?'uniform sampler2D eyeExposure;':'',adapt=eye?exposeEye:''
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
@@ -71,33 +75,49 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       return vec3(xy,invProjection[3].z)/(invProjection[2].w*d+invProjection[3].w);
     }
   `
-  // One byte per pixel, no additional depth buffer or multisampling.
-  const ao=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthBuffer:false,
+  // Four bytes per pixel, no additional depth buffer or multisampling. Alpha
+  // holds the open share, RGB the light returned by whatever closes the rest.
+  // Phones never draw this pass.
+  const ao=new T.WebGLRenderTarget(1,1,{format:device.mobile?T.RedFormat:T.RGBAFormat,depthBuffer:false,
     ...(device.mobile?{}:{minFilter:T.NearestFilter,magFilter:T.NearestFilter})})
   const ambient=new T.Scene()
   ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:depthUniforms,depthTest:false,depthWrite:false,vertexShader,
+    uniforms:{...depthUniforms,image:{value:target.texture}},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
+    uniform sampler2D image;
     ${depthShader}
-    float shade(vec3 p){
+    vec4 shade(vec3 p){
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
-      if(fall<=0.)return 1.;
+      if(fall<=0.)return vec4(0.,0.,0.,1.);
       vec2 radius=min(52.,size.y*.60/max(-p.z,.3))/size;
       float base=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*6.283;
-      float ao=0.;
+      float ao=0.,most=0.;
+      vec2 nearest=st,spoke=vec2(cos(base),sin(base));
+      // Turn the ray by the golden angle without a sine per tap.
+      const mat2 turn=mat2(${Math.cos(2.39996).toFixed(7)},${Math.sin(2.39996).toFixed(7)},${(-Math.sin(2.39996)).toFixed(7)},${Math.cos(2.39996).toFixed(7)});
       for(int n=0;n<14;n++){
-        float a=base+float(n)*2.39996;
         float dist=(1.+float(n))/14.;
-        vec2 uv=st+radius*vec2(cos(a),sin(a))*dist;
+        vec2 uv=st+radius*spoke*dist;
+        spoke=turn*spoke;
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
         vec3 ray=point(uv)-p;
         float l=length(ray);
-        ao+=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
+        float block=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
+        ao+=block;
+        if(block>most){most=block;nearest=uv;}
       }
-      return 1.-min(.48,ao*.115)*fall;
+      float closed=min(.48,ao*.115)*fall;
+      if(closed<=0.)return vec4(0.,0.,0.,1.);
+      // Read this frame's light once, at the ray that closes the most sky. The
+      // upsample blends neighbours with other rays. Water and wet film hold a
+      // reflection for the eye, not light for the wall beside them.
+      vec4 hit=texelFetch(image,ivec2(nearest*size),0);
+      if(hit.a<.99||hit.a>1.94)hit=vec4(0.);
+      // A square root spends the eight bits on dim light.
+      return vec4(sqrt(min(hit.rgb,vec3(2.))*closed),1.-closed);
     }
-    void main(){gl_FragColor=vec4(shade(point(st)),0.,0.,1.);}`
+    void main(){gl_FragColor=shade(point(st));}`
   })))
   // Threshold once in linear HDR. Wide highlights now reuse a quarter-size
   // texture instead of fetching eight full-resolution neighbours per pixel.
@@ -129,10 +149,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
+    ${eyeSampler}
     uniform bool rain;
     uniform mat4 eyeWorld;
     uniform samplerCube streetSky,lastSky;
@@ -156,13 +177,14 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${device.mobile?handheldResolve:''}
     // Upsample half-resolution contact occlusion along the local surface
     // plane. Far-side silhouettes must never put a dark halo on the road.
-    float filteredShade(vec3 p,vec3 normal){
-      if(-p.z>=92.||-p.z<=.8)return 1.;
+    vec4 filteredShade(vec3 p,vec3 normal){
+      if(-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
       float tolerance=max(.018,-p.z*.002);
       vec2 samplePosition=st*aoSize-.5;
       vec2 base=floor(samplePosition)+.5;
       vec2 blend=fract(samplePosition);
-      float sum=.015,weight=.015;
+      vec4 sum=vec4(0.,0.,0.,.015);
+      float weight=.015;
       for(int i=0;i<4;i++){
         vec2 axis=vec2(float(i%2),float(i/2));
         vec2 uv=clamp(base+axis,vec2(.5),aoSize-.5)/aoSize;
@@ -170,10 +192,23 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         vec2 kernel=mix(1.-blend,blend,axis);
         float w=kernel.x*kernel.y*(1.-smoothstep(tolerance,4.*tolerance,abs(dot(normal,delta))));
         w*=1.-smoothstep(.17,.75,abs(delta.z));
-        sum+=w*texture2D(occlusion,uv).r;
+        vec4 near=texture2D(occlusion,uv);
+        sum+=w*vec4(near.rgb*near.rgb,near.a);
         weight+=w;
       }
       return sum/weight;
+    }
+    // Contact shade takes sky light away; nearby surfaces give some of it back
+    // in their own colour. The reflectance is a guess from the pixel's hue, and
+    // the return never exceeds what the shade removed, so no wall can glow.
+    vec3 contactLight(vec4 pixel,vec4 shade){
+      vec3 kept=pixel.rgb*shade.a;
+      if(shade.a>.995||pixel.a<.99||pixel.a>1.94)return kept;
+      const vec3 luma=vec3(.2126,.7152,.0722);
+      float light=dot(pixel.rgb,luma);
+      vec3 back=shade.rgb*(.45*pixel.rgb/max(max(pixel.r,max(pixel.g,pixel.b)),.001));
+      float limit=.6*light*(1.-shade.a);
+      return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
     }
     vec3 bloom(){
       vec2 offset=6./size;
@@ -245,7 +280,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
-      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=pixel.rgb*filteredShade(p,normal);'}
+      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=contactLight(pixel,filteredShade(p,normal));'}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
@@ -270,20 +305,23 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       color*=1.039-.35*dot(offset,offset);
       if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a)'};return;}
       gl_FragColor=vec4(color,1.);
+      ${adapt}
       ${displayLook}
     }`
   })
   post.add(new T.Mesh(quad,m))
   const display=new T.Scene()
   display.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{...depthUniforms,...temporal.uniforms,night},depthTest:false,depthWrite:false,vertexShader,
+    uniforms:{...depthUniforms,...temporal.uniforms,night,...eyeUniforms},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
     uniform float night;
+    ${eyeSampler}
     ${depthShader}
     ${reprojection}
     ${shutter}
     void main(){
       gl_FragColor=vec4(${current?'texture2D(resolved,st).rgb':'expose(point(st),texture2D(depthMap,st).r)'},1.);
+      ${adapt}
       ${displayLook}
     }`
   })))
@@ -304,7 +342,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
   }
   renderer.info.autoReset=false
-  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
@@ -333,7 +371,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();screen.render(scene,cam);prepare?.();return}
+    if(!quality||!supported){temporal.reset();eye?.reset();screen.render(scene,cam);prepare?.();return}
     screen.release()
     renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
@@ -351,15 +389,19 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
       if(!device.mobile){
-        // Contact shade ends 92 m from the eye. Overhead the map stays white.
+        // Contact shade ends 92 m from the eye. Overhead the map stays open.
         if(!frame?.high||!unshaded){
           renderer.setRenderTarget(ao)
-          if(frame?.high)clearWhite(renderer)
+          if(frame?.high)clearShade(renderer)
           else renderer.render(ambient,ortho)
         }
         unshaded=!!frame?.high
       }
       if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
+      if(eye){
+        renderer.setRenderTarget(eye.begin(frame?.cut??0,frame?.seconds??0,darkness,sun?.stops,frame?.high))
+        renderer.render(eye.scene,ortho)
+      }
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){
         renderer.setRenderTarget(resolved)
@@ -383,6 +425,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         compileList.push(renderer.compileAsync(ambient,ortho))
         renderer.setRenderTarget(bloomTarget)
         compileList.push(renderer.compileAsync(bloomScene,ortho))
+        if(eye)compileList.push(renderer.compileAsync(eye.scene,ortho))
       }
       renderer.setRenderTarget(null)
       compileList.push(renderer.compileAsync(post,ortho))
@@ -396,6 +439,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
         bloomTarget.setSize(12,12)
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
+        if(eye){
+          renderer.setRenderTarget(eye.begin(0,0,0));renderer.render(eye.scene,ortho)
+          eye.reset()
+        }
       }
       renderer.setRenderTarget(null)
       const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()

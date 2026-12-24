@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {lightingProfile,clearLighting,initialAtmosphere,previewLighting,weatherFogDensity} from '../src/lightingProfile.ts'
+import {lightingProfile,lightStops,clearLighting,initialAtmosphere,previewLighting,weatherFogDensity} from '../src/lightingProfile.ts'
 
 const weathers=['Clear','Overcast','Rain','Mist']
 const close=(actual:number,expected:number)=>assert.ok(Math.abs(actual-expected)<1e-8)
@@ -149,4 +149,12 @@ test('cooler distant air leaves nearby materials, low sun and wet streets intact
     const diff=Math.abs(air[c]-p.fogColor[c])
     assert.ok(diff*(1-Math.exp(-((.0051*20)**2)))<.002)
   }
+})
+
+test('the exposure meter expects a darker street in rain, at dusk and at night',()=>{
+  const stops=(hour:number,weather='Clear')=>lightStops(lightingProfile(hour,weather))
+  assert.ok(Math.abs(stops(14))<.05)
+  assert.ok(stops(14,'Rain')<-.6&&stops(14,'Rain')>-1.1)
+  assert.ok(stops(14,'Overcast')<0&&stops(14,'Overcast')>stops(14,'Rain'))
+  assert.ok(stops(22)<stops(19.5)&&stops(19.5)<stops(18))
 })

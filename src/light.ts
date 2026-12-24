@@ -21,7 +21,7 @@ import {Rain,type Shell} from './rain.ts'
 import {Lightning} from './storm.ts'
 import {inCabin} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
-import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,weatherFogDensity} from './lightingProfile.ts'
+import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
@@ -100,6 +100,8 @@ export class Atmosphere {
   // Visible sun disc and corona in optics.ts: full in clear sky, a faint
   // bright patch through overcast, hidden by mist and rain.
   disc=0
+  // How far the hour and weather dim an open street, for the exposure meter.
+  stops=0
   private profile=lightingProfile(this.hour,this.weather)
   // Precomputed 256x64 directional haze LUT; updated only in set() on hour/weather changes.
   private lut=new AtmosphereLut(this.hour,this.weather)
@@ -149,6 +151,7 @@ export class Atmosphere {
     const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
     this.light=day
+    this.stops=lightStops(profile)
     // Low sun gives the longest, warmest beams. Overcast keeps a faint
     // glow through thin cloud; rain and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))

@@ -65,6 +65,7 @@ import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
+import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -397,17 +398,19 @@ async function start(){
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
-  const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'))
-  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color(),lut:sky.atmosphereLut}
+  const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
+  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>optic.compile(mesh,sky.quality))
   const draw=(prepare?:()=>void,frame?:TemporalFrame)=>{
     sun.rays=sky.rays
     sun.glow=sky.glow
     sun.disc=sky.disc
+    sun.stops=sky.stops
     sun.air=sky.weather==='Clear'&&scene.fog instanceof T.FogExp2?sky.light*scene.fog.density:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
+    wireRows.value=canvas.height
     optic(sky.quality,1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined
@@ -805,7 +808,7 @@ async function start(){
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,
       blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture,
-      high:wasHigh
+      high:wasHigh,cut:cameraCut
     })
     if(aerialFog)aerialFog.density=streetHaze
     overlook?.drawn()

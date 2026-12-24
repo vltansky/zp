@@ -56,7 +56,8 @@ const volume=new T.Frustum(),clip=new T.Matrix4(),instance=new T.Matrix4(),spher
 function clipFurniture(mesh:T.InstancedMesh){
   const {material,geometry,count}=mesh
   if(!(material instanceof T.MeshStandardMaterial||material instanceof T.MeshBasicMaterial)||
-    material.transparent||material.onBeforeCompile!==T.Material.prototype.onBeforeCompile||
+    material.transparent||
+    material.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!material.userData.wires||
     ('displacementMap' in material&&material.displacementMap))return
   const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
   if(count*triangles<768)return
