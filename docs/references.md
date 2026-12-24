@@ -2,6 +2,13 @@
 
 Browser-based 3D city recreations, open-world driving/cycling/walking demos, and related WebGL/WebGPU sandboxes worth referencing for `zp`.
 
+## Directories
+
+- **Roam Here** (`ivo/roamhere`)
+  - Project: https://roamhere.org/
+  - GitHub: https://github.com/ivo/roamhere
+  - Description: Curated open directory of 270+ real-place eye-level browser 3D worlds (`WORLDS.md` / `worlds.json`) with play URLs, GitHub repos, licences, engines, and map data sources (`zp` is listed under Zaporizhzhia).
+
 ## Real-city recreations
 
 - **Slop New York** (`@mrdoob`)
@@ -83,6 +90,36 @@ Browser-based 3D city recreations, open-world driving/cycling/walking demos, and
   - Project: https://mont-saint-michel.openai.chatgpt.site/
   - GitHub: none found
   - Description: Browser 3D recreation of Mont-Saint-Michel focusing on architectural silhouettes, tidal water, sky lighting, and atmospheric depth.
+
+- **Streets of Prague** (`jonasjancarik`)
+  - Project: https://play.streetsofprague.com/
+  - GitHub: https://github.com/jonasjancarik/streets-of-prague
+  - Description: Open-source (AGPL-3.0) Three.js Prague on foot, by car, tram, or metro with first/third-person modes and municipal transit/cadastre data.
+
+- **Bus 17 Simulator (Grenoble)** (`Skitourer`)
+  - Project: https://skitourer.github.io/bus-17-simulator/
+  - GitHub: https://github.com/Skitourer/bus-17-simulator
+  - Description: Open-source (MIT) Three.js multiplayer transit world with ~50 bus lines and 5 tram lines built from OSM and IGN data.
+
+- **Barev, Yerevan!** (`VazgenBadalyan`)
+  - Project: https://yerevanbarev.com/
+  - GitHub: https://github.com/VazgenBadalyan/barev-yerevan-game
+  - Description: Open-source (MIT) Three.js recreation of central Yerevan with driving, walking, and missions, combining OSM, Microsoft Building Footprints, Copernicus Sentinel, and OpenAerialMap.
+
+- **Vibe City (Kolkata)** (`anikchand461`)
+  - Project: https://vibecityy.vercel.app/
+  - GitHub: https://github.com/anikchand461/vibe-city
+  - Description: Open-source (Apache-2.0) Three.js Kolkata with trams, metro, ferries, buses, and jobs from OSM data.
+
+- **Bus Almaty 212** (`bess1lie`)
+  - Project: https://bess1lie.github.io/bus_almaty_212/
+  - GitHub: https://github.com/bess1lie/bus_almaty_212
+  - Description: Open-source (MIT) Three.js bus simulator on real Almaty OSM routes.
+
+- **Rhyflitzer (Hochrhein)** (`freaxnx01`)
+  - Project: https://rhyflitzer.ch/
+  - GitHub: https://github.com/freaxnx01/game-rhyflitzer
+  - Description: Open-source (MIT) Three.js multiplayer arcade racer across Rhine border towns with missions and a historical mode.
 
 ## Open-world city & environment sandboxes
 
