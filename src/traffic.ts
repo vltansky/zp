@@ -359,6 +359,7 @@ export class Traffic {
   worn?:Motorist
   readonly buses:BusNetwork
   readonly trolleys:BusNetwork
+  readonly lanes:Lane[]
   private bins=new Map<number,Start[]>()
   private clock=0
   private wave=0
@@ -380,7 +381,7 @@ export class Traffic {
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     const rnd=random(7831)
-    const lanes=world.signals?.lanes??lanesFor(world.city.roads)
+    const lanes=this.lanes=world.signals?.lanes??lanesFor(world.city.roads)
     this.buses=new BusNetwork(world,lanes)
     this.trolleys=new BusNetwork(world,lanes,true)
     for(const lane of lanes){
@@ -423,6 +424,30 @@ export class Traffic {
   reset(p:Observer){
     this.cars=[];this.clock=0;this.wave=0
     this.seed(p,true)
+  }
+  // Reset, then drive on for a few seconds, so an arrival finds queues at the
+  // lights and buses under way instead of evenly spaced starts. Coarse steps
+  // keep it cheap, and a step per yield lets the caller spread them. Until the
+  // end nobody can see the cars, so they must not block anybody either.
+  *preroll(p:Observer,seconds=6,step=.12):Generator<void,void>{
+    this.reset(p)
+    const lights=this.world.signals
+    // Rewind the lights to arrive at the phase already on show.
+    let time=lights?((lights.time-seconds)%period+period)%period:0
+    let cars=this.cars
+    this.cars=[]
+    try{
+      for(let i=Math.round(seconds/step);i>0;i--){
+        yield
+        const shown=lights?.time
+        if(lights)lights.time=time
+        this.cars=cars
+        this.frame(p,step)
+        cars=this.cars
+        this.cars=[]
+        if(lights){time=lights.time;lights.time=shown!}
+      }
+    }finally{this.cars=cars}
   }
   private clear(c:Body&Pick<Motorist,'lane'>,p:Observer,solid=true){
     return !this.touches(c,p)&&this.room(c,solid)

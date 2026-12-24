@@ -2,7 +2,7 @@ import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet} from './vehicleLod.ts'
-import {inSlices,finish,resumeLater} from './startupWork.ts'
+import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
@@ -35,6 +35,7 @@ import {FootTraffic} from './footTraffic.ts'
 import {signalTime} from './signalHeads.ts'
 import {period} from './signalPlan.ts'
 import {Traffic} from './traffic.ts'
+import {farBudget,farTraffic,type FarTraffic} from './farTraffic.ts'
 import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
@@ -92,7 +93,7 @@ import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
 import {damp,raining} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
-import {device,pixelRatio} from './deviceProfile.ts'
+import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
@@ -260,12 +261,15 @@ async function start(){
   const road=tyreSurface(district)
   const vehicleGlass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const fleetGroup=new T.Group(),passersGroup=new T.Group(),bodyGroup=new T.Group(),armsGroup=new T.Group()
-  let fleet:ReturnType<typeof movingCars>|undefined
+  let fleet:ReturnType<typeof movingCars>|undefined,farCars:FarTraffic|undefined
+  const farSlots=farBudget(device,2,recovering).cars
   if(fullGarage&&pedestrian){
     if(gentle)await resumeLater()
     const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
     fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
+    if(farSlots)farCars=finish(farTraffic(world,traffic.lanes,farSlots))
     fleetGroup.add(fleet.group)
+    if(farCars)fleetGroup.add(farCars.group)
     if(gentle)await resumeLater()
     fitDriver(garageFleet.choices,pedestrian.riders.driver)
     bodyGroup.add(pedestrian.body)
@@ -277,6 +281,8 @@ async function start(){
   scene.add(fleetGroup,passersGroup,grass.mesh,rubbish.mesh)
   let session:ReturnType<typeof multiplayer>
   let seeded=false
+  // Traffic driving on out of sight before an arrival, and the frames it has held.
+  let preroll:ReturnType<Traffic['preroll']>|undefined,held=0
   let reference=false
   type View={yaw:number;pitch:number;fov:number}
   function arrive(p:Place,view?:View):[Place,View?]{
@@ -292,6 +298,7 @@ async function start(){
     // Populate the destination before resolving its street furniture collisions.
     // Clear the old region before finding a free arrival. Seed again
     // only after the player has settled, including the initial car toggle.
+    preroll=undefined
     traffic.cars=[];foot.people=[];trams.trams=[];seeded=false
     if(!prepared){
       district.update(...p.p,heading(p),sky.quality)
@@ -599,11 +606,13 @@ async function start(){
     fitDriver(garageFleet.choices,ped.riders.driver)
     const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
     const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
+    const far=farSlots?await inSlices(farTraffic(world,traffic.lanes,farSlots)):undefined
     await resumeLater()
     fleetGroup.visible=false
     bodyGroup.visible=false
     passersGroup.visible=false
     fleetGroup.add(built.group)
+    if(far)fleetGroup.add(far.group)
     bodyGroup.add(ped.body)
     armsGroup.add(ped.arms)
     passersGroup.add(ped.passers.group)
@@ -614,7 +623,7 @@ async function start(){
     const meshes:T.Object3D[]=[],textures=new Set<T.Texture>()
     for(const group of [fleetGroup,bodyGroup,passersGroup]){
       group.traverse(o=>{
-        if(!(o instanceof T.Mesh))return
+        if(!(o instanceof T.Mesh||o instanceof T.Points))return
         meshes.push(o)
         const mats=Array.isArray(o.material)?o.material:[o.material]
         for(const m of mats)if(m)for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v)
@@ -633,12 +642,19 @@ async function start(){
     }
     await Promise.all(building)
     await resumeLater()
+    // The street has been empty so far. Bring the traffic up to speed out of
+    // sight, unless the player jumps elsewhere or joins a shared city.
+    const cut=cameraCut
+    await inSlices(traffic.preroll(player))
+    seeded=ui.traffic&&cut===cameraCut&&!crowd.following
+    if(seeded){foot.reset(player);trams.reset(player)}
+    else traffic.cars=[]
     fleetGroup.visible=true
     bodyGroup.visible=true
     passersGroup.visible=true
     pedestrian=ped
     fleet=built
-    seeded=false
+    farCars=far
     session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
     if(session)sessionGroup.add(session.group)
   }
@@ -748,16 +764,31 @@ async function start(){
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&fleet&&pedestrian&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
-      seeded=false
+      seeded=false;preroll=undefined
     }else if(ui.traffic&&fleet&&pedestrian){
-      if(!seeded){traffic.reset(p);foot.reset(p);trams.reset(p);seeded=true}
-      else if(!ui.paused&&!referenceCapture){
+      if(!seeded){
+        // Fixed captures keep the seeded spots. After a cut hold the last picture
+        // for the few frames the traffic needs, at most five. With a picture
+        // already moving, as in a map flight, spend a little of every frame.
+        let ready=referenceCapture
+        if(ready)traffic.reset(p)
+        else{
+          if(!preroll){preroll=traffic.preroll(p);held=0}
+          const hold=whole&&!overlook
+          ready=runFor(preroll,!frames?Infinity:hold?12:3)
+          if(!ready&&hold){
+            if(++held<5){requestAnimationFrame(frames<opens?firstFrame:render);return}
+            preroll.return();ready=true
+          }
+        }
+        if(ready){foot.reset(p);trams.reset(p);seeded=true;preroll=undefined}
+      }else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
         for(let i=0;i<n;i++)traffic.frame(seen,dt/n,raining(sky.weather))
         foot.frame(seen,dt)
         trams.frame(seen,dt)
       }
-    }else if(seeded){traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
+    }else if(seeded||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,raining(sky.weather))
@@ -816,6 +847,8 @@ async function start(){
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
     fleet?.update(cam,optic.hidden)
+    // A device that had to reduce its frame gets the smallest set.
+    farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
@@ -905,7 +938,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){

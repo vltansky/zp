@@ -20,6 +20,14 @@ export function finish<T>(steps:Generator<void,T>){
   return step.value
 }
 
+// One share of `ms` within a frame, at least one step. True once it is done.
+export function runFor(steps:Generator<void,unknown>,ms:number){
+  const end=performance.now()+ms
+  do if(steps.next().done)return true
+  while(performance.now()<end)
+  return false
+}
+
 // Indexing the playable world is on the critical path. Give input and
 // animation a turn between batches without waiting for an idle period
 // after every batch. Use a normal task, not a boosted continuation.

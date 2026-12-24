@@ -122,6 +122,7 @@
   "roam": {"args":["{out}","--parts","wild,under,land"]},
   "roadsideTrees": {},
   "roofAudit": {},
+  "roam": {"args":["{out}"]},
   "rooms": {},
   "routeHome": {},
   "schoolWalk": {"args":["{out}"]},
