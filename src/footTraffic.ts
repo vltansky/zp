@@ -2,14 +2,16 @@ import {checkApproach,notice,trafficLook,type Notice} from './trafficLook.ts'
 import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
+import {curbTrade,type Post} from './curbPlan.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
 import {boardingPoint,doors,exitPath,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
 import type {Guest,Motorist} from './traffic.ts'
+import {device} from './deviceProfile.ts'
 import {strides} from './stride.ts'
 import {clearFootway} from './stopWalks.ts'
-import {random,type World} from './geography.ts'
-import {footPaths,sample,heading,advance,type Step} from './footPaths.ts'
+import {key,random,size,type World} from './geography.ts'
+import {footPaths,sample,heading,advance,type FootEdge,type Step} from './footPaths.ts'
 import type {Point} from './types.ts'
 import type {Player} from './motion.ts'
 
@@ -20,6 +22,8 @@ export type Person=Step & {
   notice?:Notice
   chat?:{partner:number;end:number;turn:number}
   pivot?:Pivot
+  // A seller or a customer who stays at one spot.
+  post?:Post
   starting?:boolean
   ride?:Ride
   seed:number;x:number;z:number;y:number;heading:number;speed:number
@@ -27,7 +31,9 @@ export type Person=Step & {
   jersey?:number;lead?:number
   waited?:boolean;seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
 }
-export const pedestrianLimit=18
+export const pedestrianLimit=device.pedestrians
+// Walkers per mapped station. Yards, trails and paths keep their quiet pace.
+const crowding=(e:FootEdge)=>e.source==='verge'?3:e.source==='courtyard'||e.source==='subway'||e.r.type==='path'?1:2
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
   if(p.trip)return false
   if(y===undefined?p.belowStreet:p.y!==undefined&&Math.abs(y-p.y)>1.85)return false
@@ -36,8 +42,11 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
   const t=Math.max(-1.45,Math.min(1.45,dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)))
   return (dx-t*Math.sin(p.yaw))**2+(dz+t*Math.cos(p.yaw))**2<2.6
 }
+// Where each walker last had the ground around it checked.
+const surveyed=new WeakMap<Person,{x:number;z:number;open:boolean}>()
 export class FootTraffic{
   seconds=0
+  private tick=0
   people:Person[]=[]
   guests:readonly Guest[]=[]
   private world:World
@@ -68,27 +77,52 @@ export class FootTraffic{
   private clear(x:number,z:number,who?:Person,edge=who?.edge){
     const step=edge?.crossing?.sample(x,z)
     const floor=step?.y
-    if(this.people.some(w=>w!==who&&(x-w.x)**2+(z-w.z)**2<.83**2&&
-      (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85)))return false
+    for(const w of this.people){
+      const dx=x-w.x,dz=z-w.z
+      if(dx*dx+dz*dz<.83**2&&w!==who&&
+        (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85))return false
+    }
     // The mapped entrance occupies a solid surface footprint. Its
     // walkable lip, like Player.free, still checks props outside the roof.
     if(who?.edge.fromDoor)return !this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
     if(step)return !step.top||!this.blocked(x,z,.35)
-    return !this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
+    return !this.blocked(x,z,.35)&&this.footway(x,z,who)
+  }
+  // Walls and kerbs never move. When nothing permanent stands within half a
+  // metre more than a walker needs, the next half metre only checks for water.
+  private footway(x:number,z:number,who?:Person){
+    if(!who)return clearFootway(this.world,x,z)
+    let last=surveyed.get(who)
+    if(!last||(x-last.x)**2+(z-last.z)**2>=.5**2){
+      last={x,z,open:clearFootway(this.world,x,z,.5)}
+      surveyed.set(who,last)
+    }
+    return last.open?!this.world.wet(x,z):clearFootway(this.world,x,z)
   }
   private populate(p:Observer,initial:boolean){
     const first=this.people.length,min=initial?7:72
     this.last=[p.x,p.z]
-    const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint}[]=[]
+    const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint;post?:Post}[]=[]
     const radius=118
-    const paths=footPaths(this.world,this.last,radius)
+    const paths=footPaths(this.world,this.last,radius),tight:Point[]=[]
     for(const {step,seed} of this.crossings){
       const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
+      tight.push([x,z])
       if(d>=min&&d<=radius)starts.push({step,seed,x,z,d})
+    }
+    for(let i=Math.floor((p.x-radius)/size);i<=Math.floor((p.x+radius)/size);i++){
+      for(let j=Math.floor((p.z-radius)/size);j<=Math.floor((p.z+radius)/size);j++){
+        const cell=this.world.cells.get(key(i,j))
+        if(cell)for(const post of curbTrade(this.world,cell).posts){
+          const {x,z,seed,edge}=post,d=Math.hypot(x-p.x,z-p.z)
+          if(d>=(initial?2.2:min)&&d<=radius&&!post.stall?.taken)starts.push({step:{edge,at:0,sign:1},seed,x,z,d,face:post.heading,post})
+        }
+      }
     }
     for(const stop of this.platforms.values()){
       const [x,z]=stop.detail.p[0]
       if(Math.hypot(x-p.x,z-p.z)>radius)continue
+      tight.push([x,z])
       // On arrival a seven-metre exclusion erases the queue at wide aprons.
       // Keep a standing rider near an open door, never refill near a moving player.
       const cars=this.cars()
@@ -103,25 +137,41 @@ export class FootTraffic{
       const r=edge.r
       const spacing=edge.source==='market'?11:edge.source==='promenade'?32:edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
         r.type==='path'?110:r.type==='pedestrian'?21:r.footway==='sidewalk'?31:53
-      const phase=random(r.id)()*spacing
+      const phase=random(r.id)()*spacing,fill=crowding(edge)
       // Seed by distance along the entire way. Additional OSM vertices
       // or an adjacent streamed cell must not multiply the population.
-      for(let k=Math.ceil((edge.start-phase)/spacing);;k++){
-        const at=k*spacing+phase-edge.start
-        if(at>=edge.len)break
-        const seed=(r.id^Math.imul(k,0x9e3779b9))>>>0
-        const step={edge,at,sign:random(seed^271)()>.5?1:-1}
-        const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
-        if(d>=min&&d<=radius)starts.push({step,seed,d,x,z})
+      for(let k=Math.ceil((edge.start-phase)/spacing)-(fill>1?1:0);;k++){
+        const first=k*spacing+phase-edge.start
+        if(first>=edge.len)break
+        // Extra walkers fill the gaps between the original stations, so
+        // those keep their places and identity.
+        for(let n=0;n<fill;n++){
+          const at=first+n*spacing/fill
+          if(at<0)continue
+          if(at>=edge.len)break
+          const seed=(r.id^Math.imul(k,0x9e3779b9)^Math.imul(n,0x5bd1e995))>>>0
+          const step={edge,at,sign:random(seed^271)()>.5?1:-1}
+          const [x,z]=sample(step),d=Math.hypot(x-p.x,z-p.z)
+          // Boarding queues and tunnel mouths need their free gap.
+          if(n&&tight.some(([a,b])=>Math.abs(x-a)<22&&Math.abs(z-b)<22))continue
+          if(d>=min&&d<=radius)starts.push({step,seed,d,x,z})
+        }
       }
     }
     // Preserve subway demand. Give passengers the departure distance
     // plus one person's clearance before nearby walkers fill that space.
     // This changes order only, never the cap or collision constraints.
-    const rank=(s:typeof starts[number])=>s.step.edge.crossing ? s.d*.23 : s.stop ? s.d-3.4 : s.d
+    const rank=(s:typeof starts[number])=>s.step.edge.crossing ? s.d*.23 : s.post ? s.d*.5 : s.stop ? s.d-3.4 : s.d
     starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
-    for(const {step,seed,x,z,face,stop,look,seated,jersey} of starts){
+    for(const {step,seed,x,z,face,stop,look,seated,jersey,post} of starts){
       if(this.people.length>=pedestrianLimit)break
+      if(post){
+        if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<.7**2))continue
+        const rnd=random(seed)
+        this.people.push({...step,post,seed,x,z,y:this.world.ground(x,z),heading:post.heading,speed:0,phase:rnd(),rest:rnd(),
+          metres:0,pause:0,scale:.9+rnd()*.12,blend:0,cruise:1.1,stride:strides[1]})
+        continue
+      }
       if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<(face===undefined?4.5:1.18)**2)||!this.clear(x,z,undefined,step.edge))continue
       const rnd=random(seed^9517)
       // Select once from steady pace. Re-selecting while braking or
@@ -159,7 +209,7 @@ export class FootTraffic{
   private pairWalkers(first:number,p:Observer,min:number){
     let slots=4-this.people.filter(w=>w.chat).length
     if(slots<2)return
-    const free=this.people.slice(first).filter(w=>!w.waiting&&!w.edge.crossing&&!w.edge.access&&!w.edge.fromDoor)
+    const free=this.people.slice(first).filter(w=>!w.waiting&&!w.post&&!w.edge.crossing&&!w.edge.access&&!w.edge.fromDoor)
     const others=free.slice().reverse()
     for(const w of free){
       const {edge,at}=w
@@ -210,8 +260,14 @@ export class FootTraffic{
     return contact(this.people,p,x,z,r,y)
   }
   obstacle(x:number,z:number,r:number,y?:number){
-    return this.people.some(w=>w.ride?.phase!=='aboard'&&(w.x-x)**2+(w.z-z)**2<(r+.31)**2&&
-      (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))
+    // Every car asks this several times per step. Reject by plain distance.
+    const reach=(r+.31)**2
+    for(const w of this.people){
+      const dx=w.x-x,dz=w.z-z
+      if(dx*dx+dz*dz<reach&&w.ride?.phase!=='aboard'&&
+        (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))return true
+    }
+    return false
   }
   frame(p:Observer,dt:number){
     if(dt<=0)return
@@ -249,14 +305,37 @@ export class FootTraffic{
     invite(cars,this.people,this.world,free,dt,(id,door,car,w)=>{
       const stop=this.platforms.get(id)
       if(!stop)return
+      const clear=(x:number,z:number)=>!occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
+      const paths=footPaths(this.world,door,18),sign=w.seed%2?1:-1
       // Keep the doorstep clear. Further along, a moving pedestrian
       // can be followed once the rider reaches the pavement.
-      const footway=(x:number,z:number)=>!occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)&&
+      const footway=(x:number,z:number)=>clear(x,z)&&
         !this.people.some(o=>o.speed<.1&&(o.x-x)**2+(o.z-z)**2<.83**2)
-      return exitPath(this.world,stop,footPaths(this.world,door,18),door,car,
-        (x,z)=>free(x,z,w),footway,w.seed%2?1:-1)
+      const step=exitPath(this.world,stop,paths,door,car,(x,z)=>free(x,z,w),footway,sign)
+      if(step)return step
+      // A queue can plug the only way past a narrow shelter. If the way
+      // is open without it, whoever stands there walks on, and the rider
+      // tries again.
+      const plug=this.people.filter(o=>o.stop===id&&o.waiting&&!o.seated&&!o.ride)
+      const others=this.people.filter(o=>o!==w&&!plug.includes(o))
+      const around=(r:number)=>(x:number,z:number)=>!others.some(o=>(o.x-x)**2+(o.z-z)**2<r*r)
+      const past=around(.72),wide=around(.83)
+      if(plug.length&&exitPath(this.world,stop,paths,door,car,
+        (x,z)=>!occupied(x,z)&&unblocked(x,z)&&past(x,z),(x,z)=>clear(x,z)&&wide(x,z),sign)){
+        plug.sort((a,b)=>Math.hypot(a.x-door[0],a.z-door[1])-Math.hypot(b.x-door[0],b.z-door[1]))
+        // The driver allows for the delay. Each queuer moves only once.
+        if(plug[0].waiting!>.01){plug[0].waiting=.01;car.service!.remaining+=2}
+      }
     })
+    const step=dt,even=this.tick++&1
     for(const w of this.people){
+      dt=step
+      // Beyond 45 m a walker moves on every other frame by twice as much.
+      // Long frames keep single steps, so nobody jumps past an obstacle.
+      if(step<.045&&!w.ride&&!w.reaction&&(w.x-p.x)**2+(w.z-p.z)**2>45**2){
+        if((w.seed&1)===even)continue
+        dt=step*2
+      }
       // The walk is driven by distance. Advance weight shifts separately
       // in simulation time so pausing and reference shots remain exact.
       if(w.blend<1)w.rest=(w.rest+dt/(5.7+(w.seed%24)*.112))%1
@@ -275,6 +354,16 @@ export class FootTraffic{
       }
       if(w.reaction){recover(w,this.world,dt,landing,occupied);continue}
       if(w.ride){board(w,this.world,dt,free);continue}
+      if(w.post){
+        // Face the counter again after a bump. Greet whoever walks up.
+        const a=w.post.heading-w.heading,dx=p.x-w.x,dz=p.z-w.z
+        w.heading+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*4))
+        w.blend=Math.max(0,w.blend-dt*4)
+        const side=Math.atan2(dx,dz)-w.heading,turn=Math.atan2(Math.sin(side),Math.cos(side))
+        const greet=!p.drive&&dx*dx+dz*dz<20&&Math.abs(turn)<1.4?turn*.6:look??0
+        w.lead=(w.lead??0)+greet*(1-Math.exp(-dt*8))
+        continue
+      }
       if(w.waiting!==undefined){
         w.waiting-=dt
         if(w.waiting>0){

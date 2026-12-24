@@ -12,6 +12,7 @@ import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
 import {portraitIndex,portraitShader,portraitPart,features,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
+import {farCrowd,farWalker,send} from './crowdFar.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
@@ -163,7 +164,7 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
 export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cuts:ReturnType<typeof hairCards>){
   const group=new T.Group()
   const atlas=complexions()
-  const tint=palette(hair),head=new T.Matrix4()
+  const tint=palette(hair),shirts=palette(tops),trousers=palette(pants),head=new T.Matrix4()
   group.add(...cuts.all)
   const skins:Skin[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&parts.some(p=>p.name===o.material.name))skins.push(o as Skin)})
@@ -240,6 +241,8 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     })
     return {batches,slopes,phases,styles,faces,expressions,n:0}
   })
+  const background=farCrowd(m=>animated(m,texture,false))
+  group.add(background.mesh)
   const grade=new T.Vector2(),support=new T.Matrix4()
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
@@ -249,6 +252,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     for(const level of levels)level.n=0
     effects.start()
     cuts.start()
+    background.start()
     for(const w of flow.people){
       sphere.center.set(w.x,w.y+.9,w.z)
       const distance=sphere.center.distanceTo(cam.position)
@@ -303,6 +307,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         r=t;t=row;blend=weight
       }
       r=Math.fround(r)
+      const style=(Math.imul(w.seed^(w.seed>>>13),1597334677)>>>0)%8
+      if(distance>farWalker){
+        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support)
+        background.add(mat,t,blend,r,grade,shirts[w.jersey??(w.seed>>>3)%shirts.length],style>=3,
+          trousers[(w.seed>>>3)%trousers.length],tint[(w.seed>>>3)%tint.length])
+        continue
+      }
       const lead=w.lead??0
       const yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
       const lid=blink(w.seed,flow.seconds),sin=Math.sin(yaw),cos=Math.cos(yaw)
@@ -310,7 +321,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head,support)
       if(!original)cuts.place(f.cut,distant,head,tint[(w.seed>>>3)%tint.length])
       // Keep outfit, build and colour stable across waiting, boarding and LOD.
-      const style=(Math.imul(w.seed^(w.seed>>>13),1597334677)>>>0)%8,fit=((w.seed>>>11)%101)/50-1
+      const fit=((w.seed>>>11)%101)/50-1
       const outfit=(distant?6:4)+(style>=3?1:0)
       for(let pass=original?-1:0;pass<(distant?2:3);pass++){
         const body=distant?1:pass===1?0:distance<3.1?3:2
@@ -334,15 +345,15 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     }
     effects.finish()
     cuts.finish()
+    background.finish()
     for(const {batches,slopes,phases,styles,faces,expressions,n} of levels){
-      slopes.needsUpdate=faces.needsUpdate=expressions.needsUpdate=true
-      styles.needsUpdate=true
-      phases.needsUpdate=true
+      if(n)for(const a of [slopes,faces,expressions,styles,phases])send(a,n)
       for(const {mesh} of batches){
         mesh.count=n
         mesh.visible=n>0
-        mesh.instanceMatrix.needsUpdate=true
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+        if(!n)continue
+        send(mesh.instanceMatrix,n)
+        if(mesh.instanceColor)send(mesh.instanceColor,n)
       }
     }
   }

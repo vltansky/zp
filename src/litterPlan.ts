@@ -1,0 +1,79 @@
+import {bazaarAisles} from './bazaars.ts'
+import {curbTrade} from './curbPlan.ts'
+import {isDrive,random,key,size,type Cell,type World} from './geography.ts'
+import {terrainStep,terrainY} from './lawnField.ts'
+import {frame,kioskSize} from './mapDetail.ts'
+
+// Small rubbish on the pavement. The places it gathers are mapped: booths,
+// stops, bins, benches, market aisles, gutters. Every piece is generated.
+// Columns: x y z, turn, size, sprite, ground slope along x and z.
+export const columns=8
+// Sprites in src/litter.ts, by row of four.
+const smoker=[0,0,3,2,15],eater=[6,7,10,8,1,2],street=[1,5,11,13,4,12],drinker=[9,8,15,0],yard=[1,14,8,10,13,7]
+const sizes=[.2,.17,.1,.1,.24,.22,.11,.2,.24,.16,.15,.34,.4,.36,.34,.2]
+
+const plans=new WeakMap<Cell,Float32Array>()
+export const litterOf=(c:Cell)=>plans.get(c)
+
+export function* planLitter(w:World,c:Cell){
+  if(plans.has(c))return
+  const out:number[]=[],rnd=random(key(c.i,c.j)^0x1177e5),x0=c.i*size,z0=c.j*size
+  const pick=(list:number[])=>list[Math.floor(rnd()*list.length)]
+  function drop(x:number,z:number,sprite:number,gutter=false){
+    const turn=rnd()*6.283,scale=sizes[sprite]*(.82+rnd()*.42)
+    if(x<x0||x>=x0+size||z<z0||z>=z0+size||w.wall(x,z,.12)||w.wet(x,z))return
+    // Traffic sweeps the carriageway clean apart from the gutter.
+    if(!gutter&&c.edges.some(e=>isDrive(e.r)&&!e.r.bridge&&off(e,x,z)<e.r.w/2+.15))return
+    // The drawn ground is a 4 m mesh. Sit on it where it rises above the survey.
+    const i=Math.floor(x/terrainStep)*terrainStep,j=Math.floor(z/terrainStep)*terrainStep
+    const mesh=terrainY(x-i,z-j,1,k=>w.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
+    out.push(x,Math.max(w.ground(x,z),mesh)+.012,z,turn,scale,sprite,w.ground(x+.25,z)-w.ground(x-.25,z),w.ground(x,z+.25)-w.ground(x,z-.25))
+  }
+  // Gaussian-like scatter, denser towards the source.
+  function around(x:number,z:number,n:number,reach:number,kinds:number[]){
+    for(let i=0;i<n;i++){
+      const a=rnd()*6.283,r=reach*rnd()**1.4
+      drop(x+Math.cos(a)*r,z+Math.sin(a)*r,pick(kinds))
+    }
+  }
+  let step=0
+  for(const d of c.details){
+    if(++step%8===0)yield
+    const [x,z]=d.p[0]
+    if(d.kind==='kiosk'){
+      const at=frame(d),{width,depth}=kioskSize(d)
+      for(let i=0;i<9;i++)drop(...at((rnd()-.5)*(width+2.4),depth/2+.35+rnd()**1.6*2.6),pick(i%2?smoker:eater))
+    }else if(d.kind==='bus_stop'||d.kind==='shelter'){
+      const at=frame(d)
+      for(let i=0;i<11;i++)drop(...at((rnd()-.5)*7,-.9+rnd()*2.4),pick(i%3?smoker:street))
+    }else if(d.kind==='waste_basket')around(x,z,5,1.1,eater)
+    else if(d.kind==='waste_disposal')around(x,z,14,2.7,yard)
+  }
+  for(const item of c.items)if(item.type==='bench')around(...item.p,4,1.5,drinker)
+  yield
+  for(const s of curbTrade(w,c).stalls)around(s.x,s.z,4,1.6,[11,13,1,14,10])
+  for(const line of bazaarAisles(w,[x0+size/2,z0+size/2],size*.75))for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1],[bx,bz]=line[i],n=Math.hypot(bx-ax,bz-az)/3.4
+    if(i%16===0)yield
+    for(let k=0;k<n;k++){
+      const t=rnd()
+      drop(ax+(bx-ax)*t+(rnd()-.5)*2.6,az+(bz-az)*t+(rnd()-.5)*2.6,pick(rnd()<.5?yard:street))
+    }
+  }
+  for(const e of c.edges){
+    if(!isDrive(e.r)||e.r.bridge||e.r.w<5.4)continue
+    yield
+    const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
+    for(const side of [-1,1])for(let s=rnd()*15;s<e.len;s+=5+rnd()*17){
+      const o=side*(e.r.w/2-.1-rnd()*.3)
+      if(c.edges.some(q=>q!==e&&isDrive(q.r)&&off(q,e.a[0]+u*s-v*o,e.a[1]+v*s+u*o)<q.r.w/2-.5))continue
+      drop(e.a[0]+u*s-v*o,e.a[1]+v*s+u*o,pick(rnd()<.6?[11,12,11,13]:street),true)
+    }
+  }
+  plans.set(c,Float32Array.from(out))
+}
+
+function off(e:Cell['edges'][number],x:number,z:number){
+  const u=e.b[0]-e.a[0],v=e.b[1]-e.a[1],t=Math.max(0,Math.min(1,((x-e.a[0])*u+(z-e.a[1])*v)/(e.len*e.len)))
+  return Math.hypot(e.a[0]+u*t-x,e.a[1]+v*t-z)
+}

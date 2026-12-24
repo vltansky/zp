@@ -28,10 +28,13 @@ export type DeviceBudget={
   nearPages:number
   // Maximum anisotropic filtering taps on ground, aerial and facade textures.
   anisotropy:number
+  // People on foot within 118 m. Beyond 32 m each one is a single light
+  // figure (src/crowdFar.ts), so most of them cost little.
+  pedestrians:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2,pedestrians:28}
 
 // Keep retry settings on the current URL. A reload must pick them up before
 // the first model and the material arrays decode, even without web storage.

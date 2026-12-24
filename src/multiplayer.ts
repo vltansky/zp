@@ -302,7 +302,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.guests([...bodies.values()].map(b=>({x:b.x,y:b.y,z:b.z,yaw:b.yaw,drive:b.model>=0})))
       if(hosting&&now-lastNpc>=200){
         lastNpc=now
-        const npc=crowd.snapshot(++npcSeq)
+        const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)
         else if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)socket.send(JSON.stringify(npc))
       }

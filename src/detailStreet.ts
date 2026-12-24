@@ -4,6 +4,8 @@ import {drawSignal} from './signalHeads.ts'
 import {arcade} from './arcades.ts'
 import {drawStop} from './transit.ts'
 import type * as T from 'three'
+import {binOverflow,drawCurbTrade} from './curbTrade.ts'
+import {planLitter} from './litterPlan.ts'
 import {drawProp,propBlocks} from './detailProps.ts'
 import {drawKiosk} from './kiosk.ts'
 import {drawFuelForecourt} from './fuelForecourt.ts'
@@ -29,6 +31,13 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
         const mass=r.kind==='waste_basket'?.08:r.kind==='waste_disposal'?.35:undefined
         blocks.push(mass?[x,z,radius,mass]:[x,z,radius])
       }
+      if(r.kind==='waste_disposal')binOverflow(batch,w,r,lod,blocks)
     }
   }
+}
+
+// Sellers and litter settle around the furniture above.
+export function* streetLife(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[]){
+  yield* drawCurbTrade(batch,w,c,lod,blocks)
+  if(!lod)yield* planLitter(w,c)
 }

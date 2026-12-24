@@ -91,7 +91,7 @@ import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
 import {pedestrianSign,signSites} from './crossingSigns.ts'
 import {decodeCrowns,streetCrown,treeForm,Species,type Setting} from './treeSurvey.ts'
-import {drawDetails} from "./detailStreet.ts"
+import {drawDetails,streetLife} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
 import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
@@ -775,6 +775,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   damYardsPassportCurb(batch,c,w)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
+  yield* streetLife(batch,c,w,lod,blocks)
   yield
   docks(w,c,batch,lod,lamps)
   if(c.rocks)outcrops(w,c,batch,lod)

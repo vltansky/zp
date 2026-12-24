@@ -9,12 +9,12 @@ import type {Band} from './pavement.ts'
 
 // Use the same permanent obstacles as passenger movement. Transient
 // pedestrians, traffic and camera position must never move the pavement.
-export function clearFootway(w:World,x:number,z:number){
-  if(w.wall(x,z,.35)||w.wet(x,z))return false
+export function clearFootway(w:World,x:number,z:number,spare=0){
+  if(w.wall(x,z,.35+spare)||w.wet(x,z))return false
   for(const e of w.near(x,z).edges){
     if(!isDrive(e.r)&&!isRail(e.r)||e.r.bridge)continue
     const [a,b]=nearest(x,z,e.a,e.b)
-    if((x-a)**2+(z-b)**2<(e.r.w*.5+.58)**2)return false
+    if((x-a)**2+(z-b)**2<(e.r.w*.5+.58+spare)**2)return false
   }
   return true
 }

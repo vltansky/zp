@@ -158,7 +158,9 @@ test('passengers wait on the boarding side with a continuous exit onto a public 
     for(let i=0;i<850;i++){
       const prev=beside.map(w=>[w.x,w.z])
       flow.frame(observer,.04)
-      beside.forEach((w,j)=>assert.ok(Math.hypot(w.x-prev[j][0],w.z-prev[j][1])<.07))
+      // Beyond 45 m a walker takes a double step on every other frame.
+      beside.forEach((w,j)=>assert.ok(Math.hypot(w.x-prev[j][0],w.z-prev[j][1])<
+        (Math.hypot(w.x-x,w.z-z)>44?.14:.07)))
     }
     assert.ok(beside.some(w=>w.metres>3&&!w.edge.access),id+' no exit')
   }

@@ -26,8 +26,8 @@ export function passing(w:Person,people:Person[],player:{x:number;z:number;y?:nu
   }
   if(room){
     for(const o of people){
-      if(o===w||o.ride?.phase==='aboard'||Math.abs(o.y-w.y)>1.85)continue
       if(Math.abs(o.x-x)>range+1||Math.abs(o.z-z)>range+1)continue
+      if(o===w||o.ride?.phase==='aboard'||Math.abs(o.y-w.y)>1.85)continue
       const facing=Math.cos(o.heading-a)
       if(facing>.65&&o.speed>.1){
         const gap=(o.x-w.x)*fx+(o.z-w.z)*fz

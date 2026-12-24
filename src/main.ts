@@ -27,6 +27,7 @@ import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
 import {FrameBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
+import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
 import {updatePorches} from './porchShader.ts'
 import {roomTexture} from './roomLight.ts'
@@ -250,8 +251,8 @@ async function start(){
     passersGroup.add(pedestrian.passers.group)
   }
   if(gentle)await resumeLater()
-  const grass=lawns(district)
-  scene.add(fleetGroup,passersGroup,grass.mesh)
+  const grass=lawns(district),rubbish=litter(world)
+  scene.add(fleetGroup,passersGroup,grass.mesh,rubbish.mesh)
   let session:ReturnType<typeof multiplayer>
   let seeded=false
   let reference=false
@@ -387,6 +388,7 @@ async function start(){
     showSpans(moving.x,moving.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
+    rubbish.frame(cam.position)
     shore.frame(cam,sky,0)
     // Populate dynamic instance buffers for the warm camera. Reseed at
     // the actual takeover point, which can be several blocks farther on.
@@ -703,6 +705,7 @@ async function start(){
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     grass.frame(cam.position)
+    rubbish.frame(cam.position)
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
