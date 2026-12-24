@@ -31,10 +31,17 @@ export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joint
   const material=source.clone()
   // Three does not copy shader callbacks when cloning a material. The
   // custom limewash and weathered paint shader must survive paging.
-  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-rain'+(joints?'-bond':'')
+  // Share one program across bonded and unbonded walls via a uniform toggle.
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-rain'
   material.onBeforeCompile=(s,renderer)=>{
     source.onBeforeCompile(s,renderer)
-    if(joints)bondShader(s)
+    bondShader(s)
+    s.uniforms.wallBondEnabled={value:joints?1:0}
+    s.vertexShader='uniform float wallBondEnabled;\n'+s.vertexShader.replace(
+      'vBond=bond;','vBond=wallBondEnabled>.5?bond:vec4(0.);')
+    s.fragmentShader='uniform float wallBondEnabled;\n'+s.fragmentShader.replace(
+      'wallBond(diffuseColor.rgb,roughnessFactor,normal,length(vViewPosition));',
+      'if(wallBondEnabled>.5)wallBond(diffuseColor.rgb,roughnessFactor,normal,length(vViewPosition));')
     skyLighting(s)
     bounceShader(s)
     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`

@@ -1,5 +1,7 @@
 import {leafSpray} from './leafSpray.ts'
 import {crownLamps} from './lampGrid.ts'
+import {device} from './deviceProfile.ts'
+import {canopyCards} from './crownGeometry.ts'
 import * as T from 'three'
 import {texture} from './surface.ts'
 import oak from '../assets/oak_diffuse.png'
@@ -29,6 +31,7 @@ import birchNormal from '../assets/birch_normal.png'
 import mulberryNormal from '../assets/mulberry_normal.png'
 
 const volume=texture(shape,false)
+const diffuseSrcs=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry]
 const maps=[oakNormal,lindenNormal,lindenAltNormal,beechNormal,firNormal,chestnutNormal,acaciaNormal,mapleNormal,elmNormal,poplarNormal,birchNormal,mulberryNormal]
 
 // Rooted grass has no crown. Its lighting remains independent of the canopy.
@@ -88,21 +91,23 @@ export function advanceWind(dt:number,rain:boolean){
   windTime.value+=dt*(rain?1.65:1)
 }
 const still=new URLSearchParams(globalThis.location?.search).has('reference')
-const windCode=still?'':`
-  if(crownFoot!=0.){
+const windSway=(foot:string,pos:string)=>still?'':`
+  if(${foot}!=0.){
     vec3 c0=instanceMatrix[0].xyz,c1=instanceMatrix[1].xyz,c2=instanceMatrix[2].xyz;
     float phase=dot(instanceMatrix[3].xz,vec2(.071,.053));
-    float lift=clamp(position.y+.5,0.,1.);
+    float lift=clamp(${pos}.y+.5,0.,1.);
     float gust=.6*sin(windTime*.83+phase)+.4*sin(windTime*2.1+phase*1.7);
-    float flutter=sin(windTime*3.7+phase*2.3+position.x*5.+position.z*7.);
+    float flutter=sin(windTime*3.7+phase*2.3+${pos}.x*5.+${pos}.z*7.);
     vec3 drift=(vec3(.8,0.,.6)*gust+vec3(-.6,.25,.8)*.35*flutter)*.021*length(c1)*lift*lift;
     #ifdef LEAF_SHOOT
-      float rustle=sin(windTime*6.8+phase+dot(position.xz,vec2(18.,23.)));
+      float rustle=sin(windTime*6.8+phase+dot(${pos}.xz,vec2(18.,23.)));
       drift+=vec3(.55*flutter,rustle,.48*rustle)*.011*length(c1)*uv.y*uv.y;
     #endif
     // Back to card space: instance columns are orthogonal (rotation x scale).
     transformed+=vec3(dot(drift,c0)/dot(c0,c0),dot(drift,c1)/dot(c1,c1),dot(drift,c2)/dot(c2,c2));
   }`
+const windCode=windSway('crownFoot','position')
+const unifiedWindCode=windSway('cardFoot','cardPos')
 const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
 // Metres to the edge of the detailed crowns, zero where they are off. The
 // plain and the detailed crown of one tree cross over the last fifth.
@@ -123,7 +128,7 @@ const shadows=new WeakMap<T.Material,T.Material>()
 export const leafShadow=(m:T.Material)=>shadows.get(m)
 
 // Order matches Species in treeSurvey.ts and canopyCards.
-export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry].map((src,i)=>{
+export const leaves=diffuseSrcs.map((src,i)=>{
   const m=new T.MeshStandardMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86})
   const detail=texture(maps[i],false)
   // Lobes split the even leaf mass of the Streets GL broadleaf maps. The
@@ -334,3 +339,245 @@ shootLeaves.customProgramCacheKey=()=>'leaf-shoot'
 export const fineLeaves=shootLeaves.clone()
 fineLeaves.onBeforeCompile=shootShader(true)
 fineLeaves.customProgramCacheKey=()=>'leaf-fine'
+
+// Encode species 0..11 in the flat card's unused Z scale (1.01..1.12) so
+// PageBatches and MapTrees preserve per-instance species across merges without
+// copying custom attributes. Callers with an explicit aSpecies attribute keep
+// sz=1 and fall back to aSpecies in the vertex shader.
+export const encodeSpecies=(species:number)=>1+(species+1)*.01
+
+// Pack the 12 species diffuse or normal maps (all 512x512 RGBA) into one WebGL2
+// DataArrayTexture. Starts as a tiny transparent placeholder so draws before
+// decode never produce WebGL warnings or solid quads, then swaps atomically.
+function leafArrayStack(paths:readonly string[],srgb:boolean){
+  const size=device.mobile?256:512,depth=paths.length
+  const placeholder=new T.DataArrayTexture(new Uint8Array(4*depth),1,1,depth)
+  placeholder.minFilter=T.LinearFilter
+  placeholder.magFilter=T.LinearFilter
+  placeholder.wrapS=placeholder.wrapT=T.RepeatWrapping
+  if(srgb)placeholder.colorSpace=T.SRGBColorSpace
+  placeholder.needsUpdate=true
+  const uniform:{value:T.DataArrayTexture}={value:placeholder}
+  if(typeof Image!=='undefined'&&typeof document!=='undefined'){
+    const stride=size*size*4,pixels=new Uint8Array(stride*depth)
+    void Promise.all(paths.map(async(src,i)=>{
+      const img=new Image()
+      img.src=src
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=size
+      const ctx=canvas.getContext('2d')!
+      // WebGL2 DataArrayTexture has flipY=false; flip vertically to match TextureLoader UVs.
+      ctx.translate(0,size);ctx.scale(1,-1)
+      ctx.drawImage(img,0,0,size,size)
+      pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
+      canvas.width=canvas.height=0
+    })).then(()=>{
+      const map=new T.DataArrayTexture(pixels,size,size,depth)
+      map.wrapS=map.wrapT=T.RepeatWrapping
+      map.minFilter=T.LinearMipmapLinearFilter
+      map.magFilter=T.LinearFilter
+      map.generateMipmaps=true
+      map.anisotropy=Math.min(4,device.anisotropy)
+      if(srgb)map.colorSpace=T.SRGBColorSpace
+      map.onUpdate=()=>{map.image.data=null;map.onUpdate=null}
+      map.needsUpdate=true
+      uniform.value=map
+      placeholder.dispose()
+    }).catch(err=>{
+      console.warn('Leaf array texture decode failed',err)
+    })
+  }
+  return uniform
+}
+
+const leafDiffuseArray=leafArrayStack(diffuseSrcs,true)
+const leafNormalArray=leafArrayStack(maps,false)
+
+// 12 species x 4 silhouette rows = 48 vec4(leftX, rightX, y, v), copied from
+// canopyCards so unified cards match each species' exact inscribed geometry.
+const crownBands:T.Vector4[]=[]
+for(const g of canopyCards){
+  const p=g.getAttribute('position'),uv=g.getAttribute('uv')
+  for(let r=0;r<4;r++){
+    const i=r*2
+    crownBands.push(new T.Vector4(p.getX(i),p.getX(i+1),p.getY(i),uv.getY(i)))
+  }
+}
+const crownBandsUniform={value:crownBands}
+
+function unifiedCard(backed:boolean){
+  const g=new T.PlaneGeometry(1,1,1,3)
+  const p=g.getAttribute('position')
+  const vert=new Float32Array(p.count*2)
+  for(let row=0;row<4;row++){
+    const y=row===3?-.36:.52-(row/3)*.88
+    const i=row*2
+    p.setXY(i,-.5,y);p.setXY(i+1,.5,y)
+    vert[i*2]=row;vert[i*2+1]=0
+    vert[(i+1)*2]=row;vert[(i+1)*2+1]=1
+  }
+  g.setAttribute('cardVert',new T.Float32BufferAttribute(vert,2))
+  g.setAttribute('backed',new T.Float32BufferAttribute(new Float32Array(p.count).fill(backed?1:0),1))
+  // Mark sway on the geometry so shadowCache.ts refreshes unified crown depth on wind updates.
+  g.userData.sway=true
+  g.name='survey-crown'
+  return g
+}
+
+export const unifiedCanopyCard=unifiedCard(false)
+export const unifiedBackedCard=unifiedCard(true)
+
+const unifiedVertDecode=`
+  float zScale=length(instanceMatrix[2].xyz);
+  vSpecies=zScale>1.005?clamp(floor((zScale-1.)*100.-.5),0.,11.):aSpecies;
+  int sIdx=int(vSpecies+.5);
+  vec4 band=crownBands[sIdx*4+int(cardVert.x+.5)];
+  float yBot=crownBands[sIdx*4+3].z;
+  vec3 cardPos=vec3(cardVert.y>.5?band.y:band.x,band.z,0.);
+  transformed=cardPos;
+  vLeafUv=vec2(.5+cardPos.x,band.w);
+  float cardFoot=1.-(cardPos.y-yBot)/.064;`
+
+// Unified 12-species canopy material and shadow depth material backed by
+// DataArrayTextures, collapsing up to 12 per-species instanced draws into 1.
+export const unifiedLeaves=new T.MeshStandardMaterial({
+  side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86
+})
+const unifiedDepth=new T.MeshDepthMaterial({alphaTest:.5,side:T.DoubleSide})
+unifiedDepth.onBeforeCompile=s=>{
+  windUniforms(s)
+  s.uniforms.crownBands=crownBandsUniform
+  s.uniforms.leafDiffuseArray=leafDiffuseArray
+  s.vertexShader=`attribute vec2 cardVert; attribute float aSpecies;
+    uniform vec4 crownBands[48]; uniform float windTime;
+    varying vec2 vLeafUv; varying float vSpecies;\n`+s.vertexShader.replace(
+    '#include <begin_vertex>',`#include <begin_vertex>${unifiedVertDecode}${unifiedWindCode}`)
+  s.fragmentShader=`uniform highp sampler2DArray leafDiffuseArray;
+    varying vec2 vLeafUv; varying float vSpecies;\n`+s.fragmentShader.replace(
+    '#include <map_fragment>',`#include <map_fragment>
+    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,floor(vSpecies+.5)));`)
+}
+unifiedDepth.customProgramCacheKey=()=>'leaf-depth-unified'
+unifiedDepth.userData.sway=true
+shadows.set(unifiedLeaves,unifiedDepth)
+
+unifiedLeaves.customProgramCacheKey=()=>'leaf-unified'
+unifiedLeaves.onBeforeCompile=s=>{
+  s.uniforms.crownNormal={value:volume}
+  s.uniforms.leafDiffuseArray=leafDiffuseArray
+  s.uniforms.leafNormalArray=leafNormalArray
+  s.uniforms.crownBands=crownBandsUniform
+  windUniforms(s)
+  s.uniforms.fineRange=fineRange
+  s.vertexShader=`attribute vec2 cardVert; attribute float backed,aSpecies;
+    uniform vec4 crownBands[48]; uniform float windTime,fineRange;
+    varying vec2 vLeafUv; varying float vSpecies,rimFade,crownHue,coverage,canopyLevel,clumpSeed;
+    varying vec3 crownRight;`+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
+    '#include <begin_vertex>',`#include <begin_vertex>${unifiedVertDecode}
+    float cardRise=(cardPos.y-yBot)/(.52-yBot);
+    float cardFine=backed>.5&&sIdx!=4?7.:0.;
+    rimFade=cardFoot;canopyLevel=cardRise;${unifiedWindCode}
+    vec3 axisToEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
+    float radius=clamp(length(instanceMatrix[1].xyz)*.55,2.8,12.);
+    axisToEye.y=max(0.,axisToEye.y-radius);
+    coverage=backed>.5?smoothstep(.82,1.7,length(axisToEye)/radius):1.;
+    if(cardFine>6.5)coverage=min(coverage,1.-fineFade());
+    crownHue=.5;
+    #ifdef USE_INSTANCING
+      crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+    #endif
+    crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${clumpSeedCode}`)
+  s.fragmentShader=`uniform sampler2D crownNormal;
+    uniform highp sampler2DArray leafDiffuseArray;
+    uniform highp sampler2DArray leafNormalArray;
+    varying vec2 vLeafUv;
+    varying vec3 crownRight;
+    varying float vSpecies,rimFade,crownHue,coverage,canopyLevel;
+    ${clumpCode}
+  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float speciesLayer=floor(vSpecies+.5);
+    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,speciesLayer));
+  `).replace('#include <alphatest_fragment>',`
+    float viewDist=length(vViewPosition);
+    vec3 viewDir=vViewPosition/max(viewDist,1e-4);
+    // Gate clump Voronoi, spray noise, and leaf normal-map relief together
+    // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
+    float detailFade=1.-smoothstep(45.,110.,viewDist);
+    if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);
+    if(rimFade!=0.){
+      float hue=crownHue*2.-1.;
+      diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
+      vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
+      float facing=abs(dot(axis,viewDir));
+      diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
+    }
+    if(rimFade>0.){
+      float gaps=smoothstep(.01,.21,diffuseColor.g);
+      float fade=smoothstep(.02,.96,1.-rimFade+(gaps-.55)*.42);
+      diffuseColor.a*=fade;
+    }
+    vec3 leafClump=vec3(0.,0.,.3);
+    vec3 hull=vec3(.5,.5,1.);
+    bool hasHull=false;
+    if(speciesLayer<3.5){
+      leafClump.z=.41;
+      if(detailFade>0.&&diffuseColor.a>=alphaTest){
+        hull=texture2D(crownNormal,vLeafUv).rgb;
+        hasHull=true;
+        vec3 lobe=clump(vLeafUv);
+        diffuseColor.a*=1.-clumpGap(lobe,vLeafUv,diffuseColor.rgb,hull.b)*detailFade;
+        leafClump=mix(leafClump,lobe,detailFade);
+      }
+      diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
+    }
+    #include <alphatest_fragment>
+  `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
+    vec3 branch=vec3(0.,0.,1.);
+    if(detailFade>0.){
+      vec3 leafN=texture(leafNormalArray,vec3(vLeafUv,speciesLayer)).rgb*2.-1.;
+      branch=mix(branch,leafN,detailFade);
+      roughnessFactor=clamp(roughnessFactor+(.11*length(leafN.xy)-.13*max(leafN.z,0.))*detailFade,.68,.98);
+    }
+    vec3 shape=(hasHull?hull:texture2D(crownNormal,vLeafUv).rgb)*2.-1.;
+    vec3 forward=normalize(cross(crownRight,up));
+    vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
+    normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
+      forward*dot(forward,viewDir)*(.24+.2*shape.z));
+  `).replace('#include <lights_fragment_end>',`
+    #include <lights_fragment_end>
+    float leafAccess=1.;
+    if(rimFade!=0.){
+      float rise=smoothstep(.04,.88,canopyLevel);
+      float inner=clamp(shape.z,0.,1.)*(1.-smoothstep(.2,.55,leafClump.z));
+      float crownAO=(.42+.58*rise)*(1.-.32*inner);
+      reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
+      reflectedLight.indirectSpecular*=crownAO;
+      reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
+      leafAccess=mix(.43,1.,crownAO);
+    }
+    #if NUM_DIR_LIGHTS > 0
+      vec3 sunDir=directionalLights[0].direction;
+      float sunHeight=smoothstep(.0,.32,dot(up,sunDir));
+      if(sunHeight>0.){
+        vec3 viewRay=-viewDir;
+        float through=max(0.,dot(viewRay,sunDir));
+        float warm=through*through*through*through;
+        float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
+        float thin=smoothstep(.025,.19,diffuseColor.g);
+        vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+        vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
+        float nearCrown=1.-smoothstep(7.,18.,viewDist);
+        if(nearCrown>0.){
+          float under=smoothstep(.09,.52,dot(viewRay,up));
+          float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
+          float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
+          light+=diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
+        }
+        reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
+      }
+    #endif
+  `)
+  crownLamps(s)
+}

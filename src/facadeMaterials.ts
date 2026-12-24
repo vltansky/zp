@@ -47,9 +47,9 @@ export function masonryMaterial(src:string,kind:MasonryKind){
   const scale=brick?.55:.24
   const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap,vertexColors:true,
     roughness:brick?.86:.92,normalScale:new T.Vector2(scale,scale)})
-  // Each kind compiles its own variant: the closures share one source text,
-  // and Three would otherwise reuse the first kind's program for all three.
-  material.customProgramCacheKey=()=>'masonry-'+kind
+  // All masonry kinds share one compiled program; per-kind weathering strength
+  // and rain soak factors are passed as uniforms to avoid redundant PSO builds.
+  material.customProgramCacheKey=()=>'masonry'
   material.onBeforeCompile=s=>weather(s,kind)
   return material
 }
@@ -77,6 +77,8 @@ function weather(s:Program,kind:MasonryKind){
   const soak=kind==='plaster'?.36:kind==='brick'?.3:.24
   const [fadeStart,fadeEnd]=facadeDetailFade
   s.uniforms.facadeDamp=damp
+  s.uniforms.facadeStrength={value:strength}
+  s.uniforms.facadeSoak={value:soak}
   s.vertexShader='varying vec3 facadeSite;\nvarying vec2 aprilWallUV;\nvarying float vFacadeNear;\n'+aprilBlockAxis+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec3 siteNormal=normalize(mat3(modelMatrix)*objectNormal);
     vec4 sitePoint=modelMatrix*vec4(transformed,1.);
@@ -84,9 +86,9 @@ function weather(s:Program,kind:MasonryKind){
     facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));
     aprilWallUV=aprilBlockUV(sitePoint.xz);`).replace('#include <project_vertex>',`#include <project_vertex>
     vFacadeNear=1.-smoothstep(${fadeStart.toFixed(1)},${fadeEnd.toFixed(1)},length(mvPosition.xyz));`)
-  s.fragmentShader='uniform float facadeDamp;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='uniform float facadeDamp,facadeStrength,facadeSoak;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     {
-      float wall=smoothstep(.5,.9,facadeSite.z)*${strength.toFixed(2)};
+      float wall=smoothstep(.5,.9,facadeSite.z)*facadeStrength;
       // Evaluate derivatives in uniform control flow before distance branching.
       float streakFootprint=fwidth(facadeSite.x)*1.7;
       float aprilFootprint=fwidth(aprilWallUV.x);
@@ -106,7 +108,7 @@ function weather(s:Program,kind:MasonryKind){
         // Rain soaks walls unevenly: the old streak paths and the weathered
         // patches hold water longest, so a wet facade reads blotchy, not dimmed.
         float soaked=facadeDamp*mix(.5,1.,broad)*mix(.75,1.,streak);
-        diffuseColor.rgb*=1.-${soak.toFixed(2)}*soaked;
+        diffuseColor.rgb*=1.-facadeSoak*soaked;
         roughnessFactor=clamp(roughnessFactor-.24*soaked,0.,1.);
         if(aprilWallUV.x>15.&&aprilWallUV.x<211.&&aprilWallUV.y>-15.&&aprilWallUV.y< -3.){
           vec3 aprilColor=diffuseColor.rgb;
@@ -120,7 +122,7 @@ function weather(s:Program,kind:MasonryKind){
         diffuseColor.rgb*=mix(vec3(1.),vec3(.87456,.86857,.8649),wall);
         roughnessFactor=clamp(roughnessFactor+wall*.0065,0.,1.);
         float soaked=facadeDamp*.586875;
-        diffuseColor.rgb*=1.-${soak.toFixed(2)}*soaked;
+        diffuseColor.rgb*=1.-facadeSoak*soaked;
         roughnessFactor=clamp(roughnessFactor-.24*soaked,0.,1.);
       }
     }`).replace('#include <normal_fragment_maps>',`

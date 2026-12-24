@@ -2,11 +2,11 @@ import * as T from 'three'
 import {up,type Batch,type Blocker} from './streetBatch.ts'
 import {random,limed,type World} from './geography.ts'
 import {crownPlanes,Species} from './treeSurvey.ts'
-import {leaves,shootLeaves} from './foliage.ts'
+import {encodeSpecies,shootLeaves,unifiedBackedCard,unifiedCanopyCard,unifiedLeaves} from './foliage.ts'
 import {wood} from './canopy.ts'
 import {rootSoil} from './rootSoil.ts'
 import {spruceTips} from './squareSpruce.ts'
-import {backedCards,canopyCards,columnSprays,crownSprays,crownWood,crownStem,overheadColumn,overheadSprays} from './crownGeometry.ts'
+import {columnSprays,crownSprays,crownWood,crownStem,overheadColumn,overheadSprays} from './crownGeometry.ts'
 import {flaredTrunk,lime,limeBand,limeColor} from './rootFlare.ts'
 
 function birchTexture(){
@@ -50,7 +50,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,birch?0xb0a58f:0x48382a,a)
   }
   const detailed=near&&h>=4
-  const cards=detailed?backedCards:canopyCards
+  const card=detailed?unifiedBackedCard:unifiedCanopyCard
   const planes=crownPlanes(species,near)
   for(let i=0;i<planes.length;i++){
     const q=new T.Quaternion().setFromAxisAngle(up,a+planes[i])
@@ -66,7 +66,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
       batch.stamp(crownWood,wood,x,y+clearance+span*.48,z,diameter,span,diameter,q,0xbca892)
       batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,diameter,q,tint)
     }else{
-      batch.stamp(cards[species],leaves[species],x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,1,q,tint)
+      batch.stamp(card,unifiedLeaves,x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,encodeSpecies(species),q,tint)
     }
   }
   // Upright cards vanish edge-on under the map camera.

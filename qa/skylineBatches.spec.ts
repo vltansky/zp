@@ -40,7 +40,7 @@ test('an unlimited budget rebuilds a whole cluster in one call',()=>{
   assert.equal(batches(scene).length,3)
 })
 
-test('leaving mid-rebuild restores the survivors and restarts the cluster',()=>{
+test('leaving mid-rebuild removes only the departing page and keeps surviving batches',()=>{
   const scene=new T.Scene(),sky=new SkylineBatches(scene)
   const a=page(),b=page()
   sky.join(0,0,a)
@@ -48,9 +48,10 @@ test('leaving mid-rebuild restores the survivors and restarts the cluster',()=>{
   sky.flush(0)
   assert.equal(batches(scene).length,1)
   leave()
-  // Partial batches are gone and every survivor draws on its own again.
-  assert.equal(batches(scene).length,0)
-  assert.ok(meshes(a).every(m=>m.visible))
+  // Page a still has 2 meshes in the already-built bin so it stays batched;
+  // page b's meshes are restored and removed from the batch.
+  assert.equal(batches(scene).length,1)
+  assert.ok(meshes(b).every(m=>m.visible))
   sky.flush()
   assert.equal(batches(scene).length,3)
   assert.ok(meshes(a).every(m=>!m.visible))

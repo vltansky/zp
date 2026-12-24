@@ -39,21 +39,25 @@ test('distant pages share one draw per geometry with every instance and colour i
   }
 })
 
-test('a leaving page restores the survivors at once and frees the merged buffers',()=>{
+test('a leaving page swap-removes its instances in place and disposes pools when empty',()=>{
   const scene=new T.Scene(),batches=new PageBatches(scene),a=furniture(0),b=furniture(128),c=furniture(256)
-  batches.join(0,0,2,a)
-  const leave=batches.join(1,0,2,b)
-  batches.join(2,0,2,c)
+  const leaveA=batches.join(0,0,2,a)
+  const leaveB=batches.join(1,0,2,b)
+  const leaveC=batches.join(2,0,2,c)
   batches.flush()
   let freed=0
   for(const mesh of merged(scene))mesh.addEventListener('dispose',()=>freed++)
-  leave()
-  assert.equal(freed,2)
-  assert.equal(merged(scene).length,0)
-  assert.ok([...parts(a),...parts(b),...parts(c)].every(m=>m.visible))
-  batches.flush()
+  leaveB()
+  assert.equal(freed,0,'surviving pools stay allocated across a single page leave')
   assert.equal(merged(scene).length,2)
+  assert.ok(parts(b).every(m=>m.visible),'departed page meshes are restored')
+  assert.ok([...parts(a),...parts(c)].every(m=>!m.visible),'survivors remain batched')
+  for(const mesh of merged(scene))assert.equal(mesh.count,4)
+  batches.flush()
   assert.ok(parts(b).every(m=>m.visible),'a departed page is never hidden again')
+  leaveA();leaveC()
+  assert.equal(freed,2,'pools dispose once empty')
+  assert.equal(merged(scene).length,0)
 })
 
 test('a zero budget merges one bin per call and unmerged bins keep drawing',()=>{

@@ -5,7 +5,7 @@ import {lensMaterial} from './signalHeads.ts'
 import {glow} from './lampGlow.ts'
 import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
-import {leafShadow} from './foliage.ts'
+import {leaves,leafShadow,unifiedLeaves} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
 import {wireMaterial,wiresLast} from './thinWires.ts'
 import type {Parked} from './vehicle.ts'
@@ -81,7 +81,19 @@ export class Batch {
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
     // Pages within shadow range light their tree shade with sunflecks.
-    const fleckMesh=flecks&&this.ground?sunflecks(this.bins,this.ground):undefined
+    // Forward unified canopy bins under leaves[0] so sunflecks.ts picks them up.
+    let fleckBins=this.bins
+    const unified=this.bins.get(unifiedLeaves)
+    if(unified){
+      fleckBins=new Map(this.bins)
+      const existing=fleckBins.get(leaves[0])
+      if(existing){
+        const merged=new Map(existing)
+        for(const [geo,stamps] of unified)merged.set(geo,stamps)
+        fleckBins.set(leaves[0],merged)
+      }else fleckBins.set(leaves[0],unified)
+    }
+    const fleckMesh=flecks&&this.ground?sunflecks(fleckBins,this.ground):undefined
     if(fleckMesh)this.group.add(fleckMesh)
     return this.group
   }

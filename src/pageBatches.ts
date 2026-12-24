@@ -4,8 +4,19 @@ function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
 }
 
-type Bin={sources:T.InstancedMesh[];count:number}
-type Cluster={members:Map<T.Object3D,number>;merged:T.InstancedMesh[];hidden:T.InstancedMesh[]}
+type Entry={source:T.InstancedMesh;slots:number[]}
+type Pool={
+  key:number
+  mesh:T.InstancedMesh
+  capacity:number
+  entries:Map<T.InstancedMesh,Entry>
+  // Per-slot back-references so swap-remove from the tail updates the moved
+  // source's slot index in O(1) without tearing down the pool.
+  owner:Entry[]
+  ownerIdx:number[]
+}
+type Bin={key:number;sources:T.InstancedMesh[];count:number}
+type Cluster={members:Map<T.Object3D,number>;pools:Map<number,Pool>;pooled:Map<T.InstancedMesh,Pool>}
 
 // Every distant page repeats the same dozen crowns, trunks and poles with a
 // few instances each, about a hundred draws of 250 triangles in one frame.
@@ -18,11 +29,12 @@ const span=4
 const light=600
 
 const triangles=(m:T.InstancedMesh)=>(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count
+const poolCapacity=(count:number)=>Math.max(32,Math.ceil(count*1.5))
 
 // Parts behind a visibility range sit inside a LOD and are not direct
 // children, shadows need page culling, and blended decals keep their order.
 function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
-  return o instanceof T.InstancedMesh&&o.visible&&!o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
+  return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&!o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
     !Array.isArray(o.material)&&!o.material.transparent&&(lod>1||triangles(o)<=light)
 }
 
@@ -31,38 +43,40 @@ export class PageBatches{
   private dirty=new Set<Cluster>()
   private binMap=new Map<number,Bin>()
   private work?:{cluster:Cluster;bins:Bin[]}
+  private shown=true
   private scene:T.Scene
   constructor(scene:T.Scene){this.scene=scene}
   join(i:number,j:number,lod:number,furniture:T.Object3D){
     const id=Math.floor(i/span)+','+Math.floor(j/span)
     let cluster=this.clusters.get(id)
-    if(!cluster)this.clusters.set(id,cluster={members:new Map(),merged:[],hidden:[]})
+    if(!cluster)this.clusters.set(id,cluster={members:new Map(),pools:new Map(),pooled:new Map()})
     const home=cluster
     home.members.set(furniture,lod)
-    this.restart(home)
+    if(this.work?.cluster===home)this.work=undefined
+    this.dirty.add(home)
     return ()=>{
-      this.clear(home)
       home.members.delete(furniture)
-      this.restart(home)
-      if(!home.members.size){this.clusters.delete(id);this.dirty.delete(home)}
+      if(this.work?.cluster===home)this.work=undefined
+      for(const child of furniture.children){
+        if(!(child instanceof T.InstancedMesh))continue
+        const pool=home.pooled.get(child)
+        if(pool)this.removeFromPool(home,pool,child)
+      }
+      if(!home.members.size){
+        this.clusters.delete(id)
+        this.dirty.delete(home)
+      }
     }
-  }
-  private restart(cluster:Cluster){
-    if(this.work?.cluster===cluster)this.work=undefined
-    this.dirty.add(cluster)
-  }
-  // The pages' own meshes come back until the next idle frames merge them.
-  private clear(cluster:Cluster){
-    for(const mesh of cluster.hidden)mesh.visible=true
-    for(const mesh of cluster.merged){mesh.removeFromParent();mesh.dispose()}
-    cluster.merged.length=cluster.hidden.length=0
   }
   // The overhead map draws its own distant city. Hand the pages their own
   // meshes back meanwhile, because it shows only a few of them.
   show(joined:boolean){
+    this.shown=joined
     for(const cluster of this.clusters.values()){
-      for(const mesh of cluster.merged)mesh.visible=joined
-      for(const mesh of cluster.hidden)mesh.visible=!joined
+      for(const pool of cluster.pools.values()){
+        pool.mesh.visible=joined
+        for(const source of pool.entries.keys())source.visible=!joined
+      }
     }
   }
   // One geometry and material pair per step, within the streaming budget.
@@ -73,46 +87,155 @@ export class PageBatches{
       if(!this.work){
         const cluster=this.dirty.values().next().value
         if(!cluster)return
-        this.clear(cluster)
         this.work={cluster,bins:this.bins(cluster)}
       }
       const {cluster,bins}=this.work,bin=bins.pop()
-      if(bin)this.merge(cluster,bin)
+      if(bin)this.applyBin(cluster,bin)
       else{this.dirty.delete(cluster);this.work=undefined}
     }while(performance.now()<stop)
   }
-  private merge(cluster:Cluster,{sources,count}:Bin){
-    const [{geometry,material}]=sources,mesh=new T.InstancedMesh(geometry,material,count)
-    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+  private applyBin(cluster:Cluster,{key,sources,count}:Bin){
+    const existing=cluster.pools.get(key)
+    if(!existing){
+      this.createPool(cluster,key,sources,count)
+      return
+    }
+    if(existing.mesh.count+count<=existing.capacity){
+      this.appendToPool(cluster,existing,sources)
+      return
+    }
+    const all=[...existing.entries.keys(),...sources]
+    const total=existing.mesh.count+count
+    existing.mesh.removeFromParent()
+    existing.mesh.dispose()
+    for(const source of existing.entries.keys())cluster.pooled.delete(source)
+    cluster.pools.delete(key)
+    this.createPool(cluster,key,all,total)
+  }
+  private createPool(cluster:Cluster,key:number,sources:T.InstancedMesh[],count:number){
+    const capacity=poolCapacity(count)
+    const [{geometry,material}]=sources
+    const mesh=new T.InstancedMesh(geometry,material,capacity)
+    mesh.count=count
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
     const sphere=mesh.boundingSphere=new T.Sphere().makeEmpty()
+    const pool:Pool={key,mesh,capacity,entries:new Map(),owner:[],ownerIdx:[]}
+    const matArr=mesh.instanceMatrix.array as Float32Array
+    const colArr=mesh.instanceColor.array as Float32Array
     let at=0
     for(const source of sources){
-      mesh.instanceMatrix.array.set(source.instanceMatrix.array,at*16)
-      mesh.instanceColor.array.set(source.instanceColor!.array,at*3)
-      at+=source.count
+      const n=source.count
+      const slots:number[]=new Array(n)
+      const entry:Entry={source,slots}
+      matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
+      colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
+      for(let k=0;k<n;k++){
+        slots[k]=at+k
+        pool.owner.push(entry)
+        pool.ownerIdx.push(k)
+      }
+      at+=n
       if(!source.boundingSphere)source.computeBoundingSphere()
       sphere.union(source.boundingSphere!)
-      source.visible=false
-      cluster.hidden.push(source)
+      source.visible=!this.shown
+      pool.entries.set(source,entry)
+      cluster.pooled.set(source,pool)
     }
+    mesh.visible=this.shown
     mesh.renderOrder=sources[0].renderOrder
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     mesh.updateMatrixWorld=skipStaticMatrixWorld
-    cluster.merged.push(mesh)
+    cluster.pools.set(key,pool)
     this.scene.add(mesh)
+  }
+  private appendToPool(cluster:Cluster,pool:Pool,sources:T.InstancedMesh[]){
+    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor!
+    const matArr=mat.array as Float32Array,colArr=col.array as Float32Array
+    const sphere=pool.mesh.boundingSphere!
+    const start=pool.mesh.count
+    let at=start
+    for(const source of sources){
+      const n=source.count
+      const slots:number[]=new Array(n)
+      const entry:Entry={source,slots}
+      matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
+      colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
+      for(let k=0;k<n;k++){
+        slots[k]=at+k
+        pool.owner.push(entry)
+        pool.ownerIdx.push(k)
+      }
+      at+=n
+      if(!source.boundingSphere)source.computeBoundingSphere()
+      sphere.union(source.boundingSphere!)
+      source.visible=!this.shown
+      pool.entries.set(source,entry)
+      cluster.pooled.set(source,pool)
+    }
+    const added=at-start
+    pool.mesh.count=at
+    if(added>0){
+      mat.addUpdateRange(start*16,added*16)
+      col.addUpdateRange(start*3,added*3)
+      mat.needsUpdate=true
+      col.needsUpdate=true
+    }
+  }
+  private removeFromPool(cluster:Cluster,pool:Pool,source:T.InstancedMesh){
+    const entry=pool.entries.get(source)
+    if(!entry)return
+    pool.entries.delete(source)
+    cluster.pooled.delete(source)
+    source.visible=true
+    const slots=entry.slots
+    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor!
+    const matArr=mat.array as Float32Array,colArr=col.array as Float32Array
+    let count=pool.mesh.count,dirty=false
+    for(let i=slots.length-1;i>=0;i--){
+      const slot=slots[i]
+      const last=--count
+      if(slot!==last){
+        const moved=pool.owner[last]
+        const movedIdx=pool.ownerIdx[last]
+        pool.owner[slot]=moved
+        pool.ownerIdx[slot]=movedIdx
+        if(moved===entry){
+          slots[movedIdx]=slot
+        }else{
+          matArr.copyWithin(slot*16,last*16,last*16+16)
+          colArr.copyWithin(slot*3,last*3,last*3+3)
+          moved.slots[movedIdx]=slot
+          mat.addUpdateRange(slot*16,16)
+          col.addUpdateRange(slot*3,3)
+          dirty=true
+        }
+      }
+      pool.owner.pop()
+      pool.ownerIdx.pop()
+    }
+    pool.mesh.count=count
+    if(count===0){
+      pool.mesh.removeFromParent()
+      pool.mesh.dispose()
+      cluster.pools.delete(pool.key)
+    }else if(dirty){
+      mat.needsUpdate=true
+      col.needsUpdate=true
+    }
   }
   private bins(cluster:Cluster){
     const bins=this.binMap
     bins.clear()
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
+      if(mesh instanceof T.InstancedMesh&&cluster.pooled.has(mesh))continue
       if(!mergeable(mesh,lod))continue
-      const id=mesh.geometry.id*67108864+(mesh.material as T.Material).id
-      const bin=bins.get(id)
+      const key=mesh.geometry.id*67108864+(mesh.material as T.Material).id
+      const bin=bins.get(key)
       if(bin){bin.sources.push(mesh);bin.count+=mesh.count}
-      else bins.set(id,{sources:[mesh],count:mesh.count})
+      else bins.set(key,{key,sources:[mesh],count:mesh.count})
     }
     const out:Bin[]=[]
-    for(const bin of bins.values())if(bin.sources.length>1)out.push(bin)
+    for(const bin of bins.values())if(cluster.pools.has(bin.key)||bin.sources.length>1)out.push(bin)
     bins.clear()
     return out
   }
