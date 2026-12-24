@@ -63,7 +63,8 @@ const routes={
   again:{points:through([[94,-457],[505,-119],[1406,556]]),speed:20,mode:'drive'}
 }
 const chosen=(option('routes')??'avenue,blocks,walk,centre,again').split(',')
-for(const name of chosen)assert.ok(routes[name],'Unknown route '+name+'. Known: '+Object.keys(routes).join(', '))
+if(direct&&!chosen.includes('start'))chosen.unshift('start')
+for(const name of chosen)assert.ok(routes[name]||direct&&name==='start','Unknown route '+name+'. Known: '+Object.keys(routes).join(', '))
 
 const viewport=phone?{width:390,height:844}:{width:1280,height:800}
 const report={file,rate,phone,direct,viewport,trace,routes:{}}
@@ -79,7 +80,6 @@ await withBrowser(async browser=>{
   if(direct){
     const at=await page.evaluate(()=>[sim.player.x,sim.player.z])
     routes.start={points:[at,...through([at,[505,-119],[1406,556]])],speed:16,mode:'drive',stay:true}
-    chosen.unshift('start')
   }else await page.locator('#playCity').click()
   report.gpu=await page.evaluate(()=>{
     const gl=sim.renderer.getContext()
