@@ -4,6 +4,7 @@ import {inSlices} from './startupWork.ts'
 import {uniforms,warmScene,completeWarmup} from './warmScene.ts'
 import {SmoothScreen} from './smoothScreen.ts'
 import {device} from './deviceProfile.ts'
+import {bloomPyramid} from './bloomPyramid.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
@@ -28,6 +29,9 @@ const displayLook=`
   float ditherT=sign(ditherU)*(1.-sqrt(max(0.,1.-abs(ditherU))));
   gl_FragColor.rgb+=ditherT*(.5/255.);
 `
+// Lamps are tiny and lose most of their light on the way down the pyramid, so
+// the night share is large. The square keeps a bright dusk sky from hazing.
+const haloShare=(darkness:number)=>.13+4.4*darkness**2
 const keptColor=new T.Color()
 // Occlusion lives in alpha, so an open sky is black with full alpha.
 function clearShade(renderer:T.WebGLRenderer){
@@ -122,7 +126,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // Threshold once in linear HDR. Wide highlights now reuse a quarter-size
   // texture instead of fetching eight full-resolution neighbours per pixel.
   const bloomTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
-  const bloomScene=new T.Scene(),doBloom={value:false}
+  const bloomScene=new T.Scene(),doBloom={value:false},halo=bloomPyramid(bloomTarget)
   bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -214,7 +218,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec2 offset=6./size;
       vec3 spill=texture2D(bloomMap,st+vec2(offset.x,0.)).rgb+texture2D(bloomMap,st-vec2(offset.x,0.)).rgb
         +texture2D(bloomMap,st+vec2(0.,offset.y)).rgb+texture2D(bloomMap,st-vec2(0.,offset.y)).rgb;
-      return spill*mix(.009,.021,night);
+      // The halo adds light, so the day factor is lower than the glow alone
+      // would need. An evenly bright wall keeps the calibrated April level.
+      return spill*mix(.0064,.019,night);
     }
     // Light shafts: march from the pixel toward the sun and count open sky.
     // Crowns, cornices and wires cut the bright halo around the sun into
@@ -339,7 +345,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
     }
-    if(doBloom.value)bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
+    if(doBloom.value){bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25));halo.resize()}
   }
   renderer.info.autoReset=false
   const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
@@ -397,7 +403,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         }
         unshaded=!!frame?.high
       }
-      if(doBloom.value){renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)}
+      if(doBloom.value){
+        renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
+        halo.render(renderer,haloShare(darkness))
+      }
       if(eye){
         renderer.setRenderTarget(eye.begin(frame?.cut??0,frame?.seconds??0,darkness,sun?.stops,frame?.high))
         renderer.render(eye.scene,ortho)
@@ -424,7 +433,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         renderer.setRenderTarget(ao)
         compileList.push(renderer.compileAsync(ambient,ortho))
         renderer.setRenderTarget(bloomTarget)
-        compileList.push(renderer.compileAsync(bloomScene,ortho))
+        compileList.push(renderer.compileAsync(bloomScene,ortho),...halo.compile(renderer))
         if(eye)compileList.push(renderer.compileAsync(eye.scene,ortho))
       }
       renderer.setRenderTarget(null)
@@ -437,8 +446,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       resizePost()
       if(!device.mobile){
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
-        bloomTarget.setSize(12,12)
+        bloomTarget.setSize(12,12);halo.resize()
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
+        halo.render(renderer,haloShare(night.value))
         if(eye){
           renderer.setRenderTarget(eye.begin(0,0,0));renderer.render(eye.scene,ortho)
           eye.reset()

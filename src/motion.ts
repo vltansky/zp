@@ -1,5 +1,5 @@
 import {club,clubClear} from './rossiyaPlan.ts'
-import {advance,type Target} from './impact.ts'
+import {advance,type Impact,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
 import {RoadContact} from './roadContact.ts'
@@ -42,6 +42,8 @@ export class Player extends Handling {
   // camera for its landing dip.
   landed=0
   impactDelay=0
+  // The latest hard hit, see impacts() for reading it once.
+  impact?:Impact
   touching=false
   vehicleTarget?:(x:number,z:number,r:number)=>Contact|undefined
   pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
@@ -71,7 +73,7 @@ export class Player extends Handling {
     super.resetHandling()
     this.roadContact.suspension.reset()
     this.bank=undefined;this.sinking=0
-    this.impactDelay=0;this.touching=false
+    this.impactDelay=0;this.impact=undefined;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
   }
   world:World

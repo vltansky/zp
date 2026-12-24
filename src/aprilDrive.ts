@@ -92,7 +92,7 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   }
   progress(90)
   p.obstacle=(x,z,r)=>district.obstacle(x,z,r)
-  const shot=arrivalCamera(p.drive),follow=followCamera(camera)
+  const shot=arrivalCamera(p.drive),follow=followCamera(camera,matchMedia('(prefers-reduced-motion: reduce)').matches)
   // A software renderer may still be shading the previous street frame.
   // Do not fill the GPU queue or delay simulation and the background survey.
   let pending:WebGLSync|null=null

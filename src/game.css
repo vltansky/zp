@@ -159,7 +159,8 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #toast{bottom:100px;color:var(--accent);max-width:90vw;white-space:normal}
 kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;padding:1px 6px;display:inline-block;border:1px solid oklch(1 0 0/.3);border-radius:4px}
 #hint kbd:not(:first-child){margin-left:7px}
-#goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81)}
+#goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81);font-variant-numeric:tabular-nums;white-space:nowrap}
+#goal small{color:var(--muted);font-size:.78rem}
 dialog{max-width:calc(100vw - 2*max(19px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
 dialog::backdrop{background:oklch(.08 0 0/.48)}
 #places{width:min(1100px,95vw);height:min(720px,91dvh)}
@@ -215,7 +216,7 @@ a{color:var(--accent)}
 .touchUi #cityChat #cityStatus{max-width:100%;overflow:hidden}
 .touchUi #cityChat .cityBar button{min-height:44px}
 .touchUi #cityChat #connection{min-height:44px;margin:0}
-.touchUi #goal{top:calc(var(--top) + 72px);max-width:calc(100vw - 110px)}
+.touchUi #goal{top:calc(var(--top) + 72px);left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 110px)}
 .touchUi #cityChat:has([aria-expanded=true]){z-index:2}
 .touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--top) + 166px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}

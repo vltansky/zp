@@ -33,6 +33,9 @@ import type {craftPlay} from './craftPlay.ts'
 import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
+import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
+import {crashHaptics,savedHaptics,saveHaptics} from './haptics.ts'
+import {impacts} from './impact.ts'
 import {bindings,escapeAction,forecasts,gestures,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
@@ -65,6 +68,8 @@ const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
 ]
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const finalStop='Кінець маршруту · E — назад до посадки'
+// Turn icons are drawn to the right. The left turn is the same one mirrored.
+const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
@@ -159,6 +164,10 @@ export class Controls{
   lookDelay=0
   private pad=new GamepadInput()
   private gamepad!:(dt:number)=>PadFrame
+  private gps:ReturnType<typeof roadGuide>
+  private hits=impacts()
+  private haptics=savedHaptics()
+  private feel!:(strength:number)=>void
   sensitivity=sensitivity.initial
   last=0;clearToast=0
   ambience?:Awaited<ReturnType<typeof citySound>>
@@ -172,6 +181,7 @@ export class Controls{
   private radio!:ReturnType<typeof radio>
   constructor(player:Player,sky:Atmosphere,jump:(p:Place,view?:Pick<View,'yaw'|'pitch'|'fov'>)=>void,resize:()=>void,arrival:Place,models:string[],camera:PerspectiveCamera,flow:Traffic,navigation?:MapTravel,prefetch?:(x:number,z:number)=>Promise<unknown>|undefined){
     this.player=player;this.sky=sky
+    this.gps=roadGuide(player.world)
     document.body.classList.toggle('touchUi',this.touch)
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
     el('ui').innerHTML=`
@@ -237,6 +247,7 @@ export class Controls{
     <h4>Чутливість і мова</h4>
     <label>Чутливість ${this.touch?'огляду':'миші'}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
+    <label>Вібрація при зіткненнях<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29" target="_blank" rel="noopener">Таврія від SOSHA</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section></div>
     <button id="closeMenu" class="close touch" aria-label="Закрити меню">${icon('close')}</button></dialog>`
@@ -554,6 +565,8 @@ export class Controls{
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
     const wheel=el<HTMLInputElement>('steering')
     wheel.oninput=()=>saveSteering(this.thumb.sensitivity=steeringScale(wheel.valueAsNumber))
+    const haptics=el<HTMLInputElement>('haptics')
+    haptics.onchange=()=>saveHaptics(this.haptics=haptics.checked)
     hour.oninput=()=>{
       if(!hour.value)return
       time.valueAsNumber=hour.valueAsNumber/3600000
@@ -859,6 +872,7 @@ export class Controls{
     let pads=!!connectedPad(navigator)
     window.addEventListener('gamepadconnected',()=>{pads=true;this.toast('Геймпад підключено')})
     window.addEventListener('gamepaddisconnected',()=>{this.pad.reset();this.toast('Геймпад відключено')})
+    this.feel=strength=>crashHaptics(strength,pads?connectedPad(navigator):undefined,this.touch?navigator:undefined)
     this.gamepad=dt=>{
       const pad=pads?connectedPad(navigator):undefined
       if(!pad)return this.pad.poll(undefined,dt,'off',false)
@@ -1040,7 +1054,9 @@ export class Controls{
         }
       }
     }
-    this.engine?.frame({model:p.model,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+    const hit=this.hits(p.impact)
+    if(hit&&this.haptics)this.feel(hit.strength)
+    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),
@@ -1126,7 +1142,15 @@ export class Controls{
       void place.offsetWidth
       place.classList.add('arrived')
     }
+    const gaming=document.body.classList.contains('gaming')
+    // A pin set at the wheel gets a road route. On foot it stays a straight
+    // line, and a game brings its own.
+    const way=p.drive&&atlas.goal&&!atlas.walk&&!gaming?this.gps.frame(pos,p.yaw,atlas.goal,now):undefined
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
+    else if(!gaming){
+      atlas.guide=way?.guide
+      if(!p.drive||!atlas.goal)this.gps.reset()
+    }
     if(p.drive){
       const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
       this.shown.text('kmh',String(kmh));this.shown.text('gear',gear)
@@ -1134,16 +1158,21 @@ export class Controls{
       el('dial').style.strokeDasharray=dial*100+' 100'
       this.nitroGauge()
     }
-    if(!this.paused&&!atlas.timed&&!document.body.classList.contains('gaming')&&atlas.goal&&distance(pos,atlas.goal)<(atlas.walk?1.55:5)){
-      this.toast('Ви на місці')
+    if(!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
+      this.toast('Ви на місці'+(way&&way.walk>25?' · далі пішки '+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
     el('goal').hidden=!atlas.goal
     if(atlas.goal){
-      const target=atlas.guide?.next??atlas.goal
-      const angle=Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view
-      this.shown.html('goal',icon('up')+Math.round(atlas.guide?.metres??distance(pos,atlas.goal))+' м'+(atlas.timed?' · '+duration(atlas.timed.elapsed):''))
-      el('goal').querySelector('svg')!.style.transform='rotate('+angle+'rad)'
+      const left=metres(atlas.guide?.metres??distance(pos,atlas.goal))
+      let [sign,pose]=signs[way?.turn??'ahead']
+      if(!way){
+        const target=atlas.guide?.next??atlas.goal
+        pose='rotate('+(Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view)+'rad)'
+      }
+      this.shown.html('goal',icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>ще '+left+'</small>')+
+        (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
+      el('goal').querySelector('svg')!.style.transform=pose
     }
     if(!document.body.classList.contains('clean'))atlas.render(true)
   }

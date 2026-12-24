@@ -18,7 +18,8 @@ import type {Drive} from './joystick.ts'
 // In menus the D-pad or left stick moves the focus, A confirms, B goes back.
 // In the change request A or R3 sends and B cancels.
 type PadButton={readonly pressed:boolean;readonly value:number}
-export type PadState={readonly axes:readonly number[];readonly buttons:readonly PadButton[];readonly mapping:string;readonly connected:boolean}
+export type PadState={readonly axes:readonly number[];readonly buttons:readonly PadButton[];readonly mapping:string;readonly connected:boolean
+  readonly vibrationActuator?:{playEffect?:(type:'dual-rumble',effect:{duration:number;strongMagnitude:number;weakMagnitude:number})=>Promise<unknown>}|null}
 type Navigator={getGamepads?:()=>ArrayLike<PadState|null>}
 type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'|'request'
 type PadNav='up'|'down'|'left'|'right'|'confirm'|'back'|'pause'|'map'|'chooser'|'request'
@@ -49,6 +50,10 @@ export function connectedPad(nav:Navigator|undefined):PadState|undefined{
     first??=pad
   }
   return first
+}
+// Firefox and older pads have no actuator, and a pad may refuse the effect.
+export function rumble(pad:PadState|undefined,{duration,strong,weak}:{duration:number;strong:number;weak:number}){
+  try{void pad?.vibrationActuator?.playEffect?.('dual-rumble',{duration,strongMagnitude:strong,weakMagnitude:weak})?.catch(()=>{})}catch{/* No rumble, the crash still shows and sounds. */}
 }
 // Rescale travel past a round deadzone so motion starts at zero.
 export function radial(x:number,y:number,zone=stickDeadzone):[number,number]{

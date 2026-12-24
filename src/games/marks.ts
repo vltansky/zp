@@ -7,7 +7,7 @@ import type {Bay} from './valet.ts'
 const amber=0xffc64d
 
 // Where to stop: a ring on the asphalt under a column of light.
-export function beacon(scene:T.Scene,world:World,radius:number,calm:boolean){
+export function beacon(scene:T.Object3D,world:World,radius:number,calm:boolean){
   const map=canvas(4,64,g=>{
     const fade=g.createLinearGradient(0,0,0,64)
     fade.addColorStop(0,'#fff0');fade.addColorStop(1,'#ffff')

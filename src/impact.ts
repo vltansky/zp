@@ -1,5 +1,19 @@
 import type {Player} from './motion.ts'
 
+// One hit that was hard enough to notice. `strength` is the speed in m/s the
+// car lost along the contact, `x` and `z` point from it into the obstacle.
+export type Impact={readonly strength:number;readonly x:number;readonly z:number;readonly kind:'wall'|'car'|'bus'|'tram'|'prop'}
+// Every hit is a new object. The camera, the sound and the haptics each keep
+// their own reader. Whatever happened before the first look is old news.
+export function impacts(){
+  let last:Impact|undefined,ready=false
+  return (now:Impact|undefined)=>{
+    const fresh=ready&&now!==last
+    last=now;ready=true
+    return fresh?now:undefined
+  }
+}
+
 // `push` hands a velocity change to a body that can be moved, at the
 // probe disc that touched it.
 export type Target={mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number)=>void}
@@ -17,6 +31,9 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 // effectively infinite mass, even when it is a narrow post.
 const mass=[1.05,1,.78,1.25,.72]
 
+// The weights in traffic.ts, trams.ts and blockContact.ts tell bodies apart.
+const kind=(t?:Target):Impact['kind']=>!t?'wall':t.axis?'tram':t.mass<.5?'prop':t.mass>=3?'bus':'car'
+
 // Restitution of a car-to-car hit: crumpled panels keep most of the energy.
 const restitution=.25
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
@@ -27,6 +44,7 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   const hit=closing*share
   if(hit>3&&!p.impactDelay){
     p.impactDelay=.25
+    p.impact={strength:hit,x:nx,z:nz,kind:kind(target)}
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }
   if(target?.push&&Number.isFinite(weight)){

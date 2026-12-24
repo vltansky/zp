@@ -68,6 +68,7 @@ import {optics} from './optics.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
+import {goalBeacon} from './goalBeacon.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -385,14 +386,15 @@ async function start(){
     sky.set()
   }
   // QA captures and reduced motion keep the eye steady while walking.
-  const frameCamera=followCamera(cam,params.has('qa')||matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
+  const frameCamera=followCamera(cam,still)
   const tracks=tyreTracks(road)
   const club=clubMemory(scene)
   const drink=cafeDrink()
   scene.add(garageFleet.car,bodyGroup,armsGroup,tracks.mesh,drink.group)
   const displays=handoff?await inSlices(shopDisplays()):undefined
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup],vehicleGlass,displays)
-  const frameCabin=cabinView(garageFleet.choices,glazing.road)
+  const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
   reflectCars(glazing.road)
   // Phones and the low preset keep the plain crowns at every distance.
   const fineCrowns=device.mobile?undefined:new FineCrowns()
@@ -563,6 +565,7 @@ async function start(){
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const games=gameHost(ui,world,scene,cam,jump,traffic)
+  const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
   // captures freeze them and other QA runs start from zero.
@@ -646,6 +649,8 @@ async function start(){
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt)
+    // A game and a set walk mark their own way.
+    pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
     const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden

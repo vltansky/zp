@@ -3,9 +3,9 @@ import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
 import type {Place,Point} from '../types.ts'
-import {distance} from '../geography.ts'
 import {device} from '../deviceProfile.ts'
 import {walkGuide} from '../polyakWalk.ts'
+import {along} from '../navigation.ts'
 import type {createDesk} from './index.ts'
 import type {Operator,Stage} from './types.ts'
 
@@ -26,16 +26,9 @@ interface Panel{
   mode():void
 }
 // An arrow a few metres ahead spins at speed. Aim further down the street.
-const lead=28
 function guideTo(pos:Point,path:Point[]){
   const guide=walkGuide(pos,path)
-  let left=lead,next=guide.path.at(-1)!
-  for(let i=1;i<guide.path.length;i++){
-    const a=guide.path[i-1],b=guide.path[i],d=distance(a,b)
-    if(d>=left&&d){next=[a[0]+(b[0]-a[0])*left/d,a[1]+(b[1]-a[1])*left/d];break}
-    left-=d
-  }
-  return {...guide,next}
+  return {...guide,next:along(guide.path,28)}
 }
 
 export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic){

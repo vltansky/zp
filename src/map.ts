@@ -42,7 +42,8 @@ export class Atlas{
   // Boats and helicopters the player can take.
   craft?:()=>readonly {kind:string;x:number;z:number}[]
   timed?:{drive:boolean;elapsed:number}
-  guide?:ReturnType<typeof walkGuide>
+  // A driving route follows the streets and is drawn as a solid line.
+  guide?:ReturnType<typeof walkGuide>&{road?:true}
   get goal(){return this.pin}
   set goal(point:Point|undefined){
     // A new map pin, teleport or cancellation retires the previous itinerary.
@@ -148,7 +149,10 @@ export class Atlas{
       g.beginPath()
       if(this.guide)draw(g,[[x,z],...this.guide.path])
       else{g.moveTo(x,z);g.lineTo(...this.goal)}
-      g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])
+      if(this.guide?.road){
+        g.lineWidth=6/k;g.strokeStyle='#162b23';g.stroke()
+        g.lineWidth=3.5/k;g.strokeStyle='#f5c775';g.stroke()
+      }else{g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])}
       g.fillStyle='#ffcd7e';g.beginPath();g.arc(...this.goal,5/k,0,TAU);g.fill()
     }
     if(!mini){

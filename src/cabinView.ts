@@ -8,6 +8,8 @@ import {buildDash,footwell,cockpits,dashParts,dialAngle,paneTint,type Dash} from
 import {armAngle,windscreen,wiperBeat} from './cabinGlass.ts'
 import {nightPower} from './lampGlow.ts'
 import {damp,rainfall} from './wetness.ts'
+import {crashTrauma,jolt} from './followCamera.ts'
+import {impacts} from './impact.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces
 // and transparent glass, so this adds what a chase camera never needed: a real
@@ -15,7 +17,9 @@ import {damp,rainfall} from './wetness.ts'
 // built the first time it is asked for and then kept.
 type Fit={floor?:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry};parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
-export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0]){
+export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false){
+  const hits=impacts(),trauma=crashTrauma()
+  let struck={x:0,z:0}
   const fits:(Fit|undefined)[]=[]
   let shown:Fit|undefined,phase=0,glassWater=0,rpm=0,sway=0,swayPace=0,lastSpeed=0,applied=0
   const eye=new T.Vector3(),turn=new T.Euler(0,0,0,'YXZ'),look=new T.Quaternion(),lamp=new T.Vector3()
@@ -52,6 +56,10 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
   return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false)=>{
     // Glass wets within seconds and clears soon after the last drop.
     glassWater=sky.steady?damp.value:Math.max(0,Math.min(1,glassWater+dt*(rainfall.value>.05?rainfall.value/4:-1/14)))
+    const hit=hits(p.impact)
+    if(hit)struck=hit
+    // The head is strapped in, so it moves less than the chase camera.
+    const crash=trauma(hit?.strength??0,dt,still||!inside)*.4
     const wiping=glassWater>.12&&p.drive
     if(!inside&&applied){
       // A jump may have set its own lens already.
@@ -87,6 +95,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       const wanted=lens+p.tank.boost*5
       if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
       applied=wanted
+      if(crash)jolt(camera,crash,time,struck)
     }
 
     uniforms.clock.value=time%4096;uniforms.phase.value=phase
