@@ -2,7 +2,7 @@ import * as T from 'three'
 import {bloom} from './flowerbeds.ts'
 import type {Site} from './landmarks.ts'
 import {random,type World} from './geography.ts'
-import {backedCards,crownStem,crownWood,crownSprays} from './crownGeometry.ts'
+import {backedCards,crownStem,crownWood,crownSprays,staysPlain} from './crownGeometry.ts'
 import {poolSurface} from './fountainSpray.ts'
 import {sheet,splashRings} from './fountainWater.ts'
 import {upright} from './sprayPlan.ts'
@@ -20,6 +20,8 @@ const slabs=new T.MeshStandardMaterial({map:texture(paving)})
 const block=new T.BoxGeometry(),flowers=new T.PlaneGeometry()
 const globe=new T.SphereGeometry(.5,10,8)
 const fall=new T.PlaneGeometry()
+// The terrace trees belong to a landmark, not to a page that lists its crowns.
+const parkCard=staysPlain(backedCards[1]),parkSprays=staysPlain(crownSprays)
 
 export function rainbow(w:World,s:Site,out:T.Group){
   const rnd=random(582)
@@ -90,12 +92,12 @@ export function rainbow(w:World,s:Site,out:T.Group){
       const span=9+rnd()*3
       s.put(u,h+2.85,v,.43,6.1,.43,0x806b57,crownStem)
       for(let k=0;k<2;k++){
-        s.put(u,h+3+span*.48,v,6.9+rnd(),span,1,0xd5d4b8,backedCards[1],leaves[1],k*Math.PI/3+j*.62)
+        s.put(u,h+3+span*.48,v,6.9+rnd(),span,1,0xd5d4b8,parkCard,leaves[1],k*Math.PI/3+j*.62)
       }
       // Reuse the third width draw to keep the rest of the park deterministic.
       const width=6.9+rnd(),yaw=2*Math.PI/3+j*.62
       s.put(u,h+3+span*.48,v,width,span,width,0x806b57,crownWood,wood,yaw)
-      s.put(u,h+3+span*.48,v,width,span,width,0xd5d4b8,crownSprays,shootLeaves,yaw)
+      s.put(u,h+3+span*.48,v,width,span,width,0xd5d4b8,parkSprays,shootLeaves,yaw)
       if(j%2===0){
         s.put(u-side,h+2.36,v,.106,4.72,.106,steel,drum)
         for(const d of [-1,1]){

@@ -104,6 +104,19 @@ const windCode=still?'':`
     transformed+=vec3(dot(drift,c0)/dot(c0,c0),dot(drift,c1)/dot(c1,c1),dot(drift,c2)/dot(c2,c2));
   }`
 const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
+// Metres to the edge of the detailed crowns, zero where they are off. The
+// plain and the detailed crown of one tree cross over the last fifth.
+export const fineRange={value:0}
+const fineCode=`
+  float fineFade(){
+    vec3 toEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
+    toEye.y=max(0.,abs(toEye.y)-length(instanceMatrix[1].xyz)*.55);
+    return fineRange>0.?1.-smoothstep(fineRange*.8,fineRange,length(toEye)):0.;
+  }
+`
+// A crown with no coverage left collapses, so its leaves cost no pixels.
+const dropHidden=`#include <project_vertex>
+  if(coverage<=0.)gl_Position=vec4(0.,0.,-2.,1.);`
 // Same gaps for the sun's shadow map. Default depth material would cast
 // the solid card outline.
 const shadows=new WeakMap<T.Material,T.Material>()
@@ -139,7 +152,8 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
     windUniforms(s)
-    s.vertexShader='attribute float crownFoot,crownRise,backed; uniform float windTime; varying float rimFade,crownHue,coverage,canopyLevel; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+'\n'+s.vertexShader.replace(
+    s.uniforms.fineRange=fineRange
+    s.vertexShader='attribute float crownFoot,crownRise,backed,fine; uniform float windTime,fineRange; varying float rimFade,crownHue,coverage,canopyLevel; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;canopyLevel=crownRise;${windCode}
       // Fade the whole image as one unit before the eye passes below it.
@@ -148,6 +162,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
       float radius=clamp(length(instanceMatrix[1].xyz)*.55,2.8,12.);
       axisToEye.y=max(0.,axisToEye.y-radius);
       coverage=backed>.5?smoothstep(.82,1.7,length(axisToEye)/radius):1.;
+      if(fine>6.5)coverage=min(coverage,1.-fineFade());
       crownHue=.5;
       #ifdef USE_INSTANCING
         crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
@@ -280,21 +295,24 @@ export const shootLeaves=new T.MeshStandardMaterial({
 })
 shootLeaves.userData.thin=true
 shootLeaves.userData.noShadow=true
-const bendShoots:T.Material['onBeforeCompile']=s=>{
+const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolean)=>{
   windUniforms(s)
-  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot; uniform float windTime;\n'+s.vertexShader.replace(
-    '#include <begin_vertex>','#include <begin_vertex>'+windCode)
+  s.uniforms.fineRange=fineRange
+  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage;\n'+fineCode+
+    s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
+      '#include <begin_vertex>','#include <begin_vertex>'+windCode+(detailed?'\ncoverage=fineFade();':'\ncoverage=fine>6.5?1.-fineFade():1.;'))
 }
-shootLeaves.onBeforeCompile=(s,renderer)=>{
-  bendShoots(s,renderer)
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
+  bendShoots(s,detailed)
+  s.fragmentShader='varying float coverage;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec3 face=cross(dFdx(vViewPosition),dFdy(vViewPosition));
     float facing=abs(dot(normalize(face),normalize(vViewPosition)));
-    diffuseColor.a*=smoothstep(.08,.34,facing);
+    diffuseColor.a*=coverage*smoothstep(.08,.34,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
-    normal=normalize(up+.54*normal);
+    ${detailed?`// The normals point out of the crown on both faces of a leaf.
+    normal=normalize(.95*up+faceDirection*normal);`:'normal=normalize(up+.54*normal);'}
   `).replace('#include <lights_fragment_end>',`
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
@@ -309,3 +327,10 @@ shootLeaves.onBeforeCompile=(s,renderer)=>{
   `)
   crownLamps(s)
 }
+shootLeaves.onBeforeCompile=shootShader(false)
+shootLeaves.customProgramCacheKey=()=>'leaf-shoot'
+
+// Small clusters of the detailed crowns near the player, from crownDetail.ts.
+export const fineLeaves=shootLeaves.clone()
+fineLeaves.onBeforeCompile=shootShader(true)
+fineLeaves.customProgramCacheKey=()=>'leaf-fine'

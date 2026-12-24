@@ -39,6 +39,7 @@ import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
+import {FineCrowns} from './crownDetail.ts'
 import {programReady} from './programReady.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
@@ -362,6 +363,10 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road)
   reflectCars(glazing.road)
+  // Phones and the low preset keep the plain crowns at every distance.
+  const fineCrowns=device.mobile?undefined:new FineCrowns()
+  if(fineCrowns)scene.add(fineCrowns.group)
+  const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'))
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,haze:new T.Color(),lut:sky.atmosphereLut}
   const prepareTurn=turnShaders(district.pages.values(),scene,
@@ -398,6 +403,7 @@ async function start(){
     fleet?.update(cam)
     pedestrian?.passers.update(foot,cam)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
+    showFineCrowns()
     sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.revision,true,false)
     await resumeLater()
     // The April scene already primed the real street materials. Compile
@@ -723,6 +729,7 @@ async function start(){
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
+    showFineCrowns()
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.revision,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.

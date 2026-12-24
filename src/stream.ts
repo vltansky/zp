@@ -14,6 +14,8 @@ import {device} from './deviceProfile.ts'
 import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
 import {lampHeads} from './lampGrid.ts'
+import {fineTrees} from './crownDetail.ts'
+import type {FineTree} from './fineCrown.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
@@ -24,7 +26,7 @@ import {World,key} from './geography.ts'
 import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
-interface Page {leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];porches:PorchLamp[]}
+interface Page {leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
 function release({group,leave}:Page){
   leave?.()
   group.removeFromParent()
@@ -56,6 +58,7 @@ export class District{
   lamps:T.Vector3[]=[]
   // Every lit head in the loaded pages, as lampGrid.ts reads them.
   heads:readonly number[]=[]
+  crowns:readonly FineTree[]=[]
   porches:PorchLamp[]=[]
   shadowRevision=0
   pages=new Map<number,Page>()
@@ -287,13 +290,14 @@ export class District{
     const pages=[...this.pages.values()]
     this.lamps=pages.flatMap(p=>p.lamps)
     this.heads=pages.flatMap(p=>p.heads)
+    this.crowns=pages.flatMap(p=>p.crowns)
     this.porches=pages.flatMap(p=>p.porches)
   }
   private *assemble({i,j,lod,architecture=lod}:Request,data?:GroundData):Generator<void,Page>{
     const cell=this.world.at(i,j),blocks:Blocker[]=[],lamps:T.Vector3[]=[]
     const porches=data?.buildings.porches??[]
     const furniture=yield* street(this.world,cell,lod,blocks,lamps,data?.street)
-    const heads=lampHeads(furniture)
+    const heads=lampHeads(furniture),crowns=lod?[]:fineTrees(furniture)
     yield
     // Yield between phases and within building pages to let the
     // frame budget split a page across frames. An abandoned page was never
@@ -334,7 +338,7 @@ export class District{
     const apart=architecture===2?this.skyline?.join(i,j,buildings):undefined
     const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
     const leave=()=>{apart?.();alone?.()}
-    return {leave,group,ground,lod,architecture,blocks,lamps,heads,porches}
+    return {leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}
   }
   private commit(request:Request,page:Page){
     const k=key(request.i,request.j),old=this.pages.get(k)

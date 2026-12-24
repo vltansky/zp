@@ -69,21 +69,45 @@ function taper(g:T.BufferGeometry,top:number){
 }
 export const crownStem=taper(flaredTrunk,.77)
 
+// The mark that handsOver() leaves on a geometry.
+const handOver=7
 // Only paired silhouettes can disappear. Unpaired thickets and distant
 // crowns keep their original coverage even when seen from a high camera.
-export const backedCards=canopyCards.map(card=>{
+export const backedCards=canopyCards.map((card,species)=>{
   const g=card.clone()
   g.getAttribute('backed').array.fill(1)
-  return g
+  // Broadleaf crowns also hand over to crownDetail.ts near the player.
+  // Firs keep their layered needles.
+  return species===4?g:handsOver(g)
 })
 
-function branch(from:T.Vector3,to:T.Vector3,base:number,tip:number){
+// Marks a crown that fades out where the detailed one takes its place.
+// Yard crowns share the leaf materials without this attribute. WebGL then
+// hands them whatever value another program left there, zero or one, so the
+// mark is a number that no default takes.
+function handsOver(g:T.BufferGeometry){
+  return g.setAttribute('fine',new T.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(handOver),1))
+}
+export const staysPlain=(g:T.BufferGeometry)=>g.clone().deleteAttribute('fine')
+
+export function branch(from:T.Vector3,to:T.Vector3,base:number,tip:number){
   const axis=to.clone().sub(from)
   const g=new T.CylinderGeometry(tip,base,axis.length(),3,1,true)
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
   const mid=from.clone().lerp(to,.5)
   return g.translate(mid.x,mid.y,mid.z)
 }
+
+// Twelve limbs climb the stem in a spiral. `a` turns each one about the axis.
+export const limbs=()=>Array.from({length:12},(_,j)=>{
+  const t=j/11,a=j*2.39996
+  const envelope=Math.sqrt(1-(t*1.46-.55)**2)
+  const reach=envelope*(.36+.042*Math.sin(j*13))
+  const root=.34+t*.415+.032*Math.sin(j*8)
+  const joint=new T.Vector3(.028*Math.cos(j),root-.53,reach*.215)
+  const origin=new T.Vector3(0,root-.48,reach*.38)
+  return {t,a,envelope,reach,joint,origin}
+})
 
 // The stem ends a third of the way up a tree. Continue it through the
 // crown and root the leaf fans at the same points as the tapered limbs.
@@ -94,13 +118,7 @@ function branches(column=false,overhead=false){
   const fans:T.BufferGeometry[]=[],wood:T.BufferGeometry[]=[]
   const center=(h:number)=>new T.Vector3(0,h-.48,0)
   wood.push(branch(center(.145),center(.91),.018,.0015))
-  for(let j=0;j<12;j++){
-    const t=j/11,a=j*2.39996
-    const envelope=Math.sqrt(1-(t*1.46-.55)**2)
-    const reach=envelope*(.36+.042*Math.sin(j*13))
-    const root=.34+t*.415+.032*Math.sin(j*8)
-    const joint=new T.Vector3(.028*Math.cos(j),root-.53,reach*.215)
-    const origin=new T.Vector3(0,root-.48,reach*.38)
+  for(const [j,{t,a,envelope,reach,joint,origin}] of limbs().entries()){
     const base=center(.245+t*.46)
     wood.push(branch(base,joint,.011-.005*t,.006-.003*t).rotateY(a))
     wood.push(branch(joint,origin,.006-.003*t,0).rotateY(a))
@@ -143,7 +161,8 @@ function branches(column=false,overhead=false){
   sprays.name='leafy-shoots'
   return {sprays,branches:mergeGeometries(wood)}
 }
-export const {sprays:crownSprays,branches:crownWood}=branches()
-export const columnSprays=branches(true).sprays
+const broad=branches()
+export const crownSprays=handsOver(broad.sprays),crownWood=broad.branches
+export const columnSprays=handsOver(branches(true).sprays)
 export const overheadSprays=branches(false,true).sprays
 export const overheadColumn=branches(true,true).sprays
