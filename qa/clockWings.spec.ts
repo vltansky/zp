@@ -18,7 +18,8 @@ test('the two shop wings stop at the clock portal, tower and courtyard',()=>{
   // later tenants with unsigned frontages (src/cafeCatalogue.ts), as are
   // Ощад Банк (mapped 2025) and Lviv Croissants (no branch before 2017).
   // The dedicated Pinta model owns the avenue terrace and brewery entrance.
-  assert.equal(stores.length,6)
+  // Unison Bank, Pietro Filipi and Освіта come from the August 2016 panoramas.
+  assert.equal(stores.length,7)
   assert.ok(edges.some(e=>pavedFronts(clock)?.get(e.a)?.some(f=>!f.name)))
   for(const {a,end,length} of edges){
     const plan=clockBanks(clock,a,end)!

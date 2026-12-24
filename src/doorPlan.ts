@@ -11,7 +11,7 @@ import {steps} from './islandCourt.ts'
 import {lassaliaBlock,lassaliaDoors} from './lassaliaCourt.ts'
 import {profiles,cornices,delegated} from './profiles.ts'
 import {estimatedFloors,pairedStairs} from './residential.ts'
-import {clockwise,shopfronts,walls} from './storefronts.ts'
+import {clockwise,shopfronts,visibleFronts,walls} from './storefronts.ts'
 import {paved} from './groundGrid.ts'
 import type {Building,Point} from './types.ts'
 
@@ -123,7 +123,7 @@ function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
     }
     return
   }
-  if(sealed(b)||shopfronts.has(b))return
+  if(sealed(b)||visibleFronts(b)?.size)return
   if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
   for(const d of doors){
     if(!d.to||d.source==='type'||distance(d.p,d.to)<5.4)continue
@@ -265,7 +265,7 @@ function pathLink(world:World,f:Wall,p:Point){
 function facadeWalks(world:World,b:Building,faces:Wall[]){
   const links:Door[]=[]
   const wings=sobornyi155Wings(b)
-  if(!wings&&(b.type!=='apartments'||!b.number||b.party||sealed(b)||shopfronts.has(b)))return links
+  if(!wings&&(b.type!=='apartments'||!b.number||b.party||sealed(b)||visibleFronts(b)?.size))return links
   const levels=b.levels??estimatedFloors(b)??b.guess??(b.height?Math.round(b.height/3.2):5)
   if(levels<2)return links
   const outline=clockwise(b.p)

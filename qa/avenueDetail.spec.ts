@@ -33,9 +33,11 @@ test('four avenue stops keep the seat back solid and the boarding side free',()=
 
 test('avenue props have a single owner, clear of the boarding strip and traffic',()=>{
   const features=[...pages.values()].flat()
-  assert.equal(features.filter(f=>f.kind==='tree').length,37)
+  // Shops read on the 2016 panoramas at 129 and 156 open where three trees stood.
+  assert.equal(features.filter(f=>f.kind==='tree').length,34)
   // Later banks and pharmacies leave unnamed fronts; some become cafe bays (cafeBay).
-  assert.equal(features.filter(f=>f.kind==='table'&&!f.outdoor).length,22)
+  // The 2016 shops at 129 and 156 replaced two of those bays.
+  assert.equal(features.filter(f=>f.kind==='table'&&!f.outdoor).length,20)
   for(const [owner,list] of pages)for(const {p,kind} of list){
     assert.equal(owner,key(Math.floor(p[0]/size),Math.floor(p[1]/size)))
     if(kind!=='tree'&&kind!=='table')continue
@@ -203,7 +205,7 @@ test('shop trees break the six-bay repeat without expanding a single trunk or sh
     const next=profiles.get(seed+6)
     if(next&&fronts.get(seed)===fronts.get(seed+6)&&shape.every((n,i)=>n===next[i]))samePairs.push(seed)
   }
-  assert.equal(profiles.size,35)
+  assert.equal(profiles.size,32)
   assert.deepEqual(samePairs,[])
   const byBanner=profiles.get(60908480)!,byShop=profiles.get(60908481)!
   assert.ok(byBanner[0]>byShop[0]+1.5&&byBanner[3]>byShop[3])

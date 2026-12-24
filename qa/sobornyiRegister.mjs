@@ -13,6 +13,7 @@ import {cityPayload} from '../cityPayload.mjs'
 import {targets} from './shopTargets.mjs'
 import {cafeFor} from '../src/cafes.ts'
 import {towerRetail} from '../src/avenueEvenPlan.ts'
+import {panoramaPins} from '../src/panoramaShops.ts'
 import tenants from '../data/sobornyiEraTenants.json' with {type:'json'}
 
 const json=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'))
@@ -100,6 +101,7 @@ export function evidence(front,then){
   if(cafe)return cafe.confidence==='low'?['оценено',`каталог кафе, ${cafe.date}, низкая уверенность`]:['подтверждено',`каталог кафе, ${cafe.date}`]
   if(front.period||covered.has(front.id)&&front.surveyed)return ['оценено','вывеска скрыта моделью фасада 2015 года']
   if(surveyed.has(front.node))return ['подтверждено','фото фасада, [перечень](avenue-even.md)']
+  if(panoramaPins.has(front.node))return ['подтверждено','панорама августа 2016, [перечень](places/sobornyi-shopfronts.md)']
   if(renamed.has(front.node))return ['подтверждено','прежний арендатор, [источники](sobornyi-tenants.md)']
   if(front.photo)return ['подтверждено','датированное фото, `src/eraShops.ts`']
   if(!(front.node>0))return ['оценено','контур здания или своя модель, без отдельной даты']

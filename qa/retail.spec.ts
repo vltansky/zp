@@ -44,7 +44,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Fifteen photographed Sobornyi shops replace three later tenants in the EVA wing.
   // Eight September 2015 frontages supplement seven existing shop pins.
   // The arch at 169 replaces the generic bar generated from pub 442085471.
-  assert.equal(shops.length,882)
+  // Signs read on the August 2016 panoramas outnumber the later brands they replace by four.
+  assert.equal(shops.length,886)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
@@ -114,7 +115,7 @@ test('the two documented Sobornyi 196 displays share one uninterrupted footway',
 test('unverified Sobornyi occupants leave glass on their original bays without signing another wall',()=>{
   const expected=new Map([
     [14175391650,[47497952,0]],[14175391651,[47497952,0]],
-    [11435610417,[430218954,2]],[13039027934,[516064592,0]]
+    [13039027934,[516064592,0]]
   ])
   const seen:number[]=[]
   for(const b of world.city.buildings){
@@ -129,7 +130,7 @@ test('unverified Sobornyi occupants leave glass on their original bays without s
     }
   }
   assert.deepEqual(seen.sort(),[...expected.keys()].sort())
-  for(const node of [14189004473,5763923953]){
+  for(const node of [5763923953]){
     assert.ok(shops.some(s=>'node' in s.source&&s.source.node===node&&s.name))
   }
 })

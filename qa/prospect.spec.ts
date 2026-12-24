@@ -86,7 +86,7 @@ test('each surveyed outdoor venue has usable seating without blocking a path',()
   assert.ok(!served.has(442489297))
   assert.ok(served.has(622289891),'Корова, Сталеварів 30')
   assert.ok(served.has(cafeKey(cafes.find(c=>c.id==='weekend')!)),'Уик-энд, Сталеварів 32')
-  assert.equal(served.size,17)
+  assert.equal(served.size,18)
   for(const {p,outdoor} of tables){
     assert.ok(!w.wall(...p,1.1)&&!w.wet(...p),String(outdoor))
     const c=w.near(...p)

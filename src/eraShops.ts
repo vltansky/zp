@@ -6,6 +6,7 @@ import {unnamedFood} from './cafeCatalogue.ts'
 import {tenantTag} from './chains.ts'
 import tenants from '../data/eraTenants.json' with {type:'json'}
 import sobornyiTenants from '../data/sobornyiEraTenants.json' with {type:'json'}
+import {panoramaPins,panoramaShops} from './panoramaShops.ts'
 import renames from '../data/eraRenames.json' with {type:'json'}
 
 // The game shows 2015–2016. OSM shop points created after 2016 (node id
@@ -86,7 +87,7 @@ export function buildingTenant(b:Building){
 // on the 2016 and 2017 views (Kon v ant; ЯдвигаВереск) and the view from the
 // aviators' memorial. 151: the «Стрекоза» pavilion on the 2014 view. Exact
 // positions along the walls are estimates.
-interface PhotographedShop {
+export interface PhotographedShop {
   building:number;from:number;to:number;at:number;name:string;retail:string
   fascia?:Item['fascia']
 }
@@ -107,7 +108,9 @@ const september:PhotographedShop[]=[
 // The pin for Technostok is inside the corner, nearest the return.
 // Frame 77 locates its blue sign on the avenue beside the pawn shop.
 type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
-const septemberPins=new Map<number,[name:string,width:number,tone:number,wall?:ShopWall]>([
+export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
+const datedPins=new Map<number,ShopPin>([
+  ...panoramaPins,
   [2088778494,['Економ Продукти',12,0xea531a]],
   [6328486889,['Алло',3.1,0xd41136]],
   [6328503186,['EVA',3.5,0xf77921]],
@@ -118,6 +121,7 @@ const septemberPins=new Map<number,[name:string,width:number,tone:number,wall?:S
 ])
 const photographed:PhotographedShop[]=[
   ...september,
+  ...panoramaShops,
   // 12 March 2016, corner at Medvedieva. The return sign shares this shop.
   {building:113812710,from:0,to:11,at:3.42,name:'Пижама всем',retail:'clothes',fascia:{width:6.4,tone:0xa82420}},
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},
@@ -145,7 +149,7 @@ const photographed:PhotographedShop[]=[
 ]
 
 const photographedBuildings=new Set(photographed.map(s=>s.building))
-for(const [,,,wall] of septemberPins.values())if(wall)photographedBuildings.add(wall.building)
+for(const [,,,wall] of datedPins.values())if(wall)photographedBuildings.add(wall.building)
 const wallPoint=(p:Point[],from:number,to:number,at:number):Point=>{
   const [ax,az]=p[from],[bx,bz]=p[to],l=Math.hypot(bx-ax,bz-az)
   return [ax+(bx-ax)*at/l,az+(bz-az)*at/l]
@@ -188,12 +192,12 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
-    const pin=septemberPins.get(i.node)
+    const pin=datedPins.get(i.node)
     if(pin){
-      const [name,width,tone,wall]=pin
+      const [name,width,tone,wall,retail=i.retail]=pin
       const b=wall&&fronts.get(wall.building)
       const p=wall&&b&&b.p.length>Math.max(wall.from,wall.to)?wallPoint(b.p,wall.from,wall.to,wall.at):i.p
-      return {...i,name,fascia:{width,tone},p}
+      return {...i,name,retail,fascia:{width,tone},p}
     }
     if(cinema){
       if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,78),fascia:{width:37,tone:0xf77921}}

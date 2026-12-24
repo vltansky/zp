@@ -126,6 +126,24 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
       continue
     }
+    if(r.fenceType==='diamond_railing'){
+      // Welded pipe panel with rounded corners, a diamond between two uprights.
+      const yellow=0xe0ae1c,reach=span-.16
+      const at=(t:number,rise:number):[number,number,number]=>{
+        const s=(.08+reach*t)/span
+        return [ax+(bx-ax)*s,y+(end-y)*s+h*rise,az+(bz-az)*s]
+      }
+      const bar=(a:[number,number],b:[number,number],size=.021)=>batch.rod(...at(...a),...at(...b),size,yellow)
+      batch.block(ax,y+h*.54,az,.07,h*1.12,.07,yellow,angle)
+      if(i===n-1)batch.block(bx,end+h*.54,bz,.07,h*1.12,.07,yellow,angle)
+      const ring:[number,number][]=[[.05,.14],[.95,.14],[1,.28],[1,.82],[.95,.96],[.05,.96],[0,.82],[0,.28]]
+      for(let k=0;k<ring.length;k++)bar(ring[k],ring[(k+1)%ring.length],.026)
+      if(lod)continue
+      for(const t of [.16,.34,.66,.84])bar([t,.14],[t,.96])
+      const diamond:[number,number][]=[[.34,.55],[.5,.84],[.66,.55],[.5,.26]]
+      for(let k=0;k<4;k++)bar(diamond[k],diamond[(k+1)%4])
+      continue
+    }
     if(r.fenceType==='garden'&&r.material==='stick'){
       // Thin grey poles lashed into a low border, after the y1 courtyard photo.
       const seed=Math.sin(ax*53+az*29+i*7),grey=seed>0?0x5c5245:0x4e463b

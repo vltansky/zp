@@ -63,6 +63,7 @@
 | Zappa | coffee | вул. Маяковського, 3 | mayakovsky | [2013-09-14](https://ru.foursquare.com/v/zappa/52345d4011d299d4b6d09662) | low |
 | LION BAR | pub | бульвар Шевченка, 14 | bulvar | [2016-05-23](https://ru.foursquare.com/v/lion-bar/5743293b498e61fb524776a4) | medium |
 | Чай & Кофе | coffee | пр. Металургів | metallurgov | [2016-12-11](https://www.openstreetmap.org/api/0.6/node/4549720559/history) | medium |
+| Франс.уа | bakery | Соборний (Леніна), 190, пл. Маяковського | mayakovsky | [2016-08](https://zabor.zp.ua/cafe/Podrobno/franc.htm) | medium |
 
 Аристократ — ресторан с колоннадой у площади, работал с 2008 по 2024 год ([Телеграф, 19.01.2026](https://news.telegraf.com.ua/obshhestvo/2026-01-19/5930954-ulyublene-mistse-molodyat-shcho-pogubilo-restoran-aristokrat-v-zaporizhzhi)), летняя площадка. В OSM контур переименован в «Senator» только в 2026 году. Zappa открыта в 2013 году ([Architect Magazine](https://www.architectmagazine.com/?p=159664)) и работала в 2021-м, когда её внесли в OSM; датированного отзыва 2015–2016 нет, поэтому уверенность низкая.
 ## Отклонены

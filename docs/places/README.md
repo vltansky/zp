@@ -82,6 +82,7 @@
 - [Сквозные арки на Соборном](sobornyi-arches.md)
 - [Соборный по обе стороны проспекта · ещё 20 дворов](sobornyi-courts.md)
 - [Соборный от дамбы до Фестивальной](sobornyi-damba-festyvalna.md)
+- [Соборный, корпуса в глубине кварталов](sobornyi-depth.md)
 - [Соборный от ДнепроГЭС до вокзала](sobornyi-dniprohes-festyvalna.md)
 - [Витрины чётной стороны Соборного](sobornyi-even-shopfronts.md)
 - [Маршрутки на Соборном](sobornyi-minibuses.md)

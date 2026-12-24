@@ -1,0 +1,79 @@
+import type {PhotographedShop,ShopPin} from './eraShops.ts'
+
+// Signs read on the August 2016 street panoramas of Соборный, 129–232, and of
+// the corners at Металлургов, Медведева, Гончаренко, Жаботинського and площадь
+// Маяковского. Positions come
+// from the direction to each sign and the footprint wall, so expect an error of
+// one to three metres. The order along a wall is reliable, the tones are
+// estimates. Method and list: docs/places/sobornyi-shopfronts.md.
+export const panoramaShops:PhotographedShop[]=[
+  {building:163552839,from:11,to:0,at:57,name:'Салон Обои',retail:'hardware',fascia:{width:9.8,tone:0xe0b52a}},
+  {building:163552839,from:11,to:0,at:39.3,name:'SHARA.ZP.UA',retail:'electronics',fascia:{width:5,tone:0x2465ad}},
+  {building:163552839,from:11,to:0,at:13.9,name:'VSESVIT.BIZ',retail:'yes',fascia:{width:6.4,tone:0xe58226}},
+  {building:163553688,from:18,to:0,at:16.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:9.8,tone:0xc83065}},
+  {building:163553701,from:3,to:0,at:54,name:'МТС',retail:'mobile_phone',fascia:{width:7,tone:0xcf2630}},
+  {building:163553701,from:3,to:0,at:44.8,name:'Ювелирный',retail:'jewelry',fascia:{width:9.2,tone:0x34302f}},
+  {building:163553701,from:3,to:0,at:23.7,name:'Аптека Опт Торг',retail:'pharmacy',fascia:{width:5,tone:0xc0332f}},
+  {building:163553678,from:6,to:7,at:30.9,name:'Техносток',retail:'electronics',fascia:{width:2.9,tone:0x215eb1}},
+  {building:163559967,from:3,to:4,at:31.1,name:'Клондайк',retail:'jewelry',fascia:{width:4,tone:0x55402b}},
+  {building:163559967,from:3,to:4,at:25.4,name:'Модница',retail:'clothes',fascia:{width:6.4,tone:0xb42c35}},
+  {building:163559967,from:3,to:4,at:15.6,name:'Кредитна спілка',retail:'yes',fascia:{width:4.6,tone:0x2d6b52}},
+  {building:163559967,from:3,to:4,at:2.9,name:'Техносток',retail:'electronics',fascia:{width:5.2,tone:0x215eb1}},
+  {building:114520204,from:7,to:0,at:86.1,name:'ДЕКА',retail:'jewelry',fascia:{width:6.8,tone:0x24211f}},
+  {building:114520204,from:7,to:0,at:79.6,name:'УкрСиббанк',retail:'bank',fascia:{width:5.1,tone:0x168157}},
+  {building:114520204,from:7,to:0,at:28,name:'Банк Михайлівський',retail:'bank',fascia:{width:5.8,tone:0xe5782b}},
+  {building:113812710,from:9,to:10,at:80.2,name:'Provans',retail:'clothes',fascia:{width:4.2,tone:0x8c7a86}},
+  {building:113812710,from:9,to:10,at:75.6,name:'Окна Двери',retail:'hardware',fascia:{width:3.4,tone:0x2768a8}},
+  {building:113812710,from:9,to:10,at:31,name:'ПриватБанк',retail:'bank',fascia:{width:3.4,tone:0x4b8f38}},
+  {building:91461846,from:1,to:2,at:68.7,name:'Бибигон',retail:'toys',fascia:{width:5.3,tone:0xd9902c}},
+  {building:91461846,from:1,to:2,at:60.4,name:'Гольфстрим',retail:'travel_agency',fascia:{width:5.4,tone:0x2b6a9f}},
+  {building:91461846,from:1,to:2,at:55.6,name:'BOX.ZP.UA',retail:'electronics',fascia:{width:3.4,tone:0x2f3338}},
+  {building:92417267,from:4,to:5,at:25.3,name:'Освіта',retail:'books',fascia:{width:4.6,tone:0x2f5f9b}},
+  {building:92417267,from:8,to:9,at:56.6,name:'Unison Bank',retail:'bank',fascia:{width:5,tone:0x36506e}},
+  {building:92417267,from:8,to:9,at:51,name:'Pietro Filipi',retail:'clothes',fascia:{width:5,tone:0x2a2725}},
+  {building:114432057,from:1,to:2,at:60.5,name:'Велоцентр',retail:'bicycle',fascia:{width:3.6,tone:0xb92b2b}},
+  {building:164367169,from:1,to:2,at:44.4,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:11.6,tone:0xe0bb33}},
+  {building:164367169,from:1,to:2,at:12.4,name:'Кулинария',retail:'deli',fascia:{width:5.8,tone:0xe3bd35}},
+  {building:60908461,from:1,to:2,at:53.8,name:'Індустріалбанк',retail:'bank',fascia:{width:11.8,tone:0x2f5d8c}},
+  {building:112577443,from:4,to:0,at:67,name:'Стильний одяг',retail:'clothes',fascia:{width:9.2,tone:0x2f5f9f}},
+  {building:112577443,from:4,to:0,at:57.5,name:'Цитрус',retail:'mobile_phone',fascia:{width:9,tone:0xee7d23}},
+  {building:112577443,from:4,to:0,at:48.4,name:'Модниця',retail:'clothes',fascia:{width:8.4,tone:0xb23a4b}},
+  {building:112577443,from:4,to:0,at:38.6,name:'Arber',retail:'clothes',fascia:{width:10,tone:0x24211f}},
+  {building:112577440,from:13,to:0,at:109,name:'EVA',retail:'chemist',fascia:{width:9.7,tone:0x3f9a4b}},
+  {building:112577440,from:13,to:0,at:96.4,name:'Лото',retail:'lottery',fascia:{width:14.6,tone:0xc43a2c}},
+  {building:112577440,from:13,to:12,at:27.3,name:'КредоБанк',retail:'bank',fascia:{width:3.4,tone:0x2a62a3}},
+  {building:118587476,from:6,to:0,at:5.9,name:'Freely Dance',retail:'sports',fascia:{width:4.6,tone:0xa3262c}},
+  {building:769123812,from:0,to:1,at:41.7,name:'Цирюльня',retail:'hairdresser',fascia:{width:3.7,tone:0x4b3a34}},
+  {building:769123812,from:0,to:1,at:24.8,name:'Канцтовары',retail:'stationery',fascia:{width:4.7,tone:0xc7548a}},
+  {building:769123812,from:0,to:1,at:20.1,name:'Чистий світ',retail:'chemist',fascia:{width:3.8,tone:0x3f9a4b}}
+]
+
+// Mapped points that the same panoramas confirm, or whose bay another tenant
+// held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
+export const panoramaPins=new Map<number,ShopPin>([
+  [6846944492,['DRINK',7.2,0x712127,{building:163553688,from:18,to:0,at:7.3}]],
+  [4281086291,['Crédit Agricole',6,0x1f7f86,{building:163553701,from:3,to:0,at:62.2}]],
+  [4281086292,['Мед-Сервіс',7.8,0x2b5fa8,{building:163553701,from:3,to:0,at:35.1}]],
+  [7883277225,['Ломбард Капітал',4.8,0xc22e2c,{building:430220907,from:1,to:2,at:11.2}]],
+  [11435610417,['Алло',7.2,0xd41136,{building:430218954,from:1,to:2,at:49.8}]],
+  [11435610416,['Лото',3.6,0xe5862a,{building:430220907,from:1,to:2,at:3.2},'lottery']],
+  [13437169512,['Капітал',3.2,0xc22e2c,{building:163553678,from:6,to:7,at:34.2}]],
+  [13472915762,['Капітал',3.9,0xc22e2c]],
+  [4281098970,['Сбербанк России',11.4,0x248743,{building:114520204,from:7,to:0,at:45.8}]],
+  [11169820825,['Люксоптика',7.4,0x327047,{building:114520204,from:7,to:0,at:35.8}]],
+  [11152678443,["Colin's",5,0x24211f]],
+  // Only the trade is legible: bicycles in the window, no brand.
+  [6416264485,['Веломагазин',5.2,0x35607a]],
+  [13472915772,['Мідас',3.3,0x34302f]],
+  [13432089258,['Светосила',3.5,0xb92b2b]],
+  [13432089262,['Планета мавп',3.4,0x3f7f4a,{building:113812710,from:9,to:10,at:87.1}]],
+  [13432089268,['AVEN TOUR',4.8,0x2f7fb0,{building:113812710,from:9,to:10,at:26.2}]],
+  [13472915784,['Humana',5.4,0xe0bb33,{building:92417267,from:4,to:5,at:39.8}]],
+  [14197265811,['JOOP!',11.2,0x24211f,{building:164362728,from:1,to:2,at:57.6}]],
+  [14197265802,['Vodafone',9.4,0xcf2630,{building:164367169,from:1,to:2,at:33}]],
+  [14316498796,['Супер Печенюшка',4,0xe3bd35,{building:164367169,from:1,to:2,at:17.8}]],
+  [13208100577,['Оптика',4.4,0xb92b2b,{building:60908461,from:1,to:2,at:44.2}]],
+  [9430357505,['Eva',20,0xf77921,{building:112577443,from:4,to:0,at:14}]],
+  [14155389409,['massa',6.6,0x5c9f2c,{building:112577456,from:2,to:3,at:10.6},'clothes']],
+  [4407435589,['Цитрус',20,0xee7d23,{building:112577440,from:13,to:0,at:21.4}]]
+])

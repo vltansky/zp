@@ -211,8 +211,8 @@ test('September 2015 avenue signs keep their wall and their order between mapped
     [353755043,2,['Зірка','Мебельный салон','Кінотеатр']],
     [1498754240,8,['Unex Bank']],
     [428986870,0,['Банк Хрещатик']],
-    [164362728,2,['Аптека']],
-    [430218954,2,['Page','Київстар']]
+    [164362728,2,['Аптека','JOOP!']],
+    [430218954,2,['Алло','Page','Київстар']]
   ]
   for(const [id,edge,order] of walls){
     const b=world.city.buildings.find(b=>b.id===id)!

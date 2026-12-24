@@ -9,12 +9,13 @@ import type {City} from '../src/types.ts'
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const world=new World(city)
 
-test('the three offset retail pins at 156 face the avenue, clear of the side wing',()=>{
+test('the retail row at 156 face the avenue, clear of the side wing',()=>{
   const b=world.near(2550,1492).walls.find(b=>b.id===112577443)!
   const front=walls(b).find(w=>w.length>100&&w.end[0]>w.a[0])!
   const shops=shopfronts.get(b)?.get(front.a)??[]
   // Подорожник is a pharmacy mapped in 2025: a later tenant on an unsigned, paved front.
-  assert.deepEqual(shops.map(s=>s.name).sort(),['Eva','Сирне Королівство'])
+  // The other names are read on the August 2016 panorama.
+  assert.deepEqual(shops.map(s=>s.name).sort(),['Arber','Eva','Модниця','Стильний одяг','Цитрус'])
   assert.ok(pavedFronts(b)?.get(front.a)?.some(f=>!f.name))
   for(const s of shops){
     const t=s.center/front.length

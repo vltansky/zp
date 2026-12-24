@@ -7,8 +7,9 @@ import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const additions=eraItems([],city.buildings).filter(i=>i.type==='shop'&&i.node===undefined)
 const world=new World(city)
+// The world corrects some outlines, so the wall vertices refer to its rings.
+const additions=eraItems([],world.city.buildings).filter(i=>i.type==='shop'&&i.node===undefined)
 
 test('every reconstructed shop without a map pin resolves to exactly one frontage',()=>{
   const fronts=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())

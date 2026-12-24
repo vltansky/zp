@@ -14,6 +14,6 @@ export function barrierStyle(record:MapDetail){
     hedge:record.fenceType==='hedge',
     solid,
     mesh:record.material==='wire'||['chain','chain_link','wire','wire_mesh'].includes(record.fenceType??''),
-    railing:['railing','metal_bars'].includes(record.fenceType??''),
+    railing:['railing','metal_bars','diamond_railing'].includes(record.fenceType??''),
   }
 }

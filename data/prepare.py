@@ -175,6 +175,8 @@ BUILDING_FORM = {
     112577446: dict(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»"),
     353744512: dict(levels=3, roof="flat"),
     354840752: dict(levels=2, roof="hipped"),
+    # One-storey pavilion on the August 2016 panorama of Металлургов.
+    890581233: dict(levels=1),
 }
 
 

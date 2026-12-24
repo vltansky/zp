@@ -40,7 +40,7 @@ function bays(f:Face,from:number,to:number,g:number,top:number,lod:number,door=-
 }
 
 // Street end: six square white columns over a wide flight, the raised
-// nave behind with a window row and the roof letters (Russian in 2011).
+// nave behind with a window row and the roof letters (Russian in 2016).
 function portico(f:Face,y:number,g:number,top:number,lod:number){
   const w=f.length,mid=w/2,span=w*nave,floor=y+krytyiStair.rise
   steps(f,coveredHallId,y,0xa49c94)
@@ -73,7 +73,9 @@ function hall(b:Batches,ring:Point[],y:number,top:number,bottom:number,lod:numbe
       f.box(w/2,top-.2,w*nave,naveRise+.2,0,long,pink,true)
       f.box(w/2,top+naveRise-.38,w*nave+.24,.38,.2,.26,cornice)
       if(lod<2)for(let k=0;k<8;k++)f.panel(w/2-w*nave/2+w*nave*(k+.5)/8,top+.35,w*nave/8-.6,1.15,.012,glass)
-      f.text('КРЫТЫЙ РЫНОК',w/2,top+1.75,1.35,.06,0xc0302a)
+      // August 2016 panorama: deep yellow letters with pale blue sides.
+      if(lod<2)f.text('КРЫТЫЙ РЫНОК',w/2-.13,top+1.79,1.35,.05,0x6fa9cf)
+      f.text('КРЫТЫЙ РЫНОК',w/2,top+1.75,1.35,.08,0xe2b41f)
       continue
     }
     bays(f,0,w,g,top,lod,end?Math.floor(Math.round(w/4.6)/2):-1)
