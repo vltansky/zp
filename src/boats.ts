@@ -3,7 +3,8 @@ import * as T from 'three'
 import {boatRoutes,hulls,station,type Craft,type Route} from './boatRoutes.ts'
 import {boatShape} from './boatModel.ts'
 import {boatWakes} from './boatWake.ts'
-import {craftFinish,navLamps} from './craftParts.ts'
+import {navLamps} from './craftParts.ts'
+import {craftFinish,craftGlass} from './craftFinish.ts'
 import {nightPower} from './lampGlow.ts'
 
 import type {Waterway} from './waterway.ts'
@@ -70,7 +71,7 @@ export class Boats{
   readonly boats:Afloat[]
   private water:Waterway
   private mobile:boolean
-  private pools=new Map<string,{paint:T.InstancedMesh;trim:T.InstancedMesh}>()
+  private pools=new Map<string,{paint:T.InstancedMesh;trim:T.InstancedMesh;glass?:T.InstancedMesh}>()
   private wakes:ReturnType<typeof boatWakes>
   private lamps:T.InstancedMesh
   private eye={x:NaN,z:NaN}
@@ -84,21 +85,22 @@ export class Boats{
     this.water=water;this.mobile=mobile
     this.boats=boatRoutes().flatMap((route,i)=>Array.from({length:route.boats},(_,n):Afloat=>
       ({route,n,seed:i*7+n*3,x:0,z:0,y:0,yaw:0,speed:0,curve:0,shown:false,out:false})))
-    const finish=craftFinish()
+    const finish=craftFinish(),clear=craftGlass()
     const count=(kind:Craft)=>this.boats.filter(b=>b.route.kind===kind).length
     for(const kind of Object.keys(hulls) as Craft[])for(const far of [false,true]){
-      const shape=boatShape(kind,far),make=(g:T.BufferGeometry)=>{
-        const mesh=new T.InstancedMesh(g,finish,count(kind))
+      const shape=boatShape(kind,far),make=(g:T.BufferGeometry,m=finish)=>{
+        const mesh=new T.InstancedMesh(g,m,count(kind))
         mesh.frustumCulled=false;mesh.count=0;mesh.receiveShadow=!far
         mesh.name='boat-'+kind+(far?'-far':'')
         this.group.add(mesh)
         return mesh
       }
-      const paint=make(shape.paint),trim=make(shape.trim)
+      const paint=make(shape.paint),trim=make(shape.trim),glass=shape.glass&&make(shape.glass,clear)
+      if(glass)glass.renderOrder=2
       // Allocate the colours up front: adding them later would recompile.
       const white=new T.Color(1,1,1)
       for(let i=0;i<count(kind);i++){paint.setColorAt(i,white);trim.setColorAt(i,white)}
-      this.pools.set(kind+far,{paint,trim})
+      this.pools.set(kind+far,{paint,trim,glass})
     }
     this.wakes=boatWakes(this.boats.length)
     this.lamps=navLamps(this.boats.length*4)
@@ -123,18 +125,22 @@ export class Boats{
   }
   frame(eye:{x:number;z:number},seconds:number,sky:Weather){
     this.update(eye.x,eye.z,seconds,sky)
-    for(const {paint,trim} of this.pools.values())paint.count=trim.count=0
+    for(const {paint,trim,glass} of this.pools.values()){
+      paint.count=trim.count=0
+      if(glass)glass.count=0
+    }
     this.wakes.begin(seconds);this.lamps.count=0
     const night=nightPower.value>.001,limit=this.mobile?120:nearby
     for(const b of this.boats){
       if(!b.shown)continue
       const {kind}=b.route,d=Math.hypot(b.x-eye.x,b.z-eye.z),{length,beam}=hulls[kind]
       if(d>(kind==='motorboat'?1500:horizon))continue
-      const {paint,trim}=this.pools.get(kind+(d>limit+(kind==='motorboat'?0:120)))!
+      const {paint,trim,glass}=this.pools.get(kind+(d>limit+(kind==='motorboat'?0:120)))!
       this.pose3(b,seconds,sky)
       const i=paint.count++
       trim.count++
       paint.setMatrixAt(i,this.pose);trim.setMatrixAt(i,this.pose)
+      if(glass){glass.setMatrixAt(i,this.pose);glass.count=paint.count}
       paint.setColorAt(i,tint.set(paints[kind][b.seed%paints[kind].length]))
       if(d<900)this.wakes.add(this.spot.makeRotationY(Math.PI/2-b.yaw).setPosition(b.x,b.y,b.z),b.speed,b.curve,beam,length)
       if(night)for(const [x,y,z,size,red,green,blue] of lights[kind]){
@@ -143,7 +149,8 @@ export class Boats{
         this.lamps.setColorAt(n,tint.setRGB(red,green,blue))
       }
     }
-    for(const {paint,trim} of this.pools.values())if(paint.count){
+    for(const {paint,trim,glass} of this.pools.values())if(paint.count){
+      if(glass)glass.instanceMatrix.needsUpdate=true
       paint.instanceMatrix.needsUpdate=trim.instanceMatrix.needsUpdate=true
       paint.instanceColor!.needsUpdate=true
     }
@@ -171,9 +178,8 @@ export class Boats{
     }
   }
   dispose(){
-    for(const {paint,trim} of this.pools.values()){
-      paint.geometry.dispose();trim.geometry.dispose();paint.dispose();trim.dispose()
-      ;(paint.material as T.Material).dispose()
+    for(const {paint,trim,glass} of this.pools.values())for(const m of [paint,trim,glass])if(m){
+      m.geometry.dispose();m.dispose();(m.material as T.Material).dispose()
     }
     this.wakes.dispose()
     ;(this.lamps.material as T.Material).dispose();this.lamps.dispose()

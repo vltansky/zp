@@ -104,7 +104,7 @@ test('boat meshes are finite, sit in the water and get cheaper with distance',()
   const count=(s:ReturnType<typeof boatShape>)=>(s.paint.attributes.position.count+s.trim.attributes.position.count)/3
   for(const kind of ['launch','barge','motorboat'] as const){
     const near=boatShape(kind),far=boatShape(kind,true),{length,beam}=hulls[kind]
-    assert.ok(count(near)<5200&&count(far)<420,kind+' '+count(near)+' '+count(far))
+    assert.ok(count(near)<24000&&count(far)<420,kind+' '+count(near)+' '+count(far))
     for(const g of [near.paint,near.trim,far.paint,far.trim]){
       assert.ok(g.attributes.position.array.every(Number.isFinite))
       assert.ok(g.attributes.normal.array.every(Number.isFinite))

@@ -2,7 +2,7 @@ import {craftMix} from '../src/craftSound.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
-import {PerspectiveCamera,Mesh} from 'three'
+import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -12,6 +12,7 @@ import {createCraft} from '../src/craft.ts'
 import {Boats} from '../src/boats.ts'
 import {AerialCity} from '../src/aerialCity.ts'
 import {helicopterModel} from '../src/helicopterModel.ts'
+import {boatShape,outboard} from '../src/boatModel.ts'
 import {roofTop} from '../src/roofTops.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
@@ -169,8 +170,31 @@ test('the helicopter mesh is finite, stands on its wheels and stays light',()=>{
     assert.ok(position.array.every(Number.isFinite))
     triangles+=(o.geometry.index?.count??position.count)/3
   })
-  assert.ok(triangles<9000,String(triangles))
+  assert.ok(triangles<28000,String(triangles))
   m.dispose()
+})
+test('every craft face points the way its normal does and carries a finish',()=>{
+  // A face wound against its normal is lit from inside and shades itself.
+  const heli=helicopterModel(),meshes=[...heli.group.children].filter(o=>o instanceof Mesh&&o.name!=='navigation-lights').map(o=>(o as Mesh).geometry)
+  const solid=meshes.filter(g=>g.attributes.finish)
+  assert.ok(solid.length>=4)
+  for(const kind of ['launch','barge','motorboat'] as const)for(const far of [false,true]){const {paint,trim}=boatShape(kind,far);solid.push(paint,trim)}
+  solid.push(outboard())
+  const [a,b,c]=[new Vector3(),new Vector3(),new Vector3()]
+  for(const [k,g] of solid.entries()){
+    const {position,normal,finish}=g.attributes
+    assert.equal(finish.count,position.count)
+    let wrong=0
+    for(let i=0;i<position.count;i+=3){
+      a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,i+1).sub(a);c.fromBufferAttribute(position,i+2).sub(a)
+      const face=b.cross(c),area=face.length()
+      if(area<1e-7)continue
+      c.fromBufferAttribute(normal,i).add(a.fromBufferAttribute(normal,i+1)).add(a.fromBufferAttribute(normal,i+2))
+      if(face.dot(c)<-1e-9)wrong++
+    }
+    assert.ok(wrong<Math.max(8,position.count/300),'mesh '+k+': '+wrong+' of '+position.count/3)
+  }
+  heli.dispose()
 })
 test('the aerial city keeps every building, inside a fixed budget',()=>{
   const city=new AerialCity(w)

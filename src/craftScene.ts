@@ -3,6 +3,8 @@ import {Group} from 'three'
 import {finish,inSlices} from './startupWork.ts'
 import {findSpots} from './craftSpots.ts'
 import {boatRoutes} from './boatRoutes.ts'
+import {prepareBoats} from './boatModel.ts'
+import {prepareHelicopter} from './helicopterModel.ts'
 import type {Player} from './motion.ts'
 import type {Controls} from './control.ts'
 import type {Atmosphere} from './light.ts'
@@ -31,6 +33,8 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     const spots=yield* findSpots(world,obstacle)
     boatRoutes()
     yield
+    yield* prepareBoats()
+    yield* prepareHelicopter()
     fleet=new Boats(spots.water,device.mobile)
     yield
     craft=createCraft(world,{fleet,mobile:device.mobile,spots})

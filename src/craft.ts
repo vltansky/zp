@@ -7,9 +7,10 @@ import {Motorboat} from './boating.ts'
 import {ceiling,Helicopter} from './flight.ts'
 import {findSpots,type Spot,type Spots} from './craftSpots.ts'
 import {finish} from './startupWork.ts'
-import {boatShape,helmSeat,outboard,outboardPivot,rider} from './boatModel.ts'
+import {boatShape,helmSeat,outboard,outboardPivot} from './boatModel.ts'
 import {boatWakes} from './boatWake.ts'
-import {craftFinish,Parts} from './craftParts.ts'
+import {Parts,rider} from './craftParts.ts'
+import {craftFinish,craftGlass} from './craftFinish.ts'
 import {helicopterModel} from './helicopterModel.ts'
 import {clamp} from './geography.ts'
 
@@ -135,22 +136,25 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const tilt=new T.Euler(0,0,0,'YZX'),pose=new T.Matrix4(),tint=new T.Color()
   let fleetMesh:ReturnType<typeof buildBoats>|undefined,machine:ReturnType<typeof helicopterModel>|undefined
   function buildBoats(){
-    const finish=craftFinish(),{paint,trim}=boatShape('motorboat',false,false),motor=outboard()
-    const moored=[paint,trim,motor].map(g=>{
-      const m=new T.InstancedMesh(g,finish,boats.length)
+    const finish=craftFinish(),clear=craftGlass(),{paint,trim,glass}=boatShape('motorboat',false,false),motor=outboard()
+    const moored=[paint,trim,motor,glass!].map(g=>{
+      const m=new T.InstancedMesh(g,g===glass?clear:finish,boats.length)
       m.frustumCulled=false;m.count=0;m.receiveShadow=true
       return m
     })
     for(let i=0;i<boats.length;i++)moored[0].setColorAt(i,tint.set(0xffffff))
-    const own=new T.Group(),parts=new Parts(),hull=finish.clone()
+    const own=new T.Group(),parts=new Parts(),hull=craftFinish()
     rider(parts,helmSeat[0]-.06,helmSeat[1]+.03,helmSeat[2],0x2f5d7e)
     const steer=new T.Mesh(motor,finish)
     steer.position.set(...outboardPivot)
     own.add(new T.Mesh(paint,hull),new T.Mesh(trim,finish),new T.Mesh(parts.merge(),finish),steer)
     for(const m of own.children)m.castShadow=m.receiveShadow=true
+    const screen=new T.Mesh(glass,clear)
+    screen.renderOrder=moored[3].renderOrder=2
+    own.add(screen)
     const wake=boatWakes(1)
     group.add(...moored,own,wake.mesh)
-    return {moored,own,steer,wake,hull,finish}
+    return {moored,own,steer,wake,hull,finish,clear}
   }
   // `seconds` is the clock shared with the water shader.
   function frame(p:Rider,dt:number,seconds:number,sky:CraftSky){
@@ -171,7 +175,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         swell(b.x,b.z,seconds,4.7,chop*.7,sway)
         tilt.set(sway.roll,Math.PI/2-b.yaw,sway.pitch)
         pose.makeRotationFromEuler(tilt).setPosition(b.x,y+sway.y,b.z)
-        moored[0].setMatrixAt(n,pose);moored[1].setMatrixAt(n,pose)
+        moored[0].setMatrixAt(n,pose);moored[1].setMatrixAt(n,pose);moored[3].setMatrixAt(n,pose)
         moored[0].setColorAt(n,tint.set(boatPaints[i%boatPaints.length]))
         moored[2].setMatrixAt(n,pose.multiply(place.makeTranslation(...outboardPivot)))
         n++
@@ -205,6 +209,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         g.rotation.order='YZX'
         g.rotation.set(own?heli.roll:0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:0)
         g.position.set(x,own?heli.y:w.height(x,z),z)
+        machine.crew.visible=own
         // The rotor of the machine just left keeps winding down.
         machine.frame(dt,own||near&&near.x===heli.x&&near.z===heli.z?heli.rotor:0,seconds,sky.light)
       }
@@ -262,10 +267,10 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],
     dispose(){
       if(fleetMesh){
-        const {moored,own,wake,hull,finish}=fleetMesh
+        const {moored,own,wake,hull,finish,clear}=fleetMesh
         for(const m of moored){m.geometry.dispose();m.dispose()}
         own.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
-        wake.dispose();hull.dispose();finish.dispose()
+        wake.dispose();hull.dispose();finish.dispose();clear.dispose()
       }
       machine?.dispose()
       group.removeFromParent()
