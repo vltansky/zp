@@ -53,17 +53,17 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   const canvas=document.createElement('canvas')
   if(data){
-    // Grass reads the original mask in canvas coordinates, including its border.
+    // Worker already computed lawnMask for lod=0, so transfer ImageBitmap
+    // zero-copy via bitmaprenderer and free CPU pixels after GPU upload.
     canvas.width=data.mask.width;canvas.height=data.mask.height
-    const bitmap=lod>0&&canvas.getContext('bitmaprenderer')
+    const bitmap=(lod>0||data.lawnMask)&&canvas.getContext('bitmaprenderer')
     if(bitmap)bitmap.transferFromImageBitmap(data.mask)
     else{
       try{canvas.getContext('2d')!.drawImage(data.mask,0,0)}
       finally{data.mask.close()}
     }
   }else paint(w,cell,lod,canvas)
-  // Grass samples only the near mask, which keeps its pixels.
-  const map=lod?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
+  const map=lod||data?.lawnMask?uploadOnce(new T.CanvasTexture(canvas)):new T.CanvasTexture(canvas)
   map.anisotropy=4
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true
@@ -74,9 +74,9 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   // Cache each combination separately. Texture arrays keep the variant
   // with the home override and wear within WebGL2's 16 sampler minimum.
   const pads=wear?landingRows(w,cell):[]
-  // Share one compiled variant across ordinary stop tiles. Denser future
-  // imports receive larger arrays instead of silently dropping platforms.
-  const slots=18*Math.ceil(pads.length/18)
+  // Keep one compiled variant across all wear tiles (with or without bus stops)
+  // so driving into a stop tile never triggers mid-drive shader compilation.
+  const slots=wear?Math.max(18,18*Math.ceil(pads.length/18)):0
   const near=cell.i>=-2&&cell.i<=1&&cell.j>=-3&&cell.j<=0
   const festival=cell.i>=16&&cell.i<=18&&cell.j>=8&&cell.j<=9
   // Cut both sides of page seams from the same survey frame. Keep the
@@ -339,5 +339,6 @@ uniform float nightPower;
     porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
+  if(data?.lawnMask)mesh.userData.lawnMask=data.lawnMask
   return mesh
 }

@@ -200,6 +200,22 @@ async function start(){
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   // Everything else in the scene is static between streaming updates.
   sky.cacheShadows(renderer,[fleet.group,pedestrian.passers.group,pedestrian.body,garageFleet.car,...(session?[session.group]:[])])
+  // Pre-compile traffic and pedestrian shaders once at startup so spawning a new
+  // vehicle model (e.g. Octavia/Bogdan) mid-drive never stalls for 300-900 ms.
+  for(const root of [fleet.group,pedestrian.passers.group]){
+    const savedVis=root.visible
+    const saved:[T.InstancedMesh,number,boolean][]=[]
+    root.visible=true
+    root.traverse(o=>{
+      if(o instanceof T.InstancedMesh&&(!o.visible||o.count===0)){
+        saved.push([o,o.count,o.visible])
+        o.count=1;o.visible=true
+      }
+    })
+    renderer.compile(root,cam,scene)
+    for(const [o,count,vis] of saved){o.count=count;o.visible=vis}
+    root.visible=savedVis
+  }
   if(walk)ui.atlas.guideWalk(walk)
   let last=performance.now(),frames=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
@@ -262,7 +278,7 @@ async function start(){
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
       updateUnityFlag(now*.001)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.shadowRevision,
-      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length)
+      pedestrian.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,district.nearShadowRevision)
     fleet.update(cam)
     pedestrian.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)

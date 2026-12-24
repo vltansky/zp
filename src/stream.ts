@@ -42,6 +42,7 @@ export class District{
   lamps:T.Vector3[]=[]
   porches:PorchLamp[]=[]
   shadowRevision=0
+  nearShadowRevision=0
   pages=new Map<number,Page>()
   queue:Request[]=[]
   last=''
@@ -66,7 +67,7 @@ export class District{
     const {keep,queue,ahead}=select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages)
     this.queue=queue
     this.ahead=ahead
-    for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
+    for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++;if(page.lod<2)this.nearShadowRevision++}
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
     // never publish an obsolete LOD or a tile from the previous destination.
@@ -130,6 +131,7 @@ export class District{
     this.pages.set(k,page)
     this.scene.add(page.group)
     this.shadowRevision++
+    if(page.lod<2||old&&old.lod<2)this.nearShadowRevision++
     this.queue.splice(this.queue.indexOf(request),1)
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room

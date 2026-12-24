@@ -82,10 +82,13 @@ export function sunCascade(scene:T.Scene){
         shadow.map=null
       }
     },
-    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean){
+    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean,defer=false){
       if(!far.visible)return
       const target=far.target.position
       const x=Math.round(p.x/24)*24,y=Math.round(p.y/12)*12,z=Math.round(p.z/24)*24
+      // Avoid rebuilding both near ShadowCache and far cascade on the same frame
+      // (which spiked to 580 shadow draws). Defer far cascade by 1 frame when near is dirty.
+      if(defer)return
       // Cache the distant streets through actor animation. Refresh once the
       // incoming pages settle, instead of redrawing them on every upload.
       if(far.intensity&&(target.x!==x||target.y!==y||target.z!==z||settled&&revision!==streamRevision)){

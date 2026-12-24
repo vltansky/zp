@@ -2,6 +2,7 @@ import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
 import {World} from './geography.ts'
 import {groundGrid,paint} from './groundGrid.ts'
+import {plantingMask} from './lawnField.ts'
 import {paintWear,wearKind} from './wear.ts'
 import type {City} from './types.ts'
 import type {TypedArray} from 'three'
@@ -10,6 +11,8 @@ export type GroundData={
   buildings:ReturnType<typeof packBuildings>
   street:ReturnType<typeof streetPlan>
   mask:ImageBitmap
+  // Compact 1-byte/cell grass mask built in worker to avoid main-thread getImageData stalls.
+  lawnMask?:Uint8Array
   // Wheel wear and finish map for near pages with roads, painted here too.
   wear?:ImageBitmap
   index:TypedArray
@@ -39,6 +42,12 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
     const geo=groundGrid(world,cell)
     const {position,normal,uv,pool}=geo.attributes
     const transfer:Transferable[]=[]
+    let lawnMask:Uint8Array|undefined
+    if(lod===0){
+      const raw=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height)
+      lawnMask=plantingMask(raw.data,canvas.width)
+      transfer.push(lawnMask.buffer)
+    }
     const buildings=packBuildings(world,cell,data.architecture??lod,transfer)
     const street=streetPlan(world,cell,lod)
     let wear:ImageBitmap|undefined
@@ -47,7 +56,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob})=>{
       paintWear(world,cell,lod,surface,street.walks)
       transfer.push(wear=surface.transferToImageBitmap())
     }
-    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),wear,index:geo.index!.array,
+    const result:GroundData={buildings,street,mask:canvas.transferToImageBitmap(),lawnMask,wear,index:geo.index!.array,
       position:position.array,normal:normal.array,uv:uv.array,pool:pool.array}
     self.postMessage({id,result},{transfer:[...transfer,result.mask,geo.index!.array.buffer,
       position.array.buffer,normal.array.buffer,uv.array.buffer,pool.array.buffer]})

@@ -135,7 +135,7 @@ export class Atmosphere {
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
   }
-  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,nearRevision=streamRevision){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       const haze=aprilHaze(p.x,p.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
@@ -164,16 +164,16 @@ export class Atmosphere {
     const x=Math.round(p.x/6)*6,y=Math.round(p.y/3)*3,z=Math.round(p.z/6)*6
     // Visible actors can animate while stationary. Keep one dirty frame
     // after switching to first person to erase their last shadow. Only
-    // streaming and the grid snap invalidate the cached static casters.
-    const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
+    // near-page streaming and the grid snap invalidate the cached static casters.
+    const moved=nearRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
     if(moved)this.shadowCache.dirty=true
     if(actorVisible||this.actorsShown||moved)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
-    this.shadowRevision=streamRevision
+    this.shadowRevision=nearRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
-    this.cascade.frame(p,this.dir,streamRevision,settled)
+    this.cascade.frame(p,this.dir,streamRevision,settled,moved)
     if(this.drops.visible){
       this.drops.position.set(p.x,p.y-8,p.z)
     }

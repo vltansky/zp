@@ -32,13 +32,19 @@ const cache=new WeakMap<Ground,Sample>()
 function sample(ground:Ground){
   const cached=cache.get(ground)
   if(cached)return cached
-  // Copy the final painted surface only when the camera first reaches it.
-  // A weak key lets page eviction reclaim the CPU mask along with its mesh.
-  const canvas=ground.material.map!.image as HTMLCanvasElement
-  if(canvas.width!==2*span||canvas.height!==2*span)throw Error('Unexpected near terrain resolution')
-  const raw=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height)
   const p=ground.geometry.getAttribute('position')
-  const value={pixels:plantingMask(raw.data,canvas.width),y:(i:number)=>p.getY(i)}
+  const precomputed=ground.userData.lawnMask as Uint8Array|undefined
+  let pixels:Uint8Array
+  if(precomputed){
+    pixels=precomputed
+  }else{
+    // Synchronous arrival pages built on main thread fall back to reading the canvas.
+    const canvas=ground.material.map!.image as HTMLCanvasElement
+    if(canvas.width!==2*span||canvas.height!==2*span)throw Error('Unexpected near terrain resolution')
+    const raw=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height)
+    pixels=plantingMask(raw.data,canvas.width)
+  }
+  const value={pixels,y:(i:number)=>p.getY(i)}
   cache.set(ground,value)
   return value
 }
