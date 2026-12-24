@@ -65,7 +65,7 @@ for(const b of city.buildings){
       const room=source.id===60908531?2:b.id===1297695760&&shop.name==='Одиссей'?4:index
       // Espressio has a raised display at the front of the stair landing.
       const depth=venue?.id==='espressio'?.39:.268
-      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
+      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
     }
   }
 }

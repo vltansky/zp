@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {eraItems} from '../src/eraShops.ts'
+import renames from '../data/eraRenames.json' with {type:'json'}
 import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -27,5 +28,17 @@ test('2016 names take the place of confirmed successors on the same avenue front
     if(item.node===undefined||!names.has(item.node))continue
     assert.equal(item.name,names.get(item.node))
     if(item.node===1211691781)assert.equal(item.retail,'restaurant')
+  }
+})
+
+test('a shop taken over after 2016 shows the business that traded before it, city-wide',()=>{
+  const now=new Map(city.items.map(item=>[item.node,item]))
+  for(const {node,current,name,retail,seen,until} of renames){
+    assert.ok(seen<'2017-01-01'&&until>='2017-01-01',`${node} dates`)
+    const item=now.get(node)
+    // A refreshed slice with another tenant needs a new look at the history.
+    assert.equal(item?.name,current,`${node} is no longer ${current}`)
+    const [then]=eraItems([item!],[])
+    assert.deepEqual([then.name,then.retail,then.p],[name,retail,item!.p])
   }
 })
