@@ -107,10 +107,12 @@ await withBrowser(async browser=>{
   // At 226 the electronics store replaces the later Апельмон logo.
   // The current era inventory has 101 marks before excluding the two
   // modern chain signs behind the single historic pavilion at 218.
+  // data/eraRenames.json then removes Ощадбанк at 218 and brings back Апельмон
+  // at Незалежної України 62 and ПриватБанк at Ладозька 4 (100 to 101).
   assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
   // The wide PROSTOR display has no OSM node or separate chain mark.
   assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.width>9&&!t.mark&&t.node===undefined))
-  assert.equal(report.brands,100)
+  assert.equal(report.brands,101)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
