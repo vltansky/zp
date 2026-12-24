@@ -5,7 +5,7 @@ import {CourtyardProbe} from '../src/courtyardProbe.ts'
 import {leftOut,programReady} from '../src/programReady.ts'
 import {StreetProbe} from '../src/streetProbe.ts'
 
-const program=(ready=false)=>({ready,usedTimes:1,lookups:0,isReady(){return this.ready},getUniforms(){this.lookups++;return this}})
+const program=(ready=false)=>({ready,seq:[],usedTimes:1,lookups:0,isReady(){return this.ready},getUniforms(){this.lookups++;return this}})
 type Fake=ReturnType<typeof program>
 
 function setup(){

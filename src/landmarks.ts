@@ -54,6 +54,7 @@ import hedge from '../assets/hedge_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
 import {uploadOnce} from './uploadOnce.ts'
+import {still} from './still.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
@@ -434,7 +435,7 @@ export type RegisterLandmark=(name:string,points:Point[],margin:number,draw:(gro
 
 export function landmarks(w:World){
   const group=new T.Group(),work:LandmarkWork[]=[]
-  group.name='landmarks'
+  group.name='landmarks';group.matrixAutoUpdate=false
   const add:RegisterLandmark=(name,points,margin,draw)=>{
     if(!points.length)return
     work.push({bounds:landmarkBounds(points,margin),*build(){
@@ -442,7 +443,7 @@ export function landmarks(w:World){
       out.name=name
       const steps=draw(out)
       if(steps)yield* steps
-      if(out.children.length)group.add(out)
+      if(out.children.length){group.add(out);still(out)}
     }})
   }
   const stamp=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>)=>

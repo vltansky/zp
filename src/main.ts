@@ -41,6 +41,7 @@ import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {programReady} from './programReady.ts'
+import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
 import beachViews from '../qa/beachViews.json'
@@ -166,6 +167,10 @@ async function start(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
+  // The scene stays at the origin. An automatic matrix here would make Three
+  // multiply the world matrix of every object again on every frame.
+  scene.matrixAutoUpdate=false
+  skipEmptyPools(renderer)
   const shaders=programReady(renderer,scene)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)

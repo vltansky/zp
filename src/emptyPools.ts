@@ -1,0 +1,21 @@
+import type * as T from 'three'
+
+// Three prepares the shader and all uniforms of a pool without instances, such
+// as boats out of sight, and then draws nothing. Skip those draws. Each pool
+// still comes back now and then, so that a shader for new lighting is ready
+// before the pool fills.
+const ready=Symbol('ready')
+type Draw=T.WebGLRenderer['renderBufferDirect']
+
+export function skipEmptyPools(renderer:T.WebGLRenderer){
+  const direct=renderer.renderBufferDirect as Draw
+  renderer.renderBufferDirect=((...args:Parameters<Draw>)=>{
+    const [,scene,,,object]=args,pool=object as T.InstancedMesh&{[ready]?:boolean}
+    // Three passes no scene for shadows, which use other shaders.
+    if(!scene||!pool.isInstancedMesh||pool.count){direct.apply(renderer,args);return}
+    if(pool[ready]&&(renderer.info.render.frame+pool.id)%64)return
+    // A shader that is still linking throws here and leaves the pool unready.
+    direct.apply(renderer,args)
+    pool[ready]=true
+  }) as Draw
+}

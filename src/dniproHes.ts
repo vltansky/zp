@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
 import {damRailPaint,damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwayFlow,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
+import {still} from './still.ts'
 import type {World} from './geography.ts'
 import {Batch} from './street.ts'
 import {
@@ -515,6 +516,7 @@ export function dniproHes(w:World,scene:T.Scene){
         landmark.add(shell.finish(shellConc),fixtures.finish(true),...fine)
       }
       scene.add(landmark)
+      still(landmark)
     }
     if(!landmark)return
     landmark.visible=distance<2200

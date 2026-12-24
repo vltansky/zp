@@ -1,6 +1,7 @@
 import * as T from 'three'
+import {lightUniforms,type Uniforms} from './lightUniforms.ts'
 
-type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]&{isReady():boolean}
+type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]&{isReady():boolean;getUniforms():Uniforms}
 type Draw=T.WebGLRenderer['renderBufferDirect']
 
 // The driver links shaders on its own threads, but the first uniform lookup
@@ -15,6 +16,7 @@ export function leftOut(renderer:T.WebGLRenderer){
 }
 export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now()){
   const waiting=new Set<Program>(),linking=Symbol('linking')
+  const lights=lightUniforms(()=>renderer.info.render.frame)
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0
   const adopt=(program:Program)=>{
     // Three deletes a program with its last material. Streets come back with
@@ -28,7 +30,9 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
       if(holding&&waiting.has(program))throw linking
       program.getUniforms=lookup
       waiting.delete(program)
-      return lookup.call(program)
+      const uniforms=lookup.call(program)
+      lights(uniforms)
+      return uniforms
     }
   }
   // A restored context brings a new, empty program list.
