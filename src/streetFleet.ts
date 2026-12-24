@@ -1,6 +1,7 @@
 import {refit,type FinishName} from './carFittings.ts'
 import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
@@ -104,7 +105,79 @@ export function streetFleet(onAsset?:()=>void){
 const white=new T.Color()
 const align=new T.Matrix4().makeRotationY(-Math.PI/2)
 const local=new T.Matrix4(),shift=new T.Matrix4()
+const identityElements=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+function isIdentity(m:T.Matrix4){
+  const e=m.elements
+  for(let i=0;i<16;i++)if(Math.abs(e[i]-identityElements[i])>1e-6)return false
+  return true
+}
+const matIds=new WeakMap<T.Material,number>()
+let nextMatId=1
+const matId=(m:T.Material)=>{let id=matIds.get(m);if(!id)matIds.set(m,id=nextMatId++);return id}
+function materialKey(m:T.Material):string{
+  if(!(m instanceof T.MeshStandardMaterial))return `u:${matId(m)}`
+  const customOnBefore=m.onBeforeCompile!==T.Material.prototype.onBeforeCompile
+  const customKey=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey():''
+  if(customOnBefore&&!customKey)return `u:${matId(m)}`
+  const coated=Boolean(m.defines&&'USE_CLEARCOAT' in m.defines)
+  const defs=m.defines?Object.entries(m.defines).sort(([a],[b])=>a<b?-1:1).map(([k,v])=>`${k}=${v}`).join(','):''
+  const defaults=(m as T.Material&{defaultAttributeValues?:Record<string,number[]>}).defaultAttributeValues
+  const defAttrs=defaults?Object.entries(defaults).sort(([a],[b])=>a<b?-1:1).map(([k,v])=>`${k}:${v.join(',')}`).join(';'):''
+  const tex=(t:T.Texture|null)=>t?t.uuid:''
+  const phys=m instanceof T.MeshPhysicalMaterial
+    ?`|p:${m.clearcoat},${m.clearcoatRoughness},${m.transmission},${m.ior},${m.thickness}`:''
+  // Coated shaders read `m.name`, `arches`, and (for glazing) `pane` inside reflectCars().
+  const paneExtra=coated&&/glass|window|\.018|material_23/i.test(m.name)
+    ?`|n:${(m.userData.pane as number[]|undefined)?.map(n=>n.toFixed(4)).join(',')??''}`:''
+  const coatExtra=coated
+    ?`|c:${m.name}|a:${(m.userData.arches as number[]|undefined)?.map(n=>n.toFixed(4)).join(',')??''}${paneExtra}`:''
+  return [
+    m.type,customKey,defs,defAttrs,
+    m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,
+    m.roughness,m.metalness,m.opacity,m.transparent?1:0,
+    m.depthWrite?1:0,m.depthTest?1:0,m.alphaTest,m.side,
+    m.flatShading?1:0,m.vertexColors?1:0,m.dithering?1:0,m.wireframe?1:0,
+    m.blending,m.polygonOffset?1:0,m.polygonOffsetFactor,m.polygonOffsetUnits,
+    m.envMapIntensity,
+    tex(m.map),tex(m.normalMap),tex(m.roughnessMap),tex(m.metalnessMap),
+    tex(m.emissiveMap),tex(m.aoMap),tex(m.alphaMap),tex(m.bumpMap),tex(m.envMap),
+    phys,coatExtra
+  ].join('|')
+}
+function attrLayout(g:T.BufferGeometry){
+  return Object.entries(g.attributes)
+    .filter(([k])=>k!=='carWear')
+    .sort(([a],[b])=>a<b?-1:1)
+    .map(([k,a])=>`${k}:${a.itemSize}:${a.normalized?1:0}:${a instanceof T.InterleavedBufferAttribute?'Float32Array':a.array.constructor.name}`)
+    .join(',')
+}
+function bakePart(source:T.BufferGeometry,matrix:T.Matrix4,forceIndex:boolean){
+  const g=new T.BufferGeometry()
+  for(const [name,raw] of Object.entries(source.attributes)){
+    if(name==='carWear')continue
+    if(raw instanceof T.InterleavedBufferAttribute){
+      const arr=new Float32Array(raw.count*raw.itemSize)
+      for(let i=0;i<raw.count;i++)for(let k=0;k<raw.itemSize;k++)arr[i*raw.itemSize+k]=raw.getComponent(i,k)
+      g.setAttribute(name,new T.BufferAttribute(arr,raw.itemSize,raw.normalized))
+    }else{
+      g.setAttribute(name,raw.clone())
+    }
+  }
+  if(source.index){
+    g.setIndex(source.index.clone())
+  }else if(forceIndex){
+    const n=g.attributes.position.count
+    const idx=n>65535?new Uint32Array(n):new Uint16Array(n)
+    for(let i=0;i<n;i++)idx[i]=i
+    g.setIndex(new T.BufferAttribute(idx,1))
+  }
+  if(!isIdentity(matrix))g.applyMatrix4(matrix)
+  return g
+}
 type Wheel={hub:T.Vector3;box:T.Box3;disc:T.Matrix4;spin:T.Matrix4}
+type RigidItem={geometry:T.BufferGeometry;matrix:T.Matrix4}
+type RigidBin={material:T.Material;solid:boolean;paint:boolean;items:RigidItem[]}
+type OccSync={merged:T.BufferAttribute;sources:{attr:T.BufferAttribute;offset:number;version:number}[]}
 // Snapshot the garage before the player gets a driver and animated suspension.
 // Each mesh is drawn once for all vehicles of this type, at any distance.
 export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
@@ -121,6 +194,15 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   // Tyre, rim and hub meshes that share an axle centre form one wheel.
   const wheels=new Map<string,Wheel>()
   const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[]}[]=[]
+  const rigidBins=new Map<string,RigidBin>()
+  const occSyncs:OccSync[]=[]
+  const addPart=(geometry:T.BufferGeometry,material:T.Material,solid:boolean,matrix:T.Matrix4,paint:boolean,wheel?:Wheel)=>{
+    const batch=pool(geometry,material,4,false,solid)
+    batch.name=car.name
+    const tiers=carErrors.map(()=>batch)
+    sources.push({geometry,material,solid,tiers})
+    parts.push({tiers,matrix,wheel,paint})
+  }
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
@@ -140,8 +222,6 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     o.geometry.computeBoundingSphere()
     const solid=o.castShadow&&o.geometry.boundingSphere!.radius>.25
     if(solid)hull.push({geometry:o.geometry,matrix:align.clone().multiply(o.matrixWorld)})
-    const batch=pool(o.geometry,material,4,false,solid)
-    batch.name=car.name
     // The 2107 nests Wheel*Mesh under a Wheel* hub. Only the outer
     // transform is the axle centre. Standalone wheels use their own origin.
     let pivot:T.Object3D|undefined
@@ -156,11 +236,52 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(!wheel)wheels.set(key,wheel={hub,box:new T.Box3(),disc:new T.Matrix4(),spin:new T.Matrix4()})
       o.geometry.computeBoundingBox()
       wheel.box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
+      addPart(o.geometry,material,solid,o.matrixWorld.clone(),paint,wheel)
+      return
     }
-    const tiers=carErrors.map(()=>batch)
-    sources.push({geometry:o.geometry,material,solid,tiers})
-    parts.push({tiers,matrix:o.matrixWorld.clone(),wheel,paint})
+    // Coated shaders read local `position` as `bodyPos`; avoid baking non-identity transforms.
+    const coated=Boolean(material.defines&&'USE_CLEARCOAT' in material.defines)
+    const matrix=o.matrixWorld.clone()
+    if(Array.isArray(o.material)||matrix.determinant()<=0||(coated&&!isIdentity(matrix))){
+      addPart(o.geometry,material,solid,matrix,paint)
+      return
+    }
+    const key=`${materialKey(material)}|${solid?1:0}|${paint?1:0}|${attrLayout(o.geometry)}`
+    let bin=rigidBins.get(key)
+    if(!bin)rigidBins.set(key,bin={material,solid,paint,items:[]})
+    bin.items.push({geometry:o.geometry,matrix})
   })
+  const occDone=Boolean((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)
+  for(const bin of rigidBins.values()){
+    if(bin.items.length===1){
+      const {geometry,matrix}=bin.items[0]
+      addPart(geometry,bin.material,bin.solid,matrix,bin.paint)
+      continue
+    }
+    const forceIndex=bin.items.some(it=>it.geometry.index!==null)
+    const baked=bin.items.map(it=>bakePart(it.geometry,it.matrix,forceIndex))
+    const merged=mergeGeometries(baked,false)
+    for(const g of baked)g.dispose()
+    if(!merged){
+      for(const {geometry,matrix} of bin.items)addPart(geometry,bin.material,bin.solid,matrix,bin.paint)
+      continue
+    }
+    merged.computeBoundingSphere()
+    // Forward async `carOcclusion` bake results from the garage source buffers
+    // into the merged geometry so traffic pools receive identical cavity AO.
+    const mergedOcc=merged.getAttribute('carOcclusion')
+    if(!occDone&&mergedOcc instanceof T.BufferAttribute){
+      const occSources:OccSync['sources']=[]
+      let offset=0
+      for(const {geometry} of bin.items){
+        const attr=geometry.getAttribute('carOcclusion')
+        if(attr instanceof T.BufferAttribute)occSources.push({attr,offset,version:attr.version})
+        offset+=geometry.attributes.position.count
+      }
+      if(occSources.length)occSyncs.push({merged:mergedOcc,sources:occSources})
+    }
+    addPart(merged,bin.material,bin.solid,new T.Matrix4(),bin.paint)
+  }
   for(const {hub,box,disc} of wheels.values()){
     const {x,r}=discFit(box,hub.x)
     disc.makeScale(r,r,r).setPosition(x,hub.y,hub.z)
@@ -180,6 +301,20 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
   // keep the body's tier: a coarser wheel pool would add a draw per model.
   return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0)=>{
+    if(occSyncs.length){
+      for(const sync of occSyncs){
+        let changed=false
+        for(const s of sync.sources){
+          if(s.attr.version!==s.version){
+            ;(sync.merged.array as Uint8Array).set(s.attr.array as Uint8Array,s.offset*2)
+            s.version=s.attr.version
+            changed=true
+          }
+        }
+        if(changed)sync.merged.needsUpdate=true
+      }
+      if((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)occSyncs.length=0
+    }
     stage(proxy,pose,white)
     for(const {hub,spin} of wheels.values()){
       // Local +X is right. The inside wheel travels a shorter arc and

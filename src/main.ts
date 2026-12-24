@@ -162,6 +162,8 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
   const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
+  // Skip blocking gl.getProgramInfoLog / gl.getShaderInfoLog sync IPC calls on ANGLE/Metal.
+  renderer.debug.checkShaderErrors=false
   // A shared renderer was wrapped where the opening street created it.
   if(!drive?.shared)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -339,6 +341,19 @@ async function start(){
   if(gentle)await inSlices(preparePalette())
   const prepared=moving?district.follow(moving,sky.quality):district.prepare(...first.p,heading(first),sky.quality)
   const {group:sites,stream:landmarkStream}=landmarks(world),reflectBasin=basinReflections(sites,renderer)
+  sites.matrixAutoUpdate=false
+  sites.matrixWorldAutoUpdate=false
+  let frozenLandmarks=0
+  function freezeLandmarks(){
+    if(sites.children.length===frozenLandmarks)return
+    for(const child of sites.children){
+      if(!child.matrixWorldAutoUpdate)continue
+      child.updateMatrixWorld(true)
+      child.traverse(o=>{o.matrixAutoUpdate=false})
+      child.matrixWorldAutoUpdate=false
+    }
+    frozenLandmarks=sites.children.length
+  }
   function landmarkReach(lens:number,aspect=cam.aspect){
     // Bound the far-plane corners even for wide FOVs and portrait/landscape switches.
     const corner=Math.tan(lens*Math.PI/360)
@@ -348,6 +363,7 @@ async function start(){
     landmarkReach(Math.max(71,view?.fov??0)))
   if(gentle)await inSlices(firstLandmarks)
   else finish(firstLandmarks)
+  freezeLandmarks()
   scene.add(sites,shore.mesh)
   if(gentle)await resumeLater()
   const showSpans=riverSpans(world,scene)
@@ -431,6 +447,7 @@ async function start(){
     progress(90)
     await district.follow(moving,sky.quality)
     await inSlices(landmarkStream.prepare(moving.x,moving.z,landmarkReach(Math.max(71,cam.fov))))
+    freezeLandmarks()
     // The car can travel several blocks during warmup. Compile the new
     // pages against the actual output before relinquishing the controls.
     if(handoff&&sky.quality){
@@ -640,6 +657,7 @@ async function start(){
       whole=true
       telemetry?.flush();district.load(12)
       landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
+      freezeLandmarks()
       requestAnimationFrame(render);return
     }
     if(ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
@@ -676,6 +694,7 @@ async function start(){
     if(!handoff||frames>0)district.load(overlook?5:1.2)
     const sight=overlook?.view??cam,origin=overlook||photo.active?sight.position:p
     const landmarkReady=landmarkStream.load(origin.x,origin.z,landmarkReach(sight.fov,sight.aspect),overlook?3:1.6,frames?250:0)
+    freezeLandmarks()
     if(overlook){
       const ready=district.showOverlook()&&(landmarkReady||district.mapped)
       overlook.frame(ready)

@@ -71,6 +71,7 @@ export class SkylineBatches{
       const indices=meshes.reduce((n,m)=>n+m.geometry.index!.count,0)
       const batch=new T.BatchedMesh(meshes.length,vertices,indices,material)
       batch.receiveShadow=true
+      batch.matrixAutoUpdate=batch.matrixWorldAutoUpdate=false
       for(const mesh of meshes){
         // Culling reads these spheres after the merged vertices are gone.
         if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()

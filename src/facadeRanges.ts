@@ -94,7 +94,10 @@ export function facadeBounds(g:T.BufferGeometry){
   return result
 }
 
-const volume=new T.Frustum(),clip=new T.Matrix4(),inv=new T.Matrix4(),box=new T.Box3(),eye=new T.Vector3()
+const scratchVolume=new T.Frustum(),cachedVolume=new T.Frustum(),clip=new T.Matrix4(),inv=new T.Matrix4(),box=new T.Box3(),eye=new T.Vector3(),cachedEye=new T.Vector3()
+const cachedView=new T.Matrix4(),cachedProj=new T.Matrix4()
+let cachedCamera:T.Camera|null=null,cachedFrame=-2,cachedMode=0
+
 function isIdentity(m:T.Matrix4){
   const e=m.elements
   return e[0]===1&&e[5]===1&&e[10]===1&&e[15]===1&&
@@ -102,18 +105,24 @@ function isIdentity(m:T.Matrix4){
     e[8]===0&&e[9]===0&&e[11]===0&&e[12]===0&&e[13]===0&&e[14]===0
 }
 
-function visible(bounds:Float32Array,k:number,mode:number){
+function matEq(a:T.Matrix4,b:T.Matrix4){
+  const ae=a.elements,be=b.elements
+  for(let i=0;i<16;i++)if(ae[i]!==be[i])return false
+  return true
+}
+
+function visible(bounds:Float32Array,k:number,mode:number,frustum:T.Frustum,view:T.Vector3){
   if(mode===1){
-    const dx=bounds[k+6]-eye.x,dy=bounds[k+7]-eye.y,dz=bounds[k+8]-eye.z
+    const dx=bounds[k+6]-view.x,dy=bounds[k+7]-view.y,dz=bounds[k+8]-view.z
     const dot=dx*bounds[k+9]+dy*bounds[k+10]+dz*bounds[k+11]
     if(dot>0&&dot*dot>(dx*dx+dy*dy+dz*dz)*bounds[k+12])return false
   }else if(mode===2){
-    const dot=eye.x*bounds[k+9]+eye.y*bounds[k+10]+eye.z*bounds[k+11]
+    const dot=view.x*bounds[k+9]+view.y*bounds[k+10]+view.z*bounds[k+11]
     if(dot>0&&dot*dot>bounds[k+12])return false
   }
   box.min.fromArray(bounds,k)
   box.max.fromArray(bounds,k+3)
-  return volume.intersectsBox(box)
+  return frustum.intersectsBox(box)
 }
 
 // Only privately owned, static architecture uses this hook. Shadow passes
@@ -121,30 +130,59 @@ function visible(bounds:Float32Array,k:number,mode:number){
 export function clipFacade(mesh:T.Mesh,bounds:Float32Array){
   const g=mesh.geometry,count=g.index!.count
   const span=rangeSpan(count)
-  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,material)=>{
+  mesh.onBeforeRender=(renderer,_scene,camera,_geometry,material)=>{
     const identity=isIdentity(mesh.matrixWorld)
-    if(identity)clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    else clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
-    volume.setFromProjectionMatrix(clip)
     const active=material??mesh.material
-    let mode=0
-    const pe=camera.projectionMatrix.elements
-    if(!Array.isArray(active)&&active.side===T.FrontSide&&pe[0]*pe[5]>0&&camera.matrixWorld.determinant()>0&&(identity||mesh.matrixWorld.determinant()>0)){
-      const ce=camera.matrixWorld.elements
-      if((camera as T.PerspectiveCamera).isPerspectiveCamera){
-        eye.set(ce[12],ce[13],ce[14])
-        if(!identity)eye.applyMatrix4(inv.copy(mesh.matrixWorld).invert())
-        mode=1
-      }else if((camera as T.OrthographicCamera).isOrthographicCamera){
-        eye.set(-ce[8],-ce[9],-ce[10])
-        if(identity)eye.normalize()
-        else eye.transformDirection(inv.copy(mesh.matrixWorld).invert())
-        mode=2
+    const frontSide=!Array.isArray(active)&&active.side===T.FrontSide
+    let frustum:T.Frustum,view:T.Vector3,mode=0
+    if(identity){
+      // Cache the camera frustum and backface view vector once per camera pass
+      // (keyed on camera, render frame, view and projection matrices) so static
+      // identity facades skip redundant matrix multiplies and plane extraction.
+      const frame=renderer?.info?.render?.frame??-1
+      if(camera!==cachedCamera||frame!==cachedFrame||!matEq(camera.matrixWorldInverse,cachedView)||!matEq(camera.projectionMatrix,cachedProj)){
+        cachedCamera=camera
+        cachedFrame=frame
+        cachedView.copy(camera.matrixWorldInverse)
+        cachedProj.copy(camera.projectionMatrix)
+        clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+        cachedVolume.setFromProjectionMatrix(clip)
+        const pe=camera.projectionMatrix.elements
+        cachedMode=0
+        if(pe[0]*pe[5]>0&&camera.matrixWorld.determinant()>0){
+          const ce=camera.matrixWorld.elements
+          if((camera as T.PerspectiveCamera).isPerspectiveCamera){
+            cachedEye.set(ce[12],ce[13],ce[14])
+            cachedMode=1
+          }else if((camera as T.OrthographicCamera).isOrthographicCamera){
+            cachedEye.set(-ce[8],-ce[9],-ce[10]).normalize()
+            cachedMode=2
+          }
+        }
+      }
+      frustum=cachedVolume
+      view=cachedEye
+      if(frontSide)mode=cachedMode
+    }else{
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+      scratchVolume.setFromProjectionMatrix(clip)
+      frustum=scratchVolume
+      view=eye
+      const pe=camera.projectionMatrix.elements
+      if(frontSide&&pe[0]*pe[5]>0&&camera.matrixWorld.determinant()>0&&mesh.matrixWorld.determinant()>0){
+        const ce=camera.matrixWorld.elements
+        if((camera as T.PerspectiveCamera).isPerspectiveCamera){
+          eye.set(ce[12],ce[13],ce[14]).applyMatrix4(inv.copy(mesh.matrixWorld).invert())
+          mode=1
+        }else if((camera as T.OrthographicCamera).isOrthographicCamera){
+          eye.set(-ce[8],-ce[9],-ce[10]).transformDirection(inv.copy(mesh.matrixWorld).invert())
+          mode=2
+        }
       }
     }
     let lo=0,hi=bounds.length
-    while(lo<hi&&!visible(bounds,lo,mode))lo+=stride
-    while(hi>lo&&!visible(bounds,hi-stride,mode))hi-=stride
+    while(lo<hi&&!visible(bounds,lo,mode,frustum,view))lo+=stride
+    while(hi>lo&&!visible(bounds,hi-stride,mode,frustum,view))hi-=stride
     const start=Math.min(count,lo/stride*span)
     g.setDrawRange(start,Math.min(count,hi/stride*span)-start)
   }

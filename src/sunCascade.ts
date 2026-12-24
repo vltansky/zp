@@ -4,14 +4,21 @@ import {castsProxyShadows,shadowLayer} from './shadowProxy.ts'
 // This scene owns exactly one sun. Use its two nested shadow cameras only in
 // the two-shadow variant, preserving custom façade and road shader hooks.
 const anchor='getDirectionalLightInfo( directionalLight, directLight );'
+const pointAnchor='getPointLightInfo( pointLight, geometryPosition, directLight );'
+const spotAnchor='getSpotLightInfo( spotLight, geometryPosition, directLight );'
+const directCall='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
 const blend=`
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
     // Three sorts shadow lights stably. The close sun enters the scene first.
-    #if UNROLLED_LOOP_INDEX == 0
-      directLight.color *= 1.0 - smoothstep( 62.0, 80.0, length( geometryPosition ) );
-    #else
-      directLight.color *= smoothstep( 62.0, 80.0, length( geometryPosition ) );
-    #endif
+    {
+      #if UNROLLED_LOOP_INDEX == 0
+        float cascadeW = 1.0 - smoothstep( 62.0, 80.0, length( geometryPosition ) );
+      #else
+        float cascadeW = smoothstep( 62.0, 80.0, length( geometryPosition ) );
+      #endif
+      directLight.color *= cascadeW;
+      directLight.visible = directLight.visible && cascadeW > 0.0;
+    }
   #endif`
 
 // The close sun. The dynamic fallback and handheld limits keep 1024.
@@ -106,7 +113,13 @@ export function mapReach(height:number){
 export function sunCascade(scene:T.Scene){
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
-  if(supported&&!chunk.includes(blend))T.ShaderChunk.lights_fragment_begin=chunk.replace(anchor,anchor+blend)
+  if(supported&&!chunk.includes(blend)){
+    T.ShaderChunk.lights_fragment_begin=chunk
+      .replace(anchor,anchor+blend)
+      .replace(pointAnchor,`if ( pointLight.color != vec3( 0.0 ) ) { ${pointAnchor} } else { directLight.visible = false; }`)
+      .replace(spotAnchor,`if ( spotLight.color != vec3( 0.0 ) ) { ${spotAnchor} } else { directLight.visible = false; }`)
+      .replaceAll(directCall,`if ( directLight.visible ) ${directCall}`)
+  }
   const far=new T.DirectionalLight()
   far.visible=false
   scene.add(far,far.target)

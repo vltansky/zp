@@ -8,7 +8,7 @@ import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
-import {growPool,recolor,uploadFrom0} from './instanceTint.ts'
+import {growPool,recolor,rematrix,rewear,uploadFrom0,writeMatrix} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
 import {trafficModel} from './streetFleet.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -46,6 +46,9 @@ function weathered(out:T.Color,color:T.Color,wear:number){
   return out.copy(color).lerp(grey,wear*.32).multiplyScalar(1-wear*.13)
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
+// Only carFinish/fittingFinish shaders read `carWear` (as `carAge`); every
+// coated material sets USE_CLEARCOAT in `coat()` before any pool is created.
+const needsWear=(m:T.Material)=>Boolean((m as T.MeshStandardMaterial).defines&&'USE_CLEARCOAT' in (m as T.MeshStandardMaterial).defines!)
 export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(fleetSteps(...args))}
 export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
   const support=new WheelSupport(),resting=parkedSupport(road)
@@ -60,11 +63,13 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Stage always supplies colour. Allocate before shader warmup to match the first visible draw.
       batch.setColorAt(0,new T.Color())
       batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
-      // 0 fresh .. 1 worn, per instance, for the car paint and trim shaders.
-      // Each pool has its own geometry, so the attribute is per pool.
-      const age=new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count),1)
-      age.setUsage(T.DynamicDrawUsage)
-      g.setAttribute('carWear',age)
+      if(needsWear(m)){
+        // 0 fresh .. 1 worn, per instance, for the car paint and trim shaders.
+        // Each pool has its own geometry, so the attribute is per pool.
+        const age=new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count),1)
+        age.setUsage(T.DynamicDrawUsage)
+        g.setAttribute('carWear',age)
+      }
       // The local pool follows the player. A sphere computed at the
       // previous teleport would hide vehicles on the other side of town.
       batch.frustumCulled=false
@@ -84,12 +89,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
   let wear=0
   // A car has about thirty parts and all but the paint stay white. Only
-  // changed colours go to the GPU, which spares an upload per pool and frame.
-  const tinted=new Set<T.InstancedMesh>()
+  // changed colours, wear and matrices go to the GPU, sparing uploads per pool.
+  const tinted=new Set<T.InstancedMesh>(),worn=new Set<T.InstancedMesh>(),moved=new Set<T.InstancedMesh>()
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
     const i=batch.count++
-    ;(batch.geometry.getAttribute('carWear') as T.InstancedBufferAttribute).setX(i,wear)
-    batch.setMatrixAt(i,m)
+    const age=batch.geometry.getAttribute('carWear') as T.InstancedBufferAttribute|undefined
+    if(age&&rewear(age,i,wear))worn.add(batch)
+    if(moved.has(batch))writeMatrix(batch.instanceMatrix,i,m)
+    else if(rematrix(batch.instanceMatrix,i,m))moved.add(batch)
     if(recolor(batch.instanceColor!,i,color))tinted.add(batch)
     // Keep one slot free: a bus writes its stripe before it is staged.
     if(batch.count===batch.instanceMatrix.count)growPool(batch)
@@ -249,12 +256,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     for(const m of pools.values()){
       m.visible=m.count>0
       if(m.count){
-        uploadFrom0(m.instanceMatrix,m.count*16)
+        if(moved.has(m))uploadFrom0(m.instanceMatrix,m.count*16)
         if(tinted.has(m))uploadFrom0(m.instanceColor!,m.count*3)
-        m.geometry.getAttribute('carWear').needsUpdate=true
+        if(worn.has(m))uploadFrom0(m.geometry.getAttribute('carWear') as T.InstancedBufferAttribute,m.count)
       }
     }
+    moved.clear()
     tinted.clear()
+    worn.clear()
     group.visible=traffic.cars.length+nearby.length+trams.trams.length>0
   }
   return {group,update,glass}
