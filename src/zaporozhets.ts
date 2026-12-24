@@ -3,6 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
+import {Fittings,fittingMaterial} from './carFittings.ts'
+import {wheelGeometry} from './carWheels.ts'
 
 type Point=[number,number,number]
 const {PI,sin,cos}=Math
@@ -29,7 +31,7 @@ function parts(){
     m.castShadow=m.receiveShadow=true
     return m
   }
-  return {add,box,line,disc,mesh}
+  return {add,box,line,disc,mesh,merged:()=>mergeGeometries(shapes)}
 }
 
 // Sections run from nose to tail. Keep separate normals at the creases
@@ -45,25 +47,6 @@ function skin(rows:Point[][]){
   }
   g.setIndex(indices);g.computeVertexNormals()
   return g
-}
-
-function wheel(){
-  const tyre=parts(),rim=parts(),holes=parts()
-  function spin(layer:ReturnType<typeof parts>,profile:[number,number][]){
-    layer.add(new T.LatheGeometry(profile.map(([r,x])=>new T.Vector2(r,x)),48).rotateZ(-PI/2))
-  }
-  spin(tyre,[[.146,-.079],[.222,-.084],[.265,-.076],[.282,-.06],[.287,-.048],[.287,.048],[.282,.06],[.265,.076],[.224,.085],[.161,.081],[.146,.072]])
-  for(const r of [.182,.245,.252])tyre.add(new T.TorusGeometry(r,.0025,5,44).rotateY(PI/2).translate(.083,0,0))
-  spin(rim,[[0,-.068],[.162,-.068],[.17,.082],[.159,.091],[.145,.066],[.106,.077],[.09,.078],[0,.079]])
-  const cap=parts()
-  spin(cap,[[0,.076],[.107,.078],[.11,.092],[.102,.097],[.083,.111],[.05,.121],[0,.126]])
-  for(let i=0;i<4;i++){
-    const a=i*PI/2
-    holes.add(new T.CylinderGeometry(.011,.011,.016,6).rotateZ(PI/2).translate(.078,.125*cos(a),.125*sin(a)))
-  }
-  const group=new T.Group()
-  group.add(tyre.mesh(0x242327,.86),rim.mesh(0xf5f1df,.37,.19),holes.mesh(0x343436,.62),cap.mesh(0xc9cfcc,.24,.56))
-  return group
 }
 
 // PaPaKo's Warsaw profile, 2014-05-10. Wheel centres are 576 pixels
@@ -288,7 +271,7 @@ function cabin(paint:Layer,rubber:Layer,chrome:Layer,glass:Layer){
   rubber.box(-.793,.945,-.665,.109,.077,.007)
 }
 
-function fittings(paint:Layer,chrome:Layer,rubber:Layer,red:Layer,amber:Layer,bulb:Layer){
+function fittings(paint:Layer,chrome:Layer,rubber:Layer,lamps:Fittings){
   for(const s of [-1,1]){
     chrome.box(0,.439,s*1.843,1.397,.073,.079,.028)
     for(const side of [-1,1]){
@@ -300,21 +283,18 @@ function fittings(paint:Layer,chrome:Layer,rubber:Layer,red:Layer,amber:Layer,bu
     rubber.box(0,.442,s*1.884,1.22,.019,.006,.003)
     const x=s*.612
     paint.disc(x,.61,-1.793,.123,.098)
-    rubber.disc(x,.61,-1.838,.113,.047)
-    chrome.disc(x,.61,-1.858,.097,.012)
-    chrome.add(new T.TorusGeometry(.106,.009,6,36).translate(x,.61,-1.862))
-    bulb.disc(x,.61,-1.867,.088,.012)
-    for(let i=-6;i<=6;i++)chrome.box(x+i*.012,.61,-1.874,.0018,.166*Math.sqrt(1-(i/7)**2),.002)
+    rubber.disc(x,.61,-1.838,.113,.024)
+    lamps.round(x,.61,-1.857,.092,-1)
     rubber.box(s*.377,.582,-1.818,.145,.068,.031,.009)
-    amber.box(s*.377,.582,-1.837,.132,.059,.023,.009)
+    lamps.lens('amber',s*.377,.582,-1.832,.132,.054,-1)
     rubber.box(s*.489,.598,1.815,.371,.133,.038,.015)
     chrome.box(s*.489,.598,1.811,.385,.147,.036,.017)
-    red.box(s*.439,.598,1.836,.259,.118,.022,.009)
+    lamps.lens('red',s*.439,.598,1.83,.244,.112,1,'chrome')
     // Lens ribs break up the large red field as on the 968M lamp.
-    for(const y of [.569,.598,.627])rubber.box(s*.439,y,1.848,.257,.003,.004)
-    amber.box(s*.619,.598,1.836,.095,.118,.021,.009)
-    bulb.box(s*.443,.576,1.849,.094,.069,.008,.004)
-    rubber.add(new T.CylinderGeometry(.019,.022,.243,14).rotateX(PI/2).translate(s*.318,.264,1.727))
+    for(const y of [.569,.598,.627])rubber.box(s*.439,y,1.849,.242,.003,.004)
+    lamps.lens('amber',s*.619,.598,1.83,.09,.112,1,'chrome')
+    lamps.lens('white',s*.443,.576,1.845,.092,.05,1,'red',.014)
+    chrome.add(new T.CylinderGeometry(.019,.022,.243,14,1,true).rotateX(PI/2).translate(s*.318,.264,1.727))
   }
   rubber.box(0,.582,-1.827,.627,.052,.019)
   chrome.box(0,.582,-1.839,.609,.029,.007)
@@ -322,22 +302,25 @@ function fittings(paint:Layer,chrome:Layer,rubber:Layer,red:Layer,amber:Layer,bu
   rubber.box(0,.793,-1.783,.056,.038,.006)
   chrome.box(0,.793,-1.787,.034,.008,.004)
   for(let i=-4;i<=4;i++)rubber.box(i*.029,.595,1.819,.014,.16,.007)
+  lamps.box('mirror',-.793,.945,-.661,.101,.069,.003)
 }
 
 export function zaporozhets(){
   const car=new T.Group()
   car.name='ЗАЗ-968М Запорожець'
-  const paint=parts(),chrome=parts(),rubber=parts(),glass=parts(),red=parts(),amber=parts(),bulb=parts()
+  const paint=parts(),chrome=parts(),rubber=parts(),glass=parts(),amber=parts(),trim=new Fittings()
   bodywork(paint,rubber,chrome,amber)
   cabin(paint,rubber,chrome,glass)
-  fittings(paint,chrome,rubber,red,amber,bulb)
-  const tyre=wheel()
+  fittings(paint,chrome,rubber,trim)
+  trim.add(chrome.merged(),'chrome').add(rubber.merged(),'rubber').add(amber.merged(),'amber')
   for(const s of [-1,1]){
     for(const z of [front,rear]){
-      const pivot=tyre.clone()
+      const pivot=new T.Group(),wheel=new T.Mesh(wheelGeometry('zaz'),fittingMaterial())
+      wheel.castShadow=wheel.receiveShadow=true
+      if(s<0)wheel.rotation.y=PI
+      pivot.add(wheel)
       pivot.name='Wheel'+(z<0?'Front':'Rear')+(s<0?'Left':'Right')
       pivot.position.set(s*.614,.287,z)
-      if(s<0)for(const child of pivot.children)child.rotation.y=PI
       car.add(pivot)
     }
     const tag=plate(fleetPlates['ЗАЗ-968М Запорожець'])
@@ -357,7 +340,6 @@ export function zaporozhets(){
   body.material.name='ZAZ enamel';windows.material.name='Glass'
   windows.geometry.computeBoundingBox()
   coat(body.material,'paint');coat(windows.material,'glass')
-  car.add(body,windows,chrome.mesh(0xe4e1d7,.21,.62),rubber.mesh(0x222224,.74),
-    red.mesh(0xc01d0c,.2),amber.mesh(0xf47910,.22),bulb.mesh(0xe1e0cd,.18,.18))
+  car.add(body,windows,trim.mesh())
   return {car,radius:.287}
 }

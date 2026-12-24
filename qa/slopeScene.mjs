@@ -4,6 +4,7 @@ import {garage} from '../src/garage.ts'
 import {trafficModel} from '../src/streetFleet.ts'
 import {trafficCarPose,WheelSupport,tracks} from '../src/vehiclePose.ts'
 import {NitroTank} from '../src/nitro.ts'
+import {RoadContact} from '../src/roadContact.ts'
 
 let diagonal=false,bend=0,grade=0,bank=0,yaw=0
 // Way 539949004 near (-2730.719,3423.360). The four-metre grid
@@ -32,9 +33,9 @@ window.measure=async()=>{
   const rig=await garage()
   let sample=contacts()
   // The shadow-only proxy hull is not a contact surface.
-  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,g=>({geometry:g,layers:new T.Layers()}),
+  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,(g,m)=>new T.InstancedMesh(g,m,1),
     (batch,m)=>{if(batch.layers.isEnabled(0))sample.visit(batch.geometry,m)},new T.BoxGeometry(.1,.1,.1)))
-  const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false,tank:new NitroTank()}
+  const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false,tank:new NitroTank(),roadContact:new RoadContact()}
   const rows=[]
   for(const mode of ['traffic','player']){
     const models=mode==='traffic'?[rig.classic,...rig.models]:rig.choices

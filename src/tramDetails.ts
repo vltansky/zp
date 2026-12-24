@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Pool,Stage} from './busFleet.ts'
 import {uploadOnce} from './uploadOnce.ts'
+import {Fittings,fittingMaterial} from './carFittings.ts'
 
 // A continuous strip behind the glazing. Project in body coordinates so
 // neighbouring panes share the same horizon and interior fittings.
@@ -44,7 +45,10 @@ function routePlate(ref:string){
 const white=new T.Color(),color=new T.Color(),local=new T.Matrix4(),rot=new T.Matrix4()
 export function tramDetails(pool:Pool,stage:Stage){
   const trim=pool(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.48,metalness:.23}),72,false,true)
-  const lamps=pool(new T.CylinderGeometry(.087,.087,.032,16).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),4,false)
+  const lamps=pool(new T.CylinderGeometry(.084,.084,.032,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),4,false)
+  const f=new Fittings()
+  for(const side of [-1,1])f.round(side*.54,1.055,7.6,.084,1).round(side*.56,1.06,-7.226,.084,-1,'red')
+  const lenses=pool(f.sideways(),fittingMaterial(),1,false)
   const signs=new Map<string,T.InstancedMesh>()
   return (pose:T.Matrix4,ref:string|undefined,night:number,braking:boolean,tier:number)=>{
     function box(x:number,y:number,z:number,l:number,h:number,d:number,c:number,angle=0){
@@ -68,13 +72,14 @@ export function tramDetails(pool:Pool,stage:Stage){
       box(3.75+side*.13,6.06,0,.055,.08,1.73,0x302d2b)
       box(3.75,6.015,z,.37,.085,.09,0x47494a)
       box(3.75,5.98,side*.96,.24,.05,.28,0x4d4946,-side*.61)
-      stage(lamps,local.makeTranslation(7.599,1.055,side*.54).premultiply(pose),color.setHex(night>.03?0xffefc6:0xe6d5a7))
-      stage(lamps,local.makeTranslation(-7.225,1.06,side*.56).premultiply(pose),color.setHex(braking?0xff351e:night>.03?0xd82d1b:0x86211a))
+      if(night>.03)stage(lamps,local.makeTranslation(7.602,1.055,side*.54).premultiply(pose),color.setHex(0xffefc6))
+      if(braking||night>.03)stage(lamps,local.makeTranslation(-7.228,1.06,side*.56).premultiply(pose),color.setHex(braking?0xff351e:0xd82d1b))
       if(tier<2){
         box(2.1,3.21,side*.71,1.24,.14,.10,0x53575a)
         box(-2.5,3.21,side*.71,1.24,.14,.10,0x53575a)
       }
     }
+    stage(lenses,pose,white)
     for(const x of [2.1,-2.5])box(x,3.26,0,1.36,.09,1.58,0xb9b8ab)
     if(tier===2)return
     for(const x of [-6,0,6]){

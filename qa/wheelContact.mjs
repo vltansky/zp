@@ -1,4 +1,5 @@
 import {build} from 'esbuild'
+import {inlineWorker} from '../inlineWorker.mjs'
 import {withBrowser} from './harness.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -7,7 +8,7 @@ import {pathToFileURL} from 'node:url'
 
 const out=resolve(process.argv[2]??'dist/wheel-contact')
 await mkdir(out,{recursive:true})
-const bundle=await build({entryPoints:['qa/slopeScene.mjs'],bundle:true,write:false,loader:{'.glb':'dataurl'}})
+const bundle=await build({entryPoints:['qa/slopeScene.mjs'],bundle:true,write:false,plugins:[inlineWorker],loader:{'.glb':'dataurl'}})
 const html=resolve(out,'slope.html')
 await writeFile(html,'<style>body{margin:0}</style><script>'+bundle.outputFiles[0].text+'</script>')
 await withBrowser(async browser=>{

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Pool,Stage} from './busFleet.ts'
+import {Fittings,fittingMaterial,type Finish,type FinishName} from './carFittings.ts'
 import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy} from './shadowProxy.ts'
 
@@ -23,25 +24,21 @@ export const poleBase=[-2.9,3.36] as const,poleLength=6,poleGauge=.3,wireHeight=
 const front=trolleyLength/2,half=trolleyWidth/2
 // Livery: cream body with a blue skirt and band. Not confirmed by dated
 // photos of Zaporizhzhia ZiUs in 2014-2016.
-const cream=0xe7e2d2,blue=0x2c5b94,dark=0x24282b,grey=0x7b7f80,black=0x141617
+const cream:Finish=[0xe7e2d2,.36,.1,1,0],blue:Finish=[0x2c5b94,.34,.12,1,0]
+const lining:Finish=[0x8b897c,.7,0,0,0],ceiling:Finish=[0xa9a697,.8,0,0,0],lino:Finish=[0x3a3632,.85,0,0,0]
+const hatch:Finish=[0x6f7475,.6,.3,0,0],indicator:Finish=[0xf27a12,.22,0,1,0]
+// Heights of the skirt, belt, glazing, cornice and roof edge.
+const sill=.38,belt=.98,waist=1.16,lintel=2.36,cornice=2.5,eaves=2.84,floor=.82
+const noseRadius=.24,tailRadius=.18,bow=.05,arch=.58
 
-type Box=[x0:number,x1:number,y0:number,y1:number,z0:number,z1:number,color:number]
-function boxes(list:Box[]){
-  const parts=list.map(([x0,x1,y0,y1,z0,z1,color])=>{
-    const g=new T.BoxGeometry(x1-x0,y1-y0,z1-z0).translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2).toNonIndexed()
-    const c=new T.Color(color),n=g.attributes.position.count
-    g.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:n*3},(_,i)=>[c.r,c.g,c.b][i%3]),3))
-    g.deleteAttribute('uv')
-    return g
-  })
-  return mergeGeometries(parts)
-}
-
-// Spans along X with the given gaps removed.
-function runs(x0:number,x1:number,gaps:readonly (readonly [number,number])[]){
+type Run=readonly [number,number]
+// Spans along X with the given gaps removed. Gaps may lie beyond the end:
+// without the stop, one there gives a reversed span back across the wall.
+function runs(x0:number,x1:number,gaps:readonly Run[]){
   const out:[number,number][]=[]
   let at=x0
   for(const [a,b] of [...gaps].sort((p,q)=>p[0]-q[0])){
+    if(at>=x1)break
     if(a>at)out.push([at,Math.min(a,x1)])
     at=Math.max(at,b)
   }
@@ -49,85 +46,273 @@ function runs(x0:number,x1:number,gaps:readonly (readonly [number,number])[]){
   return out
 }
 
+// A place on the outline of the body with its outward normal. Stations always
+// run left to right as seen from outside, so every sheet winds outward.
+type Station=readonly [x:number,z:number,nx:number,nz:number]
+const straight=(side:number,xs:number[]):Station[]=>(side>0?xs:[...xs].reverse()).map(x=>[x,side*half,0,side])
+const bowed=(z:number)=>front-bow*(z/(half-noseRadius))**2
+function corner(x:number,z:number,r:number,inset:number,from:number):Station[]{
+  const out:Station[]=[],left=Math.max(r-inset,0),slip=Math.max(inset-r,0)
+  for(let i=0;i<=6;i++){
+    const a=(from+i*15)*Math.PI/180,nx=Math.cos(a),nz=-Math.sin(a)
+    out.push([x+nx*left-Math.sign(x)*slip,z+nz*left-Math.sign(z)*slip,nx,nz])
+  }
+  return out
+}
+function face(zs:number[],inset=0):Station[]{
+  return zs.map(z=>{
+    const slope=2*bow*z/(half-noseRadius)**2,l=Math.hypot(1,slope)
+    return [bowed(z)-inset,z,1/l,slope/l]
+  })
+}
+const noseX=front-bow-noseRadius,noseZ=half-noseRadius,tailX=tailRadius-front,tailZ=half-tailRadius
+const noseCorner=(side:number,inset=0)=>corner(noseX,side*noseZ,noseRadius,inset,side>0?-90:0)
+const tailCorner=(side:number,inset=0)=>corner(tailX,side*tailZ,tailRadius,inset,side>0?180:90)
+const faceZ=[.75,.5,.25,0,-.25,-.5,-.75]
+const ring=(inset=0)=>[...noseCorner(1,inset),...face(faceZ,inset),...noseCorner(-1,inset),...tailCorner(-1,inset),...tailCorner(1,inset)]
+
+function sheet(rows:number[][],normals:number[]|undefined,columns:number){
+  const g=new T.BufferGeometry(),index:number[]=[]
+  g.setAttribute('position',new T.Float32BufferAttribute(rows.flat(),3))
+  for(let j=0;j+1<rows.length;j++)for(let i=0;i+1<columns;i++){
+    const a=j*columns+i,b=a+1,c=a+columns,d=c+1
+    index.push(a,b,d,a,d,c)
+  }
+  g.setIndex(index)
+  if(normals)g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  else g.computeVertexNormals()
+  return g
+}
+type Level=number|((x:number)=>number)
+const level=(y:Level,x:number)=>typeof y==='number'?y:y(x)
+function wall(f:Fittings,look:Finish|FinishName,at:Station[],y0:Level,y1:Level){
+  f.add(sheet([y0,y1].map(y=>at.flatMap(([x,z])=>[x,level(y,x),z])),[...at,...at].flatMap(([,,nx,nz])=>[nx,0,nz]),at.length),look)
+}
+
+function rounded(path:T.Path,w:number,h:number,r:number){
+  const x=w/2,y=h/2
+  path.moveTo(-x+r,-y).lineTo(x-r,-y).absarc(x-r,-y+r,r,-Math.PI/2,0,false)
+  path.lineTo(x,y-r).absarc(x-r,y-r,r,0,Math.PI/2,false)
+  path.lineTo(-x+r,y).absarc(-x+r,y-r,r,Math.PI/2,Math.PI,false)
+  path.lineTo(-x,-y+r).absarc(-x+r,-y+r,r,Math.PI,Math.PI*1.5,false)
+  return path
+}
+// A pane in a rubber seal with rounded corners. The seal reaches inward to
+// close the cut edge of the wall. Built facing +Z, then turned and placed.
+function pane(f:Fittings,glass:T.BufferGeometry[],w:number,h:number,place:T.Matrix4,r=.07){
+  const seal=rounded(new T.Shape(),w+.035,h+.035,r+.01) as T.Shape
+  seal.holes.push(rounded(new T.Path(),w-.045,h-.045,r))
+  f.add(new T.ExtrudeGeometry(seal,{depth:.055,bevelEnabled:false,curveSegments:4}).translate(0,0,-.045).applyMatrix4(place),'rubber')
+  const g=new T.PlaneGeometry(w-.03,h-.03).translate(0,0,-.018).applyMatrix4(place)
+  g.deleteAttribute('uv')
+  glass.push(g)
+}
+const facing=(yaw:number,x:number,y:number,z:number)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
+// A bar of circular section along one axis.
+function bar(f:Fittings,look:Finish|FinishName,axis:'x'|'y'|'z',x:number,y:number,z:number,length:number,r=.016){
+  const g=new T.CylinderGeometry(r,r,length,8)
+  if(axis==='x')g.rotateZ(Math.PI/2)
+  if(axis==='z')g.rotateX(Math.PI/2)
+  f.add(g.translate(x,y,z),look)
+}
+
 export function trolleyShell(){
-  const shell:Box[]=[],glass:Box[]=[],lamp:Box[]=[]
-  const arches=trolleyAxles.map(a=>[a-.62,a+.62] as const)
+  const f=new Fittings(),glass:T.BufferGeometry[]=[]
+  const rearEnd=tailX,noseEnd=noseX
   const doors=trolleyDoors.map(([x,w])=>[x-w/2,x+w/2] as const)
+  const reach=Math.sqrt(arch**2-(wheelRadius-sill)**2),cross=Math.sqrt(arch**2-(belt-wheelRadius)**2)
+  const opening=(x:number)=>{
+    const d=Math.min(...trolleyAxles.map(a=>Math.abs(x-a)))
+    return d<reach-1e-6?wheelRadius+Math.sqrt(arch**2-d*d):sill
+  }
   for(const side of [-1,1]){
-    const z0=side>0?half-.06:-half,z1=side>0?half:-half+.06
-    const both=side>0?[...arches,...doors]:arches
-    const upper=side>0?doors:[]
-    // Skirt below the belt, open at the arches and the doors.
-    for(const [a,b] of runs(-front,front,both))shell.push([a,b,.38,.98,z0,z1,blue])
-    for(const [a,b] of runs(-front,front,upper)){
-      shell.push([a,b,.98,1.16,z0,z1,cream])
-      shell.push([a,b,2.36,2.5,z0,z1,blue])
-      shell.push([a,b,2.5,2.98,z0,z1,cream])
-    }
-    // Arch tops.
-    for(const [a,b] of arches)shell.push([a,b,.98,1.04,z0,z1,blue])
-    // Window band: glass set in, pillars every bay.
-    for(const [a,b] of runs(-front+.08,front-.25,upper)){
-      glass.push([a,b,1.16,2.36,side>0?half-.05:-half+.01,side>0?half-.01:-half+.05,0])
-      const bays=Math.max(1,Math.round((b-a)/1.35))
-      for(let i=0;i<=bays;i++){
-        const x=a+(b-a)*i/bays
-        shell.push([x-.06,x+.06,1.16,2.36,z0,z1,cream])
+    const gaps=side>0?doors:[],spans=runs(rearEnd,noseEnd,gaps),yaw=side>0?0:Math.PI
+    const box=(look:Finish|FinishName,x0:number,x1:number,y0:number,y1:number,proud:number,deep=.012)=>
+      f.box(look,(x0+x1)/2,(y0+y1)/2,side*(half+proud-deep/2),x1-x0,y1-y0,deep)
+    for(const [a,b] of spans){
+      // Columns follow the round arch, with one where it crosses the belt.
+      const cuts=[a,b]
+      for(const x of trolleyAxles)if(x>a&&x<b){
+        for(let i=0;i<=16;i++)cuts.push(x-reach*Math.cos(i*Math.PI/16))
+        cuts.push(x-cross,x+cross)
       }
-      shell.push([a,b,1.68,1.73,z0,z1,cream])
+      cuts.sort((p,q)=>p-q)
+      for(let i=0;i+1<cuts.length;i++){
+        const [p,q]=[cuts[i],cuts[i+1]],mid=(p+q)/2
+        if(q-p<1e-5)continue
+        const at=straight(side,[p,q])
+        if(opening(mid)<belt)wall(f,blue,at,x=>Math.min(belt,opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))),belt)
+        wall(f,cream,at,x=>Math.max(belt,opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))),waist)
+      }
+      for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-cross,x+cross] as const)))box('silver',p,q,belt-.012,belt+.012,.009)
+      // Glazing: one sealed window per bay between painted pillars.
+      if(b-a<.4){wall(f,cream,straight(side,[a,b]),waist,lintel);continue}
+      const bays=Math.max(1,Math.round((b-a)/1.35)),pitch=(b-a)/bays,post=.05
+      for(let i=0;i<=bays;i++){
+        const x=a+pitch*i
+        wall(f,cream,straight(side,[Math.max(a,x-post),Math.min(b,x+post)]),waist,lintel)
+        if(i&&i<bays&&opening(x)===sill)box('void',x-.003,x+.003,sill+.03,belt-.02,.002,.004)
+        if(i===bays)continue
+        const w=pitch-post*2,h=lintel-waist,centre=x+pitch/2
+        pane(f,glass,w,h,facing(yaw,centre,(waist+lintel)/2,side*half))
+        // The upper third slides open as a ventilator.
+        if(w>.7){
+          box('plastic',centre-w/2+.02,centre+w/2-.02,1.985,2.015,-.004,.03)
+          box('plastic',centre-.012,centre+.012,2.0,lintel-.03,-.004,.03)
+        }
+      }
+      // The lining stops above the wheel wells, or it shows inside them.
+      const line=(x0:number,x1:number,low:number)=>f.box(lining,(x0+x1)/2,(low+waist)/2,side*(half-.05),x1-x0,waist-low,.02)
+      for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))line(p,q,floor)
+      for(const x of trolleyAxles)if(x>a&&x<b)line(x-arch,x+arch,wheelRadius+arch+.01)
+      for(const x of [a+.5,b-.5])if(b-a>1.8&&opening(x)===sill)box(indicator,x-.045,x+.045,.86,.9,.012,.02)
     }
-    // Mirror arm and head ahead of the cab.
-    shell.push([front-.05,front+.38,2.28,2.32,side*half-.03,side*half+.03,dark])
-    shell.push([front+.3,front+.4,1.86,2.3,side*(half+.14)-.08,side*(half+.14)+.08,black])
+    // Jambs close the wall at the door openings.
+    if(side>0)for(const [a,b] of doors){
+      for(const x of [a,b])f.box('rubber',x,(sill+lintel)/2,half-.045,.03,lintel-sill,.09)
+      f.box('rubber',(a+b)/2,lintel-.01,half-.045,b-a,.03,.09)
+      f.box('steel',(a+b)/2,floor-.42,half-.06,b-a,.03,.12)
+      for(const x of [a-.02,b+.02])bar(f,'steel','y',x,1.58,half-.2,1.5)
+    }
+    for(const x of trolleyAxles){
+      // Round wheel well, its inner wall and a folded lip.
+      const start=-Math.asin((wheelRadius-sill)/arch),rows:number[][]=[[],[]]
+      for(let i=0;i<=16;i++){
+        const a=start+(Math.PI-2*start)*i/16
+        for(const [j,z] of [half-.004,.58].entries())rows[j].push(x+Math.cos(a)*arch,wheelRadius+Math.sin(a)*arch,side*z)
+      }
+      f.add(sheet(rows,undefined,17),'void')
+      f.box('void',x,.72,side*.58,arch*2,.76,.01)
+      f.add(new T.TorusGeometry(arch,.014,6,24,Math.PI-2*start).rotateZ(start).translate(x,wheelRadius,side*(half+.002)),'rubber')
+    }
+    // Mirror on a tubular arm ahead of the cab.
+    const z=side*(half+.13)
+    bar(f,'plastic','x',front+.13,2.3,side*(half-.03),.46,.013)
+    bar(f,'plastic','z',front+.35,2.3,side*(half+.05),.18,.013)
+    f.box('plastic',front+.35,2.06,z,.07,.44,.19,.03)
+    f.box('mirror',front+.314,2.06,z,.004,.4,.155)
   }
-  // Interior, seen through the panes.
-  shell.push([-front+.1,front-.1,.7,2.94,-half+.07,half-.07,0x2b2e31])
-  // Roof and its equipment: covers, pole frame, hooks at the back.
-  shell.push([-front,front,2.98,3.06,-half+.06,half-.06,cream])
-  shell.push([-3.4,1.6,3.06,3.3,-.78,.78,grey])
-  shell.push([-3.25,-2.55,3.3,3.36,-.55,.55,dark])
-  for(const z of [-poleGauge,poleGauge])shell.push([-front+.12,-front+.3,3.06,3.24,z-.05,z+.05,dark])
-  // Front: bumper, lower face, windscreen, route board above.
-  shell.push([front-.06,front,.38,1.16,-half,half,cream])
-  shell.push([front-.02,front+.08,.34,.56,-half+.05,half-.05,black])
-  shell.push([front-.06,front,.86,.96,-half,half,blue])
-  glass.push([front-.04,front+.01,1.16,2.36,-half+.1,half-.1,0])
-  shell.push([front-.06,front+.02,1.16,2.36,-.04,.04,cream])
-  shell.push([front-.06,front,2.36,2.98,-half,half,cream])
-  shell.push([front-.03,front+.02,2.47,2.86,-1.05,1.05,black])
-  for(const z of [-.93,.93]){
-    lamp.push([front,front+.03,.64,.8,z-.12,z+.12,0xfff4d8])
-    lamp.push([front,front+.03,.84,.9,z-.12,z+.04,0xffa53a])
+  // Rounded ends, then the cornice and roof edge around the whole body.
+  const corners=[noseCorner(1),noseCorner(-1),tailCorner(-1),tailCorner(1)]
+  for(const at of corners){wall(f,blue,at,sill,belt);wall(f,cream,at,belt,lintel)}
+  const glazed=.97,apron=face([noseZ,...faceZ,-noseZ])
+  wall(f,blue,apron,sill,belt)
+  wall(f,cream,apron,belt,waist)
+  for(const zs of [[noseZ,glazed],[-glazed,-noseZ],[.035,-.035]])wall(f,cream,face(zs),waist,lintel)
+  for(const side of [-1,1]){
+    const w=glazed-.035,z=side*(glazed+.035)/2,slope=2*bow*z/noseZ**2
+    pane(f,glass,w,lintel-waist,facing(Math.PI/2-Math.atan(slope),bowed(z)-.004,(waist+lintel)/2,z),.09)
+    // Wiper resting along the bottom of the pane.
+    f.add(new T.BoxGeometry(.012,.014,.62).rotateX(side*.09).translate(bowed(z)+.022,waist+.09,z),'plastic')
+    bar(f,'plastic','y',bowed(z)+.02,waist+.03,z,.12,.009)
   }
-  // Rear: wall, window, tail lamps, ladder.
-  shell.push([-front,-front+.06,.38,2.98,-half,half,cream])
-  shell.push([-front-.08,-front+.02,.34,.56,-half+.05,half-.05,black])
-  shell.push([-front-.01,-front+.06,.86,.98,-half,half,blue])
-  glass.push([-front-.02,-front+.03,1.62,2.3,-.9,.9,0])
-  for(const z of [-1.03,1.03])lamp.push([-front-.03,-front,.66,.88,z-.09,z+.09,0xd42b1c])
-  for(const z of [.62,.86])shell.push([-front-.08,-front-.04,1.2,2.96,z-.02,z+.02,dark])
-  // Arch liners.
-  for(const a of trolleyAxles)shell.push([a-.6,a+.6,.6,1.0,-half+.08,half-.08,black])
-  return {shell:boxes(shell),glass:boxes(glass),lamp:boxes(lamp)}
+  const back=(z:number):Station=>[-front,z,-1,0],hole=.92
+  const pieces:[number,number,number,number,Finish][]=[[-tailZ,tailZ,sill,belt,blue],[-tailZ,tailZ,belt,1.6,cream],[-tailZ,-hole,1.6,lintel,cream],[hole,tailZ,1.6,lintel,cream]]
+  for(const [a,b,y0,y1,look] of pieces)wall(f,look,[back(a),back(b)],y0,y1)
+  pane(f,glass,hole*2,lintel-1.6,facing(-Math.PI/2,-front,(1.6+lintel)/2,0),.09)
+  const close=(rows:number[][])=>rows.map(r=>[...r,...r.slice(0,3)]),around=ring().length+1
+  wall(f,blue,[...ring(),ring()[0]],lintel,cornice)
+  wall(f,cream,[...ring(),ring()[0]],cornice,eaves)
+  const profile=[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
+  f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),cream)
+  f.box(cream,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
+  // Drip rail above the windows.
+  for(const side of [-1,1])f.box(cream,(rearEnd+noseEnd)/2,cornice+.006,side*(half+.008),noseEnd-rearEnd,.014,.02)
+
+  // Front: route board, bumper and towing eyes. The badge strip is steel.
+  f.box('plastic',front-.012,2.67,0,.06,.31,1.3,.02)
+  f.box('void',front+.02,2.67,0,.004,.27,1.24)
+  f.box('silver',front-.012,belt,0,.05,.026,2.02,.008)
+  f.box('plastic',front+.015,.45,0,.15,.2,2.34,.05)
+  f.box('silver',front+.093,.47,0,.008,.035,2.2)
+  f.box('plastic',.02-front,.45,0,.15,.2,2.36,.05)
+  for(const z of [-.45,.45])bar(f,'steel','x',front+.09,.35,z,.1,.022)
+  // Rear: motor hatch, ladder to the roof and pole hooks.
+  for(const [y,h,z,w] of [[1.42,.004,0,1.3],[.62,.004,0,1.3],[1.02,.8,-.65,.004],[1.02,.8,.65,.004]])f.box('void',-front-.001,y,z,.004,h,w)
+  for(const z of [-.4,.4])f.box('steel',-front-.012,1.34,z,.024,.03,.09,.006)
+  for(const z of [.62,.9])bar(f,'steel','y',-front-.07,2.08,z,1.7,.013)
+  for(let i=0;i<6;i++)bar(f,'steel','z',-front-.07,1.32+i*.29,.76,.28,.011)
+  for(const y of [1.3,2.8])for(const z of [.62,.9])bar(f,'steel','x',-front-.03,y,z,.09,.01)
+  for(const z of [-poleGauge,poleGauge]){
+    f.box('plastic',.2-front,3.12,z,.05,.18,.05)
+    f.box('plastic',.2-front,3.21,z,.05,.03,.15,.01)
+  }
+  // Roof equipment: resistor boxes with louvres, vents and the pole frame.
+  for(const [x,l] of [[-1.35,1.7],[.55,1.7]]){
+    f.box(hatch,x,3.17,0,l,.22,1.5,.035)
+    for(const side of [-1,1])for(let i=0;i<9;i++)f.box('void',x-l/2+.17+i*(l-.34)/8,3.18,side*.752,.1,.11,.004)
+  }
+  for(const x of [2.7,4.2])f.box(cream,x,3.09,0,.8,.07,.72,.03)
+  f.box(hatch,-2.9,3.12,0,.95,.12,1.3,.03)
+  for(const z of [-.42,.42])f.box('plastic',-2.9,3.22,z,.8,.08,.07,.015)
+  f.box('plastic',-2.9,3.28,0,.32,.09,.95,.02)
+  for(const z of [-poleGauge,poleGauge])f.box('steel',poleBase[0],3.31,z,.14,.1,.1,.02)
+
+  // Saloon and underframe. The frame narrows between the wheel wells.
+  for(const [a,b] of runs(-front+.08,front-.1,trolleyAxles.map(x=>[x-arch,x+arch] as const))){
+    f.box(lino,(a+b)/2,floor-.03,0,b-a,.06,2.36)
+    f.box('void',(a+b)/2,.57,0,b-a,.38,2.24)
+  }
+  for(const x of trolleyAxles){
+    f.box(lino,x,floor-.03,0,arch*2,.06,1.16)
+    f.box('void',x,.6,0,arch*2,.36,1.16)
+    bar(f,'pipe','z',x,wheelRadius,0,2,.07)
+  }
+  f.box(ceiling,0,2.93,0,trolleyLength-.5,.01,2.2)
+  for(const side of [-1,1]){
+    f.box(ceiling,0,2.6,side*(half-.03),trolleyLength-.6,.46,.01)
+    bar(f,'steel','x',-.8,2.46,side*.36,9.2)
+    for(const x of [2.9,1.2,-.6,-2.4,-3.8])bar(f,'steel','y',x,1.85,side*.36,2.1)
+  }
+  // Cab: partition, dashboard and steering wheel ahead of the driver.
+  f.box(lining,4.12,1.3,-.55,.03,.95,1.3)
+  f.box('plastic',5.52,1.02,0,.42,.32,2.1,.06)
+  f.add(new T.TorusGeometry(.23,.014,8,28).rotateY(Math.PI/2).rotateZ(-.95).translate(5.2,1.3,-.62),'plastic')
+  bar(f,'plastic','y',5.27,1.12,-.62,.36,.022)
+
+  // Lamps are built facing +Z and turned to the direction of travel.
+  const lamps=new Fittings()
+  for(const x of [-.86,.86]){
+    const at=bowed(x)
+    lamps.round(x,.72,at-.006,.105,1)
+    lamps.lens('amber',x*.76,.72,at+.006,.1,.09,1)
+    lamps.lens('red',x*1.18,.77,-front-.008,.13,.2,-1)
+    lamps.lens('amber',x*1.0,.77,-front-.008,.09,.2,-1)
+  }
+  const shell=mergeGeometries([f.geometry(),lamps.sideways()])
+  const panes=mergeGeometries(glass)
+  panes.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(panes.attributes.position.count*3),3))
+  return {shell,glass:panes}
+}
+
+// One folding leaf of unit width, hinged down the middle. Its narrow lights
+// are cut out, so the pooled glass shows the saloon behind.
+export function trolleyLeaf(){
+  const f=new Fittings()
+  for(const x of [-.25,.25]){
+    f.box(blue,x,.69,0,.46,.58,.034).box(cream,x,1.06,0,.46,.16,.034).box(cream,x,2.3,0,.46,.1,.034)
+    for(const k of [-1,1])f.box(cream,x+k*.2,1.7,0,.06,1.12,.034).box('rubber',x+k*.163,1.7,.003,.02,1.12,.036)
+    for(const y of [1.15,2.24])f.box('rubber',x,y,.003,.34,.024,.036)
+    f.box('silver',x,.98,.019,.44,.02,.006)
+  }
+  for(const x of [-.49,0,.49])f.box('rubber',x,1.37,.002,.034,1.96,.03)
+  f.box('steel',-.4,1.45,.034,.03,.4,.02)
+  return f.geometry()
 }
 
 const white=new T.Color()
 export function trolleyBody(glass:T.MeshStandardMaterial,pool:Pool,stage:Stage){
-  const parts=trolleyShell()
-  const shellMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.15,roughness:.45})
-  const lampMat=new T.MeshBasicMaterial({vertexColors:true})
-  const shell=carErrors.map(()=>pool(parts.shell,shellMat,1,false,true))
+  const parts=trolleyShell(),paint=fittingMaterial()
+  const shell=carErrors.map(()=>pool(parts.shell,paint,1,false,true))
   const panes=pool(parts.glass,glass,1,false)
-  const lamps=pool(parts.lamp,lampMat,1,false)
   const proxy=shadowProxy(pool,shadowHull([{geometry:parts.shell,matrix:new T.Matrix4()}],10))
   for(let t=1;t<shell.length;t++)scheduleLod(parts.shell,carErrors[t],g=>{
-    if(g!==parts.shell)shell[t]=pool(g,shellMat,1,false,true)
+    if(g!==parts.shell)shell[t]=pool(g,paint,1,false,true)
   })
   return (pose:T.Matrix4,tier=0)=>{
     stage(proxy,pose,white)
     stage(shell[tier],pose,white)
     stage(panes,pose,white)
-    stage(lamps,pose,white)
   }
 }
 

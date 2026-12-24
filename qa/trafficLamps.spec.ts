@@ -25,6 +25,21 @@ test('every traffic model has lenses on its own bumpers and wings', ()=>{
   })
 })
 
+test('raked lamps lean back with the wing on both sides', ()=>{
+  const {head}=lampFits[2],[x,y,z,w,h]=head
+  const staged:Matrix4[]=[]
+  trafficLamps((geometry,material,parts)=>new InstancedMesh(geometry,material,parts),(_,m)=>staged.push(m.clone()))(new Matrix4(),2,0,false,0,false)
+  const lenses=staged.filter(({elements:e})=>e[11]===0&&!e[7])
+  assert.equal(lenses.length,2)
+  for(const {elements:e} of lenses){
+    const side=Math.sign(e[14]),at=(up:number,out:number)=>e[12]+e[4]*up+e[8]*out*side
+    assert.ok(Math.abs(e[12]-x-.012)<1e-6&&Math.abs(e[13]-y)<1e-6&&Math.abs(e[14])-z<1e-6)
+    assert.ok(Math.abs(e[5]-h)<1e-6&&Math.abs(e[10]-w)<1e-6)
+    assert.ok(at(.5,0)<at(-.5,0)-.05,'top edge behind the bottom edge')
+    assert.ok(at(0,.5)<at(0,-.5)-.03,'outer edge behind the inner edge')
+  }
+})
+
 test('unlit glass and every halo fit the per-car lamp slots', ()=>{
   for(const {tail,stop} of lampFits){
     // Every lens is staged unlit too; halos: heads, tails, one indicator

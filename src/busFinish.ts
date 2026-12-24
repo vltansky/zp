@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {enamel} from './carFinish.ts'
 import type {periodVehicle} from './periodFleet.ts'
 
 type Vehicle=ReturnType<typeof periodVehicle>
@@ -20,8 +21,7 @@ export function setFinish(batch:T.InstancedMesh,vehicle:Vehicle){
 }
 
 export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
-  material.customProgramCacheKey=()=>trim?'bus-trim':'bus-paint'
-  material.onBeforeCompile=s=>{
+  enamel(material,trim?[.5,.05,.35]:[.36,.12,1],{key:trim?'bus-trim':'bus-paint',paint(s){
     const vars='varying vec3 busPosition; varying vec4 stripe;\n'
     s.vertexShader=vars+'attribute vec4 busBand;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -51,8 +51,6 @@ export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
         #endif
       `}
       diffuseColor.rgb=mix(diffuseColor.rgb,stripe.rgb,mask);
-      float roadDust=(1.-smoothstep(.28,.86,h))*.12;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.115,.09),roadDust);
     `)
-  }
+  }})
 }

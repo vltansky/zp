@@ -67,7 +67,7 @@ test('off-camera passengers and individual seat rows are culled without moving v
     cam.lookAt(0,1.52,target)
     cam.updateMatrixWorld()
     view.setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-    draw(new Matrix4(),true,1234,4,view)
+    draw(new Matrix4(),'coach',1234,4,view)
     return [...positions]
   }
   const near=capture(0)
@@ -89,7 +89,7 @@ test('the minibus driving position leaves head clearance under the sloping glass
   const draw=cabin((g,m)=>new InstancedMesh(g,m,13),(batch,m)=>{
     if(batch.geometry===riders.driver)driver.setFromMatrixPosition(m)
   },riders)
-  draw(new Matrix4(),false,1,5,new Frustum())
+  draw(new Matrix4(),'shuttle',1,5,new Frustum())
   assert.ok(driver.x>1&&driver.y>.9)
   for(const name of ['Sprinter','Ruta']){
     const roof=scene.getObjectByName(name)!

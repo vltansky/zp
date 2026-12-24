@@ -1,4 +1,5 @@
 import {coat} from './carFinish.ts'
+import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/lada2107.glb'
@@ -20,6 +21,12 @@ export async function lada2107(){
     object.castShadow=materials.every(material=>!material.transparent)
     object.receiveShadow=true
   })
+  car.updateMatrixWorld(true)
+  for(const wheel of wheels){
+    const box=new T.Box3()
+    wheel.traverse(o=>{if(o instanceof T.Mesh)tyreBox(o.geometry,o.matrixWorld,box)})
+    fitWheel(wheel,'classic',box)
+  }
   const axles=wheels.map(wheel=>wheel.getWorldPosition(new T.Vector3()))
   let roll=0,rearRoll=0
   return {

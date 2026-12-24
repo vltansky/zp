@@ -7,7 +7,8 @@ import tram from '../assets/tram.glb'
 import {streetFleet} from './streetFleet.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
-import {coat,contactPatch,fitFinish,steelWheel} from './carFinish.ts'
+import {coat,contactPatch,fitFinish} from './carFinish.ts'
+import {fitWheel} from './carWheels.ts'
 import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
@@ -55,7 +56,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
         coat(m,'paint')
       }else if(m.name==='material_23')coat(m,'glass')
       else if(m.name==='StoplightGlass'||m.name==='Light')continue
-      else if(m.name==='material_22'){m.opacity=.68;m.color.setHex(0xaaa799)}
+      else if(m.name==='material_22'){m.opacity=.3;m.color.setHex(0xaaa799)}
       else if(m.name==='HazardGlass'){m.color.setHex(0xc04b0d);m.opacity=.92}
       else if(m.name==='material')m.color.setHex(0x242427)
       // The near-black, quarter-opaque nose strip is exported as fully
@@ -86,7 +87,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     radius+=(b.max.y-b.min.y)/8
     pivot.position.copy(c)
     for(const child of pivot.children)child.position.copy(c).negate()
-    if(url!==nexia)steelWheel(pivot,url===tavria)
+    if(url!==nexia)fitWheel(pivot,url===tavria?'tavria':'samara',b)
   }
   if(url!==nexia)fittings(car,url===tavria)
   return {car,radius}

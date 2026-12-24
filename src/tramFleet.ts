@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {enamel} from './carFinish.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
@@ -6,14 +7,11 @@ import {bogieBase,type Pivot,type Tram} from './trams.ts'
 
 import {tramDetails,tramGlass} from './tramDetails.ts'
 
-// Colours are in the model's materials. The body takes the bus finish.
+// Colours are in the model's materials. The body takes the bus enamel.
 function material(m:T.MeshStandardMaterial){
-  const glass=m.name==='glass'
-  return new T.MeshStandardMaterial({
-    name:m.name,color:m.color,side:T.DoubleSide,
-    metalness:glass?.3:m.name==='paint'||m.name==='cream'?.17:.25,
-    roughness:glass?.14:m.name==='paint'||m.name==='cream'?.39:.6,
-  })
+  const out=new T.MeshStandardMaterial({name:m.name,color:m.color,side:T.DoubleSide})
+  enamel(out,m.name==='glass'?[.12,.1,1]:m.name==='paint'||m.name==='cream'?[.36,.12,1]:[.6,.25,.2])
+  return out
 }
 
 const white=new T.Color(),align=new T.Matrix4().makeRotationY(-Math.PI/2)

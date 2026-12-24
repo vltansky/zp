@@ -3,10 +3,14 @@ import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
+import {fittingShader} from './fittingFinish.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
-type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'
+type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'|'fitting'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
+// Livery drawn into a fitting material before the shared shading is added.
+export type Livery={key:string;paint:(s:T.WebGLProgramParametersWithUniforms)=>void}
+const liveries=new WeakMap<T.Material,Livery>()
 // Materials already carrying the finish or the shared car shading.
 const shaded=new WeakSet<T.Material>()
 const panes=new WeakSet<T.Material>()
@@ -29,6 +33,8 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
   m.defines={...m.defines,USE_CLEARCOAT:''}
   // Sky gradients reflected in dark paint and glass band without it.
   m.dithering=true
+  // Every vertex of a fitting brings its own finish.
+  if(kind==='fitting'){if(street)reflectCars(street);return}
   if(kind==='glass'){
     m.transparent=false;m.opacity=1;m.depthWrite=true
     m.color.setHex(0x1b2224);m.map=null
@@ -45,6 +51,15 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
   // Materials cloned after the probe exists, such as traffic paint built
   // later than the garage, still receive the finish before their first draw.
   if(street)reflectCars(street)
+}
+
+// Bus and tram enamel. The whole mesh shares one finish, read as the default
+// of the attribute that fittings carry per vertex.
+export function enamel(m:T.MeshStandardMaterial,finish:readonly [number,number,number],livery?:Livery){
+  const o=m as T.Material&{defaultAttributeValues?:Record<string,number[]>}
+  o.defaultAttributeValues={...o.defaultAttributeValues,finish:[...finish,0]}
+  if(livery)liveries.set(m,livery)
+  coat(m,'fitting')
 }
 
 // The sky probe has no horizon and knows nothing of the car itself, so a
@@ -114,7 +129,7 @@ function carShading(s:T.WebGLProgramParametersWithUniforms){
 // location. Pin the baked inputs to zero for meshes that lack them.
 function unbaked(m:T.Material){
   const o=m as T.Material&{defaultAttributeValues?:Record<string,number[]>}
-  o.defaultAttributeValues={...o.defaultAttributeValues,carOcclusion:[0,0],carWear:[0]}
+  o.defaultAttributeValues={carOcclusion:[0,0],carWear:[0],finish:[.6,0,0,0],...o.defaultAttributeValues}
 }
 
 // Car parts without a finish of their own: trim, tyres, lamps and plates.
@@ -216,12 +231,14 @@ export function reflectCars(probe:Probe){
   street=probe
   for(const [m,kind] of finishes){
     const classic=m.name==='Windows'||m.name==='CarBody'
-    m.customProgramCacheKey=()=>kind+(classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
+    const livery=liveries.get(m)
+    m.customProgramCacheKey=()=>kind+(livery?'-'+livery.key:classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
     const aged=kind==='aged',pane=kind==='glass'||kind==='glazing'
     shaded.add(m)
     unbaked(m)
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,probe)
+      if(kind==='fitting'){livery?.paint(s);fittingShader(s,noise);carShading(s);return}
       s.uniforms.carMetals=metals
       // Arches and panes in the bodyPos frame, measured by fitFinish().
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
@@ -426,9 +443,9 @@ export function fitFinish(car:T.Group){
     m.userData.pane=[Math.max(.8,frame(new T.Vector3(0,box.min.y,0)).y),frame(new T.Vector3(0,box.max.y,0)).y]
   }
   // The 2107 shares its wheel texture with the underbody, and the ZAZ-968
-  // builds procedural wheels of its own. The steel disc is shared by models.
+  // builds procedural wheels of its own.
   if(car.name.startsWith('ЗАЗ-968'))return
-  for(const [m,list] of wheels)if(m instanceof T.MeshStandardMaterial&&!body.has(m)&&m!==steelRim)tyre(m,list,radius)
+  for(const [m,list] of wheels)if(m instanceof T.MeshStandardMaterial&&!body.has(m)&&m.name!=='Fittings')tyre(m,list,radius)
 }
 
 // Darker rubber, with grey-brown worn sidewalls over a near-black tread and
@@ -571,34 +588,4 @@ export function plate(number:string,kind:PlateKind='private'){
   mesh.name='Plate'
   mesh.position.set(.009,.62,1.935)
   return mesh
-}
-
-export const steelRim=new T.MeshStandardMaterial({
-  metalness:.57,roughness:.43,
-  map:texture(256,256,c=>{
-    const ring=(x:number,y:number,r:number,color:string)=>{
-      c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
-    }
-    for(const [r,color] of [[128,'#605d56'],[123,'#c4c0b6'],[118,'#4a4741'],[108,'#898782'],[98,'#a8a49b'],[72,'#c6c3be'],[59,'#767570'],[35,'#28292a'],[29,'#44474a']] as const)
-      ring(128,128,r,color)
-    for(const n of [12,4])for(let i=0;i<n;i++){
-      const a=i*Math.PI*2/n,r=n===12?89:47
-      const x=128+Math.sin(a)*r,y=128+Math.cos(a)*r
-      ring(x,y+2,13,'#d0cbbc');ring(x,y,12,'#1a191a')
-      if(n===4)ring(x,y,7,'#a7a59f')
-    }
-    // Brake dust settles in the outer dish and around the nut circle.
-    for(const [outer,inner,alpha] of [[128,112,.42],[112,98,.3],[98,60,.1],[60,0,.24]] as const){
-      c.fillStyle=`rgba(64,47,32,${alpha})`;c.beginPath()
-      c.arc(128,128,outer,0,2*Math.PI);c.arc(128,128,inner,0,2*Math.PI,true);c.fill()
-    }
-  })
-})
-
-export function steelWheel(pivot:T.Group,zaz:boolean){
-  const dir=Math.sign(pivot.position.x)
-  const hub=new T.Mesh(new T.CircleGeometry(zaz?.157:.183,36),steelRim)
-  hub.rotation.y=dir*Math.PI/2
-  hub.position.x=dir*(zaz?.105:.118)
-  pivot.add(hub)
 }

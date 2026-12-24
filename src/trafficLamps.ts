@@ -5,8 +5,10 @@ import {headBeam,nightPower} from './lampGlow.ts'
 
 // Lens centre x (bumper face), height y, half-track z, width, height and
 // corner exponent (2 round, 8 nearly square). Read from orthographic
-// elevations of the fitted models, see docs/car-lamps.md.
-type Lens=readonly [x:number,y:number,z:number,w:number,h:number,round:number]
+// elevations of the fitted models, see docs/car-lamps.md. A raked lens adds
+// the change of x per metre of height and per metre toward the wing. A flat
+// quad would dip behind the modelled lens and show only half of it lit.
+type Lens=readonly [x:number,y:number,z:number,w:number,h:number,round:number,rake?:number,sweep?:number]
 type Fit={head:Lens;tail:readonly Lens[];front:Lens;back:Lens;stop?:Lens}
 export const lampFits:readonly Fit[]=[
   // VAZ-2107: ribbed headlamp block, red upper row of the rear cluster.
@@ -15,19 +17,19 @@ export const lampFits:readonly Fit[]=[
   {head:[1.906,.608,.475,.24,.15,8],front:[1.908,.608,.632,.06,.15,8],
     tail:[[-1.936,.66,.46,.27,.068,8]],back:[-1.924,.62,.635,.065,.15,8]},
   // Tavria lenses wrap round the wing, so the corner sits further back.
-  {head:[1.722,.72,.54,.29,.13,7],front:[1.68,.72,.71,.035,.13,8],
+  {head:[1.722,.72,.54,.29,.13,7,-.47,-.13],front:[1.68,.72,.71,.035,.13,8,-.47,-1.6],
     tail:[[-1.778,.742,.43,.34,.108,8]],back:[-1.762,.742,.63,.06,.108,8]},
   // Nexia: shelf-mounted third stop lamp behind the rear glass.
-  {head:[1.909,.62,.46,.27,.1,5],front:[1.81,.6,.66,.075,.085,6],
+  {head:[1.909,.62,.46,.27,.1,5,-.3,-.33],front:[1.81,.6,.66,.075,.085,6,-.3,-.9],
     tail:[[-1.98,.666,.57,.37,.088,6]],back:[-1.963,.765,.63,.15,.05,6],stop:[-1.505,1.002,0,.22,.028,8]},
   // VAZ-2104: vertical clusters and the bar above the tailgate plate.
-  {head:[1.993,.71,.482,.26,.15,8],front:[1.976,.71,.657,.08,.15,8],
-    tail:[[-1.893,.78,.558,.1,.23,8]],back:[-1.888,.8,.65,.075,.12,8],stop:[-1.888,.92,0,.36,.034,8]},
+  {head:[1.993,.71,.482,.26,.15,8,.1,-.1],front:[1.976,.71,.657,.08,.15,8],
+    tail:[[-1.893,.78,.558,.1,.23,8,.47]],back:[-1.888,.8,.65,.075,.12,8,.47],stop:[-1.888,.92,0,.36,.034,8]},
   {head:[2.045,.63,.595,.19,.19,2],front:[2.014,.484,.607,.1,.04,8],
     tail:[[-2.039,.63,.484,.18,.076,8]],back:[-2.039,.63,.607,.065,.076,8]},
   // Octavia: two red bars per cluster and a stop lamp in the roof lip.
-  {head:[2.062,.638,.49,.31,.12,6],front:[2.001,.638,.695,.085,.12,6],
-    tail:[[-2.067,.747,.59,.18,.046,6],[-2.054,.935,.6,.11,.04,6]],back:[-2.059,.853,.6,.14,.034,6],stop:[-1.17,1.345,0,.3,.034,8]},
+  {head:[2.048,.638,.49,.31,.12,6,-.3,-.25],front:[1.991,.638,.695,.085,.12,6,-.5,-1.4],
+    tail:[[-2.032,.747,.59,.18,.046,6,0,.5],[-2.054,.935,.6,.11,.04,6]],back:[-2.029,.853,.6,.14,.034,6,0,.5],stop:[-1.17,1.345,0,.3,.034,8]},
   {head:[1.875,.61,.61,.19,.19,2],front:[1.851,.584,.377,.13,.056,8],
     tail:[[-1.855,.598,.44,.26,.115,8]],back:[-1.849,.598,.618,.09,.115,8]}
 ]
@@ -83,7 +85,8 @@ const material=new T.ShaderMaterial({
         glint=dot(normalize((modelMatrix*vec4(m[2].xyz,0.)).xyz),eye);
         // Glass detail fades out by 45 m. Unlit lenses beyond it cost no
         // fragments: the quad is moved behind the far plane.
-        energy=1.-smoothstep(30.,45.,reach);
+        // Headlamps have modelled lenses, so only a lit one needs the quad.
+        energy=kind<.5?0.:1.-smoothstep(30.,45.,reach);
         if(energy<=0.&&retro<=0.&&dot(tint,tint)<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
         gl_Position=projectionMatrix*modelViewMatrix*m*vec4(0.,position.y,position.x,1.);
         return;
@@ -179,10 +182,11 @@ export function trafficLamps(pool:Pool,stage:Stage){
   lamps.name='Traffic lamps'
   // A beam not refreshed this frame belongs to a parked or left car.
   lamps.onBeforeRender=()=>{if(performance.now()-headBeam.stamp>250)headBeam.power.value=0}
-  function put(pose:T.Matrix4,[x,y,z,w,h,round]:Lens,side:number,kind:Kind,color:T.Color,power:number,halo:number){
+  function put(pose:T.Matrix4,[x,y,z,w,h,round,rake=0,sweep=0]:Lens,side:number,kind:Kind,color:T.Color,power:number,halo:number){
     const back=x<0?-1:1,out=back*.012
     // Mirrored rear quads keep their outward axis in column 0 for the halo.
     local.makeScale(back,h,w).setPosition(x+out,y,z*side)
+    local.elements[4]=rake*h;local.elements[8]=sweep*w*side
     local.premultiply(pose)
     local.elements[3]=round;local.elements[7]=0;local.elements[11]=kind
     stage(lamps,local,power>0?tint.copy(color).multiplyScalar(power):dark)

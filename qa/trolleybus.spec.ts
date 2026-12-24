@@ -1,3 +1,4 @@
+import * as T from 'three'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -6,7 +7,7 @@ import {Traffic} from '../src/traffic.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {busOffset} from '../src/busNetwork.ts'
 import {wireLateral} from '../src/trolleyContact.ts'
-import {contactBack,poleLength,poleTip,trolleyDoorSide,trolleyDoors,trolleyLength,trolleyShell,trolleyWidth,wireHeight} from '../src/trolleybusBody.ts'
+import {contactBack,poleLength,poleTip,trolleyAxles,trolleyDoorSide,trolleyDoors,trolleyLength,trolleyShell,trolleyWidth,wheelRadius,wireHeight} from '../src/trolleybusBody.ts'
 
 const read=(k:string)=>JSON.parse(readFileSync('data/'+k+'.json','utf8'))
 const city=read('city')
@@ -37,6 +38,24 @@ test('the ZiU-682 body keeps its published size and its doors on the kerb side',
   assert.ok(Math.abs(Math.hypot(tip[0]+2.9,tip[1]-3.36)-poleLength)<1e-9)
   assert.equal(tip[1],wireHeight)
   assert.ok(Math.abs(-tip[0]-contactBack)<1e-9)
+})
+
+// Wall lining and panel seams must stop at the arch, or they cross the wheel.
+test('nothing of the ZiU-682 wall crosses its wheel arches',()=>{
+  const {shell}=trolleyShell(),mesh=new T.Mesh(shell,new T.MeshBasicMaterial({side:T.DoubleSide})),ray=new T.Raycaster(),crossed:string[]=[]
+  for(const axle of trolleyAxles)for(const side of [-1,1])for(let r=.14;r<.55;r+=.1)for(let i=0;i<=64;i++){
+    const a=i*Math.PI/64,x=axle+Math.cos(a)*r,y=wheelRadius+Math.sin(a)*r
+    ray.set(new T.Vector3(x,y,side*3),new T.Vector3(0,0,-side))
+    const hit=ray.intersectObject(mesh)[0]
+    if(hit&&Math.abs(hit.point.z)>.6)crossed.push([x,y,hit.point.z].map(v=>v.toFixed(2)).join(' '))
+  }
+  // Seams are 6 mm wide and slip between rays, so their corners are checked.
+  const at=shell.attributes.position
+  for(let i=0;i<at.count;i++){
+    const z=Math.abs(at.getZ(i))
+    if(z>trolleyWidth/2-.02&&z<trolleyWidth/2+.01)for(const axle of trolleyAxles)if(Math.hypot(at.getX(i)-axle,at.getY(i)-wheelRadius)<.55)crossed.push(`seam ${at.getX(i).toFixed(2)} ${at.getY(i).toFixed(2)}`)
+  }
+  assert.deepEqual(crossed,[])
 })
 
 // Whole class: every lane of every trolleybus route, every 10 m, at the

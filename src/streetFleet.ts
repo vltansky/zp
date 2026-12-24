@@ -1,4 +1,5 @@
-import {saloonWheels} from './saloonWheels.ts'
+import {refit,type FinishName} from './carFittings.ts'
+import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
@@ -11,6 +12,12 @@ import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
 import saloon from '../assets/vaz2101.glb'
 
+// Brightwork, lamps and rubber of the imported bodies, by source material.
+const trims=new Map<string,Map<string,FinishName>>([
+  [saloon,new Map<string,FinishName>([['.015','steel'],['.014','plastic'],['.013','chrome'],['.012','amber'],['Lamp.002','red'],['Lamp.003','chrome']])],
+  [octavia,new Map<string,FinishName>([['negru','rubber'],['rims','alloy'],['chrome','chrome'],['oglinzi','mirror'],['front','headlamp'],['far_rear.3','white'],['left','amber'],['right','amber'],['back','red']])]
+])
+
 async function load(url:string,length:number,name:string){
   const {scene}=await loadModel(url)
   if(url!==saloon)scene.rotation.y+=Math.PI
@@ -20,6 +27,27 @@ async function load(url:string,length:number,name:string){
   center.y=box.min.y
   const car=new T.Group()
   car.name=name
+  function hang(box:T.Box3){
+    const pivot=new T.Group()
+    pivot.name='Wheel'
+    box.getCenter(pivot.position)
+    car.add(pivot)
+    fitWheel(pivot,url===saloon?'dome':'classic',box)
+  }
+  // The 2101 export joins all four tyres in one primitive.
+  function joined(g:T.BufferGeometry){
+    const at=g.attributes.position,index=g.index!
+    const corners=[[],[],[],[]] as number[][]
+    for(let i=0;i<index.count;i++){
+      const a=index.getX(i)
+      corners[(at.getZ(a)>0?2:0)+(at.getX(a)>0?1:0)].push(a)
+    }
+    for(const ids of corners){
+      const tyre=new T.BufferGeometry()
+      tyre.setAttribute('position',at);tyre.setIndex(ids)
+      hang(tyreBox(tyre))
+    }
+  }
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     // Lamps and windows can share a source material. Tinting the glass
@@ -30,32 +58,34 @@ async function load(url:string,length:number,name:string){
     const c=g.boundingBox!.getCenter(new T.Vector3())
     const part=new T.Mesh(g,m)
     if(url===saloon){
-      if(m.name==='Lamp.003'){
-        m.emissive.setHex(0x1f1c13);m.color.setHex(0xc9c6b7);m.metalness=.32
-      }
-      if(m.name==='.020')m.color.setHex(0x979490)
       if(m.name==='.019')coat(m,'paint')
       if(m.name==='.018')coat(m,'glass')
-      if(m.name==='.021')m.color.setHex(0x232324)
-      if(m.name==='.020'||m.name==='.021'){
-        saloonWheels(car,g,m)
-        return
-      }
+      // Joined rims, and the flat bumpers that the coachwork replaces. The
+      // tyres below give each new wheel its place.
+      if(m.name==='.020'||m.name==='.017')return
+      if(m.name==='.021'){joined(g);return}
     }
     if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
     if(url===estate&&m.name==='Glass'&&c.y<.8){
       m.color.setHex(0xc3c1b6);m.opacity=.68;m.roughness=.24
     }
-    if(url===estate&&m.name==='Wheel')g.scale(1.17,1,1).translate(-.17*c.x,0,0)
+    if(url===estate&&m.name==='material')return
+    if(url===estate&&m.name==='Wheel'){
+      const box=g.boundingBox!,half=(box.max.x-box.min.x)*.585
+      box.min.x=c.x-half;box.max.x=c.x+half
+      hang(box);return
+    }
     if(url===estate&&m.name==='Body')coat(m,'aged')
     if(url===octavia&&m.name==='glass.002')coat(m,'glazing')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
-    if((url===octavia&&c.y<.4&&Math.abs(c.z)>1)||m.name==='Wheel'||m.name==='material'){
+    if(url===octavia&&c.y<.4&&Math.abs(c.z)>1){
       part.name='Wheel'
       part.position.copy(c)
       g.translate(-c.x,-c.y,-c.z)
     }
     part.castShadow=!m.transparent
+    const look=trims.get(url)?.get(m.name)
+    if(look)refit(part,look)
     car.add(part)
   })
   if(url===saloon||url===octavia){
@@ -85,12 +115,6 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     seated.scale.setScalar(.87)
     seated.position.set(-.35,.55,.06)
     car.add(seated)
-  }
-  if(car.name==='VAZ-2107'){
-    const tag=plate(fleetPlates['VAZ-2107'])
-    tag.position.set(0,.654,2.016)
-    car=car.clone()
-    car.add(tag)
   }
   car.updateMatrixWorld(true)
   const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;wheel?:Wheel;paint:boolean}[]=[]
