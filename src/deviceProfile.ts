@@ -12,6 +12,8 @@ export type DeviceBudget={
   // Drawing-buffer pixels per CSS pixel on the low, medium and high presets.
   // A 3x phone stretches a ratio near one over three screen rows.
   ratios:[number,number,number]
+  // The medium preset may grow to this ratio while frames stay short.
+  sharpRatio:number
   // Upload limit for every image texture. Three downsamples larger ones.
   textureSize:number
   // Decoded GLB images. Vehicles and people rarely cover 512 screen pixels.
@@ -28,12 +30,12 @@ export type DeviceBudget={
   anisotropy:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2}
 
 // Keep retry settings on the current URL. A reload must pick them up before
 // the first model and the material arrays decode, even without web storage.
-const recovery:DeviceBudget={...handheld,pixels:480000,ratios:[.78,1.13,1.65],textureSize:256,modelTexture:128,groundTexture:128,anisotropy:1}
+const recovery:DeviceBudget={...handheld,pixels:480000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:256,modelTexture:128,groundTexture:128,anisotropy:1}
 
 // ?mobile=1 and ?mobile=0 override detection. iPadOS reports a Mac
 // user agent, so a Mac with touch points is a tablet. A touch laptop with
@@ -49,7 +51,9 @@ export function deviceBudget(mobile:boolean,retry=false):DeviceBudget{
 }
 
 export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:number,height:number,scale=1){
-  return Math.min(dpr,budget.ratios[quality],Math.sqrt(budget.pixels/(width*height)))*scale
+  const most=Math.min(dpr,Math.sqrt(budget.pixels/(width*height)))
+  // Extra sharpness stays within the screen and the memory for its pixels.
+  return scale>1?Math.min(most,budget.ratios[quality]*scale):Math.min(most,budget.ratios[quality])*scale
 }
 
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'

@@ -11,6 +11,93 @@ function feed(b:FrameBudget,n:number,dt:number,active=true){
   return changes
 }
 
+// A frame that waits for pixels gets shorter with the picture. The processor
+// part does not, so no resolution cut can shorten it.
+function play(b:FrameBudget,seconds:number,cpu:number,gpu:number){
+  let blurred=0,time=0
+  for(let t=0;t<seconds;){
+    const dt=cpu+gpu*b.scale**2
+    t+=dt;time+=dt
+    if(b.scale<1)blurred+=dt
+    b.sample(dt)
+  }
+  return {blurred:blurred/time}
+}
+
+test('a busy processor keeps the picture sharp because fewer pixels cannot help',()=>{
+  for(const cpu of [.040,.047,.080,.2]){
+    const b=new FrameBudget()
+    play(b,8,cpu,.001)
+    assert.equal(b.scale,1,'scale after '+cpu)
+    assert.ok(b.reduced)
+    // Later retries are rare, short and rarer each time.
+    const {blurred}=play(b,120,cpu,.001)
+    assert.ok(blurred<.12,cpu+' blurred for '+blurred)
+  }
+})
+
+test('a phone limited by pixels still trades them for speed',()=>{
+  for(const gpu of [.045,.08,.3]){
+    const b=new FrameBudget()
+    play(b,8,.004,gpu)
+    assert.ok(b.scale<=.82,'scale for '+gpu)
+    let low=0,n=0
+    for(let t=0;t<120;n++){const dt=.004+gpu*b.scale**2;t+=dt;if(b.scale<1)low++;b.sample(dt)}
+    assert.ok(low/n>.85,gpu+' low for '+low/n)
+  }
+})
+
+test('a wrong verdict costs a pixel-limited phone only moments',()=>{
+  // The cut happens while loading is cheap to draw, then the pixels get heavy.
+  for(const [cpu,gpu] of [[.04,.001],[.1,.001],[.004,.045]]){
+    const b=new FrameBudget()
+    play(b,4,cpu,gpu)
+    let slow=0
+    for(let t=0;t<40;){const dt=.02+.06*b.scale**2;t+=dt;if(b.scale===1)slow+=dt;b.sample(dt)}
+    assert.ok(slow<5,`${cpu}/${gpu} full size for ${slow}`)
+  }
+  // The same change late, when the wait between attempts has grown long.
+  const b=new FrameBudget()
+  play(b,200,.05,.001)
+  play(b,8,.02,.08)
+  assert.ok(b.scale<.75)
+})
+
+test('slow loading does not leave a processor-limited phone blurred',()=>{
+  const b=new FrameBudget()
+  play(b,6,.15,.05)
+  play(b,12,.06,.001)
+  assert.equal(b.scale,1)
+})
+
+test('a scene that became lighter gets its pixels back even below the recovery rate',()=>{
+  const b=new FrameBudget()
+  play(b,6,.004,.08)
+  assert.ok(b.scale<1)
+  play(b,60,.0355,.0001)
+  assert.equal(b.scale,1)
+})
+
+test('steady fast frames earn a sharper picture and slower ones give it back',()=>{
+  const b=new FrameBudget(1.27)
+  play(b,4,.0167,0)
+  assert.equal(b.scale,1)
+  play(b,6,.0167,0)
+  assert.equal(b.scale,1.27)
+  assert.ok(!b.reduced)
+  // The first slower window returns the normal size before effects go.
+  feed(b,30,.0215)
+  assert.equal(b.scale,1)
+  assert.ok(!b.reduced)
+  // A 120 Hz screen loses frames well under the 60 Hz limits.
+  const fast=new FrameBudget(1.27)
+  play(fast,9,.0043,.0042)
+  assert.equal(fast.scale,1)
+  // Without a higher ceiling nothing changes.
+  const plain=new FrameBudget()
+  assert.equal(feed(plain,3000,1/60),0)
+})
+
 test('sustained driving load reduces shadows before deeper resolution cuts',()=>{
   for(const dt of [.05,.10,.30]){
     const b=new FrameBudget()
@@ -18,9 +105,8 @@ test('sustained driving load reduces shadows before deeper resolution cuts',()=>
     while(!b.reduced&&n<24){b.sample(dt);n++}
     assert.ok(n*dt<=1.5&&b.reduced)
     assert.equal(b.scale,1)
-    feed(b,Math.ceil(6/dt),dt)
+    play(b,6,0,dt*2)
     assert.ok(b.scale>=.55&&b.scale<.75)
-    assert.equal(feed(b,100,dt),0)
     b.reset()
     assert.equal(b.scale,1)
     assert.ok(!b.reduced)
@@ -41,7 +127,7 @@ test('mixed vsync misses get one cut, stable 40 fps holds and isolated stalls ne
 
 test('25 fps keeps fine detail and 45 fps restores full effects within eight seconds',()=>{
   const b=new FrameBudget()
-  feed(b,250,1/25)
+  play(b,10,.004,.05)
   assert.equal(b.scale,.82)
   feed(b,45*8,1/45)
   assert.equal(b.scale,1)
@@ -52,7 +138,7 @@ test('stable 30 fps reduces effects only and a severe slowdown can still recover
   const b=new FrameBudget()
   feed(b,300,1/30)
   assert.ok(b.reduced&&b.scale===1)
-  feed(b,100,1/15)
+  play(b,7,.004,.16)
   assert.equal(b.scale,.60)
   feed(b,30*10,1/30)
   assert.ok(b.reduced&&b.scale===1)
@@ -69,7 +155,7 @@ test('menu, hidden and paused intervals discard partial pressure and the first r
     b.sample(3)
   }
   assert.equal(b.scale,1)
-  feed(b,60,.05)
+  play(b,3,.004,.1)
   const floor=b.scale
   feed(b,900,1/60,false)
   assert.equal(b.scale,floor)
@@ -82,9 +168,9 @@ test('menu, hidden and paused intervals discard partial pressure and the first r
 
 test('failed recovery backs off before retrying an expensive tier',()=>{
   const b=new FrameBudget()
-  feed(b,100,.05)
+  play(b,5,.004,.1)
   feed(b,150,1/60)
-  assert.equal(feed(b,15,.05),1)
+  assert.equal(feed(b,20,.05),1)
   assert.equal(feed(b,900,1/60),0)
   assert.equal(feed(b,380,1/60),1)
 })

@@ -25,7 +25,7 @@ test('phones and tablets use the handheld budget, desktops and touch laptops do 
 
 test('the desktop budget keeps the original renderer limits',()=>{
   const desktop=deviceBudget(false)
-  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8})
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8})
   // The previous inline formula in main.ts.
   for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
     assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
@@ -47,6 +47,19 @@ test('a handheld drawing buffer stays near 1.2 megapixels at every preset',()=>{
   // The retry after WebGL loss draws fewer pixels at every preset.
   for(const q of [0,1,2])assert.ok(pixelRatio(deviceBudget(true,true),3,q,390,844)<pixelRatio(phone,3,q,390,844))
   assert.ok(pixelRatio(phone,2,1,1024,1366)<1)
+})
+
+test('extra sharpness on a phone stays within its screen and its 1.2 megapixels',()=>{
+  const phone=deviceBudget(true),grow=phone.sharpRatio/phone.ratios[1]
+  assert.ok(Math.abs(pixelRatio(phone,3,1,390,844,grow)-1.9)<1e-9)
+  assert.equal(pixelRatio(phone,1.6,1,390,844,grow),1.6,'never above the screen')
+  for(const [w,h] of [[390,844],[844,390],[430,932],[1024,1366]]){
+    const r=pixelRatio(phone,3,1,w,h,grow)
+    assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h}`)
+    assert.ok(r>=pixelRatio(phone,3,1,w,h),`${w}x${h}`)
+  }
+  // Desktop and the retry after WebGL loss keep their picture.
+  for(const b of [deviceBudget(false),deviceBudget(true,true)])assert.equal(b.sharpRatio,b.ratios[1])
 })
 
 test('handheld medium and high shadows use a 1024 near map and a 1024 far cascade',()=>{
