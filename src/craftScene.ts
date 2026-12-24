@@ -21,7 +21,7 @@ const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 // Everything main.ts needs for the river and the air, behind one object:
 // passing boats, the player's craft, and the simplified city seen from above.
 export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:District,
-  {obstacle,clock,wait,compile}:{obstacle:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
+  {obstacle,busy,clock,wait,compile}:{obstacle:(x:number,z:number,r:number)=>boolean;busy:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
     wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>}){
   const {world}=player,group=new Group()
   group.name='vessels'
@@ -31,6 +31,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
   // idle slices then, and compile before the first boat comes into view.
   function *build():Generator<void>{
     const spots=yield* findSpots(world,obstacle)
+    spots.air.busy=busy
     boatRoutes()
     yield
     yield* prepareBoats()
@@ -63,19 +64,20 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     get craft(){return craft},
     get fleet(){return fleet},
     get active(){return craft?.active},
+    get stands(){return craft?.stands()??[]},
     seen(p:Player){
       if(!craft?.active)return p
       above.x=p.x;above.y=p.y;above.z=p.z;above.yaw=p.yaw
       return above
     },
-    // Height that relaxes streaming detail and haze. Zero except in flight.
-    get altitude(){return craft?.active==='heli'?craft.heli.height:0},
+    // Height that relaxes streaming detail and haze. Zero except in flight and on a roof.
+    get altitude(){return craft?.active==='heli'?craft.heli.height:player.roof?player.y-world.height(player.x,player.z):0},
     get covered(){return strength>.5},
     get stats(){return aerial?.stats},
     frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
       if(!begun&&++frames>40&&!district.queue.length)void start().catch(error=>console.error('boats',error))
       if(!craft||!fleet)return
-      const seconds=clock(now),flying=craft.active==='heli'
+      const seconds=clock(now),flying=craft.active==='heli'||!!player.roof
       craft.frame(player,dt,seconds,sky)
       fleet.frame(camera.position,seconds,sky)
       if(flying&&!aerial){aerial=new AerialCity(world);scene.add(aerial.group)}

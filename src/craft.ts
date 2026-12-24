@@ -4,7 +4,7 @@ import type {Player} from './motion.ts'
 import type {Boats} from './boats.ts'
 import {swell,type Swell} from './boats.ts'
 import {Motorboat} from './boating.ts'
-import {ceiling,Helicopter} from './flight.ts'
+import {ceiling,Helicopter,hull,type Landing} from './flight.ts'
 import {findSpots,type Spot,type Spots} from './craftSpots.ts'
 import {finish} from './startupWork.ts'
 import {boatShape,helmSeat,outboard,outboardPivot} from './boatModel.ts'
@@ -12,16 +12,21 @@ import {boatWakes} from './boatWake.ts'
 import {Parts,rider} from './craftParts.ts'
 import {craftFinish,craftGlass} from './craftFinish.ts'
 import {helicopterModel} from './helicopterModel.ts'
-import {clamp} from './geography.ts'
+import {clamp,onDeck} from './geography.ts'
 
 export type CraftKind='boat'|'heli'
 // The part of Player a craft moves. The body stays with the craft so that
 // streaming, the map, sound and the HUD keep reading one position.
 type Rider=Pick<Player,'world'|'x'|'y'|'z'|'yaw'|'pitch'|'view'|'speed'|'side'|'vertical'|'drive'|'free'>&
-  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'>>
+  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'|'roof'>>
 export type CraftInput={f:number;s:number;up:number}
 export type CraftSky={hour:number;weather:string;light:number}
-type Vessel={spot:Spot;x:number;z:number;yaw:number}
+// `at` is the surface a helicopter was left on, once it has moved.
+type Vessel={spot:Spot;x:number;z:number;yaw:number;at?:Landing}
+// A disc of a helicopter standing where cars, trams and people pass.
+export type Stand={x:number;z:number;r:number}
+export const standing=(list:readonly Stand[],x:number,z:number,r:number)=>list.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r+r)**2)
+const nothing:readonly Stand[]=[]
 type Refusal='speed'|'air'|'shore'
 export type Offer={kind:CraftKind;index:number}
 
@@ -36,6 +41,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const {water,air}=spots
   const vessels=(list:Spot[]):Vessel[]=>list.map(spot=>({spot,x:spot.x,z:spot.z,yaw:spot.yaw}))
   const boats=vessels(spots.boats),helis=vessels(spots.helis)
+  const home=(v:Vessel)=>{v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw;v.at=undefined}
   let following=false,active:Offer|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
   const boat=new Motorboat(water,(x,z,r)=>!!fleet?.obstacle(x,z,r)||
     boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r))
@@ -55,7 +61,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     for(const kind of ['boat','heli'] as const)for(const [index,v] of list(kind).entries()){
       const d=hullGap(v,p.x,p.z,1.5,.9)
       if(d>boardReach[kind]-.9||d>=range)continue
-      const level=kind==='boat'?water.level(v.x,v.z)??w.height(v.x,v.z):w.height(v.x,v.z)
+      const level=kind==='boat'?water.level(v.x,v.z)??w.height(v.x,v.z):v.at?.y??w.height(v.x,v.z)
       if(Math.abs(p.y-level)>1.9)continue
       best={kind,index};range=d
     }
@@ -71,7 +77,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
     active=offer;following=false
     if(offer.kind==='boat')boat.place(v.x,v.z,v.yaw)
-    else{heli.place(v.x,v.z,v.yaw);heli.running=true}
+    else{heli.place(v.x,v.z,v.yaw,v.at);heli.running=true}
+    p.roof=undefined
     p.view=0;p.pitch=-.06
     settle(p)
     return true
@@ -93,7 +100,14 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       return footing(p,boat,1.2,4.6,1.9)??'shore'
     }
     if(!heli.landed)return 'air'
-    return footing(p,heli,2.7,6,1.2)??'air'
+    const roof=heli.spot?.roof
+    if(!roof)return footing(p,heli,2.7,6,1.2)??'air'
+    // On a roof any side will do that keeps clear of the edge.
+    for(let r=2.7;r<=6;r+=.35)for(let k=0;k<20;k++){
+      const a=heli.yaw+k*Math.PI/10,x=heli.x+Math.sin(a)*r,z=heli.z-Math.cos(a)*r
+      if(onDeck(roof.b,x,z,.6)&&hullGap(heli,x,z,1.6,.95)>.4)return {x,z,y:roof.y}
+    }
+    return 'air'
   }
   // Returns why leaving is refused, or undefined after stepping out.
   function leave(p:Rider):Refusal|undefined{
@@ -102,6 +116,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     if(typeof to==='string')return to
     const c=active.kind==='boat'?boat:heli,v=list(active.kind)[active.index]
     v.x=c.x;v.z=c.z;v.yaw=c.yaw
+    if(active.kind==='heli'){v.at=heli.spot;p.roof=heli.spot?.roof}
     boat.speed=boat.side=0;boat.moored=true;heli.running=false
     active=anchor=undefined
     p.x=to.x;p.z=to.z;p.y=to.y
@@ -112,7 +127,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   function abandon(){
     if(!active)return
     const v=list(active.kind)[active.index]
-    v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw
+    home(v)
     heli.running=false;heli.rotor=0
     active=anchor=undefined
   }
@@ -129,6 +144,18 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const solid=(x:number,z:number,r:number)=>
     boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r)||
     helis.some((h,i)=>!(active?.kind==='heli'&&active.index===i)&&hullGap(h,x,z,1.6,.95)<r)
+
+  // Helicopters standing or coming down on the ground away from their pads.
+  function stands():readonly Stand[]{
+    let list:Stand[]|undefined
+    for(const [i,v] of helis.entries()){
+      const own=active?.kind==='heli'&&active.index===i
+      if(own?heli.spot?.roof||!heli.landed&&(heli.height>7||heli.climb>.2):!v.at||v.at.roof)continue
+      const c=own?heli:v
+      for(const [d,r] of hull)(list??=[]).push({x:c.x+Math.sin(c.yaw)*d,z:c.z-Math.cos(c.yaw)*d,r})
+    }
+    return list??nothing
+  }
 
   // Everything below draws. Models are built on first use.
   const group=new T.Group(),sway:Swell={y:0,pitch:0,roll:0}
@@ -162,7 +189,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     for(const kind of ['boat','heli'] as const)for(const [i,v] of list(kind).entries())
       if(!(active?.kind===kind&&active.index===i)&&(v.x!==v.spot.x||v.z!==v.spot.z)&&
         Math.hypot(v.x-p.x,v.z-p.z)>forgotten&&Math.hypot(v.spot.x-p.x,v.spot.z-p.z)>forgotten){
-        v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw
+        home(v)
       }
     const close=boats.some(b=>Math.abs(b.x-p.x)<shownBoats&&Math.abs(b.z-p.z)<shownBoats)
     if(close||active?.kind==='boat')fleetMesh??=buildBoats()
@@ -207,8 +234,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       if(g.visible){
         const x=own?heli.x:near!.x,z=own?heli.z:near!.z
         g.rotation.order='YZX'
-        g.rotation.set(own?heli.roll:0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:0)
-        g.position.set(x,own?heli.y:w.height(x,z),z)
+        g.rotation.set(own?heli.roll:near!.at?.roll??0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:near!.at?.pitch??0)
+        g.position.set(x,own?heli.y:near!.at?.y??w.height(x,z),z)
         machine.crew.visible=own
         // The rotor of the machine just left keeps winding down.
         machine.frame(dt,own||near&&near.x===heli.x&&near.z===heli.z?heli.rotor:0,seconds,sky.light)
@@ -259,10 +286,10 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       if(!active)return
       const c=active.kind==='boat'?boat:heli
       return {kind:active.kind,kmh:Math.round(Math.hypot(c.speed,c.side)*3.6),
-        altitude:active.kind==='heli'?Math.round(heli.height):0,ceiling,
-        landed:active.kind==='heli'&&heli.landed,open:active.kind==='heli'&&heli.open}
+        altitude:active.kind==='heli'?Math.round(heli.height):0,above:heli.above,ceiling,
+        landed:active.kind==='heli'&&heli.landed,open:active.kind==='heli'&&heli.open,seeking:active.kind==='heli'&&heli.seeking}
     },
-    nearby,board,leave,abandon,tick,frame,view,solid,
+    nearby,board,leave,abandon,tick,frame,view,solid,stands,
     // Map markers.
     markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],
     dispose(){

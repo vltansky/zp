@@ -300,6 +300,8 @@ function sidestep(c:Motorist,chase:readonly Motorist[]){
 export class Traffic {
   cars:Motorist[]=[]
   guests:readonly Guest[]=[]
+  // Discs of helicopters the player left on the ground.
+  stands:readonly {x:number;z:number;r:number}[]=[]
   // A movable body at a point other than a traffic car, such as a parked
   // car a sliding car runs into.
   strike?:(x:number,z:number,r:number)=>Hit|undefined
@@ -648,6 +650,9 @@ export class Traffic {
         yieldTo(g.x,g.z,g.drive?2.02:1.55,0)
         if(g.drive)for(const d of [-1.17,1.17])yieldTo(g.x+Math.sin(g.yaw)*d,g.z-Math.cos(g.yaw)*d,2,0)
       }
+      // A helicopter in the lane. A car it came down beside may still leave.
+      if(this.stands.length&&!this.stands.some(s=>hits(c,s.x,s.z,s.r)))
+        for(const s of this.stands)yieldTo(s.x,s.z,s.r+1.1,0)
       // A parked car pushed into the road is a still obstacle like any other.
       if(released.size)for(const l of released.values()){
         if(Math.abs(l.x-c.x)>42||Math.abs(l.z-c.z)>42)continue

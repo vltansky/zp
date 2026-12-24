@@ -100,6 +100,56 @@ await withBrowser(async browser=>{
   assert.ok(h.readout.landed,'lands on the open ground')
   assert.equal(await page.evaluate(()=>sim.vessels.craft.leave(sim.player)),undefined)
   await draw(3);await shot(page,dir,'heli-left')
+  // The middle of the avenue, then the roof of a tall block beside it. Both
+  // descents start off the final place and use nothing but the down key.
+  const drop=(x,z,up)=>page.evaluate(([x,z,up])=>{
+    const {vessels,player,world,sky}=sim,{craft}=vessels,m=craft.markers().find(m=>m.kind==='heli')
+    if(!craft.active){player.roof=undefined;player.x=m.x+2;player.z=m.z;player.y=world.height(m.x,m.z);player.speed=0;craft.board(craft.nearby(player),player)}
+    Object.assign(craft.heli,{x,z,y:up,yaw:.9,speed:0,side:0,climb:0,rotor:1,landed:false})
+    player.tick(1/30,0,0,false,false,false)
+    sim.district.update(x,z,player.yaw,sky.quality);sim.district.load(Infinity,true)
+    return craft.active
+  },[x,z,up])
+  const settle=async()=>{
+    let r
+    for(let i=0;i<40&&!r?.readout?.landed;i++){r=await run(1,0,0,-1);if(i%4===0)await draw(1)}
+    return r
+  }
+  const street=await page.evaluate(()=>{
+    const {world}=sim,{edge}=world.street(80,-472,false,true),t=.5
+    const x=edge.a[0]+(edge.b[0]-edge.a[0])*t,z=edge.a[1]+(edge.b[1]-edge.a[1])*t
+    return {x,z,y:world.height(x,z),name:edge.r.name}
+  })
+  assert.equal(await drop(street.x,street.z,street.y+30),'heli')
+  h=await settle()
+  assert.ok(h.readout.landed,'lands in the street')
+  console.log('street',street.name,'aside',Math.hypot(h.x-street.x,h.z-street.z).toFixed(1))
+  await draw(6);await shot(page,dir,'street-landed')
+  assert.equal(await page.evaluate(()=>sim.vessels.craft.leave(sim.player)),undefined)
+  await page.evaluate(()=>{const {player:p,vessels}=sim,{heli}=vessels.craft;p.yaw=Math.atan2(heli.x-p.x,p.z-heli.z)})
+  await draw(4);await shot(page,dir,'street-left')
+  // Move the machine by hand: the walk back to a pad is not part of this check.
+  assert.ok(await page.evaluate(()=>sim.vessels.craft.board(sim.vessels.craft.nearby(sim.player),sim.player)))
+  const roof=await page.evaluate(()=>{
+    const {world}=sim,{air}=sim.vessels.craft
+    let best
+    for(let x=-250;x<400;x+=6)for(let z=-800;z<-150;z+=6){
+      const l=air.landing(x,z,.9,200)
+      if(l?.roof&&l.y-world.height(x,z)>(best?.up??12))best={x,z,y:l.y,up:l.y-world.height(x,z)}
+    }
+    return best
+  })
+  assert.ok(roof,'a roof takes a landing')
+  await drop(roof.x,roof.z,roof.y+22)
+  h=await settle()
+  assert.ok(h.readout.landed,'lands on the roof')
+  await draw(6);await shot(page,dir,'roof-landed')
+  assert.equal(await page.evaluate(()=>sim.vessels.craft.leave(sim.player)),undefined)
+  await page.evaluate(()=>{sim.player.yaw+=2})
+  await run(20,1,0,0)
+  const top=await page.evaluate(()=>{const p=sim.player,{heli}=sim.vessels.craft;p.yaw=Math.atan2(heli.x-p.x,p.z-heli.z);return [p.y,heli.y]})
+  assert.equal(top[0],top[1],'walks on the roof')
+  await draw(6);await shot(page,dir,'roof-walk')
   console.table(rows)
   assert.deepEqual(errors,[])
 })

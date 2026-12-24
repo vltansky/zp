@@ -22,9 +22,9 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   el('ui').append(panel)
   let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0
   function leave(){
-    const refused=craft.leave(p)
+    const flew=craft.active==='heli',refused=craft.leave(p)
     ui.toast(refused==='speed'?'Спершу зупиніть човен':refused==='shore'?'Підійдіть до причалу або вільного берега':
-      refused==='air'?'Спершу посадіть гелікоптер на рівне місце':'Ви вийшли на берег')
+      refused==='air'?'Спершу посадіть гелікоптер':flew?p.roof?'Ви на даху. Гелікоптер чекає поруч':'Ви вийшли з гелікоптера':'Ви вийшли на берег')
     if(!refused)ui.release()
     ui.mode()
     return true
@@ -53,7 +53,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(r?.kind!=='heli')return r&&craft.boat.shallow>.35?'Мілина':''
     if(r.landed)return craft.heli.rotor<.94?'Розкручування гвинта':'Готовий до зльоту'
     if(r.altitude>r.ceiling-110)return 'Гранична висота близько'
-    return r.altitude<16?r.open?'Можна сідати':'Для посадки потрібне рівне відкрите місце':''
+    return r.above<16?r.open?'Можна сідати':r.seeking?'Сідаємо на вільне місце поруч':'Тут не сісти. Тримайте «Нижче», знайдемо місце поруч':''
   }
   // Runs with the 9 Hz interface refresh.
   function hud(){

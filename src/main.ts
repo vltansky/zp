@@ -91,6 +91,7 @@ import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
+import {standing,type Stand} from './craft.ts'
 import {lostContext} from './contextLoss.ts'
 import type {Place} from './types.ts'
 function decodeMap(base64:string){
@@ -227,13 +228,16 @@ async function start(){
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   if(gentle)await resumeLater()
-  const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
+  // Helicopters left in the street. Empty unless the player landed one there.
+  let stands:readonly Stand[]=[]
+  const parked=(x:number,z:number,r:number)=>standing(stands,x,z,r)
+  const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||stands.length>0&&parked(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
   if(gentle)await resumeLater()
-  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
+  const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||stands.length>0&&parked(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
   if(gentle)await resumeLater()
-  const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r))
+  const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r)||stands.length>0&&parked(x,z,r))
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
   // anything: a follower's traffic is the host's poses.
@@ -538,6 +542,7 @@ async function start(){
   // Boats follow the wall clock, so everyone sees the same river. Fixed
   // captures freeze them and other QA runs start from zero.
   const vessels=craftScene(player,ui,scene,district,{obstacle:scenery,
+    busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality)})
   const sessionGroup=new T.Group()
@@ -675,6 +680,7 @@ async function start(){
     }
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
+    traffic.stands=stands=vessels.stands
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&fleet&&pedestrian&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)

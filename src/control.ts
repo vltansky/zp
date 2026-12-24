@@ -1076,7 +1076,7 @@ export class Controls{
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
-    const seat=p.drive||p.trip?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
+    const seat=p.drive||p.trip||p.roof?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     el('sit').hidden=!seat
     this.shown.html('sit',!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat

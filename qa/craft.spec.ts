@@ -59,7 +59,7 @@ test('a descent over open ground ends in a gentle landing',()=>{
   let touch=0
   for(let i=0;i<60*60&&!h.landed;i++){touch=h.climb;h.tick(1/60,{...still,up:-1})}
   assert.ok(h.landed&&touch> -1.2,'touchdown '+touch)
-  assert.equal(h.y,w.height(h.x,h.z))
+  assert.ok(Math.abs(h.y-w.height(h.x,h.z))<.1)
 })
 test('it hovers above water and never lands there, and the ceiling is soft',()=>{
   const h=fly(airborne(-700,1900,60),40,{...still,up:-1})
@@ -94,27 +94,27 @@ test('low flight across the city never enters a roof, a bridge, a mast or the da
   }
   assert.ok(contacts>4,'no wall was exercised')
 })
-test('a landing needs level, dry, open ground clear of roads and trees',()=>{
-  assert.ok(air.landable(pad.x,pad.z))
+test('a parked helicopter starts on level, dry, open ground clear of roads and trees',()=>{
+  assert.ok(air.clearing(pad.x,pad.z))
   const road=w.city.roads.find(r=>r.type==='primary'&&!r.bridge)!
-  assert.ok(!air.landable(...road.p[1]))
-  assert.ok(!air.landable(-700,1900))
+  assert.ok(!air.clearing(...road.p[1]))
+  assert.ok(!air.clearing(-700,1900))
   const b=w.city.buildings.find(o=>(o.levels??0)>8)!
-  assert.ok(!air.landable(...b.p[0]))
-  for(const m of markers)if(m.kind==='heli')assert.ok(air.landable(m.x,m.z),'pad '+m.index)
+  assert.ok(!air.clearing(...b.p[0]))
+  for(const m of markers)if(m.kind==='heli')assert.ok(air.clearing(m.x,m.z),'pad '+m.index)
 })
 
-test('woodland samples block a landing on them and leave the glade beside them open',()=>{
+test('woodland samples keep a pad off them and leave the glade beside them open',()=>{
   const pages:[number,number,string][]=JSON.parse(readFileSync(new URL('../data/woodland.json',import.meta.url),'utf8'))
   const [i,j,page]=pages.find(p=>p[0]===19&&p[1]===20)!
   const wood=[...patches(i,j,page)],cell=w.near(2542,2562)
   assert.equal(cell.woodland,page)
   // Level dry ground away from roads: only the trees rule it out.
   assert.ok(wood.some(([x,z])=>x===2542&&z===2562))
-  assert.ok(!air.landable(2542,2562))
-  for(const [x,z] of wood)assert.ok(!air.landable(x,z),x+','+z)
+  assert.ok(!air.clearing(2542,2562))
+  for(const [x,z] of wood)assert.ok(!air.clearing(x,z),x+','+z)
   assert.equal(w.near(2444,2640),cell)
-  assert.ok(air.landable(2444,2640))
+  assert.ok(air.clearing(2444,2640))
 })
 test('the player can board every berth from its pier and step off again',()=>{
   const all=markers.filter(m=>m.kind==='boat')

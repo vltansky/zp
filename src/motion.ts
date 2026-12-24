@@ -6,7 +6,7 @@ import {RoadContact} from './roadContact.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
 import {mouthAt,Walkway} from './underpass.ts'
-import {World,clamp,distance,inArea} from './geography.ts'
+import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
 import type {Place,Point} from './types.ts'
 import type {CafeSeat} from './cafeSeats.ts'
 // Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s² with the
@@ -79,11 +79,14 @@ export class Player extends Handling {
   // The boat or helicopter the player steers, and its climb input, -1 to 1.
   craft?:ReturnType<typeof createCraft>
   lift=0
+  // The flat roof the player stepped out on. Its edge holds like a railing,
+  // and the only ways down are the helicopter and a jump on the map.
+  roof?:Deck
   // A terrace chair the player sits on, and the free spot to stand up to.
   seat?:CafeSeat
   private rise?:Point
   sit(seat:CafeSeat){
-    if(this.drive||this.trip||this.passage||this.seat||this.craft?.active)return false
+    if(this.drive||this.trip||this.passage||this.seat||this.roof||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]
     this.seat=seat
@@ -137,6 +140,7 @@ export class Player extends Handling {
   }
   free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false){
     if(this.inClub)return !driving&&clubClear(x,z)
+    if(this.roof)return !driving&&onDeck(this.roof.b,x,z,.45)&&!this.craft?.solid(x,z,.32)
     if(!driving){
       if(this.passage){
         const step=this.passage.sample(x,z)
@@ -169,6 +173,7 @@ export class Player extends Handling {
   place(p:Place) {
     this.inClub=false
     this.craft?.abandon()
+    this.roof=undefined
     releaseSeat(this)
     this.seat=this.rise=undefined
     this.resetHandling()
@@ -186,7 +191,7 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z)
   }
   toggle(start?:'opening') {
-    if(this.inClub||this.passage||this.trip||this.bank||this.craft?.active)return false
+    if(this.inClub||this.passage||this.trip||this.bank||this.roof||this.craft?.active)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -271,7 +276,7 @@ export class Player extends Handling {
       const run=this.passage?.run(this.x,this.z)
       const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
       const factor=pace/Math.max(1,Math.hypot(f,s))
-      const grounded=this.inClub||this.y<=w.ground(this.x,this.z,this.y)+.002
+      const grounded=this.inClub||this.y<=(this.roof?.y??w.ground(this.x,this.z,this.y))+.002
       // Momentum carries through the air, so steering mid-jump is softer.
       const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
@@ -297,7 +302,7 @@ export class Player extends Handling {
       }
       // The club has a level floor above the terrain and no street exits.
       if(this.inClub){this.vertical=0;return}
-      const next=this.passage?undefined:mouthAt(this.x,this.z)
+      const next=this.passage||this.roof?undefined:mouthAt(this.x,this.z)
       if(next)this.passage=new Walkway(next,w.height)
       const step=this.passage?.sample(this.x,this.z)
       if(step){
@@ -307,10 +312,10 @@ export class Player extends Handling {
       }
       this.passage=undefined;this.belowStreet=false
     }
-    const floor=w.ground(this.x,this.z,this.y,this.drive)
+    const floor=this.roof?.y??w.ground(this.x,this.z,this.y,this.drive)
     // Keep a double jump below the slab so the next ground sample cannot
     // mistake a downstairs jump for an arrival on the upper landing.
-    if(!this.drive&&w.rooms?.size)for(const room of w.rooms.values()){
+    if(!this.drive&&!this.roof&&w.rooms?.size)for(const room of w.rooms.values()){
       const top=room.ceiling(this.x,this.z,floor)
       if(top!==undefined&&this.y>top-1.86){
         this.y=top-1.86;this.vertical=Math.min(this.vertical,0)

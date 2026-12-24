@@ -5,7 +5,7 @@ import type {Point} from './types.ts'
 
 // Where the player finds a boat or the helicopter. Berths are read off the
 // mapped piers. Parking places for the helicopter are invented: open ground
-// near a well-known place, checked against the same rule as any landing.
+// near a well-known place, checked with clearing() in flight.ts.
 export type Spot={id:number;x:number;z:number;yaw:number}
 
 const beam=.85
@@ -45,7 +45,7 @@ function *pads(w:World,air:Airspace):Generator<void,Spot[]>{
   for(const [id,[x,z]] of wishes.entries())for(let k=0;k<1400;k++){
     if(k%8===0)yield
     const r=9*Math.sqrt(k),a=2.39996*k,px=x+r*Math.cos(a),pz=z+r*Math.sin(a)
-    if(!air.landable(px,pz)||!(w.near(px,pz).edges.length))continue
+    if(!air.clearing(px,pz)||!(w.near(px,pz).edges.length))continue
     out.push({id,x:px,z:pz,yaw:Math.atan2(x-px,pz-z)})
     break
   }

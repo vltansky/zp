@@ -126,6 +126,14 @@ export function inside(x:number,z:number,ps:Point[]) {
   }
   return yes
 }
+// A flat roof somebody can stand on.
+export type Deck={b:Building;y:number}
+// Inside a footprint, at least r from its edge.
+export function onDeck(b:Building,x:number,z:number,r:number){
+  if(!inside(x,z,b.p))return false
+  for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)if(distance([x,z],nearest(x,z,b.p[i],b.p[j]))<r)return false
+  return true
+}
 function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){
   const side=(px:number,pz:number,qx:number,qz:number,rx:number,rz:number)=>Math.sign((qx-px)*(rz-pz)-(qz-pz)*(rx-px))
   return side(ax,az,bx,bz,cx,cz)!==side(ax,az,bx,bz,dx,dz)&&side(cx,cz,dx,dz,ax,az)!==side(cx,cz,dx,dz,bx,bz)

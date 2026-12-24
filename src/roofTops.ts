@@ -1,5 +1,6 @@
 import type {World} from './geography.ts'
 import {buildingStyle} from './buildingStyle.ts'
+import list from '../data/unevenRoofs.json' with {type:'json'}
 import {footprint} from './massing.ts'
 import type {Building} from './types.ts'
 
@@ -15,4 +16,14 @@ export function roofTop(w:Pick<World,'height'>,b:Building):RoofTop{
   const tall=levels*rise+(style.levels<2&&small?.2:.66)
   const pitched=b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
   return {base:low,eaves:base+tall,top:base+Math.max(tall+(pitched?3.2:levels>4?2.6:1),b.height??0),pitched,style}
+}
+
+// Buildings whose drawn roof is not one level slab at the eaves: towers, tiers,
+// raised halls, courts. Found by comparing every wide enough roof with its mesh
+// (docs/craft.md). qa/craftLanding.spec.ts repeats the comparison on a sample.
+const uneven=new Set(list)
+// Height of a roof that a helicopter or a person can stand on, if it has one.
+export function roofDeck(b:Building,{eaves,style}:RoofTop){
+  if(style.profile||style.heritage||style.compact||b.roof&&b.roof!=='flat'||uneven.has(b.id))return
+  if(b.roof==='flat'||style.flat||style.small||style.levels>=5||b.p.length!==4)return eaves
 }
