@@ -78,7 +78,8 @@ export async function drive({points,speed,mode,seconds}){
     probe.wrap(sky,'frame','sky.frame')
     probe.wrap(glazing,'refresh','glazing')
     probe.wrap(ui,'frame','ui.frame')
-    for(const [name,object] of Object.entries({traffic,foot,trams,grass,loose}))probe.wrap(object,'frame',name+'.frame')
+    // Older builds in a paired run do not expose every system.
+    for(const [name,object] of Object.entries({traffic,foot,trams,grass,loose}))if(object)probe.wrap(object,'frame',name+'.frame')
   }
   const ends=[0]
   for(let i=1;i<points.length;i++)ends.push(ends[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))
