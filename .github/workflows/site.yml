@@ -163,9 +163,8 @@ jobs:
       fail-fast: false
       matrix:
         part: [day, dark, phone files]
-        take: [1, 2, 3]
     concurrency:
-      group: zp-guard-${{ github.ref }}-${{ matrix.part }}-${{ matrix.take }}
+      group: zp-guard-${{ github.ref }}-${{ matrix.part }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -189,14 +188,15 @@ jobs:
           ZP_NO_REBUILD: '1'
 
   request:
-    needs: [changelog, record, check, test]
+    needs: [changelog, record, check, test, guard]
     # A GITHUB_TOKEN push does not start another run. Dispatch once after verification passes.
     if: >-
       always() && github.ref == 'refs/heads/main' && !inputs.preview &&
       needs.changelog.result == 'success' &&
       (needs.record.result == 'success' || needs.record.result == 'skipped') &&
       needs.check.result == 'success' &&
-      needs.test.result == 'success'
+      needs.test.result == 'success' &&
+      needs.guard.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
