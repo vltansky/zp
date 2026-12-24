@@ -19,6 +19,8 @@ function stripe(){
   // Keep the entire ripple inside the culling bounds, including at the tip.
   geometry.boundingBox=new T.Box3(new T.Vector3(-10,-4.39,-1.41),new T.Vector3(0,3.25,1.41))
   geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere())
+  // Its shadow is redrawn with the leaves, see shadowCache.ts.
+  geometry.userData.sway=true
   return geometry
 }
 const yellow=stripe(),blue=stripe()

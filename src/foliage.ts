@@ -127,6 +127,7 @@ export const leaves=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,po
     s.vertexShader='attribute float crownFoot; uniform float windTime;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+windCode)
   }
   depth.customProgramCacheKey=()=>'leaf-depth'
+  depth.userData.sway=true
   shadows.set(m,depth)
   // Every leaf material shares the onBeforeCompile source, Three's default
   // program key. Keep the lobed, dense and desaturated variants apart.

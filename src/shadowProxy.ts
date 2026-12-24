@@ -3,7 +3,7 @@ import type {Pool} from './busFleet.ts'
 
 // Objects on this layer are drawn only by shadow cameras that enable it.
 // The main camera, window probes and other lights keep the default layer.
-const shadowLayer=1
+export const shadowLayer=1
 export function castsProxyShadows(light:T.DirectionalLight){
   light.shadow.camera.layers.enable(shadowLayer)
 }

@@ -59,6 +59,8 @@ const imageLighting=radiance&&!recovering?new HDRLoader().loadAsync(radiance).th
 export const skyReady=Promise.all([skyImageReady,imageLighting])
 export class Atmosphere {
   sky=skyMap
+  private renderer?:T.WebGLRenderer
+  private dome?:T.Texture
   private cascade:ReturnType<typeof sunCascade>
   sun=new T.DirectionalLight()
   ambient=new T.HemisphereLight(0xe5eeff,0xc1b199,1.52)
@@ -178,13 +180,42 @@ export class Atmosphere {
     scene.environmentIntensity=profile.environment
     scene.backgroundIntensity=profile.background
     scene.backgroundBlurriness=cloud?.32:0
+    this.hangSky()
     scene.backgroundRotation.y=a-1.38
     scene.environmentRotation.y=scene.backgroundRotation.y
     scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale))
   }
+  // Three would convert the panorama into the same cube, but with a depth
+  // buffer on each face that nothing reads: 96 MB for the desktop sky.
+  drawSky(renderer:T.WebGLRenderer){
+    this.renderer=renderer
+    this.hangSky()
+  }
+  private hangSky(){
+    const {scene,sky,renderer}=this
+    if(!renderer)return
+    // Clouds blur the sky. Three prepares the blur from the panorama at a
+    // quarter of its width; from the cube it would take four times the memory.
+    if(scene.backgroundBlurriness){scene.background=sky;return}
+    const height=(sky.image as HTMLImageElement|undefined)?.height
+    if(!this.dome&&height){
+      const cube=new T.WebGLCubeRenderTarget(height,{depthBuffer:false})
+      this.dome=cube.fromEquirectangularTexture(renderer,sky).texture
+    }
+    scene.background=this.dome??sky
+  }
+  // The opening car reflects the panorama itself. Once it has left, only its
+  // cube is drawn. Three uploads the panorama again if the weather needs it.
+  releasePanorama(){
+    const {scene,sky}=this
+    if(this.dome&&scene.background!==sky&&scene.environment!==sky)sky.dispose()
+  }
   // Moving actors are redrawn over cached static shadows every frame.
   cacheShadows(renderer:T.WebGLRenderer,actors:T.Object3D[]){
-    this.shadowCache.install(renderer,this.sun,actors)
+    this.shadowCache.install(renderer,this.sun,this.cascade.shadow,actors)
+    // A fence drawn before its alpha map arrived cast a solid shadow.
+    const manager=T.DefaultLoadingManager,loaded=manager.onLoad
+    manager.onLoad=()=>{loaded?.();this.shadowCache.dirty=true;this.sun.shadow.needsUpdate=this.sun.castShadow&&this.light>0||this.sun.shadow.needsUpdate}
   }
   // Share of the ground haze left behind while climbing, 0 on the street.
   aloft=0
@@ -227,19 +258,19 @@ export class Atmosphere {
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
     const x=Math.round(groundFocus.x/6)*6,y=Math.round(groundFocus.y/3)*3,z=Math.round(groundFocus.z/6)*6
     // Visible actors can animate while stationary. Keep one dirty frame
-    // after switching to first person to erase their last shadow. The near
-    // depth cache includes leaves. Refresh at a lower cadence than actor
-    // shadows to follow the breeze without redrawing the city every frame.
+    // after switching to first person to erase their last shadow. Leaves
+    // follow the breeze at a lower cadence than the actors.
     const sway=breeze&&!this.reduced&&t-this.lastBreeze>=.125
     const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
-    if(moved||sway){this.shadowCache.dirty=true;this.lastBreeze=t}
+    if(moved)this.shadowCache.dirty=true
+    if(moved||sway){this.shadowCache.stirred=true;this.lastBreeze=t}
     if(actorVisible||this.actorsShown||moved||sway)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
-    this.cascade.frame(groundFocus,this.dir,streamRevision,settled)
+    this.cascade.frame(groundFocus,this.dir,streamRevision,settled,this.steady)
     this.weatherFrame(p,t,driver,lens,breeze)
   }
   private readonly floor=(x:number,z:number)=>{

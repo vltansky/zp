@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {castsProxyShadows} from './shadowProxy.ts'
+import {castsProxyShadows,shadowLayer} from './shadowProxy.ts'
 
 // This scene owns exactly one sun. Use its two nested shadow cameras only in
 // the two-shadow variant, preserving custom façade and road shader hooks.
@@ -56,11 +56,40 @@ function casterDiameter(mesh:T.Mesh){
   if(d>0)diameters.set(mesh,d)
   return d
 }
+// One redraw is several hundred draw calls. While driving, ShadowCache draws
+// it in this many shares, one per frame. Each share has a layer of its own.
+const farSlices=6
+const sliceLayer=4
+const sliceMasks=Array.from({length:farSlices},(_,i)=>1<<sliceLayer+i)
+const allSlices=sliceMasks.reduce((a,b)=>a|b)
+// Vehicles move, so their hulls go last.
+const slices=sliceMasks.map((mask,i)=>i===farSlices-1?mask|1<<shadowLayer:mask)
+export type FarShadow={
+  light:T.DirectionalLight
+  // The next redraw follows a short step along the street and may take a few
+  // frames. Anything else, such as a new hour or a jump, needs it at once.
+  gradual:boolean
+  // Shares are still being drawn: the light must stay where it is.
+  building:boolean
+  readonly slices:readonly number[]
+}
+function triangles(mesh:T.Mesh){
+  const g=mesh.geometry,n=(g.index??g.attributes.position)?.count??0
+  return Math.min(n,g.drawRange.count)/3*(mesh instanceof T.InstancedMesh?mesh.count:1)
+}
+// A draw call costs about as much as this many triangles.
+const callWeight=1500
 function markFarCasters(scene:T.Object3D,texel:number){
+  const load=sliceMasks.map(()=>0)
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.castShadow)return
-    if(casterDiameter(o)>=texel)o.layers.enable(farLayer)
-    else o.layers.disable(farLayer)
+    o.layers.mask&=~allSlices
+    if(casterDiameter(o)<texel){o.layers.disable(farLayer);return}
+    o.layers.enable(farLayer)
+    if(o.layers.isEnabled(shadowLayer))return
+    const next=load.indexOf(Math.min(...load))
+    load[next]+=callWeight+triangles(o)
+    o.layers.mask|=sliceMasks[next]
   })
 }
 
@@ -91,6 +120,7 @@ export function sunCascade(scene:T.Scene){
   castsProxyShadows(far)
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
+  const state:FarShadow={light:far,gradual:false,building:false,slices}
   let revision=-1,reach=192,refreshed=0,asked=2048
   // Bias grows with the texel, or wide maps would stripe every flat roof.
   const fit=()=>{
@@ -113,18 +143,20 @@ export function sunCascade(scene:T.Scene){
   // Overhead, this map lights the whole picture and the close one is idle.
   const sized=()=>mapShadow.reach>0?asked*2:asked
   return {
+    shadow:state,
     set(sun:T.DirectionalLight,resolution:number){
       far.visible=far.castShadow=resolution>0&&supported
       if(far.visible){asked=resolution;resize(sized())}
       far.color.copy(sun.color)
       far.intensity=sun.intensity
+      state.gradual=state.building=false
       shadow.needsUpdate=far.visible&&(far.intensity>0||!shadow.map)
       if(!far.visible&&shadow.map){
         shadow.map.dispose()
         shadow.map=null
       }
     },
-    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean){
+    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean,whole=true){
       if(!far.visible)return
       const target=far.target.position
       const wide=mapShadow.reach>0
@@ -132,6 +164,7 @@ export function sunCascade(scene:T.Scene){
         reach=mapShadow.reach||192
         resize(sized())
         fit()
+        state.gradual=state.building=false
         shadow.needsUpdate=true
       }
       const grid=wide?reach/6:24,rise=wide?24:12
@@ -140,7 +173,14 @@ export function sunCascade(scene:T.Scene){
       if(wide){settled=now-refreshed>refreshInterval}
       // Cache the distant streets through actor animation. Refresh once the
       // incoming pages settle, instead of redrawing them on every upload.
+      const step=Math.max(Math.abs(target.x-x)/grid,Math.abs(target.y-y)/rise,Math.abs(target.z-z)/grid)
+      // Finish the map being drawn before following the next step. A jump
+      // leaves it behind.
+      if(state.building&&step<=1)return
       if(far.intensity&&(target.x!==x||target.y!==y||target.z!==z||settled&&revision!==streamRevision)){
+        // A redraw already due at once stays so.
+        state.gradual=!whole&&!wide&&step<=1&&(state.gradual||!shadow.needsUpdate)
+        state.building=false
         shadow.needsUpdate=true
         revision=streamRevision
         refreshed=now

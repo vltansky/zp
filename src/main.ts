@@ -179,6 +179,7 @@ async function start(){
   document.addEventListener('visibilitychange',()=>budget.pause())
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
+  sky.drawSky(renderer)
   const lost=drive?.shared?.lost??lostContext(canvas)
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
@@ -764,6 +765,7 @@ async function start(){
       releaseWarmup=undefined
       startup.drive?.finish()
       startup.drive=undefined
+      sky.releasePanorama()
     }
     if(frames===2){
       if(window.zpArrival){
