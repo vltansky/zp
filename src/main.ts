@@ -77,6 +77,7 @@ import * as T from 'three'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
+import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
 import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
@@ -160,6 +161,7 @@ async function start(){
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
+  const bounce=new BounceLight(groundQueue)
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
@@ -723,6 +725,7 @@ async function start(){
     fleet?.update(cam)
     pedestrian?.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
+    bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
     vessels.group.visible=false
@@ -786,7 +789,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){

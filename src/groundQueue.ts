@@ -2,6 +2,7 @@ import type {DistrictRows} from './districtPacks.ts'
 import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
+import type {BounceData,BounceJob} from './bounceField.ts'
 import type {MapBlockData,MapBlockJob} from './mapBlockBuild.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
@@ -23,7 +24,9 @@ export class GroundQueue{
   private started=0
   private ready=false
   private districts:DistrictRows[]=[]
+  districtsSeen=0
   district(rows:DistrictRows){
+    this.districtsSeen++
     if(!this.worker)return
     if(!this.ready)this.districts.push(rows)
     else this.worker.postMessage({district:rows})
@@ -35,6 +38,8 @@ export class GroundQueue{
   private wake?:()=>void
   // One overhead block at a time, and only behind every wanted street tile.
   private block?:{job:MapBlockJob;posted:boolean;done:(data:MapBlockData|null)=>void}
+  // Reflected sunlight, traced once no visible tile waits.
+  private glow?:{job:BounceJob;posted:boolean;done:(data:BounceData|null)=>void}
   stats={used:0,cached:0,failed:false}
   constructor(mode:'worker'|'local'='worker'){
     if(mode==='local')return
@@ -63,6 +68,13 @@ export class GroundQueue{
             next.start=performance.now()
             next.expired=undefined
           }
+        }
+        if('light' in data){
+          const done=this.glow?.done
+          this.glow=undefined
+          done?.(data.light)
+          this.pump()
+          return
         }
         if('block' in data){
           const done=this.block?.done
@@ -99,6 +111,8 @@ export class GroundQueue{
     for(const job of this.jobs.values())if(job.result)discard(job.result)
     this.jobs.clear()
     this.flight.clear()
+    this.glow?.done(null)
+    this.glow=undefined
     this.block?.done(null)
     this.block=undefined
     this.wake?.()
@@ -114,11 +128,22 @@ export class GroundQueue{
       this.flight.add(job.id)
       this.worker.postMessage({i:tile.i,j:tile.j,lod:tile.lod,architecture:tile.architecture,id:job.id,textureSize:device.textureSize})
     }
+    const glow=this.glow
+    if(glow&&!glow.posted&&this.flight.size<depth){
+      glow.posted=true
+      this.flight.add(glow.job.id)
+      this.worker.postMessage(glow.job)
+    }
     const block=this.block
     if(!block||block.posted||this.flight.size>=depth)return
     block.posted=true
     this.flight.add(block.job.id)
     this.worker.postMessage(block.job)
+  }
+  get lightReady(){return !!this.worker&&this.ready&&!this.glow}
+  light(job:Omit<BounceJob,'id'|'light'>,done:(data:BounceData|null)=>void){
+    this.glow={job:{...job,light:true,id:++this.serial},posted:false,done}
+    this.pump()
   }
   get mapWorker(){return !!this.worker}
   get mapIdle(){return !!this.worker&&this.ready&&!this.block}

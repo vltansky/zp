@@ -145,7 +145,7 @@ export async function openGame(browser,{file,base,query,hash,init,frames,idle,ti
 export async function settle(page,{frames=5,glazing=true,timeout=60_000}={}){
   const start=await page.evaluate(()=>sim.stats.frames)
   await page.waitForFunction(({start,frames,glazing})=>
-    sim.stats.frames>start+frames&&!sim.district.queue.length&&!(glazing&&sim.glazing.busy),
+    sim.stats.frames>start+frames&&!sim.district.queue.length&&!(glazing&&sim.glazing.busy)&&!sim.bounce?.busy,
   {start,frames,glazing},{timeout})
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))
 }

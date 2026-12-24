@@ -3,6 +3,7 @@ import {groundCache} from './groundCache.ts'
 import {uploadSize} from './plantingPixels.ts'
 import {pageSky} from './skyTransfer.ts'
 import {packBuildings} from './buildingBuffers.ts'
+import {bounceWindow,type BounceJob} from './bounceField.ts'
 import {streetPlan} from './streetPlan.ts'
 import {World} from './geography.ts'
 import {groundGrid,paint} from './groundGrid.ts'
@@ -27,7 +28,7 @@ export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
-self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|{district:DistrictRows}})=>{
+self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|BounceJob|{district:DistrictRows}})=>{
   try{
     if(data instanceof Uint8Array){
       void groundCache(data).then(value=>{cache=value}).catch(()=>{})
@@ -43,6 +44,17 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
       return
     }
     if('district' in data){applyDistrict(world,data.district);return}
+    if('light' in data){
+      // Without a trace the street keeps its plain ambient light.
+      try{
+        const light=bounceWindow(world,data)
+        self.postMessage({id:data.id,light},{transfer:[light.texels.buffer]})
+      }catch(error){
+        console.warn('Bounce light failed',error)
+        self.postMessage({id:data.id,light:null})
+      }
+      return
+    }
     if('block' in data){
       // A failed map block leaves its coarse relief. It must not stop streaming.
       try{

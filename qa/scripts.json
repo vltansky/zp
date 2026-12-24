@@ -18,6 +18,7 @@
   "bazaars": {},
   "benches": {},
   "bond": {},
+  "bounceCost": {"timing":true},
   "bridgeTrip": {},
   "browser": {},
   "buses": {},

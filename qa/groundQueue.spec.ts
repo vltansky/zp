@@ -49,6 +49,27 @@ test('terrain can download before the map and fall back if the worker fails earl
   assert.equal(failed.take(tile),undefined)
   assert.equal(messages.length,2)
 
+  // Reflected light waits behind every wanted tile and reports a lost worker.
+  const lit=new GroundQueue(),other={...tile,i:9},third={...tile,i:10},traces:unknown[]=[]
+  const glowing=Worker.current
+  lit.start(new Uint8Array([3]))
+  lit.plan([tile,other,third])
+  glowing.onmessage({data:'ready'})
+  const sent=messages.length
+  lit.light({x:0,z:0,sun:[0,1,0]},data=>traces.push(data))
+  assert.equal(lit.lightReady,false)
+  assert.equal(messages.length,sent)
+  glowing.onmessage({data:{id:1,result:{mask:{close(){}}}}})
+  assert.equal(lit.posted(third),true)
+  glowing.onmessage({data:{id:2,result:{mask:{close(){}}}}})
+  assert.deepEqual(messages.at(-1),{light:true,x:0,z:0,sun:[0,1,0],id:4})
+  glowing.onmessage({data:{id:4,light:'traced'}})
+  assert.deepEqual(traces,['traced'])
+  assert.equal(lit.lightReady,true)
+  lit.light({x:32,z:0,sun:[0,1,0]},data=>traces.push(data))
+  lit.dispose()
+  assert.deepEqual(traces,['traced',null])
+
   // A blocked renderer must not cause an already posted tile to be lost.
   t.mock.timers.enable({apis:['setTimeout']})
   let now=performance.now()+5000

@@ -1,0 +1,148 @@
+import * as T from 'three'
+import {layers,layerTop,probes,probeStep,windowSide,type BounceData,type BounceJob} from './bounceField.ts'
+
+// Main-thread half of bounceField.ts. The worker traces a window of probes
+// around the camera; walls read it per vertex, so the light adds no pass and
+// no fragment texture read. The ground shader already owns all sixteen
+// samplers that WebGL2 guarantees, so its pages get a vertex attribute.
+const blank=new T.Data3DTexture(new Uint16Array(8),1,1,2)
+const texture=(data:T.Data3DTexture)=>{
+  data.format=T.RGBAFormat
+  data.type=T.HalfFloatType
+  data.minFilter=data.magFilter=T.LinearFilter
+  data.needsUpdate=true
+  return data
+}
+texture(blank)
+const uniforms={
+  bounceMap:{value:blank},
+  // Corner probe x and z, base height, half of the window.
+  bounceWindow:{value:new T.Vector4(0,0,0,windowSide/2)},
+  bounceSun:{value:new T.Color(0)}
+}
+type Shader=Parameters<T.Material['onBeforeCompile']>[0]
+// Attribute bytes cover this much of the direct sun.
+const range=.4
+
+export function bounceShader(shader:Shader,ground=false){
+  Object.assign(shader.uniforms,uniforms)
+  shader.vertexShader=(ground?'attribute vec3 bounce;':'precision highp sampler3D;uniform sampler3D bounceMap;')+`
+  uniform vec4 bounceWindow;uniform vec3 bounceSun;varying vec3 vBounce;
+  `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    vBounce=vec3(0.);
+    // Fade before the window's edge. The camera stays within sixteen metres
+    // of its centre, so a new window replaces the old one unseen.
+    float bounceReach=1.-smoothstep(70.,108.,length(mvPosition.xyz));
+    if(bounceReach>0.&&bounceSun.r>0.){
+      vec3 bouncePoint=(modelMatrix*vec4(transformed,1.)).xyz;
+      ${ground?'':`vec3 bounceNormal=normalize(mat3(modelMatrix)*objectNormal);
+      // Read the open air in front of the wall, not the probe inside it.
+      bouncePoint+=bounceNormal*3.;`}
+      vec2 bounceCell=bouncePoint.xz-bounceWindow.xy;
+      vec2 bounceEdge=abs(bounceCell-bounceWindow.w);
+      bounceReach*=1.-smoothstep(104.,118.,max(bounceEdge.x,bounceEdge.y));
+      ${ground?`vBounce=bounce*${range.toFixed(2)}*bounceReach*bounceSun;`:`
+      vec2 bounceUV=(bounceCell/${probeStep}.+.5)/${probes}.;
+      float bounceGrade=textureLod(bounceMap,vec3(bounceUV,${(.5/layers/2).toFixed(6)}),0.).a+bounceWindow.z;
+      float bounceLayer=(sqrt(clamp((bouncePoint.y-bounceGrade)/${layerTop}.,0.,1.))*${layers-1}.+.5)/${2*layers}.;
+      vec3 bounceMean=textureLod(bounceMap,vec3(bounceUV,bounceLayer),0.).rgb;
+      vec3 bounceToward=textureLod(bounceMap,vec3(bounceUV,bounceLayer+.5),0.).rgb;
+      float bounceLuma=max(1e-5,dot(bounceMean,vec3(.2126,.7152,.0722)));
+      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*bounceReach*bounceSun;`}
+    }`)
+  shader.fragmentShader='varying vec3 vBounce;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
+    #include <aomap_fragment>
+    {
+      vec3 bounced=vBounce*RECIPROCAL_PI*diffuseColor.rgb;
+      #ifdef USE_AOMAP
+        bounced*=ambientOcclusion;
+      #endif
+      reflectedLight.indirectDiffuse+=bounced;
+    }
+  `)
+}
+
+const snap=32
+type Page={lod:number;ground:T.Mesh}
+type Queue={mapWorker:boolean;lightReady:boolean;districtsSeen:number;light(job:Omit<BounceJob,'id'|'light'>,done:(data:BounceData|null)=>void):void}
+
+export class BounceLight{
+  // Share of the traced light added to the scene. Zero skips all its work.
+  strength=1
+  stats={jobs:0,failed:0}
+  private queue:Queue
+  private map?:T.Data3DTexture
+  private data?:BounceData
+  private sun=new T.Vector3()
+  private districts=-1
+  private wanted=false
+  private filled=new WeakMap<T.BufferGeometry,BounceData>()
+  constructor(queue:Queue){this.queue=queue}
+  // True while a trace for the current view is missing.
+  busy=false
+  frame(eye:T.Vector3,height:number,light:T.DirectionalLight,dir:T.Vector3,enabled:boolean,pages:Iterable<Page>){
+    const on=enabled&&this.strength>0&&light.intensity>0&&height<108
+    this.busy=false
+    if(on){
+      const x=Math.round(eye.x/snap)*snap-windowSide/2,z=Math.round(eye.z/snap)*snap-windowSide/2
+      const {data}=this,{districtsSeen}=this.queue
+      // The sun moves a quarter degree per game minute. Retrace every degree.
+      const stale=!data||data.x!==x||data.z!==z||this.sun.dot(dir)<.99985||this.districts!==districtsSeen
+      this.busy=stale&&this.queue.mapWorker
+      if(stale&&!this.wanted&&this.queue.lightReady){
+        this.wanted=true
+        const sun=dir.clone()
+        this.queue.light({x,z,sun:[sun.x,sun.y,sun.z]},result=>{
+          this.wanted=false
+          // The worker failed or stopped. Keep the plain ambient light.
+          if(!result){this.stats.failed++;this.strength=0;return}
+          this.stats.jobs++
+          this.sun.copy(sun)
+          this.districts=districtsSeen
+          this.accept(result)
+        })
+      }
+    }
+    const colour=uniforms.bounceSun.value
+    if(!on||!this.data){colour.setScalar(0);return}
+    colour.copy(light.color).multiplyScalar(light.intensity*this.strength)
+    // One page per frame. A streamed page joins the light as it arrives.
+    for(const {lod,ground} of pages)if(lod<2&&this.fill(ground.geometry))break
+  }
+  private accept(data:BounceData){
+    this.data=data
+    if(this.map){
+      this.map.image.data=data.texels
+      this.map.needsUpdate=true
+    }else uniforms.bounceMap.value=this.map=texture(new T.Data3DTexture(data.texels,probes,probes,2*layers))
+    uniforms.bounceWindow.value.set(data.x,data.z,data.base,windowSide/2)
+  }
+  // Upward irradiance at street level, on the terrain's own vertices.
+  private fill(geometry:T.BufferGeometry){
+    const data=this.data!
+    if(this.filled.get(geometry)===data)return false
+    this.filled.set(geometry,data)
+    const box=geometry.boundingBox??(geometry.computeBoundingBox(),geometry.boundingBox!)
+    if(box.max.x<data.x||box.max.z<data.z||box.min.x>data.x+windowSide||box.min.z>data.z+windowSide)return false
+    const {position}=geometry.attributes
+    let attribute=geometry.attributes.bounce as T.BufferAttribute|undefined
+    if(!attribute)geometry.setAttribute('bounce',attribute=new T.BufferAttribute(new Uint8Array(position.count*3),3,true))
+    groundBounce(data,position,attribute.array as Uint8Array)
+    attribute.needsUpdate=true
+    return true
+  }
+}
+
+const half=T.DataUtils.fromHalfFloat
+export function groundBounce({x,z,texels}:BounceData,position:{count:number;getX(n:number):number;getZ(n:number):number},out:Uint8Array){
+  const second=4*probes*probes*layers
+  for(let n=0;n<position.count;n++){
+    // Terrain and probes share the four-metre lattice.
+    const i=Math.round((position.getX(n)-x)/probeStep),j=Math.round((position.getZ(n)-z)/probeStep)
+    if(i<0||j<0||i>=probes||j>=probes){out[3*n]=out[3*n+1]=out[3*n+2]=0;continue}
+    const at=4*(j*probes+i),r=half(texels[at]),g=half(texels[at+1]),b=half(texels[at+2])
+    const luma=.2126*r+.7152*g+.0722*b
+    const gain=luma>0?255/range*Math.max(0,1+2*half(texels[second+at+1])/luma):0
+    out[3*n]=Math.min(255,r*gain+.5);out[3*n+1]=Math.min(255,g*gain+.5);out[3*n+2]=Math.min(255,b*gain+.5)
+  }
+}

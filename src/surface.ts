@@ -1,6 +1,7 @@
 import {plantingPixels,rememberPlanting} from './plantingPixels.ts'
 import {device} from './deviceProfile.ts'
 import {skyLighting} from './skyLighting.ts'
+import {bounceShader} from './bounceLight.ts'
 import {courtSurface} from './courtSurface.ts'
 import {landingRows} from './platformFinish.ts'
 import {platformColor} from './platformShader.ts'
@@ -446,7 +447,10 @@ ${aprilFinish?aprilBlockAxis+aprilRoadFinish:''}
           #include <fog_fragment>
           gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,overlap);`)
     }
-    if(lod<2)skyLighting(shader)
+    if(lod<2){
+      skyLighting(shader)
+      bounceShader(shader,true)
+    }
     porchShader(shader)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
