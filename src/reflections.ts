@@ -90,11 +90,13 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       #include <opaque_fragment>
     `)
   }
+  const actorVisible:boolean[]=[]
+  let lastWeather='',lastQuarter=-1,lastKey=''
+  let currentSky:Atmosphere|null=null,currentEyeY=0,currentFace=0,currentProbe:CourtyardProbe|null=null
   function capture(sky:Atmosphere,render:()=>void){
     // Auxiliary views borrow the last shadow map and must not consume a
     // pending main camera refresh or capture the player across six frames.
     const old=renderer.shadowMap.autoUpdate,pendingShadow=sky.sun.shadow.needsUpdate
-    const visible=actors.map(o=>o.visible)
     const target=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
     renderer.shadowMap.autoUpdate=false
     sky.sun.shadow.needsUpdate=false
@@ -103,63 +105,87 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     const halo=glow.visible
     glow.visible=false
     material.visible=false
-    actors.forEach(o=>o.visible=false)
+    actorVisible.length=actors.length
+    for(let i=0;i<actors.length;i++){
+      actorVisible[i]=actors[i].visible
+      actors[i].visible=false
+    }
     try{render()}
     finally{
       renderer.setRenderTarget(target,side,level)
       glow.visible=halo
       material.visible=true
-      actors.forEach((o,i)=>o.visible=visible[i])
+      for(let i=0;i<actors.length;i++)actors[i].visible=actorVisible[i]
       renderer.shadowMap.autoUpdate=old
       sky.sun.shadow.needsUpdate=pendingShadow
     }
+  }
+  const renderCourtyardFace=(face:number,view:T.PerspectiveCamera)=>{
+    const incomplete=leftOut(renderer)
+    renderer.setRenderTarget(currentProbe!.target,face)
+    renderer.render(scene,view)
+    return !incomplete()
+  }
+  const runCourtyardProbe=()=>{currentProbe!.update(lastKey,renderCourtyardFace)}
+  const renderStreetFace=()=>{
+    renderer.setRenderTarget(staging,currentFace)
+    renderer.render(scene,camera.children[currentFace] as T.PerspectiveCamera)
+  }
+  const captureStreet=(face:number,x:number,z:number)=>{
+    if(face===0){
+      camera.position.set(x,currentEyeY+1.3,z)
+      camera.updateMatrixWorld()
+      measureBox(world,x,camera.position.y,z,nextBox)
+    }
+    // Generate mipmaps only when all faces belong to the new location.
+    staging.texture.mipmapsAutoUpdate=face===5
+    const incomplete=leftOut(renderer)
+    currentFace=face
+    capture(currentSky!,renderStreetFace)
+    return !incomplete()
+  }
+  const swapStreet=()=>{
+    const previous=active
+    active=staging
+    staging=previous
+    lastCenter.value.copy(streetCenter.value)
+    lastSky.value=previous.texture
+    streetSky.value=active.texture
+    streetCenter.value.copy(camera.position)
+    lastBox.value.copy(streetBox.value)
+    streetBox.value.copy(nextBox)
   }
   function refresh(eye:T.Vector3,sky:Atmosphere,settled:boolean){
     ready.value=streetReady.value=0
     courtyardBusy=false
     if(!sky.quality||!probesEnabled){roaming.reset();return}
-    const key=sky.weather+':'+Math.round(sky.hour*4)
+    const quarter=Math.round(sky.hour*4)
+    if(sky.weather!==lastWeather||quarter!==lastQuarter){
+      lastWeather=sky.weather
+      lastQuarter=quarter
+      lastKey=sky.weather+':'+quarter
+    }
+    const key=lastKey
     const radius=Math.hypot(eye.x,eye.z+145)
     if(radius<77){
-      const probe=probes.find(q=>!q.ready(key))
-      if(probe&&settled){
-        capture(sky,()=>probe.update(key,(face,view)=>{
-          const incomplete=leftOut(renderer)
-          renderer.setRenderTarget(probe.target,face)
-          renderer.render(scene,view)
-          return !incomplete()
-        }))
+      let probe:CourtyardProbe|undefined
+      for(let i=0;i<probes.length;i++){
+        if(!probes[i].ready(key)){probe=probes[i];break}
       }
-      courtyardBusy=probes.some(q=>!q.ready(key))
+      if(probe&&settled){
+        currentProbe=probe
+        capture(sky,runCourtyardProbe)
+      }
+      for(let i=0;i<probes.length;i++){
+        if(!probes[i].ready(key)){courtyardBusy=true;break}
+      }
       ready.value=Number(!courtyardBusy)
       if(probe)settled=false
     }
     if(radius<23){roaming.reset();return}
-    roaming.update(eye.x,eye.z,key,settled,(face,x,z)=>{
-      if(face===0){
-        camera.position.set(x,eye.y+1.3,z)
-        camera.updateMatrixWorld()
-        measureBox(world,x,camera.position.y,z,nextBox)
-      }
-      // Generate mipmaps only when all faces belong to the new location.
-      staging.texture.mipmapsAutoUpdate=face===5
-      const incomplete=leftOut(renderer)
-      capture(sky,()=>{
-        renderer.setRenderTarget(staging,face)
-        renderer.render(scene,camera.children[face] as T.PerspectiveCamera)
-      })
-      return !incomplete()
-    },()=>{
-      const previous=active
-      active=staging
-      staging=previous
-      lastCenter.value.copy(streetCenter.value)
-      lastSky.value=previous.texture
-      streetSky.value=active.texture
-      streetCenter.value.copy(camera.position)
-      lastBox.value.copy(streetBox.value)
-      streetBox.value.copy(nextBox)
-    })
+    currentSky=sky
+    currentEyeY=eye.y
+    roaming.update(eye.x,eye.z,key,settled,captureStreet,swapStreet)
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }

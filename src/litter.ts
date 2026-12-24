@@ -2,7 +2,12 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {key,random,size,type World} from './geography.ts'
 import {columns,litterOf} from './litterPlan.ts'
+import {uploadFrom0} from './instanceTint.ts'
 import {uploadOnce} from './uploadOnce.ts'
+
+function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
+  if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+}
 
 // Rubbish within a short walk of the camera, all in one draw call. Pieces
 // come from litterPlan.ts, which runs while a near page is built.
@@ -59,6 +64,7 @@ function sprites(){
 export function litter(world:World){
   const g=new T.PlaneGeometry().rotateX(-Math.PI/2)
   const sprite=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+  sprite.setUsage(T.DynamicDrawUsage)
   g.setAttribute('sprite',sprite)
   const material=new T.MeshLambertMaterial({map:sprites(),alphaTest:.42,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
   material.customProgramCacheKey=()=>'litter'
@@ -76,34 +82,45 @@ export function litter(world:World){
   mesh.name='litter'
   mesh.frustumCulled=false
   mesh.receiveShadow=true
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+  mesh.updateMatrixWorld=skipStaticMatrixWorld
   mesh.count=0
-  const m=new T.Matrix4()
+  const matrices=mesh.instanceMatrix.array as Float32Array
+  const spriteIds=sprite.array as Float32Array
+  const plans:Float32Array[]=[]
+  const far=reach+step,far2=far*far
   let lastX=Infinity,lastZ=Infinity,pages=-1
   function frame(eye:T.Vector3){
     const cx=Math.round(eye.x/step),cz=Math.round(eye.z/step)
-    const plans:Float32Array[]=[]
-    for(let i=Math.floor((eye.x-reach-step)/size);i<=Math.floor((eye.x+reach+step)/size);i++)
-      for(let j=Math.floor((eye.z-reach-step)/size);j<=Math.floor((eye.z+reach+step)/size);j++){
+    plans.length=0
+    const i0=Math.floor((eye.x-far)/size),i1=Math.floor((eye.x+far)/size)
+    const j0=Math.floor((eye.z-far)/size),j1=Math.floor((eye.z+far)/size)
+    for(let i=i0;i<=i1;i++)
+      for(let j=j0;j<=j1;j++){
         const cell=world.cells.get(key(i,j)),plan=cell&&litterOf(cell)
         if(plan)plans.push(plan)
       }
     if(cx===lastX&&cz===lastZ&&pages===plans.length)return
     lastX=cx;lastZ=cz;pages=plans.length
-    const far=reach+step
     let n=0
     for(const p of plans)for(let k=0;k<p.length&&n<capacity;k+=columns){
-      const dx=p[k]-eye.x,dz=p[k+2]-eye.z
-      if(dx*dx+dz*dz>far*far)continue
-      const c=Math.cos(p[k+3])*p[k+4],s=Math.sin(p[k+3])*p[k+4],gx=p[k+6]*2,gz=p[k+7]*2
+      const px=p[k],pz=p[k+2],dx=px-eye.x,dz=pz-eye.z
+      if(dx*dx+dz*dz>far2)continue
+      const scale=p[k+4],c=Math.cos(p[k+3])*scale,s=Math.sin(p[k+3])*scale,gx=p[k+6]*2,gz=p[k+7]*2
       // Shear onto the slope, so the outline keeps its shape from above.
-      m.set(c,0,s,p[k], c*gx-s*gz,p[k+4],s*gx+c*gz,p[k+1], -s,0,c,p[k+2], 0,0,0,1)
-      mesh.setMatrixAt(n,m)
-      sprite.setX(n++,p[k+5])
+      const o=n<<4
+      matrices[o]=c;matrices[o+1]=c*gx-s*gz;matrices[o+2]=-s;matrices[o+3]=0
+      matrices[o+4]=0;matrices[o+5]=scale;matrices[o+6]=0;matrices[o+7]=0
+      matrices[o+8]=s;matrices[o+9]=s*gx+c*gz;matrices[o+10]=c;matrices[o+11]=0
+      matrices[o+12]=px;matrices[o+13]=p[k+1];matrices[o+14]=pz;matrices[o+15]=1
+      spriteIds[n++]=p[k+5]
     }
     mesh.count=n
     mesh.visible=n>0
-    for(const a of [mesh.instanceMatrix,sprite]){
-      a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true
+    if(n){
+      uploadFrom0(mesh.instanceMatrix,n*16)
+      uploadFrom0(sprite,n)
     }
   }
   return {mesh,frame}

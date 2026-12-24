@@ -1,5 +1,9 @@
 import * as T from 'three'
 
+function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
+  if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+}
+
 type Bin={sources:T.InstancedMesh[];count:number}
 type Cluster={members:Map<T.Object3D,number>;merged:T.InstancedMesh[];hidden:T.InstancedMesh[]}
 
@@ -25,6 +29,7 @@ function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
 export class PageBatches{
   private clusters=new Map<string,Cluster>()
   private dirty=new Set<Cluster>()
+  private binMap=new Map<number,Bin>()
   private work?:{cluster:Cluster;bins:Bin[]}
   private scene:T.Scene
   constructor(scene:T.Scene){this.scene=scene}
@@ -62,6 +67,7 @@ export class PageBatches{
   }
   // One geometry and material pair per step, within the streaming budget.
   flush(budget=Infinity){
+    if(!this.work&&!this.dirty.size)return
     const stop=performance.now()+budget
     do{
       if(!this.work){
@@ -90,18 +96,23 @@ export class PageBatches{
       cluster.hidden.push(source)
     }
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+    mesh.updateMatrixWorld=skipStaticMatrixWorld
     cluster.merged.push(mesh)
     this.scene.add(mesh)
   }
   private bins(cluster:Cluster){
-    const bins=new Map<string,Bin>()
+    const bins=this.binMap
+    bins.clear()
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
       if(!mergeable(mesh,lod))continue
-      const id=mesh.geometry.id+','+(mesh.material as T.Material).id
+      const id=mesh.geometry.id*67108864+(mesh.material as T.Material).id
       const bin=bins.get(id)
       if(bin){bin.sources.push(mesh);bin.count+=mesh.count}
       else bins.set(id,{sources:[mesh],count:mesh.count})
     }
-    return [...bins.values()].filter(b=>b.sources.length>1)
+    const out:Bin[]=[]
+    for(const bin of bins.values())if(bin.sources.length>1)out.push(bin)
+    bins.clear()
+    return out
   }
 }

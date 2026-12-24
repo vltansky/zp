@@ -50,17 +50,6 @@ export type Tram={
 }
 export type Pivot={x:number;z:number;u:number;v:number;track:Track;at:number}
 
-// Step `d` metres forward from (track, at) along the route of `line`.
-// Returns undefined past a map exit.
-function ahead(track:Track,at:number,d:number,line?:TramLine):[Track,number]|undefined{
-  at+=d
-  while(at>track.len){
-    if(track.exit)return undefined
-    at-=track.len
-    track=onward(track,line)
-  }
-  return [track,at]
-}
 // Step back along the tracks actually travelled.
 function behind(trail:Track[],track:Track,at:number,d:number):[Track,number]{
   at-=d
@@ -73,6 +62,15 @@ function behind(trail:Track[],track:Track,at:number,d:number):[Track,number]{
 }
 function pivot(track:Track,at:number):Pivot{
   return {x:track.a[0]+track.u*at,z:track.a[1]+track.v*at,u:track.u,v:track.v,track,at}
+}
+function tramHit(t:Tram,x:number,z:number,r:number,y?:number){
+  if(y!==undefined&&Math.abs((t.yFront+t.yRear)/2-y)>levelGap)return false
+  const dx=x-t.x,dz=z-t.z,lim=halfLength+r+1
+  if(Math.abs(dx)>lim||Math.abs(dz)>lim)return false
+  const along=dx*t.u+dz*t.v,across=Math.abs(dx*t.v-dz*t.u)
+  const over=Math.max(0,Math.abs(along)-halfLength)
+  const side=Math.max(0,across-halfWidth)
+  return over*over+side*side<r*r
 }
 
 export class Trams {
@@ -135,7 +133,12 @@ export class Trams {
       // releases one tram per minute, at its own second.
       if(!initial&&(dx*s.track.u+dz*s.track.v<r*.3||(s.seed+this.wave)%60!==0))continue
       const seed=s.seed+this.wave*100000000
-      if(this.trams.some(o=>Math.hypot(o.x-x,o.z-z)<80))continue
+      let crowded=false
+      for(let i=0;i<this.trams.length;i++){
+        const o=this.trams[i],odx=o.x-x,odz=o.z-z
+        if(odx*odx+odz*odz<6400){crowded=true;break}
+      }
+      if(crowded)continue
       const t=this.spawn(s.track,s.at,seed)
       if(!t||this.blockedHull(t))continue
       t.speed=initial?0:cruise*.8
@@ -151,23 +154,28 @@ export class Trams {
   // Is the disc at x, z inside a tram body?
   // With `y`, a body on the other level of a deck never touches the tram.
   obstacle=(x:number,z:number,r:number,except?:Tram,only?:Tram,y?:number)=>{
-    for(const t of only?[only]:this.trams){
-      if(t===except||y!==undefined&&Math.abs((t.yFront+t.yRear)/2-y)>levelGap)continue
-      const dx=x-t.x,dz=z-t.z
-      if(Math.abs(dx)>halfLength+r+1||Math.abs(dz)>halfLength+r+1)continue
-      const along=dx*t.u+dz*t.v,across=Math.abs(dx*t.v-dz*t.u)
-      const over=Math.max(0,Math.abs(along)-halfLength)
-      if(over*over+Math.max(0,across-halfWidth)**2<r*r)return true
+    if(only)return only!==except&&tramHit(only,x,z,r,y)
+    const trams=this.trams
+    for(let i=0;i<trams.length;i++){
+      const t=trams[i]
+      if(t!==except&&tramHit(t,x,z,r,y))return true
     }
     return false
   }
   // The player's body: one disc on foot, three along a car as in Traffic.
   private player(p:Observer,x:number,z:number){
     const r=halfWidth*.85
-    if(!p.drive)return Math.hypot(p.x-x,p.z-z)<r+.5
-    const sin=Math.sin(p.yaw??0),cos=Math.cos(p.yaw??0)
-    for(const d of [-1.17,0,1.17])if(Math.hypot(p.x+sin*d-x,p.z-cos*d-z)<r+1)return true
-    return false
+    if(!p.drive){
+      const dx=p.x-x,dz=p.z-z,lim=r+.5
+      return dx*dx+dz*dz<lim*lim
+    }
+    const sin=Math.sin(p.yaw??0),cos=Math.cos(p.yaw??0),lim=r+1,lim2=lim*lim
+    let dx=p.x-x,dz=p.z-z
+    if(dx*dx+dz*dz<lim2)return true
+    dx=p.x-sin*1.17-x;dz=p.z+cos*1.17-z
+    if(dx*dx+dz*dz<lim2)return true
+    dx=p.x+sin*1.17-x;dz=p.z-cos*1.17-z
+    return dx*dx+dz*dz<lim2
   }
   // Rail top under a bogie, as src/tramStreet.ts draws the rail head.
   railTop(p:Pivot){
@@ -206,15 +214,24 @@ export class Trams {
   }
   // Free distance ahead of the nose before a person, car or tram.
   private clearAhead(t:Tram,reach:number,p:Observer){
-    const far=Math.hypot(p.x-t.x,p.z-t.z)>leave/2
-    for(let d=0;d<reach;d+=2){
-      const at=ahead(t.track,t.at,nose+1+d,t.line)
-      // Past a map exit the tram drives on out of the map.
-      if(!at)return Infinity
-      const [track,s]=at,x=track.a[0]+track.u*s,z=track.a[1]+track.v*s
+    const pdx=p.x-t.x,pdz=p.z-t.z,halfLeave=leave/2
+    const far=pdx*pdx+pdz*pdz>halfLeave*halfLeave
+    const trams=this.trams
+    let track=t.track,s=t.at+nose+1
+    for(let d=0;d<reach;d+=2,s+=2){
+      while(s>track.len){
+        // Past a map exit the tram drives on out of the map.
+        if(track.exit)return Infinity
+        s-=track.len
+        track=onward(track,t.line)
+      }
+      const x=track.a[0]+track.u*s,z=track.a[1]+track.v*s
       // Another tram blocks only on the same track: OSM double tracks can be
       // drawn close enough for the opposite tram to touch the probe.
-      if(this.trams.some(o=>o!==t&&(o.track===track||o.trail.includes(track))&&this.obstacle(x,z,halfWidth*.75,undefined,o)))return d
+      for(let i=0;i<trams.length;i++){
+        const o=trams[i]
+        if(o!==t&&(o.track===track||o.trail.includes(track))&&tramHit(o,x,z,halfWidth*.75))return d
+      }
       // Cars and people only live near the player.
       if(!far&&this.blocked(x,z,halfWidth*.85))return d
       if(!p.trip&&!p.belowStreet&&this.player(p,x,z))return d
@@ -223,7 +240,9 @@ export class Trams {
   }
   // The tram whose body holds the disc at x, z.
   at(x:number,z:number,r:number){
-    return this.trams.find(t=>this.obstacle(x,z,r,undefined,t))
+    const trams=this.trams
+    for(let i=0;i<trams.length;i++)if(tramHit(trams[i],x,z,r))return trams[i]
+    return undefined
   }
   // A velocity change (ix, iz) along a contact normal. The rails take the
   // side load: only the part along the track moves the tram, and the
@@ -269,7 +288,12 @@ export class Trams {
       d=Math.max(d,-Math.max(0,room))
       const [track,s]=behind(t.trail,t.track,t.at,bogieBase+nose-d+.5)
       const x=track.a[0]+track.u*s,z=track.a[1]+track.v*s
-      if(this.blocked(x,z,halfWidth*.85)||this.trams.some(o=>o!==t&&this.obstacle(x,z,halfWidth*.75,undefined,o)))d=0
+      let hit=this.blocked(x,z,halfWidth*.85)
+      if(!hit)for(let i=0;i<this.trams.length;i++){
+        const o=this.trams[i]
+        if(o!==t&&tramHit(o,x,z,halfWidth*.75)){hit=true;break}
+      }
+      if(hit)d=0
     }
     if(!d){t.drift=undefined;return true}
     return this.roll(t,d)

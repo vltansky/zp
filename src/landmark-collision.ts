@@ -199,28 +199,77 @@ export function buildLandmarkObstacles(city:City){
     for(const side of [-1,1])line(axis(s,outside(s,side)),axis(t,outside(t,side)),.2,bridge)
     line(axis(s,midline(s)),axis(t,midline(t)),.39,bridge)
   }
+  const packed=new Map<number,Float64Array>()
+  for(const [id,list] of cells){
+    const arr=new Float64Array(list.length*11)
+    for(let i=0,k=0;i<list.length;i++,k+=11){
+      const [a,b,rad,br]=list[i]
+      const ax=a[0],az=a[1],bx=b[0],bz=b[1],dx=bx-ax,dz=bz-az
+      arr[k]=Math.min(ax,bx)-rad
+      arr[k+1]=Math.max(ax,bx)+rad
+      arr[k+2]=Math.min(az,bz)-rad
+      arr[k+3]=Math.max(az,bz)+rad
+      arr[k+4]=ax
+      arr[k+5]=az
+      arr[k+6]=dx
+      arr[k+7]=dz
+      arr[k+8]=dx*dx+dz*dz||1
+      arr[k+9]=rad
+      arr[k+10]=br?1:0
+    }
+    packed.set(id,arr)
+  }
   const underpasses=city.roads.filter(r=>r.id===351112601||r.id===529062062)
   // Use the rendered shell axes so the roof lip and apron leave the footway open.
   const {center:[kx,kz],along:[ku,kv]}=aprilKiosk,kw=aprilKiosk.width/2,kd=aprilKiosk.depth/2
+  const kHalfX=Math.abs(ku)*kw+Math.abs(kv)*kd,kHalfZ=Math.abs(kv)*kw+Math.abs(ku)*kd
   // Traffic, walkers and the camera ask this thousands of times a second.
   // Nothing here allocates, so phones do not pay for it in collector pauses.
   return (x:number,z:number,r:number,height?:number)=>{
-    const dx=x-kx,dz=z-kz
-    const a=Math.max(0,Math.abs(dx*ku+dz*kv)-kw)
-    const b=Math.max(0,Math.abs(dz*ku-dx*kv)-kd)
-    if(a*a+b*b<r*r)return true
+    const kdx=x-kx,kdz=z-kz
+    if(Math.abs(kdx)<kHalfX+r&&Math.abs(kdz)<kHalfZ+r){
+      const a=Math.max(0,Math.abs(kdx*ku+kdz*kv)-kw)
+      const b=Math.max(0,Math.abs(kdz*ku-kdx*kv)-kd)
+      if(a*a+b*b<r*r)return true
+    }
     const id=key(Math.floor(x/size),Math.floor(z/size))
-    if(gallery&&x>187&&x<196&&z> -435&&z< -425&&galleryPiers.some(p=>inside(x,z,p)))return true
-    if(basins.get(id)?.some(ring=>inside(x,z,ring)))return true
-    const c=cells.get(id)
+    if(gallery&&x>187&&x<196&&z> -435&&z< -425){
+      for(let i=0;i<galleryPiers.length;i++)if(inside(x,z,galleryPiers[i]))return true
+    }
+    const bRings=basins.get(id)
+    if(bRings){
+      for(let i=0;i<bRings.length;i++)if(inside(x,z,bRings[i]))return true
+    }
+    const c=packed.get(id)
     if(!c)return false
-    for(let i=0;i<c.length;i++){
-      const wall=c[i],reach=r+wall[2]
-      if(!touches(x,z,wall[0],wall[1],reach))continue
-      if(!wall[3])return true
+    for(let k=0;k<c.length;k+=11){
+      if(x<c[k]-r||x>c[k+1]+r||z<c[k+2]-r||z>c[k+3]+r)continue
+      const reach=r+c[k+9]
+      if(!(reach>0))continue
+      const ax=c[k+4],az=c[k+5],dx=c[k+6],dz=c[k+7]
+      let ox:number,oz:number
+      if(dx===0&&dz===0){
+        ox=x-ax;oz=z-az
+      }else{
+        let u=((x-ax)*dx+(z-az)*dz)/c[k+8]
+        if(u<0)u=0
+        else if(u>1)u=1
+        ox=x-ax-dx*u;oz=z-az-dz*u
+      }
+      if(ox*ox+oz*oz>=reach*reach)continue
+      if(!c[k+10])return true
       if(height!==undefined){
         if(height>=roadLevel(along(x,z))-2)return true
-      }else if(!underpasses.some(({p,w})=>p.some((v,i)=>i>0&&touches(x,z,v,p[i-1],w/2+r))))return true
+      }else{
+        let inUnderpass=false
+        for(let u=0;u<underpasses.length&&!inUnderpass;u++){
+          const road=underpasses[u],p=road.p,reachU=road.w/2+r
+          for(let j=1;j<p.length;j++){
+            if(touches(x,z,p[j],p[j-1],reachU)){inUnderpass=true;break}
+          }
+        }
+        if(!inUnderpass)return true
+      }
     }
     return false
   }

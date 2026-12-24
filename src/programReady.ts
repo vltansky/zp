@@ -48,18 +48,21 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     }
   }
   hook()
-  const direct=renderer.renderBufferDirect as Draw
-  renderer.renderBufferDirect=((...args:Parameters<Draw>)=>{
+  const direct:Draw=renderer.renderBufferDirect
+  renderer.renderBufferDirect=(camera,drawScene,geometry,material,object,group)=>{
     // Three passes no scene for shadows and an empty one for full-screen
     // effects. A picture without its last effect is black, so those wait.
-    if(!active||holding||(args[1]!==null&&args[1]!==scene)){direct.apply(renderer,args);return}
+    if(!active||holding||(drawScene!==null&&drawScene!==scene)){
+      direct.call(renderer,camera,drawScene,geometry,material,object,group)
+      return
+    }
     holding=true
-    try{direct.apply(renderer,args)}
+    try{direct.call(renderer,camera,drawScene,geometry,material,object,group)}
     catch(error){
       if(error!==linking)throw error
       skipped++
     }finally{holding=false}
-  }) as Draw
+  }
   counters.set(renderer,()=>skipped)
   return {
     get skipped(){return skipped},

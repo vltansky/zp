@@ -8,14 +8,14 @@ const ready=Symbol('ready')
 type Draw=T.WebGLRenderer['renderBufferDirect']
 
 export function skipEmptyPools(renderer:T.WebGLRenderer){
-  const direct=renderer.renderBufferDirect as Draw
-  renderer.renderBufferDirect=((...args:Parameters<Draw>)=>{
-    const [,scene,,,object]=args,pool=object as T.InstancedMesh&{[ready]?:boolean}
+  const direct:Draw=renderer.renderBufferDirect
+  renderer.renderBufferDirect=(camera,scene,geometry,material,object,group)=>{
+    const pool=object as T.InstancedMesh&{[ready]?:boolean}
     // Three passes no scene for shadows, which use other shaders.
-    if(!scene||!pool.isInstancedMesh||pool.count){direct.apply(renderer,args);return}
+    if(!scene||!pool.isInstancedMesh||pool.count){direct.call(renderer,camera,scene,geometry,material,object,group);return}
     if(pool[ready]&&(renderer.info.render.frame+pool.id)%64)return
     // A shader that is still linking throws here and leaves the pool unready.
-    direct.apply(renderer,args)
+    direct.call(renderer,camera,scene,geometry,material,object,group)
     pool[ready]=true
-  }) as Draw
+  }
 }

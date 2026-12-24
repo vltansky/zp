@@ -3,11 +3,17 @@ type Capture=(face:number,x:number,z:number)=>boolean|void
 type Anchor={x:number;z:number;key:string}
 // Frames one cube may spend waiting for shaders before it settles for gaps.
 const patience=12
-const far=(p:Anchor,x:number,z:number,d:number)=>Math.hypot(x-p.x,z-p.z)>d
+const far=(p:Anchor,x:number,z:number,d:number)=>{
+  const dx=x-p.x,dz=z-p.z
+  return dx*dx+dz*dz>d*d
+}
+const stale=(a:Anchor,x:number,z:number,key:string)=>a.key!==key||far(a,x,z,30)
 
 // Keep the previous cube readable while a nearby replacement streams.
 // A teleport or sky change must hide it even if the load queue is busy.
 export class StreetProbe{
+  private readonly slotA:Anchor={x:0,z:0,key:''}
+  private readonly slotB:Anchor={x:0,z:0,key:''}
   private current?:Anchor
   private pending?:Anchor
   private face=0
@@ -21,15 +27,19 @@ export class StreetProbe{
   reset(){this.current=undefined;this.drop()}
   private drop(){this.pending=undefined;this.face=this.waited=0;this.gaps=false;this.mix=1}
   update(x:number,z:number,key:string,settled:boolean,capture:Capture,swap?:()=>void){
-    const out=(a:Anchor)=>a.key!==key||far(a,x,z,30)
-    if(this.current&&out(this.current))this.current=undefined
-    if(this.pending&&out(this.pending))this.drop()
+    if(this.current&&stale(this.current,x,z,key))this.current=undefined
+    if(this.pending&&stale(this.pending,x,z,key))this.drop()
     // Both renderer-owned textures are being sampled during a crossfade.
     // Delay the next write until the earlier cube has fully faded away.
     this.mix=this.current?Math.min(1,this.mix+.125):1
     if(!settled||this.mix<1)return
     if(!this.pending&&this.current&&!this.patchy&&!far(this.current,x,z,15))return
-    const anchor=this.pending??={x,z,key}
+    let anchor=this.pending
+    if(!anchor){
+      anchor=this.current===this.slotA?this.slotB:this.slotA
+      anchor.x=x;anchor.z=z;anchor.key=key
+      this.pending=anchor
+    }
     if(capture(this.face,anchor.x,anchor.z)===false){
       if(this.waited++<patience)return
       this.gaps=true

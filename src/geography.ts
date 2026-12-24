@@ -118,11 +118,17 @@ export function nearest(x:number,z:number,a:Point,b:Point):Point {
   const u=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
   return [a[0]+dx*u,a[1]+dz*u]
 }
+function distSegSq(x:number,z:number,a:Point,b:Point){
+  const ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az
+  const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
+  const ox=x-ax-dx*u,oz=z-az-dz*u
+  return ox*ox+oz*oz
+}
 export function inside(x:number,z:number,ps:Point[]) {
   let yes=false
   for(let i=0,j=ps.length-1;i<ps.length;j=i++){
-    const [ax,az]=ps[i],[bx,bz]=ps[j]
-    if((az>z)!=(bz>z)&&x<ax+(bx-ax)*(z-az)/(bz-az))yes=!yes
+    const a=ps[i],b=ps[j],ax=a[0],az=a[1],bx=b[0],bz=b[1]
+    if((az>z)!==(bz>z)&&x<ax+(bx-ax)*(z-az)/(bz-az))yes=!yes
   }
   return yes
 }
@@ -131,7 +137,8 @@ export type Deck={b:Building;y:number}
 // Inside a footprint, at least r from its edge.
 export function onDeck(b:Building,x:number,z:number,r:number){
   if(!inside(x,z,b.p))return false
-  for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)if(distance([x,z],nearest(x,z,b.p[i],b.p[j]))<r)return false
+  const p=b.p,r2=r>0?r*r:-1
+  for(let i=0,j=p.length-1;i<p.length;j=i++)if(distSegSq(x,z,p[i],p[j])<r2)return false
   return true
 }
 function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){
@@ -146,9 +153,13 @@ export function inArea(x:number,z:number,a:Area) {
     const hit=waterRings.get(a)
     if(hit)return hit(x,z)
   }
-  return inside(x,z,a.p)&&!a.holes?.some(h=>inside(x,z,h))
+  if(!inside(x,z,a.p))return false
+  const holes=a.holes
+  if(holes)for(let i=0;i<holes.length;i++)if(inside(x,z,holes[i]))return false
+  return true
 }
-const isPath=(r:Road)=>['footway','pedestrian','path','cycleway','steps','track','bridleway'].includes(r.type)
+const pathTypes=new Set(['footway','pedestrian','path','cycleway','steps','track','bridleway'])
+const isPath=(r:Road)=>pathTypes.has(r.type)
 export const isRail=(r:Road)=>r.type==='tram'||r.type==='rail'
 export const isDrive=(r:Road)=>!isRail(r)&&!isPath(r)
 // Below this gap a deck is the actor's own floor, so a car on a ramp or a
@@ -183,6 +194,7 @@ export class World {
   private poliakSpan!:boolean
   riverBridges=new Map<number,RiverBridge>()
   damCrossings!:ReturnType<typeof indexDamCrossings>
+  private damCrossingList:(ReturnType<typeof indexDamCrossings> extends Map<number,infer V>?V:never)[]=[]
   private forebayFloor?:(x:number,z:number)=>number|undefined
   private waterWalks=new Set<Road>()
   // Raw surveys fill the footprint bounds on the first collision query.
@@ -198,6 +210,7 @@ export class World {
   wiredEdges:Edge[]=[]
   steel?:CourtArch
   readonly rooms=new Map<Building,Interior>()
+  private roomList:Interior[]=[]
   approaches!:ReturnType<typeof entrances>
   private approachesAt!:ReturnType<typeof approachGrid>
   campus!:CampusPlan
@@ -369,6 +382,7 @@ export class World {
     const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface)
     const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
+    this.damCrossingList=[...this.damCrossings.values()]
     this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
@@ -425,7 +439,7 @@ export class World {
       const [l,t,r,h]=box
       const owner=this.near((l+r)/2,(t+h)/2)
       const room=interiors.get(b.id)?.(b,this.height)
-      if(room)this.rooms.set(b,room)
+      if(room){this.rooms.set(b,room);this.roomList.push(room)}
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
       this.visitBox(box,c=>{
@@ -484,7 +498,11 @@ export class World {
       const level=forebay.top(0)+.145
       // Span projections overlap at the angled caps. Keep the visible
       // pavement above the carriageway floor inside the shared wedge.
-      this.forebayFloor=(x,z)=>x>=left&&x<=right&&z>=top&&z<=bottom&&triangles.some(p=>inside(x,z,p))?level:undefined
+      this.forebayFloor=(x,z)=>{
+        if(x<left||x>right||z<top||z>bottom)return undefined
+        for(let i=0;i<triangles.length;i++)if(inside(x,z,triangles[i]))return level
+        return undefined
+      }
     }
     yield
     if(baked){
@@ -648,21 +666,26 @@ export class World {
     return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
   }
   damCrossingAt(x:number,z:number,shoulder=2){
-    if(!this.damCrossings.size||x< -2130||x> -1370||z< -2460||z> -1320)return
+    const runs=this.damCrossingList
+    if(!runs.length||x< -2130||x> -1370||z< -2460||z> -1320)return
     let best:RiverBridge|undefined,dist=Infinity
-    for(const run of this.damCrossings.values()){
-      const {s,t}=run.locate(x,z),side=Math.abs(t)
+    for(let i=0;i<runs.length;i++){
+      const run=runs[i],{s,t}=run.locate(x,z),side=Math.abs(t)
       if(run.containsStation(s)&&side<run.profile.half+shoulder&&side<dist){best=run;dist=side}
     }
     return best
   }
-  crossingAt(x:number,z:number){
+  crossingAt(x:number,z:number,cell?:Cell){
     const dam=this.damCrossingAt(x,z)
     if(dam)return dam
     if(x> -1450)return
-    for(const e of this.near(x,z).edges)if(e.r.bridge){
-      const run=this.riverBridges.get(e.r.id)
-      if(run)return run
+    const edges=(cell??this.near(x,z)).edges
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
+      if(e.r.bridge){
+        const run=this.riverBridges.get(e.r.id)
+        if(run)return run
+      }
     }
   }
   deck(e:Edge,t:number){
@@ -692,9 +715,12 @@ export class World {
     return railElevation(this.railApproaches.get(e.r),this.height,e,t)
   }
   ground=(x:number,z:number,previous?:number,driving=false)=>{
-    if(!driving)for(const room of this.rooms.values()){
-      const floor=room.floor(x,z,previous)
-      if(floor!==undefined)return floor
+    if(!driving){
+      const rooms=this.roomList
+      for(let i=0;i<rooms.length;i++){
+        const floor=rooms[i].floor(x,z,previous)
+        if(floor!==undefined)return floor
+      }
     }
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
@@ -713,18 +739,22 @@ export class World {
       const bridge=spanFloor(x,z,y)
       if(bridge!==undefined)return bridge
     }
-    const rails=this.near(x,z).railEdges
+    const cell=this.near(x,z)
+    const rails=cell.railEdges
     if(rails&&previous!==undefined)y=Math.max(y,railFloor(this,rails,x,z,previous))
-    const crossing=this.crossingAt(x,z)
+    const crossing=this.crossingAt(x,z,cell)
     const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
-    const base=y
-    for(const e of this.near(x,z).edges)if(e.r.bridge&&!onPoliakSpan(e.r)&&(!crossing||!this.riverBridges.has(e.r.id))&&e.r.name!==damName&&e.len>0){
+    const base=y,edges=cell.edges
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
+      if(!e.r.bridge||onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
       const stairs=this.deckProfiles.get(e.r)?.stairs
       if(stairs){
         if(driving)continue
-        for(const f of stairs.flights){
-          const step=stairFloor(f,x,z)
+        const flights=stairs.flights
+        for(let fi=0;fi<flights.length;fi++){
+          const step=stairFloor(flights[fi],x,z)
           if(step!==undefined&&(previous===undefined||previous>=step-underDeck))return Math.max(y,step)
         }
       }else if(!isDrive(e.r)&&!this.waterWalks.has(e.r))continue
@@ -736,9 +766,19 @@ export class World {
       // A walking deck can cross a road far below it. Keep the footway
       // over open water when it is the only surface supporting the player.
       if(driving&&this.waterWalks.has(e.r)){
-        const cell=this.near(x,z)
-        if(!cell.water.some(hit=>hit(x,z))||cell.edges.some(o=>o.r.bridge&&isDrive(o.r)&&
-          distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.5))continue
+        const water=cell.water
+        let inWater=false
+        for(let k=0;k<water.length;k++)if(water[k](x,z)){inWater=true;break}
+        if(!inWater)continue
+        let onDriveBridge=false
+        for(let k=0;k<edges.length;k++){
+          const o=edges[k]
+          if(o.r.bridge&&isDrive(o.r)){
+            const lim=o.r.w/2+1.5
+            if(distSegSq(x,z,o.a,o.b)<lim*lim){onDriveBridge=true;break}
+          }
+        }
+        if(onDriveBridge)continue
       }
       const t=outside/2.5,weight=1-t*t*(3-2*t)
       const deck=this.deck(e,clamp(along/e.len,0,1))+.15
@@ -747,72 +787,102 @@ export class World {
       if(previous!==undefined&&previous<deck-underDeck)continue
       y=Math.max(y,base+(deck-base)*weight)
     }
-    const pier=this.pierAt(x,z)
-    if(pier)return pierY(pier,y)
-    if(x>-825&&x< -816&&z>1381&&z<1389&&inside(x,z,landingApron)){
-      const landing=this.near(x,z).piers?.find(d=>d.id===landingID)
-      if(landing)return Math.max(y,apronHeight(x,z))
+    const piers=cell.piers
+    if(piers){
+      for(let i=0;i<piers.length;i++)if(inside(x,z,piers[i].p))return pierY(piers[i],y)
+      if(x>-825&&x< -816&&z>1381&&z<1389&&inside(x,z,landingApron)){
+        for(let i=0;i<piers.length;i++)if(piers[i].id===landingID)return Math.max(y,apronHeight(x,z))
+      }
     }
     return y
   }
   pierAt(x:number,z:number){
-    return this.near(x,z).piers?.find(d=>inside(x,z,d.p))
+    const piers=this.near(x,z).piers
+    if(!piers)return undefined
+    for(let i=0;i<piers.length;i++)if(inside(x,z,piers[i].p))return piers[i]
+    return undefined
   }
   // Does the segment a→b cross a carriageway or track (its centreline or
   // the paved half-width either side)?
   crossesRoad(a:Point,b:Point,drivableOnly=false){
-    const edges=new Set([...this.near(...a).edges,...this.near(...b).edges])
+    const edges=new Set([...this.near(a[0],a[1]).edges,...this.near(b[0],b[1]).edges])
     for(const e of edges){
       if(!isDrive(e.r)&&!isRail(e.r))continue
       if(drivableOnly&&(e.r.bridge||isRail(e.r)))continue
-      if(segmentsCross(a,b,e.a,e.b)||distance(b,nearest(...b,e.a,e.b))<e.r.w/2)return true
+      const half=e.r.w/2
+      if(segmentsCross(a,b,e.a,e.b)||distSegSq(b[0],b[1],e.a,e.b)<half*half)return true
     }
     return false
   }
   street(x:number,z:number,named=false,drive=false){
-    let best:Edge|undefined,d=Infinity,q:Point=[x,z]
-    const cell=this.near(x,z)
-    for(const e of cell.edges){
+    let best:Edge|undefined,d2=Infinity,qx=x,qz=z
+    const cell=this.near(x,z),edges=cell.edges
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
       if((named&&!e.r.name)||(drive&&!isDrive(e.r)))continue
-      const p=nearest(x,z,e.a,e.b),dd=distance(p,[x,z])
-      if(dd<d){best=e;d=dd;q=p}
+      const ax=e.a[0],az=e.a[1],dx=e.b[0]-ax,dz=e.b[1]-az
+      const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
+      const px=ax+dx*u,pz=az+dz*u,ox=px-x,oz=pz-z,dd2=ox*ox+oz*oz
+      if(dd2<d2){best=e;d2=dd2;qx=px;qz=pz}
     }
-    return {edge:best,d,q,cell}
+    return {edge:best,d:d2<Infinity?Math.sqrt(d2):Infinity,q:[qx,qz] as Point,cell}
   }
   pierStep(x:number,z:number){
-    const c=this.near(x,z)
-    if(!c.piers)return false
-    if(this.pierAt(x,z))return true
+    const c=this.near(x,z),piers=c.piers
+    if(!piers)return false
+    for(let i=0;i<piers.length;i++)if(inside(x,z,piers[i].p))return true
     // Some surveyed ends touch land at only one corner. Permit the
     // pedestrian's foot to span a gap of at most 16 cm, and only when
     // there is actual land directly opposite the nearest deck edge.
-    for(const d of c.piers){
+    const water=c.water
+    for(let pi=0;pi<piers.length;pi++){
+      const d=piers[pi]
       if(d.id===landingID)continue
-      for(let i=0;i<d.p.length;i++){
-        const [u,v]=nearest(x,z,d.p[i],d.p[(i+1)%d.p.length])
-        const dx=x-u,dz=z-v,r=Math.hypot(dx,dz)
-        if(r>.16||r<1e-9)continue
-        const a=u+dx*.16/r,b=v+dz*.16/r
-        if(!c.water.some(hit=>hit(a,b)))return true
+      const pts=d.p
+      for(let i=0;i<pts.length;i++){
+        const a0=pts[i],b0=pts[(i+1)%pts.length]
+        const ax=a0[0],az=a0[1],ex=b0[0]-ax,ez=b0[1]-az
+        const t=clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez||1),0,1)
+        const u=ax+ex*t,v=az+ez*t,dx=x-u,dz=z-v,r2=dx*dx+dz*dz
+        if(r2>.0256||r2<1e-18)continue
+        const r=Math.sqrt(r2),a=u+dx*.16/r,b=v+dz*.16/r
+        let inWater=false
+        for(let k=0;k<water.length;k++)if(water[k](a,b)){inWater=true;break}
+        if(!inWater)return true
       }
     }
     return false
   }
   wet(x:number,z:number) {
-    const c=this.near(x,z)
-    if(!c.water.some(hit=>hit(x,z)))return false
-    if(this.crossingAt(x,z)?.floor(x,z)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
-    return !c.edges.some(e=>e.r.bridge&&!this.riverBridges.has(e.r.id)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+1.5)
+    const c=this.near(x,z),water=c.water
+    let inWater=false
+    for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
+    if(!inWater)return false
+    if(this.crossingAt(x,z,c)?.floor(x,z)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
+    const edges=c.edges
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
+      if(e.r.bridge&&!this.riverBridges.has(e.r.id)){
+        const lim=e.r.w/2+1.5
+        if(distSegSq(x,z,e.a,e.b)<lim*lim)return false
+      }
+    }
+    return true
   }
   private boxes(cell:Cell){
     const cached=this.wallBoxes.get(cell)
     if(cached?.length===cell.walls.length*4)return cached
     const boxes=new Float64Array(cell.walls.length*4)
-    cell.walls.forEach((w,n)=>{
+    const walls=cell.walls
+    for(let n=0,k=0;n<walls.length;n++,k+=4){
+      const p=walls[n].p
       let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
-      for(const [x,z] of w.p){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z)}
-      boxes.set([a,b,c,d],n*4)
-    })
+      for(let i=0;i<p.length;i++){
+        const x=p[i][0],z=p[i][1]
+        if(x<a)a=x;if(z<b)b=z;if(x>c)c=x;if(z>d)d=z
+      }
+      boxes[k]=a;boxes[k+1]=b;boxes[k+2]=c;boxes[k+3]=d
+    }
     this.wallBoxes.set(cell,boxes)
     return boxes
   }
@@ -824,12 +894,12 @@ export class World {
   // `level` is the moving body's own height for deck rails, so a street
   // under a raised deck stays open. Camera rays pass it as cameraY.
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY) {
-    const [l,t,r,b]=this.city.bounds
-    if(x<l+1||x>r-1||z<t+1||z>b-1)return true
+    const cityBounds=this.city.bounds
+    if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
     if(actor||cameraY!==undefined){
       const bed=collegePlanterAt(x,z,radius)
-      if(bed&&(cameraY===undefined||cameraY<this.height(...bed.p)+bed.height))return true
+      if(bed&&(cameraY===undefined||cameraY<this.height(bed.p[0],bed.p[1])+bed.height))return true
     }
     for(const a of this.approachesAt(x,z,radius))if(a.blocked(x,z,radius))return true
     const cell=this.near(x,z)
@@ -837,59 +907,104 @@ export class World {
     // buffers for trees and scenery can safely overlap an elevated shoulder.
     if(cell.railEdges&&level!==undefined&&railBlocked(this,cell.railEdges,x,z,radius,level,actor))return true
     if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,level))return true
-    if(cell.boulders?.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r*.76+radius)**2&&
-      (cameraY??s.y)<s.y+s.height+.1))return true
-    if(cell.beach?.some(s=>beachObstacle(s,x,z,radius)))return true
-    const landing=cell.piers?.find(d=>d.id===landingID)
-    if(landing){
-      if(distance([x,z],marker)<1.29+radius||edgeLamps.some(p=>distance([x,z],p)<.12+radius)||
-        moorings.some(p=>distance([x,z],p)<.24+radius))return true
-      const points=landing.p
-      for(let i=0;i<points.length;i++){
-        const a=points[i],b=points[(i+1)%points.length]
-        if(!landingGap(a,b)&&distance([x,z],nearest(x,z,a,b))<.29+radius)return true
+    const boulders=cell.boulders
+    if(boulders)for(let i=0;i<boulders.length;i++){
+      const s=boulders[i],dx=s.x-x,dz=s.z-z,lim=s.r*.76+radius
+      if(lim>0&&dx*dx+dz*dz<lim*lim&&(cameraY??s.y)<s.y+s.height+.1)return true
+    }
+    const beach=cell.beach
+    if(beach)for(let i=0;i<beach.length;i++)if(beachObstacle(beach[i],x,z,radius))return true
+    const piers=cell.piers
+    if(piers){
+      let landing:Pier|undefined
+      for(let i=0;i<piers.length;i++)if(piers[i].id===landingID){landing=piers[i];break}
+      if(landing){
+        const mLim=1.29+radius,mdx=x-marker[0],mdz=z-marker[1]
+        if(mLim>0&&mdx*mdx+mdz*mdz<mLim*mLim)return true
+        const lLim=.12+radius,lLim2=lLim>0?lLim*lLim:-1
+        for(let i=0;i<edgeLamps.length;i++){
+          const p=edgeLamps[i],dx=x-p[0],dz=z-p[1]
+          if(dx*dx+dz*dz<lLim2)return true
+        }
+        const moLim=.24+radius,moLim2=moLim>0?moLim*moLim:-1
+        for(let i=0;i<moorings.length;i++){
+          const p=moorings[i],dx=x-p[0],dz=z-p[1]
+          if(dx*dx+dz*dz<moLim2)return true
+        }
+        const points=landing.p,eLim=.29+radius,eLim2=eLim>0?eLim*eLim:-1
+        for(let i=0;i<points.length;i++){
+          const a=points[i],b=points[(i+1)%points.length]
+          if(!landingGap(a,b)&&distSegSq(x,z,a,b)<eLim2)return true
+        }
       }
     }
     // Supports share the approach halo. Collision must outlive its
     // visible facade and stay identical on both sides of a tile seam.
-    for(const d of cell.walks){
-      if(d.posts?.some(p=>Math.hypot(x-p[0],z-p[1])<radius+.052))return true
-      if(d.rails?.some(([a,b])=>distance([x,z],nearest(x,z,a,b))<radius+.029))return true
-    }
-    for(const car of cell.parked)if(carBlocked(car,x,z,radius)&&!isReleased(car.x,car.z))return true
-    const fences=this.fences(cell)
-    for(let n=0,k=0;n<cell.solids.length;n++,k+=4){
-      if(x<fences[k]-radius||z<fences[k+1]-radius||x>fences[k+2]+radius||z>fences[k+3]+radius)continue
-      if(detailBlocked(cell.solids[n],x,z,radius))return true
-    }
-    const boxes=this.boxes(cell)
-    for(let n=0;n<cell.walls.length;n++){
-      const w=cell.walls[n]
-      if(w.id===palaceId&&palaceDoor(x,z,radius))return true
-      // The pavilion's passage and open colonnade stay walkable.
-      if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
-      const arch=courtArches.get(w)
-      if(arch){
-        if(arch.grand&&steelBlocked(arch,x,z,radius))return true
-        if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
-        const group=rows.get(w)
-        if(group?.some((a,i)=>i>0&&inCourtArch(a,x,z,radius,this.height,cameraY)))continue
-      }
-      // Outside the grown footprint bounds neither the polygon nor an edge can hit.
-      const k=n*4
-      if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
-      if(actor||cameraY!==undefined){
-        const blocked=this.rooms.get(w)?.blocked(x,z,radius,level)
-        if(blocked!==undefined){
-          if(blocked)return true
-          continue
+    const walks=cell.walks
+    if(walks.length){
+      const pLim=radius+.052,pLim2=pLim>0?pLim*pLim:-1
+      const rLim=radius+.029,rLim2=rLim>0?rLim*rLim:-1
+      for(let i=0;i<walks.length;i++){
+        const d=walks[i],posts=d.posts
+        if(posts)for(let j=0;j<posts.length;j++){
+          const p=posts[j],dx=x-p[0],dz=z-p[1]
+          if(dx*dx+dz*dz<pLim2)return true
+        }
+        const rails=d.rails
+        if(rails)for(let j=0;j<rails.length;j++){
+          const rail=rails[j]
+          if(distSegSq(x,z,rail[0],rail[1])<rLim2)return true
         }
       }
-      if(inside(x,z,w.p))return true
-      for(let i=0,j=w.p.length-1;i<w.p.length;j=i++){
-        const a=w.p[i],b=w.p[j]
-        if(x<Math.min(a[0],b[0])-radius||x>Math.max(a[0],b[0])+radius||z<Math.min(a[1],b[1])-radius||z>Math.max(a[1],b[1])+radius)continue
-        if(distance(nearest(x,z,a,b),[x,z])<radius)return true
+    }
+    const parked=cell.parked
+    for(let i=0;i<parked.length;i++){
+      const car=parked[i]
+      if(carBlocked(car,x,z,radius)&&!isReleased(car.x,car.z))return true
+    }
+    const solids=cell.solids
+    if(solids.length){
+      const fences=this.fences(cell)
+      for(let n=0,k=0;n<solids.length;n++,k+=4){
+        if(x<fences[k]-radius||z<fences[k+1]-radius||x>fences[k+2]+radius||z>fences[k+3]+radius)continue
+        if(detailBlocked(solids[n],x,z,radius))return true
+      }
+    }
+    const walls=cell.walls
+    if(walls.length){
+      const boxes=this.boxes(cell),r2=radius>0?radius*radius:-1
+      for(let n=0,k=0;n<walls.length;n++,k+=4){
+        const w=walls[n]
+        if(w.id===palaceId&&palaceDoor(x,z,radius))return true
+        // The pavilion's passage and open colonnade stay walkable.
+        if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
+        const arch=courtArches.get(w)
+        if(arch){
+          if(arch.grand&&steelBlocked(arch,x,z,radius))return true
+          if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
+          const group=rows.get(w)
+          if(group){
+            let inRow=false
+            for(let g=1;g<group.length;g++)if(inCourtArch(group[g],x,z,radius,this.height,cameraY)){inRow=true;break}
+            if(inRow)continue
+          }
+        }
+        // Outside the grown footprint bounds neither the polygon nor an edge can hit.
+        if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
+        if(actor||cameraY!==undefined){
+          const blocked=this.rooms.get(w)?.blocked(x,z,radius,level)
+          if(blocked!==undefined){
+            if(blocked)return true
+            continue
+          }
+        }
+        const p=w.p
+        if(inside(x,z,p))return true
+        for(let i=0,j=p.length-1;i<p.length;j=i++){
+          const a=p[i],b=p[j],ax=a[0],az=a[1],bx=b[0],bz=b[1]
+          if(x<(ax<bx?ax:bx)-radius||x>(ax>bx?ax:bx)+radius||z<(az<bz?az:bz)-radius||z>(az>bz?az:bz)+radius)continue
+          if(distSegSq(x,z,a,b)<r2)return true
+        }
       }
     }
     return false

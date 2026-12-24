@@ -8,7 +8,31 @@ import type {Parked} from './vehicle.ts'
 // key of its original pose, so a page rebuilt later does not restore it.
 // The free body below then owns its collision and drawing.
 export type Loose={pose:Parked;x:number;z:number;yaw:number;vx:number;vz:number;spin:number}
-export const released=new Map<number,Loose>()
+const releasedList:Loose[]=[]
+class ReleasedMap extends Map<number,Loose> {
+  override set(k:number,v:Loose){
+    const had=this.has(k)
+    super.set(k,v)
+    if(had){
+      releasedList.length=0
+      for(const l of this.values())releasedList.push(l)
+    }else releasedList.push(v)
+    return this
+  }
+  override delete(k:number){
+    const ok=super.delete(k)
+    if(ok){
+      releasedList.length=0
+      for(const l of this.values())releasedList.push(l)
+    }
+    return ok
+  }
+  override clear(){
+    super.clear()
+    releasedList.length=0
+  }
+}
+export const released:Map<number,Loose>=new ReleasedMap()
 const grid=20,bias=1<<20
 const parkedKey=(x:number,z:number)=>(Math.round(x*grid)+bias)*2**22+Math.round(z*grid)+bias
 export const isReleased=(x:number,z:number)=>released.size>0&&released.has(parkedKey(x,z))
@@ -23,13 +47,16 @@ const restitution=.25
 export type Hit={mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number,px:number,pz:number)=>void}
 type Observer={x:number;z:number;yaw:number;drive:boolean;trip?:unknown;belowStreet?:boolean}
 
-function looseHit(l:Loose,x:number,z:number,r:number){
-  const u=x-l.x,v=z-l.z
-  if(Math.abs(u)>2.6+r||Math.abs(v)>2.6+r)return false
-  const dx=Math.cos(l.yaw),dz=-Math.sin(l.yaw)
+function looseHitAt(lx:number,lz:number,lyaw:number,x:number,z:number,r:number){
+  const u=x-lx,v=z-lz,lim=2.6+r
+  if(Math.abs(u)>lim||Math.abs(v)>lim)return false
+  const dx=Math.cos(lyaw),dz=-Math.sin(lyaw)
   const a=Math.max(0,Math.abs(u*dx+v*dz)-2.24)
   const b=Math.max(0,Math.abs(v*dx-u*dz)-.93)
   return a*a+b*b<r*r
+}
+function looseHit(l:Loose,x:number,z:number,r:number){
+  return looseHitAt(l.x,l.z,l.yaw,x,z,r)
 }
 
 export class LooseCars {
@@ -43,13 +70,14 @@ export class LooseCars {
     this.world=world;this.solid=solid;this.target=target
   }
   obstacle=(x:number,z:number,r:number,except?:Loose)=>{
-    if(!released.size)return false
-    for(const l of released.values())if(l!==except&&looseHit(l,x,z,r))return true
+    for(let i=0;i<releasedList.length;i++){
+      const l=releasedList[i]
+      if(l!==except&&looseHit(l,x,z,r))return true
+    }
     return false
   }
   at(x:number,z:number,r:number){
-    if(!released.size)return
-    for(const l of released.values())if(looseHit(l,x,z,r))return l
+    for(let i=0;i<releasedList.length;i++)if(looseHit(releasedList[i],x,z,r))return releasedList[i]
   }
   // Free a parked car on its first contact. A mapped bay builds its pose the
   // way vehicle.ts draws it; page cars hand over their drawn pose.
@@ -76,11 +104,14 @@ export class LooseCars {
     l.spin=Math.max(-2.5,Math.min(2.5,l.spin+((px-l.x)*iz-(pz-l.z)*ix)/inertia*.7))
     if(!this.moving.includes(l))this.moving.push(l)
   }
-  private touches(l:Loose,x:number,z:number,yaw:number,p:Observer){
+  private touches(x:number,z:number,yaw:number,p:Observer){
     if(p.trip||p.belowStreet)return false
-    const probe={...l,x,z,yaw}
-    if(looseHit(probe,p.x,p.z,p.drive?.94:.34))return true
-    if(p.drive)for(const d of [-1.17,1.17])if(looseHit(probe,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.94))return true
+    if(looseHitAt(x,z,yaw,p.x,p.z,p.drive?.94:.34))return true
+    if(p.drive){
+      const sx=Math.sin(p.yaw)*1.17,cz=Math.cos(p.yaw)*1.17
+      if(looseHitAt(x,z,yaw,p.x-sx,p.z+cz,.94))return true
+      if(looseHitAt(x,z,yaw,p.x+sx,p.z-cz,.94))return true
+    }
     return false
   }
   // The first thing a pose overlaps: another free body, the player or
@@ -88,7 +119,7 @@ export class LooseCars {
   private contact(l:Loose,x:number,z:number,yaw:number,p:Observer){
     const dx=Math.cos(yaw),dz=-Math.sin(yaw)
     // Pressed against the player, a body may still slide away from them.
-    if(this.touches(l,x,z,yaw,p)&&!(this.touches(l,l.x,l.z,l.yaw,p)&&Math.hypot(x-p.x,z-p.z)>Math.hypot(l.x-p.x,l.z-p.z)))return {mass:Infinity} as Hit
+    if(this.touches(x,z,yaw,p)&&!(this.touches(l.x,l.z,l.yaw,p)&&(x-p.x)**2+(z-p.z)**2>(l.x-p.x)**2+(l.z-p.z)**2))return {mass:Infinity} as Hit
     for(const a of anchors){
       const px=x+dx*a,pz=z+dz*a
       const o=this.at(px,pz,radius)
