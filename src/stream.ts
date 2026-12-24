@@ -6,6 +6,7 @@ import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
 import {SkylineBatches} from './skylineBatches.ts'
 import {PageBatches} from './pageBatches.ts'
+import {coalesceInstanced} from './coalesceInstanced.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
@@ -329,12 +330,17 @@ export class District{
       dropVertices(o.geometry)
     })
     yield
+    coalesceInstanced(furniture)
+    coalesceInstanced(fences)
+    coalesceInstanced(court)
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
-    // A page never moves after assembly. Bake its world matrices once so
-    // every render skips the subtree instead of recomposing ~1000 objects.
+    // A page never moves after assembly. Bake its world matrices once and
+    // replace updateMatrixWorld with a no-op so Three's per-frame scene
+    // traversal skips the entire subtree instead of visiting ~1000 static nodes.
     group.updateMatrixWorld(true)
-    group.traverse(o=>{o.matrixAutoUpdate=false})
+    group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
+    group.updateMatrixWorld=()=>{}
     const apart=architecture===2?this.skyline?.join(i,j,buildings):undefined
     const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
     const leave=()=>{apart?.();alone?.()}

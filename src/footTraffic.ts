@@ -38,8 +38,11 @@ const openArrival=125,arrivalReach=140,retireAt=150
 // Outside the view the limited crowd stays close to the player.
 const asideArrival=80,retireAside=92
 // A passenger may look anywhere.
-const ahead=(p:Observer,x:number,z:number)=>!!p.trip||
-  (x-p.x)*Math.sin(p.yaw)-(z-p.z)*Math.cos(p.yaw)>Math.hypot(x-p.x,z-p.z)*.5
+function ahead(p:Observer,x:number,z:number){
+  if(p.trip)return true
+  const dx=x-p.x,dz=z-p.z,dot=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)
+  return dot>0&&dot*dot>(dx*dx+dz*dz)*.25
+}
 // Walkers per mapped station. Yards, trails and paths keep their quiet pace.
 const crowding=(e:FootEdge)=>e.source==='verge'?3:e.source==='courtyard'||e.source==='subway'||e.r.type==='path'?1:2
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
@@ -47,8 +50,9 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
   if(y===undefined?p.belowStreet:p.y!==undefined&&Math.abs(y-p.y)>1.85)return false
   const dx=x-p.x,dz=z-p.z
   if(!p.drive)return dx*dx+dz*dz<(y===undefined ? .96 : .75**2)
-  const t=Math.max(-1.45,Math.min(1.45,dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)))
-  return (dx-t*Math.sin(p.yaw))**2+(dz+t*Math.cos(p.yaw))**2<2.6
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  const t=Math.max(-1.45,Math.min(1.45,dx*s-dz*c))
+  return (dx-t*s)**2+(dz+t*c)**2<2.6
 }
 // Where each walker last had the ground around it checked.
 const surveyed=new WeakMap<Person,{x:number;z:number;open:boolean}>()
@@ -64,6 +68,7 @@ export class FootTraffic{
   private served:BoardingPoint[]
   private crossings:ReturnType<typeof crossingStarts>
   private last:Point=[0,0]
+  private observer:Observer={x:0,z:0,drive:false,yaw:0}
   constructor(world:World,blocked:Blocked=()=>false,cars:()=>readonly Motorist[]=()=>[],served?:ReadonlyMap<number,unknown>){
     this.cars=cars
     this.crossings=crossingStarts(world)
@@ -101,9 +106,11 @@ export class FootTraffic{
   private footway(x:number,z:number,who?:Person){
     if(!who)return clearFootway(this.world,x,z)
     let last=surveyed.get(who)
-    if(!last||(x-last.x)**2+(z-last.z)**2>=.5**2){
+    if(!last){
       last={x,z,open:clearFootway(this.world,x,z,.5)}
       surveyed.set(who,last)
+    }else if((x-last.x)**2+(z-last.z)**2>=.25){
+      last.x=x;last.z=z;last.open=clearFootway(this.world,x,z,.5)
     }
     return last.open?!this.world.wet(x,z):clearFootway(this.world,x,z)
   }
@@ -116,7 +123,7 @@ export class FootTraffic{
   }
   private populate(p:Observer,initial:boolean){
     const first=this.people.length,min=initial?7:50
-    this.last=[p.x,p.z]
+    this.last[0]=p.x;this.last[1]=p.z
     const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint;post?:Post}[]=[]
     const radius=initial?118:arrivalReach
     const paths=footPaths(this.world,this.last,radius),tight:Point[]=[]
@@ -263,7 +270,12 @@ export class FootTraffic{
       if(dx*dx+dz*dz>16)continue
       const depth=dz*Math.cos(stop.angle)-dx*Math.sin(stop.angle)
       if(depth<.25||depth>stop.kerb-.75)continue
-      if(this.people.some(o=>o.stop===stop.id&&!o.seated))continue
+      let queued=false
+      for(let i=0;i<this.people.length;i++){
+        const o=this.people[i]
+        if(o.stop===stop.id&&!o.seated){queued=true;break}
+      }
+      if(queued)continue
       w.stop=stop.id;w.look=-stop.angle;w.waiting=65+w.seed%20
       w.speed=w.blend=0
       break
@@ -285,64 +297,91 @@ export class FootTraffic{
     }
     return false
   }
+  private near=(x:number,z:number,y?:number)=>{
+    if(nearPlayer(this.observer,x,z,y))return true
+    const guests=this.guests
+    for(let i=0;i<guests.length;i++)if(nearPlayer(guests[i],x,z,y))return true
+    return false
+  }
+  private occupied=(x:number,z:number)=>this.near(x,z)
+  private unblocked=(x:number,z:number)=>!this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
+  private landing=(x:number,z:number,w:Person)=>{
+    if(!this.unblocked(x,z))return false
+    const people=this.people
+    for(let i=0;i<people.length;i++){
+      const o=people[i]
+      if(o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)return false
+    }
+    return true
+  }
+  private free=(x:number,z:number,w:Person)=>!this.occupied(x,z)&&this.landing(x,z,w)
+  private alight=(id:number,door:Point,car:Motorist,w:Person)=>{
+    const stop=this.platforms.get(id)
+    if(!stop)return
+    const clear=(x:number,z:number)=>!this.occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
+    const paths=footPaths(this.world,door,18),sign=w.seed%2?1:-1
+    // Keep the doorstep clear. Further along, a moving pedestrian
+    // can be followed once the rider reaches the pavement.
+    const footway=(x:number,z:number)=>{
+      if(!clear(x,z))return false
+      const people=this.people
+      for(let i=0;i<people.length;i++){
+        const o=people[i]
+        if(o.speed<.1&&(o.x-x)**2+(o.z-z)**2<.83**2)return false
+      }
+      return true
+    }
+    const step=exitPath(this.world,stop,paths,door,car,(x,z)=>this.free(x,z,w),footway,sign)
+    if(step)return step
+    // A queue can plug the only way past a narrow shelter. If the way
+    // is open without it, whoever stands there walks on, and the rider
+    // tries again.
+    const plug=this.people.filter(o=>o.stop===id&&o.waiting&&!o.seated&&!o.ride)
+    const others=this.people.filter(o=>o!==w&&!plug.includes(o))
+    const around=(r:number)=>(x:number,z:number)=>!others.some(o=>(o.x-x)**2+(o.z-z)**2<r*r)
+    const past=around(.72),wide=around(.83)
+    if(plug.length&&exitPath(this.world,stop,paths,door,car,
+      (x,z)=>!this.occupied(x,z)&&this.unblocked(x,z)&&past(x,z),(x,z)=>clear(x,z)&&wide(x,z),sign)){
+      plug.sort((a,b)=>Math.hypot(a.x-door[0],a.z-door[1])-Math.hypot(b.x-door[0],b.z-door[1]))
+      // The driver allows for the delay. Each queuer moves only once.
+      if(plug[0].waiting!>.01){plug[0].waiting=.01;car.service!.remaining+=2}
+    }
+  }
   frame(p:Observer,dt:number){
     if(dt<=0)return
     this.seconds+=dt
+    this.observer=p
     const cars=this.cars()
     // Passengers still inside stream out with the vehicle.
     // Never reinsert that actor at the old platform as the camera moves.
-    if(this.people.some(w=>w.ride&&!cars.includes(w.ride.car))){
+    let staleRide=false
+    for(let i=0;i<this.people.length;i++){
+      const w=this.people[i]
+      if(w.ride&&!cars.includes(w.ride.car)){staleRide=true;break}
+    }
+    if(staleRide){
       this.people=this.people.filter(w=>!w.ride||cars.includes(w.ride.car))
     }
     // Refill at the edge of the walking area. Let people behind the
     // player retire sooner so a long drive cannot empty the next block.
-    if(Math.hypot(p.x-this.last[0],p.z-this.last[1])>15){
+    if((p.x-this.last[0])**2+(p.z-this.last[1])**2>225){
       this.people=this.people.filter(w=>{
         if(w.ride)return true
-        return Math.hypot(w.x-p.x,w.z-p.z)<(ahead(p,w.x,w.z)?retireAt:retireAside)
+        const lim=ahead(p,w.x,w.z)?retireAt:retireAside
+        return (w.x-p.x)**2+(w.z-p.z)**2<lim*lim
       })
       this.populate(p,false)
     }
     // During impact the pedestrian begins inside the car's clearance.
     // Only the return and the normal boarding approach require a free gap.
     // Remote players block walkers like the local one, on foot or driving.
-    const near=(x:number,z:number,y?:number)=>nearPlayer(p,x,z,y)||
-      this.guests.some(g=>nearPlayer(g,x,z,y))
-    const occupied=(x:number,z:number)=>near(x,z)
-    const unblocked=(x:number,z:number)=>!this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
-    const landing=(x:number,z:number,w:Person)=>unblocked(x,z)&&
-      !this.people.some(o=>o!==w&&(o.x-x)**2+(o.z-z)**2<.72**2)
-    const free=(x:number,z:number,w:Person)=>!occupied(x,z)&&landing(x,z,w)
     if(Math.floor(this.seconds*2)!==Math.floor((this.seconds-dt)*2)){
       for(const w of this.people)this.joinQueue(w)
     }
-    invite(cars,this.people,this.world,free,dt,(id,door,car,w)=>{
-      const stop=this.platforms.get(id)
-      if(!stop)return
-      const clear=(x:number,z:number)=>!occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
-      const paths=footPaths(this.world,door,18),sign=w.seed%2?1:-1
-      // Keep the doorstep clear. Further along, a moving pedestrian
-      // can be followed once the rider reaches the pavement.
-      const footway=(x:number,z:number)=>clear(x,z)&&
-        !this.people.some(o=>o.speed<.1&&(o.x-x)**2+(o.z-z)**2<.83**2)
-      const step=exitPath(this.world,stop,paths,door,car,(x,z)=>free(x,z,w),footway,sign)
-      if(step)return step
-      // A queue can plug the only way past a narrow shelter. If the way
-      // is open without it, whoever stands there walks on, and the rider
-      // tries again.
-      const plug=this.people.filter(o=>o.stop===id&&o.waiting&&!o.seated&&!o.ride)
-      const others=this.people.filter(o=>o!==w&&!plug.includes(o))
-      const around=(r:number)=>(x:number,z:number)=>!others.some(o=>(o.x-x)**2+(o.z-z)**2<r*r)
-      const past=around(.72),wide=around(.83)
-      if(plug.length&&exitPath(this.world,stop,paths,door,car,
-        (x,z)=>!occupied(x,z)&&unblocked(x,z)&&past(x,z),(x,z)=>clear(x,z)&&wide(x,z),sign)){
-        plug.sort((a,b)=>Math.hypot(a.x-door[0],a.z-door[1])-Math.hypot(b.x-door[0],b.z-door[1]))
-        // The driver allows for the delay. Each queuer moves only once.
-        if(plug[0].waiting!>.01){plug[0].waiting=.01;car.service!.remaining+=2}
-      }
-    })
-    const step=dt,even=this.tick++&1
-    for(const w of this.people){
+    invite(cars,this.people,this.world,this.free,dt,this.alight)
+    const step=dt,even=this.tick++&1,people=this.people
+    for(let pi=0;pi<people.length;pi++){
+      const w=people[pi]
       dt=step
       // Beyond 45 m a walker moves on every other frame by twice as much.
       // Long frames keep single steps, so nobody jumps past an obstacle.
@@ -359,15 +398,22 @@ export class FootTraffic{
       const look=trafficLook(w,p,this.seconds)
       if(w.chat){
         const {partner,end,turn}=w.chat
-        if(!w.reaction&&this.seconds<end&&this.people.some(o=>o.seed===partner&&!o.reaction&&Math.hypot(w.x-o.x,w.z-o.z)<1.75)){
+        let chatting=false
+        if(!w.reaction&&this.seconds<end){
+          for(let j=0;j<people.length;j++){
+            const o=people[j]
+            if(o.seed===partner&&!o.reaction&&(w.x-o.x)**2+(w.z-o.z)**2<3.0625){chatting=true;break}
+          }
+        }
+        if(chatting){
           const aside=(this.seconds+(w.seed%37)*.13)%5.3<.85
           w.lead=(w.lead??0)+(look??(aside?-turn:turn))*(1-Math.exp(-dt*8))
           continue
         }
         w.chat=undefined
       }
-      if(w.reaction){recover(w,this.world,dt,landing,occupied);continue}
-      if(w.ride){board(w,this.world,dt,free);continue}
+      if(w.reaction){recover(w,this.world,dt,this.landing,this.occupied);continue}
+      if(w.ride){board(w,this.world,dt,this.free);continue}
       if(w.post){
         // Face the counter again after a bump. Greet whoever walks up.
         const a=w.post.heading-w.heading,dx=p.x-w.x,dz=p.z-w.z
@@ -392,7 +438,10 @@ export class FootTraffic{
           const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
           // Once a vehicle is at this stop, watch its doors even while
           // they close. Only scan upstream when the berth is empty.
-          const served=open.length||cars.some(c=>c.service?.atStop===stop.id)
+          let served=open.length>0
+          if(!served)for(let j=0;j<cars.length;j++){
+            if(cars[j].service?.atStop===stop.id){served=true;break}
+          }
           const head=served||Math.abs(angle)>.08?Math.max(-.46,Math.min(.46,angle*.71)):look??checkApproach(w)
           w.lead=(w.lead??0)+head*(1-Math.exp(-dt*8))
           w.heading+=angle*(1-Math.exp(-dt*2.5))
@@ -426,16 +475,21 @@ export class FootTraffic{
         const run=crossing?.run(w.x,w.z)
         const pace=run?run.f.tread*(1.6+w.cruise*.44):w.cruise
         const desired=Math.min(pace,w.speed+dt*2.1)
-        const steer=passing(w,this.people,p,desired,dt)
+        const steer=passing(w,people,p,desired,dt)
         const speed=steer?.speed??desired
-        const step=advance(this.world,w,steer?.forward??speed*dt)
-        let [x,z]=step?sample(step):[w.x,w.z]
-        if(steer&&step?.edge===w.edge){
+        const next=advance(this.world,w,steer?.forward??speed*dt)
+        let x=w.x,z=w.z
+        if(next){
+          const e=next.edge
+          x=e.a[0]+(e.b[0]-e.a[0])*next.at/e.len
+          z=e.a[1]+(e.b[1]-e.a[1])*next.at/e.len
+        }
+        if(steer&&next?.edge===w.edge){
           x+=steer.offset*steer.fz
           z-=steer.offset*steer.fx
         }
         const level=crossing?.sample(x,z)
-        if(step&&!near(x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
+        if(next&&!this.near(x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
           const y=level?.y??this.world.ground(x,z)
           if(Math.abs(y-w.y)<.19){
             // The right ankle rests 3 cm behind the origin. Match that
@@ -446,7 +500,8 @@ export class FootTraffic{
               w.starting=true
             }
             if(steer)w.heading+=steer.turn*(1-Math.exp(-dt*8))
-            Object.assign(w,step,{x,y,z,speed})
+            w.edge=next.edge;w.at=next.at;w.sign=next.sign
+            w.x=x;w.y=y;w.z=z;w.speed=speed
             w.metres+=speed*dt
             w.phase+=speed*dt/w.scale
             if(w.starting&&(w.phase>=.75*w.stride.length||crossing))w.starting=false
@@ -457,15 +512,19 @@ export class FootTraffic{
         // Give a waiting passenger ahead time to leave the queue. A
         // normal obstacle pause reverses direction, sending both back
         // through the shelter instead of following each other out.
-        const queue=w.edge.access&&w.sign===1&&step&&this.people.some(o=>{
-          if(o===w||!o.edge.access||o.sign!==1||Math.abs(o.y-w.y)>=1.85||
-            (o.x-x)**2+(o.z-z)**2>=.83**2)return false
-          // Project onto the same bisector for both walkers. Only the
-          // one behind can yield, even when two approaches converge.
-          const a=heading(w),b=heading(o)
-          return Math.cos(b-a)>.5&&
-            (o.x-w.x)*(Math.sin(a)+Math.sin(b))+(o.z-w.z)*(Math.cos(a)+Math.cos(b))>0
-        })
+        let queue=false
+        if(w.edge.access&&w.sign===1&&next){
+          const aw=heading(w),sw=Math.sin(aw),cw=Math.cos(aw)
+          for(let j=0;j<people.length;j++){
+            const o=people[j]
+            if(o===w||!o.edge.access||o.sign!==1||Math.abs(o.y-w.y)>=1.85||
+              (o.x-x)**2+(o.z-z)**2>=.83**2)continue
+            // Project onto the same bisector for both walkers. Only the
+            // one behind can yield, even when two approaches converge.
+            const b=heading(o)
+            if(Math.cos(b-aw)>.5&&(o.x-w.x)*(sw+Math.sin(b))+(o.z-w.z)*(cw+Math.cos(b))>0){queue=true;break}
+          }
+        }
         if(!queue&&!w.edge.fromDoor)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
       }
       w.speed=0

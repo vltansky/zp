@@ -53,6 +53,12 @@ export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(
 export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
   const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
+  // Fleet pools live at identity; all vehicle transforms are in instanceMatrix.
+  group.matrixAutoUpdate=false
+  group.matrixWorldAutoUpdate=false
+  group.updateMatrixWorld=function(force?:boolean){
+    if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+  }
   const pools=new Map<T.BufferGeometry,T.InstancedMesh>()
   // Render meshes that keep receiving shadows may hand casting to a proxy.
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true,receive=shadow){
@@ -63,6 +69,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Stage always supplies colour. Allocate before shader warmup to match the first visible draw.
       batch.setColorAt(0,new T.Color())
       batch.count=0;batch.castShadow=shadow;batch.receiveShadow=receive
+      batch.matrixAutoUpdate=false
+      batch.matrixWorldAutoUpdate=false
       if(needsWear(m)){
         // 0 fresh .. 1 worn, per instance, for the car paint and trim shaders.
         // Each pool has its own geometry, so the attribute is per pool.

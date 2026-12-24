@@ -497,6 +497,17 @@ function build(c:RiverBridge,w:World){
   return {outer,fine}
 }
 
+function freezeSpan(root:T.Object3D){
+  root.updateMatrixWorld(true)
+  root.traverse(o=>{
+    o.matrixAutoUpdate=false
+    o.matrixWorldAutoUpdate=false
+  })
+  root.updateMatrixWorld=function(force?:boolean){
+    if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+  }
+}
+
 export function riverSpans(w:World,scene:T.Scene){
   const models=[...new Set(w.riverBridges.values())].map(run=>({run,group:undefined as ReturnType<typeof build>|undefined}))
   const showModern=modernBridges(w,scene)
@@ -508,6 +519,8 @@ export function riverSpans(w:World,scene:T.Scene){
       const {s,t}=run.locate(x,z),d=Math.hypot(t,Math.max(0,-s,s-run.length))
       if(!model.group&&d<1050){
         model.group=build(run,w);scene.add(model.group.outer,...model.group.fine)
+        freezeSpan(model.group.outer)
+        for(const g of model.group.fine)freezeSpan(g)
       }
       if(!model.group)continue
       model.group.outer.visible=d<1050
@@ -516,6 +529,8 @@ export function riverSpans(w:World,scene:T.Scene){
         group.visible=Math.hypot(t,gap)<[70,118,178][quality]
       })
     }
+    const before=scene.children.length
     showModern(x,z,quality)
+    for(let i=before;i<scene.children.length;i++)freezeSpan(scene.children[i])
   }
 }

@@ -71,8 +71,49 @@ const wetStone=new T.MeshStandardMaterial({roughness:.42,metalness:.04})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
-const siteCell=128,siteSplit=8000
+const siteCell=128,siteSplit=8000,coalesceCell=128,coalesceTriLimit=8000
 const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
+
+// Frozen landmark subtrees never move; skip Three's per-pass child recursion
+// unless a caller explicitly passes force=true.
+function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
+  if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+}
+function freezeSubtree(root:T.Object3D){
+  still(root)
+  root.traverse(o=>{o.matrixWorldAutoUpdate=false})
+  root.updateMatrixWorld=skipStaticMatrixWorld
+}
+function isIdentityTransform(o:T.Object3D){
+  return o.position.x===0&&o.position.y===0&&o.position.z===0&&
+    o.scale.x===1&&o.scale.y===1&&o.scale.z===1&&
+    o.quaternion.x===0&&o.quaternion.y===0&&o.quaternion.z===0&&o.quaternion.w===1
+}
+function mergeInstanced(a:T.InstancedMesh,b:T.InstancedMesh){
+  const total=a.count+b.count
+  const merged=new T.InstancedMesh(a.geometry,a.material,total)
+  const dst=merged.instanceMatrix.array as Float32Array
+  dst.set((a.instanceMatrix.array as Float32Array).subarray(0,a.count*16),0)
+  dst.set((b.instanceMatrix.array as Float32Array).subarray(0,b.count*16),a.count*16)
+  merged.instanceMatrix.needsUpdate=true
+  if(a.instanceColor&&b.instanceColor){
+    const colors=new Float32Array(total*3)
+    colors.set((a.instanceColor.array as Float32Array).subarray(0,a.count*3),0)
+    colors.set((b.instanceColor.array as Float32Array).subarray(0,b.count*3),a.count*3)
+    merged.instanceColor=new T.InstancedBufferAttribute(colors,3)
+    merged.instanceColor.needsUpdate=true
+  }
+  merged.castShadow=a.castShadow
+  merged.receiveShadow=a.receiveShadow
+  merged.frustumCulled=a.frustumCulled
+  merged.renderOrder=a.renderOrder
+  merged.customDepthMaterial=a.customDepthMaterial
+  merged.customDistanceMaterial=a.customDistanceMaterial
+  merged.computeBoundingSphere()
+  merged.matrixAutoUpdate=false
+  merged.matrixWorldAutoUpdate=false
+  return merged
+}
 
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
@@ -435,7 +476,58 @@ export type RegisterLandmark=(name:string,points:Point[],margin:number,draw:(gro
 
 export function landmarks(w:World){
   const group=new T.Group(),work:LandmarkWork[]=[]
-  group.name='landmarks';group.matrixAutoUpdate=false
+  group.name='landmarks'
+  const coalesced=new T.Group()
+  coalesced.name='landmarks-coalesced'
+  group.add(coalesced)
+  freezeSubtree(group)
+  const objectIds=new WeakMap<object,number>()
+  let nextId=1
+  const idOf=(obj:object|null|undefined)=>{
+    if(!obj)return 0
+    let id=objectIds.get(obj)
+    if(!id)objectIds.set(obj,id=nextId++)
+    return id
+  }
+  const buckets=new Map<string,T.InstancedMesh>()
+  const defaultBeforeRender=T.Object3D.prototype.onBeforeRender
+  const coalesce=(root:T.Group)=>{
+    const candidates:T.InstancedMesh[]=[]
+    const collect=(node:T.Object3D)=>{
+      if((node as T.LOD).isLOD||!isIdentityTransform(node))return
+      for(const child of node.children){
+        if((child as T.InstancedMesh).isInstancedMesh)candidates.push(child as T.InstancedMesh)
+        else if((child as T.Group).isGroup)collect(child)
+      }
+    }
+    collect(root)
+    for(const mesh of candidates){
+      if(!mesh.visible||!mesh.count||Array.isArray(mesh.material)||!isIdentityTransform(mesh))continue
+      if(mesh.onBeforeRender!==defaultBeforeRender||mesh.geometry.userData?.sway)continue
+      if(!mesh.boundingSphere)mesh.computeBoundingSphere()
+      const bs=mesh.boundingSphere
+      if(!bs||bs.radius>coalesceCell)continue
+      const pos=mesh.geometry.attributes.position
+      if(!pos)continue
+      const tris=(mesh.geometry.index?mesh.geometry.index.count:pos.count)/3
+      if(tris*mesh.count>coalesceTriLimit)continue
+      const cx=Math.floor(bs.center.x/coalesceCell),cz=Math.floor(bs.center.z/coalesceCell)
+      const key=`${cx},${cz}|${idOf(mesh.geometry)}|${idOf(mesh.material)}|${mesh.castShadow?1:0}|${mesh.receiveShadow?1:0}|${mesh.frustumCulled?1:0}|${mesh.renderOrder}|${mesh.instanceColor?1:0}|${idOf(mesh.customDepthMaterial)}|${idOf(mesh.customDistanceMaterial)}`
+      const existing=buckets.get(key)
+      if(!existing){
+        buckets.set(key,mesh)
+        continue
+      }
+      if(tris*(existing.count+mesh.count)>coalesceTriLimit)continue
+      const merged=mergeInstanced(existing,mesh)
+      existing.removeFromParent()
+      existing.dispose()
+      mesh.removeFromParent()
+      mesh.dispose()
+      coalesced.add(merged)
+      buckets.set(key,merged)
+    }
+  }
   const add:RegisterLandmark=(name,points,margin,draw)=>{
     if(!points.length)return
     work.push({bounds:landmarkBounds(points,margin),*build(){
@@ -443,7 +535,10 @@ export function landmarks(w:World){
       out.name=name
       const steps=draw(out)
       if(steps)yield* steps
-      if(out.children.length){group.add(out);still(out)}
+      if(out.children.length){
+        coalesce(out)
+        if(out.children.length){group.add(out);freezeSubtree(out)}
+      }
     }})
   }
   const stamp=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>)=>

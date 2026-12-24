@@ -517,6 +517,10 @@ export function dniproHes(w:World,scene:T.Scene){
       }
       scene.add(landmark)
       still(landmark)
+      landmark.traverse(o=>{o.matrixWorldAutoUpdate=false})
+      landmark.updateMatrixWorld=function(force?:boolean){
+        if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+      }
     }
     if(!landmark)return
     landmark.visible=distance<2200

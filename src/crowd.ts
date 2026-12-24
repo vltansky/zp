@@ -12,7 +12,8 @@ import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
 import {portraitIndex,portraitShader,portraitPart,features,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
-import {farCrowd,farWalker,send} from './crowdFar.ts'
+import {farCrowd,farWalker} from './crowdFar.ts'
+import {recolor,uploadFrom0,writeMatrix} from './instanceTint.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
@@ -39,6 +40,21 @@ const pants=[0x454752,0x252d37,0x807769,0x272626,0x3d5069]
 const shoes=[0x363334,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
 const hair=[0x613c25,0x4a3024,0xbeb4a2,0x292224,0x9b764c]
 const palette=(values:number[])=>values.map(v=>new T.Color(v))
+
+function write2(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number){
+  const a=attribute.array,i=index*2
+  const fx=Math.fround(x),fy=Math.fround(y)
+  if(a[i]===fx&&a[i+1]===fy)return false
+  a[i]=fx;a[i+1]=fy
+  return true
+}
+function write4(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number,w:number){
+  const a=attribute.array,i=index*4
+  const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z),fw=Math.fround(w)
+  if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz&&a[i+3]===fw)return false
+  a[i]=fx;a[i+1]=fy;a[i+2]=fz;a[i+3]=fw
+  return true
+}
 
 // Sample the actual walk once before the playable character starts its
 // mixer. All parts of Sam share one skeleton with an identity bind matrix.
@@ -236,20 +252,32 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       mesh.customDepthMaterial=shadows.get(key)
       mesh.frustumCulled=false
       mesh.castShadow=mesh.receiveShadow=true
+      mesh.matrixAutoUpdate=false
+      mesh.matrixWorldAutoUpdate=false
       group.add(mesh)
-      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops}]
+      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops,colorEnd:0}]
     })
-    return {batches,slopes,phases,styles,faces,expressions,n:0}
+    return {batches,slopes,phases,styles,faces,expressions,n:0,slopesEnd:0,facesEnd:0,stylesEnd:0}
   })
   const background=farCrowd(m=>animated(m,texture,false))
   group.add(background.mesh)
+  // All crowd children are identity InstancedMeshes; transforms live in instanceMatrix.
+  group.matrixAutoUpdate=false
+  group.matrixWorldAutoUpdate=false
+  for(const child of group.children){
+    child.matrixAutoUpdate=false
+    child.matrixWorldAutoUpdate=false
+  }
   const grade=new T.Vector2(),support=new T.Matrix4()
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
     cam.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-    for(const level of levels)level.n=0
+    for(const level of levels){
+      level.n=0;level.slopesEnd=0;level.facesEnd=0;level.stylesEnd=0
+      for(const b of level.batches)b.colorEnd=0
+    }
     effects.start()
     cuts.start()
     background.start()
@@ -329,16 +357,16 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         const level=levels[index],id=level.n++
         // Original hair owns a separate batch. Reuse its length slot on
         // the other meshes so the atlas doesn't cost another attribute.
-        level.faces.setXYZW(id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile)
+        if(write4(level.faces,id,f.width,f.jaw,f.stubble,pass<0?f.length:f.tile))level.facesEnd=id+1
         level.expressions.setXYZW(id,lid,sin,cos,f.age)
-        level.styles.setXYZW(id,style,fit,f.frame,f.tile<4?1:0)
-        level.slopes.setXY(id,grade.x,grade.y)
+        if(write4(level.styles,id,style,fit,f.frame,f.tile<4?1:0))level.stylesEnd=id+1
+        if(write2(level.slopes,id,grade.x,grade.y))level.slopesEnd=id+1
         level.phases.setXYZ(id,t,blend,r)
-        for(const {mesh,colors,jersey} of level.batches){
-          mesh.setMatrixAt(id,mat)
-          if(colors){
-            const index=jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%colors.length
-            mesh.setColorAt(id,colors[index])
+        for(const batch of level.batches){
+          writeMatrix(batch.mesh.instanceMatrix,id,mat)
+          if(batch.colors){
+            const colorIndex=batch.jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%batch.colors.length
+            if(recolor(batch.mesh.instanceColor!,id,batch.colors[colorIndex]))batch.colorEnd=id+1
           }
         }
       }
@@ -346,14 +374,22 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     effects.finish()
     cuts.finish()
     background.finish()
-    for(const {batches,slopes,phases,styles,faces,expressions,n} of levels){
-      if(n)for(const a of [slopes,faces,expressions,styles,phases])send(a,n)
-      for(const {mesh} of batches){
+    for(const level of levels){
+      const {batches,slopes,phases,styles,faces,expressions,n}=level
+      if(n){
+        uploadFrom0(expressions,n*4)
+        uploadFrom0(phases,n*3)
+        if(level.slopesEnd)uploadFrom0(slopes,level.slopesEnd*2)
+        if(level.facesEnd)uploadFrom0(faces,level.facesEnd*4)
+        if(level.stylesEnd)uploadFrom0(styles,level.stylesEnd*4)
+      }
+      for(const batch of batches){
+        const {mesh}=batch
         mesh.count=n
         mesh.visible=n>0
         if(!n)continue
-        send(mesh.instanceMatrix,n)
-        if(mesh.instanceColor)send(mesh.instanceColor,n)
+        uploadFrom0(mesh.instanceMatrix,n*16)
+        if(batch.colorEnd)uploadFrom0(mesh.instanceColor!,batch.colorEnd*3)
       }
     }
   }

@@ -97,6 +97,14 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   const group=new T.Group()
   group.name='distant-horizon'
   group.add(mesh,towers,permanentGranite(world))
+  group.updateMatrixWorld(true)
+  group.traverse(o=>{
+    o.matrixAutoUpdate=false
+    o.matrixWorldAutoUpdate=false
+  })
+  group.updateMatrixWorld=function(force?:boolean){
+    if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+  }
   const direction=new T.Vector3()
   // `covered` hides the tall blocks while aerialCity.ts draws every building.
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number,covered=false){

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import figure from '../data/crowdFar.json'
 import {pedestrianLimit} from './footTraffic.ts'
+import {uploadFrom0,writeMatrix} from './instanceTint.ts'
 
 // Beyond this distance a walker is under 50 px tall on a 1080p screen.
 export const farWalker=32
@@ -21,11 +22,26 @@ function farFigure(){
   return g
 }
 
-// Only the instances in use travel to the GPU, not the whole reserved pool.
-export function send(attribute:T.InstancedBufferAttribute,count:number){
-  attribute.clearUpdateRanges()
-  attribute.addUpdateRange(0,count*attribute.itemSize)
-  attribute.needsUpdate=true
+function write2(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number){
+  const a=attribute.array,i=index*2
+  const fx=Math.fround(x),fy=Math.fround(y)
+  if(a[i]===fx&&a[i+1]===fy)return false
+  a[i]=fx;a[i+1]=fy
+  return true
+}
+function write3(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number){
+  const a=attribute.array,i=index*3
+  const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z)
+  if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz)return false
+  a[i]=fx;a[i+1]=fy;a[i+2]=fz
+  return true
+}
+function write4(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number,w:number){
+  const a=attribute.array,i=index*4
+  const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z),fw=Math.fround(w)
+  if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz&&a[i+3]===fw)return false
+  a[i]=fx;a[i+1]=fy;a[i+2]=fz;a[i+3]=fw
+  return true
 }
 
 // Background walkers share the pose atlas with the close ones, so the same
@@ -64,23 +80,33 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
   mesh.customDepthMaterial=depth
   mesh.frustumCulled=false
   mesh.castShadow=mesh.receiveShadow=true
+  mesh.matrixAutoUpdate=false
+  mesh.matrixWorldAutoUpdate=false
   mesh.count=0
+  let slopeEnd=0,topEnd=0,legsEnd=0,hairEnd=0
   return {
     mesh,
-    start(){mesh.count=0},
+    start(){mesh.count=0;slopeEnd=topEnd=legsEnd=hairEnd=0},
     add(root:T.Matrix4,t:number,blend:number,rest:number,grade:T.Vector2,shirt:T.Color,short:boolean,trousers:T.Color,cut:T.Color){
       const i=mesh.count++
-      mesh.setMatrixAt(i,root)
+      writeMatrix(mesh.instanceMatrix,i,root)
       phase.setXYZ(i,t,blend,rest)
-      slope.setXY(i,grade.x,grade.y)
+      if(write2(slope,i,grade.x,grade.y))slopeEnd=i+1
       // Knit, seams and folds darken the close garments by about a third.
-      top.setXYZW(i,shirt.r*.66,shirt.g*.66,shirt.b*.66,short?1:0)
-      legs.setXYZ(i,trousers.r*.62,trousers.g*.62,trousers.b*.62)
-      hair.setXYZ(i,cut.r*.5,cut.g*.5,cut.b*.5)
+      if(write4(top,i,shirt.r*.66,shirt.g*.66,shirt.b*.66,short?1:0))topEnd=i+1
+      if(write3(legs,i,trousers.r*.62,trousers.g*.62,trousers.b*.62))legsEnd=i+1
+      if(write3(hair,i,cut.r*.5,cut.g*.5,cut.b*.5))hairEnd=i+1
     },
     finish(){
-      mesh.visible=mesh.count>0
-      if(mesh.visible)for(const a of [mesh.instanceMatrix,phase,slope,top,legs,hair])send(a,mesh.count)
+      const n=mesh.count
+      mesh.visible=n>0
+      if(!n)return
+      uploadFrom0(mesh.instanceMatrix,n*16)
+      uploadFrom0(phase,n*3)
+      if(slopeEnd){uploadFrom0(slope,slopeEnd*2);slopeEnd=0}
+      if(topEnd){uploadFrom0(top,topEnd*4);topEnd=0}
+      if(legsEnd){uploadFrom0(legs,legsEnd*3);legsEnd=0}
+      if(hairEnd){uploadFrom0(hair,hairEnd*3);hairEnd=0}
     }
   }
 }
