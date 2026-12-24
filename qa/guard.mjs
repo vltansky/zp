@@ -1,0 +1,212 @@
+// Catches a slower, heavier or worse-looking game without anyone watching: CI
+// runs it on every push (.github/workflows/site.yml), limits are in qa/guard.json.
+//   pnpm build && pnpm guard                         all parts
+//   pnpm guard phone desktop files                   only these parts
+//   pnpm guard --update --reason "why it may grow"   record the current numbers
+//   --html file   a prepared standalone build   --out dir   pictures and report
+// The game runs on a clock that moves only when this script asks for a frame,
+// with seeded randomness, so counts repeat exactly on any machine. Frame time
+// is not measured: without a real graphics card it is noise.
+import {mkdir,readFile,readdir,stat,writeFile} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import {parseArgs} from 'node:util'
+import sharp from 'sharp'
+import {openGame,withBrowser} from './harness.mjs'
+import {gpuMemory} from './gpuMemory.mjs'
+import {compareGuard,pictureStats} from './guardRules.mjs'
+
+const root=resolve(import.meta.dirname,'..'),limitsFile=join(root,'qa/guard.json')
+const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
+  html:{type:'string'},out:{type:'string',default:join(root,'dist/qa/guard')},update:{type:'boolean'},reason:{type:'string'}}})
+const parts=positionals.length?positionals:['files','phone','desktop']
+if(opt.update&&!opt.reason?.trim()){console.error('--update needs --reason "why these numbers are right"');process.exit(2)}
+
+// Each view covers a different path: leaves and yard props, the busy avenue,
+// wet ground and fog, lit windows and lamps. `drive` crosses streamed cells.
+const views={
+  desktop:[
+    {id:'courtyard',x:-19,z:-162,yaw:1.64,pitch:.175,fov:62},
+    {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,drive:true},
+    {id:'rain',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,weather:'Rain'},
+    {id:'night',x:2448,z:1407,yaw:-.15,pitch:.17,fov:65,hour:21.5},
+  ],
+  phone:[
+    {id:'courtyard',x:-19,z:-162,yaw:1.2,pitch:.175,fov:62},
+    {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54},
+  ],
+}
+const devices={
+  desktop:{query:'qa',viewport:{width:640,height:400}},
+  phone:{query:'qa&mobile=1',viewport:{width:400,height:800},hasTouch:true,isMobile:true,deviceScaleFactor:1},
+}
+
+// Replaces the page's clock, randomness and animation frames before it loads.
+function heldClock(){
+  const raf=window.requestAnimationFrame.bind(window)
+  let queue=[],id=0,allowed=Infinity,time=1000,seed=1
+  const held=window.__held={rows:[]}
+  performance.now=()=>time
+  Math.random=()=>{
+    seed=seed+0x6D2B79F5|0
+    let t=Math.imul(seed^seed>>>15,1|seed)
+    t=t+Math.imul(t^t>>>7,61|t)^t
+    return ((t^t>>>14)>>>0)/4294967296
+  }
+  window.requestAnimationFrame=f=>{queue.push([++id,f]);return id}
+  window.cancelAnimationFrame=n=>{queue=queue.filter(q=>q[0]!==n)}
+  const pump=()=>{
+    raf(pump)
+    if(!queue.length||allowed<=0)return
+    allowed--;time+=1000/30
+    const now=queue;queue=[]
+    for(const [,f] of now)f(time)
+    held.frame?.()
+    if(!allowed)held.done?.()
+  }
+  raf(pump)
+  held.stop=()=>{allowed=0}
+  held.reset=t=>{time=t;seed=1}
+  held.run=n=>new Promise(r=>{held.done=r;allowed=n})
+}
+
+// Counts at the GL level, because passes reset renderer.info between them.
+function countDraws(){
+  const held=window.__held,gl=sim.renderer.getContext()
+  held.stop()
+  let calls=0,triangles=0
+  const add=(mode,count,copies=1)=>{calls++;if(mode===gl.TRIANGLES)triangles+=count*copies/3}
+  const wrap=(o,name,f)=>{const draw=o[name];o[name]=function(...a){f(...a);return draw.apply(this,a)}}
+  wrap(gl,'drawElements',(m,n)=>add(m,n))
+  wrap(gl,'drawArrays',(m,_,n)=>add(m,n))
+  wrap(gl,'drawElementsInstanced',(m,n,_,__,k)=>add(m,n,k))
+  wrap(gl,'drawArraysInstanced',(m,_,n,k)=>add(m,n,k))
+  const multi=gl.getExtension('WEBGL_multi_draw')
+  const sum=(a,from,n)=>{let s=0;for(let i=0;i<n;i++)s+=a[from+i];return s}
+  if(multi){
+    wrap(multi,'multiDrawElementsWEBGL',(m,a,from,_,__,___,n)=>add(m,sum(a,from,n)))
+    wrap(multi,'multiDrawArraysWEBGL',(m,_,__,a,from,n)=>add(m,sum(a,from,n)))
+  }
+  held.frame=()=>{
+    held.rows.push([calls,triangles]);calls=triangles=0
+    // Read before Chrome discards the canvas at the end of the frame.
+    if(held.want){held.png=sim.renderer.domElement.toDataURL();held.want=false}
+  }
+}
+
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
+// The second heaviest frame keeps the breeze's shadow redraws, which come every
+// few frames, and leaves out a rare full redraw that may fall in either window.
+const spike=a=>[...a].sort((x,y)=>y-x)[1]
+const MB=b=>+(b/2**20).toFixed(1)
+const run=(page,n)=>page.evaluate(n=>__held.run(n),n)
+const rows=async page=>page.evaluate(()=>__held.rows.splice(0))
+const summary=(list,prefix='')=>prefix
+  ?{[prefix+'Calls']:Math.max(...list.map(r=>r[0])),[prefix+'Triangles']:Math.round(Math.max(...list.map(r=>r[1])))}
+  :{calls:Math.round(mean(list.map(r=>r[0]))),triangles:Math.round(mean(list.map(r=>r[1]))),
+    spikeCalls:spike(list.map(r=>r[0])),spikeTriangles:Math.round(spike(list.map(r=>r[1])))}
+
+async function measure(part){
+  const report={},frames=12
+  await withBrowser(async browser=>{
+    const {page,errors}=await openGame(browser,{...devices[part],file:opt.html,init:[gpuMemory,heldClock],console:true,maxLength:400,timeout:300_000})
+    await page.evaluate(countDraws)
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('Profiler.enable')
+    // Skips pixels, not work: every draw call and triangle is still issued.
+    const pixels=on=>page.evaluate(on=>{const gl=sim.renderer.getContext();on?gl.disable(gl.RASTERIZER_DISCARD):gl.enable(gl.RASTERIZER_DISCARD)},on)
+    for(const [i,v] of views[part].entries()){
+      const id=`${part} ${v.id}`,started=Date.now()
+      await page.evaluate(({v,i})=>{
+        __held.reset(1e5*(i+1));__held.rows=[]
+        const {sky,city,jump,district}=sim
+        sky.hour=v.hour??14;sky.weather=v.weather??'Clear';sky.set()
+        jump({...city.places[0],id:'probe',p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
+        document.body.classList.add('clean')
+        district.load(Infinity)
+      },{v,i})
+      await run(page,10)
+      for(let n=0;await page.evaluate(()=>sim.glazing.busy||sim.bounce?.busy||sim.district.queue.length>0);n++){
+        if(n>15)throw Error(id+' did not settle')
+        await run(page,2)
+      }
+      await page.evaluate(()=>{__held.want=true})
+      await run(page,2)
+      const png=Buffer.from((await page.evaluate(()=>__held.png)).split(',')[1],'base64')
+      const file=join(opt.out,id.replace(' ','-')+'.png')
+      await writeFile(file,png)
+      const {data,info}=await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true})
+      const arrival=summary(await rows(page),'arrival')
+
+      await pixels(false)
+      await cdp.send('Profiler.startPreciseCoverage',{callCount:true,detailed:false})
+      await cdp.send('Profiler.takePreciseCoverage')
+      await run(page,frames)
+      const {result}=await cdp.send('Profiler.takePreciseCoverage')
+      await cdp.send('Profiler.stopPreciseCoverage')
+      const work=Math.round(result.flatMap(s=>s.functions).reduce((s,f)=>s+f.ranges[0].count,0)/frames)
+      const steady=summary(await rows(page))
+      await cdp.send('HeapProfiler.collectGarbage')
+      const {usedSize}=await cdp.send('Runtime.getHeapUsage')
+      const memory=await page.evaluate(()=>{
+        const {textures,buffers,vertices}=__gpu,sum=a=>a.reduce((s,v)=>s+v,0)
+        return {programs:sim.renderer.info.programs.length,texture:sum([...textures.values()].flatMap(t=>[...t.levels.values()])),
+          buffer:sum([...buffers.values()].map(b=>b.bytes)),geometry:sum([...vertices.values()])}
+      })
+      report[id]={numbers:{...steady,...arrival,work,programs:memory.programs,textureMB:MB(memory.texture),bufferMB:MB(memory.buffer),
+        geometryMB:MB(memory.geometry),heapMB:MB(usedSize)},picture:pictureStats(data,info.width,info.height)}
+      if(v.drive){
+        // 1.5 m a frame is a fast car at 30 frames a second. Loading each cell
+        // at once keeps the background workers' timing out of the counts.
+        for(let n=0;n<40;n++){
+          await page.evaluate(({x,z})=>{
+            const {player,district,sky}=sim
+            player.x=x;player.z=z;district.update(x,z,player.yaw,sky.quality);district.load(Infinity)
+          },{x:v.x+Math.sin(v.yaw)*1.5*n,z:v.z-Math.cos(v.yaw)*1.5*n})
+          await run(page,1)
+        }
+        report[`${part} drive`]={numbers:summary(await rows(page))}
+      }
+      await pixels(true)
+      console.log(`${id}  ${Math.round((Date.now()-started)/1000)} s`)
+    }
+    if(errors.length)throw Error(`${part}: errors in the page\n`+errors.slice(0,5).join('\n'))
+  })
+  return report
+}
+
+// What a player downloads. Names carry a content hash, so group by type.
+async function files(){
+  const dir=join(root,'dist/assets'),sizes={}
+  for(const name of await readdir(dir)){
+    const type=name.split('.').at(-1),{size}=await stat(join(dir,name))
+    const group={js:'code',css:'code',bin:/\.glb-/.test(name)?'model':'map'}[type]??'media'
+    sizes[group]=(sizes[group]??0)+size
+  }
+  return {files:{numbers:Object.fromEntries(Object.entries(sizes).sort().map(([k,v])=>[k,MB(v)]))}}
+}
+
+await mkdir(opt.out,{recursive:true})
+const report={}
+for(const part of parts){
+  if(part!=='files'&&!views[part])throw Error('Unknown part '+part)
+  Object.assign(report,part==='files'?await files():await measure(part))
+}
+await writeFile(join(opt.out,`report-${parts.join('-')}.json`),JSON.stringify(report,null,1))
+for(const [view,{numbers}] of Object.entries(report))console.log(view.padEnd(18),Object.entries(numbers).map(([k,v])=>k+' '+v).join('  '))
+
+const saved=JSON.parse(await readFile(limitsFile,'utf8').catch(()=>'{"views":{}}'))
+if(opt.update){
+  const views={...saved.views,...report}
+  // One line per picture grid keeps the file readable and its diffs small.
+  const text=JSON.stringify({reason:opt.reason.trim(),views},null,1).replace(/\[[\d\s.,-]+\]/g,a=>a.replace(/\s+/g,''))
+  await writeFile(limitsFile,text+'\n')
+  console.log('Recorded in qa/guard.json')
+}else{
+  const {failures,gains}=compareGuard(saved.views,report)
+  if(gains.length)console.log('\nBetter than recorded. Keep the gain with --update:\n  '+gains.join('\n  '))
+  if(failures.length){
+    console.error(`\n${failures.length} worse than recorded:\n  ${failures.join('\n  ')}\n\nPictures: ${opt.out}\n`
+      +'Find the cause first. If the change is meant, run the same parts with --update --reason "why" and commit qa/guard.json with it.')
+    process.exitCode=1
+  }else console.log('\nguard ok')
+}

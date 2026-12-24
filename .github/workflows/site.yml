@@ -151,6 +151,42 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node --test --test-shard=${{ matrix.shard }}/6 --test-concurrency=4 qa/*.spec.ts
 
+  # Work per frame, graphics memory, download size and picture statistics of the
+  # built game against qa/guard.json. See docs/guard.md.
+  guard:
+    needs: [changelog, record]
+    if: >-
+      always() && !inputs.preview &&
+      needs.changelog.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [desktop, phone files]
+    concurrency:
+      group: zp-guard-${{ github.ref }}-${{ matrix.part }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'push' && 'main' || '' }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node qa/guard.mjs $PARTS
+        env:
+          PARTS: ${{ matrix.part }}
+          ZP_NO_REBUILD: '1'
+
   request:
     needs: [changelog, record, check, test]
     # A GITHUB_TOKEN push does not start another run. Dispatch once after verification passes.

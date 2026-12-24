@@ -8,7 +8,7 @@ import {test} from 'node:test'
 const root=resolve(import.meta.dirname,'..')
 const read=(file:string)=>readFileSync(resolve(root,file),'utf8')
 const skills=readdirSync(resolve(root,'skills'))
-const guides=['AGENTS.md','CLAUDE.md','docs/changelog.md','docs/realism.md',
+const guides=['AGENTS.md','CLAUDE.md','docs/changelog.md','docs/realism.md','docs/guard.md',
   ...globSync('skills/**/*.md',{cwd:root}),...globSync('.vs/verify-map/**/*.md',{cwd:root})]
 const prose=(text:string)=>text.replace(/^```[\s\S]*?^```/gm,'').replace(/`[^`\n]*`/g,'')
 const links=(text:string)=>[...prose(text).matchAll(/\]\(([^)\s]+)\)/g)].map(m=>m[1])

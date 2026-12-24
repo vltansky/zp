@@ -11,6 +11,7 @@
 | Жалоба на вид места, список заметок | [docs/places/README.md](docs/places/README.md) |
 | Сравнить сцену с фотографией | [docs/realism.md](docs/realism.md) |
 | Запустить игру, открыть, проверить руками | [.vs/verify-map/README.md](.vs/verify-map/README.md) |
+| Проверка `guard` не прошла в CI | [docs/guard.md](docs/guard.md) |
 | Команды проверок | [README.md](README.md#проверка), `qa/scripts.json` |
 | Журнал изменений | [docs/changelog.md](docs/changelog.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
@@ -35,7 +36,7 @@
 
 ## Проверки
 
-- Перед отправкой: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, затем `pnpm qa --affected`.
+- Перед отправкой: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, затем `pnpm qa --affected`. Если менялась игра, ещё `pnpm guard`: он [ловит](docs/guard.md) лишнюю работу кадра и порчу картинки.
 - Падение проверки сравните с main: `pnpm qa:baseline <скрипт>`. Старое падение назовите старым, не чините молча и не скрывайте.
 - Быстрые пробы на открытой странице — `pnpm qa:live`. Правки интерфейса, управления, графики и памяти проверяйте и на телефоне: `pnpm qa:live start --mobile`, затем `pnpm qa:live stop`, `pnpm build` и `pnpm mobile`.
 - Новую проверку в Chrome стройте на `qa/harness.mjs`, `qa/mount.mjs` и `qa/servers.mjs` и внесите в `qa/scripts.json`. Не копируйте запуск Chrome и ожидание кадров.

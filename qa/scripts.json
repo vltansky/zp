@@ -1,5 +1,5 @@
 {
- "modules": ["arrivalSurface","freezeProbe","freezeTrace","harness","mount","passageGeometry","realismReview","servers"],
+ "modules": ["arrivalSurface","freezeProbe","freezeTrace","gpuMemory","guardRules","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","live","run","sobornyiPassages"],
  "scripts": {
   "craft": {"args":["{out}"]},
@@ -60,6 +60,7 @@
   "gameClock": {},
   "games": {"args":["{out}","{game}"]},
   "garageViews": {"args":["{out}"]},
+  "guard": {"args":["phone","--out","{out}"],"timing":true},
   "gate": {"smoke":true},
   "glazing": {},
   "hairCards": {},
