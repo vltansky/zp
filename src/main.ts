@@ -40,7 +40,7 @@ import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
 import {FineCrowns} from './crownDetail.ts'
-import {programReady} from './programReady.ts'
+import {leftOut,programReady} from './programReady.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
@@ -402,6 +402,7 @@ async function start(){
   reflectCars(glazing.road)
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
+  optic.begin(sky.quality)
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
@@ -617,10 +618,14 @@ async function start(){
       renderer.initTexture(tex)
       await resumeLater()
     }
+    // Submit them all, then wait once: the driver builds shaders side by side,
+    // several times faster than one after another.
+    const building:Promise<unknown>[]=[]
     for(let i=0;i<meshes.length;i++){
-      await optic.compileAsync(meshes[i],sky.quality).catch(()=>{})
+      building.push(optic.compileAsync(meshes[i],sky.quality).catch(()=>{}))
       if(i%2===1)await resumeLater()
     }
+    await Promise.all(building)
     await resumeLater()
     fleetGroup.visible=true
     bodyGroup.visible=true
@@ -640,6 +645,10 @@ async function start(){
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
+  // The first frames ask for a hundred shaders. Drawing at once would build
+  // them one by one, so draw what is ready behind the loading picture, wait
+  // for the rest to build side by side and draw the same frame again.
+  const buildingEnds=performance.now()+60_000
   let last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -655,9 +664,13 @@ async function start(){
     if(frames>=opens&&pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
     const frameStart=performance.now()
     const elapsed=(now-last)/1000;last=now
+    const rehearsal=frames<opens&&now<buildingEnds,incomplete=leftOut(renderer)
+    if(rehearsal)shaders.active=true
     // Release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
-    shaders.frame(1.5,1)
+    // Behind the loading screen nobody sees that flush, so take them all.
+    if(rehearsal)shaders.frame(Infinity)
+    else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt)
@@ -818,7 +831,7 @@ async function start(){
       aerialFog.density*=80/Math.hypot(80,height)
     }
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
-    shaders.active=!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    shaders.active=rehearsal||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){
@@ -834,6 +847,11 @@ async function start(){
     draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
     if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
+    if(rehearsal&&incomplete()){
+      const again=()=>{shaders.linking?setTimeout(again,8):requestAnimationFrame(firstFrame)}
+      again()
+      return
+    }
     overlook?.drawn()
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles

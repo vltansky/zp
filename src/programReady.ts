@@ -53,7 +53,13 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Three passes no scene for shadows and an empty one for full-screen
     // effects. A picture without its last effect is black, so those wait.
     if(!active||holding||(drawScene!==null&&drawScene!==scene)){
-      direct.call(renderer,camera,drawScene,geometry,material,object,group)
+      // The first mesh under a new sky makes Three filter the sky in the middle
+      // of that mesh's draw. Finish such an inner pass, or it starts over for
+      // every mesh.
+      const outer=holding
+      holding=false
+      try{direct.call(renderer,camera,drawScene,geometry,material,object,group)}
+      finally{holding=outer}
       return
     }
     holding=true
@@ -67,6 +73,11 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
   return {
     get skipped(){return skipped},
     get waiting(){return waiting.size},
+    // True while the driver still builds a shader that a draw asked for.
+    get linking(){
+      for(const program of waiting)if(!program.isReady())return true
+      return false
+    },
     // Loading screens and captures need complete pictures and may wait.
     set active(value:boolean){active=value},
     get active(){return active},

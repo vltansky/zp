@@ -130,3 +130,31 @@ test('a car gets its street reflection while shaders keep linking, then a comple
   for(let i=0;i<40;i++)frame()
   assert.equal(shots,settled,'a complete picture stays')
 })
+
+test('the opening waits until every requested shader is linked',()=>{
+  const {gate,draw,drawn}=setup(),a=program(),b=program()
+  gate.active=true
+  assert.equal(gate.linking,false)
+  draw(a);draw(b)
+  assert.equal(gate.linking,true)
+  a.ready=true
+  assert.equal(gate.linking,true)
+  b.ready=true
+  assert.equal(gate.linking,false)
+  gate.frame(Infinity)
+  assert.equal(gate.waiting,0)
+  draw(a);draw(b)
+  assert.deepEqual(drawn,[a,b])
+})
+
+test('a pass inside a held draw is finished',()=>{
+  const {renderer,gate,draw,drawn}=setup(),mesh=program(true),inner=program(),other={}
+  draw(mesh)
+  const lookup=mesh.getUniforms
+  // Three filters a new sky while it prepares the first mesh that needs it.
+  mesh.getUniforms=function(){renderer.renderBufferDirect(0,other,0,inner);return lookup.call(this)}
+  gate.active=true
+  draw(mesh)
+  assert.deepEqual(drawn,[mesh,inner,mesh])
+  assert.equal(inner.lookups,1)
+})

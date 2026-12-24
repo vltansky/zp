@@ -468,6 +468,20 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(null)
     }
   }
+  // Start building the full-screen passes while the city loads, so that the
+  // first frame does not wait for them one after another.
+  render.begin=(quality:number)=>{
+    if(!quality||!supported)return
+    const prev=renderer.getRenderTarget()
+    if(!device.mobile){
+      renderer.setRenderTarget(ao);renderer.compile(ambient,ortho)
+      renderer.setRenderTarget(bloomTarget);renderer.compile(bloomScene,ortho)
+      void halo.compile(renderer)
+      if(eye)renderer.compile(eye.scene,ortho)
+    }
+    renderer.setRenderTarget(null);renderer.compile(post,ortho)
+    renderer.setRenderTarget(prev)
+  }
   // Compile for the same framebuffer as the first draw. Compiling the
   // scene for the screen would miss the linear HDR shader variants.
   render.warm=async(quality:number,shared:ReturnType<typeof streetRenderer>|undefined,ratio:()=>number,visibleOnly=false)=>{
