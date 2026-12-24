@@ -112,9 +112,12 @@ try{
         await page.waitForFunction(()=>!sim.player.drive)
         // On foot: forward, then a right-side drag turns the walker.
         const start=await state(page)
-        await fingers(page,session,[[1,await centre(page),[0,-50]]],8,8)
-        const walked=await state(page)
-        report.walk={moved:Math.hypot(walked.x-start.x,walked.z-start.z)}
+        const clock=()=>page.evaluate(()=>({frames:sim.stats.frames,ms:performance.now()}))
+        const from=await clock()
+        // Walking integrates time as well, so it needs the same long hold.
+        await fingers(page,session,[[1,await centre(page),[0,-50]]],8,30)
+        const to=await clock(),walked=await state(page)
+        report.walk={moved:Math.hypot(walked.x-start.x,walked.z-start.z),frames:to.frames-from.frames,ms:to.ms-from.ms}
         assert.ok(report.walk.moved>.3,'the stick walks the player')
         await home(page)
         const look=await state(page)
