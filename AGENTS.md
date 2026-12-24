@@ -10,6 +10,7 @@
 | Обновить карту или данные | [docs/data.md](docs/data.md) |
 | Жалоба на вид места, список заметок | [docs/places/README.md](docs/places/README.md) |
 | Сравнить сцену с фотографией | [docs/realism.md](docs/realism.md) |
+| Референсы, вдохновение и идеи из других 3D-проектов | [docs/references.md](docs/references.md) |
 | Запустить игру, открыть, проверить руками | [.vs/verify-map/README.md](.vs/verify-map/README.md) |
 | Проверка `guard` не прошла в CI | [docs/guard.md](docs/guard.md) |
 | Команды проверок | [README.md](README.md#проверка), `qa/scripts.json` |
