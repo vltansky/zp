@@ -1,38 +1,132 @@
 # Reference Projects
 
-Browser 3D city recreations and photorealism demos referenced for ideas and techniques (techniques only — never copy code or assets).
+Browser-based 3D city recreations, open-world driving/cycling/walking demos, and related WebGL/WebGPU sandboxes worth referencing for `zp`.
 
-- **Boris Bikes (London)**
+## Real-city recreations
+
+- **Slop New York** (`@mrdoob`)
+  - Project: https://mrdoob.github.io/slop-newyork/
+  - GitHub: https://github.com/mrdoob/slop-newyork
+  - Description: Three.js creator's open-source WebGPU Manhattan open-world city exploration engine.
+
+- **Slop Toronto** (`johnfewell`)
+  - Project: https://sloptoronto.ca/
+  - GitHub: https://github.com/johnfewell/slop-toronto
+  - Description: Downtown Toronto and the waterfront in 3D in the browser (Three.js WebGPU, built on `mrdoob/slop-newyork`).
+
+- **Boris Bikes (London)** (`@altantutar`)
   - Project: https://borisbikes.terminum.ai/
   - GitHub: https://github.com/terminum-labs/boris-bikes
-  - Description: Browser 3D recreation of London (Three.js r188, WebGL 2) with street cycling, ~220 pedestrians and 74 vehicles, rolling 24-strip town-map reflections, 6-level bloom, and separate sky/street exposure.
+  - Description: Playable 3D cycling demo across Central London in Three.js with day/night cycle, procedural buildings, street furniture, and live dock-to-dock riding.
 
-- **Toronto**
+- **Toronto** (`@thirdchillest`)
   - Project: https://toronto.formandelement.com/
-  - GitHub: —
-  - Description: Living browser 3D simulation of Toronto (PlayCanvas 2.25 + custom WGSL, WebGPU only) with 640 pedestrians, 520 vehicles plus a distant GPU traffic/lamp tier, depth-first SSR, ray-traced GI, swept distant shadows, and local + temporal eye adaptation.
+  - GitHub: none found
+  - Description: Open-world 3D Toronto built from open map data in Three.js with road-following GPS navigation, dense multi-LOD street detail, overhead wires, traffic, and a full day/night sky.
 
-- **Bike Around NYC**
+- **Bike Around NYC** (`@anmoltukrel`)
   - Project: https://bikearoundnyc.com/
-  - GitHub: —
-  - Description: Manhattan cycling open world (Three.js r186 WebGPU with WebGL 2 fallback) with deferred MRT shading, 24×14 log-luminance eye adaptation, worker-baked 2 m bounce lighting, shimmer-free wires, traffic pre-roll on teleport, and headless robot-cyclist QA.
+  - GitHub: none found
+  - Description: Browser cycling game through Manhattan streets with instanced traffic, intersections, weather/lighting moods, and arcade ride feel.
 
-- **GTA Dubai**
+- **GTA Dubai** (`@interbankguy`)
   - Project: https://mike201ai.github.io/gta-dubai/
   - GitHub: https://github.com/mike201ai/gta-dubai
-  - Description: Single-file browser GTA-style Dubai driving demo (Three.js 0.180, WebGL 2) with 367 pedestrians, 92 vehicles, driving physics, road-following GPS, 6-level bloom, and planar lake reflections.
+  - Description: GTA-style open-world driving sandbox set in Dubai with procedural towers, traffic, crash feedback, and arcade driving physics. (Note: repo has no licence — reference techniques only.)
 
-- **Ruhrside**
+- **Earth Online** (`@Aster_Wang007`)
+  - Project: https://earth-online-wsammes-projects.vercel.app/
+  - GitHub: https://github.com/Wsamme/EARTH_ONLINE
+  - Description: Open-source (MIT) browser 3D explorer for Singapore, San Francisco, New York, Hong Kong, and Tokyo built from OpenStreetMap data.
+
+- **Tokyo Night Ride** (`@masa_motopocket`)
+  - Project: https://tokyo-night-ride.pages.dev/
+  - GitHub: none found
+  - Description: Realistic Tokyo night expressway driving demo in Three.js + WebGPU.
+
+- **Boulogne-Billancourt (Paris)** (`@owlbot_ai`)
+  - Project: https://boulogne-unity.vercel.app/?parcours=jaures
+  - GitHub: none found
+  - Description: Three.js recreation of Boulogne-Billancourt outside Paris with rain-soaked streets, real-time reflections, multiplayer exploration, and a cyberpunk toggle.
+
+- **Chengdu Roam** (`@YLeng30242`)
+  - Project: https://studio.nodebudget.dev/games/chengdu-roam/
+  - GitHub: none found
+  - Description: Hand-painted 3D open-world Chengdu in Three.js + Rapier3D (~140 draw calls) with taxis, Tianfu Square, Chunxi Road, and rooftop climbing.
+
+- **Open-World Hong Kong** (`@YokZhang`)
+  - Project: https://gghere.com/slop/hongkong
+  - GitHub: none found
+  - Description: Drivable browser open-world Hong Kong built in Three.js, inspired by `mrdoob/slop-newyork`.
+
+- **RidePatna** (`@TheSaahilRaj`)
+  - Project: https://ridepatna.fun/
+  - GitHub: none found
+  - Description: GTA-style browser open-world game set in real Patna with 4,600+ real roads, live weather/sky, helicopter flight, and multiplayer races in Three.js.
+
+- **NYC Eras 3D** (`@NYCEras3D`)
+  - Project: https://nyceras.com/
+  - GitHub: none found
+  - Description: Walkable Lower Manhattan across four historical centuries (1653, 1776, 1863, 1895) in Three.js.
+
+- **Ruhrside** (`@felixrieseberg`)
   - Project: https://ruhrside.com/
-  - GitHub: —
-  - Description: Open-world browser 3D sandbox recreating a hometown in Germany's Ruhr area as an explorable neighbourhood game.
+  - GitHub: none found
+  - Description: Industrial Ruhr-area browser 3D driving and exploration world with atmospheric lighting, procedural ground/props, and polished post-processing.
 
-- **Afterlight (Piscine des Ormes)**
-  - Project: https://afterlight-piscine-des-ormes.openai.chatgpt.site/
-  - GitHub: —
-  - Description: First-person photorealistic interior and coast mystery (custom WebGPU renderer on Three.js r185) featuring 5-bounce baked GI, 12-tap colour-returning ambient occlusion, and half-float remainder-carrying eye adaptation.
+- **Kowloon Walled City 1989** (`@VIBEQUIRKLABS`)
+  - Project: https://nailai-ai-dll.github.io/kowloon/
+  - GitHub: https://github.com/Nailai-AI-DLL/kowloon
+  - Description: Open-source Three.js first-person exploration/horror game set inside Kowloon Walled City in 1989.
 
-- **Mont-Saint-Michel**
+- **Mont-Saint-Michel** (`@romainhuet`)
   - Project: https://mont-saint-michel.openai.chatgpt.site/
-  - GitHub: —
-  - Description: Interactive 3D visit of Mont-Saint-Michel (Three.js r185 + WebGL 2/1 + video starter) featuring view-ranked night lamps, day-to-dusk dual PMREM IBL blending, shoreline wetness darkening, and dirty-frame planar water reflection caching.
+  - GitHub: none found
+  - Description: Browser 3D recreation of Mont-Saint-Michel focusing on architectural silhouettes, tidal water, sky lighting, and atmospheric depth.
+
+## Open-world city & environment sandboxes
+
+- **Leonida** (`bridge-mind`)
+  - Project: https://bridge-mind.github.io/leonida/
+  - GitHub: https://github.com/bridge-mind/leonida
+  - Description: GTA-style open-world Vice City / Leonida crime sandbox built in pure Three.js + Rapier physics.
+
+- **Meridian** (`@mirzaaghazadeh`)
+  - Project: https://meridian.navid.tr/
+  - GitHub: https://github.com/mirzaaghazadeh/meridian-engine
+  - Description: GTA-style open-world browser city engine in plain JavaScript and Three.js.
+
+- **Looptown** (`@painszl`)
+  - Project: https://cxkki.github.io/looptown/
+  - GitHub: https://github.com/cxkki/looptown
+  - Description: Open-world Three.js browser game in a city that curls over your head, with rope swinging and a portal gun (zero external asset files).
+
+- **Crypto Roam** (`@SanjayBuildsAI`)
+  - Project: https://imsanjaymishra.github.io/crypto-roam/
+  - GitHub: https://github.com/imsanjaymishra/crypto-roam
+  - Description: Three.js/WebGL open-world walking, driving, and flying across US landmarks (Starbase, Googleplex, NYC).
+
+- **Golden Line Jeep** (`@zhangfei_ai`)
+  - Project: https://109km.github.io/2026-DEC-AI-CODING/golden-line-jeep/
+  - GitHub: https://github.com/109km/2026-DEC-AI-CODING
+  - Description: Three.js + WebGPU open-world off-road Jeep sandbox with canyons, dams, lakes, winch/diff-lock physics, dynamic rain/mud, and cockpit GPS.
+
+- **Japan, 1626** (`@i_ikku47`)
+  - Project: https://kasumi.ikku.xyz/
+  - GitHub: none found
+  - Description: Three.js + WebGPU open-world Edo-era Japan where you walk, ride horses, swim, and dive across four seasons and live weather.
+
+- **Afterlight (Piscine des Ormes)** (`@Dimillian`)
+  - Project: https://afterlight-piscine-des-ormes.openai.chatgpt.site/
+  - GitHub: none found
+  - Description: Atmospheric first-person WebGL scene with multi-scale bloom, eye adaptation, puddle reflections, and mood-driven lighting.
+
+- **Inland** (`@Dimillian`)
+  - Project: https://inland.openai.chatgpt.site/
+  - GitHub: none found
+  - Description: First-person WebGL forest horror/exploration scene by the creator of Afterlight.
+
+- **Web3D Skill / Starter** (`@WalterVoell`)
+  - Project: https://github.com/doedel123/web3d-skill
+  - GitHub: https://github.com/doedel123/web3d-skill
+  - Description: Open-source Three.js + WebGL 2 / WebGPU starter with post-processing, real-time reflections, 120 Hz driving physics, and procedural city generation.
