@@ -29,13 +29,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform vec2 size;
     uniform mat4 invProjection;
     varying vec2 st;
+    // Standard perspective unprojection via 4 matrix entries instead of full mat4*vec4 per tap.
     vec3 point(vec2 uv){
-      vec4 v=invProjection*vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
-      return v.xyz/v.w;
+      vec2 ndc=uv*2.-1.;
+      float zndc=texture2D(depthMap,uv).r*2.-1.;
+      float invW=1./(invProjection[2][3]*zndc+invProjection[3][3]);
+      return vec3(ndc.x*invProjection[0][0]*invW,ndc.y*invProjection[1][1]*invW,-invW);
     }
     ${mirroredWater}
-    float shade(vec3 p){
-      vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
+    float shade(vec3 p,vec3 nor){
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
       if(fall<=0.)return 1.;
       vec2 radius=min(40.,size.y*.51/max(-p.z,.3))/size;
@@ -65,8 +67,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     void main(){
       vec4 pixel=texture2D(image,st);
       vec3 p=point(st);
-      vec3 color=pixel.rgb*shade(p);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+      vec3 color=pixel.rgb*shade(p,normal);
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;

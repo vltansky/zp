@@ -166,14 +166,19 @@ uniform float nightPower;
  // Pale interlocking pavers run all the way across the lawn to the entrance.
  foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
  // Weathered light pavers on the clock apron and bare earth on the Sich square.
- vec2 grout=abs(fract(camber/.448)-.5);
- float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
- vec3 clockApron=texture2D(paver,camber*.394).rgb*vec3(1.48,1.37,1.24);
- clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
- foot=mix(foot,clockApron,1.-smoothstep(13.,16.,length(st-vec2(474.,-111.))));
+ float clockMask=1.-smoothstep(13.,16.,length(st-vec2(474.,-111.)));
+ if(clockMask>0.){
+   vec2 grout=abs(fract(camber/.448)-.5);
+   float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
+   vec3 clockApron=texture2D(paver,camber*.394).rgb*vec3(1.48,1.37,1.24);
+   clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
+   foot=mix(foot,clockApron,clockMask);
+ }
  float sich=1.-smoothstep(14.,19.,length((st-vec2(-2621.,-808.))*vec2(.83,1.)));
- vec3 sand=texture2D(soil,st*.31).rgb*vec3(3.51,3.84,3.93);
- ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
+ if(sich>0.){
+   vec3 sand=texture2D(soil,st*.31).rgb*vec3(3.51,3.84,3.93);
+   ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
+ }
  float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
  // The 2015 view across the 171A shop shows a pale stone strip between
  // a brick-red band toward the avenue and the neutral granite by the doors.
@@ -291,7 +296,10 @@ uniform float nightPower;
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
  gl_FragColor.a=${river?'water>.92?2.:':''}1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec2 ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,vec2(dot(st,vec2(.094,.114)),dot(st,vec2(-.114,.094)))-clockSec*.014).rg)-1.;
+ vec2 ripple=vec2(0.);
+ if(water>.001||film>.001){
+   ripple=(texture2D(waves,st/17.+clockSec*vec2(.008,.013)).rg+texture2D(waves,vec2(dot(st,vec2(.094,.114)),dot(st,vec2(-.114,.094)))-clockSec*.014).rg)-1.;
+ }
  vec2 grain=(texture2D(grit,st*.21).rg-.5)*.39;
  ${near?`
  vec2 nTar=texture(normals,vec3(ruv,0.)).rg-.5;

@@ -56,14 +56,24 @@ export class Atmosphere {
     shadow.autoUpdate=false
     shadow.normalBias=.025;shadow.bias=-.00021;shadow.radius=2.3
     castsProxyShadows(this.sun)
-    const vertices=[]
+    const vertices=[],phases=[]
     for(let j=0;j<2200;j++){
-      const x=Math.random()*36-18,y=Math.random()*25,z=Math.random()*36-18
-      vertices.push(x,y,z,x-.075,y+.43,z)
+      const x=Math.random()*36-18,z=Math.random()*36-18
+      const phase=(j*2)*35.473+25000
+      vertices.push(x,0,z,x-.075,.43,z)
+      phases.push(phase,phase)
     }
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    this.drops=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xcbe7f5,transparent:true,opacity:.45,depthWrite:false}))
+    geo.setAttribute('phase',new T.Float32BufferAttribute(phases,1))
+    const rainMat=new T.LineBasicMaterial({color:0xcbe7f5,transparent:true,opacity:.45,depthWrite:false})
+    rainMat.onBeforeCompile=s=>{
+      s.uniforms.clockSec=time
+      s.vertexShader='attribute float phase;\nuniform float clockSec;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed.y+=mod(phase-clockSec*13.,25.);')
+    }
+    this.drops=new T.LineSegments(geo,rainMat)
+    this.drops.frustumCulled=false
     scene.add(this.drops)
     this.set()
   }
@@ -166,12 +176,6 @@ export class Atmosphere {
     this.cascade.frame(p,this.dir,streamRevision,settled)
     if(this.drops.visible){
       this.drops.position.set(p.x,p.y-8,p.z)
-      const attr=this.drops.geometry.attributes.position
-      for(let i=0;i<attr.count;i+=2){
-        const y=(i*35.473+25000-t*13)%25
-        attr.setY(i,y);attr.setY(i+1,y+.43)
-      }
-      attr.needsUpdate=true
     }
   }
 }

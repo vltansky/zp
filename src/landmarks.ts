@@ -441,6 +441,11 @@ export function landmarks(w:World):T.Group {
     draw(w,s,group)
     s.finish(group)
   }
+  // Static landmark hierarchy never moves after boot. Bake world matrices once
+  // so every render, shadow, and probe pass skips ~470 subtree matrix updates.
+  group.updateMatrixWorld(true)
+  group.traverse(o=>{o.matrixAutoUpdate=false})
+  group.matrixWorldAutoUpdate=false
   return group
 }
 

@@ -2,6 +2,7 @@ import {unpackBuildings} from './buildingBuffers.ts'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
 import type {GroundData} from './groundWorker.ts'
 import {SkylineBatches} from './skylineBatches.ts'
+import {StreetBatches} from './streetBatches.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import {stride} from './frontageLod.ts'
@@ -49,11 +50,13 @@ export class District{
   private ahead:Request[]=[]
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
+  private streetBatches:StreetBatches
   private groundQueue:GroundQueue
   get workerStats(){return this.groundQueue.stats}
   constructor(w:World,scene:T.Scene,queue:GroundQueue,multiDraw:boolean){
     this.world=w;this.scene=scene
     this.groundQueue=queue
+    this.streetBatches=new StreetBatches(scene)
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
   update(x:number,z:number,yaw:number,quality:number,travel=yaw){
@@ -116,7 +119,9 @@ export class District{
     group.updateMatrixWorld(true)
     group.traverse(o=>{o.matrixAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
-    const leave=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const leaveSkyline=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const leaveStreet=lod!==0?this.streetBatches.join(i,j,lod,furniture):undefined
+    const leave=leaveSkyline||leaveStreet?()=>{leaveSkyline?.();leaveStreet?.()}:undefined
     return {leave,group,ground,lod,architecture,blocks,lamps,porches}
   }
   private commit(request:Request,page:Page){
@@ -132,7 +137,11 @@ export class District{
   load(budget=1.2,arrival=false){
     const drain=budget===Infinity
     const stop=performance.now()+budget
-    if(!this.queue.length){this.skyline?.flush(budget);return}
+    if(!this.queue.length){
+      this.skyline?.flush(budget)
+      this.streetBatches.flush(Math.max(0,stop-performance.now()))
+      return
+    }
     // Arrival collision queries and synchronous survey scripts must finish
     // before yielding. Gameplay can keep the previous page until commit.
     // An arrival still uses any tile the worker has already finished.
@@ -161,7 +170,7 @@ export class District{
     }
     if(changed)this.refreshLights()
     // A synchronous drain leaves the steady state, distant batches included.
-    if(drain&&!this.queue.length)this.skyline?.flush()
+    if(drain&&!this.queue.length){this.skyline?.flush();this.streetBatches.flush()}
   }
   // Build the urgent part of an arrival before the first frame, sharing it
   // with the worker. The worker takes tiles from the front of the queue in

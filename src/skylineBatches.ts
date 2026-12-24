@@ -62,6 +62,8 @@ export class SkylineBatches{
       const indices=meshes.reduce((n,m)=>n+m.geometry.index!.count,0)
       const batch=new T.BatchedMesh(meshes.length,vertices,indices,material)
       batch.receiveShadow=true
+      batch.matrixAutoUpdate=false
+      batch.matrixWorldAutoUpdate=false
       for(const mesh of meshes){
         batch.addInstance(batch.addGeometry(mesh.geometry))
         mesh.visible=false

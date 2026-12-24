@@ -71,7 +71,9 @@ async function start(){
   // The sky joins them so lit materials compile once, with the environment.
   const [garageFleet,pedestrian,rooms,shore]=await Promise.all([garage(),walker(world.height),roomTexture,riverHorizon(world),localColor.ready,localNormal.ready,prepareAerial(green2016),skyReady])
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
-  const renderer=new T.WebGLRenderer({canvas,antialias:device.antialias,powerPreference:'high-performance'})
+  // The scene renders into optics's 4x MSAA render target on Medium/High.
+  // Keeping default-backbuffer MSAA off avoids a second 4x resolve every frame.
+  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)

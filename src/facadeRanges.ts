@@ -26,7 +26,15 @@ export function facadeBounds(g:T.BufferGeometry){
   return result
 }
 
-const volume=new T.Frustum(),clip=new T.Matrix4(),box=new T.Box3()
+const volume=new T.Frustum(),clip=new T.Matrix4(),box=new T.Box3(),identity=new T.Matrix4()
+// Cache the frustum for identity-transform static architecture meshes so
+// projection * view and frustum plane extraction run once per camera per pass.
+let cachedCam:T.Camera|null=null,cachedRenderId=-1
+const cachedInv=new Float32Array(16),cachedProj=new Float32Array(16)
+function sameMat(a:Float32Array,b:number[]){
+  for(let i=0;i<16;i++)if(a[i]!==b[i])return false
+  return true
+}
 function visible(bounds:Float32Array,k:number){
   box.min.fromArray(bounds,k)
   box.max.fromArray(bounds,k+3)
@@ -37,9 +45,21 @@ function visible(bounds:Float32Array,k:number){
 // read the full mesh. A reflection camera computes its own range.
 export function clipFacade(mesh:T.Mesh,bounds:Float32Array){
   const g=mesh.geometry,count=g.index!.count
-  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
-    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
-    volume.setFromProjectionMatrix(clip)
+  mesh.onBeforeRender=(renderer,_scene,camera)=>{
+    const isIdentity=mesh.matrixWorld.equals(identity)
+    const inv=camera.matrixWorldInverse.elements,proj=camera.projectionMatrix.elements
+    const frame=renderer?.info?.render?.frame??-1
+    if(!isIdentity||camera!==cachedCam||frame!==cachedRenderId||!sameMat(cachedInv,inv)||!sameMat(cachedProj,proj)){
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      if(!isIdentity)clip.multiply(mesh.matrixWorld)
+      volume.setFromProjectionMatrix(clip)
+      if(isIdentity){
+        cachedCam=camera;cachedRenderId=frame
+        cachedInv.set(inv);cachedProj.set(proj)
+      }else{
+        cachedCam=null
+      }
+    }
     let lo=0,hi=bounds.length
     while(lo<hi&&!visible(bounds,lo))lo+=stride
     while(hi>lo&&!visible(bounds,hi-stride))hi-=stride

@@ -6,13 +6,23 @@ import {castsProxyShadows} from './shadowProxy.ts'
 const anchor='getDirectionalLightInfo( directionalLight, directLight );'
 const blend=`
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
-    // Three sorts shadow lights stably. The close sun enters the scene first.
-    #if UNROLLED_LOOP_INDEX == 0
-      directLight.color *= 1.0 - smoothstep( 62.0, 80.0, length( geometryPosition ) );
-    #else
-      directLight.color *= smoothstep( 62.0, 80.0, length( geometryPosition ) );
-    #endif
+    // Three unrolls the directional-light loop in one block scope, so wrap
+    // the local weight in braces to avoid redefinition across iterations.
+    {
+      float cascadeW = smoothstep( 62.0, 80.0, length( geometryPosition ) );
+      #if UNROLLED_LOOP_INDEX == 0
+        cascadeW = 1.0 - cascadeW;
+      #endif
+      directLight.color *= cascadeW;
+      directLight.visible = directLight.visible && cascadeW > 0.0;
+    }
   #endif`
+const directCall='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
+const guardedDirect='if ( directLight.visible ) ' + directCall
+const pointAnchor='getPointLightInfo( pointLight, geometryPosition, directLight );'
+const guardedPoint='if ( pointLight.color != vec3( 0.0 ) ) { ' + pointAnchor + ' } else { directLight.visible = false; }'
+const spotAnchor='getSpotLightInfo( spotLight, geometryPosition, directLight );'
+const guardedSpot='if ( spotLight.color != vec3( 0.0 ) ) { ' + spotAnchor + ' } else { directLight.visible = false; }'
 
 // The close sun. The dynamic fallback and handheld limits keep 1024.
 export function sunShadow(quality:number,reduced:boolean,limit:number){
@@ -29,9 +39,15 @@ export function squareContrast(haze:number){
 }
 
 export function sunCascade(scene:T.Scene){
-  const chunk=T.ShaderChunk.lights_fragment_begin
+  let chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
-  if(supported&&!chunk.includes(blend))T.ShaderChunk.lights_fragment_begin=chunk.replace(anchor,anchor+blend)
+  if(supported&&!chunk.includes(blend)){
+    chunk=chunk.replace(anchor,anchor+blend)
+      .replaceAll(directCall,guardedDirect)
+      .replace(pointAnchor,guardedPoint)
+      .replace(spotAnchor,guardedSpot)
+    T.ShaderChunk.lights_fragment_begin=chunk
+  }
   const far=new T.DirectionalLight()
   far.visible=false
   scene.add(far,far.target)
