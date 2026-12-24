@@ -3,6 +3,14 @@
 // The first step only reduces shadows, reflections and light effects.
 const scales=[1,1,.92,.82,.70,.60] as const
 const recoverySeconds=2
+// A cut to .82 or below removes a third to two thirds of the pixels. When
+// frames get less than 7% shorter, the processor holds them up, not the pixels.
+const helped=.93
+const judgedStep=4
+// Wait between attempts whose answer is unlikely to change.
+const firstWait=20,longestWait=160
+// Extra sharpness needs a steady 60 Hz, and leaves as soon as frames grow.
+const sharpSeconds=6,sharpMean=.0185,sharpLimit=.0205,sharpGrowth=1.1
 
 export class FrameBudget{
   private step=0
@@ -14,25 +22,67 @@ export class FrameBudget{
   private resumed=false
   private trial=0
   private recovery=recoverySeconds
+  private total=0
+  private longest=0
+  // Windows since the last change of size, and the mean at full size before it.
+  private settled=0
+  private full=0
+  private hold=0
+  private stuck=0
+  private wait=firstWait
+  private sharp=false
+  private calm=0
+  private normal=0
+  private sharpWait=sharpSeconds
+  // `ceiling` above one allows a larger picture while frames stay short.
+  private readonly ceiling:number
+  constructor(ceiling=1){this.ceiling=ceiling}
   startReduced(){
     this.reset()
     this.step=scales.length-1
   }
-  get scale(){return scales[this.step]}
+  get scale(){return this.sharp?this.ceiling:scales[this.step]}
   get reduced(){return this.step>0}
 
   private clearWindow(){
-    this.frames=this.elapsed=this.peak=this.misses=0
+    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=0
   }
   pause(){
     this.clearWindow()
-    this.fast=0
+    this.fast=this.calm=0
     this.resumed=true
   }
   reset(){
-    this.step=this.trial=0
+    this.step=this.trial=this.settled=this.full=this.hold=this.stuck=0
     this.recovery=recoverySeconds
+    this.wait=firstWait
+    this.sharp=false
+    this.sharpWait=sharpSeconds
     this.pause()
+  }
+  // Back to every pixel, with the reduced effects kept.
+  private restore(){
+    this.step=1
+    this.fast=this.trial=this.settled=this.stuck=0
+    this.wait=Math.min(longestWait,this.wait*2)
+  }
+  // Fast steady frames earn the ceiling. Vsync hides the spare time, so the
+  // only way to find out is to try, compare and take it back.
+  private sharpen(mean:number,span:number){
+    if(this.sharp){
+      this.settled++
+      if(mean<=sharpLimit&&(this.settled<2||this.settled>6||mean<=this.normal*sharpGrowth))return false
+      this.sharp=false
+      this.calm=0
+      this.sharpWait=Math.min(480,Math.max(60,this.sharpWait*2))
+      return true
+    }
+    this.calm=this.step===0&&mean<sharpMean?this.calm+span:0
+    if(this.ceiling<=1||this.calm<this.sharpWait)return false
+    this.sharp=true
+    this.normal=mean
+    this.settled=0
+    return true
   }
   sample(seconds:number,active=true){
     if(!active){this.pause();return false}
@@ -45,12 +95,19 @@ export class FrameBudget{
     const dt=Math.min(.14,seconds)
     this.elapsed+=dt
     this.peak=Math.max(this.peak,dt)
+    this.total+=seconds
+    this.longest=Math.max(this.longest,seconds)
     if(dt>.029)this.misses++
     this.frames++
     if(this.elapsed<.5)return false
     const mean=(this.elapsed-this.peak)/(this.frames-1),span=this.elapsed
+    // Comparisons need the real length of frames beyond the cap.
+    const real=(this.total-this.longest)/(this.frames-1)
     const uneven=this.misses*3>=this.frames
     this.clearWindow()
+    if(this.sharpen(real,span))return true
+    if(this.sharp)return false
+    this.hold=Math.max(0,this.hold-span)
 
     // Hold full resolution at 30 Hz. Reserve the last two steps for
     // sustained frame times over 45 ms, even after effects were reduced.
@@ -59,8 +116,22 @@ export class FrameBudget{
     // cadence must not immediately undo the first reduction.
     const ready=this.step===1 ? !uneven&&mean<.024 : mean<.034
     this.fast=ready?this.fast+span:0
-    if(mean>limit&&this.step<scales.length-1){
-      this.fast=0
+    const cut=mean>limit&&this.step<scales.length-1&&!(this.step&&this.hold)
+    if(this.step>1&&this.full){
+      this.settled++
+      this.stuck=ready?0:this.stuck+span
+      const judged=this.step>=judgedStep?this.settled>=1:!cut&&this.settled>=2
+      if(!ready&&judged&&real>this.full*helped){
+        this.hold=this.wait
+        this.restore()
+        return true
+      }
+      // The scene that needed the cut may be long gone.
+      if(this.stuck>=this.wait){this.restore();return true}
+    }
+    if(cut){
+      this.fast=this.settled=0
+      if(this.step===1)this.full=real
       this.step++
       if(this.trial>0)this.recovery=20
       this.trial=0
@@ -71,7 +142,7 @@ export class FrameBudget{
     // Back off when a promotion immediately misses budget. Repeated
     // reallocations of the same render targets would stall the drive.
     this.step--
-    this.fast=0
+    this.fast=this.settled=0
     this.trial=3
     this.recovery=recoverySeconds
     return true

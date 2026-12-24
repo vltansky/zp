@@ -163,7 +163,7 @@ async function start(){
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
-  const budget=new FrameBudget()
+  const budget=new FrameBudget(device.sharpRatio/device.ratios[1])
   if(drive?.player.drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
     if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
@@ -180,7 +180,7 @@ async function start(){
   const lost=drive?.shared?.lost??lostContext(canvas)
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
-  const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,budget.scale)
+  const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale))
   // After the menu, a jump or another preset almost every mesh needs a new
   // program. Waiting once looks better than a city that appears in pieces.
   let preset=sky.quality,whole=false
