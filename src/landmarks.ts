@@ -441,6 +441,47 @@ export function landmarks(w:World):T.Group {
     draw(w,s,group)
     s.finish(group)
   }
+  // Coalesce duplicate InstancedMeshes emitted by separate Site instances
+  // within the same 128 m cell so neighbouring monuments and fountains share
+  // one draw call per (cell, geometry, material) without widening cull bounds.
+  const identity=new T.Matrix4()
+  const bins=new Map<string,Map<T.Material,Map<T.BufferGeometry,Map<number,T.InstancedMesh[]>>>>()
+  for(const child of group.children){
+    if(!(child instanceof T.InstancedMesh)||child.count<=0||Array.isArray(child.material)||!child.matrix.equals(identity))continue
+    if(!child.boundingSphere)child.computeBoundingSphere()
+    const {x,z}=child.boundingSphere!.center
+    const cellKey=`${Math.floor(x/siteCell)},${Math.floor(z/siteCell)}`
+    const flags=(child.castShadow?1:0)|(child.receiveShadow?2:0)|(child.instanceColor?4:0)
+    let byMat=bins.get(cellKey);if(!byMat)bins.set(cellKey,byMat=new Map())
+    let byGeo=byMat.get(child.material);if(!byGeo)byMat.set(child.material,byGeo=new Map())
+    let byFlags=byGeo.get(child.geometry);if(!byFlags)byGeo.set(child.geometry,byFlags=new Map())
+    let list=byFlags.get(flags);if(!list)byFlags.set(flags,list=[])
+    list.push(child)
+  }
+  for(const byMat of bins.values())for(const byGeo of byMat.values())for(const byFlags of byGeo.values())for(const list of byFlags.values()){
+    if(list.length<2)continue
+    const first=list[0],total=list.reduce((n,m)=>n+m.count,0)
+    const merged=new T.InstancedMesh(first.geometry,first.material,total)
+    merged.castShadow=first.castShadow;merged.receiveShadow=first.receiveShadow
+    const matrices=merged.instanceMatrix.array as Float32Array
+    let colors:Float32Array|undefined
+    if(first.instanceColor){
+      colors=new Float32Array(total*3)
+      merged.instanceColor=new T.InstancedBufferAttribute(colors,3)
+    }
+    let offset=0
+    for(const mesh of list){
+      const count=mesh.count
+      matrices.set((mesh.instanceMatrix.array as Float32Array).subarray(0,count*16),offset*16)
+      if(colors&&mesh.instanceColor)colors.set((mesh.instanceColor.array as Float32Array).subarray(0,count*3),offset*3)
+      offset+=count
+      mesh.removeFromParent();mesh.dispose()
+    }
+    merged.instanceMatrix.needsUpdate=true
+    if(merged.instanceColor)merged.instanceColor.needsUpdate=true
+    merged.computeBoundingSphere()
+    group.add(merged)
+  }
   // Static landmark hierarchy never moves after boot. Bake world matrices once
   // so every render, shadow, and probe pass skips ~470 subtree matrix updates.
   group.updateMatrixWorld(true)

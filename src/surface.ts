@@ -139,68 +139,81 @@ uniform float nightPower;
  float marking=smoothstep(.22,.81,min(min(m.r,m.g),m.b));
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
  vec3 noiseVal=texture2D(soil,st*.065).rgb;
- vec3 ground=texture2D(sod,st*.18).rgb*vec3(1.85,1.33,1.5);
- vec3 road=texture2D(asphalt,st*.21).rgb*3.48;
- road*=.82+.4*texture2D(grit,st*.061).r;
-
- vec3 foot=texture2D(paver,st*.26).rgb*.88;
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
- vec3 tile=texture2D(stonePath,camber/4.).rgb;
- vec2 address=(st-vec2(-4114.,-3336.))/vec2(11445.,10563.);
- vec4 sceneColor=texture2D(aerial,vec2(address.x,1.-address.y));
- vec3 base=sceneColor.rgb;
- ground=mix(ground,base*.9,.36);
- float plaza=1.-smoothstep(26.,32.,length(st-vec2(474.,-111.)));
-
- vec2 islandOffset=st-vec2(-501.31,-831.66);
- vec2 islandUV=abs(vec2(dot(islandOffset,vec2(.633,-.774)),dot(islandOffset,vec2(.774,.633))));
- float kerbTiles=1.-smoothstep(0.,.38,max(islandUV.x-8.75,islandUV.y-2.91));
- foot=mix(foot,mix(tile,foot*.94,.58)*vec3(1.22,1.06,1.04),kerbTiles);
- float institute=1.-smoothstep(22.,24.,length(st-vec2(-3161.,-2398.)));
- foot=mix(foot,tile*vec3(1.14,.87,.76),plaza);
- // The college plaza has grey interlocking setts in both archival views.
- vec2 collegeOffset=st-vec2(956.,205.);
- vec2 collegeUV=abs(vec2(dot(collegeOffset,vec2(.781,.625)),dot(collegeOffset,vec2(-.625,.781))));
- float collegeApron=1.-smoothstep(0.,.48,max(collegeUV.x-36.9,collegeUV.y-11.9));
- foot=mix(foot,vec3(dot(tile,vec3(.3,.59,.11)))*vec3(1.13,1.11,1.09),collegeApron);
- // Pale interlocking pavers run all the way across the lawn to the entrance.
- foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
- // Weathered light pavers on the clock apron and bare earth on the Sich square.
- float clockMask=1.-smoothstep(13.,16.,length(st-vec2(474.,-111.)));
- if(clockMask>0.){
-   vec2 grout=abs(fract(camber/.448)-.5);
-   float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
-   vec3 clockApron=texture2D(paver,camber*.394).rgb*vec3(1.48,1.37,1.24);
-   clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
-   foot=mix(foot,clockApron,clockMask);
+ vec3 ground=vec3(0.);
+ vec4 sceneColor=vec4(0.);
+ if(${near?'true':'m.r>.001'}){
+   ground=texture2D(sod,st*.18).rgb*vec3(1.85,1.33,1.5);
+   vec2 address=(st-vec2(-4114.,-3336.))/vec2(11445.,10563.);
+   sceneColor=texture2D(aerial,vec2(address.x,1.-address.y));
+   ground=mix(ground,sceneColor.rgb*.9,.36);
  }
+ vec3 road=vec3(0.);
+ if(${near?'true':'m.g>.001||marking>.001'}){
+   road=texture2D(asphalt,st*.21).rgb*3.48;
+   road*=.82+.4*texture2D(grit,st*.061).r;
+ }
+ vec3 tile=vec3(0.),foot=vec3(0.);
+ float plaza=0.,poliak=0.;
+ // Compute screen-space derivative outside the mask branch for WebGL2 spec compliance.
+ vec2 apronAxis=st-vec2(98.36,-462.125);
+ float sideWalk=abs(dot(apronAxis,vec2(-.632,.775)));
+ float stripEdge=abs(sideWalk-20.84);
+ float stripAA=min(.41,fwidth(stripEdge));
+ vec2 walk=camber-vec2(300.23,-383.7);
+ float boulevard=(1.-smoothstep(9.,11.,abs(walk.x)))*smoothstep(11.,19.,walk.y)*(1.-smoothstep(173.,176.,walk.y));
+ if(${near?'true':'m.b>.001'}){
+   foot=texture2D(paver,st*.26).rgb*.88;
+   tile=texture2D(stonePath,camber/4.).rgb;
+   plaza=1.-smoothstep(26.,32.,length(st-vec2(474.,-111.)));
+   vec2 islandOffset=st-vec2(-501.31,-831.66);
+   vec2 islandUV=abs(vec2(dot(islandOffset,vec2(.633,-.774)),dot(islandOffset,vec2(.774,.633))));
+   float kerbTiles=1.-smoothstep(0.,.38,max(islandUV.x-8.75,islandUV.y-2.91));
+   foot=mix(foot,mix(tile,foot*.94,.58)*vec3(1.22,1.06,1.04),kerbTiles);
+   float institute=1.-smoothstep(22.,24.,length(st-vec2(-3161.,-2398.)));
+   foot=mix(foot,tile*vec3(1.14,.87,.76),plaza);
+   // The college plaza has grey interlocking setts in both archival views.
+   vec2 collegeOffset=st-vec2(956.,205.);
+   vec2 collegeUV=abs(vec2(dot(collegeOffset,vec2(.781,.625)),dot(collegeOffset,vec2(-.625,.781))));
+   float collegeApron=1.-smoothstep(0.,.48,max(collegeUV.x-36.9,collegeUV.y-11.9));
+   foot=mix(foot,vec3(dot(tile,vec3(.3,.59,.11)))*vec3(1.13,1.11,1.09),collegeApron);
+   // Pale interlocking pavers run all the way across the lawn to the entrance.
+   foot=mix(foot,foot*vec3(1.68,1.46,1.29),institute);
+   // Weathered light pavers on the clock apron.
+   float clockMask=1.-smoothstep(13.,16.,length(st-vec2(474.,-111.)));
+   if(clockMask>0.){
+     vec2 grout=abs(fract(camber/.448)-.5);
+     float loop=1.-smoothstep(.012,.036,abs(length(grout)-.446));
+     vec3 clockApron=texture2D(paver,camber*.394).rgb*vec3(1.48,1.37,1.24);
+     clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
+     foot=mix(foot,clockApron,clockMask);
+   }
+   poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
+   if(poliak>0.){
+     // The 2015 view across the 171A shop shows a pale stone strip between
+     // a brick-red band toward the avenue and the neutral granite by the doors.
+     float outerApron=smoothstep(20.76,20.91,sideWalk);
+     float chalkLine=1.-smoothstep(.145,.18+stripAA,stripEdge);
+     vec3 slab=mix(vec3(1.21,.83,.751),vec3(.98,1.01,1.068),outerApron);
+     slab=mix(slab,vec3(1.7,1.69,1.59),chalkLine);
+     float slabGrain=dot(mix(tile,foot,.17),vec3(.31,.56,.13));
+     float splash=min(length(st-vec2(102.39,-415.94)),length(st-vec2(144.34,-463.78)));
+     float dampEdge=1.-smoothstep(4.34,5.33,splash+(noiseVal.r-.28)*.56);
+     foot=mix(foot,slab*slabGrain*1.23*(1.-.36*dampEdge),poliak*.91);
+   }
+   vec2 joint=abs(fract(camber/.64)-.5);
+   foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
+   vec3 rose=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.64)*vec3(1.01,.95,.96);
+   foot=mix(foot,rose,boulevard);
+ }
+ // Bare earth on the Sich square.
  float sich=1.-smoothstep(14.,19.,length((st-vec2(-2621.,-808.))*vec2(.83,1.)));
  if(sich>0.){
    vec3 sand=texture2D(soil,st*.31).rgb*vec3(3.51,3.84,3.93);
    ground=mix(ground,mix(sand,texture2D(paver,st*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
  }
- float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
- // The 2015 view across the 171A shop shows a pale stone strip between
- // a brick-red band toward the avenue and the neutral granite by the doors.
- vec2 apronAxis=st-vec2(98.36,-462.125);
- float sideWalk=abs(dot(apronAxis,vec2(-.632,.775)));
- float stripEdge=abs(sideWalk-20.84);
- float outerApron=smoothstep(20.76,20.91,sideWalk);
- float chalkLine=1.-smoothstep(.145,.18+min(.41,fwidth(stripEdge)),stripEdge);
- vec3 slab=mix(vec3(1.21,.83,.751),vec3(.98,1.01,1.068),outerApron);
- slab=mix(slab,vec3(1.7,1.69,1.59),chalkLine);
- float slabGrain=dot(mix(tile,foot,.17),vec3(.31,.56,.13));
- float splash=min(length(st-vec2(102.39,-415.94)),length(st-vec2(144.34,-463.78)));
- float dampEdge=1.-smoothstep(4.34,5.33,splash+(noiseVal.r-.28)*.56);
- foot=mix(foot,slab*slabGrain*1.23*(1.-.36*dampEdge),poliak*.91);
- vec2 joint=abs(fract(camber/.64)-.5);
- foot*=1.-.24*smoothstep(.466,.5,max(joint.x,joint.y));
-
- vec2 walk=camber-vec2(300.23,-383.7);
- float boulevard=(1.-smoothstep(9.,11.,abs(walk.x)))*smoothstep(11.,19.,walk.y)*(1.-smoothstep(173.,176.,walk.y));
- vec3 rose=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.64)*vec3(1.01,.95,.96);
- foot=mix(foot,rose,boulevard);
- vec3 dry=texture2D(soil,st*.19).rgb*.65;
+ vec3 dry=vec3(0.);
+ if(${near?'true':'m.r+m.g+m.b<.999'})dry=texture2D(soil,st*.19).rgb*.65;
  float customBlock=0.;
  float shade=clamp(.53+noiseVal.g*1.7,.6,1.38);
  ${near?`

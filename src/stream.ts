@@ -119,7 +119,7 @@ export class District{
     group.updateMatrixWorld(true)
     group.traverse(o=>{o.matrixAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
-    const leaveSkyline=architecture===2?this.skyline?.join(i,j,buildings):undefined
+    const leaveSkyline=architecture!==0?this.skyline?.join(i,j,buildings):undefined
     const leaveStreet=lod!==0?this.streetBatches.join(i,j,lod,furniture):undefined
     const leave=leaveSkyline||leaveStreet?()=>{leaveSkyline?.();leaveStreet?.()}:undefined
     return {leave,group,ground,lod,architecture,blocks,lamps,porches}

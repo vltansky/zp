@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {saloonWheels} from './saloonWheels.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -72,6 +73,20 @@ export function streetFleet(){
 const white=new T.Color()
 const align=new T.Matrix4().makeRotationY(-Math.PI/2)
 const local=new T.Matrix4(),spin=new T.Matrix4(),shift=new T.Matrix4()
+const identity=new T.Matrix4()
+
+function materialSignature(m:T.MeshStandardMaterial,g:T.BufferGeometry,solid:boolean,paint:boolean){
+  const attrs=Object.keys(g.attributes).sort().join(',')
+  return [
+    m.type,m.color.getHex(),m.roughness,m.metalness,m.opacity,m.transparent,m.depthWrite,m.side,
+    m.alphaTest,m.vertexColors,m.flatShading,m.emissive.getHex(),m.emissiveIntensity,m.envMapIntensity,
+    m.map?.uuid??'',m.normalMap?.uuid??'',m.roughnessMap?.uuid??'',m.metalnessMap?.uuid??'',
+    m.emissiveMap?.uuid??'',m.alphaMap?.uuid??'',m.aoMap?.uuid??'',
+    m.customProgramCacheKey?.()??'',
+    solid?1:0,paint?1:0,g.index?1:0,attrs
+  ].join('|')
+}
+
 // Snapshot the garage before the player gets a driver and animated suspension.
 // Each mesh is drawn once for all vehicles of this type, at any distance.
 export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
@@ -92,6 +107,9 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   car.updateMatrixWorld(true)
   const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;hub?:T.Vector3;paint:boolean}[]=[]
   const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[]}[]=[]
+  // Rigid chassis submeshes with identical material and attribute layouts are
+  // merged once per model to collapse ~15-30 tiny per-part draw calls into ~4-6.
+  const rigidBins=new Map<string,{material:T.MeshStandardMaterial;solid:boolean;paint:boolean;entries:{geometry:T.BufferGeometry;matrix:T.Matrix4}[]}>()
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
@@ -111,8 +129,6 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
     o.geometry.computeBoundingSphere()
     const solid=o.castShadow&&o.geometry.boundingSphere!.radius>.25
     if(solid)hull.push({geometry:o.geometry,matrix:align.clone().multiply(o.matrixWorld)})
-    const batch=pool(o.geometry,material,4,false,solid)
-    batch.name=car.name
     // The 2107 nests Wheel*Mesh under a Wheel* hub. Only the outer
     // transform is the axle centre. Standalone wheels use their own origin.
     let pivot:T.Object3D|undefined
@@ -120,10 +136,41 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if(node.name.startsWith('Wheel'))pivot=node
     }
     const hub=pivot?.getWorldPosition(new T.Vector3())
+    if(!hub&&!o.geometry.groups.length){
+      const key=materialSignature(material,o.geometry,solid,paint)
+      let bin=rigidBins.get(key)
+      if(!bin)rigidBins.set(key,bin={material,solid,paint,entries:[]})
+      bin.entries.push({geometry:o.geometry,matrix:o.matrixWorld.clone()})
+      return
+    }
+    const batch=pool(o.geometry,material,4,false,solid)
+    batch.name=car.name
     const tiers=carErrors.map(()=>batch)
     sources.push({geometry:o.geometry,material,solid,tiers})
     parts.push({tiers,matrix:o.matrixWorld.clone(),hub,paint})
   })
+  for(const {material,solid,paint,entries} of rigidBins.values()){
+    if(entries.length>1){
+      const baked=entries.map(({geometry,matrix})=>geometry.clone().applyMatrix4(matrix))
+      const merged=mergeGeometries(baked,false)
+      for(const g of baked)g.dispose()
+      if(merged){
+        const batch=pool(merged,material,4,false,solid)
+        batch.name=car.name
+        const tiers=carErrors.map(()=>batch)
+        sources.push({geometry:merged,material,solid,tiers})
+        parts.push({tiers,matrix:identity,paint})
+        continue
+      }
+    }
+    for(const {geometry,matrix} of entries){
+      const batch=pool(geometry,material,4,false,solid)
+      batch.name=car.name
+      const tiers=carErrors.map(()=>batch)
+      sources.push({geometry,material,solid,tiers})
+      parts.push({tiers,matrix,paint})
+    }
+  }
   const hubs=parts.flatMap(part=>part.hub?[part.hub.z]:[])
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
