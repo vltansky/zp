@@ -6,7 +6,8 @@ function sampler(events){
   const mark=events.find(e=>e.name==='freeze-origin')
   if(!mark)throw Error('The trace lost its freeze-origin mark')
   const {pid,tid}=mark,nodes=new Map(),samples=[]
-  const profile=events.filter(e=>e.name==='Profile'&&e.pid===pid)
+  // Workers have profiles too. Their time runs beside the frame, not inside it.
+  const profile=events.filter(e=>e.name==='Profile'&&e.pid===pid&&e.tid===tid)
   const threads=new Map(profile.map(e=>[e.id,e.args.data]))
   for(const e of events){
     if(e.name!=='ProfileChunk'||e.pid!==pid)continue
