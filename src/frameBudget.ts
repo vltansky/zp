@@ -167,3 +167,65 @@ export class FrameBudget{
     return true
   }
 }
+
+// On high-refresh (>75 Hz) displays such as 120 Hz ProMotion, frames that
+// miss the 8.33 ms budget alternate 8.33 ms <-> 16.67 ms and look juddery.
+// Lock cleanly to every 2nd VSync (16.67 ms) when rolling work cannot hold
+// 120 FPS, and unlock back to 120 Hz once work stays light for 3+ seconds.
+export class ProMotionPacer{
+  private readonly samples=new Float64Array(15)
+  private count=0
+  private probed=false
+  private _highRefresh=false
+  private _locked=false
+  private lastRaf=-1
+  private lastPresent=-1
+  private work=-1
+  private heavyMs=0
+  private lightMs=0
+
+  get highRefresh(){return this._highRefresh}
+  get locked(){return this._locked}
+
+  pause(){
+    this.lastRaf=-1
+    this.lastPresent=-1
+    this.heavyMs=0
+    this.lightMs=0
+  }
+
+  shouldSkip(now:number,active:boolean){
+    const raw=this.lastRaf>=0?now-this.lastRaf:0
+    this.lastRaf=now
+    if(!this.probed&&raw>2&&raw<100){
+      this.samples[this.count++]=raw
+      if(this.count>=this.samples.length){
+        this.samples.sort()
+        this._highRefresh=this.samples[3]<10.5
+        this.probed=true
+      }
+    }
+    if(!active){
+      this.lastPresent=now
+      return false
+    }
+    if(this._highRefresh&&this._locked&&this.lastPresent>=0&&now-this.lastPresent<14.0)return true
+    this.lastPresent=now
+    return false
+  }
+
+  record(workMs:number,spanMs:number){
+    if(!this._highRefresh||!Number.isFinite(workMs)||workMs<0)return
+    this.work=this.work<0?workMs:this.work+(workMs-this.work)*.15
+    const dt=Number.isFinite(spanMs)&&spanMs>0?Math.min(140,spanMs):0
+    if(!this._locked){
+      if(this.work>=7.2){
+        this.heavyMs+=dt
+        if(this.heavyMs>=400){this._locked=true;this.heavyMs=0;this.lightMs=0}
+      }else this.heavyMs=0
+    }else if(this.work<6.0){
+      this.lightMs+=dt
+      if(this.lightMs>=3000){this._locked=false;this.lightMs=0;this.heavyMs=0}
+    }else this.lightMs=0
+  }
+}

@@ -55,6 +55,7 @@ import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {still} from './still.ts'
+import {markCullBox} from './sceneCull.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
 const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
@@ -537,7 +538,7 @@ export function landmarks(w:World){
       if(steps)yield* steps
       if(out.children.length){
         coalesce(out)
-        if(out.children.length){group.add(out);freezeSubtree(out)}
+        if(out.children.length){group.add(out);freezeSubtree(out);markCullBox(out)}
       }
     }})
   }

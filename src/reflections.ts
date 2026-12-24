@@ -14,6 +14,14 @@ import {CourtyardProbe} from './courtyardProbe.ts'
 import {StreetProbe} from './streetProbe.ts'
 import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
+import {withFrustumCull} from './sceneCull.ts'
+
+const depthAttachment=[0x8d00] // gl.DEPTH_ATTACHMENT
+function discardDepth(renderer:T.WebGLRenderer){
+  const gl=renderer.getContext() as WebGL2RenderingContext|undefined
+  if(!gl||typeof gl.invalidateFramebuffer!=='function')return
+  try{gl.invalidateFramebuffer(gl.FRAMEBUFFER,depthAttachment)}catch{}
+}
 
 // The three fixed cameras preserve the individual wings of No. 6. The rest
 // of the city shares one roaming capture with two renderer-owned buffers.
@@ -93,6 +101,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   const actorVisible:boolean[]=[]
   let lastWeather='',lastQuarter=-1,lastKey=''
   let currentSky:Atmosphere|null=null,currentEyeY=0,currentFace=0,currentProbe:CourtyardProbe|null=null
+  let lastEyeX=0,lastEyeZ=0,lastTime=0,moveSpeed=0
   function capture(sky:Atmosphere,render:()=>void){
     // Auxiliary views borrow the last shadow map and must not consume a
     // pending main camera refresh or capture the player across six frames.
@@ -123,13 +132,16 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   const renderCourtyardFace=(face:number,view:T.PerspectiveCamera)=>{
     const incomplete=leftOut(renderer)
     renderer.setRenderTarget(currentProbe!.target,face)
-    renderer.render(scene,view)
+    withFrustumCull(view,scene,()=>renderer.render(scene,view))
+    discardDepth(renderer)
     return !incomplete()
   }
   const runCourtyardProbe=()=>{currentProbe!.update(lastKey,renderCourtyardFace)}
   const renderStreetFace=()=>{
+    const view=camera.children[currentFace] as T.PerspectiveCamera
     renderer.setRenderTarget(staging,currentFace)
-    renderer.render(scene,camera.children[currentFace] as T.PerspectiveCamera)
+    withFrustumCull(view,scene,()=>renderer.render(scene,view))
+    discardDepth(renderer)
   }
   const captureStreet=(face:number,x:number,z:number)=>{
     if(face===0){
@@ -183,9 +195,18 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       if(probe)settled=false
     }
     if(radius<23){roaming.reset();return}
+    const now=performance.now()*.001
+    if(lastTime>0){
+      const dt=now-lastTime
+      if(dt>.004&&dt<.25){
+        const instant=Math.hypot(eye.x-lastEyeX,eye.z-lastEyeZ)/dt
+        if(instant<60)moveSpeed+=(instant-moveSpeed)*Math.min(1,dt*6)
+      }else if(dt>=.25)moveSpeed=0
+    }
+    lastEyeX=eye.x;lastEyeZ=eye.z;lastTime=now
     currentSky=sky
     currentEyeY=eye.y
-    roaming.update(eye.x,eye.z,key,settled,captureStreet,swapStreet)
+    roaming.update(eye.x,eye.z,key,settled,captureStreet,swapStreet,moveSpeed)
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }

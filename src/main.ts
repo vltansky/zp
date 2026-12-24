@@ -25,7 +25,7 @@ import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {directStart,menu,menuReady} from './menu.ts'
-import {FrameBudget} from './frameBudget.ts'
+import {FrameBudget,ProMotionPacer} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -184,6 +184,7 @@ async function start(){
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const budget=new FrameBudget(device.sharpRatio/device.ratios[1])
+  const pacer=new ProMotionPacer()
   if(drive?.player.drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
     if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
@@ -194,7 +195,7 @@ async function start(){
     }
   }
   // A hidden tab may receive no animation callbacks until it resumes.
-  document.addEventListener('visibilitychange',()=>budget.pause())
+  document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
@@ -393,12 +394,12 @@ async function start(){
   const drink=cafeDrink()
   scene.add(garageFleet.car,bodyGroup,armsGroup,tracks.mesh,drink.group)
   const displays=handoff?await inSlices(shopDisplays()):undefined
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup],vehicleGlass,displays)
-  const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
-  reflectCars(glazing.road)
   // Phones and the low preset keep the plain crowns at every distance.
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
+  reflectCars(glazing.road)
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
@@ -644,10 +645,15 @@ async function start(){
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
   let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
+  let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
+  const temporalFrame:TemporalFrame={key:'',seconds:0,reduced:false,blur:false,high:false,cut:0}
   function render(now:number){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
+    const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
+    if(frames>=opens&&pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
+    const frameStart=performance.now()
     const elapsed=(now-last)/1000;last=now
     // Release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
@@ -659,7 +665,6 @@ async function start(){
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
-    const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
     if(budget.sample(elapsed,active)){
       sky.reduce(budget.reduced)
       resize()
@@ -815,12 +820,19 @@ async function start(){
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
     shaders.active=!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
-    draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
-      key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
-      seconds:elapsed,reduced:sky.reduced,
-      blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture,
-      high:wasHigh,cut:cameraCut
-    })
+    const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
+    if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){
+      keyCut=cameraCut;keyWeather=sky.weather;keyHour=hourBin;keyPhoto=photo.active;keySeated=seated;keyPaused=ui.paused;keyAerial=aerialOn
+      frameKey=`${cameraCut}:${sky.weather}:${hourBin}:${photo.active}:${seated}:${ui.paused}:${aerialOn}`
+    }
+    temporalFrame.key=frameKey
+    temporalFrame.seconds=elapsed
+    temporalFrame.reduced=sky.reduced
+    temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
+    temporalFrame.high=wasHigh
+    temporalFrame.cut=cameraCut
+    draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
+    if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     overlook?.drawn()
     photo.finish(canvas)

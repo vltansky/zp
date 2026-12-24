@@ -21,22 +21,48 @@ export function eyeRange(darkness:number,overhead=false):[number,number]{
 // returns from optics.ts before any of its passes.
 export const eyeOpen=(mobile:boolean,qa:boolean)=>!mobile&&!qa
 
+// Stage 1: 8x4 = 32 parallel threads (one full Apple Silicon SIMD32 wave),
+// partitioning the 24x14 metering grid cleanly across 3x3..3x4 tiles.
+const tileMeter=`
+uniform sampler2D image;
+varying vec2 st;
+void main(){
+  int tx=int(gl_FragCoord.x);
+  int ty=int(gl_FragCoord.y);
+  int x0=tx*3;
+  int y0=(ty*14)/4;
+  int y1=((ty+1)*14)/4;
+  float sum=0.,total=0.;
+  for(int y=0;y<4;y++){
+    int gy=y0+y;
+    if(gy>=y1)break;
+    for(int x=0;x<3;x++){
+      vec2 uv=(vec2(float(x0+x),float(gy))+.5)/vec2(24.,14.);
+      vec2 away=(uv-.5)*vec2(1.7,2.);
+      float weight=.2+exp(-2.*dot(away,away));
+      float light=dot(textureLod(image,uv,0.).rgb,vec3(.2126,.7152,.0722));
+      // The bounds also discard a stray NaN or a lamp inside one sample.
+      sum+=weight*log2(clamp(light,.004,8.));
+      total+=weight;
+    }
+  }
+  gl_FragColor=vec4(sum,total,0.,1.);
+}
+`
+
+// Stage 2: reduce the 32 L1-cached tile sums into the 1x1 exposure pixel.
 const meter=`
-uniform sampler2D image,previous;
+uniform sampler2D tiles,previous;
 uniform vec2 range,rates;
 uniform float key;
 uniform bool snap;
 varying vec2 st;
 void main(){
   float sum=0.,total=0.;
-  for(int y=0;y<14;y++)for(int x=0;x<24;x++){
-    vec2 uv=(vec2(float(x),float(y))+.5)/vec2(24.,14.);
-    vec2 away=(uv-.5)*vec2(1.7,2.);
-    float weight=.2+exp(-2.*dot(away,away));
-    float light=dot(textureLod(image,uv,0.).rgb,vec3(.2126,.7152,.0722));
-    // The bounds also discard a stray NaN or a lamp inside one sample.
-    sum+=weight*log2(clamp(light,.004,8.));
-    total+=weight;
+  for(int y=0;y<4;y++)for(int x=0;x<8;x++){
+    vec2 tile=texelFetch(tiles,ivec2(x,y),0).rg;
+    sum+=tile.x;
+    total+=tile.y;
   }
   float metered=sum/total;
   float goal=clamp((key-metered)*${eye.share.toFixed(3)},range.x,range.y);
@@ -55,14 +81,22 @@ export const exposeEye='gl_FragColor.rgb*=exp2(texture2D(eyeExposure,vec2(.5)).r
 
 // Meters the linear scene on the GPU into one pixel and never reads it back.
 export function eyeAdaptation(image:T.Texture){
+  const tiles=new T.WebGLRenderTarget(8,4,{format:T.RGFormat,type:T.HalfFloatType,depthBuffer:false,
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   const pixel=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,
     minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   let read=pixel(),write=pixel(),cut:number|undefined
   const exposure={value:read.texture},previous={value:read.texture},snap={value:true}
   const key={value:eye.key},range={value:new T.Vector2()},rates={value:new T.Vector2()}
+  const quad=new T.PlaneGeometry(2,2)
+  const reduceScene=new T.Scene()
+  reduceScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{image:{value:image}},depthTest:false,depthWrite:false,
+    vertexShader:fullscreenVertex,fragmentShader:tileMeter
+  })))
   const scene=new T.Scene()
-  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:{image:{value:image},previous,key,range,rates,snap},depthTest:false,depthWrite:false,
+  scene.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{tiles:{value:tiles.texture},previous,key,range,rates,snap},depthTest:false,depthWrite:false,
     vertexShader:fullscreenVertex,fragmentShader:meter
   })))
   return {
@@ -82,6 +116,17 @@ export function eyeAdaptation(image:T.Texture){
       write=read
       read=target
       return target
+    },
+    render(renderer:T.WebGLRenderer,ortho:T.Camera,target:T.WebGLRenderTarget){
+      renderer.setRenderTarget(tiles);renderer.render(reduceScene,ortho)
+      renderer.setRenderTarget(target);renderer.render(scene,ortho)
+    },
+    compile(renderer:T.WebGLRenderer,ortho:T.Camera){
+      renderer.setRenderTarget(tiles)
+      const p1=renderer.compileAsync(reduceScene,ortho)
+      renderer.setRenderTarget(write)
+      const p2=renderer.compileAsync(scene,ortho)
+      return [p1,p2]
     }
   }
 }

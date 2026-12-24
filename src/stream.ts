@@ -27,6 +27,7 @@ import {World,key} from './geography.ts'
 import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
+import {markCullBox} from './sceneCull.ts'
 interface Page {leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
 function release({group,leave}:Page){
   leave?.()
@@ -67,6 +68,10 @@ export class District{
   last=''
   scene:T.Scene
   world:World
+  private readonly headsA:number[]=[]
+  private readonly headsB:number[]=[]
+  private readonly crownsA:FineTree[]=[]
+  private readonly crownsB:FineTree[]=[]
   private ahead:Request[]=[]
   private overlookStreet?:Set<number>
   private overlookShown?:Set<number>
@@ -288,11 +293,22 @@ export class District{
     this.queue.sort((a,b)=>a.priority-b.priority)
   }
   private refreshLights(){
-    const pages=[...this.pages.values()]
-    this.lamps=pages.flatMap(p=>p.lamps)
-    this.heads=pages.flatMap(p=>p.heads)
-    this.crowns=pages.flatMap(p=>p.crowns)
-    this.porches=pages.flatMap(p=>p.porches)
+    this.lamps.length=0
+    this.porches.length=0
+    // Ping-pong persistent buffers so lampGrid.ts and crownDetail.ts still see
+    // a new array reference on every update without per-refresh allocations.
+    const heads=this.heads===this.headsA?this.headsB:this.headsA
+    const crowns=this.crowns===this.crownsA?this.crownsB:this.crownsA
+    heads.length=0
+    crowns.length=0
+    for(const p of this.pages.values()){
+      for(let i=0;i<p.lamps.length;i++)this.lamps.push(p.lamps[i])
+      for(let i=0;i<p.heads.length;i++)heads.push(p.heads[i])
+      for(let i=0;i<p.crowns.length;i++)crowns.push(p.crowns[i])
+      for(let i=0;i<p.porches.length;i++)this.porches.push(p.porches[i])
+    }
+    this.heads=heads
+    this.crowns=crowns
   }
   private *assemble({i,j,lod,architecture=lod}:Request,data?:GroundData):Generator<void,Page>{
     const cell=this.world.at(i,j),blocks:Blocker[]=[],lamps:T.Vector3[]=[]
@@ -338,6 +354,7 @@ export class District{
     // replace updateMatrixWorld with a no-op so Three's per-frame scene
     // traversal skips the entire subtree instead of visiting ~1000 static nodes.
     group.updateMatrixWorld(true)
+    markCullBox(group)
     group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
     group.matrixWorldAutoUpdate=false
     group.updateMatrixWorld=()=>{}

@@ -66,21 +66,30 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   const rock=!!cell.stone
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
-  const canvas=document.createElement('canvas')
-  if(data){
-    if(data.planting)rememberPlanting(canvas,data.planting)
-    canvas.width=data.mask.width;canvas.height=data.mask.height
-    const bitmap=(lod>0||data.planting)&&canvas.getContext('bitmaprenderer')
-    if(bitmap)bitmap.transferFromImageBitmap(data.mask)
-    else{
+  let map:T.Texture
+  if(data&&typeof ImageBitmap!=='undefined'&&data.mask instanceof ImageBitmap&&(lod>0||data.planting)){
+    const mask=data.mask
+    // Key planting coverage on the ImageBitmap so lawns.ts hits the WeakMap
+    // cache without touching a 2D canvas context.
+    if(data.planting)rememberPlanting(mask as unknown as HTMLCanvasElement,data.planting)
+    map=new T.Texture(mask)
+    map.flipY=false
+    map.needsUpdate=true
+    if(device.mobile)map.onUpdate=()=>{mask.close();map.onUpdate=null}
+    map.addEventListener('dispose',()=>mask.close())
+  }else{
+    const canvas=document.createElement('canvas')
+    if(data){
+      if(data.planting)rememberPlanting(canvas,data.planting)
+      canvas.width=data.mask.width;canvas.height=data.mask.height
       try{canvas.getContext('2d')!.drawImage(data.mask,0,0)}
       finally{data.mask.close()}
-    }
-  }else paint(w,cell,lod,canvas)
-  // The synchronous fallback must retain grass coverage as well, even
-  // when this page is first seen from outside the lawn radius.
-  if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
-  const map=uploadOnce(new T.CanvasTexture(canvas))
+    }else paint(w,cell,lod,canvas)
+    // The synchronous fallback must retain grass coverage as well, even
+    // when this page is first seen from outside the lawn radius.
+    if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
+    map=uploadOnce(new T.CanvasTexture(canvas))
+  }
   map.anisotropy=Math.min(4,device.anisotropy)
   const m=new T.MeshStandardMaterial({map,roughness:.88})
   m.userData.page=true

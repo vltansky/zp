@@ -46,16 +46,16 @@ function clearShade(renderer:T.WebGLRenderer){
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false,qa=false){
   const supported=renderer.extensions.has('EXT_color_buffer_float')
-  // Keep subpixel wires visible on desktop. Phones can round two samples
-  // up to four, duplicating the full float colour and depth targets.
+  // Keep subpixel wires visible on desktop while staying under Apple Silicon's
+  // 32 B/px TBDR tile cap (2x RGBA16F + 2x depth = 24 B/px). Phones skip MSAA.
   const target=new T.WebGLRenderTarget(1,1,{
-    type:T.HalfFloatType,samples:device.mobile?0:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
+    type:T.HalfFloatType,samples:device.mobile?0:2,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   })
   const screen=new SmoothScreen(renderer,device.antialias)
   const night={value:0},rain={value:false}
   const eye=supported&&eyeOpen(device.mobile,qa)?eyeAdaptation(target.texture):null
   const eyeUniforms=eye?.uniforms??{},eyeSampler=eye?'uniform sampler2D eyeExposure;':'',adapt=eye?exposeEye:''
-  const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:0}
+  const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:18}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
   fallbackLut.needsUpdate=true
@@ -79,6 +79,61 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       return vec3(xy,invProjection[3].z)/(invProjection[2].w*d+invProjection[3].w);
     }
   `
+  // Half-res R16F linear depth (-p.z, clamped to 65504 for sky) shared by
+  // half-res SSAO and quarter-res shafts so neither fetches full-res 32-bit depth.
+  const linearDepth=new T.WebGLRenderTarget(1,1,{
+    format:T.RedFormat,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false
+  })
+  const linearDepthScene=new T.Scene()
+  linearDepthScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{depthMap:depthUniforms.depthMap,invProjection:depthUniforms.invProjection},
+    depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`
+    uniform sampler2D depthMap;
+    uniform mat4 invProjection;
+    varying vec2 st;
+    void main(){
+      float raw=texture2D(depthMap,st).r;
+      float d=raw*2.-1.;
+      float z=raw>.99999?65504.:min(65504.,-invProjection[3].z/max(invProjection[2].w*d+invProjection[3].w,1e-7));
+      gl_FragColor=vec4(z,0.,0.,1.);
+    }`
+  })))
+  // Quarter-res R8 light shafts: march toward the sun against half-res linear
+  // depth and store half-scaled intensity so peaks near the sun disc never clip.
+  const shaftTarget=new T.WebGLRenderTarget(1,1,{
+    format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false
+  })
+  const shaftScene=new T.Scene()
+  shaftScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},sunUV,raySteps},
+    depthTest:false,depthWrite:false,vertexShader,
+    fragmentShader:`
+    uniform sampler2D linearDepth;
+    uniform vec2 size;
+    uniform vec2 sunUV;
+    uniform int raySteps;
+    varying vec2 st;
+    void main(){
+      float steps=max(float(raySteps),1.);
+      vec2 aspect=vec2(size.x/size.y,1.);
+      vec2 toSun=sunUV-st;
+      vec2 delta=toSun/steps;
+      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      vec2 uv=st+delta*jitter;
+      float weight=1.,light=0.;
+      for(int i=0;i<32;i++){
+        if(i>=raySteps)break;
+        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(linearDepth,uv).r>1500.){
+          float d=length((uv-sunUV)*aspect);
+          light+=weight*(exp(-d*7.)*.3+exp(-d*20.)*1.6);
+        }
+        weight*=.965;
+        uv+=delta;
+      }
+      gl_FragColor=vec4(light/steps*.5,0.,0.,1.);
+    }`
+  })))
   // Four bytes per pixel, no additional depth buffer or multisampling. Alpha
   // holds the open share, RGB the light returned by whatever closes the rest.
   // Phones never draw this pass.
@@ -86,10 +141,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ...(device.mobile?{}:{minFilter:T.NearestFilter,magFilter:T.NearestFilter})})
   const ambient=new T.Scene()
   ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{...depthUniforms,image:{value:target.texture}},depthTest:false,depthWrite:false,vertexShader,
+    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture}},
+    depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
-    uniform sampler2D image;
-    ${depthShader}
+    uniform sampler2D image,linearDepth;
+    uniform vec2 size;
+    uniform mat4 invProjection;
+    varying vec2 st;
+    vec3 linearPoint(vec2 uv){
+      float z=texture2D(linearDepth,uv).r;
+      vec2 xy=((uv*2.-1.)*vec2(invProjection[0].x,invProjection[1].y)+invProjection[3].xy)*z;
+      return vec3(xy,-z);
+    }
     vec4 shade(vec3 p){
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
@@ -105,7 +168,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         vec2 uv=st+radius*spoke*dist;
         spoke=turn*spoke;
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
-        vec3 ray=point(uv)-p;
+        vec3 ray=linearPoint(uv)-p;
         float l=length(ray);
         float block=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
         ao+=block;
@@ -121,7 +184,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // A square root spends the eight bits on dim light.
       return vec4(sqrt(min(hit.rgb,vec3(2.))*closed),1.-closed);
     }
-    void main(){gl_FragColor=shade(point(st));}`
+    void main(){gl_FragColor=shade(linearPoint(st));}`
   })))
   // Threshold once in linear HDR. Wide highlights now reuse a quarter-size
   // texture instead of fetching eight full-resolution neighbours per pixel.
@@ -153,7 +216,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunUV,sunTint,sunRays,raySteps,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget.texture},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -165,13 +228,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform float streetMix,streetReady;
     ${projection}
     uniform float night;
-    uniform vec2 sunUV;
     uniform vec3 sunTint;
     uniform float sunRays;
-    uniform int raySteps;
     uniform vec3 horizon,sunDir;
     uniform float glow,disc,airDensity;
-    uniform sampler2D image,occlusion,bloomMap,atmosphereLut;
+    uniform sampler2D image,occlusion,bloomMap,shaftMap,atmosphereLut;
     uniform vec2 aoSize;
     uniform bool doBloom,useHistory;
     ${depthShader}
@@ -215,33 +276,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
     }
     vec3 bloom(){
-      vec2 offset=6./size;
-      vec3 spill=texture2D(bloomMap,st+vec2(offset.x,0.)).rgb+texture2D(bloomMap,st-vec2(offset.x,0.)).rgb
-        +texture2D(bloomMap,st+vec2(0.,offset.y)).rgb+texture2D(bloomMap,st-vec2(0.,offset.y)).rgb;
       // The halo adds light, so the day factor is lower than the glow alone
       // would need. An evenly bright wall keeps the calibrated April level.
-      return spill*mix(.0064,.019,night);
-    }
-    // Light shafts: march from the pixel toward the sun and count open sky.
-    // Crowns, cornices and wires cut the bright halo around the sun into
-    // beams. The depth buffer already marks the sky, so no extra pass is needed.
-    float shafts(){
-      vec2 aspect=vec2(size.x/size.y,1.);
-      vec2 toSun=sunUV-st;
-      vec2 delta=toSun/float(raySteps);
-      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-      vec2 uv=st+delta*jitter;
-      float weight=1.,light=0.;
-      for(int i=0;i<32;i++){
-        if(i>=raySteps)break;
-        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(depthMap,uv).r>.99999){
-          float d=length((uv-sunUV)*aspect);
-          light+=weight*(exp(-d*7.)*.3+exp(-d*20.)*1.6);
-        }
-        weight*=.965;
-        uv+=delta;
-      }
-      return light/float(raySteps);
+      return texture2D(bloomMap,st).rgb*mix(.0256,.076,night);
     }
     // Sample the precomputed 256x64 directional atmosphere LUT (azimuth relative
     // to sun x elevation). Replaces per-pixel Rayleigh/Mie/horizon math with 1 tap.
@@ -304,7 +341,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
         float air=depth>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
-        color+=sunTint*shafts()*sunRays*air;
+        color+=sunTint*(texture2D(shaftMap,st).r*2.)*sunRays*air;
       }
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
@@ -331,7 +368,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       ${displayLook}
     }`
   })))
-  const sampleCount=(temporal:boolean)=>device.mobile||temporal?0:4
+  const sampleCount=(temporal:boolean)=>device.mobile||temporal?0:2
   function setSamples(count:number){
     if(target.samples===count)return
     target.dispose()
@@ -339,8 +376,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   }
   let unshaded=false
   function resizePost(){
+    aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
+    linearDepth.setSize(aoSize.x,aoSize.y)
+    shaftTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
     if(!device.mobile){
-      aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
       // A resize empties the target, and empty reads as full shade.
       if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
@@ -394,6 +433,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(target);renderer.render(scene,cam)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
+      const needAo=!device.mobile&&!frame?.high
+      const needShafts=sunRays.value>.001
+      if(needAo||needShafts){
+        renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
+      }
       if(!device.mobile){
         // Contact shade ends 92 m from the eye. Overhead the map stays open.
         if(!frame?.high||!unshaded){
@@ -403,13 +447,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         }
         unshaded=!!frame?.high
       }
+      if(needShafts){
+        renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)
+      }
       if(doBloom.value){
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
         halo.render(renderer,haloShare(darkness))
       }
       if(eye){
-        renderer.setRenderTarget(eye.begin(frame?.cut??0,frame?.seconds??0,darkness,sun?.stops,frame?.high))
-        renderer.render(eye.scene,ortho)
+        eye.render(renderer,ortho,eye.begin(frame?.cut??0,frame?.seconds??0,darkness,sun?.stops,frame?.high))
       }
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){
@@ -429,12 +475,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     try{
       target.setSize(48,48)
       const compileList:Promise<unknown>[]=[]
+      renderer.setRenderTarget(linearDepth)
+      compileList.push(renderer.compileAsync(linearDepthScene,ortho))
+      renderer.setRenderTarget(shaftTarget)
+      compileList.push(renderer.compileAsync(shaftScene,ortho))
       if(!device.mobile){
         renderer.setRenderTarget(ao)
         compileList.push(renderer.compileAsync(ambient,ortho))
         renderer.setRenderTarget(bloomTarget)
         compileList.push(renderer.compileAsync(bloomScene,ortho),...halo.compile(renderer))
-        if(eye)compileList.push(renderer.compileAsync(eye.scene,ortho))
+        if(eye)compileList.push(...eye.compile(renderer,ortho))
       }
       renderer.setRenderTarget(null)
       compileList.push(renderer.compileAsync(post,ortho))
@@ -444,13 +494,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Touch fullscreen pipelines while the street can still respond.
       dims.set(48,48)
       resizePost()
+      renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
+      renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)
       if(!device.mobile){
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
         bloomTarget.setSize(12,12);halo.resize()
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
         halo.render(renderer,haloShare(night.value))
         if(eye){
-          renderer.setRenderTarget(eye.begin(0,0,0));renderer.render(eye.scene,ortho)
+          eye.render(renderer,ortho,eye.begin(0,0,0))
           eye.reset()
         }
       }
@@ -472,7 +524,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }else renderer.getDrawingBufferSize(dims)
       target.setSize(dims.x,dims.y)
       resizePost()
-      for(const buffer of [target,ao])renderer.initRenderTarget(buffer)
+      for(const buffer of [target,linearDepth,shaftTarget,ao])renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
       return release
     }finally{renderer.setRenderTarget(null)}

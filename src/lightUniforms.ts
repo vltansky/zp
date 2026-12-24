@@ -6,29 +6,106 @@ interface Uniform {id:string|number;setValue(gl:unknown,value:unknown,textures?:
 export interface Uniforms {seq:Uniform[]}
 interface Seen {frame:number;version:number;numbers:number[]}
 
-const groups=new Set(['directionalLights','directionalLightShadows','directionalShadowMatrix','spotLights','spotLightShadows',
-  'spotLightMatrix','pointLights','pointLightShadows','pointShadowMatrix','hemisphereLights','ambientLightColor'])
+type Reader=(value:unknown,out:number[])=>void
+type Vec2={x:number;y:number}
+type Vec3={x:number;y:number;z:number}
+type RGB={r:number;g:number;b:number}
+type Mat4={elements:ArrayLike<number>}
+type DirLight={direction:Vec3;color:RGB}
+type SpotLight={color:RGB;position:Vec3;direction:Vec3;distance:number;coneCos:number;penumbraCos:number;decay:number}
+type PointLight={color:RGB;position:Vec3;decay:number;distance:number}
+type HemiLight={direction:Vec3;skyColor:RGB;groundColor:RGB}
+type Shadow={shadowIntensity:number;shadowBias:number;shadowNormalBias:number;shadowRadius:number;shadowMapSize:Vec2}
+type PointShadow=Shadow&{shadowCameraNear:number;shadowCameraFar:number}
+
+function readNumbers(value:unknown,out:number[]){
+  const arr=value as ArrayLike<number>
+  for(let i=0;i<arr.length;i++)out.push(arr[i])
+}
+function readMatrices(value:unknown,out:number[]){
+  const arr=value as Mat4[]
+  for(let i=0;i<arr.length;i++){
+    const e=arr[i].elements
+    for(let j=0;j<16;j++)out.push(e[j])
+  }
+}
+function readDirectionalLights(value:unknown,out:number[]){
+  const arr=value as DirLight[]
+  for(let i=0;i<arr.length;i++){
+    const l=arr[i],d=l.direction,c=l.color
+    out.push(d.x,d.y,d.z,c.r,c.g,c.b)
+  }
+}
+function readShadows(value:unknown,out:number[]){
+  const arr=value as Shadow[]
+  for(let i=0;i<arr.length;i++){
+    const s=arr[i],sz=s.shadowMapSize
+    out.push(s.shadowIntensity,s.shadowBias,s.shadowNormalBias,s.shadowRadius,sz.x,sz.y)
+  }
+}
+function readSpotLights(value:unknown,out:number[]){
+  const arr=value as SpotLight[]
+  for(let i=0;i<arr.length;i++){
+    const l=arr[i],c=l.color,p=l.position,d=l.direction
+    out.push(c.r,c.g,c.b,p.x,p.y,p.z,d.x,d.y,d.z,l.distance,l.coneCos,l.penumbraCos,l.decay)
+  }
+}
+function readPointLights(value:unknown,out:number[]){
+  const arr=value as PointLight[]
+  for(let i=0;i<arr.length;i++){
+    const l=arr[i],c=l.color,p=l.position
+    out.push(c.r,c.g,c.b,p.x,p.y,p.z,l.decay,l.distance)
+  }
+}
+function readPointShadows(value:unknown,out:number[]){
+  const arr=value as PointShadow[]
+  for(let i=0;i<arr.length;i++){
+    const s=arr[i],sz=s.shadowMapSize
+    out.push(s.shadowIntensity,s.shadowBias,s.shadowNormalBias,s.shadowRadius,sz.x,sz.y,s.shadowCameraNear,s.shadowCameraFar)
+  }
+}
+function readHemiLights(value:unknown,out:number[]){
+  const arr=value as HemiLight[]
+  for(let i=0;i<arr.length;i++){
+    const l=arr[i],d=l.direction,s=l.skyColor,g=l.groundColor
+    out.push(d.x,d.y,d.z,s.r,s.g,s.b,g.r,g.g,g.b)
+  }
+}
+
+const readers=new Map<string,Reader>([
+  ['directionalLights',readDirectionalLights],
+  ['directionalLightShadows',readShadows],
+  ['directionalShadowMatrix',readMatrices],
+  ['spotLights',readSpotLights],
+  ['spotLightShadows',readShadows],
+  ['spotLightMatrix',readMatrices],
+  ['pointLights',readPointLights],
+  ['pointLightShadows',readPointShadows],
+  ['pointShadowMatrix',readMatrices],
+  ['hemisphereLights',readHemiLights],
+  ['ambientLightColor',readNumbers]
+])
+
 // A lamp that is off adds nothing wherever it stands. Its place turns with the
 // camera, so without this rule it would be sent on every frame of the day.
-const lamps=new Set(['spotLights','pointLights'])
-
-function read(value:unknown,out:number[]){
-  if(typeof value==='number')out.push(value)
-  else if(typeof value==='boolean')out.push(+value)
-  else if(value&&typeof value==='object')for(const key in value)read((value as Record<string,unknown>)[key],out)
+function dark(value:unknown){
+  if(!Array.isArray(value))return false
+  for(let i=0;i<value.length;i++){
+    const c=(value[i] as {color?:RGB})?.color
+    if(!c||c.r||c.g||c.b)return false
+  }
+  return true
 }
-const dark=(value:unknown)=>Array.isArray(value)&&
-  value.every(({color}:{color?:{r:number;g:number;b:number}})=>color&&!color.r&&!color.g&&!color.b)
 
 // The frame number must grow before the lights of each picture are set up.
 export function lightUniforms(frame:()=>number){
   const seen=new WeakMap<object,Seen>()
   let scratch:number[]=[]
-  const version=(value:object,id:string)=>{
+  const version=(value:object,read:Reader,isLamp:boolean)=>{
     const now=frame(),last=seen.get(value)
     if(last?.frame===now)return last.version
     scratch.length=0
-    if(lamps.has(id)&&dark(value))scratch.push(value instanceof Array?value.length:0)
+    if(isLamp&&dark(value))scratch.push(Array.isArray(value)?value.length:0)
     else read(value,scratch)
     if(!last){
       seen.set(value,{frame:now,version:0,numbers:scratch})
@@ -48,11 +125,13 @@ export function lightUniforms(frame:()=>number){
   return (uniforms:Uniforms)=>{
     for(const uniform of uniforms.seq){
       const id=String(uniform.id)
-      if(!groups.has(id))continue
+      const read=readers.get(id)
+      if(!read)continue
+      const isLamp=id==='spotLights'||id==='pointLights'
       const send=uniform.setValue
       let sent:unknown,at=-1
       uniform.setValue=function(gl,value,textures){
-        const now=version(value as object,id)
+        const now=version(value as object,read,isLamp)
         if(sent===value&&at===now)return
         send.call(this,gl,value,textures)
         sent=value;at=now

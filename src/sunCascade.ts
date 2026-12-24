@@ -78,6 +78,11 @@ export type FarShadow={
   gradual:boolean
   // Shares are still being drawn: the light must stay where it is.
   building:boolean
+  // Tracks the latest streamRevision so ShadowCache only rescans sway meshes
+  // when scene geometry actually changes.
+  streamRevision:number
+  // 16-bit depth halves far shadow VRAM and bandwidth without near-field bias loss.
+  readonly depthType:T.TextureDataType
   readonly slices:readonly number[]
 }
 function triangles(mesh:T.Mesh){
@@ -133,7 +138,7 @@ export function sunCascade(scene:T.Scene){
   castsProxyShadows(far)
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
-  const state:FarShadow={light:far,gradual:false,building:false,slices}
+  const state:FarShadow={light:far,gradual:false,building:false,streamRevision:-1,depthType:T.UnsignedShortType,slices}
   let revision=-1,reach=192,refreshed=0,asked=2048
   // Bias grows with the texel, or wide maps would stripe every flat roof.
   const fit=()=>{
@@ -170,6 +175,7 @@ export function sunCascade(scene:T.Scene){
       }
     },
     frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean,whole=true){
+      state.streamRevision=streamRevision
       if(!far.visible)return
       const target=far.target.position
       const wide=mapShadow.reach>0

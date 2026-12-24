@@ -93,7 +93,11 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
       paintWear(world,cell,lod,surface,street.walks)
       transfer.push(wear=surface.transferToImageBitmap())
     }
-    const result:GroundData={buildings,street,planting,mask:image.transferToImageBitmap(),wear,
+    // Pre-flip on the worker so WebGL uploads the ImageBitmap directly with
+    // the same V-axis orientation as CanvasTexture (which uses UNPACK_FLIP_Y_WEBGL).
+    const mask=await createImageBitmap(image,{imageOrientation:'flipY'})
+    image.width=image.height=0
+    const result:GroundData={buildings,street,planting,mask,wear,
       position:position.array,normal:normal.array,pool:pool.array,skyLoss}
     transfer.push(result.mask,position.array.buffer,normal.array.buffer,pool.array.buffer)
     slot?.write({result,transfer})

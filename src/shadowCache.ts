@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {leftOut} from './programReady.ts'
+import {withFrustumCull} from './sceneCull.ts'
 import type {FarShadow} from './sunCascade.ts'
 
 // Leaves and the flag bend in the breeze. Everything else that is not an
@@ -11,8 +12,8 @@ const sways=(o:T.Object3D):o is T.Mesh=>o instanceof T.Mesh&&o.castShadow&&
 
 // Three attaches four unused colour bytes to every depth texel. One is enough
 // to complete the framebuffer and pays for the extra layers kept here.
-function shadowTarget(size:T.Vector2){
-  const depthTexture=new T.DepthTexture(size.x,size.y,T.UnsignedIntType)
+function shadowTarget(size:T.Vector2,type:T.TextureDataType=T.UnsignedIntType){
+  const depthTexture=new T.DepthTexture(size.x,size.y,type)
   depthTexture.compareFunction=T.LessEqualCompare
   depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
   return new T.WebGLRenderTarget(size.x,size.y,{format:T.RedFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture})
@@ -22,8 +23,22 @@ function free(target:T.WebGLRenderTarget|null){
   target?.dispose()
 }
 const noop=()=>{}
+const colorAttachment=[0x8ce0] // gl.COLOR_ATTACHMENT0
 const framebuffer=(renderer:T.WebGLRenderer,target:T.WebGLRenderTarget)=>
-  (renderer.properties.get(target) as {__webglFramebuffer:WebGLFramebuffer}).__webglFramebuffer
+  (renderer.properties.get(target) as {__webglFramebuffer?:WebGLFramebuffer}).__webglFramebuffer
+function discardColor(renderer:T.WebGLRenderer,target:T.WebGLRenderTarget|null){
+  if(!target)return
+  const gl=renderer.getContext() as WebGL2RenderingContext|undefined
+  if(!gl||typeof gl.invalidateFramebuffer!=='function')return
+  const fb=framebuffer(renderer,target)
+  if(!fb)return
+  try{
+    const current=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER,fb)
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER,colorAttachment)
+    renderer.setRenderTarget(current,face,level)
+  }catch{}
+}
 
 // Three layers of depth: still things, the same with leaves over them, and
 // the live map with the moving actors drawn over a copy every frame.
@@ -37,6 +52,7 @@ export class ShadowCache{
   private readonly rest:T.Light[]=[]
   private slice=-1
   private gaps=false
+  private lastSwayRevision=NaN
   private readonly built=new T.Matrix4()
   private readonly collectSway=(o:T.Object3D)=>{
     if(sways(o)){o.layers.enable(swayLayer);this.swaying.push(o)}
@@ -47,6 +63,7 @@ export class ShadowCache{
   dispose(){
     free(this.still);free(this.leafy)
     this.still=this.leafy=null
+    this.lastSwayRevision=NaN
     this.dirty=true
   }
   // Runs inside Three's own shadow step, where the render state is valid.
@@ -75,7 +92,7 @@ export class ShadowCache{
         try{base(rest,scene,camera)}finally{rest.length=0}
       }
       if(distant)this.renderFar(renderer,base,scene,camera,far)
-      if(near)this.render(renderer,base,scene,camera,light,actors)
+      if(near)this.render(renderer,base,scene,camera,light,actors,far.streamRevision)
     }
   }
   private dropSpare(){
@@ -84,8 +101,11 @@ export class ShadowCache{
     this.slice=-1
   }
   private renderLight(base:T.WebGLShadowMap['render'],light:T.DirectionalLight,scene:T.Scene,camera:T.Camera){
+    light.updateMatrixWorld()
+    light.target.updateMatrixWorld()
+    light.shadow.updateMatrices(light)
     this.single[0]=light
-    try{base(this.single,scene,camera)}finally{this.single.length=0}
+    try{withFrustumCull(light.shadow.camera,scene,()=>base(this.single,scene,camera))}finally{this.single.length=0}
   }
   // A step along the street redraws several hundred distant casters. Build
   // that map beside the visible one, a share per frame, and swap it in whole.
@@ -99,8 +119,9 @@ export class ShadowCache{
         this.slice=-1
         far.gradual=far.building=false
         const incomplete=leftOut(renderer)
-        shadow.map??=shadowTarget(shadow.mapSize)
+        shadow.map??=shadowTarget(shadow.mapSize,far.depthType)
         this.renderLight(base,light,scene,camera)
+        discardColor(renderer,shadow.map as T.WebGLRenderTarget)
         // Meshes waiting for their shader would stay without a shadow here.
         if(incomplete())shadow.needsUpdate=true
         return
@@ -112,11 +133,14 @@ export class ShadowCache{
     const shown=shadow.map as T.WebGLRenderTarget,matrix=this.built.copy(shadow.matrix),mask=shadow.camera.layers.mask
     if(!this.slice)this.gaps=false
     const incomplete=leftOut(renderer),clear=renderer.clear
-    shadow.map=this.spare??=shadowTarget(shadow.mapSize)
+    shadow.map=this.spare??=shadowTarget(shadow.mapSize,far.depthType)
     shadow.camera.layers.mask=far.slices[this.slice]
     if(this.slice)renderer.clear=noop
     shadow.needsUpdate=true
-    try{this.renderLight(base,light,scene,camera)}
+    try{
+      this.renderLight(base,light,scene,camera)
+      discardColor(renderer,this.spare)
+    }
     finally{
       renderer.clear=clear
       shadow.camera.layers.mask=mask
@@ -146,7 +170,10 @@ export class ShadowCache{
     shadow.needsUpdate=true
     // Depth copied from the layer below must survive.
     if(over)renderer.clear=noop
-    try{this.renderLight(base,light,scene,camera)}
+    try{
+      this.renderLight(base,light,scene,camera)
+      discardColor(renderer,target)
+    }
     finally{
       renderer.clear=clear
       shadow.map=live
@@ -156,13 +183,16 @@ export class ShadowCache{
     }
     return incomplete()
   }
-  private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[]){
+  private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[],streamRevision:number){
     const {shadow}=light,{mapSize}=shadow
     if(this.still&&(this.still.width!==mapSize.x||this.still.height!==mapSize.y))this.dispose()
     if(this.dirty||!this.still){
       this.still??=shadowTarget(mapSize)
-      this.swaying.length=0
-      scene.traverse(this.collectSway)
+      if(this.lastSwayRevision!==streamRevision){
+        this.lastSwayRevision=streamRevision
+        this.swaying.length=0
+        scene.traverse(this.collectSway)
+      }
       for(let i=0;i<actors.length;i++)this.hide(actors[i])
       for(let i=0;i<this.swaying.length;i++)this.hide(this.swaying[i])
       this.dirty=this.draw(renderer,base,scene,camera,light,this.still,false)
@@ -194,8 +224,8 @@ export class ShadowCache{
     const {width:x,height:y}=from
     state.setScissorTest(false)
     state.buffers.depth.setMask(true)
-    state.bindFramebuffer(gl.READ_FRAMEBUFFER,framebuffer(renderer,from))
-    state.bindFramebuffer(gl.DRAW_FRAMEBUFFER,framebuffer(renderer,to))
+    state.bindFramebuffer(gl.READ_FRAMEBUFFER,framebuffer(renderer,from)!)
+    state.bindFramebuffer(gl.DRAW_FRAMEBUFFER,framebuffer(renderer,to)!)
     gl.blitFramebuffer(0,0,x,y,0,0,x,y,gl.DEPTH_BUFFER_BIT,gl.NEAREST)
     state.bindFramebuffer(gl.READ_FRAMEBUFFER,null)
     renderer.setRenderTarget(current,face,level)

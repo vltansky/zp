@@ -8,18 +8,17 @@ const count=4
 // How much of a wider level joins the next one up.
 const spread=.85
 
-const down=`
+const downKaris=`
   uniform sampler2D image;
   uniform vec2 texel;
-  uniform bool compress;
   varying vec2 st;
   vec3 at(float x,float y){return texture2D(image,st+vec2(x,y)*texel).rgb;}
-  // Give bright texels less weight. A glint one pixel wide would otherwise
-  // flash across the whole halo as the camera moves. The factor stays low,
-  // because a distant street lamp is just as small and must keep its glow.
+  // Give bright texels less weight on level 0. A glint one pixel wide would
+  // otherwise flash across the whole halo as the camera moves. The factor stays
+  // low, because a distant street lamp is just as small and must keep its glow.
   vec4 box(vec3 a,vec3 b,vec3 c,vec3 d,float share){
     vec3 mean=(a+b+c+d)*.25;
-    float weight=compress?share/(1.+.25*dot(mean,vec3(.2126,.7152,.0722))):share;
+    float weight=share/(1.+.25*dot(mean,vec3(.2126,.7152,.0722)));
     return vec4(mean*weight,weight);
   }
   void main(){
@@ -30,17 +29,32 @@ const down=`
       +box(a,b,d,e,.125)+box(b,c,e,f,.125)+box(d,e,g,h,.125)+box(e,f,h,i,.125);
     gl_FragColor=vec4(sum.rgb/sum.a,1.);
   }`
+// Levels 1-3 are already Karis-suppressed; 4 bilinear taps at (±1, ±1) cover
+// a 4x4 footprint with 3.25x fewer fetches than the 13-tap kernel.
+const downFast=`
+  uniform sampler2D image;
+  uniform vec2 texel;
+  varying vec2 st;
+  void main(){
+    vec3 sum=texture2D(image,st+vec2(-1.,-1.)*texel).rgb
+      +texture2D(image,st+vec2(1.,-1.)*texel).rgb
+      +texture2D(image,st+vec2(-1.,1.)*texel).rgb
+      +texture2D(image,st+vec2(1.,1.)*texel).rgb;
+    gl_FragColor=vec4(sum*.25,1.);
+  }`
+// 4 bilinear taps at (±0.5, ±0.5) reproduce the exact 3x3 tent weights
+// [1,2,1; 2,4,2; 1,2,1]/16 with 2.25x fewer fetches.
 const up=`
   uniform sampler2D image;
   uniform vec2 texel;
   uniform float strength;
   varying vec2 st;
-  vec3 at(float x,float y){return texture2D(image,st+vec2(x,y)*texel).rgb;}
   void main(){
-    vec3 sum=4.*at(0.,0.)
-      +2.*(at(-1.,0.)+at(1.,0.)+at(0.,-1.)+at(0.,1.))
-      +at(-1.,-1.)+at(1.,-1.)+at(-1.,1.)+at(1.,1.);
-    gl_FragColor=vec4(sum*strength/16.,1.);
+    vec3 sum=texture2D(image,st+vec2(-.5,-.5)*texel).rgb
+      +texture2D(image,st+vec2(.5,-.5)*texel).rgb
+      +texture2D(image,st+vec2(-.5,.5)*texel).rgb
+      +texture2D(image,st+vec2(.5,.5)*texel).rgb;
+    gl_FragColor=vec4(sum*(strength*.25),1.);
   }`
 
 export function bloomPyramid(top:T.WebGLRenderTarget){
@@ -51,9 +65,11 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
     scene.add(new T.Mesh(plane,new T.ShaderMaterial({uniforms:shared,depthTest:false,depthWrite:false,blending,vertexShader,fragmentShader})))
     return {scene,uniforms:shared}
   }
-  const compress={value:false},strength={value:0}
-  const shrink=pass(down,{compress},T.NoBlending),grow=pass(up,{strength},T.AdditiveBlending)
-  const draw=(renderer:T.WebGLRenderer,{scene,uniforms}:typeof shrink,from:T.WebGLRenderTarget,to:T.WebGLRenderTarget)=>{
+  const strength={value:0}
+  const shrinkKaris=pass(downKaris,{},T.NoBlending)
+  const shrinkFast=pass(downFast,{},T.NoBlending)
+  const grow=pass(up,{strength},T.AdditiveBlending)
+  const draw=(renderer:T.WebGLRenderer,{scene,uniforms}:typeof shrinkKaris,from:T.WebGLRenderTarget,to:T.WebGLRenderTarget)=>{
     uniforms.image.value=from.texture
     uniforms.texel.value.set(1/from.width,1/from.height)
     renderer.setRenderTarget(to)
@@ -70,8 +86,7 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
     // `wide` is the share of the halo added to the tight glow.
     render(renderer:T.WebGLRenderer,wide:number){
       levels.forEach((level,i)=>{
-        compress.value=!i
-        draw(renderer,shrink,i?levels[i-1]:top,level)
+        draw(renderer,i?shrinkFast:shrinkKaris,i?levels[i-1]:top,level)
       })
       // Adding to a level must not clear what it already holds.
       const clearing=renderer.autoClear
@@ -85,7 +100,7 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
     },
     compile(renderer:T.WebGLRenderer){
       renderer.setRenderTarget(levels[0])
-      return [shrink,grow].map(({scene})=>renderer.compileAsync(scene,ortho))
+      return [shrinkKaris,shrinkFast,grow].map(({scene})=>renderer.compileAsync(scene,ortho))
     }
   }
 }
