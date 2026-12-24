@@ -297,15 +297,16 @@ export class FootTraffic{
     }
     return false
   }
-  private near=(x:number,z:number,y?:number)=>{
+  private near(x:number,z:number,y?:number){
     if(nearPlayer(this.observer,x,z,y))return true
     const guests=this.guests
     for(let i=0;i<guests.length;i++)if(nearPlayer(guests[i],x,z,y))return true
     return false
   }
-  private occupied=(x:number,z:number)=>this.near(x,z)
-  private unblocked=(x:number,z:number)=>!this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
-  private landing=(x:number,z:number,w:Person)=>{
+  private unblocked(x:number,z:number){
+    return !this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
+  }
+  private landingImpl(x:number,z:number,w:Person){
     if(!this.unblocked(x,z))return false
     const people=this.people
     for(let i=0;i<people.length;i++){
@@ -314,11 +315,14 @@ export class FootTraffic{
     }
     return true
   }
-  private free=(x:number,z:number,w:Person)=>!this.occupied(x,z)&&this.landing(x,z,w)
-  private alight=(id:number,door:Point,car:Motorist,w:Person)=>{
+  private occupied?:(x:number,z:number)=>boolean
+  private landing?:(x:number,z:number,w:Person)=>boolean
+  private free?:(x:number,z:number,w:Person)=>boolean
+  private alight?:(id:number,door:Point,car:Motorist,w:Person)=>ReturnType<typeof exitPath>
+  private alightImpl(id:number,door:Point,car:Motorist,w:Person){
     const stop=this.platforms.get(id)
     if(!stop)return
-    const clear=(x:number,z:number)=>!this.occupied(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
+    const clear=(x:number,z:number)=>!this.near(x,z)&&!this.blocked(x,z,.35)&&clearFootway(this.world,x,z)
     const paths=footPaths(this.world,door,18),sign=w.seed%2?1:-1
     // Keep the doorstep clear. Further along, a moving pedestrian
     // can be followed once the rider reaches the pavement.
@@ -331,7 +335,7 @@ export class FootTraffic{
       }
       return true
     }
-    const step=exitPath(this.world,stop,paths,door,car,(x,z)=>this.free(x,z,w),footway,sign)
+    const step=exitPath(this.world,stop,paths,door,car,(x,z)=>this.free!(x,z,w),footway,sign)
     if(step)return step
     // A queue can plug the only way past a narrow shelter. If the way
     // is open without it, whoever stands there walks on, and the rider
@@ -341,7 +345,7 @@ export class FootTraffic{
     const around=(r:number)=>(x:number,z:number)=>!others.some(o=>(o.x-x)**2+(o.z-z)**2<r*r)
     const past=around(.72),wide=around(.83)
     if(plug.length&&exitPath(this.world,stop,paths,door,car,
-      (x,z)=>!this.occupied(x,z)&&this.unblocked(x,z)&&past(x,z),(x,z)=>clear(x,z)&&wide(x,z),sign)){
+      (x,z)=>!this.near(x,z)&&this.unblocked(x,z)&&past(x,z),(x,z)=>clear(x,z)&&wide(x,z),sign)){
       plug.sort((a,b)=>Math.hypot(a.x-door[0],a.z-door[1])-Math.hypot(b.x-door[0],b.z-door[1]))
       // The driver allows for the delay. Each queuer moves only once.
       if(plug[0].waiting!>.01){plug[0].waiting=.01;car.service!.remaining+=2}
@@ -349,6 +353,13 @@ export class FootTraffic{
   }
   frame(p:Observer,dt:number){
     if(dt<=0)return
+    if(!this.free){
+      this.tick??=0
+      this.occupied=(x,z)=>this.near(x,z)
+      this.landing=(x,z,w)=>this.landingImpl(x,z,w)
+      this.free=(x,z,w)=>!this.near(x,z)&&this.landingImpl(x,z,w)
+      this.alight=(id,door,car,w)=>this.alightImpl(id,door,car,w)
+    }
     this.seconds+=dt
     this.observer=p
     const cars=this.cars()
@@ -378,7 +389,7 @@ export class FootTraffic{
     if(Math.floor(this.seconds*2)!==Math.floor((this.seconds-dt)*2)){
       for(const w of this.people)this.joinQueue(w)
     }
-    invite(cars,this.people,this.world,this.free,dt,this.alight)
+    invite(cars,this.people,this.world,this.free!,dt,this.alight!)
     const step=dt,even=this.tick++&1,people=this.people
     for(let pi=0;pi<people.length;pi++){
       const w=people[pi]
@@ -412,8 +423,8 @@ export class FootTraffic{
         }
         w.chat=undefined
       }
-      if(w.reaction){recover(w,this.world,dt,this.landing,this.occupied);continue}
-      if(w.ride){board(w,this.world,dt,this.free);continue}
+      if(w.reaction){recover(w,this.world,dt,this.landing!,this.occupied!);continue}
+      if(w.ride){board(w,this.world,dt,this.free!);continue}
       if(w.post){
         // Face the counter again after a bump. Greet whoever walks up.
         const a=w.post.heading-w.heading,dx=p.x-w.x,dz=p.z-w.z
