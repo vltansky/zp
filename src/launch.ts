@@ -50,9 +50,10 @@ async function launch(){
   // and unknown fragments keep the full scene's pose selection.
   const linked=device.mobile&&links&&location.hash&&!new URLSearchParams(location.search).has('qa')
     ?new Map<string,string>(JSON.parse(links)).get(location.hash.slice(1)):undefined
-  // On desktop the aerial loader hands off to the full city. Running a
-  // starter renderer there delayed the city and required a second warmup.
-  const street=linked??(device.mobile&&directStart?opening:undefined)
+  // The aerial view hands off to the full city on every device. Landing on a
+  // starter street zoomed phones into a bare block long before the map loaded.
+  // Without the flight (reduced motion) the starter is still playable at once.
+  const street=linked??(device.mobile&&directStart&&!window.zpArrival?opening:undefined)
   // These images gate the first terrain draw. Discover them before module
   // evaluation starts the optional facade and vegetation downloads.
   if(linked)for(const url of [satellite,rooms]){

@@ -156,12 +156,11 @@ try{
       city.resolve()
       await page.close()
     }
-    const survey=Promise.withResolvers(),blocked=new Set()
-    const holdCity=Promise.withResolvers(),downloads=[]
-    const waiting=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,waitUntil:'domcontentloaded',
+    const holdCity=Promise.withResolvers(),downloads=[],blocked=new Set()
+    const waiting=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
-        // Prepare the city behind the poster, but never require its
-        // download to finish before the player can use the starter.
+        // A phone must not zoom in, or show a starter street, before the
+        // city has downloaded and drawn its first frames.
         p.on('request',r=>downloads.push(r.url()))
         await p.addInitScript(()=>{
           const fetch=window.fetch
@@ -170,15 +169,16 @@ try{
             return fetch(url,...options)
           }
         })
-        await p.route('**/city-*.bin',()=>holdCity.promise)
+        await p.route('**/city-*.bin',async route=>{await holdCity.promise;await route.continue()})
+        await p.addInitScript(()=>new MutationObserver(()=>{
+          if(document.querySelector('#driveStart'))window.sawStarter=true
+          if(!window.landing&&document.querySelector('.aprilView.landing'))window.landing=[window.sim?.stats.frames,
+            document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
+        }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}))
         // Neither terrain sheet should be requested on a phone.
         await p.route('**/arrival-{river,avenue}-*.webp',route=>{
           blocked.add(route.request().url())
           return route.fulfill({status:503,body:''})
-        })
-        await p.route('**/opening-*.bin',async route=>{
-          await survey.promise
-          await route.continue()
         })
       }})
     try{
@@ -196,23 +196,19 @@ try{
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
-      await p.evaluate(()=>{
-        const preview=window.zpArrival,ready=preview.ready
-        preview.ready=street=>{
-          window.streetReady=[document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
-          return ready(street)
-        }
-      })
-      survey.resolve()
-      await p.locator('#driveStart').waitFor({timeout:120000})
-      assert.equal(await p.locator('#loading').count(),0)
-      assert.deepEqual(await p.evaluate(()=>window.streetReady),['100%',4])
+      // The zoom waits for the map itself, however long the download takes.
+      await p.waitForTimeout(4000)
+      assert.equal(await p.evaluate(()=>window.landing),undefined)
+      holdCity.resolve()
+      await p.locator('#loading').waitFor({state:'detached',timeout:240000})
+      assert.deepEqual(await p.evaluate(()=>window.landing),[2,'100%',4])
+      assert.equal(await p.evaluate(()=>window.sawStarter),undefined)
+      assert.ok(!downloads.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
       assert.ok(await p.evaluate(()=>window.cityUnderPoster))
       assert.equal(downloads.filter(url=>/city-.*bin$/.test(url)).length,1)
       assert.equal(downloads.filter(url=>/main-.*js$/.test(url)).length,1)
       assert.deepEqual(waiting.errors,[])
     }finally{
-      survey.resolve()
       holdCity.resolve()
       await waiting.page.close()
     }
@@ -221,7 +217,7 @@ try{
     const light=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,
       waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
         await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>2}))
-        await p.route('**/opening-*.bin',()=>slow.promise)
+        await p.route('**/city-*.bin',()=>slow.promise)
       }})
     try{
       await light.page.locator('.aprilView.light .built').first().waitFor()
