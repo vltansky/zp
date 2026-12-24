@@ -73,14 +73,15 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Call before the frame's first draw. Even a linked program answers its
     // first lookup only after the queued GPU commands, so do it on an empty
     // queue and stop at the budget.
-    frame(budget=1.5){
+    frame(budget=1.5,limit=Infinity){
       hook()
       if(!active||!waiting.size)return
       const stop=now()+budget
+      let done=0
       for(const program of waiting){
         if(!program.isReady())continue
         program.getUniforms()
-        if(now()>=stop)return
+        if(++done>=limit||now()>=stop)return
       }
     }
   }

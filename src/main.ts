@@ -402,8 +402,12 @@ async function start(){
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
+  let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
-    material=>renderer.properties.has(material),mesh=>optic.compile(mesh,sky.quality))
+    material=>renderer.properties.has(material),mesh=>{
+      turnCompiling=true
+      void optic.compileAsync(mesh,sky.quality).catch(()=>{}).finally(()=>{turnCompiling=false})
+    })
   const draw=(prepare?:()=>void,frame?:TemporalFrame)=>{
     sun.rays=sky.rays
     sun.glow=sky.glow
@@ -645,7 +649,9 @@ async function start(){
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
     const elapsed=(now-last)/1000;last=now
-    shaders.frame()
+    // Release at most one newly linked program per frame so macOS Metal
+    // never stacks multiple synchronous PSO compiles into one GPU flush.
+    shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt)
@@ -809,7 +815,7 @@ async function start(){
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
     shaders.active=!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
-    draw(frames>=2&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
+    draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,{
       key:`${cameraCut}:${sky.weather}:${Math.floor(sky.hour*6)}:${photo.active}:${seated}:${ui.paused}:${aerial>0}`,
       seconds:elapsed,reduced:sky.reduced,
       blur:!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture,

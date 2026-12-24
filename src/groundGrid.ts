@@ -129,7 +129,9 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   const s=res*size
   // A one metre border preserves linear filtering across neighbouring pages.
   c.width=c.height=s+res*2
-  const g=c.getContext('2d',{alpha:true}) as CanvasRenderingContext2D,x=cell.i*size,z=cell.j*size
+  // LOD0 ground masks are read back via getImageData for grass placement; keeping
+  // them in CPU RAM avoids 50-60 ms shared-GPU ReadbackImagePixels stalls.
+  const g=c.getContext('2d',{alpha:true,willReadFrequently:lod===0}) as CanvasRenderingContext2D,x=cell.i*size,z=cell.j*size
   g.scale(res,res);g.translate(1-x,1-z)
   g.fillStyle='#ea0000';g.fillRect(x-1,z-1,size+2,size+2)
   const rnd=random(key(cell.i,cell.j))
