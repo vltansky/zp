@@ -33,6 +33,16 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
 export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
 export const capacity=48
+// Slots ordinary cars leave free for minibuses, buses and trolleybuses near
+// their stops: `perStop` for each stop in reach, `serviceShare` at most.
+// Without them private cars fill every slot and scheduled runs never enter.
+const serviceShare=16,perStop=2
+// Metres before a stop where runs already under way start with the scene.
+const underway=[70,125,180]
+// Later runs enter out of sight, at the first of these distances before the
+// stop that lies in the arrival ring. A stop beside the player needs about
+// 220 m of route, one down the road up to 700 m, past the player.
+const upstreams=[222,242,262,...Array.from({length:20},(_,i)=>300+i*20),200,180,160,140,120,100,80,60,40,20]
 // Height between a deck carriageway and the street it crosses, at the least.
 const levelGap=3
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
@@ -87,13 +97,11 @@ function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // At the Sich split, the two arms meet head-on at their inner edges.
   // Keep through traffic right there and centred on the short three-lane
   // bends so it cannot cut across a neighbour to reach the fork.
-  if(!service?.line.id){
-    if(l.road.id===88536883||l.road.id===87174612)return l.road.w/4
-    if(l.road.id===854517942||l.road.id===87174608)return 0
-  }
-  // Form one queue before lanes converge. Scheduled buses need their
-  // mapped kerb offsets for boarding, unlike through coaches.
-  if(l.merge&&!service?.line.id)return l.road.oneway?0:l.offset
+  if(l.road.id===88536883||l.road.id===87174612)return l.road.w/4
+  if(l.road.id===854517942||l.road.id===87174608)return 0
+  // Form one queue before lanes converge. No stop lies on these lanes or on
+  // the arms above, so scheduled buses need no kerb offset for boarding here.
+  if(l.merge)return l.road.oneway?0:l.offset
   if(service)return busOffset(l,at)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
@@ -263,6 +271,23 @@ function mergeGap(c:Motorist,cars:Motorist[],time:number){
       const dx=m.x-o.x,dz=m.z-o.z,lim=feeder&&o.lane.road!==m.opposing?22:6
       if(dx*dx+dz*dz<lim*lim)return gap
     }
+  }
+  return Infinity
+}
+
+// At the Sich ring a single-lane arm joins the three-lane ring at a slant,
+// where a bus and a car side by side cannot both fit. A bus on the arm lets
+// the ring pass, and the ring waits for one that is already at the join.
+const sichArm=87174609,sichRing=488555842,sichNode=[-2548,1083] as const
+const sichLeft=(c:Motorist)=>Math.hypot(sichNode[0]-c.x,sichNode[1]-c.z)-14-overhang(c)
+function sichGap(c:Motorist,cars:Motorist[]){
+  const id=c.lane.road.id
+  if(id!==sichArm&&id!==sichRing)return Infinity
+  const gap=sichLeft(c)
+  if(gap< -.25||gap>28)return Infinity
+  for(const o of cars){
+    if(!c.service&&!o.service||o.lane.road.id!==(id===sichArm?sichRing:sichArm))continue
+    if(sichLeft(o)<(id===sichArm?Math.max(o.speed,3)*2.4-6:-.25))return Math.max(0,gap)
   }
   return Infinity
 }
@@ -438,11 +463,13 @@ export class Traffic {
     // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
     // upstream at the hidden boundary, never in front of a waiting player.
     // Buses first, then trolleybuses half a cycle later from the same stops.
-    for(const mode of ['bus','ziu','electric'] as const)for(const stop of
+    // The first pass of an opening fills the stops, the second the road before them.
+    for(const moving of initial?[false,true]:[false])for(const mode of ['bus','ziu','electric'] as const)for(const stop of
       mode==='electric'?this.trolleys.starts:initial||mode==='ziu'?this.buses.starts:this.buses.served.values()){
       const electric=mode==='electric',trolleybus=mode==='ziu'
       if(!this.buses.serves(stop,trolleybus))continue
-      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(electric?90000000:trolleybus?7:0)
+      if((moving||!initial)&&this.scheduled()>=serviceShare)break
+      const {id}=stop,seed=id%90000000+1000000000+this.wave*100000000+(electric?90000000:trolleybus?7:0)+(moving?13:0)
       const tick=this.wave+id+(electric?7:trolleybus?14:0)
       if(!initial&&tick%28!==0)continue
       const service=electric?this.trolleys.dispatch(stop,Math.floor(tick/28),initial):trolleybus?this.buses.trolleyDeparture(stop,seed,this.wave):this.buses.departure(stop,seed,this.wave)
@@ -450,16 +477,21 @@ export class Traffic {
       // A car at the preferred upstream point must not cancel an entire
       // service interval. The alternates stay out of sight on the same route.
       let c:Motorist|undefined
-      for(const upstream of initial?(electric?[0,32,52]:[0]):[222,242,262]){
+      for(const upstream of moving?underway:initial?(electric?[0,32,52]:[0]):upstreams){
         const start=!upstream?stop:(electric?this.trolleys:this.buses).upstream(stop,service,upstream)
         if(!start)continue
         const {lane,at}=start
         const pt=position(lane,at,seed,service)
         const dx=p.x-pt.x,dz=p.z-pt.z,d=Math.hypot(dx,dz)
-        if(d>(initial?242:325)||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
-        const arrival={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial?0:8.5,cruise:.81,
-          exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial}
+        if(d>(initial?242:325)||moving&&d<30||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
+        const arrival={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial&&!moving?0:8.5,cruise:.81,
+          exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial&&!moving}
         if(!this.clear(arrival,p)||this.cars.some(o=>distance(o,arrival)<14))continue
+        if(moving&&this.world.signals){
+          const gap=signalGap(this.world.signals,arrival,5.2)
+          if(gap<2)continue
+          arrival.speed=Math.min(arrival.speed,Math.sqrt(8*(gap-1.55)))
+        }
         if(initial&&upstream){service.atStop=undefined;service.door=service.remaining=0}
         c=arrival
         break
@@ -469,7 +501,7 @@ export class Traffic {
       this.cars.push(c)
       // Milenko's 2015 Metalurhiv view has two white vans flanking the
       // yellow bus. Only the coach is identified, so keep the two vans on the unnumbered approach.
-      if(initial&&!electric&&id===4126457164)for(const shift of [8.15,-8.15]){
+      if(initial&&!moving&&!electric&&id===4126457164)for(const shift of [8.15,-8.15]){
         if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
         const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
@@ -493,8 +525,9 @@ export class Traffic {
       if(this.world.signals&&signalGap(this.world.signals,bus,5.2)<14)continue
       coaches.push(bus);this.cars.push(bus)
     }
+    const room=capacity-this.reserve(p)
     for(const c of candidates){
-      if(this.cars.length>=capacity)break
+      if(this.cars.length>=room)break
       if(!this.clear(c,p)||this.cars.some(o=>o.seed===c.seed||distance(o,c)<11.5))continue
       if(this.world.signals){
         const gap=signalGap(this.world.signals,c,5.2)
@@ -503,6 +536,19 @@ export class Traffic {
       }
       this.cars.push(c)
     }
+  }
+  private scheduled(){
+    let n=0
+    for(const c of this.cars)if(c.service?.line.id)n++
+    return n
+  }
+  // Slots still held for scheduled runs that can reach this place.
+  private reserve(p:Observer){
+    let near=0
+    for(const list of [this.buses.starts,this.trolleys.starts])for(const {lane,at} of list){
+      if(Math.hypot(p.x-lane.a[0]-lane.u*at,p.z-lane.a[1]-lane.v*at)<325)near++
+    }
+    return Math.max(0,Math.min(serviceShare,near*perStop)-this.scheduled())
   }
   // Put a chase car on the lane nearest to a point, or undefined when none is
   // free there. The farthest ordinary car makes room for it.
@@ -676,7 +722,7 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*1.8))
       if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
-      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars))
+      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars),sichGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))

@@ -1,5 +1,6 @@
 import {random,type World} from './geography.ts'
 import {trackBed} from './tramPlan.ts'
+import {TramCalls} from './tramCalls.ts'
 import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
 
 // 71-605 (KTM-5) geometry from assets/tram.glb: bogie pivots 7.5 m apart,
@@ -41,6 +42,8 @@ export type Tram={
   // Rolling along the rails after a hit, m/s, forward positive. The driver's
   // own speed control leaves it alone until the brakes take it out.
   drift?:number
+  // Speed that brings it to a listed place together with the player (src/tramCalls.ts).
+  pace?:number
   // Seconds left at the current stop, and the stop last served.
   dwell:number;blocked?:boolean;served?:[Track,number]
   // Body centre, heading and the two bogie pivots, refreshed each step,
@@ -48,6 +51,10 @@ export type Tram={
   x:number;z:number;u:number;v:number
   front:Pivot;rear:Pivot;yFront:number;yRear:number
 }
+// Turn per metre at the joint of two pieces, spread over the shorter one.
+const sharpness=(t:Track,k:Track)=>Math.acos(Math.min(1,k.u*t.u+k.v*t.v))/Math.max(4,Math.min(t.len,k.len))
+const bendSpeed=(bend:number)=>Math.max(3.2,Math.sqrt(lateral/bend))
+export const curveSpeed=(t:Track,k:Track)=>bendSpeed(sharpness(t,k))
 export type Pivot={x:number;z:number;u:number;v:number;track:Track;at:number}
 
 // Step back along the tracks actually travelled.
@@ -81,11 +88,13 @@ export class Trams {
   private slots:{track:Track;at:number;seed:number}[]=[]
   private clock=0
   private wave=0
+  private calls:TramCalls
   private world:World
   private blocked:Blocked
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     this.tracks=trackGraph(world.city.roads,world.city.bounds)
+    this.calls=new TramCalls(this.tracks)
     const rnd=random(5309)
     // Spawn points, on average one per `headway` metres of directed track,
     // entries included. Most pieces are far shorter than the headway.
@@ -96,7 +105,9 @@ export class Trams {
   }
   reset(p:Observer){
     this.trams=[];this.clock=0;this.wave=0
+    this.calls.reset()
     this.seed(p,true)
+    this.call(p,true)
   }
   private place(t:Tram){
     const back=behind(t.trail,t.track,t.at,bogieBase)
@@ -120,6 +131,25 @@ export class Trams {
       x:0,z:0,u:1,v:0,front:pivot(track,at),rear:pivot(track,at),yFront:0,yRear:0}
     this.place(t)
     return t
+  }
+  // Trams that must pass a listed place for this player. A full network
+  // gives up its farthest tram, well out of sight.
+  private call(p:Observer,initial:boolean){
+    this.calls.update(p,this.trams,this.wave,initial,(track,at,seed)=>{
+      const x=track.a[0]+track.u*at,z=track.a[1]+track.v*at
+      if(this.trams.some(o=>Math.hypot(o.x-x,o.z-z)<60))return false
+      const t=this.spawn(track,at,seed)
+      if(!t||this.blockedHull(t))return false
+      if(this.trams.length>=tramCapacity){
+        const away=(o:Tram)=>Math.hypot(o.x-p.x,o.z-p.z)
+        const far=this.trams.reduce((a,b)=>away(a)>away(b)?a:b)
+        if(away(far)<enter[0])return false
+        this.trams=this.trams.filter(o=>o!==far)
+      }
+      t.speed=cruise*.8
+      this.trams.push(t)
+      return true
+    })
   }
   private seed(p:Observer,initial:boolean){
     const [near,far]=initial?[0,enter[1]]:enter
@@ -205,9 +235,7 @@ export class Trams {
     let track=t.track,d=track.len-t.at,worst=0
     for(let hop=0;hop<40&&d<reach&&!track.exit;hop++){
       const k=onward(track,t.line)
-      const turn=Math.acos(Math.min(1,k.u*track.u+k.v*track.v))
-      // Spread the turn over the shorter of the two pieces it joins.
-      worst=Math.max(worst,turn/Math.max(4,Math.min(track.len,k.len)))
+      worst=Math.max(worst,sharpness(track,k))
       d+=k.len;track=k
     }
     return worst
@@ -305,6 +333,7 @@ export class Trams {
       this.trams=this.trams.filter(t=>Math.hypot(p.x-t.x,p.z-t.z)<leave)
       this.wave++
       this.seed(p,false)
+      this.call(p,false)
     }
     for(const t of this.trams){
       if(t.drift&&!this.slip(t,dt,p)){t.speed=-1;continue}
@@ -314,9 +343,9 @@ export class Trams {
       }
       const stopping=t.speed*t.speed/(2*brake)
       const reach=stopping+12
-      let target=cruise*(.88+.12*((t.seed>>>3)%10)/10)
+      let target=t.pace??cruise*(.88+.12*((t.seed>>>3)%10)/10)
       const bend=this.bend(t,Math.max(30,reach))
-      if(bend>0)target=Math.min(target,Math.max(3.2,Math.sqrt(lateral/bend)))
+      if(bend>0)target=Math.min(target,bendSpeed(bend))
       let gap=Infinity
       const stop=this.stopAhead(t,reach)
       if(stop)gap=stop.gap
