@@ -786,7 +786,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){

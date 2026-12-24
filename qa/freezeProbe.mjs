@@ -45,6 +45,7 @@ export function installProbe(){
     'gl.draw':['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced','blitFramebuffer','flush','fenceSync'],
     'gl.delete':['deleteBuffer','deleteTexture','deleteVertexArray','deleteFramebuffer','deleteProgram']
   }))for(const method of methods)probe.wrap(gl,method,name,size,args=>method+(name==='gl.link-wait'?' '+args[1]?.toString(16):''))
+  probe.wrap(CanvasRenderingContext2D.prototype,'getImageData','canvas.readback',undefined,args=>args[2]+'x'+args[3])
   const raf=window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame=callback=>raf(time=>{
     const start=now()
@@ -58,7 +59,7 @@ export function installProbe(){
 
 // Drives the prescribed route. Returns every frame and the page state at its end.
 export async function drive({points,speed,mode,seconds}){
-  const {player:p,district,landmarkStream,ui,world,renderer,sky,traffic,foot,trams,glazing,jump}=sim,probe=freezeProbe
+  const {player:p,district,landmarkStream,ui,world,renderer,sky,traffic,foot,trams,glazing,grass,loose,jump}=sim,probe=freezeProbe
   if(!probe.ready){
     probe.ready=true
     const assemble=district.assemble
@@ -77,7 +78,7 @@ export async function drive({points,speed,mode,seconds}){
     probe.wrap(sky,'frame','sky.frame')
     probe.wrap(glazing,'refresh','glazing')
     probe.wrap(ui,'frame','ui.frame')
-    for(const [name,object] of Object.entries({traffic,foot,trams}))probe.wrap(object,'frame',name+'.frame')
+    for(const [name,object] of Object.entries({traffic,foot,trams,grass,loose}))probe.wrap(object,'frame',name+'.frame')
   }
   const ends=[0]
   for(let i=1;i<points.length;i++)ends.push(ends[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))

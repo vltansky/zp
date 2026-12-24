@@ -1,6 +1,6 @@
 import {applyDistrict,type DistrictRows} from './districtPacks.ts'
 import {groundCache} from './groundCache.ts'
-import {plantingPixels} from './plantingPixels.ts'
+import {uploadSize} from './plantingPixels.ts'
 import {pageSky} from './skyTransfer.ts'
 import {packBuildings} from './buildingBuffers.ts'
 import {streetPlan} from './streetPlan.ts'
@@ -65,16 +65,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     }
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
-    // Read the native pixels before reproducing Three's drawImage resize.
-    // Keep path edges exact without sending a 1040 px canvas to the UI.
-    const limit=data.textureSize??Infinity
-    let image=canvas,planting:Uint8Array|undefined
-    if(lod===0&&limit<canvas.width){
-      planting=plantingPixels(canvas)
-      image=new OffscreenCanvas(limit,limit)
-      image.getContext('2d')!.drawImage(canvas,0,0,limit,limit)
-      canvas.width=canvas.height=0
-    }
+    const {image,planting}=uploadSize(canvas,lod,data.textureSize??Infinity)
     const geo=groundGrid(world,cell)
     const {position,normal,pool}=geo.attributes
     const transfer:Transferable[]=[]

@@ -16,3 +16,17 @@ export function plantingPixels(canvas:HTMLCanvasElement|OffscreenCanvas){
   masks.set(canvas,pixels)
   return pixels
 }
+
+// Worker side of a page's ground image. Coverage is read here at native size,
+// before any resize for a phone: the main thread would stall on the readback
+// the first time grass reaches the page.
+export function uploadSize(canvas:OffscreenCanvas,lod:number,limit:number){
+  if(lod>0)return {image:canvas}
+  const planting=plantingPixels(canvas)
+  if(limit>=canvas.width)return {image:canvas,planting}
+  // Reproduce Three's drawImage resize without sending a 1040 px canvas to the UI.
+  const image=new OffscreenCanvas(limit,limit)
+  image.getContext('2d')!.drawImage(canvas,0,0,limit,limit)
+  canvas.width=canvas.height=0
+  return {image,planting}
+}
