@@ -1,6 +1,8 @@
 // Drives and walks fixed routes in one session, then names what filled each
 // long frame. Frame gaps on this machine only compare within one run.
-//   node qa/freezes.mjs [out.json] [--rate 1|4] [--phone] [--routes avenue,blocks,walk,centre] [--file html] [--trace] [--profile]
+//   node qa/freezes.mjs [out.json] [--rate 1|4] [--phone] [--routes avenue,blocks,walk,centre] [--file html] [--direct] [--trace] [--profile]
+// --direct opens the game as a player does and starts with the drive away from
+// the opening place, while traffic and people still load.
 // --trace adds CPU samples per long gap; build with ZP_PROFILE=1 for readable names.
 import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
@@ -11,7 +13,7 @@ import {hotspots,longGaps} from './freezeTrace.mjs'
 const args=process.argv.slice(2)
 const option=name=>{const i=args.indexOf('--'+name);return i<0?undefined:args[i+1]}
 const out=args[0]?.startsWith('--')?undefined:args[0]
-const rate=Number(option('rate')??1),phone=args.includes('--phone'),trace=args.includes('--trace'),profile=args.includes('--profile')
+const rate=Number(option('rate')??1),phone=args.includes('--phone'),trace=args.includes('--trace'),profile=args.includes('--profile'),direct=args.includes('--direct')
 const file=option('file')??await freshStandalone()
 const limit=Number(option('limit')??(rate>1?100:50))
 
@@ -64,17 +66,21 @@ const chosen=(option('routes')??'avenue,blocks,walk,centre,again').split(',')
 for(const name of chosen)assert.ok(routes[name],'Unknown route '+name+'. Known: '+Object.keys(routes).join(', '))
 
 const viewport=phone?{width:390,height:844}:{width:1280,height:800}
-const report={file,rate,phone,viewport,trace,routes:{}}
+const report={file,rate,phone,direct,viewport,trace,routes:{}}
 await withBrowser(async browser=>{
   let cdp
-  const {page,errors}=await openGame(browser,{file,query:'benchmark=qa&menu',viewport,offline:true,frames:false,
+  const {page,errors}=await openGame(browser,{file,query:direct?'benchmark=qa':'benchmark=qa&menu',viewport,offline:true,frames:direct?2:false,
     ...(phone?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{deviceScaleFactor:1}),init:installProbe,
     setup:async page=>{
       page.setDefaultTimeout(240_000)
       cdp=await page.context().newCDPSession(page)
       await cdp.send('Emulation.setCPUThrottlingRate',{rate})
     }})
-  await page.locator('#playCity').click()
+  if(direct){
+    const at=await page.evaluate(()=>[sim.player.x,sim.player.z])
+    routes.start={points:[at,...through([at,[505,-119],[1406,556]])],speed:16,mode:'drive',stay:true}
+    chosen.unshift('start')
+  }else await page.locator('#playCity').click()
   report.gpu=await page.evaluate(()=>{
     const gl=sim.renderer.getContext()
     return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)

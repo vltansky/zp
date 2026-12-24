@@ -58,7 +58,7 @@ export function installProbe(){
 }
 
 // Drives the prescribed route. Returns every frame and the page state at its end.
-export async function drive({points,speed,mode,seconds}){
+export async function drive({points,speed,mode,seconds,stay=false}){
   const {player:p,district,landmarkStream,ui,world,renderer,sky,traffic,foot,trams,glazing,grass,loose,jump}=sim,probe=freezeProbe
   if(!probe.ready){
     probe.ready=true
@@ -84,7 +84,7 @@ export async function drive({points,speed,mode,seconds}){
   const ends=[0]
   for(let i=1;i<points.length;i++)ends.push(ends[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))
   const [from,to]=points
-  jump({id:'probe',name:'',current:'',note:'',p:from,target:to})
+  if(!stay)jump({id:'probe',name:'',current:'',note:'',p:from,target:to})
   if((mode==='drive')!==p.drive){p.toggle('opening');p.drive=mode==='drive'}
   const length=Math.min(ends.at(-1),speed*seconds),frame=ui.frame
   let metres=0,start=performance.now(),before=start,yaw=Math.atan2(to[0]-from[0],from[1]-to[1])
