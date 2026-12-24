@@ -7,6 +7,7 @@ import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.t
 import {ShadowCache} from './shadowCache.ts'
 import {castsProxyShadows} from './shadowProxy.ts'
 import {streetTime,updateLamps} from './lampGlow.ts'
+import {dipped,dippedBeam} from './dippedBeam.ts'
 import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
 import {setWindowLight} from "./buildings.ts"
@@ -108,10 +109,11 @@ export class Atmosphere {
   private lastBreeze=0
   private shadowCache=new ShadowCache()
   private readonly maxShadowMapSize:number
-  headlights=new T.SpotLight(0xffefdb,0,64,.57,.84,1.38)
+  headlights=new T.SpotLight(0xffefdb,0,dipped.reach,dipped.angle,dipped.penumbra,dipped.decay)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
   constructor(scene:T.Scene,maxShadowMapSize=4096){
     this.maxShadowMapSize=maxShadowMapSize
+    dippedBeam()
     this.scene=scene
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
     scene.background=this.sky;scene.environment=hdrEnvironment??this.sky
@@ -244,10 +246,10 @@ export class Atmosphere {
     // Spotlight follows the bumper. Camera orbit and wall clearance
     // must never move the beam, even when the car becomes hidden.
     const {drive,x:cx,y:cy,z:cz,yaw}=driver
-    this.headlights.intensity=drive?(1-this.light)*49+5*damp.value:0
+    this.headlights.intensity=drive?((1-this.light)+.015*damp.value)*dipped.power:0
     if(this.headlights.intensity){
       this.headlights.position.set(cx+Math.sin(yaw)*2.15,cy+.71+tilt*2.15,cz-Math.cos(yaw)*2.15)
-      this.headlights.target.position.set(cx+Math.sin(yaw)*15,cy-.12+tilt*15,cz-Math.cos(yaw)*15)
+      this.headlights.target.position.set(cx+Math.sin(yaw)*15,cy+.71-15*dipped.drop+tilt*15,cz-Math.cos(yaw)*15)
     }
     // Keep the light count stable. Recompiling all materials every time a new
     // block streams in would otherwise cause a hitch on night drives.
