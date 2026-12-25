@@ -88,13 +88,10 @@ jobs:
 
   # Run lint, typecheck, benchmark, web build and sharded unit tests on this public
   # repo (free minutes), cancelling superseded runs during push bursts before
-  # dispatching the private site.
+  # dispatching the private site. These jobs do not wait for the changelog: `record`
+  # adds only files under changes/ and tests them itself, and `request` needs both.
   check:
-    needs: [changelog, record]
-    if: >-
-      always() && !inputs.preview &&
-      needs.changelog.result == 'success' &&
-      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    if: ${{ !inputs.preview }}
     concurrency:
       group: zp-check-${{ github.ref }}
       cancel-in-progress: true
@@ -120,11 +117,7 @@ jobs:
       - run: pnpm exec vite build
 
   test:
-    needs: [changelog, record]
-    if: >-
-      always() && !inputs.preview &&
-      needs.changelog.result == 'success' &&
-      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    if: ${{ !inputs.preview }}
     strategy:
       fail-fast: false
       matrix:
@@ -154,11 +147,7 @@ jobs:
   # Work per frame, graphics memory, download size and picture statistics of the
   # built game against qa/guard.json. See docs/guard.md.
   guard:
-    needs: [changelog, record]
-    if: >-
-      always() && !inputs.preview &&
-      needs.changelog.result == 'success' &&
-      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    if: ${{ !inputs.preview }}
     strategy:
       fail-fast: false
       matrix:
