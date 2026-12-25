@@ -53,6 +53,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   function wing(){
     if(ui.paused)return
     if(craft.active==='stork'){leave();return}
+    ui.rides?.leave(true)
     if(craft.active){ui.toast('Спершу вийдіть: Y або E');return}
     if(p.trip||p.inClub||p.passage||p.belowStreet||document.body.classList.contains('gaming')){
       ui.toast(document.body.classList.contains('gaming')?'Спершу завершіть завдання':'Вийдіть надвір, щоб злетіти');return
@@ -80,6 +81,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   }
   function status(){
     const r=craft.readout
+    if(craft.led)return 'Ви пасажир'
     if(r?.kind==='stork'){
       if(r.landed)return ui.touch?'«Вище» — злетіти':'Пробіл — злетіти · E — стати людиною'
       if(r.seeking)return 'Шукаємо місце й сідаємо'
@@ -97,11 +99,12 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     const {active,readout}=craft
     panel.hidden=!active
     if(!readout||!active){shown='';return}
-    if(shown!==active){
+    const seat=active+craft.led
+    if(shown!==seat){
       since=performance.now()
-      shown=active
+      shown=seat
       el('craftHeight').hidden=active==='boat'
-      el('craftKeys').innerHTML=active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
+      el('craftKeys').innerHTML=craft.led?keys(['E','Вийти'],['L','Злетіти лелекою']):active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
         keys(['A D','Поворот'],['Пробіл','Вище'],['Q','Піке'],['W S','Швидше · гальмо'],['E','Сісти']):
         keys(['Пробіл','Вище'],['Q','Нижче'],['W S','Вперед · назад'],['A D','Поворот'],['E','Вийти'])
     }
@@ -125,16 +128,34 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
       found={gain:(1-d/170)**2*.8,pan:clamp((dx*Math.cos(yaw)+dz*Math.sin(yaw))/Math.max(d,12),-.8,.8),
         pace:Math.min(1,b.speed/9),big:hulls[b.route.kind].length>5}
     }
+    for(const c of craft.peers){
+      const dx=c.x-p.x,dz=c.z-p.z,d=Math.hypot(dx,dz)
+      if(c.kind!=='boat'||d>=best)continue
+      best=d
+      const yaw=p.yaw+p.view
+      found={gain:(1-d/170)**2*.8,pan:clamp((dx*Math.cos(yaw)+dz*Math.sin(yaw))/Math.max(d,12),-.8,.8),
+        pace:Math.min(1,Math.abs(c.speed)/9),big:false}
+    }
     return found&&{kind:found.big?'vessel' as const:'boat' as const,power:.55,pace:found.pace,gain:found.gain,pan:found.pan}
   }
   function hear(){
     const other=passing(),{boat,heli,stork,active}=craft
-    if(!ui.audio||!sounds&&!active&&!other)return
+    if(!ui.audio||!sounds&&!active&&!other&&!craft.peers.length)return
     sounds??=craftSound(ui.audio)
-    const far=active==='heli'||heli.rotor<=.02?0:Math.max(0,1-Math.hypot(heli.x-p.x,heli.z-p.z)/150)
+    // The loudest rotor nearby that this player is not under.
+    const rotor={far:0,power:heli.rotor,pace:Math.min(1,Math.abs(heli.speed)/50)}
+    const listen=(x:number,y:number,z:number,power:number,speed:number)=>{
+      const near=power<=.02?0:Math.max(0,1-Math.hypot(x-p.x,y-p.y,z-p.z)/150)
+      if(near>rotor.far){rotor.far=near;rotor.power=power;rotor.pace=Math.min(1,Math.abs(speed)/50)}
+    }
+    if(active!=='heli'){
+      listen(heli.x,p.y,heli.z,heli.rotor,heli.speed)
+      for(const c of craft.peers)if(c.kind==='heli')listen(c.x,c.y,c.z,c.power,c.speed)
+    }
+    const {far}=rotor
     sounds.frame(active==='boat'?{kind:'boat',power:Math.min(1,.12+Math.abs(boat.throttle)*.88),pace:Math.min(1,Math.abs(boat.speed)/11),gain:1,pan:0}:
       active==='stork'?{kind:'stork',power:stork.effort*Math.max(0,-Math.cos(stork.beat)),pace:stork.landed?0:Math.min(1,stork.speed/28),gain:1,pan:0}:
-      active==='heli'||far?{kind:'heli',power:heli.rotor,pace:Math.min(1,Math.abs(heli.speed)/50),gain:active==='heli'?1:far,pan:0}:undefined,
+      active==='heli'||far?{kind:'heli',power:rotor.power,pace:rotor.pace,gain:active==='heli'?1:far,pan:0}:undefined,
     other,!ui.paused&&!ui.photo.active&&!sound.muted)
     if(stork.clatter>chatter&&!ui.paused&&!sound.muted)sounds.clatter()
     chatter=stork.clatter

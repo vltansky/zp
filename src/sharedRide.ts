@@ -1,0 +1,113 @@
+import type {Pose} from './cityWire.ts'
+import {clamp} from './geography.ts'
+
+// Riding together: one player drives, others take the seats beside them.
+// Nothing here owns state on the server. Every player announces the vehicle
+// they steer or the seat they took, and all of them apply the same rules.
+export type RideKind='car'|'boat'|'heli'
+// A boat or a helicopter another player steers. `index` is its berth.
+export type Hull={kind:'boat'|'heli';index:number;landed:boolean;pitch:number;roll:number;power:number}
+// Whose passenger somebody is, by the short code of the driver's name.
+export type Berth={code:number;place:number}
+export type Rider=Pose&{hull?:Hull;ride?:Berth}
+
+// Passenger seats beside the driver. Place 1 is the front one.
+export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
+
+// The relay drops fields it does not know, and updating it disconnects
+// everyone. A chair number is a field it already passes on, with two counters.
+// Real chairs stay far below 2048, so higher numbers carry rides:
+//   passenger: chair 2048+place, counters hold the driver's code
+//   boat or helicopter: chair 3072 + 512 helicopter + 256 landed + berth,
+//     counters hold pitch and power, then roll
+// An older game finds no such chair and draws a person standing there.
+const passenger=2048,steering=3072,heli=512,down=256
+const lean=.5
+// Tabs of one browser carry a hexadecimal name instead of a guest number.
+export function code(name:string){
+  const tab=/^Вкладка ([0-9a-f]{8})$/.exec(name)
+  return (tab?parseInt(tab[1],16):Number(/(\d+)$/.exec(name)?.[1]??0))%1e6
+}
+export const seatFields=({code,place}:Berth)=>({seat:passenger+place,sip:Math.floor(code/1000),cheer:code%1000})
+export const hullFields=(h:Hull)=>({
+  seat:steering+(h.kind==='heli'?heli:0)+(h.landed?down:0)+h.index,
+  sip:Math.round(clamp(h.pitch/lean+1,0,2)*49.5)*10+Math.round(clamp(h.power,0,1)*9),
+  cheer:Math.round(clamp(h.roll/lean+1,0,2)*499.5)
+})
+// Reads a received pose back. Chairs and cars pass through unchanged.
+export function readRide(p:Pose):Rider{
+  const {seat,sip=0,cheer=0,...rest}=p
+  if(p.model>=0||seat===undefined||seat<passenger)return p
+  if(seat<steering){
+    const place=seat-passenger
+    return place<1||place>8?rest:{...rest,ride:{code:sip*1000+cheer,place}}
+  }
+  const bits=seat-steering
+  return {...rest,hull:{kind:bits&heli?'heli':'boat',landed:!!(bits&down),index:bits&(down-1),
+    pitch:(Math.floor(sip/10)/49.5-1)*lean,power:sip%10/9,roll:(cheer/499.5-1)*lean}}
+}
+
+export const kindOf=(p:Rider):RideKind|undefined=>p.ride?undefined:p.model>=0?'car':p.hull?.kind
+// Seats taken in one driver's vehicle.
+export function aboard(bodies:ReadonlyMap<string,Rider>,driver:string){
+  const wanted=code(driver),list:{name:string;place:number}[]=[]
+  for(const [name,b] of bodies)if(b.ride?.code===wanted)list.push({name,place:b.ride.place})
+  return list.sort((a,b)=>a.place-b.place)
+}
+function freePlace(taken:readonly {place:number}[],kind:RideKind){
+  for(let place=1;place<=places[kind];place++)if(!taken.some(t=>t.place===place))return place
+}
+
+// How close somebody on foot must stand, measured from the middle line of the
+// vehicle, and how slow it must go to let them in.
+const reach:Record<RideKind,number>={car:2.6,boat:3.1,heli:4.6}
+const crawl=2.5
+export type Lift={name:string;kind:RideKind;place?:number}
+export function nearestLift(bodies:ReadonlyMap<string,Rider>,me:{x:number;y:number;z:number},pace:(name:string)=>number):Lift|undefined{
+  let best:Lift|undefined,range=Infinity
+  for(const [name,b] of bodies){
+    const kind=kindOf(b)
+    if(!kind||Math.abs(b.y-me.y)>1.9||kind==='heli'&&!b.hull!.landed||pace(name)>crawl)continue
+    const dx=me.x-b.x,dz=me.z-b.z,u=Math.sin(b.yaw),v=-Math.cos(b.yaw),k=clamp(dx*u+dz*v,-1.5,1.5)
+    const d=Math.hypot(dx-u*k,dz-v*k)
+    if(d>reach[kind]||d>=range)continue
+    best={name,kind,place:freePlace(aboard(bodies,name),kind)};range=d
+  }
+  return best
+}
+
+// What a passenger does next. The driver may step out, jump across the map or
+// lose the connection, and nobody may be left in the air or in the river: the
+// passenger in the first seat takes over, the others stay with them.
+export type Seat={name:string;kind:RideKind;place:number;self:string;
+  // Who sat beside this player when the driver was last there. A new driver
+  // may announce the vehicle before this page notices that the old one left.
+  mates?:{name:string;place:number}[]
+  // While a new driver has not announced the vehicle yet.
+  until?:number;tried?:Set<string>}
+export type Step='stay'|'take'|'move'
+const patience=3000
+// A mate can still take the wheel, or already has.
+const able=(b:Rider|undefined,kind:RideKind)=>!!b&&(!!b.ride||kindOf(b)===kind)
+export function follow(seat:Seat,bodies:ReadonlyMap<string,Rider>,before:(a:string,b:string)=>boolean,now:number):Step{
+  const driver=bodies.get(seat.name)
+  const others=aboard(bodies,seat.name).filter(o=>o.name!==seat.self)
+  if(driver&&kindOf(driver)===seat.kind){
+    seat.until=seat.tried=undefined
+    seat.mates=others
+    // Two people chose one seat in the same moment. The earlier guest keeps it.
+    if(!others.some(o=>o.place===seat.place&&before(o.name,seat.self)))return 'stay'
+    const free=freePlace(others,seat.kind)
+    if(!free)return 'move'
+    seat.place=free
+    return 'stay'
+  }
+  if(seat.until!==undefined&&now<seat.until)return 'stay'
+  // A driver who never answered, such as a tab in the background, is skipped.
+  const tried=seat.tried??=new Set()
+  tried.add(seat.name)
+  const next=seat.mates?.find(o=>!tried.has(o.name)&&able(bodies.get(o.name),seat.kind)&&(o.place<seat.place||o.place===seat.place&&before(o.name,seat.self)))
+  if(!next)return 'take'
+  seat.name=next.name;seat.until=now+patience
+  return 'stay'
+}

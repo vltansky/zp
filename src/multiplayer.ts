@@ -1,7 +1,12 @@
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
+import {Vector3} from 'three'
 import {cityChat} from './cityChat.ts'
+import {cabin} from './cabinMode.ts'
+import {ridePlay} from './ridePlay.ts'
+import {fillSeats} from './driverSeat.ts'
+import {code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
 import {sendBudget} from './sendBudget.ts'
@@ -30,7 +35,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const address=endpoint(page,host)
   if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined
-  const actors=cityActors(...args)
+  const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
   // Names of other players seated at the local table.
@@ -40,7 +45,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>name)
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
-  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model}])=>({name,x,y,z,yaw,drive:model>=0}))
+  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({name,x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let timedOut=false
@@ -57,13 +62,21 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let origin=sharedSpawn(page,address)&&p0.drive?
     {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
   let parked=origin
-  const bodies=new Map<string,Pose>()
+  const bodies=new Map<string,Rider>()
   const serial=(name:string)=>Number(/^Гість (\d+)$/.exec(name)?.[1]??NaN)
   // Guest numbers order relay players. Tabs and private peers have no number
   // but distinct names, which both sides sort the same way.
   const before=(a:string,b:string)=>{
     const x=serial(a),y=serial(b)
     return Number.isNaN(x)||Number.isNaN(y)?a<b:x<y
+  }
+  const rides=ui.rides=ridePlay(ui,bodies,()=>self,before,actors.pace)
+  // Nobody below shares the traffic of somebody up in the air.
+  const aloft=(name:string)=>{
+    const b=bodies.get(name)
+    if(!b?.ride)return b?.hull?.kind==='heli'&&!b.hull.landed
+    for(const [driver,h] of bodies)if(h.hull&&code(driver)===b.ride.code)return h.hull.kind==='heli'&&!h.hull.landed
+    return b.ride.code===code(self)&&!!ui.player.craft?.flying
   }
   // Last snapshot time per broadcasting player, on the performance clock.
   const hosts=new Map<string,number>()
@@ -75,13 +88,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const p=ui.player
     const reach=(name:string,keep:boolean)=>{
       const b=bodies.get(name)
-      return !!b&&Math.hypot(b.x-p.x,b.z-p.z)<(keep?220:150)
+      return !!b&&!aloft(name)&&Math.hypot(b.x-p.x,b.z-p.z)<(keep?220:150)
     }
     let leader:string|undefined
     if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
       if(now-at<1500&&before(name,self)&&reach(name,name===crowd.host)&&(!leader||before(name,leader)))leader=name
     crowd.follow(leader)
-    hosting=!leader&&ui.traffic&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
+    hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
   }
   function settled(){
     const p=ui.player
@@ -144,6 +157,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function stop(next:Link,reconnecting=false){
     clearTimeout(retry)
     clearTimeout(ack)
+    rides.lost()
     retry=waiting=0
     const old=socket
     // Invalidate callbacks before closing. A late close must not clear a new roster.
@@ -154,6 +168,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     self=previous=''
     jump=true
     actors.clear()
+    if(ui.player.craft)ui.player.craft.places=[]
+    fillSeats(cars[ui.player.model],[])
     peers.clear()
     bodies.clear()
     hosts.clear()
@@ -168,6 +184,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     show(next)
   }
+  // A boat or a helicopter stays where another player got out of it.
+  function moor(name:string){
+    const b=bodies.get(name)
+    if(b?.hull&&(b.hull.kind==='boat'||b.hull.landed)){
+      const {x,y,z,yaw,hull:{kind,index}}=b
+      left.push({kind,index,x,y,z,yaw})
+    }
+  }
+  const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
     if(event.type==='welcome'){
       // Keep history across transport loss only if guest numbers still identify the same people.
@@ -177,8 +202,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       attempt=0
       roster(peers,event,self)
       for(const peer of event.roster)if(peer.pose){
-        actors.receive(peer.name,peer.pose)
-        bodies.set(peer.name,peer.pose)
+        const pose=readRide(peer.pose)
+        actors.receive(peer.name,pose)
+        bodies.set(peer.name,pose)
       }
       chatOn=event.chat
       interval=typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
@@ -189,6 +215,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(socket)show()
     }else if(event.type==='leave'){
       roster(peers,event,self)
+      moor(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
       crowd.forget(event.name)
@@ -199,13 +226,16 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
-      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=seatAtPose(seats,event)
+      const pose:Rider=readRide(event)
+      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=seatAtPose(seats,pose)
       if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&me.table===them.table){
         ui.toast(event.name+': Будьмо!')
         clink(ui.audio,sound.muted)
       }
-      actors.receive(event.name,event)
-      bodies.set(event.name,event)
+      if(!pose.hull)moor(event.name)
+      actors.receive(event.name,pose)
+      bodies.set(event.name,pose)
+      rides.receive(event.name,pose)
       if(origin)settle()
     }else if(event.type==='npc'){
       const now=performance.now()
@@ -293,12 +323,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!self)return
       settled()
       const p=ui.player
+      rides.frame(dt,now)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||ready(performance.now()))){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
-        // Others see the person where they boarded a boat or the helicopter.
-        const at=p.craft?.presence??p
-        const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive?p.model:-1,
+        const seat=rides.seat,hull=seat?undefined:p.craft?.hull
+        // Others see the person where they became a stork.
+        const at=seat||hull?p:p.craft?.presence??p
+        const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive&&!seat?p.model:-1,
+          ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.
@@ -314,18 +347,25 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         }
       }
       role(now)
-      crowd.guests([...bodies.values()].map(b=>({x:b.x,y:b.y,z:b.z,yaw:b.yaw,drive:b.model>=0})))
+      crowd.guests([...bodies.values()].filter(b=>!b.ride&&!b.hull).map(b=>({x:b.x,y:b.y,z:b.z,yaw:b.yaw,drive:b.model>=0})))
       if(hosting&&now-lastNpc>=200){
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)
         else if(socket&&ready(performance.now()))post(socket,JSON.stringify(npc))
       }
-      actors.frame(dt,chat.lines,self,visible?newPosition(p):undefined)
+      const {craft}=p,active=craft?.active
+      actors.frame(dt,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver)
+      const places=rides.places
+      // From inside, a passenger must not see their own head.
+      if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)
+      if(craft){
+        craft.places=places
+        craft.peers=actors.vessels
+        // The berth is free only once its last keeper is off the list above.
+        for(const v of left)craft.park(v)
+      }
+      left.length=0
     }
   }
-}
-
-function newPosition(p:Controls['player']){
-  return {x:p.x,y:p.y,z:p.z,model:p.drive?p.model:-1}
 }

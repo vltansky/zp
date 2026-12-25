@@ -173,6 +173,9 @@ test('remote players are extrapolated between samples and stop when the repeat a
   assert.ok(Math.abs(predict(m,pose(2,2),900).x-4)<1e-9)
   track(m,pose(2,2),pose(2,3),200)
   assert.equal(predict(m,pose(2,3),250).x,2)
+  // Far aircraft arrive every two seconds and still keep moving.
+  track(m,pose(2,3),pose(42,4),2200,3.5)
+  assert.equal(m.vx,20)
 })
 
 test('relay disconnects preserve 4004 and report only known reasons',async()=>{

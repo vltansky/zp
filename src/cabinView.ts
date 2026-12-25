@@ -3,6 +3,7 @@ export {inCabin,cabin} from './cabinMode.ts'
 import {engineMix} from './engineMix.ts'
 import * as T from 'three'
 import type {Player} from './motion.ts'
+import {carSeats} from './driverSeat.ts'
 import type {Atmosphere} from './light.ts'
 import {buildDash,footwell,cockpits,dashParts,dialAngle,paneTint,type Dash} from './cabinDash.ts'
 import {armAngle,windscreen,wiperBeat} from './cabinGlass.ts'
@@ -53,7 +54,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
   }
   // Call after the garage has posed the car and before the sky follows the
   // camera: an eye taken from last frame's pose would swim inside the cabin.
-  return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false)=>{
+  return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false,place=0)=>{
     // Glass wets within seconds and clears soon after the last drop.
     glassWater=sky.steady?damp.value:Math.max(0,Math.min(1,glassWater+dt*(rainfall.value>.05?rainfall.value/4:-1/14)))
     const hit=hits(p.impact)
@@ -75,6 +76,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     shown=set
     set.screen.frame.visible=true
     seat(set,inside)
+    if(inside&&place)for(const o of set.hidden)if(o.name==='Seated driver')o.visible=true
     const {uniforms,arms}=set.screen,storm=sky.weather==='Storm'
     const {stroke,cycle}=wiperBeat(storm)
     // Finish the stroke before parking, never stop halfway up the glass.
@@ -88,7 +90,9 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     const c=cockpits[p.model],body=choices[p.model]
     if(!lockCamera){
       body.updateMatrixWorld()
-      camera.position.copy(eye.set(...c.eye)).applyMatrix4(body.matrixWorld)
+      // A passenger looks from their own seat, past the driver.
+      const [side,back]=place?carSeats[place-1]??carSeats[0]:[0,0]
+      camera.position.copy(eye.set(c.eye[0]+side,c.eye[1],c.eye[2]+back)).applyMatrix4(body.matrixWorld)
       // Turn the head within the car, so slopes and body roll tilt the view.
       turn.set(p.pitch*.9-.138,-p.view,0)
       camera.quaternion.copy(body.quaternion).multiply(look.setFromEuler(turn))

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Parts,navLamps,rider,skin,type V3} from './craftParts.ts'
 import {finish} from './startupWork.ts'
 import {craftFinish,craftGlass} from './craftFinish.ts'
+import {passengers} from './craftPassengers.ts'
 
 // A light twin-turbine helicopter of the Mi-2 class, after the exhibit in
 // miTwo.ts. Rotor span, length and wheel track follow published figures for
@@ -328,7 +329,7 @@ function pilot(){
   return p.merge()
 }
 
-// Shapes built ahead in idle slices. The first model takes them over.
+// Shapes built ahead in idle slices and shared by every helicopter.
 type Shapes={solid:T.BufferGeometry;glass:T.BufferGeometry;crew:T.BufferGeometry;main:T.BufferGeometry;tail:T.BufferGeometry}
 let ready:Shapes|undefined
 function *shapes():Generator<void,Shapes>{
@@ -343,11 +344,11 @@ function *shapes():Generator<void,Shapes>{
 export function *prepareHelicopter():Generator<void>{ready??=yield* shapes()}
 
 export function helicopterModel(){
-  const group=new T.Group(),paint=craftFinish('air'),{solid,glass,crew:seated,main,tail:tailBlades}=ready??finish(shapes())
-  ready=undefined
+  const group=new T.Group(),paint=craftFinish('air'),{solid,glass,crew:seated,main,tail:tailBlades}=ready??=finish(shapes())
   group.name='helicopter'
   const shell=new T.Mesh(solid,paint)
   const glazing=new T.Mesh(glass,craftGlass()),crew=new T.Mesh(seated,paint)
+  const guests=passengers('heli',paint)
   crew.visible=false;glazing.renderOrder=2
   const blades=new T.Mesh(main,paint),tail=new T.Mesh(tailBlades,paint)
   blades.position.set(0,rotorHeight-.14,0);tail.position.set(-8.38,3.38,.4)
@@ -362,10 +363,10 @@ export function helicopterModel(){
     lamps.setMatrixAt(i,pose.makeScale(size,size,size).setPosition(...p))
     lamps.setColorAt(i,tone.setRGB(r,g,b))
   })
-  group.add(shell,crew,glazing,blades,tail,swept,small,lamps)
+  group.add(shell,crew,glazing,blades,tail,swept,small,lamps,guests.group)
   let angle=0
   return {
-    group,crew,
+    group,crew,passengers:guests,
     // rotor is the share of full speed, 0 to 1. One turn a second near idle
     // is still readable blade by blade, above that the disc takes over.
     frame(dt:number,rotor:number,seconds:number,day:number){

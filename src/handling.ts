@@ -40,6 +40,14 @@ export class Handling{
     this.braking=this.handbrake=false
     this.tank.reset()
   }
+  // Different downshift and upshift thresholds prevent hunting at cruise.
+  protected selectGear(speed:number){
+    if(speed<2)this.gear=1
+    else if(!this.shiftTime&&this.speed>0){
+      if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
+      else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=.09}
+    }
+  }
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
     this.grade=grade
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
@@ -51,12 +59,7 @@ export class Handling{
     // Only holding the opposite pedal requests a gear change. Resuming
     // the previous direction after a stop must respond on the next tick.
     if(f*this.shiftDirection<=0)this.shiftDelay=0
-    // Different downshift and upshift thresholds prevent hunting at cruise.
-    if(speed<2)this.gear=1
-    else if(!this.shiftTime&&this.speed>0){
-      if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
-      else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=.09}
-    }
+    this.selectGear(speed)
     this.braking=brake||stopping
     this.handbrake=brake
     // Nitro burns only while rolling or pulling forward, never on a pedal.

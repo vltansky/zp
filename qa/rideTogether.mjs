@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {withBrowser} from './harness.mjs'
+import {cityServers,relayInit} from './servers.mjs'
+// Players in one car, boat and helicopter over the local relay.
+// Usage: node qa/rideTogether.mjs [output folder] [car,sky,heli,boat]
+const out=process.argv[2]||'dist/ride-together',parts=(process.argv[3]||'car,heli,boat').split(',')
+await mkdir(out,{recursive:true})
+const servers=await cityServers()
+const errors=[]
+try{await withBrowser(async browser=>{
+  async function player(){
+    const page=await browser.newPage({viewport:{width:960,height:600}})
+    page.setDefaultTimeout(120000)
+    page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+    const {script,arg}=relayInit(servers.relay.port)
+    await page.addInitScript(script,arg)
+    // Software drawing would hold three cities to a frame a second. Skip it
+    // except for the pictures.
+    await page.addInitScript(()=>{
+      window.nodraw=true
+      const gl=WebGL2RenderingContext.prototype
+      for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements']){
+        const native=gl[k]
+        gl[k]=function(...args){if(!window.nodraw)native.apply(this,args)}
+      }
+    })
+    await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off',servers.dev.url).href)
+    await page.waitForFunction(()=>window.sim?.stats.frames>2&&sim.ui.rides&&sim.vessels.craft&&document.querySelector('#cityStatus').textContent.includes('Гість'))
+    page.guest=await page.evaluate(()=>document.querySelector('#cityStatus').textContent.match(/Гість \d+/)[0])
+    return page
+  }
+  const started=Date.now(),say=(...x)=>console.log(Math.round((Date.now()-started)/1000)+'s',...x)
+  // One at a time: three cities loading at once starve each other.
+  const a=await player(),b=await player(),c=await player()
+  say('players',a.guest,b.guest,c.guest)
+  const picture=async(page,name)=>{
+    await page.evaluate(async()=>{window.nodraw=false;sim.sky.hour=14;sim.sky.set();for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)})
+    await page.screenshot({path:out+'/'+name+'.png'})
+    await page.evaluate(()=>{window.nodraw=true})
+  }
+  const state=page=>page.evaluate(()=>{
+    const p=sim.player,r=sim.ui.rides
+    return {x:p.x,y:p.y,z:p.z,drive:p.drive,model:p.model,speed:p.speed,driver:r.driver,place:r.seat?.place,label:r.label,places:r.places,craft:p.craft.active,led:p.craft.led,toast:document.querySelector('#toast').textContent}
+  })
+  const beside=(page,at,side=2.1)=>page.evaluate(([at,side])=>{
+    const p=sim.player
+    if(p.drive)p.toggle()
+    p.x=at.x+Math.cos(at.yaw)*side;p.z=at.z+Math.sin(at.yaw)*side;p.y=sim.world.ground(p.x,p.z,at.y);p.yaw=at.yaw
+  },[at,side])
+  const pose=page=>page.evaluate(()=>{const {x,y,z,yaw}=sim.player;return {x,y,z,yaw}})
+  const board=async page=>{
+    await page.waitForFunction(()=>sim.ui.rides.label?.startsWith('Сісти до'))
+    await page.evaluate(()=>document.querySelector('#ride').click())
+    await page.waitForFunction(()=>sim.player.ride)
+  }
+  const together=async(page,driver,within=6)=>{
+    const [p,d]=await Promise.all([state(page),state(driver)])
+    assert.ok(Math.hypot(p.x-d.x,p.z-d.z)<within&&Math.abs(p.y-d.y)<within,JSON.stringify([p,d]))
+  }
+  let s
+  if(parts.includes('car')){
+    // A car with two passengers.
+    await a.evaluate(()=>{const p=sim.player;p.model=3;p.x+=Math.sin(p.yaw)*14;p.z-=Math.cos(p.yaw)*14})
+    const at=await pose(a)
+    await beside(b,at);await beside(c,at,-2.1)
+    await Promise.all([b.waitForFunction(()=>!sim.player.drive),c.waitForFunction(()=>!sim.player.drive)])
+    await board(b);await board(c)
+    s=await state(b)
+    assert.deepEqual([s.drive,s.model,s.driver,s.place],[true,3,a.guest,1])
+    assert.equal((await state(c)).place,2)
+    await a.waitForFunction(()=>sim.ui.rides.places.length===2)
+    say('two passengers seated')
+    await a.evaluate(()=>{window.gas=setInterval(()=>{sim.player.speed=9},30)})
+    await b.waitForFunction(({x,z})=>Math.hypot(sim.player.x-x,sim.player.z-z)>25,at)
+    await together(b,a);await together(c,a)
+    say('passenger speed',(await state(b)).speed)
+    await picture(b,'car-passenger')
+    await picture(a,'car-driver')
+    // Out of a moving car.
+    await c.evaluate(()=>document.querySelector('#mode').click())
+    s=await state(c)
+    assert.deepEqual([s.drive,s.driver],[false,undefined])
+    await a.waitForFunction(()=>sim.ui.rides.places.length===1)
+    say('out of a moving car')
+    await a.evaluate(()=>{clearInterval(window.gas);sim.player.speed=0})
+    await a.waitForTimeout(1500)
+    await beside(c,await pose(a),-4.5)
+    await c.evaluate(({x,z})=>{const p=sim.player;p.yaw=Math.atan2(x-p.x,p.z-z)},await pose(a))
+    await c.waitForTimeout(2500)
+    await picture(c,'car-outside')
+    // The driver walks away: the passenger drives.
+    await a.evaluate(()=>document.querySelector('#mode').click())
+    await b.waitForFunction(()=>!sim.player.ride)
+    s=await state(b)
+    assert.deepEqual([s.drive,s.driver,s.model],[true,undefined,3])
+    say('driver out:',s.toast)
+  }
+  if(parts.includes('sky')){
+    // A helicopter in flight is seen from the ground, close and from past the
+    // 300 m where the relay slows down to one update in two seconds.
+    const pad=await a.evaluate(()=>{const m=sim.vessels.craft.markers().find(m=>m.kind==='heli');return {x:m.x,z:m.z,y:sim.world.height(m.x,m.z)}})
+    const stand=(page,away)=>page.evaluate(({x,z,away})=>sim.jump({...sim.city.places[0],id:'sky'+away,p:[x+away,z],target:[x,z]}),{...pad,away})
+    await stand(a,3.3);await stand(b,120);await stand(c,700)
+    await a.evaluate(()=>document.querySelector('#mode').click())
+    await a.waitForFunction(()=>sim.player.craft.active==='heli')
+    await a.evaluate(()=>{const h=sim.vessels.craft.heli;h.rotor=1;h.landed=false;h.y+=60;window.gas=setInterval(()=>{h.speed=20},30)})
+    await a.waitForTimeout(4000)
+    for(const [page,who] of [[b,'near'],[c,'far']]){
+      const steps=await page.evaluate(async()=>{
+        const list=[];let was
+        for(const end=performance.now()+7000;performance.now()<end;){
+          await new Promise(requestAnimationFrame)
+          const p=sim.vessels.craft.peers[0]
+          if(!p||!sim.vessels.craft.group.children.length){list.push(NaN);continue}
+          const now=performance.now()
+          if(was)list.push(Math.hypot(p.x-was.x,p.z-was.z)/((now-was.t)/1000))
+          was={x:p.x,z:p.z,t:now}
+        }
+        return list
+      })
+      const sorted=[...steps].sort((x,y)=>x-y),at=q=>+sorted[Math.floor(q*(sorted.length-1))].toFixed(1)
+      const [d,truth]=[await page.evaluate(()=>{const p=sim.vessels.craft.peers[0];return p&&{away:Math.hypot(p.x-sim.player.x,p.z-sim.player.z),y:p.y-sim.player.y}}),await a.evaluate(()=>sim.vessels.craft.heli.y)]
+      say('helicopter in the sky,',who,{...d,truth,frames:steps.length,slow:at(.1),middle:at(.5),fast:at(.95)})
+      assert.ok(d&&!steps.some(Number.isNaN),'the helicopter is always there')
+      assert.ok(at(.5)>8,'it flies instead of hopping')
+    }
+    await a.evaluate(()=>{clearInterval(window.gas);sim.vessels.craft.heli.speed=0})
+    await b.waitForTimeout(4000)
+    // Look up at it from below and to the side.
+    await b.evaluate(()=>{
+      const p=sim.vessels.craft.peers[0],x=p.x+15,y=p.y-7,z=p.z+15
+      sim.ui.photo.toggle();sim.cam.position.set(x,y,z)
+      sim.ui.photo.yaw=Math.atan2(p.x-x,z-p.z);sim.ui.photo.pitch=Math.atan2(p.y+1.5-y,Math.hypot(p.x-x,p.z-z))
+    })
+    await picture(b,'heli-sky')
+    await b.evaluate(()=>sim.ui.photo.toggle())
+  }
+  if(parts.includes('heli')){
+    // A helicopter: the pilot takes off with one passenger and loses the connection.
+    const pad=await a.evaluate(()=>{const m=sim.vessels.craft.markers().find(m=>m.kind==='heli');return {x:m.x,z:m.z,y:sim.world.height(m.x,m.z),yaw:0}})
+    await Promise.all([a,b,c].map(page=>page.evaluate(({x,z,yaw})=>sim.jump({...sim.city.places[0],id:'pad',p:[x+3.3,z],target:[x,z-1]}),pad)))
+    await a.evaluate(()=>document.querySelector('#mode').click())
+    await a.waitForFunction(()=>sim.player.craft.active==='heli')
+    await b.waitForFunction(()=>sim.vessels.craft.peers.length===1)
+    await board(b);await board(c)
+    assert.deepEqual([(await state(b)).craft,(await state(b)).led],['heli',true])
+    await a.evaluate(()=>{const h=sim.vessels.craft.heli;h.rotor=1;h.landed=false;h.y+=45;h.speed=14})
+    await b.waitForFunction(y=>sim.player.y>y+35,pad.y)
+    await a.evaluate(()=>{window.gas=setInterval(()=>{sim.vessels.craft.heli.speed=14},30)})
+    await b.waitForTimeout(3000)
+    await together(b,a,12);await together(c,a,12)
+    await picture(b,'heli-passenger')
+    await b.evaluate(()=>document.querySelector('#mode').click())
+    s=await state(b)
+    assert.equal(s.craft,'heli');say('no way out in the air:',s.toast)
+    await a.close()
+    await b.waitForFunction(()=>!sim.player.ride&&sim.vessels.craft.active==='heli'&&!sim.vessels.craft.led)
+    await c.waitForFunction(name=>sim.ui.rides.driver===name,b.guest)
+    await b.waitForTimeout(2000);await together(c,b,12)
+    s=await state(b)
+    assert.ok(s.y>pad.y+30);say('pilot lost:',s.toast,'height',s.y-pad.y,'other passenger now with',(await state(c)).driver)
+    // The passenger's own connection drops: the copy of the helicopter is theirs.
+    await c.evaluate(()=>window.citySocket.close())
+    await c.waitForFunction(()=>!sim.player.ride&&sim.vessels.craft.active==='heli')
+    assert.ok((await state(c)).y>pad.y+30);say('own connection lost:',(await state(c)).toast)
+  }
+  if(parts.includes('boat')){
+    // A boat, seen from the shore.
+    const boat=await b.evaluate(()=>{const m=sim.vessels.craft.markers().find(m=>m.kind==='boat');return {x:m.x,z:m.z}})
+    for(const page of [b,c])await page.evaluate(({x,z})=>{
+      const p=sim.player
+      sim.jump({...sim.city.places[0],id:'pier',p:[x,z],target:[x,z-1]})
+      // The nearest bank or pier within reach of the boat.
+      for(let i=1;i<900;i++){
+        const r=.12*Math.sqrt(i),u=x+r*Math.sin(2.4*i),v=z+r*Math.cos(2.4*i)
+        const y=sim.world.ground(u,v)
+        if(!p.free(u,v,false))continue
+        p.x=u;p.z=v;p.y=y
+        if(p.craft.nearby(p)?.kind==='boat')break
+      }
+    },boat)
+    await b.evaluate(()=>document.querySelector('#mode').click())
+    await b.waitForFunction(()=>sim.player.craft.active==='boat')
+    await c.waitForFunction(()=>sim.vessels.craft.peers.some(v=>v.kind==='boat'))
+    await c.waitForTimeout(1500)
+    await picture(c,'boat-shore')
+    await board(c)
+    await b.evaluate(()=>sim.ui.keys.add('KeyW'))
+    await c.waitForFunction(({x,z})=>Math.hypot(sim.player.x-x,sim.player.z-z)>8,boat)
+    await together(c,b)
+    await picture(c,'boat-passenger')
+    say('boat together')
+  }
+  assert.deepEqual(errors,[])
+  say('riding together passed')
+})}finally{await servers.stop()}

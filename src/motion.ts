@@ -90,6 +90,9 @@ export class Player extends Handling {
   }
   world:World
   trip?:Trip
+  // A seat in a vehicle another player drives. It moves this player, and
+  // `end` puts them back on their own feet without a place to stand yet.
+  ride?:{step(dt:number):void;end():void}
   // The boat or helicopter the player steers, and its climb input, -1 to 1.
   craft?:ReturnType<typeof createCraft>
   lift=0
@@ -187,6 +190,7 @@ export class Player extends Handling {
   }
   place(p:Place) {
     this.inClub=false
+    this.ride?.end()
     this.craft?.abandon()
     this.roof=undefined
     releaseSeat(this)
@@ -219,7 +223,7 @@ export class Player extends Handling {
     }
   }
   toggle(start?:'opening') {
-    if(this.inClub||this.passage||this.trip||this.bank||this.roof||this.craft?.active)return false
+    if(this.inClub||this.passage||this.trip||this.ride||this.bank||this.roof||this.craft?.active)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -252,8 +256,30 @@ export class Player extends Handling {
     this.y=this.world.ground(this.x,this.z,this.y,this.drive);this.pitch=-.035
     return true
   }
+  // The passenger seat of another player's car. The wheels, the springs, the
+  // gauges and the sound follow what the car does, not this player's pedals.
+  board(model:number){
+    this.stand()
+    this.resetHandling()
+    this.model=model;this.drive=true;this.roof=undefined;this.rear=false
+    this.speed=this.steer=this.side=this.vertical=this.view=0;this.pitch=-.035
+  }
+  carry(dt:number,to:{x:number;y:number;z:number;yaw:number},speed:number){
+    const {x,z}=this,w=this.world,turn=Math.atan2(Math.sin(to.yaw-this.yaw),Math.cos(to.yaw-this.yaw))
+    this.braking=Math.abs(this.speed)-Math.abs(speed)>dt*2.5
+    this.shiftTime=Math.max(0,this.shiftTime-dt)
+    this.speed=speed;this.selectGear(Math.abs(speed))
+    const lock=Math.abs(speed)>.6?clamp(Math.atan(turn/dt*this.wheelbase/speed),-.6,.6):this.steer
+    this.steer+=(lock-this.steer)*(1-Math.exp(-dt*8))
+    this.x=to.x;this.z=to.z;this.y=to.y;this.yaw+=turn
+    const {edge,d,cell}=w.street(to.x,to.z,false,true)
+    const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+    this.roadContact.update(road,!!road||!!cell?.pavedLots?.some(a=>inArea(to.x,to.z,a)),cell,x,z,to.x-x,to.z-z,{
+      yaw:this.yaw,world:w,dt,model:this.model,turn
+    })
+  }
   recover(){
-    if(!this.drive)return false
+    if(!this.drive||this.ride)return false
     const lane=recoveryLane(this)
     if(!lane)return false
     this.resetHandling()
@@ -293,6 +319,7 @@ export class Player extends Handling {
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
     if(dt<=0)return
+    if(this.ride){this.ride.step(dt);return}
     if(this.craft?.active){this.craft.tick(this,dt,{f,s,up:this.lift},wet);return}
     if(this.inClub)brake=false
     const press=brake&&!this.jumpHeld

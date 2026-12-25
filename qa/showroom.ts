@@ -116,7 +116,7 @@ if(mode!=='player'){
   addEventListener('frame',()=>moving.update(camera))
 }
 // As in main.ts: seat the driver only after traffic has snapshotted the fleet.
-fitDriver(fleet.choices,people.riders.driver)
+fitDriver(fleet.choices,people.riders)
 
 sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
 let frames=0

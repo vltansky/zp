@@ -3,12 +3,46 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coat} from './carFinish.ts'
 import {paneTint} from './cabinDash.ts'
+import type {Riders} from './seated.ts'
+
+// Passengers borrow the figure and the clothes of the seated driver.
+let figure:{shape:T.BufferGeometry;cloth:T.Material}|undefined
+// Sideways and backwards from the driver's own seat, by place. The front
+// seat first, then the bench behind it.
+export const carSeats=[[.64,0],[0,.73],[.64,.73],[.32,.75]] as const
+const filled=new WeakMap<T.Object3D,{people:T.Mesh[];shown:string}>()
+// Seat other players in a car. Meshes appear with the first passenger.
+export function fillSeats(car:T.Object3D,taken:readonly number[]){
+  let set=filled.get(car)
+  if(!set&&(!taken.length||!figure))return
+  if(!set){
+    const driver=car.children.find(o=>o.name==='Seated driver')
+    if(!driver)return
+    const people=carSeats.map(([side,back])=>{
+      const m=new T.Mesh(figure!.shape,figure!.cloth)
+      m.name='Seated passenger';m.rotation.copy(driver.rotation);m.scale.copy(driver.scale)
+      m.position.copy(driver.position);m.position.x+=side;m.position.z+=back
+      return m
+    })
+    car.add(...people)
+    filled.set(car,set={people,shown:'?'})
+  }
+  const shown=taken.join()
+  if(set.shown===shown)return
+  set.shown=shown
+  for(const [i,m] of set.people.entries())m.visible=taken.includes(i+1)
+}
 
 // The fleet and parked instances already hold their own references.
 // Only the player needs a transparent cabin and a seated driver.
-export function fitDriver(choices:T.Group[],driver:T.BufferGeometry){
+export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver'|'forward'>){
   const cloth=new T.MeshStandardMaterial({color:0x292b2f,roughness:.85})
   const occupant=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,color:0x999b9e})
+  const shoeless=(g:T.BufferGeometry)=>{
+    const made=g.clone(),pos=made.getAttribute('position')
+    for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
+    return made
+  }
   const parts:T.BufferGeometry[]=[],dashParts:T.BufferGeometry[]=[]
   for(const x of [-.32,.32]){
     parts.push(new RoundedBoxGeometry(.482,.49,.113,2,.045).rotateX(.17).translate(x,.72,.213))
@@ -24,8 +58,8 @@ export function fitDriver(choices:T.Group[],driver:T.BufferGeometry){
   const seats=mergeGeometries(parts),dash=mergeGeometries(dashParts)
   // Only the upper body is visible over the dashboard. Keep shoes and
   // shins within the floor pan instead of protruding under the car.
-  const seated=driver.clone(),pos=seated.getAttribute('position')
-  for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
+  const seated=shoeless(driver)
+  figure={shape:shoeless(forward),cloth:occupant}
   for(const [index,body] of choices.entries()){
     const zaz=index===2
     body.traverse(o=>{

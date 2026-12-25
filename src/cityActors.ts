@@ -1,7 +1,9 @@
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
-import type {Pose} from './cityWire.ts'
+import {aboard,code,type Rider} from './sharedRide.ts'
+import type {PeerCraft} from './craft.ts'
+import {fillSeats} from './driverSeat.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
@@ -20,10 +22,11 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
     mixer.update(dt)
   }}
 }
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
 type Actor={
-  pose:Pose,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
-  motion:Motion
+  pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
+  motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
 }
@@ -50,22 +53,25 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       actors.delete(name)
     }
   }
-  function receive(name:string,p:Pose){
+  function receive(name:string,p:Rider){
     let actor=actors.get(name)
     if(actor&&p.seq<=actor.pose.seq)return
     const target=new T.Vector3(p.x,p.y,p.z)
-    if(actor&&(actor.pose.model!==p.model||p.jump||target.distanceTo(actor.position)>24)){
+    if(actor&&(actor.pose.model!==p.model||actor.pose.hull?.kind!==p.hull?.kind||p.jump||target.distanceTo(actor.position)>(p.hull?400:24))){
       leave(name)
       actor=undefined
     }
     const now=performance.now()
     if(actor){
-      track(actor.motion,actor.pose,p,now)
+      // The relay repeats far players only every two seconds, and aircraft are seen from there.
+      track(actor.motion,actor.pose,p,now,p.hull?3.5:1.5)
       actor.pose=p
-    }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0}})
+    }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
+      pitch:p.hull?.pitch??0,roll:p.hull?.roll??0,power:p.hull?.power??0})
   }
   const point=new T.Vector3()
-  function label(name:string,pos:T.Vector3,model:number,line?:string){
+  // Names of passengers stack in rows above the driver's.
+  function label(name:string,pos:T.Vector3,height:number,line?:string,row=0,reach=35){
     let tag=labels.get(name)
     if(!tag){
       tag=document.createElement('div')
@@ -79,9 +85,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const bubble=tag.firstElementChild as HTMLElement
     if(bubble.textContent!==(line??''))bubble.textContent=line??''
     point.copy(pos)
-    point.y+=model===-1?1.99:1.78
+    point.y+=height
     const distance=cam.position.distanceTo(point)
-    if(distance>35)return
+    if(distance>reach)return
     point.project(cam)
     if(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))>1)return
     // Sample the same loaded blockers used by traffic, excluding moving cars and people.
@@ -92,18 +98,49 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     tag.hidden=false
     tag.style.left=(1+point.x)*50+'%'
     tag.style.top=(1-point.y)*50+'%'
+    tag.style.marginTop=row?-row*18+'px':''
   }
-  function frame(dt:number,lines:Map<string,string>,self:string,body?:{x:number,y:number,z:number,model:number}){
+  const tall=(p:Rider|{model:number;hull?:undefined})=>p.hull?p.hull.kind==='heli'?3.95:1.7:p.model===-1?1.99:1.78
+  // A name in the sky is read from farther away than one in the street.
+  const reach=(p:Rider)=>p.hull?.kind==='heli'?400:35
+  // Boats and helicopters of other players, drawn by craft.ts.
+  const vessels:PeerCraft[]=[],empty:readonly number[]=[]
+  // `me` is the local player and `driver` the one whose vehicle they ride in.
+  // That vehicle is drawn as the local one, so it is left out here.
+  function frame(dt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string){
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
-    if(self&&body&&lines.has(self))label(self,new T.Vector3(body.x,body.y,body.z),body.model,lines.get(self))
+    if(self&&shown&&lines.has(self))label(self,me,height,lines.get(self))
     else if(self)removeLabel(self)
     const now=performance.now()
+    let riding=false
+    for(const a of actors.values())riding||=!!a.pose.ride
+    vessels.length=0
     for(const [name,a] of actors){
-      const p=a.pose,blend=1-Math.exp(-dt*16),ahead=predict(a.motion,p,now)
+      if(a.pose.ride){
+        if(a.person)a.person.mesh.visible=false
+        a.drink?.stand()
+        continue
+      }
+      const p=a.pose,blend=1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16)),ahead=predict(a.motion,p,now)
       const distance=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)*blend
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
       a.yaw+=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
+      if(name===driver){
+        if(a.car)a.car.visible=false
+        label(name,me,height,lines.get(name))
+        continue
+      }
+      const inside=riding&&(p.hull||p.model>=0)?aboard(bodies,name).map(o=>o.place):empty
+      if(p.hull){
+        const {kind,index,landed,pitch,roll,power}=p.hull,{motion:m}=a,sin=Math.sin(a.yaw),cos=Math.cos(a.yaw)
+        if(a.person)a.person.mesh.visible=false
+        vessels.push({kind,index,landed,pitch:a.pitch=mix(a.pitch,pitch,blend),roll:a.roll=mix(a.roll,roll,blend),
+          power:a.power=mix(a.power,power,blend*.3),x:a.position.x,y:a.position.y,z:a.position.z,yaw:a.yaw,
+          speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside})
+        label(name,a.position,tall(p),lines.get(name),0,reach(p))
+        continue
+      }
       if(cam.position.distanceToSquared(a.position)>160*160){
         if(a.car)a.car.visible=false
         if(a.person)a.person.mesh.visible=false
@@ -117,7 +154,15 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         model=a.person.mesh
         const speed=seat?0:distance/Math.max(dt,.001)
         a.person.update(dt,speed)
-      }else model=a.car??=clone(cars[p.model])
+      }else{
+        if(!a.car){
+          a.car=clone(cars[p.model])
+          // The original may carry this player's own passengers.
+          for(const o of a.car.children.filter(o=>o.name==='Seated passenger'))a.car.remove(o)
+        }
+        model=a.car
+        fillSeats(model,inside)
+      }
       if(!model.parent)group.add(model)
       model.visible=true
       model.position.copy(a.position)
@@ -138,11 +183,33 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(a.drink?.seat)a.drink.stand()
         if(p.model<0)a.person?.chair.apply(dt)
       }
-      label(name,a.position,p.model,lines.get(name))
+      label(name,a.position,tall(p),lines.get(name))
+    }
+    if(!riding)return
+    // Passengers have no place of their own: their names go with the vehicle.
+    const rows=new Map<number,number>()
+    for(const [name,a] of actors){
+      const ride=a.pose.ride
+      if(!ride)continue
+      const row=(rows.get(ride.code)??0)+1
+      rows.set(ride.code,row)
+      const own=ride.code===code(self)||driver!==undefined&&ride.code===code(driver)
+      if(own){label(name,me,height,lines.get(name),row);continue}
+      for(const [other,b] of actors)if(!b.pose.ride&&code(other)===ride.code){
+        a.position.copy(b.position)
+        label(name,b.position,tall(b.pose),lines.get(name),row,reach(b.pose))
+        break
+      }
     }
   }
-  return {group,receive,frame,leave,seating(list:readonly CafeSeat[]){seats=list},clear(){
+  // Speed over the ground from the last two samples, zero once they stop.
+  const pace=(name:string)=>{
+    const m=actors.get(name)?.motion
+    return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
+  }
+  return {group,receive,frame,leave,pace,vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
     for(const key of actors.keys())leave(key)
+    vessels.length=0
     for(const tag of labels.values())tag.remove()
     labels.clear()
   }}

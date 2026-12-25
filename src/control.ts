@@ -32,6 +32,7 @@ import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
+import type {ridePlay} from './ridePlay.ts'
 import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,padMenu} from './padMenu.ts'
@@ -191,6 +192,8 @@ export class Controls{
   private clock=gameClock()
   private showHour=()=>{}
   onHorn?:()=>void
+  // Seats in the vehicles of other players, from multiplayer.
+  rides?:ReturnType<typeof ridePlay>
   vessels?:ReturnType<typeof craftPlay>
   audio?:AudioContext
   engine?:ReturnType<typeof engineSound>
@@ -534,7 +537,10 @@ export class Controls{
     const model=el<HTMLSelectElement>('model')
     for(const name of models)model.add(new Option(carLabel(name)))
     model.selectedIndex=player.model
-    model.onchange=()=>{player.model=model.selectedIndex}
+    model.onchange=()=>{
+      if(player.ride)model.selectedIndex=player.model
+      else player.model=model.selectedIndex
+    }
     // V chooser. The world keeps running behind it; held keys are
     // released so the car coasts, and the cards take the pointer.
     const list=transports(models),chooser=el('chooser'),cards=chooser.querySelector('.cards')!
@@ -553,7 +559,7 @@ export class Controls{
     const choose=()=>{
       if(this.paused||this.photo.active)return
       if(player.clubAction){this.toast(player.inClub?'Спершу вийдіть з ігротеки':'Спустіться сходами до алеї');return}
-      if(player.trip||player.craft?.active){this.toast('Спершу вийдіть: Y або E');return}
+      if(player.trip||player.ride||player.craft?.active){this.toast('Спершу вийдіть: Y або E');return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
       const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
@@ -699,13 +705,13 @@ export class Controls{
     for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
     engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
     el('horn').onclick=()=>{
-      if(!player.drive||this.paused)return
+      if(!player.drive||player.ride||this.paused)return
       if(sound.muted){this.toast('Звук вимкнено');return}
       this.onHorn?.()
       honk().catch(()=>this.toast('Сигнал недоступний'))
     }
     el('recover').onclick=()=>{
-      if(!player.drive)return
+      if(!player.drive||player.ride)return
       if(settings.open)settings.close()
       telemetry?.used('recover')
       if(!player.recover()){this.toast('Немає вільної смуги поруч');return}
@@ -713,7 +719,7 @@ export class Controls{
       this.release();this.toast('Авто відновлено')
     }
     el('ride').onclick=()=>{
-      if(this.paused||this.vessels?.use())return
+      if(this.paused||this.rides?.leave()||this.rides?.board()||this.vessels?.use())return
       if(player.trip){
         const service=player.trip.car.service!
         if(service.outOfService||service.noMoreStops){this.toast(finalStop);return}
@@ -761,7 +767,9 @@ export class Controls{
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
     el('mode').onclick=()=>{
-      if(this.vessels?.use())return
+      // By a car this button calls the player's own one. By a boat or a
+      // helicopter it takes the free seat, like it takes an empty vessel.
+      if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
       if(player.visitClub()){
         this.release();this.mode()
         if(player.inClub){telemetry?.used('club');this.toast('Ігротека · спогад')}
@@ -1020,7 +1028,9 @@ export class Controls{
     document.body.classList.toggle('clubAction',!!this.clubAction)
     if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
     el('modeMenu').innerHTML=el('mode').innerHTML
-    el('horn').hidden=el('recover').hidden=!this.player.drive
+    const {ride}=this.player
+    if(ride)el('mode').innerHTML=icon('walk')+'Вийти <kbd>E</kbd>'
+    el('horn').hidden=el('recover').hidden=!this.player.drive||!!ride
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
     const drive=this.player.drive,photo=this.photo.active||craft==='heli'||craft==='stork'
@@ -1035,12 +1045,12 @@ export class Controls{
     el('cigarette').hidden=drive||photo||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
-    document.body.classList.toggle('passenger',!!this.player.trip)
+    document.body.classList.toggle('passenger',!!this.player.trip||!!ride)
   }
   private touchExit(){
     if(!this.touch)return
     const p=this.player
-    el('mode').hidden=!p.trip&&!p.craft?.active&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
+    el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
   }
   // Fill the speedometer bar and the ring of the touch button.
   nitroGauge(){
@@ -1179,7 +1189,7 @@ export class Controls{
       this.shown.html('ride',ride.hidden?'':action+' <kbd>Y</kbd>')
     }
     const offer=this.vessels?.offer
-    const said=offer??(car?undefined:this.talk?.offer)
+    const said=this.rides?.label??offer??(car?undefined:this.talk?.offer)
     if(said){ride.hidden=false;this.shown.html('ride',said+' <kbd>Y</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
@@ -1219,7 +1229,8 @@ export class Controls{
         if(to)title+=' → '+to
       }else detail=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
     }
-    if(this.vessels?.active){
+    if(p.ride&&this.rides?.driver)detail='За кермом '+this.rides.driver
+    else if(this.vessels?.active){
       detail=title==='Запоріжжя'?'':title
       title=this.vessels.name
     }

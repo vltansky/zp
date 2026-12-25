@@ -103,7 +103,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     let first:Giver|undefined
     for(const g of callers)if(!first||at(g)<at(first))first=g
     mark.at(first&&at(first)<170?first.p:undefined)
-    if(p.trip||p.craft?.active||p.belowStreet||p.seat||p.inClub||p.drive&&Math.abs(p.speed)>2.5)return
+    if(p.trip||p.ride||p.craft?.active||p.belowStreet||p.seat||p.inClub||p.drive&&Math.abs(p.speed)>2.5)return
     for(const g of givers)if(at(g)<earshot(p.drive)&&(!near||at(g)<at(near)))near=g
   }
   ui.talk={

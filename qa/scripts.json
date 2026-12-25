@@ -90,6 +90,7 @@
   "mobileMemory": {"args":["{out}"]},
   "mobileShare": {"args":["{out}"],"timing":true},
   "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
+  "rideTogether": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay; three players, about 4 minutes"},
   "music": {},
   "offline": {},
   "openingLife": {},

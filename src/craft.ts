@@ -16,6 +16,8 @@ import {clamp,inside,onDeck,type Deck} from './geography.ts'
 import {leads} from './arrivalSpot.ts'
 import {Stork,warmth} from './storkFlight.ts'
 import {storkModel,type StorkPose} from './storkModel.ts'
+import {passengers} from './craftPassengers.ts'
+import type {Hull} from './sharedRide.ts'
 
 const airNear=1,birdNear=.7
 type Parked='boat'|'heli'
@@ -34,10 +36,16 @@ export const standing=(list:readonly Stand[],x:number,z:number,r:number)=>list.s
 const nothing:readonly Stand[]=[]
 type Refusal='speed'|'air'|'shore'
 export type Offer={kind:Parked;index:number}
+// A boat or helicopter another player steers, already smoothed.
+export type PeerCraft={kind:Parked;index:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;
+  power:number;speed:number;turn:number;landed:boolean;places:readonly number[]}
 
 const boardReach={boat:3.1,heli:4.6}
 // A craft left behind returns to its berth once nobody can see it.
 const forgotten=700,shownBoats=420,shownHeli=1500
+// Vessels of other players drawn at once, of each kind.
+const shownPeers=6
+const nobody:readonly number[]=[]
 const boatPaints=[0x3f7fa8,0xe9ebe6,0x5d8f6b,0xb84a3b]
 
 export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(findSpots(w))}:{
@@ -47,9 +55,14 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const vessels=(list:Spot[]):Vessel[]=>list.map(spot=>({spot,x:spot.x,z:spot.z,yaw:spot.yaw}))
   const boats=vessels(spots.boats),helis=vessels(spots.helis)
   const home=(v:Vessel)=>{v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw;v.at=undefined}
+  // Other players' vessels. Their berths stand empty meanwhile.
+  let peers:readonly PeerCraft[]=[],places:readonly number[]=[]
+  const taken=(kind:Parked,index:number)=>active?.kind===kind&&active.index===index||peers.some(c=>c.kind===kind&&c.index===index)
+  // A passenger rides in a vessel somebody else steers.
+  let led=false
   let following=false,active:{kind:CraftKind;index:number}|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
   const boat=new Motorboat(water,(x,z,r)=>!!fleet?.obstacle(x,z,r)||
-    boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r))
+    boats.some((b,i)=>!taken('boat',i)&&hullGap(b,x,z,1.5,.85)<r))
   const heli=new Helicopter(air)
   const list=(kind:Parked)=>kind==='boat'?boats:helis
   const own=()=>active!.kind==='boat'?boat:active!.kind==='heli'?heli:stork
@@ -65,6 +78,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     if(active||!onFoot(p))return
     let best:Offer|undefined,range=Infinity
     for(const kind of ['boat','heli'] as const)for(const [index,v] of list(kind).entries()){
+      if(taken(kind,index))continue
       const d=hullGap(v,p.x,p.z,1.5,.9)
       if(d>boardReach[kind]-.9||d>=range)continue
       const level=kind==='boat'?water.level(v.x,v.z)??w.height(v.x,v.z):v.at?.y??w.height(v.x,v.z)
@@ -81,7 +95,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     if(!offer||active||!onFoot(p))return false
     const v=list(offer.kind)[offer.index]
     anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
-    active=offer;following=false
+    active=offer;following=led=false
     if(offer.kind==='boat')boat.place(v.x,v.z,v.yaw)
     else{heli.place(v.x,v.z,v.yaw,v.at);heli.running=true}
     p.roof=undefined
@@ -89,11 +103,67 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     settle(p)
     return true
   }
+  // Into the passenger seat of a vessel another player steers.
+  function join(offer:Offer,to:PeerCraft,p:Rider){
+    if(active||!onFoot(p)||!list(offer.kind)[offer.index])return false
+    anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
+    active={kind:offer.kind,index:offer.index};following=false;led=true
+    if(offer.kind==='boat')boat.place(to.x,to.z,to.yaw)
+    else{
+      heli.place(to.x,to.z,to.yaw,{y:to.y,pitch:to.pitch,roll:to.roll})
+      heli.rotor=to.power
+    }
+    p.roof=undefined
+    p.view=0;p.pitch=-.06
+    settle(p)
+    return true
+  }
+  function carry(p:Rider,dt:number,to:Omit<PeerCraft,'kind'|'index'|'places'>,climb:number){
+    if(!led)return
+    const c=active!.kind==='boat'?boat:heli
+    c.x=to.x;c.z=to.z;c.yaw=to.yaw;c.speed=to.speed;c.side=0;c.turn=to.turn
+    if(c===boat){
+      boat.y=water.level(to.x,to.z)??to.y
+      boat.throttle=to.power;boat.moored=false
+      boat.rudder+=(clamp(to.turn*1.2,-1,1)-boat.rudder)*(1-Math.exp(-dt*5))
+    }else{
+      const ease=1-Math.exp(-dt*8)
+      heli.y=to.y;heli.climb=climb;heli.pitch+=(to.pitch-heli.pitch)*ease;heli.roll+=(to.roll-heli.roll)*ease
+      heli.rotor+=(to.power-heli.rotor)*(1-Math.exp(-dt*3))
+      heli.height=Math.max(0,to.y-w.height(to.x,to.z))
+      // The surface under the wheels decides where a passenger may step out.
+      if(to.landed&&!heli.landed||to.landed&&!landing){
+        landing=true;heli.spot=air.landing(to.x,to.z,to.yaw,to.y)??{y:to.y,pitch:to.pitch,roll:to.roll}
+      }else if(!to.landed){landing=false;heli.spot=undefined}
+      heli.landed=to.landed
+    }
+    settle(p)
+  }
+  let landing=false
+  // The one who steered has gone: this player holds the controls now.
+  function take(){
+    if(!led)return
+    led=landing=false
+    if(active!.kind==='heli'){heli.running=true;if(!heli.landed)heli.rotor=1}
+  }
+  // Out of the seat at once, wherever the vessel is.
+  function drop(){
+    if(led)active=anchor=undefined
+    led=landing=false
+  }
+  // Where another player left a vessel is where everyone finds it.
+  function park(h:Pick<Hull,'kind'|'index'>&{x:number;y:number;z:number;yaw:number}){
+    const v=list(h.kind)[h.index]
+    if(!v||taken(h.kind,h.index))return
+    const at=h.kind==='heli'?air.landing(h.x,h.z,h.yaw,h.y):undefined
+    if(h.kind==='heli'&&!at)return
+    v.x=h.x;v.z=h.z;v.yaw=h.yaw;v.at=at
+  }
   // The player becomes a stork wherever there is sky above, even in mid-jump.
   function takeWing(p:Rider){
     if(active||p.drive||p.trip||p.seat||p.passage||p.inClub||p.belowStreet)return false
     anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
-    active={kind:'stork',index:0};following=false
+    active={kind:'stork',index:0};following=led=false
     stork.place(p.x,p.y,p.z,p.yaw)
     p.roof=undefined;p.view=0;p.pitch=-.06
     settle(p)
@@ -171,6 +241,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     if(active.kind==='heli'){v.at=heli.spot;p.roof=heli.spot?.roof}
     boat.speed=boat.side=0;boat.moored=true;heli.running=false
     active=anchor=undefined
+    led=landing=false
     p.x=to.x;p.z=to.z;p.y=to.y
     p.speed=p.side=p.vertical=p.view=0;p.pitch=0
     return
@@ -178,6 +249,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   // A teleport or a return home drops the craft at once.
   function abandon(){
     if(!active)return
+    if(led){drop();return}
     if(active.kind!=='stork')home(list(active.kind)[active.index])
     heli.running=false;heli.rotor=0
     active=anchor=undefined
@@ -194,8 +266,9 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   }
   // Parked craft are solid for walkers and cars.
   const solid=(x:number,z:number,r:number)=>
-    boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r)||
-    helis.some((h,i)=>!(active?.kind==='heli'&&active.index===i)&&hullGap(h,x,z,1.6,.95)<r)
+    boats.some((b,i)=>!taken('boat',i)&&hullGap(b,x,z,1.5,.85)<r)||
+    helis.some((h,i)=>!taken('heli',i)&&hullGap(h,x,z,1.6,.95)<r)||
+    peers.some(c=>c.kind==='heli'&&c.landed&&hullGap(c,x,z,1.6,.95)<r)
   const stork=new Stork(air,solid)
 
   // Helicopters standing or coming down on the ground away from their pads.
@@ -203,8 +276,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     let list:Stand[]|undefined
     for(const [i,v] of helis.entries()){
       const own=active?.kind==='heli'&&active.index===i
-      if(own?heli.spot?.roof||!heli.landed&&(heli.height>7||heli.climb>.2):!v.at||v.at.roof)continue
+      if(own?heli.spot?.roof||!heli.landed&&(heli.height>7||heli.climb>.2):taken('heli',i)||!v.at||v.at.roof)continue
       const c=own?heli:v
+      for(const [d,r] of hull)(list??=[]).push({x:c.x+Math.sin(c.yaw)*d,z:c.z-Math.cos(c.yaw)*d,r})
+    }
+    for(const c of peers){
+      if(c.kind!=='heli'||!c.landed||c.y-w.height(c.x,c.z)>2)continue
       for(const [d,r] of hull)(list??=[]).push({x:c.x+Math.sin(c.yaw)*d,z:c.z-Math.cos(c.yaw)*d,r})
     }
     return list??nothing
@@ -223,18 +300,42 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       return m
     })
     for(let i=0;i<boats.length;i++)moored[0].setColorAt(i,tint.set(0xffffff))
-    const own=new T.Group(),parts=new Parts(),hull=craftFinish()
+    moored[3].renderOrder=2
+    const parts=new Parts()
     rider(parts,helmSeat[0]-.06,helmSeat[1]+.03,helmSeat[2],0x2f5d7e)
-    const steer=new T.Mesh(motor,finish)
-    steer.position.set(...outboardPivot)
-    own.add(new T.Mesh(paint,hull),new T.Mesh(trim,finish),new T.Mesh(parts.merge(),finish),steer)
-    for(const m of own.children)m.castShadow=m.receiveShadow=true
-    const screen=new T.Mesh(glass,clear)
-    screen.renderOrder=moored[3].renderOrder=2
-    own.add(screen)
-    const wake=boatWakes(1)
-    group.add(...moored,own,wake.mesh)
-    return {moored,own,steer,wake,hull,finish,clear}
+    const helm=parts.merge()
+    // A boat under way with somebody at the helm: the player's own one first,
+    // then one for every other player on the river nearby.
+    function launch(){
+      const own=new T.Group(),hull=craftFinish(),steer=new T.Mesh(motor,finish),crew=passengers('boat',finish)
+      steer.position.set(...outboardPivot)
+      own.add(new T.Mesh(paint,hull),new T.Mesh(trim,finish),new T.Mesh(helm,finish),steer)
+      for(const m of own.children)m.castShadow=m.receiveShadow=true
+      const screen=new T.Mesh(glass,clear)
+      screen.renderOrder=2
+      own.add(screen,crew.group)
+      own.visible=false
+      group.add(own)
+      return {own,steer,hull,crew}
+    }
+    const wake=boatWakes(1+shownPeers),running=[launch()]
+    group.add(...moored,wake.mesh)
+    return {moored,running,launch,wake,finish,clear}
+  }
+  type Sailing=Pick<PeerCraft,'x'|'y'|'z'|'yaw'|'speed'|'turn'|'index'|'places'>
+  function sail({own,steer,hull,crew}:ReturnType<ReturnType<typeof buildBoats>['launch']>,c:Sailing,rudder:number,dt:number,seconds:number,chop:number){
+    own.visible=true
+    crew.seat(c.places)
+    hull.color.set(boatPaints[c.index%boatPaints.length])
+    swell(c.x,c.z,seconds,4.7,chop*(1+Math.min(1,Math.abs(c.speed)/9)),sway)
+    const v=Math.max(0,c.speed)
+    // Bow up over the hump, flatter once planing, and heeled into a turn.
+    const trim=.085*Math.exp(-(((v-5.5)/2.6)**2))+.03*Math.min(1,v/9)
+    own.rotation.order='YZX'
+    own.rotation.set(sway.roll+clamp(c.turn*c.speed*.045,-.3,.3),Math.PI/2-c.yaw,sway.pitch+trim)
+    own.position.set(c.x,c.y+sway.y+.09*Math.min(1,v/9),c.z)
+    steer.rotation.y=rudder*.5
+    if(v>.4)fleetMesh!.wake.add(place.makeRotationY(Math.PI/2-c.yaw).setPosition(c.x,c.y,c.z),v,c.turn/Math.max(2,v),.85,2.35)
   }
   let bird:ReturnType<typeof storkModel>|undefined,flock:T.InstancedMesh|undefined
   const posture:StorkPose={open:0,beat:0,effort:0,tuck:0,gear:1,step:0,pace:0,clatter:0,turn:0,soar:0,seconds:0}
@@ -248,12 +349,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         home(v)
       }
     const close=boats.some(b=>Math.abs(b.x-p.x)<shownBoats&&Math.abs(b.z-p.z)<shownBoats)
-    if(close||active?.kind==='boat')fleetMesh??=buildBoats()
+    if(close||active?.kind==='boat'||peers.some(c=>c.kind==='boat'))fleetMesh??=buildBoats()
     if(fleetMesh){
-      const {moored,own,steer,wake,hull}=fleetMesh
+      const {moored,running,launch,wake}=fleetMesh
       let n=0
       for(const [i,b] of boats.entries()){
-        if(active?.kind==='boat'&&active.index===i||Math.hypot(b.x-p.x,b.z-p.z)>shownBoats)continue
+        if(taken('boat',i)||Math.hypot(b.x-p.x,b.z-p.z)>shownBoats)continue
         const y=w.height(b.x,b.z)
         swell(b.x,b.z,seconds,4.7,chop*.7,sway)
         tilt.set(sway.roll,Math.PI/2-b.yaw,sway.pitch)
@@ -265,24 +366,22 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       }
       for(const m of moored){m.count=n;m.instanceMatrix.needsUpdate=n>0}
       moored[0].instanceColor!.needsUpdate=n>0
-      own.visible=active?.kind==='boat'
       wake.begin(seconds)
-      if(own.visible){
-        hull.color.set(boatPaints[active!.index%boatPaints.length])
-        swell(boat.x,boat.z,seconds,4.7,chop*(1+Math.min(1,Math.abs(boat.speed)/9)),sway)
-        const v=Math.max(0,boat.speed)
-        // Bow up over the hump, flatter once planing, and heeled into a turn.
-        const trim=.085*Math.exp(-(((v-5.5)/2.6)**2))+.03*Math.min(1,v/9)
-        own.rotation.order='YZX'
-        own.rotation.set(sway.roll+clamp(boat.turn*boat.speed*.045,-.3,.3),Math.PI/2-boat.yaw,sway.pitch+trim)
-        own.position.set(boat.x,boat.y+sway.y+.09*Math.min(1,v/9),boat.z)
-        steer.rotation.y=boat.rudder*.5
-        if(v>.4)wake.add(place.makeRotationY(Math.PI/2-boat.yaw).setPosition(boat.x,boat.y,boat.z),v,boat.turn/Math.max(2,v),.85,2.35)
+      for(const b of running)b.own.visible=false
+      if(active?.kind==='boat'){
+        const {x,y,z,yaw,speed,turn,rudder}=boat
+        sail(running[0],{x,y,z,yaw,speed,turn,index:active.index,places},rudder,dt,seconds,chop)
+      }
+      let k=1
+      for(const c of peers){
+        if(c.kind!=='boat'||k>shownPeers)continue
+        sail(running[k]??=launch(),c,clamp(c.turn*1.2,-1,1),dt,seconds,chop)
+        k++
       }
       wake.end()
     }
-    const near=active?.kind==='heli'?undefined:helis.reduce<Vessel|undefined>((a,b)=>
-      Math.hypot(b.x-p.x,b.z-p.z)<Math.min(shownHeli*(mobile?.5:1),a?Math.hypot(a.x-p.x,a.z-p.z):Infinity)?b:a,undefined)
+    const near=active?.kind==='heli'?undefined:helis.reduce<Vessel|undefined>((a,b,i)=>
+      !taken('heli',i)&&Math.hypot(b.x-p.x,b.z-p.z)<Math.min(shownHeli*(mobile?.5:1),a?Math.hypot(a.x-p.x,a.z-p.z):Infinity)?b:a,undefined)
     if(active?.kind==='heli'||near)machine??=attach()
     if(machine){
       const {group:g}=machine,own=active?.kind==='heli'
@@ -293,10 +392,28 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         g.rotation.set(own?heli.roll:near!.at?.roll??0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:near!.at?.pitch??0)
         g.position.set(x,own?heli.y:near!.at?.y??w.height(x,z),z)
         machine.crew.visible=own
+        machine.passengers.seat(own?places:nobody)
         // The rotor of the machine just left keeps winding down.
         machine.frame(dt,own||near&&near.x===heli.x&&near.z===heli.z?heli.rotor:0,seconds,sky.light)
       }
     }
+    drawPeers(dt,seconds,sky.light)
+  }
+  // Helicopters of other players, one model each, kept for the next flight.
+  const hangar:ReturnType<typeof helicopterModel>[]=[]
+  function drawPeers(dt:number,seconds:number,light:number){
+    let n=0
+    for(const c of peers){
+      if(c.kind!=='heli'||n>=shownPeers)continue
+      const m=hangar[n]??=attach();n++
+      m.group.visible=m.crew.visible=true
+      m.group.rotation.order='YZX'
+      m.group.rotation.set(c.roll,Math.PI/2-c.yaw,c.pitch)
+      m.group.position.set(c.x,c.y,c.z)
+      m.passengers.seat(c.places)
+      m.frame(dt,c.power,seconds,light)
+    }
+    for(;n<hangar.length;n++)hangar[n].group.visible=false
   }
   function flyStork(dt:number,seconds:number,sky:CraftSky){
     stork.sun=warmth(sky.hour,sky.weather)
@@ -386,8 +503,14 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   return {
     group,water,air,boat,heli,stork,
     get active(){return active?.kind},
-    // What other players should see: the person stays where they boarded.
+    // Where the player boarded. Others see a stork as a person standing there.
     get presence(){return anchor},
+    // What other players should see of a vessel under this player's command.
+    get hull():Hull|undefined{
+      if(!active||led||active.kind==='stork')return
+      return active.kind==='heli'?{kind:active.kind,index:active.index,landed:heli.landed,pitch:heli.pitch,roll:heli.roll,power:heli.rotor}:
+        {kind:active.kind,index:active.index,landed:false,pitch:0,roll:0,power:Math.min(1,Math.abs(boat.throttle))}
+    },
     get readout(){
       if(!active)return
       if(active.kind==='stork')return {kind:active.kind,kmh:Math.round(stork.kmh),altitude:Math.round(stork.height),above:stork.above,ceiling,
@@ -400,17 +523,25 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     // Height in flight, zero for boats.
     get flying(){return active?.kind==='heli'||active?.kind==='stork'},
     get height(){return active?.kind==='heli'?heli.height:active?.kind==='stork'?stork.height:0},
+    // The seats taken beside this player, and the vessels of everyone else.
+    set places(list:readonly number[]){places=list},
+    get peers(){return peers},
+    set peers(list:readonly PeerCraft[]){peers=list},
+    get led(){return led},
+    berth:(kind:Parked,index:number)=>!!list(kind)[index],
+    join,carry,take,drop,park,
     nearby,board,takeWing,leave,abandon,tick,frame,view,solid,stands,
     // Map markers.
     markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],
     dispose(){
       if(fleetMesh){
-        const {moored,own,wake,hull,finish,clear}=fleetMesh
+        const {moored,running,wake,finish,clear}=fleetMesh
         for(const m of moored){m.geometry.dispose();m.dispose()}
-        own.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
-        wake.dispose();hull.dispose();finish.dispose();clear.dispose()
+        for(const {own,hull} of running){own.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()});hull.dispose()}
+        wake.dispose();finish.dispose();clear.dispose()
       }
       machine?.dispose()
+      for(const m of hangar)m.dispose()
       if(flock){flock.geometry.dispose();flock.dispose()}
       bird?.dispose()
       group.removeFromParent()
