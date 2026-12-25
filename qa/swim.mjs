@@ -58,6 +58,7 @@ await withBrowser(async browser=>{
   r=await go(9,['KeyW']);console.log(r)
   assert.ok(r.floating&&r.body&&r.lean>.5,'swims in view of the camera')
   assert.match(r.mode,/На берег/);assert.ok(r.jump&&!r.modeHidden)
+  assert.ok(await page.evaluate(()=>document.getElementById('cigarette').hidden),'nobody lights up in the water')
   await shot('2-breaststroke')
   r=await go(4,['KeyW'],true);console.log(r)
   assert.ok(r.fast>.5);await shot('3-crawl')

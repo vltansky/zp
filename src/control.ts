@@ -1063,7 +1063,7 @@ export class Controls{
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
     el('KeyQ').hidden=!photo
     el('Nitro').hidden=!drive||photo
-    el('cigarette').hidden=drive||photo||!!craft||!!this.player.trip||!!this.player.seat
+    el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
     document.body.classList.toggle('passenger',!!this.player.trip||!!ride)
