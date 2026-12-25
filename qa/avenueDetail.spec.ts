@@ -10,6 +10,7 @@ import {nearVergeTree} from '../src/vergeCrowns.ts'
 import {sobornyiTrees} from '../src/sobornyiTrees.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {frame} from '../src/mapDetail.ts'
+import {roadsideAds} from '../src/roadsideAds.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 import type {City,Point} from '../src/types.ts'
@@ -293,6 +294,8 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     .filter(e=>e.r.name==='Соборний проспект').flatMap(e=>e.wires?.flatMap(s=>s.poles)??[])
   const placements=new Set<string>()
   for(const {p,angle,ad} of ads){
+    // Rows of roadsideAds are checked in roadsideAdvertising.spec.ts.
+    if(roadsideAds.some(q=>q.ad===ad))continue
     const [x,z]=p
     const bounds:Blocker[]=[]
     for(const lod of [2,1,0]){
@@ -302,7 +305,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
       else assert.deepEqual(current,bounds)
     }
     if(typeof ad!=='string'){
-      totals[ad.form]++
+      totals[ad.form as keyof typeof totals]++
       assert.ok(!placements.has(p.join(',')))
       placements.add(p.join(','))
       if(ad.form==='bracket'){

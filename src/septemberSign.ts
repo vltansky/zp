@@ -1,6 +1,7 @@
 import {BoxGeometry,CylinderGeometry,PlaneGeometry} from 'three'
 import {poster} from './avenuePosters.ts'
 import {detailFrame,round} from './detailPlay.ts'
+import type {BoardArt} from './roadsideAds.ts'
 import type {Display,Design} from './sobornyiAds2015.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Point,Elevation} from './types.ts'
@@ -19,22 +20,23 @@ for(const geo of [cloth,lining]){
   geo.computeVertexNormals()
 }
 const ring=new CylinderGeometry(.5,.5,1,24)
+// A printed cloth on two wires between standards that already stand there.
+export function clothSpan(batch:Batch,print:BoardArt,wire:number,p:Point,a:number,height:Elevation,lod:number){
+  const {block}=detailFrame(batch,p,a,height),run=(wire-14)/2
+  for(const side of [-1,1])for(const h of [6.89,7.77]){
+    block([side*(7+run/2),h,0],run,.022,.022,steel)
+    if(!lod)block([side*7,h,0],.16,.054,.055,frame)
+  }
+  block([0,7.33,0],14,.9,.045,0xccc6b8,0,lining)
+  if(typeof document!=='undefined')poster(batch,print,p[0]-.034*Math.sin(a),height(...p)+7.33,p[1]+.034*Math.cos(a),a,14,.88,cloth)
+}
 export function septemberSign(batch:Batch,blocks:Blocker[],ad:Display,p:Point,a:number,height:Elevation,lod:number){
   const [x,z]=p,y=height(x,z),c=Math.cos(a),s=Math.sin(a)
   const {block,shadow}=detailFrame(batch,p,a,height)
   function face(design:Design,u:number,h:number,d:number,w:number,t:number,turn=0){
-    if(typeof document!=='undefined')poster(batch,`sep:${design}`,x+u*c-d*s,y+h,z+u*s+d*c,a+turn,w,t,ad.form==='span'?cloth:undefined)
+    if(typeof document!=='undefined')poster(batch,`sep:${design}`,x+u*c-d*s,y+h,z+u*s+d*c,a+turn,w,t)
   }
-  if(ad.form==='span'){
-    const run=(ad.wire-14)/2
-    for(const side of [-1,1])for(const h of [6.89,7.77]){
-      block([side*(7+run/2),h,0],run,.022,.022,steel)
-      if(!lod)block([side*7,h,0],.16,.054,.055,frame)
-    }
-    block([0,7.33,0],14,.9,.045,0xccc6b8,0,lining)
-    face(ad.art,0,7.33,.034,14,.88)
-    return
-  }
+  if(ad.form==='span')return clothSpan(batch,`sep:${ad.art}`,ad.wire,p,a,height,lod)
   // Folded metal returns around the print, with two rear battens.
   function rails(u:number,h:number,d:number,w:number,t:number){
     if(lod>1)return
