@@ -609,7 +609,7 @@ ${riverWater}
         'vSkyLight=uLodNear>.5?vec4(1.-shelter*(.91*skyDay*skyReach),skyDay*skyReach):vec4(1.,1.,1.,0.);')
       .replace('if(bounceReach>0.&&bounceSun.r>0.){',
         'if(uLodNear>.5&&bounceReach>0.&&bounceSun.r>0.){')
-    porchShader(shader)
+    porchShader(shader,false,false)
   }
   const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
   return mesh

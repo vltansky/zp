@@ -50,6 +50,52 @@ export function fillGrid(out:Float32Array,heads:readonly number[],x0:number,z0:n
   }
 }
 
+// Facades take every lamp of the street from this field: the four-light pool
+// left a lit avenue between dark blue houses. xy points towards the lamps,
+// weighted by their strength, z is that strength and w carries their height,
+// also weighted. Half floats filter bilinearly everywhere.
+const washCells=64,washStep=gridCells*gridStep/washCells,washReach=46
+const wash=new Uint16Array(washCells**2*4)
+const washSum=new Float32Array(wash.length)
+const washMap=new T.DataTexture(wash,washCells,washCells,T.RGBAFormat,T.HalfFloatType)
+washMap.minFilter=washMap.magFilter=T.LinearFilter
+washMap.needsUpdate=true
+export const washUniforms={lampWash:{value:washMap},lampCorner:uniforms.lampCorner,lampPower:nightPower}
+
+export function fillWash(out:Float32Array,heads:readonly number[],x0:number,z0:number){
+  out.fill(0)
+  const first=(at:number)=>Math.max(0,Math.floor((at-washReach)/washStep))
+  const last=(at:number)=>Math.min(washCells-1,Math.floor((at+washReach)/washStep))
+  for(let n=0;n<heads.length;n+=4){
+    const x=heads[n]-x0,y=heads[n+1],z=heads[n+2]-z0,power=heads[n+3]
+    // Road heads spread their light across the street, a globe drops off sooner.
+    const strength=Math.abs(power)/roadside,spread=power<0?9:17
+    for(let j=first(z);j<=last(z);j++)for(let i=first(x);i<=last(x);i++){
+      const u=x-(i+.5)*washStep,v=z-(j+.5)*washStep,d=u*u+v*v
+      if(d>=washReach**2)continue
+      const light=strength*(1-d/washReach**2)**2/(1+d/spread**2),r=Math.sqrt(d)+1,k=(j*washCells+i)*4
+      out[k]+=light*u/r;out[k+1]+=light*v/r;out[k+2]+=light;out[k+3]+=light*y
+    }
+  }
+}
+
+// Goes after the four-light pool, with the world position and normal at hand.
+export const lampWash=`
+    if(lampPower>.001){
+      vec2 washUv=(porchPosition.xz-lampCorner)/${(gridCells*gridStep).toFixed(1)};
+      vec2 washRim=min(washUv,1.-washUv);
+      vec4 heads=texture2D(lampWash,washUv)*smoothstep(0.,.12,min(washRim.x,washRim.y));
+      if(heads.z>.001){
+        // Reflectors aim down. A facade gets only spill above them, and a deep
+        // underpass gets nothing.
+        float below=heads.w/heads.z-porchPosition.y;
+        float beam=(below>0.?1.:.12+.88*exp(below*.22))*(1.-smoothstep(11.,14.,below));
+        float facing=1.15*max(0.,dot(porchNormal.xz,heads.xy))+(.1+.3*max(0.,porchNormal.y))*heads.z;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.5,.2)*(lampPower*beam*facing);
+      }
+    }
+`
+
 let shown:readonly number[]|undefined
 const centre=new T.Vector2(Infinity,Infinity)
 export function updateLampGrid(heads:readonly number[],x:number,z:number){
@@ -60,6 +106,9 @@ export function updateLampGrid(heads:readonly number[],x:number,z:number){
   corner.set(x,z).divideScalar(gridStep).floor().multiplyScalar(gridStep).subScalar(gridCells*gridStep/2)
   fillGrid(grid,heads,corner.x,corner.y)
   map.needsUpdate=true
+  fillWash(washSum,heads,corner.x,corner.y)
+  for(let k=0;k<wash.length;k++)wash[k]=T.DataUtils.toHalfFloat(washSum[k])
+  washMap.needsUpdate=true
 }
 
 const pool='#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'

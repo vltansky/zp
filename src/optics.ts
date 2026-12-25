@@ -339,6 +339,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float coverage=(1.-pixel.a)*(1.-smoothstep(15.,35.,-p.z));
         color=mix(color,street*.74,.72*fresnel*coverage);
       }
+      // A town at night has no black ground: haze returns a little of its light.
+      // Only the deepest tones rise, so pools, lamps and windows keep contrast.
+      if(night>0.&&depth<.9999998&&pixel.a<1.94){
+        float deep=dot(color,vec3(.2126,.7152,.0722))/.04;
+        deep=1.+deep*deep;
+        color*=1.+vec3(1.25,.95,.65)*(night*night*(1.-smoothstep(120.,300.,-p.z))/(deep*deep));
+      }
       if(depth>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
       else if(airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
       if(doBloom)color+=bloom();

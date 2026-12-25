@@ -54,6 +54,27 @@ export const windowLight=`
     outgoingLight-=totalEmissiveRadiance*(1.-spill);
     totalEmissiveRadiance*=spill;
   }
+  bool dwelling=roomCode.x>0.;
+  vec3 bulb=vec3(1.);
+  if(pane>.01&&(dwelling||roomCode.y==0.&&roomCode.z>0.&&vMapUv.x<=2.)){
+    // The lamp map owns which flats are lit. Give each its own lamp at any
+    // distance: most tungsten, a third energy savers, some coloured curtains.
+    // Public buildings keep a few rooms lit after hours, under cold tubes.
+    float seed=floor(roomCode.z+.5),pick=fract(seed*.381966),dim=fract(seed*.731);
+    if(dwelling)bulb=(pick<.17?vec3(.64,1.19,5.1):pick<.36?vec3(.87,1.09,2.41):
+      pick<.44?vec3(.62,.9,.75):pick<.52?vec3(1.02,.6,.62):vec3(1.,.94,.98))*(.22+1.1*dim*dim);
+    else bulb=fract(seed*.619)<.36?mix(vec3(1.,1.,1.1),vec3(.62,1.13,3.7),step(.4,pick))*(.3+.8*dim):vec3(.012);
+    if(!dwelling){
+      float evening=smoothstep(.2,1.2,emissive.r);
+      bulb=mix(vec3(1.),bulb,evening);
+      outgoingLight-=totalEmissiveRadiance*(1.-bulb);
+      totalEmissiveRadiance*=bulb;
+    }
+  }
+  if(dwelling && pane>.01 && rangeToGlass>=47.){
+    outgoingLight+=totalEmissiveRadiance*(bulb-1.);
+    totalEmissiveRadiance*=bulb;
+  }
   if(roomCode.x>0. && pane>.01 && rangeToGlass<47.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
     vec3 insideRoom=roomInterior(fract(glassUv*4.),viewDelta,facing,rangeToGlass);
@@ -63,14 +84,10 @@ export const windowLight=`
     float brightness=clamp(dot(unlit,vec3(.2126,.7152,.0722)),.005,.33);
     float day=1.-smoothstep(.01,1.1,emissive.r);
     float seed=floor(roomCode.z+.5);
-    float choice=fract(seed*.381966);
-    // The existing lamp map owns occupancy. Vary its warm cast and
-    // throughput per dwelling without spilling light onto the frames.
-    vec3 tint=choice<.17?vec3(.64,1.19,5.1):choice<.49?vec3(.87,1.09,2.41):vec3(1.,.94,.98);
-    vec3 lamp=tint*(.56+.49*fract(seed*.731))*(.13+insideRoom*2.1);
+    vec3 lamp=bulb*1.15*(.13+insideRoom*2.1);
     vec3 ambient=insideRoom*(.01+.153*day+brightness*.56);
     float clear=.63+.32*fract(seed*.241)-.27*smoothstep(.15,.6,-normalize(viewDelta).y);
-    totalEmissiveRadiance*=mix(vec3(1.),lamp,weight);
+    totalEmissiveRadiance*=mix(bulb,lamp,weight);
     outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;
   }
   float rangeFade=1.-smoothstep(38.,64.,rangeToGlass);

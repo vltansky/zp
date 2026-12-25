@@ -46,6 +46,22 @@ function weathered(out:T.Color,color:T.Color,wear:number){
   grey.setRGB(l*1.03,l,l*.9)
   return out.copy(color).lerp(grey,wear*.2).multiplyScalar(1-wear*.1)
 }
+// A dipped lamp throws a narrow fan that is brightest a few metres ahead and
+// thins out towards the cutoff. An even ellipse looked like a painted slab.
+function dippedFootprint(){
+  const w=128,h=64,canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const g=canvas.getContext('2d')!,image=g.createImageData(w,h)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const u=(i+.5)/w,v=Math.abs((j+.5)/h*2-1)
+    const half=.26+.7*Math.min(1,u*1.25),across=Math.max(0,1-(v/half)**2)**1.6
+    const along=T.MathUtils.smoothstep(u,.07,.3)*Math.max(0,1-u)**1.35
+    image.data.set([255,255,255,255*Math.min(1,1.9*across*along)],(j*w+i)*4)
+  }
+  g.putImageData(image,0,0)
+  return new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-2,...lightBlend})
+}
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
 const sides=[-1,1] as const,coachAxles=[2.17,-1.35] as const,shuttleAxles=[1.78,-1.78] as const
 const byRange=(a:[number,Parked],b:[number,Parked])=>a[0]-b[0]
@@ -110,8 +126,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const shade=pool(new T.PlaneGeometry(6.45,3.46).rotateX(-Math.PI/2),shadeMaterial,8,false)
   // Two overlapping soft footprints approximate low beams. Depth testing
   // keeps the light behind bodies and raised kerbs, without point lights.
-  const beamMaterial=contact()
-  beamMaterial.setValues({...lightBlend,opacity:.68})
+  const beamMaterial=dippedFootprint()
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
   let wear=0
   // A car has about thirty parts and all but the paint stay white. Only
@@ -262,7 +277,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           stage(shade,transform.makeScale(2.55,1,1.26).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
           if(range<58)for(const side of sides)for(const axle of trolleyAxles)
             stage(shade,transform.makeScale(.21,1,.24).setPosition(axle,.043,side*1.0).premultiply(pose),white)
-          if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(trolleyLength/2+5.05,.058,side*.93).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+          if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(trolleyLength/2+5.05,.058,side*.93).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
           continue
         }
         stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
@@ -271,7 +286,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         if(range<58)for(const side of sides)for(const axle of coach?coachAxles:shuttleAxles){
           stage(shade,transform.makeScale(.19,1,.22).setPosition(axle,.043,side*(coach?.98:.88)).premultiply(pose),white)
         }
-        if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+        if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
         continue
       }
       wear=carWear(model,car.paint,car.shape)
@@ -285,7 +300,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range<55)tyres(pose,model,.012,true,support)
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
-      if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+      if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
       const turn=indicator(car,pose)
       lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock))
     }
@@ -301,7 +316,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       drawTram(t,pose,t.yFront,t.yRear,tier,night)
       wear=0
       stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))
-      if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*3.8))
+      if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
     }
     for(let i=0;i<poolList.length;i++){
       const s=poolList[i],m=s.mesh

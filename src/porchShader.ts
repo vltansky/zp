@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lampWash,washUniforms} from './lampGrid.ts'
 import {limit,selectPorches,type PorchLamp} from './porchLights.ts'
 
 const emitters={value:Array.from({length:limit},()=>new T.Vector4())}
@@ -22,17 +23,20 @@ export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number){
 }
 
 type Program=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0]
-export function porchShader(s:Program,lens=false){
-  Object.assign(s.uniforms,{porchEmitter:emitters,porchShield:shields,porchCount:active,porchLens:{value:lens?1:0}})
+// The ground has baked pools and no sampler to spare, so it skips the wash.
+export function porchShader(s:Program,lens=false,wash=true){
+  Object.assign(s.uniforms,{porchEmitter:emitters,porchShield:shields,porchCount:active,porchLens:{value:lens?1:0},...washUniforms})
   s.fragmentShader=`
     uniform vec4 porchEmitter[${limit}],porchShield[${limit}];
     uniform int porchCount;
     uniform float porchLens;
+    ${wash?'uniform sampler2D lampWash;uniform vec2 lampCorner;uniform float lampPower;':''}
   `+s.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
+    vec3 porchPosition=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+    vec3 porchNormal=transpose(mat3(viewMatrix))*normal;
+    ${wash?lampWash:''}
     if(porchCount>0 && dot(vViewPosition,vViewPosition)<4096.){
-      vec3 porchPosition=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
-      vec3 porchNormal=transpose(mat3(viewMatrix))*normal;
       for(int k=0;k<${limit};k++){
         if(k>=porchCount)break;
         vec4 lamp=porchEmitter[k];

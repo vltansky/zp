@@ -65,6 +65,11 @@ if(vGrid.z>0.){
   diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
   roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
   vec3 glow=mix(vec3(.25,.078,.018),vec3(.54,.23,.083),tone);
+  // Energy savers beside tungsten, and rooms with only a lamp on. The average
+  // of a far block keeps its warm tone.
+  float kind=float((hash>>16u)&255u)/255.;
+  vec3 bulb=(kind<.17?vec3(.62,1.2,4.6):kind<.36?vec3(.85,1.1,2.4):vec3(1.))*(.35+1.1*tone*tone);
+  glow*=mix(bulb,vec3(1.),fade);
   totalEmissiveRadiance+=glow*pane*(1.-frame)*lit*windowGlow;
 }
 `

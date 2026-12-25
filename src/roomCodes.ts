@@ -31,7 +31,8 @@ export class RoomCodes{
   balcony(end:number,start:number,stop:number){
     this.cells.push(end,0,1+Math.round(start*254),1+Math.round(stop*254))
   }
-  // Other glass has no room behind it, only a variant for the shader in
+  // Halls, offices and stairs have no projected room, only a variant that also
+  // picks the lamp in src/windowLight.ts, and the look in
   // src/windowDressing.ts. Below 32 it stays bare (stairs, doors, curtain
   // walls), above it may carry blinds or curtains. Later codes override.
   sash(end:number,idx:number,w:number,h:number,x:number,y:number,z:number,bare:boolean){
