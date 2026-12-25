@@ -47,7 +47,8 @@ export interface Stage{
   root:HTMLElement
 }
 
-interface Meter{label:string;value:number;text?:string;low?:boolean}
+// A meter without a value is a plain number and draws no bar.
+interface Meter{label:string;value?:number;text?:string;low?:boolean}
 export interface Hud{
   // Seconds left. Undefined hides the clock.
   left?:number
@@ -73,7 +74,7 @@ export interface Run{
   probe():unknown
   dispose():void
 }
-export interface Game{goals(level:number):Goals;help(touch:boolean):string;create(stage:Stage,level:number):Run}
+export interface Game{goals(level:number):Goals;help(touch:boolean,level:number):string;create(stage:Stage,level:number):Run}
 
 export interface Mission{
   id:string

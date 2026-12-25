@@ -13,7 +13,7 @@ export const bins=5
 
 interface Box{u:number;v:number;tone:number}
 export interface Shift{
-  cargo:'container'|'scrap'|'sand'
+  cargo:'container'|'sand'
   boxes:Box[]
   slots:{u:number;v:number}[]
   // Bulk cargo, in tonnes.
@@ -34,7 +34,6 @@ export const heap={u:-14.5,v:-6}
 export const shifts:readonly Shift[]=[
   {cargo:'container',seed:11,wind:0,damping:.3,hour:8,weather:'Clear',limit:270,gold:170,target:0,grab:0,
     boxes:[{u:-14.5,v:-3,tone:0},{u:-14.5,v:-7,tone:1},{u:14.5,v:-5,tone:2}],slots:[{u:0,v:9.6},{u:7,v:9.6},{u:-7,v:9.6}]},
-  {cargo:'scrap',seed:23,wind:.34,damping:.24,hour:13,weather:'Overcast',limit:330,gold:225,target:16,grab:3.6,boxes:[],slots:[]},
   {cargo:'sand',seed:37,wind:.5,damping:.19,hour:18.5,weather:'Clear',limit:420,gold:290,target:30,grab:5.4,boxes:[],slots:[]}
 ]
 export const goals=(s:Shift):Goals=>s.cargo==='container'?

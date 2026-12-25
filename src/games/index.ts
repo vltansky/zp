@@ -81,7 +81,7 @@ export function createDesk(stage:Stage){
     const best=progress.best(m.id)
     page({eyebrow:m.place,title:m.title,back:met?()=>dlg.close():()=>list(),
       body:'<div class="talk"><span class="who">'+esc(m.who)+'</span>'+m.intro.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+rules(game.goals(m.level))+
-        '<p class="help">'+esc(game.help(stage.touch))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
+        '<p class="help">'+esc(game.help(stage.touch,m.level))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
       foot:[['Почати',()=>start(m,game)],[met?'Усі завдання':'До списку',()=>list()]]})
   }
   const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
@@ -92,7 +92,7 @@ export function createDesk(stage:Stage){
     stop()
     try{
       const play=game.create(stage,m.level)
-      run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch),stage.touch,pause)}
+      run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause)}
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
       stage.operate(play.captures)
       ;({x,z}=stage.player)
@@ -115,7 +115,7 @@ export function createDesk(stage:Stage){
     if(!run)return
     const {mission:m,game}=run
     run.hud.release()
-    page({eyebrow:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch))+'</p>',
+    page({eyebrow:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
       foot:[['Продовжити',()=>dlg.close()],['Почати знову',()=>start(m,game)],['Завершити',()=>{report(m.id,'quit');stop();list()}]]})
   }
   function finish(m:Mission,game:Game,result:Result){

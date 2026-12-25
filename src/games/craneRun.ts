@@ -9,7 +9,7 @@ function create(stage:Stage,level:number):Run{
   stage.weather(shift.hour,shift.weather)
   // The operator's own body waits on the bank. The camera sits in the cab.
   stage.jump({id:'game',name:'',current:'',p:[berth.x,berth.z+30],target:[berth.x,berth.z-20],note:''})
-  const view=craneScene(stage.scene,game,stage.mobile)
+  const view=craneScene(stage.scene,game)
   return {
     captures:true,
     keys:[{id:'up',label:'Підняти',text:'▲'},{id:'act',label:'Узяти або відпустити',text:'Гак'},{id:'down',label:'Опустити',text:'▼'}],

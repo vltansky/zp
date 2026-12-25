@@ -14,8 +14,8 @@ export interface Round{
   gold:number
   // Share of the cargo lost per m/s of a crash.
   fragile:number
-  // Sideways and braking acceleration the cargo tolerates, m/s². Pies do
-  // not care, a three-tier cake does.
+  // Sideways and braking acceleration the cargo tolerates, m/s². Fruit in a
+  // bucket does not care, a three-tier cake does.
   calm?:number
   keep:number
 }
@@ -24,16 +24,13 @@ export interface Round{
 // checks each against the map, the road network and the car's own hull.
 const kiosk:Point=[620,1020.5]
 export const rounds:readonly Round[]=[
-  {cargo:'Пиріжки',start:kiosk,hour:11,weather:'Overcast',limit:300,gold:185,fragile:.035,keep:.8,stops:[
-    {name:'Кінотеатр ім. Довженка',p:[1737.4,882.3],say:'Каса: «З картоплею? Сеанс затримаємо на пиріжок!»'},
-    {name:'Запорізький цирк',p:[1884.3,505.9],say:'Клоун: «Двадцять! Один для ведмедя, решта теж для ведмедя»'}]},
-  {cargo:'Розсада',start:kiosk,hour:16,weather:'Rain',limit:410,gold:255,fragile:.045,keep:.8,stops:[
-    {name:'ДК «Дніпроспецсталь»',p:[360.5,5.8],say:'Вахтерка: «Петунії! Нарешті буде на що дивитися, крім графіка»'},
-    {name:'Правди, 6',p:[26.9,-168.1],say:'Сусідка: «Помідори на балкон, а кактус хай їде далі, він колючий»'},
-    {name:'Стадіон «Металург»',p:[-109.3,-197],say:'Сторож: «Аркадій? Поставлю на прохідній, хай пильнує»'}]},
+  {cargo:'Абрикоси',start:kiosk,hour:16,weather:'Clear',limit:410,gold:255,fragile:.045,keep:.8,stops:[
+    {name:'ДК «Дніпроспецсталь»',p:[360.5,5.8],say:'Вахтерка: «Ой, які стиглі! Галі привіт»'},
+    {name:'Правди, 6',p:[26.9,-168.1],say:'Сестра: «Буде варення. Сьогодні ж і закрию»'},
+    {name:'Стадіон «Металург»',p:[-109.3,-197],say:'Кум: «Дякую! Відро потім завезу»'}]},
   {cargo:'Торт',start:[2208,1242.2],hour:18,weather:'Rain',limit:560,gold:350,fragile:.07,calm:7,keep:.8,stops:[
-    {name:'Каскад «Райдуга»',p:[454.9,1572.2],say:'Фотограф: «Замріть усі! Торт теж». Їдемо далі, на банкет'},
-    {name:'Електротехнічний коледж',p:[947.9,215.6],say:'Наречена: «Цілий! Бензин ваш, і кукурудза з мене»'}]}
+    {name:'Каскад «Райдуга»',p:[454.9,1572.2],say:'Фотограф: «Сідаю ззаду, торт притримаю»'},
+    {name:'Електротехнічний коледж',p:[947.9,215.6],say:'Наречена: «Цілий! Дякую, ви нас врятували»'}]}
 ]
 export const goals=(r:Round):Goals=>['Доставити все вчасно','Упоратися за '+clock(r.gold),'Уберегти щонайменше '+Math.round(r.keep*100)+' % вантажу']
 export const clock=(s:number)=>{const n=Math.max(0,Math.ceil(s-1e-6));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}

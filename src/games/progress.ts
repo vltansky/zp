@@ -37,11 +37,14 @@ export const starsOf=(r:Result)=>r.met[0]?r.met.filter(Boolean).length:0
 // A first star already pays well, so a hard level still moves the story on.
 export const payOf=(m:Pick<Mission,'pay'>,stars:number)=>stars?Math.round(m.pay*[0,.6,.8,1][stars]/5)*5:0
 
-// Every kind of task opens by itself, one level after another: port-2 waits
+// Tasks taken out of the game. Old records still hold their stars, so an id
+// is never given to another task.
+const cut=new Set(['yard-2','kiosk-3','round-1','port-2'])
+// Every kind of task opens by itself, one level after another: port-3 waits
 // for port-1 and for nothing else.
 export const before=(id:string)=>{
   const [,kind,n]=/^(.+)-(\d+)$/.exec(id)!
-  return +n>1?kind+'-'+(+n-1):undefined
+  for(let i=+n-1;i>0;i--)if(!cut.has(kind+'-'+i))return kind+'-'+i
 }
 export type Stars=(id:string)=>number
 

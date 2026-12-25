@@ -8,7 +8,7 @@ import {Kit,discard,patch,type Vec} from './kit.ts'
 // barge are staged for the game and stand only while it runs.
 export const berth={x:-590,z:-1888,level:51.3,angle:Math.atan2(-.111,-.994)}
 
-const steel=0xc9a13b,dark=0x3c4347,rust=0x7c4a34,concrete=0x9a968c
+const steel=0xc9a13b,dark=0x3c4347,sand=0xcbb07c,concrete=0x9a968c
 const tones=[0x2f6f8f,0xa8482f,0x4d7a4b,0xb98a2f]
 
 function lattice(k:Kit,a:Vec,b:Vec,w0:number,w1:number,color:number,n:number){
@@ -46,30 +46,17 @@ function container(tone:number){
   return k
 }
 
-function heapShape(scrap:boolean,seed:number,pieces:number){
-  const r=random(seed),k=new Kit()
-  for(let i=0;i<8;i++)r()
-  if(!scrap){
-    const cone=new T.ConeGeometry(1,1,36,8),at=cone.attributes.position as T.BufferAttribute
-    for(let i=0;i<at.count;i++){
-      const y=at.getY(i),a=Math.atan2(at.getZ(i),at.getX(i)),f=.96+.025*Math.sin(a*3+y*4)+.018*Math.sin(a*7-y*9)
-      at.setXYZ(i,at.getX(i)*f,(y+.5)*(.97+.05*f),at.getZ(i)*f)
-    }
-    cone.computeVertexNormals()
-    return k.shape(cone,[0,0,0],0xcbb07c)
+function heapShape(){
+  const cone=new T.ConeGeometry(1,1,36,8),at=cone.attributes.position as T.BufferAttribute
+  for(let i=0;i<at.count;i++){
+    const y=at.getY(i),a=Math.atan2(at.getZ(i),at.getX(i)),f=.96+.025*Math.sin(a*3+y*4)+.018*Math.sin(a*7-y*9)
+    at.setXYZ(i,at.getX(i)*f,(y+.5)*(.97+.05*f),at.getZ(i)*f)
   }
-  k.shape(new T.ConeGeometry(.9,.8,11,1),[0,.4,0],0x4b3b33)
-  const colors=[rust,0x8b5a3c,0x5c5f60,0x3f5c6b,0x8f8f88,0x6d3528,0x7d8a8c]
-  for(let i=0;i<pieces;i++){
-    const d=Math.sqrt(r())*.96,a=r()*Math.PI*2,y=(1-d)*.95,x=Math.cos(a)*d,z=Math.sin(a)*d,color=colors[Math.floor(r()*colors.length)],turn:Vec=[r()*3,r()*3,r()*3]
-    const l=.12+r()*.24
-    if(i%3===0)k.rod([x,y,z],[x+(r()-.5)*.5,Math.max(.02,y+(r()-.5)*.3),z+(r()-.5)*.5],.012+r()*.012,color,5)
-    else k.box([x,y,z],[l,l*(.1+r()*.5),l*(.3+r()*.7)],color,turn)
-  }
-  return k
+  cone.computeVertexNormals()
+  return new Kit().shape(cone,[0,0,0],sand)
 }
 
-export function craneScene(scene:T.Scene,game:Crane,mobile:boolean){
+export function craneScene(scene:T.Scene,game:Crane){
   const root=new T.Group(),paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.12})
   root.name='River port game'
   root.position.set(berth.x,berth.level,berth.z);root.rotation.y=berth.angle
@@ -160,11 +147,10 @@ export function craneScene(scene:T.Scene,game:Crane,mobile:boolean){
     for(const s of [-1,1]){line.box([q.u,y,q.v+s*c],[a*2,.03,.1],0xffffff);line.box([q.u+s*a,y,q.v],[.1,.03,c*2],0xffffff)}
     root.add(line.mesh(slots))
   })
-  const scrap=game.shift.cargo==='scrap'
-  const stock=game.bulk?solid(heapShape(scrap,5,mobile?80:170)):undefined
+  const stock=game.bulk?solid(heapShape()):undefined
   stock?.position.set(heap.u,.02,heap.v)
   const bays=game.bulk?game.hold.map((_,i)=>{
-    const mesh=solid(heapShape(scrap,31+i,mobile?28:60))
+    const mesh=solid(heapShape())
     mesh.position.set(((i+.5)/bins*2-1)*barge.hold,barge.floor,barge.v);mesh.visible=false
     return mesh
   }):[]
@@ -192,10 +178,10 @@ export function craneScene(scene:T.Scene,game:Crane,mobile:boolean){
     }
     solid(o,hook)
   }
-  const fill=game.bulk?solid(new Kit().shape(new T.SphereGeometry(.85,12,8,0,Math.PI*2,0,Math.PI/2),[0,1.17,0],scrap?rust:0xcbb07c,[1.2,.45,.92]),hook):undefined
+  const fill=game.bulk?solid(new Kit().shape(new T.SphereGeometry(.85,12,8,0,Math.PI*2,0,Math.PI/2),[0,1.17,0],sand,[1.2,.45,.92]),hook):undefined
   const line=new T.CylinderGeometry(.035,.035,1,6),cable=new T.MeshStandardMaterial({color:0x2a2d2e,roughness:.6})
   const cables=[-1,1].map(()=>{const mesh=new T.Mesh(line,cable);root.add(mesh);return mesh})
-  const stream=new T.Mesh(new T.CylinderGeometry(.42,.75,1,12,1,true),new T.MeshStandardMaterial({color:scrap?rust:0xcbb07c,transparent:true,opacity:.8,roughness:1,side:T.DoubleSide}))
+  const stream=new T.Mesh(new T.CylinderGeometry(.42,.75,1,12,1,true),new T.MeshStandardMaterial({color:sand,transparent:true,opacity:.8,roughness:1,side:T.DoubleSide}))
   stream.visible=false;root.add(stream)
   const shadow=patch(game.bulk?[3.6,3.6]:[box.u*1.25,box.v*1.45]);root.add(shadow)
   const aim=new T.Mesh(new T.RingGeometry(.42,.58,28).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffc64d,transparent:true,opacity:.95,depthTest:false}))

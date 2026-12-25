@@ -3,7 +3,7 @@ import {Kiosk,days,goals,menu,places,type KioskEvent} from './kiosk.ts'
 import {boothPoint,kioskScene} from './kioskScene.ts'
 import type {Game,Run,Stage} from './types.ts'
 
-const words:{[k in KioskEvent]?:string}={leave:'Не дочекалися й пішли по морозиво',wrong:'На таці нема того, що просять',full:'Таця повна',busy:'Уже готується',burn:'Згоріло! Приберіть з гриля',serve:'Смачного!'}
+const words:{[k in KioskEvent]?:string}={leave:'Покупець не дочекався й пішов',wrong:'На таці нема того, що просять',full:'Таця повна',busy:'Уже готується',burn:'Згоріло! Приберіть з гриля',serve:'Смачного!'}
 const text=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 const node=(tag:string,cls='')=>{const e=document.createElement(tag);if(cls)e.className=cls;return e}
 const key=(b:HTMLElement,k:string)=>{const e=node('kbd');e.textContent=k;b.append(e)}
@@ -98,8 +98,8 @@ function create(stage:Stage,level:number):Run{
       paint();view.frame(dt,stage.calm)
       if(game.finished)return game.result()
     },
-    hud:()=>({line:game.finished?'Зміну закінчено':'Лишилося гостей: '+game.left,
-      meters:[{label:'Обслужено',value:game.served/day.guests,text:game.served+' / '+day.guests},{label:'Каса',value:0,text:game.sales+game.tips+' грн'},
+    hud:()=>({line:game.finished?'Зміну закінчено':level===0?game.todo:'Лишилося покупців: '+game.left,
+      meters:[{label:'Обслужено',value:game.served/day.guests,text:game.served+' / '+day.guests},{label:'Каса',text:game.sales+game.tips+' грн'},
         ...(game.lost?[{label:'Пішли',value:1,text:String(game.lost),low:true}]:[])]}),
     look(camera){view.look(camera)},
     probe:()=>game,
@@ -107,4 +107,4 @@ function create(stage:Stage,level:number):Run{
   }
 }
 export const game:Game={goals:l=>goals(days[l]),create,
-  help:touch=>touch?'Торкніться страви, щоб приготувати, а потім гостя, щоб видати. Шаурму треба вчасно зняти з гриля.':'Клацайте страви й гостей або тисніть цифри на них. Пробіл видає тому, хто чекає найдовше. Шаурму треба вчасно зняти з гриля.'}
+  help:(touch,level)=>(touch?'Торкніться страви, щоб приготувати, а потім покупця, щоб віддати.':'Клацніть страву, щоб приготувати, а потім покупця, щоб віддати. Можна цифрами на кнопках. Пробіл обслуговує того, хто чекає найдовше.')+(days[level].foods.includes('shawarma')?' Шаурму треба вчасно зняти з гриля.':'')}

@@ -22,10 +22,10 @@ export interface Giver{
 export const givers:readonly Giver[]=[
   {who:'Оленка',p:[82.6,-455],to:[78,-463],seed:33763,tasks:['yard-3','round-3'],host:true},
   {who:'Сержантка Ірина',p:[160,-390],to:[155,-399],seed:3811248,tasks:['chase-1','chase-2']},
-  {who:'Тітка Люба',p:[617,1027],to:[621,1018],seed:1451386,tasks:['kiosk-1','kiosk-2','kiosk-3','round-1']},
+  {who:'Тітка Люба',p:[617,1027],to:[621,1018],seed:1451386,tasks:['kiosk-1','kiosk-2']},
   {who:'Сусід Вітя',p:[366,850],to:[371,846],seed:1308844,tasks:['yard-1']},
-  {who:'Баба Галя',p:[365,847.6],to:[371,846],seed:2425423,tasks:['yard-2','round-2']},
-  {who:'Дядько Микола',p:[-702,-1673],to:[-700,-1665],seed:2742183,tasks:['port-1','port-2','port-3']},
+  {who:'Баба Галя',p:[365,847.6],to:[371,846],seed:2425423,tasks:['round-2']},
+  {who:'Дядько Микола',p:[-702,-1673],to:[-700,-1665],seed:2742183,tasks:['port-1','port-3']},
   {who:'Диспетчерка Світлана',p:[-1003,-1333],to:[-997,-1340],seed:100032,tasks:['shift-1']}
 ]
 // Open and not yet done.

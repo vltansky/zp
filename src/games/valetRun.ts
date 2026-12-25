@@ -17,7 +17,7 @@ function create(stage:Stage,level:number):Run{
       // The impact code leaves a blocked car within a hair of what it met.
       const touch=p.drive&&reach.some(([a,b])=>!p.free(x+a,z+b))
       const event=park.frame(dt,p,p.drive?p.speed:9,touch)
-      if(event==='hit')stage.toast('Дотик! Баба Галя все бачила')
+      if(event==='hit')stage.toast('Дотик! Сусіди все бачили')
       if(event==='cone')stage.toast('Конус лежить. Дядько вже йде')
       if(park.down.size>down)for(const i of [...park.down].slice(down)){marks.fall(i,p.yaw);down++}
       marks.frame(p.drive&&parked(bay,p))

@@ -41,8 +41,8 @@ export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:(
       const m=h.meters[i]
       row.hidden=!m
       if(!m)return
-      put(name,m.label);put(value,m.text??Math.round(m.value*100)+' %')
-      row.classList.toggle('low',!!m.low);row.style.setProperty('--v',Math.max(0,Math.min(1,m.value)).toFixed(3))
+      put(name,m.label);put(value,m.text??Math.round((m.value??0)*100)+' %')
+      row.classList.toggle('low',!!m.low);row.classList.toggle('bare',m.value===undefined);row.style.setProperty('--v',Math.max(0,Math.min(1,m.value??0)).toFixed(3))
     })
   }
   return {

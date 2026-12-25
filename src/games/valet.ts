@@ -22,7 +22,6 @@ export interface Yard{
 // qa/gamesDriving.spec.ts drives the real car into every one of them.
 export const yards:readonly Yard[]=[
   {start:{x:375.5,z:842.5,yaw:-2.44},bay:{x:358.14,z:876.6,yaw:2.27,w:1.45,l:2.65},cones:[],hour:18,limit:120,gold:55},
-  {start:{x:-287,z:-1247.5,yaw:-2.47},bay:{x:-280.8,z:-1219.2,yaw:.68,w:1.35,l:2.6},cones:[],hour:9,limit:140,gold:60},
   {start:{x:-287,z:-1247.5,yaw:-2.47},bay:{x:-294.25,z:-1216.55,yaw:.68,w:1.3,l:2.6,nose:true},hour:19.3,limit:170,gold:80,
     cones:[[-294.5,-1219.1],[-295.6,-1217.65],[-296.75,-1216.25]]}
 ]

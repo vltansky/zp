@@ -145,7 +145,7 @@ async function next(page){
   await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати',undefined,{polling:100})
   await press(page,'Почати')
 }
-const steps=['yard-1','kiosk-1','round-1','port-1','yard-2','round-2','kiosk-2','port-2','yard-3','kiosk-3','port-3','round-3']
+const steps=['yard-1','kiosk-1','round-2','port-1','kiosk-2','yard-3','port-3','round-3']
 const seed=n=>({script:([ids,mark])=>{
   // The script runs again on reload and must not undo what the run saved.
   if(sessionStorage.getItem(mark))return
@@ -184,8 +184,8 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(browser,{viewport:{width:720,height:450}})
     assert.equal(await page.locator('#gameDesk').count(),0,'the games loaded before anyone asked')
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),5)
-    await page.locator('#gameDesk li button[data-id="port-2"]').click({force:true})
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),6)
+    await page.locator('#gameDesk li button[data-id="port-3"]').click({force:true})
     assert.equal(await page.locator('#gameDesk ol').count(),1,'a locked step opened')
     if(out)await shot(page,out,'list')
 
@@ -207,10 +207,10 @@ await withBrowser(async browser=>{
     console.log('campaign ok')
   }
   if(parts.includes('round')){
-    const {page,errors}=await begin(browser,2,'round-1')
-    await snap(page,'round-1-start')
-    await page.evaluate(()=>play(200,{until:'Math.hypot(p.x-g.stop.p[0],p.z-g.stop.p[1])<45'}));await snap(page,'round-1-stop')
-    await finish(page,'round-1')
+    const {page,errors}=await begin(browser,2,'round-2')
+    await snap(page,'round-2-start')
+    await page.evaluate(()=>play(200,{until:'Math.hypot(p.x-g.stop.p[0],p.z-g.stop.p[1])<45'}));await snap(page,'round-2-stop')
+    await finish(page,'round-2')
     assert.deepEqual(errors,[]);await page.close()
     console.log('round ok')
   }
@@ -223,22 +223,18 @@ await withBrowser(async browser=>{
     console.log('port ok')
   }
   if(parts.includes('rain')){
-    const {page,errors}=await open(browser,{viewport:{width:720,height:450},init:seed(4)})
+    const {page,errors}=await open(browser,{viewport:{width:720,height:450},init:seed(7)})
     const before=await page.evaluate(()=>[sim.sky.hour,sim.sky.weather])
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
-    await pick(page,'yard-2');await press(page,'Почати')
-    await page.evaluate(()=>play(40,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<9'}));await snap(page,'yard-2')
-    await finish(page,'yard-2',2)
-
     // A rainy round lost to the clock, tried again, then abandoned.
-    await next(page)
+    await pick(page,'round-3');await press(page,'Почати')
     assert.equal(await page.evaluate(()=>sim.sky.weather),'Rain')
-    await page.evaluate(()=>play(12));await snap(page,'round-2-rain',4)
-    await page.evaluate(()=>play(400,{idle:true}))
+    await page.evaluate(()=>play(12));await snap(page,'round-3-rain',4)
+    await page.evaluate(()=>play(600,{idle:true}))
     let c=await card(page)
     assert.ok(c.open&&c.stars===0&&c.title==='Не цього разу',JSON.stringify(c))
-    if(out)await shot(page,out,'round-2-lost')
-    assert.equal((await saved(page)).best['round-2'].stars,0)
+    if(out)await shot(page,out,'round-3-lost')
+    assert.equal((await saved(page)).best['round-3'].stars,0)
     await press(page,'Ще раз')
     assert.ok(await page.evaluate(()=>sim.games.running&&sim.games.desk.play.play.probe().elapsed<1))
     await page.keyboard.press('j');await press(page,'Завершити')
@@ -252,9 +248,9 @@ await withBrowser(async browser=>{
     console.log('rain ok')
   }
   if(parts.includes('saved')){
-    const {page,errors}=await begin(browser,5,'round-2')
-    await page.evaluate(()=>play(500,{idle:true}))
-    assert.equal((await saved(page)).best['round-2'].plays,1)
+    const {page,errors}=await begin(browser,7,'round-3')
+    await page.evaluate(()=>play(600,{idle:true}))
+    assert.equal((await saved(page)).best['round-3'].plays,1)
     await page.keyboard.press('Escape');await page.keyboard.press('Escape')
     // The close event resumes the city a task later. Until then J is ignored.
     await page.waitForFunction(()=>!sim.ui.paused,undefined,{polling:100})
@@ -270,14 +266,14 @@ await withBrowser(async browser=>{
     await page.reload();await page.waitForFunction(()=>window.sim?.stats.frames>2,undefined,{timeout:240000})
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
     assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),11)
-    assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'round-2')
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),10)
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'round-3')
     if(out)await shot(page,out,'list-saved')
     assert.deepEqual(errors,[]);await page.close()
     console.log('saved ok')
   }
   if(parts.includes('cones')){
-    const {page,errors}=await begin(browser,8,'yard-3')
+    const {page,errors}=await begin(browser,5,'yard-3')
     await page.evaluate(()=>play(60,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<8'}));await snap(page,'yard-3')
     await finish(page,'yard-3',2)
     // Leave the bay across the cones: they fall, and the fall is counted.
@@ -295,7 +291,7 @@ await withBrowser(async browser=>{
     console.log('cones ok')
   }
   if(parts.includes('chase')){
-    const {page,errors}=await begin(browser,12,'chase-1')
+    const {page,errors}=await begin(browser,8,'chase-1')
     // The chase needs street traffic, which this script switches off. The
     // player is towed behind the patrol: qa/gamesChase.spec.ts drives it.
     const tow=seconds=>page.evaluate(async seconds=>{
@@ -321,7 +317,7 @@ await withBrowser(async browser=>{
     console.log('chase ok')
   }
   if(parts.includes('touch')){
-    const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(7)})
+    const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(4)})
     if(out)await shot(page,out,'touch-city')
     await page.locator('#gamesBtn').tap();await page.locator('#gameDesk[open]').waitFor()
     await page.locator('#gameDesk li button[data-id="port-1"]').tap();await page.locator('#gameDesk footer .main').tap()

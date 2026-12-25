@@ -59,7 +59,7 @@ export const style=`
 #gameHud .meters b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
 #gameHud .meters i{grid-column:1/3;height:5px;border-radius:3px;background:oklch(1 0 0/.14);overflow:hidden}
 #gameHud .meters i::before{content:"";display:block;height:100%;background:var(--accent);transform:scaleX(var(--v,0));transform-origin:left}
-#gameHud .meters .low i::before{background:oklch(.78 .15 55)}
+#gameHud .meters .low i::before{background:oklch(.78 .15 55)}#gameHud .meters .bare i{visibility:hidden}
 #gameTip{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);width:max-content;max-width:min(620px,100vw - 280px);margin:0;padding:9px 13px;border-radius:9px;background:var(--panel);color:var(--ink);text-align:center}
 .gaming #ui #goal{top:calc(var(--pad) + 104px);bottom:auto;left:50%;right:auto;transform:translateX(-50%)}
 .gaming :is(#hint,#requestHud,#fullBtn),.operating :is(#place,#radar,#speed,#goal,#action,#pad.touch,#cityChat){display:none!important}

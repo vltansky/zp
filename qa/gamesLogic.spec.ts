@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Crane,barge,box,crane,shifts} from '../src/games/crane.ts'
-import {Kiosk,days,menu} from '../src/games/kiosk.ts'
+import {Kiosk,days,menu,people,type Food} from '../src/games/kiosk.ts'
 import {Cargo,Trip,rounds} from '../src/games/delivery.ts'
 import {missions} from '../src/games/missions.ts'
 import {Progress,parse,payOf,starsOf,storageKey} from '../src/games/progress.ts'
@@ -43,7 +43,7 @@ test('the same hands move the load the same way at every frame rate',()=>{
   }
 })
 test('hard and jerky input keeps the crane finite and inside its limits',()=>{
-  const c=new Crane({...shifts[2],limit:1e6,wind:1})
+  const c=new Crane({...shifts[1],limit:1e6,wind:1})
   let n=0
   for(let i=0;i<60*240;i++){
     const k=Math.floor(i/37)
@@ -54,7 +54,7 @@ test('hard and jerky input keeps the crane finite and inside its limits',()=>{
   }
   assert.ok(n<14,'swing '+n)
   const total=c.pileMass+c.bucket+c.loaded+c.spilled
-  assert.ok(total>=shifts[2].target*1.5-1e-6,'cargo vanished')
+  assert.ok(total>=shifts[1].target*1.5-1e-6,'cargo vanished')
 })
 test('a container cannot be dropped from height, off its slot or through the hull',()=>{
   const c=new Crane(shifts[0]),l=c.loads[0]
@@ -73,7 +73,7 @@ test('a careful operator earns three stars on every shift',()=>{
   }
 })
 test('one heap amidships is not an even load',()=>{
-  const c=new Crane(shifts[2])
+  const c=new Crane(shifts[1])
   c.hold=[0,0,30,0,0]
   assert.equal(c.trim,0);assert.ok(c.uneven)
   c.hold=[6,6,6,6,6];assert.ok(!c.uneven)
@@ -102,6 +102,36 @@ test('kiosk days are seeded, solvable from their menu and paid at the listed pri
     assert.ok(d.need<=d.guests)
   }
 })
+test('a kiosk customer speaks in character and only about their own order',()=>{
+  const said:[RegExp,Food][]=[[/пиріж/i,'pie'],[/квас/i,'kvass'],[/(^|\s)кав/i,'coffee'],[/шаурм/i,'shawarma']]
+  assert.equal(new Set(people.map(p=>p.name)).size,people.length)
+  for(const p of people)assert.ok(p.says.length&&p.says[0][1]===undefined,p.name+' needs a line for any order')
+  for(const d of days){
+    const k=new Kiosk(d),met=new Map<number,string>(),pilot=kioskPilot(k,.8)
+    while(!k.finished){
+      pilot(1/30);k.frame(1/30)
+      for(const g of k.queue)if(g&&!met.has(g.id)){
+        met.set(g.id,g.name)
+        const p=people.find(q=>q.name===g.name)
+        assert.ok(p&&p.woman===g.woman&&p.age===g.age&&p.says.some(([line])=>line===g.line),g.name+': '+g.line)
+        for(const [word,food] of said)if(word.test(g.line))assert.ok(g.order.includes(food),g.name+' says «'+g.line+'» and orders '+g.order.join())
+      }
+    }
+    assert.equal(met.size,d.guests)
+    assert.equal(new Set(met.values()).size,d.guests,'nobody queues twice in one day')
+  }
+})
+test('the first kiosk day tells what to do next, and following it serves everyone',()=>{
+  const k=new Kiosk(days[0]),foods=Object.entries(menu) as [Food,(typeof menu)[Food]][]
+  let t=0
+  while(!k.finished&&t<900){
+    const now=k.todo
+    if(now.startsWith('Віддайте'))k.serve(k.nextGuest)
+    else if(now.startsWith('Приготуйте'))k.cook(foods.find(([,d])=>now.endsWith(d.short))![0])
+    k.frame(.5);t+=.5
+  }
+  assert.ok(k.finished&&k.result().met.every(Boolean),JSON.stringify(k.result().rows))
+})
 test('the grill burns what is forgotten and serving takes only what was ordered',()=>{
   const k=new Kiosk({...days[1],guests:1,likes:{shawarma:1,pie:0,kvass:0,coffee:0}})
   while(!k.queue[0]&&!k.queue[1]&&!k.queue[2])k.frame(.1)
@@ -128,13 +158,13 @@ test('a crash costs the same at 10 and 120 frames a second and hard braking cost
     assert.equal(c.condition,1,'braking at '+dt)
   }
 })
-test('a cake minds hard corners, pies do not',()=>{
+test('a cake minds hard corners, a bucket of apricots does not',()=>{
   const bend=(r:number)=>{
     const c=new Cargo(rounds[r]),dt=1/60
     for(let i=0;i<240;i++){const a=i*dt*.8,b=a+.8*dt;c.ride(16*Math.sin(a),16*Math.cos(a),16*Math.sin(b),16*Math.cos(b),dt)}
     return c.condition
   }
-  assert.equal(bend(0),1);assert.ok(bend(2)<1&&bend(2)>.5,String(bend(2)))
+  assert.equal(bend(0),1);assert.ok(bend(1)<1&&bend(1)>.5,String(bend(1)))
 })
 test('a round ends delivered, late or with its cargo gone',()=>{
   const r=rounds[0],trip=new Trip(r)
@@ -143,7 +173,9 @@ test('a round ends delivered, late or with its cargo gone',()=>{
   assert.equal(trip.frame(.5,x,z,0),undefined)
   assert.equal(trip.frame(.5,x,z,0),'delivered')
   const [u,v]=r.stops[1].p
-  trip.frame(.5,u,v,0);assert.equal(trip.frame(.5,u,v,0),'done')
+  trip.frame(.5,u,v,0);assert.equal(trip.frame(.5,u,v,0),'delivered')
+  const [a,b]=r.stops[2].p
+  trip.frame(.5,a,b,0);assert.equal(trip.frame(.5,a,b,0),'done')
   assert.deepEqual(trip.result().met,[true,true,true])
   const late=new Trip(r);assert.equal(late.frame(r.limit+1,0,0,5),'late');assert.equal(starsOf(late.result()),0)
   const lost=new Trip(r);lost.cargo.condition=0;assert.equal(lost.frame(.1,x,z,0),'spoiled')
@@ -157,7 +189,7 @@ const memory=(start?:string)=>{
 test('damaged, foreign and newer records are safe',()=>{
   for(const text of [null,'','{','null','[]','{"v":1}','{"v":1,"best":7}','{"v":1,"best":{"yard-1":null,"port-1":{"stars":"3"}}}']){
     const p=new Progress(missions,()=>memory(text??undefined))
-    assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(p.unlocked('yard-1')&&!p.unlocked('yard-2'))
+    assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(p.unlocked('yard-1')&&!p.unlocked('yard-3'))
   }
   assert.deepEqual(parse('{"v":1,"best":{"a":{"stars":99,"pay":-4,"plays":2.7}}}').best.a,{stars:3,pay:0,plays:2})
   // Another tab may already run a later release. Its record stays untouched.
@@ -169,13 +201,13 @@ test('damaged, foreign and newer records are safe',()=>{
 test('the campaign plays on without storage and when it fills up',()=>{
   const blocked=new Progress(missions,()=>{throw Error('denied')})
   blocked.record(missions[0],result(true,false,false))
-  assert.ok(blocked.unlocked('yard-2')&&!blocked.saved)
+  assert.ok(blocked.unlocked('yard-3')&&!blocked.saved)
   const full=new Progress(missions,()=>({getItem:()=>null,setItem(){throw Error('quota')}}))
   full.record(missions[0],result(true,true,false))
   assert.equal(full.stars(missions[0].id),2)
 })
 test('stars open the next level of the same kind, replays keep the best and money never grows by grinding',()=>{
-  const store=memory(),p=new Progress(missions,()=>store),a=missions.find(m=>m.id==='yard-1')!,b=missions.find(m=>m.id==='yard-2')!
+  const store=memory(),p=new Progress(missions,()=>store),a=missions.find(m=>m.id==='yard-1')!,b=missions.find(m=>m.id==='yard-3')!
   assert.equal(p.record(a,result(false,true,true)).stars,0)
   assert.ok(!p.unlocked(b.id))
   p.record(a,result(true,false,false))
@@ -186,6 +218,9 @@ test('stars open the next level of the same kind, replays keep the best and mone
   assert.equal(p.stars(a.id),3);assert.equal(p.money,a.pay)
   const again=new Progress(missions,()=>store)
   assert.equal(again.money,a.pay);assert.equal(again.best(a.id)?.plays,5)
+  // Stars of a task that was taken out count nowhere and lock nothing.
+  const old=new Progress(missions,()=>memory('{"v":1,"best":{"port-1":{"stars":1,"pay":180,"plays":1},"port-2":{"stars":3,"pay":350,"plays":1}}}'))
+  assert.equal(old.total,1);assert.equal(old.money,180);assert.ok(old.unlocked('port-3')&&!old.unlocked('port-2'))
   for(const m of missions)again.record(m,result(true,false,false))
   assert.ok(again.complete&&!again.next)
 })
@@ -218,7 +253,7 @@ test('every step of the campaign points at a playable level with its own text',a
     assert.ok(levels[m.kind][m.level],m.id)
     const {game}=games[m.kind],goals=game.goals(m.level)
     assert.equal(new Set(goals).size,3)
-    const text=[m.title,m.who,m.place,m.win,m.lose,...m.intro,...goals,game.help(true),game.help(false)]
+    const text=[m.title,m.who,m.place,m.win,m.lose,...m.intro,...goals,game.help(true,m.level),game.help(false,m.level)]
     assert.ok(text.every(t=>t.length>2&&!/[ыэъё—]/i.test(t)),m.id)
     // A dialogue is read on a phone between two games.
     assert.ok(m.intro.join(' ').length<330,m.id+' talks too long')
