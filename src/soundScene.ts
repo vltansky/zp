@@ -436,8 +436,14 @@ export function thunder(ear:{x:number;z:number},{distance,bearing,power}:Strike,
 }
 
 const twoTone=(t:number)=>({tone:452*(t*.86%1<.5?1:1.335),toneLevel:.55,harmonics:.8})
-export const patrolSiren=(c:Vehicle,t:number):Voice=>({key:c,layer:'siren',priority:5,
-  row:{x:c.x,z:c.z,vx:(c.u??0)*c.speed,vz:(c.v??0)*c.speed,mode:mode.world,level:.7,...twoTone(t)}})
+// The field fades a source from three metres on, which suits an engine. A siren
+// has to reach the driver of a closed car a block behind, so its level makes up
+// for most of the distance.
+export const patrolSiren=(c:Vehicle,t:number,ear:{x:number;z:number}):Voice=>{
+  const d=Math.max(3,Math.hypot(c.x-ear.x,c.z-ear.z))
+  return {key:c,layer:'siren',priority:5,row:{x:c.x,z:c.z,vx:(c.u??0)*c.speed,vz:(c.v??0)*c.speed,mode:mode.world,
+    level:.8/(1+d/80)*d/3,...twoTone(t)}}
+}
 export function sirenPass(ear:{x:number;z:number},random:Random){
   const heading=random()*Math.PI*2,u=Math.sin(heading),v=-Math.cos(heading),speed=16+4*random()
   const offset=(75+65*random())*(random()<.5?-1:1),span=430,length=span*2/speed,key={}

@@ -61,6 +61,11 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
 const present=(seed:number,extra:boolean,busy:number)=>(Math.imul(seed^(seed>>>15),0x2c1b3c6d)>>>0)/2**32<(extra?busy**1.5:.36+.64*busy)
 // Where each walker last had the ground around it checked.
 const surveyed=new WeakMap<Person,{x:number;z:number;open:boolean}>()
+export function standing(world:World,post:Post,step:Step={edge:post.edge,at:0,sign:1}):Person{
+  const {seed,x,z}=post,rnd=random(seed)
+  return {...step,post,seed,x,z,y:world.ground(x,z),heading:post.heading,speed:0,phase:rnd(),rest:rnd(),
+    metres:0,pause:0,scale:.9+rnd()*.12,blend:0,cruise:1.1,stride:strides[1]}
+}
 export class FootTraffic{
   seconds=0
   private tick=0
@@ -198,9 +203,7 @@ export class FootTraffic{
       if(!initial&&(ahead(p,x,z)?d<openArrival&&this.exposed(p,x,z):d>asideArrival))continue
       if(post){
         if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<.7**2))continue
-        const rnd=random(seed)
-        this.people.push({...step,post,seed,x,z,y:this.world.ground(x,z),heading:post.heading,speed:0,phase:rnd(),rest:rnd(),
-          metres:0,pause:0,scale:.9+rnd()*.12,blend:0,cruise:1.1,stride:strides[1]})
+        this.people.push(standing(this.world,post,step))
         continue
       }
       if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<(face===undefined?4.5:1.18)**2)||!this.clear(x,z,undefined,step.edge))continue

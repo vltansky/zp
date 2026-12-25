@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {carColumns,decode,npcBytes,personColumns} from '../src/cityWire.ts'
 import {busLine} from '../src/busNetwork.ts'
+import {givers} from '../src/games/givers.ts'
 import {npcSync,snapshot} from '../src/npcSync.ts'
 import {strides} from '../src/stride.ts'
 import type {FootTraffic,Person} from '../src/footTraffic.ts'
@@ -13,7 +14,7 @@ const car=(seed:number,x:number,extra:Partial<Motorist>={}):Motorist=>({lane:und
   speed:8,cruise:9,paint:.3,shape:.4,metres:0,braking:true,...extra})
 const walker=(seed:number,x:number,extra:Partial<Person>={}):Person=>({edge:{} as never,sign:1,at:0,seed,x,y:2,z:3,heading:1,speed:1.3,
   stride:strides[0],rest:.2,phase:.5,metres:0,pause:0,scale:1,blend:.4,cruise:1.3,...extra})
-const world=()=>({signals:{time:0}}) as unknown as World
+const world=()=>({signals:{time:0},ground:()=>0}) as unknown as World
 const sim=(cars:Motorist[]=[])=>({cars,guests:[]} as unknown as Traffic)
 const crowd=(people:Person[]=[])=>({people,guests:[],seconds:0} as unknown as FootTraffic)
 
@@ -125,4 +126,13 @@ test('a chase keeps its own traffic while another player leads',()=>{
   assert.ok(!mirror.following&&!traffic.cars.length)
   mirror.follow('7');assert.ok(!mirror.following,'the leader took over again')
   mirror.alone(false);mirror.follow('7');assert.ok(mirror.following)
+})
+
+test('people with tasks stand in their places whatever the leader sends',()=>{
+  const foot=crowd(),mirror=npcSync(world(),sim(),foot),[sent]=givers
+  mirror.receive('7',snapshot(sim(),crowd([walker(9,1),walker(sent.seed,sent.p[0])]),12,1),1000)
+  mirror.follow('7');mirror.frame(.016,1016)
+  for(const g of givers)assert.equal(foot.people.filter(w=>w.seed===g.seed).length,1,g.who)
+  assert.equal(foot.people.length,givers.length+1)
+  mirror.frame(.016,1032);assert.equal(foot.people.length,givers.length+1)
 })

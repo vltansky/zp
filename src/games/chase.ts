@@ -24,16 +24,16 @@ export interface Pursuit{
 export const pursuits:readonly Pursuit[]=[
   {start:[357.3,-241.7],way:[.771,.637],
     streets:['Соборний проспект','бульвар Шевченка','вулиця Патріотична','вулиця Якова Пункіна','вулиця Перемоги','вулиця Героїв Крут'],
-    hour:15,weather:'Clear',pace:14.5,need:60,limit:240,gold:95,knocks:2},
+    hour:15,weather:'Clear',pace:20,need:60,limit:240,gold:95,knocks:2},
   {start:[1895.2,991.2],way:[-.781,-.625],
-    streets:['Соборний проспект','вулиця Якова Новицького','вулиця Незалежної України','вулиця Вʼячеслава Зайцева','вулиця Леоніда Жаботинського'],
-    hour:20.5,weather:'Overcast',pace:16.5,need:80,limit:300,gold:125,knocks:2}
+    streets:['Соборний проспект','вулиця Якова Новицького','вулиця Незалежної України','вулиця Вʼячеслава Зайцева','вулиця Леоніда Жаботинського','вулиця Південноукраїнська'],
+    hour:20.5,weather:'Overcast',pace:22,need:70,limit:300,gold:150,knocks:2}
 ]
-export const close=45,away=190,patience=9
+export const close=60,away=190,patience=9
 // Metres that count as beside it, seconds of standing blocked, and the share
 // of the road block a bump is worth.
 const beside=12
-export const blocked=1.6,bump=.12
+export const blocked=1.6,bump=.1
 const times=(n:number)=>n===1?'удару':'ударів'
 export const goals=(r:Pursuit):Goals=>['Зупинити втікача й стати поруч','Упоратися за '+clock(r.gold),'Не більше '+r.knocks+' '+times(r.knocks)+' об інших']
 
@@ -52,7 +52,9 @@ export class Chase{
   get left(){return this.round.limit-this.elapsed}
   // The runaway eases off when the player falls behind and hurries when
   // pressed, so a wrong turn does not end the chase at once.
-  pace(gap:number){return this.stopped?0:this.round.pace*(gap>110?.62:gap>70?.8:gap<18?1.12:1)}
+  pace(gap:number){return this.stopped?0:this.round.pace*(gap>110?.55:gap>75?.7:gap>close?.86:gap<18?1.12:1)}
+  // The patrol car keeps up with the runaway, `gap` metres ahead of it.
+  patrol(gap:number){return this.round.pace*(gap>60?1.35:1.02)}
   ram(){
     if(this.stopped)return
     this.rams++

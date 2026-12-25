@@ -334,10 +334,38 @@ function tovaryskaGap(c:Motorist,cars:Motorist[]){
   return Infinity
 }
 
+// A chase car goes round the player and slower cars ahead of it when the road
+// leaves room beside them and nobody comes the other way. A car parked across
+// a narrow street still stops it.
+function swerve(c:Motorist,p:Observer,cars:readonly Motorist[],half:number,usual:number){
+  const {a,u,v}=c.lane,own=(c.z-a[1])*u-(c.x-a[0])*v,reach=14+c.speed*1.3
+  // Metres off the axis and the room each one needs beside it.
+  const others:number[][]=[]
+  const meet=(x:number,z:number,wide:number,far:number)=>{
+    const along=(x-c.x)*u+(z-c.z)*v,at=(z-a[1])*u-(x-a[0])*v
+    if(along>-5&&along<far&&Math.abs(at)<half+1)others.push([at,wide])
+  }
+  if(p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
+  for(const o of cars){
+    if(o===c||o.dash)continue
+    const same=o.u*u+o.v*v
+    if(same>.72&&o.speed<c.dash!.pace-3)meet(o.x,o.z,radius(c)+radius(o)+.4,reach)
+    else if(same< -.5)meet(o.x,o.z,radius(c)+radius(o)+.2,reach+20+o.speed*2)
+  }
+  const clear=(at:number)=>Math.abs(at)<=half-1&&others.every(([o,wide])=>Math.abs(o-at)>=wide-.01)
+  if(clear(usual))return usual
+  let best:number|undefined
+  for(const [at,wide] of others)for(const s of sides){
+    const way=at+s*wide
+    if(clear(way)&&(best===undefined||Math.abs(way-own)<Math.abs(best-own)))best=way
+  }
+  return best??usual
+}
+const sides=[-1,1] as const
 // Metres off the usual line: a chase takes the crown, everyone near it the kerb.
-function sidestep(c:Motorist,chase:readonly Motorist[]){
+function sidestep(c:Motorist,chase:readonly Motorist[],p:Observer,cars:readonly Motorist[]){
   const l=c.lane,half=l.road.w/2,side=lateral(l,c.seed,c.service,c.at)
-  if(c.dash)return (l.road.oneway?-Math.max(0,half-1.35):Math.min(side,.35))-side
+  if(c.dash)return swerve(c,p,cars,half,l.road.oneway?-Math.max(0,half-1.35):Math.min(side,.35))-side
   if(c.service)return 0
   for(const d of chase){
     const dx=c.x-d.x,dz=c.z-d.z,along=dx*d.u+dz*d.v
@@ -744,7 +772,7 @@ export class Traffic {
       const berth=(c.service?.trolley?this.trolleys:this.buses).advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
       if(chase.length||c.drift){
-        const drift=sidestep(c,chase),step=dt*(c.dash?3.2:1.9)
+        const drift=sidestep(c,chase,p,cars),step=dt*(c.dash?5.5:1.9)
         c.drift=(c.drift??0)+Math.max(-step,Math.min(step,drift-(c.drift??0)))
         if(!c.dash&&Math.abs(c.drift)<.01)c.drift=undefined
       }
@@ -752,9 +780,9 @@ export class Traffic {
       const turn=steering(c,end,start)
       const remaining=end-c.at
       const bend=1-(c.lane.u*c.exit.u+c.lane.v*c.exit.v)
-      const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*1.6):c.lane.limit*c.cruise*(c.drift?.55:1))*(wet?.79:1)
-      let target=Math.min(limit,limit/(1+Math.abs(turn)*1.8))
-      if(bend>.21)target=Math.min(target,Math.sqrt(15+5*Math.max(0,remaining-4)))
+      const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*2.1):c.lane.limit*c.cruise*(c.drift?.55:1))*(wet?.79:1)
+      let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
+      if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
       const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars),sichGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
@@ -879,7 +907,7 @@ export class Traffic {
       }
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
-      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?4.4:2.34),target-c.speed))
+      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:2.34),target-c.speed))
       c.gated=tovaryskaDistance(c)<28&&!tovaryskaCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue

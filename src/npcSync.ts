@@ -1,7 +1,8 @@
 import {periodVehicle} from './periodFleet.ts'
 import {busLine,type Service} from './busNetwork.ts'
 import type {Npc} from './cityWire.ts'
-import type {FootTraffic,Person} from './footTraffic.ts'
+import {standing,type FootTraffic,type Person} from './footTraffic.ts'
+import {allGiverPosts} from './games/givers.ts'
 import type {FootEdge} from './footPaths.ts'
 import type {World} from './geography.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
@@ -89,6 +90,9 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   const cars=new Map<string,Track<Motorist>>()
   const people=new Map<string,Track<Person>>()
   const latest=new Map<string,{packet:Npc,at:number}>()
+  // People with tasks never move, so every player keeps their own. The host may
+  // be streets away from them, and its packet holds only 32 people.
+  let hosts:Person[]|undefined
   let solo=false,host:string|undefined,seq=0,time=0,received=0
   function apply(packet:Npc,now:number){
     if(packet.seq<=seq)return
@@ -198,7 +202,10 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       }
       // Fresh arrays let the obstacle grid see moved mirrors.
       traffic.cars=[...cars.values()].map(t=>t.item)
-      foot.people=[...people.values()].map(t=>t.item)
+      hosts??=allGiverPosts().map(post=>standing(world,post))
+      const seen=new Set<number>()
+      foot.people=[...people.values()].map(t=>{seen.add(t.item.seed);return t.item})
+      for(const w of hosts)if(!seen.has(w.seed))foot.people.push(w)
       foot.seconds+=dt
       if(world.signals)world.signals.time=((time+(now-received)/1000)%period+period)%period
     }

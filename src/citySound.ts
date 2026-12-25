@@ -117,7 +117,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       if(wail)voices.push(wail)
       else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
       // A patrol car in a chase sounds from where it drives.
-      if(!p.belowStreet)for(const c of cars)if(c.dash?.siren)voices.push(patrolSiren(c,t))
+      if(!p.belowStreet)for(const c of cars)if(c.dash?.siren)voices.push(patrolSiren(c,t,p))
       const rows=pool(voices)
       for(let i=0;i<rows.length;i+=seatStride){
         if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])

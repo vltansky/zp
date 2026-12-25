@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seatPool,sirenPass,thunder} from '../src/soundScene.ts'
+import {patrolSiren,seatPool,sirenPass,thunder} from '../src/soundScene.ts'
 import {processor,seat,seatStride,seats,shot,shotStride,shots} from '../src/soundField.ts'
 import {driverStation,hearing} from '../src/radioOwn.ts'
 import {stations} from '../src/radioStations.ts'
@@ -91,4 +91,16 @@ test('the radio is full in the cabin, quiet in transit and muffled, placed and f
   assert.ok(ride.place==='transit'&&ride.gain<.25&&ride.cut<4000)
   assert.equal(hearing(walker,[2,0],true).place,'earphones')
   for(const service of [undefined,{},{coach:true},{trolleybus:true}])assert.ok(stations.some(s=>s.id===driverStation(service)))
+})
+
+test('the patrol siren of a chase is heard in a closed car a block away and does not clip beside it',()=>{
+  const heard=(d:number)=>{
+    const car={x:0,z:-d,u:0,v:-1,speed:0},pool=seatPool(seats,seatStride)
+    return render(3,(t,post)=>post({pose:[0,0,0,1,1],seats:pool([patrolSiren(car,t,ear)]).slice()})).left
+  }
+  const [beside,near,far]=[4,25,120].map(heard)
+  console.log('siren',[beside,near,far].map(a=>level(a,1,3).toFixed(3)+' peak '+peak(a).toFixed(2)).join(', '))
+  assert.ok(peak(beside)<.8)
+  assert.ok(level(near,1,3)>.12&&level(far,1,3)>.05)
+  assert.ok(level(beside,1,3)>level(near,1,3)&&level(near,1,3)>level(far,1,3)*1.4)
 })

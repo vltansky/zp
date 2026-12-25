@@ -40,5 +40,6 @@ for(const g of givers){
   const b:Point=[x+1,z],edge:FootEdge={a:g.p,b,len:1,start:0,total:1,r:{id:g.seed,w:1.5,type:'footway',p:[g.p,b]}}
   posts.set(cell,[...posts.get(cell)??[],{x,z,heading:Math.atan2(dx,dz),seed:g.seed,edge,named:true}])
 }
+export const allGiverPosts=()=>[...posts.values()].flat()
 const none:Post[]=[]
 export const giverPosts=(c:Cell)=>posts.get(key(c.i,c.j))??none
