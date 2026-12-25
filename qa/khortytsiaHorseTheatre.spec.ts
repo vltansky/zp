@@ -49,7 +49,8 @@ test('a visitor walks from the car park into the yard, the arena and the hangar'
   }
   for(const [name,p] of Object.entries(goals))assert.ok(reachable(p),name)
   // No reached yard cell is a pocket: the fill is symmetric, so it also leads out.
-  assert.ok(queue.filter(p=>inside(...p,outline(theatreId))).length*step*step>4500)
+  const theatre=outline(theatreId)
+  assert.ok(queue.filter(p=>inside(...p,theatre)).length*step*step>4500)
 })
 
 test('fences, huts and hulls are solid, with openings only at the gates',()=>{
