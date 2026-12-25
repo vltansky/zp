@@ -492,6 +492,14 @@ a{color:var(--accent)}
 #full{padding:0 12px;border:1px solid var(--line);border-radius:6px;min-height:36px}
 #soundSlot #theme{width:40px;height:40px;border:1px solid var(--line)}
 #pane-settings small{display:block;margin-top:26px;font-size:.74rem}
+/* The links close a short section at the bottom edge and follow a long one. */
+.panes{display:flex;flex-direction:column}
+.panes>*{flex:none}
+.links{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:auto;padding-top:22px}
+.links a{display:inline-flex;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-size:.86rem;text-decoration:none}
+.links a:is(:hover,:focus-visible){color:var(--accent)}
+.links svg{width:18px;height:18px}
+.touchUi .links a{min-height:44px}
 @media(max-width:720px){
   #settings[open]{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
   .rail{flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px;border-right:0;border-bottom:1px solid var(--line)}

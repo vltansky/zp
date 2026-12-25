@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindings,escapeAction,forecasts,gestures,lookScale,presets,sensitivity,stepTab,tabs} from '../src/pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,stepTab,tabs} from '../src/pauseMenu.ts'
 
 const closed={sub:false,pause:false,title:false,clean:false}
 test('escape closes the topmost layer before opening the pause menu',()=>{
@@ -56,4 +56,8 @@ test('mouse sensitivity clamps to the slider range',()=>{
   assert.equal(lookScale(.1),sensitivity.min)
   assert.equal(lookScale(1.3),1.3)
   assert.equal(lookScale(Number.NaN),sensitivity.initial)
+})
+
+test('menu links stay absolute, the standalone file has no site around it',()=>{
+  assert.deepEqual(links.map(l=>l.href),['https://www.vltansky.com/zp/changelog/','https://github.com/vltansky/zp'])
 })

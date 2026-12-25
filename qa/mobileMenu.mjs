@@ -49,7 +49,7 @@ const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
   for(const id of ['resume','closeMenu','chatMenu','gamesMenu','requestBtn'])
     if(!inside(box(document.getElementById(id)),safe))found.push(id+' is cut off')
   if(menu.querySelector('[role=tablist]').scrollWidth>innerWidth||panes.scrollWidth>panes.clientWidth)found.push('scrolls sideways')
-  const all=[...menu.querySelectorAll('button,select,input,label')].filter(e=>e.checkVisibility())
+  const all=[...menu.querySelectorAll('button,select,input,label,.links a')].filter(e=>e.checkVisibility())
   for(const e of all){
     // A switch answers to its whole row.
     const target=e.matches('input[type=checkbox]')?e.closest('label'):e,b=box(target)
