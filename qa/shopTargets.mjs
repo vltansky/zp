@@ -17,8 +17,9 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // Ukraina has its own continuous podium. The bakery at 186 retains only
 // its lettering above the arcade. Neither should acquire a second glass pane.
 // Monobank 7760307619 and Джобс 4921777522 opened after 2016 and are dropped
-// by the eraItems tenant filter in src/eraShops.ts (2f61e40).
-const custom=new Map([[9430357523,60908531],[442087027,60908531]])
+// by the eraItems tenant filter in src/eraShops.ts (2f61e40). So is the EVA
+// 9430357523: the 2016 street views show no sign of it (fe1d377).
+const custom=new Map([[442087027,60908531]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
 // wordmarks, so the generic centre pane and 500 px mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220
@@ -39,10 +40,13 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 //   Готель Театральний: places/teatralnyHotel.ts arched ground floor (c0fb826).
 //   Економ клас: places/metalurhivTower.ts colonnade storey (c2458a4).
 //   MyBay: sobornyi153Courtyard.ts redraws the yard wall of 153 from the 2013 photos (4f454cc).
+//   Сільпо: places/silpoKyiashka.ts signs its portals, the ground floor has painted fruit panels (81fdfaa).
+//   Корчма: khortytsia/horseTheatre log tavern behind the palisade.
 // The two beach cafes use the pavilion shell and its own glazed bays (centralBeach.ts).
 const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
-  [129558894,129558894],[4695440090,163559971],[4178302799,164367202]])
+  [129558894,129558894],[4695440090,163559971],[4178302799,164367202],
+  [102131678,102131678],[431675257,431675257]])
 // easternBlock and metal17aFront own these two signs. Synthetic node
 // numbers shift with catalogue order, so match the venue and its building.
 const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
