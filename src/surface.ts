@@ -41,7 +41,9 @@ export function texture(path:string,srgb=true){
   return clonedTexture(path,srgb)
 }
 export const waterWaves=sharedTexture(waves,false)
-export const diffuse=[sharedTexture(grass),sharedTexture(tarmac),sharedTexture(stone),sharedTexture(dirt),sharedTexture(normal,false),waterWaves,sharedTexture(pavers),aerial]
+// A phone keeps the 512 px its flat predecessor used.
+const wearScan=sharedTexture(tarmac,true,undefined,device.mobile?512:Infinity)
+export const diffuse=[sharedTexture(grass),wearScan,sharedTexture(stone),sharedTexture(dirt),sharedTexture(normal,false),waterWaves,sharedTexture(pavers),aerial]
 export {damp}
 export const time={value:0}
 function unpack(data:GroundData){
@@ -215,7 +217,9 @@ ${riverWater}
    vec2 s0=w0+w1,s1=w2+w3,p0=(q-1.+w1/s0)/maskSide,p1=(q+1.+w3/s1)/maskSide;
    vec3 ink=s0.y*(s0.x*textureGrad(map,p0,paintDx,paintDy).rgb+s1.x*textureGrad(map,vec2(p1.x,p0.y),paintDx,paintDy).rgb)
      +s1.y*(s0.x*textureGrad(map,vec2(p0.x,p1.y),paintDx,paintDy).rgb+s1.x*textureGrad(map,p1,paintDx,paintDy).rgb);
-   float cut=maskSide>1000.?.42:.28,rim=.7*paintStep+.01;
+   // A phone's mask holds a line in two thirds of a texel, so its edge wavers.
+   // A wider rim hides that and still beats the old glow.
+   float cut=maskSide>1000.?.42:.32,rim=.7*paintStep+(maskSide>1000.?.01:.05);
    marking=mix(smoothstep(cut-rim,cut+rim,min(min(ink.r,ink.g),ink.b)),marking,soft);
  }
  // White ink raises all three weights. Without this the rim of every line

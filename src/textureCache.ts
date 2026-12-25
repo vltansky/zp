@@ -20,11 +20,18 @@ function cacheKey(url:string,srgb:boolean){
   return (srgb?'1:':'0:')+url.length+':'+(h1>>>0).toString(36)+':'+(h2>>>0).toString(36)
 }
 
-export function sharedTexture(url:string,srgb=true,placeholder?:string){
+export function sharedTexture(url:string,srgb=true,placeholder?:string,limit=Infinity){
   const key=cacheKey(url,srgb)
   let map=cache.get(key)
   if(!map){
     map=loader.load(url,loaded=>{
+      const image=loaded.image as HTMLImageElement
+      if(image.width>limit){
+        const small=document.createElement('canvas')
+        small.width=limit;small.height=Math.round(image.height*limit/image.width)
+        small.getContext('2d')!.drawImage(image,0,0,small.width,small.height)
+        ;(loaded as T.Texture<TexImageSource>).image=small
+      }
       // WebGL storage cannot grow from the placeholder to the final scan.
       // Drop only its GPU allocation so all shared materials retain the map.
       if(placeholders.has(loaded)){
