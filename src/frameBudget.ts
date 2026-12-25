@@ -15,6 +15,8 @@ const firstWait=8,longestWait=160
 const worthIt=.8
 // Extra sharpness needs a steady 60 Hz, and leaves as soon as frames grow.
 const sharpSeconds=6,sharpMean=.0185,sharpLimit=.0205,sharpGrowth=1.1
+// Less than this is not worth a new size of every buffer.
+const smallestGain=1.12
 
 export class FrameBudget{
   private step=0
@@ -43,8 +45,9 @@ export class FrameBudget{
   private normal=0
   private sharpWait=sharpSeconds
   // `ceiling` above one allows a larger picture while frames stay short.
-  private readonly ceiling:number
-  constructor(ceiling=1){this.ceiling=ceiling}
+  private ceiling:number
+  private readonly most:number
+  constructor(ceiling=1){this.ceiling=this.most=ceiling}
   startReduced(){
     this.reset()
     this.step=scales.length-1
@@ -86,6 +89,10 @@ export class FrameBudget{
       if(mean<=sharpLimit&&(this.settled<2||this.settled>6||mean<=this.normal*sharpGrowth))return false
       this.sharp=false
       this.calm=0
+      // Too much at once. A screen that shows its frames at 120 Hz may still
+      // afford half of the extra sharpness.
+      const less=1+(this.ceiling-1)/2
+      this.ceiling=less>smallestGain?less:this.most
       this.sharpWait=Math.min(480,Math.max(60,this.sharpWait*2))
       return true
     }

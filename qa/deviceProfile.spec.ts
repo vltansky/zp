@@ -25,7 +25,7 @@ test('phones and tablets use the handheld budget, desktops and touch laptops do 
 
 test('the desktop budget keeps the original renderer limits',()=>{
   const desktop=deviceBudget(false)
-  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:1024,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76})
+  assert.deepEqual(desktop,{mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:2,textureSize:Infinity,modelTexture:1024,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76})
   // The previous inline formula in main.ts.
   for(const [dpr,q,w,h,s] of [[1,1,1440,900,1],[2,2,2560,1440,.87],[2,0,1280,800,1],[1.25,2,3840,2160,.75]]){
     assert.equal(pixelRatio(desktop,dpr,q,w,h,s),Math.min(dpr,[.78,1.13,1.65][q],Math.sqrt(4300000/(w*h)))*s)
@@ -58,8 +58,20 @@ test('extra sharpness on a phone stays within its screen and its 1.2 megapixels'
     assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h}`)
     assert.ok(r>=pixelRatio(phone,3,1,w,h),`${w}x${h}`)
   }
-  // Desktop and the retry after WebGL loss keep their picture.
-  for(const b of [deviceBudget(false),deviceBudget(true,true)])assert.equal(b.sharpRatio,b.ratios[1])
+  // The retry after WebGL loss keeps its small picture.
+  const retry=deviceBudget(true,true)
+  assert.equal(retry.sharpRatio,retry.ratios[1])
+})
+
+test('a 2x monitor may show every pixel, within its screen and 4.3 megapixels',()=>{
+  const desk=deviceBudget(false),grow=desk.sharpRatio/desk.ratios[1]
+  assert.ok(Math.abs(pixelRatio(desk,2,1,1280,720,grow)-2)<1e-9)
+  assert.equal(pixelRatio(desk,1,1,1920,1080,grow),1,'an ordinary monitor draws what it did')
+  for(const [w,h] of [[1512,982],[1728,1117],[2560,1440]]){
+    const r=pixelRatio(desk,2,1,w,h,grow)
+    assert.ok(w*h*r*r<=desk.pixels*1.0001,`${w}x${h}`)
+    assert.ok(r>=pixelRatio(desk,2,1,w,h),`${w}x${h}`)
+  }
 })
 
 test('handheld medium and high shadows use a 1024 near map and a 1024 far cascade',()=>{

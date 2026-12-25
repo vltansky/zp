@@ -217,6 +217,24 @@ test('distant shadow waits for settled tiles and switches off with the preset',(
   assert.equal(far.visible,false)
 })
 
+test('a fast screen that cannot show every pixel keeps half of the extra ones',()=>{
+  const b=new FrameBudget(1.77)
+  // Vsync at 120 Hz: the full size misses every second refresh, half fits.
+  const seen=new Set<number>()
+  let longest=0,since=0
+  for(let i=0;i<120*400;i++){
+    const dt=b.scale>1.5?1/60:1/120
+    b.sample(dt)
+    seen.add(+b.scale.toFixed(2))
+    since=b.scale>1.5?since+dt:0
+    longest=Math.max(longest,since)
+  }
+  assert.deepEqual([...seen],[1,1.77,1.39])
+  assert.equal(+b.scale.toFixed(2),1.39)
+  assert.ok(longest<2,'the slow size leaves within two seconds')
+  assert.equal(b.reduced,false)
+})
+
 test('a reduced start recovers resolution with stable fast frames',()=>{
   const budget=new FrameBudget()
   budget.startReduced()
