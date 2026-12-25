@@ -38,18 +38,18 @@ function personRow(w:Person):number[]{
     (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0),round(w.waiting??0),round(w.lead??0,1000),w.stop??-1]
 }
 
-// The wire holds 32 people and a busy desktop street has more. Send the ones
-// nearest to anybody: the host itself or a player who mirrors the host.
-function nearest(people:Person[],eyes:readonly {x:number,z:number}[]){
-  if(people.length<=32||!eyes.length)return people.slice(0,32)
-  const range=(w:Person)=>Math.min(...eyes.map(p=>(w.x-p.x)**2+(w.z-p.z)**2))
-  return people.map(w=>[range(w),w] as const).sort((a,b)=>a[0]-b[0]).slice(0,32).map(([,w])=>w)
+// The wire holds 64 cars and 32 people, and the middle of Sobornyi has more.
+// Send the ones nearest to anybody: the host itself or a player who mirrors it.
+function nearest<A extends {x:number,z:number}>(all:A[],most:number,eyes:readonly {x:number,z:number}[]){
+  if(all.length<=most||!eyes.length)return all.slice(0,most)
+  const range=(w:A)=>Math.min(...eyes.map(p=>(w.x-p.x)**2+(w.z-p.z)**2))
+  return all.map(w=>[range(w),w] as const).sort((a,b)=>a[0]-b[0]).slice(0,most).map(([,w])=>w)
 }
 
 // Riders inside a bus belong to that vehicle's local seating and are not sent.
 export function snapshot(traffic:Pick<Traffic,'cars'>,foot:Pick<FootTraffic,'people'>,time:number,seq:number,eyes:readonly {x:number,z:number}[]=[]):Npc{
-  return {type:'npc',seq,time:round(time,1000),cars:traffic.cars.slice(0,64).map(carRow),
-    people:nearest(foot.people.filter(w=>w.ride?.phase!=='aboard'&&w.ride?.phase!=='climb'),eyes).map(personRow)}
+  return {type:'npc',seq,time:round(time,1000),cars:nearest(traffic.cars,64,eyes).map(carRow),
+    people:nearest(foot.people.filter(w=>w.ride?.phase!=='aboard'&&w.ride?.phase!=='climb'),32,eyes).map(personRow)}
 }
 
 type Sample={x:number,y:number,z:number,yaw:number}

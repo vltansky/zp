@@ -5,7 +5,7 @@ import * as T from 'three'
 import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import {capacity,hits,Traffic} from '../src/traffic.ts'
+import {hits,most,Traffic} from '../src/traffic.ts'
 import {farAt,farBudget,farCars,farRoads,farShare,farTraffic,handover,pickFar} from '../src/farTraffic.ts'
 import {finish,runFor} from '../src/startupWork.ts'
 import {nightPower} from '../src/lampGlow.ts'
@@ -144,7 +144,7 @@ test('pre-roll hands over moving traffic without touching the street before it i
       assert.equal(world.signals!.time,17)
     }
     assert.equal(n,50)
-    assert.ok(traffic.cars.length>0&&traffic.cars.length<=capacity)
+    assert.ok(traffic.cars.length>0&&traffic.cars.length<=most)
     assert.equal(traffic.obstacle(p.x,p.z,.32),false)
     const rolled=traffic.cars.filter(c=>c.metres>10)
     assert.ok(rolled.length>traffic.cars.length*.4,rolled.length+' of '+traffic.cars.length)

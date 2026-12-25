@@ -42,6 +42,13 @@ test('a full snapshot fits one relay frame and skips riders inside a bus',()=>{
   assert.equal(decode(text)?.type,'npc')
 })
 
+test('a crowded avenue sends the cars nearest to the host and its followers',()=>{
+  const cars=Array.from({length:76},(_,i)=>car(i+1,i*10))
+  const sent=snapshot(sim(cars),crowd([]),0,1,[{x:750,z:0}]).cars.map(r=>r[0])
+  assert.equal(sent.length,64)
+  assert.ok(sent.includes(76)&&!sent.includes(1))
+})
+
 test('a follower mirrors the host traffic, keeps buses unboardable and releases on leave',()=>{
   const bus=car(5,10,{service:{coach:false,line:busLine(1),door:1,remaining:0,outOfService:true,shuttle:'Sprinter'}})
   const host=snapshot(sim([car(4,0),bus,car(4,20)]),crowd([walker(9,1,{seated:true,waiting:3})]),12,1)

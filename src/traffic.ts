@@ -7,6 +7,8 @@ import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 import {released,type Hit} from './looseCars.ts'
 import {railMass} from './impact.ts'
+import {bustle} from './bustle.ts'
+import {device} from './deviceProfile.ts'
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
@@ -25,6 +27,8 @@ export type Motorist=Start&Body&{
   // `way` names the streets it takes, in order, each once.
   dash?:{pace:number;siren?:boolean;way?:readonly string[]}
   drift?:number
+  // Where the space around the car was last checked for walls.
+  space?:{x:number;z:number;open:boolean}
   // When the car reached a Tovaryska approach; the gate serves it in turn.
   gated?:number
 }
@@ -33,7 +37,19 @@ type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
 export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
+// Cars at once on an ordinary street. The middle of Sobornyi takes more, up to
+// `device.cars`, in step with how busy the place is.
 export const capacity=48
+// Cars any street may hold on this device. Buffers are sized for it.
+export const most=Math.max(capacity,device.cars)
+// Metres between starting points on the middle of Sobornyi, in addition to the
+// ordinary ones, so its lanes fill before the first arrivals drive in.
+const avenueSpacing=26
+// Metres between the axes of cars that enter side by side.
+const abreast=2.8
+// A player who drives overtakes traffic going the same way. Such cars enter
+// ahead, at least this far, where the distant silhouettes already fade in.
+const overtaken=240
 // Slots ordinary cars leave free for minibuses, buses and trolleybuses near
 // their stops: `perStop` for each stop in reach, `serviceShare` at most.
 // Without them private cars fill every slot and scheduled runs never enter.
@@ -63,6 +79,8 @@ const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.servi
 export const velocity=(c:Motorist)=>[c.u*c.speed+(c.knock?.vx??0),c.v*c.speed+(c.knock?.vz??0)] as const
 // Heading changes tried, left first, when a static obstacle blocks a step.
 const edging=[-.12,.12,-.25,.25,-.45,.45]
+// Metres a car may move before its open space is checked again.
+const slack=1.6
 const carEnds=[-1.17,1.17] as const
 const parkedOffsets=[-1.37,0,1.37] as const
 
@@ -395,17 +413,20 @@ export class Traffic {
   private blocked:Blocked
   // Cars by 24 m cell. Rebuilt when the array is replaced or resized and
   // moved with each car inside frame(), the only writer of car positions.
-  private grid=new AgentGrid(24,capacity+8)
+  private grid=new AgentGrid(24,most+8)
   private indexed:Motorist[]=[]
-  private near=new Int32Array(capacity+8)
+  private near=new Int32Array(most+8)
   // Cars locked against the one being moved, which it may pass through.
   private ghosts:Motorist[]=[]
-  private paths=new Float64Array((capacity+8)*stride)
-  private corners=new Float64Array((capacity+8)*2)
+  private paths=new Float64Array((most+8)*stride)
+  private corners=new Float64Array((most+8)*2)
   private chase:Motorist[]=[]
+  // Cars this place holds, and the player's course since the last refill.
+  private limit=capacity
+  private last?:{x:number;z:number}
   private probe:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
   private probeEdged:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
-  private hit=new Int32Array(capacity+8)
+  private hit=new Int32Array(most+8)
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     const rnd=random(7831)
@@ -420,6 +441,15 @@ export class Traffic {
         if(!this.bins.has(k))this.bins.set(k,[])
         this.bins.get(k)!.push({lane,at,seed:Math.floor(rnd()*1e8)})
       }
+    }
+    // Drawn from their own sequence, so every other street keeps its starts.
+    const extra=random(2015)
+    for(const lane of lanes)if(lane.limit>=12)for(let at=extra()*avenueSpacing;at<lane.len;at+=avenueSpacing){
+      const {x,z}=position(lane,at,0)
+      if(bustle(world,x,z)<.9)continue
+      const k=key(Math.floor(x/size),Math.floor(z/size))
+      if(!this.bins.has(k))this.bins.set(k,[])
+      this.bins.get(k)!.push({lane,at,seed:Math.floor(extra()*1e8)})
     }
   }
   private index(){
@@ -450,7 +480,7 @@ export class Traffic {
     return Math.abs(at-y)>levelGap
   }
   reset(p:Observer){
-    this.cars=[];this.clock=0;this.wave=0
+    this.cars=[];this.clock=0;this.wave=0;this.last=undefined
     this.seed(p,true)
   }
   // Reset, then drive on for a few seconds, so an arrival finds queues at the
@@ -506,15 +536,39 @@ export class Traffic {
     }
     return true
   }
+  // Walls never move, so a car on an open carriageway asks once for a circle
+  // around its whole body and `slack` metres more, then not again until it has
+  // used the slack up. Near a wall every disc is asked as before.
+  private walled(c:Motorist,x:number,z:number){
+    const s=c.space??={x:Infinity,z:Infinity,open:false}
+    if((x-s.x)**2+(z-s.z)**2>=slack*slack){
+      s.x=x;s.z=z
+      s.open=!this.world.wall(x,z,anchors(c).at(-1)!+radius(c)+slack)
+    }
+    return !s.open
+  }
   private seed(p:Observer,initial:boolean){
     const a=Math.floor(p.x/size),b=Math.floor(p.z/size)
     const candidates:Motorist[]=[]
+    const busy=bustle(this.world,p.x,p.z)
+    const crowded=busy>.5
+    this.limit=Math.round(capacity+(most-capacity)*busy)
+    // Metres since the last refill a second ago. A longer step is a jump.
+    let mx=p.x-(this.last?.x??p.x),mz=p.z-(this.last?.z??p.z),pace=Math.hypot(mx,mz)
+    if(pace<5||pace>70||!busy)pace=0
+    else{mx/=pace;mz/=pace}
+    this.last={x:p.x,z:p.z}
     for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
       for(const s of this.bins.get(key(i,j))??[]){
         const {lane:l,at}=s,seed=s.seed+this.wave*100000000,pt=position(l,at,seed)
         const dx=p.x-pt.x,dz=p.z-pt.z,r=Math.hypot(dx,dz)
         if(r>275||r<(initial?12:202))continue
-        if(!initial&&(dx*l.u+dz*l.v<r*.38||this.wave%Math.round((l.limit>=12?58:92)/l.limit)!==s.seed%Math.round((l.limit>=12?58:92)/l.limit)))continue
+        // Seconds between arrivals at one start. A driver on the avenue crosses
+        // the ring in three or four, and the avenue should never run dry.
+        const turns=crowded&&(pace>0||l.limit>=12)?2:Math.round((l.limit>=12?58:92)/l.limit)
+        // Coming towards the player, or ahead of a player who will catch up.
+        const caught=pace>0&&r>=overtaken&&-(dx*mx+dz*mz)>r*.7&&l.u*mx+l.v*mz>.7
+        if(!initial&&(!caught&&dx*l.u+dz*l.v<r*.38||this.wave%turns!==s.seed%turns))continue
         const rnd=random(seed),cruise=.76+.24*rnd()
         // New arrivals must not bypass a closed approach.
         if(l.merge&&Math.hypot(pt.x-l.merge.x,pt.z-l.merge.z)<mergeLine(l))continue
@@ -535,7 +589,7 @@ export class Traffic {
       const tick=this.wave+id+(electric?7:trolleybus?14:0)
       if(!initial&&tick%28!==0)continue
       const service=electric?this.trolleys.dispatch(stop,Math.floor(tick/28),initial):trolleybus?this.buses.trolleyDeparture(stop,seed,this.wave):this.buses.departure(stop,seed,this.wave)
-      if(this.cars.length>=capacity)continue
+      if(this.cars.length>=this.limit)continue
       // A car at the preferred upstream point must not cancel an entire
       // service interval. The alternates stay out of sight on the same route.
       let c:Motorist|undefined
@@ -564,7 +618,7 @@ export class Traffic {
       // Milenko's 2015 Metalurhiv view has two white vans flanking the
       // yellow bus. Only the coach is identified, so keep the two vans on the unnumbered approach.
       if(initial&&!moving&&!electric&&id===4126457164)for(const shift of [8.15,-8.15]){
-        if(at+shift<3||at+shift>lane.len-3||this.cars.length>=capacity)continue
+        if(at+shift<3||at+shift>lane.len-3||this.cars.length>=this.limit)continue
         const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
           service:{...service,line:busLine(12432678),vehicle:undefined,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}}
@@ -576,7 +630,7 @@ export class Traffic {
     // Choose clear, separated approaches before filling the same road with cars.
     const coaches=this.cars.filter(c=>c.service?.coach&&c.service.line.id===0)
     for(const c of candidates){
-      if(coaches.length>=2||this.cars.length>=capacity)break
+      if(coaches.length>=2||this.cars.length>=this.limit)break
       const {lane,at,seed}=c
       if(lane.limit<10||lane.road.w<6.8||at<4||lane.len-at<5||distance(p,c)<18)continue
       const service=throughCoach()
@@ -587,10 +641,12 @@ export class Traffic {
       if(this.world.signals&&signalGap(this.world.signals,bus,5.2)<14)continue
       coaches.push(bus);this.cars.push(bus)
     }
-    const room=capacity-this.reserve(p)
+    const room=this.limit-this.reserve(p)
     for(const c of candidates){
       if(this.cars.length>=room)break
-      if(!this.clear(c,p)||this.cars.some(o=>o.seed===c.seed||distance(o,c)<11.5))continue
+      // On the crowded avenue neighbours in separate lanes may drive abreast.
+      if(!this.clear(c,p)||this.cars.some(o=>o.seed===c.seed||distance(o,c)<11.5&&
+        !(crowded&&Math.abs((o.x-c.x)*c.v-(o.z-c.z)*c.u)>=abreast&&dot(o,c)>.9)))continue
       if(this.world.signals){
         const gap=signalGap(this.world.signals,c,5.2)
         if(gap<2)continue
@@ -626,7 +682,7 @@ export class Traffic {
     if(!found)return
     const car=found
     this.cars=this.cars.filter(c=>distance(c,car)>9)
-    if(this.cars.length>=capacity)this.cars=this.cars.sort((a,b)=>Number(!!b.dash)-Number(!!a.dash)||distance(a,car)-distance(b,car)).slice(0,capacity-1)
+    if(this.cars.length>=this.limit)this.cars=this.cars.sort((a,b)=>Number(!!b.dash)-Number(!!a.dash)||distance(a,car)-distance(b,car)).slice(0,this.limit-1)
     this.cars.push(car)
     return car
   }
@@ -927,8 +983,9 @@ export class Traffic {
       // edge is clear, a car keeps to its lane through the wall: on a
       // two-way street an edge toward the crown can meet an oncoming car
       // doing the same. Buses keep the hard stop for platform kerbs.
-      let solid=true
-      if(!obstruction&&!this.room(body)){
+      let solid=this.walled(c,x,z),fits=!obstruction&&this.room(body,solid)
+      if(!obstruction&&!fits){
+        solid=true
         const edged=this.probeEdged,pts=anchors(c),r=radius(c),l=c.lane
         for(let ei=0;ei<edging.length;ei++){
           const s=edging[ei],a=angle+s,eu=Math.cos(a),ev=Math.sin(a),ex=cx+eu*d,ez=cz+ev*d
@@ -948,8 +1005,9 @@ export class Traffic {
           break
         }
         if(solid&&!c.service)solid=false
+        fits=this.room(body,solid)
       }
-      if(obstruction||!this.clear(body,p,solid)&&!this.leaves(c,body,p)){
+      if(obstruction||!(fits&&!this.touches(body,p))&&!this.leaves(c,body,p)){
         c.speed=0;c.braking=true
         c.waiting=obstruction||undefined;c.courtesy=false;c.bumped=!!obstruction
         continue

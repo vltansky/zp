@@ -2,7 +2,7 @@ import * as T from 'three'
 import {openingWalkers} from './openingWalkers.ts'
 import {openingFleetMap,fleetUV} from './openingFleetMap.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {Traffic,capacity} from './traffic.ts'
+import {Traffic,most} from './traffic.ts'
 import type {World} from './geography.ts'
 import type {Player} from './motion.ts'
 
@@ -54,7 +54,7 @@ function fleet(scene:T.Object3D,bus:boolean,map:T.Texture|null){
   }
   box(0,.025,0,half*2.15,.02,end*2.1,0x322f32)
   const meshes=[enamel,trim].map(parts=>{
-    const mesh=new T.InstancedMesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,map}),capacity)
+    const mesh=new T.InstancedMesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,map}),most)
     mesh.frustumCulled=false
     scene.add(mesh)
     return mesh
