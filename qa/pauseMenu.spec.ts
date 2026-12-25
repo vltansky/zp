@@ -59,5 +59,5 @@ test('mouse sensitivity clamps to the slider range',()=>{
 })
 
 test('menu links stay absolute, the standalone file has no site around it',()=>{
-  assert.deepEqual(links.map(l=>l.href),['https://www.vltansky.com/zp/changelog/','https://t.me/zp_game_updates','https://github.com/vltansky/zp'])
+  assert.deepEqual(links.map(l=>l.href),['https://savelife.in.ua/donate/','https://www.vltansky.com/zp/changelog/','https://t.me/zp_game_updates','https://github.com/vltansky/zp'])
 })
