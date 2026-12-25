@@ -20,11 +20,11 @@ export const boothPoint=(u:number,v:number):[number,number]=>{
 const eye={y:1.66,z:1.5},line=4.56,stand=1
 const foods:Food[]=['pie','kvass','coffee','shawarma']
 
-// Looks follow the name on the ticket, the rest is up to the seed. Shirts are
-// places in the crowd's own palette.
-const looks:{[name:string]:Look}={
-  Студент:{age:'young'},Медсестра:{woman:true,shirt:1},Таксист:{cap:true},'Пані з песиком':{woman:true},Школярка:{woman:true,age:'young'},Металург:{shirt:0},
-  Дачник:{cap:true,age:'old',shirt:7},Бібліотекарка:{woman:true,age:'old'},Рибалка:{cap:true,shirt:7},Двірник:{shirt:4},Бабуся:{woman:true,age:'old'},'Кур’єр':{cap:true,age:'young'}
+// What a trade adds to a face. The guest says who they are, the seed does the
+// rest, and a name missing here is still the right person. Shirts are places
+// in the crowd's own palette.
+const wear:{[name:string]:Pick<Look,'cap'|'shirt'>}={
+  Медсестра:{shirt:1},Лікар:{shirt:1},Таксист:{cap:true},Металург:{shirt:0},Дачник:{cap:true,shirt:7},Рибалка:{cap:true,shirt:7},Двірник:{shirt:4},'Кур’єр':{cap:true}
 }
 
 const steel=0xb4aea4,dark=0x23272a
@@ -239,7 +239,7 @@ export function kioskScene(scene:T.Scene,world:World,game:Kiosk,cast:Person[]){
         const x=at(g),spot=boothPoint(x,line+.05*Math.sin(g.id*2.1))
         let p=people.get(g.id)
         if(!p){
-          const look=looks[g.name]??{},side=g.place>1?-1:1,start=calm?spot:boothPoint(side*edge,back)
+          const look:Look={...wear[g.name],woman:g.woman,age:g.age},side=g.place>1?-1:1,start=calm?spot:boothPoint(side*edge,back)
           p={w:customer(world,castSeed(g.look,look),start[0],start[1],facing(x),look.shirt),side,leave:0}
           people.set(g.id,p);cast.push(p.w)
         }
