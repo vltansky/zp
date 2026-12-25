@@ -6,6 +6,7 @@ import {distantWoods} from './distantWoods.ts'
 import {riverLight,riverSun,riverSunColor,bankAngles,syncRiverSun} from './riverWater.ts'
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
+import {farLamps} from './farLamplight.ts'
 import {bankProfile,coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
 import type {World} from './geography.ts'
 import {skylineWalls} from './riverSkyline.ts'
@@ -38,6 +39,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
   fallbackLut.needsUpdate=true
   const uniforms={
+    ...farLamps,
     bankAngles,
     riverSun,
     riverSunColor,

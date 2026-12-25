@@ -2,6 +2,7 @@ import {openYard} from './khortytsia/plans/horseTheatre.ts'
 import * as T from 'three'
 import {skyDay} from './skyLighting.ts'
 import {bankDepth,directionalHaze,highAir} from './horizonShader.ts'
+import {farLamplight} from './farLamplight.ts'
 import {hash,sheetTone} from './buildingStyle.ts'
 import {roofTop} from './roofTops.ts'
 import {surveyedHome} from './surveyedHome.ts'
@@ -148,7 +149,7 @@ void main(){
   shown=1.-smoothstep(.79*limit,limit,range);
   if(paged>.5||range>limit)gl_Position=vec4(2.,2.,2.,1.);
 }`
-const fragmentShader='uniform vec3 haze;\nuniform float rain;\n'+directionalHaze+highAir+`
+const fragmentShader='uniform vec3 haze;\nuniform float rain;\n'+directionalHaze+highAir+farLamplight+`
 uniform float skyDay,strength,aloft;
 varying float shown;
 varying vec3 location,paint,bay;
@@ -176,6 +177,11 @@ void main(){
   }
   vec3 color=base*side*1.25/(1.+.9*base);
   color=color*mix(.05,1.,skyDay)*(1.-.3*rain)+lit;
+  // Lamps stand lower than the third floor and throw their light down.
+  if(lampShare*nightPower>.001&&abs(n.y)<.5){
+    float up=max(bay.y,0.)*3.;
+    color+=farLamplight(base*.7*exp(-up*up/70.),location.xz+n.xz*5.,0.);
+  }
   vec3 veil=horizonHaze(haze,location,d);
   vec3 low=mix(color,veil*vec3(.93,.92,.9),1.-exp(-.00022*d));
   color=mix(low,highAir(color,veil,rain,d),aloft);
@@ -194,7 +200,7 @@ export class AerialCity{
   private mask:T.DataTexture
   private origin:[number,number]
   private revision=-1
-  private uniforms
+  readonly uniforms
   private material:T.ShaderMaterial
   private work?:Generator<void>
   private world:World

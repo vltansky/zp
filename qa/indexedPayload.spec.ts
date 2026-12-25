@@ -62,6 +62,12 @@ test('production districts restore all street and collision geometry in reverse 
   const expected=snapshot(reference)
   const input=JSON.parse(gunzipSync(core).toString())
   assert.ok(input.buildings.filter(Array.isArray).length>0)
+  // The far streets read every lamp from a file of their own, not a district.
+  assert.equal(input.lamps,'lamps')
+  const packed=gunzipSync(files.get('lamps')!)
+  files.delete('lamps')
+  const lamps=new Set([...reference.cells.values()].flatMap(c=>c.bulbs??[]))
+  assert.equal(packed.length,lamps.size*4)
   const world=await World.background(input)
   const layers=new Set<string>()
   for(const file of [...files.values()].reverse()){
