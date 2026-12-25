@@ -21,7 +21,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(seat||!self()||p.drive||p.trip||p.seat||p.passage||p.inClub||p.belowStreet||p.craft?.active||Math.abs(p.vertical)>.1||
       document.body.classList.contains('gaming'))return
     const lift=nearestLift(bodies,p,pace)
-    return lift&&(lift.kind==='car'||p.craft?.berth(lift.kind,bodies.get(lift.name)!.hull!.index))?lift:undefined
+    return lift&&(lift.kind==='car'?!p.swim:p.craft?.berth(lift.kind,bodies.get(lift.name)!.hull!.index))?lift:undefined
   }
   const wheel=()=>{(el('model') as HTMLSelectElement).selectedIndex=p.model}
   function done(){
