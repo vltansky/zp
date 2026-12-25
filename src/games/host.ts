@@ -71,6 +71,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       alone(on)
       if(on){quiet=!ui.traffic;ui.traffic=true}else if(quiet){quiet=false;ui.traffic=false}
     },
+    wear(vehicle){traffic.worn=vehicle},
     hold(on){
       if(on){
         if(document.pointerLockElement)document.exitPointerLock()

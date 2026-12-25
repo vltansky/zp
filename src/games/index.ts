@@ -4,12 +4,14 @@ import {Progress,before,starsOf} from './progress.ts'
 import {gameHud} from './hud.ts'
 import {style} from './style.ts'
 import {teleported} from './drive.ts'
+import {album,found} from '../album.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
 // Each game loads on its first start. The single-file build inlines them.
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   delivery:()=>import('./deliveryRun.ts'),valet:()=>import('./valetRun.ts'),
-  crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts')
+  crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts'),
+  shift:()=>import('./shiftRun.ts')
 }
 const sum=missions.reduce((s,m)=>s+m.pay,0)
 const money=(n:number)=>String(n).replace(/\B(?=(\d{3})+$)/g,' ')+' грн'
@@ -49,7 +51,7 @@ export function createDesk(stage:Stage){
     const shown=who?missions.filter(m=>m.who===who):missions
     const next=who?shown.find(m=>!progress.stars(m.id)&&progress.unlocked(m.id)):progress.next
     page({eyebrow:campaign.season,title:who??campaign.title,lead:who?undefined:progress.complete?campaign.done:campaign.lead,back:()=>dlg.close(),focus:next?'.next':'li button',
-      foot:who?[['Усі завдання',()=>list()]]:[],
+      foot:who?[['Усі завдання',()=>list()]]:[['Фотоальбом · '+found().length+' з '+album.length,finds]],
       body:'<div class="jar"><b>'+money(progress.money)+'</b><i style="--fill:'+Math.round(progress.money/sum*100)+'%"></i><small>з '+money(sum)+' · '+progress.total+' з '+missions.length*3+' ★</small></div>'+
         (progress.saved?'':'<p class="help">Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.</p>')+
         '<ol>'+shown.map(m=>{
@@ -60,6 +62,16 @@ export function createDesk(stage:Stage){
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(missions.find(m=>m.id===b.dataset.id)!)
     }
+  }
+  // Ten things to find in the city with the photo mode, see album.ts.
+  function finds(){
+    const had=found()
+    page({eyebrow:campaign.season,title:'Фотоальбом',lead:had.length===album.length?'Усі '+album.length+' знахідок на місці. Гарна вийшла екскурсія.':
+      'Знайдіть це в місті, увімкніть фоторежим ('+(stage.touch?'кнопка в меню':'P')+') і наведіть камеру.',back:()=>list(),foot:[['До списку',()=>list()]],
+      body:'<ol class="album">'+album.map(f=>{
+        const on=had.includes(f.id)
+        return '<li><span class="no'+(on?' on':'')+'" aria-hidden="true">'+(on?'★':'?')+'</span><span><b>'+esc(f.title)+'</b><small>'+esc(on?f.note:f.hint)+'</small></span></li>'
+      }).join('')+'</ol>'})
   }
   async function brief(m:Mission,met=false){
     let game:Game

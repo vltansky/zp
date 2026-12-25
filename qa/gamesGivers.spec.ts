@@ -20,7 +20,7 @@ test('everybody who talks in the campaign stands in the street with their own ta
 })
 test('a newcomer finds one task of every kind, and those with nothing to offer wait',()=>{
   const none=()=>0
-  assert.deepEqual(givers.filter(g=>waiting(g,none)).map(g=>g.who),['Оленка','Сержантка Ірина','Тітка Люба','Сусід Вітя','Дядько Микола'])
+  assert.deepEqual(givers.filter(g=>waiting(g,none)).map(g=>g.who),['Оленка','Сержантка Ірина','Тітка Люба','Сусід Вітя','Дядько Микола','Диспетчерка Світлана'])
   const kinds=missions.filter(m=>!before(m.id)).map(m=>m.kind)
   assert.equal(new Set(kinds).size,kinds.length);assert.equal(kinds.length,new Set(missions.map(m=>m.kind)).size)
   assert.ok(!givers.some(g=>waiting(g,()=>1)))

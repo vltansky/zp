@@ -5,6 +5,9 @@ import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {rounds,Trip} from '../src/games/delivery.ts'
+import {Drive,shifts} from '../src/games/shift.ts'
+import {busLine} from '../src/busNetwork.ts'
+import {Traffic} from '../src/traffic.ts'
 import {length,route} from '../src/games/route.ts'
 import {Parking,fit,hitsCone,yards} from '../src/games/valet.ts'
 import {berth} from '../src/games/craneScene.ts'
@@ -70,6 +73,29 @@ test('the real car delivers every round over the mapped streets, wet or dry',()=
     console.log('drive',i,event,trip.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'cargo',trip.cargo.condition.toFixed(2),log.join('; '),'end',p.x.toFixed(0),p.z.toFixed(0))
     assert.equal(event,'done','round '+i)
     assert.deepEqual(trip.result().met,[true,true,true],'round '+i)
+  }
+})
+test('route 93 stops at its own mapped platforms, and a steady driver wins the shift',()=>{
+  const platforms=[...new Traffic(world).buses.stops.values()].flat()
+  for(const r of shifts){
+    for(const h of r.halts){
+      const near=platforms.filter(b=>b.lane.u*h.way[0]+b.lane.v*h.way[1]>.9&&distance([b.lane.a[0]+b.lane.u*b.at,b.lane.a[1]+b.lane.v*b.at],h.at)<5)
+      assert.ok(near.some(b=>b.lines.includes(busLine(-93))),h.name+' is no stop of the route')
+    }
+    const p=new Player(world),shift=new Drive(r),dt=1/60,ahead:[number,number]=[r.start[0]+r.way[0]*10,r.start[1]+r.way[1]*10]
+    p.place({id:'game',name:'',current:'',note:'',p:r.start,target:ahead})
+    assert.ok(p.toggle('opening'),'no lane to start in')
+    let leg=-1,drive:ReturnType<typeof roadPilot>|undefined,vx=0,vz=0,event:string|undefined
+    while(!event||event==='served'){
+      if(leg!==shift.leg){leg=shift.leg;const way=route(world,[p.x,p.z],shift.halt!.at);assert.ok(way);drive=roadPilot(world,way,3.5,14)}
+      const {f,s}=drive!(p,dt)
+      p.tick(dt,f,s,false,false,false)
+      const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
+      shift.cargo.ride(vx,vz,ux,uz,dt);vx=ux;vz=uz
+      event=shift.frame(dt,p.x,p.z,p.speed)
+    }
+    console.log('shift',event,shift.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'calm',shift.cargo.condition.toFixed(2),'hits',shift.cargo.crashes)
+    assert.equal(event,'done');assert.deepEqual(shift.result().met,[true,true,true])
   }
 })
 test('the real car parks in every yard without a touch, within the gold time',()=>{

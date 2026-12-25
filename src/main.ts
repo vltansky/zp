@@ -780,8 +780,8 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
-    if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt))
-    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active:streetObscured
+    if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn))
+    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
     if(!overlook){
       if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
       // First warm the chase view behind the flight, then draw the matching
@@ -797,7 +797,7 @@ async function start(){
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     tracks.update(p,ui.paused?0:dt)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
-    garageFleet.frame(p,seated||!obscured,ui.paused?0:dt,road)
+    garageFleet.frame(p,!traffic.worn&&(seated||!obscured),ui.paused?0:dt,road)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
