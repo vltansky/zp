@@ -1,5 +1,5 @@
 {
- "reason": "5x Realism Hunt: thinner daylight haze, deeper shade, new asphalt, trees and windows change the picture on purpose; costs stay within the old limits",
+ "reason": "Плавание, совместные поездки, пиво, курение и правки по заметкам игроков от 25 декабря: около 0,1 МБ нового кода",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -49,9 +49,9 @@
   },
   "files": {
    "numbers": {
-    "code": 12.4,
-    "map": 18.3,
-    "media": 10.7,
+    "code": 12.8,
+    "map": 18.8,
+    "media": 11,
     "model": 22.2
    }
   },
