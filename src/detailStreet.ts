@@ -31,7 +31,7 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
         const mass=r.kind==='waste_basket'?.08:r.kind==='waste_disposal'?.35:undefined
         blocks.push(mass?[x,z,radius,mass]:[x,z,radius])
       }
-      if(r.kind==='waste_disposal')binOverflow(batch,w,r,lod,blocks)
+      if(r.kind==='waste_disposal')binOverflow(batch,w,c,r,lod,blocks)
     }
   }
 }

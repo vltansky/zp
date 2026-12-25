@@ -4,7 +4,7 @@ import {detailFrame,dome,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import {kioskHash} from './kioskTypes.ts'
 import type {Batch,Blocker} from './streetBatch.ts'
-import type {Cell,World} from './geography.ts'
+import {distance,isRail,nearest,type Cell,type World} from './geography.ts'
 
 const cloths=[0xb9c4c9,0x8fa9b8,0xc9b48a,0xa8443c,0x5f7f5a,0xd8d2c0]
 const crate=0xb08a58,steel=0x767b7c,card=0xb8946a
@@ -100,11 +100,13 @@ export function* drawCurbTrade(batch:Batch,w:World,c:Cell,lod:number,blocks:Bloc
 }
 
 // Bags and flattened boxes that did not fit into a yard container.
-export function binOverflow(batch:Batch,w:World,r:MapDetail,lod:number,blocks:Blocker[]){
+export function binOverflow(batch:Batch,w:World,c:Cell,r:MapDetail,lod:number,blocks:Blocker[]){
   const h=(k:number)=>kioskHash(r.id+'/'+k)
   if(lod>1||h(0)>.75)return
   const side=h(1)<.5?-1:1,at=frame(r),[x,z]=at(side*1.02,.06)
   if(w.wall(x,z,.5)||w.wet(x,z)||blocks.some(([a,b,q])=>Math.hypot(x-a,z-b)<q+.36))return
+  // Bags lie beside a path, never across it.
+  if(c.edges.some(e=>!isRail(e.r)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2))return
   const {block,shadow}=detailFrame(batch,r.p[0],r.angle??0,w.height),n=2+Math.floor(h(2)*3)
   shadow(side*1.02,.06,1.1,1)
   for(let i=0;i<n;i++){

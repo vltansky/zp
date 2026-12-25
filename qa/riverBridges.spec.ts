@@ -20,11 +20,28 @@ test('the mapped sidewalk is carried by the same steel deck, including the strip
 })
 
 test('the steel parapet keeps walkers on the sidewalk and cars inside the curb',()=>{
+  player.y=w.ground(...deck(0))
   assert.ok(player.free(...deck(-11),false))
   assert.ok(!player.free(...deck(-12.57),false))
   assert.ok(!player.free(...deck(-11),true,2.88))
   assert.ok(player.free(...deck(2),true,2.88))
   assert.ok(w.wet(...deck(-14)))
+})
+
+test('the bank under a span is neither lifted to the deck nor fenced by its rails',()=>{
+  // Way 973606348 passes under First Preobrazhensky Bridge, 20 m below it.
+  const from:Point=[-1682,404.86],to:Point=[-1698,381.89]
+  player.drive=false
+  player.x=from[0];player.z=from[1];player.y=w.height(...from)
+  player.yaw=Math.atan2(to[0]-from[0],from[1]-to[1])
+  for(let t=0;t<9;t+=1/60){
+    player.tick(1/60,1,0,true,false,false)
+    assert.ok(Math.abs(player.y-w.height(player.x,player.z))<.3,'left the bank at '+[player.x,player.z])
+  }
+  assert.ok(player.z<to[1]+2,'stopped at '+[player.x,player.z])
+  // The river below the same deck still drowns, the deck above it is dry.
+  const run=w.riverBridges.get(57016216)!,[x,y,z]=run.pos(run.length/2,0)
+  assert.ok(!w.wet(x,z)&&!w.wet(x,z,y)&&w.wet(x,z,w.height(x,z)))
 })
 
 test('the upper railway does not grant water access outside the lower deck',()=>{
@@ -39,6 +56,7 @@ test('no rock below a span blocks either continuous walking route',()=>{
       let previous=c.top(1)
       for(let s=1;s<c.length-1;s+=.3){
         const [x,,z]=c.pos(s,offset)
+        player.y=previous
         assert.ok(player.free(x,z,false),c.road.id+' blocked at '+s+' along '+offset)
         const y=w.ground(x,z)
         assert.ok(Math.abs(previous-y)<.22)
@@ -58,6 +76,7 @@ test('bridge geometry and vehicle sampling use the same centreline through every
     for(const e of c.segments)for(let s=e.start+1;s<e.end-1;s+=1.3){
       for(const side of [-1,1]){
         const [x,y,z]=c.pos(s,side*1.78)
+        player.y=y
         assert.ok(player.free(x,z,true,Math.atan2(e.u,-e.v)))
         assert.ok(Math.abs(y-w.ground(x,z))<.105)
       }

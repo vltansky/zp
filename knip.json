@@ -1,5 +1,5 @@
 {
   "ignoreBinaries": ["ffmpeg", "cwebp"],
-  "entry": ["src/standalone.ts","qa/*.spec.ts","qa/*.mjs","qa/stopGround.ts","qa/trafficDrain.ts","qa/coverageRuntime.ts","qa/showroom.ts","data/crowns/*.mjs"],
+  "entry": ["src/standalone.ts","qa/*.spec.ts","qa/*.mjs","qa/stopGround.ts","qa/trafficDrain.ts","qa/coverageRuntime.ts","qa/roamPilot.ts","qa/showroom.ts","data/crowns/*.mjs"],
   "project": ["src/**/*.ts","qa/**/*.ts","qa/**/*.mjs","data/crowns/*.mjs"]
 }

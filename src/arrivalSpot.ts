@@ -14,6 +14,17 @@ const walkerRadius=.32,carRadius=.93
 // A car is checked at three circles along its axis, like Player.free.
 const axle=[0,1.17,-1.17]
 
+// Whether a walker can get a few steps away from here in some direction, and
+// is not standing in a slit between two garages.
+export function leads(free:(x:number,z:number)=>boolean,x:number,z:number){
+  for(let a=0;a<Math.PI*2;a+=Math.PI/8){
+    let d=.3
+    while(d<=3.3&&free(x+d*Math.sin(a),z-d*Math.cos(a)))d+=.3
+    if(d>3.3)return true
+  }
+  return false
+}
+
 export const facing=(from:Point,to:Point)=>Math.atan2(to[0]-from[0],from[1]-to[1])
 
 function insideBuilding(world:World,x:number,z:number){
@@ -79,10 +90,15 @@ export function arrivalSpot(world:World,target:Point,drive:boolean,free:Free=(x,
     }
   }
   candidates.sort((a,b)=>a.cost-b.cost)
+  let tight:Spot|undefined
   for(const c of candidates){
     const [x,z]=c.p
-    if(free(x,z,drive,c.yaw))return {x,z,yaw:c.yaw,drive,edge:c.edge}
+    if(!free(x,z,drive,c.yaw))continue
+    const spot={x,z,yaw:c.yaw,drive,edge:c.edge}
+    if(drive||leads((a,b)=>free(a,b,false,c.yaw),x,z))return spot
+    tight??=spot
   }
+  if(tight)return tight
   // No road nearby (an island, a park interior): spiral out from the target.
   for(let i=1;i<=2400;i++){
     const r=.9*Math.sqrt(i),x=tx+r*Math.sin(2.4*i),z=tz+r*Math.cos(2.4*i)

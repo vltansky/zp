@@ -1,6 +1,6 @@
 import {distance,isDrive,isRail,nearest,type Cell,type Edge,type World} from './geography.ts'
 import {preobWestStubs} from './bridgePlan.ts'
-import type {Road} from './types.ts'
+import type {Point,Road} from './types.ts'
 
 export const headWidth=.068
 // Gauge is the distance between inner running faces. Only two ways in
@@ -41,6 +41,11 @@ export function trackBed(w:World,e:Edge,x:number,z:number){
   return paved?'paved':'open'
 }
 
+function crosses(a:Point,b:Point,c:Point,d:Point){
+  const turn=(p:Point,q:Point,r:Point)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]))
+  return turn(a,b,c)!==turn(a,b,d)&&turn(c,d,a)!==turn(c,d,b)
+}
+
 export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
   if(preobWestStubs.has(e.r.id))return {guard:false,width:0}
   const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
@@ -70,6 +75,17 @@ export function bridgeShoulder(w:World,e:Edge,x:number,z:number,side:number){
         // asphalt across it. A raised sidewalk here runs across the merging lane.
         if(Math.abs(h-road)<2)return {guard:false,width:0,apron:1.75}
       }
+    }
+  }
+  // A mapped path or flight of steps that meets a culvert or a low deck needs
+  // a gap in its rail. A path passing under a high deck does not.
+  if(gap>=2.43){
+    const offset=side*(e.r.w/2+1.59),half=e.len/Math.ceil(e.len/6)/2
+    const ends:[Point,Point]=[[x-half*u-v*offset,z-half*v+u*offset],[x+half*u-v*offset,z+half*v+u*offset]]
+    for(const o of w.near(x,z).edges){
+      if(o.r===e.r||o.r.bridge||isDrive(o.r)||isRail(o.r)||!crosses(ends[0],ends[1],o.a,o.b))continue
+      if(Math.abs(w.deck(e,Math.min(1,distance(e.a,[x,z])/e.len))+.14-w.height(...ends[0]))<1&&
+        Math.abs(w.height(...ends[0])-w.height(...ends[1]))<1)return {guard:false,width:1.75}
     }
   }
   // Each adjacent way owns half the gap, plus a narrow seam allowance.

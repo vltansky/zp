@@ -1,5 +1,8 @@
 // Drives and walks fixed routes in one session, then names what filled each
 // long frame. Frame gaps on this machine only compare within one run.
+// --tour N adds N seeded trips of 1 to 2.5 km between random streets anywhere in the city.
+// --nodraw skips the draw calls themselves, so software rendering does not
+// hide the page's own work. Uploads and shader links still happen.
 //   node qa/freezes.mjs [out.json] [--rate 1|4] [--phone] [--routes avenue,blocks,walk,centre] [--file html] [--direct] [--trace] [--profile]
 // --direct opens the game as a player does and starts with the drive away from
 // the opening place, while traffic and people still load.
@@ -62,16 +65,37 @@ const routes={
   centre:{points:through([[1406,556],[1842,491],[1751,866],[2224,1222]]),speed:16,mode:'drive'},
   again:{points:through([[94,-457],[505,-119],[1406,556]]),speed:20,mode:'drive'}
 }
-const chosen=(option('routes')??'avenue,blocks,walk,centre,again').split(',')
+const tour=Number(option('tour')??0)
+if(tour){
+  let seed=Number(option('seed')??1)
+  const random=()=>{seed=Math.imul(seed^seed>>>15,1|seed)+0x6D2B79F5|0;return ((seed^seed>>>14)>>>0)/4294967296}
+  const nodes=[...graph.values()].map(n=>n.p)
+  for(let n=1;n<=tour;){
+    const a=nodes[Math.floor(random()*nodes.length)],near=nodes.filter(b=>{const d=Math.hypot(a[0]-b[0],a[1]-b[1]);return d>1000&&d<2500})
+    if(!near.length)continue
+    // A garage row may have no way out along mapped carriageways.
+    try{routes['tour'+n]={points:through([a,near[Math.floor(random()*near.length)]]),speed:18,mode:'drive'};n++}catch(error){if(!/No street/.test(error.message))throw error}
+  }
+}
+const chosen=option('routes')?.split(',')??(tour?Object.keys(routes).filter(n=>n.startsWith('tour')):['avenue','blocks','walk','centre','again'])
 if(direct&&!chosen.includes('start'))chosen.unshift('start')
 for(const name of chosen)assert.ok(routes[name]||direct&&name==='start','Unknown route '+name+'. Known: '+Object.keys(routes).join(', '))
 
+const skipDraws=()=>{
+  for(const name of ['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced','blitFramebuffer'])WebGL2RenderingContext.prototype[name]=()=>{}
+  const get=WebGL2RenderingContext.prototype.getExtension
+  WebGL2RenderingContext.prototype.getExtension=function(name){
+    const found=get.call(this,name)
+    if(name==='WEBGL_multi_draw'&&found)for(const k of ['multiDrawArraysWEBGL','multiDrawElementsWEBGL','multiDrawArraysInstancedWEBGL','multiDrawElementsInstancedWEBGL'])found[k]=()=>{}
+    return found
+  }
+}
 const viewport=phone?{width:390,height:844}:{width:1280,height:800}
 const report={file,rate,phone,direct,viewport,trace,routes:{}}
 await withBrowser(async browser=>{
   let cdp
   const {page,errors}=await openGame(browser,{file,query:direct?'benchmark=qa':'benchmark=qa&menu',viewport,offline:true,frames:direct?2:false,
-    ...(phone?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{deviceScaleFactor:1}),init:installProbe,
+    ...(phone?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{deviceScaleFactor:1}),init:args.includes('--nodraw')?[skipDraws,installProbe]:installProbe,
     setup:async page=>{
       page.setDefaultTimeout(240_000)
       cdp=await page.context().newCDPSession(page)

@@ -70,6 +70,8 @@ const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
 ]
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const finalStop='Кінець маршруту · E — назад до посадки'
+// Seconds of throttle against an obstacle before the way out is named.
+const pinnedHint=2.5
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
@@ -948,6 +950,7 @@ export class Controls{
     this.release();this.mode();this.toast('Ви вийшли на зупинці')
     return true
   }
+  private pinned=0
   private clubAction?:string
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
@@ -1071,6 +1074,12 @@ export class Controls{
         }
       }
     }
+    // Pushing against something without moving: name the way out once.
+    const pinned=p.drive&&!!f&&!this.paused&&Math.hypot(p.x-startX,p.z-startZ)<.002
+    if(pinned)this.pinned+=dt
+    else if(Math.abs(p.speed)>3)this.pinned=0
+    if(pinned&&this.pinned>=pinnedHint&&this.pinned-dt<pinnedHint)
+      this.toast(this.touch?'Застрягли? У меню є «Повернути авто на дорогу»':'Застрягли? Натисніть X, і авто повернеться на дорогу',4200)
     const hit=this.hits(p.impact)
     if(hit&&this.haptics)this.feel(hit.strength)
     this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,

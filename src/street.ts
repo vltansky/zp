@@ -751,6 +751,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const finish=rnd()
           if(c.crossings.some(cross=>inCrossing(cross,cx,cz,4.2)))continue
           if(c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[cx,cz])<8.5))continue
+          // Leave a mapped path that cuts through the row open.
+          if(c.edges.some(o=>!isDrive(o.r)&&!isRail(o.r)&&[-1.37,0,1.37].some(gap=>
+            distance(nearest(cx+dx*gap,cz+dz*gap,o.a,o.b),[cx+dx*gap,cz+dz*gap])<o.r.w/2+.35)))continue
           const ay=w.height(cx,cz)
           const facing=side<0&&!r.oneway?-1:1
           const car:Parked=[cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish]

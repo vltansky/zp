@@ -73,7 +73,7 @@ import {addSobornyiCourts} from './sobornyiCourts.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
-import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
+import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
@@ -162,9 +162,6 @@ const pathTypes=new Set(['footway','pedestrian','path','cycleway','steps','track
 const isPath=(r:Road)=>pathTypes.has(r.type)
 export const isRail=(r:Road)=>r.type==='tram'||r.type==='rail'
 export const isDrive=(r:Road)=>!isRail(r)&&!isPath(r)
-// Below this gap a deck is the actor's own floor, so a car on a ramp or a
-// walker on its kerb keeps riding it. A street under a raised deck sits lower.
-const underDeck=2.5
 function bounds(ps:Point[]) {
   let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity
   for(const [x,z] of ps){l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);b=Math.max(b,z)}
@@ -853,18 +850,22 @@ export class World {
     }
     return false
   }
-  wet(x:number,z:number) {
+  // `level` is the actor's own height: a deck far above keeps nobody dry.
+  wet(x:number,z:number,level?:number) {
     const c=this.near(x,z),water=c.water
     let inWater=false
     for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
     if(!inWater)return false
-    if(this.crossingAt(x,z,c)?.floor(x,z)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
+    if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
     const edges=c.edges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
       if(e.r.bridge&&!this.riverBridges.has(e.r.id)){
         const lim=e.r.w/2+1.5
-        if(distSegSq(x,z,e.a,e.b)<lim*lim)return false
+        if(distSegSq(x,z,e.a,e.b)>=lim*lim)continue
+        if(level===undefined)return false
+        const t=((x-e.a[0])*(e.b[0]-e.a[0])+(z-e.a[1])*(e.b[1]-e.a[1]))/(e.len*e.len||1)
+        if(level>=this.deck(e,clamp(t,0,1))+.15-underDeck)return false
       }
     }
     return true

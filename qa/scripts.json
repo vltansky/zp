@@ -119,6 +119,7 @@
   "roadBlocks": {},
   "roadOverpasses": {"args":["{out}"]},
   "roads": {"smoke":true},
+  "roam": {"args":["{out}","--parts","wild,under,land"]},
   "roadsideTrees": {},
   "roofAudit": {},
   "rooms": {},

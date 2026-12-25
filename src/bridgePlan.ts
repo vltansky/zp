@@ -1,5 +1,9 @@
 import type {Point,Road} from './types.ts'
 
+// Below this gap a deck is the actor's own floor, so a car on a ramp or a
+// walker on its kerb keeps riding it. A street under a raised deck sits lower.
+export const underDeck=2.5
+
 // OSM has separate ways for the footpath and upper tracks. Only the road
 // owns the physical deck. Span lengths are historical, offsets are estimates.
 const profiles=[
@@ -53,15 +57,23 @@ export class RiverBridge{
     return {s,t}
   }
   railTop(s:number){return this.top(Math.max(0,Math.min(this.length,s)))+7.54}
+  // An actor on the bank under the span keeps the bank. Probes without a
+  // height still get the deck.
+  under(s:number,previous?:number){return previous!==undefined&&previous<this.top(s)-underDeck}
   floor(x:number,z:number,previous?:number){
     const {s,t}=this.locate(x,z)
-    if(s<0||s>this.length||Math.abs(t)>this.profile.half)return
+    if(s<0||s>this.length||Math.abs(t)>this.profile.half||this.under(s,previous))return
     if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return this.railTop(s)
     return this.top(s)+(Math.abs(t)>this.profile.curb?.145:0)
   }
   blocked(x:number,z:number,r:number,driving=false,previous?:number){
     const {half,curb,span,first,count}=this.profile,{s,t}=this.locate(x,z),side=Math.abs(t)
     if(s<0||s>this.length||side>half+r)return false
+    // Under the span only the piers reach the ground.
+    if(this.under(s,previous)){
+      const k=Math.max(0,Math.min(count,Math.round((s-first)/span)))
+      return Math.abs(s-first-k*span)<2.12+r
+    }
     // On the continuous upper slab only the catwalk railing bounds the
     // railway. Street kerbs and masonry uprights belong to the lower level.
     if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return side>=5.84-.04-r

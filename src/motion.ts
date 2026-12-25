@@ -1,3 +1,4 @@
+import {leads} from './arrivalSpot.ts'
 import {club,clubClear} from './rossiyaPlan.ts'
 import {advance,type Impact,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
@@ -20,6 +21,9 @@ export const jumpSpeed=3.65
 // apex floats while held and the fall is heavier than the rise. Changing
 // these moves the heights asserted in qa/doubleJump.spec.ts.
 export const jumpFeel={coyote:.12,buffer:.14,release:2.1,hang:.9,hangGravity:.55,fallGravity:1.5,maxFall:22,airControl:5}
+// Rise over run that feet still follow downhill, about 60°. A kerb or a wall
+// drops away faster and is a fall.
+const steepest=1.7
 // A vehicle target whose push also takes the touching probe point.
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
@@ -164,7 +168,7 @@ export class Player extends Handling {
       if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving))||this.obstacle(px,pz,r,moving&&driving))return false
       // Only real movement may enter the Dnipro. Spawns and lane recovery
       // require solid footing. Keep ungraded pools and fountains solid.
-      if(this.world.wet(px,pz)){
+      if(this.world.wet(px,pz,this.y)){
         if(!driving&&this.world.pierStep(px,pz))continue
         if(!moving||!this.world.city?.river)return false
         if(driving&&this.world.pierStep(px,pz))return false
@@ -187,13 +191,26 @@ export class Player extends Handling {
     this.x=p.p[0];this.z=p.p[1]
     this.yaw=Math.atan2(p.target[0]-this.x,this.z-p.target[1])
     this.pitch=p.id==='college'?.184:p.id==='island'?.22:p.id==='bulvar'?.10:p.id==='station'?.15:p.id==='home'?.218:p.id==='damba'?-.016:p.id==='balka'?-.05:.07
+    // Clearance under and over a deck depends on the height of the new place.
+    this.y=this.world.ground(this.x,this.z)
     if(!this.free(this.x,this.z)){
       for(let i=1;i<=1800;i++){
         const x=this.x+.65*Math.sqrt(i)*Math.sin(2.4*i),z=this.z+.65*Math.sqrt(i)*Math.cos(2.4*i)
+        this.y=this.world.ground(x,z)
         if(this.free(x,z)){this.x=x;this.z=z;break}
       }
     }
     this.y=this.world.ground(this.x,this.z)
+  }
+  // A car pushed against the player, or street furniture that arrived with a
+  // late page, can cover the spot they stand on. Every step from there is
+  // blocked, so step aside to the nearest clear spot.
+  private stepAside(){
+    if(this.free(this.x,this.z,this.drive,this.yaw,true))return
+    for(let i=1;i<=90;i++){
+      const r=.3*Math.sqrt(i),x=this.x+r*Math.sin(2.4*i),z=this.z+r*Math.cos(2.4*i)
+      if(Math.abs(this.world.ground(x,z,this.y,this.drive)-this.y)<.6&&this.free(x,z)){this.x=x;this.z=z;return}
+    }
   }
   toggle(start?:'opening') {
     if(this.inClub||this.passage||this.trip||this.bank||this.roof||this.craft?.active)return false
@@ -202,10 +219,14 @@ export class Player extends Handling {
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
       this.drive=false
-      for(const n of [1.45,-1.45,0]){
-        const x=this.x+n*Math.cos(this.yaw),z=this.z+n*Math.sin(this.yaw)
-        if(this.free(x,z)){this.x=x;this.z=z;break}
-      }
+      // The doors first, then the tailgate and the bonnet. A door against a
+      // fence or a wall may open onto a gap with no way out.
+      const free=[[1.45,0],[-1.45,0],[0,-2.6],[0,2.6],[0,0]].map(([n,u])=>
+        [this.x+n*Math.cos(this.yaw)+u*Math.sin(this.yaw),this.z+n*Math.sin(this.yaw)-u*Math.cos(this.yaw)] as Point)
+        .filter(([x,z])=>this.free(x,z))
+      // The seat itself is last. The car got here, so its driver can walk back.
+      const spot=free.find(([x,z])=>leads((a,b)=>this.free(a,b,false,0,true),x,z))??free.at(-1)
+      if(spot)[this.x,this.z]=spot
     }else{
       const loc:Point=[this.x,this.z]
       const {edge,d,q}=this.world.street(...loc,false,true)
@@ -256,6 +277,8 @@ export class Player extends Handling {
       return 'rescued'
     }
     const x0=this.x,z0=this.z,y0=this.y,yaw0=this.yaw
+    // Metres covered on foot from solid ground.
+    let walked=0
     if(this.drive){
       const {edge,d,cell}=w.street(this.x,this.z,false,true)
       const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
@@ -272,6 +295,7 @@ export class Player extends Handling {
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
       advance(this,dt)
+      if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
       this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,{
         yaw:this.yaw,world:w,dt,model:this.model,turn:this.yaw-yaw0
       })
@@ -305,6 +329,8 @@ export class Player extends Handling {
         if(this.free(this.x+dx,this.z,false,this.yaw,true))this.x+=dx
         else if(this.free(this.x,this.z+dz,false,this.yaw,true))this.z+=dz
       }
+      if((f||s)&&x0===this.x&&z0===this.z)this.stepAside()
+      if(grounded)walked=Math.hypot(this.x-x0,this.z-z0)
       // The club has a level floor above the terrain and no street exits.
       if(this.inClub){this.vertical=0;return}
       const next=this.passage||this.roof?undefined:mouthAt(this.x,this.z)
@@ -326,6 +352,11 @@ export class Player extends Handling {
         this.y=top-1.86;this.vertical=Math.min(this.vertical,0)
       }
     }
+    // Feet follow a slope down. Falling after it instead leaves the walker in
+    // the air on every hill, where steps go silent and the lens stops moving.
+    if(walked&&this.vertical<=0&&this.y>floor&&this.y-floor<=walked*steepest){
+      this.y=floor;this.vertical=0
+    }
     const v=this.vertical
     const gravity=this.drive?1:v<-jumpFeel.hang?jumpFeel.fallGravity:brake&&Math.abs(v)<jumpFeel.hang&&this.y>floor?jumpFeel.hangGravity:1
     this.vertical=Math.max(-jumpFeel.maxFall,v-dt*9.81*gravity);this.y+=this.vertical*dt
@@ -334,9 +365,9 @@ export class Player extends Handling {
       this.vertical=0;this.y=floor
     }
     if(this.bank||x0!==this.x||z0!==this.z||this.drive&&yaw0!==this.yaw){
-      const overWater=w.wet(this.x,this.z)&&!w.pierStep(this.x,this.z)
+      const overWater=w.wet(this.x,this.z,this.y)&&!w.pierStep(this.x,this.z)
       const dx=1.17*Math.sin(this.yaw),dz=1.17*Math.cos(this.yaw)
-      if(overWater||this.drive&&(w.wet(this.x+dx,this.z-dz)||w.wet(this.x-dx,this.z+dz))){
+      if(overWater||this.drive&&(w.wet(this.x+dx,this.z-dz,this.y)||w.wet(this.x-dx,this.z+dz,this.y))){
         this.bank??={x:x0,z:z0,y:y0,yaw:yaw0}
         if(overWater&&this.y<=floor){
           this.sinking=dt
