@@ -37,7 +37,8 @@ test('both production builds consume the same number of survey points after reso
   }
   assert.ok(![...actual.keys()].some(beside))
   const cut=(xs:Iterable<string>)=>[...xs].filter(k=>!beside(k)).length
-  const moved=[...points.keys()].filter(k=>!offsets.some(([x,z])=>x+','+z===k)).concat(offsets.map(r=>r[5]+','+r[6]))
+  const left=new Set(offsets.map(([x,z])=>x+','+z))
+  const moved=[...points.keys()].filter(k=>!left.has(k)).concat(offsets.map(r=>r[5]+','+r[6]))
   assert.equal(actual.size,cut(moved)+cut(extras.map(([x,z]:Point)=>(Math.floor(x*2)/2+.25)+','+(Math.floor(z*2)/2+.25))))
   for(const [x,z,h,d,,u,v,now,old,green] of offsets){
     assert.deepEqual(points.get(x+','+z),[h,d])
