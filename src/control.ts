@@ -26,6 +26,7 @@ import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {Atlas} from './map.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
+import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
@@ -169,6 +170,8 @@ export class Controls{
   drink?:CafeDrink
   // Other players seated at the same or the next table, from multiplayer.
   company:()=>string[]=()=>[]
+  // Other players anywhere in the city, from multiplayer.
+  others:()=>readonly MapPerson[]=()=>[]
   private stopNames?:Map<number,string>
   private sipHeld=false
   lookDelay=0
@@ -276,6 +279,7 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
+    atlas.people=()=>this.others()
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
@@ -364,10 +368,12 @@ export class Controls{
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
     for(const dlg of [places,settings,search.dialog])
-      dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);if(dlg===places)atlas.refreshSize();this.paused=!!document.querySelector('dialog[open]');this.last=0}
+      dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);if(dlg===places){atlas.refreshSize();atlas.hidePeople()};this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
+    overlook.people=()=>this.others()
+    overlook.self=()=>({name:'',x:player.x,y:player.y,z:player.z,yaw:player.yaw+player.view,drive:player.drive})
     const showOverlook=()=>{
       cancelArrival()
       if(places.open){places.close();return}
@@ -504,7 +510,8 @@ export class Controls{
       if(!pan||!e.isPrimary)return
       pan=undefined
       if(travel>4)return
-      const p=atlas.point(e),place=atlas.hit(p),caller=atlas.caller(p)
+      const tap=atlas.point(e),place=atlas.hit(tap),caller=atlas.caller(tap),who=atlas.person(tap)
+      const p:Point=who?[who.x,who.z]:tap
       if(place){select(place);return}
       if(caller){
         const [x,z]=caller.p
@@ -516,6 +523,10 @@ export class Controls{
         el('note').textContent='Виберіть вільне місце на суші. Попередня точка залишається вибраною.';return
       }
       const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
+      if(who){
+        select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:'Гравець онлайн. Точка залишається там, де ви його вибрали.'})
+        return
+      }
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:'Вибрана точка. Погляд на північ.'})
     }
     const model=el<HTMLSelectElement>('model')
@@ -1060,6 +1071,7 @@ export class Controls{
   frame(dt:number,now:number,cars:Motorist[]=[],trams:readonly Vehicle[]=[]){
     const p=this.player,atlas=this.atlas
     const has=(key:string)=>Number(this.keys.has(key))
+    if(el<HTMLDialogElement>('places').open)atlas.showPeople(now)
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
     const keys=keyDrive(this.keys,!this.photo.active&&!this.operator),driving=p.drive&&!this.photo.active&&!this.operator

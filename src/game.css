@@ -360,6 +360,18 @@ a{color:var(--accent)}
 #cityChat:not(.writing) #cityLog>:is(.old,:nth-last-child(n+6)){display:none}
 #cityChat.writing #cityLog{pointer-events:auto;overflow:auto;touch-action:pan-y}
 #cityChat output:not(:empty){display:block;background:var(--panel);padding:6px;border-radius:6px;margin-top:4px}
+.map-people{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;--who:#ff9ad5;user-select:none}
+.map-people>*{position:absolute;top:0;left:0}
+.map-people i{width:0;height:0}.map-people i[data-me],.map-people span[data-me]{--who:#6dffc1}
+.map-people i b{position:absolute;box-sizing:border-box;width:14px;height:14px;left:-7px;top:-7px;border:2px solid #152321;border-radius:50%;background:var(--who);box-shadow:0 0 0 1.5px #ffffffb3}
+.map-people i[data-drive] b{width:22px;height:26px;left:-11px;top:-14px;border:0;border-radius:0;box-shadow:none;background:#152321;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
+.map-people i[data-drive] b::after{content:"";position:absolute;inset:5px 4px 3px;background:var(--who);clip-path:inherit}
+.map-people>span{padding:2px 8px;border-radius:10px;background:#172421ed;color:var(--who);font:650 12px/1.35 system-ui;white-space:nowrap}
+.map-people button,#overlook .map-people button{display:flex;align-items:center;gap:7px;height:32px;min-height:0;padding:0 11px;border:1px solid #ff9ad566;border-radius:17px;background:#172421ed;color:#fbeef6;font:600 12.5px/1 system-ui;white-space:nowrap;pointer-events:auto;cursor:pointer}
+@media(pointer:coarse){.map-people button,#overlook .map-people button{height:40px;border-radius:21px}}
+.map-people button[hidden]{display:none!important}
+.map-people button:is(:hover,:focus-visible){border-color:var(--who);background:#3a2634}
+.map-people button b{width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
 .cityTag{position:absolute;transform:translate(-50%,-100%);font-weight:650;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;color:#fff}
 .cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
 @media(max-width:650px),(max-height:520px){

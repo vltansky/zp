@@ -25,6 +25,7 @@
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
 | Карта и обзор сверху | `src/map.ts`, `src/mapLayer.ts`, `src/overlook.ts` |
+| Другие игроки на картах | `src/mapPeople.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |
 | Мини-игры | `src/games/index.ts` |
 | Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts` |

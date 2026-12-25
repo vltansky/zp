@@ -4,6 +4,7 @@ import {mapNear,mapTilt} from './overlookZoom.ts'
 import {mapLens,OverlookGlide} from './overlookGlide.ts'
 import {overlookPick} from './overlookPick.ts'
 import {OverlookPlaces} from './overlookPlaces.ts'
+import {MapPeople,type MapPerson} from './mapPeople.ts'
 import type {Place,Point} from './types.ts'
 
 const dragThreshold=6
@@ -33,6 +34,13 @@ export class Overlook{
   private failureUntil=0
   private places?:OverlookPlaces
   private marker=document.createElement('div')
+  // Everyone else online, and the local player, to mark on the map.
+  people:()=>readonly MapPerson[]=()=>[]
+  self?:()=>MapPerson
+  private marks:MapPeople
+  private footer:HTMLElement
+  private sized:Point=[0,0]
+  private below=0
   private pointer?:Point
   private pointerChanged=false
   private projected=new Vector3()
@@ -63,6 +71,8 @@ export class Overlook{
     const [closer,farther]=dialog.querySelectorAll<HTMLButtonElement>('.overlook-zoom button')
     closer.onclick=()=>{if(!this.flight)this.zoom(-.25)}
     farther.onclick=()=>{if(!this.flight)this.zoom(.25)}
+    this.footer=dialog.querySelector('footer')!
+    this.marks=new MapPeople(dialog,(x,z)=>{if(!this.flight)this.glide.go(x,z)},()=>this.footer.querySelector('button'))
     if(navigation){
       this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
       this.marker.className='overlook-spawn'
@@ -94,7 +104,7 @@ export class Overlook{
       this.glide.hold()
       // A drag may start on a place label, or before the opening flight
       // lands. A tap during the flight is no trip.
-      const label=!!this.places?.at(e.target as Element)
+      const label=!!this.places?.at(e.target as Element)||this.marks.has(e.target as Element)
       if(this.flight?.returning||e.button!==0&&e.button!==2||e.target!==dialog&&!label||e.ctrlKey||e.altKey||e.metaKey)return
       if(!label)dialog.setPointerCapture(e.pointerId)
       this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:!!this.flight,label,at:e.timeStamp}
@@ -167,6 +177,31 @@ export class Overlook{
   get landingCandidate(){return !this.flight||!this.flight.returning&&this.next===this.flight.duration}
   get nearStreet(){return !!this.saved&&this.camera.position.distanceToSquared(this.saved.position)<4}
 
+  private mark(){
+    const people=this.people()
+    if(!people.length){this.marks.hide();return}
+    const {clientWidth:width,clientHeight:height}=this.dialog,{camera,parked}=this,{heading}=this.glide.now
+    const s=Math.sin(heading),c=Math.cos(heading)
+    if(width!==this.sized[0]||height!==this.sized[1]){
+      this.sized=[width,height]
+      this.below=height-this.footer.offsetTop+26
+    }
+    this.marks.frame(people,this.self?.(),[parked.x,parked.z],{
+      width,height,turn:heading,
+      inset:[84,30,140,this.below],
+      project:p=>{
+        const at=this.projected.set(p.x,p.y+.5,p.z).applyMatrix4(camera.matrixWorldInverse)
+        if(-at.z<camera.near)return
+        at.applyMatrix4(camera.projectionMatrix)
+        return [(1+at.x)*width/2,(1-at.y)*height/2]
+      },
+      toward:p=>{
+        const x=p.x-this.focus.x,z=p.z-this.focus.z
+        return [x*c+z*s,z*c-x*s]
+      }
+    },performance.now())
+  }
+
   private preview(){
     this.pointerChanged=false
     this.marker.hidden=true
@@ -221,6 +256,7 @@ export class Overlook{
     this.marker.hidden=true
     this.pointer=undefined
     this.places?.hide()
+    this.marks.hide()
     this.failureUntil=0
     this.status.hidden=true
     this.dialog.showModal()
@@ -232,6 +268,7 @@ export class Overlook{
     this.marker.hidden=true
     this.pointer=undefined
     this.places?.hide()
+    this.marks.hide()
     this.failureUntil=0
     if(!this.aerial||this.reduceMotion.matches){this.finish();return}
     if(this.drag&&this.dialog.hasPointerCapture(this.drag.id))this.dialog.releasePointerCapture(this.drag.id)
@@ -325,6 +362,7 @@ export class Overlook{
     if(!this.flight){
       this.dialog.setAttribute('aria-busy','false')
       const moved=this.places?.frame(camera,this.focus)
+      this.mark()
       // Finding a landing spot walks the ground under the ray. Wait for the
       // map to stop instead of repeating it on every frame of a drag.
       if(moved){this.marker.hidden=true;this.pointerChanged=true}
