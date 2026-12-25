@@ -25,7 +25,7 @@ test('skid strips stop at gaps, expire and never allocate more track geometry',(
 })
 
 test('braking and drifting follow both rendered tyre edges across cambers, crests and decks',()=>{
-  const axles=[[.966,.716],[1.28,.63],[1.15,.69],[1.12,.716],[.9975,.614]]
+  const axles=[[.966,.716],[1.28,.63],[1.15,.655],[1.12,.716],[.9975,.614]]
   for(const [model,[rear,half]] of axles.entries())for(const yaw of [0,.92,-2.3]){
     const s=Math.sin(yaw),c=Math.cos(yaw)
     const road=(x:number,z:number,level:number)=>level-0.12*Math.abs(x*s-z*c)+.09*(x*c+z*s)

@@ -9,7 +9,7 @@ import {lampFits,lampSlots,trafficLamps} from './trafficLamps.ts'
 // shadow without adding scene lights.
 const fits=[0,1,2,3,7]
 // Reversing lamp centre (height, half-track) inside each rear cluster.
-const reversing=[[.636,.41],[.582,.4],[.742,.425],[.775,.47],[.57,.44]] as const
+const reversing=[[.636,.41],[.582,.4],[.6705,.411],[.775,.47],[.57,.44]] as const
 function bloom(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96
@@ -49,12 +49,6 @@ export function driveLights(){
     group.rotation.set(tilt,-p.yaw,bank,'YXZ')
     pool.mat.opacity=night*(p.braking?.2:.055)
     reverse.mat.opacity=p.speed<-.15?.96:0
-    // The Tavria is a single mesh, so its see-through windows put the whole
-    // body in the transparent pass at order 1 (driverSeat.ts). Lamps drawn
-    // before it are painted over. The other models keep the lamps first, as
-    // the Nexia stop lamp shines through its rear glass.
-    mesh!.renderOrder=p.model===2?2:0
-    for(const flare of reverse.pair)flare.renderOrder=mesh!.renderOrder
     mesh!.count=0
     pose.makeRotationX(p.dive).multiply(sway.makeRotationZ(p.lean)).multiply(turn)
     lamps(pose,fits[p.model],night,p.braking,0,false)

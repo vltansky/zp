@@ -7,7 +7,7 @@ const specs:Record<WheelStyle,Spec>={
   classic:{radius:.3,width:.172,rim:.18,disc:'silver',holes:12,hole:[.0135,.019],ring:.127,dish:.022,nuts:4,nutRing:.052},
   dome:{radius:.29,width:.165,rim:.18,disc:'silver',holes:12,hole:[.012,.017],ring:.138,dish:.02,nuts:0,nutRing:0},
   samara:{radius:.28,width:.17,rim:.178,disc:'silver',holes:8,hole:[.021,.014],ring:.124,dish:.024,nuts:4,nutRing:.05},
-  tavria:{radius:.265,width:.155,rim:.17,disc:'silver',holes:10,hole:[.012,.012],ring:.122,dish:.02,nuts:3,nutRing:.06},
+  tavria:{radius:.265,width:.155,rim:.17,disc:'silver',holes:0,hole:[0,0],ring:0,dish:.02,nuts:0,nutRing:0},
   zaz:{radius:.287,width:.168,rim:.17,disc:'silver',holes:8,hole:[.013,.018],ring:.128,dish:.02,nuts:0,nutRing:0},
   van:{radius:.355,width:.215,rim:.205,disc:'silver',holes:10,hole:[.017,.022],ring:.145,dish:.036,nuts:6,nutRing:.084},
   coach:{radius:.43,width:.255,rim:.232,disc:'silver',holes:10,hole:[.022,.028],ring:.168,dish:-.03,nuts:10,nutRing:.108}
@@ -48,15 +48,34 @@ function build(style:WheelStyle,R:number,W:number){
   }
   const face=h*.62
   parts.turn(s.disc,[[rim*.93,face-.055],[rim*.945,face-.012],[rim*.965,face+.012],[rim*1.0,face+.021],[rim*1.035,face+.02],[rim*1.045,face+.008],[rim*1.02,face-.004]].reverse() as [number,number][],id,48)
+  if(style==='tavria')threeBolt(parts,k,rim,face)
+  else drilled(parts,s,style,k,rim,face)
+  // Close the back, or daylight shows through the wheel from the kerb side.
+  parts.turn('void',[[0,-h*.5],[rim,-h*.68]],id,24)
+  parts.turn('steel',[[rim*.98,-h*.66],[rim*.98,face-.03]],id,32)
+  const middle=style==='tavria'?face-.023:face-.034+s.dish*.55
+  const turn=(look:FinishName,p:[number,number][])=>parts.turn(look,p.map(([r,d])=>[r*k,d*k+middle] as const).reverse(),id,36)
+  if(style==='dome'||style==='zaz')
+    turn('chrome',[[0,.034],[.03,.033],[.055,.028],[.076,.017],[.088,.006],[.094,.004],[.099,.001],[.1,-.012]])
+  else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
+  else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
+  else if(style==='tavria')turn('plastic',[[0,.022],[.021,.021],[.027,.016],[.029,-.004]])
+  else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
+  else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])
+  const g=parts.geometry().rotateY(Math.PI/2)
+  g.computeBoundingBox();g.computeBoundingSphere()
+  return g
+}
+
+// A pressed disc with a ring of round holes and, on most cars, bare nuts.
+function drilled(parts:Fittings,s:Spec,style:WheelStyle,k:number,rim:number,face:number){
+  const id=new T.Matrix4()
   const depth=(r:number)=>{
     const t=r/(rim*.94),hub=T.MathUtils.smoothstep(t,.34,.52),edge=T.MathUtils.smoothstep(t,.8,1)
     return face-.034+s.dish*(1-hub)*.55+.013*k*Math.exp(-(((t-.6)/.13)**2))-.02*edge
   }
   const disc:[number,number][]=[]
   for(let i=0;i<=17;i++){const r=rim*.94*i/17;disc.push([r,depth(r)])}
-  // Close the back, or daylight shows through the wheel from the kerb side.
-  parts.turn('void',[[0,-h*.5],[rim,-h*.68]],id,24)
-  parts.turn('steel',[[rim*.98,-h*.66],[rim*.98,face-.03]],id,32)
   parts.turn(s.disc,disc.reverse(),id,48)
   const ring=s.ring*k
   for(let i=0;i<s.holes;i++){
@@ -70,17 +89,36 @@ function build(style:WheelStyle,R:number,W:number){
     const a=(i+.5)*2*Math.PI/s.nuts,r=s.nutRing*k,n=style==='coach'||style==='van'?.0125:.0095
     parts.add(new T.CylinderGeometry(n*.86,n,.016,6).rotateX(Math.PI/2).translate(Math.cos(a)*r,Math.sin(a)*r,depth(r)+.007),'steel')
   }
-  const turn=(look:FinishName,p:[number,number][])=>parts.turn(look,p.map(([r,d])=>[r*k,d*k+depth(0)] as const).reverse(),id,36)
-  if(style==='dome'||style==='zaz')
-    turn('chrome',[[0,.034],[.03,.033],[.055,.028],[.076,.017],[.088,.006],[.094,.004],[.099,.001],[.1,-.012]])
-  else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
-  else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
-  else if(style==='tavria')turn('plastic',[[0,.021],[.02,.02],[.028,.013],[.03,-.004]])
-  else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
-  else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])
-  const g=parts.geometry().rotateY(Math.PI/2)
-  g.computeBoundingBox();g.computeBoundingSphere()
-  return g
+}
+
+// The Tavria hangs its wheel on three bolts far from the axle. The pressing
+// reaches out to them as ears, and a six-pointed star stiffens the middle.
+function threeBolt(parts:Fittings,k:number,rim:number,face:number){
+  const step=T.MathUtils.smoothstep,spokes=60,rings=[.024,.036,.047,.058,.079,.090,.100,.113,.122,.130,.138,.148,.161]
+  const depth=(r:number,a:number)=>{
+    const ear=Math.max(0,Math.cos(3*(a-Math.PI/2)))**3,shoulder=.122+.017*ear
+    const star=step(r,.036,.050)*(1-step(r,.086+.010*Math.abs(Math.cos(3*a)),.100+.006*Math.abs(Math.cos(3*a))))
+    const fold=Math.abs(Math.sin(3*a))
+    return face-.023+.012*star*(1-.8*Math.max(0,1-fold*3.2))-.021*step(r,shoulder,shoulder+.012)+.014*step(r,.150,.161)
+  }
+  const at:number[]=[],index:number[]=[]
+  for(const r of rings)for(let i=0;i<spokes;i++){
+    const a=i*2*Math.PI/spokes
+    at.push(Math.cos(a)*r*k,Math.sin(a)*r*k,depth(r,a))
+  }
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<spokes;i++){
+    const a=j*spokes+i,b=j*spokes+(i+1)%spokes,c=a+spokes,d=b+spokes
+    index.push(a,c,b,b,c,d)
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(at,3))
+  g.computeVertexNormals()
+  parts.add(g,'silver')
+  for(let i=0;i<3;i++){
+    const a=Math.PI/2+i*2*Math.PI/3,r=.128*k,x=Math.cos(a)*r,y=Math.sin(a)*r
+    parts.add(new T.CylinderGeometry(.0135,.015,.004,16).rotateX(Math.PI/2).translate(x,y,face-.021),'silver')
+    parts.add(new T.CylinderGeometry(.0092,.0102,.013,6).rotateX(Math.PI/2).translate(x,y,face-.013),'pipe')
+  }
 }
 
 // The space a source tyre fills. Exporters share one vertex buffer between

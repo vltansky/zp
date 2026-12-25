@@ -31,7 +31,7 @@ function registration(){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   const plate=new T.Mesh(new T.PlaneGeometry(.46,.105),new T.MeshBasicMaterial({map}))
-  plate.position.set(0,-.002,1.687)
+  plate.position.set(0,.687,1.823)
   return plate
 }
 
@@ -41,46 +41,27 @@ export function dressVehicle(car:T.Object3D,vehicle:T.Group,sky:T.Texture):void{
   }))
   shade.rotation.x=-Math.PI/2
   vehicle.add(shade)
-  const body=car.getObjectByName('Object_4')
-  if(!(body instanceof T.Mesh))return
-  body.add(registration())
+  car.add(registration())
   car.traverse(o=>{
-    if(o instanceof T.Mesh&&o.material.name==='Material.002'){
-      o.material.color.setHex(0x242426)
-      o.material.roughness=.83
+    if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
+    const m=o.material,glass=m.name==='Glass'
+    if(!glass&&m.name!=='ZAZ enamel')return
+    if(!glass)m.color.setHex(0x7c9790)
+    // Sample the existing panorama without its camera crop.
+    m.onBeforeCompile=s=>{
+      s.uniforms.openSky={value:sky}
+      s.fragmentShader='uniform sampler2D openSky;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 eye=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        vec2 uvSky=vec2(.58+atan(ray.x,-ray.z)*.159155,.45+asin(clamp(ray.y,-1.,1.))*.31831);
+        vec3 reflected=texture2D(openSky,uvSky).rgb;
+        float edge=1.-abs(dot(eye,normal));
+        edge*=edge;
+        float upper=smoothstep(-.1,.3,ray.y);
+        ${glass?'outgoingLight=vec3(.014,.024,.032)+reflected*(.16+.26*edge)*(.35+.65*upper);':
+          'outgoingLight+=reflected*upper*(.055+.26*edge);'}
+        #include <opaque_fragment>`)
     }
+    m.customProgramCacheKey=()=>'opening-'+m.name
   })
-  // The body, panes and lights share a single atlas. Separate them in
-  // model space, sampling the existing panorama without its camera crop.
-  const paint=body.material as T.MeshStandardMaterial
-  paint.roughness=.34
-  paint.onBeforeCompile=s=>{
-    s.uniforms.openSky={value:sky}
-    s.vertexShader='varying vec3 shell;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n shell=position;')
-    s.fragmentShader='uniform sampler2D openSky; varying vec3 shell;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 eye=normalize(vViewPosition);
-      vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-      vec2 uvSky=vec2(.58+atan(ray.x,-ray.z)*.159155,.45+asin(clamp(ray.y,-1.,1.))*.31831);
-      vec3 reflected=texture2D(openSky,uvSky).rgb;
-      float edge=1.-abs(dot(eye,normal));
-      edge*=edge;
-      float glass=step(.12,shell.y)*(1.-smoothstep(.04,.14,diffuseColor.b));
-      float upper=smoothstep(-.1,.3,ray.y);
-      float trim=1.-smoothstep(-.10,-.06,shell.y);
-      outgoingLight+=vec3(.019,.022,.026)*trim;
-      outgoingLight+=reflected*upper*(.055+.26*edge)*(1.-trim);
-      if(glass>0.){
-        vec3 pane=vec3(.014,.024,.032)+reflected*(.16+.26*edge)*(.35+.65*upper);
-        if(shell.z>1.&&shell.y>.2){
-          float line=abs(fract((shell.y-.2)*21.)-.5);
-          pane*=.87+.13*smoothstep(.0,.15,line);
-        }
-        outgoingLight=mix(outgoingLight,pane,glass);
-      }
-      if(shell.z>1.5&&abs(shell.x)>.29&&shell.y>-.065&&shell.y<.064){
-        outgoingLight*=vec3(1.68,1.17,1.)*(1.+.1*sin(shell.y*246.));
-      }
-      #include <opaque_fragment>`)
-  }
 }

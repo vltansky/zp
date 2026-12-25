@@ -133,25 +133,6 @@ export function coachwork(car:T.Group){
     case 'Skoda Octavia':
       tag(.698,2.155)
       break
-    case 'ЗАЗ-1102 Таврія':
-      tag(.453,-1.858)
-      flaps(.69,1.48,.16,.2)
-      exhaust(-.4,.2,1.69)
-      box('void',0,.678,-1.831,.622,.104,.021)
-      for(let i=0;i<4;i++)box('plastic',0,.64+.025*i,-1.845,.6,.009,.014,.003)
-      box('chrome',0,.675,-1.855,.071,.043,.013,.005)
-      // Corners were sampled on the body, whose two sides are not mirror images.
-      for(const [lens,turn] of [
-        [[[.41,.788,-1.708],[.693,.788,-1.665],[.693,.648,-1.735],[.4,.648,-1.77]],[[.702,.788,-1.655],[.733,.788,-1.606],[.733,.648,-1.665],[.702,.648,-1.727]]],
-        [[[-.643,.785,-1.671],[-.37,.785,-1.709],[-.36,.648,-1.769],[-.643,.648,-1.738]],[[-.684,.785,-1.625],[-.652,.785,-1.665],[-.652,.648,-1.733],[-.684,.648,-1.684]]]
-      ] as [Quad,Quad][]){
-        trim.pane('void',lift(lens),-1,.05)
-        trim.pane('headlamp',lift(lens,.005),-1)
-        trim.pane('amber',lift(turn,.005),-1)
-      }
-      box('plastic',0,.867,1.825,1.13,.026,.035,.01)
-      add(new T.BoxGeometry(.453,.022,.023).rotateZ(-.13).rotateX(-.74).translate(-.144,.953,1.734),'plastic')
-      break
     case 'ВАЗ-2109':
       flaps(.6,1.64)
       aerial(-.42,1.272,-.12,.5)

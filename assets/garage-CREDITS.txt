@@ -1,4 +1,4 @@
-Downloaded 2026-12-16 via AllenAI Objaverse. All three models are licensed
+Downloaded 2026-12-16 via AllenAI Objaverse. Both models are licensed
 under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Adaptations: orientation, scale, grounded wheel pivots, shadows, Samara
 paint and trim, Nexia texture resizing and compression.
@@ -6,10 +6,6 @@ paint and trim, Nexia texture resizing and compression.
 Lada Samara (VAZ 2109) by Broniev
 https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327
 https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-129/618faa96c84b41ccab437ae32e78e327.glb
-
-ZAZ Tavria by SOSHA
-https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29
-https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-142/84616620ca984f908daab7a3aab1bb29.glb
 
 Daewoo - Nexia/Cielo by vsevolod_smoki
 https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
@@ -57,6 +53,9 @@ wheelbase and yellow livery. The A092 approximation uses the Bus Bogdan
 mesh by fubarfanat2 credited above, with revised axle positions and two doors.
 Neither donor is claimed to be an exact match for these variants.
 
-Registration plates baked into the VAZ-2107, Tavria, VAZ-2104 and Octavia
+Registration plates baked into the VAZ-2107, VAZ-2104 and Octavia
 textures were repainted 2026-12-18 with fictional Zaporizhzhia plates by
 data/repaintPlates.mjs. The rest of those images is only re-encoded.
+
+ZAZ-1102 Tavria: our own model, built by data/tavria.py from published
+dimensions, see docs/car-tavria.md.

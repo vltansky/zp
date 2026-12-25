@@ -123,6 +123,12 @@ let frames=0
 function loop(){
   dispatchEvent(new Event('frame'))
   sky.sun.shadow.needsUpdate=true
+  // A script can put the camera anywhere: x,y,z, target x,y,z and lens.
+  const eye=(window as {showroomEye?:number[]}).showroomEye
+  if(eye){
+    camera.position.set(eye[0],eye[1],eye[2]);camera.lookAt(eye[3],eye[4],eye[5])
+    camera.fov=eye[6];camera.updateProjectionMatrix()
+  }
   renderer.render(scene,camera)
   if(++frames===6)Object.assign(window,{showroomReady:true,showroomInfo:renderer.info.render,showroomScene:scene})
   requestAnimationFrame(loop)

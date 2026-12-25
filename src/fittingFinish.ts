@@ -43,7 +43,7 @@ export function fittingShader(s:T.WebGLProgramParametersWithUniforms,noise:strin
       // opposite way to the lens. The clear layer keeps the lens normal.
       vec3 n=transpose(carAxes)*nonPerturbedNormal;
       // Buses and trams face +X, so their lamps are marked with a flute of 2.
-      bool along=carFinish.w>1.5;
+      bool along=carFinish.w>1.5&&carFinish.w<2.5;
       if(along)n=n.zyx;
       float across=along?bodyPos.z:bodyPos.x;
       vec2 lean=clamp(n.xy/max(abs(n.z),.15)*2.4,-1.1,1.1);
@@ -51,6 +51,17 @@ export function fittingShader(s:T.WebGLProgramParametersWithUniforms,noise:strin
       vec2 rib=vec2(sin(across*420.)*.2,sin(bodyPos.y*240.)*.1)*fine;
       vec3 dish=vec3(rib-lean,sign(n.z));
       normal=normalize(carAxes*(along?dish.zyx:dish));
+      if(carFinish.w>2.5){
+        // A round bowl let into a pale square housing, behind moulded glass
+        // whose broad flutes smear whatever it mirrors.
+        vec2 q=lean*vec2(1.55,1.);
+        float bowl=1.-smoothstep(.74,.84,length(q)),edge=smoothstep(.66,.79,length(q))*bowl;
+        float crisp=1.-smoothstep(.2,.8,fwidth(across)*700.);
+        vec2 flute=vec2(sin(across*700.)*.34,sin(bodyPos.y*260.)*.06)*crisp;
+        normal=normalize(carAxes*vec3(mix(vec2(-lean.x*.25,.3-lean.y*.4),-q*1.15,bowl)+flute,sign(n.z)));
+        diffuseColor.rgb*=mix(vec3(.60,.61,.56),vec3(1.),bowl)*(1.-.6*edge)*(1.-.10*crisp*(.5+.5*sin(across*700.)));
+        lean=q;
+      }
       bulb=1.-smoothstep(.2,.42,length(lean));
       cap=1.-smoothstep(.1,.15,length(lean));
     }

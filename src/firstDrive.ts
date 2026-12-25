@@ -71,14 +71,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   }
   const vehicle=new T.Group(),chassis=new T.Group()
   if(!walking){
-    const bounds=new T.Box3().setFromObject(car,true)
-    const scale=3.71/(bounds.max.z-bounds.min.z)
-    const center=bounds.getCenter(new T.Vector3())
-    car.scale.multiplyScalar(scale)
-    car.position.sub(center.setY(bounds.min.y).multiplyScalar(scale))
-    // Rotate about the centred car, not the exporter's offset origin.
     chassis.add(car)
-    chassis.rotation.set(.007,-.023,-.032)
     vehicle.add(chassis)
     dressVehicle(car,vehicle,area?.sky??textures!.sky)
     scene.add(vehicle)
