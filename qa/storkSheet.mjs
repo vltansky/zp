@@ -26,18 +26,18 @@ await withBrowser(async browser=>{
     Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.01
     scene.add(sun)
     const ground=new T.Mesh(new T.CircleGeometry(3,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x77806a}));ground.receiveShadow=true;scene.add(ground)
-    const bird=storkModel();scene.add(bird.group)
+    const begun=performance.now(),bird=storkModel(),flock=bird.soaring(6),buildMs=performance.now()-begun;scene.add(bird.group)
     poses.forEach(([name,change,eye],i)=>{
       const p={...base,...change}
       bird.pose(p);bird.mesh.skeleton.frame=-1
       ground.visible=!p.open||p.gear>0
-      const cam=new T.PerspectiveCamera(name==='head'?22:35,W/H,.05,50)
+      const cam=new T.PerspectiveCamera(name==='head'?16:26,W/H,.05,50)
       cam.position.set(eye[0],eye[1]+.5,eye[2]);cam.lookAt(name==='head'?.3:0,name==='head'?.98:.5,0)
       const x=i%COLS*W,y=(rows-1-Math.floor(i/COLS))*H
       renderer.setViewport(x,y,W,H);renderer.setScissor(x,y,W,H);renderer.render(scene,cam)
     })
     window.sheet=renderer.domElement.toDataURL('image/jpeg',.9)
-    window.info={triangles:bird.mesh.geometry.index.count/3,vertices:bird.mesh.geometry.attributes.position.count,bones:bird.mesh.skeleton.bones.length}
+    window.info={buildMs,flockTriangles:flock.geometry.index.count/3,triangles:bird.mesh.geometry.index.count/3,vertices:bird.mesh.geometry.attributes.position.count,bones:bird.mesh.skeleton.bones.length}
     const t=performance.now();for(let i=0;i<2000;i++)bird.pose({...base,beat:i*.1,effort:1});window.info.poseMs=(performance.now()-t)/2000
   `,{})
   const sheet=await page.evaluate(()=>window.sheet)

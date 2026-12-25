@@ -9,7 +9,8 @@ import {Waterway} from '../src/waterway.ts'
 import {Airspace,ceiling,type Stick} from '../src/flight.ts'
 import {createCraft} from '../src/craft.ts'
 import {Stork,thermalsAround,updraught,warmth} from '../src/storkFlight.ts'
-import {storkRig} from '../src/storkModel.ts'
+import {storkGeometry,storkRig} from '../src/storkModel.ts'
+import {plumageTexels} from '../src/plumage.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const air=new Airspace(new Waterway(w)),still={f:0,s:0,up:0}
@@ -164,4 +165,23 @@ test('the skeleton keeps its shape: two metres of wing, a metre and more tall, f
     pose({...base,open:i/59,beat:i,effort:.7,gear:1-i/59,clatter:i/30})
     assert.ok(bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
   }
+})
+const storkBones=storkRig().bones.length
+test('the plumage is sound: outward unit normals, whole weights, a light bird for the far flock',()=>{
+  for(const [fine,most] of [[true,34000],[false,4500]] as const){
+    const g=storkGeometry(fine),{position,normal,skinWeight,skinIndex}=g.attributes
+    assert.ok(g.index!.count/3<most,String(g.index!.count/3))
+    const n=new Vector3()
+    for(let i=0;i<position.count;i++){
+      assert.ok(Math.abs(n.fromBufferAttribute(normal,i).length()-1)<1e-3,'normal '+i)
+      assert.ok(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-4&&skinIndex.getX(i)<storkBones)
+      assert.ok(n.fromBufferAttribute(position,i).length()<1.2)
+    }
+  }
+})
+test('the feather picture has frayed edges above and a solid lower half',()=>{
+  const size=128,data=plumageTexels(size),alpha=(x:number,y:number)=>data[(y*size+x)*4+3]
+  assert.ok(alpha(20,15)>200,'a vane is whole at the shaft')
+  assert.ok(alpha(62,34)<40,'a body feather is rounded')
+  for(const y of [70,90,100,120])assert.ok(alpha(10,y)>200)
 })

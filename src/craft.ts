@@ -331,14 +331,14 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     heading=following?heading+turn*(1-Math.exp(-dt*(wings?3.6:air?3.2:4.6))):c.yaw
     following=true
     const pace=Math.min(1,Math.abs(c.speed)/(wings?30:air?50:11)),yaw=heading+p.view
-    const length=wings?3.3+1.1*stork.open+pace*1.5:air?17+pace*5:7.6+pace*1.8,rise=clamp((air?.24:.25)-p.pitch*.7,air?-.12:.09,1.3)
+    const length=wings?2.5+.5*stork.open+pace*1.1:air?17+pace*5:7.6+pace*1.8,rise=clamp((air?.24:.25)-p.pitch*.7,air?-.12:.09,1.3)
     const fx=Math.sin(yaw),fz=-Math.cos(yaw),up=wings?.75:air?2.2:.95
     aim.set(c.x,c.y+up,c.z)
     // Shorten the boom before it enters a wall, a deck or the ground.
     let clear=length
     for(let d=1.5;d<=length;d+=.5){
       const x=c.x-fx*d*Math.cos(rise),z=c.z-fz*d*Math.cos(rise),y=aim.y+d*Math.sin(rise)
-      if(y<w.height(x,z)+.55||w.wall(x,z,.25,y)&&blockedAt(x,y,z)){clear=Math.max(2.4,d-.5);break}
+      if(y<w.height(x,z)+.55||w.wall(x,z,.25,y)&&blockedAt(x,y,z)){clear=Math.max(wings?1.6:2.4,d-.5);break}
     }
     eye.set(c.x-fx*clear*Math.cos(rise),aim.y+clear*Math.sin(rise),c.z-fz*clear*Math.cos(rise))
     eye.y=Math.max(eye.y,w.height(eye.x,eye.z)+.5)
