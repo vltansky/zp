@@ -5,10 +5,10 @@ import type {Point} from './types.ts'
 
 // A brief scatter of birds. Each pair of wing strokes moves up the street
 // and dies away. Jitter the intervals separately so they never march together.
-function wings(x:number,z:number,random:()=>number){
+export function wings(x:number,z:number,random:()=>number,flock=2){
   const beats=[]
   const direction=random()<.5?-1:1
-  for(let bird=0;bird<2;bird++){
+  for(let bird=0;bird<Math.min(4,flock);bird++){
     let delay=random()*.24
     for(let i=0;i<6;i++){
       const level=(.17+random()*.08)*(1-i/7)
