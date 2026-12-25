@@ -1,14 +1,14 @@
 import type {Barrier,Disc} from '../khortytsia/plan.ts'
 import type {MapDetail} from '../mapDetail.ts'
 import type {Area,Building,City,Point} from '../types.ts'
+import {frame,type Region} from './frame.ts'
+import {withWorks,worksBarriers,worksClear,worksRegions} from './worksPlan.ts'
 
 // Places between бульвар Шевченка and площа Фестивальна that the city census
 // found missing. Measured on the August 2016 panoramas and the summer satellite
 // picture, see docs/places/centre-gaps.md. Pure data: collision, trade and the
 // ground read it without a renderer.
 
-/** A local frame: s runs along `u`, t along the normal on its right, looking from above. */
-const frame=([x,z]:Point,u:Point)=>(s:number,t:number):Point=>[x+s*u[0]-t*u[1],z+s*u[1]+t*u[0]]
 const unit=(x:number,z:number):Point=>[x/Math.hypot(x,z),z/Math.hypot(x,z)]
 const present=({bounds,buildings}:City,[x,z]:Point)=>buildings.length>1000&&x>bounds[0]&&x<bounds[2]&&z>bounds[1]&&z<bounds[3]
 
@@ -99,10 +99,12 @@ export function withCentre(city:City):City{
   const lot:Area={type:'parking',p:[fair(6,-13),fair(fairLength-4,-13),fair(fairLength-4,13),fair(6,13)],
     parking:{id:flowerId,access:'yes',surface:'paving_stones',cars:fairCars.map(({s,t,side}):[number,number,number]=>
       [...fair(s,t),Math.atan2(-.78*side,-.625*side)])}}
+  city=withWorks(city)
   return {...city,buildings:[...city.buildings,...buildings],areas:[...city.areas,yard,lot],details:[...city.details??[],...details]}
 }
 
 export function centreBarriers(city:City,line:Barrier){
+  worksBarriers(city,line)
   if(!city.buildings.some(b=>b.id===flowerId))return
   // Side walls of canvas around the flower stalls. The street side stays open.
   const {width,depth}=marketSize
@@ -122,19 +124,20 @@ export function centreBarriers(city:City,line:Barrier){
 }
 
 /** Streamed groups of meshes. Their code loads with the first one that comes near. */
-export const centreRegions=[
+export const centreRegions=[...worksRegions,
   {id:'festival-dry-fountain',points:[dryPool(0,0),dryPool(dryPoolSize.width,dryPoolSize.depth)],margin:4},
   {id:'festival-flagpoles',points:flagpoles.map(({p})=>p),margin:6},
   {id:'christ-saviour-cross',points:[cross.p],margin:4},
   {id:'flower-market',points:[market(0,0),market(marketSize.width,marketSize.depth)],margin:4},
   {id:'weekend-market',points:[fair(0,-14),fair(fairLength,14)],margin:4},
-  {id:'vernissage',points:[...boards.map(([x,z]):Point=>[x,z]),toyTent],margin:4}] as const satisfies readonly {id:string;points:readonly Point[];margin:number}[]
+  {id:'vernissage',points:[...boards.map(([x,z]):Point=>[x,z]),toyTent],margin:4}] as const satisfies readonly Region[]
 
 const cleared:readonly Disc[]=[[...market(8.5,9),12.5],[...dryPool(8.2,10.2),13],[2193,1274,2.5],[...cross.p,2],
   [1845,311,14],...[14,24,34].map((s):Disc=>[...dorm(s,-2),13]),...[42,51,60].map((s):Disc=>[...dorm(s,8),12]),
   ...[-14,0,14].map((s):Disc=>[...field(s,0),15]),...boards.map(([x,z]):Disc=>[x,z,1.5]),...toyCars.map(([x,z]):Disc=>[x,z,1.2])]
 /** No surveyed or inferred tree may stand here. */
 export function centreClear(x:number,z:number){
+  if(worksClear(x,z))return true
   if(x<1230||x>2200||z<250||z>1530)return false
   for(const [u,v,r] of cleared)if((x-u)**2+(z-v)**2<r*r)return true
   return false

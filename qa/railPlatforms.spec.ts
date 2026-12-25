@@ -36,7 +36,7 @@ test('edge paint follows railway platforms and skips tram stops',()=>{
     const owner=w.near(...area.p[0])
     paintRailEdges(g,w,{...owner,areas:[area]})
   }
-  assert.deepEqual(marked,new Set([36901581,209058785,867503044,890133942,1496581351]))
+  assert.deepEqual(marked,new Set([36901581,209058785,867503044,890133942,1496581351,-1328912630,-1328912631]))
 })
 
 test('the city-side station apron joins the entrance on both sides of the tile seam and spares the tree bed',async()=>{

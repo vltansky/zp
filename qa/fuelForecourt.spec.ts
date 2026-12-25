@@ -28,7 +28,8 @@ test('Sobornyi 17-V service lane is open to a car between both avenueside cuts',
 
 test('canopy belongs to one cell and only the shop and fixtures block movement',()=>{
   const details=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='fuel_canopy')
-  assert.equal(details.length,4)
+  // The fifth stands by the dealer on Рекордна, from src/centre/worksPlan.ts.
+  assert.equal(details.length,5)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
