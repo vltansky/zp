@@ -5,6 +5,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {pair,tableTop,coasterTop,type TablePlan} from './cafeTable.ts'
 import {nearStem} from './stemClearance.ts'
 import {vergeCrowns} from './vergeCrowns.ts'
+import {roadsideSpecies} from './streetSpecies.ts'
+import {treeForm} from './treeSurvey.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
 import {drinkFor} from './cafeSeats.ts'
@@ -91,7 +93,9 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
   for(const [x,z,h,d,source] of vergeCrowns.get(key(cell.i,cell.j))??[]){
     // Trimmed median trees keep a shallow, broad crown over a clear stem.
     const trimmed=source===2
-    tree(x,z,h,trimmed?0:Math.abs(Math.round(x*73+z*17))%3,trimmed?2.05:Math.min(3.1,h*.36),d)
+    const seed=Math.round(x*917+z*311)
+    const species=trimmed?0:roadsideSpecies(cell.edges,x,z,h,seed)??treeForm('unknown',seed,'street',h,d)
+    tree(x,z,h,species,trimmed?2.05:Math.min(3.1,h*.36),d)
     if(source===3&&!lod){
       // The 218 frontage has paving right up to the trees. Keep the
       // grate flush so it doesn't introduce a barrier across the walk.

@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {World,key,nearest,distance,size} from '../src/geography.ts'
+import {Species} from '../src/treeSurvey.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch} from '../src/street.ts'
@@ -55,7 +56,7 @@ test('street pass submits every new stem once per detail level, grates only up c
         const batch={block(){grates++}} as unknown as Batch
         const emitted:number[][]=[]
         avenueStreet(w,cell,batch,[],lod,(x,z,h,form,clearance,d)=>{
-          assert.ok(clearance>0&&clearance<h&&form>=0&&form<3)
+          assert.ok(clearance>0&&clearance<h&&form>=0&&form<12&&form!==Species.fir)
           emitted.push([x,z,h,d])
         })
         assert.deepEqual(emitted,rows.map(row=>row.slice(0,4)))

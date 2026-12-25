@@ -31,6 +31,7 @@ import {damYards12Trees} from './damYards12Plan.ts'
 import {damYards27Trees} from './damYards27Plan.ts'
 import {damYards17Trees} from './damYards17Plan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
+import {roadsideSpecies} from './streetSpecies.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
 import {avenueTrees,besideAvenue} from './avenueTrees.ts'
@@ -220,7 +221,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const spread=.79+style()*.21
     const crown=h-clearance
     const narrow=species===Species.poplar
-    const width=column||(diameter?Math.max(diameter,h*(narrow?.2:.49))*(narrow?1:1.13):crown*(species===4?.69:narrow?.3:species===1?.86:.98))
+    // Touching poplars merge into one wide peak; the tree itself stays a column.
+    const width=column||(diameter?narrow?Math.min(h*.36,Math.max(diameter,h*.2)):Math.max(diameter,h*.49)*1.13:crown*(species===4?.69:narrow?.3:species===1?.86:.98))
     if(!column&&c.woodland&&clearance&&(species<3||species>4&&!narrow)&&h>=7)avenue.push([x,z,h,width])
     if(diameter&&!clearance&&c.woodland){
       stems.push([x,z,h,width])
@@ -288,7 +290,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(++trees%6===0)yield
     if(besideAvenue(c.edges,x,z))continue
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
-    const species=treeForm(row?.form??'unknown',row?row.id:Math.round(x*917+z*311),setting(x,z,!!row),h,diameter)
+    const seed=Math.round(x*917+z*311)
+    const species=(row?undefined:roadsideSpecies(c.edges,x,z,h,seed))??treeForm(row?.form??'unknown',row?row.id:seed,setting(x,z,!!row),h,diameter)
     const stem=!row&&w.wall(x,z,h*.22,undefined,false,undefined,false)?yardStem(w,c,x,z,h):undefined
     if(stem&&!shifted.some(q=>distance(q,stem)<2)&&addTree(...stem,h,species,diameter,false,0,true)==='placed'){shifted.push(stem);continue}
     // Keep mapped rows and previously corrected stems fixed. Only a

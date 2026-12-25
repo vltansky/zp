@@ -1,6 +1,7 @@
 import {treeForm} from './treeSurvey.ts'
 import {nearPool} from './basinPlan.ts'
 import {stationApron} from './stationApron.ts'
+import {roadsideSpecies} from './streetSpecies.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {frontageGroups,inPlantingIsland,onFrontage} from './frontageSurvey.ts'
 import {streetFittings} from './streetFittings.ts'
@@ -138,7 +139,7 @@ export function boulevardCanopy(w:World,c:Cell){
     if(!open(x,z,inPlantingIsland(x,z))||onFrontage(x,z)||stationApron(x,z)||onMemorialCourt(x,z))continue
     if(streetFittings(w,c).some(f=>Math.hypot(f.x-x,f.z-z)<2.6))continue
     const h=(bank?6:8)+Math.abs(11*x+7*z)%5
-    trees.push({x,z,h,species:treeForm('unknown',Math.round(x*917+z*311),'street'),diameter:Math.min(8,h*.86)})
+    trees.push({x,z,h,species:roadsideSpecies(c.edges,x,z,h,Math.round(x*917+z*311))??treeForm('unknown',Math.round(x*917+z*311),'street'),diameter:Math.min(8,h*.86)})
   }
   return trees
 }
