@@ -174,21 +174,27 @@ export class MapGroundMesh{
 // The satellite picture on a coarse relief stands in for blocks that are
 // still being built, so a fast pan never shows a hole or stops the camera.
 // It gives way cell by cell: covered holds one texel for each finished cell.
-export function mapRelief(world:World){
+// It samples the whole city, so play builds it in slices ahead of the map.
+export function* mapRelief(world:World){
   const [l,t,r,b]=world.city.bounds,margin=12
   const left=Math.floor(l/size)-margin,top=Math.floor(t/size)-margin
   const width=Math.ceil(r/size)+margin-left,height=Math.ceil(b/size)+margin-top
   const row=width*2+1,position=new Float32Array(row*(height*2+1)*3),index=new Uint32Array(width*height*24)
   let o=0
-  for(let j=0;j<=height*2;j++)for(let i=0;i<=width*2;i++){
-    const x=(left+i/2)*size,z=(top+j/2)*size
-    position[o++]=x;position[o++]=world.height(x,z)-1;position[o++]=z
+  for(let j=0;j<=height*2;j++){
+    yield
+    for(let i=0;i<=width*2;i++){
+      const x=(left+i/2)*size,z=(top+j/2)*size
+      position[o++]=x;position[o++]=world.height(x,z)-1;position[o++]=z
+    }
   }
+  yield
   o=0
   for(let j=0;j<height*2;j++)for(let i=0;i<width*2;i++){
     const a=j*row+i,c=a+row
     index[o++]=a;index[o++]=c;index[o++]=a+1;index[o++]=a+1;index[o++]=c;index[o++]=c+1
   }
+  yield
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(position,3))
   g.setIndex(new T.BufferAttribute(index,1))

@@ -7,6 +7,7 @@ import type {GroundQueue} from './groundQueue.ts'
 import {span} from './mapBlock.ts'
 import type {MapBlockData} from './mapBlockBuild.ts'
 import {hideCells,mapBuildingMesh} from './mapBuildings.ts'
+import {finish,inSlices} from './startupWork.ts'
 import {MapGroundMesh,mapRelief,uploadMask} from './mapGround.ts'
 import {MapTrees} from './mapTrees.ts'
 
@@ -31,6 +32,7 @@ const fineMaskBelow=360,fineMasks=device.mobile?6:12
 // Above this height the 8 metre grid and the large quads look the same.
 const coarseAbove=420
 
+type Relief=ReturnType<typeof mapRelief> extends Generator<void,infer R>?R:never
 type Slot={k:number;bi:number;bj:number;ground:MapGroundMesh;buildings?:T.Mesh;lod:1|2;seen:number;drawn:boolean}
 type Wanted={k:number;bi:number;bj:number;lod:1|2;maskOnly:boolean;priority:number}
 type Arrival={wanted:Wanted;data:MapBlockData}
@@ -56,7 +58,8 @@ export class MapLayer{
   private wanted:Wanted[]=[]
   private arrived:Arrival[]=[]
   private failed=new Set<number>()
-  private relief?:ReturnType<typeof mapRelief>
+  private relief?:Relief
+  private dead=false
   // True once everything around the visitor is prepared.
   rested=false
   private tick=0
@@ -158,7 +161,10 @@ export class MapLayer{
   // One program at a time, so that no frame of play waits for the driver.
   private async precompile(){
     const seen=new Set<T.Material>(),meshes:T.Mesh[]=[]
-    this.lowland()
+    // The map may open, or the city close, while the relief is being sampled.
+    const relief=this.relief??await inSlices(mapRelief(this.world))
+    if(this.dead)return
+    if(!this.relief)this.group.add((this.relief=relief).mesh)
     this.group.traverse(o=>{
       if(!(o instanceof T.Mesh)||seen.has(o.material))return
       seen.add(o.material);meshes.push(o)
@@ -166,6 +172,7 @@ export class MapLayer{
     for(const mesh of meshes)await this.compile(mesh).catch(()=>{})
   }
   dispose(){
+    this.dead=true
     this.trim(0)
     this.trees.dispose()
     for(const ground of this.spare)ground.dispose()
@@ -174,7 +181,7 @@ export class MapLayer{
   }
 
   private lowland(){
-    if(!this.relief)this.group.add((this.relief=mapRelief(this.world)).mesh)
+    if(!this.relief)this.group.add((this.relief=finish(mapRelief(this.world))).mesh)
     return this.relief
   }
   private reveal(){
