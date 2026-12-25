@@ -12,6 +12,7 @@ import {vista} from './damba.ts'
 import {aprilHaze} from './aprilPlan.ts'
 import {setWindowLight} from "./buildings.ts"
 import * as T from 'three'
+import {random} from './geography.ts'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import sky from '../assets/sky.webp'
 import radiance from '../assets/sky-light.hdr'
@@ -68,7 +69,8 @@ export class Atmosphere {
   scene:T.Scene
   // Rain, splashes and lightning: everything a cached reflection must skip.
   drops=new T.Group()
-  private rain=new Rain()
+  // Test pictures need the same drops however many random numbers came before.
+  private rain=new Rain(new URLSearchParams(globalThis.location?.search).has('qa')?random(7):Math.random)
   private bolt=stormBolt()
   lightning=new Lightning()
   // Frame-exact captures switch wetness at once and keep the sky quiet.

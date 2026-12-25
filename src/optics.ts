@@ -4,6 +4,7 @@ import {inSlices} from './startupWork.ts'
 import {uniforms,warmScene,completeWarmup} from './warmScene.ts'
 import {SmoothScreen} from './smoothScreen.ts'
 import {device} from './deviceProfile.ts'
+import type {HiddenDraws} from './hiddenDraws.ts'
 import {bloomPyramid} from './bloomPyramid.ts'
 import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
@@ -386,6 +387,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }
     if(doBloom.value){bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25));halo.resize()}
   }
+  // Leave out what the houses hide. From above the whole city shows.
+  const city=(frame:TemporalFrame|undefined,draw:()=>void)=>{
+    const hidden=frame&&!frame.high?render.hidden:undefined
+    hidden?.begin(cam,frame?.cut??0)
+    try{draw()}finally{hidden?.end()}
+  }
   renderer.info.autoReset=false
   const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
     rain.value=wet
@@ -416,7 +423,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();screen.render(scene,cam);prepare?.();return}
+    if(!quality||!supported){temporal.reset();eye?.reset();city(frame,()=>screen.render(scene,cam));prepare?.();return}
     screen.release()
     renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
@@ -430,7 +437,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     const resolved=active?temporal.begin(dims,frame):null
     if(!active)temporal.reset()
     try{
-      renderer.setRenderTarget(target);renderer.render(scene,cam)
+      renderer.setRenderTarget(target);city(frame,()=>renderer.render(scene,cam))
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
       const needAo=!device.mobile&&!frame?.high
@@ -555,6 +562,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }finally{renderer.setRenderTarget(null)}
   }
+  render.hidden=undefined as HiddenDraws|undefined
   // Match the active scene framebuffer so background precompilation builds
   // the exact linear HDR shader variants used by draw(), not screen-target ones.
   render.compileAsync=async(object:T.Object3D,quality:number)=>{

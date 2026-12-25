@@ -75,6 +75,7 @@ import {cafeDrink} from './cafeDrink.ts'
 import {garage,starterGarage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon,preloadHorizon} from './riverHorizon.ts'
+import {HiddenDraws} from './hiddenDraws.ts'
 import {landmarks} from './landmarks.ts'
 import {buildLandmarkObstacles} from './landmark-collision.ts'
 import {updateUnityFlag} from "./unityHill.ts"
@@ -403,6 +404,11 @@ async function start(){
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
   optic.begin(sky.quality)
+  // The answers arrive a few frames late, so held test pictures go without.
+  if(!params.has('qa')||params.has('hide'))optic.hidden=new HiddenDraws(renderer,scene,function*(){
+    for(const page of district.pages.values())yield page.group
+    yield sites
+  })
   const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
@@ -899,7 +905,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){
