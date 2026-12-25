@@ -17,6 +17,7 @@ import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import nexia from '../assets/nexia.glb'
 import {lada2107} from './lada2107.ts'
+import {restOf} from './restPose.ts'
 import {playerDiscs,spinSpeed} from './wheelBlur.ts'
 import type {Player} from './motion.ts'
 
@@ -148,9 +149,8 @@ function createGarageController(
       if(!p.handbrake)rearRoll=(rearRoll-spin*dt/radius)%(2*Math.PI)
       // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
-        wheel.userData.restY??=wheel.position.y
-        const {x,z}=wheel.position
-        wheel.position.y=wheel.userData.restY+ride.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
+        const {x,y,z}=restOf(wheel)
+        wheel.position.y=y+ride.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         const front=wheel.name.startsWith('WheelFront')
         wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean-ride.roll,'ZYX')
       }

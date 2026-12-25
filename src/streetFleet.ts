@@ -9,6 +9,7 @@ import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {rewear,uploadFrom0} from './instanceTint.ts'
+import {atRest} from './restPose.ts'
 import {blurSlots,discFit,discGeometry,discMaterial} from './wheelBlur.ts'
 import octavia from '../assets/octavia.glb'
 import estate from '../assets/vaz2104.glb'
@@ -179,9 +180,13 @@ type Wheel={hub:T.Vector3;box:T.Box3;disc:T.Matrix4;spin:T.Matrix4}
 type RigidItem={geometry:T.BufferGeometry;matrix:T.Matrix4}
 type RigidBin={material:T.Material;solid:boolean;paint:boolean;items:RigidItem[]}
 type OccSync={merged:T.BufferAttribute;sources:{attr:T.BufferAttribute;offset:number;version:number}[]}
-// Snapshot the garage before the player gets a driver and animated suspension.
-// Each mesh is drawn once for all vehicles of this type, at any distance.
+// The player's car can be out on the street by now. Its place there must not
+// get into the shape that traffic draws: bodies would fly off, see restPose.ts.
 export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
+  return atRest(car,()=>snapshot(car,pool,stage,driver))
+}
+// Each mesh is drawn once for all vehicles of this type, at any distance.
+function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   if(car.name==='Skoda Octavia'){
     // Keep the rider separate from passengers in the bus instance pool.
     const seated=new T.Mesh(driver.clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))

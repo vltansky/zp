@@ -4,6 +4,7 @@ import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/lada2107.glb'
 import type {Player} from './motion.ts'
+import {restOf} from './restPose.ts'
 import {spinSpeed} from './wheelBlur.ts'
 
 export async function lada2107(){
@@ -43,6 +44,7 @@ export async function lada2107(){
       // Wheel pivots are expressed in the source model's Z-up frame.
       for(const [index,wheel] of wheels.entries()){
         const {x,y,z}=axles[index]
+        restOf(wheel)
         wheel.position.z=y+p.roadContact.suspension.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         wheel.rotation.set(index<2?roll:rearRoll,0,index<2?-p.steer:0,'ZXY')
       }
