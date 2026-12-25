@@ -83,6 +83,7 @@
   "handheldResolve": {},
   "mobile": {},
   "mobileBootProfile": {"args":["--out","{out}"],"timing":true},
+  "mapDrag": {},
   "mobileMenu": {"args":["{out}"]},
   "mobileMemory": {"args":["{out}"]},
   "mobileShare": {"args":["{out}"],"timing":true},

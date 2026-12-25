@@ -46,7 +46,7 @@ export class Overlook{
   private inverse=new Quaternion()
   private offset=new Vector3()
   private reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
-  private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean;at:number}
+  private drag?:{id:number;x:number;y:number;rotate:boolean;moved:boolean;label:boolean;at:number}
   private fingers=new Map<number,Point>()
 
   constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
@@ -81,6 +81,9 @@ export class Overlook{
     dialog.oncancel=e=>{e.preventDefault();this.close()}
     dialog.onclose=()=>{if(!dialog.open)this.finish()}
     dialog.oncontextmenu=e=>e.preventDefault()
+    // Browsers make text in a modal dialog selectable again. A drag over
+    // selected text becomes the browser's own and cancels the pointer.
+    dialog.ondragstart=e=>e.preventDefault()
     dialog.onpointerdown=e=>{
       if(e.pointerType==='touch'){
         // A lost pointerup must not leave a ghost finger behind.
@@ -89,15 +92,22 @@ export class Overlook{
       }
       if(!e.isPrimary){this.drag=undefined;return}
       this.glide.hold()
-      if(this.flight||e.button!==0&&e.button!==2||e.target!==dialog||e.ctrlKey||e.altKey||e.metaKey)return
-      dialog.setPointerCapture(e.pointerId)
-      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:false,at:e.timeStamp}
+      // A drag may start on a place label, or before the opening flight
+      // lands. A tap during the flight is no trip.
+      const label=!!this.places?.at(e.target as Element)
+      if(this.flight?.returning||e.button!==0&&e.button!==2||e.target!==dialog&&!label||e.ctrlKey||e.altKey||e.metaKey)return
+      if(!label)dialog.setPointerCapture(e.pointerId)
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,rotate:e.button===2||e.shiftKey,moved:!!this.flight,label,at:e.timeStamp}
     }
     dialog.onpointermove=e=>{
       const drag=this.drag
-      if(this.pinch(e)||this.flight||!drag||drag.id!==e.pointerId)return
+      if(this.pinch(e)||this.flight?.returning||!drag||drag.id!==e.pointerId)return
+      // The browser swallowed the release: do not follow a hovering mouse.
+      if(!e.buttons){this.drag=undefined;return}
       if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<dragThreshold)return
       drag.moved=true
+      // The label may slide out of view and hide under the drag.
+      if(drag.label&&!dialog.hasPointerCapture(e.pointerId))dialog.setPointerCapture(e.pointerId)
       const dx=(e.clientX-drag.x)/dialog.clientHeight,dy=(e.clientY-drag.y)/dialog.clientHeight
       const seconds=clamp((e.timeStamp-drag.at)/1000,.001,.1)
       drag.x=e.clientX;drag.y=e.clientY;drag.at=e.timeStamp
@@ -107,16 +117,21 @@ export class Overlook{
     }
     dialog.onpointerup=e=>{
       const drag=this.drag
-      this.fingers.delete(e.pointerId)
+      this.lift(e)
       if(!drag||drag.id!==e.pointerId)return
       this.drag=undefined
       if(drag.moved&&!drag.rotate)this.glide.release((e.timeStamp-drag.at)/1000)
-      if(!navigation||this.flight||drag.moved||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
+      if(!navigation||this.flight||drag.moved||drag.label||drag.rotate||e.button!==0||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=dragThreshold)return
       const rect=dialog.getBoundingClientRect()
       this.travel(overlookPick(world,camera,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
     }
-    dialog.onpointercancel=dialog.onlostpointercapture=e=>{this.fingers.delete(e.pointerId);if(this.drag?.id===e.pointerId)this.drag=undefined}
+    dialog.onpointercancel=dialog.onlostpointercapture=e=>{
+      // A label handing its pointer over to the map is not a release.
+      if(e.type==='lostpointercapture'&&dialog.hasPointerCapture(e.pointerId))return
+      this.lift(e)
+      if(this.drag?.id===e.pointerId)this.drag=undefined
+    }
     dialog.addEventListener('wheel',e=>{
       e.preventDefault()
       if(this.flight)return
@@ -320,6 +335,13 @@ export class Overlook{
   drawn(){
     const flight=this.flight
     if(flight?.returning&&flight.elapsed===flight.duration)this.finish()
+  }
+
+  // The finger that stays after a pinch goes on dragging the map.
+  private lift(e:PointerEvent){
+    if(!this.fingers.delete(e.pointerId)||this.fingers.size!==1||this.flight?.returning)return
+    const [[id,[x,y]]]=this.fingers
+    this.drag={id,x,y,rotate:false,moved:true,label:false,at:e.timeStamp}
   }
 
   // Two fingers move, scale and turn the map together.

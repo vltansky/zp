@@ -392,6 +392,9 @@ export class Controls{
     // Losing pointer lock during play usually means the player pressed Esc,
     // which the browser consumes. Pause instead of leaving a free cursor.
     document.addEventListener('pointerlockchange',()=>{
+      // The browser may grant a click's lock after a map or menu has opened.
+      // It would then keep the cursor and every drag from that window.
+      if(document.pointerLockElement&&document.querySelector('dialog[open]')){document.exitPointerLock();return}
       document.body.classList.toggle('looking',document.pointerLockElement===canvas)
       if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
       pause()
@@ -490,14 +493,15 @@ export class Controls{
     el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
     let pan:Point|undefined,travel=0
-    atlas.map.onpointerdown=e=>{pan=[e.clientX,e.clientY];travel=0;atlas.map.setPointerCapture(e.pointerId)}
+    atlas.map.onpointerdown=e=>{if(!e.isPrimary)return;pan=[e.clientX,e.clientY];travel=0;atlas.map.setPointerCapture(e.pointerId)}
     atlas.map.onpointermove=e=>{
-      if(!pan)return
+      if(!pan||!e.isPrimary)return
       const dx=e.clientX-pan[0],dy=e.clientY-pan[1];pan=[e.clientX,e.clientY];travel+=Math.hypot(dx,dy)
       atlas.cx-=dx/atlas.zoom;atlas.cz-=dy/atlas.zoom;atlas.render()
     }
-    atlas.map.onpointercancel=()=>{pan=undefined}
+    atlas.map.onpointercancel=atlas.map.onlostpointercapture=e=>{if(e.isPrimary)pan=undefined}
     atlas.map.onpointerup=e=>{
+      if(!pan||!e.isPrimary)return
       pan=undefined
       if(travel>4)return
       const p=atlas.point(e),place=atlas.hit(p),caller=atlas.caller(p)
