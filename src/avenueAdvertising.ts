@@ -23,7 +23,7 @@ export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roa
       height(...p)+center,p[1]+u*Math.sin(angle)+.041*Math.cos(angle),angle,4.35,1.32)
     return
   }
-  if(typeof ad!=='string'&&(ad.form==='board'||ad.form==='cloth'||ad.form==='flag'||ad.form==='stele'))
+  if(typeof ad!=='string'&&(ad.form==='board'||ad.form==='prism'||ad.form==='cloth'||ad.form==='flag'||ad.form==='stele'))
     return roadsideSign(batch,blocks,ad,p,angle,height,lod)
   if(typeof ad!=='string')return septemberSign(batch,blocks,ad,p,angle,height,lod)
   const [x,z]=p

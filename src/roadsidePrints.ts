@@ -112,6 +112,58 @@ export function roadsidePrint(c:HTMLCanvasElement,id:RoadPrint){
       for(let j=0;j<8;j++)for(let i=0;i<3;i++)if((i+j)%2)rect(x+4+i*18,j*32+8,16,16,'#f8efe6')
     }
     oval(256,72,62,38,crimson);text('Центр',256,150,52,340,'#3b2b2b');text('здоров’я',256,204,56,360,'#3b2b2b')
+  }else if(id==='border'){
+    // Border guard recruitment: green sheet, sea and a watchtower in the oval.
+    rect(0,0,w,h,'#1f7a52');oval(322,118,178,96,wash(g,22,214,'#dcebf2','#5b93b8'))
+    for(const x of [262,306])rect(x,92,7,104,'#2d3b45')
+    rect(248,56,74,40,'#2d3b45');rect(242,46,86,12,'#55636b');rect(256,64,58,16,'#a9c6d3')
+    rect(346,158,116,12,'#e4e9e6');rect(384,136,38,22,'#c3ccc9')
+    oval(462,150,24,28,'#c99b78');rect(430,176,70,80,'#3e5a3c');rect(438,116,48,18,'#2f6b45')
+    oval(62,56,34,38,sun);oval(62,56,20,24,'#1f7a52')
+    text('НА ВІЙСЬКОВУ',112,176,24,196);text('СЛУЖБУ',112,206,24,196)
+  }else if(id==='swim'){
+    rect(0,0,w,h,'#1c3a80');rect(338,0,174,h,'#e6eff5');rect(0,186,338,56,crimson)
+    oval(168,56,144,36,'#c02a3a');text('SPORT LIFE',168,70,40,260)
+    text('Плавай!',168,160,72,300);text('300 грн/міс',168,228,48,316)
+    for(const [x,suit] of [[388,'#2f8bc4'],[462,'#29384f']] as const){
+      oval(x,52,17,21,'#b98262');rect(x-25,78,50,104,'#c8926f');rect(x-25,146,50,38,suit)
+    }
+    rect(338,206,174,50,'#1c3a80');rect(354,222,142,16,paper)
+  }else if(id==='football'){
+    rect(0,0,w,h,wash(g,0,h,'#d8402b','#b32227'));rect(190,0,140,h,'#f1e7dd')
+    for(const [x,color] of [[92,'#f08a28'],[420,'#22242b']] as const){
+      oval(x,112,62,70,paper);oval(x,112,50,58,color);ring(x,112,27,paper,8)
+    }
+    oval(260,58,26,31,'#8c5f45');rect(214,92,92,104,'#ef7f22');for(let i=0;i<4;i++)rect(224+i*24,92,11,104,'#232126')
+    rect(168,202,186,34,'#232126');rect(186,213,150,12,paper)
+  }else if(id==='wine'){
+    rect(0,0,w,h,'#bf2030')
+    text('ВИНА',178,104,108,310);text('МИРА',178,196,108,310)
+    rect(388,64,24,136,paper);rect(388,64,62,24,paper)
+    g.fillStyle=paper;g.beginPath();g.moveTo(442,36);g.lineTo(496,76);g.lineTo(442,116);g.closePath();g.fill()
+    rect(0,212,w,44,'#8e1523');text('ул. Новокузнецкая',256,244,30,420)
+  }else if(id==='bill'){
+    // The same black sheet stood on four boards. Its small type is not legible.
+    rect(0,0,w,h,'#17161a');rect(22,16,468,34,paper)
+    for(let i=0;i<4;i++)rect(28,68+i*24,170-i%2*34,12,i===2?'#d9334a':paper)
+    rect(232,64,252,142,'#efe9e2')
+    for(let i=0;i<5;i++)rect(246,76+i*26,224-i%3*36,13,i%2?'#d9334a':'#2a282c')
+    rect(28,176,176,34,crimson);rect(28,222,456,16,'#c9c4bd')
+  }else if(id==='meal'){
+    rect(0,0,w,h,'#2a201f')
+    for(const [x,color] of [[34,'#2d6fae'],[182,'#c4352c']] as const){
+      rect(x,40,128,148,color);oval(x+64,92,48,34,'#e8b867');rect(x+16,132,96,34,'#f3e6c8')
+    }
+    oval(410,108,84,78,'#d8431f');text('25',410,144,104,140,sun)
+    rect(0,212,w,44,'#171211');rect(96,226,320,14,'#d9cfc0')
+  }else if(id==='tablet'){
+    rect(0,0,w,h,'#eef0ee')
+    g.save();g.translate(142,132);g.rotate(-.5)
+    rect(-66,-92,132,184,'#22252a');rect(-55,-76,110,150,'#f8f9f8')
+    for(let i=0;i<3;i++)rect(-38,-54+i*40,76-i*18,18,'#8d969c')
+    g.restore()
+    for(let i=0;i<4;i++)rect(300,58+i*32,176-i%3*34,14,i===3?crimson:'#4b5157')
+    rect(0,226,w,30,'#cfd4d3')
   }else{
     // Unlet panels in the panoramas: bare white sheets with seams and stains.
     rect(0,0,w,h,'#e4e5e0')
