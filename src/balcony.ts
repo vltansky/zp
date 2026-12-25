@@ -2,8 +2,11 @@ import {sheet,sidePlane,returnRail} from './cladding.ts'
 import {Face,hash} from './masonry.ts'
 import {pick} from './fittings.ts'
 
-const panels=[0xd4cabc,0x8c9b9c,0xbbada0,0xb5beb8,0x89918a,0xbaaca3,0x9f775c]
-const frames=[0xe6e4db,0x856449,0xd8d6c8,0x94816d,0xf3efe5]
+// Every flat sheathed its own balcony: raw grey and cream sheets, white
+// plastic, and faded blue, green and brown paint.
+const panels=[0xd4cabc,0x8c9b9c,0xbbada0,0xb5beb8,0x89918a,0xbaaca3,0x917360,
+  0xe6e4dc,0x7f9cb0,0xa3b8c2,0x87998b,0x9fae93,0x74503c,0xddd9cd]
+const frames=[0xe6e4db,0x856449,0xd8d6c8,0x94816d,0xf3efe5,0x7f97a4,0xf3efe5,0x6d4a36]
 
 function access(f:Face,x:number,y:number,rise:number,seed:number,frame:number){
   const right=seed%2?1:-1

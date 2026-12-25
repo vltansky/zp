@@ -51,9 +51,11 @@ export function condenser(f:Face,x:number,y:number,close=false){
     }
   }
 }
-export function balcony(f:Face,x:number,y:number,width:number,seed:number,detail:boolean,enclosed:boolean){
+// Owners painted or re-clad their own balconies. Surveyed fronts keep theirs.
+const flatPaint=[0xf1efe5,0xf1efe5,0xd9d3c3,0xb9b7ad,0x98968a,0xcecdbe,0x8ba5b4,0x86a088,0x7c5843,0x8a5d44]
+export function balcony(f:Face,x:number,y:number,width:number,seed:number,detail:boolean,enclosed:boolean,painted=false){
   f.box(x,y-.12,width,.18,1.04,1.05,0x988a7c)
-  const color=enclosed?0xf1efe5:pick([0x6c766e,0x98968a,0xcecdbe,0xd7d1bd,0x888a8b],seed)
+  const color=painted?pick(flatPaint,seed*7):enclosed?0xf1efe5:pick([0x6c766e,0x98968a,0xcecdbe,0xd7d1bd,0x888a8b],seed)
   if(!detail||hash(seed)>.47||enclosed){
     f.box(x,y,width-.06,.94,1,1.01,color)
     if(detail&&enclosed){

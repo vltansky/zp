@@ -758,7 +758,7 @@ export function facadeWalls(s:WallScope){
         if(!apartment&&clearBalcony&&j&&lod<2){
           const glass=hash(idx+79)>.58
           if(archiveYard)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,true,glass||j!==2)
-          else if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass)
+          else if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass,true)
           else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))
         } else if(faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college)condenser(f,x-1.31,floor+1.4)
       }
