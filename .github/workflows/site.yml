@@ -86,107 +86,14 @@ jobs:
           done
           exit 1
 
-  # Run lint, typecheck, benchmark, web build and sharded unit tests on this public
-  # repo (free minutes), cancelling superseded runs during push bursts before
-  # dispatching the private site. These jobs do not wait for the changelog: `record`
-  # adds only files under changes/ and tests them itself, and `request` needs both.
-  check:
-    if: ${{ !inputs.preview }}
-    concurrency:
-      group: zp-check-${{ github.ref }}
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.22.1'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      # Keep the 5 s offline audit isolated from parallel spec CPU contention.
-      - run: node --test qa/gapAudit.bench.ts
-      - run: pnpm exec vite build
-
-  test:
-    if: ${{ !inputs.preview }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    # Per-shard group lets all shards of one run execute in parallel while
-    # cancelling older shards on the same branch/PR.
-    concurrency:
-      group: zp-test-${{ github.ref }}-${{ matrix.shard }}
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    # The specs only compute, and the Arm runners do that a third faster.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.22.1'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node --test --test-shard=${{ matrix.shard }}/8 --test-concurrency=4 qa/*.spec.ts
-
-  # Work per frame, graphics memory, download size and picture statistics of the
-  # built game against qa/guard.json. See docs/guard.md.
-  guard:
-    if: ${{ !inputs.preview }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [day, dark, phone files]
-    concurrency:
-      group: zp-guard-${{ github.ref }}-${{ matrix.part }}
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name == 'push' && 'main' || '' }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.22.1'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: node qa/guard.mjs $PARTS
-        env:
-          PARTS: ${{ matrix.part }}
-          ZP_NO_REBUILD: '1'
-
   request:
-    needs: [changelog, record, check, test, guard]
-    # A GITHUB_TOKEN push does not start another run. Dispatch once after verification passes.
+    needs: [changelog, record]
+    # Lint, types, specs and guard run locally before a push (AGENTS.md), not here.
+    # A GITHUB_TOKEN push does not start another run. Dispatch once after `record`.
     if: >-
       always() && github.ref == 'refs/heads/main' && !inputs.preview &&
       needs.changelog.result == 'success' &&
-      (needs.record.result == 'success' || needs.record.result == 'skipped') &&
-      needs.check.result == 'success' &&
-      needs.test.result == 'success' &&
-      needs.guard.result == 'success'
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

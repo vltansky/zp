@@ -1,5 +1,5 @@
-// Catches a slower, heavier or worse-looking game without anyone watching: CI
-// runs it on every push (.github/workflows/site.yml), limits are in qa/guard.json.
+// Catches a slower, heavier or worse-looking game. Run it before
+// pushing a game change, CI does not. Limits are in qa/guard.json.
 //   pnpm build && pnpm guard                         all parts
 //   pnpm guard phone day files                       only these parts
 //   pnpm guard --update --reason "why it may grow"   record the current numbers

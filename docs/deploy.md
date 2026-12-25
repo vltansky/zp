@@ -1,6 +1,6 @@
 # Публикация на vltansky.com
 
-Push в `main` запускает [сборку сайта](https://github.com/vltansky/vltansky.com/actions/workflows/deploy-wix.yml). Сайт берёт последний `main` игры и публикует веб-версию в `/zp/`. Ручной запуск [site.yml](https://github.com/vltansky/zp/actions/workflows/site.yml) только проверяет сборку. Успех запроса подтверждает запуск, итог публикации смотрите в репозитории сайта.
+Push в `main` запускает [сборку сайта](https://github.com/vltansky/vltansky.com/actions/workflows/deploy-wix.yml). Сайт берёт последний `main` игры и публикует веб-версию в `/zp/`. Тесты, типы и `guard` на этом пути не запускаются, выполните [проверки](checks.md) до отправки. Публикацию остановят только ошибка журнала изменений или сборки. Ручной запуск [site.yml](https://github.com/vltansky/zp/actions/workflows/site.yml) только проверяет сборку. Успех запроса подтверждает запуск, итог публикации смотрите в репозитории сайта.
 
 Для запуска нужен секрет `SITE_ACTIONS_TOKEN` с правом Actions write только для `vltansky/vltansky.com`. Для локальной проверки установите зависимости в обоих соседних репозиториях и создайте в корне сайта ссылку `ln -s ../../zp apps/zp`, если её ещё нет.
 

@@ -17,7 +17,7 @@ Run from the repository root after `pnpm build`:
    ```
    Verifies every `.anisotropy =` clamps to `device.anisotropy`, no new `onBeforeCompile` hook omits `customProgramCacheKey`, `textureCache.ts` hashes long standalone `data:` URIs, and baked `World.build()` frees dead one-shot fields without mutating caller input.
 
-2. **Guard rails (CI gate — deterministic held clock):**
+2. **Guard rails (run locally before every push, CI does not — deterministic held clock):**
    ```bash
    pnpm guard                        # full files + phone + day + dark
    pnpm guard phone                  # quick phone-only check (~15 s)

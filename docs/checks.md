@@ -2,7 +2,7 @@
 
 Выполняйте из корня игры. Для автоматической съёмки установите Google Chrome. Сборка очищает локальный каталог `dist/`, поэтому сохраняйте нужные снимки отдельно.
 
-Перед отправкой: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, затем `pnpm qa --affected`. Если менялась игра, ещё [`pnpm guard`](guard.md). Полный список сценариев Chrome лежит в `qa/scripts.json`.
+Перед отправкой: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, затем `pnpm qa --affected`. Если менялась игра, ещё [`pnpm guard`](guard.md). В CI этих проверок нет. Полный список сценариев Chrome лежит в `qa/scripts.json`.
 
 | Команда | Результат |
 | --- | --- |
