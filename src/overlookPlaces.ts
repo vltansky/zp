@@ -130,7 +130,7 @@ export class OverlookPlaces{
       button.setPointerCapture(e.pointerId)
     }
     button.onpointermove=button.onpointerup=e=>{
-      if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>6)press.cancelled=true
+      if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)press.cancelled=true
     }
     button.onpointercancel=e=>{if(press?.id===e.pointerId)press.cancelled=true}
     button.onclick=e=>{
