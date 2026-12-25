@@ -149,6 +149,7 @@
   "terraceSurvey": {},
   "timedRoutes": {},
   "trafficBodies": {},
+  "townPortals": {},
   "traffic": {},
   "trams": {"args":["{out}"]},
   "trolleybuses": {"args":["{out}"]},

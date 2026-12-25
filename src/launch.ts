@@ -15,6 +15,7 @@ import {landscapeOnFirstTap,landscapePrompt} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
+import {visiting} from './portal/gates.ts'
 
 const downloadTimeout=30000
 
@@ -98,7 +99,7 @@ async function launch(){
         })
         void startup.cover.catch(()=>{})
       }
-      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(bytes=>{
+      if(window.zpArrival||device.mobile&&(location.hash||visiting))void startup.map.then(bytes=>{
         prepareSurvey(bytes)
         if(startup.stage!=='street')progress(20)
       }).catch(()=>{})

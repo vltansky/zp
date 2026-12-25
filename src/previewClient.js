@@ -4,7 +4,7 @@ function launch({zoom,tilt,streetTilt},layouts){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  if(!container||location.hash||params.has('menu')||params.has('qa')||reduced.matches)return
+  if(!container||location.hash||params.get('portal')==='1'||params.has('menu')||params.has('qa')||reduced.matches)return
   const portrait=matchMedia('(orientation:portrait)')
   const view=document.createElement('div')
   const light=navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2||navigator.connection?.saveData

@@ -1,5 +1,6 @@
 import {playLandscape} from './landscape.ts'
 import {titleMusic} from './radio.ts'
+import {visiting} from './portal/gates.ts'
 
 // Keep the original title available explicitly. Default launches go straight to the street.
 export const menu=document.createElement('dialog')
@@ -33,8 +34,8 @@ menu.innerHTML=`
 document.body.append(menu)
 menu.oncancel=e=>e.preventDefault()
 const params=new URLSearchParams(location.search)
-export const directStart=!location.hash&&!params.has('qa')&&!params.has('menu')
-if(!location.hash&&!params.has('qa')&&params.has('menu'))menu.showModal()
+export const directStart=!location.hash&&!visiting&&!params.has('qa')&&!params.has('menu')
+if(!location.hash&&!visiting&&!params.has('qa')&&params.has('menu'))menu.showModal()
 const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)
 titleMusic(menu)

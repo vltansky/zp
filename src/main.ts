@@ -52,6 +52,7 @@ import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {goalBeacon} from './goalBeacon.ts'
+import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -100,7 +101,7 @@ async function start(){
   // (`mobileFast`), defer those ~10 MB GLBs until after the first playable frame
   // is revealed so #loading never stalls on background traffic downloads.
   const mobileFast=device.mobile&&!params.has('qa')
-  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
+  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!arrivalPlace&&!drive
   const deferLifeAfterOpen=deferTraffic&&mobileFast
   const mapped=startup.map
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle,mobileFast)
@@ -316,12 +317,12 @@ async function start(){
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // The map and R still use the first place as home. Only an unlinked
   // game starts on Sobornyi. Reference sweeps retain their original origin.
-  const opening=!key&&!referenceCapture
+  const opening=!key&&!arrivalPlace&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?'april':nearby))??city.places[0]
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening||arrivalPlace?'april':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival
+    arrivalPlace??(view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -566,6 +567,7 @@ async function start(){
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
+  const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
@@ -652,6 +654,7 @@ async function start(){
     if(session)sessionGroup.add(session.group)
   }
   function startRevealWork(){
+    portals.reveal()
     groundQueue.activate()
     // Defer leaf normal-map decodes on mobile so initial driving and traffic
     // GLBs do not contend with 12 texture decodes right at reveal.
@@ -707,6 +710,7 @@ async function start(){
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt)
+    portals.frame(dt,referenceCapture?0:now*.001,1-sky.light)
     // A game and a set walk mark their own way.
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
     // Driving can keep the queue busy for the whole trip. Count those

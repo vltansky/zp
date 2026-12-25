@@ -23,6 +23,7 @@
 | Поток машин, автобусы, трамваи | `src/traffic.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
 | Прохожие | `src/crowd.ts`, `src/footTraffic.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
+| Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
 | Карта и обзор сверху | `src/map.ts`, `src/mapLayer.ts`, `src/overlook.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |

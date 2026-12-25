@@ -12,5 +12,6 @@ export function loadsAtOnce({search,hash,returning,webdriver,agent}:Visit){
   if(search.includes('qa'))return true
   if(webdriver||robot(agent))return false
   // Low graphics is only linked from the button that restarts a lost context.
-  return returning||hash.length>1||params.get('graphics')==='low'
+  // Whoever steps out of another town's portal has already asked to come in.
+  return returning||hash.length>1||params.get('portal')==='1'||params.get('graphics')==='low'
 }
