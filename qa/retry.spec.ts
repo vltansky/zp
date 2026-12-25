@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {again,patientFetch} from '../src/retry.ts'
+
+function host(...answers:(Response|Error)[]){
+  const waits:number[]=[]
+  let asked=0
+  return {waits,get asked(){return asked},wait:async(ms:number)=>{waits.push(ms)},request:async()=>{
+    const answer=answers[Math.min(asked++,answers.length-1)]
+    if(answer instanceof Error)throw answer
+    return answer
+  }}
+}
+
+test('a refused file is asked for again, as late as the host asks',async()=>{
+  const h=host(new Response('',{status:429,headers:{'retry-after':'3'}}),new Response('',{status:503}),new TypeError('Failed to fetch'),new Response('map'))
+  assert.equal(await (await patientFetch(h.request,h.wait)).text(),'map')
+  assert.deepEqual(h.waits,[3000,1800,4500])
+})
+
+test('a missing file and a timeout are final',async()=>{
+  const missing=host(new Response('',{status:404}))
+  assert.equal((await patientFetch(missing.request,missing.wait)).status,404)
+  assert.equal(missing.asked,1)
+  const late=host(new Error('Map timeout'))
+  await assert.rejects(patientFetch(late.request,late.wait),/Map timeout/)
+  assert.equal(late.asked,1)
+})
+
+test('a file refused every time ends the start',async()=>{
+  const h=host(new Response('',{status:429}))
+  assert.equal((await patientFetch(h.request,h.wait)).status,429)
+  assert.equal(h.asked,4)
+  const broken=host(Error('decode'))
+  await assert.rejects(again(broken.request,broken.wait),/decode/)
+  assert.equal(broken.asked,4)
+})

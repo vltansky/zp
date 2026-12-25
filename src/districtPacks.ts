@@ -3,6 +3,7 @@ import type {Footprint} from './districtBuildings.ts'
 import type {Building} from './types.ts'
 import type {World} from './geography.ts'
 import {cachedMap} from './streamCache.ts'
+import {patientFetch} from './retry.ts'
 
 type Tile={i:number;j:number}
 export type DistrictRows=(
@@ -34,9 +35,13 @@ export function applyDistrict(world:World,rows:DistrictRows){
 async function download(url:string):Promise<DistrictRows>{
   const bytes=await cachedMap(url,async()=>{
     const controller=new AbortController()
-    const timer=setTimeout(()=>controller.abort(),15000)
+    let timer:ReturnType<typeof setTimeout>|undefined
     try{
-      const response=await fetch(url,{signal:controller.signal})
+      const response=await patientFetch(()=>{
+        clearTimeout(timer)
+        timer=setTimeout(()=>controller.abort(),15000)
+        return fetch(url,{signal:controller.signal})
+      })
       if(!response.ok)throw Error('District HTTP '+response.status)
       return new Uint8Array(await response.arrayBuffer())
     }finally{clearTimeout(timer)}

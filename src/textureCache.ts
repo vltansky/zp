@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
+import {PatientTextures} from './patientTextures.ts'
 
-const loader=new T.TextureLoader()
+const loader=new PatientTextures()
 const cache=new Map<string,T.Texture>()
 const placeholders=new WeakSet<T.Texture>()
 const pending=new WeakMap<T.Texture,(()=>void)[]>()

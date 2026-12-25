@@ -1,6 +1,7 @@
 import {leafSpray} from './leafSpray.ts'
 import {crownLamps} from './lampGrid.ts'
 import {device} from './deviceProfile.ts'
+import {patientImage} from './retry.ts'
 import {canopyCards} from './crownGeometry.ts'
 import * as T from 'three'
 import {texture} from './surface.ts'
@@ -417,9 +418,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
     started=true
     const stride=size*size*4,pixels=new Uint8Array(stride*depth)
     const decoded=paths.map(src=>{
-      const img=new Image()
-      img.src=src
-      const task=img.decode().then(()=>img)
+      const task=patientImage(src)
       void task.catch(()=>{})
       return task
     })

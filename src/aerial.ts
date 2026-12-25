@@ -2,15 +2,11 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import satellite from '../assets/satellite.jpg'
 import {applyCover} from './groundCover.ts'
+import {patientImage} from './retry.ts'
 
 export const aerial=new T.DataTexture()
 
-export async function preloadAerial(){
-  const image=new Image()
-  image.src=satellite
-  await image.decode()
-  return image
-}
+export const preloadAerial=()=>patientImage(satellite)
 
 // The embedded grid and the existing Sentinel color composite cover the same
 // rectangle. Upload them together to stay within the WebGL2 sampler limit.

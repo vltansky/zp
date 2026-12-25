@@ -26,6 +26,8 @@ import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,
 import {AtmosphereLut} from './atmosphereLut.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
+import {PatientTextures} from './patientTextures.ts'
+import {again} from './retry.ts'
 // Fog of the street materials in flight. At a kilometre it matches highAir.
 const highHaze=.00022
 const openSky=new T.Color(0xa9b4bf),flashSky=new T.Color(0xc9d6f5)
@@ -39,7 +41,7 @@ const skyImageReady=new Promise<void>(resolve=>skyLoaded=resolve)
 // 2048 cube, six 2048 depth buffers and two 1024 half-float cubes (350 MB).
 // Resize before Three sizes either cube, using the same cap as the upload.
 const skyLimit=device.textureSize
-const skyMap=new T.TextureLoader().load(sky,texture=>{
+const skyMap=new PatientTextures().load(sky,texture=>{
   try{
     const image=texture.image as HTMLImageElement
     if(image.width>skyLimit){
@@ -55,7 +57,7 @@ const skyMap=new T.TextureLoader().load(sky,texture=>{
 // Wait before compiling either scene. A stable environment keeps the same
 // material variants through startup, weather changes and adaptive quality.
 let hdrEnvironment:T.DataTexture|undefined
-const imageLighting=radiance&&!recovering?new HDRLoader().loadAsync(radiance).then(texture=>{
+const imageLighting=radiance&&!recovering?again(()=>new HDRLoader().loadAsync(radiance)).then(texture=>{
   texture.mapping=T.EquirectangularReflectionMapping
   hdrEnvironment=texture
   return texture

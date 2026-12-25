@@ -1,5 +1,6 @@
 import {raining} from './wetness.ts'
 import {resumeLater} from './startupWork.ts'
+import {patientImage} from './retry.ts'
 import {permanentGranite} from './outcrops.ts'
 import * as T from 'three'
 import {distantWoods} from './distantWoods.ts'
@@ -13,12 +14,7 @@ import {skylineWalls} from './riverSkyline.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
-export async function preloadHorizon(){
-  const image=new Image()
-  image.src=raster
-  await image.decode()
-  return image
-}
+export const preloadHorizon=()=>patientImage(raster)
 
 export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
   const {bounds}=world.city

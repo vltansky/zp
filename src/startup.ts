@@ -23,13 +23,29 @@ function loadingMeter(){
   return document.getElementById('cityProgress')??document.querySelector<HTMLElement>('#loading .loadTrack')
 }
 
+function reload(){
+  try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
+  location.reload()
+}
+
+// A page left open during a release asks for files that no longer exist. The
+// new page has them. Only once in ten minutes, so a real fault still shows.
+function reloadOnce(){
+  if(location.search.includes('qa'))return false
+  try{
+    if(Date.now()-Number(sessionStorage.getItem('zp-reload'))<600000)return false
+    sessionStorage.setItem('zp-reload',String(Date.now()))
+  }catch{return false}
+  reload()
+  return true
+}
+
 function retryButton(){
   const retry=document.createElement('button')
   retry.textContent='Повторити'
   retry.onclick=()=>{
     telemetry?.fault('retry',previous)
-    try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
-    location.reload()
+    reload()
   }
   return retry
 }
@@ -111,14 +127,18 @@ export async function land(){
   finally{clearTimeout(timer);input.stop()}
 }
 
-export function failed(error:unknown,message='Не вдалося завантажити місто. '){
+export function failed(error:unknown,message?:string){
   clearTimeout(stalledTimer)
+  // A message names a cause that a new page would only meet again.
+  // Never under a player already driving the starter street.
+  const playing=document.getElementById('cityProgress')
+  if(!message&&!playing&&/^https?:$/.test(location.protocol)&&reloadOnce())return
   window.zpArrival?.dispose()
   window.zpArrival=undefined
   const loading=loadingMeter()
   if(loading){
     loading.style.animation='none'
-    loading.replaceChildren(message,retryButton())
+    loading.replaceChildren(message??'Не вдалося завантажити місто. ',retryButton())
   }
   console.error(error)
 }

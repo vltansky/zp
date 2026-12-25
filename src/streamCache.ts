@@ -1,3 +1,5 @@
+import {patientFetch} from './retry.ts'
+
 type Bytes=Uint8Array<ArrayBuffer>
 
 // The geographic packs and the eleven GLBs have fixed slots. Rebuilding
@@ -18,6 +20,8 @@ function withTimeout<T>(task:Promise<T>,ms:number,label:string):Promise<T>{
     )
   })
 }
+
+const fetchModel=(url:string)=>patientFetch(()=>fetchWithTimeout(url))
 
 async function fetchWithTimeout(url:string){
   const controller=new AbortController()
@@ -136,12 +140,12 @@ export async function cachedFetch(url:string){
     return request
   }
   const key=slotFor(url)
-  if(!key)return fetchWithTimeout(url)
+  if(!key)return fetchModel(url)
   const cache=await openCache().catch(()=>undefined)
-  if(!cache)return fetchWithTimeout(url)
+  if(!cache)return fetchModel(url)
   const hit=await read(cache,url,key).catch(()=>undefined)
   if(hit)return new Response(hit)
-  const response=await fetchWithTimeout(url)
+  const response=await fetchModel(url)
   // Consume the cache branch concurrently so the loader can decompress
   // the first model chunks before the network finishes the download.
   if(response.ok&&response.body){

@@ -13,6 +13,7 @@ import {directStart} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
 import {landscapeOnFirstTap,landscapePrompt} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
+import {again,patientFetch} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
 import {visiting} from './portal/gates.ts'
@@ -34,9 +35,8 @@ async function downloadMap(url:string,from:number,to:number){
     clearTimeout(timer)
     timer=setTimeout(()=>controller.abort(Error('Map timeout')),downloadTimeout)
   }
-  bump()
   try{
-    const response=await fetch(url,{signal:controller.signal})
+    const response=await patientFetch(()=>{bump();return fetch(url,{signal:controller.signal})})
     if(!response.ok)throw Error('Map HTTP '+response.status)
     const length=Number(response.headers.get('content-length'))
     // A CDN can omit Content-Length or apply transfer compression. In either
@@ -89,7 +89,7 @@ async function launch(){
           const controller=new AbortController()
           const timer=setTimeout(()=>controller.abort(Error('Cover timeout')),downloadTimeout)
           try{
-            const response=await fetch(cover,{signal:controller.signal})
+            const response=await patientFetch(()=>fetch(cover,{signal:controller.signal}))
             if(!response.ok)throw Error('Cover HTTP '+response.status)
             return new Uint8Array(await response.arrayBuffer())
           }finally{clearTimeout(timer)}
@@ -112,7 +112,7 @@ async function launch(){
   let scene:Promise<typeof import('./main.ts')>|undefined
   async function loadScene(){
     if(street)deferPaint()
-    const module=await import('./main.ts')
+    const module=await again(()=>import('./main.ts'))
     if(street)await inSlices(paintCity())
     return module
   }

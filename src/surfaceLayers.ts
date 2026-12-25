@@ -12,6 +12,7 @@ import grain from '../assets/worn_asphalt_n.webp'
 import earth from '../assets/park_dirt.webp'
 import leaves from '../assets/leafy_grass.webp'
 import {device} from './deviceProfile.ts'
+import {patientFetch,patientImage} from './retry.ts'
 
 // A null source lets the browser drop the pixels once the GPU holds them.
 function sampling<X extends T.DataArrayTexture|T.CompressedArrayTexture>(map:X,release:()=>void){
@@ -28,7 +29,7 @@ function sampling<X extends T.DataArrayTexture|T.CompressedArrayTexture>(map:X,r
 async function decodeInWorker(paths:string[],size:number,compact:boolean):Promise<ScanLayers>{
   if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')throw Error('No worker canvas')
   const scans=await Promise.all(paths.map(async path=>{
-    const response=await fetch(path,typeof AbortSignal!=='undefined'&&'timeout' in AbortSignal?{signal:AbortSignal.timeout(15000)}:undefined)
+    const response=await patientFetch(()=>fetch(path,typeof AbortSignal!=='undefined'&&'timeout' in AbortSignal?{signal:AbortSignal.timeout(15000)}:undefined))
     if(!response.ok)throw Error('Scan HTTP '+response.status)
     return response.blob()
   }))
@@ -52,9 +53,7 @@ async function decodeInWorker(paths:string[],size:number,compact:boolean):Promis
 async function decodeHere(paths:string[],size:number):Promise<ScanLayers>{
   const stride=size*size*4,pixels=new Uint8Array(stride*paths.length)
   await Promise.all(paths.map(async(src,i)=>{
-    const image=new Image()
-    image.src=src
-    await image.decode()
+    const image=await patientImage(src)
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=size
     const ctx=canvas.getContext('2d')!

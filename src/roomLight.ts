@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {windowDressing} from './windowDressing.ts'
+import {PatientTextures} from './patientTextures.ts'
 import atlas from '../assets/window_rooms.webp'
 
 // A shared, mipmapped strip keeps longitude repeatable at the seam.
 // Its four rows use the source order in data/room_materials.mjs.
-export const roomTexture=new T.TextureLoader().loadAsync(atlas).then(t=>{
+export const roomTexture=new PatientTextures().loadAsync(atlas).then(t=>{
   t.colorSpace=T.SRGBColorSpace
   t.wrapS=T.RepeatWrapping
   t.flipY=false
