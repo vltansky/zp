@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {axis,midline,roadLevel,outside,damContact} from './damba.ts'
-import {texture} from './surface.ts'
+import {groundNoise,texture} from './surface.ts'
 import {Batch} from './street.ts'
 import asphalt from '../assets/worn_asphalt.webp'
 import normal from '../assets/worn_asphalt_n.webp'
 import stone from '../assets/pavement_diffuse.png'
 import type {Point} from './types.ts'
 
+// Metres of deck under one repeat of the asphalt scan.
+const roadTile=2.4
 type Edge=(u:number)=>number
 
 // A shared deck avoids coplanar overlap between the two carriageways where
@@ -15,18 +17,28 @@ export function embankment(){
   const batch=new Batch()
   const surface=new T.MeshStandardMaterial({map:texture(asphalt),normalMap:texture(normal,false),
     normalScale:new T.Vector2(.24,.24),color:new T.Color(1.28,1.88,2.55),roughness:.86})
+  // Chips the size of cobbles gave the scale away. Tile the scan finer, calm it
+  // and let broad worn streaks run with the traffic instead.
+  surface.customProgramCacheKey=()=>'embankment-road'
+  surface.onBeforeCompile=s=>{
+    s.fragmentShader=groundNoise+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 deck=vMapUv*${roadTile.toFixed(1)};
+      float tone=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+      diffuseColor.rgb=mix(vec3(.105),mix(vec3(tone),diffuseColor.rgb,.35),.5);
+      diffuseColor.rgb*=mix(.76,1.2,groundNoise(deck*vec2(.045,.85))*.6+groundNoise(deck*vec2(.31,.42)+9.)*.4);`)
+  }
   const pavement=new T.MeshStandardMaterial({map:texture(stone),color:0xbeb5ab,roughness:.91})
   const line=new T.MeshStandardMaterial({color:0xc6bfa8,roughness:.87})
   const median=new T.MeshStandardMaterial({color:0x72734b})
   const offset=(fn:Edge,h:number):Edge=>s=>fn(s)+h
-  function ribbon(a:number,b:number,l:Edge,r:Edge,h:number,m:T.Material,dash=false){
+  function ribbon(a:number,b:number,l:Edge,r:Edge,h:number,m:T.Material,dash=false,tile=6){
     const positions:number[]=[],uv:number[]=[],indices:number[]=[]
     for(let s=a;s<=b;s++){
       const i=positions.length/3
       for(const d of [l(s),r(s)]){
         const [x,z]=axis(s,d)
         positions.push(x,roadLevel(s)+h,z)
-        uv.push(s/6,d/6)
+        uv.push(s/tile,d/tile)
       }
       if(s>a&&(!dash||s%9<3))indices.push(i-2,i-1,i,i,i-1,i+1)
     }
@@ -40,7 +52,7 @@ export function embankment(){
   }
   const start=4,end=779
   const left:Edge=u=>outside(u,-1)+1.55,right:Edge=u=>outside(u,1)-1.55
-  ribbon(start,end,left,right,.039,surface)
+  ribbon(start,end,left,right,.039,surface,false,roadTile)
   ribbon(start,end,offset(midline,-.32),offset(midline,.32),.207,median)
   const box=new T.BoxGeometry()
   const concrete=new T.MeshStandardMaterial({roughness:.87})

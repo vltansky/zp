@@ -69,7 +69,7 @@ export const roadShader=`
    bandWear=wear.r*gritVar*(1.-smoothstep(23.,38.,camDist));
    bitumen=mix(road*1.19,aggregate,.51);
    bitumen=mix(bitumen,exposed,.18+.25*roughPatch);
-   bitumen*=1.-.14*bandWear-.32*gritEdge;
+   bitumen*=1.-.24*bandWear-.32*gritEdge;
    // Dark broken cores and exposed stone at the lip share the existing grit mask.
    spall=smoothstep(.71,.89,wear.g+clamp(aggregate.g,-.08,.08))*(1.-smoothstep(22.,38.,camDist));
    bitumen=mix(bitumen,bitumen*.48+exposed*.12,spall);

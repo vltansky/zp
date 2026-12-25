@@ -10,6 +10,8 @@ earth.onBeforeCompile=s=>{
   // detail. Fading the outer ring leaves the underlying path visible.
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
+    // The park scan is orange. Under a street tree the same soil is dusty grey.
+    diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.45);
     vec2 root=vMapUv-.5;
     float angle=atan(root.y,root.x),r=length(root);
     float ridge=.5+.5*sin(7.*angle+2.2*r+sin(3.*angle));

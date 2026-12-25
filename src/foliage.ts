@@ -129,6 +129,14 @@ const dropHidden=`#include <project_vertex>
 const shadows=new WeakMap<T.Material,T.Material>()
 export const leafShadow=(m:T.Material)=>shadows.get(m)
 
+// The baked maps are a dusty olive, and the warm sun pushed that on to mustard:
+// sunlit crowns measured a hue of 51 to 60 degrees, where summer leaves sit
+// near 80 to 95. Take the red out here, so every leaf material agrees and the
+// sun can keep its colour. Amber evenings still come from the light.
+export const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
+// Light passing through a leaf comes out green, not yellow.
+const throughLeaf='vec3(.62,.9,.36)'
+
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=diffuseSrcs.map((src,i)=>{
   const m=new T.MeshStandardMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86})
@@ -187,6 +195,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
       float detailFade=1.-smoothstep(45.,110.,viewDist);
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
+      ${summerLeaf}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -273,7 +282,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
           float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
           float thin=smoothstep(.025,.19,diffuseColor.g);
           // Backlit crown edges glow most: thin outer leaves pass the most sun.
-          vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+          vec3 transmission=${throughLeaf}*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
           vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
           // The underside of a nearby canopy receives transmitted daylight
           // even where its own upper cards occlude the directional shadow map.
@@ -282,7 +291,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
             float under=smoothstep(.09,.52,dot(viewRay,up));
             float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
             float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
-            light+=diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
+            light+=diffuseColor.rgb*vec3(.55,.73,.32)*scatter*(.65+.35*branch.z);
           }
           reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
         }
@@ -317,6 +326,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     float facing=abs(dot(normalize(face),normalize(vViewPosition)));
     diffuseColor.a*=coverage*smoothstep(.08,.34,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
+    ${summerLeaf}
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     ${detailed?`// The normals point out of the crown on both faces of a leaf.
@@ -328,7 +338,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
       if(light>0.){
         float through=max(0.,dot(-normalize(vViewPosition),sun));
         float g2=through*through;
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.95,1.,.51)*
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*${throughLeaf}*
           directionalLights[0].color*light*(.11+.58*g2*g2);
       }
     #endif
@@ -542,6 +552,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
     float detailFade=1.-smoothstep(45.,110.,viewDist);
     if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);
+    ${summerLeaf}
     if(rimFade!=0.){
       float hue=crownHue*2.-1.;
       diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
@@ -603,14 +614,14 @@ unifiedLeaves.onBeforeCompile=s=>{
         float warm=through*through*through*through;
         float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
         float thin=smoothstep(.025,.19,diffuseColor.g);
-        vec3 transmission=vec3(.94,1.,.56)*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+        vec3 transmission=${throughLeaf}*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
         vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
         float nearCrown=1.-smoothstep(7.,18.,viewDist);
         if(nearCrown>0.){
           float under=smoothstep(.09,.52,dot(viewRay,up));
           float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
           float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
-          light+=diffuseColor.rgb*vec3(.74,.73,.44)*scatter*(.65+.35*branch.z);
+          light+=diffuseColor.rgb*vec3(.55,.73,.32)*scatter*(.65+.35*branch.z);
         }
         reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
       }

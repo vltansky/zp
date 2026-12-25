@@ -341,7 +341,7 @@ ${riverWater}
    _nearBlock=block;_nearRuv=ruv;
  }
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3170.,-2391.)));
- ground=mix(ground,ground*vec3(1.53,2.04,.95),lawn);
+ ground=mix(ground,ground*vec3(1.42,1.74,1.04),lawn);
  float _fade=0.,_roughPatch=0.,_bandWear=0.,_spall=0.,_resurfaced=0.,_loose=0.,_cover=0.,_living=0.;
  vec3 _wear=vec3(0.),_exposed=vec3(0.),_leafDust=vec3(0.),_earth=vec3(0.);
  vec2 _laneUV=vec2(0.),_stoneUV=vec2(0.),_laneDx=vec2(0.),_laneDy=vec2(0.),_stoneDx=vec2(0.),_stoneDy=vec2(0.);
@@ -381,7 +381,7 @@ ${riverWater}
  // asphalt, paving and sod stop repeating once the close-up wear fades out.
  float macro=groundNoise(st*.047)*.6+groundNoise(st*.13+7.)*.4;
  float macroWide=groundNoise(st*.0113+3.);
- road*=mix(.8,1.13,macro)*mix(.9,1.08,macroWide);
+ road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
  vec3 _aprilLayers=vec3(0.);
@@ -407,6 +407,10 @@ ${riverWater}
    foot=mix(foot,foot*vec3(.87,.91,.98)+vec3(.035,.026,.016),curbFoot*(.26+.58*noiseVal.r));
    _aprilLayers=aprilLayers;
  }
+ // The asphalt scans are brown, and the warm sun made whole streets look like
+ // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
+ // and a third of their colour.
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.36);
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.53,.45),marking*.9);
  float _shallow=0.;

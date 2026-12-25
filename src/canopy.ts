@@ -20,6 +20,13 @@ import {rootSoil} from './rootSoil.ts'
 const bark=texture(willow),grain=texture(normal,false)
 bark.repeat.set(1.2,2.6);grain.repeat.copy(bark.repeat)
 export const wood=new T.MeshStandardMaterial({map:bark,normalMap:grain,normalScale:new T.Vector2(.72,.72),roughness:.94})
+// The willow scan is red-brown. Street limes, chestnuts and elms have grey bark
+// with a trace of brown, so keep the relief and most of the lightness only.
+wood.customProgramCacheKey=()=>'bark'
+wood.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.3)*vec3(1.42,1.42,1.38);`)
+}
 const bough=new T.CylinderGeometry(.235,.5,1,5,1,true)
 const trunk=new T.CylinderGeometry(.391,.5,1,10,1,true)
 const cement=new T.CylinderGeometry(.336,.5,1,10)

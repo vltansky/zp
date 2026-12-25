@@ -41,7 +41,7 @@ export const lawnDetail=`
  ground=mix(ground,dust*vec3(.83,.78,.71),cover*soilRim*(.71-.24*verdure));
  // Preserve the tended institute lawn. Its archived photo shows bright
  // blades along the stairs even though this pixel includes the portico.
- ground*=mix(vec3(1.),vec3(1.32,1.68,.96)*(.78+.37*growth+.16*thatch),campusGrass);
+ ground*=mix(vec3(1.),vec3(1.2,1.41,.94)*(.78+.37*growth+.16*thatch),campusGrass);
  }
 `
 

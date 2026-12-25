@@ -50,8 +50,8 @@ material.onBeforeCompile=s=>{
       p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));
       return fract(sin(p)*43758.5453);
     }
-    // One layer of sun images through leaf gaps: soft ellipses of mixed size
-    // and brightness. Most cells stay empty, so spots never form a grid.
+    // One layer of sun images through leaf gaps: soft, ragged patches of mixed
+    // size and brightness. Most cells stay empty, so spots never form a grid.
     float fleckLayer(vec2 q,float size,float fill){
       vec2 cell=floor(q),f=fract(q);
       float v=0.;
@@ -61,7 +61,7 @@ material.onBeforeCompile=s=>{
         vec2 r=o+.5+.4*sin(6.283*h+fleckClock*vec2(.31,.23))-f;
         float rad=size*(.35+.9*h.y);
         float b=.3+.7*fract(h.x*13.7+h.y*5.1);
-        v=max(v,b*(1.-smoothstep(rad*.2,rad,length(r))));
+        v=max(v,b*(1.-smoothstep(0.,rad,length(r))));
       }
       return v;
     }
@@ -72,7 +72,11 @@ material.onBeforeCompile=s=>{
       vec2 az=normalize(sunDir.xz+vec2(1e-4)),side=vec2(-az.y,az.x);
       vec2 q=vec2(dot(p,az)*max(sunDir.y,.3),dot(p,side));
       q+=.08*vec2(sin(fleckClock*.9+p.x*.31),cos(fleckClock*.7+p.y*.27));
-      float spots=max(fleckLayer(q*1.3,.42,.48),.8*fleckLayer(q*2.9+17.,.38,.6));
+      // Leaves cut into every gap, so no spot keeps a clean round edge. Without
+      // the bend the spots read as a pattern of polka dots on the road.
+      vec2 bend=vec2(sin(q.y*9.1+q.x*3.7)+.6*sin(q.x*17.3-q.y*5.9),cos(q.x*8.3-q.y*4.3)+.6*cos(q.y*15.7+q.x*6.1));
+      q+=.055*bend;
+      float spots=max(.75*fleckLayer(q*2.3,.5,.5),.7*fleckLayer(q*4.7+17.,.46,.62));
       vec2 g=floor(p*.28),t=fract(p*.28);t=t*t*(3.-2.*t);
       float patchy=mix(mix(fleckHash(g).x,fleckHash(g+vec2(1.,0.)).x,t.x),mix(fleckHash(g+vec2(0.,1.)).x,fleckHash(g+1.).x,t.x),t.y);
       return spots*smoothstep(.3,.8,patchy);

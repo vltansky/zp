@@ -121,8 +121,11 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
           vec2 p=gl_PointCoord*2.-1.;
           float r=dot(p,p);
           vec4 leaf=texture(canopy,vec2(p.x*.5+.5,p.y*.35+.64));
-          if(leaf.a<.44||r>1.1)discard;
-          c*=mix(.55,1.88,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
+          // A bitten outline that differs from tree to tree. Even bright discs
+          // made the city look like a board game.
+          float bite=texture(grain,p*.05+world.xz*.37).r*.6+texture(grain,p*.13+world.zx*.21).r*.4;
+          if(leaf.a<.44||r>.62+.85*bite)discard;
+          c*=mix(.62,1.5,leaf.g)*(.83+.28*sqrt(max(0.,1.-r))-.14*p.y-.11*p.x);
         }
         c=c*lightTint+lamps*vec3(1.,.66,.34);
         // Use the live weather's haze with the same altitude compensation
@@ -488,7 +491,7 @@ async function bakeApril(encoded,layers,lighting,canvas,{height:h,tilt,lens:foca
     for(const [x,z,h,d] of stems){
       const tone=Math.abs(Math.sin(x*3+z))*.16
       const ground=altitude(x,z)
-      vertex(x,ground+h*.68,z,[.19+tone,.32+tone*.61,.18],d*1.15,0,3,ground,-1)
+      vertex(x,ground+h*.68,z,[.165+tone*.62,.25+tone*.55,.145],d*1.15,0,3,ground,-1)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,buffer.subarray(0,k),gl.STATIC_DRAW)
