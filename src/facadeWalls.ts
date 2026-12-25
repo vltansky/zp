@@ -249,10 +249,7 @@ export function facadeWalls(s:WallScope){
     }
     if(flat&&lod<2&&w>1.4)f.box(w/2,top-.02,w,.64,.04,.3,0xb4aea4)
     const faces=lod===0||home
-    const college=id===5674898||id===5674899
-    // The courtyard face meets bare buff brick over a dark plinth.
-    // Keep the authored masonry details of the main block on its other walls.
-    const labWall=id===5674899&&f.u>.61&&f.v<-.76&&w>90
+    const college=id===5674898
     const raisedCellar=id===118587614&&!!survey
     const h=raisedCellar?1.235:academy?1.27:home?.86:college?1.29:id===114432041?.46:id===52500958?.54:.65
     // The courtyard and lane foundations supply both layers. Do not double the
@@ -313,8 +310,8 @@ export function facadeWalls(s:WallScope){
       if(shade)(b.paint.bond??=new Bond()).ashlar(first,w,top-y-.37)
     }else if(!insideHome&&!section){
       const start=rear?bottom:y+h
-      f.panel(w/2,start,w,top-start,0,archiveYard?0xcbb798:archiveRear?0xb7a28e:labWall?0xc7b79d:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
-        labWall||archiveRear||archiveYard?b.brick:mat,home?5.8:brick||labWall||archiveYard?2.56:3.64,archiveYard?.81:tiled?.89:.67)
+      f.panel(w/2,start,w,top-start,0,archiveYard?0xcbb798:archiveRear?0xb7a28e:dovzhenkoRear?0xc4c2b7:metalurhiv22Rear?0x756c62:lobanovskohoRear?.wall??tint,
+        archiveRear||archiveYard?b.brick:mat,home?5.8:brick||archiveYard?2.56:3.64,archiveYard?.81:tiled?.89:.67)
     }
     if((ashlar||stone)&&!gate&&shade)(mat.bond??=new Bond()).ashlar(faceStart,w,top-y-h)
     if(mayakovskyRear===3&&gate)rear186Gable(f,gate.x,top)
@@ -323,7 +320,7 @@ export function facadeWalls(s:WallScope){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
       continue
     }
-    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:labWall?0x65554c:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
     if(faces&&!section){
       f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
       if(home){
@@ -752,8 +749,7 @@ export function facadeWalls(s:WallScope){
           f.box(x,sill-.041,width+.14,.057,.172,.18,0xb3b1a7)
           if(idx%3===0)f.patina(x,sill-.38,width+.09,.34,.018,idx%2)
         }
-        if(faces&&labWall&&!j)windowBars(f,x,sill,width,wh,0x66615a)
-        if(faces&&college&&!labWall&&w>=11&&i%2===0&&!(id===5674898&&edge===1)){
+        if(faces&&college&&w>=11&&i%2===0&&edge!==1){
           f.box(x-bay*.48,floor+1.28,.35,j===2?rise-.77:rise,.28,.31,0xf6e5c6)
           if(j===0)f.pane(x,y-.03,width*.86,.82,.098,0,0x7c6765)
         }

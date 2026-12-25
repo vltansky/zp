@@ -100,7 +100,7 @@ function turret(b:Batches,[x,z]:Point,base:number,lod:number,cap:Cap){
 
 export const place:Place={name:'vinter10',buildings:[[vinterId,{
   facade({b,building,ring,y,bottom,lod,elevation,cap}){
-    const base=y+1.4
+    const base=y+2.6
     for(const [i,a] of ring.entries()){
       const c=ring[(i+1)%ring.length],f=new Face(a,c,b),w=f.length
       f.panel(w/2,bottom,w,base+14.4-bottom,0,render,b.stucco)
