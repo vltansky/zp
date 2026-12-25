@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {whiteKerb} from './sobornyiMedian.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
@@ -66,15 +67,18 @@ export function kerbShape(lowA:boolean,lowB:boolean){
   return geo
 }
 
-export function drawKerb(batch:Batch,material:T.Material,height:Elevation,run:Run&{angle:number},
+export function drawKerb(batch:Batch,material:T.Material,height:Elevation,run:Run&{angle:number;n?:number},
   near:boolean,aged:boolean,cut:Cut){
-  const {angle}=run
+  const {angle}=run,paint=run.n===undefined?undefined:whiteKerb(run.x,run.z,run.n)
   for(const {x,z,dx,dz,span,lowA,lowB} of kerbSections(run,near,cut)){
     const a=height(x-dx/2,z-dz/2),b=height(x+dx/2,z+dz/2)
     const q=new T.Quaternion().setFromEuler(new T.Euler(0,angle,Math.atan2(b-a,span),'YXZ'))
     // Position-based variation must not advance the parking or grass RNG.
-    const grain=Math.sin(x*73.7+z*37.3),tone=(aged?.8:1.28)*(.95+.14*grain)
-    const tint=new T.Color(tone*.86,tone,tone*1.31)
+    const grain=Math.sin(x*73.7+z*37.3)
+    let tone=(aged?.8:1.28)*(.95+.14*grain)
+    // Bare stones between the painted ones are worn and dark.
+    if(paint===false)tone*=.55
+    const tint=paint?new T.Color(2.9,3.05,3.5):new T.Color(tone*.86,tone,tone*1.31)
     const gap=Math.min(span*.1,.014+.004*grain)
     batch.stamp(kerbShape(lowA,lowB),material,x,(a+b)/2,z,Math.hypot(span,b-a)-gap,aged?.7:1,1,q,tint)
     if(near&&!lowA&&!lowB)batch.shadow(x,(a+b)/2,z,span*1.85,.53,angle)
