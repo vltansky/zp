@@ -169,7 +169,7 @@ test('the right stick looks at a per-second rate with a smooth curve',()=>{
 })
 test('actions fire once per press and never repeat while held',()=>{
   const g=new GamepadInput()
-  const map:[number,string,boolean][]=[[3,'mode',false],[3,'mode',true],[2,'chooser',false],[9,'pause',true],[8,'map',false],[1,'ride',false]]
+  const map:[number,string,boolean][]=[[3,'mode',false],[3,'mode',true],[2,'chooser',false],[9,'pause',true],[8,'map',false],[1,'ride',false],[4,'smoke',false]]
   for(const [button,action,drive] of map){
     const frames=hold(g,pad({press:[button]}),30,'play',drive)
     assert.deepEqual(frames[0].actions,[action],action)

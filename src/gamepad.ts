@@ -11,6 +11,7 @@ import type {Drive} from './joystick.ts'
 //   RB / R1 (5), B (1)  handbrake       LB / L1 (4)   rear view
 //   A / Cross (0)       jump on foot (again in the air), nitro in the car (Shift)
 //   B / Circle (1)      bus on foot (Y)
+//   LB / L1 (4)         light a cigarette, take a drag on foot (O)
 //   Y / Triangle (3)    car, exit (E)   X / Square (2)  transport (V)
 //   L3 (10)             run on foot, horn in the car (G)
 //   R3 (11)             change request on foot and in the car (I)
@@ -21,7 +22,7 @@ type PadButton={readonly pressed:boolean;readonly value:number}
 export type PadState={readonly axes:readonly number[];readonly buttons:readonly PadButton[];readonly mapping:string;readonly connected:boolean
   readonly vibrationActuator?:{playEffect?:(type:'dual-rumble',effect:{duration:number;strongMagnitude:number;weakMagnitude:number})=>Promise<unknown>}|null}
 type Navigator={getGamepads?:()=>ArrayLike<PadState|null>}
-type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'|'request'
+type PadAction='mode'|'chooser'|'ride'|'horn'|'map'|'pause'|'request'|'smoke'
 type PadNav='up'|'down'|'left'|'right'|'confirm'|'back'|'pause'|'map'|'chooser'|'request'
 // play moves the player, menu only navigates, off ignores the pad.
 export type PadMode='play'|'menu'|'off'
@@ -136,6 +137,7 @@ export class GamepadInput{
         this.run=false
       }else{
         if(edge(B))actions.push('ride')
+        if(edge(LB))actions.push('smoke')
         f=clamp(dy-ly,-1,1);s=clamp(dx+lx,-1,1)
         // L3 starts a run that lasts until the stick returns to rest.
         if(edge(L3))this.run=true

@@ -56,6 +56,7 @@ import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
+import {smokeBreak} from './smokeBreak.ts'
 import {garage,starterGarage} from './garage.ts'
 import {Controls,arrivalView} from "./control.ts"
 import {riverHorizon,preloadHorizon} from './riverHorizon.ts'
@@ -554,6 +555,7 @@ async function start(){
     drive.stop()
   }
   ui.drink=drink
+  const smokes=smokeBreak(ui,scene,world,cam,group=>optic.compileAsync(group,sky.quality))
   // A roof link offsets only the lens. Leaving photo mode restores the
   // walkable arrival and its own heading instead of dropping from the roof.
   if(prospect?.photo&&view===prospect){
@@ -841,7 +843,9 @@ async function start(){
     grass.frame(cam.position)
     rubbish.frame(cam.position)
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
+    smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     garageFleet.frame(p,!traffic.worn&&(seated||!obscured),ui.paused?0:dt,road)
@@ -872,11 +876,11 @@ async function start(){
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
-    vessels.group.visible=false
+    vessels.group.visible=smokes.group.visible=false
     // Map windows never sample the probes, and a pan would refresh them often.
     if(!wasHigh)glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
-    vessels.group.visible=true
+    vessels.group.visible=smokes.group.visible=true
     session?.frame(dt,now,!obscured)
     shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
@@ -973,7 +977,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

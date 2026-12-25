@@ -50,6 +50,7 @@ import {nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {hudText} from './hudText.ts'
 import type {cafeDrink} from './cafeDrink.ts'
+import {noSmoking,type Smoking} from './smoking.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -168,6 +169,7 @@ export class Controls{
   look?:{id:number;at:Point}
   private lastLocation=''
   drink?:CafeDrink
+  smoke?:Smoking
   // Other players seated at the same or the next table, from multiplayer.
   company:()=>string[]=()=>[]
   // Other players anywhere in the city, from multiplayer.
@@ -206,13 +208,13 @@ export class Controls{
     <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Завдання" aria-label="Завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
     <button id="requestHud" title="Запросити зміни на карті (I)" aria-label="Запросити зміни на карті (I)"><kbd>I</kbd>Запросити зміни</button>
-    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
+    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>J</kbd> Завдання <kbd>Esc</kbd> Меню</div>
+    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>O</kbd> Закурити</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>J</kbd> Завдання <kbd>Esc</kbd> Меню</div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>${models.length+2}</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${pedals()}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${pedals()}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -750,6 +752,14 @@ export class Controls{
       // The glass across the table rings only with someone sitting there.
       if(names.length)clink(this.audio,sound.muted)
     }
+    el('puff').onclick=el('cigarette').onclick=()=>{
+      if(this.paused||this.photo.active||this.operator||!this.smoke)return
+      const why=noSmoking(player)
+      if(why)this.toast(why)
+      else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?'Закурюємо':'Закурюємо · O — затяжка, U — викинути')
+      this.last=0
+    }
+    el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
     el('mode').onclick=()=>{
       if(this.vessels?.use())return
       if(player.visitClub()){
@@ -864,6 +874,8 @@ export class Controls{
         if(e.code==='KeyP'){this.photo.toggle();return}
         if(e.code==='KeyY'){el('ride').click();return}
         if(e.code==='KeyB'){el('sit').click();return}
+        if(e.code==='KeyO'){el('puff').click();return}
+        if(e.code==='KeyU'){el('stub').click();return}
         if(e.code==='KeyK'&&player.seat){el('cheer').click();return}
         if(e.code==='Space'&&player.seat){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
@@ -921,6 +933,7 @@ export class Controls{
     zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,this.stickRadius||this.readStickRadius()))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
     for(const b of el('pad').querySelectorAll('button')){
+      if(b.id==='cigarette')continue
       b.onpointerdown=e=>{
         b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)
       }
@@ -974,6 +987,7 @@ export class Controls{
         else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
         else if(action==='ride')el(el('ride').hidden&&(!el('sit').hidden||this.player.seat)?'sit':'ride').click()
         else if(action==='horn')el('horn').click()
+        else if(action==='smoke')el('puff').click()
         else if(action==='map')open(places)
         else if(action==='request')el('requestBtn').click()
         else pause()
@@ -1018,6 +1032,7 @@ export class Controls{
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
     el('KeyQ').hidden=!photo
     el('Nitro').hidden=!drive||photo
+    el('cigarette').hidden=drive||photo||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
     document.body.classList.toggle('passenger',!!this.player.trip)
@@ -1176,6 +1191,12 @@ export class Controls{
     el('cheer').hidden=!p.seat
     this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')
     this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':'Ковток кави')+' <kbd>Пробіл</kbd>')
+    const lit=!!this.smoke?.lit
+    // The round button already takes the drags on a phone.
+    el('puff').hidden=!lit||this.touch
+    el('stub').hidden=!lit
+    this.shown.html('puff',lit?'Затяжка <kbd>O</kbd>':'')
+    this.shown.html('stub',lit?'Викинути <kbd>U</kbd>':'')
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30

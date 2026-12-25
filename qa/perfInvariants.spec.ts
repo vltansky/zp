@@ -146,6 +146,7 @@ const allowedUnculled=new Set([
   'src/aerialCity.ts',
   'src/boatWake.ts',
   'src/boats.ts',
+  'src/cigarette.ts',
   'src/cafeHands.ts',
   'src/craft.ts',
   'src/craftParts.ts',

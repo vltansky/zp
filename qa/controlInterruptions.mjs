@@ -124,7 +124,7 @@ await withBrowser(async browser=>{
   assert.deepEqual(await keys(),['Space'])
   await touch('touchEnd')
   assert.deepEqual(await keys(),[])
-  assert.deepEqual(await page.locator('#pad button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['Space'])
+  assert.deepEqual(await page.locator('#pad button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['cigarette','Space'])
   await page.evaluate(()=>{controls.player.drive=true;controls.mode()})
   const k=page.keyboard
   const failures=[]
