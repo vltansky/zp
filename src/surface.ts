@@ -242,6 +242,10 @@ ${riverWater}
  vec3 tar=texture2D(asphalt,st*mat2(.0955,.0417,-.0417,.0955)).rgb;
  vec3 tarWide=texture2D(asphalt,st*mat2(-.0127,.0195,-.0195,-.0127)).rgb;
  float cracked=tar.g*(.25+.75*smoothstep(.66,.34,macro));
+ // Nobody has resurfaced the circus square: cracks run all over it, and the
+ // wide read supplies the long poured seams of the 2016 panorama.
+ float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
+ cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.85*tarWide.g)));
  float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.78*cracked);
  vec3 road=vec3(.0753);
 
@@ -449,6 +453,8 @@ ${riverWater}
  // and a trace of their colour. The slight blue offsets the low red-to-blue
  // ratio of the sun, as dark stone does, so sunlit asphalt stays grey.
  road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,1.27);
+ // Weeds root in the seams of the old square.
+ road=mix(road,vec3(.052,.066,.026),oldSquare*cracked*.8*smoothstep(.5,.62,macro));
  // The dirt scan behind 'shade' holds wheel ruts that drew stripes 15 m apart
  // over every street. Hard surfaces have their own stains.
  shade=mix(shade,.66,smoothstep(.3,.8,m.g)*(1.-customBlock));

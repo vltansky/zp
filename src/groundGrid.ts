@@ -43,7 +43,7 @@ import {paintGardens} from './frontGardens.ts'
 import {paintApproach} from './yardWalk.ts'
 import {paintSurfaces} from './hardscape.ts'
 import {stopWalks} from './stopWalks.ts'
-import {mallCourt,cinemaCourt,libraryCourt,museumCourt} from './civicPlan.ts'
+import {asphaltSquare,mallCourt,cinemaCourt,libraryCourt,museumCourt} from './civicPlan.ts'
 import {yardSurfaces} from './gymnasiumPlan.ts'
 import {campusPaving,onCampusPaving} from './institutionPlan.ts'
 import {pintaPaved,walkPolygons as pintaWalks} from './pintaPlan.ts'
@@ -186,7 +186,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     const col=new Map([['parking','#003caa'],['pedestrian','#0000e4'],['pitch','#b80000'],['sand','#00ffff'],['wood','#950000'],['forest','#990000'],['water','#ff00ff'],['square','#0000ff']]).get(a.type)
     if(!col||a.use)continue
     const surface=a.parking?.surface??(a.type==='pedestrian'?a.surface:undefined)
-    g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':col
+    g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':asphaltSquare(a)?'#00ea00':col
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
   }

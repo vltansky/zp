@@ -1,4 +1,5 @@
-import type {Point} from './types.ts'
+import {inside} from './geography.ts'
+import type {Area,Point} from './types.ts'
 
 // The shop windows, the gallery and the crossing share one paved
 // forecourt in the 2015 views. Keep the same bounds for grass and paving.
@@ -29,6 +30,13 @@ export function museumWindow(grade:number,top:number){
 }
 
 export const circusId=112599984,festivalId=2852676
+
+// Squares mapped without a surface that a 2016 street panorama shows in old
+// patched asphalt. One point inside each mapped ring.
+const asphaltSquares:Point[]=[[1840,520],[1865,440]]
+export function asphaltSquare(a:Area){
+  return a.type==='pedestrian'&&!a.surface&&asphaltSquares.some(([x,z])=>inside(x,z,a.p))
+}
 
 // Local coordinates along each front and out into the open forecourt.
 // Keep the trees along the sides and the sidewalk across the avenue.

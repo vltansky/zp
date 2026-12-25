@@ -3,13 +3,14 @@ import {device} from './deviceProfile.ts'
 import {paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {paintSurfaces} from './hardscape.ts'
+import {asphaltSquare} from './civicPlan.ts'
 import {paintShops} from './shopPaving.ts'
 import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
 import {random,isDrive,isRail,size,type World,type Cell} from './geography.ts'
 import {asphaltRepairs,finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
-import type {Point,Road} from './types.ts'
+import type {Area,Point,Road} from './types.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
 // Offsets are sampled at the same vertices as the lane dividers. Use the
@@ -107,6 +108,49 @@ function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell){
   })
 }
 
+// A square has no lanes to follow, so mended rectangles, poured seams and
+// blown sand lie anywhere. Everything is seeded by the ring, not by the page.
+function squareRepairs(g:CanvasRenderingContext2D,a:Area){
+  const xs=a.p.map(p=>p[0]),zs=a.p.map(p=>p[1])
+  const x=Math.min(...xs),z=Math.min(...zs),w=Math.max(...xs)-x,h=Math.max(...zs)-z
+  const roll=random(Math.imul(Math.round(xs[0]*8),73856093)^Math.round(zs[0]*8))
+  g.save()
+  g.beginPath()
+  for(const p of a.p)g.lineTo(...p)
+  g.closePath()
+  g.clip()
+  for(let i=w*h/170;i>0;i--){
+    const u=x+roll()*w,v=z+roll()*h,r=1.4+roll()*3
+    const sand=g.createRadialGradient(u,v,0,u,v,r)
+    sand.addColorStop(0,'#006e00');sand.addColorStop(1,'#006e0000')
+    g.fillStyle=sand;g.fillRect(u-r,v-r,2*r,2*r)
+  }
+  for(let i=w*h/95;i>0;i--){
+    g.save()
+    g.translate(x+roll()*w,z+roll()*h)
+    g.rotate(.69+(roll()-.5)*.24)
+    const l=1.2+roll()*3.4,b=.8+roll()*1.9
+    g.beginPath()
+    for(const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,1]])g.lineTo(s*l/2+(roll()-.5)*.3,t*b/2+(roll()-.5)*.3)
+    g.closePath()
+    g.fillStyle=['#000054','#000078','#00009a'][Math.floor(roll()*3)]
+    g.fill()
+    g.strokeStyle='#0000d0';g.lineWidth=.13;g.stroke()
+    g.restore()
+  }
+  for(let i=w*h/240;i>0;i--){
+    let u=x+roll()*w,v=z+roll()*h,heading=roll()*Math.PI*2
+    g.beginPath();g.moveTo(u,v)
+    for(let k=6+roll()*12;k>0;k--){
+      heading+=(roll()-.5)*.8
+      u+=Math.cos(heading)*.9;v+=Math.sin(heading)*.9
+      g.lineTo(u,v)
+    }
+    g.strokeStyle='#0000c4';g.lineWidth=.1+roll()*.14;g.stroke()
+  }
+  g.restore()
+}
+
 function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cell){
   const finish=finishFor(r),w=r.w,drive=isDrive(r),soft=looseRoad(r)
   const line=(width:number,ink:string)=>{
@@ -160,7 +204,7 @@ const playPlots=(cell:Cell)=>cell.covers.filter(r=>r.play&&r.play[0].kind!=='rop
 // Distant pages carry no wear. Pages without roads or play plots share the blank sample.
 export function wearKind(cell:Cell,lod:number){
   if(lod===2)return 'none'
-  return !playPlots(cell).length&&!cell.roads.some(r=>!r.bridge&&!isRail(r))?'blank':'paint'
+  return !playPlots(cell).length&&!cell.areas.some(asphaltSquare)&&!cell.roads.some(r=>!r.bridge&&!isRail(r))?'blank':'paint'
 }
 export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof pavement>['walks']){
   const kind=wearKind(cell,lod)
@@ -206,6 +250,7 @@ export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|
     g.fillStyle=plot.surface==='sand'?'#0000ff':'#0000cb'
     g.fill()
   }
+  for(const a of cell.areas)if(asphaltSquare(a))squareRepairs(g,a)
   // Carriageways own intersections with footpaths just as in the base mask.
   // A red sample over the blue ground channel identifies small grey
   // pavers. Vehicle ribbons overwrite it at crossings before rendering.
