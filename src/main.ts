@@ -664,13 +664,16 @@ async function start(){
   // People and cars belong to the first view, so it waits for them. The city
   // behind the opening picture is already playable: when a slow connection
   // needs longer than this, open without them.
-  const lifePatience=10_000
+  const lifePatience=device.mobile&&!params.has('qa')?2500:10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
   // The first frames ask for a hundred shaders. Drawing at once would build
   // them one by one, so draw what is ready behind the loading picture, wait
   // for the rest to build side by side and draw the same frame again.
-  const buildingEnds=performance.now()+60_000
+  const bootStart=performance.now()
+  const buildingEnds=bootStart+60_000
+  // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
+  const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -755,7 +758,7 @@ async function start(){
       const ready=district.showOverlook()&&(landmarkReady||district.mapped)
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
-    }else if(landmarkCut!==cameraCut&&!landmarkReady){
+    }else if(landmarkCut!==cameraCut&&!landmarkReady&&(frames>=opens||now<(frames===0?landmarkEnds:buildingEnds))){
       requestAnimationFrame(frames<opens?firstFrame:render);return
     }
     landmarkCut=cameraCut
@@ -889,7 +892,13 @@ async function start(){
     if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
-      const again=()=>{shaders.linking?setTimeout(again,8):requestAnimationFrame(firstFrame)}
+      // Stop polling on context loss or past buildingEnds so a stalled
+      // KHR_parallel_shader_compile driver cannot freeze #loading forever.
+      const again=()=>{
+        if(lost())return
+        if(shaders.linking&&performance.now()<buildingEnds)setTimeout(again,8)
+        else requestAnimationFrame(firstFrame)
+      }
       again()
       return
     }

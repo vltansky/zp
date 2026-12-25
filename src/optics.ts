@@ -82,11 +82,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   `
   // Half-res R16F linear depth (-p.z, clamped to 65504 for sky) shared by
   // half-res SSAO and quarter-res shafts so neither fetches full-res 32-bit depth.
-  const linearDepth=new T.WebGLRenderTarget(1,1,{
+  // Phones skip both passes and never allocate or compile them.
+  const linearDepth=device.mobile?null:new T.WebGLRenderTarget(1,1,{
     format:T.RedFormat,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false
   })
-  const linearDepthScene=new T.Scene()
-  linearDepthScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+  const linearDepthScene=linearDepth?new T.Scene():null
+  if(linearDepthScene)linearDepthScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{depthMap:depthUniforms.depthMap,invProjection:depthUniforms.invProjection},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -102,11 +103,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   // Quarter-res R8 light shafts: march toward the sun against half-res linear
   // depth and store half-scaled intensity so peaks near the sun disc never clip.
-  const shaftTarget=new T.WebGLRenderTarget(1,1,{
+  const shaftTarget=device.mobile?null:new T.WebGLRenderTarget(1,1,{
     format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false
   })
-  const shaftScene=new T.Scene()
-  shaftScene.add(new T.Mesh(quad,new T.ShaderMaterial({
+  const shaftScene=shaftTarget&&linearDepth?new T.Scene():null
+  if(shaftScene&&linearDepth)shaftScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},sunUV,raySteps},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -141,7 +142,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const ao=new T.WebGLRenderTarget(1,1,{format:device.mobile?T.RedFormat:T.RGBAFormat,depthBuffer:false,
     ...(device.mobile?{}:{minFilter:T.NearestFilter,magFilter:T.NearestFilter})})
   const ambient=new T.Scene()
-  ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
+  if(linearDepth)ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture}},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -217,7 +218,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget.texture},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -378,9 +379,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   let unshaded=false
   function resizePost(){
     aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
-    linearDepth.setSize(aoSize.x,aoSize.y)
-    shaftTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
     if(!device.mobile){
+      linearDepth?.setSize(aoSize.x,aoSize.y)
+      shaftTarget?.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
       // A resize empties the target, and empty reads as full shade.
       if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
@@ -404,7 +405,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(sun?.lut)atmosphereLut.value=sun.lut
     if(sun?.haze)horizon.value.copy(sun.haze)
     if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
-    if(sun&&sun.rays>0){
+    if(!device.mobile&&sun&&sun.rays>0){
       // Keep beams while the sun is just outside the frame; they still
       // enter from the edge. Fade them out as the camera turns away.
       cam.updateMatrixWorld()
@@ -441,8 +442,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
       const needAo=!device.mobile&&!frame?.high
-      const needShafts=sunRays.value>.001
-      if(needAo||needShafts){
+      const needShafts=!device.mobile&&sunRays.value>.001
+      if(linearDepth&&linearDepthScene&&(needAo||needShafts)){
         renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
       }
       if(!device.mobile){
@@ -454,7 +455,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         }
         unshaded=!!frame?.high
       }
-      if(needShafts){
+      if(shaftTarget&&shaftScene&&needShafts){
         renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)
       }
       if(doBloom.value){
@@ -496,11 +497,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     try{
       target.setSize(48,48)
       const compileList:Promise<unknown>[]=[]
-      renderer.setRenderTarget(linearDepth)
-      compileList.push(renderer.compileAsync(linearDepthScene,ortho))
-      renderer.setRenderTarget(shaftTarget)
-      compileList.push(renderer.compileAsync(shaftScene,ortho))
       if(!device.mobile){
+        if(linearDepth&&linearDepthScene){
+          renderer.setRenderTarget(linearDepth)
+          compileList.push(renderer.compileAsync(linearDepthScene,ortho))
+        }
+        if(shaftTarget&&shaftScene){
+          renderer.setRenderTarget(shaftTarget)
+          compileList.push(renderer.compileAsync(shaftScene,ortho))
+        }
         renderer.setRenderTarget(ao)
         compileList.push(renderer.compileAsync(ambient,ortho))
         renderer.setRenderTarget(bloomTarget)
@@ -515,9 +520,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Touch fullscreen pipelines while the street can still respond.
       dims.set(48,48)
       resizePost()
-      renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
-      renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)
       if(!device.mobile){
+        if(linearDepth&&linearDepthScene){renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)}
+        if(shaftTarget&&shaftScene){renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)}
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
         bloomTarget.setSize(12,12);halo.resize()
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
@@ -545,7 +550,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }else renderer.getDrawingBufferSize(dims)
       target.setSize(dims.x,dims.y)
       resizePost()
-      for(const buffer of [target,linearDepth,shaftTarget,ao])renderer.initRenderTarget(buffer)
+      for(const buffer of [target,linearDepth,shaftTarget,ao])if(buffer)renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
       return release
     }finally{renderer.setRenderTarget(null)}

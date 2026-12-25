@@ -16,6 +16,8 @@ import {loadsAtOnce} from './launchPolicy.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import './telemetry.ts'
 
+const downloadTimeout=30000
+
 async function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
   const bytes=await cachedMap(url,download)
@@ -23,25 +25,37 @@ async function fetchMap(url:string,from:number,to:number){
   return bytes
 }
 async function downloadMap(url:string,from:number,to:number){
-  const response=await fetch(url)
-  if(!response.ok)throw Error('Map HTTP '+response.status)
-  const length=Number(response.headers.get('content-length'))
-  // A CDN can omit Content-Length or apply transfer compression. In either
-  // case count the completed map once instead of guessing a byte total.
-  if(!length||!response.body||typeof TransformStream==='undefined'||response.headers.has('content-encoding')){
-    const bytes=new Uint8Array(await response.arrayBuffer())
-    progress(to)
-    return bytes
+  const controller=new AbortController()
+  let timer:ReturnType<typeof setTimeout>|undefined
+  // Reset inactivity deadline on each chunk so slow active links finish while
+  // stalled mobile connections fail cleanly before the 60s stalled banner.
+  const bump=()=>{
+    clearTimeout(timer)
+    timer=setTimeout(()=>controller.abort(Error('Map timeout')),downloadTimeout)
   }
-  let loaded=0
-  const stream=response.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
-    transform(chunk,controller){
-      loaded+=chunk.length
-      progress(Math.min(to,from+Math.floor((to-from)*loaded/length)))
-      controller.enqueue(chunk)
+  bump()
+  try{
+    const response=await fetch(url,{signal:controller.signal})
+    if(!response.ok)throw Error('Map HTTP '+response.status)
+    const length=Number(response.headers.get('content-length'))
+    // A CDN can omit Content-Length or apply transfer compression. In either
+    // case count the completed map once instead of guessing a byte total.
+    if(!length||!response.body||typeof TransformStream==='undefined'||response.headers.has('content-encoding')){
+      const bytes=new Uint8Array(await response.arrayBuffer())
+      progress(to)
+      return bytes
     }
-  }))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+    let loaded=0
+    const stream=response.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+      transform(chunk,ctrl){
+        bump()
+        loaded+=chunk.length
+        progress(Math.min(to,from+Math.floor((to-from)*loaded/length)))
+        ctrl.enqueue(chunk)
+      }
+    }))
+    return new Uint8Array(await new Response(stream).arrayBuffer())
+  }finally{clearTimeout(timer)}
 }
 async function launch(){
   const {opening,full,links,cover}=document.getElementById('data')!.dataset
@@ -71,9 +85,13 @@ async function launch(){
       // renderer needs it, so fetch it alongside the worker's city graph.
       if(cover){
         startup.cover=cachedMap(cover,async()=>{
-          const response=await fetch(cover)
-          if(!response.ok)throw Error('Cover HTTP '+response.status)
-          return new Uint8Array(await response.arrayBuffer())
+          const controller=new AbortController()
+          const timer=setTimeout(()=>controller.abort(Error('Cover timeout')),downloadTimeout)
+          try{
+            const response=await fetch(cover,{signal:controller.signal})
+            if(!response.ok)throw Error('Cover HTTP '+response.status)
+            return new Uint8Array(await response.arrayBuffer())
+          }finally{clearTimeout(timer)}
         }).then(async bytes=>{
           const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
           return new Uint8Array(await new Response(input).arrayBuffer())

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 
 // At street level houses hide most of the city, yet every hidden mesh still
 // costs its share of script and driver time. Ask the graphics card which
@@ -50,7 +51,9 @@ export const margin=(distance:number,step:number)=>slack+step*4+distance*Math.mi
 export class HiddenDraws{
   // Meshes left out of the last frame.
   count=0
-  enabled=true
+  // Mobile TBDR GPUs stall on WebGL2 occlusion queries and query readbacks;
+  // nearPages is already small on handhelds, so default off on mobile.
+  enabled=!device.mobile
   private readonly items=new Map<T.Mesh,Item>()
   private readonly order:Item[]=[]
   private readonly movers=new Map<object,Mover>()
@@ -176,13 +179,13 @@ export class HiddenDraws{
   }
   private ask(renderer:T.WebGLRenderer,camera:T.Camera){
     const {gl,order,frame,step}=this,program=(renderer.properties.get(this.test.material) as {currentProgram?:{program:WebGLProgram}}).currentProgram?.program
-    // Its shader may still be building, and then another one is bound here.
-    if(!program||gl.getParameter(gl.CURRENT_PROGRAM)!==program)return
-    const places=this.places??={program,low:gl.getUniformLocation(program,'low'),high:gl.getUniformLocation(program,'high')}
-    if(places.program!==program){
-      places.program=program
-      places.low=gl.getUniformLocation(program,'low')
-      places.high=gl.getUniformLocation(program,'high')
+    if(!program)return
+    let {places}=this
+    if(!places||places.program!==program){
+      // Its shader may still be building, and then another one is bound here.
+      // Verify once per program instance instead of stalling the pipeline every frame.
+      if(gl.getParameter(gl.CURRENT_PROGRAM)!==program)return
+      places=this.places={program,low:gl.getUniformLocation(program,'low'),high:gl.getUniformLocation(program,'high')}
     }
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     let turn=0

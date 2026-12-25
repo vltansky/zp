@@ -5,7 +5,52 @@ type Bytes=Uint8Array<ArrayBuffer>
 const address=/^\/zp\/assets\/(city|opening|cover|april|region--?[0-9]+_-?[0-9]+|walk-[a-z-]+|district-(?:north|east|south|west))-([a-f0-9]{16})\.bin$/
 const model=/^\/zp\/assets\/(bogdan|lada2107|minibuses|nexia|octavia|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
 const MiB=1024*1024
+const cacheTimeout=2500
+const fetchTimeout=25000
 const writes=new Map<string,Promise<void>>()
+
+function withTimeout<T>(task:Promise<T>,ms:number,label:string):Promise<T>{
+  return new Promise<T>((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error(label)),ms)
+    task.then(
+      value=>{clearTimeout(timer);resolve(value)},
+      error=>{clearTimeout(timer);reject(error)}
+    )
+  })
+}
+
+async function fetchWithTimeout(url:string){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(Error('Fetch timeout')),fetchTimeout)
+  try{
+    const response=await fetch(url,{signal:controller.signal})
+    if(!response.ok||!response.body){clearTimeout(timer);return response}
+    // Keep the abort timer active across body transfer, releasing it once
+    // the stream closes, errors, or is cancelled.
+    const reader=response.body.getReader()
+    const clear=()=>clearTimeout(timer)
+    const stream=new ReadableStream<Uint8Array>({
+      async pull(ctrl){
+        try{
+          const {done,value}=await reader.read()
+          if(done){clear();ctrl.close()}
+          else ctrl.enqueue(value)
+        }catch(error){
+          clear()
+          ctrl.error(error)
+        }
+      },
+      cancel(reason){
+        clear()
+        return reader.cancel(reason)
+      }
+    })
+    return new Response(stream,{status:response.status,statusText:response.statusText,headers:response.headers})
+  }catch(error){
+    clearTimeout(timer)
+    throw error
+  }
+}
 
 function slotFor(url:string){
   const map=address.exec(url)
@@ -23,17 +68,17 @@ async function checksum(bytes:Bytes){
 }
 
 async function read(cache:Cache,url:string,{slot,limit,hash}:NonNullable<ReturnType<typeof slotFor>>){
-  const hit=await cache.match(slot)
+  const hit=await withTimeout(cache.match(slot),cacheTimeout,'Cache match timeout')
   if(hit?.headers.get('x-map-url')!==url)return
-  const bytes=new Uint8Array(await hit.arrayBuffer())
+  const bytes=new Uint8Array(await withTimeout(hit.arrayBuffer(),cacheTimeout,'Cache read timeout'))
   // Survey filenames include the SHA prefix. For Vite GLBs the stored
   // checksum detects damaged bytes independently of the opaque build id.
   if(bytes.length<=limit&&await checksum(bytes)===(hash??hit.headers.get('x-checksum')))return bytes
-  await cache.delete(slot)
+  await withTimeout(cache.delete(slot),cacheTimeout,'Cache delete timeout').catch(()=>{})
 }
 
 async function openCache(){
-  if(globalThis.crypto?.subtle&&globalThis.caches)return caches.open('zp-mobile-survey-v1')
+  if(globalThis.crypto?.subtle&&globalThis.caches)return withTimeout(caches.open('zp-mobile-survey-v1'),cacheTimeout,'Cache open timeout')
 }
 
 export async function cachedMap(url:string,download:()=>Promise<Bytes>):Promise<Bytes>{
@@ -46,12 +91,12 @@ export async function cachedMap(url:string,download:()=>Promise<Bytes>):Promise<
     const hit=await read(cache,url,key)
     if(hit)return hit
   }catch{
-    // Private browsing or a storage policy may disable CacheStorage.
+    // Private browsing, a storage policy, or a wedged CacheStorage may fail or time out.
     return download()
   }
   const bytes=await download()
-  // Snapshot compressed bytes before GroundQueue transfers the buffer.
-  track(url,store(cache,url,key,bytes))
+  // Copy compressed bytes before callers transfer bytes.buffer to a worker.
+  if(bytes.length<=key.limit)track(url,store(cache,url,key,bytes.slice()))
   return bytes
 }
 
@@ -61,7 +106,7 @@ async function store(cache:Cache,url:string,key:NonNullable<ReturnType<typeof sl
   const sum=await checksum(bytes)
   if(key.hash&&key.hash!==sum)return
   response.headers.set('x-checksum',sum)
-  await cache.put(key.slot,response)
+  await withTimeout(cache.put(key.slot,response),cacheTimeout,'Cache put timeout')
 }
 
 // The loader owns the original response. Quota failures are nonfatal.
@@ -91,12 +136,12 @@ export async function cachedFetch(url:string){
     return request
   }
   const key=slotFor(url)
-  if(!key)return fetch(url)
+  if(!key)return fetchWithTimeout(url)
   const cache=await openCache().catch(()=>undefined)
-  if(!cache)return fetch(url)
+  if(!cache)return fetchWithTimeout(url)
   const hit=await read(cache,url,key).catch(()=>undefined)
   if(hit)return new Response(hit)
-  const response=await fetch(url)
+  const response=await fetchWithTimeout(url)
   // Consume the cache branch concurrently so the loader can decompress
   // the first model chunks before the network finishes the download.
   if(response.ok&&response.body){
@@ -114,7 +159,7 @@ export async function dropCached(url:string){
     // only, so retry cannot read it and other builds retain their own asset.
     await writes.get(url)
     const cache=await openCache()
-    const hit=await cache?.match(key.slot)
-    if(hit?.headers.get('x-map-url')===url)await cache?.delete(key.slot)
+    const hit=cache?await withTimeout(cache.match(key.slot),cacheTimeout,'Cache match timeout'):undefined
+    if(hit?.headers.get('x-map-url')===url)await withTimeout(cache!.delete(key.slot),cacheTimeout,'Cache delete timeout')
   }catch{/* Storage is optional, keep the original loader error. */}
 }

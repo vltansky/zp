@@ -90,7 +90,9 @@ const windTime={value:0}
 export function advanceWind(dt:number,rain:boolean){
   windTime.value+=dt*(rain?1.65:1)
 }
-const still=new URLSearchParams(globalThis.location?.search).has('reference')
+const foliageParams=new URLSearchParams(globalThis.location?.search)
+const still=foliageParams.has('reference')
+const eagerLeafPack=still||foliageParams.has('qa')
 const windSway=(foot:string,pos:string)=>still?'':`
   if(${foot}!=0.){
     vec3 c0=instanceMatrix[0].xyz,c1=instanceMatrix[1].xyz,c2=instanceMatrix[2].xyz;
@@ -349,6 +351,7 @@ export const encodeSpecies=(species:number)=>1+(species+1)*.01
 // Pack the 12 species diffuse or normal maps (all 512x512 RGBA) into one WebGL2
 // DataArrayTexture. Starts as a tiny transparent placeholder so draws before
 // decode never produce WebGL warnings or solid quads, then swaps atomically.
+const yieldLeafSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 function leafArrayStack(paths:readonly string[],srgb:boolean){
   const size=device.mobile?256:512,depth=paths.length
   const placeholder=new T.DataArrayTexture(new Uint8Array(4*depth),1,1,depth)
@@ -360,19 +363,32 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
   const uniform:{value:T.DataArrayTexture}={value:placeholder}
   if(typeof Image!=='undefined'&&typeof document!=='undefined'){
     const stride=size*size*4,pixels=new Uint8Array(stride*depth)
-    void Promise.all(paths.map(async(src,i)=>{
+    const decoded=paths.map(src=>{
       const img=new Image()
       img.src=src
-      await img.decode()
+      const task=img.decode().then(()=>img)
+      void task.catch(()=>{})
+      return task
+    })
+    void (async()=>{
+      // Reuse one software-backed canvas and yield every 2 layers on normal boot
+      // to avoid a multi-hundred-ms main-thread readback stall on mobile.
       const canvas=document.createElement('canvas')
       canvas.width=canvas.height=size
-      const ctx=canvas.getContext('2d')!
+      const ctx=canvas.getContext('2d',{willReadFrequently:true})!
       // WebGL2 DataArrayTexture has flipY=false; flip vertically to match TextureLoader UVs.
       ctx.translate(0,size);ctx.scale(1,-1)
-      ctx.drawImage(img,0,0,size,size)
-      pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
-      canvas.width=canvas.height=0
-    })).then(()=>{
+      try{
+        for(let i=0;i<depth;i++){
+          const img=await decoded[i]
+          ctx.clearRect(0,0,size,size)
+          ctx.drawImage(img,0,0,size,size)
+          pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
+          if(!eagerLeafPack&&i%2===1&&i+1<depth)await yieldLeafSlice()
+        }
+      }finally{
+        canvas.width=canvas.height=0
+      }
       const map=new T.DataArrayTexture(pixels,size,size,depth)
       map.wrapS=map.wrapT=T.RepeatWrapping
       map.minFilter=T.LinearMipmapLinearFilter
@@ -384,7 +400,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
       map.needsUpdate=true
       uniform.value=map
       placeholder.dispose()
-    }).catch(err=>{
+    })().catch(err=>{
       console.warn('Leaf array texture decode failed',err)
     })
   }

@@ -181,6 +181,7 @@ export class ProMotionPacer{
   private lastRaf=-1
   private lastPresent=-1
   private work=-1
+  private span=-1
   private heavyMs=0
   private lightMs=0
 
@@ -190,6 +191,7 @@ export class ProMotionPacer{
   pause(){
     this.lastRaf=-1
     this.lastPresent=-1
+    this.span=-1
     this.heavyMs=0
     this.lightMs=0
   }
@@ -218,12 +220,13 @@ export class ProMotionPacer{
     if(!this._highRefresh||!Number.isFinite(workMs)||workMs<0)return
     this.work=this.work<0?workMs:this.work+(workMs-this.work)*.15
     const dt=Number.isFinite(spanMs)&&spanMs>0?Math.min(140,spanMs):0
+    if(dt>0)this.span=this.span<0?dt:this.span+(dt-this.span)*.15
     if(!this._locked){
-      if(this.work>=7.2){
+      if(this.work>=7.2||this.span>=11.5){
         this.heavyMs+=dt
         if(this.heavyMs>=400){this._locked=true;this.heavyMs=0;this.lightMs=0}
       }else this.heavyMs=0
-    }else if(this.work<6.0){
+    }else if(this.work<6.0&&this.span>=0&&this.span<9.5){
       this.lightMs+=dt
       if(this.lightMs>=3000){this._locked=false;this.lightMs=0;this.heavyMs=0}
     }else this.lightMs=0

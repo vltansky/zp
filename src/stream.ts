@@ -454,12 +454,27 @@ export class District{
   }
   // While driving, use the gameplay queue so the worker owns terrain and
   // buildings. Recheck the pose after each yield, including shader warmup.
+  // Cap total wait so continuous driving or a failed district pack cannot
+  // livelock handoff progress.
   async follow(p:{x:number;z:number;yaw:number},quality:number){
-    for(;;){
+    const deadline=performance.now()+4000
+    while(performance.now()<deadline){
       this.update(p.x,p.z,p.yaw,quality)
       if(!this.queue.length||this.queue[0].priority>urgent)return
       const waiting=this.packs.request(this.queue[0])
-      if(waiting){await waiting;continue}
+      if(waiting){
+        const remaining=deadline-performance.now()
+        if(remaining<=0)return
+        let timer:ReturnType<typeof setTimeout>|undefined
+        try{
+          const ok=await Promise.race([
+            waiting.then(()=>true,()=>false),
+            new Promise<false>(resolve=>{timer=setTimeout(()=>resolve(false),remaining)})
+          ])
+          if(!ok)return
+        }finally{clearTimeout(timer)}
+        continue
+      }
       this.load(3,false,true)
       await this.groundQueue.settle(this.pending?0:8)
     }
