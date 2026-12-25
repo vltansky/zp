@@ -14,7 +14,14 @@ interface Item {
   covered:number
   hidden:boolean
 }
-// A seen box is asked again after this many frames, a hidden one every other.
+// A car or another thing that moves. Its owner asks about it every frame.
+interface Mover extends Omit<Item,'mesh'>{
+  // Metres moved since the last frame, and the last frame it was wanted in.
+  step:number
+  used:number
+}
+// A seen box is asked again after this many frames, a hidden one every other
+// and a hidden car every time: it has its own way to come out.
 const restSeen=8,restHidden=2
 // Two answers in a row hide a mesh, one shows it.
 const sure=2
@@ -46,6 +53,7 @@ export class HiddenDraws{
   enabled=true
   private readonly items=new Map<T.Mesh,Item>()
   private readonly order:Item[]=[]
+  private readonly movers=new Map<object,Mover>()
   private readonly out:T.Mesh[]=[]
   private readonly eye=new T.Vector3(NaN,NaN,NaN)
   private readonly frustum=new T.Frustum()
@@ -56,6 +64,7 @@ export class HiddenDraws{
   private frame=0
   private step=0
   private cutAt=0
+  private readAt=-1
   private key=NaN
   private readonly roots:()=>Iterable<T.Object3D>
   constructor(renderer:T.WebGLRenderer,scene:T.Scene,roots:()=>Iterable<T.Object3D>){
@@ -101,9 +110,28 @@ export class HiddenDraws{
     this.restore()
     this.test.visible=false
   }
+  // True while houses cover the box around a moving thing. Call before the
+  // frame is drawn, once per thing, with the camera that will draw it.
+  covers(key:object,camera:T.Camera,x:number,y:number,z:number,half:number,height:number){
+    if(!this.enabled)return false
+    // The answers that arrived since the last frame come first: a car that is
+    // one frame late round a corner would pop up in plain view.
+    if(this.readAt!==this.frame){this.readAt=this.frame;this.read()}
+    let item=this.movers.get(key)
+    if(!item)this.movers.set(key,item={min:new T.Vector3(),max:new T.Vector3(),query:null,asked:0,covered:0,hidden:false,step:0,used:-1})
+    // Out of sight for a while, or moved to another street: nothing is known.
+    const known=item.used>=this.frame,step=known?Math.hypot(x-(item.min.x+item.max.x)/2,z-(item.min.z+item.max.z)/2):0
+    if(!known||step>8||!(camera.position.distanceTo(this.eye)<8)){item.covered=0;item.hidden=false}
+    item.step=step
+    item.used=this.frame+1
+    item.min.set(x-half,y,z-half)
+    item.max.set(x+half,y+height,z+half)
+    return item.hidden
+  }
   forget(){
     this.cutAt=this.frame
     for(const item of this.order){item.hidden=false;item.covered=0}
+    for(const item of this.movers.values()){item.hidden=false;item.covered=0}
   }
   private restore(){
     for(const mesh of this.out)mesh.visible=true
@@ -127,21 +155,27 @@ export class HiddenDraws{
       if(item.query)this.gl.deleteQuery(item.query)
       this.items.delete(mesh)
     }
-  }
-  private read(){
-    const {gl}=this
-    for(const item of this.order){
-      if(!item.query||!item.asked)continue
-      if(!gl.getQueryParameter(item.query,gl.QUERY_RESULT_AVAILABLE))continue
-      const seen=!!gl.getQueryParameter(item.query,gl.QUERY_RESULT),old=item.asked<=this.cutAt
-      item.asked=0
-      if(old)continue
-      item.covered=seen?0:item.covered+1
-      item.hidden=item.covered>=sure
+    for(const [key,item] of this.movers){
+      if(item.used>=this.frame-30)continue
+      if(item.query)this.gl.deleteQuery(item.query)
+      this.movers.delete(key)
     }
   }
+  private read(){
+    for(const item of this.order)this.answer(item)
+    for(const item of this.movers.values())this.answer(item)
+  }
+  private answer(item:Omit<Item,'mesh'>){
+    const {gl}=this
+    if(!item.query||!item.asked||!gl.getQueryParameter(item.query,gl.QUERY_RESULT_AVAILABLE))return
+    const seen=!!gl.getQueryParameter(item.query,gl.QUERY_RESULT),old=item.asked<=this.cutAt
+    item.asked=0
+    if(old)return
+    item.covered=seen?0:item.covered+1
+    item.hidden=item.covered>=sure
+  }
   private ask(renderer:T.WebGLRenderer,camera:T.Camera){
-    const {gl,eye,order,frame,step}=this,program=(renderer.properties.get(this.test.material) as {currentProgram?:{program:WebGLProgram}}).currentProgram?.program
+    const {gl,order,frame,step}=this,program=(renderer.properties.get(this.test.material) as {currentProgram?:{program:WebGLProgram}}).currentProgram?.program
     // Its shader may still be building, and then another one is bound here.
     if(!program||gl.getParameter(gl.CURRENT_PROGRAM)!==program)return
     const places=this.places??={program,low:gl.getUniformLocation(program,'low'),high:gl.getUniformLocation(program,'high')}
@@ -151,24 +185,26 @@ export class HiddenDraws{
       places.high=gl.getUniformLocation(program,'high')
     }
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const {index}=this.test.geometry
-    for(let i=0;i<order.length;i++){
-      const item=order[i]
-      if(item.asked||(frame+i)%(item.covered?restHidden:restSeen))continue
-      const {min,max}=item,grow=margin(box.set(min,max).distanceToPoint(eye),step)
-      box.expandByScalar(grow)
-      // Off screen nothing is known, and from inside the box is no cover.
-      if(!this.frustum.intersectsBox(box)||box.containsPoint(eye)){item.covered=0;item.hidden=false;continue}
-      gl.uniform3f(places.low,box.min.x,box.min.y,box.min.z)
-      gl.uniform3f(places.high,box.max.x,box.max.y,box.max.z)
-      item.query??=gl.createQuery()
-      if(!item.query)return
-      item.asked=frame
-      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,item.query)
-      gl.drawElements(gl.TRIANGLES,index!.count,gl.UNSIGNED_SHORT,0)
-      gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
-    }
+    let turn=0
+    for(const item of order)this.askAbout(item,turn++,step,places,restHidden)
+    for(const item of this.movers.values())if(item.used>=frame)this.askAbout(item,turn++,step+item.step,places,1)
     // The next box is not what Three believes it uploaded.
     this.test.material.uniformsNeedUpdate=true
+  }
+  private askAbout(item:Omit<Item,'mesh'>,turn:number,step:number,places:{low:WebGLUniformLocation|null;high:WebGLUniformLocation|null},rest:number){
+    const {gl,eye,frame}=this
+    if(item.asked||(frame+turn)%(item.covered?rest:restSeen))return
+    box.set(item.min,item.max)
+    box.expandByScalar(margin(box.distanceToPoint(eye),step))
+    // Off screen nothing is known, and from inside the box is no cover.
+    if(!this.frustum.intersectsBox(box)||box.containsPoint(eye)){item.covered=0;item.hidden=false;return}
+    gl.uniform3f(places.low,box.min.x,box.min.y,box.min.z)
+    gl.uniform3f(places.high,box.max.x,box.max.y,box.max.z)
+    item.query??=gl.createQuery()
+    if(!item.query)return
+    item.asked=frame
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,item.query)
+    gl.drawElements(gl.TRIANGLES,this.test.geometry.index!.count,gl.UNSIGNED_SHORT,0)
+    gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
   }
 }

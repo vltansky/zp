@@ -8,6 +8,7 @@ import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
 import * as T from 'three'
+import type {HiddenDraws} from './hiddenDraws.ts'
 import {growPool,recolor,rematrix,rewear,writeMatrix} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
 import {trafficModel} from './streetFleet.ts'
@@ -195,7 +196,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     else{entry[0]=range;entry[1]=car}
     nearby[nearbyCount++]=entry
   }
-  function update(camera:T.PerspectiveCamera){
+  // A car behind houses keeps its shadow and its marks on the road. Only the
+  // body, some thirty draws per model, is left out.
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -229,7 +232,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const h=hash(car[5],seed),yawJitter=(hash(seed,3)-.5)*.035
       parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,yawJitter,0)).setPosition(0,-.012*hash(seed,5),0))
       wear=carWear(model,car[5],seed)
-      fleet[model](pose,weathered(tint,colors[Math.floor(car[5]*colors.length)%colors.length],wear),h*2,tier,parkedCurvature(hash(seed,17)))
+      fleet[model](pose,weathered(tint,colors[Math.floor(car[5]*colors.length)%colors.length],wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2))
       wear=0
       if(range<55)tyres(pose,model,.004,range<30||drift.has(car),resting(car,model,car[3]+yawJitter))
       if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
@@ -273,7 +276,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       wear=carWear(model,car.paint,car.shape)
       const blur=range<45?blurAmount(car.speed):0
-      fleet[model](pose,weathered(tint,colors[Math.floor(car.paint*colors.length)],wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur)
+      fleet[model](pose,weathered(tint,colors[Math.floor(car.paint*colors.length)],wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2))
       wear=0
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
@@ -302,7 +305,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     }
     for(let i=0;i<poolList.length;i++){
       const s=poolList[i],m=s.mesh
-      m.visible=m.count>0
+      // Far tiers simplify some small parts down to nothing.
+      m.visible=m.count>0&&m.geometry.index?.count!==0
       if(m.count){
         if(s.mEnd)uploadSlice(m.instanceMatrix,s.mStart*16,s.mEnd*16)
         if(s.cEnd)uploadSlice(m.instanceColor!,s.cStart*3,s.cEnd*3)

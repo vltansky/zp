@@ -581,8 +581,11 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
   }
 }
 
+// One picture per number, so that traffic draws both plates of a car at once.
+const plates=new Map<string,T.CanvasTexture>()
 export function plate(number:string,kind:PlateKind='private'){
-  const map=texture(512,112,c=>drawPlate(c,number,kind,512,112))
+  let map=plates.get(kind+number)
+  if(!map)plates.set(kind+number,map=texture(512,112,c=>drawPlate(c,number,kind,512,112)))
   const mesh=new T.Mesh(new T.BoxGeometry(.48,.104,.012),new T.MeshStandardMaterial({map,roughness:.44}))
   // Named so the occlusion bake leaves the number legible in its recess.
   mesh.name='Plate'

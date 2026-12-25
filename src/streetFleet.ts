@@ -302,7 +302,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
   })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
   // keep the body's tier: a coarser wheel pool would add a draw per model.
-  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0)=>{
+  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0,covered=false)=>{
     if(occSyncs.length){
       for(const sync of occSyncs){
         let changed=false
@@ -318,6 +318,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
       if((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)occSyncs.length=0
     }
     stage(proxy,pose,white)
+    if(covered)return
     for(const {hub,spin} of wheelList){
       // Local +X is right. The inside wheel travels a shorter arc and
       // steers more sharply. Steer around the hub after rolling the tyre.

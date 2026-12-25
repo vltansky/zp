@@ -447,7 +447,7 @@ async function start(){
     // the actual takeover point, which can be several blocks farther on.
     if(handoff)await resumeLater()
     traffic.reset(moving);foot.reset(moving);trams.reset(moving)
-    fleet?.update(cam)
+    fleet?.update(cam,optic.hidden)
     pedestrian?.passers.update(foot,cam)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns()
@@ -815,7 +815,7 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
-    fleet?.update(cam)
+    fleet?.update(cam,optic.hidden)
     pedestrian?.passers.update(foot,cam)
     updatePorches(district.porches,cam.position,sky.light)
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
