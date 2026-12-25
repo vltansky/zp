@@ -118,6 +118,7 @@ jobs:
       # Keep the 5 s offline audit isolated from parallel spec CPU contention.
       - run: node --test qa/gapAudit.bench.ts
       - run: pnpm exec vite build
+      - run: node qa/guard.mjs files
 
   test:
     needs: [changelog, record]
@@ -162,13 +163,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [day, dark, phone files]
+        part: [day, dark, phone]
     concurrency:
       group: zp-guard-${{ github.ref }}-${{ matrix.part }}
       cancel-in-progress: true
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    # A real graphics card: the same counts as on Linux, where Chrome draws on
+    # the processor, two to four times sooner. An account runs five macOS jobs
+    # at once, so keep this matrix at three.
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,7 +185,7 @@ jobs:
           node-version: '24.22.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: node build.mjs
       - run: node qa/guard.mjs $PARTS
         env:
           PARTS: ${{ matrix.part }}
