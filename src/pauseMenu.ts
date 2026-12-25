@@ -31,6 +31,13 @@ export const bindings:[string,[string,string][]][]=[
   ['Геймпад',[['Лівий · правий стік','Рух · огляд'],['RT · LT','Газ · гальмо й задній хід'],['RB або B · LB','Ручник · вид назад'],['A · L3','Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти · біг'],['A в авто','Нітро'],['RT · LT у гелікоптері','Вище · нижче'],['L3 · B','Сигнал в авто · автобус або столик пішки'],['A · X за столиком','Ковток · будьмо'],['Y · X','Сісти в авто або вийти · транспорт'],['Back · Start','Мапа · меню'],['R3','Запросити зміни на карті'],['A · B у запиті','Надіслати · скасувати'],['Хрестовина · A · B','Вибір у меню']]]
 ]
 
+// Links under every section. Absolute, so the standalone file opens them too.
+export const links=[
+  {icon:'news',label:'Що нового',href:'https://www.vltansky.com/zp/changelog/'},
+  {icon:'send',label:'Оновлення в Telegram',href:'https://t.me/zp_game_updates'},
+  {icon:'code',label:'Код гри на GitHub',href:'https://github.com/vltansky/zp'}
+] as const
+
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.
 export const sensitivity={min:.4,max:2.5,initial:1}
 export const lookScale=(value:number)=>Math.min(sensitivity.max,Math.max(sensitivity.min,value))||sensitivity.initial
