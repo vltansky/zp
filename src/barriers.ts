@@ -3,6 +3,7 @@ import {lyceum79Campus} from './quarter20.ts'
 import {railPattern} from './entryYards.ts'
 import * as T from 'three'
 import {barrierStyle} from './barrierStyle.ts'
+import {avenueRails} from './sobornyiMedian.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
@@ -45,29 +46,38 @@ function chainLink(){
 }
 const mesh=chainLink()
 
-// A single cutout replaces 72 tiny rods per span. The posts and horizontal
-// rails stay three-dimensional at oblique angles and at lower detail.
+// Yellow and blue bars under a wavy top rail with scrolls in between, as on
+// the August 2016 panoramas. One cutout replaces dozens of rods per span.
 let scrollMaterial:T.MeshStandardMaterial|undefined
+const railBlue=0x2f5ea8,railYellow=0xe0b52c
 function scrolls(){
   if(scrollMaterial)return scrollMaterial
   const c=document.createElement('canvas')
   c.width=512;c.height=192
-  const g=c.getContext('2d')!
-  g.lineWidth=4;g.strokeStyle='#45504a'
-  for(let i=1;i<5;i++){
-    const x=i*c.width/5
-    g.moveTo(x,19);g.lineTo(x,164)
-    for(const s of [-1,1]){
-      g.moveTo(x,137)
-      g.bezierCurveTo(x,91,x+41*s,91,x+41*s,64)
-      g.bezierCurveTo(x+41*s,38,x+8*s,36,x+8*s,59)
-      g.bezierCurveTo(x+8*s,76,x+26*s,72,x+26*s,62)
-    }
+  const g=c.getContext('2d')!,blue='#2f5ea8',yellow='#e0b52c',grey='#5d6d74'
+  const top=(x:number)=>24-15*Math.sin(x/c.width*Math.PI*2)
+  const line=(ink:string,width:number,draw:()=>void)=>{
+    g.strokeStyle=ink;g.lineWidth=width
+    g.beginPath();draw();g.stroke()
   }
-  g.stroke()
+  for(let i=1;i<12;i++){
+    const x=i*c.width/12
+    if(i%6===3){
+      for(const s of [-1,1])line(grey,7,()=>{
+        g.moveTo(x,96)
+        g.bezierCurveTo(x+34*s,82,x+34*s,42,x+8*s,52)
+        g.moveTo(x,96)
+        g.bezierCurveTo(x-34*s,112,x-34*s,152,x-8*s,142)
+      })
+      continue
+    }
+    line(i%2?yellow:blue,7,()=>{g.moveTo(x,top(x));g.lineTo(x,178)})
+  }
+  line(yellow,10,()=>{for(let x=0;x<=c.width;x+=16)g.lineTo(x,top(x))})
+  line(blue,10,()=>{g.moveTo(0,176);g.lineTo(c.width,176)})
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
-  return scrollMaterial=new T.MeshStandardMaterial({map,alphaTest:.24,side:T.DoubleSide,metalness:.26,roughness:.75})
+  return scrollMaterial=new T.MeshStandardMaterial({map,alphaTest:.24,side:T.DoubleSide,metalness:.1,roughness:.7})
 }
 
 // School and hospital grounds: welded steel bars as one cutout per span,
@@ -264,15 +274,17 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       batch.block(cx,base-.029,cz,span+.018,.057,.36,0x918b7e,angle)
     }
     if(greenMesh)batch.block(cx,base+.108,cz,span,.216,.235,0x8e8b7d,angle)
-    batch.block(ax,y+h/2,az,.087,h,.087,iron,angle)
-    if(i===n-1)batch.block(bx,end+h/2,bz,.087,h,.087,iron,angle)
-    for(const dh of [Math.min(style.railing?.52:.28,h*.29),h-.09])
-      batch.rod(ax,y+dh,az,bx,end+dh,bz,style.wood?.065:.046,iron)
-    if(lod)continue
-    if(r.id==='190/rail'){
+    const painted=avenueRails.has(r.id),post=(k:number)=>painted?k%2?railYellow:railBlue:iron
+    batch.block(ax,y+h/2,az,.087,h,.087,post(i),angle)
+    if(i===n-1)batch.block(bx,end+h/2,bz,.087,h,.087,post(n),angle)
+    // The near cutout has its own rails.
+    if(painted&&!lod){
       batch.stamp(panel,scrolls(),cx,base+h*.5,cz,span,h,1,q,0xffffff)
       continue
     }
+    for(const [k,dh] of [Math.min(style.railing?.52:.28,h*.29),h-.09].entries())
+      batch.rod(ax,y+dh,az,bx,end+dh,bz,style.wood?.065:.046,post(k))
+    if(lod)continue
     if(r.fenceType==='metal_bars'){
       const slope=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(end-y,span))
       batch.stamp(panel,bars(),cx,base+h*.5,cz,Math.hypot(span,end-y),h-.1,1,q.clone().multiply(slope),0xffffff)
