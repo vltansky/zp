@@ -1,46 +1,87 @@
 import {randomUUID} from 'node:crypto'
 import {mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {parseArgs} from 'node:util'
 
-const filename = /^(\d{4}-\d\d-\d\d)-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.md$/
+const filename = /^(\d{4}-\d\d-\d\d)-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(md|jpg)$/
 
 function summary(text) {
   if (!text?.trim() || /[\r\n]/.test(text)) throw new Error('Expected one line of changelog text')
   return text.trim()
 }
 
-export function addChange(text, dir = 'changes') {
+// One picture per entry, for the changelog page and the Telegram post. Two shots
+// become one: wide ones stacked, tall ones side by side, so a phone shows both large.
+export async function makePhoto(files) {
+  // CI runs the changelog checks before dependencies are installed.
+  const {default:sharp} = await import('sharp')
+  const jpeg = image => image.flatten({background:'#fff'}).jpeg({quality:82,mozjpeg:true}).toBuffer()
+  if (files.length === 1)
+    return jpeg(sharp(files[0]).rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}))
+  const first = await sharp(files[0]).rotate().toBuffer({resolveWithObject:true})
+  const wide = first.info.width > first.info.height
+  const width = wide ? 1280 : 800
+  const height = Math.round(width * first.info.height / first.info.width)
+  const gap = 8
+  const shots = await Promise.all(files.map(async (file,i) => {
+    const label = ['Було','Стало'][i]
+    const tag = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="170" height="64"><rect width="170" height="64" fill="#192f35"/><text x="85" y="43" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-weight="bold" font-size="34" fill="#fff">${label}</text></svg>`)
+    const input = await sharp(file).rotate().resize({width,height,fit:'cover'})
+      .composite([{input:tag,left:0,top:0}]).png().toBuffer()
+    return {input,left:wide ? 0 : i*(width+gap),top:wide ? i*(height+gap) : 0}
+  }))
+  return jpeg(sharp({create:{width:wide ? width : 2*width+gap,height:wide ? 2*height+gap : height,
+    channels:3,background:'#fff'}}).composite(shots))
+}
+
+export function addChange(text, dir = 'changes', photo) {
   const message = summary(text)
   // Date the change in game-local time even when agents run in different zones.
   const date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Kyiv'}).format(new Date())
   mkdirSync(dir, {recursive:true})
   const path = join(dir, date + '-' + randomUUID() + '.md')
   writeFileSync(path, '- ' + message + '\n', {flag:'wx'})
+  if (photo) writeFileSync(path.replace(/md$/,'jpg'), photo, {flag:'wx'})
   return path
 }
 
-if (import.meta.main) console.log(addChange(process.argv.slice(2).join(' ')))
+if (import.meta.main) {
+  const {values:{photo,before,after},positionals} = parseArgs({allowPositionals:true,
+    options:{photo:{type:'string'},before:{type:'string'},after:{type:'string'}}})
+  if (!before !== !after || photo && before) throw new Error('Pass --before and --after together, or --photo alone')
+  const files = photo ? [photo] : before ? [before,after] : []
+  console.log(addChange(positionals.join(' '),'changes',files.length ? await makePhoto(files) : undefined))
+}
 
 export function readChanges(dir = 'changes') {
   // UUID breaks same-day ties reproducibly across shallow checkouts and local builds.
-  return readdirSync(dir).filter(name => !name.startsWith('.')).sort().reverse().map(name => {
+  const names = readdirSync(dir).filter(name => !name.startsWith('.'))
+  const photos = new Set(names.filter(name => name.endsWith('.jpg')))
+  const entries = names.filter(name => !photos.has(name)).sort().reverse().map(name => {
     const match = filename.exec(name)
-    if (!match || !Number.isFinite(Date.parse(match[1])) ||
+    if (match?.[3] !== 'md' || !Number.isFinite(Date.parse(match[1])) ||
         new Date(match[1]).toISOString().slice(0,10) !== match[1])
       throw new Error('Invalid changelog filename: ' + name)
     const line = readFileSync(join(dir,name),'utf8').trimEnd()
     if (!/^- \S[^\r\n]*$/.test(line)) throw new Error('Expected one Markdown bullet in ' + name)
-    return {date:match[1], id:match[2], text:line.slice(2)}
+    const entry = {date:match[1], id:match[2], text:line.slice(2)}
+    if (photos.delete(name.replace(/md$/,'jpg'))) entry.photo = '/zp/changelog/' + entry.id + '.jpg'
+    return entry
   })
+  if (photos.size) throw new Error('Photo without a changelog entry: ' + [...photos].join(', '))
+  return entries
 }
+
+const photoFile = ({date,id}, dir = 'changes') => readFileSync(join(dir, date + '-' + id + '.jpg'))
 
 function render(entries) {
   const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/zaporizhzhia-arms.svg', import.meta.url), 'base64')
   const dates = new Intl.DateTimeFormat('uk-UA', {dateStyle:'long',timeZone:'UTC'})
   const sections = Array.from(Map.groupBy(entries, item => item.date), ([date, items]) => {
-    const bullets = items.map(({id,text}) => {
+    const bullets = items.map(({id,text,photo}) => {
       const safe = text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-      return `<li id="${id}">${safe}</li>`
+      const image = photo ? `<a href="${photo}"><img src="${photo}" alt="Було і стало" loading="lazy"></a>` : ''
+      return `<li id="${id}">${safe}${image}</li>`
     })
     return `<section><h2><time datetime="${date}">${dates.format(new Date(date))}</time></h2><ul>${bullets.join('')}</ul></section>`
   })
@@ -55,13 +96,15 @@ a,h2,li::marker{color:#12655c}
 h1{font: bold clamp(46px,8vw,78px)/1 Georgia;margin:0.8em 0}
 h2{font-size:18px;margin:28px 0 12px}
 ul{padding-left:22px}li{margin:12px 0;padding-left:6px}
+img{display:block;width:100%;height:auto;aspect-ratio:auto 8/9;margin:12px 0 24px;border-radius:8px}
 </style><nav><a href="/zp/">← Запоріжжя</a><a href="/zp/changelog.json">JSON</a></nav>
 <main><h1>Що нового</h1>${sections.join('')}</main></html>`
 }
 
 function assets() {
   const entries = readChanges()
-  return new Map([['changelog.json', JSON.stringify(entries)], ['changelog/index.html', render(entries)]])
+  return new Map([['changelog.json', JSON.stringify(entries)], ['changelog/index.html', render(entries)],
+    ...entries.filter(entry => entry.photo).map(entry => ['changelog/' + entry.id + '.jpg', photoFile(entry)])])
 }
 
 export const changelog = {
@@ -73,10 +116,13 @@ export const changelog = {
     // Serve fresh fragments before Vite's SPA fallback routes these URLs to the game.
     server.middlewares.use((req,res,next) => {
       const path = req.url.split('?')[0]
-      if (!/^\/zp\/changelog(?:\.json|\/?|\/index\.html)$/.test(path)) return next()
-      const json = path.endsWith('.json')
-      res.setHeader('Content-Type', (json ? 'application/json' : 'text/html') + '; charset=utf-8')
-      res.end(assets().get(json ? 'changelog.json' : 'changelog/index.html'))
+      if (!/^\/zp\/changelog(?:\.json|\/?|\/index\.html|\/[\w-]+\.jpg)$/.test(path)) return next()
+      const name = /\.(?:json|jpg)$/.test(path) ? path.slice('/zp/'.length) : 'changelog/index.html'
+      const body = assets().get(name)
+      if (!body) return next()
+      res.setHeader('Content-Type', name.endsWith('.jpg') ? 'image/jpeg' :
+        (name.endsWith('.json') ? 'application/json' : 'text/html') + '; charset=utf-8')
+      res.end(body)
     })
   }
 }

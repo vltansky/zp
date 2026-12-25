@@ -28,6 +28,18 @@ test('reject impossible dates and sort by date then UUID', () => {
   assert.throws(() => readChanges(dir), /filename/)
 })
 
+test('a photo belongs to its entry and an orphan photo is rejected', () => {
+  const dir = mkdtempSync(join(tmpdir(),'zp-changes-'))
+  addChange('Без фото',dir)
+  addChange('З фото',dir,Buffer.from('jpeg'))
+  const entries = readChanges(dir)
+  const shown = entries.find(item => item.text === 'З фото')
+  assert.equal(shown.photo,'/zp/changelog/'+shown.id+'.jpg')
+  assert.ok(!('photo' in entries.find(item => item.text === 'Без фото')))
+  writeFileSync(join(dir,'2026-02-01-00000000-0000-4000-8000-000000000000.jpg'),'jpeg')
+  assert.throws(() => readChanges(dir), /without a changelog entry/)
+})
+
 test('every checked-in fragment appears in both web outputs', () => {
   const output = new Map()
   changelog.generateBundle.call({emitFile: asset => output.set(asset.fileName,asset.source)})
@@ -37,4 +49,12 @@ test('every checked-in fragment appears in both web outputs', () => {
   assert.ok(entries.length)
   assert.deepEqual([...html.matchAll(/<li id="([^"]+)">/g)].map(m => m[1]),entries.map(item => item.id))
   assert.equal(new Set(entries.map(item => item.id)).size,entries.length)
+  const photos = entries.filter(item => item.photo)
+  for (const {photo} of photos) {
+    const source = output.get(photo.slice('/zp/'.length))
+    assert.deepEqual([...source.subarray(0,3)],[0xff,0xd8,0xff],photo+' is a JPEG')
+    assert.ok(source.length < 1e6,photo+' is under 1 MB')
+    assert.ok(html.includes('src="'+photo+'"'))
+  }
+  assert.equal([...output.keys()].filter(name => name.endsWith('.jpg')).length,photos.length)
 })
