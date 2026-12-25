@@ -14,12 +14,18 @@ const finishes={
   tread:[0x141414,.97,0,0,0],
   rubber:[0x19191a,.82,0,.12,0],
   plastic:[0x1f2022,.6,0,.35,0],
+  // Unpainted bumpers and grilles, bleached by a few summers.
+  bumper:[0x303335,.7,0,.12,0],
   pipe:[0x4a443d,.62,.55,0,0],
   void:[0x050505,1,0,0,0],
   mirror:[0xdfe6ea,.02,1,1,0],
   headlamp:[0xeceee9,.06,.86,1.3,1],
+  // A reflector bowl set into a square housing.
+  housed:[0xe6e8df,.07,.8,1.3,3],
   fog:[0xe9dfae,.06,.8,1.3,1],
   amber:[0xf27a12,.12,.5,1.3,1],
+  // Turn signals at the front: thin plastic, paler than the tail lamps.
+  flasher:[0xff9a2e,.2,.12,1.3,1],
   red:[0xb3100c,.12,.5,1.3,1],
   white:[0xd9dcd8,.1,.6,1.3,1]
 } as const satisfies Record<string,Finish>

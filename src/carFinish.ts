@@ -7,7 +7,7 @@ import {boxProjection} from './boxProjection.ts'
 import {fittingShader} from './fittingFinish.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
-type Coat='paint'|'glass'|'tavria'|'aged'|'glazing'|'fitting'
+type Coat='paint'|'glass'|'aged'|'glazing'|'fitting'
 const finishes=new Map<T.MeshStandardMaterial,Coat>()
 // Livery drawn into a fitting material before the shared shading is added.
 export type Livery={key:string;paint:(s:T.WebGLProgramParametersWithUniforms)=>void}
@@ -81,7 +81,7 @@ function carShading(s:T.WebGLProgramParametersWithUniforms){
   // Wear is per instance. The player's plain meshes share the pool
   // geometry, so reading it there would borrow another car's value.
   s.vertexShader='attribute vec2 carOcclusion;\n#ifdef USE_INSTANCING\nattribute float carWear;\n#endif\nvarying vec2 carOcc;\nvarying float carAge;\n'+
-    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarOcc=carOcclusion;\n#ifdef USE_INSTANCING\ncarAge=carWear;\n#else\ncarAge=.35;\n#endif')
+    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarOcc=carOcclusion;\n#ifdef USE_INSTANCING\ncarAge=carWear;\n#else\n#ifdef CAR_AGE\ncarAge=CAR_AGE;\n#else\ncarAge=.35;\n#endif\n#endif')
   s.fragmentShader='varying vec2 carOcc;\nvarying float carAge;\nuniform float carDetail;\n'+s.fragmentShader
     .replace('#include <envmap_physical_pars_fragment>','')
     .replace('#include <normal_pars_fragment>',`
@@ -271,7 +271,7 @@ export function reflectCars(probe:Probe){
         uniform vec3 carMetals[4];
       `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':kind==='tavria'?'step(.85,bodyPos.y)*(1.-smoothstep(.04,.14,diffuseColor.b))':'0.'};
+        float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':'0.'};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
         float grime=0.,metal=0.,flakeBlur=0.,worn=clamp(carAge,0.,1.)*(1.-windowMask);
         vec3 carNormal=face;
@@ -400,9 +400,9 @@ export function reflectCars(probe:Probe){
       `)
       carShading(s)
     }
-    // Only the three smooth shells lack baked door reveals. Projecting
+    // Only these two smooth shells lack baked door reveals. Projecting
     // Samara mouldings onto textured doors doubles their seams.
-    if(m.name==='material_12'||kind==='tavria'||m.name==='.019')doorFinish(m,kind==='tavria')
+    if(m.name==='material_12'||m.name==='.019')doorFinish(m)
   }
   finishes.clear()
 }
@@ -539,8 +539,8 @@ export function contactPatch(){
 }
 
 const doorDecals=new Map<string,T.CanvasTexture>()
-function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
-  const key=m.name==='.019'?'019':zaz?'zaz':'sedan'
+function doorFinish(m:T.MeshStandardMaterial){
+  const key=m.name==='.019'?'019':'sedan'
   let decals=doorDecals.get(key)
   if(!decals){
     decals=texture(1024,384,c=>{
@@ -560,22 +560,17 @@ function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
         strip(-1.38,.716,2.786,.013,'#4e4840')
         return
       }
-      const front=zaz?-.76:-.74,back=zaz?.51:1.11
+      const front=-.74,back=1.11
       const seam=new Path2D()
       seam.moveTo(front,.89);seam.lineTo(front-.04,.38);seam.lineTo(front,.282)
-      if(!zaz){seam.lineTo(back-.27,.282);seam.lineTo(back-.25,.49)}
-      else seam.lineTo(back,.282)
+      seam.lineTo(back-.27,.282);seam.lineTo(back-.25,.49)
       seam.lineTo(back,.69);seam.lineTo(back,.91)
-      if(!zaz){seam.moveTo(.26,.88);seam.lineTo(.24,.282)}
+      seam.moveTo(.26,.88);seam.lineTo(.24,.282)
       c.strokeStyle='#271e1bbb';c.lineWidth=.009;c.stroke(seam)
       strip(-.935,.463,1.87,.047,'#151a20')
       strip(-.935,.505,1.87,.009,'#676967')
       strip(-.93,.295,1.86,.016,'#29292b')
       strip(front,.823,back-front,.012,'#15171b')
-      if(zaz){
-        strip(.24,.745,.19,.053,'#1e2124');strip(.245,.782,.18,.009,'#909390')
-      }
-      if(zaz){strip(-1.04,.671,.08,.036,'#381e11');strip(-1.033,.676,.066,.026,'#f28b1d')}
     })
     doorDecals.set(key,decals)
   }

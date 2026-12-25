@@ -30,7 +30,7 @@ export type Cockpit={
 export const cockpits:readonly Cockpit[]=[
   {cluster:cluster('classic',-.56,0x885135,.009,.19,2),eye:[-.34,1.17,.05],sill:[1.02,-.99],brow:[1.36,-.69],half:[.66,.58],bow:.26,roof:1.445,side:.69},
   {cluster:cluster('samara',-.48,0x615d58,.017,.177,3),eye:[-.33,1.06,.13],sill:[.88,-.8],brow:[1.235,-.3],half:[.6,.52],bow:0,roof:1.262,side:.6},
-  {cluster:cluster('tavria',-.52,0x605850,.026,.174,2),eye:[-.33,1.17,.13],sill:[.965,-.79],brow:[1.35,-.28],half:[.62,.54],bow:.3,roof:1.372,side:.68},
+  {cluster:cluster('tavria',-.52,0x605850,.026,.174,2),eye:[-.33,1.145,.13],sill:[.925,-.785],brow:[1.325,-.232],half:[.66,.52],bow:.24,roof:1.378,side:.655},
   {cluster:cluster('nexia',-.59,0x5d6165,.035,.18,4),eye:[-.33,1.08,.065],sill:[.905,-.93],brow:[1.265,-.3],half:[.64,.5],bow:.42,roof:1.262,side:.66,fitted:true},
   {cluster:cluster('zaz',-.50,0x987247,.012,.193,2),eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63}
 ]

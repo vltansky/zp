@@ -31,35 +31,33 @@ function lenses(){
   return new T.MeshStandardMaterial({map,emissiveMap:mask,roughness:.1,emissive:new T.Color(1.045,-.073,-.024),emissiveIntensity:0})
 }
 
-export function fittings(car:T.Group,zaz:boolean){
+export function fittings(car:T.Group){
   const trim=new Fittings()
   function bar(x:number,y:number,z:number,w:number,h:number,d:number,angle=0){
     trim.add(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.3).rotateZ(angle).translate(x,y,z),'plastic')
   }
   for(const sign of [-1,1]){
-    const x=zaz?.83:.706,y=zaz?.97:.879,z=zaz?-.64:-.58
+    const x=.706,y=.879,z=-.58
     bar(sign*x,y,z,.208,.04,.054,sign*.28)
     trim.add(new RoundedBoxGeometry(.169,.106,.083,4,.034).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z),'plastic')
     trim.add(new RoundedBoxGeometry(.142,.08,.006,2,.003).translate(0,0,.0415).rotateY(-sign*.21).translate(sign*(x+.088),y+.055,z),'mirror')
   }
-  if(!zaz){
-    const rear=plate(fleetPlates['ВАЗ-2109']),front=rear.clone()
-    front.position.set(0,.38,-2.011);front.rotation.y=Math.PI
-    car.add(rear,front)
-    bar(.01,.618,1.924,.65,.165,.006)
-    bar(.005,.729,1.902,1.32,.018,.04)
-    // Both wiper parts sit on the sloping hatch plane.
-    const arm=(x:number,h:number,w:number,a:number)=>{
-      trim.add(new T.BoxGeometry(w,.021,.024).rotateZ(a).rotateX(-1.024).translate(x,.875+h,1.85-h*1.646),'plastic')
-    }
-    bar(0,.865,1.856,.063,.048,.055)
-    arm(-.115,.032,.26,-.55);arm(-.273,.065,.436,-.11)
-    const left=new T.BoxGeometry(.278,.159,.016).translate(-.46,.62,1.926)
-    const right=left.clone().rotateY(Math.PI).translate(0,0,3.852)
-    const lights=new T.Mesh(mergeGeometries([left,right]),lenses())
-    lights.name='Red lenses'
-    car.add(lights)
+  const rear=plate(fleetPlates['ВАЗ-2109']),front=rear.clone()
+  front.position.set(0,.38,-2.011);front.rotation.y=Math.PI
+  car.add(rear,front)
+  bar(.01,.618,1.924,.65,.165,.006)
+  bar(.005,.729,1.902,1.32,.018,.04)
+  // Both wiper parts sit on the sloping hatch plane.
+  const arm=(x:number,h:number,w:number,a:number)=>{
+    trim.add(new T.BoxGeometry(w,.021,.024).rotateZ(a).rotateX(-1.024).translate(x,.875+h,1.85-h*1.646),'plastic')
   }
+  bar(0,.865,1.856,.063,.048,.055)
+  arm(-.115,.032,.26,-.55);arm(-.273,.065,.436,-.11)
+  const left=new T.BoxGeometry(.278,.159,.016).translate(-.46,.62,1.926)
+  const right=left.clone().rotateY(Math.PI).translate(0,0,3.852)
+  const lights=new T.Mesh(mergeGeometries([left,right]),lenses())
+  lights.name='Red lenses'
+  car.add(lights)
   car.add(trim.mesh())
 }
 

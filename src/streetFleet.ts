@@ -381,8 +381,10 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   const steer=new T.Matrix4()
   const proxy=shadowProxy(pool,shadowHull(hull))
   // Far tiers share the vertex buffers and use the detailed mesh until the
-  // simplifier has compiled.
-  for(const {geometry,material,solid,tiers} of sources)for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
+  // simplifier has compiled. A model made for the player's close look gives
+  // `near`, the error in metres that is enough beside it in the next lane.
+  const errors=[car.userData.near??0,...carErrors.slice(1)] as number[]
+  for(const {geometry,material,solid,tiers} of sources)for(let t=errors[0]?0:1;t<tiers.length;t++)scheduleLod(geometry,errors[t],g=>{
     if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
   })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels

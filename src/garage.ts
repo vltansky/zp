@@ -13,6 +13,7 @@ import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
+import {tavriaCar} from './tavria.ts'
 import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import nexia from '../assets/nexia.glb'
@@ -39,14 +40,11 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
     if(!(part.material instanceof T.MeshStandardMaterial))throw new Error("Unexpected material in "+name)
     const g=part.geometry
     g.applyMatrix4(part.matrixWorld).translate(-shift.x,-shift.y,-shift.z).scale(scale,scale,scale)
-    // The Tavria export rests on one wheel. Level the axles before
-    // extracting their pivots, otherwise the right tyres float.
-    if(url===tavria)g.rotateZ(-.032).rotateY(-.023).rotateX(.007).translate(0,-.032,0)
     g.computeBoundingBox()
     const bounds=g.boundingBox!,center=bounds.getCenter(new T.Vector3())
     const size=bounds.getSize(new T.Vector3())
     const wheel=url===samara?Math.abs(center.x)>.49&&center.y<.4&&size.z<.7:
-      url===tavria?part.material.name==='Material.002':part.material.name==='Wheel'
+      part.material.name==='Wheel'
     const mesh=new T.Mesh(g,part.material.clone())
     mesh.castShadow=!mesh.material.transparent
     mesh.receiveShadow=true
@@ -68,9 +66,6 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
       }
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
-    }else if(url===tavria){
-      if(wheel)m.color.setHex(0x282729)
-      else coat(m,'tavria')
     }else if(m.name==='Glass')coat(m,'glass')
     else if(m.name==='Body')coat(m,'aged')
     if(!wheel){car.add(mesh);continue}
@@ -109,9 +104,9 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
       continue
     }
     for(const child of pivot.children)child.position.copy(c).negate()
-    fitWheel(pivot,url===tavria?'tavria':'samara',b)
+    fitWheel(pivot,'samara',b)
   }
-  if(url!==nexia)fittings(car,url===tavria)
+  if(url!==nexia)fittings(car)
   return {car,radius}
 }
 
@@ -199,7 +194,7 @@ function createGarageController(
 // ZAZ-968 before the first frame, then preload the remaining garage and traffic
 // models in the background once the city is playable.
 export async function starterGarage(background=false){
-  const zaz=await importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)
+  const zaz=await tavriaCar(tavria)
   if(background)await resumeLater()
   const compact=zaporozhets()
   for(const model of [zaz.car,compact.car]){coachwork(model);fitFinish(model)}
@@ -241,7 +236,7 @@ export async function garage(background=false,onAsset?:()=>void){
   const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
   const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
     done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
-    done(importCar('ЗАЗ-1102 Таврія',tavria,3.71,false)),
+    done(tavriaCar(tavria)),
     done(importCar('Daewoo Nexia',nexia,4.24,true)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
   ])
   classic.car.traverse(o=>{

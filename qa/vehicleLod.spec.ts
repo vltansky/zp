@@ -10,12 +10,17 @@ import {shadowHull} from '../src/shadowProxy.ts'
 function glb(name:string,length:number){
   const b=readFileSync(`assets/${name}.glb`),len=b.readUInt32LE(12)
   const j=JSON.parse(b.subarray(20,20+len).toString()),bin=b.subarray(28+len)
-  const types:Record<number,Float32ArrayConstructor|Uint16ArrayConstructor|Uint32ArrayConstructor|Uint8ArrayConstructor>={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}
+  const types:Record<number,Float32ArrayConstructor|Int16ArrayConstructor|Int8ArrayConstructor|Uint16ArrayConstructor|Uint32ArrayConstructor|Uint8ArrayConstructor>={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array,5122:Int16Array,5120:Int8Array}
   const sizes:Record<string,number>={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}
   const read=(i:number)=>{
     const a=j.accessors[i],view=j.bufferViews[a.bufferView],A=types[a.componentType],n=sizes[a.type]
     const at=bin.byteOffset+(view.byteOffset??0)+(a.byteOffset??0)
-    return new T.BufferAttribute(new A(bin.buffer.slice(at,at+a.count*n*A.BYTES_PER_ELEMENT)),n)
+    const width=A.BYTES_PER_ELEMENT,step=(view.byteStride??n*width)/width
+    if(A===Float32Array||n===1)return new T.BufferAttribute(new A(bin.buffer.slice(at,at+a.count*n*width)),n)
+    // Whole numbers padded to four bytes, as in the Tavria.
+    const packed=new A(bin.buffer.slice(at,at+a.count*step*width)),out=new Float32Array(a.count*n)
+    for(let i=0;i<a.count;i++)for(let k=0;k<n;k++)out[i*n+k]=packed[i*step+k]/(a.normalized?127:1)
+    return new T.BufferAttribute(out,n)
   }
   const parts:T.BufferGeometry[]=[]
   for(const mesh of j.meshes)for(const p of mesh.primitives){
