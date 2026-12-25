@@ -11,6 +11,7 @@ import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
 import type {Place,Point} from './types.ts'
 import type {CafeSeat} from './cafeSeats.ts'
+import {Swim,nearestBank} from './swimming.ts'
 import {climbReach,haul,tuck,type Climb,type Vault} from './fenceClimb.ts'
 // Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s² with the
 // key held. The air jump repeats it, so a double jump from the apex reaches
@@ -47,6 +48,8 @@ export class Player extends Handling {
   // also clear the water completely before the player's feet touch down.
   private bank?:{x:number;z:number;y:number;yaw:number}
   private sinking=0
+  // In the water on foot. Cars still sink and return to the bank.
+  swim?:Swim
   // Downward speed at the last touchdown on foot, read and cleared by the
   // camera for its landing dip.
   landed=0
@@ -86,7 +89,7 @@ export class Player extends Handling {
     this.bank=undefined;this.sinking=0
     this.impactDelay=0;this.impact=undefined;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
-    this.vault=undefined
+    this.vault=this.swim=undefined
   }
   world:World
   trip?:Trip
@@ -100,7 +103,7 @@ export class Player extends Handling {
   seat?:CafeSeat
   private rise?:Point
   sit(seat:CafeSeat){
-    if(this.drive||this.trip||this.passage||this.seat||this.roof||this.craft?.active)return false
+    if(this.drive||this.trip||this.passage||this.seat||this.roof||this.swim||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]
     this.seat=seat
@@ -180,7 +183,7 @@ export class Player extends Handling {
         if(driving&&this.world.pierStep(px,pz))return false
         // Match the two graded pools and the tolerance in data/river_grade.py.
         const y=this.world.height(px,pz)
-        if(!this.world.city.river.levels.some(level=>Math.abs(level-y)<=.45))return false
+        if(!this.world.city.river.levels.some(level=>Math.abs(level-y)<=.45)&&(driving||!this.world.riverside(px,pz)))return false
       }
     }
     return true
@@ -219,7 +222,7 @@ export class Player extends Handling {
     }
   }
   toggle(start?:'opening') {
-    if(this.inClub||this.passage||this.trip||this.bank||this.roof||this.craft?.active)return false
+    if(this.inClub||this.passage||this.trip||this.bank||this.swim||this.roof||this.craft?.active)return false
     this.stand()
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
@@ -280,6 +283,25 @@ export class Player extends Handling {
       return {x:this.x,z:this.z,u,v,length,top,done:0,pace:Math.max(2.3,Math.min(4.2,step))}
     }
   }
+  // From a jump, a fall or a boat. `falling` is the speed at the surface.
+  enterWater(falling=0){
+    if(this.drive||this.swim)return
+    this.swim=new Swim(this,falling)
+    this.bank=undefined;this.vertical=this.landed=0;this.view=0
+    this.airJump=true;this.queued=0;this.rising=false
+  }
+  // Back to the closest dry ground, wherever the swimmer got stuck.
+  ashore(){
+    if(!this.swim)return false
+    this.y=this.swim.surface
+    const free=(x:number,z:number)=>this.free(x,z,false)
+    const to=nearestBank(this,(x,z)=>free(x,z)&&leads(free,x,z))
+    if(!to)return false
+    this.resetHandling()
+    this.x=to.x;this.z=to.z;this.y=to.y
+    this.speed=this.side=this.vertical=0
+    return true
+  }
   private climbOver(over:Vault,dt:number){
     const crest=over.top-tuck
     // Anything but zero: feet off the ground, no steps and no landing yet.
@@ -300,6 +322,14 @@ export class Player extends Handling {
     if(this.trip||this.seat)return
     if(this.vault&&!this.drive){this.climbOver(this.vault,dt);return}
     const w=this.world
+    if(this.swim&&!this.drive){
+      const out=this.swim.tick(this,dt,f,s,fast)
+      if(!out)return
+      this.swim=undefined;this.airJump=true
+      if('vault' in out){this.vault=out.vault;this.speed=this.side=0}
+      else this.y=out.floor
+      return
+    }
     if(this.sinking&&this.bank){
       this.sinking+=dt
       this.y-=dt*1.6
@@ -412,6 +442,10 @@ export class Player extends Handling {
       const overWater=w.wet(this.x,this.z,this.y)&&!w.pierStep(this.x,this.z)
       const dx=1.17*Math.sin(this.yaw),dz=1.17*Math.cos(this.yaw)
       if(overWater||this.drive&&(w.wet(this.x+dx,this.z-dz,this.y)||w.wet(this.x-dx,this.z+dz,this.y))){
+        if(!this.drive){
+          if(this.y<=floor)this.enterWater(this.landed)
+          return
+        }
         this.bank??={x:x0,z:z0,y:y0,yaw:yaw0}
         if(overWater&&this.y<=floor){
           this.sinking=dt

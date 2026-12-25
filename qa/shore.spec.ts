@@ -52,12 +52,13 @@ test('railings and mooring posts block the body, leaving the shore entrance open
   assert.ok(player.free(-822.54,1386.37))
 })
 
-test('open water admits motion, sinks the player and returns them to dry ground',()=>{
+test('open water sinks a car and returns it to dry ground',()=>{
   // Player report at the Central Beach, including the rear-first approach.
-  for(const drive of [false,true])for(const dir of [1,-1]){
+  // A person swims instead, see swimming.spec.ts.
+  for(const dir of [1,-1]){
     const p=new Player(w)
     p.x=-195;p.z=1763;p.yaw=220*Math.PI/180+(dir<0?Math.PI:0)
-    p.drive=drive;p.y=w.ground(p.x,p.z)
+    p.drive=true;p.y=w.ground(p.x,p.z)
     assert.ok(p.free(p.x,p.z))
     let sank=false,rescued=false
     for(let i=0;i<400;i++){
@@ -70,7 +71,7 @@ test('open water admits motion, sinks the player and returns them to dry ground'
       if(result==='rescued'){rescued=true;break}
     }
     assert.ok(sank&&rescued)
-    assert.equal(p.drive,drive)
+    assert.ok(p.drive)
     assert.equal(p.speed,0)
     assert.ok(p.free(p.x,p.z))
     assert.ok(Math.hypot(p.x+195,p.z-1763)<2)

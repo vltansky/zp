@@ -51,6 +51,8 @@ import {optics} from './optics.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
+import {swimView} from './swimView.ts'
+import {swimScene} from './swimScene.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -230,7 +232,12 @@ async function start(){
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
+  const noSwimmers:[]=[]
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
+  const surface=(x:number,y:number,z:number)=>{
+    const top=world.height(x,z)
+    return y<top-.1&&world.wet(x,z,y)?top:undefined
+  }
   const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
@@ -377,7 +384,7 @@ async function start(){
   }
   // QA captures and reduced motion keep the eye steady while walking.
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
-  const frameCamera=followCamera(cam,still)
+  const frameCamera=followCamera(cam,still),swimCamera=swimView(calm)
   const tracks=tyreTracks(road)
   const club=clubMemory(scene)
   const drink=cafeDrink()
@@ -565,7 +572,7 @@ async function start(){
     ui.photo.yaw=shot.yaw
     ui.photo.pitch=shot.pitch
   }
-  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
+  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
@@ -580,6 +587,7 @@ async function start(){
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
     renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,drink.group,smokes.group],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
+  const swimmers=swimScene(vessels.group,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
@@ -654,7 +662,7 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
-    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
+    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface)
     if(session)sessionGroup.add(session.group)
   }
   function startRevealWork(){
@@ -831,7 +839,8 @@ async function start(){
       signalTime.value=world.signals.time
     }
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
-    if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn))
+    if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
+      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn)))
     const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
     if(!overlook){
       if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
@@ -884,6 +893,7 @@ async function start(){
     if(session)session.group.visible=true
     vessels.group.visible=smokes.group.visible=true
     session?.frame(dt,now,!obscured)
+    swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
     shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.

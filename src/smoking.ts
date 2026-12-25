@@ -16,7 +16,8 @@ const ramp=(t:number,a:number,b:number)=>{
 const hump=(t:number,a:number,b:number,c:number,d:number)=>ramp(t,a,b)*(1-ramp(t,c,d))
 
 // Where nobody smokes, and why, so the button can say it.
-export function noSmoking(p:Pick<Player,'drive'|'trip'|'seat'|'inClub'|'craft'>){
+export function noSmoking(p:Pick<Player,'drive'|'trip'|'seat'|'inClub'|'craft'|'swim'>){
+  if(p.swim)return 'У воді не покуриш'
   if(p.drive)return 'Спершу вийдіть з авто'
   if(p.trip)return 'У салоні не курять'
   if(p.craft?.active)return 'Зараз руки зайняті'

@@ -6,6 +6,9 @@ import {predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
+import {swimPose} from './swimPose.ts'
+import {Stroke} from './swimming.ts'
+import type {Swimming} from './swimScene.ts'
 import {seatAtPose,type CafeSeat} from './cafeSeats.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
@@ -13,8 +16,9 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mixer=new T.AnimationMixer(mesh)
   const actions=(['Idle','Walk','Run'] as const).map(name=>({name,
     action:mixer.clipAction(T.AnimationClip.findByName(clips,name)!).setEffectiveWeight(Number(name==='Idle')).play()}))
-  const chair=seatPose(mesh)
-  return {mesh,chair,update(dt:number,speed:number){
+  const chair=seatPose(mesh),water=swimPose(mesh)
+  return {mesh,chair,water,stroke:new Stroke(),update(dt:number,speed:number){
+    water.restore()
     chair.restore()
     blendGait(actions,gaitFor(speed),dt,name=>Math.min(speed/gaitSpeed[name],1.55))
     mixer.update(dt)
@@ -28,9 +32,12 @@ type Actor={
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
 }
 export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
-  blocked:(x:number,z:number,r:number)=>boolean){
+  blocked:(x:number,z:number,r:number)=>boolean,
+  // Surface of the water around a point below it.
+  surface?:(x:number,y:number,z:number)=>number|undefined){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   let seats:readonly CafeSeat[]=[]
+  const swimmers:Swimming[]=[]
   const group=new T.Group()
   scene.add(group)
   function removeLabel(name:string){
@@ -99,6 +106,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     if(self&&body&&lines.has(self))label(self,new T.Vector3(body.x,body.y,body.z),body.model,lines.get(self))
     else if(self)removeLabel(self)
     const now=performance.now()
+    swimmers.length=0
     for(const [name,a] of actors){
       const p=a.pose,blend=1-Math.exp(-dt*16),ahead=predict(a.motion,p,now)
       const distance=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)*blend
@@ -136,12 +144,22 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.person.chair.apply(dt,a.drink)
       }else{
         if(a.drink?.seat)a.drink.stand()
-        if(p.model<0)a.person?.chair.apply(dt)
+        if(p.model<0&&a.person){
+          a.person.chair.apply(dt)
+          // A person standing under the surface is swimming: the pose on the
+          // wire carries only the position.
+          const {x,y,z}=a.position,top=surface?.(x,y,z),{stroke,water}=a.person
+          if(top!==undefined){
+            stroke.update(dt,distance/Math.max(dt,.001),top-y)
+            water.apply(stroke,x,top,z,y,Math.PI-a.yaw)
+            swimmers.push({x,surface:top,z,yaw:a.yaw,stroke})
+          }
+        }
       }
       label(name,a.position,p.model,lines.get(name))
     }
   }
-  return {group,receive,frame,leave,seating(list:readonly CafeSeat[]){seats=list},clear(){
+  return {group,receive,frame,leave,swimmers,seating(list:readonly CafeSeat[]){seats=list},clear(){
     for(const key of actors.keys())leave(key)
     for(const tag of labels.values())tag.remove()
     labels.clear()
