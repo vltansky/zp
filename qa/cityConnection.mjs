@@ -3,7 +3,15 @@ import {withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 
 // Emulate the public origin entirely in Chrome. No relay or PostHog traffic leaves this test.
-await withBrowser(async browser=>{
+const script=await bundle(`
+  import {multiplayer} from './src/multiplayer.ts'
+  window.ui={player:{drive:false},release(){},toast(){}}
+  multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
+`)
+
+// Chrome runs a hidden page's timers once a minute, longer than the relay's 30 s
+// limit. A stopped page clock is the harsher case: the ping must still go out.
+async function hiddenPing(browser){
   const page=await browser.newPage()
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -13,6 +21,39 @@ await withBrowser(async browser=>{
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.evaluate(()=>{
+    window.fetch=async()=>{throw Error('offline')}
+    window.pings=0
+    window.sockets=0
+    window.WebSocket=class {
+      static OPEN=1
+      readyState=1
+      constructor(){sockets++}
+      send(data){if(data==='ping')pings++}
+      close(){}
+    }
+  })
+  await page.addScriptTag({content:script})
+  await page.evaluate(()=>document.querySelector('#cityMenu')?.close())
+  const pings=()=>page.evaluate(()=>pings)
+  const deadline=performance.now()+29000
+  while(await pings()<2&&performance.now()<deadline)await new Promise(r=>setTimeout(r,250))
+  assert.equal(await page.evaluate(()=>sockets),1)
+  assert.ok(await pings()>=2,'a hidden tab must ping within the relay limit')
+  assert.deepEqual(errors,[])
+}
+
+// Without workers the page's own timer keeps the heartbeat, so its clock drives this run.
+async function outages(browser){
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
+    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div>'}))
+  await page.goto('https://www.vltansky.com/zp/')
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.evaluate(()=>{
+    window.Worker=class{constructor(){throw Error('no workers')}}
     window.events=[]
     window.fetch=async(_,options)=>{
       const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
@@ -29,11 +70,7 @@ await withBrowser(async browser=>{
       welcome(){this.onmessage({data:JSON.stringify({type:'welcome',name:'self',chat:true,roster:[]})})}
     }
   })
-  await page.addScriptTag({content:await bundle(`
-    import {multiplayer} from './src/multiplayer.ts'
-    window.ui={player:{drive:false},release(){},toast(){}}
-    multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
-  `)})
+  await page.addScriptTag({content:script})
   assert.deepEqual(errors,[])
   await page.evaluate(async()=>{
     const menu=document.querySelector('#cityMenu')
@@ -86,4 +123,6 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>sockets.length),5)
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),1)
   assert.deepEqual(errors,[])
-})
+}
+
+await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser)]))

@@ -4,6 +4,7 @@ import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
+import {heartbeat} from './heartbeat.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
@@ -251,12 +252,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
     }
   }
-  // Clock runs independently of rendering, including when the menu covers the city.
-  setInterval(()=>{
+  // Clock runs independently of rendering, including when the menu covers the city
+  // or the tab is hidden.
+  if(address)heartbeat(()=>{
     if(!socket)return
     if(Date.now()-lastSeen>30000){timedOut=true;socket.close()}
     else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
-  },10000)
+  })
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!menu?.open)connect()})
