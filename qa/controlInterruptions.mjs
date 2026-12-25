@@ -23,11 +23,11 @@ await withBrowser(async browser=>{
   for(const width of [540,1024,1280,1920]){
     await pc.setViewportSize({width,height:720})
     const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()
-    assert.ok(radar.width<=96&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
+    assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
     assert.equal(await pc.locator('#requestHud,#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
   }
   await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
-  assert.equal((await pc.locator('#radar').boundingBox()).width,96,'walking keeps the driving minimap')
+  assert.equal((await pc.locator('#radar').boundingBox()).width,156,'walking keeps the driving minimap')
   const room=pc.locator('#roomList')
   const players=names=>pc.evaluate(names=>setPlayers(names),names)
   await pc.keyboard.down('w')
