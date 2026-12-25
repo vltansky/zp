@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {axis,midline,roadLevel,outside,damContact} from './damba.ts'
+import {deckShader,deckUniforms} from './bridgeMaterials.ts'
 import {groundNoise,texture} from './surface.ts'
 import {Batch} from './street.ts'
 import asphalt from '../assets/worn_asphalt.webp'
@@ -21,30 +22,37 @@ export function embankment(){
   // its contrast, take out the brown and let worn streaks run with the traffic.
   surface.customProgramCacheKey=()=>'embankment-road'
   surface.onBeforeCompile=s=>{
-    s.fragmentShader=groundNoise+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    Object.assign(s.uniforms,deckUniforms)
+    s.vertexShader='attribute vec2 kerbs;varying vec2 kerbSpan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkerbSpan=kerbs;')
+    s.fragmentShader='varying vec2 kerbSpan;\n'+groundNoise+deckShader+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 deck=vMapUv*${roadTile.toFixed(1)};
       float tone=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
       diffuseColor.rgb=mix(vec3(.105),mix(vec3(tone),diffuseColor.rgb,.35),1.08)*.86;
-      diffuseColor.rgb*=mix(.84,1.13,groundNoise(deck*vec2(.045,.85))*.6+groundNoise(deck*vec2(.31,.42)+9.)*.4);`)
+      diffuseColor.rgb*=mix(.84,1.13,groundNoise(deck*vec2(.045,.85))*.6+groundNoise(deck*vec2(.31,.42)+9.)*.4);
+      // Three lanes run each way from the median.
+      float side=min(kerbSpan.x,kerbSpan.y),halfway=.5*(kerbSpan.x+kerbSpan.y);
+      diffuseColor.rgb=wornDeck(diffuseColor.rgb,deck,min(side,halfway-side-.41),(fract(3.*side/halfway)-.5)*halfway/3.);`)
   }
   const pavement=new T.MeshStandardMaterial({map:texture(stone),color:0xbeb5ab,roughness:.91})
   const line=new T.MeshStandardMaterial({color:0xc6bfa8,roughness:.87})
   const median=new T.MeshStandardMaterial({color:0x72734b})
   const offset=(fn:Edge,h:number):Edge=>s=>fn(s)+h
   function ribbon(a:number,b:number,l:Edge,r:Edge,h:number,m:T.Material,dash=false,tile=6){
-    const positions:number[]=[],uv:number[]=[],indices:number[]=[]
+    const positions:number[]=[],uv:number[]=[],kerbs:number[]=[],indices:number[]=[]
     for(let s=a;s<=b;s++){
       const i=positions.length/3
       for(const d of [l(s),r(s)]){
         const [x,z]=axis(s,d)
         positions.push(x,roadLevel(s)+h,z)
         uv.push(s/tile,d/tile)
+        if(m===surface)kerbs.push(d-l(s),r(s)-d)
       }
       if(s>a&&(!dash||s%9<3))indices.push(i-2,i-1,i,i,i-1,i+1)
     }
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if(m===surface)g.setAttribute('kerbs',new T.Float32BufferAttribute(kerbs,2))
     g.setIndex(indices);g.computeVertexNormals()
     const mesh=new T.Mesh(g,m)
     mesh.receiveShadow=true

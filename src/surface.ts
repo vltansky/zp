@@ -455,6 +455,14 @@ ${riverWater}
  road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,1.27);
  // Weeds root in the seams of the old square.
  road=mix(road,vec3(.052,.066,.026),oldSquare*cracked*.8*smoothstep(.5,.62,macro));
+ // Dust, sand and a damp line gather along the kerb. The wear map already
+ // holds the edge band in green. Red marks holes and tyre tracks.
+ float gutter=_wear.g*(1.-_wear.r)*_fade*smoothstep(.5,.9,m.g)*(1.-customBlock);
+ if(gutter>0.){
+   float silt=smoothstep(.12,.62,gutter+(macro-.5)*.7+(tar.r-.5)*1.1+(_earth.g-.115)*3.);
+   road=mix(road,vec3(.146,.13,.106)*clamp(.45+_earth.g*4.8,.5,1.5),silt*(.7-.45*damp));
+   road*=1.-.45*smoothstep(.5,.68,gutter)*smoothstep(.3,.6,macroWide+(tar.r-.5)*.5);
+ }
  // The dirt scan behind 'shade' holds wheel ruts that drew stripes 15 m apart
  // over every street. Hard surfaces have their own stains.
  shade=mix(shade,.66,smoothstep(.3,.8,m.g)*(1.-customBlock));

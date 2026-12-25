@@ -151,6 +151,7 @@ function squareRepairs(g:CanvasRenderingContext2D,a:Area){
   g.restore()
 }
 
+const gutter=[[.55,'#008a00'],[1.05,'#005c00'],[1.65,'#002e00']] as const
 function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cell){
   const finish=finishFor(r),w=r.w,drive=isDrive(r),soft=looseRoad(r)
   const line=(width:number,ink:string)=>{
@@ -171,7 +172,9 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
   }
   const core=finish==='sand'||finish==='pavers'?'#0000ff':
     finish==='gravel'?'#00ed00':finish==='compacted'?'#004600':'#000000'
-  line(Math.max(.32,w-(curb?.82:.38)),core)
+  // Sand and damp collect against a kerb and thin out over the first metre.
+  if(curb&&core==='#000000')for(const [inset,ink] of gutter)line(w-inset,ink)
+  line(Math.max(.32,w-(curb?core==='#000000'?2.3:.82:.38)),core)
   if(finish==='plates'){
     g.lineCap='butt'
     g.setLineDash([.22,2.16])

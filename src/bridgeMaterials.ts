@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
-import {texture} from './surface.ts'
+import {diffuse,texture} from './surface.ts'
+import {damp} from './wetness.ts'
 import asphalt from '../assets/worn_asphalt.webp'
 import asphaltN from '../assets/worn_asphalt_n.webp'
 
@@ -162,12 +163,40 @@ function buildBallastMaps(){
   return {map:makeTexture(c,true),normalMap:normalFromHeight(h,size,4.2)}
 }
 
+// The same grey binder, cracks and patches as the streets on either side
+// (src/surface.ts), with a polished track per wheel and silt along the kerb.
+// st: metres on the deck, kerb: metres to the nearest edge, wheel: metres from
+// the middle of the lane.
+export const deckShader=`
+uniform sampler2D wearScan;
+uniform float deckDamp;
+vec3 wornDeck(vec3 base,vec2 st,float kerb,float wheel){
+  vec3 tar=texture2D(wearScan,st*mat2(.0955,.0417,-.0417,.0955)).rgb;
+  vec3 wide=texture2D(wearScan,st*mat2(-.0127,.0195,-.0195,-.0127)).rgb;
+  float grey=dot(base,vec3(.2126,.7152,.0722));
+  vec3 deck=vec3(mix(.083,grey,.3))*vec3(.94,1.,1.17);
+  deck*=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.9)*mix(1.,2.*wide.b,.95);
+  deck*=1.-.8*tar.g*smoothstep(.66,.36,wide.r);
+  deck*=1.-.14*(1.-smoothstep(.18,.62,abs(abs(wheel)-.77)));
+  float silt=1.-smoothstep(.1,1.3,kerb+(tar.r-.5)*2.6+(wide.b-.5)*3.4);
+  deck=mix(deck,vec3(.142,.128,.106)*mix(.55,1.45,tar.r),silt*(.5-.35*deckDamp));
+  return deck*(1.-.42*(1.-smoothstep(.04,.26,kerb)));
+}
+`
+export const deckUniforms={wearScan:{value:diffuse[1]},deckDamp:damp}
+
 // Triplanar world-space mapping keeps weathering seamless across short chords
 // and upright piers. Optional waterline darkening wets river piers near 14.5 m.
-function applyWorldTriplanar(m:T.MeshStandardMaterial,scale:number,mixDiffuse:number,wetWaterline=false){
+// Scale and strength are uniforms: the callback's source is the same for every
+// material, so constants in the shader made all of them share the first one.
+// A carriageway has its own program with the street's wear scan.
+function applyWorldTriplanar(m:T.MeshStandardMaterial,scale:number,mixDiffuse:number,wetWaterline=false,deck=false){
+  m.customProgramCacheKey=()=>deck?'bridge-deck':'bridge-stone'
   m.onBeforeCompile=shader=>{
+    shader.uniforms.bridgeFinish={value:new T.Vector3(scale,mixDiffuse,+wetWaterline)}
+    if(deck)Object.assign(shader.uniforms,deckUniforms)
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>',`#include <common>\nvarying float vBridgeY;`)
+      .replace('#include <common>',`#include <common>\nvarying float vBridgeY;\nuniform vec3 bridgeFinish;\n${deck?'varying vec3 vDeck;':''}`)
       .replace('#include <uv_vertex>',`
         #include <uv_vertex>
         #ifdef USE_INSTANCING
@@ -178,26 +207,40 @@ function applyWorldTriplanar(m:T.MeshStandardMaterial,scale:number,mixDiffuse:nu
           vec3 nBr=abs(normalize(mat3(modelMatrix)*normal));
         #endif
         vBridgeY=pBr.y;
-        vMapUv=(nBr.y>.59?pBr.xz:(nBr.x>.69?pBr.zy:pBr.xy))*${scale.toFixed(4)};
+        ${deck?`
+          // Metres from the crown of the road, half its width, and the top face.
+          #ifdef USE_INSTANCING
+            float widthBr=length(instanceMatrix[2].xyz);
+          #else
+            float widthBr=1000.;
+          #endif
+          vDeck=vec3((uv.y-.5)*widthBr,.5*widthBr,step(.5,normal.y));`:''}
+        vMapUv=(nBr.y>.59?pBr.xz:(nBr.x>.69?pBr.zy:pBr.xy))*bridgeFinish.x;
         #ifdef USE_NORMALMAP
           vNormalMapUv=vMapUv;
         #endif
       `)
-    const waterClause=wetWaterline?`
-      float splash=1.-smoothstep(14.3,17.2,vBridgeY);
+    const waterClause=!deck?`
+      float splash=bridgeFinish.z*(1.-smoothstep(14.3,17.2,vBridgeY));
       diffuseColor.rgb*=mix(1.,.54,splash);
     `:''
-    const roughnessClause=wetWaterline?`
-      float splashR=1.-smoothstep(14.3,16.8,vBridgeY);
+    const roughnessClause=!deck?`
+      float splashR=bridgeFinish.z*(1.-smoothstep(14.3,16.8,vBridgeY));
       roughnessFactor*=mix(1.,.48,splashR);
     `:''
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>',`#include <common>\nvarying float vBridgeY;`)
+      .replace('#include <common>',`#include <common>\nvarying float vBridgeY;\nuniform vec3 bridgeFinish;\n${deck?'varying vec3 vDeck;'+deckShader:''}`)
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float lumaBr=dot(sampledDiffuseColor.rgb,vec3(.33,.45,.22));
-        diffuseColor.rgb=mix(vColor.rgb*(.42+.72*lumaBr),diffuseColor.rgb*vColor.rgb*1.12,${mixDiffuse.toFixed(2)});
+        diffuseColor.rgb=mix(vColor.rgb*(.42+.72*lumaBr),diffuseColor.rgb*vColor.rgb*1.12,bridgeFinish.y);
         ${waterClause}
+        ${deck?`
+        if(vDeck.z>.5){
+          float pitch=2.*vDeck.y/max(1.,floor(vDeck.y/1.7+.5));
+          float lane=(fract((vDeck.x+vDeck.y)/pitch)-.5)*pitch;
+          diffuseColor.rgb=wornDeck(diffuseColor.rgb,vMapUv/bridgeFinish.x,vDeck.y-abs(vDeck.x),lane);
+        }`:''}
       `)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -260,7 +303,7 @@ export function bridgePalette():BridgePalette{
 
   applyWorldTriplanar(concrete,.16,0.52,true)
   applyWorldTriplanar(granite,.22,0.72,true)
-  applyWorldTriplanar(road,.36,0.58,false)
+  applyWorldTriplanar(road,.36,0.58,false,true)
   applyWorldTriplanar(sidewalk,.45,0.62,false)
   applyWorldTriplanar(steel,.24,0.45,false)
   applyWorldTriplanar(ballast,.42,0.78,false)
